@@ -628,7 +628,7 @@ job 不存在时返回 404。
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | 修改或移除一项；空的 `wake` 取消它的时间。 |
 | `GET /api/gems/{gem_id}/results` | 它告诉用户的结果，最新的在前。 |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | 标记为已读。 |
-| `GET /api/gems/{gem_id}/chat` | 已安装的聊天应用与设置步骤，以及这个 Gem 的机器人：状态、问题、地点、谁会被听到。 |
+| `GET /api/gems/{gem_id}/chat` | 已安装的聊天应用与设置步骤，以及这个 Gem 的机器人：状态、问题、地点、谁会被听到。所有者把代码发给机器人之前有 `pair`（`{code, url}`）。 |
 | `POST /api/gems/{gem_id}/chat/links` | 连接机器人：`app`、`token`、`language`。不行时是 400，并用一句话说明该按哪里。 |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再问一次应用并重新连接；或移除机器人与它的 token。 |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 为 2，`group` 为 10）、`shows_typing`；或忘掉这个地点。 |

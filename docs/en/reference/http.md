@@ -727,7 +727,7 @@ logged in gets 401; a laboratory host answers 409.
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | Change or remove an entry; an empty `wake` ends its times. |
 | `GET /api/gems/{gem_id}/results` | What it told the user, newest first. |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | Mark a result as read. |
-| `GET /api/gems/{gem_id}/chat` | The chat apps that are installed with their steps, and the bots of this Gem with state, problems, places and who is heard. |
+| `GET /api/gems/{gem_id}/chat` | The chat apps that are installed with their steps, and the bots of this Gem with state, problems, places and who is heard. `pair` (`{code, url}`) is set until the owner has sent the code to the bot. |
 | `POST /api/gems/{gem_id}/chat/links` | Connect a bot: `app`, `token`, `language`. 400 with a sentence that says what to click. |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | Ask the app again and reconnect; or remove the bot with its token. |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | Change `kind` (`mine`, `group`), `everybody`, `people` (`{id: name}`), `collect_seconds` (`null`: 2 in `mine`, 10 in `group`), `shows_typing`; or forget the place. |

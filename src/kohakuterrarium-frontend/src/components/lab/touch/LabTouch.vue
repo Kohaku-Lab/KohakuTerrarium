@@ -11,7 +11,7 @@
         </div>
       </template>
       <template #actions>
-        <span class="relative shrink-0 flex"><SitePill @click.stop="sitesOpen = !sitesOpen" /><SitePopover :open="sitesOpen" @close="sitesOpen = false" /></span>
+        <span class="relative shrink-0 flex"><SitePill @click.stop="sitesOpen = !sitesOpen" /><SitePopover class="right-0 w-64" :open="sitesOpen" @close="sitesOpen = false" /></span>
         <button type="button" class="w-11 h-12 shrink-0 flex items-center justify-center rounded-xl text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.lab.search')" data-test="lab-search" @click="palette.openPalette()"><span class="i-carbon-search text-lg" /></button>
       </template>
     </TouchHeader>
@@ -33,14 +33,16 @@
       </template>
       <div v-else-if="!bench.loading.value" class="py-6 flex"><LabStart :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
 
+      <AwayRows :rows="recent.rows.value" />
+
       <LabCap :title="t('lab.recent')" :count="saved.length ? recent.total.value : null">
         <button type="button" :class="LINK" data-test="lab-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
       </LabCap>
-      <p v-if="!saved.length" class="m-0 px-4 pb-4 text-[13px] text-warm-500">{{ recent.loading.value ? t("sessions.loading") : t("sessions.noSaved") }}</p>
+      <p v-if="!saved.length && !recent.rows.value.length" class="m-0 px-4 pb-4 text-[13px] text-warm-500">{{ recent.loading.value ? t("sessions.loading") : t("sessions.noSaved") }}</p>
       <div v-for="r in saved" :key="r.key" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
         <button type="button" class="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" @click="recent.view(r)">
           <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-saved-headline">{{ recentHeadline(r) }}</span>
-          <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ [recentTitle(r), whenLabel(r.lastActive, t)].filter(Boolean).join(" · ") }}</span>
+          <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ savedLine(r) }}</span>
         </button>
         <button type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light disabled:opacity-50" :disabled="!!recent.resuming.value" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
       </div>
@@ -76,6 +78,7 @@ import SitePopover from "@/components/cluster/SitePopover.vue"
 import AppSheet from "@/components/common/sheet/AppSheet.vue"
 import LabRestoreBanner from "@/components/lab/LabRestoreBanner.vue"
 import { recentHeadline, recentTitle } from "@/components/lab/model/recentRow"
+import AwayRows from "@/components/lab/touch/AwayRows.vue"
 import LabCap from "@/components/lab/touch/LabCap.vue"
 import SessionRow from "@/components/lab/touch/SessionRow.vue"
 import SessionSheet from "@/components/lab/touch/SessionSheet.vue"
@@ -91,6 +94,7 @@ import { approvalOf } from "@/components/shell/touch/waiting/approval"
 import { openCount } from "@/components/shell/touch/waiting/model"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { useShellKind } from "@/composables/useShellKind"
+import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { usePaletteStore } from "@/stores/palette"
 import { railGroups } from "@/stores/tabKindRegistry"
@@ -100,7 +104,7 @@ import { resumeLabel } from "@/utils/resumeProgress"
 
 /**
  * The Lab on a phone, one column in the order things need the user: what waits
- * for a decision, what runs, what was saved lately, then projects and package
+ * for a decision, what runs, the machines that are away, what was saved lately, then projects and package
  * groups. A running row opens its conversation and, held, its details; the bar
  * at the bottom starts a session. The name in the title bar shows whole or not at all.
  */
@@ -118,6 +122,7 @@ const { columns } = useShellKind()
 const tabs = useTabsStore()
 const palette = usePaletteStore()
 const conversations = useConversationsStore()
+const cluster = useClusterStore()
 const waiting = useWaiting()
 
 const items = waiting.items
@@ -131,11 +136,18 @@ const reading = computed(() => items.value.find((item) => item.key === readingKe
 const sessions = computed(() => props.bench.sessions.value)
 const digests = computed(() => props.bench.digests.value)
 const more = computed(() => sessions.value.find((s) => s.id === moreId.value) || null)
-// A session that runs is in the list above.
-const saved = computed(() => props.recent.rows.value.filter((r) => !r.live))
+// A session that runs, or whose machine is away, is in the lists above.
+const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !cluster.awayOf(r.key)))
 const extensionGroups = computed(() => [...railGroups.entries()].map(([id, group]) => ({ id, ...group })).sort((a, b) => a.order - b.order))
 
 const rowOf = (id) => conversations.liveRows.find((row) => row.runtime_id === id) || null
+
+/** Under a saved session: its title, where it stands or comes from, and when it was last active. */
+function savedLine(r) {
+  const state = r.status === "away" ? t("lab.history.status.away") : ""
+  const origin = r.keptFrom ? t("machine.copy.chip", { machine: r.keptFrom }) : ""
+  return [recentTitle(r), state, origin, whenLabel(r.lastActive, t)].filter(Boolean).join(" · ")
+}
 
 /** A long call is read here; anything else is answered where it was asked. */
 function pickWaiting(item) {

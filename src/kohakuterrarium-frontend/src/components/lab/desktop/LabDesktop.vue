@@ -36,10 +36,12 @@
             <div class="grid content-start items-start" :style="{ gap: `${TILE.gap}px`, gridTemplateColumns: `repeat(auto-fill, minmax(${TILE.minWidth}px, 1fr))` }">
               <LabSessionTile v-for="(s, i) in sessions" :key="s.id" :session="s" :active="active.has(s.id)" :digest="digests[s.id] || null" :graph-height="previews ? heights[i] : 0" :scroller="benchEl" @focus="focusedId = $event" @open="actions.openChat" @menu="menu = $event" />
             </div>
+            <LabAwayMachines v-if="cluster.away.length" class="mt-5" :rows="recent.rows.value" />
           </div>
         </template>
-        <div v-else-if="!loading" class="flex-1 min-h-0 flex overflow-y-auto">
-          <LabStart :starts="recent.starts.value" @new="$emit('new', $event)" />
+        <div v-else-if="!loading" class="flex-1 min-h-0 flex flex-col overflow-y-auto">
+          <LabAwayMachines v-if="cluster.away.length" :rows="recent.rows.value" />
+          <div class="flex-1 flex"><LabStart :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
         </div>
       </section>
       <LabRecentPanel :recent="recent" />
@@ -67,13 +69,15 @@ import LabRecentPanel from "@/components/lab/desktop/LabRecentPanel.vue"
 import LabSessionTile from "@/components/lab/desktop/LabSessionTile.vue"
 import { TILE, graphHeights, tileColumns } from "@/components/lab/model/labSessions"
 import LabStart from "@/components/setup/LabStart.vue"
+import { useClusterStore } from "@/stores/cluster"
 import { useI18n } from "@/utils/i18n"
+import { lazyView } from "@/utils/lazyView"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
 /**
  * The lab on a desktop, one screen with no page scroll: counts, Graph of
  * everything and New session on top; running sessions as tiles, in a region
- * that scrolls, beside the Recent panel. The Previews button turns the tiles'
+ * that scrolls with the machines that are away below them, beside the Recent panel. The Previews button turns the tiles'
  * graphs on or off, whatever the number of sessions. A tile opens its
  * session's live graph in place; Esc or ← comes back.
  */
@@ -83,6 +87,9 @@ const props = defineProps({
   actions: { type: Object, required: true },
 })
 defineEmits(["new"])
+
+const LabAwayMachines = lazyView(() => import("@/components/lab/desktop/LabAwayMachines.vue"), { prefetch: false })
+const cluster = useClusterStore()
 
 const VIEW_KEY = "kt.lab.view"
 const PREVIEWS_KEY = "kt.lab.previews"

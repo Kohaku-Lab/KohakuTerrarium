@@ -39,6 +39,7 @@
 import { defineStore } from "pinia"
 
 import { acquireScope, releaseScope } from "@/composables/useScope"
+import { useClusterStore } from "@/stores/cluster"
 import { attachAPI } from "@/utils/api"
 import { resumeWithImageChoices } from "@/utils/resumeImages"
 import { resumedTabMeta } from "@/utils/resumedTab"
@@ -640,6 +641,20 @@ export const useTabsStore = defineStore("tabs", {
       }
     },
 
+    /**
+     * Open the surfaces of a saved session whose machine is not connected;
+     * the tab says so and offers the ways on. Resolves to `false`, with
+     * nothing opened, when `home` can run the session.
+     */
+    async openWaiting(sessionName, home, surfaces, meta = {}) {
+      const cluster = useClusterStore()
+      if (!cluster.isCluster) return false
+      await cluster.refreshAway()
+      if (cluster.awayOf(sessionName, home)?.nodeId !== home) return false
+      for (const surface of surfaces) await this.openSurface(sessionName, surface, meta)
+      return true
+    },
+
     /** Close one surface for a target. Keeps engine session running. */
     async closeSurface(target, surface) {
       const id = surface === "chat" ? `attach:${target}` : `inspect:${target}`
@@ -649,7 +664,8 @@ export const useTabsStore = defineStore("tabs", {
     /**
      * High-level "start a session and open its surfaces" action used by
      * the dashboard's Quick Start modals + the rail's "+ New…" entry.
-     * Returns the new instance id on success, or throws.
+     * Returns the new instance id on success, or throws. A resume on a
+     * machine that is away opens the session's tab instead and returns null.
      */
     async createSession({
       kind,
@@ -667,6 +683,10 @@ export const useTabsStore = defineStore("tabs", {
       let resumeMeta = {}
       if (kind === "resume") {
         if (!sessionName) throw new Error("createSession: sessionName required for resume")
+        const wanted = attachMode === "both" ? ["chat", "inspector"] : ["chat"]
+        if (attachMode !== "none" && (await this.openWaiting(sessionName, onNode, wanted))) {
+          return null
+        }
         const { sessionAPI } = await import("@/utils/api")
         const { prepareWorkspaceResume } = await import("@/utils/workdirPrompt")
         const prepared = await prepareWorkspaceResume(sessionName, { onNode })

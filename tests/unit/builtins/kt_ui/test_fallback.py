@@ -220,6 +220,7 @@ def test_batch_a_and_b_components_render_as_text():
             },
             {
                 "type": "accordion",
+                "date": "2026-12-01",
                 "title": "Details",
                 "children": [{"type": "text", "value": "inside"}],
             },
@@ -259,7 +260,7 @@ def test_batch_a_and_b_components_render_as_text():
         "  - lib",
         "    - x.py",
         "- README.md",
-        "▸ Details",
+        "▸ Details · 2026-12-01",
         "  inside",
         "[gauge chart]",
         "range: 0-200",

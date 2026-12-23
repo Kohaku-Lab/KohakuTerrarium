@@ -12,6 +12,7 @@ import { ElMessageBox } from "element-plus"
 import { installExternalLinkGuard } from "@/utils/externalLinks.js"
 
 import { convertMarkup } from "./markup.js"
+import { dateText } from "./runtime.js"
 import UiTimer from "./UiTimer.vue"
 import UiTree from "./UiTree.vue"
 import { validateSpec } from "./validate.js"
@@ -320,6 +321,17 @@ describe("UI-only state for table, tree and accordion", () => {
     )
     expect(again.w.find('[data-test="ktui-tree-toggle"]').text()).toContain("▸")
     expect(again.w.find('[data-test="ktui-accordion"]').element.open).toBe(true)
+  })
+})
+
+describe("kt.ui accordion date", () => {
+  it("is written in the language of the app, and other text stays", () => {
+    const at = (date) =>
+      mountSpec({ type: "accordion", title: "Plan", date, children: [] }).w.find("summary").text()
+    expect(at("{{ '2026-12-01' }}")).toBe("Plan · Dec 1, 2026")
+    expect(at("last spring")).toBe("Plan · last spring")
+    expect(at(undefined)).toBe("Plan")
+    expect(dateText("2026-12-01", "zh-TW")).toBe("2026年12月1日")
   })
 })
 

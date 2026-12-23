@@ -47,7 +47,7 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
     apps = ask(server, "GET", f"/{args.gem}/chat")["apps"]
     if not apps:
         raise Refused(
-            "No installed package brings a chat app. For Discord: kt install @kt-biome"
+            "No installed package brings a chat app. For Discord and Telegram: kt install @kt-biome"
         )
     app = _choose(apps, args.app)
     for number, step in enumerate(app["steps"], 1):
@@ -68,7 +68,9 @@ def connect(server: httpx.Client, args: argparse.Namespace) -> dict[str, Any]:
             _tell(f"Send this to {link['name']}, so that it knows you: {pair['code']}")
     if link["invite_url"]:
         _tell(f"To have it in a server or group, open: {link['invite_url']}")
-    if not link["places"]:
+    if link["pair"]:
+        _tell("Waiting for it; ctrl+c leaves, and it works all the same.")
+    elif not link["places"]:
         _tell(
             f"Then write to {link['name']}: a direct message, or @{link['name']} "
             "in a channel. Waiting for it; ctrl+c leaves, and it works all the same."
