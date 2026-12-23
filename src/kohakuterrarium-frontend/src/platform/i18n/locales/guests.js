@@ -163,23 +163,22 @@ export default {
   de: {
     "guests.title": "Agenten einladen",
     "guests.intro":
-      "Claude Code, Codex oder jeder Agent, der einen Befehl ausführen kann, nimmt als Symbiont an dieser Sitzung teil: Er läuft in seinem eigenen Programm weiter, und Sie und Ihre Kreaturen sprechen hier mit ihm.",
+      "Claude Code, Codex oder jeder Agent, der einen Befehl ausführen kann, nimmt als Symbiont an dieser Sitzung teil: Er läuft in seinem eigenen Programm weiter, und du und deine Kreaturen sprecht hier mit ihm.",
     "guests.rights": "Was er darf",
     "guests.normal": "Normal",
     "guests.normal.hint":
       "Spricht mit jeder Kreatur und nutzt die Kanäle; fügt eigene Kreaturen hinzu und verwaltet sie.",
     "guests.privileged": "Privilegiert",
     "guests.privileged.hint":
-      "Darf auch den ganzen Graphen ändern, wie eine Kreatur, die Sie selbst hinzufügen.",
+      "Darf auch den ganzen Graphen ändern, wie eine Kreatur, die du selbst hinzufügst.",
     "guests.create": "Einladung erstellen",
     "guests.again": "Noch eine erstellen",
-    "guests.give":
-      "Fügen Sie das in Ihren Chat mit dem Agenten ein und schreiben Sie dazu, was er tun soll:",
+    "guests.give": "Füge das in deinen Chat mit dem Agenten ein und schreib dazu, was er tun soll:",
     "guests.copied": "Kopiert",
     "guests.thisComputer":
-      "Der Agent muss auf diesem Rechner laufen; für einen anderen öffnen Sie KT unter einer Adresse, die er erreicht.",
+      "Der Agent muss auf diesem Rechner laufen; für einen anderen öffne KT unter einer Adresse, die er erreicht.",
     "guests.copy": "Kopieren",
-    "guests.copyFailed": "Der Browser hat das Kopieren nicht erlaubt. Markieren Sie den Text.",
+    "guests.copyFailed": "Der Browser hat das Kopieren nicht erlaubt. Markiere den Text.",
     "guests.once": "Gilt einmal, bis {time}.",
     "guests.list": "Eingeladen",
     "guests.here": "da",
