@@ -94,8 +94,11 @@ that arrive after its request for the new folder.
 What a client shows for an event travels on it as `event.notice`
 (`EventNotice`) and is emitted when a turn takes the event. Until then the
 event is part of `agent.waiting_events`, published as the `event_queue`
-activity on every change. The session log stores the notices, not the
-waiting list, so a replay has the order that was seen live.
+activity on every change. The session log has one `inbound_message` row for
+each message that did not come from the user: the exact text the model read and
+the notice. `session/history/inbound.py:as_shown` turns it into the row that
+clients draw. The waiting list is not logged, so a replay has the order that
+was seen live.
 
 Per-turn flow in `agent_handlers.py:_run_controller_loop`:
 
