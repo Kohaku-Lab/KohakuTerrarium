@@ -72,6 +72,7 @@ async def _send(engine: "Terrarium", guest: "Creature", body: dict) -> dict[str,
         str(body.get("to") or ""),
         str(body.get("text") or ""),
         ask=bool(body.get("ask")),
+        reply_to=str(body.get("reply_to") or ""),
     )
 
 

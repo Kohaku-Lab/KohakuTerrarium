@@ -358,6 +358,32 @@ class TestOther:
         assert today[:3] == time.localtime()[:3]
         assert client._time("12.5") == 12.5
 
+    def test_a_channel_message_is_printed_with_its_id_and_what_it_answers(
+        self, kt, capsys
+    ):
+        first = {**message("who?", channel="plans"), "ref": "1a2b3c", "quote": None}
+        quote = {"sender": "claude", "sender_id": "c", "text": "I do"}
+        second = {**message("good", channel="plans"), "ref": "4d5e6f", "quote": quote}
+        kt.answers["wait"] = [{"messages": [first, second], "cursor": {"at": 1}}]
+        main(["wait"])
+        lines = [line[22:] for line in capsys.readouterr().out.splitlines()]
+        assert lines == [
+            "#plans bob #1a2b3c: who?",
+            '#plans bob #4d5e6f (in reply to you: "I do"): good',
+        ]
+
+    def test_an_answer_names_the_message_and_says_when_there_is_none(self, kt, capsys):
+        kt.answers["send"] = [
+            {"to": "#plans", "quoted": True},
+            {"to": "#plans", "quoted": False},
+        ]
+        main(["send", "#plans", "I do", "--reply", "#1a2b3c"])
+        assert capsys.readouterr().out == "Sent to #plans.\n"
+        asked = {"to": "#plans", "text": "I do", "reply_to": "#1a2b3c"}
+        assert kt.asked[-1] == ("send", asked)
+        main(["send", "#plans", "I do", "--reply", "#1a2b3c"])
+        assert "there is no message #1a2b3c" in capsys.readouterr().out
+
     def test_a_wrong_time_is_explained(self, capsys):
         with pytest.raises(SystemExit):
             main(["read", "--after", "yesterday"])
@@ -419,7 +445,7 @@ class TestOther:
         assert main(["spawn", "do the work"]) == 1
         assert "The task is missing" in capsys.readouterr().err
         assert main(["call", "group_status", "{at:fox}"]) == 1
-        assert 'group_status NAME=VALUE "NAME=two words"' in capsys.readouterr().err
+        assert 'group_status "NAME=VALUE" "NAME=two words"' in capsys.readouterr().err
         assert "call" not in [verb for verb, _body in kt.asked]
         kt.answers["call"] = [{"text": "done", "failed": False}]
         assert main(["call", "group_status"]) == 0

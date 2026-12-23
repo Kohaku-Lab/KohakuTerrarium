@@ -29,7 +29,7 @@ const stubs = {
   ConversationRail: { template: "<div />" },
   Dock: { template: "<div data-test='v2-dock' />" },
   WidgetFrame: { template: "<div />" },
-  ChannelMembers: { template: "<div />" },
+  MembersPanel: { template: "<div />" },
   SideView: { template: "<div />" },
   AddDialog: { template: "<div />" },
 }

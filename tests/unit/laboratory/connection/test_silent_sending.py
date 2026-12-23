@@ -375,4 +375,5 @@ async def test_a_slow_answer_of_a_living_machine_is_waited_for():
         began = time.monotonic()
         message = ChannelMessage(sender="b", content="take your time")
         assert (await send_and_confirm(news, message)).held_for == ()
-        assert time.monotonic() - began >= 4 * BEAT
+        # The clock of Windows goes in steps of 16 ms.
+        assert time.monotonic() - began >= 4 * BEAT - 0.05
