@@ -59,9 +59,11 @@ export function useComposerSend({
 
   const instanceKey = () => instance.value?.id || chat._instanceId || ""
   const draftKey = () => draftKeyFor(instanceKey(), tabKey.value)
-  function restoreDraft() {
-    const key = draftKey()
-    inputText.value = key ? readLocalPref(key) || "" : ""
+  // What was typed while the session was still loading goes on in the conversation that opens.
+  function restoreDraft([key, session], [before, sessionBefore] = []) {
+    const early = !before && (!sessionBefore || sessionBefore === session) ? inputText.value : ""
+    const saved = (key && readLocalPref(key)) || ""
+    inputText.value = saved && early ? `${saved}\n${early}` : saved || early
     nextTick(() => composerEl.value?.resize?.())
   }
   function persistDraft() {
@@ -73,8 +75,9 @@ export function useComposerSend({
     composerRevision.value += 1
     persistDraft()
   }
-  watch(() => draftKey(), restoreDraft, { immediate: true })
-  watch(inputText, persistDraft)
+  watch([draftKey, instanceKey], restoreDraft, { immediate: true })
+  // At once, so that text never lands in the draft of a conversation that opens in the same moment.
+  watch(inputText, persistDraft, { flush: "sync" })
 
   const processing = computed(() => {
     if (!tabKey.value?.startsWith("ch:") && _parseSlashCommand(inputText.value)?.command === "btw")
