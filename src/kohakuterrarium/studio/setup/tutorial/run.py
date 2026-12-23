@@ -1,6 +1,7 @@
 """The tutorial on a running engine: a practice session and the lesson the user is in."""
 
 import asyncio
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -11,7 +12,7 @@ from kohakuterrarium.llm.demo.script import CHANNEL, script
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle, topology
-from kohakuterrarium.studio.setup import readiness, state
+from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.studio.setup.texts import language, message, text
 from kohakuterrarium.studio.setup.tutorial import practice
 from kohakuterrarium.studio.setup.tutorial.lessons import (
@@ -24,11 +25,13 @@ from kohakuterrarium.studio.setup.tutorial.lessons import (
     scene_of,
 )
 from kohakuterrarium.terrarium.config import CreatureConfig
+from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.service.service import TerrariumService
 
 _AFTER = ("own_folder", "phone", "more")
+_SHOWN_TOOLS = 5
 
 
 def begin(lang: str, *, demo: bool = False) -> Path:
@@ -158,14 +161,15 @@ class Tutorial:
         """Carry out the step of the lesson.
 
         ``send`` is the message the screen sends to the guide, ``open`` what it
-        shows; a session that was resumed is in ``session_id``.
+        shows, with the ``card`` of the guide; a session that was resumed is in
+        ``session_id``.
         """
         current = lesson((await asyncio.to_thread(state.load)).lesson)
         guide = self.guide()
         if current is None or guide is None:
             raise NotFoundError("The practice session is not running")
         step = current.step(scene_of(guide.agent, self._speakers(guide)))
-        done = {"session_id": guide.graph_id, "send": "", "open": ""}
+        done = {"session_id": guide.graph_id, "send": "", "open": "", "card": None}
         match step.kind:
             case "send":
                 if current.id == "channel":
@@ -173,6 +177,7 @@ class Tutorial:
                 done["send"] = script(_script_language(guide, lang)).send[step.name]
             case "open":
                 done["open"] = step.name
+                done["card"] = card(guide, lang)
             case "resume":
                 done["session_id"] = await self._come_back(guide)
         return done
@@ -207,9 +212,11 @@ class Tutorial:
                 listen_channels=[CHANNEL],
                 send_channels=[CHANNEL],
             )
-            await lifecycle.add_creature(
-                self._service, guide.graph_id, reviewer, watched=True
-            )
+            # A second press of the same button may have added it meanwhile.
+            with suppress(GraphNameConflictError):
+                await lifecycle.add_creature(
+                    self._service, guide.graph_id, reviewer, watched=True
+                )
         for direction in ("listen", "send"):
             await topology.wire_creature(
                 self._service, guide.graph_id, guide.creature_id, CHANNEL, direction
@@ -230,6 +237,28 @@ class Tutorial:
         if CHANNEL not in engine.get_graph(guide.graph_id).channels:
             return []
         return [said.sender for said in engine.channel(guide.graph_id, CHANNEL).history]
+
+
+def card(guide: Any, lang: str) -> dict[str, Any]:
+    """What the guide is made of: its name, and one line for each part."""
+    agent = guide.agent
+    lang = language(lang)
+    selector = getattr(agent, "llm_identifier", None)
+    model = selector() if callable(selector) else ""
+    asks = "ask" if approvals.asks() else "free"
+    names = agent.registry.list_tools()
+    tools = ", ".join(names[:_SHOWN_TOOLS])
+    if more := len(names) - _SHOWN_TOOLS:
+        tools = text("lesson.card.more", lang, tools=tools, count=more)
+    return {
+        "title": guide.name,
+        "lines": [
+            text("lesson.card.model", lang, model=model),
+            text("lesson.card.tools", lang, tools=tools),
+            text("default.folder.practice", lang, path=practice.practice_folder()),
+            text(f"default.approvals.{asks}", lang),
+        ],
+    }
 
 
 def is_at(creature: Any, home: Path) -> bool:
@@ -261,6 +290,7 @@ __all__ = [
     "SEND",
     "Tutorial",
     "begin",
+    "card",
     "finish",
     "go_on",
     "is_at",

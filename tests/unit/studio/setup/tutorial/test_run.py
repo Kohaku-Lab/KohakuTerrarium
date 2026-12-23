@@ -1,5 +1,8 @@
 """The practice folder and the place in the tutorial."""
 
+import asyncio
+import re
+
 import pytest
 import yaml
 
@@ -44,6 +47,40 @@ def test_without_a_model_it_is_the_demo(monkeypatch, model):
     assert [_model_of(name) for name in ("guide", "reviewer")] == [demo, demo]
     run.begin("en", demo=True)
     assert _model_of("guide") == "demo/demo-en"
+
+
+@pytest.mark.real_llm_provider
+async def test_the_card_names_the_model_as_the_user_selects_it():
+    async with Terrarium() as engine:
+        lessons = run.Tutorial(LocalTerrariumService(engine))
+        await lessons.start("en", demo=True)
+        card = run.card(lessons.guide(), "en")
+    model, tools, folder, asks = card["lines"]
+    assert card["title"] == practice.GUIDE
+    assert model == "Model: demo/demo-en"
+    assert re.fullmatch(r"Tools: (\w+, ){4}\w+ and \d+ more", tools)
+    assert str(practice.practice_folder()) in folder and "Asks" in asks
+
+
+@pytest.mark.real_llm_provider
+async def test_two_presses_at_once_add_one_reviewer(monkeypatch):
+    add, both, arrived = run.lifecycle.add_creature, asyncio.Event(), []
+
+    async def together(*args, **kwargs):
+        arrived.append(args)
+        if len(arrived) == 2:
+            both.set()
+        await both.wait()
+        return await add(*args, **kwargs)
+
+    monkeypatch.setattr(run.lifecycle, "add_creature", together)
+    async with Terrarium() as engine:
+        lessons = run.Tutorial(LocalTerrariumService(engine))
+        await lessons.start("en", demo=True)
+        guide = lessons.guide()
+        await asyncio.gather(*(lessons.add_reviewer(guide) for _ in range(2)))
+        names = sorted(c.name for c in engine.list_creatures())
+        assert names == [practice.GUIDE, practice.REVIEWER]
 
 
 def test_lessons_are_skipped_finished_and_left():

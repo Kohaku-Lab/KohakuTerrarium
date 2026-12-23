@@ -19,12 +19,12 @@ def demo_selector(lang: str) -> str:
 
 def demo_language(selector: str) -> str:
     """The language a demo selector names."""
-    return language(selector.partition("/")[2].removeprefix(_PREFIX))
+    return language(selector.rpartition("/")[2].removeprefix(_PREFIX))
 
 
 def demo_profile(selector: str) -> LLMProfile:
     """The profile behind a demo selector."""
-    name = demo_selector(demo_language(selector))
+    name = f"{_PREFIX}{demo_language(selector)}"
     return LLMProfile(name=name, model=DEMO, provider=DEMO, backend_type=DEMO)
 
 

@@ -58,9 +58,12 @@ class CodeBody(BaseModel):
 
 
 class StartBody(BaseModel):
-    """``ready`` for the creatures of kt-biome, ``own`` for a plain new one."""
+    """``ready`` for the creatures of kt-biome, ``own`` for a plain new one.
 
-    choice: str
+    Empty keeps the creature that setup connected.
+    """
+
+    choice: str = ""
 
 
 class ApprovalsBody(BaseModel):
@@ -210,7 +213,10 @@ async def start(
     flow: SetupFlow = Depends(get_flow),
 ):
     """Prepare the first creature and its folder; the screen opens the session."""
-    creature = await flow.choose_start(body.choice)
+    if body.choice:
+        creature = await flow.choose_start(body.choice)
+    else:
+        creature = await flow.first_creature() or await flow.choose_start("ready")
     view = await flow.view(lang)
     folder = Path(view["defaults"]["folder"])
     await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)

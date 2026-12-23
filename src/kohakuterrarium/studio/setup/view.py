@@ -4,6 +4,7 @@ import platform
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.setup import approvals, readiness, start
 from kohakuterrarium.studio.setup.detect import Sources
 from kohakuterrarium.studio.setup.state import SetupState
@@ -22,7 +23,8 @@ def build(
     creature = start.creature(state)
     folder = start.start_folder(here)
     host = platform.node() or "localhost"
-    practice = folder == start.practice_folder()
+    practiced = start.practice_folder()
+    practice = folder == practiced
     ask = "ask" if approvals.asks() else "free"
     return {
         "audience": "owner",
@@ -30,6 +32,7 @@ def build(
         "host_name": host,
         "needed": readiness.needed(state),
         "connected": readiness.connected(state),
+        "fresh": state.begun and not (state.first_answer or state.dismissed),
         "step": _step(state),
         "model": model,
         "searched": sources is not None,
@@ -37,6 +40,8 @@ def build(
         "other": [source.view(lang) for source in sources.other] if sources else [],
         "start": _start(lang),
         "approvals": _approvals(lang),
+        "logins": _logins(lang),
+        "practice": str(practiced) if practiced.is_dir() else "",
         "defaults": {
             "creature": creature,
             "folder": str(folder),
@@ -125,6 +130,19 @@ def _approvals(lang: str) -> dict[str, Any]:
             for name in ("ask", "free")
         ],
     }
+
+
+def _logins(lang: str) -> list[dict[str, Any]]:
+    """The logins of other applications that KT reads now."""
+    return [
+        {
+            "source": source,
+            "title": message(f"source.{source}.title", lang),
+            "path": login_consent.shown_path(source),
+        }
+        for source in login_consent.SOURCES
+        if login_consent.allowed(source) and login_consent.found(source)
+    ]
 
 
 def _name(creature: str) -> str:

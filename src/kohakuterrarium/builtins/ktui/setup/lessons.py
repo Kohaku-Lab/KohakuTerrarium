@@ -7,10 +7,7 @@ from uuid import uuid4
 
 from kohakutui.ui import Card
 
-from kohakuterrarium.builtins.ktui.models.items import model_id
-from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.flow import SetupFlow
-from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.studio.setup.texts import text
 from kohakuterrarium.studio.setup.tutorial import run
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -111,7 +108,7 @@ class Lessons:
             return True
         todo = await lessons.act(self._lang)
         if todo["open"]:
-            await shell.panel(self._card())
+            await shell.panel(self._card(todo["card"]))
             await asyncio.to_thread(run.finish, now["id"])
         elif todo["send"]:
             shell.send(shell.focused, todo["send"])
@@ -119,25 +116,11 @@ class Lessons:
                 await asyncio.sleep(CHECK_SECONDS)
         return False
 
-    def _card(self) -> Card:
+    def _card(self, card: dict[str, Any]) -> Card:
         """What the guide is made of."""
-        creature = self._shell.focused.creature
-        agent = creature.agent
-        asks = "ask" if approvals.asks() else "free"
-        lines = [
-            self._text("lesson.card.model", model=model_id(agent)),
-            self._text(
-                "lesson.card.tools", tools=", ".join(agent.registry.list_tools())
-            ),
-            self._text(
-                "default.folder.practice",
-                path=practice_folder(),
-            ),
-            self._text(f"default.approvals.{asks}"),
-        ]
         return Card(
-            title=creature.name,
-            body="\n\n".join(lines),
+            title=card["title"],
+            body="\n\n".join(card["lines"]),
             actions=[{"id": "close", "label": self._text("ktui.back")}],
         )
 
