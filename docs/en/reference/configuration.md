@@ -808,13 +808,16 @@ of their own. Choose in Settings (Creature runtime → Where creatures run), wit
 [`kt config node`](cli.md#kt-config-node) or in `~/.kohakuterrarium/node.json`:
 
 ```json
-{ "process": "separate" }
+{ "process": "separate", "idle_minutes": 15 }
 ```
 
 - `same` (default): one process does everything.
 - `separate`: the page keeps answering while a creature blocks its process, and when that
   process ends KT starts it again and opens its sessions. One process per account, about
-  115 MB each.
+  60 MB each; a creature takes about 5 MB in both modes.
+- `idle_minutes` (default 15; `0` for never): with [accounts](../guides/authentication.md),
+  the process of an account ends after so many minutes without anything to do, and starts
+  again when the account needs it. Without accounts it stays.
 
 A server reads it when it starts; the environment variable `KT_NODE_PROCESS` goes before
 the file. On Android everything stays in one process. `kt run` does not use it. What

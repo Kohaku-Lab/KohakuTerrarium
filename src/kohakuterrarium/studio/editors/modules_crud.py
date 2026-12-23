@@ -7,10 +7,15 @@ before delegating here.
 
 from pathlib import Path
 
-from kohakuterrarium.studio.editors.codegen.init import RoundTripError, get_codegen
+from kohakuterrarium.studio.editors.codegen.contract import (
+    RoundTripError,
+    check_python,
+)
+from kohakuterrarium.studio.editors.codegen.init import get_codegen
 from kohakuterrarium.studio.editors.starters import starter_form
 from kohakuterrarium.studio.editors.utils_paths import sanitize_name
 from kohakuterrarium.studio.editors.workspace.manifest import (
+    read_sidecar_schema,
     save_sidecar_doc,
     write_codegen_sidecars,
 )
@@ -47,6 +52,55 @@ def scaffold_module(kind_dir: Path, kind: str, name: str, template: str | None) 
     return path
 
 
+def rendered_source(kind: str, name: str, data: dict, on_disk: str | None) -> str:
+    """The source a save of ``data`` writes; ``on_disk`` is what the file holds now.
+
+    Raw mode is ``raw_source`` itself. Simple mode writes the form into
+    ``raw_source`` when given, else into the file, else into a new module.
+    """
+    mode, raw = data.get("mode", "simple"), data.get("raw_source") or ""
+    if mode == "raw":
+        if not raw:
+            raise ValueError("raw_source required in raw mode")
+        return raw
+    if mode != "simple":
+        raise ValueError(f"unknown mode: {mode!r}")
+    form, body = data.get("form") or {}, data.get("execute_body")
+    cg = get_codegen(kind)
+    if raw or on_disk is not None:
+        return cg.update_existing(raw or on_disk or "", form, body)
+    identity = {"name": sanitize_name(name), "kind": _singular(kind)}
+    return cg.render_new({**form, **identity, "execute_body": body})
+
+
+def read_module(kind: str, source: str, options_schema: list | None) -> dict:
+    """``source`` as the form shows it; ``options_schema`` is a plugin's sidecar."""
+    cg = get_codegen(kind)
+    if kind == "plugins":
+        return {
+            **cg.parse_back(source, sidecar_schema=options_schema),
+            "raw_source": source,
+        }
+    return {**cg.parse_back(source), "raw_source": source}
+
+
+def view_module(kind: str, name: str, data: dict, path: Path | None) -> dict:
+    """Unsaved ``data`` as source and as form, without writing a file.
+
+    ``NotPythonError`` or ``RoundTripError`` say why the other view cannot show it.
+    """
+    on_disk = path.read_text(encoding="utf-8") if path is not None else None
+    source = rendered_source(kind, name, data, on_disk)
+    check_python(source)
+    schema = (data.get("form") or {}).get("options_schema")
+    if schema is None and path is not None:
+        schema = read_sidecar_schema(path)
+    view = read_module(kind, source, schema)
+    if view["mode"] == "raw" and data.get("mode") == "raw":
+        raise RoundTripError(view["warnings"][-1]["message"])
+    return view
+
+
 def save_module(
     kind: str,
     name: str,
@@ -57,47 +111,16 @@ def save_module(
 ) -> Path:
     """Persist a module in raw-source or structured form mode.
 
-    Existing modules are updated in place; new modules use ``fallback_path``.
-    Invalid modes and empty raw source raise ``ValueError``. Unsafe structured
-    rewrites propagate ``RoundTripError``.
+    Existing modules are updated in place; new modules use ``fallback_path``. What
+    is written, and what is refused, is :func:`rendered_source`.
     """
     name = sanitize_name(name)
-    cg = get_codegen(kind)
-
     path = existing_path or fallback_path
-
-    mode = data.get("mode", "simple")
-    form = data.get("form") or {}
-    if mode == "raw":
-        raw = data.get("raw_source", "")
-        if not raw:
-            raise ValueError("raw_source required in raw mode")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(raw, encoding="utf-8")
-    elif mode == "simple":
-        exec_body = data.get("execute_body", "")
-        if path.exists():
-            try:
-                new_src = cg.update_existing(
-                    path.read_text(encoding="utf-8"), form, exec_body
-                )
-            except RoundTripError:
-                raise
-        else:
-            new_src = cg.render_new(
-                {
-                    **form,
-                    "name": name,
-                    "kind": _singular(kind),
-                    "execute_body": exec_body,
-                }
-            )
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(new_src, encoding="utf-8")
-    else:
-        raise ValueError(f"unknown mode: {mode!r}")
-
-    write_codegen_sidecars(cg, form, path)
+    on_disk = path.read_text(encoding="utf-8") if path.exists() else None
+    source = rendered_source(kind, name, data, on_disk)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(source, encoding="utf-8")
+    write_codegen_sidecars(get_codegen(kind), data.get("form") or {}, path)
     return path
 
 

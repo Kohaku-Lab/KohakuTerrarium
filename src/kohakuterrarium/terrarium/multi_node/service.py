@@ -484,11 +484,16 @@ class MultiNodeTerrariumService(
         await self._route_per_creature(
             creature_id, lambda svc: svc.start_creature(creature_id)
         )
+        self._record.removed_creatures.withdraw(creature_id)
 
-    async def stop_creature(self, creature_id: str) -> None:
+    async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
+        waiting = await self.group.stop(creature_id)
+        if waiting is not None:
+            return waiting
         await self._route_per_creature(
             creature_id, lambda svc: svc.stop_creature(creature_id)
         )
+        return []
 
     async def shutdown(self) -> None:
         """Stop sending, then stop the engine of this computer.

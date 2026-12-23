@@ -391,7 +391,7 @@
   },
   {
     "file": "src/kohakuterrarium/studio/node/owners.py",
-    "function": "_as_plain_data",
+    "function": "as_plain_data",
     "target": "fastapi.encoders",
     "reason": "A node process starts without the web framework; only a page of a plugin needs its encoder, so it is loaded at the first call."
   }

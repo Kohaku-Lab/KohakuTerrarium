@@ -41,6 +41,7 @@ async def resolve_creature_id(
     session_id: str | None = None,
     *,
     by_id: bool = False,
+    or_absent: bool = False,
 ) -> str:
     """Return the canonical creature identifier for an identifier or name.
 
@@ -49,7 +50,8 @@ async def resolve_creature_id(
     unless ``by_id``. Session-scoped callers
     must pass ``session_id`` so duplicate names in different sessions cannot resolve
     to the wrong transcript or runtime state. When its machine does not answer or is
-    away, the error names the machine. Cluster scope includes worker-local
+    away, the error names the machine, or the creature is returned with
+    ``or_absent``. Cluster scope includes worker-local
     graph identifiers; ``None`` retains global lookup for legacy callers. A creature
     outside the requested scope is treated as not found.
     """
@@ -89,6 +91,8 @@ async def resolve_creature_id(
         )
     if isinstance(service, MultiNodeTerrariumService):
         if (one := unheard_creature(service, name_or_id, session_id)) is not None:
+            if or_absent:
+                return one.creature_id
             if one.connected:
                 raise HTTPException(504, f"machine {one.node!r} does not answer")
             raise HTTPException(404, f"machine {one.node!r} is not connected")

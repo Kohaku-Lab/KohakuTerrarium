@@ -772,6 +772,16 @@ Query params: `root` (required), `depth` (default `3`, clamped `1..10`).
 Response: recursive object
 `{"name", "path", "type": "directory"|"file", "children": [...], "size"}`.
 
+### `GET /api/files/find`
+
+Files below a folder by a part of their name or path, at most 30, the best match
+first. Hidden and git-ignored files are left out. The names of a folder are kept for
+half a minute.
+
+Query params: `root` (required), `query`.
+
+Response: `{"children": [{"path", "name"}]}`; `name` is the path below `root`.
+
 ### `GET /api/files/browse`
 
 Directory-browse view for filesystem UI. With accounts on, the caller's own work
@@ -1055,9 +1065,10 @@ admin token when one is set.
 #### `GET /api/settings/node`, `PUT /api/settings/node`
 
 [Where creatures run](configuration.md#node-process-nodejson): `{"process":
-"same" | "separate", "can_separate", "from_environment"}`. `from_environment` is the
+"same" | "separate", "idle_minutes", "can_separate", "from_environment"}`. `from_environment` is the
 value of `KT_NODE_PROCESS`, which goes before the setting, or `null`. The body of `PUT`
-is `{"process"}`; `null` brings the default back. The next server start reads it. `PUT`
+holds the values to change, `process` or `idle_minutes`; `null` brings a default back. The
+next server start reads them. `PUT`
 needs the admin token when one is set.
 
 #### `GET /api/settings/logs`, `PUT /api/settings/logs`
@@ -1300,16 +1311,19 @@ route again instead of polling it. No content is sent.
 
 ### `WS /ws/logs`
 
-Live tail of the server process's log file.
+Log lines of the server and, with creatures [in a process of their
+own](configuration.md#node-process-nodejson), of the caller's node process, in order of time.
 
 Outbound:
 
-- `{"type": "meta", "path", "pid"}`: sent on connect.
-- `{"type": "line", "ts", "level", "module", "text"}`: streamed.
+- `{"type": "meta", "source", "path"}`: once for each file; `source` is `server` or
+  `creatures`.
+- `{"type": "line", "source", "ts", "level", "module", "text"}`: streamed.
 - `{"type": "error", "text"}`.
 
-The server first replays the last ~200 lines, then streams new ones. The file is made
-with the first line; until then only `meta` is sent.
+The server first replays the last ~200 lines of each file, then streams new ones. The files
+of the last three node processes are followed, so the end of one that crashed is there. A
+file is made with its first line; until then only `meta` is sent.
 
 ### `WS /ws/daemon/logs`
 

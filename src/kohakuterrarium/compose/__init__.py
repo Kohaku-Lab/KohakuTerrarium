@@ -2,31 +2,42 @@
 
 Usage::
 
-    from kohakuterrarium.compose import agent, factory, Pure
+    from kohakuterrarium.compose import agent, factory, first, step
 
-    # Persistent session with conversation carry-over.
-    async with await agent("@kt-biome/creatures/swe") as swe:
-        result = await (swe >> extract_code >> reviewer)(task)
+    # A creature made for each question; the answer read as a type.
+    finder = factory("@kt-biome/creatures/general", io="headless")
+    find = finder.returns(list[str])
 
-    # Isolated session per invocation.
-    specialist = factory(make_config("coder"))
-    result = await specialist("implement this feature")
+    # Sequence, parallel work, fallback, retries, and every item of a list.
+    audit = find >> checker.within(300).each(limit=8) >> writer
+    safe = (audit * 2) | generalist
 
-    # Compose sequence, parallel work, fallback, and retries.
-    pipeline = (expert * 2) | generalist
-    results = await (analyst & writer & designer)(task)
+    # Repeat until it is good enough.
+    label = (writer >> reviewer).until(lambda text: "APPROVED" in text, limit=5)
 
-    # Feed each result back until native control flow stops iteration.
-    async for result in (writer >> reviewer).iterate(task):
-        if "APPROVED" in result:
-            break
+    # Creatures that already live in a terrarium.
+    draft = step(engine["writer"]) >> step(engine["reviewer"])
+
+    # The result with the record of every step, or both as they happen.
+    trace = await safe.trace(task)
+    async for event in safe.stream(task): ...
 """
 
-from kohakuterrarium.compose.agent import AgentFactory, AgentRunnable, agent, factory
+from kohakuterrarium.compose.agent import (
+    AgentFactory,
+    AgentRunnable,
+    CreatureStep,
+    ResidentStep,
+    agent,
+    factory,
+    step,
+)
 from kohakuterrarium.compose.core import (
     BaseRunnable,
+    Each,
     FailsWhen,
     Fallback,
+    First,
     PipelineIterator,
     Product,
     Pure,
@@ -34,23 +45,39 @@ from kohakuterrarium.compose.core import (
     Router,
     Runnable,
     Sequence,
+    Until,
+    Within,
+    first,
     pure,
 )
+from kohakuterrarium.compose.record import FlowEnded, StepEvent, StepRecord, Trace
 
 __all__ = [
     "AgentFactory",
     "AgentRunnable",
     "BaseRunnable",
-    "Fallback",
+    "CreatureStep",
+    "Each",
     "FailsWhen",
+    "Fallback",
+    "First",
+    "FlowEnded",
     "PipelineIterator",
     "Product",
     "Pure",
+    "ResidentStep",
     "Retry",
     "Router",
     "Runnable",
     "Sequence",
+    "StepEvent",
+    "StepRecord",
+    "Trace",
+    "Until",
+    "Within",
     "agent",
     "factory",
+    "first",
     "pure",
+    "step",
 ]

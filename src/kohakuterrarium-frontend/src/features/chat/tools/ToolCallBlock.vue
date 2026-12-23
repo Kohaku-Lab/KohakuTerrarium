@@ -3,7 +3,7 @@
     <!-- Header -->
     <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${tc.name}`" class="flex items-center gap-2 text-xs px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
       <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
-      <span class="font-semibold font-mono shrink-0" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
+      <span class="font-semibold font-mono truncate min-w-0" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
         {{ tc.kind === "subagent" ? `[sub] ${tc.name}` : tc.name }}
       </span>
       <span class="text-warm-400 dark:text-warm-500 truncate flex-1 font-mono min-w-0">
@@ -22,6 +22,7 @@
     </div>
 
     <WaitingLine v-if="running" :job-id="String(tc.jobId || tc.id || '')" class="px-3 pb-1.5" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" />
+    <WorkWindowLine v-if="running && atWork" :title="atWork.title" :users="atWork.users" :job-id="String(tc.jobId || tc.id || '')" class="px-3 pb-1.5 bg-sapphire/8 dark:bg-sapphire/12" />
 
     <!-- Pinned media (the tool's product) stays visible while details are collapsed;
          the tool's media policy decides, so a file the creature merely looked at folds away. -->
@@ -133,6 +134,7 @@ import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import WaitingLine from "./WaitingLine.vue"
+import WorkWindowLine from "./WorkWindowLine.vue"
 import { useScreenLink, worksAtScreen } from "./screenLink.js"
 
 const props = defineProps({
@@ -237,6 +239,12 @@ watch(
 // The machine of a running call went away: how the call goes on is not known here.
 const away = computed(() => props.tc.status === "running" && !!chat.awayMachine)
 const running = computed(() => props.tc.status === "running" && !away.value)
+/** The window of the user's desktop this call works in, unless it waits for the user now. */
+const atWork = computed(() => {
+  const job = chat.runningJobs?.[props.tc.jobId || props.tc.id]
+  if (!job || !worksAtScreen(props.tc)) return null
+  return job.waitingFor?.id === "user" ? null : job.worksIn
+})
 
 // Elapsed time — chat.getJobElapsed reads _jobTick internally so this
 // recomputes every second while a job is running.

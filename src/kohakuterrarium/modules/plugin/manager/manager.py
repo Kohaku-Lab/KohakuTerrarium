@@ -269,6 +269,10 @@ class PluginManager(
             p for p in self._plugins if getattr(p, "name", "") not in self._disabled
         ]
 
+    def awake(self) -> list[str]:
+        """The names of the enabled plugins that need the process to go on."""
+        return [one.name for one in self._active_plugins() if one.keeps_awake()]
+
     def _applicable_plugins(self) -> list[BasePlugin]:
         """Return active plugins whose current context passes applicability checks."""
         ctx = self._load_context

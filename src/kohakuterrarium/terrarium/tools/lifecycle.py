@@ -8,6 +8,7 @@ from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
 from kohakuterrarium.terrarium.tools.across import later_text
 from kohakuterrarium.terrarium.tools.base import MemberTool
+from kohakuterrarium.terrarium.tools.changes import HOLDS
 from kohakuterrarium.terrarium.tools.common import err, ok
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.permission import split_refusal
@@ -126,8 +127,8 @@ class GroupControlNodeTool(MemberTool):
     async def _act(
         self, gctx: GroupContext, target: Any, args: dict[str, Any]
     ) -> ToolResult:
-        away = gctx.changes.out_of_reach([target])
-        if away:
-            return err(away)
-        done = await gctx.changes.control(target.creature_id, self.verb_of(args))
+        verb = self.verb_of(args)
+        done = await gctx.changes.control(target.creature_id, verb)
+        if later := later_text(done.pop("waiting", ()), HOLDS.get(verb, "")):
+            done["later"] = later
         return ok(done)

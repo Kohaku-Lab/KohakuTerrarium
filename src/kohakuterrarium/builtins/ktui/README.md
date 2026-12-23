@@ -245,7 +245,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `shift+enter` | new line (alt+enter, or \ then enter) |
 | `ctrl+x` | cancel the last queued message; one that was not sent goes back into the input |
 | `/` | commands (in an empty input) |
-| `@` | name a file (it is attached) or a creature |
+| `@` | name a file (the creature is told where it is) or a creature |
 | `!` | run a shell command in the creature's folder |
 | `ctrl+r` | search what was sent before |
 | `ctrl+g` | write the message in $EDITOR |

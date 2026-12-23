@@ -25,6 +25,7 @@ from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
 from kohakuterrarium.studio.attach.workspace import scoped as scoped_files
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
+from kohakuterrarium.studio.attach.workspace.names import find_files
 from kohakuterrarium.studio.attach.workspace.source import FileSource, file_here
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -45,6 +46,11 @@ class _FilesHere:
         await self._check(root)
         tree = await workspace_files.get_file_tree(root, depth)
         return await asyncio.to_thread(self._paths.prune, tree)
+
+    async def find(self, root: str, query: str) -> dict[str, Any]:
+        await self._check(root)
+        found = await find_files(root, query)
+        return await asyncio.to_thread(self._paths.prune, found)
 
     async def read(self, path: str) -> dict[str, Any]:
         await self._check(path)
@@ -111,6 +117,14 @@ async def get_file_tree(
     user expands them.
     """
     return await files.tree(root, depth)
+
+
+@router.get("/find")
+async def find_file(
+    root: str, query: str = "", files: _FilesHere | NodeFiles = Depends(get_files)
+):
+    """Find files below a folder by a part of their name, the best match first."""
+    return await files.find(root, query)
 
 
 def _open_listing(listing: dict, paths: HostPaths) -> dict:

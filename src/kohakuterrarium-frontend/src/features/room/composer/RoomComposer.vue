@@ -1,6 +1,6 @@
 <template>
   <div class="room-composer kt-tap relative" :class="{ 'room-composer--touch': touch }" @keyup="pick.look" @click="pick.look">
-    <MentionList v-if="pick.open.value" :names="pick.names.value" :selected="pick.selected.value" @choose="pick.choose" @select="pick.selected.value = $event" />
+    <MentionList v-if="pick.open.value" :options="pick.options.value" :word="pick.word.value" :selected="pick.selected.value" @choose="pick.choose" @select="pick.selected.value = $event" />
     <p v-if="movePending" class="mb-1.5 text-xs text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
     <div class="room-composer__box">
       <div v-if="room.replying.value" class="room-composer__reply" data-test="room-replying">
@@ -27,10 +27,12 @@
 import { computed, onBeforeUnmount, ref } from "vue"
 
 import PointedName from "@/features/canvas/pointing/PointedName.vue"
+import { addReference } from "@/features/canvas/pointing/fileReference"
 import { attachmentIcon } from "@/features/session/chat/composerAttachments"
-import MentionList from "@/features/room/composer/MentionList.vue"
-import { useMentionPick } from "@/features/room/composer/useMentionPick"
+import MentionList from "@/features/session/chat/mention/MentionList.vue"
+import { useMentionPick } from "@/features/session/chat/mention/useMentionPick"
 import RoomQuote from "@/features/room/message/RoomQuote.vue"
+import { mentionable } from "@/features/room/model/mentions"
 import { useRoom } from "@/features/room/model/room"
 import { messageId, quoteOf } from "@/features/room/model/rows"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -44,10 +46,10 @@ import { ChatComposer, shouldSendOnEnter } from "@kohakuterrarium/chat-ui"
 
 /**
  * The composer of a channel, one line high until the text needs more: files,
- * the text, an `@` that lists the members, and send. The message being
+ * the text, an `@` that lists the members and files, and send. The message being
  * answered lies on top of the text. What concerns one creature only (its
  * model, its context, commands) is not here. Emits `pick-file` to choose a
- * file of the project whose path goes into the message.
+ * file of the project to point at.
  */
 const props = defineProps({
   composer: { type: Object, required: true },
@@ -71,7 +73,14 @@ function write(text) {
   inputText.value = text
   props.composer.onInputChanged()
 }
-const pick = useMentionPick({ room, box, write })
+const { named } = props.composer
+const pick = useMentionPick({
+  box,
+  write,
+  members: (word) => mentionable(room.members.value, room.rows.value, word),
+  files: named,
+  attach: (file) => addReference(attachments, named.label(file.path)),
+})
 const handle = { focus: () => box()?.focus({ preventScroll: true }), insertName: pick.insert }
 room.useComposer(handle)
 onBeforeUnmount(() => room.useComposer(null))

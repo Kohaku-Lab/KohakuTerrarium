@@ -412,8 +412,13 @@ process-wide metrics aggregator (`process_metrics.py`).
 Plain callables are auto-wrapped in `Pure`. `agent()` constructs a
 persistent `AgentRunnable` (shares conversation across calls);
 `factory()` constructs an `AgentFactory` that creates a fresh agent
-per call. `iterate(async_iter)` loops over an async source and awaits
-the full pipeline for each element.
+per call; `step()` borrows a creature of a running engine. All three
+drive one `Creature.run_stream` turn per question. `iterate(x)` runs the
+pipeline again and again, each output being the next input.
+
+A context variable says whether a value came from the caller: only then may
+a creature read it as a slash command. A second one holds the runs being
+recorded, so that every function and creature step enters itself.
 
 See [concepts/python-native/composition-algebra.md](../concepts/python-native/composition-algebra.md).
 

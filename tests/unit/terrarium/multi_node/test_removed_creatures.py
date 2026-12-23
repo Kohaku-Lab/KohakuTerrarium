@@ -1,5 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.terrarium.multi_node.removed_creatures`."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -60,6 +61,19 @@ def test_a_resume_that_failed_leaves_the_note():
     assert not notes
     put_back(service, before)
     assert notes.everything() == [ANN]
+
+
+def test_a_creature_that_is_only_held_back_is_not_gone():
+    notes = RemovedCreatures()
+    held = replace(ANN, action="stop")
+    notes.add(held)
+    assert notes.names() == notes.graphs() == set()
+    assert notes.held_back("g1") == {"ann_2": "stop"} and notes.held_back("g2") == {}
+    assert RemovedCreature.from_data(held.to_data()) == held
+    notes.add(ANN)
+    assert notes.everything() == [ANN] and notes.held_back("g1") == {}
+    notes.withdraw("ann_2")
+    assert not notes
 
 
 def test_the_sentence_names_each_machine_once():

@@ -24,6 +24,7 @@ from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.laboratory.node.host import HostNode
 from kohakuterrarium.studio.identity.drive_settings import settings as drive_settings
+from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.utils.config_dir import config_dir
@@ -118,6 +119,18 @@ def live_services(state: Any) -> list[TerrariumService]:
     return [] if _service is None else [_service]
 
 
+def awake_services(state: Any) -> list[TerrariumService]:
+    """Those of :func:`live_services` whose node is not asleep.
+
+    What is only asked or told of a node that runs is not worth to wake one.
+    """
+    return [
+        one
+        for one in live_services(state)
+        if (directory := directory_of(one)) is None or not directory.asleep
+    ]
+
+
 def get_service(
     conn_info: HTTPConnection,
     user: User | None = Depends(get_optional_user),
@@ -127,7 +140,10 @@ def get_service(
     Required accounts reject anonymous access first.
     """
     refuse_anonymous(conn_info, user)
-    return service_of(conn_info.app.state, user)
+    state = conn_info.app.state
+    if conn_info.scope["type"] == "websocket" and has_accounts(state):
+        state.scopes.visited(user.id if user is not None else None, conn_info)
+    return service_of(state, user)
 
 
 def get_node(
@@ -162,8 +178,15 @@ def get_present_service(
     refuse_anonymous(conn_info, user)
     if not has_accounts(conn_info.app.state):
         return _service
-    node = conn_info.app.state.scopes.peek(user.id if user is not None else None)
+    node = present_node(conn_info.app.state, user)
     return None if node is None else node.service
+
+
+def present_node(state: Any, user: User | None) -> HostNode | None:
+    """The node of an account when it was made already, without waking it."""
+    if not has_accounts(state):
+        return _node
+    return state.scopes.peek(user.id if user is not None else None)
 
 
 def get_service_factory(
@@ -198,10 +221,20 @@ def get_service_legacy() -> TerrariumService:
     return _service if _service is not None else shared_node().service
 
 
-async def open_shared() -> None:
-    """Have the creatures of a server without accounts run from now on."""
+async def open_shared(on_start: Callable[[], None]) -> None:
+    """Have the creatures of a server without accounts run from now on.
+
+    A process of their own starts with :func:`wake_shared`, or when something needs it;
+    ``on_start`` is called then.
+    """
     service = get_service_legacy()
     if _node is not None and _node.service is service:
-        await _node.begin()
+        await _node.begin(on_start=on_start)
     else:
         service.engine._runtime_prompt.attach()
+
+
+def wake_shared() -> None:
+    """Have the creatures of a server without accounts ready soon."""
+    if _node is not None:
+        _node.wake()

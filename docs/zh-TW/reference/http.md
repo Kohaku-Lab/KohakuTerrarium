@@ -662,6 +662,14 @@ Query 參數：`root` (必填)、`depth` (預設 `3`，限制在 `1..10`)。
 
 Response：遞迴物件 `{"name", "path", "type": "directory"|"file", "children": [...], "size"}`。
 
+### `GET /api/files/find`
+
+用名稱或路徑的一部分找資料夾下的檔案，最多 30 個，最相符的在前。不含隱藏檔和 git 忽略的檔案。檔名會保留半分鐘。
+
+查詢參數：`root`（必填）、`query`。
+
+回應：`{"children": [{"path", "name"}]}`；`name` 是 `root` 之下的路徑。
+
 ### `GET /api/files/browse`
 
 檔案系統 UI 用的目錄瀏覽。啟用帳戶時，呼叫者自己的工作資料夾排在 `roots` 的第一位。
@@ -901,8 +909,9 @@ Response：`{"status": "deleted", "name"}`。
 #### `GET /api/settings/node`、`PUT /api/settings/node`
 
 [生物在哪裡執行](configuration.md#節點程序-nodejson)：`{"process": "same" | "separate",
-"can_separate", "from_environment"}`。`from_environment` 是優先於設定的 `KT_NODE_PROCESS`
-的值，沒有則為 `null`。`PUT` 的 body 是 `{"process"}`；`null` 恢復預設。下次啟動伺服器時生效。
+"idle_minutes", "can_separate", "from_environment"}`。`from_environment` 是優先於設定的 `KT_NODE_PROCESS`
+的值，沒有則為 `null`。`PUT` 的 body 放要變更的值：`process` 或
+`idle_minutes`；`null` 恢復預設。下次啟動伺服器時生效。
 設有管理權杖時，`PUT` 需要它。
 
 #### `GET /api/settings/logs`、`PUT /api/settings/logs`
@@ -1105,15 +1114,15 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/logs`
 
-Server 程序 log 檔的即時 tail。
+伺服器的記錄行；生物[在自己的程序裡](configuration.md#節點程序-nodejson)執行時，也包含呼叫者的節點程序，依時間排序。
 
 送出：
 
-- `{"type": "meta", "path", "pid"}`：連上時送。
-- `{"type": "line", "ts", "level", "module", "text"}`：串流。
+- `{"type": "meta", "source", "path"}`：每個檔案送一次；`source` 是 `server` 或 `creatures`。
+- `{"type": "line", "source", "ts", "level", "module", "text"}`：串流。
 - `{"type": "error", "text"}`。
 
-Server 會先重播最後 ~200 行，再開始串流新行。檔案在寫下第一行時才建立，在那之前只送 `meta`。
+先重播每個檔案的最後 ~200 行，再開始串流新行。會跟隨最近三個節點程序的檔案，所以當掉的那個最後寫了什麼也看得到。檔案在寫下第一行時才建立，在那之前只送 `meta`。
 
 ### `WS /ws/daemon/logs`
 

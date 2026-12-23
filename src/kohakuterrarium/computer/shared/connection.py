@@ -1,9 +1,10 @@
-"""Talk to the program beside a Linux screen over its stdin and stdout."""
+"""Talk to the program beside a screen over its stdin and stdout."""
 
 import asyncio
 import json
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
@@ -33,13 +34,20 @@ class HandConnection:
         self._clearing: asyncio.Task | None = None
 
     @classmethod
-    async def start(cls, command: Sequence[str]) -> "HandConnection":
+    async def start(
+        cls,
+        command: Sequence[str],
+        cwd: Path | None = None,
+        env: Mapping[str, str] | None = None,
+    ) -> "HandConnection":
         process = await asyncio.create_subprocess_exec(
             *command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             limit=LINE_BYTES,
+            cwd=cwd,
+            env=env,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         connection = cls(process)

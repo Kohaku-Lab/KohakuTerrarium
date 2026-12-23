@@ -83,8 +83,12 @@ class HostRecord:
     resumed: dict[str, Resumed] = field(default_factory=dict)
     links: dict[Link, int] = field(default_factory=dict)
     subscriptions: dict[Subscription, int] = field(default_factory=dict)
-    # Channels to pass on again once both graphs run: the process of one has ended.
+    # Channels to pass on once both graphs run: the process of one had ended, or it
+    # was away when they became a team.
     unheard: set[Bridge] = field(default_factory=set)
+    # What a machine may still hear of a graph it is no team with any more, and the
+    # graph that heard it (None: any), ended when both machines are there.
+    unended: dict[Subscription, str | None] = field(default_factory=dict)
     # Graphs in a team that their workers, started again, do not run yet.
     awaited: set[tuple[str, str]] = field(default_factory=set)
     # What graphs that did not run have to delete when they are back.
@@ -185,6 +189,7 @@ class HostRecord:
             hearer, sender, graph, _channel = key
             if self._is_gone(sender, graph, reports):
                 del self.subscriptions[key]
+                self.unended[key] = None
             elif hearer in reports and graph in reports.get(sender, ()):
                 service._cross_subs[key] = self.subscriptions.pop(key)
         return back

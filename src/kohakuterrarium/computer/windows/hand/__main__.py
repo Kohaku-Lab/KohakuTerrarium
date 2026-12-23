@@ -1,0 +1,88 @@
+"""Answer requests from stdin until it closes: ``python -m …computer.windows.hand``."""
+
+import asyncio
+import base64
+import json
+import os
+import sys
+import threading
+from typing import Any
+
+from kohakuterrarium.computer.windows.hand.api import WindowsApi
+from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
+from kohakuterrarium.computer.windows.hand.driver import Driver
+from kohakuterrarium.computer.windows.hand.hand import (
+    Hand,
+    HandError,
+    UserWorksError,
+)
+from kohakuterrarium.computer.windows.hand.leaving import close_programs
+from kohakuterrarium.computer.windows.hand.scripts import run_script
+from kohakuterrarium.computer.windows.hand.user import (
+    FrontGuard,
+    UserWatch,
+    keep_looking,
+)
+
+
+def _read(
+    loop: asyncio.AbstractEventLoop, requests: asyncio.Queue, stop: threading.Event
+) -> None:
+    """Queue the requests; ``cancel`` and the end of the input stop the running one."""
+    for line in sys.stdin:
+        request = json.loads(line)
+        if request["op"] == "cancel":
+            stop.set()
+        else:
+            loop.call_soon_threadsafe(requests.put_nowait, request)
+    stop.set()
+    loop.call_soon_threadsafe(requests.put_nowait, None)
+
+
+async def _answered(hand: Hand, request: dict[str, Any]) -> dict[str, Any]:
+    try:
+        said = await hand.answer(request)
+    except UserWorksError as exc:
+        return {"busy": exc.title}
+    except HandError as exc:
+        return {"error": str(exc)}
+    except Exception as exc:
+        return {"error": f"{type(exc).__name__}: {exc}"}
+    if isinstance(said.get("data"), bytes):
+        said["data"] = base64.b64encode(said["data"]).decode("ascii")
+    return said
+
+
+async def main() -> None:
+    answers = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8")
+    # nothing else may write between the answers
+    os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
+    # meant for this process alone, not for what a script starts
+    os.environ.pop("__PYVENV_LAUNCHER__", None)
+    api = WindowsApi()
+    api.bind_children()
+    driver = await Driver.start()
+    stop, requests = threading.Event(), asyncio.Queue()
+    desk, user = WindowsDesk(api), UserWatch(api)
+    hand = Hand(desk, user, driver, run_script, stop)
+    keep_looking(FrontGuard(api, desk.belongs).look, user.look)
+    reader = (asyncio.get_running_loop(), requests, stop)
+    threading.Thread(target=_read, args=reader, daemon=True).start()
+    left = None
+    while (request := await requests.get()) is not None:
+        if request["op"] == "ready":
+            stop.clear()
+        if request["op"] == "finish":
+            left = await asyncio.to_thread(close_programs, api, desk)
+            said = {"left": left}
+        else:
+            said = await _answered(hand, request)
+        answer = {"id": request["id"], **said}
+        answers.write(json.dumps(answer) + "\n")
+        answers.flush()
+    if left is None:
+        close_programs(api, desk)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

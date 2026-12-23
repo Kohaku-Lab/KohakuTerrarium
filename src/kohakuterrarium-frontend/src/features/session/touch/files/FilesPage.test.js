@@ -129,7 +129,7 @@ describe("FilesPage", () => {
     expect(rows(wrapper)).toEqual(["a.py"])
   })
 
-  it("walks the folder without leaving it and puts a chosen path into the message", async () => {
+  it("walks the folder without leaving it and points at a chosen file in the message", async () => {
     filesAPI.getTree.mockImplementation(async (path) => ({
       children:
         path === "/w"
@@ -144,8 +144,6 @@ describe("FilesPage", () => {
       chat: chatWith({}),
       props: { payload: { pick: true } },
     })
-    const insert = vi.fn()
-    ctx.column.actions.value = { insert }
     await flushPromises()
     expect(terrariumAPI.getChanges).not.toHaveBeenCalled()
     expect(find(wrapper, "folder-up").attributes("disabled")).toBeDefined()
@@ -154,7 +152,9 @@ describe("FilesPage", () => {
     expect(find(wrapper, "folder-here").text()).toBe("w/src")
     await tap(wrapper, "entry-my file.py")
     await flushPromises()
-    expect(insert).toHaveBeenCalledWith("`src/my file.py` ")
+    const [label] = ctx.column.attachments.value
+    expect(pointedFile(label.existingPart).path).toBe("src/my file.py")
+    expect(ctx.tab.value).toBe("chat")
     expect(wrapper.findAll("[data-test^='more-'], [data-test='folder-add']")).toEqual([])
   })
 

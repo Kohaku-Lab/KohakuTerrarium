@@ -355,6 +355,21 @@ class TurnTimeoutError(TurnError, TimeoutError):
     """A turn exceeded its ``timeout=`` budget and was cancelled."""
 
 
+class FlowStoppedError(TurnError):
+    """A person stopped a creature, and with it the flow it was a step of.
+
+    Neither ``|`` nor ``*`` of :mod:`kohakuterrarium.compose` answers it.
+    """
+
+
+class NotDoneError(TurnError):
+    """A repeated flow used up its rounds; ``last`` is what the last one returned."""
+
+    def __init__(self, message: str, *, last: object = None) -> None:
+        super().__init__(message)
+        self.last = last
+
+
 class AgentNotRunningError(KTError, RuntimeError):
     """An operation needed a started agent but it isn't running."""
 

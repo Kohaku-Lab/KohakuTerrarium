@@ -3,15 +3,17 @@
 The native desktop window lives in ``serving/desktop/``.
 """
 
+import asyncio
 import json
 import os
 import socket
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 import httpx
 import uvicorn
@@ -32,11 +34,21 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.host_api import announce as announce_host_api
 from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.host_api import withdraw as withdraw_host_api
 
+if sys.platform == "win32":
+    from kohakuterrarium.utils.stop_event import StopEvent
+
 logger = get_logger(__name__)
+
+names_at_work = deferred("kohakuterrarium.api.at_work:names_at_work")
+
+# At its end a server waits this long for requests, and to hear who is at work.
+REQUESTS_SECONDS = 3
+ASK_SECONDS = 2.0
 
 
 def create_app(**kwargs):
@@ -199,13 +211,8 @@ def start_uvicorn_with_port_fallback(
     ) from last_exc
 
 
-def _publish_actual_port(
-    state_path: str | None, host: str, port: int, notes: list[str] | None = None
-) -> None:
-    """Publish the verified server address to an existing daemon state file.
-
-    Direct invocations without a state path and missing state files are ignored.
-    """
+def _update_state(state_path: str | None, **fields: Any) -> None:
+    """Change an existing daemon state file; without a path or a file nothing happens."""
     if not state_path:
         return
     path = Path(state_path)
@@ -216,10 +223,7 @@ def _publish_actual_port(
             data = json.load(f)
         if not isinstance(data, dict):
             return
-        data["port"] = port
-        data["url"] = _probe_url(host, port)
-        data["notes"] = notes or []
-        data["bound"] = True
+        data.update(fields)
         restrict_to_owner(path)
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2, sort_keys=True)
@@ -227,17 +231,66 @@ def _publish_actual_port(
         pass
 
 
-class _ListeningServer(uvicorn.Server):
-    """A server that calls ``listening`` once it accepts connections."""
+def _publish_actual_port(
+    state_path: str | None,
+    host: str,
+    port: int,
+    notes: list[str] | None = None,
+    **more: Any,
+) -> None:
+    """Publish the verified server address to an existing daemon state file."""
+    url = _probe_url(host, port)
+    _update_state(state_path, port=port, url=url, notes=notes or [], bound=True, **more)
 
-    def __init__(self, config: uvicorn.Config, listening: Callable[[], None]) -> None:
+
+class _ListeningServer(uvicorn.Server):
+    """A server that calls ``listening`` once it accepts connections, and awaits
+    ``ending`` before it closes them."""
+
+    def __init__(
+        self,
+        config: uvicorn.Config,
+        listening: Callable[[], None],
+        ending: Callable[[], Awaitable[None]],
+    ) -> None:
         super().__init__(config)
         self._listening = listening
+        self._ending = ending
 
     async def startup(self, sockets: list[socket.socket] | None = None) -> None:
         await super().startup(sockets=sockets)
         if self.started:
             self._listening()
+
+    async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
+        await self._ending()
+        await super().shutdown(sockets=sockets)
+
+
+async def _tell_who_works(app: Any, state_path: str | None) -> None:
+    """Let ``kt serve stop`` know which creatures have something to save."""
+    if not state_path:
+        return
+    try:
+        names = await asyncio.wait_for(names_at_work(app.state), ASK_SECONDS)
+    except Exception as exc:
+        logger.warning("cannot tell who is at work", error=repr(exc))
+        names = []
+    _update_state(state_path, ending=names)
+
+
+def _ends_when_asked(server: uvicorn.Server) -> str | None:
+    """The name of the event that ends a background server on Windows; elsewhere None."""
+    if sys.platform != "win32":
+        return None
+    event = StopEvent()
+
+    def wait() -> None:
+        event.wait()
+        server.should_exit = True
+
+    threading.Thread(target=wait, daemon=True, name="kt-stop").start()
+    return event.name
 
 
 def _address_lines(host: str, port: int, protected: bool) -> list[str]:
@@ -377,9 +430,18 @@ def run_web_server(
     try:
         activity = _Activity(app) if idle_exit else None
         server = _ListeningServer(
-            uvicorn.Config(activity or app, host=host, port=port),
-            partial(_publish_actual_port, state_path, host, port, notes + join_lines),
+            uvicorn.Config(
+                activity or app,
+                host=host,
+                port=port,
+                timeout_graceful_shutdown=REQUESTS_SECONDS,
+            ),
+            lambda: _publish_actual_port(
+                state_path, host, port, notes + join_lines, stop_event=stop_event
+            ),
+            partial(_tell_who_works, app, state_path),
         )
+        stop_event = _ends_when_asked(server) if state_path else None
         if idle_exit:
             threading.Thread(
                 target=_exit_when_idle,

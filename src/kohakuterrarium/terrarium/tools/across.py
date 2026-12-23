@@ -143,11 +143,16 @@ def _marked(part: dict[str, Any]) -> dict[str, Any]:
         here["status"] = "away"
     elif part.get("silent"):
         here["status"] = "no answer"
-    return {**part, "creatures": [one | here for one in part["creatures"]]}
+    marked = [one | here for one in part["creatures"]]
+    # One that was stopped meanwhile counts as stopped, whatever its machine does.
+    for one, before in zip(marked, part["creatures"]):
+        if before["status"] == "stopped":
+            one["status"] = "stopped"
+    return {**part, "creatures": marked}
 
 
-def later_text(waiting: Iterable[dict[str, str]]) -> str:
-    """One sentence on what is removed later, empty when everything is gone."""
+def later_text(waiting: Iterable[dict[str, str]], done: str = "removed") -> str:
+    """One sentence on what is ``done`` later, empty when nothing waits."""
     places: dict[str, list[str]] = {}
     for one in waiting:
         places.setdefault(one["machine"], []).append(one["name"])
@@ -155,7 +160,7 @@ def later_text(waiting: Iterable[dict[str, str]]) -> str:
         f"{', '.join(names)} on {machine!r}, as soon as that machine is back"
         for machine, names in places.items()
     ]
-    return f"Still to be removed: {'; '.join(said)}." if said else ""
+    return f"Still to be {done}: {'; '.join(said)}." if said else ""
 
 
 __all__ = [

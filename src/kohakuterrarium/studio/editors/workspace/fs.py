@@ -19,7 +19,6 @@ from kohakuterrarium.studio.catalog.packages.scan import (
 )
 from kohakuterrarium.studio.editors import creatures_crud, modules_crud
 from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
-from kohakuterrarium.studio.editors.codegen.init import get_codegen
 from kohakuterrarium.studio.editors.utils_paths import ensure_in_root, sanitize_name
 from kohakuterrarium.studio.editors.workspace.manifest import (
     KNOWN_KINDS,
@@ -285,22 +284,19 @@ class LocalWorkspace:
         if path is None:
             raise FileNotFoundError(f"{kind}/{name}")
 
-        raw = path.read_text(encoding="utf-8")
-        cg = get_codegen(kind)
-        if kind == "plugins":
-            sidecar_schema = read_sidecar_schema(path)
-            envelope = cg.parse_back(raw, sidecar_schema=sidecar_schema)
-        else:
-            envelope = cg.parse_back(raw)
-        envelope.update(
-            {
-                "kind": kind,
-                "name": name,
-                "path": str(path.relative_to(self.root_path)).replace("\\", "/"),
-                "raw_source": raw,
-            }
-        )
-        return envelope
+        schema = read_sidecar_schema(path) if kind == "plugins" else None
+        source = path.read_text(encoding="utf-8")
+        return {
+            **modules_crud.read_module(kind, source, schema),
+            "kind": kind,
+            "name": name,
+            "path": str(path.relative_to(self.root_path)).replace("\\", "/"),
+        }
+
+    def view_module(self, kind: str, name: str, data: dict) -> dict:
+        """Unsaved ``data`` as source and as form; see ``modules_crud``."""
+        path = self._find_module_file(kind, sanitize_name(name))
+        return modules_crud.view_module(kind, name, data, path)
 
     def scaffold_module(
         self,

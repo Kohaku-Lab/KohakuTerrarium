@@ -8,18 +8,26 @@ instead of risking a lossy rewrite.
 import libcst as cst
 
 from kohakuterrarium.studio.editors.codegen.common import (
-    find_class,
+    class_members,
     first_class,
+    has_method,
     parse,
     read_class_attr_bool,
     read_method_body,
     read_property_string,
     replace_class_attr_bool,
-    replace_class_in_module,
-    replace_method_body,
-    replace_string_property,
+    set_class_value,
+    string_node,
+    with_members,
 )
-from kohakuterrarium.studio.editors.codegen.contract import RoundTripError
+from kohakuterrarium.studio.editors.codegen.edits import (
+    close_class,
+    ensure_import,
+    form_edits,
+    open_class,
+    same_body,
+    set_method_body,
+)
 from kohakuterrarium.studio.editors.templates import import_block, render
 from kohakuterrarium.studio.editors.tool_params import (
     METHOD,
@@ -30,6 +38,8 @@ from kohakuterrarium.studio.editors.tool_params import (
 )
 
 _MODES = ("direct", "background", "stateful")
+
+_TOOL_BASE = "kohakuterrarium.modules.tool.base"
 
 BASE_IMPORTS = [
     "from typing import Any",
@@ -66,41 +76,50 @@ def render_new(form: dict) -> str:
     return render("tool.py.j2", **ctx)
 
 
-def update_existing(source: str, form: dict, execute_body: str) -> str:
-    """Update the managed tool surface in place, leaving the rest of the source.
+def update_existing(source: str, form: dict, execute_body: str | None) -> str:
+    """Write what the form changed into the source, leaving the rest of it.
 
-    Managed: ``tool_name``, ``description``, ``execution_mode``, the
-    ``needs_context`` / ``require_manual_read`` flags, the argument schema
+    Managed: the class name, ``tool_name``, ``description``, ``execution_mode``,
+    the ``needs_context`` / ``require_manual_read`` flags, the argument schema
     (``params``, when the source keeps it as a literal) and ``_execute``.
     """
-    tree = parse(source)
-    class_name = form.get("class_name")
-    if class_name:
-        klass = find_class(tree, class_name)
-    else:
-        klass = first_class(tree)
-        class_name = klass.name.value if klass else None
-    if klass is None:
-        raise RoundTripError(f"no class found in source (looking for {class_name!r})")
+    read = parse_back(source)
+    tree, klass = open_class(source, read)
+    edits = form_edits(read["form"], form)
 
-    if "tool_name" in form:
-        klass = replace_string_property(klass, "tool_name", form["tool_name"])
-    if "description" in form:
-        klass = replace_string_property(klass, "description", form["description"])
-    mode = str(form.get("execution_mode") or "").lower()
-    if mode in _MODES and _read_execution_mode(klass) not in (None, mode):
-        klass = replace_method_body(
-            klass, "execution_mode", f"return ExecutionMode.{mode.upper()}"
-        )
+    for key in ("tool_name", "description"):
+        if key in edits:
+            klass = set_class_value(klass, key, string_node(edits[key]))
+    mode = str(edits.get("execution_mode") or "").lower()
+    if mode in _MODES and mode != read["form"]["execution_mode"]:
+        klass = _set_execution_mode(klass, mode)
+        tree = ensure_import(tree, _TOOL_BASE, "ExecutionMode")
     for flag in ("needs_context", "require_manual_read"):
-        if flag in form and bool(form[flag]) != read_class_attr_bool(klass, flag):
-            klass = replace_class_attr_bool(klass, flag, bool(form[flag]))
-    if "params" in form and read_schema(klass)[1]:
-        klass = write_schema(klass, rows_to_schema(form["params"] or []))
-    if execute_body is not None:
-        klass = replace_method_body(klass, "_execute", execute_body)
+        if flag in edits:
+            klass = replace_class_attr_bool(klass, flag, bool(edits[flag]))
+    if "params" in edits and read_schema(klass)[1]:
+        klass = write_schema(klass, rows_to_schema(edits["params"] or []))
+        tree = ensure_import(tree, "typing", "Any")
+    if execute_body is not None and not same_body(execute_body, read["execute_body"]):
+        klass = set_method_body(klass, "_execute", execute_body)
 
-    return replace_class_in_module(tree, class_name, klass).code
+    return close_class(tree, klass, form.get("class_name")).code
+
+
+def _set_execution_mode(klass: cst.ClassDef, mode: str) -> cst.ClassDef:
+    value = f"ExecutionMode.{mode.upper()}"
+    if has_method(klass, "execution_mode"):
+        return set_class_value(klass, "execution_mode", cst.parse_expression(value))
+    method = cst.parse_statement(
+        "@property\ndef execution_mode(self) -> ExecutionMode:\n"
+        f"    return {value}\n"
+    ).with_changes(leading_lines=[cst.EmptyLine(indent=False)])
+    members = class_members(klass)
+    at = next(
+        (i for i, n in enumerate(members) if isinstance(n, cst.FunctionDef)),
+        len(members),
+    )
+    return with_members(klass, [*members[:at], method, *members[at:]])
 
 
 def parse_back(source: str) -> dict:
@@ -117,7 +136,7 @@ def parse_back(source: str) -> dict:
 
     klass = _pick_tool_class(tree)
     if klass is None:
-        return _raw_mode_envelope(source, "no class matching BaseTool shape")
+        return _raw_mode_envelope(source, "no class found")
 
     tool_name = read_property_string(klass, "tool_name") or ""
     description = read_property_string(klass, "description") or ""
@@ -134,31 +153,17 @@ def parse_back(source: str) -> dict:
             }
         )
 
+    mode = "simple"
     exec_body = read_method_body(klass, "_execute")
     if exec_body is None:
+        mode = "raw"
         warnings.append(
             {
                 "code": "execute_not_found",
-                "message": "_execute method not found — use raw mode",
+                "message": "no _execute method found",
             }
         )
         exec_body = ""
-
-    if _has_decorators_on_execute(klass):
-        warnings.append(
-            {
-                "code": "ast_roundtrip_unsafe",
-                "message": "_execute has decorators — form mode will lose them; use raw",
-            }
-        )
-
-    mode = (
-        "raw"
-        if any(
-            w["code"] in ("execute_not_found", "ast_roundtrip_unsafe") for w in warnings
-        )
-        else "simple"
-    )
 
     return {
         "mode": mode,
@@ -235,17 +240,6 @@ def _read_execution_mode(klass: cst.ClassDef) -> str | None:
                     if isinstance(attr, cst.Name):
                         return attr.value.lower()
     return None
-
-
-def _has_decorators_on_execute(klass: cst.ClassDef) -> bool:
-    for node in klass.body.body:
-        if (
-            isinstance(node, cst.FunctionDef)
-            and node.name.value == "_execute"
-            and node.decorators
-        ):
-            return True
-    return False
 
 
 def _to_class_name(name: str) -> str:

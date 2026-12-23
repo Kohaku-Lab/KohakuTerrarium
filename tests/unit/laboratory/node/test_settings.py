@@ -1,6 +1,7 @@
 """Unit tests for ``laboratory/node/settings.py``, its command and its route."""
 
 import argparse
+import json
 import sys
 
 import pytest
@@ -32,17 +33,21 @@ def test_the_environment_goes_before_the_file_and_android_before_both(monkeypatc
 
 
 def test_a_broken_file_reads_as_the_default(tmp_path):
-    for text in ("{", '{"process": "elsewhere"}', "[]"):
+    for text in ("{", '{"process": "elsewhere"}', "[]", '{"idle_minutes": -1}'):
         (tmp_path / "node.json").write_text(text, "utf-8")
         assert settings.load_settings() == settings.NodeSettings()
 
 
-def test_the_command_and_the_route_store_the_same_setting(capsys):
+def test_the_command_and_the_route_store_the_same_setting(capsys, tmp_path):
     parser = argparse.ArgumentParser()
     add_config_subparser(parser.add_subparsers())
     asked = parser.parse_args(["config", "node", "set", "process", "separate"])
     assert config_cli(asked) == 0
-    assert "process: separate" in capsys.readouterr().out
+    asked = parser.parse_args(["config", "node", "set", "idle_minutes", "5"])
+    assert config_cli(asked) == 0
+    assert "process: separate\nidle_minutes: 5\n" in capsys.readouterr().out
+    asked = parser.parse_args(["config", "node", "set", "idle_minutes", "soon"])
+    assert config_cli(asked) == 1
 
     app = FastAPI()
     app.include_router(router, prefix="/api/settings")
@@ -50,6 +55,7 @@ def test_the_command_and_the_route_store_the_same_setting(capsys):
     with TestClient(app) as client:
         assert client.get("/api/settings/node").json() == {
             "process": "separate",
+            "idle_minutes": 5,
             "can_separate": True,
             "from_environment": None,
         }
@@ -57,4 +63,11 @@ def test_the_command_and_the_route_store_the_same_setting(capsys):
         assert bad.status_code == 400 and "separate" in bad.json()["detail"]
         saved = client.put("/api/settings/node", json={"process": None})
         assert saved.json()["process"] == "same"
-    assert settings.load_settings().process == "same"
+    # Only what somebody chose is in the file, so a default stays a default.
+    assert json.loads((tmp_path / "node.json").read_text("utf-8")) == {
+        "idle_minutes": 5
+    }
+    settings.save_settings({"process": "same", "idle_minutes": None})
+    assert json.loads((tmp_path / "node.json").read_text("utf-8")) == {
+        "process": "same"
+    }

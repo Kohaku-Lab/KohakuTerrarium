@@ -15,6 +15,7 @@
         <KButton size="sm" :variant="held ? 'primary' : 'secondary'" :data-action="held ? 'give-back' : 'take'" @click="send({ type: held ? 'give_back' : 'take' })">{{ t(held ? "side.screen.giveBack" : "side.screen.take") }}</KButton>
       </template>
     </div>
+    <WorkWindowLine v-if="picture && screen.window" :title="screen.window.title" :users="screen.window.users" :job-id="jobId" class="shrink-0 px-3 py-1 border-b kt-v2-line" />
     <div v-if="held" class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-xs bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-held">
       <span class="flex-1 min-w-0">{{ heldText }}</span>
       <KButton v-if="screen.returns_in != null" size="sm" data-action="keep" @click="send({ type: 'keep' })">{{ t("side.screen.keep") }}</KButton>
@@ -38,6 +39,8 @@
 import { computed, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
+import { worksAtScreen } from "@/features/chat/tools/screenLink"
+import WorkWindowLine from "@/features/chat/tools/WorkWindowLine.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -87,6 +90,9 @@ const heldText = computed(() => {
   const now = t(waiting ? "side.screen.heldWaiting" : "side.screen.held", { name: creature.value })
   return seconds == null ? now : `${now} ${t("side.screen.returns", { n: seconds })}`
 })
+
+/** The call the creature works at this screen with now, which can be stopped here. */
+const jobId = computed(() => Object.entries(ctx.chat.runningJobs || {}).find(([, job]) => job.tab === creature.value && worksAtScreen(job))?.[0] || "")
 
 const starting = ref(false)
 function start() {
