@@ -234,7 +234,10 @@ gets the former tool (`action` `get` | `set` | `delete` | `list`, `key`,
 `value`) on the same notes.
 
 - Args: `action` (`write` | `edit` | `read` | `delete`), `name`, `content`,
-  `old` (for `edit`: the text to replace).
+  `old` (for `edit`: the text to replace), `where` (`session` | `kept`).
+- A kept note is there in later sessions too; `memory.folder` in the config
+  says in which. Without `where` a note is found in either place, and a new one
+  belongs to the session.
 - Keys in a known format are masked when a note is saved.
 
 **`search_history`**: Search what the session said and did before. Each hit
@@ -370,8 +373,8 @@ kt-biome or the config; custom sub-agents remain supported.
 | `explore` | `glob`, `grep`, `read`, `tree` | Bounded workspace questions with evidence. |
 | `critic` | `read`, `glob`, `grep`, `tree` | Bounded independent review, no fixes or test suites. |
 | `fork` | `read`, `glob`, `grep`, `tree` | Bounded side task with a snapshot of parent context; default-on. No writes, shell, graph coordination, or recursive delegation. |
-| `memory_read` | `tree`, `read`, `grep` over the memory folder | Recall from agent memory. |
-| `memory_write` | `tree`, `read`, `write` | Persist findings into memory. |
+| `memory_read` | `tree`, `read`, `grep` over the memory folder | Recall facts from the files in the memory folder (`memory.path`). |
+| `memory_write` | `tree`, `read`, `write` | Write facts into those files. |
 | `summarize` | (no tools) | Condense conversation for handoff or reset. |
 
 ---

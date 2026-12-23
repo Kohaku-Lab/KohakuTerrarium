@@ -12,10 +12,12 @@
           </template>
           <template v-else>
             <span class="text-warm-500 dark:text-warm-400 truncate flex-1">{{ qm.content }}</span>
-            <span class="text-warm-300 dark:text-warm-600 text-xs shrink-0">{{ it("chat.queued") }}</span>
-            <button class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey)" />
-            <button v-if="!qm.locked" class="i-carbon-edit text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="startEdit(qm)" />
-            <button class="i-carbon-close text-warm-400 hover:text-coral text-sm shrink-0" :title="it('chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
+            <span v-if="qm.undelivered" class="text-coral text-xs shrink-0" :title="it('machine.undeliveredHint', { machine: qm.waitsFor })" data-test="queue-undelivered">{{ it("machine.undelivered") }}</span>
+            <span v-else-if="qm.waitsFor" class="text-warm-500 dark:text-warm-400 text-xs shrink-0" :title="it('machine.waitsForHint', { machine: qm.waitsFor })" data-test="queue-waits">{{ it("machine.waitsFor", { machine: qm.waitsFor }) }}</span>
+            <span v-else class="text-warm-300 dark:text-warm-600 text-xs shrink-0">{{ it("chat.queued") }}</span>
+            <button v-if="reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey)" />
+            <button v-if="!qm.locked && reachable(qm)" class="i-carbon-edit text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="startEdit(qm)" />
+            <button v-if="qm.waitsFor || reachable(qm)" class="i-carbon-close text-warm-400 hover:text-coral text-sm shrink-0" :title="it(qm.waitsFor ? 'machine.takeBack' : 'chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
           </template>
         </div>
       </template>
@@ -112,6 +114,9 @@ const pastedFilesText = hasDesktopHost() ? async () => formatDroppedPaths(await 
 
 const queue = computed(() => waitingRows(props.chat.queuedMessagesByTab[props.tabKey], props.chat.waitingByTab?.[props.tabKey]))
 const visibleQueue = computed(() => (queueExpanded.value ? queue.value : queue.value.slice(0, QUEUE_VISIBLE)))
+
+// A message that waits for its machine, or that a machine now away has queued, cannot be changed there.
+const reachable = (qm) => !qm.waitsFor && !props.chat.awayMachine
 
 const pending = computed(() => {
   const list = props.tabKey ? props.chat.messagesByTab?.[props.tabKey] || [] : []

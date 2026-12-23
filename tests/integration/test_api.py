@@ -1091,6 +1091,9 @@ class TestApiIntegration:
             )
 
         assert client.get(f"{base}/pearls").json() == {"recorded": True, "pearls": []}
+        whole = f"{base.rsplit('/creatures/', 1)[0]}/pearls"
+        (listed,) = client.get(whole).json()["creatures"].values()
+        assert listed == {"recorded": True, "pearls": []}
         with client.websocket_connect(ws_url) as viewer:
             for picture in (b"first", b"second"):
                 client.portal.call(make_picture, picture)
@@ -1106,6 +1109,9 @@ class TestApiIntegration:
         assert resp.headers["content-type"] == "image/png"
         assert "immutable" in resp.headers["cache-control"]
         assert client.get(first_url).json()["kind"] == "image"
+        (listed,) = client.get(whole).json()["creatures"].values()
+        assert listed["pearls"] == [pearl]
+        assert client.get("/api/sessions/nowhere/pearls").status_code == 404
         (pearl,) = client.post(f"{first_url}/restore").json()["pearls"]
         newest = pearl["versions"][-1]
         assert newest["number"] == 3 and newest["made_by"] == "user"

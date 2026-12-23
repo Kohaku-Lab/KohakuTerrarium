@@ -12,8 +12,9 @@ frontend can render a single chat tab for the cluster.
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.sessions import lifecycle, stop
+from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
+from kohakuterrarium.studio.sessions.stop import remote
 
 
 class _FakeMultiNodeService:
@@ -272,7 +273,9 @@ class TestPersistClusterMembersToMirror:
             store.close(update_status=False)
         svc = _FakeMultiNodeService({frozenset({("w1", "live"), ("w2", "gb")})})
         entry = {"resumed_from": str(renamed), "remote_session_path": "/w1/live"}
-        stop.persist_cluster_members_to_mirror(svc, "live", mirror_dir, {"live": entry})
+        remote.persist_cluster_members_to_mirror(
+            svc, "live", mirror_dir, {"live": entry}
+        )
         for path in (renamed, mirror_dir / "gb.kohakutr"):
             store = SessionStore(path)
             recorded = {(m["sid"], m["on_node"]) for m in store.meta["cluster_members"]}

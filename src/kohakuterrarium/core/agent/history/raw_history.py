@@ -106,7 +106,6 @@ def _accepted_native_prefix(
         i
         for i, message in enumerate(messages)
         if is_user_turn_message(message)
-        and message.metadata.get("kind") != "tool_results"
         and message.metadata.get("turn_index") == turn
         and message.metadata.get("branch_id") == branch
     ]

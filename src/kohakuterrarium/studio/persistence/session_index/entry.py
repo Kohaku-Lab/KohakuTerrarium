@@ -74,6 +74,8 @@ class SessionIndexEntry:
     parent_session_id: str | None = None
     fork_point: int | None = None
     forked_children: list[str] = field(default_factory=list)
+    # The machine whose own part this is, when the session went on elsewhere.
+    kept_from: str = ""
     migrated_from_version: int | None = None
     title: str = ""
     summary: str = ""
@@ -156,6 +158,7 @@ class SessionIndexEntry:
             parent_session_id=(fork or {}).get("parent_session_id") if fork else None,
             fork_point=(fork or {}).get("fork_point") if fork else None,
             forked_children=forked_children,
+            kept_from=str((fork or {}).get("kept_from") or ""),
             migrated_from_version=(
                 (migration or {}).get("source_version") if migration else None
             ),
@@ -205,6 +208,7 @@ class SessionIndexEntry:
             "parent_session_id",
             "fork_point",
             "forked_children",
+            "kept_from",
             "migrated_from_version",
             "title",
             "summary",

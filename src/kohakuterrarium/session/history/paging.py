@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.session.history.page_paths import (
     PATH_FIELD,
     PathReader,
@@ -24,7 +25,7 @@ UNPAGED_TYPES = frozenset({"plugin_hook_timing"})
 _PATH_SLOT = f"path-{uuid4().hex}"
 
 
-class HistoryPagingError(ValueError):
+class HistoryPagingError(InvalidRequestError):
     """Invalid history page or detail request."""
 
 

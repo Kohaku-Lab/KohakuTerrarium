@@ -25,6 +25,7 @@ import { registerViewWidgetRenderer } from "@/components/chat/widgets/view/regis
 import { registerBuiltinTabKinds } from "@/components/shell/registerBuiltins"
 import { loadFirstTouchScreen } from "@/components/shell/touch/lazyParts"
 import { closeQuestionsOnBack } from "@/nav/windowBack"
+import { takeConnectLink } from "@/composables/useConnectIntent"
 import { restoredTabKind } from "@/composables/useTabPersistence"
 import { installExternalLinkGuard } from "@/utils/externalLinks"
 import { installDefaultContextMenuGuard } from "@/utils/defaultContextMenu"
@@ -43,6 +44,7 @@ import "./print.css"
 import "./components/session-v2/surfaces.css"
 
 const invitation = takeInvitation()
+takeConnectLink()
 
 const router = createRouter({
   history: createWebHistory(),

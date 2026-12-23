@@ -173,7 +173,10 @@ class _Replay:
                 failed = error or exit_code not in (0, None)
                 message = str(error or output or f"exit {exit_code}") if failed else ""
                 view.render("tool_start", call_id, name, detail, False)
-                view.render("tool_end", call_id, name, output, message, 0.0, args)
+                ended = str(data.get("final_state") or "")
+                view.render(
+                    "tool_end", call_id, name, output, message, 0.0, args, ended
+                )
                 for media, url, label in media_of(parts):
                     if media == "image":
                         view.render("image", url, label)

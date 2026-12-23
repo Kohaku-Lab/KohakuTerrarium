@@ -6,7 +6,7 @@
     <p v-if="loaded && !others" class="kt-text-body text-warm-600 dark:text-warm-300" data-test="audit-none-others">{{ t("audit.noneForOthers") }}</p>
     <div v-if="audit.findings.length" class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
       <article v-for="finding in audit.findings" :key="`${finding.id}@${finding.node}`" class="px-4 py-3 flex items-start gap-3" :data-finding="finding.id">
-        <span class="mt-1.5 w-2 h-2 rounded-full shrink-0" :class="finding.level === 'others' ? 'bg-coral' : 'bg-amber'" role="img" :aria-label="t(`audit.level.${finding.level}`)" :title="t(`audit.level.${finding.level}`)" />
+        <span class="mt-1.5 w-2 h-2 rounded-full shrink-0" :class="DOTS[finding.level] || DOTS.owner" role="img" :aria-label="t(`audit.level.${finding.level}`)" :title="t(`audit.level.${finding.level}`)" />
         <div class="flex-1 min-w-0">
           <h3 class="kt-text-body font-medium text-warm-800 dark:text-warm-100">
             {{ say(finding, "title") }}<span v-if="finding.node" class="ml-2 chip-iolite">{{ finding.node }}</span>
@@ -54,6 +54,7 @@ defineProps({
 })
 
 const FEW = 6
+const DOTS = { others: "bg-coral", owner: "bg-amber", note: "bg-warm-300 dark:bg-warm-600" }
 const GUIDES = "https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs"
 // The section about unencrypted lines, by the name its heading has in each language.
 const ENCRYPTION = {

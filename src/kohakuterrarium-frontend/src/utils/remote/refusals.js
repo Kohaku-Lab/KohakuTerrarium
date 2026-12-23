@@ -1,10 +1,13 @@
-/** What the entrance for paired devices refuses, in the words of the page. */
+/** What a server refuses because of where the page comes from, in the words of the page. */
 
 import { useHostsStore } from "@/stores/hosts"
 import { useLocaleStore } from "@/stores/locale"
 import { translate } from "@/utils/i18n"
 
-const TEXTS = { foreign_page: "remote.refused.foreignPage" }
+const TEXTS = {
+  foreign_page: "remote.refused.foreignPage",
+  page_not_allowed: "remote.refused.unknownPage",
+}
 
 /** Why a way did not open or was not set up, in the words of the page; "" for other errors. */
 export function reasonOf(error) {
@@ -22,5 +25,6 @@ export function readRefusal(error) {
   const data = error?.response?.data
   const code = data?.detail?.error
   if (code === "pairing_required" && !useHostsStore().activeHostId) toPairing.go()
-  else if (code in TEXTS) data.detail = translate(useLocaleStore().locale, TEXTS[code])
+  else if (code in TEXTS)
+    data.detail = translate(useLocaleStore().locale, TEXTS[code], { page: window.location.origin })
 }

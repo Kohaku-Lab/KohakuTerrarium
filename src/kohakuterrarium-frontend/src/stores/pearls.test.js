@@ -1,7 +1,9 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/utils/pearlsApi", () => ({ pearlsAPI: { list: vi.fn(), restore: vi.fn() } }))
+vi.mock("@/utils/pearlsApi", () => ({
+  pearlsAPI: { session: vi.fn(), list: vi.fn(), restore: vi.fn() },
+}))
 
 import { pearlKey, usePearlStore } from "./pearls.js"
 import { pearlsAPI } from "@/utils/pearlsApi"
@@ -49,6 +51,25 @@ describe("pearl store", () => {
     expect(store.find("alice", "w1").versions).toHaveLength(2)
     await store.load("bob", scope)
     expect(store.recorded("bob")).toBe(false)
+  })
+
+  it("asks alone for a creature the answer for the session leaves out", async () => {
+    pearlsAPI.session.mockResolvedValue({ c1: answer(version(1)) })
+    pearlsAPI.list.mockResolvedValue(answer(version(1), version(2)))
+    const store = usePearlStore(null)
+    const both = [
+      { name: "alice", id: "c1" },
+      { name: "bob", id: "c2" },
+    ]
+    await store.loadSession("g1", both)
+    expect(pearlsAPI.list.mock.calls).toEqual([[{ session: "g1", creature: "c2" }, null]])
+    expect(store.find("alice", "w1").scope).toEqual(scope)
+    expect(store.find("bob", "w1").versions).toHaveLength(2)
+
+    // An older server does not know the request at all.
+    pearlsAPI.session.mockRejectedValue(new Error("404"))
+    await store.loadSession("g1", both)
+    expect(store.find("alice", "w1").versions).toHaveLength(2)
   })
 
   it("follows the restored version, and remembers what was open for this view", async () => {

@@ -9,6 +9,7 @@ from kohakuterrarium.core.conversation.settled_identity import delivered_jobs
 from kohakuterrarium.core.conversation.slips import join_loose_slips
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.replay import (
+    REWOUND_EVENT,
     compact_covered_event_ids,
     select_live_event_ids,
 )
@@ -79,6 +80,7 @@ def _prefix(
     lineage = exact or _continued_by(record["path"], selected, before_turn)
     kept, last_turn = [], 0
     open_turn = None
+    cut = False
     for message in record["messages"]:
         role, metadata = message["role"], message.get("metadata") or {}
         if role == "system":
@@ -114,6 +116,7 @@ def _prefix(
                 if not lineage:
                     return None
             elif (turn, branch) not in pairs:
+                cut = True
                 break
             else:
                 open_turn = (turn, branch)
@@ -132,8 +135,8 @@ def _prefix(
         return None
     return (
         deepcopy(kept),
-        record["path"][-1][0] if lineage else last_turn,
-        lineage and len(kept) == len(record["messages"]),
+        record["path"][-1][0] if lineage and not cut else last_turn,
+        lineage and not cut,
     )
 
 
@@ -187,6 +190,87 @@ def _boundary_turn(
     ):
         return None
     return max(event["turn_index"] for event in prior)
+
+
+# Events of a message that reached the model after the question of its turn.
+_JOINED_EVENTS = frozenset(
+    {
+        "inbound_message",
+        "user_input_injected",
+        "background_result",
+        "activity:background_result",
+    }
+)
+
+
+def _answered_in_parts(kinds: list[str]) -> bool:
+    """Whether a turn with these events held more than its question and one answer.
+
+    Results of tools count in the text formats, where they are user-role messages.
+    """
+    return (
+        kinds.count("processing_start") > 1
+        or not _JOINED_EVENTS.isdisjoint(kinds)
+        or "tool_call" in kinds
+        and "assistant_tool_calls" not in kinds
+    )
+
+
+def _began_mid_answer(events: list[dict], turn: int, branch: int) -> bool:
+    """Whether ``branch`` answers again a question that was answered in parts."""
+    questions: dict[int, Any] = {}
+    kinds: dict[int, list[str]] = {}
+    for event in events:
+        other = event.get("branch_id")
+        if event.get("turn_index") != turn or type(other) is not int:
+            continue
+        if event.get("type") == "user_message":
+            questions.setdefault(other, event.get("content"))
+        kinds.setdefault(other, []).append(str(event.get("type")))
+    return branch in questions and any(
+        other < branch
+        and content == questions[branch]
+        and _answered_in_parts(kinds[other])
+        for other, content in questions.items()
+    )
+
+
+def _lacks_turns(record: dict, events: list[dict]) -> bool:
+    """Whether a turn answered again on the record's path is gone from its messages."""
+    held: set[tuple[int, int]] = set()
+    for message in record["messages"]:
+        metadata = message.get("metadata") or {}
+        if _is_summary(message):
+            inputs = compact_source_path_from_event(metadata)
+            if inputs is None:
+                return False
+            held |= inputs
+        elif message["role"] == "user" and metadata.get("kind") != "tool_results":
+            pair = (metadata.get("turn_index"), metadata.get("branch_id"))
+            if None in pair and metadata.get("origin_known") is not False:
+                return False
+            held.add(pair)
+    path = {tuple(pair) for pair in record["path"]}
+    # What was rewound is gone on purpose.
+    cutoff = max(
+        (
+            event["event_id"]
+            for event in events
+            if event.get("type") == REWOUND_EVENT
+            and event.get("event_id", 0) <= record["watermark"]
+            and (event.get("turn_index"), event.get("branch_id")) in path
+        ),
+        default=0,
+    )
+    cutoff = max(cutoff, record.get("context_cutoff_event_id", 0))
+    missing = {
+        pair
+        for event in events
+        if event.get("type") == "user_message"
+        and cutoff < event.get("event_id", 0) <= record["watermark"]
+        and (pair := (event.get("turn_index"), event.get("branch_id"))) in path - held
+    }
+    return bool(missing) and _began_mid_answer(events, *min(missing))
 
 
 def _is_summary(message: dict) -> bool:
@@ -244,7 +328,7 @@ def _summarized_results(
     return summarized
 
 
-def _replay_context(
+def replay_context(
     events: list[dict],
     selected: dict[int, int],
     cutoff: int,
@@ -252,6 +336,7 @@ def _replay_context(
     replay: Callable,
     parent_paths: dict[int, tuple[tuple[int, int], ...]] | None = None,
 ) -> list[dict]:
+    """Replay the selected branches after ``cutoff``, with calls whose results came later."""
     live_ids = select_live_event_ids(
         events, branch_view=selected, parent_paths=parent_paths
     )
@@ -408,7 +493,9 @@ _STREAMED_EVENTS = _CONTENT_EVENTS - {"user_message", "assistant_message", "tool
 _INPUT_EVENTS = frozenset(
     {"assistant_round_start", "user_input_injected", "inbound_message"}
 )
-_REWRITE_EVENTS = frozenset({"compact_complete", "compact_replace", "context_cleared"})
+_REWRITE_EVENTS = frozenset(
+    {"compact_complete", "compact_replace", "context_cleared", REWOUND_EVENT}
+)
 
 
 def _job(event: dict) -> str:
@@ -723,6 +810,8 @@ def prepare_snapshot(
             if boundary_turn is None:
                 continue
             repairs.append((boundary_turn, record["watermark"], cutoff, record))
+        if _lacks_turns(record, events):
+            continue
         prefix = _prefix(
             record, path_view, before_turn, empty_boundary=boundary_turn is not None
         )
@@ -733,7 +822,7 @@ def prepare_snapshot(
         rank = (last_turn, record["watermark"])
         if best is not None and rank <= best_rank:
             continue
-        whole = before_turn is None and record["path"] == sorted(
+        whole = intact_lineage and record["path"] == sorted(
             [t, b] for t, b in path_view.items()
         )
         if whole and not any(
@@ -849,11 +938,7 @@ def prepare_snapshot(
                 for event in open_calls
             ):
                 continue
-        summarized = (
-            _summarized_results(record, messages, events)
-            if whole and intact_lineage
-            else set()
-        )
+        summarized = _summarized_results(record, messages, events) if whole else set()
         checked_events = [
             event
             for event in events
@@ -879,7 +964,7 @@ def prepare_snapshot(
             for message in record["messages"]
             if message["role"] == "system"
         ]
-        replayed_tail = _replay_context(
+        replayed_tail = replay_context(
             events, selected, cutoff, before_turn, replay, parent_paths
         )
         messages.extend(join_loose_slips(messages, replayed_tail))

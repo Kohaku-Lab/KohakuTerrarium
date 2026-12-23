@@ -126,7 +126,8 @@ Drive 可以重新开始：它是同一个 Drive，spec、受派者、进度、�
 waiting、blocked、paused 或 cancelled 的 Drive 继续，不论是谁停下的。没有所有权
 也没有特权的受派者，此外只能做 `active -> waiting` 与
 `active`/`waiting -> blocked`；在它上面的 Creature 则和 owner 一样控制状态。由
-受派者自己恢复的 Drive 仍看就绪；由其他人恢复或唤醒的会立刻得到一个回合。
+受派者自己恢复的 Drive 仍看就绪；由其他人恢复或唤醒的会立刻得到一个回合。Drive 停下时若它的
+回合还在 Creature 的队列里等待，那个回合会取消；已经开始的则继续做完。
 
 waiting 的 Drive 只携带
 确定性的唤醒条件——一个时间戳、一个依赖谓词、一个具名外部信号、一个注册

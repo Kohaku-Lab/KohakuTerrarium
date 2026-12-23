@@ -11,7 +11,9 @@ from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.terrarium.service.node.link import (
     NAMESPACE,
     NodeLostError,
+    pack_value,
     unpack_error,
+    unpack_value,
 )
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
@@ -92,7 +94,7 @@ class RemoteNodeStream(NodeStream):
                     )
                 elif group.get("failure"):
                     self._failure = unpack_error(group["failure"])
-        return self._frames.popleft()
+        return unpack_value(self._frames.popleft())
 
     async def send(self, frame: dict[str, Any]) -> None:
         try:
@@ -100,7 +102,7 @@ class RemoteNodeStream(NodeStream):
                 to_node=self._target,
                 namespace=NAMESPACE,
                 type="stream_input",
-                body={"stream_id": self._stream_id, "frame": frame},
+                body={"stream_id": self._stream_id, "frame": pack_value(frame)},
             )
         except KeyError:
             raise NodeLostError(f"{self._target} is not connected") from None

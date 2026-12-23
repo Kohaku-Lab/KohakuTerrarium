@@ -18,6 +18,8 @@ export const remoteAccessAPI = {
   forgetSetup: (way) => send("delete", `/ways/${encodeURIComponent(way)}/setup`),
   close: () => send("post", "/close"),
   newCode: () => send("post", "/code"),
+  /** Show a code for a page of another website; `page` is its address, or empty. */
+  newPageCode: (page, here) => send("post", "/pages/code", { page, here }),
   answer: (id, allow) => send("post", `/requests/${encodeURIComponent(id)}`, { allow }),
   /** Whether requests from the internet get in while KT has no login. */
   setPublic: (allow) => send("post", "/public", { allow }),

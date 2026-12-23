@@ -8,7 +8,7 @@ import { memoryAPI } from "@/utils/memoryApi"
 const keyOf = (session, creature) => `${session}:${creature}`
 
 export const useMemoryStore = defineStore("memory", () => {
-  // key -> {notes, loading, error}
+  // key -> {notes, kept, loading, error}; `kept` is whom kept notes are shared with
   const entries = ref({})
   const requests = new Map()
 
@@ -30,7 +30,8 @@ export const useMemoryStore = defineStore("memory", () => {
     patch(key, { loading: true })
     let change
     try {
-      change = { notes: (await memoryAPI.read(session, creature)).notes, error: "" }
+      const { notes, kept } = await memoryAPI.read(session, creature)
+      change = { notes, kept, error: "" }
     } catch (err) {
       change = { error: err?.response?.data?.detail || err?.message || String(err) }
     }
@@ -42,7 +43,7 @@ export const useMemoryStore = defineStore("memory", () => {
     const key = keyOf(session, creature)
     const answer = await memoryAPI.write(session, creature, note)
     requests.set(key, (requests.get(key) || 0) + 1)
-    patch(key, { notes: answer.notes, loading: false, error: "" })
+    patch(key, { notes: answer.notes, kept: answer.kept, loading: false, error: "" })
     return answer.conflict
   }
 

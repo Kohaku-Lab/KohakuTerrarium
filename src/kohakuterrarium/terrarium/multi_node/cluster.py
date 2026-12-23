@@ -239,4 +239,12 @@ def _build_cluster_entry(
     return cluster_entry
 
 
-__all__ = ["cluster_groups", "fold_clusters", "session_scope"]
+def leading_name(graph: dict[str, Any]) -> str:
+    """The name of a graph's root or first creature, else the graph's id."""
+    creatures = [c for c in graph.get("creatures") or () if isinstance(c, dict)]
+    creatures.sort(key=lambda c: not c.get("is_root"))
+    names = (str(c.get("name") or "") for c in creatures)
+    return next((name for name in names if name), graph.get("graph_id") or "")
+
+
+__all__ = ["cluster_groups", "fold_clusters", "leading_name", "session_scope"]

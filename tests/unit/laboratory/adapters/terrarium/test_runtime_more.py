@@ -379,10 +379,15 @@ class TestAttachAndSnapshot:
     async def test_session_attach_policies_lists_policy_names(self):
         adapter = await _make_adapter()
         try:
+            graph_id = adapter._engine.get_creature("alice").graph_id
             out = await adapter._dispatch(
-                _msg("session_attach_policies", {"session_id": "_"})
+                _msg("session_attach_policies", {"session_id": graph_id})
             )
-            assert isinstance(out["policies"], list)
+            assert out["policies"][:3] == ["log", "observer", "trace"]
+            unknown = await adapter._dispatch(
+                _msg("session_attach_policies", {"session_id": "ghost"})
+            )
+            assert unknown["error"]["kind"] == "not_found"
         finally:
             await adapter._engine.shutdown()
 

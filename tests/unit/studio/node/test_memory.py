@@ -7,7 +7,7 @@ import pytest
 
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig
-from kohakuterrarium.core.notes.model import CREATURE, USER
+from kohakuterrarium.core.memory.model import CREATURE, USER
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -49,6 +49,6 @@ async def test_the_user_reads_and_changes_notes_and_every_page_hears_of_it(node)
     assert node.agent.scratchpad.get("plan") == "two"
 
     heard = [frames.get_nowait() for _ in range(frames.qsize())]
-    changed = [f for f in heard if f.get("activity_type") == "note_changed"]
+    changed = [f for f in heard if f.get("activity_type") == "memory_changed"]
     assert len(changed) == 2, "the refused change is not one"
     assert "two" not in json.dumps(changed), "the text is only read on request"
