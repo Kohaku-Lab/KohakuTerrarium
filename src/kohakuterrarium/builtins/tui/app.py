@@ -442,12 +442,6 @@ class AgentTUI(App):
         except Exception as e:
             logger.warning("Failed to set status text", error=str(e), exc_info=True)
 
-    def _clear_status(self) -> None:
-        try:
-            self.query_one("#quick-status", Static).update("")
-        except Exception as e:
-            logger.warning("Failed to clear status", error=str(e), exc_info=True)
-
 
 def _safe_id(name: str) -> str:
     """Encode a tab name as a reversible CSS-safe ID component."""

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium import studio as studio_pkg
+from kohakuterrarium.studio import hooks
 
 
 class TestStudioInitHooks:
@@ -42,9 +43,7 @@ class TestStudioInitHooks:
         attached = []
         creature.agent.attach_session_store = lambda s: attached.append(s)
         try:
-            await studio_pkg._store_attach_hook(
-                svc, creature, config_path="/tmp/cfg.yaml"
-            )
+            await hooks.store_attach_hook(svc, creature, config_path="/tmp/cfg.yaml")
             sid = creature.graph_id
             assert sid in lifecycle.stores_for(svc)
             assert attached and attached[0] is lifecycle.stores_for(svc)[sid]
@@ -61,7 +60,7 @@ class TestStudioInitHooks:
         # exercise the hook to confirm it runs and that anything it
         # DOES return has the right shape; the kt-biome-specific
         # assertion is gated on kt-biome actually being installed.
-        out = studio_pkg._spawnable_hook(workspace=None)
+        out = hooks.spawnable_hook(workspace=None)
         assert isinstance(out, list)
         for entry in out:
             assert entry["ref"].startswith("@")
@@ -77,13 +76,13 @@ class TestStudioInitHooks:
 class TestResolveWorkspaceHook:
     def test_no_executor_returns_none(self):
         creature = SimpleNamespace(agent=SimpleNamespace(executor=None))
-        assert studio_pkg._resolve_workspace_hook(None, creature) is None
+        assert hooks.resolve_workspace_hook(None, creature) is None
 
     def test_executor_no_working_dir(self):
         creature = SimpleNamespace(
             agent=SimpleNamespace(executor=SimpleNamespace(_working_dir=""))
         )
-        assert studio_pkg._resolve_workspace_hook(None, creature) is None
+        assert hooks.resolve_workspace_hook(None, creature) is None
 
     def test_invalid_workspace_returns_none(self, tmp_path):
         creature = SimpleNamespace(
@@ -91,13 +90,13 @@ class TestResolveWorkspaceHook:
                 executor=SimpleNamespace(_working_dir=str(tmp_path / "ghost"))
             )
         )
-        assert studio_pkg._resolve_workspace_hook(None, creature) is None
+        assert hooks.resolve_workspace_hook(None, creature) is None
 
     def test_valid_workspace_returns_handle(self, tmp_path):
         creature = SimpleNamespace(
             agent=SimpleNamespace(executor=SimpleNamespace(_working_dir=str(tmp_path)))
         )
-        ws = studio_pkg._resolve_workspace_hook(None, creature)
+        ws = hooks.resolve_workspace_hook(None, creature)
         # The hook resolves the creature's working dir into a real
         # workspace handle rooted at that directory.
         assert ws.root == str(tmp_path)

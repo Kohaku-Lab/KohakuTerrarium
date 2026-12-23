@@ -58,11 +58,7 @@ from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters
 from kohakuterrarium.terrarium.multi_node.replication import (
     cross_node_connect,
     cross_node_disconnect,
-    drop_cross_sub,
     ensure_channel_replicated,
-    find_channel_elsewhere,
-    local_broadcast_adapter,
-    record_cross_sub,
 )
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
@@ -577,22 +573,6 @@ class MultiNodeTerrariumService(
             self._cluster_mutation_lock = lock
         return lock
 
-    async def _local_broadcast_adapter(self):
-        """Thin delegator to :func:`multi_node_replication.local_broadcast_adapter`."""
-        return await local_broadcast_adapter(self)
-
-    def _record_cross_sub(
-        self, my_node: str, peer_node: str, graph_id: str, channel: str
-    ) -> None:
-        """Thin delegator to :func:`multi_node_replication.record_cross_sub`."""
-        record_cross_sub(self, my_node, peer_node, graph_id, channel)
-
-    def _drop_cross_sub(
-        self, my_node: str, peer_node: str, graph_id: str, channel: str
-    ) -> None:
-        """Thin delegator to :func:`multi_node_replication.drop_cross_sub`."""
-        drop_cross_sub(self, my_node, peer_node, graph_id, channel)
-
     # ------------------------------------------------------------------
     # Interaction
     # ------------------------------------------------------------------
@@ -859,17 +839,6 @@ class MultiNodeTerrariumService(
         """Thin delegator to :func:`multi_node_replication.ensure_channel_replicated`."""
         await ensure_channel_replicated(
             self, target_node, target_graph, channel, direction=direction
-        )
-
-    async def _find_channel_elsewhere(
-        self, channel: str, *, exclude: str, graph_id: str
-    ) -> tuple[str, str] | None:
-        """Thin delegator to graph-scoped channel lookup."""
-        return await find_channel_elsewhere(
-            self,
-            channel,
-            exclude=exclude,
-            graph_id=graph_id,
         )
 
     async def attach_policies(self, creature_id: str) -> list[str]:

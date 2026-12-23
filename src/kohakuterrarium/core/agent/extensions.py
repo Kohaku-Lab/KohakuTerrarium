@@ -49,7 +49,6 @@ class AgentExtensionsMixin:
             self.plugins.bind_host(self)
             if hasattr(self, "controller") and self.controller is not None:
                 self.controller.plugins = self.plugins
-                self._apply_plugin_hooks()
         name = getattr(plugin, "name", "")
         # Replacement keeps re-addition idempotent and removes stale disabled state.
         if name:
@@ -107,7 +106,15 @@ class AgentExtensionsMixin:
         self.refresh_system_prompt()
 
     def refresh_system_prompt(self) -> None:
-        """Recompute the prompt, retaining current owner-managed sections."""
+        """Recompute the prompt now, or once when ``one_prompt_refresh`` ends."""
+        if getattr(self, "_prompt_refresh_holds", 0):
+            self._prompt_refresh_pending = True
+            self._prompt_tool_key = None
+            return
+        self._rebuild_system_prompt()
+
+    def _rebuild_system_prompt(self) -> None:
+        """Build the prompt, retaining current owner-managed sections."""
         sync_mcp_prompt_section(self)
         system_prompt = getattr(self, "_system_prompt_override", None)
         if system_prompt is None:
