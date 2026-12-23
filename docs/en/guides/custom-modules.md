@@ -138,6 +138,21 @@ of them is not gated on the network axis. A
 `@kt.tool` function takes the same names as keyword arguments:
 `@kt.tool(url_arguments=["url"])`.
 
+### Use by limited accounts
+
+A server with accounts can hold [limited accounts](authentication.md), whose
+creatures run no commands. A tool, plugin, trigger, input, output or command from
+a package is left out for them unless its class says that it starts no program and
+runs no code it is given:
+
+```python
+class LookupTool(BaseTool):
+    runs_code = False
+```
+
+Such a class reaches files only through `ToolContext.resolve_path` and declares
+them in `path_arguments`. A subclass has to say it for itself.
+
 ### Tools that need a UI renderer
 
 A tool that only makes sense while a client can draw its UI (a widget

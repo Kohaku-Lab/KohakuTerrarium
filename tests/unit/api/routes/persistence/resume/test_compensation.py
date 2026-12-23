@@ -13,6 +13,7 @@ from kohakuterrarium.api.routes.persistence.resume import cluster as cluster_mod
 from kohakuterrarium.api.routes.persistence.resume import resume as resume_mod
 from kohakuterrarium.studio.sessions.registry import meta_for
 
+from tests.helpers.work_folders import ALL_FOLDERS
 from tests.unit.api.routes.persistence.resume.lookup import patch_session_lookup
 
 
@@ -203,6 +204,7 @@ async def test_single_roster_cancellation_restores_pre_refresh_state(
             path,
             tmp_path,
             lambda: service,
+            ALL_FOLDERS,
         )
 
     assert service._id_claims == []
@@ -253,6 +255,7 @@ async def test_single_response_failure_restores_pre_refresh_state(
             path,
             tmp_path,
             lambda: service,
+            ALL_FOLDERS,
         )
 
     assert raised.value.status_code == 502
@@ -331,6 +334,7 @@ async def test_cluster_post_roster_failure_restores_pre_refresh_state(
         paths["sid-a"],
         tmp_path,
         lambda: service,
+        ALL_FOLDERS,
     )
 
     if failure == "cancel":
@@ -381,6 +385,7 @@ async def test_all_cluster_preflights_finish_before_first_adoption(
         path,
         on_node,
         *,
+        closed_members,
         replacements=None,
         pwd_override=None,
         require_ready=True,
@@ -414,6 +419,7 @@ async def test_all_cluster_preflights_finish_before_first_adoption(
             paths["sid-a"],
             tmp_path,
             lambda: service,
+            ALL_FOLDERS,
         )
 
     assert raised.value.status_code == 409

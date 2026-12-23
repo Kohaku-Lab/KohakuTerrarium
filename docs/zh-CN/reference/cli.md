@@ -766,12 +766,14 @@ Web server 的访问 token、用户账号与邀请。见[认证](../guides/authe
 | `kt admin show-host-qr [--url URL] --yes` | 让手机与这个 host 配对的 QR code。`--url` 是手机要用的地址（默认：这台机器的 LAN 地址）。 |
 | `kt admin set-admin-token` | 生成并保存 admin token。 |
 | `kt admin users list` | |
-| `kt admin users add <username> [--role user\|admin]` | 默认角色：`user`。 |
+| `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 默认角色：`user`。账户默认受信任：什么都能用，实际上能读取主机上的所有内容。加上 `--limited` 时只有自己的工作文件夹和每个 `--folder`，不能运行命令。`'<机器>: <路径>'` 表示已连接机器上的文件夹。 |
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把用户升为管理员，或把管理员降为用户。 |
+| `kt admin users trust <username>` | 这个账户什么都能用。 |
+| `kt admin users limit <username> [--folder PATH]` | 限制为自己的工作文件夹和每个 `--folder`，不能运行命令。正在运行的 creature 会停止。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用时也会吊销该用户的登录。 |
 | `kt admin users delete <username> [--yes]` | 一并删除该用户的登录会话与 API token。`--yes` 跳过确认。 |
 | `kt admin invitations list` | 未使用的邀请。 |
-| `kt admin invitations create [--role user\|admin] [--expires-in-hours N]` | 默认不会过期。 |
+| `kt admin invitations create [--role user\|admin] [--limited] [--folder PATH] [--expires-in-hours N]` | 默认不会过期。`--limited` 和 `--folder` 与 `users add` 相同。 |
 | `kt admin invitations revoke <id>` | |
 | `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | 把共用的 UI 偏好与会话移给某个用户。`--dry-run` 只打印会移动什么。 |
 

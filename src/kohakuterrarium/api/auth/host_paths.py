@@ -3,17 +3,17 @@
 With accounts on, a caller without the admin role or a valid admin token may not
 name a path in the config folder: other users' folders, the shared sessions, the
 account database, keys and tokens. :class:`HostPathMiddleware` checks every path a
-request or socket frame carries; routes that list, write, move or delete ask
-:class:`HostPaths` themselves.
+request or socket frame carries. A limited account also reaches only its own folder
+and the ones named for it; routes that use a path ask :class:`HostPaths` for that.
 """
 
 import json
 import os
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from functools import cached_property
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import Depends, HTTPException
 from starlette.concurrency import run_in_threadpool
@@ -21,21 +21,33 @@ from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from kohakuterrarium.api.auth.db import auth_db_path
+from kohakuterrarium.api.auth.db import auth_db_path, connection
 from kohakuterrarium.api.auth.dependencies import (
     USER_SCOPE_KEY,
     get_auth_config,
     get_optional_user,
     holds_admin_token,
 )
+from kohakuterrarium.api.auth.kinds import HOST, folders_on
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.auth.open_sockets import open_sockets
+from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.modules.user_command.base import parse_slash_command
-from kohakuterrarium.packages.locations import packages_dir, project_dir
+from kohakuterrarium.packages.locations import (
+    ensure_local_project,
+    packages_dir,
+    project_dir,
+)
 from kohakuterrarium.studio.persistence.store import _session_dir
+from kohakuterrarium.terrarium.service.open_folders import (
+    Judged,
+    OpenFolders,
+    closed_message,
+)
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
-
-Access = Literal["read", "write", "whole"]
+from kohakuterrarium.utils.file.scope import Access, FolderScope, Refusal, places
+from kohakuterrarium.utils.limits import Limits
 
 # Free text: a string under one of these keys is never used as a path.
 PROSE_KEYS: frozenset[str] = frozenset(
@@ -66,27 +78,21 @@ _REFUSED_DETAIL = {
 }
 
 
-def _identity(path: Path) -> tuple[int, int] | None:
-    """The device and file number, the same under every spelling of a path."""
-    try:
-        stat = path.stat()
-    except (OSError, ValueError):
-        return None
-    return (stat.st_dev, stat.st_ino) if stat.st_ino else None
-
-
-def _marks(paths: Iterable[Path]) -> set[object]:
-    """What :func:`_is_marked` recognises ``paths`` by: identity and spelling."""
-    found: set[object] = set()
-    for path in paths:
-        resolved = path.expanduser().resolve()
-        found.add(os.path.normcase(resolved))
-        found.add(_identity(resolved))
-    return found - {None}
-
-
-def _is_marked(path: Path, marks: set[object]) -> bool:
-    return os.path.normcase(path) in marks or _identity(path) in marks
+def refusal_detail(
+    refusal: str, folders: Iterable[str] = (), node: str = "_host"
+) -> dict[str, Any]:
+    """The answer to a refused path; ``folders`` are the ones to choose from."""
+    if refusal == "private":
+        return _REFUSED_DETAIL
+    folders = list(folders)
+    where = "this server" if node == "_host" else node
+    return {
+        "error": "folder_not_open",
+        "code": "folder_not_open",
+        "message": closed_message(folders, where),
+        "node": node,
+        "folders": folders,
+    }
 
 
 def _spellings(text: str) -> Iterator[Path]:
@@ -98,29 +104,33 @@ def _spellings(text: str) -> Iterator[Path]:
             continue
 
 
-def _places(path: Path) -> Iterator[Path]:
-    """Where ``path`` leads: ``..`` followed on disk, and ``..`` taken out of the text."""
-    for spelled in {path, Path(os.path.normpath(path))}:
-        try:
-            yield spelled.resolve()
-        except (OSError, RuntimeError, ValueError):
-            continue
-
-
 class HostPaths:
     """Which paths of the host one caller may name.
 
-    ``whole`` access moves or deletes a path with everything below it. Installed
-    packages may be read, and the local project and the default work folder used,
-    although they are inside the config folder.
+    Nobody but an operator (``everything``) may name KohakuTerrarium's own files,
+    except installed packages, the local project, the default work folder and the
+    caller's own folder. A ``limited`` caller works in a folder and a project of
+    their own and in the ``named`` ones, and reads their saved sessions, installed
+    packages, the server's local project and ``readable``; all else is closed.
     """
 
-    def __init__(self, user_id: int | None = None, *, everything: bool = False) -> None:
+    def __init__(
+        self,
+        user_id: int | None = None,
+        *,
+        limited: bool = False,
+        named: Iterable[str | Path] = (),
+        readable: Iterable[str | Path] = (),
+        everything: bool = False,
+    ) -> None:
         self.everything = everything
+        self.limited = limited and not everything
         self._user_id = user_id
+        self._named = tuple(named)
+        self._readable = tuple(readable)
 
-    @cached_property
-    def _private_paths(self) -> list[Path]:
+    @staticmethod
+    def _private_paths() -> list[Path]:
         database = auth_db_path()
         paths = [config_dir(), Path(_session_dir()), database]
         paths += [database.with_name(database.name + s) for s in ("-wal", "-shm")]
@@ -128,95 +138,156 @@ class HostPaths:
             Path(os.environ[name]) for name in _TOKEN_FILE_VARS if os.environ.get(name)
         ]
 
-    @cached_property
-    def _private(self) -> set[object]:
-        return _marks(self._private_paths)
+    @property
+    def _own_folder(self) -> Path:
+        if self._user_id is None:
+            raise HTTPException(403, refusal_detail("outside"))
+        return config_dir() / "users" / str(int(self._user_id))
 
-    @cached_property
-    def _usable(self) -> set[object]:
-        usable = [project_dir(), config_dir() / "work"]
+    def own_work_folder(self) -> Path:
+        """The folder a limited caller always has, created when it is missing."""
+        folder = self._own_folder / "work"
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
+    def own_project(self, *, create: bool = False) -> Path:
+        """Where the caller keeps creatures of their own; without limits the local project."""
+        root = self._own_folder / "project" if self.limited else project_dir()
+        return ensure_local_project(root) if create else root
+
+    def _open_folders(self, named: Iterable[str | Path]) -> OpenFolders:
+        own: tuple[Path, ...] = ()
         if self._user_id is not None:
-            usable.append(config_dir() / "users" / str(int(self._user_id)))
-        return _marks(usable)
+            own = (self._own_folder / "work", self._own_folder / "project")
+        return OpenFolders(tuple(map(str, named)), tuple(map(str, own)))
+
+    def _to_read(self) -> list[str | Path]:
+        own = [] if self._user_id is None else [self._own_folder]
+        return [project_dir(), *self._readable, *own]
 
     @cached_property
-    def _readable(self) -> set[object]:
-        return _marks([packages_dir()])
+    def scope(self) -> FolderScope:
+        """The folders open to the caller."""
+        if not self.limited:
+            usable = [project_dir(), config_dir() / "work"]
+            if self._user_id is not None:
+                usable.append(self._own_folder)
+            return FolderScope(
+                own=usable,
+                readable=[packages_dir()],
+                private=self._private_paths(),
+                everywhere=True,
+            )
+        return self._open_folders(self._named).scope(
+            readable=self._to_read(), private=self._private_paths()
+        )
 
-    @cached_property
-    def _above(self) -> set[object]:
-        """Every folder that holds something private."""
-        resolved = [path.expanduser().resolve() for path in self._private_paths]
-        return _marks({parent for path in resolved for parent in path.parents})
+    def open_folders(self) -> OpenFolders:
+        """The folders a limited caller may work in, their own first."""
+        return self._open_folders(self.scope.named)
+
+    def judge(
+        self, values: Sequence[str], access: Access = "write", base: str | None = None
+    ) -> Judged:
+        """Judge folders to work in, or configs to read, on this server."""
+        if self._user_id is not None:
+            self.own_work_folder()
+        return self.open_folders().judge(
+            values,
+            access=access,
+            base=base,
+            readable=self._to_read(),
+            private=self._private_paths(),
+        )
+
+    def folders(self) -> list[Path]:
+        """The folders a limited caller may choose."""
+        return [Path(folder) for folder in self.judge([]).folders]
+
+    def refusal(
+        self, value: str | Path, access: Access = "read", *, base: Path | None = None
+    ) -> Refusal:
+        """Why the caller may not use ``value``; relative paths start at ``base``."""
+        return "" if self.everything else self.scope.refusal(value, access, base=base)
+
+    def answer(self, refusal: Refusal) -> dict[str, Any]:
+        """The answer to a refused path."""
+        folders = map(str, self.folders()) if refusal == "outside" else ()
+        return refusal_detail(refusal, folders)
 
     def refuses(
         self, value: str | Path, access: Access = "read", *, base: Path | None = None
     ) -> bool:
-        """Whether the caller may not use ``value``; relative paths start at ``base``."""
-        if self.everything:
-            return False
-        try:
-            path = coerce_fs_path(value)
-        except (OSError, RuntimeError, ValueError):
-            return False  # Not a path this host can open.
-        full = base / path if base else path
-        return any(self._refuses(place, access) for place in _places(full))
-
-    def _refuses(self, path: Path, access: Access) -> bool:
-        for node in (path, *path.parents):
-            if _is_marked(node, self._usable):
-                return False
-            if _is_marked(node, self._readable):
-                return access != "read"
-            if _is_marked(node, self._private):
-                return True
-        return access == "whole" and _is_marked(path, self._above)
+        """Whether the caller may not use ``value``."""
+        return bool(self.refusal(value, access, base=base))
 
     def check(self, value: str | Path, access: Access = "read") -> None:
         """Raise a 403 when the caller may not use ``value``."""
-        if self.refuses(value, access):
-            raise HTTPException(403, _REFUSED_DETAIL)
+        refusal = self.refusal(value, access)
+        if refusal:
+            raise HTTPException(403, self.answer(refusal))
 
     def check_values(self, values: Any, *, base: Path | None = None) -> None:
-        """Raise a 403 when a string inside ``values`` names a refused path."""
-        if self.names_refused_path(values, base=base):
-            raise HTTPException(403, _REFUSED_DETAIL)
+        """Raise a 403 when a string inside ``values`` names a path that is not open."""
+        refusal = self.names_refused_path(values, base=base, closed=True)
+        if refusal:
+            raise HTTPException(403, self.answer(refusal))
 
-    def names_refused_path(self, values: Any, *, base: Path | None = None) -> bool:
-        """Whether any string inside decoded JSON or YAML names a refused path."""
-        return not self.everything and any(
-            self._text_refused(key, form, base)
+    def names_refused_path(
+        self, values: Any, *, base: Path | None = None, closed: bool = False
+    ) -> Refusal:
+        """Why a string inside decoded JSON or YAML names a refused path, if one does.
+
+        Without ``closed`` only private paths and ``file:`` URLs count: any other
+        text may just look like a path, or name one of another machine.
+        """
+        if self.everything:
+            return ""
+        found = (
+            self._text_refusal(key, form, base, closed)
             for key, text in _strings(values)
             for form in {text, text.strip().strip("\"'")}
         )
+        return next((refusal for refusal in found if refusal), "")
 
     def refuses_url(self, url_path: str) -> bool:
         """Whether a part of a request's URL steps out of a folder or names a path."""
         parts = url_path.split("/")
         return any(".." in part.split("\\") for part in parts) or (
-            self.names_refused_path({"": parts})
+            bool(self.names_refused_path({"": parts}))
         )
 
-    def _text_refused(self, key: str, text: str, base: Path | None) -> bool:
+    def _text_refusal(
+        self, key: str, text: str, base: Path | None, closed: bool
+    ) -> Refusal:
         if not text or (text.startswith("data:") and ".." not in text):
-            return False
-        return any(
-            self._path_refused(key, path, start)
-            for path in set(_spellings(text))
-            if len(os.path.normpath(path)) <= _MAX_PATH_CHARS
-            for start in {base, None}
+            return ""
+        closed = closed or text[:5].lower() == "file:"
+        found: set[Refusal] = set()
+        for path in set(_spellings(text)):
+            if len(os.path.normpath(path)) > _MAX_PATH_CHARS:
+                continue
+            for start in {base, None}:
+                refusals = self._path_refusals(key, path, start)
+                counts = closed and (start == base or path.is_absolute())
+                found |= refusals if counts else refusals & {"private"}
+        return (
+            "private" if "private" in found else "outside" if "outside" in found else ""
         )
 
-    def _path_refused(self, key: str, path: Path, start: Path | None) -> bool:
+    def _path_refusals(self, key: str, path: Path, start: Path | None) -> set[Refusal]:
         steps_out = ".." in path.parts
         surely_a_path = bool(path.drive or path.root) or steps_out
         if len(path.parts) < 2 and not (surely_a_path or _PATH_KEY_RE.search(key)):
-            return False
-        # Any other relative name is a path only when something is there.
-        return any(
-            (surely_a_path or os.path.exists(place)) and self._refuses(place, "read")
-            for place in _places(start / path if start else path)
-        )
+            return set()
+        found: set[Refusal] = set()
+        for place in places(start / path if start else path):
+            # Only a private path is refused without looking whether something is there.
+            there = os.path.exists(place)
+            refusal = self.scope.refusal_at(place) if there or surely_a_path else ""
+            if there or refusal == "private":
+                found.add(refusal)
+        return found
 
     def prune(self, node: dict[str, Any]) -> dict[str, Any]:
         """Drop refused entries from a file tree or folder listing."""
@@ -249,6 +320,34 @@ def _strings(value: Any, key: str = "") -> Iterator[tuple[str, str]]:
             yield from _strings(item, key)
 
 
+def user_paths(app: Any, user: User | None) -> HostPaths:
+    """What a user of ``app`` who is no operator may name; ``None`` has no login."""
+    if user is None or not user.limited:
+        return HostPaths(user.id if user is not None else None)
+    return HostPaths(
+        user.id,
+        limited=True,
+        named=folders_on(user.folders, HOST),
+        readable=getattr(app.state, "config_roots", ()),
+    )
+
+
+def creature_limits(app: Any, user_id: int | None) -> Limits:
+    """The limits of the creatures of a limited account of ``app``."""
+
+    def folders() -> FolderScope:
+        with connection() as conn:
+            user = get_user_by_id(conn, user_id) if user_id is not None else None
+        return user_paths(app, user).scope if user is not None else FolderScope()
+
+    return Limits(folders)
+
+
+def checked_paths(scope: Scope) -> HostPaths | None:
+    """The :class:`HostPaths` the middleware found for a request, if it looked."""
+    return scope.get(_SCOPE_KEY)
+
+
 def host_paths_for(conn: HTTPConnection, user: User | None) -> HostPaths:
     """What the caller of ``conn`` may name; operators and account-less hosts all."""
     cfg = get_auth_config(conn)
@@ -258,7 +357,7 @@ def host_paths_for(conn: HTTPConnection, user: User | None) -> HostPaths:
         or holds_admin_token(conn)
     ):
         return HostPaths(everything=True)
-    return HostPaths(user.id if user is not None else None)
+    return user_paths(conn.app, user)
 
 
 def get_host_paths(
@@ -267,6 +366,22 @@ def get_host_paths(
     """Dependency: the :class:`HostPaths` of the request's caller."""
     known = conn_info.scope.get(_SCOPE_KEY)
     return known if known is not None else host_paths_for(conn_info, user)
+
+
+def require_unlimited(paths: HostPaths = Depends(get_host_paths)) -> None:
+    """Dependency: 403 for a limited account, which has no terminal, logs or variables."""
+    if paths.limited:
+        raise HTTPException(
+            403,
+            detail={
+                "error": "limited_account",
+                "code": "limited_account",
+                "message": (
+                    "Your account is limited on this server and cannot use this. "
+                    "An administrator can change that in the account list."
+                ),
+            },
+        )
 
 
 class HostPathMiddleware:
@@ -285,6 +400,18 @@ class HostPathMiddleware:
             return
         conn = HTTPConnection(scope)
         paths = await run_in_threadpool(self._paths_of, conn)
+        user = scope[USER_SCOPE_KEY]
+        if scope["type"] == "websocket" and user is not None:
+            with open_sockets(conn.app).of(user.id) as socket:
+                await self._checked(conn, paths, *socket.wrap(receive, send))
+            return
+        await self._checked(conn, paths, receive, send)
+
+    async def _checked(
+        self, conn: HTTPConnection, paths: HostPaths, receive: Receive, send: Send
+    ) -> None:
+        """Pass a request on unless it names a path its caller may not use."""
+        scope = conn.scope
         if paths.everything:
             await self._app(scope, receive, send)
             return
@@ -296,10 +423,16 @@ class HostPathMiddleware:
             if scope["path"] != _UPLOAD_PATH:
                 body, receive = await _read_body(receive)
             values = [_query(conn), _decoded(body)]
-        if await run_in_threadpool(
-            lambda: paths.refuses_url(scope["path"]) or paths.names_refused_path(values)
-        ):
-            await JSONResponse({"detail": _REFUSED_DETAIL}, 403)(scope, receive, send)
+        refusal = await run_in_threadpool(
+            lambda: (
+                "private"
+                if paths.refuses_url(scope["path"])
+                else paths.names_refused_path(values)
+            )
+        )
+        if refusal:
+            detail = paths.answer(refusal)
+            await JSONResponse({"detail": detail}, 403)(scope, receive, send)
             return
         await self._app(scope, receive, send)
 
@@ -353,9 +486,11 @@ def _checked_frames(paths: HostPaths, receive: Receive, send: Send) -> Receive:
             if message["type"] != "websocket.receive":
                 return message
             frame = _decoded(message.get("text") or message.get("bytes"))
-            if not await run_in_threadpool(paths.names_refused_path, frame):
+            refusal = await run_in_threadpool(paths.names_refused_path, frame)
+            if not refusal:
                 return message
-            answer = {"type": "error", "content": _REFUSED_DETAIL["message"]}
+            detail = paths.answer(refusal)
+            answer = {"type": "error", "content": detail["message"]}
             await send({"type": "websocket.send", "text": json.dumps(answer)})
 
     return checked
@@ -367,4 +502,7 @@ __all__ = [
     "HostPaths",
     "get_host_paths",
     "host_paths_for",
+    "refusal_detail",
+    "require_unlimited",
+    "user_paths",
 ]

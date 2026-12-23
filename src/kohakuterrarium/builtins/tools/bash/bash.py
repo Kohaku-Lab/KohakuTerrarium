@@ -256,6 +256,7 @@ def _run_busybox_blocking(
 class ShellTool(BaseTool):
     """Execute a command with the selected shell and working directory."""
 
+    runs_code = True
     needs_context = True
     # Commands are opaque, so concurrent invocations cannot be proven independent.
     is_concurrency_safe = False

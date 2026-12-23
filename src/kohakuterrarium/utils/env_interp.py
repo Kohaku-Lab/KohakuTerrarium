@@ -21,6 +21,29 @@ from typing import Any
 ENV_VAR_PATTERN = re.compile(r"\$\{([^}:]+)(?::([^}]*))?\}")
 
 
+# Settings that name a variable holding a key, and the address the key is sent to.
+_KEY_SETTINGS = frozenset({"api_key_env", "base_url"})
+
+
+def without_env_vars(value: Any) -> Any:
+    """:func:`interpolate_env_vars` for a config that may not read the environment.
+
+    Every variable counts as undefined, and no marker is left for a later expansion.
+    Settings that say which key goes to which address are left out.
+    """
+    if isinstance(value, str):
+        while ENV_VAR_PATTERN.search(value):
+            value = ENV_VAR_PATTERN.sub(lambda match: match.group(2) or "", value)
+        return value
+    if isinstance(value, dict):
+        return {
+            k: without_env_vars(v) for k, v in value.items() if k not in _KEY_SETTINGS
+        }
+    if isinstance(value, list):
+        return [without_env_vars(v) for v in value]
+    return value
+
+
 def interpolate_env_vars(value: Any) -> Any:
     """Recursively interpolate ``${VAR}`` / ``${VAR:default}`` in ``value``.
 

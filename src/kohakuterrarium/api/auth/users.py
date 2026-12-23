@@ -6,10 +6,12 @@ Usernames preserve display casing while lookup and uniqueness are case-insensiti
 
 import re
 import sqlite3
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from typing import Iterable
 
 from kohakuterrarium.api.auth.crypto import hash_password, verify_password
+from kohakuterrarium.api.auth.kinds import TRUSTED, checked_kind, pack_folders
 from kohakuterrarium.api.auth.models import User, user_from_row
 
 _VALID_ROLES: frozenset[str] = frozenset({"user", "admin"})
@@ -60,10 +62,13 @@ def create_user(
     password: str,
     *,
     role: str = "user",
+    kind: str = TRUSTED,
+    folders: Sequence[str] = (),
     bcrypt_rounds: int = 12,
 ) -> User:
     """Validate and create a user, rejecting cheap failures before bcrypt work."""
     cleaned = validate_username(username)
+    kind = checked_kind(kind)
     role_clean = _normalize_role(role)
     # Display casing is preserved, but identity uniqueness is case-insensitive.
     existing = conn.execute(
@@ -77,9 +82,9 @@ def create_user(
     pw_hash = hash_password(password, rounds=bcrypt_rounds)
     created_at = _iso_now()
     cur = conn.execute(
-        "INSERT INTO users(username, password_hash, role, is_active, created_at) "
-        "VALUES (?, ?, ?, 1, ?)",
-        (cleaned, pw_hash, role_clean, created_at),
+        "INSERT INTO users(username, password_hash, role, is_active, created_at, "
+        "kind, folders) VALUES (?, ?, ?, 1, ?, ?, ?)",
+        (cleaned, pw_hash, role_clean, created_at, kind, pack_folders(folders)),
     )
     conn.commit()
     return User(
@@ -89,12 +94,14 @@ def create_user(
         is_active=True,
         created_at=created_at,
         last_login_at=None,
+        kind=kind,
+        folders=tuple(folders),
     )
 
 
 def get_user_by_id(conn: sqlite3.Connection, user_id: int) -> User | None:
     row = conn.execute(
-        "SELECT id, username, role, is_active, created_at, last_login_at "
+        "SELECT id, username, role, is_active, created_at, last_login_at, kind, folders "
         "FROM users WHERE id = ?",
         (user_id,),
     ).fetchone()
@@ -103,7 +110,7 @@ def get_user_by_id(conn: sqlite3.Connection, user_id: int) -> User | None:
 
 def get_user_by_username(conn: sqlite3.Connection, username: str) -> User | None:
     row = conn.execute(
-        "SELECT id, username, role, is_active, created_at, last_login_at "
+        "SELECT id, username, role, is_active, created_at, last_login_at, kind, folders "
         "FROM users WHERE LOWER(username) = LOWER(?)",
         ((username or "").strip(),),
     ).fetchone()
@@ -116,7 +123,7 @@ def verify_user_password(
     """Return an active user only when the supplied password verifies."""
     row = conn.execute(
         "SELECT id, username, password_hash, role, is_active, "
-        "created_at, last_login_at FROM users "
+        "created_at, last_login_at, kind, folders FROM users "
         "WHERE LOWER(username) = LOWER(?)",
         ((username or "").strip(),),
     ).fetchone()
@@ -131,7 +138,7 @@ def verify_user_password(
 
 def list_users(conn: sqlite3.Connection) -> list[User]:
     rows = conn.execute(
-        "SELECT id, username, role, is_active, created_at, last_login_at "
+        "SELECT id, username, role, is_active, created_at, last_login_at, kind, folders "
         "FROM users ORDER BY id"
     ).fetchall()
     return [u for u in (user_from_row(r) for r in rows) if u is not None]
@@ -158,6 +165,25 @@ def set_role(conn: sqlite3.Connection, user_id: int, role: str) -> None:
     if get_user_by_id(conn, user_id) is None:
         raise UserNotFoundError(f"user id={user_id} not found")
     conn.execute("UPDATE users SET role = ? WHERE id = ?", (role_clean, user_id))
+    conn.commit()
+
+
+def set_kind(conn: sqlite3.Connection, user_id: int, kind: str) -> None:
+    """Make an account trusted or limited; its named folders stay as they are."""
+    kind = checked_kind(kind)
+    if get_user_by_id(conn, user_id) is None:
+        raise UserNotFoundError(f"user id={user_id} not found")
+    conn.execute("UPDATE users SET kind = ? WHERE id = ?", (kind, user_id))
+    conn.commit()
+
+
+def set_folders(conn: sqlite3.Connection, user_id: int, folders: Sequence[str]) -> None:
+    """Replace the folders named for an account."""
+    if get_user_by_id(conn, user_id) is None:
+        raise UserNotFoundError(f"user id={user_id} not found")
+    conn.execute(
+        "UPDATE users SET folders = ? WHERE id = ?", (pack_folders(folders), user_id)
+    )
     conn.commit()
 
 
@@ -206,6 +232,8 @@ __all__: Iterable[str] = (
     "get_user_by_username",
     "list_users",
     "set_active",
+    "set_folders",
+    "set_kind",
     "set_password",
     "set_role",
     "touch_last_login",

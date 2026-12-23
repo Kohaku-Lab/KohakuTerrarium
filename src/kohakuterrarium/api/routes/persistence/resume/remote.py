@@ -128,6 +128,7 @@ async def worker_workspace_preflight(
     *,
     replacements: dict[str, str] | None = None,
     pwd_override: str | None = None,
+    closed_members: list[str] | None = None,
     require_ready: bool = True,
 ) -> dict[str, Any]:
     """Validate saved workspaces on their execution node."""
@@ -155,6 +156,7 @@ async def worker_workspace_preflight(
             "manifest": raw_manifest,
             "workspace_overrides": replacements,
             "pwd_override": pwd_override,
+            "closed_members": closed_members or [],
         }
         if raw_manifest is not None
         else {"legacy_pwd": meta.get("pwd"), "pwd_override": pwd_override}
