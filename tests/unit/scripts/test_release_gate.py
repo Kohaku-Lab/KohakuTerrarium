@@ -35,10 +35,10 @@ def test_every_job_is_a_known_build_or_publisher():
 
 
 @pytest.mark.parametrize("publisher", sorted(PUBLISHERS))
-def test_publisher_waits_for_every_build_and_skips_dry_runs(publisher):
+def test_publisher_waits_for_every_build_and_the_yes_to_publish(publisher):
     assert BUILDS <= _needs(publisher)
     condition = JOBS[publisher]["if"]
-    assert "!inputs.dry_run" in condition
+    assert "needs.meta.outputs.publish == 'true'" in condition
     # A status function would let the job run although a build failed.
     assert not any(
         word in condition for word in ("always()", "failure()", "cancelled()")
