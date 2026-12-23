@@ -71,6 +71,9 @@ with tables:
 5. Replay events to the output module's `on_resume` → paints
    scrollback for TTY users.
 6. Load `subagents[parent:name:run]` → reattach sub-agent convos.
+7. Close the questions and approvals that the last process left open: a
+   `widget_close` with the reason `cancelled`. It belongs to no turn, so it
+   counts in every branch that shows the card.
 
 ### A turn that is answered again
 

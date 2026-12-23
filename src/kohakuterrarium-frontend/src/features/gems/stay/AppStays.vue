@@ -1,5 +1,9 @@
 <template>
-  <span v-if="!stays" :class="HINT">{{ t("gems.tell.whereHint") }}</span>
+  <span v-if="!way" :class="HINT">{{ t("gems.tell.whereHint") }}</span>
+  <div v-else-if="way === 'window'" class="flex items-center gap-3 max-sm:flex-wrap">
+    <span class="flex-1 min-w-48" :class="HINT" data-test="gem-app-stays">{{ t("gems.stay.window") }}</span>
+    <button v-if="!offers" type="button" class="h-9 px-3 rounded-lg shrink-0 kt-text-body text-warm-700 dark:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" data-test="gem-quit-app" @click="quitApp(t('gems.stay.askQuit'))">{{ t("gems.stay.quit") }}</button>
+  </div>
   <template v-else>
     <span :class="HINT" data-test="gem-app-stays">{{ t("gems.stay.tray") }}</span>
     <label v-if="offers && startsAlone === false" class="kt-v2-card mt-1 min-h-11 px-3 py-1.5 flex items-center gap-2.5 cursor-pointer">
@@ -14,22 +18,19 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue"
+import { onMounted, ref } from "vue"
 
 import { HINT } from "@/features/gems/setup/words"
-import { getAutostart } from "@/platform/desktop/hostBridge"
-import { useShellSettings } from "@/platform/desktop/useShellSettings"
-import { useHostsStore } from "@/platform/hosts/hosts"
+import { useStays } from "@/features/gems/stay/stays"
+import { getAutostart, quitApp } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** Whether KT goes on when its window closes, and, for a new Gem, the offer to start it with the computer. */
+/** Whether KT goes on when its window closes, with a way to quit it, and, for a new Gem, the offer to start it with the computer. */
 defineProps({ offers: { type: Boolean, default: false } })
 const wanted = defineModel({ type: Boolean, default: false })
 
 const { t } = useI18n()
-const hosts = useHostsStore()
-const { settings } = useShellSettings()
-const stays = computed(() => !hosts.activeHostId && settings.value?.gemLives !== undefined)
+const { way } = useStays()
 // `null` until the app has said it, and where it cannot.
 const startsAlone = ref(null)
 onMounted(async () => (startsAlone.value = await getAutostart()))

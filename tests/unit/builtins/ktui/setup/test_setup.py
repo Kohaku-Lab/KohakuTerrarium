@@ -119,13 +119,14 @@ async def test_held_messages_go_out_once_the_offer_ends(view, monkeypatch, elsew
     assert setup.hold(shell, "one") and setup.hold(shell, "two")
     assert setup.hold(shell, "three") and setup.forget(shell.queued.pop())
     assert not setup.forget("a queued one of the creature")
-    assert shell.sent == []
+    assert shell.sent == [] and setup.holds_messages
     if elsewhere:
         shell.agent.llm = object()
     else:
         shell.asked.put_nowait(mod.LATER)
     await asyncio.wait_for(task, 5)
     assert shell.sent == ["<one>", "<two>"] and shell.queued == []
+    assert not setup.holds_messages
     assert not setup.hold(shell, "four")
 
 
@@ -324,6 +325,7 @@ async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch):
     await asyncio.wait_for(task, 5)
     assert shell.next_creature == "@kt-claude-code/creatures/claude" and shell.left
     assert shell.sent == [] and shell.draft == "one"
+    assert not setup.holds_messages, "it goes along to the new session"
     following = _Shell()
     following.draft, following.agent.llm = shell.draft, object()
     following.set_text = following.notices.append

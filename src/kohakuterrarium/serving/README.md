@@ -19,7 +19,7 @@ The runtime path is:
 | File                 | Description                                                                                        |
 | -------------------- | -------------------------------------------------------------------------------------------------- |
 | `web.py`             | Static frontend / FastAPI launcher used by `kt web`, `kt serve`, and `kt app`.                     |
-| `desktop/`           | The pywebview desktop app: `desktop.py` (`launch_desktop_app`), `chrome`, `frame`, `palette`, `titlebar`, `attention`, `server`. |
+| `desktop/`           | The pywebview desktop app: `desktop.py` (`launch_desktop_app`), `chrome`, `frame`, `palette`, `titlebar`, `attention`, `server` (the server process), `shell_process` (is the window's process alive), `stay/` (a server that goes on for a Gem after its window closed, and the next window that joins it). |
 | `interpreter.py`     | GIL switch interval and garbage-collection thresholds of the server processes.                    |
 | `process_metrics.py` | Process-wide metrics aggregator: the canonical subscriber to the metrics hook.                    |
 | `loop_watchdog.py`   | Logs where the event loop thread is when the loop stops responding.                               |

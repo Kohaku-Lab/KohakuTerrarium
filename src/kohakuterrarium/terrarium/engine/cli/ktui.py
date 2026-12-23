@@ -35,8 +35,11 @@ async def run_engine_with_ktui(
     focus_creature_id: str,
     store: SessionStore | None = None,
     renderer: str | None = None,
-) -> None:
-    """Runs ktui on the engine until the user leaves; ``renderer`` overrides the saved one."""
+) -> bool:
+    """Runs ktui on the engine until the user leaves; ``renderer`` overrides the saved one.
+
+    Returns whether a message the user sent still waits for a model.
+    """
     config = KtuiConfig.load()
     renderer = renderer or os.environ.get(RENDERER_ENV)
     if renderer:
@@ -78,6 +81,7 @@ async def run_engine_with_ktui(
             request_session(shell.next_session)
         if shell.next_creature:
             request_creature(shell.next_creature, shell.draft, shell.next_folder)
+        return shell.setup.holds_messages
     finally:
         shell.chrome.release()
         if store is not None:

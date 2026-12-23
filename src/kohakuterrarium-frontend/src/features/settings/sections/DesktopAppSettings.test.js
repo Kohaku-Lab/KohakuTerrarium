@@ -1,4 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { shimsApi, secretsApi, runtimeApi } = vi.hoisted(() => ({
@@ -19,6 +20,8 @@ vi.mock("@/platform/i18n/i18n", () => ({
   }),
 }))
 
+import { useGemsStore } from "@/features/gems/store/gems"
+import { gemRow } from "@/features/gems/testing"
 import { resetShellSettings } from "@/platform/desktop/useShellSettings"
 
 import DesktopAppSettings from "./DesktopAppSettings.vue"
@@ -58,6 +61,7 @@ function mountSettings() {
 }
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   Object.values(shimsApi).forEach((fn) => fn.mockReset())
   Object.values(secretsApi).forEach((fn) => fn.mockReset())
   resetShellSettings()
@@ -333,6 +337,31 @@ describe("DesktopAppSettings", () => {
     const wrapper = mountSettings()
     await flushPromises()
     expect(wrapper.find("[data-setting='close-to-tray']").exists()).toBe(false)
+  })
+
+  it("says that KT goes on for a Gem, and quits it after a true question", async () => {
+    shimsApi.status.mockResolvedValue(status({ supported: false }))
+    const api = {
+      get_desktop_capabilities: async () => ({
+        surface: "desktop",
+        protocol: 1,
+        staysForGem: true,
+      }),
+      quit_app: vi.fn(async () => true),
+    }
+    window.pywebview = { api }
+    const wrapper = mountSettings()
+    const stay = () => wrapper.find("[data-setting='stay']")
+    await flushPromises()
+    expect(stay().exists()).toBe(false)
+    Object.assign(useGemsStore(), { gems: [gemRow({ state: "elsewhere" })], loaded: true })
+    await flushPromises()
+    expect(stay().exists()).toBe(false)
+    useGemsStore().put(gemRow({ id: "opal" }))
+    await flushPromises()
+    expect(stay().text()).toContain("settings.desktop.stayHint")
+    await wrapper.find("[data-quit-app]").trigger("click")
+    expect(api.quit_app).toHaveBeenCalledWith("settings.desktop.stayAsk")
   })
 
   it("checks for a shell update, offers it, and installs it", async () => {

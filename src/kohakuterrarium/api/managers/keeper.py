@@ -57,6 +57,7 @@ class Keeper:
         self._asked: dict[str, Any] = {}
         self._living: dict[str, int] = {}
         self._task: asyncio.Task | None = None
+        self._has_looked = False
         self._look = asyncio.Event()
         self._lock = asyncio.Lock()
 
@@ -71,6 +72,10 @@ class Keeper:
     def has_any(self) -> bool:
         """Whether somebody is there who will need this server again."""
         return any(self._living.values())
+
+    def may_have_any(self) -> bool:
+        """The same, and true until the first look has told."""
+        return not self._has_looked or self.has_any()
 
     async def stop(self) -> None:
         if self._task is not None:
@@ -133,6 +138,7 @@ class Keeper:
                 await self.tend()
             except Exception:  # noqa: BLE001 - the next look may do better
                 logger.exception("Looking after the managers failed", kind=self.KIND)
+            self._has_looked = True
             try:
                 await asyncio.wait_for(self._look.wait(), TEND_EVERY_S)
             except asyncio.TimeoutError:

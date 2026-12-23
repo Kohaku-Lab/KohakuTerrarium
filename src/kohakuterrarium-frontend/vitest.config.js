@@ -41,6 +41,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // A worker takes up to 3 GB of memory.
+    maxWorkers: 4,
     environmentOptions: {
       jsdom: {
         // Don't try to fetch <img> / <link> assets; they have no
