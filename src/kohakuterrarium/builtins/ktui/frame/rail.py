@@ -8,7 +8,7 @@ from kohakutui.ui import Node, Pane, TabStrip, Tree
 
 from kohakuterrarium.builtins.ktui.absence import MARK as AWAY
 from kohakuterrarium.builtins.ktui.channels import ChannelView
-from kohakuterrarium.builtins.ktui.frame.look import FRAME
+from kohakuterrarium.builtins.ktui.frame.look import FRAME, colourless
 from kohakuterrarium.builtins.ktui.frame.widths import MIN_WIDTH, RAIL, clamped
 from kohakuterrarium.builtins.ktui.pages.graph.picture import state
 from kohakuterrarium.builtins.ktui.pages.work.items import running
@@ -133,6 +133,13 @@ class Rail:
 
 def _tab(entry: Entry, before: str = "") -> dict:
     mark = "! " if entry.icon == "!" else before
+    if colourless() and not before:
+        # a dot tells how the creature is only by its colour
+        return {
+            "label": f"{entry.icon} {entry.name}",
+            "value": entry.action,
+            "badge": entry.kind or None,
+        }
     return {
         "label": f"{mark}{entry.name}",
         "value": entry.action,
