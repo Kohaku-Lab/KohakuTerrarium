@@ -29,6 +29,7 @@ from tests.helpers.node_link import node_under_test
 
 # A message too long for a page of the history, which then shows a part of it.
 _LONG = "hello there " + "and so on " * 4_000
+from kohakuterrarium.utils.file.look import file_key
 
 
 class _Counter(BasePlugin):
@@ -104,8 +105,9 @@ class _Script:
     def _plain(self, answer) -> str:
         """The answer without what differs between any two runs: ids, times, folders."""
         text = json.dumps(answer, sort_keys=True, default=str, ensure_ascii=False)
-        for spelling in (json.dumps(str(self.root))[1:-1], self.root.as_posix()):
-            text = text.replace(spelling, "<root>")
+        spellings = (str(self.root), file_key(self.root), self.root.as_posix())
+        for spelling in spellings:
+            text = text.replace(json.dumps(spelling)[1:-1], "<root>")
         text = re.sub(r'"(free|modified)": \d+', r'"\1": <number>', text)
         text = re.sub(r"\d{4}-\d\d-\d\d[T ][\d:.]+(\+00:00|Z)?", "<time>", text)
         text = re.sub(r"\b\d{9,}\.\d+\b|\b\d+\.\d+(e-\d+)?\b", "<number>", text)
