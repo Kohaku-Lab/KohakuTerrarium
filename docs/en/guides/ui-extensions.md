@@ -1002,6 +1002,10 @@ subscriptions are removed.
   `current_engine`, `studio`, `current_user`, `require_user`,
   `require_admin`, `caller_is_admin`, `package_name`) instead of importing
   `api.auth`.
+- Reach creatures through `current_service`. `current_engine` gives the engine
+  only while creatures run in the server; with
+  [a process of their own](../reference/configuration.md#node-process-nodejson)
+  a route that depends on it answers 501.
 - The Element Plus copy given to extensions has its `:root` / dark-mode
   theme variables removed at build time, so the dashboard's theme wins.
 

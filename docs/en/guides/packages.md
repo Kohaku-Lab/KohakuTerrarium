@@ -419,7 +419,7 @@ The **Library** page of the web interface and the desktop app has **Browse** (th
 ## Discovery commands
 
 ```bash
-kt list                         # installed packages + local agents
+kt list                         # installed packages + local creatures
 kt info path/or/@pkg/creature   # details of one config
 kt extension list               # all tools/plugins/presets from all packages
 kt extension info my-pack       # package metadata + what it ships

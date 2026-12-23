@@ -137,7 +137,7 @@ Behaviour:
 
 ### `kt list`
 
-List installed packages and local agents.
+List installed packages and local creatures.
 
 ```
 kt list [--path agents]
@@ -558,6 +558,16 @@ follows a change from its next spawn on.
 
 ```
 kt config spawn {show | set first <number|unlimited|default> | set ratio <0-1|default>}
+```
+
+### `kt config node`
+
+Show or choose where the creatures of a server run
+([Node process](configuration.md#node-process-nodejson)). A server reads it when it
+starts.
+
+```
+kt config node {show | set process <same|separate|default>}
 ```
 
 ### `kt config drive`
@@ -1098,6 +1108,7 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | `<PROVIDER>_API_KEY` | Whatever `api_key_env` each provider references. |
 | `KT_LOOP_STALL_MS` | Server processes: log where the event loop is once it has not responded for this many milliseconds. Default `500`, at least `20`; `0` turns it off. See [Serving](../guides/serving.md#when-the-server-stops-responding). |
 | `KT_LOOP_STALL_LOG_SECONDS` | Server processes: the shortest time between two such log records. Default `10`. |
+| `KT_NODE_PROCESS` | Server processes: `separate` runs the creatures in a process of their own, `same` in the server. Goes before `node.json`; see [Node process](configuration.md#node-process-nodejson). |
 | `KT_<SHELL>_PATH` | Override a specific shell executable (for example, `KT_BASH_PATH`); takes precedence over `KT_SHELL_PATH`. |
 | `KT_SHELL_PATH` | Generic shell executable override used by the `bash` tool when no per-shell override is set. |
 | `KT_CONFIG_DIR` | Where settings, keys, sessions, packages and the web daemon's state files live (default `~/.kohakuterrarium`). |

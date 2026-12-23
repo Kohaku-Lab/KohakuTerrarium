@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.jobs.label import canonical_tool_name
-from kohakuterrarium.llm.message import TextPart, messages_to_dicts
+from kohakuterrarium.llm.message import Message, TextPart, messages_to_dicts
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -192,7 +192,7 @@ def prune_orphan_tool_pairs(
         m["_prune_index"]: m for m in kept if isinstance(m.get("_prune_index"), int)
     }
     removed = len(conversation._messages) - len(kept_by_index)
-    pruned: MessageList = []
+    pruned: list[Message] = []
     changed = removed > 0
     for idx, original in enumerate(conversation._messages):
         sanitized = kept_by_index.get(idx)

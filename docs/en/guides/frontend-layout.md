@@ -32,7 +32,7 @@ group instead. See [Splitting tabs](split-tabs.md).
 
 ### The dock
 
-The dock in the chat opens a small floating widget: drives, jobs, canvas, usage, agents, channels,
+The dock in the chat opens a small floating widget: drives, jobs, canvas, usage, creatures, channels,
 memory, plugins, search, and the panels of extensions. The pin moves a widget to the side view.
 
 ### The side view
@@ -78,7 +78,7 @@ itself.
 ## Command palette
 
 Open with Ctrl+K. It matches loosely against every command: the pages and tools of the session on
-screen, the running agents, and the commands of extensions.
+screen, the running creatures, and the commands of extensions.
 
 Prefixes: `>` commands (default), `@` mentions, `#` sessions, `/` slash commands.
 

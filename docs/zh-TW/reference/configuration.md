@@ -586,6 +586,26 @@ spawn:
 
 ---
 
+## 節點程序 (`node.json`)
+
+伺服器（`kt web`、`kt serve`、`kt app`）可以在自己的程序裡執行生物，也可以另開一個程序。
+在設定（生物執行 → 生物在哪裡執行）、用 [`kt config node`](cli.md#kt-config-node)
+或在 `~/.kohakuterrarium/node.json` 裡選擇：
+
+```json
+{ "process": "separate" }
+```
+
+- `same`（預設）：一個程序做所有事。
+- `separate`：生物卡住自己的程序時頁面仍然有反應；那個程序結束時，KT 會重新啟動它並開啟
+  它的工作階段。每個帳號一個程序，各約 115 MB。
+
+伺服器在啟動時讀取；環境變數 `KT_NODE_PROCESS` 優先於檔案。Android 上一切都在同一個程序裡。
+`kt run` 不使用它。程序結束時會發生什麼，見
+[Serving](../guides/serving.md#讓生物在自己的程序裡執行)。
+
+---
+
 ## 生態瓶設定 (`terrarium.yaml`)
 
 由 `kohakuterrarium.terrarium.config.load_terrarium_config` 載入。
@@ -643,7 +663,7 @@ terrarium:
 | `base_config` (或 `config`) | str |（無）| Config 路徑 (代理 config)。 |
 | `privileged` | bool | `false` | 讓這個成員成為[特權節點](../concepts/multi-agent/privileged-node.md)。沒有它，成員只能管理自己生成的生物。 |
 | `channels.listen` | list[str] | `[]` | 生物消費的頻道。 |
-| `channels.can_send` | list[str] | `[]` | 生物能發佈的頻道。 |
+| `channels.can_send` | list[str] | `[]` | 生物能發佈的頻道。特權生物能發佈到每一條頻道。 |
 | `output_log` | bool | `false` | 每隻生物抓 stdout。 |
 | `output_log_size` | int | `100` | 每隻生物 log buffer 最大行數。 |
 | `output_wiring` | list | `[]` | 框架層級把這隻生物回合結束的輸出自動送給其他生物。條目形狀見 [輸出接線](#輸出接線)。 |
@@ -667,6 +687,7 @@ Root（面向使用者的特權節點）：
 
 - 特權：在整張圖上使用[群組工具](../concepts/glossary.md#group-tools--群組工具)。
 - 自動 listen 每一條生物頻道、收 `report_to_root`。
+- 能在每一條頻道上發送，不需要 `can_send`。
 - 繼承 / 合併規則跟生物相同。
 
 ---

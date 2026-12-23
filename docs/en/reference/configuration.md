@@ -801,6 +801,28 @@ the rule gives. See
 
 ---
 
+## Node process (`node.json`)
+
+A server (`kt web`, `kt serve`, `kt app`) runs its creatures in itself or in a process
+of their own. Choose in Settings (Creature runtime → Where creatures run), with
+[`kt config node`](cli.md#kt-config-node) or in `~/.kohakuterrarium/node.json`:
+
+```json
+{ "process": "separate" }
+```
+
+- `same` (default): one process does everything.
+- `separate`: the page keeps answering while a creature blocks its process, and when that
+  process ends KT starts it again and opens its sessions. One process per account, about
+  115 MB each.
+
+A server reads it when it starts; the environment variable `KT_NODE_PROCESS` goes before
+the file. On Android everything stays in one process. `kt run` does not use it. What
+happens when the process ends is in
+[Serving](../guides/serving.md#creatures-in-a-process-of-their-own).
+
+---
+
 ## Terrarium config (`terrarium.yaml`)
 
 Loaded by `kohakuterrarium.terrarium.config.load_terrarium_config`.
@@ -862,7 +884,7 @@ Creature entry fields (also accepts any AgentConfig field inline, e.g.
 | `base_config` (or `config`) | str | (none) | Config path (agent config). |
 | `privileged` | bool | `false` | Make this member a [privileged node](../concepts/multi-agent/privileged-node.md). Without it the member manages only the creatures it spawns. |
 | `channels.listen` | list[str] | `[]` | Channels the creature consumes. |
-| `channels.can_send` | list[str] | `[]` | Channels the creature can publish to. |
+| `channels.can_send` | list[str] | `[]` | Channels the creature can publish to. A privileged creature can publish to every channel. |
 | `output_log` | bool | `false` | Capture stdout per creature. |
 | `output_log_size` | int | `100` | Max lines per creature's log buffer. |
 | `output_wiring` | list | `[]` | Framework-level auto-delivery of this creature's turn-end output to other creatures. See [Output wiring](#output-wiring) for the entry shape. |
@@ -889,6 +911,7 @@ Root (privileged user-facing node):
 - Privileged: uses the [group tools](../concepts/glossary.md#group-tools) on
   the whole graph.
 - Auto-listens to every creature channel; receives `report_to_root`.
+- Sends on every channel, without `can_send`.
 - Inheritance / merge rules are the same as for creatures.
 
 ---

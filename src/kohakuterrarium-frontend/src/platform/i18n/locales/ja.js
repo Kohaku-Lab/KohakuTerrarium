@@ -30,7 +30,7 @@ export default {
   "settings.providers.removeProvider": "プロバイダーを削除",
 
   "lab.library.title": "ライブラリ",
-  "common.agent": "エージェント",
+  "common.agent": "クリーチャー",
   "common.cached": "キャッシュ済み",
   "common.cancel": "キャンセル",
   "common.back": "戻る",
@@ -318,7 +318,6 @@ export default {
   "settings.backends.name": "プロバイダー名",
   "settings.backends.backendType": "バックエンドの種類",
   "settings.backends.baseUrl": "ベース URL",
-  "settings.backends.deleteConfirm": "このプロバイダーを削除しますか？",
   "settings.backends.providerName": "プロバイダーの識別名",
   "settings.backends.providerNameHint":
     "プロバイダー固有のツールが照合に使う互換キーです。既定はプロバイダー名です。「codex」にすると、自分のエンドポイントで Codex 互換ツールを使えます。",

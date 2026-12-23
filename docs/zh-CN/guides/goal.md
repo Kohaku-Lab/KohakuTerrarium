@@ -14,7 +14,7 @@ tags:
 **内置** 插件 + 注册项发布：`GoalPlugin`
 （`kohakuterrarium.builtins.plugins.goal`）与 `GoalDriveRegistration`
 （`kohakuterrarium.terrarium.drive.goal`）。两者都内置于代码树，但
-**默认禁用**——你按 agent 逐一启用它们，就和其它内置插件（sandbox /
+**默认禁用**——你按生物逐一启用它们，就和其它内置插件（sandbox /
 budget / permgate / compact）一样。Drive 做持久的工作；Goal 加上一个
 人类友好的斜杠命令和一个叫 `goal` 的 kind。因为它只是一个组合，`/goal`
 所做的一切也都能通过 [programmatic 指南](programmatic-drive.md)里的通用

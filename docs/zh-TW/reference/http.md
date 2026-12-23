@@ -511,6 +511,26 @@ job 不存在時回傳 404。
 
 ---
 
+## 節點程序
+
+程序啟動期間，關於生物的請求會等待；程序停下時回傳 `503`。
+
+### `GET /api/node`
+
+生物在伺服器裡執行時為 `{"separate": false, "state": "ready"}`。否則 `state` 是
+`starting`、`ready`、`busy`、`restarting` 或 `stopped`，並帶有 `since`（秒）、`crashes`、
+`exit_code` 和 `left_out`（沒有重新開啟的工作階段）。`WS /ws/changes` 以 `node` 這一類通知變化。
+
+### `POST /api/node/start`、`POST /api/node/restart`
+
+啟動停下的程序，或關閉它的工作階段並在新程序裡開啟。兩者的回應與 `GET /api/node` 相同；生物
+在伺服器裡執行時為 `409`。
+
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
+
+讓生物接著做被中斷的回合（其回合狀態帶有 `"cut_off": true`）。Response：
+`{"going": bool}`，沒有這樣的回合時為 `false`。
+
 ## Gem
 
 呼叫者帳號的 [Gem](../guides/gems.md)。開啟帳號時，未登入得到 401。
@@ -857,6 +877,13 @@ Response：`{"status": "deleted", "name"}`。
 
 整個 KT 的[生成上限](configuration.md#生成上限)：`{"first": 16, "ratio": 0.5}`。body 放要變更
 的值；`null` 恢復預設。變更立刻對執行中的生物生效。設有管理權杖時，`PUT` 需要它。
+
+#### `GET /api/settings/node`、`PUT /api/settings/node`
+
+[生物在哪裡執行](configuration.md#節點程序-nodejson)：`{"process": "same" | "separate",
+"can_separate", "from_environment"}`。`from_environment` 是優先於設定的 `KT_NODE_PROCESS`
+的值，沒有則為 `null`。`PUT` 的 body 是 `{"process"}`；`null` 恢復預設。下次啟動伺服器時生效。
+設有管理權杖時，`PUT` 需要它。
 
 #### `GET /api/settings/module-defaults`
 

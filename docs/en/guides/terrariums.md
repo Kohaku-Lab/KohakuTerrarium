@@ -136,7 +136,7 @@ You do not need to declare these.
 
 ## How channels connect
 
-For each creature, for each `listen:` entry, the runtime registers a `ChannelTrigger` that fires the controller when a message arrives. The system prompt receives a short topology paragraph telling the creature which channels it listens to and which it can send to.
+For each creature, for each `listen:` entry, the runtime registers a `ChannelTrigger` that fires the controller when a message arrives. The system prompt receives a short topology paragraph telling the creature which channels it listens to and which it can send to. For a privileged creature the latter is every channel of the graph.
 
 The `send_message` tool is auto-added; the creature sends by calling it with `channel` and `message` args. In the default bracket format that looks like:
 
@@ -180,6 +180,7 @@ The recipe's `root:` keyword promotes a creature inside the graph to a [privileg
 
 - Auto-listens on every creature channel in its graph.
 - Receives the `report_to_root` channel that every other creature is wired to send on.
+- Sends on every channel of the graph, as each privileged creature does; it needs no `can_send`.
 - Uses the [group tools](../concepts/glossary.md#group-tools) on the whole graph. The other members have the same tools for their own teams.
 - Auto-receives a generated "graph awareness" prompt section listing the current creatures, channels, listen / send wiring, and output-wire edges; the section refreshes when the topology changes.
 - Is the user-facing interface when a terrarium runs in TUI/CLI mode.

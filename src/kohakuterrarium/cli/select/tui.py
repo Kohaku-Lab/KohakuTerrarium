@@ -40,7 +40,7 @@ class AgentSelectScreen(App):
     BINDINGS = [
         ("escape", "cancel", "Cancel"),
     ]
-    TITLE = "Select an agent"
+    TITLE = "Select a creature or terrarium"
 
     def __init__(self, groups: list[RunnableGroup]) -> None:
         """Initialize the picker with grouped runnable metadata."""

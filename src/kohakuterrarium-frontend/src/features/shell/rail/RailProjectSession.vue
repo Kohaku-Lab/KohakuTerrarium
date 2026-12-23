@@ -94,7 +94,7 @@ async function openMenu(anchor) {
 
 async function remove() {
   const name = props.session.name
-  if (!(await deleteSession(t, name))) return
+  if (!(await deleteSession(t, name, row.value.label))) return
   useSessionDeleteStore().completed = { name }
   emit("deleted", name)
 }

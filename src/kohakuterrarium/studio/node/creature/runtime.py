@@ -18,6 +18,12 @@ async def require_input(service: Any, *, creature_id: str) -> None:
         workspace.require_input_available()
 
 
+@node_op("creatures.go_on")
+async def go_on(service: Any, *, creature_id: str) -> bool:
+    """Have a creature go on with the turn that ended with its process."""
+    return service.engine.get_creature(creature_id).go_on()
+
+
 @node_op("creatures.event")
 async def creature_event(
     service: Any, *, creature_id: str, event_id: int

@@ -10,10 +10,10 @@ access rather than silently presenting a partial implementation.
 import asyncio
 from typing import Any
 
-from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.deploy import deploy_creature_to_node
 from kohakuterrarium.studio.files import RemoteFiles
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
+from kohakuterrarium.studio.node.sessions.here import ask_here, runs_here
 from kohakuterrarium.terrarium.service.service import (
     LocalTerrariumService,
     TerrariumService,
@@ -126,11 +126,7 @@ class _LocalNodeDriveSettings:
         }
 
     async def apply(self) -> dict[str, Any]:
-        try:
-            engine = self._runtime.engine
-        except Exception:
-            engine = None
-        if engine is None:
+        if not runs_here(self._runtime):
             return {
                 "result": _drive_settings.RESTART_REQUIRED,
                 "desired_revision": _drive_settings.current_revision(),
@@ -140,7 +136,9 @@ class _LocalNodeDriveSettings:
                     "real execution node"
                 ],
             }
-        return _drive_settings.apply_runtime(engine, node=self._node_id)
+        return await ask_here(
+            self._runtime, "node.apply_drive_settings", node=self._node_id
+        )
 
     async def runtime_status(self) -> dict[str, Any]:
         status = await self._runtime.drive_runtime_status()
@@ -274,7 +272,7 @@ class NodeMap:
     def keys(self) -> tuple[str, ...]:
         """This computer, when it runs creatures, and the connected workers."""
         workers = self._service.connected_nodes()
-        if local_service(self._service) is None:
+        if not runs_here(self._service):
             return workers
         return (self._service.node_id, *workers)
 

@@ -959,6 +959,16 @@ class TestRunCompact:
         assert store.state["alice:snapshot_event_id"] == 5
         assert "alice:last_compact_time" in store.state
 
+    async def test_the_summarizer_is_told_how_the_conversation_goes_on(self):
+        conv, llm = _build_conversation(n_user=10), _LLM(chunks=["S"])
+        await _build_mgr(conversation=conv, llm=llm)._run_compact()
+        asked = llm.calls[0][0][1]["content"]
+        summarized, after = asked.split("the conversation goes on")
+        # The cut lies before a user message: the next turn is none of its business.
+        kept = conv.get_messages()[2]
+        assert kept.role == "user"
+        assert f"[user]: {kept.content}" not in asked and "They begin" not in after
+
     async def test_a_fact_the_next_summary_leaves_out_is_carried_over(self):
         conv, store = _build_conversation(n_user=10), _Store()
         router = _Router()
@@ -1191,7 +1201,9 @@ class TestSpliceSafety:
         await mgr._run_compact()
         assert mgr._compact_count == 1
         summary_inputs = "".join(str(messages) for messages, _kw in llm.calls)
-        assert "I will run bash now" not in summary_inputs, (
+        summarized, after = summary_inputs.split("the conversation goes on")
+        assert "I will run bash now" in after
+        assert "I will run bash now" not in summarized, (
             "announcement kept raw in the live zone must not ALSO be " "summarized"
         )
         final = [str(m.content) for m in conv.get_messages()]

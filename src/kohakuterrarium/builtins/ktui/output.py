@@ -32,6 +32,7 @@ from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
+from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -285,7 +286,7 @@ class KtuiOutput(BaseOutputModule):
             case "context_cleared":
                 view.render(
                     "notice",
-                    f"context cleared · {md.get('messages_cleared', 0)} messages",
+                    f"context cleared · {counted(md.get('messages_cleared', 0), 'message')}",
                     "accent",
                     None,
                 )
@@ -399,10 +400,10 @@ def _took(job: Job | None) -> float:
 def _stats(md: dict) -> str:
     parts = []
     if md.get("turns"):
-        parts.append(f"{md['turns']} turns")
+        parts.append(counted(md["turns"], "turn"))
     tools = md.get("tools_used")
     if tools:
-        parts.append(f"{len(tools)} tools")
+        parts.append(counted(len(tools), "tool"))
     if md.get("duration"):
         parts.append(duration(md["duration"]))
     return " · ".join(parts) or "done"

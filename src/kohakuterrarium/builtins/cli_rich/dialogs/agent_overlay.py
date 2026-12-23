@@ -194,7 +194,7 @@ def render_overlay(state: AgentOverlayState) -> RenderableType:
             style="dim",
         )
     )
-    return Panel(Group(*rows), title="Agent view", border_style="cyan")
+    return Panel(Group(*rows), title="Creatures", border_style="cyan")
 
 
 class AgentOverlay:

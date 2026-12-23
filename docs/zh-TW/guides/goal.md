@@ -14,7 +14,7 @@ tags:
 **內建** 外掛 + 註冊項發布：`GoalPlugin`
 （`kohakuterrarium.builtins.plugins.goal`）與 `GoalDriveRegistration`
 （`kohakuterrarium.terrarium.drive.goal`）。兩者都內建於程式碼樹，但
-**預設停用**——你按 agent 逐一啟用它們，就和其它內建外掛（sandbox /
+**預設停用**——你按生物逐一啟用它們，就和其它內建外掛（sandbox /
 budget / permgate / compact）一樣。Drive 做持久的工作；Goal 加上一個
 人類友善的斜線命令和一個叫 `goal` 的 kind。因為它只是一個組合，`/goal`
 所做的一切也都能透過 [programmatic 指南](programmatic-drive.md)裡的通用

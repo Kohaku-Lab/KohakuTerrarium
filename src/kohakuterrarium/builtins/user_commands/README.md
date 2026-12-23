@@ -17,7 +17,7 @@ Built-in slash commands (`/help`, `/clear`, `/compact`, `/model`, `/plugin`,
 | `model.py`    | `/model [name]` | AGENT | `llm`        | List models or switch profile (`ui_select` / `ui_notify`)                                                                                  |
 | `plugin.py`   | `/plugin`       | AGENT | `plugins`    | List plugins or toggle enable/disable (`ui_select`)                                                                                        |
 | `regen.py`    | `/regen`        | AGENT | `regenerate` | Regenerate the last assistant response with current settings                                                                               |
-| `status.py`   | `/status`       | AGENT | `info`       | Show agent/session status (`ui_info_panel`)                                                                                                |
+| `status.py`   | `/status`       | AGENT | `info`       | Show the status of the creature and its session (`ui_info_panel`)                                                                                                |
 
 ## Dependency direction
 

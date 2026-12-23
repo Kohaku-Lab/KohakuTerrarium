@@ -14,7 +14,7 @@ built entirely on top of the generic [Drive](../concepts/multi-agent/drive.md)
 runtime, shipped as a **built-in** plugin + registration:
 `GoalPlugin` (`kohakuterrarium.builtins.plugins.goal`) and
 `GoalDriveRegistration` (`kohakuterrarium.terrarium.drive.goal`). Both
-ship in-tree but **disabled by default** — you enable them per agent,
+ship in-tree but **disabled by default** — you enable them per creature,
 exactly like the other built-in plugins (sandbox / budget / permgate /
 compact). Drive does the durable work; Goal adds a human-friendly slash
 command and a kind called `goal`. Because it is only a composition,

@@ -128,7 +128,7 @@ async with Terrarium(
 
 ## 频道怎么接起来
 
-每只生物的每个 `listen:` 项目，执行期会注册一个 `ChannelTrigger`，消息到的时候叫醒控制器。System prompt 会收到一小段拓扑描述，告诉生物自己 listen 哪些频道、可以送到哪些。
+每只生物的每个 `listen:` 项目，执行期会注册一个 `ChannelTrigger`，消息到的时候叫醒控制器。System prompt 会收到一小段拓扑描述，告诉生物自己 listen 哪些频道、可以送到哪些；对特权生物来说，后者是图中的每一条频道。
 
 `send_message` 工具会自动加上去；生物用 `channel` 与 `message` 参数调用它。默认 bracket 格式长这样：
 
@@ -162,6 +162,7 @@ Recipe 里的 `root:` 关键字会把图内的一只生物提升为[特权节点
 
 - 自动 listen 它所在图中的每一条频道。
 - 收 `report_to_root`，其他每只生物都被接线为可送往该频道。
+- 能在图中的每一条频道上发送，和每只特权生物一样，不需要 `can_send`。
 - 在整张图上使用[组工具](../concepts/glossary.md#group-tools--组工具)。其他成员有同样的工具，用在自己的团队上。
 - 自动收到一段产生的「图感知」prompt，列出当前的生物、频道、listen / send 接线、输出接线边；该段会在拓扑变化时刷新。
 - 生态瓶跑 TUI/CLI 时，它就是面向用户的介面。

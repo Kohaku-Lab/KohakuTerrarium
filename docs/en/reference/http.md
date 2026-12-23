@@ -606,6 +606,27 @@ token needed).
 
 ---
 
+## The node process
+
+Requests about creatures wait while their process starts, and get `503` while it is stopped.
+
+### `GET /api/node`
+
+`{"separate": false, "state": "ready"}` when the creatures run in the server. Else
+`state` is `starting`, `ready`, `busy`, `restarting` or `stopped`, with `since` (seconds),
+`crashes`, `exit_code` and `left_out`, the sessions that were not opened again.
+`WS /ws/changes` tells about it as the kind `node`.
+
+### `POST /api/node/start`, `POST /api/node/restart`
+
+Start a stopped process, or close its sessions and open them in a new one. Both answer
+like `GET /api/node`, and `409` when the creatures run in the server.
+
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
+
+Have a creature go on with the turn that was cut off (its turn status has
+`"cut_off": true`). Response: `{"going": bool}`, `false` when there is none.
+
 ## Gems
 
 The [Gems](../guides/gems.md) of the caller's account. With accounts on, a caller who is not
@@ -1008,6 +1029,14 @@ The [spawn limits](configuration.md#spawn-limits) of the whole KT:
 `{"first": 16, "ratio": 0.5}`. The body holds the values to change; `null` brings
 a default back. A change counts at once for running creatures. `PUT` needs the
 admin token when one is set.
+
+#### `GET /api/settings/node`, `PUT /api/settings/node`
+
+[Where creatures run](configuration.md#node-process-nodejson): `{"process":
+"same" | "separate", "can_separate", "from_environment"}`. `from_environment` is the
+value of `KT_NODE_PROCESS`, which goes before the setting, or `null`. The body of `PUT`
+is `{"process"}`; `null` brings the default back. The next server start reads it. `PUT`
+needs the admin token when one is set.
 
 #### `GET /api/settings/module-defaults`
 

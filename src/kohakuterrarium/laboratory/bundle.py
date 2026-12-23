@@ -105,8 +105,8 @@ async def _push(
         body={"name": name, "files": files},
         timeout=timeout,
     )
-    if isinstance(response, dict) and "error" in response:
-        err = response["error"]
+    # The ``error`` of a partial commit is a text, told below with what is missing.
+    if isinstance(err := response.get("error"), dict):
         raise DeployError(
             f"deploy to {target_node!r} failed: "
             f"{err.get('kind', 'unknown')} — {err.get('message', '')}"

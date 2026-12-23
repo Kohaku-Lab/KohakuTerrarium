@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.ktui.pages.sections import Section
 from kohakuterrarium.builtins.ktui.pages.settings.facts import estimate
 from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
 from kohakuterrarium.core.memory.model import SESSION
+from kohakuterrarium.utils.counted import counted
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -151,7 +152,7 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     ]
     rows += [("cost", f"about ${cost:.3f}")] if cost else []
     if entry.view.queued_count:
-        rows.append(("queued", f"{entry.view.queued_count} messages"))
+        rows.append(("queued", counted(entry.view.queued_count, "message")))
     return rows + _wired(team, cid) + _origin(shell, team, cid)
 
 

@@ -1,6 +1,7 @@
 """The login server of Codex on a loopback port, and a browser that visits KT's page."""
 
 import json
+import os
 import socket
 import threading
 import urllib.error
@@ -70,9 +71,34 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 def free_port() -> int:
+    return free_ports(1)[0]
+
+
+def free_ports(count: int) -> tuple[int, ...]:
+    """Different ports of this computer that nobody uses."""
+    taken = [socket.socket() for _ in range(count)]
+    try:
+        for s in taken:
+            s.bind(("127.0.0.1", 0))
+        return tuple(s.getsockname()[1] for s in taken)
+    finally:
+        for s in taken:
+            s.close()
+
+
+@contextmanager
+def occupied(port: int):
+    """Listen on ``port`` as a server does: only another listener is in the way.
+
+    POSIX keeps a port with ended connections from a socket without
+    ``SO_REUSEADDR``; on Windows the option would share the port.
+    """
     with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+        if os.name == "posix":
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("127.0.0.1", port))
+        s.listen()
+        yield
 
 
 @contextmanager
@@ -83,7 +109,7 @@ def fake_codex_issuer(monkeypatch):
     server.fake = fake
     fake.url = f"http://127.0.0.1:{server.server_address[1]}"
     monkeypatch.setattr(auth, "ISSUER", fake.url)
-    monkeypatch.setattr(browser, "PORTS", (free_port(), free_port()))
+    monkeypatch.setattr(browser, "PORTS", free_ports(2))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         yield fake

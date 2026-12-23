@@ -245,7 +245,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 [特权节点](../concepts/multi-agent/privileged-node.md#谁可以做什么)。其他机器上的成员
 也适用；离线的机器不会被变更。
 
-- **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。
+- **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。特权生物能在组的每一条
+  频道上发送，包括只有其他机器上的生物在用的频道。
   参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
 - **`group_send`**：绕过频道，直接送消息给一只生物：呼叫者的创建者、自己的团队
   或特权节点，在其他机器上也可以。那台机器离线时消息会等待（`held_for`）。

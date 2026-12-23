@@ -128,7 +128,7 @@ async with Terrarium(
 
 ## 頻道怎麼接起來
 
-每隻生物的每個 `listen:` 項目，執行期會註冊一個 `ChannelTrigger`，訊息到的時候叫醒控制器。System prompt 會收到一小段拓樸描述，告訴生物自己 listen 哪些頻道、可以送到哪些。
+每隻生物的每個 `listen:` 項目，執行期會註冊一個 `ChannelTrigger`，訊息到的時候叫醒控制器。System prompt 會收到一小段拓樸描述，告訴生物自己 listen 哪些頻道、可以送到哪些；對特權生物來說，後者是圖中的每一條頻道。
 
 `send_message` 工具會自動加上去；生物用 `channel` 與 `message` 參數呼叫它。預設 bracket 格式長這樣：
 
@@ -162,6 +162,7 @@ Recipe 裡的 `root:` 關鍵字會把圖內的一隻生物提升為[特權節點
 
 - 自動 listen 它所在圖中的每一條頻道。
 - 收 `report_to_root`，其他每隻生物都被接線為可送往該頻道。
+- 能在圖中的每一條頻道上發送，和每隻特權生物一樣，不需要 `can_send`。
 - 在整張圖上使用[群組工具](../concepts/glossary.md#group-tools--群組工具)。其他成員有同樣的工具，用在自己的團隊上。
 - 自動收到一段產生的「圖感知」prompt，列出當前的生物、頻道、listen / send 接線、輸出接線邊；該段會在拓樸變化時刷新。
 - 生態瓶跑 TUI/CLI 時，它就是面向使用者的介面。

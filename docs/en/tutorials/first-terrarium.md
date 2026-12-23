@@ -79,8 +79,8 @@ What the wiring does:
 - `listen` registers a `ChannelTrigger` on the creature: when a message
   lands on one of those channels, the creature wakes up and sees it.
 - `can_send` enumerates channels the creature's `send_message` tool is
-  allowed to write to. A creature cannot reach channels that are not in
-  this list.
+  allowed to write to. An ordinary creature cannot reach channels that are
+  not in this list; a privileged one sends on all of them.
 - Channels are declared once in `channels:` with an optional one-line
   description. All channels are broadcast: every listener sees every
   send.
