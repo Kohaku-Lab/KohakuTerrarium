@@ -415,11 +415,16 @@ export const terrariumAPI = {
    * user dragged FROM an existing channel — otherwise the merge would
    * spawn a parallel channel alongside the user's, which is the
    * wrong UX. */
-  async mergeGraphs(aSessionId, bSessionId, channel = null) {
-    const url =
-      `/sessions/topology/${encodeTarget(aSessionId)}/merge/${encodeTarget(bSessionId)}` +
-      (channel ? `?channel=${encodeURIComponent(channel)}` : "")
-    const { data } = await api.post(url)
+  /**
+   * Let one creature of another session "send" or "listen" on a channel; its session becomes
+   * part of the one of the channel.
+   */
+  async joinByChannel(sessionId, channel, creature, direction) {
+    const { data } = await api.post(
+      `/sessions/topology/${encodeTarget(sessionId)}/merge/${encodeTarget(creature.sessionId)}`,
+      null,
+      { params: { channel, creature: creature.id, direction } },
+    )
     return data
   },
 

@@ -314,6 +314,13 @@ WORDS = {
         "그래프가 더는 없습니다",
         "den Graph gibt es nicht mehr",
     ),
+    "{name} can be changed once {machine} is back": (
+        "{machine} 回來後才能更改 {name}",
+        "{machine} 回来后才能更改 {name}",
+        "{machine} が戻ると {name} を変更できます",
+        "{machine}이(가) 돌아오면 {name}을(를) 바꿀 수 있습니다",
+        "{name} lässt sich ändern, sobald {machine} zurück ist",
+    ),
     "that creature is gone": (
         "這個生物已經不在了",
         "这个生物已经不在了",

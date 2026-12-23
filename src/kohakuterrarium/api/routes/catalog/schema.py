@@ -19,7 +19,9 @@ from kohakuterrarium.studio.catalog.introspect import (
     custom_schema,
     resolve_module_source,
 )
+from kohakuterrarium.studio.editors.codegen.module_class import class_of_module
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.studio.editors.workspace.wiring import declared_class
 
 router = APIRouter()
 
@@ -37,6 +39,7 @@ def _resolve_custom_schema_sync(
     module: str,
     class_name: str | None,
     kind: str,
+    declared: str | None = None,
 ) -> dict:
     source = resolve_module_source(root, module)
     if source is None:
@@ -49,10 +52,19 @@ def _resolve_custom_schema_sync(
                 }
             ],
         }
+    class_name = class_name or class_of_module(source, kind, declared)
     sidecar_schema = None
     if kind == "plugins":
         sidecar_schema = _load_plugin_sidecar(root, module)
     return custom_schema(source, class_name, sidecar_schema=sidecar_schema)
+
+
+def _declared(ws: Workspace, req: ModuleSchemaRequest) -> str | None:
+    """The class that the manifest of the workspace names, of one of its own modules."""
+    try:
+        return declared_class(ws, req.kind, req.name)
+    except (FileNotFoundError, ValueError):
+        return None
 
 
 @router.post("")
@@ -87,6 +99,7 @@ async def module_schema(
             req.module,
             req.class_name,
             req.kind,
+            await asyncio.to_thread(_declared, ws, req),
         )
 
     return {"params": [], "warnings": []}

@@ -59,7 +59,10 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.api.typed_rights import rights_now
 from kohakuterrarium.api.work_folders import WorkFolders
+from kohakuterrarium.laboratory._internal.host import HostEngine
+from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.adapters.terrarium.files import _judge_sync
+from kohakuterrarium.laboratory.config import HostConfig
 from kohakuterrarium.packages import locations
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
 from kohakuterrarium.studio.node.attach import terminal
@@ -932,6 +935,12 @@ class TestAnotherMachine:
         with pytest.raises(HTTPException) as refused:
             await work.start_in(None, service=old, node="laptop")
         assert refused.value.status_code == 409
+
+        away = SimpleNamespace(host=HostEngine(HostConfig(), WebSocketTransport()))
+        with pytest.raises(HTTPException) as refused:
+            await work.start_in("/srv", service=away, node="laptop")
+        assert refused.value.status_code == 404
+        assert "laptop" in refused.value.detail
 
     async def test_an_account_without_limits_is_not_asked_about(self, host):
         work = WorkFolders(HostPaths(everything=True))

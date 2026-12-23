@@ -15,6 +15,7 @@ it("shows since when the machine of a creature is away in the place of its model
     graphs: [
       {
         graph_id: "g",
+        channels: [{ name: "docs" }],
         creatures: [
           { creature_id: "a", name: "near", running: true, model: "m1" },
           { creature_id: "b", name: "far", running: true, model: "m2", ...far },
@@ -27,4 +28,9 @@ it("shows since when the machine of a creature is away in the place of its model
   expect(w.text()).toMatch(/near\s*m1/)
   expect(w.text()).toMatch(/far\s*away since 12:05.*stops once it is back/)
   expect(w.text()).not.toContain("m2")
+  const cells = w.findAll(".kt-bus-cell[title]").map((cell) => cell.attributes("title"))
+  expect(cells).toEqual([
+    expect.not.stringContaining("once desk is back"),
+    expect.stringContaining("can be changed once desk is back"),
+  ])
 })

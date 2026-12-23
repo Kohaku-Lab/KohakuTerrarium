@@ -241,31 +241,6 @@ class TestHookContext:
         assert out["body"] == "return None"
 
 
-# ── _pick_plugin_class ──────────────────────────────────────
-
-
-class TestPickPluginClass:
-    def test_attribute_base(self):
-        import libcst as cst
-
-        tree = cst.parse_module("class P(mod.BasePlugin): pass\n")
-        cls = cg._pick_plugin_class(tree)
-        assert cls.name.value == "P"
-
-    def test_falls_back_to_first(self):
-        import libcst as cst
-
-        tree = cst.parse_module("class A: pass\n")
-        cls = cg._pick_plugin_class(tree)
-        assert cls.name.value == "A"
-
-    def test_no_classes(self):
-        import libcst as cst
-
-        tree = cst.parse_module("x = 1\n")
-        assert cg._pick_plugin_class(tree) is None
-
-
 # ── _read_int_attr ──────────────────────────────────────────
 
 

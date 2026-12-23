@@ -1,7 +1,7 @@
 /**
  * Fails when index.html loads a chunk that belongs to a lazily opened
  * surface (a session, the touch screens, dialogs, the code editor, diagrams, graphs, the
- * terminal, the styles and Element Plus parts of any of them),
+ * terminal, the styles, texts and Element Plus parts of any of them),
  * loads more than the first screen is allowed, loads anything from another
  * host, or does not end its stylesheets with the utility classes, which must
  * win over component styles. The code editor may not come with a view either,
@@ -26,14 +26,17 @@ const LAZY = [
   "vue-flow",
   "touch",
   "session",
+  "page",
   "views",
   "dialogs",
   "element-dialogs",
+  "element-page",
   "element-session",
   "element-views",
   "styles",
+  "texts",
 ]
-export const MAX_STARTUP_KB = 1550
+export const MAX_STARTUP_KB = 1400
 const STATIC_IMPORT =
   /(?:^|[;}\s])(?:import|export)\s*(?:[^"'()]*?from\s*)?["'](\.{1,2}\/[^"']+\.js)["']/g
 

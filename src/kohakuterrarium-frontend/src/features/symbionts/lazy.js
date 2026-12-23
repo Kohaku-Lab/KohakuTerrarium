@@ -2,5 +2,7 @@
 
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
-export const SymbiontRows = lazyView(() => import("@/features/symbionts/row/SymbiontRows.vue"))
+export const SymbiontRows = lazyView(() => import("@/features/symbionts/row/SymbiontRows.vue"), {
+  early: true,
+})
 export const SymbiontTab = lazyView(() => import("@/features/symbionts/page/SymbiontTab.vue"))

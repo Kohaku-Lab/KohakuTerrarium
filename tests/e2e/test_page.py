@@ -64,6 +64,39 @@ CUT_AT_WORK = [
 LATER = ["Are you there?", "Yes, still here."]
 
 
+# The files of what a person opens later, by the names the build gives them.
+OPENED_LATER = re.compile(
+    r"/assets/((?:element-|touch-)?(?:pages|page-parts|session|views)|\S+-later)-"
+)
+SAVE_DATA = "Object.defineProperty(navigator, 'connection', {value: {saveData: true}})"
+SCREENS = [
+    ("[data-test=rail-new-session]", {"viewport": {"width": 1280, "height": 860}}),
+    (
+        "[data-test=touch-nav-settings]",
+        {
+            "viewport": {"width": 390, "height": 844},
+            "has_touch": True,
+            "is_mobile": True,
+        },
+    ),
+]
+
+
+def opened_early(browser, url: str) -> list[str]:
+    """What the first screen loads although nothing was opened, on a desktop and a phone."""
+    early = []
+    for shown, screen in SCREENS:
+        page = browser.new_page(locale="en-US", **screen)
+        # Without this the page loads the other views by itself once it is idle.
+        page.add_init_script(SAVE_DATA)
+        page.on("request", lambda request: early.append(request.url))
+        page.goto(url)
+        page.locator(shown).wait_for(timeout=SHOWN)
+        page.wait_for_load_state("networkidle")
+        page.close()
+    return [found[1] for found in map(OPENED_LATER.search, early) if found]
+
+
 class Line:
     """The chat connection of the page; it can end while a message is under way."""
 
@@ -145,6 +178,9 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
         line = Line(page)
+
+        # The first screen brings nothing of what is only opened later.
+        assert opened_early(browser, server.url) == []
 
         # A new session, started the way a person does it.
         page.goto(server.url)
