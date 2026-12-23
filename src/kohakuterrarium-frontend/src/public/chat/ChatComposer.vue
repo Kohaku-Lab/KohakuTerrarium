@@ -56,6 +56,7 @@ import { computed, nextTick, ref, watch } from "vue"
 
 import { buildMessageParts, validateAttachments } from "./chatAttachments.js"
 import { shouldSendOnEnter } from "./chatInput.js"
+import { fitPicture, isPictureOver } from "./pictureFit.js"
 import "./chat-composer.css"
 
 const props = defineProps({
@@ -105,7 +106,9 @@ watch(
 )
 
 const active = computed(() => focused.value || props.modelValue.length > 0)
-const canSubmit = computed(() => props.modelValue.trim().length > 0 || props.attachments.length > 0)
+// Files on their way into the draft; a message sent now would leave them behind.
+const preparing = ref(0)
+const canSubmit = computed(() => !preparing.value && (props.modelValue.trim().length > 0 || props.attachments.length > 0))
 function label(key, values = {}, fallback = key) {
   let value = props.labels[key] || fallback
   for (const [name, replacement] of Object.entries(values)) value = value.replace(`{${name}}`, () => replacement)
@@ -177,9 +180,12 @@ function secondaryAction(fn) {
   fn()
 }
 async function addFiles(files, kind, source = "file", isCurrent = () => true) {
+  preparing.value += 1
   try {
-    const normalized = await Promise.all(Array.from(files || []).map(async (file) => (await props.attachmentTransform?.(file, kind || undefined, source)) || file))
+    const named = await Promise.all(Array.from(files || []).map(async (file) => (await props.attachmentTransform?.(file, kind || undefined, source)) || file))
     if (!isCurrent()) return false
+    const limit = props.maxImageBytes
+    const normalized = await Promise.all(named.map((file) => (isPictureOver(file, kind, limit) ? fitPicture(file, limit) : file)))
     const result = validateAttachments(normalized, { kind, maxAttachmentBytes: props.maxAttachmentBytes, maxImageBytes: props.maxImageBytes })
     for (const error of result.errors) emit("error", error)
     if (result.attachments.length) emit("update:attachments", [...props.attachments, ...result.attachments])
@@ -187,6 +193,8 @@ async function addFiles(files, kind, source = "file", isCurrent = () => true) {
   } catch (error) {
     if (isCurrent() && !error?.silent) emit("error", { code: "read-failed", error })
     return false
+  } finally {
+    preparing.value -= 1
   }
 }
 function onFileChange(event, kind) {
