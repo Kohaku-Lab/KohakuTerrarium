@@ -507,6 +507,27 @@ Each result: `{content, round, block, agent, block_type, score, ts, tool_name, c
 Side effects: unindexed events get indexed (idempotent); uses the live
 embedder when the agent is running, otherwise loads from config.
 
+### `WS /ws/sessions/{session_name}/search/build`
+
+Build the search index of a session and send the progress. Query params:
+`embedder`, `model`, `dimensions`, `force`. A session takes one build at a time.
+Each frame is `{"phase", "percent", "blocks_indexed", "blocks_total", "agent",
+"job_id"}`; the last one is `{"status": "ok"|"failed"|"cancelled", "error",
+"stats", "job_id"}`. The build goes on when the socket closes.
+
+### `GET /api/jobs/{job_id}`
+
+The state of long work, such as an index build: `{"job_id", "operation",
+"state", "version", "progress", "started_at", "finished_at", "error",
+"result"}`. `state` is `running`, `done`, `failed` or `cancelled`; `result` is
+there when it is `done`. With `wait` (seconds, 20 at most) the answer comes when
+the job is newer than version `seen`. A finished job stays readable for ten
+minutes; an unknown one is a `404`.
+
+### `DELETE /api/jobs/{job_id}`
+
+Stop a running job. Returns its last state.
+
 ### `GET /api/sessions/{session_name}/artifacts/{filepath}`
 
 Serve a binary artifact stored under the session's sibling

@@ -110,8 +110,62 @@ def _split_job_id(job_id: str) -> tuple[str, str]:
     return node, number
 
 
-class LocalNodeCallsMixin:
+class OwnJobsMixin:
+    """The jobs that run in this process, kept by ``_jobs_owner``."""
+
+    @property
+    def _jobs_owner(self) -> Any:
+        """What the jobs live as long as."""
+        return self
+
+    async def start_job(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        creature: str | None = None,
+        graph: str | None = None,
+        node: str | None = None,
+        about: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        self._check_node(node)
+        found = operation(name)
+        if not found.job:
+            raise InvalidRequestError(f"{name!r} does not run as a job")
+        job = jobs_of(self._jobs_owner).start(self, found, dict(args or {}), about)
+        return self._job_state(job)
+
+    async def read_job(
+        self, job_id: str, *, seen: int = 0, wait: float = 0.0
+    ) -> dict[str, Any]:
+        job = self._job(job_id)
+        await job.wait(seen, min(wait, MAX_WAIT_SECONDS))
+        return self._job_state(job)
+
+    async def cancel_job(self, job_id: str) -> dict[str, Any]:
+        job = self._job(job_id)
+        return self._job_state(await jobs_of(self._jobs_owner).cancel(job.job_id))
+
+    def _job(self, job_id: str):
+        node, number = _split_job_id(job_id)
+        self._check_node(node)
+        return jobs_of(self._jobs_owner).get(number)
+
+    def _job_state(self, job: Any, *, with_result: bool = True) -> dict[str, Any]:
+        state = job.snapshot(with_result=with_result)
+        return {**state, "job_id": f"{self.node_id}.{job.job_id}"}
+
+    def _check_node(self, node: str | None) -> None:
+        if node is not None and node != self.node_id:
+            raise NotFoundError(f"node {node!r} is not connected")
+
+
+class LocalNodeCallsMixin(OwnJobsMixin):
     """Runs operations on this service's own engine."""
+
+    @property
+    def _jobs_owner(self) -> Any:
+        return self._engine
 
     @property
     def files_node(self) -> str | None:
@@ -146,34 +200,6 @@ class LocalNodeCallsMixin:
         self._check_node(node)
         return await LocalNodeStream.open(stream_handler(name), self, dict(args or {}))
 
-    async def start_job(
-        self,
-        name: str,
-        args: dict[str, Any] | None = None,
-        *,
-        creature: str | None = None,
-        graph: str | None = None,
-        node: str | None = None,
-        about: dict[str, str] | None = None,
-    ) -> dict[str, Any]:
-        self._check_node(node)
-        found = operation(name)
-        if not found.job:
-            raise InvalidRequestError(f"{name!r} does not run as a job")
-        job = jobs_of(self._engine).start(self, found, dict(args or {}), about)
-        return self._job_state(job)
-
-    async def read_job(
-        self, job_id: str, *, seen: int = 0, wait: float = 0.0
-    ) -> dict[str, Any]:
-        job = self._job(job_id)
-        await job.wait(seen, min(wait, MAX_WAIT_SECONDS))
-        return self._job_state(job)
-
-    async def cancel_job(self, job_id: str) -> dict[str, Any]:
-        job = self._job(job_id)
-        return self._job_state(await jobs_of(self._engine).cancel(job.job_id))
-
     async def node_call_each(
         self, name: str, args: dict[str, Any] | None = None, *, timeout: float = 5.0
     ) -> dict[str, Any]:
@@ -184,19 +210,6 @@ class LocalNodeCallsMixin:
             self._job_state(job, with_result=False)
             for job in jobs_of(self._engine).list()
         ]
-
-    def _job(self, job_id: str):
-        node, number = _split_job_id(job_id)
-        self._check_node(node)
-        return jobs_of(self._engine).get(number)
-
-    def _job_state(self, job: Any, *, with_result: bool = True) -> dict[str, Any]:
-        state = job.snapshot(with_result=with_result)
-        return {**state, "job_id": f"{self._node_id}.{job.job_id}"}
-
-    def _check_node(self, node: str | None) -> None:
-        if node is not None and node != self._node_id:
-            raise NotFoundError(f"node {node!r} is not connected")
 
 
 class RemoteNodeCallsMixin:
@@ -297,8 +310,12 @@ def _packed(args: dict[str, Any] | None, creature: str | None) -> dict[str, Any]
     return {"args": pack_value(dict(args or {})), "creature": creature}
 
 
-class MultiNodeCallsMixin:
-    """Finds the node a call belongs to and passes the call on."""
+class MultiNodeCallsMixin(OwnJobsMixin):
+    """Finds the node a call belongs to and passes the call on.
+
+    The host runs no creature. Of the operations it does itself only jobs that need
+    no engine, when they name the host as their node.
+    """
 
     # No worker writes to this machine's session folder; it holds their mirrors.
     files_node: str | None = None
@@ -365,6 +382,8 @@ class MultiNodeCallsMixin:
         node: str | None = None,
         about: dict[str, str] | None = None,
     ) -> dict[str, Any]:
+        if node == self.node_id:
+            return await super().start_job(name, args, about=about)
         return await self._at_node(
             lambda service: service.start_job(
                 name, args, creature=creature, about=about
@@ -377,11 +396,16 @@ class MultiNodeCallsMixin:
     async def read_job(
         self, job_id: str, *, seen: int = 0, wait: float = 0.0
     ) -> dict[str, Any]:
-        service = self._named_node(_split_job_id(job_id)[0])
-        return await service.read_job(job_id, seen=seen, wait=wait)
+        node = _split_job_id(job_id)[0]
+        if node == self.node_id:
+            return await super().read_job(job_id, seen=seen, wait=wait)
+        return await self._named_node(node).read_job(job_id, seen=seen, wait=wait)
 
     async def cancel_job(self, job_id: str) -> dict[str, Any]:
-        return await self._named_node(_split_job_id(job_id)[0]).cancel_job(job_id)
+        node = _split_job_id(job_id)[0]
+        if node == self.node_id:
+            return await super().cancel_job(job_id)
+        return await self._named_node(node).cancel_job(job_id)
 
     def _named_node(self, node: str) -> Any:
         found = self._remotes.get(node)

@@ -19,7 +19,6 @@ from kohakuterrarium.api.routes.persistence._executor import (
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions.search.build import (
-    build_index as _build_index,
     index_status as _index_status,
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -88,33 +87,4 @@ async def post_index_build(
     }
 
 
-def run_build_sync(
-    session_name: str,
-    folders: SessionFolders,
-    *,
-    embedder: str,
-    model: str | None,
-    dimensions: int | None,
-    force: bool,
-    progress,
-) -> dict[str, Any]:
-    """Resolve a saved session and build its index synchronously.
-
-    Exceptions propagate so the WebSocket handler can emit its terminal failure
-    frame. The synchronous boundary allows the complete build to run in a
-    worker thread.
-    """
-    path = folders.find(session_name)
-    if path is None:
-        raise LookupError(f"Session not found: {session_name}")
-    return _build_index(
-        path,
-        provider=embedder,
-        model=model,
-        dimensions=dimensions,
-        force=force,
-        progress=progress,
-    )
-
-
-__all__ = ["router", "run_build_sync"]
+__all__ = ["router"]

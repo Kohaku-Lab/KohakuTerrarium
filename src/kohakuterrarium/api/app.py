@@ -71,6 +71,7 @@ from kohakuterrarium.api.routes import app_secrets as app_secrets_route
 from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
 from kohakuterrarium.api.routes import health as health_route
+from kohakuterrarium.api.routes import jobs as jobs_route
 from kohakuterrarium.api.routes import lab_clients as lab_clients_route
 from kohakuterrarium.api.routes import lab_status as lab_status_route
 from kohakuterrarium.api.routes import metrics as metrics_route
@@ -744,6 +745,7 @@ def create_app(
     # Dashboard mini-strip. Subscribes the aggregator on first call so
     # mounting the route is enough to start collecting data.
     app.include_router(metrics_route.router, prefix="/api/metrics", tags=["metrics"])
+    app.include_router(jobs_route.router, prefix="/api/jobs", tags=["jobs"])
     # /api/nodes — lab-only routes (404 in standalone mode).
     app.include_router(nodes_route.router, prefix="/api/nodes", tags=["nodes"])
 

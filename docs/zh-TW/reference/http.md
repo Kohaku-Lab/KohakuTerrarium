@@ -447,6 +447,18 @@ Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每筆
 
 Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會用 live embedder，否則從 config 載入。
 
+### `WS /ws/sessions/{session_name}/search/build`
+
+建立工作階段的搜尋索引並傳送進度。Query 參數：`embedder`、`model`、`dimensions`、`force`。一個工作階段同時只能有一次建立。每個 frame 是 `{"phase", "percent", "blocks_indexed", "blocks_total", "agent", "job_id"}`，最後一個是 `{"status": "ok"|"failed"|"cancelled", "error", "stats", "job_id"}`。連線關閉後建立仍會繼續。
+
+### `GET /api/jobs/{job_id}`
+
+長時間工作（例如建立索引）的狀態：`{"job_id", "operation", "state", "version", "progress", "started_at", "finished_at", "error", "result"}`。`state` 為 `running`、`done`、`failed` 或 `cancelled`；`done` 時才有 `result`。加上 `wait`（秒，最多 20）時，要等到工作比版本 `seen` 更新才回傳。結束的工作可讀取十分鐘；未知的編號回傳 `404`。
+
+### `DELETE /api/jobs/{job_id}`
+
+停止執行中的工作，回傳它最後的狀態。
+
 ---
 
 ### 執行中 creature 的模組

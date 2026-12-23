@@ -449,6 +449,18 @@ Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每笔
 
 Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会用 live embedder，否则从 config 加载。
 
+### `WS /ws/sessions/{session_name}/search/build`
+
+建立会话的搜索索引并发送进度。Query 参数：`embedder`、`model`、`dimensions`、`force`。一个会话同时只能有一次建立。每个 frame 是 `{"phase", "percent", "blocks_indexed", "blocks_total", "agent", "job_id"}`，最后一个是 `{"status": "ok"|"failed"|"cancelled", "error", "stats", "job_id"}`。连接关闭后建立仍会继续。
+
+### `GET /api/jobs/{job_id}`
+
+长时间工作（例如建立索引）的状态：`{"job_id", "operation", "state", "version", "progress", "started_at", "finished_at", "error", "result"}`。`state` 为 `running`、`done`、`failed` 或 `cancelled`；`done` 时才有 `result`。加上 `wait`（秒，最多 20）时，要等到工作比版本 `seen` 更新才返回。结束的工作可读取十分钟；未知的编号返回 `404`。
+
+### `DELETE /api/jobs/{job_id}`
+
+停止执行中的工作，返回它最后的状态。
+
 ---
 
 ### 运行中 creature 的模块

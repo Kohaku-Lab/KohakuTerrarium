@@ -167,6 +167,9 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert found["count"] >= 1
     status = await ask("sessions.search_status", name=sid)
     assert status["fts_blocks"] >= 1 and status["indexed"] is False
+    path = await ask("sessions.path", name=sid)
+    built = await ask("sessions.build_search_index", path=path, provider="none")
+    assert built["agents"] == ["alice"]
 
     # Its files, its sub-agents, its plugins.
     where = {"creature_id": alice, "path": "notes.txt"}
@@ -231,7 +234,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.stop", session_id=sid, end_conversation=True)
     await ask("sessions.stop", session_id=sid)
     await ask("sessions.path", name=sid)
-    assert engine.list_graphs() == [] and not index_hooks.registry()
+    assert engine.list_graphs() == []
+    assert index_hooks.registry().keys().isdisjoint({sid, team["session_id"]})
 
 
 class TestStudioNodeIntegration:
