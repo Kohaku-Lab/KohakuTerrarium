@@ -63,6 +63,7 @@ from kohakuterrarium.core.conversation.source import (
     PreparedHistorySource,
     prepare_branch_source,
 )
+from kohakuterrarium.core.viewing import carry_viewing
 from kohakuterrarium.core.conversation.settled_refresh import (
     needs_saved_results,
     prepare_mutation_prefix,
@@ -681,7 +682,7 @@ class AgentMessagesMixin:
             else max(source.branch_id, 1) + 1
         )
         conv = source.adopt(self, copy=False)
-        conv.truncate_from(resolved_idx)
+        replaced = conv.truncate_from(resolved_idx)[:1]
         if target_turn_index is not None:
             self._turn_index = target_turn_index
         self._branch_id = next_branch
@@ -704,6 +705,7 @@ class AgentMessagesMixin:
         cur_path = list(getattr(self, "_parent_branch_path", []))
         cur_path = [(t, b) for (t, b) in cur_path if t < self._turn_index]
         self._parent_branch_path = cur_path
+        carry_viewing(self, replaced)
         if self.session_store is not None:
             ppath = [tuple(p) for p in cur_path]
             await self.session_store.run(

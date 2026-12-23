@@ -54,6 +54,7 @@ async def execute_creature_command(
             principal=rights.principal,
             is_operator=rights.is_operator,
             folders=rights.open_here,
+            language=body.language,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Creature not found") from exc

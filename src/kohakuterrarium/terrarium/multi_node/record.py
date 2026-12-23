@@ -16,6 +16,10 @@ from kohakuterrarium.terrarium.multi_node.deleted_channels import (
     DeletedChannels,
 )
 from kohakuterrarium.terrarium.multi_node.heirs import Heirs
+from kohakuterrarium.terrarium.multi_node.removed_creatures import (
+    RemovedCreature,
+    RemovedCreatures,
+)
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
@@ -82,6 +86,8 @@ class HostRecord:
     awaited: set[tuple[str, str]] = field(default_factory=set)
     # What graphs that did not run have to delete when they are back.
     deleted_channels: DeletedChannels = field(default_factory=DeletedChannels)
+    # What machines that could not be reached have to remove when they are back.
+    removed_creatures: RemovedCreatures = field(default_factory=RemovedCreatures)
     # Who has the children of removed creatures.
     heirs: Heirs = field(default_factory=Heirs)
     # Worker -> the key of its process when it listed its creatures last.
@@ -129,6 +135,10 @@ class HostRecord:
             if any(one.creature_id == creature_id for one in listed):
                 kept = (one for one in listed if one.creature_id != creature_id)
                 self.creatures[node_id] = tuple(kept)
+        for name, entries in list(self.names.items()):
+            self.names[name] = {one for one in entries if one[2] != creature_id}
+            if not self.names[name]:
+                del self.names[name]
 
     def reported(
         self,
@@ -297,6 +307,7 @@ class HostRecord:
         }
         self.awaited = {end for end in self.awaited if end[1] not in gone}
         self.deleted_channels.forget(gone)
+        self.removed_creatures.forget(gone)
         self.unheard = {
             one
             for one in self.unheard
@@ -328,6 +339,7 @@ class GraphHeld:
     away: dict[str, tuple[str, str]]
     resumed: Resumed | None
     deleted_channels: tuple[DeletedChannel, ...] = ()
+    removed_creatures: tuple[RemovedCreature, ...] = ()
 
 
 def held_before(service: object, graph_id: str) -> GraphHeld:
@@ -335,7 +347,8 @@ def held_before(service: object, graph_id: str) -> GraphHeld:
     record = record_of(service)
     away = {one: held for one, held in record.away.items() if held[1] == graph_id}
     deleted = tuple(record.deleted_channels.of([graph_id]))
-    return GraphHeld(graph_id, away, record.resumed.get(graph_id), deleted)
+    removed = tuple(record.removed_creatures.of([graph_id]))
+    return GraphHeld(graph_id, away, record.resumed.get(graph_id), deleted, removed)
 
 
 def put_back(service: object, held: GraphHeld) -> None:
@@ -344,6 +357,8 @@ def put_back(service: object, held: GraphHeld) -> None:
     record.away |= held.away
     for note in held.deleted_channels:
         record.deleted_channels.add(note)
+    for note in held.removed_creatures:
+        record.removed_creatures.add(note)
     if held.resumed is None:
         record.resumed.pop(held.graph_id, None)
     else:

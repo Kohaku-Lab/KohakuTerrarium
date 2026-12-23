@@ -158,7 +158,7 @@ class Tutorial:
     async def act(self, lang: str) -> dict[str, Any]:
         """Carry out the step of the lesson.
 
-        ``send`` is the message the screen sends to the guide, ``open`` what it
+        ``send`` is the message the screen sends to ``creature``, ``open`` what it
         shows, with the ``card`` of the guide; a session that was resumed is in
         ``session_id``.
         """
@@ -167,7 +167,13 @@ class Tutorial:
         if current is None or guide is None:
             raise NotFoundError("The practice session is not running")
         step = current.step(scene_of(guide.agent, self._speakers(guide)))
-        done = {"session_id": guide.graph_id, "send": "", "open": "", "card": None}
+        done = {
+            "session_id": guide.graph_id,
+            "creature": guide.name,
+            "send": "",
+            "open": "",
+            "card": None,
+        }
         match step.kind:
             case "send":
                 if current.id == "channel":

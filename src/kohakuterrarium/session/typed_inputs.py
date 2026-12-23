@@ -1,8 +1,8 @@
 """What was typed to a creature, on disk until its event log holds it.
 
 ``state["typed:<agent>"]`` = {taken: ids an input was sent under, waiting: [{id,
-content, branch_view?, boot_id, ts, unsent?}]}. The ``state`` table writes straight to SQLite,
-so both survive a killed process: an input that waited for its turn is put back by
+content, branch_view?, viewing?, boot_id, ts, unsent?}]}. The ``state`` table writes straight to
+SQLite, so both survive a killed process: an input that waited for its turn is put back by
 the next process, and one that is sent again is known. An ``unsent`` one stays until
 the user sends it or takes it back. All functions read and write the file (require
 blocking).

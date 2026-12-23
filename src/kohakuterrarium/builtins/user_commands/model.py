@@ -1,5 +1,6 @@
 """List available LLM profiles or switch the focused agent's model."""
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.external.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all
@@ -28,6 +29,7 @@ class ModelCommand(BaseUserCommand):
         return self._switch_model(args.strip(), context)
 
     def _list_models(self, context: UserCommandContext) -> UserCommandResult:
+        say = Say.to(context)
         entries = selectable_entries(context.agent, list_all())
         current = ""
         current_identifier = ""
@@ -54,9 +56,9 @@ class ModelCommand(BaseUserCommand):
                 return True
             return not current_base and entry["model"] == current
 
-        lines = [f"Current model: {current}", ""]
+        lines = [say("Current model: {name}", name=current), ""]
         if available:
-            lines.append("Available models:")
+            lines.append(say("Available models:"))
             for e in available:
                 marker = " *" if _is_current(e) else ""
                 variations = e.get("variation_groups") or {}
@@ -71,18 +73,20 @@ class ModelCommand(BaseUserCommand):
                     f"  {_identifier(e):<36} {e['model']:<35}{variation_note}{marker}"
                 )
         else:
-            lines.append("No models with API keys configured.")
-            lines.append("Run: kt login <provider>")
+            lines.append(say("No models with API keys configured."))
+            lines.append(say("Run: {command}", command="kt login <provider>"))
         lines.append("")
         lines.append(
-            "Switch: /model <provider>/<name>  "
-            "(e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)"
+            say(
+                "Switch: /model <provider>/<name>  "
+                "(e.g. /model codex/gpt-6-sol, /model openai/gpt-5.6-sol@reasoning=high)"
+            )
         )
 
         return UserCommandResult(
             output="\n".join(lines),
             data=ui_select(
-                "Switch Model",
+                say("Switch Model"),
                 [
                     {
                         "value": _identifier(e),
@@ -103,13 +107,16 @@ class ModelCommand(BaseUserCommand):
     def _switch_model(
         self, name: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         if not context.agent:
-            return UserCommandResult(error="No agent context for model switching.")
+            return UserCommandResult(error=say("No agent context for model switching."))
         try:
             model = context.agent.switch_model(name)
             return UserCommandResult(
-                output=f"Switched to: {model}",
-                data=ui_notify(f"Model switched to {model}", level="success"),
+                output=say("Switched to: {name}", name=model),
+                data=ui_notify(
+                    say("Model switched to {name}", name=model), level="success"
+                ),
             )
         except ValueError as e:
             return UserCommandResult(error=str(e))

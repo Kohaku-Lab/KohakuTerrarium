@@ -1,0 +1,61 @@
+---
+title: Settings of the app
+summary: Theme, language, text size, notifications and sounds, log files, folders and the settings files, and the page that lists what is open to others.
+tags:
+  - guides
+  - settings
+---
+
+# Settings of the app
+
+How KT looks and speaks up on your device, where it keeps its files, and how to
+see at one glance what is open. Everything about models, creatures and access has
+a guide of its own, listed at the end.
+
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Do the tutorial again, try the demo | Settings → **Setup and tutorial** → **Learn KT** | `/setup` | |
+| Light or dark theme, language | Settings → **Appearance** → **Look** | `ctrl+k` → **Look** | |
+| Desktop or phone layout on this device | Settings → **Appearance** → **Look** → **Layout on this device** | | |
+| Zoom and reading size | Settings → **Appearance** → **Display** | | |
+| Which notifications come, and with which sound | Settings → **Notifications** | `ctrl+k` → **Look** | |
+| How many images of the chat a Codex model gets again | Settings → **Creature runtime** → **Codex image context** | | |
+| How long KT keeps its log files | Settings → **Software** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
+| See the folders KT uses | Settings → **Software** → **Paths** | | `kt config path` |
+| Edit a settings file by hand | Settings → **Storage** | | `kt config edit <name>` |
+| See what is open to others or runs without asking | Settings → **Check** | | |
+
+## What belongs to a device, and what to KT
+
+Theme, language, zoom, reading size and notifications belong to the browser you set
+them in, so your phone and your computer can differ. KT keeps the last choice, and a
+new browser starts with it. The layout belongs to one device alone.
+
+Everything else on the settings pages belongs to KT and is the same everywhere.
+
+A browser shows notifications only after you allowed them there. The desktop app
+needs no such step.
+
+## Files
+
+The settings are files in `~/.kohakuterrarium/`, or in the folder that
+`KT_CONFIG_DIR` names. [Configuration](../reference/configuration.md) describes each.
+Sessions are in `sessions/` below it, logs in `logs/`. Deleting old log files never
+touches a session.
+
+## The Check page
+
+It lists what other people or devices could reach, and what happens without a question
+to you: a server open to the network without a login, tools you always allow, a machine
+connected without encryption. Each line says what it means, and most have a button that
+leads to the setting. It only tells you; nothing there is blocked.
+
+## See also
+
+- [Models and keys](models-and-keys.md)
+- [Asking before changes](asking-before-changes.md)
+- [Use from outside](use-from-outside.md): phone and other devices.
+- [Desktop app](desktop-app.md): tray, start with the computer, shortcut.
+- [Plugins](plugins.md): switch tools and plugins on or off.

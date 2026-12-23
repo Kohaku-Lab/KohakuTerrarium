@@ -89,6 +89,7 @@ plans/
 src/kohakuterrarium-frontend/node_modules/
 src/kohakuterrarium/web_dist/
 src/kohakuterrarium/bundled_packages/
+src/kohakuterrarium/bundled_docs/
 
 kt-biome/
 kt-template/

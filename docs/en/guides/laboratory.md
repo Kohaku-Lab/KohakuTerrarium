@@ -15,6 +15,9 @@ running on remote **worker** machines. This guide is the practical
 how-to. For the design rationale see
 [Concepts → Laboratory](../concepts/laboratory.md).
 
+To open this KT in the browser of another computer, with the creatures staying here, see
+[Use from outside](use-from-outside.md).
+
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line |
@@ -510,7 +513,11 @@ again by itself. Until then the host remembers what it runs:
 - What was recorded meanwhile is sent to the host's mirror.
 - `group_status` still lists its creatures, as they were known last and with
   the time it left. The other group tools change nothing that needs it, and say
-  so.
+  so, except for removals.
+- Its creatures and channels can be removed, by you or by a creature. They are gone
+  for the team at once; the worker removes them when it is back, also after a
+  restart of the host. A creature that you made privileged meanwhile stays when
+  another creature had removed it.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
   They wait as long as it takes, on disk, so that they also outlive a restart of

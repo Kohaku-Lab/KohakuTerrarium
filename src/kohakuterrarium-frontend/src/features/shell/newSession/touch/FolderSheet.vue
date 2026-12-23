@@ -2,7 +2,7 @@
   <AppSheet full :depth="depth" :title="title || t('touch.new.where')" body-class="flex flex-col" test-id="new-folder-sheet" @close="$emit('close')" @back="$emit('back')">
     <form class="shrink-0 px-4 pt-3 pb-2 flex items-center gap-2" @submit.prevent="remote ? null : browse(typed.trim())">
       <button v-if="!remote" type="button" class="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800 disabled:opacity-40" :disabled="!here" :aria-label="t('touch.new.up')" data-test="new-folder-up" @click="browse(parent)"><span class="i-carbon-arrow-up text-lg" /></button>
-      <input ref="pathEl" v-model="typed" class="kt-v2-edge kt-v2-panel flex-1 min-w-0 h-11 px-3 rounded-xl border font-mono text-base text-warm-800 dark:text-warm-100 placeholder-warm-400 focus:outline-none focus:border-iolite" :placeholder="t('touch.new.path')" :aria-label="t('touch.new.path')" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" data-test="new-folder-path" />
+      <input ref="pathEl" v-model="typed" class="kt-v2-edge kt-v2-panel flex-1 min-w-0 h-11 px-3 rounded-xl border font-mono text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :placeholder="t('touch.new.path')" :aria-label="t('touch.new.path')" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" data-test="new-folder-path" />
     </form>
     <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-2" :aria-busy="loading">
       <template v-if="offered.length">

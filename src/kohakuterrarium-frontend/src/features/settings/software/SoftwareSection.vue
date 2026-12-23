@@ -8,7 +8,7 @@
         <AdvancedUpdateGroup :update="update" />
         <LogFilesGroup />
       </template>
-      <DetailsGroup :data="diagnostics" :loading="loading" :error="diagnosticsError" @reload="reload" />
+      <DetailsGroup data-place="details" :data="diagnostics" :loading="loading" :error="diagnosticsError" @reload="reload" />
     </div>
   </SectionShell>
 </template>

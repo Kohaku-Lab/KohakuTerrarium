@@ -24,6 +24,7 @@ from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.service.node.registry import operation_names
+from kohakuterrarium.utils.file.look import file_key
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.node_link import node_under_test
 
@@ -104,8 +105,9 @@ class _Script:
     def _plain(self, answer) -> str:
         """The answer without what differs between any two runs: ids, times, folders."""
         text = json.dumps(answer, sort_keys=True, default=str, ensure_ascii=False)
-        for spelling in (json.dumps(str(self.root))[1:-1], self.root.as_posix()):
-            text = text.replace(spelling, "<root>")
+        spellings = (str(self.root), file_key(self.root), self.root.as_posix())
+        for spelling in spellings:
+            text = text.replace(json.dumps(spelling)[1:-1], "<root>")
         text = re.sub(r'"(free|modified)": \d+', r'"\1": <number>', text)
         text = re.sub(r"\d{4}-\d\d-\d\d[T ][\d:.]+(\+00:00|Z)?", "<time>", text)
         text = re.sub(r"\b\d{9,}\.\d+\b|\b\d+\.\d+(e-\d+)?\b", "<number>", text)
@@ -335,6 +337,11 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         parts=[{**part, "machine": "w1"}],
     )
     assert listed is None or listed["error"] is None
+    # This process is no worker, so there is nothing to start at a login.
+    no_worker = {"supported": False, "on": False, "gone": ""}
+    assert await ask("login.state") == no_worker
+    assert await ask("login.switch", on=True) == no_worker
+    await ask("login.renew_token", token="next")
     await ask("sessions.stop", session_id=team["session_id"])
     await ask("sessions.stop", session_id=sid, end_conversation=True)
     await ask("sessions.stop", session_id=sid)
@@ -360,6 +367,7 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
     await ask("computer.set_up", place=place.id)
     assert (await ask("computer.settings"))["known"][0]["status"] == READY
     await ask("computer.set_up", place="nowhere")
+    assert await ask("computer.licences", place=place.id) == []
     for creature in ("alice", "bob"):
         await ComputerSession(place, Desk(sid, creature)).look()
     desks = await ask("computer.desks")

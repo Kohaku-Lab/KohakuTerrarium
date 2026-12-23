@@ -1254,7 +1254,9 @@ class TestApiIntegration:
             client.websocket_connect(ws_url) as sender,
             client.websocket_connect(ws_url) as watcher,
         ):
-            sender.send_json({"type": "input", "content": "from the first client"})
+            viewing = {"path": "cart.py", "lines": [2, 2], "text": "total = 0"}
+            said = {"content": "from the first client", "viewing": viewing}
+            sender.send_json({"type": "input", **said})
             sent_frames, seen_frames = [], []
             for ws_end, frames, last in (
                 (sender, sent_frames, "idle"),
@@ -1267,6 +1269,14 @@ class TestApiIntegration:
             assert shared["content"] == echo["content"] == "from the first client"
             assert shared["pending_id"] == echo["pending_id"]
             assert shared["turn_index"] >= 1
+            # The open file is news once; no client shows what the model read of it.
+            sender.send_json({"type": "input", **said})
+            while sender.receive_json().get("type") != "idle":
+                pass
+            read = [str(m) for m in live.agent.llm.last_messages if m["role"] == "user"]
+            assert "has cart.py open and has marked line 2" in read[-2]
+            assert "total = 0" in read[-2] and "cart.py" not in read[-1]
+            assert "cart.py" not in str(sent_frames)
 
         original_events = client.get(f"{base}/history").json()["events"]
         with client.websocket_connect(ws_url) as ws:
@@ -1754,9 +1764,17 @@ class TestApiIntegration:
         assert resp.status_code == 200
         assert resp.json() == {"status": "not_found"}
 
-        # 4f. Slash-command execution — ``status`` is a real builtin.
-        resp = client.post(f"{base}/command", json={"command": "status", "args": ""})
-        assert resp.status_code == 200
+        # 4f. Slash-command execution, answered in the language of the page.
+        for body, label in (
+            ({"command": "status", "args": ""}, "Messages"),
+            ({"command": "status", "args": "", "language": "zh-TW"}, "訊息"),
+        ):
+            resp = client.post(f"{base}/command", json=body)
+            assert resp.status_code == 200
+            assert label in resp.json()["output"]
+        inventory = client.get(f"{base}/command-inventory").json()["commands"]
+        status = next(entry for entry in inventory if entry["name"] == "status")
+        assert status["description_i18n"]["ja"] != status["description"]
 
         # Every chat-mutation + control route 404s on an unknown
         # creature — the resolver can't find it, so every verb 404s.
@@ -3426,7 +3444,7 @@ terrarium:
         # creature route accepts name or id); the session shrinks back.
         resp = client.delete(f"/api/sessions/active/{session_id}/creatures/bob")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "removed"}
+        assert resp.json() == {"status": "removed", "waiting": []}
         resp = client.get(f"/api/sessions/active/{session_id}/creatures")
         assert resp.status_code == 200
         assert {c["name"] for c in resp.json()} == {"alice"}

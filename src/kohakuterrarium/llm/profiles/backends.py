@@ -35,7 +35,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     package_backends,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.logging import get_logger
@@ -53,7 +53,7 @@ _snapshot: ContextVar[tuple[dict[str, Any], bool] | None] = ContextVar(
 
 def _profiles_path() -> Path:
     """Resolve the profile store against the current configuration root."""
-    return config_dir() / "llm_profiles.yaml"
+    return config_path() / "llm_profiles.yaml"
 
 
 def catalog_backend(name: str) -> LLMBackend:
