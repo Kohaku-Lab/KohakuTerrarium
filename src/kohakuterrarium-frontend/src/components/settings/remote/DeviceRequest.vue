@@ -1,5 +1,5 @@
 <template>
-  <DeviceRequestDialog v-if="remote.self.at_computer && remote.status?.request" :request="remote.status.request" />
+  <DeviceRequestDialog v-if="remote.self.at_computer && remote.status?.request && remote.status.request.id !== remote.postponed" :request="remote.status.request" />
 </template>
 
 <script setup>

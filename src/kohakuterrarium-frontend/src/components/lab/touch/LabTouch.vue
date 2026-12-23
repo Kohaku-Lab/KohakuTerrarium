@@ -19,6 +19,7 @@
     <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500" data-test="lab-loading">{{ t("sessions.loading") }}</p>
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="px-3 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
+      <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
       <template v-if="items.length">
         <LabCap :title="t('touch.lab.waiting')" :count="openCount(items)" />
@@ -73,6 +74,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import UpdateLine from "@/components/chrome/update/UpdateLine.vue"
 import SitePill from "@/components/cluster/SitePill.vue"
 import SitePopover from "@/components/cluster/SitePopover.vue"
 import AppSheet from "@/components/common/sheet/AppSheet.vue"
