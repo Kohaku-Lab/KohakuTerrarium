@@ -79,8 +79,9 @@ const creatureInfo = computed(() => (creatureTab.value && chat.modelByTab[creatu
 const model = computed(() => creatureInfo.value.llmName || creatureInfo.value.model || chat.sessionInfo.llmName || chat.sessionInfo.model || props.instance?.llm_name || props.instance?.model || "")
 
 const contextPercent = computed(() => {
-  const maxContext = creatureInfo.value.maxContext || chat.sessionInfo.maxContext || props.instance?.max_context || 0
-  return percentOf(chat.tokenUsage[creatureTab.value]?.lastPrompt || 0, maxContext)
+  const own = creatureInfo.value
+  const limit = own.contextLimit || own.maxContext || chat.sessionInfo.contextLimit || chat.sessionInfo.maxContext || props.instance?.max_context || 0
+  return percentOf(chat.tokenUsage[creatureTab.value]?.lastPrompt || 0, limit)
 })
 
 const wordsOf = useCostWords()

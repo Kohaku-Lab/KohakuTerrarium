@@ -504,6 +504,12 @@ class TestApiIntegration:
         assert resp.status_code == 200
         summary = resp.json()
         assert summary["ref_prefix"] is None and summary["is_project"] is False
+        # What Studio opens by itself comes too late to replace it.
+        late = client.post(
+            "/api/studio/workspace/open", json={"path": "@", "unless_open": True}
+        )
+        assert late.status_code == 200 and late.json() == summary
+        assert client.get("/api/studio/workspace").json() == summary
         # An ordinary folder belongs to no package.
         assert summary["package"] is None
         assert summary["terrariums"] == []

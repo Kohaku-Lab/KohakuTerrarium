@@ -837,6 +837,7 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
         "config_yaml": None,
         "watched": False,
         "with_unused": False,
+        "unless_open": False,
     }
     open_, unused = [], set(NO_FOLDER)
     with TestClient(app):
