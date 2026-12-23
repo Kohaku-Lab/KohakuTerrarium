@@ -242,4 +242,6 @@ def _where(shell: "KtuiShell") -> str:
         return "in this process"
     session = shell.engine.session
     link = "connected" if session.connected else "reconnecting…"
+    if not session.running:
+        link = "not running there"
     return f"{session.base_url} · {link}"
