@@ -18,6 +18,7 @@ from kohakuterrarium.mcp.diagnose import (
 )
 from kohakuterrarium.mcp.transports import normalize_mcp_transport
 from kohakuterrarium.utils.env_interp import interpolate_env_vars, unset_env_vars
+from kohakuterrarium.utils.limits import current_limits
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -294,6 +295,7 @@ class MCPClientManager:
     """
 
     def __init__(self) -> None:
+        self._limited = current_limits() is not None
         self._servers: dict[str, MCPServerInfo] = {}
         self._sessions: dict[str, Any] = {}  # name -> ClientSession
         self._transports: dict[str, Any] = {}  # name -> (read, write)
@@ -304,6 +306,12 @@ class MCPClientManager:
     @property
     def servers(self) -> dict[str, MCPServerInfo]:
         return self._servers
+
+    def may_connect(self, config: MCPServerConfig) -> bool:
+        """Whether creatures here may use the server; under limits none is started."""
+        return not self._limited or (
+            normalize_mcp_transport(config.transport) != "stdio"
+        )
 
     async def connect(self, config: MCPServerConfig) -> MCPServerInfo:
         """Connect to an MCP server and discover its tools.
@@ -317,6 +325,11 @@ class MCPClientManager:
         timeout = config.connect_timeout
         if timeout is not None and timeout <= 0:
             raise MCPConfigError("connect_timeout must be greater than 0")
+        if not self.may_connect(config):
+            raise MCPConfigError(
+                f"MCP server {config.name} starts a program, "
+                "which a limited account cannot do on this server"
+            )
         if config.name in self._sessions:
             logger.warning("MCP server already connected", server=config.name)
             return self._servers[config.name]

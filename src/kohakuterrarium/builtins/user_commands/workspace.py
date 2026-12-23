@@ -29,6 +29,12 @@ class WorkspaceCommand(BaseUserCommand):
         path = (args or "").strip()
         if not path:
             return UserCommandResult(output=f"Working directory: {ws.get()}")
+        open_folders = context.extra.get("open_folders")
+        if open_folders is not None:
+            judged = open_folders.judge([path])
+            if judged.refusals[0]:
+                return UserCommandResult(error=judged.message)
+            path = judged.paths[0]
         try:
             applied = ws.set(path)
         except WorkspaceMoveError:

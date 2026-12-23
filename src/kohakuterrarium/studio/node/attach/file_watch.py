@@ -4,6 +4,7 @@ Frames are ``ready``, ``change`` with a batch of entries (relative path, absolut
 path and action), and ``error``.
 """
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,7 @@ from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.terrarium.service.node.registry import node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.limits import is_open
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -21,11 +23,13 @@ _GENERATED = frozenset({"node_modules", "__pycache__", "venv"})
 
 
 def _batch(root: Path, changes: Any) -> list[dict[str, str]]:
-    """The changes a workspace view shows."""
+    """The changes a workspace view shows, without files closed to the caller."""
     batch = []
     for action, path in changes:
         relative = Path(path).relative_to(root)
         if any(p.startswith(".") or p in _GENERATED for p in relative.parts):
+            continue
+        if not is_open(path):
             continue
         batch.append(
             {
@@ -51,7 +55,7 @@ async def watch_directory(root: str, port: NodePort) -> None:
     logger.info("File watcher starting", root=root)
     await port.send({"type": "ready", "root": root})
     async for changes in awatch(root, recursive=True, step=1000):
-        batch = _batch(root_path, changes)
+        batch = await asyncio.to_thread(_batch, root_path, changes)
         if batch:
             await port.send({"type": "change", "changes": batch})
 
@@ -67,6 +71,8 @@ async def watch_files(
     )
     if not root:
         raise WorkspaceFileError("missing", "Agent has no working directory")
+    if not await asyncio.to_thread(is_open, root):
+        raise WorkspaceFileError("denied", "The working directory is not available")
     port.ready({"root": str(root)}, takes_input=False)
     await watch_directory(str(root), port)
 

@@ -43,6 +43,8 @@ class BaseTrigger(UIOwnerMixin, ABC):
     """Provide trigger lifecycle, context, setup metadata, and event creation."""
 
     resumable: bool = False
+    # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
+    runs_code: bool | None = None
     # Universal triggers may be installed at runtime through a generated tool.
     universal: ClassVar[bool] = False
     # Stable name UI contributions use for this trigger (``trigger:<ui_name>``).

@@ -7,7 +7,7 @@ import asyncio
 import os
 from copy import deepcopy
 from pathlib import Path
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
@@ -88,8 +88,12 @@ def prepare_resume_workspace(
     *,
     pwd: str | None = None,
     workspace_overrides: dict[str, str] | None = None,
+    closed_members: Collection[str] = (),
 ) -> "_workspace.WorkspaceResumePlan | None":
-    """Read and validate workspace state without opening a writer/runtime."""
+    """Read and validate workspace state without opening a writer/runtime.
+
+    ``closed_members`` are creatures that may not resume in their saved folder.
+    """
     if pwd is not None and workspace_overrides:
         raise ValueError("pwd and workspace_overrides are mutually exclusive")
     path = resolve_resume_path(_resolve_store_path(store))
@@ -119,6 +123,7 @@ def prepare_resume_workspace(
         manifest,
         replacements,
         allow_valid_targets=pwd is not None,
+        closed_members=closed_members,
     )
 
 
@@ -181,10 +186,12 @@ async def resume_into_engine(
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
     graph_id: str | None = None,
+    closed_members: Collection[str] = (),
 ) -> str:
     """Adopt a saved session into ``engine`` and return its graph ID.
 
-    ``graph_id`` is the ID to use unless another live graph has it.
+    ``graph_id`` is the ID to use unless another live graph has it. The saved
+    folders of ``closed_members`` may not be used and need a replacement.
     """
     if io not in {"none", "headless"}:
         raise ValueError("Resume io must be 'none' or 'headless'")
@@ -233,6 +240,7 @@ async def resume_into_engine(
             manifest,
             replacements,
             allow_valid_targets=pwd is not None,
+            closed_members=closed_members,
         )
         resumed = await _resume_manifest_into_engine(
             engine,
@@ -240,6 +248,7 @@ async def resume_into_engine(
             workspace_plan,
             replacements=replacements,
             allow_valid_targets=pwd is not None,
+            closed_members=closed_members,
             llm=llm,
             io=io,
             graph_id=graph_id,
