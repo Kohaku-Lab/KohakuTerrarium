@@ -2,7 +2,7 @@
 
 import asyncio
 from pathlib import Path
-
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -693,20 +693,19 @@ class TestSessionCreatureCrud:
     def test_list_creatures(self, monkeypatch):
         monkeypatch.setattr(
             active_mod.lifecycle,
-            "list_creatures",
-            lambda svc, sid: [{"creature_id": "c1"}],
+            "get_session_async",
+            _aget(lambda svc, sid: SimpleNamespace(creatures=[{"creature_id": "c1"}])),
         )
         client = TestClient(self._app())
         resp = client.get("/active/g1/creatures")
         assert resp.status_code == 200
-        # Route returns the lifecycle creature list verbatim.
         assert resp.json() == [{"creature_id": "c1"}]
 
     def test_list_creatures_missing(self, monkeypatch):
         def boom(svc, sid):
             raise KeyError("no")
 
-        monkeypatch.setattr(active_mod.lifecycle, "list_creatures", boom)
+        monkeypatch.setattr(active_mod.lifecycle, "get_session_async", _aget(boom))
         client = TestClient(self._app())
         resp = client.get("/active/ghost/creatures")
         assert resp.status_code == 404

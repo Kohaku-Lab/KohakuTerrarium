@@ -479,6 +479,8 @@ class MultiNodeTerrariumService(
         )
 
     async def start_creature(self, creature_id: str) -> None:
+        if await self.group.start(creature_id):
+            return
         await self._route_per_creature(
             creature_id, lambda svc: svc.start_creature(creature_id)
         )
@@ -1019,7 +1021,8 @@ class MultiNodeTerrariumService(
         self, engine_graphs: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
         """Thin delegator to :func:`multi_node_cluster.fold_clusters`."""
-        return fold_clusters(engine_graphs, self._cluster_links)
+        links = {*self._cluster_links, *self._record.links}
+        return fold_clusters(engine_graphs, links)
 
     async def default_workdir(self, node_id: str) -> dict[str, str]:
         """Return a worker's default working-directory hints.
