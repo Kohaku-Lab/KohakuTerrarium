@@ -2,8 +2,9 @@
 
 * ``kt-ui`` opens the launcher: running sessions in a KT server to attach to, recent saved
   sessions (search, resume, rename, delete), installed creatures and terrariums to start.
-  With nothing to start yet it offers to install the starter package. On a new install the
-  first creature starts at once, and connecting a model is offered inside.
+  With nothing to start yet it offers to install the starter package, and starts a plain
+  creature without it. On a new install the first creature starts at once, and connecting a
+  model is offered inside.
 * ``kt-ui <creature>`` starts it (``--add`` / ``--channel`` as in ``kt-cli``); with
   ``--daemon`` it runs in the background KT server and outlives the terminal.
 * ``kt-ui resume [query|--last]`` resumes a saved session.
@@ -21,7 +22,7 @@ import os
 import sys
 from typing import Callable
 
-from kohakuterrarium.cli.entry.first import first_session
+from kohakuterrarium.cli.entry.first import first_session, plain_session
 from kohakuterrarium.cli.entry.follow import run_and_follow
 from kohakuterrarium.cli.packages import install_cli
 from kohakuterrarium.cli.resume import resume_cli
@@ -145,15 +146,15 @@ def _run(ns: argparse.Namespace, ref: str) -> int:
     return run_and_follow(start, llm=llm, log_level=log_level, log_stderr=log_stderr)
 
 
-def _wants(package: str) -> bool:
-    """Asks whether to install ``package``, the terminal being ours again."""
+def _wants(package: str) -> bool | None:
+    """Asks whether to install ``package``, the terminal being ours again; None: leave."""
     print("Nothing to start yet: no creature or terrarium is installed.")
-    print(f"{package} brings ready ones (`kt install {package}` does the same later).")
+    print(f"{package} brings ready ones; without it you start with a plain creature.")
     try:
         answer = input(f"Install {package} now? [Y/n]: ")
     except (EOFError, KeyboardInterrupt):
         print()
-        return False
+        return None
     return answer.strip().lower() in {"", "y", "yes"}
 
 
@@ -197,8 +198,13 @@ def main(
         return _run(ns, creature)
     chosen = asyncio.run(launch(ns.url))
     if chosen is not None and chosen[0] == "install":
-        if not _wants(chosen[1]):
+        wants = _wants(chosen[1])
+        if not wants:
+            print(f"`kt install {chosen[1]}` adds it later.")
+        if wants is None:
             return 0
+        if not wants:
+            return _run(ns, plain_session(SetupFlow()))
         if code := install_cli(chosen[1]):
             return code
         if creature := first_session(SetupFlow()):
