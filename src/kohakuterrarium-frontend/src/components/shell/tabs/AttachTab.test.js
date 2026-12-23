@@ -3,13 +3,13 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const INSTANCE = { id: "sid", graph_id: "sid", creatures: [{ name: "alice" }] }
-const pending = vi.hoisted(() => ({ load: null, init: vi.fn(), start: vi.fn() }))
+const pending = vi.hoisted(() => ({ load: undefined, init: vi.fn(), start: vi.fn() }))
 
 vi.mock("@/stores/instances", () => ({
   useInstancesStore: () => ({
     current: null,
     list: [],
-    fetchOne: vi.fn(async () => pending.load || INSTANCE),
+    fetchOne: vi.fn(async () => (pending.load === undefined ? INSTANCE : pending.load)),
   }),
 }))
 vi.mock("@/stores/chat", () => ({
@@ -36,13 +36,20 @@ vi.mock("@/stores/layout", () => ({
 vi.mock("@/stores/tabs", () => ({
   useTabsStore: () => ({ tabGroups: {}, focusedGroup: null, detach: vi.fn() }),
 }))
+vi.mock("@/components/cluster/away/MachineNotice.vue", () => ({
+  __esModule: true,
+  default: { props: ["machine"], template: "<div data-test='notice'>{{ machine.nodeId }}</div>" },
+}))
 vi.mock("@/composables/useArtifactDetector", () => ({ useArtifactDetector: vi.fn() }))
 vi.mock("@/composables/useVisibilityInterval", () => ({
   createVisibilityInterval: () => ({ start: pending.start, stop: vi.fn() }),
 }))
 vi.mock("@/components/session-v2/SessionShellV2.vue", () => ({
   __esModule: true,
-  default: { template: "<div data-test='shell-v2' />" },
+  default: {
+    props: ["machine", "refresh"],
+    template: "<div data-test='shell-v2' :data-machine='machine?.nodeId' @click='refresh' />",
+  },
 }))
 vi.mock("@/components/shell/CompactWorkspaceShell.vue", () => ({
   default: { template: "<div data-test='shell-phone' />" },
@@ -54,6 +61,8 @@ vi.mock("@/components/layout/WorkspaceShell.vue", () => ({
 import AttachTab from "./AttachTab.vue"
 import { _resetUiVersionForTests, useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { _resetDensityForTests, useDensity } from "@/composables/useDensity"
+import { useClusterStore } from "@/stores/cluster"
+import { useConversationsStore } from "@/stores/conversations"
 
 async function shellShown() {
   const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
@@ -69,7 +78,7 @@ async function shellShown() {
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  pending.load = null
+  pending.load = undefined
   pending.init.mockClear()
   pending.start.mockClear()
   _resetUiVersionForTests()
@@ -108,5 +117,83 @@ describe("AttachTab shell choice", () => {
     expect(await shellShown()).toEqual(["shell-v2"])
     useUiVersion().setUiVersion("v1")
     expect(await shellShown()).toEqual(["shell-v1"])
+  })
+})
+
+describe("AttachTab while the session's machine is away", () => {
+  const AWAY = [{ nodeId: "desk", since: 1, sessions: ["sid"] }]
+  let cluster
+
+  beforeEach(() => {
+    cluster = useClusterStore()
+    cluster.mode = "lab-host"
+    cluster.connected = ["lab-pc"]
+    vi.spyOn(cluster, "refreshAway").mockResolvedValue()
+    useDensity().setOverride("regular")
+    useUiVersion().setUiVersion("v2")
+  })
+
+  async function open() {
+    const w = mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
+    await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    return w
+  }
+
+  it("names the machine instead of saying the session is gone, and shows the session once it runs", async () => {
+    pending.load = null
+    cluster.away = AWAY
+    const w = await open()
+    expect(w.find("[data-test='notice']").text()).toBe("desk")
+    expect(w.find("[data-test='shell-v2']").exists()).toBe(false)
+
+    pending.load = INSTANCE
+    cluster.away = []
+    await flushPromises()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(w.find("[data-test='notice']").exists()).toBe(false)
+    expect(w.find("[data-test='shell-v2']").attributes("data-machine")).toBeUndefined()
+    w.unmount()
+  })
+
+  it("keeps an open session readable, and lets go of it when the machine is back without it", async () => {
+    const w = await open()
+    pending.load = null
+    cluster.away = AWAY
+    await w.find("[data-test='shell-v2']").trigger("click")
+    await flushPromises()
+    expect(w.find("[data-test='shell-v2']").attributes("data-machine")).toBe("desk")
+
+    cluster.connected = ["lab-pc", "desk"]
+    cluster.away = []
+    await flushPromises()
+    expect(w.find("[data-test='shell-v2']").exists()).toBe(false)
+    w.unmount()
+  })
+
+  it("offers to start a stopped session again", async () => {
+    pending.load = null
+    const conversations = useConversationsStore()
+    conversations.rows = [{ id: "c", saved_name: "sid", node_id: "lab-pc", is_live: false }]
+    const resume = vi.spyOn(conversations, "resume").mockResolvedValue("sid")
+    const w = await open()
+    pending.load = INSTANCE
+    await w.find("[data-test='attach-resume']").trigger("click")
+    await flushPromises()
+    expect(resume.mock.calls[0][0].saved_name).toBe("sid")
+    expect(w.find("[data-test='shell-v2']").exists()).toBe(true)
+    w.unmount()
+  })
+
+  it("tells the shell that the machine is silent while the session is still listed", async () => {
+    pending.load = { ...INSTANCE, home_node: "lab-pc" }
+    const w = await open()
+    expect(w.find("[data-test='shell-v2']").attributes("data-machine")).toBeUndefined()
+    cluster.setSilent(["lab-pc"])
+    await flushPromises()
+    expect(w.find("[data-test='shell-v2']").attributes("data-machine")).toBe("lab-pc")
+    w.unmount()
   })
 })

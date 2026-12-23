@@ -1505,9 +1505,8 @@ export default {
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "creature" : "creatures"}`,
   "cluster.chat.crossSiteBadge": "cross-site",
   "cluster.spawn.label": "Run on",
-  "cluster.disconnect.title": "Worker disconnected",
-  "cluster.disconnect.body": ({ site }) =>
-    `${site} is offline. Chat will resume when the worker reconnects.`,
+  "cluster.disconnect.title": "Machine away",
+  "cluster.disconnect.body": ({ site }) => `${site} is away. The chat goes on when it is back.`,
   "cluster.graphEditor.crossSiteEdge": "Cross-site channel forwarded via terrarium.broadcast",
   "cluster.settings.title": "Sites",
   "cluster.settings.empty": "Standalone mode — no cluster sites.",

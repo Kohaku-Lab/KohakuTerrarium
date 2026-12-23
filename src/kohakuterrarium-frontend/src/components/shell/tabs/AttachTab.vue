@@ -1,23 +1,27 @@
 <template>
   <div v-if="instance" class="h-full overflow-hidden">
-    <SessionShellV2 v-if="isV2" :instance="instance" :instance-id="target" :refresh="loadInstance" :focused="isKeyboardTarget" @stop="confirmStop = true" />
+    <SessionShellV2 v-if="isV2" :instance="instance" :instance-id="target" :machine="machine" :session-name="sessionName" :refresh="loadInstance" :focused="isKeyboardTarget" @stop="confirmStop = true" />
     <CompactWorkspaceShell v-else-if="isCompact" :instance-id="target" />
     <WorkspaceShell v-else :instance-id="target" @stop="confirmStop = true" />
     <ConfirmStopDialog v-if="confirmStop" :instance="instance" @close="confirmStop = false" @stopped="onStopped" />
   </div>
   <div v-else class="h-full flex flex-col">
     <TouchHeader v-if="isCompact && isV2" :root="alone" :title="tab.config_name || ''" @back="back" />
-    <div class="flex-1 flex flex-col items-center justify-center text-secondary text-sm gap-2">
+    <MachineNotice v-if="machine && !machine.silent" class="flex-1 min-h-0" :machine="machine" :session-name="sessionName" :title="tab.config_name || ''" />
+    <div v-else class="flex-1 flex flex-col items-center justify-center text-secondary text-sm gap-2">
       <span :class="loading ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
       <div>{{ t(loading ? "touch.session.loading" : "touch.session.gone") }}</div>
-      <button v-if="!loading" class="kt-tap-around text-sm text-iolite hover:underline" @click="loadInstance">{{ t("common.retry") }}</button>
+      <button v-if="!loading && savedRow" class="kt-tap-around text-sm text-iolite hover:underline" data-test="attach-resume" @click="resumeSaved">{{ t("common.resume") }}</button>
+      <button v-else-if="!loading" class="kt-tap-around text-sm text-iolite hover:underline" @click="loadInstance">{{ t("common.retry") }}</button>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted, provide, ref, watch, watchEffect } from "vue"
+import { ElMessage } from "element-plus"
 
+import { useSessionMachine } from "@/components/cluster/away/useSessionMachine"
 import WorkspaceShell from "@/components/layout/WorkspaceShell.vue"
 import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import CompactWorkspaceShell from "@/components/shell/CompactWorkspaceShell.vue"
@@ -30,6 +34,8 @@ import { useTouchBack } from "@/nav/useTouchBack"
 import { provideCodePin } from "@/public/chat/codePin"
 import { useCanvasStore } from "@/stores/canvas"
 import { useChatStore } from "@/stores/chat"
+import { useClusterStore } from "@/stores/cluster"
+import { useConversationsStore } from "@/stores/conversations"
 import { useEditorStore } from "@/stores/editor"
 import { useInstancesStore } from "@/stores/instances"
 import { useLayoutStore } from "@/stores/layout"
@@ -40,12 +46,14 @@ import { useI18n } from "@/utils/i18n"
 import { lazyView } from "@/utils/lazyView"
 import { createChangePoller, sessionKind } from "@/utils/serverChanges/poller"
 
+const MachineNotice = lazyView(() => import("@/components/cluster/away/MachineNotice.vue"), { prefetch: false })
 const SessionShellV2 = lazyView(() => import("@/components/session-v2/SessionShellV2.vue"), { prefetch: false })
 
 const props = defineProps({ tab: { type: Object, required: true } })
 
 const target = computed(() => props.tab.target)
 const instances = useInstancesStore()
+const conversations = useConversationsStore()
 
 // Provide the scope for every per-instance store before resolving any
 // of them. ChatPanel + descendants will inject this scope and land on
@@ -91,6 +99,7 @@ provideCodePin((block) => useCanvasStore(target.value).pinBlock(block))
 
 const loadedInstance = ref(null)
 const loading = ref(true)
+const gone = ref(false)
 const confirmStop = ref(false)
 let refreshTimer = null
 let disposed = false
@@ -108,9 +117,16 @@ function _matchesInstance(inst, id) {
   return (inst.creatures || []).some((c) => c.creature_id === id || c.agent_id === id || c.name === id)
 }
 
+const { machine, sessionName, savedRow } = useSessionMachine(
+  () => target.value,
+  () => loadedInstance.value,
+  () => gone.value,
+)
+
 const instance = computed(() => {
   const id = target.value
   if (!id) return null
+  if (gone.value && machine.value) return loadedInstance.value
   if (_matchesInstance(loadedInstance.value, id)) return loadedInstance.value
   if (_matchesInstance(instances.current, id)) return instances.current
   return instances.list.find((it) => _matchesInstance(it, id)) || null
@@ -134,8 +150,12 @@ async function loadInstance() {
   try {
     const loaded = await instances.fetchOne(id)
     if (disposed) return
+    gone.value = !loaded
     if (!loaded) {
-      loadedInstance.value = null
+      const cluster = useClusterStore()
+      if (cluster.isCluster) await cluster.refreshAway()
+      // What was shown stays readable while the session's machine is away.
+      if (!machine.value || !isV2.value) loadedInstance.value = null
       return
     }
     loadedInstance.value = loaded
@@ -159,6 +179,19 @@ async function loadInstance() {
     const initialTab = isFreshSwitch ? props.tab.initialTab || null : null
     chat.initForInstance(loaded, { initialTab })
     applyPreset()
+  } finally {
+    loading.value = false
+  }
+}
+
+/** Start the stopped session again where it ran last. */
+async function resumeSaved() {
+  loading.value = true
+  try {
+    await conversations.resume(savedRow.value)
+    await loadInstance()
+  } catch (err) {
+    ElMessage.error(t("sessions.resumeFailed", { message: err?.response?.data?.detail || err?.message || String(err) }))
   } finally {
     loading.value = false
   }
@@ -193,6 +226,13 @@ function handleOpenTab(tabKey) {
 }
 
 watch(target, () => loadInstance())
+// The machine is back, or another one has taken the session.
+watch(
+  () => Boolean(machine.value),
+  (waits) => {
+    if (!waits) loadInstance().catch((err) => console.error("Instance refresh failed:", err))
+  },
+)
 
 function markVisibleConversationRead() {
   if (typeof document === "undefined") return

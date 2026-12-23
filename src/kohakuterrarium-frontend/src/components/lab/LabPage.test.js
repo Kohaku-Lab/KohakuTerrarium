@@ -21,7 +21,10 @@ vi.mock("element-plus", () => ({
   ElMessageBox: { confirm: messages.confirm },
 }))
 vi.mock("@/utils/i18n", () => ({
-  useI18n: () => ({ t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k) }),
+  useI18n: () => ({
+    t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k),
+    locale: { value: "en" },
+  }),
 }))
 vi.mock("@/components/graph/GraphSurface.vue", async () => ({
   default: {
@@ -51,6 +54,7 @@ import { _resetWaitingForTests } from "@/components/shell/touch/waiting/useWaiti
 import { loadFirstTouchScreen } from "@/components/shell/touch/lazyParts"
 import { _resetDensityForTests, useDensity } from "@/composables/useDensity"
 import { useGraphLiveStore } from "@/stores/graph/live"
+import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { useTabsStore } from "@/stores/tabs"
 import { loadView } from "@/utils/lazyView"
@@ -435,12 +439,47 @@ describe("LabPage on a desktop", () => {
     expect(row.find("[data-test='lab-recent-title']").text()).toBe("Nightly")
   })
 
+  it("says no more that a machine is away once the session runs on another one", async () => {
+    sessionApi.list.mockResolvedValue({
+      total: 1,
+      sessions: [{ name: "s_1", stop_reason: "away" }],
+    })
+    const { w } = await mountLab()
+    const chip = () => w.find("[data-test='lab-recent-status-away']").exists()
+    expect(chip()).toBe(true)
+    useConversationsStore().rows = [
+      { id: "g9", runtime_id: "g9", saved_name: "s_1", is_live: true },
+    ]
+    await flushPromises()
+    expect(chip()).toBe(false)
+  })
+
   it("re-reads the recent list when the running set changes", async () => {
     const { live } = await mountLab()
     expect(sessionApi.list).toHaveBeenCalledTimes(1)
     live.snapshot = { graphs: [graph("g1", "alpha"), graph("g2", "beta")] }
     await flushPromises()
     expect(sessionApi.list).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps machines that are away on the bench, with or without running sessions", async () => {
+    const cluster = useClusterStore()
+    cluster.away = [
+      { nodeId: "desk", since: 1000, sessions: ["saved_ab12"] },
+      { nodeId: "attic", since: null, sessions: [] },
+    ]
+    const { w, live } = await mountLab()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(w.find("[data-test='lab-away-desk']").text()).toContain("machine.sinceShort")
+    expect(w.find("[data-test='lab-away-attic']").text()).toContain("machine.noSessions")
+    live.snapshot = { graphs: [] }
+    await flushPromises()
+    await w.find("[data-test='lab-away-session-saved_ab12']").trigger("click")
+    expect(useTabsStore().activeTab).toMatchObject({ kind: "attach", target: "saved_ab12" })
+    cluster.away = []
+    await flushPromises()
+    expect(w.find("[data-test='lab-away']").exists()).toBe(false)
   })
 })
 
@@ -551,5 +590,18 @@ describe("LabPage on a phone", () => {
     ]
     const { w } = await mountLab()
     expect(w.find("[data-test='lab-saved-saved_ab12']").exists()).toBe(false)
+  })
+
+  it("shows a machine that is away with its sessions, and opens one by a tap", async () => {
+    const away = [{ nodeId: "desk", since: 1000, sessions: ["saved_ab12"] }]
+    useClusterStore().$patch({ mode: "lab-host", away })
+    const { w } = await mountLab()
+    expect(w.find("[data-test='lab-away-desk']").text()).toContain("machine.sinceShort")
+    expect(w.find("[data-test='lab-saved-saved_ab12']").exists()).toBe(false)
+    expect(w.find("[data-test='lab-saved-saved_cd34']").exists()).toBe(true)
+    const row = w.find("[data-test='lab-away-session-saved_ab12']")
+    expect(row.text()).toContain("Research notes")
+    await row.trigger("click")
+    expect(useTabsStore().activeTab).toMatchObject({ kind: "attach", target: "saved_ab12" })
   })
 })

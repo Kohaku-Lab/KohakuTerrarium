@@ -32,6 +32,7 @@ import { projectRowsFromCache, sessionOrderAtDrop, sessionSavedName } from "@/co
 import NewSession from "@/components/shell/newSession/NewSession.vue"
 import { FolderSheet } from "@/components/shell/touch/lazyParts"
 import { useDensity } from "@/composables/useDensity"
+import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { projectNode, useProjectsStore } from "@/stores/projects"
 import { getRuntimeScope } from "@/stores/runtimeScope"
@@ -47,6 +48,7 @@ import { useI18n } from "@/utils/i18n"
 const { t } = useI18n()
 const projects = useProjectsStore()
 const conversations = useConversationsStore()
+const cluster = useClusterStore()
 const { isCompact } = useDensity()
 const pickerOpen = ref(false)
 const newPwd = ref(null)
@@ -166,7 +168,7 @@ function dragLeave(event, target, zone, row) {
 function orderAfterDrop(id, source, anchor, placement) {
   const entry = projects.sessions[id]
   if (!entry?.loaded) return null
-  const rows = projectRowsFromCache(id, projects.sessions, conversations.rows)
+  const rows = projectRowsFromCache(id, projects.sessions, conversations.rows, cluster.awayOf)
   return sessionOrderAtDrop(rows, entry.session_order, source, anchor, placement)
 }
 

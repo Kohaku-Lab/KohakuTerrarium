@@ -1459,9 +1459,9 @@ export default {
   "cluster.site.creatureCount": ({ n }) => `크리처 ${n}개`,
   "cluster.chat.crossSiteBadge": "사이트 간",
   "cluster.spawn.label": "실행 위치",
-  "cluster.disconnect.title": "워커 연결 끊김",
+  "cluster.disconnect.title": "기기 연결 끊김",
   "cluster.disconnect.body": ({ site }) =>
-    `${site} 오프라인. 워커가 다시 연결되면 채팅이 재개됩니다.`,
+    `${site}의 연결이 끊겼습니다. 돌아오면 채팅이 이어집니다.`,
   "cluster.graphEditor.crossSiteEdge": "terrarium.broadcast 로 전달되는 사이트 간 채널",
   "cluster.settings.title": "사이트",
   "cluster.settings.empty": "독립 모드 — 클러스터 사이트 없음.",

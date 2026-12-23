@@ -1484,9 +1484,9 @@ export default {
   "cluster.site.creatureCount": ({ n }) => `${n} 体のクリーチャー`,
   "cluster.chat.crossSiteBadge": "サイト間",
   "cluster.spawn.label": "実行先",
-  "cluster.disconnect.title": "ワーカーが切断されました",
+  "cluster.disconnect.title": "マシン未接続",
   "cluster.disconnect.body": ({ site }) =>
-    `${site} はオフラインです。ワーカー再接続後にチャットが再開されます。`,
+    `${site} は接続されていません。戻るとチャットが続きます。`,
   "cluster.graphEditor.crossSiteEdge": "terrarium.broadcast 経由のサイト間チャネル",
   "cluster.settings.title": "サイト",
   "cluster.settings.empty": "スタンドアロンモード — クラスターサイトなし。",
