@@ -118,7 +118,7 @@ class TestClusterMembership:
             _input("a", "alpha"),
             _input("b", "bravo_1"),
             _input("leak", "carol"),
-            _input("leak", "carol_1"),
+            {**_input("leak", "carol_1"), "event_id": "e1"},
         )
         assert {c: s[:2] for c, s in service.streams.items()} == {
             "alpha_1": ("w1", "g1"),
@@ -129,8 +129,9 @@ class TestClusterMembership:
             ("w1", "alpha_1", "a"),
             ("w2", "bravo_1", "b"),
         ]
-        refused = [f["source"] for f in socket.sent if f["type"] == "error"]
-        assert refused == ["carol", "carol_1"]
+        refused = [f for f in socket.sent if f["type"] == "error"]
+        assert [f["source"] for f in refused] == ["carol", "carol_1"]
+        assert refused[1]["event_id"] == "e1"
         assert all(s[2].closed for s in service.streams.values())
 
     async def test_a_renamed_creature_keeps_its_earlier_name(self):

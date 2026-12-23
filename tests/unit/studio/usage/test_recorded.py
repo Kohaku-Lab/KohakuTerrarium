@@ -52,6 +52,8 @@ def _busy(folder, name="busy"):
     one.add("subagent_result", turn=2, name="look", job_id="j", prompt_tokens=70)
     one.add("token_usage", turn=2, prompt_tokens=5, cached_tokens=4)
     one.add("subagent_result", turn=2, name="look", job_id="j", carried=True)
+    one.add("compact_complete", turn=2, llm_name="deepseek/v4", prompt_tokens=40)
+    one.add("compact_skipped", turn=2, reason="too_short")
     helper = "ann:attached:side:1"
     one.add("turn_token_usage", creature=helper, prompt_tokens=8, cost_usd=0.5)
     return one
@@ -62,7 +64,9 @@ def test_the_sum_is_the_one_the_cost_page_shows(tmp_path):
     rows = recorded(one.store)
     shown = graph_total_usage(one.store)
     one.close()
-    assert sum(r.tokens_in for r in rows) == shown["tokens_in"] == 1000 + 70 + 5 + 8
+    assert (
+        sum(r.tokens_in for r in rows) == shown["tokens_in"] == 1000 + 70 + 5 + 40 + 8
+    )
     assert sum(r.tokens_out for r in rows) == shown["tokens_out"] == 20
     for name in ("cost_usd", "covered_usd", "covered_tokens", "unpriced_tokens"):
         assert sum(r.costs[name] for r in rows) == pytest.approx(shown[name] or 0)
@@ -70,6 +74,7 @@ def test_the_sum_is_the_one_the_cost_page_shows(tmp_path):
     assert {(r.model, r.tokens_in) for r in rows} >= {
         ("codex/gpt-6-sol", 1000),
         ("claude-haiku-5-5", 70),
+        ("deepseek/v4", 40),
     }
 
 
@@ -114,7 +119,7 @@ def test_a_broken_file_is_told_and_the_others_count(tmp_path, monkeypatch):
 
     monkeypatch.setattr("kohakuterrarium.studio.usage.spent.recorded_in", one_fails)
     found = spent(tmp_path, NOW)
-    assert found.unread == 1 and found.total().tokens == 1103
+    assert found.unread == 1 and found.total().tokens == 1143
 
 
 def test_a_file_is_read_again_only_when_it_changed(tmp_path, monkeypatch):

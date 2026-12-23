@@ -25,6 +25,8 @@ const props = defineProps({
   modified: { type: String, default: "" },
   language: { type: String, default: "plaintext" },
   wrap: { type: Boolean, default: false },
+  // Long unchanged parts show as one line that opens on a click.
+  fold: { type: Boolean, default: false },
   // The bar at the edge that marks the changes of the whole text.
   overview: { type: Boolean, default: true },
 })
@@ -61,6 +63,7 @@ onMounted(async () => {
     wordWrap: props.wrap ? "on" : "off",
     minimap: { enabled: false },
     renderOverviewRuler: props.overview,
+    hideUnchangedRegions: { enabled: props.fold },
     fontSize: 13,
     scrollBeyondLastLine: false,
     theme: monacoTheme.value,

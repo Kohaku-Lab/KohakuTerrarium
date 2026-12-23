@@ -4,10 +4,10 @@ A machine splits or drops its own part by itself. The links between the parts an
 the channel subscriptions of the machines follow here.
 """
 
-from collections.abc import Collection, Iterable
+from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from itertools import combinations, permutations
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from kohakuterrarium.terrarium.graph.topology import find_components
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_graph
@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 Part = dict[str, Any]
+T = TypeVar("T")
 
 
 @dataclass
@@ -60,6 +61,41 @@ async def settle(
     for group in settled.groups:
         settled.failures += await _join(service, group)
     return settled
+
+
+async def change_one_machine(
+    service: "MultiNodeTerrariumService",
+    creature_ids: Collection[str],
+    change: Callable[[], Awaitable[T]],
+) -> T:
+    """Carry out a change between creatures of one machine.
+
+    Links to parts on other machines follow when it splits or merges their graphs.
+    """
+    if not (service._cluster_links or service._record.links):
+        return await change()
+    old = await _teams_of(service, creature_ids)
+    if len({part["machine"] for part in old}) < 2:
+        return await change()
+    done = await change()
+    members = {c["creature_id"] for part in old for c in part["creatures"]}
+    listed = await service.list_creatures()
+    changed = {one.graph_id for one in listed if one.creature_id in members}
+    for failure in (await settle(service, old, changed)).failures:
+        logger.warning("a channel between machines is not heard", reason=failure)
+    return done
+
+
+async def _teams_of(
+    service: "MultiNodeTerrariumService", creature_ids: Collection[str]
+) -> list[Part]:
+    """The parts of every graph that these creatures are in."""
+    graphs: set[str] = set()
+    for creature_id in creature_ids:
+        info = await service.get_creature_info(creature_id)
+        if info is not None:
+            graphs |= service._record.team_of(service, info.graph_id)
+    return await gather_parts(service, graphs)
 
 
 async def join_channels(
@@ -177,4 +213,4 @@ def _having(parts: Iterable[Part], channel: str) -> list[Part]:
     return [part for part in parts if channel in _used(part)]
 
 
-__all__ = ["Settled", "join_channels", "settle"]
+__all__ = ["Settled", "change_one_machine", "join_channels", "settle"]

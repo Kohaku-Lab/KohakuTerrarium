@@ -12,6 +12,8 @@ from kohakuterrarium.modules.subagent.side import SideConversationMixin, side_ti
 from kohakuterrarium.core.jobs.durable import commit_records
 from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobStore, JobType
 from kohakuterrarium.core.jobs.job import generate_job_id
+from kohakuterrarium.core.known_files.handover import task_note, with_note
+from kohakuterrarium.core.known_files.record import KnownFiles
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.llm.base import LLMProvider
@@ -193,7 +195,11 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
         run_index: int | None = None,
         inherited_message_count: int | None = None,
     ) -> str:
-        """Spawn a registered sub-agent and optionally await its completion."""
+        """Spawn a registered sub-agent and optionally await its completion.
+
+        Names in ``task`` that lead to no file but fit known ones are explained in a
+        line below it; the sub-agent's ``task_text`` holds both.
+        """
         config = self._configs.get(name)
         if config is None:
             raise ValueError(f"Sub-agent not registered: {name}")
@@ -270,8 +276,20 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
 
             subagent.on_tool_activity = _forward_activity
 
+        known = getattr(self._host_agent, "known_files", None)
+        if snapshot is None:
+            task = with_note(task, task_note(task, known))
+        subagent._task_text = task
         if self._parent_executor:
             builder = self._parent_executor._build_tool_context
+            subagent.working_folder = lambda: getattr(
+                self._parent_executor, "working_folder", None
+            )
+            subagent.known_files = KnownFiles(
+                lambda: subagent.conversation.get_messages(),
+                subagent.working_folder,
+                known,
+            )
             subagent._build_tool_context = (
                 fork_tool_context(builder, subagent)
                 if snapshot is not None
@@ -505,6 +523,11 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
                     )
             if hasattr(job.subagent, "plugins") and job.subagent.plugins:
                 await job.subagent.plugins.unload_all()
+            compaction = job.subagent.compact_manager
+            if compaction is not None:
+                await compaction.cancel()
+                if compaction._llm is not job.subagent.llm:
+                    await release_forked_llm(compaction._llm)
             if job.subagent._snapshot is not None:
                 await job.subagent.llm.close()
             else:

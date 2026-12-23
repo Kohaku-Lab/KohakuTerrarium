@@ -103,6 +103,11 @@ class IdentityCache:
     async def get_mcp_server(self, name: str) -> dict[str, Any]:
         return await self._fetch("mcp", name, self._mcp, self._mcp_ttl, self._fetch_mcp)
 
+    async def get_compact_model(self) -> str:
+        """The host's model for compactions now, ``""`` for the creature's own."""
+        body = await self._request("get_compact_model", {})
+        return str(body.get("model") or "")
+
     async def get_codex_token(self) -> dict[str, Any]:
         """Return Codex OAuth tokens cached with the API-key TTL."""
         return await self._fetch(

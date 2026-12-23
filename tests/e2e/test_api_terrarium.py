@@ -734,7 +734,7 @@ class TestApiTerrariumJourney:
         assert carol_events
         resp = client.delete(f"/api/sessions/active/{session_id}/creatures/{carol_id}")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "removed"}
+        assert resp.json() == {"status": "removed", "waiting": []}
 
         resp = client.get(f"/api/sessions/active/{session_id}/creatures")
         assert resp.status_code == 200

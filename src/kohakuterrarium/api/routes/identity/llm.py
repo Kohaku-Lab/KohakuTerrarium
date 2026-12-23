@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.deps import all_session_dirs
 from kohakuterrarium.llm.discovery import ModelDiscoveryError
+from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import PresetAlreadyExists
 from kohakuterrarium.studio.identity.llm.backends import (
     list_backend_types,
@@ -18,6 +19,7 @@ from kohakuterrarium.studio.identity.llm.backends import (
 )
 from kohakuterrarium.studio.identity.llm.catalog import provider_models
 from kohakuterrarium.studio.identity.llm.default import (
+    choose_compact_model,
     get_default,
     list_all_models_combined,
     resolve_and_set_default,
@@ -238,6 +240,24 @@ async def set_default_model_route(req: DefaultModelRequest):
             raise HTTPException(404, error)
         raise HTTPException(400, error)
     return {"status": "set", "default_model": identifier}
+
+
+@router.get("/compact-model")
+async def get_compact_model_route():
+    """Return the model for the compactions of every creature, empty for its own."""
+    return {"compact_model": get_compact_model()}
+
+
+@router.post("/compact-model", dependencies=[Depends(verify_admin_token)])
+async def set_compact_model_route(req: DefaultModelRequest):
+    """Choose the model for compactions; an empty name means the creature's own.
+
+    Running creatures use it from their next compaction on.
+    """
+    identifier, error = await asyncio.to_thread(choose_compact_model, req.name)
+    if error:
+        raise HTTPException(404 if error.startswith("Preset not found") else 400, error)
+    return {"status": "set", "compact_model": identifier}
 
 
 @router.get("/models")

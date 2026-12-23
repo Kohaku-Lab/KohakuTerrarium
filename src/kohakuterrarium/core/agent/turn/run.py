@@ -254,6 +254,35 @@ class AgentTurnMixin:
                 raise TurnError(result.error or "turn failed")
         return result
 
+    @property
+    def settled(self) -> bool:
+        """Whether no turn runs, none is queued and no background job reports back."""
+        if not self._running:
+            return True
+        parked = self._consumer_quiescent.is_set()
+        return parked and not self._event_inbox and not self._awaited_background
+
+    async def wait_until_settled(
+        self,
+        *,
+        on_wait: Callable[[list[str]], None] | None = None,
+        wait_notice_every: float | None = None,
+    ) -> None:
+        """Wait out the running turn, what is queued and the background jobs.
+
+        ``on_wait`` and ``wait_notice_every`` are those of :meth:`run_until_settled`.
+        """
+        over = TurnCapture()
+        over.ended = True
+        follow_up = FollowUpCapture(over)
+        self.output_router.add_secondary(follow_up)
+        try:
+            await self._wait_until_settled(
+                follow_up, WorkClock(), None, None, on_wait, wait_notice_every
+            )
+        finally:
+            self.output_router.remove_secondary(follow_up)
+
     async def _wait_until_settled(
         self,
         follow_up: FollowUpCapture,
@@ -275,10 +304,10 @@ class AgentTurnMixin:
         with clock.on_change(self._settle_wake.set):
             while self._running:
                 self._settle_wake.clear()
+                if self.settled:
+                    return None
                 queued = bool(self._event_inbox)
                 parked = self._consumer_quiescent.is_set()
-                if parked and not queued and not self._awaited_background:
-                    return None
                 if not parked or queued:
                     idle_since = None
                 elif idle_since is None or follow_up.turns != seen_turns:

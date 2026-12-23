@@ -48,6 +48,9 @@
   color: var(--kg-ink-coral);
   background: var(--kg-wash-removed);
 }
+html:not(.dark) .hljs-deletion {
+  color: var(--kt-color-coral-shadow);
+}
 .hljs-emphasis {
   font-style: italic;
 }

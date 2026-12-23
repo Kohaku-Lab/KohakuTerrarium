@@ -292,7 +292,7 @@ with a home of its own.
 | `test_api_terrarium.py` | HTTP+WS: create terrarium → runtime-graph WS → channel send → hot-plug via API → topology endpoints |
 | `test_api_studio.py` | HTTP+WS: workspace CRUD → catalog → saved-session list/viewer/diff/resume/fork → attach |
 | `test_api_settings.py` | HTTP+WS: the configuration surface: identity/profiles/keys, MCP registry, default-model, UI prefs, native-tool & plugin options |
-| `test_page.py` | the real page in Chromium on a real server: new session → chat → Allow and Deny → reload → server killed and started again under the open page |
+| `test_page.py` | the real page in Chromium on a real server: new session → chat → Allow and Deny → reload → connection ends with a message under way → server killed and started again under the open page |
 | `test_kt_command.py` | the `kt` command, each step a process: doctor → marketplace → install → run a task → search the history → go on in a background server → uninstall |
 | `test_multinode_host_killed.py` | multi-node, real processes: messages between two workers and from the user while the host is killed twice; each arrives once |
 | `test_multinode_journey.py` | multi-node: lab-host + subprocess lab-client → spawn-on-worker → cross-node chat streaming → remote ops → session sync → resume on a different node |

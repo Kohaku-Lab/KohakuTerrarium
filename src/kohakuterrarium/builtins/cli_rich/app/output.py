@@ -148,10 +148,11 @@ class AppOutputMixin:
         self.live_region.set_compacting(True)
         self._invalidate()
 
-    def on_compact_end(self, messages: int = 0) -> None:
-        """Say in the scrollback that older messages were summarized."""
-        count = f" · {messages} message{'s' if messages != 1 else ''} summarized"
-        self._compact_notice(f"context compacted{count if messages else ''}")
+    def on_compact_end(self, messages: int = 0, by: str = "") -> None:
+        """Say in the scrollback that older messages were summarized, and by whom."""
+        count = f"{messages} message{'s' if messages != 1 else ''} summarized"
+        said = ("context compacted", count if messages else "", by)
+        self._compact_notice(" · ".join(filter(None, said)))
 
     def on_compact_skipped(self, reason: str) -> None:
         """Say in the scrollback why nothing was summarized."""

@@ -23,6 +23,7 @@ node owns the creature (chat) or fan out across all nodes
 
 import asyncio
 from collections.abc import AsyncIterator, Collection
+from functools import partial
 from typing import Any
 
 from kohakuterrarium.core.channel import generate_message_id
@@ -66,6 +67,7 @@ from kohakuterrarium.terrarium.multi_node.replication import (
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
+from kohakuterrarium.terrarium.multi_node.group.settle import change_one_machine
 from kohakuterrarium.terrarium.multi_node.names import NodeNames
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, HostRecord
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
@@ -621,8 +623,11 @@ class MultiNodeTerrariumService(
             if receiver_home is None:
                 raise KeyError(receiver_id)
             if sender_home == receiver_home:
-                return await self.service_for(sender_home).connect(
-                    sender_id, receiver_id, channel=channel
+                here = self.service_for(sender_home)
+                return await change_one_machine(
+                    self,
+                    (sender_id, receiver_id),
+                    partial(here.connect, sender_id, receiver_id, channel=channel),
                 )
             return await cross_node_connect(
                 self,
@@ -648,8 +653,11 @@ class MultiNodeTerrariumService(
             if receiver_home is None:
                 raise KeyError(receiver_id)
             if sender_home == receiver_home:
-                return await self.service_for(sender_home).disconnect(
-                    sender_id, receiver_id, channel=channel
+                here = self.service_for(sender_home)
+                return await change_one_machine(
+                    self,
+                    (sender_id, receiver_id),
+                    partial(here.disconnect, sender_id, receiver_id, channel=channel),
                 )
             return await cross_node_disconnect(
                 self,

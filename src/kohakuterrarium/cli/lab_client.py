@@ -39,6 +39,7 @@ from kohakuterrarium.llm.profiles.api_keys import (
     clear_api_key_resolver,
     register_api_key_resolver,
 )
+from kohakuterrarium.llm.profiles.compact_model import follow_host
 from kohakuterrarium.llm.codex.auth import (
     clear_codex_lender,
     clear_codex_resolver,
@@ -203,7 +204,9 @@ async def running_worker(
         client,
         session_attacher=session_attacher,
         prepare_model=parts.runtime.prepare_model,
+        prepare_compactions=parts.runtime.prepare_compactions,
     )
+    follow_host(parts.runtime.host_compact_model)
     StudioCatalogAdapter(client)
     # Identity remains node-local because OAuth tokens and provider credentials
     # may be process- or machine-specific.
@@ -231,6 +234,7 @@ async def running_worker(
             clear_codex_lender()
         except Exception:  # pragma: no cover - defensive
             pass
+        follow_host(None)
         await parts.end_streams()
         await client.stop()
         parts.close()

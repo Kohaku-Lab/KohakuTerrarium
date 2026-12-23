@@ -7,6 +7,7 @@
 
 <script setup>
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
+import { suggestionOptions } from "@/features/editor/suggestions"
 import { useLineMark } from "@/features/editor/useLineMark"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useThemeStore } from "@/platform/theme/theme"
@@ -127,6 +128,7 @@ onMounted(async () => {
     tabSize: 2,
     renderWhitespace: "selection",
     bracketPairColorization: { enabled: true },
+    ...suggestionOptions(mapLanguage(props.language)),
   })
 
   // Content change with debounce
@@ -163,6 +165,7 @@ watch(
         replaceContent(props.content)
         lineMark.clear()
         const language = mapLanguage(props.language)
+        editor.updateOptions(suggestionOptions(language))
         loadMonaco().then((m) => {
           if (!disposed && editor?.getModel() === model) m.editor.setModelLanguage(model, language)
         })

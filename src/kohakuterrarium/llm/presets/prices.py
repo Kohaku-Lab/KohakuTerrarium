@@ -10,6 +10,8 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from functools import lru_cache
 
+from kohakuterrarium.llm.presets.aliases import ALIASES
+
 READ_ON = "2026-12-23"
 # A dated, "latest" or "preview" name of a model costs what the model costs.
 _SAME_MODEL = re.compile(r"(-(latest|preview|thinking|\d{4}-\d\d-\d\d|\d{3,}))*")
@@ -265,6 +267,8 @@ def _key(name: str) -> str:
 
 
 _BY_KEY = {_key(name): price for name, price in PRICES.items()}
+# Claude Code calls the newest model of a family by the family's name alone.
+_NEWEST = {name: ALIASES[name][1] for name in ("fable", "opus", "sonnet", "haiku")}
 
 
 def bare_model(model: str) -> str:
@@ -280,7 +284,8 @@ def price_of(model: str) -> Price | None:
     Dots and hyphens are the same, since makers and presets differ in them. A
     sibling with another name (``-pro``, ``-mini``) is another model.
     """
-    name = _key(bare_model(model))
+    bare = bare_model(model)
+    name = _key(_NEWEST.get(bare, bare))
     best = max(
         (
             key

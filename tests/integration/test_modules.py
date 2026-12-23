@@ -28,6 +28,7 @@ Each method runs ONE complete workflow end-to-end.
 import asyncio
 import base64
 import json
+import re
 import shutil
 from collections import deque
 from contextlib import closing
@@ -1365,6 +1366,70 @@ class TestModulesIntegration:
             assert job_id not in agent.subagent_manager._tasks
             assert agent.subagent_manager.get_result(job_id) is direct_result
 
+            # ── A task names a file as nobody could open it ──
+            # The creature saw where it is; the sub-agent opens it with its first
+            # call and hears of its folder, and the card shows what was added.
+            deep = tmp_path / "src" / "deep dir" / "设计.py"
+            deep.parent.mkdir(parents=True)
+            deep.write_text("the right one\n", encoding="utf-8")
+            for tool in (GlobTool(), ReadTool()):
+                agent.registry.register_tool(tool)
+                agent.executor.register_tool(tool)
+            reader_cfg = SubAgentConfig(
+                name="reader", description="Reads.", tools=["read"]
+            )
+            agent.subagent_manager.register(reader_cfg)
+            agent.registry.register_subagent("reader", reader_cfg)
+
+            class FollowsTheNote(ScriptedLLM):
+                """Reads the file that the line below its task names."""
+
+                def _find_entry(self, messages):
+                    said = str(messages[-1]["content"])
+                    if found := re.search(r"设计\.py = (.+?)\]", said):
+                        return ScriptEntry(f"[/read]@@path={found[1]}\n[read/]")
+                    return super()._find_entry(messages)
+
+            agent.controller.llm = ScriptedLLM(
+                [
+                    "[/glob]@@pattern=**/*.py\n[glob/]",
+                    "[/reader]\nCheck 设计.py for typos.[reader/]",
+                    "checked",
+                    "all done",
+                ]
+            )
+            reader_llm = FollowsTheNote(["read it"])
+            agent.subagent_manager.llm = reader_llm
+            await agent._process_event(create_user_input_event("have it read"))
+            await _settle(agent, until=lambda: reader_llm.call_count == 2)
+            task = (
+                "Check 设计.py for typos.\n\n[Known files with these names: "
+                "设计.py = src/deep dir/设计.py]"
+            )
+            asked = reader_llm.call_log[0][-1]["content"]
+            assert asked == (
+                f"{task}\n\n[Working folder: {tmp_path.as_posix()}. "
+                "Relative paths start there.]"
+            )
+            assert "the right one" in str(reader_llm.call_log[1][-1]["content"])
+            cards = [
+                row["task"]
+                for row in store.get_events("modules_agent")
+                if row["type"] == "subagent_call"
+            ]
+            assert cards[-1] == task
+            # A path that is right as written gets no line.
+            fine = await agent.subagent_manager.spawn(
+                "reader", "Check src/deep dir/设计.py now.", background=False
+            )
+            assert agent.subagent_manager.get_result(fine) is not None
+            assert "Known files" not in str(reader_llm.call_log[-1][1]["content"])
+            # What a user types to it while it runs is explained the same way.
+            typed = await agent.subagent_manager.spawn("reader", "Wait.")
+            agent.subagent_manager.get_live_subagent(typed).push_message("See 设计.py")
+            await agent.subagent_manager.wait_for(typed)
+            assert "the right one" in str(reader_llm.call_log[-1][-1]["content"])
+
             class MediaReferenceTool(BaseTool):
                 media_policy = MediaPolicy(persist=False, pinned=False)
 
@@ -2209,7 +2274,7 @@ class TestModulesIntegration:
                     "[/grep]@@pattern=MATCH\n@@path=grep.txt\n@@limit=5\n[grep/]",
                     match="search the text",
                 ),
-                ScriptEntry("search complete", match="Showing 5 matches from 1 files"),
+                ScriptEntry("search complete", match="Showing 5 matches from grep.txt"),
                 ScriptEntry(
                     "[/grep]@@pattern=MATCH\n@@glob=src\\**\\*.txt\n"
                     "@@limit=1\n[grep/]",
@@ -2358,9 +2423,9 @@ class TestModulesIntegration:
                 m.get_text_content()
                 for m in agent.controller.conversation.get_messages()
             )
-            assert ".:5: MATCH" in convo_text
-            assert ".:6: MATCH" not in convo_text
-            assert "Showing 5 matches from 1 files; more may exist" in convo_text
+            assert "\n5: MATCH" in convo_text
+            assert "\n6: MATCH" not in convo_text
+            assert "Showing 5 matches from grep.txt; more may exist" in convo_text
             last = agent.controller.conversation.get_last_assistant_message()
             assert last.get_text_content() == "search complete"
             search_dir = tmp_path / "src" / "nested"
@@ -2382,7 +2447,46 @@ class TestModulesIntegration:
                 for message in reversed(agent.controller.conversation.get_messages())
                 if "## glob_" in message.get_text_content()
             )
-            assert f"\n{(search_dir / 'a.txt').relative_to(tmp_path)}" in glob_output
+            named = (search_dir / "a.txt").relative_to(tmp_path).as_posix()
+            assert f"\n{named}" in glob_output
+
+            # A search in one folder prints paths that the next call can use, a long
+            # list names its folder once, and no match says where it looked.
+            async def call(tool_name, **args):
+                job = await agent.executor.submit(tool_name, args, is_direct=True)
+                return await agent.executor.wait_for(job)
+
+            inside = await call("glob", pattern="**/a.txt", path="src")
+            assert named in inside.output.splitlines()
+            assert (
+                f"{named}:2: MATCH"
+                in (await call("grep", pattern="MATCH", path="src")).output
+            )
+            for tool_name in ("glob", "grep"):
+                nothing = await call(tool_name, pattern="nowhere*.x", path="src")
+                assert f"src in the working folder {tmp_path.as_posix()}" in (
+                    nothing.output
+                )
+            deep = tmp_path / "packages" / "application" / "components" / "all"
+            deep.mkdir(parents=True)
+            for number in range(80):
+                (deep / f"part{number}.vue").write_text("x", encoding="utf-8")
+            first, *rows = (await call("glob", pattern="**/*.vue")).output.splitlines()
+            assert first == ".../ = packages/application/components/all/"
+            assert sorted(rows) == sorted(f".../part{n}.vue" for n in range(80))
+
+            # A miss names the files the conversation knows, else what a short look finds.
+            agent.registry.register_tool(ReadTool())
+            agent.executor.register_tool(ReadTool())
+            assert (
+                "Known files of that name: " + named
+                in (await call("read", path="a.txt")).error
+            )
+            (deep / "unseen.md").write_text("x", encoding="utf-8")
+            found = (await call("read", path="unseen.md")).error
+            assert found.endswith(": packages/application/components/all/unseen.md")
+            nowhere = (await call("read", path="nowhere.md")).error
+            assert "There is no file of that name below the working folder" in nowhere
 
             # Shared recursive matching must also work through both real tools.
             for tool_name, args in (

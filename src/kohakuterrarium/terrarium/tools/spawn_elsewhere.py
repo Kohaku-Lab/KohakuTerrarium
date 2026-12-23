@@ -22,6 +22,7 @@ from kohakuterrarium.terrarium.child_model import (
 from kohakuterrarium.terrarium.tools.across import HOST_SILENT
 from kohakuterrarium.terrarium.tools.common import err, ok
 from kohakuterrarium.terrarium.tools.context import GroupContext
+from kohakuterrarium.terrarium.tools.deliver import explained
 from kohakuterrarium.terrarium.tools.inherit import (
     child_workspace_refusal,
     passed_on,
@@ -65,7 +66,7 @@ async def spawn_elsewhere(
     )
     order = {
         "name": asked.name or loaded.name,
-        "task": asked.task,
+        "task": explained(gctx.caller, asked.task, machine=link.machine),
         "channels": asked.channels,
         "spawn_limit": asked.spawn_limit,
         "pwd": asked.pwd or None,

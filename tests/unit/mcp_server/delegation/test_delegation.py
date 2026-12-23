@@ -242,9 +242,10 @@ async def test_failed_start_is_terminal_and_close_releases_provider(tmp_path):
 
 
 async def test_autonomous_turns_remain_enabled_and_observable(tmp_path):
+    # Every answer outlasts the timer, so it fires into the first turn too.
     model = ScriptedLLM(
         [
-            ScriptEntry("initial answer", match="hello"),
+            ScriptEntry("initial answer", match="hello", delay_per_chunk=0.4),
             ScriptEntry("autonomous work", delay_per_chunk=0.1, chunk_size=1),
         ]
     )
@@ -253,8 +254,12 @@ async def test_autonomous_turns_remain_enabled_and_observable(tmp_path):
     )
     async with ToolRuntime(config, llm_factory=lambda _: model) as runtime:
         result = await runtime.delegation.submit("worker", "hello")
-        assert (await runtime.wait(result["job_id"], 60))["state"] == "done"
-        await wait_until(lambda: model.call_count >= 2, what="timer-triggered turn")
+        done = await runtime.wait(result["job_id"], 20)
+        assert done["state"] == "done" and "initial answer" in done["output"]
+        await wait_until(
+            lambda: runtime.delegation.sessions()[0]["state"] == "busy",
+            what="timer-triggered turn",
+        )
         busy = await runtime.delegation.submit(
             "worker", "must not execute", session_id=result["session_id"]
         )
@@ -265,6 +270,28 @@ async def test_autonomous_turns_remain_enabled_and_observable(tmp_path):
         calls = model.call_count
         await asyncio.sleep(0.35)
         assert model.call_count == calls
+
+
+@pytest.mark.parametrize(
+    "own",
+    [
+        {"triggers": [{"type": "timer", "interval": 900, "immediate": True}]},
+        {"startup_trigger": {"prompt": "look around"}},
+    ],
+    ids=["a timer that fires at once", "a startup trigger"],
+)
+async def test_the_first_prompt_waits_for_what_the_creature_begins_with(tmp_path, own):
+    model = ScriptedLLM(
+        [
+            ScriptEntry("the answer", match="hello"),
+            ScriptEntry("own work", delay_per_chunk=0.3),
+        ]
+    )
+    config = configuration(tmp_path, **own)
+    async with ToolRuntime(config, llm_factory=lambda _: model) as runtime:
+        submitted = await runtime.delegation.submit("worker", "hello")
+        done = await runtime.wait(submitted["job_id"], 20)
+        assert done["state"] == "done" and "the answer" in done["output"], done
 
 
 async def test_stop_cancels_previous_turn_background_tools(tmp_path):

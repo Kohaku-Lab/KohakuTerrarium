@@ -28,6 +28,8 @@ lines with their paths and line numbers.
   addressed single file bypasses directory filtering.
 - Python `re` syntax, not ripgrep or shell grep; escape `(`, `[`, and `.`.
 - Binary files are skipped.
+- Paths start in the working directory, or are absolute outside it: use them as
+  they stand.
 - Search stops when `limit` matches have been collected, including within a
   single file. The output then says more matches may exist; no exhaustive
   total is computed. Narrow the pattern or file filter to refine the results.
@@ -58,4 +60,21 @@ src/main.py:10: def main():
 src/utils.py:25: def helper(x):
 
 (2 matches in 15 files)
+```
+
+With one file as `path` the lines carry only their number, and the last line
+names the file:
+
+```
+10: def main():
+
+(1 matches in src/main.py)
+```
+
+A long list from one deep folder names that folder once, in its first line, and every
+path below starts with `.../` in its place:
+
+```
+.../ = packages/app/src/components/settings/
+.../dialogs/reset.py:7: def reset():
 ```

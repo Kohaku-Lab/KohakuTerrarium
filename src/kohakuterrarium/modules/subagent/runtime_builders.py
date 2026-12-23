@@ -6,7 +6,7 @@ from typing import Any
 
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.loader import ModuleLoader
-from kohakuterrarium.llm.base import LLMProvider
+from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
@@ -97,6 +97,7 @@ def build_compact_manager(
             compact_model=data.get("compact_model"),
         )
     )
-    cm._llm = llm
+    # Beside the turns of the sub-agent, which reads the usage of its own provider.
+    cm._llm = fork_llm(llm)
     cm._agent_name = config.name
     return cm

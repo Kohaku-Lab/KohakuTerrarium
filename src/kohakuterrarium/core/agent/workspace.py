@@ -12,6 +12,8 @@ Refresh checklist (kept in lockstep with ``bootstrap/agent_init``):
 * ``agent._path_guard`` is rebuilt with the new cwd (and the same
   ``mode``) and re-pointed at ``executor._path_guard``. Without this,
   paths inside the new tree would still trip the warn-once guard.
+* ``agent.known_files`` takes in the paths named so far, which start in the
+  old folder, and the model hears of the new one beside its next message.
 * ``agent._file_read_state`` is cleared. Read-before-write tracking
   is path-keyed; stale entries from the old tree could mislead
   subsequent ``edit`` / ``write`` calls.
@@ -36,8 +38,12 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.known_files.record import keep_known_files
+from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.modules.plugin.base import PluginLockedError
+from kohakuterrarium.prompt.aggregator import works_in_folder
+from kohakuterrarium.prompt.framework_hints import working_folder_line
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
@@ -114,6 +120,24 @@ class WorkspaceController:
             return str(default_workdir())
         return str(Path(wd).resolve())
 
+    def _tell(self, folder: Path) -> None:
+        """Let the model hear of its new folder.
+
+        Beside its next message once it was asked something, so that the cached system
+        prompt stays as it is.
+        """
+        agent = self._agent
+        if not hasattr(agent, "follow_working_folder"):
+            return
+        if len(agent.controller.conversation.get_messages()) < 2:
+            agent.follow_working_folder()
+        elif works_in_folder(
+            agent.registry,
+            visible_tool_names(agent.registry, agent._visible_catalog()),
+        ):
+            text = f"[{working_folder_line(folder)}]"
+            agent.add_slip(text, source="workspace", key="folder", in_summary=True)
+
     # ── Mutate ──────────────────────────────────────────────────
 
     def set(
@@ -163,6 +187,8 @@ class WorkspaceController:
         for path in getattr(previous_guard, "session_allowed_paths", ()):
             new_guard.allow_session_path(path)
         new_state = FileReadState()
+        # Paths named so far start in the folder that is left now.
+        keep_known_files(agent)
         executor._working_dir = resolved
         manager = getattr(agent, "subagent_manager", None)
         if manager is not None:
@@ -175,6 +201,9 @@ class WorkspaceController:
         # any tool holding a stale reference doesn't keep mutating it.
         agent._file_read_state = new_state
         executor._file_read_state = new_state
+
+        if persist:
+            self._tell(resolved)
 
         # Persist via session-store meta. Resume reads ``meta["pwd"]`` and
         # process-cwds into it before reconstructing the agent.
