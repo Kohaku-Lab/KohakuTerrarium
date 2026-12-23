@@ -5,6 +5,7 @@ import pytest
 pytest.importorskip("kohakutui")
 
 from kohakuterrarium.builtins.ktui.servers import DEFAULT_URL  # noqa: E402
+from kohakuterrarium.terrarium.engine.cli import ktui_remote  # noqa: E402
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import attach_note  # noqa: E402
 
 
@@ -13,3 +14,16 @@ def test_the_command_attaches_to_the_same_server(monkeypatch):
     assert attach_note(DEFAULT_URL, "s1").endswith("  kt attach s1")
     other = "http://127.0.0.1:9123"
     assert attach_note(other, "s1").endswith(f"  kt attach s1 --url {other}")
+
+
+async def test_a_creature_that_moved_leads_to_its_session(monkeypatch, capsys):
+    shown = []
+
+    async def once(url, session_id, creature, draft, renderer):
+        shown.append((session_id, creature, draft))
+        return 0, ("s2", "scout_1", "look here") if session_id == "s1" else None
+
+    monkeypatch.setattr(ktui_remote, "_attach_once", once)
+    assert await ktui_remote.attach_ktui("http://box:9", "s1", "keeper") == 0
+    assert shown == [("s1", "keeper", ""), ("s2", "scout_1", "look here")]
+    assert "s2 keeps running" in capsys.readouterr().out

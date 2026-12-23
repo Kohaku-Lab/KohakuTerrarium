@@ -315,6 +315,9 @@ function _mapSession(data) {
     name: ch.name,
     type: ch.type || "broadcast",
     description: ch.description || "",
+    direct: ch.direct,
+    // Who joined and left it, oldest first.
+    attendance: ch.attendance || [],
     message_count: ch.qsize || ch.message_count || 0,
   }))
   // Pick the "primary" creature for legacy single-target panels:

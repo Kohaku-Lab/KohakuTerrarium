@@ -70,7 +70,7 @@ class TestAutosessionViaSessionDir:
             await t.add_channel(c.graph_id, "tasks", description="Work")
             assert store.meta["live_graph_manifest"]["revision"] == 3
             assert store.meta["live_graph_manifest"]["channels"] == [
-                {"name": "tasks", "description": "Work"}
+                {"name": "tasks", "description": "Work", "attendance": []}
             ]
             await t.remove_creature(c)
             assert store.meta["live_graph_manifest"] is None

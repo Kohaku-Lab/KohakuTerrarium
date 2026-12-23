@@ -64,6 +64,7 @@ from kohakuterrarium.terrarium.session.precopy import (
 from kohakuterrarium.terrarium.spawn.budget import Place, set_budget
 from kohakuterrarium.terrarium.spawn.settings import watch as watch_spawn_settings
 from kohakuterrarium.terrarium.tools.group import sync_group_tools
+from kohakuterrarium.terrarium.graph.attendance import STRUCTURE
 from kohakuterrarium.terrarium.graph.ownership import (
     children_of,
     descendants,
@@ -1267,6 +1268,8 @@ class Terrarium:
 
     def _emit(self, event: EngineEvent) -> None:
         """Fan out an event to every subscriber whose filter matches."""
+        if event.kind in STRUCTURE:
+            _checkpoint.note_attendance(self, event.ts)
         _observability.emit(self, event)
 
 
