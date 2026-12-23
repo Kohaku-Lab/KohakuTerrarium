@@ -24,6 +24,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.terrarium.channels.channels import nodes_not_reached
 from kohakuterrarium.terrarium.graph.ownership import descendants
 from kohakuterrarium.terrarium.tools.common import (
     err,
@@ -231,10 +232,15 @@ class SendChannelTool(BaseTool):
             reply_to=reply_to,
         )
         await ch.send(msg)
-        return ok(
-            {
-                "channel": channel_name,
-                "message_id": msg.message_id,
-                "caller_graph_id": gctx.graph.graph_id,
-            }
-        )
+        result = {
+            "channel": channel_name,
+            "message_id": msg.message_id,
+            "caller_graph_id": gctx.graph.graph_id,
+        }
+        if missed := await nodes_not_reached(msg):
+            result["not_confirmed_by"] = missed
+            result["note"] = (
+                "The listeners on these machines may not have the message; "
+                "send it again when they are back."
+            )
+        return ok(result)

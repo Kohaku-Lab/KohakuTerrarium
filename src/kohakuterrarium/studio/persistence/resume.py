@@ -30,6 +30,7 @@ from kohakuterrarium.studio.sessions.lifecycle import (
     _build_session_handle,
     now_iso as _now_iso,
 )
+from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.terrarium import TerrariumService
@@ -107,10 +108,7 @@ async def resume_session(
     kind = _resolve_session_kind(meta)
     meta_for(service)[sid] = {
         "kind": kind,
-        "name": meta.get("name")
-        or meta.get("terrarium_name")
-        or _first_agent_name(meta)
-        or sid,
+        "name": name_in_meta(meta, sid),
         "config_path": meta.get("config_path", ""),
         "pwd": meta.get("pwd", os.getcwd()),
         "created_at": _now_iso(),
@@ -177,13 +175,6 @@ def _graph_has_recipe_root(engine, sid: str) -> bool:
         if creature.name == "root" and getattr(creature, "is_privileged", False):
             return True
     return False
-
-
-def _first_agent_name(meta: dict) -> str | None:
-    agents = meta.get("agents")
-    if agents and isinstance(agents, list):
-        return agents[0]
-    return None
 
 
 def _resolve_session_kind(meta: dict) -> str:

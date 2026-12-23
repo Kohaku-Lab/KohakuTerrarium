@@ -1534,7 +1534,7 @@ export default {
   "cluster.wizard.title": "Spawn a lab client",
   "cluster.wizard.description":
     "Run the command below on the worker host. The wizard never executes anything remotely — you paste the command into the worker's own terminal.",
-  "cluster.wizard.hostUrl": "Host URL (wss://…)",
+  "cluster.wizard.hostUrl": "Host URL (ws://…)",
   "cluster.wizard.token": "Pairing token",
   "cluster.wizard.tokenPlaceholder": "Paste the freshly-rotated token",
   "cluster.wizard.tokenHint":

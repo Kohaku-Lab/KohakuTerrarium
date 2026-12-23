@@ -84,9 +84,10 @@ kt lab-client \
 
 Flags:
 
-- `--host`: `ws://` for plaintext or `wss://` for TLS. If you're
-  using Cloudflare or an nginx proxy, this is the public endpoint;
-  the Lab protocol traverses WebSocket-aware proxies unchanged.
+- `--host`: `ws://<host>:<lab port>` to reach the host directly; that
+  port itself has no TLS. Behind Cloudflare or an nginx proxy that
+  adds TLS, use the public `wss://` endpoint; the Lab protocol
+  traverses WebSocket-aware proxies unchanged.
 - `--token`: must match the host's `--lab-token`.
 - `--name`: the node id the host knows this worker by. Must be
   unique among connected workers.
@@ -99,6 +100,11 @@ Flags:
 
 When the worker connects, the host logs a CONTROL `register_creature`
 trace and the dashboard's site picker gains a new entry.
+
+A worker refused on its first attempt stops with the reason. One that
+has been connected keeps trying after every loss, also while the host
+refuses it: after a changed token it logs the refusal, and joins again
+as soon as its token is accepted. To give it another token, restart it.
 
 ## Per-worker provider credentials
 
@@ -418,7 +424,7 @@ kt serve start --mode lab-host --foreground \
                --lab-bind 0.0.0.0:8100 --lab-token T
 
 # A bigger remote box runs the actual agent.
-ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
+ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
 
