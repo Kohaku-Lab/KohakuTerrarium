@@ -9,7 +9,7 @@ import zipfile
 import httpx
 import pytest
 
-from kohakuterrarium.computer.android.sdk import fetch
+from kohakuterrarium.computer.shared import fetch
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 
 DATA = b"x" * 3_000_000

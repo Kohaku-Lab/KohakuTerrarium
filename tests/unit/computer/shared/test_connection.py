@@ -6,7 +6,7 @@ import sys
 import pytest
 
 from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
-from kohakuterrarium.computer.linux.connection import HandConnection
+from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.linux.screen import LinuxScreen
 
 # Answers like the hand: ``slow`` runs until ``cancel`` arrives.
