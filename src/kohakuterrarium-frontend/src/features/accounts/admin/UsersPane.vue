@@ -7,7 +7,7 @@
           <span class="i-carbon-renew mr-1" />
           {{ t("common.refresh") }}
         </el-button>
-        <el-button size="small" type="primary" @click="openCreate">
+        <el-button size="small" type="primary" data-control="account.new" @click="openCreate">
           <span class="i-carbon-add mr-1" />
           {{ t("admin.users.create") }}
         </el-button>
@@ -71,11 +71,11 @@
       <div class="flex flex-col gap-2 text-[13px]">
         <div>
           <label class="text-[11px] text-warm-400 block mb-1">{{ t("admin.users.username") }}</label>
-          <input v-model="form.username" type="text" autocomplete="off" class="input-field font-mono" />
+          <input v-model="form.username" type="text" autocomplete="off" class="input-field font-mono" data-control="account.name" />
         </div>
         <div>
           <label class="text-[11px] text-warm-400 block mb-1">{{ t("admin.users.password") }}</label>
-          <input v-model="form.password" type="password" autocomplete="new-password" class="input-field font-mono" />
+          <input v-model="form.password" type="password" autocomplete="new-password" class="input-field font-mono" data-control="account.password" />
         </div>
         <div>
           <label class="text-[11px] text-warm-400 block mb-1">{{ t("admin.users.role") }}</label>
@@ -89,7 +89,7 @@
       </div>
       <template #footer>
         <el-button size="small" @click="createOpen = false">{{ t("common.cancel") }}</el-button>
-        <el-button size="small" type="primary" :loading="createBusy" :disabled="!createValid" @click="onCreate">
+        <el-button size="small" type="primary" :loading="createBusy" :disabled="!createValid" data-control="account.create" @click="onCreate">
           {{ t("admin.users.create") }}
         </el-button>
       </template>

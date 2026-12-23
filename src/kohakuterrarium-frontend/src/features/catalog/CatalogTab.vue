@@ -11,7 +11,7 @@
 
       <div class="relative flex-1 min-w-[12rem]" :class="activeTab === 'pearls' ? '' : 'max-sm:basis-full'">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search text-[12px] text-warm-400 pointer-events-none" aria-hidden="true" />
-        <input v-model="query" type="search" class="input-field !pl-7 !py-1 !text-[11px]" :placeholder="searchPlaceholder" />
+        <input v-model="query" type="search" data-control="library.search" class="input-field !pl-7 !py-1 !text-[11px]" :placeholder="searchPlaceholder" />
       </div>
 
       <button type="button" class="btn-icon !w-7 !h-7" :title="t('library.refresh')" :disabled="loading" @click="onRefresh">
@@ -23,7 +23,7 @@
         {{ t("library.updateAll") }}
       </button>
 
-      <button v-if="auth.mayChangeHost && activeTab !== 'pearls'" type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :title="t('library.fromSource.hint')" @click="installFromSourceOpen = true">
+      <button v-if="auth.mayChangeHost && activeTab !== 'pearls'" type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :title="t('library.fromSource.hint')" data-control="library.from-source" @click="installFromSourceOpen = true">
         <span class="i-carbon-add text-[10px] mr-1" />
         {{ t("library.fromSource") }}
       </button>

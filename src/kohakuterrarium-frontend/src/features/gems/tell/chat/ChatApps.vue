@@ -5,7 +5,7 @@
     <p v-if="!chat.apps.value.length" class="m-0 kt-text-body text-warm-600 dark:text-warm-400" data-test="gem-chat-none">
       {{ t("gems.chat.none") }} <button type="button" class="text-iolite hover:underline" @click="tabs.openTab({ kind: 'catalog', id: 'catalog' })">{{ t("gems.chat.library") }}</button>
     </p>
-    <button v-else-if="!connecting" type="button" class="self-start h-9 px-2.5 rounded-lg kt-text-body text-iolite hover:bg-iolite/10 flex items-center gap-1.5" data-test="gem-chat-add" @click="connecting = true"><span class="i-carbon-add" />{{ addText }}</button>
+    <button v-else-if="!connecting" type="button" class="self-start h-9 px-2.5 rounded-lg kt-text-body text-iolite hover:bg-iolite/10 flex items-center gap-1.5" data-control="chat.add" data-test="gem-chat-add" @click="connecting = true"><span class="i-carbon-add" />{{ addText }}</button>
     <ConnectBot v-else :apps="chat.apps.value" :connect="chat.connect" @done="connecting = false" />
     <p v-if="chat.error.value" class="m-0 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert" data-test="gem-chat-error">{{ chat.error.value }}</p>
   </div>

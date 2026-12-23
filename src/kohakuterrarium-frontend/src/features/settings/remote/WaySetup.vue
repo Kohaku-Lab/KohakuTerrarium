@@ -10,7 +10,7 @@
     <template v-else-if="setup.step === 'name'">
       <label class="w-full max-w-md kt-text-caption text-warm-500 flex flex-col gap-1">
         {{ t("remote.setup.name.label") }}
-        <el-input v-model="name" size="small" placeholder="kt.example.com" spellcheck="false" autocomplete="off" data-field="name" />
+        <el-input v-model="name" size="small" placeholder="kt.example.com" spellcheck="false" autocomplete="off" data-control="way.name" data-field="name" />
       </label>
     </template>
     <template v-else>
@@ -20,15 +20,15 @@
       </p>
       <label class="w-full max-w-md kt-text-caption text-warm-500 flex flex-col gap-1">
         {{ t("remote.setup.key.label") }}
-        <el-input v-model="key" size="small" type="password" autocomplete="off" data-field="key" />
+        <el-input v-model="key" size="small" type="password" autocomplete="off" data-control="way.key" data-field="key" />
       </label>
       <label class="w-full max-w-md kt-text-caption text-warm-500 flex flex-col gap-1">
         {{ t("remote.setup.key.name") }}
-        <el-input v-model="name" size="small" spellcheck="false" autocomplete="off" data-field="name" />
+        <el-input v-model="name" size="small" spellcheck="false" autocomplete="off" data-control="way.name" data-field="name" />
       </label>
     </template>
     <p v-if="problem" class="kt-text-caption text-[var(--kg-ink-coral)]" role="alert" data-setup-problem>{{ problem }}</p>
-    <KButton size="sm" type="submit" variant="primary" :disabled="remote.busy || setup.busy || !filled" data-action="setup">{{ setup.busy ? t("remote.setup.busy") : t(`remote.setup.${setup.step}.do`) }}</KButton>
+    <KButton size="sm" type="submit" variant="primary" :disabled="remote.busy || setup.busy || !filled" data-control="way.send" data-action="setup">{{ setup.busy ? t("remote.setup.busy") : t(`remote.setup.${setup.step}.do`) }}</KButton>
   </form>
 </template>
 
