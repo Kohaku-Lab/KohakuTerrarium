@@ -14,7 +14,7 @@
         <AppFrame class="flex-1 min-h-0" :widget="widgetOf(side.detail)" :html="side.detail.html" :allowed-hosts="side.detail.allowed_hosts" bridge :bar="false" fill />
       </figure>
     </div>
-    <DiffView v-else-if="shown.other" class="flex-1 min-h-0" :original="diff.original" :modified="diff.modified" :language="diff.language" wrap :overview="false" />
+    <DiffView v-else-if="shown.other" class="flex-1 min-h-0" :original="diff.original" :modified="diff.modified" :language="diff.language" wrap fold :overview="false" />
     <div v-else-if="source || pearl.kind === 'code'" class="flex-1 min-h-0"><CodeFileView :text="textOf(shown.detail)" :language="pearlLanguage(pearl)" :wrap="pearl.kind === 'doc'" :picking="pointing" @pick="$emit('pointed', linesPlace(textOf(shown.detail), $event))" /></div>
     <div v-else-if="pearl.kind === 'doc'" class="flex-1 min-h-0 overflow-auto" data-test="pearl-doc">
       <div class="pearl-doc max-w-3xl mx-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200"><MarkdownRenderer :content="shown.detail.text" :can-pin="false" /></div>
