@@ -1,5 +1,6 @@
 """Resolve provider media references using explicit sessions or Studio defaults."""
 
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -35,23 +36,19 @@ def _local_media_path(url: str) -> Path | None:
 
 def resolve_artifact_url(url: str, *, session_path: str | Path | None = None) -> str:
     """Inline a local reference, preserving its original URL on failure."""
+    return resolve_media_url(url, _paths_of(session_path))
+
+
+def _paths_of(session_path: str | Path | None) -> Callable[[str], Path | None]:
+    """What finds local media for this session, the bound one or Studio's folder."""
+    session_path = session_path or current_media_session_path()
     if session_path is None:
-        session_path = current_media_session_path()
-    paths = (
-        _local_media_path
-        if session_path is None
-        else partial(session_media_path, session_path=Path(session_path))
-    )
-    return resolve_media_url(url, paths)
+        return _local_media_path
+    return partial(session_media_path, session_path=Path(session_path))
 
 
 def resolve_message_image_urls(
     messages: list[dict[str, Any]], *, session_path: str | Path | None = None
 ) -> list[dict[str, Any]]:
     """Prepare effective image blocks, rejecting unavailable required local media."""
-    resolver = (
-        resolve_artifact_url
-        if session_path is None
-        else partial(resolve_artifact_url, session_path=session_path)
-    )
-    return prepare_image_urls(messages, resolver)
+    return prepare_image_urls(messages, _paths_of(session_path))

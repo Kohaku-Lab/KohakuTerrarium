@@ -344,7 +344,7 @@ class CanvasTool(BaseTool):
         async with book.lock:
             newest = await book.version(call.pearl)
             if newest is None:
-                return ToolResult(error=f"no pearl with id {call.pearl!r}")
+                return ToolResult(error=await book.missing(call.pearl))
             if newest.creature != book.creature:
                 return ToolResult(
                     error=f"{newest.creature} made this pearl and changes it; send "
@@ -521,8 +521,7 @@ class CanvasTool(BaseTool):
             return ToolResult(output=_listed(await book.listing(), book), exit_code=0)
         kept = await book.version(call.pearl, call.version)
         if kept is None:
-            which = f" version {call.version}" if call.version is not None else ""
-            return ToolResult(error=f"no pearl with id {call.pearl!r}{which}")
+            return ToolResult(error=await book.missing(call.pearl, call.version))
         if kept.number == kept.latest:
             self._saw(kept)
             self._unread.discard(kept.pearl_id)

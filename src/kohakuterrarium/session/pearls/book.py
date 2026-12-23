@@ -5,7 +5,11 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
-from kohakuterrarium.session.pearls.read import find_pearl, session_pearls
+from kohakuterrarium.session.pearls.read import (
+    find_pearl,
+    is_deleted,
+    session_pearls,
+)
 from kohakuterrarium.session.pearls.record import publish_version
 
 
@@ -124,6 +128,20 @@ class PearlBook:
         )
         self._held[pearl_id] = kept
         return kept
+
+    def forget(self, pearl_id: str) -> None:
+        """Let go of a version held in memory."""
+        self._held.pop(pearl_id, None)
+
+    async def missing(self, pearl_id: str, number: int | None = None) -> str:
+        """Why :meth:`version` finds no such pearl."""
+        store = self.store
+        if store is not None and await store.run(
+            is_deleted, store, self.creature, pearl_id
+        ):
+            return f"the user deleted pearl {pearl_id!r}"
+        which = f" version {number}" if number is not None else ""
+        return f"no pearl with id {pearl_id!r}{which}"
 
     def rename(self, pearl_id: str, title: str) -> None:
         """Give a version held in memory another title."""

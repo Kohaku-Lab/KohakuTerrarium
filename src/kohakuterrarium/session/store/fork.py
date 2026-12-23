@@ -10,6 +10,7 @@ from typing import Any
 
 from kohakuvault import KVault
 
+from kohakuterrarium.session.pearls.record import is_deletion
 from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.snapshot import (
@@ -262,7 +263,10 @@ def _collect_copy_range(
     source: SessionStoreLike,
     at_event_id: int,
 ) -> tuple[list[tuple[str, dict[str, Any]]], dict[str, Any] | None]:
-    """Return ordered events through the fork point and that point's event."""
+    """Return ordered events through the fork point and that point's event.
+
+    A pearl deleted later is gone from the fork too, for its files are.
+    """
     source.events.flush_cache()
     in_range: list[tuple[str, dict[str, Any]]] = []
     fork_point: dict[str, Any] | None = None
@@ -273,7 +277,7 @@ def _collect_copy_range(
         eid = evt.get("event_id")
         if not isinstance(eid, int):
             continue
-        if eid > at_event_id:
+        if eid > at_event_id and not is_deletion(evt):
             continue
         in_range.append((key, dict(evt)))
         if eid == at_event_id:

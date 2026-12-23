@@ -191,9 +191,10 @@ def image_part(part: dict[str, Any]) -> dict[str, Any]:
         or ""
     )
     canonical = {"type": "image_url", "image_url": {"url": url}}
-    url = resolve_message_image_urls([{"content": [canonical]}])[0]["content"][0][
-        "image_url"
-    ]["url"]
+    prepared = resolve_message_image_urls([{"content": [canonical]}])[0]["content"][0]
+    if prepared["type"] == "text":
+        return prepared
+    url = prepared["image_url"]["url"]
     if url.startswith("data:"):
         match = DATA_IMAGE_RE.match(url)
         if match:
