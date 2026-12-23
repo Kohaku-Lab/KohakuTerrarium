@@ -223,8 +223,8 @@ class TestHostPaths:
         paths = HostPaths(ANN)
         inside = Path(_symlink(host.root / "users" / "1" / "sessions"))
         followed = f"{inside}/../../2"
-        as_text = f"{inside}/../host/config long name/users/2"
-        for spelled in (as_text, os.path.relpath(as_text)):
+        as_text = f"{inside}/../config long name/users/2"
+        for spelled in (as_text, as_text.removeprefix(f"{host.outside}{os.sep}")):
             assert paths.refuses(spelled), spelled
             assert paths.names_refused_path({"path": spelled}), spelled
         if not WINDOWS:
