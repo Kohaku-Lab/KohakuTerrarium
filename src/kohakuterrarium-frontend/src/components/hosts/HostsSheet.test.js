@@ -19,6 +19,8 @@ const at = (test) => document.querySelector(`[data-test="${test}"]`)
 const input = (test) => document.querySelector(`input[data-test="${test}"]`)
 const texts = () => document.body.textContent
 async function click(test) {
+  // Vue ignores a click in the same millisecond in which its listener was added.
+  await new Promise((done) => setTimeout(done, 2))
   at(test).click()
   await flushPromises()
 }
