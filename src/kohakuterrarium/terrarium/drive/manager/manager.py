@@ -409,6 +409,8 @@ class DriveManager(DriveManagerOps, DriveManagerReconcileMixin, ManagerReadiness
         self._emit_status(record)
         if record.status is DriveStatus.ACTIVE:
             await self._deliver_resumed(record, actor)
+        else:
+            await self._dispatcher.withdraw(drive_id)
         return record
 
     async def _deliver_resumed(self, record: DriveRecord, actor: ActorRef) -> None:

@@ -8,7 +8,7 @@ from typing import Any
 
 from kohakuterrarium.errors import WorkspaceFileError
 
-# One message on a link; base64 and its envelope come on top.
+# One message on a link; its encoding and envelope come on top.
 PART_BYTES = 1024 * 1024
 
 

@@ -128,6 +128,28 @@ class JobStatus:
         )
 
 
+# The heading of a failed call in its activity text, by final state.
+FINAL_STATE_LABELS = {
+    "interrupted": "INTERRUPTED: ",
+    "cancelled": "CANCELLED: ",
+    "not_started": "",
+    "error": "ERROR: ",
+}
+
+
+def failed_final_state(
+    interrupted: bool, cancelled: bool, metadata: dict[str, Any] | None
+) -> str:
+    """How a call with an error ended: a key of ``FINAL_STATE_LABELS``."""
+    if interrupted:
+        return "interrupted"
+    if cancelled:
+        return "cancelled"
+    if metadata and metadata.get("command_started") is False:
+        return "not_started"
+    return "error"
+
+
 @dataclass
 class JobResult:
     """Store the complete output and completion metadata for a job."""

@@ -112,6 +112,9 @@ export default {
     "remote.device.connected": "Connected now",
     "remote.device.used": "Last used {time}",
     "remote.device.removeNamed": "Remove {name}",
+    "remote.ask.later": "You can still answer in Settings, under “Use from outside”.",
+    "remote.ask.waits": "{name} waits for your answer.",
+    "remote.ask.answer": "Answer",
     "remote.ask.title": "Allow {name}?",
     "remote.ask.compare": "The device must show the same number:",
     "remote.ask.means":
@@ -223,6 +226,9 @@ export default {
     "remote.device.connected": "連線中",
     "remote.device.used": "上次使用：{time}",
     "remote.device.removeNamed": "移除 {name}",
+    "remote.ask.later": "之後仍可到設定的「在外面使用」回答。",
+    "remote.ask.waits": "{name} 正在等你回答。",
+    "remote.ask.answer": "回答",
     "remote.ask.title": "允許 {name}？",
     "remote.ask.compare": "裝置上必須顯示相同的數字：",
     "remote.ask.means":
@@ -334,6 +340,9 @@ export default {
     "remote.device.connected": "连接中",
     "remote.device.used": "上次使用：{time}",
     "remote.device.removeNamed": "移除 {name}",
+    "remote.ask.later": "之后仍可到设置的“在外面使用”回答。",
+    "remote.ask.waits": "{name} 正在等你回答。",
+    "remote.ask.answer": "回答",
     "remote.ask.title": "允许 {name}？",
     "remote.ask.compare": "设备上必须显示相同的数字：",
     "remote.ask.means":
@@ -459,6 +468,9 @@ export default {
     "remote.device.connected": "接続中",
     "remote.device.used": "最後の使用: {time}",
     "remote.device.removeNamed": "{name} を削除",
+    "remote.ask.later": "あとで設定の「外出先で使う」から答えられます。",
+    "remote.ask.waits": "{name} が返事を待っています。",
+    "remote.ask.answer": "答える",
     "remote.ask.title": "{name} を許可しますか？",
     "remote.ask.compare": "端末に同じ番号が表示されている必要があります:",
     "remote.ask.means":
@@ -578,6 +590,9 @@ export default {
     "remote.device.connected": "지금 연결됨",
     "remote.device.used": "마지막 사용: {time}",
     "remote.device.removeNamed": "{name} 제거",
+    "remote.ask.later": "나중에 설정의 ‘밖에서 사용’에서 답할 수 있습니다.",
+    "remote.ask.waits": "{name}이(가) 답을 기다리고 있습니다.",
+    "remote.ask.answer": "답하기",
     "remote.ask.title": "{name}을(를) 허용할까요?",
     "remote.ask.compare": "기기에 같은 숫자가 표시되어야 합니다:",
     "remote.ask.means":
@@ -706,6 +721,9 @@ export default {
     "remote.device.connected": "Gerade verbunden",
     "remote.device.used": "Zuletzt genutzt: {time}",
     "remote.device.removeNamed": "{name} entfernen",
+    "remote.ask.later": "Du kannst noch in den Einstellungen unter „Von außen nutzen“ antworten.",
+    "remote.ask.waits": "{name} wartet auf deine Antwort.",
+    "remote.ask.answer": "Antworten",
     "remote.ask.title": "{name} erlauben?",
     "remote.ask.compare": "Das Gerät muss dieselbe Zahl zeigen:",
     "remote.ask.means":

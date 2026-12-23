@@ -16,9 +16,9 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.persistence.live_paths import live_store_path
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import SessionError
+from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.snapshot.saved import DriveSidecarMissingError
@@ -100,7 +100,10 @@ async def saved_session_drives(
     Saved sessions resolve only within the folders open to the caller. Missing
     sessions return 404, while locked or corrupt saved sidecars return 409.
     """
-    live = live_store_path(service, session_name)
+    try:
+        live = await ask_live(service, "sessions.path", session_name)
+    except SessionNotLiveError:
+        live = None
     if live is not None:
         try:
             return {"drives": await _read_saved_drives(live)}

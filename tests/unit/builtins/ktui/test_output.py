@@ -73,6 +73,18 @@ def test_a_call_that_waits_for_another_job_says_so_until_it_goes_on():
     assert [r[:2] for r in view.rendered] == [("tool_waits", "edit_1")] * 2
 
 
+def test_a_call_that_never_ran_is_listed_as_not_started_not_as_failed():
+    view = _View()
+    ended = []
+    view.end_job = lambda job_id, status, output="": ended.append((job_id, status))
+    output = KtuiOutput(SimpleNamespace(), view)
+    for state in ("not_started", "error"):
+        md = {"job_id": "bash_1", "error": "Not started.", "final_state": state}
+        output.on_activity_with_metadata("tool_error", "[bash[1]] Not started.", md)
+    assert ended == [("bash_1", "not_started"), ("bash_1", "error")]
+    assert [r[-1] for r in view.rendered] == ["not_started", "error"]
+
+
 def test_a_sub_agent_goes_by_its_name_not_by_its_jobs():
     view = _View()
     ended = []

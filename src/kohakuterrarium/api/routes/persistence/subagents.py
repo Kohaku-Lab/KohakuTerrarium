@@ -6,20 +6,15 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.persistence.viewer import (
+    member_files_or_404,
+    session_view,
+)
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
-from kohakuterrarium.studio.persistence.viewer.subagents import (
-    build_subagent_conversation_payload,
-    build_subagent_runs_payload,
-)
+from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
+from kohakuterrarium.studio.persistence.viewer.views import read_view
 from kohakuterrarium.terrarium.service.service import TerrariumService
-
-from .viewer import (
-    _build_single,
-    _resolve_cluster_or_404,
-    _run_per_member,
-    _run_with_store,
-)
 
 router = APIRouter()
 
@@ -34,20 +29,23 @@ async def get_session_subagents(
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """List persisted sub-agent runs in one session or cluster."""
-    members = await _resolve_cluster_or_404(session_name, service, folders)
 
-    def _build(store, canonical: str) -> dict[str, Any]:
-        return build_subagent_runs_payload(
-            store, canonical, parent=parent, name=name, job_id=job_id
-        )
+    def merge(parts: list[tuple[str, Any]]) -> dict[str, Any]:
+        runs = [
+            {**row, "member_sid": member_sid}
+            for member_sid, payload in parts
+            for row in payload["runs"]
+        ]
+        return {"session_name": session_name, "runs": runs}
 
-    if len(members) == 1:
-        return await _build_single(service, members[0][0], members[0][1], _build)
-    per_member = await asyncio.to_thread(_run_per_member, members, _build)
-    runs = []
-    for member_sid, payload in per_member:
-        runs.extend({**row, "member_sid": member_sid} for row in payload["runs"])
-    return {"session_name": session_name, "runs": runs}
+    return await session_view(
+        service,
+        folders,
+        session_name,
+        "subagent_runs",
+        {"parent": parent, "name": name, "job_id": job_id},
+        merge=merge,
+    )
 
 
 @router.get("/{session_name}/subagents/conversation")
@@ -61,27 +59,23 @@ async def get_session_subagent_conversation(
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """Read an exact persisted conversation with safe legacy fallback."""
-    members = await _resolve_cluster_or_404(session_name, service, folders)
-
-    def _build(store, canonical: str) -> dict[str, Any]:
-        return build_subagent_conversation_payload(
-            store,
-            canonical,
-            parent=parent,
-            job_id=job_id,
-            name=name,
-            run=run,
-        )
-
-    if len(members) == 1:
+    view = "subagent_conversation"
+    args = {"parent": parent, "job_id": job_id, "name": name, "run": run}
+    try:
         try:
-            return await _build_single(service, members[0][0], members[0][1], _build)
-        except NotFoundError as exc:
-            raise HTTPException(404, str(exc)) from exc
-        except InvalidRequestError as exc:
-            raise HTTPException(400, str(exc)) from exc
-        except ConflictError as exc:
-            raise HTTPException(409, str(exc)) from exc
+            return await ask_live(
+                service, "sessions.view", session_name, view=view, args=args
+            )
+        except SessionNotLiveError:
+            members = await member_files_or_404(session_name, service, folders)
+        if len(members) == 1:
+            return await asyncio.to_thread(read_view, members[0][1], view, args)
+    except NotFoundError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except InvalidRequestError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except ConflictError as exc:
+        raise HTTPException(409, str(exc)) from exc
 
     def _build_cluster() -> list[tuple[str, dict[str, Any]]]:
         resolved: list[tuple[str, dict[str, Any]]] = []
@@ -89,7 +83,7 @@ async def get_session_subagent_conversation(
         invalid: list[InvalidRequestError] = []
         for member_sid, path in members:
             try:
-                resolved.append((member_sid, _run_with_store(path, _build)))
+                resolved.append((member_sid, read_view(path, view, args)))
             except NotFoundError:
                 continue
             except ConflictError as exc:

@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.creature.modules`."""
+"""Unit tests for :mod:`kohakuterrarium.studio.node.creature.modules`."""
 
 from types import SimpleNamespace
 
@@ -7,7 +7,7 @@ import pytest
 import kohakuterrarium as kt
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
-from kohakuterrarium.studio.sessions.creature import modules as mod
+from kohakuterrarium.studio.node.creature import modules as mod
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 # ── helpers ──────────────────────────────────────────────────────

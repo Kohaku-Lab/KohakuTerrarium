@@ -6,7 +6,7 @@ plugin's schema, current values, and mutation path.
 
 from typing import Any
 
-from kohakuterrarium.studio.sessions.lifecycle import find_creature
+from kohakuterrarium.studio.node.find import find_creature
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.ops import agent_toggle_plugin
 from kohakuterrarium.studio._runtime import as_engine

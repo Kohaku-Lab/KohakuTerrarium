@@ -67,7 +67,10 @@ from kohakuterrarium.terrarium.service.history_remote import RemoteHistoryServic
 from kohakuterrarium.terrarium.service.guests import RemoteGuestServiceMixin
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.service.node.calls import RemoteNodeCallsMixin
-from kohakuterrarium.terrarium.service.node.link import CreatureNotHostedHere
+from kohakuterrarium.terrarium.service.node.link import (
+    CreatureNotHostedHere,
+    NodeLostError,
+)
 from kohakuterrarium.terrarium.service.pearls import RemotePearlServiceMixin
 from kohakuterrarium.terrarium.recipe.remote import RemoteRecipeServiceMixin
 from kohakuterrarium.terrarium.service.service import CreatureInfo
@@ -1032,6 +1035,8 @@ class RemoteTerrariumService(
                 token = frame.get("token")
                 if token is not None:
                     yield token
+            if rs.disconnected:
+                raise NodeLostError(f"{self._target_node} left during the answer")
 
     def subscribe(
         self,

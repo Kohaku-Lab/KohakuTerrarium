@@ -515,6 +515,7 @@ class DriveManagerOps:
             proposal.drive_id,
             {"status": record.status.value, "revision": record.revision},
         )
+        await self._dispatcher.withdraw(proposal.drive_id)
         return record
 
     async def _run_extension_verifier(
