@@ -473,6 +473,7 @@ tools:
 | `tools` | list[str] | `[]` | Tools this sub-agent is allowed to use. |
 | `can_modify` | bool | `false` | Whether the sub-agent can perform mutating operations. |
 | `interactive` | bool | `false` | No effect. An older config with `true` loads with a warning, and the sub-agent runs as a normal one. |
+| `output_to`, `output_module` | str | — | No effect. An older config that sets them loads with a warning; the result goes to the parent. |
 | Additional inline fields | varies | varies | YAML fields such as `model`, `timeout`, `max_turns`, `plugins`, and `notify_controller_on_background_complete` are collected into `SubAgentConfigItem.options` by the loader. Put them directly on the entry, not under a nested YAML `options:` block. |
 
 Shorthand: a bare string is treated as a builtin sub-agent name:
@@ -506,7 +507,7 @@ The inspection presets `explore`, `critic`, and `fork` use only `read`, `glob`,
 without an explicit entry unless `fork_enabled: false`; it captures the parent's
 effective context and defaults to `model: inherit` with an isolated provider.
 `explore` and `critic` still start with fresh task contexts. Service presets
-(`response`, `summarize`, `memory_read`, `memory_write`) retain
+(`summarize`, `memory_read`, `memory_write`) retain
 `default_plugins: ["auto-compact"]`, `turn_budget: [40, 60]`, and
 `tool_call_budget: [75, 100]`. See the [sub-agent guide](../guides/sub-agents.md).
 

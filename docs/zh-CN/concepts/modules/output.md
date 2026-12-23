@@ -62,9 +62,6 @@ sink 可以不只一个。Creature可以同时输出到 stdout、串流到 TTS�
 
 ## 因此你可以做什么
 
-- **安静的控制器，串流的子 Agent**。 把子 Agent标记为 `output_to: external`，
-  它的文字会直接串流给用户，而父控制器则维持内部运作。用户会看到一段
-  由专家型子 Agent组成的连贯回复。
 - **依用途分流 sink**。 把给用户看的回答送到 stdout，把除错笔记送到
   写档的 `logs` named output，把最终产物送到 Discord webhook。
 - **后处理文字**。 配置 `controller_direct: false`，再加上一个自订输出，
@@ -81,7 +78,6 @@ sink 可以不只一个。Creature可以同时输出到 stdout、串流到 TTS�
 
 ## 另见
 
-- [子 Agent](sub-agent.md)：`output_to: external` 会直接经过 router 串流。
 - [控制器](controller.md)：真正喂数据给 router 的地方。
 - [reference/builtins.md 的 Outputs 参考](../../reference/builtins.md)：内建列表。
 - [guides/custom-modules.md 指南](../../guides/custom-modules.md)：如何撰写你自己的模块。

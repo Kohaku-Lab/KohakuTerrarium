@@ -86,16 +86,7 @@ system_prompt_file: prompts/brand_new.md
 
 ### When to use `prompt_mode: replace`
 
-Especially useful for **sub-agents** and **terrarium creatures** that inherit from a base persona but need a fundamentally different voice:
-
-```yaml
-# sub-agent entry inside a creature config
-subagents:
-  - name: niche_responder
-    base_config: "@kt-biome/subagents/response"
-    prompt_mode: replace
-    system_prompt_file: prompts/niche_persona.md
-```
+Especially useful for **terrarium creatures** that inherit from a base persona but need a fundamentally different voice:
 
 ```yaml
 # terrarium creature that re-purposes an OOTB creature as a team specialist

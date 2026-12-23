@@ -86,16 +86,7 @@ system_prompt_file: prompts/brand_new.md
 
 ### 何時使用 `prompt_mode: replace`
 
-這對**子代理**與**生態瓶中的生物**特別有用：它們可能繼承同一個基底 persona，但需要完全不同的語氣。
-
-```yaml
-# 生物設定中的子代理項目
-subagents:
-  - name: niche_responder
-    base_config: "@kt-biome/subagents/response"
-    prompt_mode: replace
-    system_prompt_file: prompts/niche_persona.md
-```
+這對**生態瓶中的生物**特別有用：它們可能繼承同一個基底 persona，但需要完全不同的語氣。
 
 ```yaml
 # 生態瓶中的生物，把 OOTB 生物重新用途化為團隊專家

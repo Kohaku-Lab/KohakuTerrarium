@@ -176,7 +176,7 @@ subagents:
     can_modify: true
 ```
 
-內建：`explore`、`critic`、`fork`、`response`、`memory_read`、`memory_write`、`summarize`。`worker`、`coordinator`、`plan`、`research` 這些舊條目會產生警告並被略過；這類工作請用自訂子代理或圖中的生物。
+內建：`explore`、`critic`、`fork`、`memory_read`、`memory_write`、`summarize`。`worker`、`coordinator`、`plan`、`research`、`response` 這些舊條目會產生警告並被略過；這類工作請用自訂子代理或圖中的生物。
 
 即使沒有 `subagents:` 清單，也會自動加入 `fork`。它用父代理上下文的快照處理範圍明確的側邊任務；`explore` 與 `critic` 仍從新的上下文開始。名為 `fork` 的明確條目會覆寫隱含的 preset。要停用上下文 fork 並拒絕 `/btw` 側邊提問：
 

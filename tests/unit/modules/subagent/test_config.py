@@ -23,16 +23,6 @@ class TestFromDict:
         cfg = SubAgentConfig.from_dict({"name": "explore"})
         assert cfg.name == "explore"
         assert cfg.stateless is True
-        assert cfg.output_to is OutputTarget.CONTROLLER
-
-    def test_string_enums_coerced(self):
-        cfg = SubAgentConfig.from_dict(
-            {
-                "name": "writer",
-                "output_to": "external",
-            }
-        )
-        assert cfg.output_to is OutputTarget.EXTERNAL
 
     def test_modifying_tools_list_coerced_to_set(self):
         cfg = SubAgentConfig.from_dict(
@@ -56,9 +46,9 @@ class TestFromDict:
         # coercion, so the caller's dict is never touched.
         # Contract: from_dict is a constructor, not a mutator — the caller's
         # dict must be untouched.
-        data = {"name": "x", "output_to": "external"}
+        data = {"name": "x", "modifying_tools": ["write"], "knob": 1}
         SubAgentConfig.from_dict(data)
-        assert data["output_to"] == "external"
+        assert data == {"name": "x", "modifying_tools": ["write"], "knob": 1}
 
 
 class TestLoadPrompt:
@@ -141,15 +131,38 @@ class TestInteractiveSetting:
         assert not {"interactive", "context_mode"} & set(cfg.to_dict())
 
 
-class TestToDict:
-    def test_enums_serialized_to_values(self):
-        cfg = SubAgentConfig(
-            name="x",
-            output_to=OutputTarget.EXTERNAL,
-        )
-        data = cfg.to_dict()
-        assert data["output_to"] == "external"
+class TestOutputToSetting:
+    @pytest.mark.parametrize(
+        "build",
+        [
+            lambda: SubAgentConfig(
+                name="voice", output_to=OutputTarget.EXTERNAL, output_module="tts"
+            ),
+            lambda: SubAgentConfig.from_dict(
+                {"name": "voice", "output_to": "anything"}
+            ),
+            lambda: SubAgentConfig.from_dict({"name": "voice", "output_module": "tts"}),
+        ],
+    )
+    def test_one_warning_and_a_normal_config(self, build, caplog):
+        cfg = build()
+        assert caplog.text.count("sets output_to or output_module") == 1
+        assert "'voice'" in caplog.text
+        assert cfg == SubAgentConfig(name="voice")
+        assert cfg.extra == {}
+        assert not {"output_to", "output_module"} & set(cfg.to_dict())
+        # Copies of the config do not repeat the warning.
+        copy.deepcopy(cfg)
+        dataclasses.replace(cfg, max_turns=2)
+        SubAgentConfig.from_dict(cfg.to_dict())
+        assert caplog.text.count("sets output_to or output_module") == 1
 
+    def test_a_config_without_it_stays_silent(self, caplog):
+        SubAgentConfig.from_dict({"name": "x", "tools": ["read"]})
+        assert caplog.text == ""
+
+
+class TestToDict:
     def test_modifying_tools_set_serialized_as_sorted_list(self):
         cfg = SubAgentConfig(name="x", modifying_tools={"write", "edit"})
         assert cfg.to_dict()["modifying_tools"] == ["edit", "write"]
@@ -159,13 +172,11 @@ class TestToDict:
             name="explore",
             tools=["read", "grep"],
             max_turns=5,
-            output_to=OutputTarget.EXTERNAL,
         )
         clone = SubAgentConfig.from_dict(original.to_dict())
         assert clone.name == "explore"
         assert clone.tools == ["read", "grep"]
         assert clone.max_turns == 5
-        assert clone.output_to is OutputTarget.EXTERNAL
 
 
 class TestSubAgentInfo:
