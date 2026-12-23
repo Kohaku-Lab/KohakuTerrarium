@@ -10,10 +10,19 @@ export default {
       "The same without Docker, in a small Linux system of its own. Your own WSL systems are left alone.",
     "computer.place.linux.direct.hint":
       "An invisible screen beside yours, with the programs of this computer. Nothing to set up.",
+    "computer.place.android.hint":
+      "Each creature gets a phone of its own in Google's emulator, without a window, apart from your phone and your files. The project folder is not on it.",
     "computer.unwalled": "Programs there can reach your files, as in a terminal.",
     "computer.shared": "One creature at a time can use it; the others are told who has it.",
     "computer.setUp": "Set up",
     "computer.settingUp": "Being set up; this takes some minutes.",
+    "computer.stage.step": "Step {now} of {of}.",
+    "computer.stage.download": "Downloading {name}: {now} of {of} MB.",
+    "computer.stage.unpack": "Unpacking {name}.",
+    "computer.stage.android": "Android starts for the first time.",
+    "computer.stage.debian": "Getting Debian.",
+    "computer.stage.wsl": "Installing WSL.",
+    "computer.stage.programs": "Installing programs.",
     "computer.failed": "Setting it up did not work: {detail}",
     "computer.clear": "Delete everything",
     "computer.clear.confirm":
@@ -31,6 +40,15 @@ export default {
     "computer.reason.not_windows": "Only on Windows.",
     "computer.reason.programs_missing": "Something is still missing:",
     "computer.reason.xlib_missing": "Something is still missing:",
+    "computer.reason.sdk_missing":
+      "Not set up yet; takes about {size} GB, and 3 to 4 GB more for each phone. An Android SDK that is already here is used and left as it is.",
+    "computer.reason.phone_missing":
+      "Google's emulator is here. The first phone still has to be prepared; takes about {size} GB, and 3 to 4 GB more for each phone.",
+    "computer.reason.no_emulator": "Google makes no Android emulator for this kind of computer.",
+    "computer.licence.title": "Google's licence for the Android SDK",
+    "computer.licence.why":
+      "The emulator, adb and Android itself come from Google under these terms. They are downloaded once you accept.",
+    "computer.licence.accept": "Accept and set up",
     "computer.new.title": "New desktops",
     "computer.new.hint": "For desktops made from now on.",
     "computer.new.network": "Internet",
@@ -53,10 +71,19 @@ export default {
       "一樣的桌面但不需要 Docker，跑在專屬的小型 Linux 系統裡。你自己的 WSL 系統不會被動到。",
     "computer.place.linux.direct.hint":
       "在你的螢幕旁多一個看不見的螢幕，直接用這台電腦上的程式，不用安裝。",
+    "computer.place.android.hint":
+      "每隻生物在 Google 的模擬器裡有自己的手機，不會開視窗，與你的手機和檔案分開。手機上沒有專案資料夾。",
     "computer.unwalled": "那裡的程式碰得到你的檔案，就像終端機一樣。",
     "computer.shared": "同一時間只有一隻生物能用，其他生物會知道現在是誰在用。",
     "computer.setUp": "安裝",
     "computer.settingUp": "安裝中，需要幾分鐘。",
+    "computer.stage.step": "第 {now} 步，共 {of} 步。",
+    "computer.stage.download": "正在下載 {name}：{now} / {of} MB。",
+    "computer.stage.unpack": "正在解壓縮 {name}。",
+    "computer.stage.android": "Android 第一次啟動中。",
+    "computer.stage.debian": "正在取得 Debian。",
+    "computer.stage.wsl": "正在安裝 WSL。",
+    "computer.stage.programs": "正在安裝程式。",
     "computer.failed": "安裝沒成功：{detail}",
     "computer.clear": "全部刪除",
     "computer.clear.confirm": "刪除這個地方的所有桌面和裡面的檔案，以及為它安裝的東西？",
@@ -73,6 +100,15 @@ export default {
     "computer.reason.not_windows": "只能在 Windows 上使用。",
     "computer.reason.programs_missing": "還缺東西：",
     "computer.reason.xlib_missing": "還缺東西：",
+    "computer.reason.sdk_missing":
+      "還沒安裝，約需 {size} GB，之後每支手機再加 3 到 4 GB。電腦上已有的 Android SDK 會直接拿來用，不會改動它。",
+    "computer.reason.phone_missing":
+      "Google 的模擬器已經有了，還要準備第一支手機，約需 {size} GB，之後每支手機再加 3 到 4 GB。",
+    "computer.reason.no_emulator": "Google 沒有為這種電腦提供 Android 模擬器。",
+    "computer.licence.title": "Google 的 Android SDK 授權條款",
+    "computer.licence.why":
+      "模擬器、adb 和 Android 本身由 Google 依這份條款提供，你同意後才會下載。",
+    "computer.licence.accept": "同意並安裝",
     "computer.new.title": "新的桌面",
     "computer.new.hint": "從現在起建立的桌面適用。",
     "computer.new.network": "網路",
@@ -94,10 +130,19 @@ export default {
       "一样的桌面但不需要 Docker，跑在专属的小型 Linux 系统里。你自己的 WSL 系统不会被动到。",
     "computer.place.linux.direct.hint":
       "在你的屏幕旁多一个看不见的屏幕，直接用这台电脑上的程序，不用安装。",
+    "computer.place.android.hint":
+      "每只生物在 Google 的模拟器里有自己的手机，不会开窗口，与你的手机和文件分开。手机上没有项目文件夹。",
     "computer.unwalled": "那里的程序碰得到你的文件，就像终端一样。",
     "computer.shared": "同一时间只有一只生物能用，其他生物会知道现在是谁在用。",
     "computer.setUp": "安装",
     "computer.settingUp": "安装中，需要几分钟。",
+    "computer.stage.step": "第 {now} 步，共 {of} 步。",
+    "computer.stage.download": "正在下载 {name}：{now} / {of} MB。",
+    "computer.stage.unpack": "正在解压 {name}。",
+    "computer.stage.android": "Android 第一次启动中。",
+    "computer.stage.debian": "正在获取 Debian。",
+    "computer.stage.wsl": "正在安装 WSL。",
+    "computer.stage.programs": "正在安装程序。",
     "computer.failed": "安装没成功：{detail}",
     "computer.clear": "全部删除",
     "computer.clear.confirm": "删除这个地方的所有桌面和里面的文件，以及为它安装的东西？",
@@ -114,6 +159,15 @@ export default {
     "computer.reason.not_windows": "只能在 Windows 上使用。",
     "computer.reason.programs_missing": "还缺东西：",
     "computer.reason.xlib_missing": "还缺东西：",
+    "computer.reason.sdk_missing":
+      "还没安装，约需 {size} GB，之后每部手机再加 3 到 4 GB。电脑上已有的 Android SDK 会直接拿来用，不会改动它。",
+    "computer.reason.phone_missing":
+      "Google 的模拟器已经有了，还要准备第一部手机，约需 {size} GB，之后每部手机再加 3 到 4 GB。",
+    "computer.reason.no_emulator": "Google 没有为这种电脑提供 Android 模拟器。",
+    "computer.licence.title": "Google 的 Android SDK 许可条款",
+    "computer.licence.why":
+      "模拟器、adb 和 Android 本身由 Google 按这份条款提供，你同意后才会下载。",
+    "computer.licence.accept": "同意并安装",
     "computer.new.title": "新的桌面",
     "computer.new.hint": "从现在起创建的桌面适用。",
     "computer.new.network": "网络",
@@ -136,12 +190,21 @@ export default {
       "同じデスクトップを Docker なしで、専用の小さな Linux システムで動かします。あなたの WSL システムには触れません。",
     "computer.place.linux.direct.hint":
       "あなたの画面とは別の見えない画面で、このコンピューターのプログラムを使います。準備は不要です。",
+    "computer.place.android.hint":
+      "クリーチャーごとに、Google のエミュレーターの中に専用のスマートフォンを用意します。ウィンドウは開かず、あなたの端末やファイルとは分かれています。プロジェクトフォルダーは入りません。",
     "computer.unwalled":
       "そこのプログラムは、ターミナルと同じようにあなたのファイルにアクセスできます。",
     "computer.shared":
       "同時に使えるのは一匹だけです。ほかのクリーチャーには、誰が使用中かが伝わります。",
     "computer.setUp": "準備する",
     "computer.settingUp": "準備中です。数分かかります。",
+    "computer.stage.step": "{of} 段階中の {now} 段階目です。",
+    "computer.stage.download": "{name} をダウンロード中: {now} / {of} MB。",
+    "computer.stage.unpack": "{name} を展開中です。",
+    "computer.stage.android": "Android を初めて起動しています。",
+    "computer.stage.debian": "Debian を取得しています。",
+    "computer.stage.wsl": "WSL をインストールしています。",
+    "computer.stage.programs": "プログラムをインストールしています。",
     "computer.failed": "準備できませんでした: {detail}",
     "computer.clear": "すべて削除",
     "computer.clear.confirm":
@@ -159,6 +222,16 @@ export default {
     "computer.reason.not_windows": "Windows でのみ使えます。",
     "computer.reason.programs_missing": "まだ足りないものがあります:",
     "computer.reason.xlib_missing": "まだ足りないものがあります:",
+    "computer.reason.sdk_missing":
+      "まだ準備されていません。約 {size} GB、さらに端末ごとに 3〜4 GB 必要です。すでにある Android SDK はそのまま使い、変更しません。",
+    "computer.reason.phone_missing":
+      "Google のエミュレーターはあります。最初の端末の準備がまだです。約 {size} GB、さらに端末ごとに 3〜4 GB 必要です。",
+    "computer.reason.no_emulator":
+      "この種類のコンピューター向けの Android エミュレーターは Google から提供されていません。",
+    "computer.licence.title": "Google の Android SDK ライセンス",
+    "computer.licence.why":
+      "エミュレーター、adb、Android 本体は、この条件で Google から提供されます。同意するとダウンロードが始まります。",
+    "computer.licence.accept": "同意して準備する",
     "computer.new.title": "新しいデスクトップ",
     "computer.new.hint": "これから作られるデスクトップに適用されます。",
     "computer.new.network": "インターネット",
@@ -182,11 +255,20 @@ export default {
       "같은 데스크톱을 Docker 없이 전용의 작은 Linux 시스템에서 실행합니다. 내 WSL 시스템은 건드리지 않습니다.",
     "computer.place.linux.direct.hint":
       "내 화면 옆의 보이지 않는 화면에서 이 컴퓨터의 프로그램을 씁니다. 설치할 것이 없습니다.",
+    "computer.place.android.hint":
+      "크리처마다 Google 에뮬레이터 안에 자기 휴대전화를 둡니다. 창은 열리지 않으며 내 휴대전화나 파일과 분리됩니다. 프로젝트 폴더는 들어 있지 않습니다.",
     "computer.unwalled": "그곳의 프로그램은 터미널처럼 내 파일에 접근할 수 있습니다.",
     "computer.shared":
       "한 번에 한 크리처만 쓸 수 있습니다. 다른 크리처는 누가 쓰고 있는지 알게 됩니다.",
     "computer.setUp": "설치",
     "computer.settingUp": "설치하는 중입니다. 몇 분 걸립니다.",
+    "computer.stage.step": "{of}단계 중 {now}단계입니다.",
+    "computer.stage.download": "{name} 내려받는 중: {now} / {of} MB.",
+    "computer.stage.unpack": "{name} 압축을 푸는 중입니다.",
+    "computer.stage.android": "Android를 처음 시작하는 중입니다.",
+    "computer.stage.debian": "Debian을 가져오는 중입니다.",
+    "computer.stage.wsl": "WSL을 설치하는 중입니다.",
+    "computer.stage.programs": "프로그램을 설치하는 중입니다.",
     "computer.failed": "설치하지 못했습니다: {detail}",
     "computer.clear": "모두 삭제",
     "computer.clear.confirm": "이곳의 모든 데스크톱과 그 안의 파일, 설치한 것을 삭제할까요?",
@@ -204,6 +286,16 @@ export default {
     "computer.reason.not_windows": "Windows에서만 쓸 수 있습니다.",
     "computer.reason.programs_missing": "아직 부족한 것이 있습니다:",
     "computer.reason.xlib_missing": "아직 부족한 것이 있습니다:",
+    "computer.reason.sdk_missing":
+      "아직 설치되지 않았습니다. 약 {size} GB, 그리고 휴대전화마다 3~4 GB가 더 필요합니다. 이미 있는 Android SDK는 바꾸지 않고 그대로 씁니다.",
+    "computer.reason.phone_missing":
+      "Google 에뮬레이터는 있습니다. 첫 휴대전화를 준비해야 합니다. 약 {size} GB, 그리고 휴대전화마다 3~4 GB가 더 필요합니다.",
+    "computer.reason.no_emulator":
+      "Google은 이런 종류의 컴퓨터용 Android 에뮬레이터를 제공하지 않습니다.",
+    "computer.licence.title": "Google Android SDK 라이선스",
+    "computer.licence.why":
+      "에뮬레이터, adb, Android는 이 조건에 따라 Google이 제공합니다. 동의하면 내려받습니다.",
+    "computer.licence.accept": "동의하고 설치",
     "computer.new.title": "새 데스크톱",
     "computer.new.hint": "이제부터 만드는 데스크톱에 적용됩니다.",
     "computer.new.network": "인터넷",
@@ -227,11 +319,20 @@ export default {
       "Dasselbe ohne Docker, in einem eigenen kleinen Linux-System. Deine WSL-Systeme bleiben unberührt.",
     "computer.place.linux.direct.hint":
       "Ein unsichtbarer Bildschirm neben deinem, mit den Programmen dieses Computers. Nichts einzurichten.",
+    "computer.place.android.hint":
+      "Jede Kreatur bekommt ein eigenes Telefon in Googles Emulator, ohne Fenster, getrennt von deinem Telefon und deinen Dateien. Der Projektordner ist nicht darauf.",
     "computer.unwalled": "Programme dort erreichen deine Dateien, wie in einem Terminal.",
     "computer.shared":
       "Nur eine Kreatur auf einmal kann ihn benutzen; die anderen erfahren, wer ihn hat.",
     "computer.setUp": "Einrichten",
     "computer.settingUp": "Wird eingerichtet; das dauert einige Minuten.",
+    "computer.stage.step": "Schritt {now} von {of}.",
+    "computer.stage.download": "{name} wird heruntergeladen: {now} von {of} MB.",
+    "computer.stage.unpack": "{name} wird entpackt.",
+    "computer.stage.android": "Android startet zum ersten Mal.",
+    "computer.stage.debian": "Debian wird geholt.",
+    "computer.stage.wsl": "WSL wird installiert.",
+    "computer.stage.programs": "Programme werden installiert.",
     "computer.failed": "Das Einrichten hat nicht geklappt: {detail}",
     "computer.clear": "Alles löschen",
     "computer.clear.confirm":
@@ -249,6 +350,16 @@ export default {
     "computer.reason.not_windows": "Nur unter Windows.",
     "computer.reason.programs_missing": "Es fehlt noch etwas:",
     "computer.reason.xlib_missing": "Es fehlt noch etwas:",
+    "computer.reason.sdk_missing":
+      "Noch nicht eingerichtet; braucht etwa {size} GB und je Telefon 3 bis 4 GB mehr. Ein vorhandenes Android-SDK wird benutzt und bleibt, wie es ist.",
+    "computer.reason.phone_missing":
+      "Googles Emulator ist da. Das erste Telefon muss noch vorbereitet werden; braucht etwa {size} GB und je Telefon 3 bis 4 GB mehr.",
+    "computer.reason.no_emulator":
+      "Für diese Art Computer gibt es von Google keinen Android-Emulator.",
+    "computer.licence.title": "Googles Lizenz für das Android-SDK",
+    "computer.licence.why":
+      "Der Emulator, adb und Android selbst kommen von Google unter diesen Bedingungen. Heruntergeladen wird erst, wenn du zustimmst.",
+    "computer.licence.accept": "Zustimmen und einrichten",
     "computer.new.title": "Neue Desktops",
     "computer.new.hint": "Für Desktops, die ab jetzt entstehen.",
     "computer.new.network": "Internet",
