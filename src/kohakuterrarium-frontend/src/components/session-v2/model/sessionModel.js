@@ -79,6 +79,14 @@ export function isGuestTab(instance, key, rootName = null) {
   return (instance?.creatures || []).some((c) => c.guest && tabKeyFor(c.name, rootName) === key)
 }
 
+/**
+ * Whether only the number of the session's creatures is known so far: the list
+ * of sessions carries no names, channels or states, a session's details do.
+ */
+export function rosterPending(instance) {
+  return !instance?.creatures?.length && (instance?.creature_count || 0) > 0
+}
+
 export function isPrivileged(c) {
   return !!(c?.is_privileged || c?.is_root)
 }

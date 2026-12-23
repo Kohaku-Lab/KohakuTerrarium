@@ -79,6 +79,21 @@ describe("drives store", () => {
     expect(store.records.d1.title).toBe("Drive d1")
   })
 
+  it("is loaded only once the records of this session were read", async () => {
+    const store = useDrivesStore(null)
+    expect(store.loaded).toBe(false)
+    drivesAPI.list.mockRejectedValueOnce(new Error("down"))
+    await store.load("g1")
+    expect(store.loaded).toBe(false)
+    drivesAPI.list.mockResolvedValue([])
+    await store.reconcile()
+    expect(store.loaded).toBe(true)
+    const next = store.load("g2")
+    expect(store.loaded).toBe(false)
+    await next
+    expect(store.loaded).toBe(true)
+  })
+
   it("reconcile merges, drops missing, and respects the revision guard", async () => {
     drivesAPI.list.mockResolvedValue([_rec("d1", { revision: 2 }), _rec("d2")])
     const store = freshStore()

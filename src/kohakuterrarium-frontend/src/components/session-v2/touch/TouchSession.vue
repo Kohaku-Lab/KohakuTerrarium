@@ -34,6 +34,7 @@ import CreatureMark from "@/components/common/CreatureMark.vue"
 import ChatTab from "@/components/session-v2/chat/ChatTab.vue"
 import { conversationRows } from "@/components/session-v2/model/phone/phoneModel"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { rosterPending } from "@/components/session-v2/model/sessionModel"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import StripBar from "@/components/session-v2/touch/StripBar.vue"
 import TouchLayers from "@/components/session-v2/touch/TouchLayers.vue"
@@ -72,5 +73,5 @@ const waiters = computed(() => waitersOf(asks.value))
 const rows = computed(() => conversationRows(ctx.instance.value, ctx.chat))
 const state = computed(() => sessionState(rows.value))
 const name = computed(() => title.label.value || ctx.instance.value?.config_name || ctx.instance.value?.creatures?.[0]?.name || ctx.instanceId.value)
-const line = computed(() => (asks.value.length ? waitLine(asks.value[0], name.value, t) : t(...stateLine(rows.value))))
+const line = computed(() => (asks.value.length ? waitLine(asks.value[0], name.value, t) : rosterPending(ctx.instance.value) ? t("touch.session.loading") : t(...stateLine(rows.value))))
 </script>
