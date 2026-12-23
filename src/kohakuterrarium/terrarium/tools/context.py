@@ -13,7 +13,7 @@ and computes the caller's local group (the live members of its graph).
 
 import weakref
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.channels.channels import TERRARIUM_ENGINE_KEY
@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.graph.identity import (
     UnknownCallerError,
     resolve_local_graph_target,
 )
+from kohakuterrarium.terrarium.tools.changes import LocalChanges
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
@@ -36,11 +37,19 @@ class GroupToolError(Exception):
 
 @dataclass
 class GroupContext:
-    """Resolved tool-call context: the engine, the caller and its graph."""
+    """Resolved tool-call context: the engine, the caller and its graph.
+
+    ``changes`` carries out what a tool does to the graph.
+    """
 
     engine: "Terrarium"
     caller: "Creature"
     graph: "GraphTopology"
+    changes: Any = None
+
+    def __post_init__(self) -> None:
+        if self.changes is None:
+            self.changes = LocalChanges(self.engine)
 
 
 def resolve_group_context(
