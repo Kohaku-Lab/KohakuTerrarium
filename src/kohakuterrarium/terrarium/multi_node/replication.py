@@ -73,6 +73,9 @@ def record_cluster_link(
         current = 1 if link in service._cluster_links else 0
     refs[link] = current + 1
     service._cluster_links.add(link)
+    sync = getattr(service, "team_sync", None)
+    if sync is not None:
+        sync.wake(min(graph_id for _node, graph_id in link))
 
 
 def drop_cluster_link(

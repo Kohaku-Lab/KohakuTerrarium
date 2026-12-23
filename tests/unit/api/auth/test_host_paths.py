@@ -9,12 +9,13 @@ import ctypes
 import os
 import re
 import subprocess
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
 import fastapi.routing
 import pytest
-from fastapi import FastAPI, HTTPException, WebSocket, params
+from fastapi import FastAPI, HTTPException, Request, WebSocket, params
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
 
@@ -427,7 +428,9 @@ async def test_a_creature_working_above_the_host_data_does_not_open_it(host):
         "files": None,
     }
     secret = "host/config long name/users/2/sessions/s.kohakutr.v2"
-    for read in (files_routes.read_file, files_routes.read_file_raw):
+    request = Request({"type": "http", "headers": []})
+    raw = partial(files_routes.read_file_raw, request, media=None)
+    for read in (files_routes.read_file, raw):
         with pytest.raises(WorkspaceFileError) as refused:
             await read(path=secret, paths=HostPaths(ANN), **scope)
         assert refused.value.code == "denied"

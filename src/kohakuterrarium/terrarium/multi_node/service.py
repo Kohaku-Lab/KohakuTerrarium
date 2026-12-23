@@ -89,6 +89,7 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     stream_subscribe,
 )
 from kohakuterrarium.terrarium.multi_node.sending import MessagesToWorkers
+from kohakuterrarium.terrarium.multi_node.team import TeamSync
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
 from kohakuterrarium.terrarium.service.service import (
@@ -179,6 +180,7 @@ class MultiNodeTerrariumService(
         # cluster folded until the final bridge is removed.
         self._cluster_link_refs: dict[frozenset[tuple[str, str]], int] = {}
         self._cluster_mutation_lock = asyncio.Lock()
+        self.team_sync = TeamSync(self)
         # Studio-tier session metadata lookup, injected at boot — used
         # to enrich ``runtime_graph_snapshot`` graphs with name / kind.
         self._runtime_graph_meta_lookup = None
@@ -474,6 +476,7 @@ class MultiNodeTerrariumService(
         coordination engine (if any) is shut down by the lifespan too.
         """
         self.messages.close()
+        await self.team_sync.close()
 
     # ------------------------------------------------------------------
     # Channel mutations route through the graph's home worker.

@@ -86,7 +86,7 @@ const WAYS = {
     label: () => (connected.value ? "setup.begin" : "setup.connect"),
     go: () => (connected.value ? run(() => openFirstSession("")) : connectModel()),
   },
-  phone: { label: () => "settings.section.remote", go: () => openSettingsSection("remote"), hidden: () => !useRemoteAccessStore().relevant },
+  phone: { label: () => "setup.outside", go: () => openSettingsSection("remote"), hidden: () => !useRemoteAccessStore().relevant },
   more: { label: () => "setup.library", go: () => tabs.openTab({ kind: "catalog", id: "catalog" }) },
 }
 let gone = false

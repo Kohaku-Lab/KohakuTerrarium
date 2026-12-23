@@ -91,6 +91,7 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
             always,
         ),
         "terrarium.stream": {"frame": always},
+        "terrarium.team": {"changed": always},
     },
     WORKER: {
         "terrarium.broadcast": _CHANNELS,

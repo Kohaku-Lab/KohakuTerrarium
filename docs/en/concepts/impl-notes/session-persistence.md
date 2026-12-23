@@ -47,6 +47,8 @@ with tables:
 - `state`: the notes of the memory, for a quick start, and per-agent
   counters. The log of `memory_changed` events is what counts. Kept notes are
   files outside the session; it only records which of them the creature read.
+  Team notes are one `team_note:<name>` row each, with the ids of the changes
+  each came after, so that two graphs can be joined in either order.
 - `channels`: channel message history.
 - `subagents`: conversation snapshots for spawned sub-agents, saved
   before destruction.

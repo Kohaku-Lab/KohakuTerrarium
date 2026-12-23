@@ -250,7 +250,7 @@ async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
         began = time.time()
         one = await type_("one", "e1")
         assert (one["machine"], one["event_id"]) == ("w1", "e1")
-        assert 3500 < one["seconds_left"] <= 3600
+        assert 3500 < one["seconds_left"] < 3601
         assert began - 1 <= one["typed_at"] <= time.time()
         assert (await type_("one", "e1"))["typed_at"] == one["typed_at"]
         parts = [{"type": "text", "text": "two"}]

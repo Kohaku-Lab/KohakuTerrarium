@@ -155,12 +155,15 @@ def apply_split_bookkeeping(engine: "Terrarium", delta: _topo.TopologyDelta) -> 
     if delta.kind != "split":
         return
 
-    # 1. Allocate envs.
+    # 1. Allocate envs. Each part goes on with a copy of the team's notes.
+    parent_env = engine._environments.get(delta.old_graph_ids[0])
     for new_gid in delta.new_graph_ids:
         if new_gid not in engine._environments:
             new_env = Environment(env_id=f"env_{new_gid}")
             engine._environments[new_gid] = new_env
             register_engine_handle(new_env, engine)
+            if parent_env is not None:
+                new_env.team_notes.join(parent_env.team_notes.rows())
 
     # 2. Sync each new graph's live registry to its topology channels.
     # The surviving graph keeps its old Environment, so it can still

@@ -121,8 +121,8 @@ bookmark in the Memory panel, in the note's menu in `ktui`, or with
 default one folder per project the creatures work in
 (`~/.kohakuterrarium/memory/projects/`), and with accounts one per account.
 `memory: {folder: creature}` makes them follow the creature through all
-projects instead, and a path names a folder of your own. You may edit the
-files by hand.
+projects instead, and a path names a folder of your own. The Memory panel
+shows where the folder is. You may open, edit, copy or delete the files by hand.
 
 - Kept notes come at the start of a session and after a summary, behind the
   session's own, and take half of the space at most.
@@ -132,6 +132,23 @@ files by hand.
   the same note, the second is shown what the first wrote and decides anew.
 - Kept notes follow no branch. When an answer is run again, a note it kept
   stays, and the new answer is told.
+
+While others are in its graph, a creature can also share a note with its
+**team**: `where: team`, the button in the Memory panel, the note's menu in
+`ktui`, or `/memory share <name>`. Every creature of the graph reads and may
+change it, no matter who is privileged; the notes that are not shared stay
+with their creature. A creature alone in its graph is not offered this.
+
+- A team note is saved in the session of the graph and follows no branch.
+- When one changes, the others read one line with their next request: who
+  changed which note, without the text. Nobody is woken; to have something
+  done at once, send a message on a channel.
+- Of two that change the same note, the second is shown the new text first.
+- When two graphs become one, all notes stay. Of two different notes of one
+  name the later is renamed, `api` to `api-2`, and the creatures that knew it
+  are told. When a graph splits, each part goes on with a copy.
+- A graph on several machines has the same notes on each. A machine that was
+  away gets and gives what changed when it is back.
 
 ## How we implement it
 

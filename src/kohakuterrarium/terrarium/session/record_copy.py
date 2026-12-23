@@ -7,6 +7,7 @@ from shutil import copy2
 from typing import Any
 
 import kohakuterrarium.session.store.lifecycle.tables as _tables
+from kohakuterrarium.core.memory.team.board import ROW_PREFIX
 from kohakuterrarium.session.job_reaper import REAPED_PREFIX
 from kohakuterrarium.session.run_state import RUN_PREFIX
 from kohakuterrarium.session.store import SessionStore
@@ -64,6 +65,9 @@ _FLUSHED_SUFFIX = "open_text"
 _OWNER_PREFIXES = (RUN_PREFIX, REAPED_PREFIX, "attach_seq:")
 # Plugin state without a creature, which any creature's plugin falls back to.
 _UNSCOPED_PLUGIN_PREFIX = "plugin:"
+# Keys that never name a creature, whatever stands in them. Two boards of team
+# notes that become one are joined by the graph (core/memory/team).
+_UNOWNED_PREFIXES = (_UNSCOPED_PLUGIN_PREFIX, ROW_PREFIX)
 
 
 class RecordCopy:
@@ -200,7 +204,7 @@ def _state_rows(
     hidden = store.joined.hidden_names()
     agents = _agents(store, [*names, *hidden])
     rows = {
-        key: None if key.startswith(_UNSCOPED_PLUGIN_PREFIX) else _owner(key, agents)
+        key: None if key.startswith(_UNOWNED_PREFIXES) else _owner(key, agents)
         for key in map(key_text, scan_keys(store.state))
         if not key.startswith(PLUGIN_STATE_PREFIX)
         and not is_digest_key(key)

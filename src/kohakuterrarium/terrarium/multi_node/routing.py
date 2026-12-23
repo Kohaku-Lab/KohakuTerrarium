@@ -211,13 +211,17 @@ async def list_creatures_fanout(
         if not isinstance(resp, BaseException)
     }
     record = service._record
-    homes = record.reported(service, reported) | graph_homes(service)
+    back = record.reported(service, reported)
+    for graph_id in back:
+        service.team_sync.wake(graph_id)
+    homes = back | graph_homes(service)
     for node_id, resp in answered:
         if isinstance(resp, BaseException):
             _note_unanswered(service, node_id, resp)
             continue
         if service._unanswered.pop(node_id, None) is not None:
             logger.info("worker %s answers again", node_id)
+            service.team_sync.wake_node(node_id)
         # Authoritative refresh for this node: drop any cache rows that
         # point at this node so creature removals propagate. What was added
         # since it was asked stays.
