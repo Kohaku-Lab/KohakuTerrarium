@@ -11,7 +11,7 @@
         </div>
       </template>
       <template #actions>
-        <span class="relative shrink-0 flex"><SitePill @click.stop="sitesOpen = !sitesOpen" /><SitePopover :open="sitesOpen" @close="sitesOpen = false" /></span>
+        <span class="relative shrink-0 flex"><SitePill @click.stop="sitesOpen = !sitesOpen" /><SitePopover class="right-0 w-64" :open="sitesOpen" @close="sitesOpen = false" /></span>
         <button type="button" class="w-11 h-12 shrink-0 flex items-center justify-center rounded-xl text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.lab.search')" data-test="lab-search" @click="palette.openPalette()"><span class="i-carbon-search text-lg" /></button>
       </template>
     </TouchHeader>

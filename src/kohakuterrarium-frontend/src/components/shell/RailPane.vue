@@ -26,7 +26,7 @@
           <span class="font-light text-iolite dark:text-iolite-light">Terrarium</span>
         </span>
         <SitePill data-test="cluster-pill" @click.stop="togglePopover" />
-        <SitePopover :open="popoverOpen" @close="popoverOpen = false" />
+        <SitePopover class="left-2 right-2" :open="popoverOpen" @close="popoverOpen = false" />
         <button class="i-carbon-search w-4 h-4 text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="t('shell.rail.commandPalette')" @click="openPalette" />
         <button class="i-carbon-side-panel-close w-4 h-4 text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="t('shell.rail.collapse')" data-test="rail-collapse" @click="toggleCollapsed" />
       </div>

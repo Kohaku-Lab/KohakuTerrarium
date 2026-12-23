@@ -4,7 +4,7 @@
       <span v-if="!strip" class="w-12 h-12 rounded-full bg-warm-500/10 flex items-center justify-center"><span class="text-xl text-warm-500" :class="icon" /></span>
       <span v-else class="shrink-0 mt-0.5 text-warm-500" :class="icon" />
 
-      <div class="min-w-0 flex-1 flex" :class="strip ? 'machine-strip__body flex-wrap items-center gap-x-4 gap-y-1.5' : 'flex-col items-center gap-3 w-full'">
+      <div class="min-w-0 flex-1 flex" :class="strip ? 'machine-strip__body flex-wrap items-start gap-x-4 gap-y-1.5' : 'flex-col items-center gap-3 w-full'">
         <div class="min-w-0" :class="strip ? 'flex-1 basis-60' : ''">
           <p class="m-0 text-warm-800 dark:text-warm-100" :class="strip ? 'text-[13px] leading-5 font-medium' : 'text-base font-semibold'" data-test="machine-sentence">{{ sentence }}</p>
           <p class="m-0 text-warm-600 dark:text-warm-300" :class="strip ? 'text-xs leading-[18px]' : 'mt-1 text-sm'" data-test="machine-hint">{{ hint }}</p>
