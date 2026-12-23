@@ -81,6 +81,13 @@ def _last_known(
 ) -> dict[str, Any]:
     known = service._record.creatures.get(node, ())
     part = part_from_infos(graph_id, [c for c in known if c.graph_id == graph_id])
+    held = service._record.removed_creatures.held_back(graph_id)
+    for one in part["creatures"]:
+        match held.get(one["creature_id"]):
+            case "pause":
+                one["paused"] = True
+            case "stop" | "kill" as action:
+                one |= {"status": "stopped", "killed": action == "kill"}
     return {**part, "machine": node}
 
 

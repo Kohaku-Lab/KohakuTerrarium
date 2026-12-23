@@ -25,6 +25,7 @@
 import { computed, reactive, ref } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
+import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import InlineName from "@/design/InlineName.vue"
@@ -42,6 +43,7 @@ defineProps({ mode: { type: String, default: "widget" } })
 const ctx = useSessionV2()
 const t = useV2T()
 const { t: it } = useI18n()
+const sayWhatWaits = useWaitingToast()
 const pending = reactive({})
 const error = ref("")
 
@@ -62,7 +64,7 @@ async function lifecycle(c, verb) {
   error.value = ""
   try {
     if (verb === "start") await terrariumAPI.startCreature(sid, c.name)
-    else await terrariumAPI.stopCreature(sid, c.name)
+    else sayWhatWaits((await terrariumAPI.stopCreature(sid, c.name))?.waiting, "machine.stoppedLater")
     await ctx.refresh()
   } catch (err) {
     error.value = err?.response?.data?.detail || err?.message || String(err)

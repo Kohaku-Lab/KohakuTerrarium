@@ -191,6 +191,18 @@ describe("graph actions", () => {
     expect(toast.title).toBe("kid, cub on desk: removed as soon as that machine is back")
   })
 
+  it("says that a creature stops only when its machine is back", async () => {
+    const store = useNotificationsStore()
+    const actions = useGraphActions(makeView())
+    terrariumAPI.stopCreature.mockResolvedValueOnce({ status: "stopped", waiting: [] })
+    await actions.stop({ id: "a", sessionId: "g1" })
+    expect(store.toasts).toHaveLength(0)
+    const waiting = [{ name: "kid", machine: "desk" }]
+    terrariumAPI.stopCreature.mockResolvedValueOnce({ status: "stopped", waiting })
+    await actions.stop({ id: "a", sessionId: "g1" })
+    expect(store.toasts.at(-1).title).toBe("kid on desk: stopped as soon as that machine is back")
+  })
+
   it("never touches the backend while showing sample data", async () => {
     const actions = useGraphActions(makeView({ isSample: true }))
     await actions.removeCreature({ id: "a", sessionId: "g1" })

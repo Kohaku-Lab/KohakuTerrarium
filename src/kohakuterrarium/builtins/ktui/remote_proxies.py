@@ -488,11 +488,13 @@ class RemoteEngine:
     def subscribe(self, event_filter: Any = None) -> Any:
         return self.session.events(event_filter)
 
-    async def stop(self, cid: str) -> None:
-        await self.session.post(
+    async def stop(self, cid: str) -> list[dict[str, str]]:
+        """Stop a creature; returns it when it stops once its machine is back."""
+        body = await self.session.post(
             f"/api/sessions/{self.session.session_id}/creatures/{cid}/stop"
         )
         await self.session.refresh_creatures()
+        return (body or {}).get("waiting") or []
 
     async def start(self, cid: str) -> None:
         await self.session.post(

@@ -515,11 +515,13 @@ again by itself. Until then the host remembers what it runs:
 - What was recorded meanwhile is sent to the host's mirror.
 - `group_status` still lists its creatures, as they were known last and with
   the time it left. The other group tools change nothing that needs it, and say
-  so, except for removals.
-- Its creatures and channels can be removed, by you or by a creature. They are gone
-  for the team at once; the worker removes them when it is back, also after a
-  restart of the host. A creature that you made privileged meanwhile stays when
-  another creature had removed it.
+  so, except for the next point.
+- Its creatures and channels can be removed, and its creatures stopped, by you or by a
+  creature, which can also pause and kill them. For the team that counts at once; the
+  worker does it when it is back, also after a restart of the host. A creature that
+  you made privileged meanwhile is left alone when another creature had asked for it,
+  and one whose session was resumed since is not stopped. Starting and resuming one
+  needs the machine.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
   They wait as long as it takes, on disk, so that they also outlive a restart of
