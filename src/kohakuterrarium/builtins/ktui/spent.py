@@ -46,13 +46,15 @@ class Usage:
 
     def add(self, call: Mapping[str, Any]) -> None:
         """Count one request. A record without a cost is estimated by the model."""
-        prompt = int(call.get("prompt_tokens", 0) or 0)
-        self.tokens_in += prompt
+        self.add_beside(call)
+        self.last_prompt = int(call.get("prompt_tokens", 0) or 0) or self.last_prompt
+
+    def add_beside(self, call: Mapping[str, Any]) -> None:
+        """Count a request that says nothing about the context, as of a compaction."""
+        self.tokens_in += int(call.get("prompt_tokens", 0) or 0)
         self.tokens_out += int(call.get("completion_tokens", 0) or 0)
         self.cached += int(call.get("cached_tokens", 0) or 0)
         add_cost(self.cost, cost_fields(call) or estimated_cost(self.model, call))
-        if prompt:
-            self.last_prompt = prompt
 
     def start_from(self, totals: Mapping[str, Any]) -> None:
         """Take over the running totals a server reports."""

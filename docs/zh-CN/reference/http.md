@@ -867,6 +867,15 @@ Response：`{"status": "deleted", "name"}`。
 - Body：`DefaultModelRequest` (`name`)。
 - Response：`{"status": "set", "default_model"}`。
 
+#### `GET /api/settings/compact-model`
+
+`{"compact_model"}`。空字符串表示每只生物自己的模型。
+
+#### `POST /api/settings/compact-model`
+
+- Body：`DefaultModelRequest` (`name`；空的表示生物自己的模型)。
+- Response：`{"status": "set", "compact_model"}`。
+
 #### `GET /api/settings/models`
 
 同 `GET /api/catalog/models`。

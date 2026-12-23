@@ -11,6 +11,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.kt_ui.terminal import TEXT_PROFILE, TerminalUiRenderer
 from kohakuterrarium.builtins.terminal_attention import set_attention
+from kohakuterrarium.core.compact.shown import writer_words
 from kohakuterrarium.core.jobs.label import delivery_labels, delivery_summary
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -408,7 +409,8 @@ class RichCLIOutput(BaseOutputModule):
             return
 
         if activity_type in ("compact_complete", "compact_done"):
-            self.app.on_compact_end(int(metadata.get("messages_compacted") or 0))
+            count = int(metadata.get("messages_compacted") or 0)
+            self.app.on_compact_end(count, writer_words(metadata))
             return
 
         if activity_type == "compact_skipped":

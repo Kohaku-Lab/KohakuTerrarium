@@ -61,8 +61,7 @@ from kohakuterrarium.llm.presets.drafts import (
     matching_presets,
 )
 from kohakuterrarium.llm.presets.store import (
-    get_child_models,
-    get_subagent_models,
+    model_settings,
     load_presets,
 )
 from kohakuterrarium.llm.presets.store import preset_from_data as _preset_from_data
@@ -101,7 +100,6 @@ def save_backend(backend: LLMBackend, *, preserve_api_dialect: bool = False) -> 
     """Persist a provider, optionally retaining an omitted OpenAI dialect."""
     backend.backend_type = validate_backend_type(backend.backend_type)
     validate_persistable_backend_dialect(backend)
-    data = _load_yaml()
     backends = load_backends(include_remote=False)
     previous = backends.get(backend.name)
     if (
@@ -121,9 +119,7 @@ def save_backend(backend: LLMBackend, *, preserve_api_dialect: bool = False) -> 
         _serialize_user_data(
             presets,
             backends,
-            data.get("default_model", ""),
-            get_subagent_models(),
-            get_child_models(),
+            **model_settings(),
         )
     )
 
@@ -301,9 +297,7 @@ def set_default_model(model_name: str) -> None:
         _serialize_user_data(
             load_presets(include_remote=False),
             load_backends(include_remote=False),
-            model_name,
-            get_subagent_models(),
-            get_child_models(),
+            **{**model_settings(), "default_model": model_name},
         )
     )
 
@@ -360,9 +354,8 @@ def _store_with(
     presets = load_presets(include_remote=False)
     if preset is not None:
         presets[(preset.provider, preset.name)] = preset
-    return _serialize_user_data(
-        presets, backends, identifier, get_subagent_models(), get_child_models()
-    )
+    settings = {**model_settings(), "default_model": identifier}
+    return _serialize_user_data(presets, backends, **settings)
 
 
 @contextmanager
@@ -485,7 +478,6 @@ def _write_profile(
         raise ValueError("Preset provider is required")
     check_preset(preset)
 
-    data = _load_yaml()
     backends = load_backends(include_remote=False)
     if preset.provider not in backends:
         raise ValueError(f"Provider not found: {preset.provider}")
@@ -494,9 +486,7 @@ def _write_profile(
         _serialize_user_data(
             presets,
             backends,
-            data.get("default_model", ""),
-            get_subagent_models(),
-            get_child_models(),
+            **model_settings(),
         )
     )
 
@@ -504,7 +494,6 @@ def _write_profile(
 @profile_update()
 def delete_profile(name: str, provider: str = "") -> bool:
     """Delete one user preset, refusing ambiguous bare-name matches."""
-    data = _load_yaml()
     presets = load_presets(include_remote=False)
     if provider:
         key = (provider, name)
@@ -520,9 +509,7 @@ def delete_profile(name: str, provider: str = "") -> bool:
         _serialize_user_data(
             presets,
             load_backends(include_remote=False),
-            data.get("default_model", ""),
-            get_subagent_models(),
-            get_child_models(),
+            **model_settings(),
         )
     )
     return True

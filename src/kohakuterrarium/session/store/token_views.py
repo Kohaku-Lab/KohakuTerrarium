@@ -323,7 +323,7 @@ def _by_turn_from_events(store: "SessionStore", agent: str) -> list[dict[str, in
 
     for evt in store.get_events(agent):
         etype = evt.get("type")
-        if etype == "token_usage":
+        if etype in ("token_usage", "compact_complete", "compact_skipped"):
             _add(evt)
         elif etype in ("subagent_result", "subagent_token_usage"):
             job_id = str(evt.get("job_id") or "")

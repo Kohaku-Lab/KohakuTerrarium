@@ -97,7 +97,8 @@ class SubAgent:
         self.compact_manager = compact_manager
         if self.compact_manager is not None:
             self.compact_manager._controller = self
-            self.compact_manager._llm = self.llm
+            self.compact_manager.on_used = self._count_tokens
+            self.compact_manager._llm = self.compact_manager._llm or self.llm
             self.compact_manager._agent_name = config.name
 
         self.on_tool_activity: Any = None
@@ -624,11 +625,7 @@ class SubAgent:
         """Accumulate token usage from the last LLM call."""
         usage = getattr(self.llm, "last_usage", None)
         if usage and isinstance(usage, dict):
-            self._prompt_tokens += usage.get("prompt_tokens", 0)
-            self._completion_tokens += usage.get("completion_tokens", 0)
-            self._total_tokens += usage.get("total_tokens", 0)
-            self._cached_tokens += usage.get("cached_tokens", 0)
-            add_cost(self._cost, call_cost(self.llm, usage))
+            self._count_tokens({**usage, **call_cost(self.llm, usage)})
         # Compaction remains opt-in; token totals are still reported to the parent.
         if self.on_tool_activity and self._total_tokens > 0:
             self.on_tool_activity(
@@ -643,6 +640,14 @@ class SubAgent:
                     **self._cost,
                 },
             )
+
+    def _count_tokens(self, used: dict[str, Any]) -> None:
+        """Add tokens, with the cost they carry, to those of this run."""
+        self._prompt_tokens += used.get("prompt_tokens", 0)
+        self._completion_tokens += used.get("completion_tokens", 0)
+        self._total_tokens += used.get("total_tokens", 0)
+        self._cached_tokens += used.get("cached_tokens", 0)
+        add_cost(self._cost, used)
 
     def _log_turn_preview(self, assistant_content: str) -> None:
         """Log a preview of the LLM response for debugging."""
