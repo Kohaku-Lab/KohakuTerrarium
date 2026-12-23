@@ -38,7 +38,7 @@ const sidebarStructure = {
     "guides/drive-identity-recovery.md",
     "guides/goal.md",
     "guides/sessions.md",
-    "guides/memory.md",
+    "guides/history-search.md",
     "guides/plugins.md",
     "guides/sub-agents.md",
     "guides/external-creatures.md",
@@ -82,7 +82,7 @@ const sidebarStructure = {
     "concepts/modules/output.md",
     "concepts/modules/channel.md",
     "concepts/modules/session-and-environment.md",
-    "concepts/modules/memory-and-compaction.md",
+    "concepts/modules/history-and-compaction.md",
     "concepts/modules/plugin.md",
   ],
   conceptsMultiAgent: [

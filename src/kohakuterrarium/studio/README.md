@@ -37,7 +37,7 @@ studio/
 ├── sessions/                  live sessions on the engine
 │   ├── creature/              chat, command, ctl, model, modules, plugins, state, subagents
 │   ├── drives/                drives operations, serde
-│   ├── memory/                build, search
+│   ├── search/                build, search
 │   ├── cluster/               fold, paths
 │   ├── live/  summary/        live run tracking, session summaries
 │   └── lifecycle.py  registry.py  topology.py  wiring.py  stop.py  ...

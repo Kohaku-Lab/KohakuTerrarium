@@ -682,16 +682,16 @@ session_key: shared-workspace
 
 Both creatures now share `Scratchpad` and `ChannelRegistry`. Useful when multiple creatures run in the same process without a terrarium.
 
-## How do I configure memory/embedding?
+## How do I configure the history search and its embeddings?
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec
     model: "@retrieval"
 ```
 
-See [Memory](memory.md).
+See [History search](history-search.md).
 
 ## How do I pin a creature to a specific working directory?
 
@@ -716,4 +716,4 @@ The folder `kt run` starts in is the working directory: it is passed to every to
 
 - [Reference / configuration](../reference/configuration.md): every field, type, and default.
 - [Creatures](creatures.md): folder layout and anatomy.
-- [Plugins](plugins.md), [Custom Modules](custom-modules.md), [MCP](mcp.md), [Memory](memory.md): wiring specific surfaces.
+- [Plugins](plugins.md), [Custom Modules](custom-modules.md), [MCP](mcp.md), [History search](history-search.md): wiring specific surfaces.

@@ -163,11 +163,12 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 
 - 參數：`action`（`get` | `set` | `delete` | `list`）、`key`、`value`。
 
-**`search_memory`**：對 session 已索引事件進行 FTS／semantic／auto 搜尋。可依 agent 過濾。
+**`search_history`**：搜尋本工作階段先前說過、做過的事。每個命中都附帶前後的事件；工具事件各佔一行。`search_memory` 是它的舊名，在設定與呼叫中仍然有效。
 
-- 參數：`query`（或 `anchor`）、`anchor`、`before`、`after`、`offset`、
+- 參數：`query` 或 `anchor`；過濾條件 `types`、`tool`、`rounds`、`agent`；
+  `before` / `after`（預設 1，使用 anchor 時為 3）、`full`、`offset`、
   `scope`（`selected` 或 `raw`）、
-  `mode`（`auto`、`fts`、`semantic` 或 `hybrid`）、`k`（預設 5）、`agent`。
+  `mode`（`auto`、`fts`、`semantic` 或 `hybrid`）、`k`（預設 5）。
 
 ### 通訊
 

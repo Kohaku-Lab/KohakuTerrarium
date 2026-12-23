@@ -142,3 +142,17 @@ def test_reversed_read_stops_without_decoding_the_whole_log(tmp_path):
         assert sum(decoded) <= 16
     finally:
         store.close()
+
+
+def test_events_are_counted_and_named_by_position(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        assert store.event_count("a") == 0 and store.event_keys("a", 0, 5) == []
+        for name in ("a", "a:b", "a", "a"):
+            store.append_event(name, "text", {"content": "x"})
+        assert store.event_count("a") == 3 and store.event_count("a:b") == 1
+        keys = [key.decode() for key, _ in store._event_rows("a")]
+        assert store.event_keys("a", 1, 3) == keys[1:3]
+        assert store.event_keys("a", 2, 99) == keys[2:]
+    finally:
+        store.close(update_status=False)

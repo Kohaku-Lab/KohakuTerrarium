@@ -71,12 +71,12 @@
           </div>
         </template>
 
-        <!-- Memory tab -->
-        <template v-else-if="activeTab === 'memory'">
+        <!-- History search tab -->
+        <template v-else-if="activeTab === 'history'">
           <div class="flex flex-col gap-2">
-            <el-input v-model="memQuery" :placeholder="t('state.searchMemory')" size="small" clearable @keyup.enter="runMemorySearch">
+            <el-input v-model="memQuery" :placeholder="t('state.searchHistory')" size="small" clearable @keyup.enter="runHistorySearch">
               <template #append>
-                <el-button @click="runMemorySearch">
+                <el-button @click="runHistorySearch">
                   <div class="i-carbon-search text-[11px]" />
                 </el-button>
               </template>
@@ -90,10 +90,10 @@
             <div v-else-if="memError" class="text-coral text-[11px] py-2">
               {{ memError }}
             </div>
-            <div v-else-if="memSearched && memResults.length === 0" class="text-warm-400 text-center py-4 text-[11px]">{{ t("state.noMemoryResults", { query: memQuery }) }}</div>
+            <div v-else-if="memSearched && memResults.length === 0" class="text-warm-400 text-center py-4 text-[11px]">{{ t("state.noHistoryResults", { query: memQuery }) }}</div>
             <div v-else-if="!memSearched" class="text-warm-400 text-center py-4 text-[11px]">
-              <p>{{ t("state.memoryPrompt") }}</p>
-              <p class="mt-1 text-[9px] opacity-70">{{ t("state.memoryHint") }}</p>
+              <p>{{ t("state.historyPrompt") }}</p>
+              <p class="mt-1 text-[9px] opacity-70">{{ t("state.historyHint") }}</p>
             </div>
             <div v-else class="flex flex-col gap-1.5">
               <div v-for="(r, i) in memResults" :key="i" class="flex flex-col gap-0.5 rounded border border-warm-200 dark:border-warm-700 px-2 py-1.5">
@@ -168,7 +168,7 @@ const { t, statusLabel } = useI18n()
 const tabs = computed(() => [
   { id: "drives", label: t("state.tab.drives"), icon: "i-carbon-flow" },
   { id: "scratchpad", label: t("state.tab.scratchpad"), icon: "i-carbon-notebook" },
-  { id: "memory", label: t("state.tab.memory"), icon: "i-carbon-data-base" },
+  { id: "history", label: t("state.tab.history"), icon: "i-carbon-data-base" },
   { id: "compact", label: t("state.tab.compact"), icon: "i-carbon-compare" },
 ])
 const activeTab = ref("drives")
@@ -304,7 +304,7 @@ async function deleteKey(key) {
   await scratchpad.patch(routingId.value, { [key]: null }, scratchpadTarget.value)
 }
 
-// ── Memory search ─────────────────────────────────────────────
+// ── History search ─────────────────────────────────────────────
 const memQuery = ref("")
 const memMode = ref("auto")
 const memResults = ref([])
@@ -314,10 +314,10 @@ const memSearched = ref(false)
 
 function setMemMode(m) {
   memMode.value = m
-  if (memSearched.value) runMemorySearch()
+  if (memSearched.value) runHistorySearch()
 }
 
-async function runMemorySearch() {
+async function runHistorySearch() {
   const q = memQuery.value.trim()
   if (!q) {
     memResults.value = []
@@ -332,7 +332,7 @@ async function runMemorySearch() {
   memError.value = ""
   memSearched.value = true
   try {
-    const data = await sessionAPI.searchMemory(name, {
+    const data = await sessionAPI.searchHistory(name, {
       q,
       mode: memMode.value,
       k: 20,

@@ -18,7 +18,7 @@ TOOL_MODULES = {
     "python": ("builtins.tools.python", "PythonTool"),
     "read": ("builtins.tools.files.read", "ReadTool"),
     "scratchpad": ("builtins.tools.scratchpad_tool", "ScratchpadTool"),
-    "search_memory": ("builtins.tools.search_memory", "SearchMemoryTool"),
+    "search_history": ("builtins.tools.search_history", "SearchHistoryTool"),
     "send_message": ("builtins.tools.send_message", "SendMessageTool"),
     "show_app": ("builtins.tools.app.show", "ShowAppTool"),
     "show_card": ("builtins.tools.show_card", "ShowCardTool"),

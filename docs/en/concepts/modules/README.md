@@ -35,7 +35,7 @@ behave exactly like modules:
 - [Plugin](plugin.md): modifies the connections between modules.
 - [Session and environment](session-and-environment.md): private vs
   shared state.
-- [Memory and compaction](memory-and-compaction.md): session as a
+- [History and compaction](history-and-compaction.md): session as a
   searchable knowledge base, plus non-blocking compaction.
 
 You do not have to read these in order. Skim the modules you will use;

@@ -152,7 +152,7 @@ kt embedding ~/.kohakuterrarium/sessions/<name>.kohakutr
 kt search <name> "auth bug"
 ```
 
-Full walk-through: [Memory](memory.md).
+Full walk-through: [History search](history-search.md).
 
 ## 8. Open the web UI or desktop app
 

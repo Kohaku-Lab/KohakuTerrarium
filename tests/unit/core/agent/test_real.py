@@ -3312,8 +3312,7 @@ class TestEmitStartupSessionInfo:
         )
         agent = make_agent()
         agent.attach_session_store(store)
-        # Configure memory.embedding so the embedding_config path is hit.
-        agent.config.memory = {"embedding": {"provider": "model2vec"}}
+        agent.config.history = {"embedding": {"provider": "model2vec"}}
         await agent.start()
         try:
             # Already triggered by start() — check side effects.

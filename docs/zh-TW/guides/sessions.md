@@ -13,7 +13,7 @@ tags:
 
 工作階段 (session) 將一次執行的對話、事件、子代理對話、頻道歷史、scratchpad、job 紀錄、可恢復的觸發器與設定 metadata 記錄在 `.kohakutr` 檔案中。恢復會根據這些紀錄重建生物 (creature)，而不是為執行中的程序建立快照，也不會回復外部資源的狀態。
 
-概念入門：[記憶與壓縮](../concepts/modules/memory-and-compaction.md)、[工作階段與環境](../concepts/modules/session-and-environment.md)。
+概念入門：[歷史與壓縮](../concepts/modules/history-and-compaction.md)、[工作階段與環境](../concepts/modules/session-and-environment.md)。
 
 ### 壓縮後的編輯與重新產生
 
@@ -59,7 +59,7 @@ checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可
 | `subagents` | 以 parent + name + run 為 key 的子代理對話快照 |
 | `jobs` | 工具與子代理的 job 紀錄 |
 | `conversation` | 各 agent 最新的對話快照 (為了快速恢復) |
-| `fts` | events 的 FTS5 索引 (給 `kt search` 用) |
+| `history_blocks`, `history_vectors` | events 的關鍵字（FTS5）與向量索引 (給 `kt search` 用) |
 | `vectors` | 選用的 embedding 欄位 (由 `kt embedding` 填入) |
 
 事件資料是 append-only 的，版本管理透過 KohakuVault 的 auto-pack。二進位產物可以放在旁邊的 `<session>.artifacts/` 目錄，所以如果一次執行產生了圖片或其他二進位輸出，封存時要把 `.kohakutr` 檔和它的 artifacts 目錄一起帶走。
@@ -373,7 +373,7 @@ compact:
   compact_model: gpt-4o-mini  # 摘要這一步用便宜的模型
 ```
 
-壓縮在背景執行 (見 [concepts/modules/memory-and-compaction](../concepts/modules/memory-and-compaction.md))：控制器照常跑；新摘要好了，再把對話換過去。每次壓縮都會記錄成事件。
+壓縮在背景執行 (見 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md))：控制器照常跑；新摘要好了，再把對話換過去。每次壓縮都會記錄成事件。
 
 手動壓縮：
 
@@ -437,7 +437,7 @@ for row in page.rows:
     print(row["name"], row["last_active"], row["preview"])
 ```
 
-## 記憶搜尋
+## 歷史搜尋
 
 工作階段也是一個可搜尋的知識庫。建好索引之後：
 
@@ -446,7 +446,7 @@ kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
 kt search swe "auth bug"
 ```
 
-agent 自己可以用 `search_memory` 工具搜尋。完整走讀：[記憶](memory.md)。
+agent 自己可以用 `search_history` 工具搜尋。完整走讀：[歷史搜尋](history-search.md)。
 
 ## 停用持久化
 
@@ -469,8 +469,8 @@ kt run @kt-biome/creatures/swe --no-session
 
 ## 另見
 
-- [記憶](memory.md)：對工作階段歷史的 FTS、語意與混合搜尋。
+- [歷史搜尋](history-search.md)：對工作階段歷史的 FTS、語意與混合搜尋。
 - [設定檔](configuration.md)：壓縮設定與工作階段旗標。
 - [程式化使用](programmatic-usage.md)：從 Python 驅動 agent 與引擎。
 - [參考 / Python API](../reference/python.md#工作階段)：`SessionReader` / `SessionStore` 簽名。
-- [概念 / 記憶與壓縮](../concepts/modules/memory-and-compaction.md)：壓縮怎麼運作。
+- [概念 / 歷史與壓縮](../concepts/modules/history-and-compaction.md)：壓縮怎麼運作。

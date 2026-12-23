@@ -39,6 +39,7 @@ from kohakuterrarium.modules.sandbox.presets import WORKSPACE
 from kohakuterrarium.modules.sandbox.profile import DEFAULT_DENY_PATHS, SandboxProfile
 from kohakuterrarium.modules.tool.base import resolve_tool_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.tool_names import current_tool_name, current_tool_names
 
 logger = get_logger(__name__)
 
@@ -273,7 +274,9 @@ class SandboxPlugin(BasePlugin):
         self._enabled = bool(self.options.get("enabled", True)) and backend != "off"
         self._audit = backend == "audit"
         self._profile = _build_profile(self.options)
-        self._blocked_tools = set(self.options.get("blocked_tools") or [])
+        self._blocked_tools = set(
+            current_tool_names(self.options.get("blocked_tools") or [])
+        )
         self._network_allowlist = {
             str(host).lower() for host in self.options.get("network_allowlist") or []
         }
@@ -289,7 +292,7 @@ class SandboxPlugin(BasePlugin):
             return None
         tool_name = str(kwargs.get("tool_name") or "")
         context = kwargs.get("context")
-        if tool_name in self._blocked_tools:
+        if current_tool_name(tool_name) in self._blocked_tools:
             self._violate("tool", tool_name, f"tool '{tool_name}' is blocked")
         cwd = _context_cwd(context, self._context)
         if tool_name == "glob":
