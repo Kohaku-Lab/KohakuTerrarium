@@ -4,6 +4,7 @@ import argparse
 import sys
 
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
+from kohakuterrarium.utils.interpreter import executable_is_stub
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
@@ -94,6 +95,11 @@ def _dispatch_surface(command: str, args: argparse.Namespace) -> int:
     return 0
 
 
+def _opened_as_app() -> bool:
+    """Whether the packaged application was opened by its icon, not in a terminal."""
+    return executable_is_stub() and not (sys.stdin and sys.stdin.isatty())
+
+
 def main() -> int:
     configure_utf8_stdio(log=False)
     raise_fd_limit()
@@ -105,13 +111,13 @@ def main() -> int:
         mark_startup("dispatch_selected", surface="cli", command="version")
         print(format_version_report(verbose="--verbose" in argv))
         return 0
+    if not argv and _opened_as_app():
+        argv = ["app"]
     if not argv:
-        from kohakuterrarium.serving.desktop.desktop import launch_desktop_app
+        from kohakuterrarium.cli.entry.start import main as start_cli
 
-        mark_startup("parser_ready", surface="desktop")
-        mark_startup("dispatch_selected", surface="desktop", command="desktop")
-        launch_desktop_app(log_level="INFO")
-        return 0
+        mark_startup("dispatch_selected", surface="ktui", command="start")
+        return start_cli()
     if argv[0] in TERMINAL_DOORS:
         # the terminal front doors parse the rest themselves (their --help included)
         mark_startup("dispatch_selected", surface=argv[0], command=argv[0])

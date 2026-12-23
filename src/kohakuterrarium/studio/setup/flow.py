@@ -23,6 +23,16 @@ class SetupFlow:
         """Whether setup should open by itself."""
         return readiness.needed(state.load())
 
+    def begin(self) -> None:
+        """Setup is on screen: a session saved meanwhile does not end it."""
+        if self.needed() and not state.load().begun:
+            state.update(begun=True)
+
+    def fresh(self) -> bool:
+        """Whether this is the first run and nothing was answered yet."""
+        known = state.load()
+        return known.begun and not known.first_answer
+
     def answers(self) -> bool:
         """Whether sessions of this KT have something that answers."""
         known = state.load()
@@ -33,6 +43,7 @@ class SetupFlow:
     ) -> dict[str, Any]:
         """The current state for a screen; ``search`` looks for sources again."""
         if search:
+            await asyncio.to_thread(self.begin)
             self._sources = await find_sources()
         return await asyncio.to_thread(
             lambda: view.build(state.load(), self._sources, lang=lang, here=here)
@@ -51,6 +62,19 @@ class SetupFlow:
         chosen = "" if choice == "ready" else creature
         await asyncio.to_thread(state.update, creature=chosen)
         return creature
+
+    async def first_creature(self) -> str:
+        """The creature of the first session; empty when it has to be fetched."""
+        known = state.load()
+        if known.creature:
+            return known.creature
+        if not start.ready_made_available():
+            return ""
+        return await asyncio.to_thread(start.prepare_ready_made)
+
+    def first_folder(self, here: Path | None) -> Path:
+        """Where the first session works when the user stands in ``here``."""
+        return start.start_folder(here)
 
     def first_answer(self) -> None:
         """Remember that the first question was answered."""

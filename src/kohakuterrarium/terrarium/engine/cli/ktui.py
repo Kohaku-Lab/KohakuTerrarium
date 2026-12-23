@@ -15,7 +15,9 @@ from kohakuterrarium.builtins.ktui.shell import KtuiShell
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     RENDERER_ENV,
+    request_creature,
     request_session,
+    take_next_draft,
 )
 from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     reads_terminal,
@@ -70,9 +72,12 @@ async def run_engine_with_ktui(
             if other is not agent and history:
                 other._pending_resume_events = None
                 await entry.output.on_resume(history)
+        shell.draft = take_next_draft()
         await shell.run(resume_events=pending or None)
         if shell.next_session:
             request_session(shell.next_session)
+        if shell.next_creature:
+            request_creature(shell.next_creature, shell.draft)
     finally:
         shell.chrome.release()
         if store is not None:

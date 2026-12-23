@@ -36,9 +36,9 @@ from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.palette.palette import Palette
 from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
-from kohakuterrarium.builtins.ktui.onboarding import first_run
 from kohakuterrarium.builtins.ktui.updates import notice as update_notice
 from kohakuterrarium.builtins.ktui.sessions import Sessions
+from kohakuterrarium.builtins.ktui.setup.setup import Setup
 from kohakuterrarium.builtins.ktui.sign_in import SignIn
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.builtins.ktui.settings import Settings
@@ -98,6 +98,11 @@ class KtuiShell(ShellInput):
         self.sign_in = SignIn(self)
         # the session /resume chose: the launcher resumes it after this one ends
         self.next_session: str | None = None
+        # the creature setup chose: the launcher starts it after this session ends
+        self.next_creature: str | None = None
+        # what setup types into the input box at the start, or leaves for that creature
+        self.draft = ""
+        self.setup = Setup(self)
         self.attention = Attention(self)
         # what was typed in earlier runs, by the creature ktui starts on
         self.history: PromptHistory | None = None
@@ -274,6 +279,8 @@ class KtuiShell(ShellInput):
 
     def turn_finished(self, view: CreatureView) -> None:
         self.attention.turn_done(view.name)
+        if (entry := self.entries.get(view.creature_id)) is not None:
+            self.setup.turn_finished(entry.agent)
         if not view.focused:
             where = "alt+↑↓" if self.mode == "fullscreen" else "↓"
             self.app.notify(f"{view.name} finished · {where} to switch to it", "info")
@@ -293,7 +300,7 @@ class KtuiShell(ShellInput):
             if resume_events:
                 await self.focused.output.on_resume(resume_events)
             self.spawn(update_notice(self.app))
-            self.spawn(first_run(self))
+            self.spawn(self.setup.first_run())
             consumer = asyncio.create_task(self._consume())
             watcher = asyncio.create_task(self._watch_engine())
             ticker = asyncio.create_task(self._tick())

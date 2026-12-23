@@ -1,0 +1,246 @@
+"""The first run in ktui, and ``/setup``.
+
+A creature without a model gets a waiting question above the input: the ways to
+connect one, what was found on this computer first. It never takes the keys by
+itself. Messages sent meanwhile wait and go out once a model answers.
+"""
+
+import asyncio
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from uuid import uuid4
+
+from kohakutui.ui import Card, Picker
+
+from kohakuterrarium.builtins.ktui.setup.steps import Steps
+from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.studio.setup.texts import system_language, text
+
+if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
+
+LATER = "later"
+PICK = "pick"
+# how often the offer checks whether a model was set up another way
+CHECK_SECONDS = 1.0
+
+
+def missing_model(agent: Any) -> str:
+    """Why this creature cannot answer yet, or an empty string."""
+    llm = getattr(agent, "llm", None)
+    if not isinstance(llm, DeferredLLMProvider):
+        return ""
+    # what follows the first sentence names commands, which setup replaces
+    return llm.reason.partition(". ")[0].rstrip(".") or "-"
+
+
+class Setup:
+    """Setup in this shell: the offer, the list of sources and the held messages."""
+
+    def __init__(self, shell: "KtuiShell") -> None:
+        self._shell = shell
+        self._flow = SetupFlow()
+        self._lang = system_language()
+        self._offering = False
+        self._question = ""
+        self._held: dict[str, tuple[str, str, Any]] = {}
+        self._answered = False
+
+    @property
+    def _remote(self) -> bool:
+        return bool(getattr(self._shell.engine, "keeps_running", False))
+
+    def missing(self) -> str:
+        """Why the focused creature cannot answer yet, or an empty string."""
+        # the model of a server's creature is the server's
+        return "" if self._remote else missing_model(self._shell.focused.agent)
+
+    # -- the first run --------------------------------------------------
+
+    async def first_run(self) -> None:
+        """Offer setup while the focused creature has no model."""
+        if self._shell.draft:
+            self._shell.composing.set_text(self._shell.draft)
+            self._shell.draft = ""
+        if not self.missing():
+            return
+        self._offering = True
+        try:
+            while self.missing():
+                items = await self._items()
+                choice = await self._offer(items)
+                if choice == LATER or (choice and await self._follow(items, choice)):
+                    break
+        finally:
+            self._offering = False
+        if not self._shell.next_creature:
+            self._release_held()
+
+    async def open(self) -> None:
+        """``/setup``: the list at once."""
+        shell = self._shell
+        if self._remote:
+            shell.app.notify(self._text("ktui.remote"), "info")
+            return
+        if self._offering:
+            shell.interactions.open(shell.interactions.find(self._question))
+            return
+        while True:
+            items = await self._items()
+            rows = [{**item, "value": item["id"]} for item in items]
+            for row in rows:
+                row["detail"] = row.pop("description")
+            title = self._text("view.title")
+            choice = await shell.panel(Picker(items=rows, title=title))
+            if choice in (None, LATER) or await self._follow(items, str(choice)):
+                return
+
+    async def _offer(self, items: list[dict[str, Any]]) -> str | None:
+        """The chosen id; None once a model was set up another way."""
+        self._question = f"ktui:{uuid4().hex[:8]}"
+        title = self._text("ktui.notice", reason=self.missing())
+        about = self._text("view.intro")
+        asking = asyncio.create_task(
+            self._shell.interactions.ask(
+                title, items, about=about, question_id=self._question
+            )
+        )
+        try:
+            while not asking.done() and self.missing():
+                await asyncio.wait({asking}, timeout=CHECK_SECONDS)
+            return asking.result() if asking.done() else None
+        finally:
+            asking.cancel()
+            await asyncio.gather(asking, return_exceptions=True)
+
+    async def _items(self) -> list[dict[str, Any]]:
+        view = await self._flow.view(self._lang, here=Path.cwd(), search=True)
+        items = []
+        for part in ("found", "other"):
+            for source in view[part]:
+                items.append(
+                    {
+                        "id": source["id"],
+                        "label": source["title"]["text"],
+                        "description": source["detail"]["text"],
+                        "group": view["texts"][part]["text"],
+                        "source": source,
+                    }
+                )
+        if view["connected"]:
+            items.append(self._item(PICK))
+        return [*items, self._item(LATER)]
+
+    def _item(self, name: str) -> dict[str, Any]:
+        return {
+            "id": name,
+            "label": self._text(f"ktui.{name}"),
+            "description": self._text(f"ktui.{name}_detail"),
+        }
+
+    # -- after a choice -------------------------------------------------
+
+    async def _follow(self, items: list[dict[str, Any]], choice: str) -> bool:
+        """Carry out a choice; False goes back to the list."""
+        shell = self._shell
+        if choice == PICK:
+            await shell.settings.pick_model(shell.focused)
+            return not self.missing()
+        source = next(item["source"] for item in items if item["id"] == choice)
+        event = await Steps(shell, self._flow, self._lang).connect(source)
+        if event is None:
+            return False
+        shell.app.notify(event["text"]["text"], "success")
+        if event["creature"]:
+            return await self._start(event["creature"])
+        await self._use(event["model"])
+        if self.missing():
+            return False
+        if self._flow.fresh() and not self._held:
+            await self._choose_start()
+        return True
+
+    async def _use(self, model: str) -> None:
+        """Give the model to every creature here that has none, else to the focused one."""
+        shell = self._shell
+        entries = [e for e in shell.entries.values() if missing_model(e.agent)]
+        for entry in entries or [shell.focused]:
+            await shell.settings.use_model(entry, model)
+
+    async def _choose_start(self) -> None:
+        """The first run asks how to begin: ready-made creatures or an own one."""
+        view = await self._flow.view(self._lang)
+        start = view["start"]
+        items = [
+            {
+                "label": option["title"]["text"],
+                "detail": option["detail"]["text"],
+                "value": option["id"],
+            }
+            for option in start["options"]
+        ]
+        picked = await self._shell.panel(
+            Picker(items=items, title=start["title"]["text"])
+        )
+        if picked == "own":
+            await self._start(await self._flow.choose_start("own"))
+
+    async def _start(self, creature: str) -> bool:
+        """Offer to go on in a new session with ``creature``."""
+        name = creature.rstrip("/").rsplit("/", 1)[-1]
+        card = Card(
+            title=self._text("ktui.start_title"),
+            body=self._text("ktui.start_detail", creature=name),
+            actions=[
+                {"id": "start", "label": self._text("ktui.start", creature=name)},
+                {"id": "stay", "label": self._text("ktui.stay")},
+            ],
+        )
+        if await self._shell.panel(card) != "start":
+            return False
+        self._shell.next_creature = creature
+        self._shell.draft = "\n\n".join(said for _, said, _ in self._held.values())
+        self._shell.exit()
+        return True
+
+    # -- messages without a model ---------------------------------------
+
+    def hold(self, entry: "Entry", said: str) -> bool:
+        """Keep a message for a creature without a model while setup is offered."""
+        if not (self._offering and missing_model(entry.agent)):
+            return False
+        pending_id = uuid4().hex
+        content = self._shell.composing.content(said, entry)
+        self._held[pending_id] = (entry.creature.creature_id, said, content)
+        entry.view.queue(pending_id, said)
+        self._shell.app.notify(self._text("ktui.held"), "info")
+        return True
+
+    def forget(self, pending_id: str) -> bool:
+        """Take back a held message; False when it is not one."""
+        return self._held.pop(pending_id, None) is not None
+
+    def _release_held(self) -> None:
+        held, self._held = self._held, {}
+        for pending_id, (creature_id, said, content) in held.items():
+            entry = self._shell.entries.get(creature_id)
+            if entry is not None:
+                entry.view.unqueue(pending_id)
+                self._shell.deliver(entry, said, content)
+
+    # -- the first answer -----------------------------------------------
+
+    def turn_finished(self, agent: Any) -> None:
+        """Remember once that a creature answered."""
+        if self._answered or self._remote:
+            return
+        if "".join(getattr(agent, "_last_turn_text", None) or []).strip():
+            self._answered = True
+            self._shell.spawn(asyncio.to_thread(self._flow.first_answer))
+
+    def _text(self, key: str, **values: Any) -> str:
+        return text(key, self._lang, **values)
+
+
+__all__ = ["Setup", "missing_model"]

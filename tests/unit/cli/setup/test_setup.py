@@ -60,13 +60,13 @@ def answers(monkeypatch):
 @pytest.fixture
 def opened(monkeypatch):
     """What setup starts at the end, and where."""
-    calls: list[tuple[list[str], Path]] = []
+    calls: list[tuple[str, Path]] = []
 
-    def open_ui(argv):
-        calls.append((argv, Path.cwd()))
+    def open_creature(creature):
+        calls.append((creature, Path.cwd()))
         return 0
 
-    monkeypatch.setattr(command, "open_ui", open_ui)
+    monkeypatch.setattr(command, "open_creature", open_creature)
     return calls
 
 
@@ -95,7 +95,7 @@ def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
     assert "one short request to OpenAI" in printed
     assert KEY not in printed and "wrong-0123" not in printed
     assert get_default_model() == "openai/gpt-5.6-sol"
-    assert opened == [([start.OWN_CREATURE], tmp_path)]
+    assert opened == [(start.OWN_CREATURE, tmp_path)]
     assert answers == []
 
 

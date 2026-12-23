@@ -70,6 +70,34 @@ def request_session(path: str) -> None:
     _next_session = path
 
 
+# a creature ktui's setup chose, started by the same launcher
+_next_creature: str | None = None
+_next_draft = ""
+
+
+def request_creature(ref: str, draft: str = "") -> None:
+    """Asks the launcher to start ``ref`` after the current session ends.
+
+    ``draft`` is typed into its input box.
+    """
+    global _next_creature, _next_draft
+    _next_creature, _next_draft = ref, draft
+
+
+def take_next_draft() -> str:
+    """The text for the input box of the session that starts now (once)."""
+    global _next_draft
+    draft, _next_draft = _next_draft, ""
+    return draft
+
+
+def take_next_creature() -> str | None:
+    """The creature ktui asked to start next (once), or None."""
+    global _next_creature
+    ref, _next_creature = _next_creature, None
+    return ref
+
+
 def take_next_session() -> str | None:
     """The session ktui asked to resume next (once), or None."""
     global _next_session
@@ -82,6 +110,9 @@ __all__ = [
     "resume_command",
     "resume_note",
     "ktui_unavailable",
+    "request_creature",
     "request_session",
+    "take_next_creature",
+    "take_next_draft",
     "take_next_session",
 ]

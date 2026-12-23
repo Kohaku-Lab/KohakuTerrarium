@@ -25,9 +25,13 @@ _WAIT_SECONDS = 5.0
 
 @dataclass(frozen=True)
 class SetupState:
-    """Where the user is in setup and in the tutorial."""
+    """Where the user is in setup and in the tutorial.
+
+    ``begun`` means that sessions saved from now on are part of the first run.
+    """
 
     version: int = _VERSION
+    begun: bool = False
     dismissed: bool = False
     first_answer: bool = False
     creature: str = ""

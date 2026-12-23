@@ -222,7 +222,6 @@ class TestTaskArguments:
         monkeypatch.setattr(
             cli_main, "run_agent_cli", lambda *a, **k: seen.update(k) or 0
         )
-        monkeypatch.setattr(cli_main, "take_next_session", lambda: None)
         args = self._parse("--task", "go", "--task-timeout", "90", "--no-session")
         assert cli_main._dispatch_run(args) == 0
         assert (seen["task"], seen["task_timeout"]) == ("go", 90.0)
