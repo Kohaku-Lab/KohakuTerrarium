@@ -335,7 +335,7 @@ export default {
     "setup.value.addressHint": "KT fragt den Server nach seinen Modellen.",
     "setup.value.model": "Name des Modells",
     "setup.value.code": "Code von der Seite",
-    "setup.value.codeHint": "Die Seite zeigt ihn, nachdem Sie zugestimmt haben.",
+    "setup.value.codeHint": "Die Seite zeigt ihn, nachdem du zugestimmt hast.",
     "setup.value.send": "Prüfen und verwenden",
     "setup.searching":
       "Anmeldungen, Schlüssel und Modellserver auf diesem Computer werden gesucht…",
@@ -344,10 +344,10 @@ export default {
     "setup.details": "Details",
     "setup.copy": "Kopieren",
     "setup.copied": "Kopiert",
-    "setup.signIn.code": "Öffnen Sie die Seite und geben Sie diesen Code ein.",
+    "setup.signIn.code": "Öffne die Seite und gib diesen Code ein.",
     "setup.signIn.codeWarning":
-      "Fahren Sie nur fort, wenn Sie diese Anmeldung selbst in KohakuTerrarium begonnen haben. Wenn Sie den Code von einer Website oder einer anderen Person haben, brechen Sie ab.",
-    "setup.signIn.browser": "Öffnen Sie die Seite und stimmen Sie dort zu.",
+      "Mach nur weiter, wenn du diese Anmeldung selbst in KohakuTerrarium begonnen hast. Hast du den Code von einer Website oder einer anderen Person, brich ab.",
+    "setup.signIn.browser": "Öffne die Seite und stimme dort zu.",
     "setup.signIn.open": "Seite öffnen",
     "setup.signIn.copy": "Adresse kopieren",
     "setup.signIn.byCode": "Die Seite findet nicht hierher zurück? Einen Code verwenden.",
@@ -392,6 +392,6 @@ export default {
     "setup.practice": "Übungsordner",
     "setup.removePractice": "Übungsordner löschen",
     "setup.removePracticeBody":
-      "{path} wird mit dem gesamten Inhalt gelöscht, auch Dateien, die Ihre Kreaturen dort angelegt haben.",
+      "{path} wird mit dem gesamten Inhalt gelöscht, auch Dateien, die deine Kreaturen dort angelegt haben.",
   },
 }
