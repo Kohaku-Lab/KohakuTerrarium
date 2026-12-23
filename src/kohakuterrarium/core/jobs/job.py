@@ -149,6 +149,10 @@ FINAL_STATE_LABELS = {
 }
 
 
+# The error of a job that ends because its agent does.
+AGENT_STOPPED = "Agent stopped while this job was still running."
+
+
 def failed_final_state(
     interrupted: bool, cancelled: bool, metadata: dict[str, Any] | None
 ) -> str:
