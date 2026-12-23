@@ -1818,7 +1818,7 @@ export default {
   "admin.users.createdOk": "사용자를 만들었습니다.",
   "admin.users.you": "나",
   "admin.users.none": "사용자가 없습니다.",
-  "admin.invitations.subtitle": "한 번만 쓸 수 있는 가입 토큰.",
+  "admin.invitations.subtitle": "링크 하나로 계정 하나를 만들 수 있습니다.",
   "admin.invitations.create": "초대 만들기",
   "admin.invitations.id": "ID",
   "admin.invitations.role": "역할",
@@ -1828,10 +1828,14 @@ export default {
   "admin.invitations.created": "생성",
   "admin.invitations.createdOk": "초대를 만들었습니다.",
   "admin.invitations.noExpiry": "만료 없음",
-  "admin.invitations.newTitle": "초대를 만들었습니다 — 지금 토큰을 복사하세요",
+  "admin.invitations.newTitle": "초대를 만들었습니다: 지금 링크를 복사하세요",
   "admin.invitations.linkHint":
-    "초대받는 사람에게 이 토큰을 전달하세요. 가입할 때 초대 입력란에 붙여 넣습니다. 한 번만 표시됩니다.",
-  "admin.invitations.copyToken": "토큰 복사",
+    "이 링크를 초대할 사람에게 보내세요. 열면 이름과 비밀번호를 정하는 화면이 나옵니다. 한 번만 표시됩니다.",
+  "admin.invitations.onlyHere":
+    "지금 연 주소는 이 컴퓨터에서만 쓸 수 있습니다. KT의 네트워크 주소로 이 페이지를 열면 다른 사람도 쓸 수 있는 링크가 나옵니다.",
+  "admin.invitations.closed":
+    "이 서버는 관리자만 계정을 만들 수 있어 초대 링크가 작동하지 않습니다. 링크를 쓰려면 서버 설정의 registration을 invite_only로 바꾸세요.",
+  "admin.invitations.copyLink": "링크 복사",
   "admin.invitations.revoke": "취소",
   "admin.invitations.revokeConfirm": "이 초대를 취소할까요? 더 이상 가입에 쓸 수 없습니다.",
   "admin.invitations.revoked": "초대를 취소했습니다.",

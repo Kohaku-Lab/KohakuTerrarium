@@ -11,6 +11,9 @@ import {
   validateAttachments,
 } from "@kohakuterrarium/chat-ui"
 import { parseFilePlaceholderOrdinal } from "./chatAttachments.js"
+import { fitPicture } from "./pictureFit.js"
+
+vi.mock("./pictureFit.js", () => ({ fitPicture: vi.fn() }))
 
 function file(name, type, content) {
   return new File([content], name, { type })
@@ -532,5 +535,55 @@ describe("numeric file placeholder edit association", () => {
       buildEditedMessageParts(source, draft.text, withoutOriginal(draft.attachments, 1)),
     ).rejects.toThrow(/numeric file reference|placeholder/i)
     expect(source[2].text).toBe("see [[file:1]]")
+  })
+})
+
+describe("files a message does not carry itself", () => {
+  const MB = 1024 * 1024
+  const sized = (name, type, size) => {
+    const made = file(name, type, "x")
+    Object.defineProperty(made, "size", { value: size })
+    return { file: made, name, kind: type.startsWith("image/") ? "image" : "file" }
+  }
+
+  it("saves what does not fit any more and names its path", async () => {
+    const saveFile = vi.fn(async (f) => `/work/attachments/${f.name}`)
+    const parts = await buildMessageParts(
+      "",
+      [
+        sized("a.txt", "text/plain", 6 * MB),
+        sized("b.bin", "application/zip", 6 * MB),
+        sized("c.txt", "text/plain", 4 * MB),
+      ],
+      { saveFile },
+    )
+    expect(parts.map((p) => p.file.path)).toEqual([null, "/work/attachments/b.bin", null])
+    expect(parts[1]).toEqual({
+      type: "file",
+      file: { name: "b.bin", mime: "application/zip", path: "/work/attachments/b.bin" },
+    })
+    expect(saveFile).toHaveBeenCalledTimes(1)
+  })
+
+  it("carries everything where nothing can be saved", async () => {
+    const [part] = await buildMessageParts("", [sized("a.txt", "text/plain", 600 * MB)])
+    expect(part.file.content).toBe("x")
+  })
+
+  it("makes a large image smaller, and takes it as a file when that fails", async () => {
+    const big = sized("big.jpg", "image/jpeg", 6 * MB)
+    const huge = sized("huge.jpg", "image/jpeg", 11 * MB)
+    const saveFile = vi.fn(async (f) => `/work/attachments/${f.name}`)
+    fitPicture.mockResolvedValueOnce(file("big.jpg", "image/jpeg", "small"))
+    const [image] = await buildMessageParts("", [big], { saveFile })
+    expect(fitPicture).toHaveBeenCalledWith(big.file, 5 * MB)
+    expect(image.image_url.url).toBe(`data:image/jpeg;base64,${btoa("small")}`)
+
+    fitPicture.mockImplementation(async (f) => f)
+    const parts = await buildMessageParts("", [big, huge], { saveFile })
+    expect(parts.map((p) => [p.type, p.file.path])).toEqual([
+      ["file", null],
+      ["file", "/work/attachments/huge.jpg"],
+    ])
   })
 })

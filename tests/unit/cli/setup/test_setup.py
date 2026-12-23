@@ -187,6 +187,26 @@ def test_the_state_is_readable_by_programs(server, capsys):
     assert {source["kind"] for source in view["other"]} >= {"codex", "key", "address"}
 
 
+def test_the_lessons_open_from_the_list_and_by_a_flag(
+    server, answers, monkeypatch, capsys
+):
+    opened, leaves = [], []
+    monkeypatch.setattr(command, "open_lessons", lambda *at: opened.append(at) or 0)
+    monkeypatch.setattr(
+        command, "ktui_unavailable", lambda: "missing" if leaves else ""
+    )
+    assert _setup() == 1
+    answers += [_number(capsys, "Try the demo without a model")]
+    assert _setup() == 0
+    assert state.load().lesson == "creature" and answers == []
+    leaves.append(True)
+    assert _setup("--tutorial") == 0
+    assert "What is in this folder?" in capsys.readouterr().out
+    assert state.load().lesson == "", "the plain chat shows no lessons"
+    folder = str(start.practice_folder())
+    assert opened == [(opened[0][0], folder)] * 2 and opened[0][0].endswith("guide")
+
+
 def test_approvals_are_set_without_a_source(server, capsys):
     assert _setup("--approvals", "free") == 0
     assert not approvals.asks()

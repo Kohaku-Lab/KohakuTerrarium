@@ -7,9 +7,8 @@
 # Start your app (for example on http://localhost:5173), then:
 #   kt run examples/agent-apps/web_tester --llm <your preset>
 #
-# The browser can reach only localhost / 127.0.0.1: allow_loopback lets the
-# proxy connect to loopback addresses, and allow_hosts keeps everything else
-# (the public internet included) out. See docs/en/guides/browser.md.
+# The browser can reach only localhost / 127.0.0.1: allow_hosts keeps everything
+# else (the public internet included) out. See docs/en/guides/browser.md.
 
 name: web_tester
 version: "1.0"
@@ -32,7 +31,6 @@ tools:
 plugins:
   - name: browser
     options:
-      allow_loopback: true
       allow_hosts: ["localhost", "127.0.0.1"]
       action_timeout_s: 10
       # To log in to your app, name a secret: the model types it by name, its

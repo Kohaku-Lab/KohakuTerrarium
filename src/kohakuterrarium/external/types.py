@@ -133,3 +133,9 @@ def _external_base(cls: type) -> type:
         if klass.__dict__.get("is_external_creature_base"):
             return klass
     return cls
+
+
+def is_guest(creature: Any) -> bool:
+    """Whether ``creature`` (or its agent) is the seat of an agent outside KT."""
+    agent = getattr(creature, "agent", creature)
+    return getattr(agent, "is_guest", False) is True

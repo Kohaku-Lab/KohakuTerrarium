@@ -6,6 +6,11 @@
 
 const divider = (id) => ({ id, divider: true })
 
+const startOrStop = (c, t) =>
+  c.status === "stopped"
+    ? { id: "start", label: t("graph.action.start"), icon: "i-carbon-play" }
+    : { id: "stop", label: t("graph.action.stop"), icon: "i-carbon-pause" }
+
 function creatureItems(c, t) {
   const items = [
     { id: "chat", label: t("graph.action.chat"), icon: "i-carbon-chat" },
@@ -19,9 +24,8 @@ function creatureItems(c, t) {
       label: t("graph.action.interrupt"),
       icon: "i-carbon-stop-outline",
     })
-  if (c.status === "stopped")
-    items.push({ id: "start", label: t("graph.action.start"), icon: "i-carbon-play" })
-  else items.push({ id: "stop", label: t("graph.action.stop"), icon: "i-carbon-pause" })
+  // An agent outside KT is not ours to start or stop.
+  if (!c.guest) items.push(startOrStop(c, t))
   items.push(
     divider("d2"),
     { id: "new-channel-from", label: t("graph.menu.newChannelFrom"), icon: "i-carbon-flow-stream" },
@@ -110,6 +114,7 @@ function paneItems(view, t) {
       icon: "i-carbon-flow-stream",
       disabled,
     },
+    { id: "invite", label: t("guests.title"), icon: "i-carbon-partnership", disabled },
     divider("d1"),
     { id: "fit", label: t("graph.toolbar.fit"), icon: "i-carbon-fit-to-screen" },
     { id: "relayout", label: t("graph.toolbar.relayout"), icon: "i-carbon-renew" },

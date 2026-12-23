@@ -189,7 +189,7 @@ async function setExplorer(enabled) {
   if (await setExplorerVerbs(enabled)) explorerVerbs.value = enabled
 }
 const secrets = ref({ local: false, mode: "file", available: false, backend: "" })
-const showKeychain = computed(() => sourceDevelopment.value === false && secrets.value.local && secrets.value.available)
+const showKeychain = computed(() => sourceDevelopment.value === false && secrets.value.available)
 const keychainBusy = ref(false)
 const keychainError = ref("")
 const closeToTray = ref(false)

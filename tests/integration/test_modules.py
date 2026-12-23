@@ -3378,8 +3378,11 @@ class TestModulesIntegration:
                 assert records[0].source == "chat"
 
                 report = "the tests are green, " * 40 + "all of them"
-                await deliver_direct(bob, ann, report, "group_send")
-                records = await context.conversation()
+                deliver_direct(bob, ann, report, "group_send")
+                async with asyncio.timeout(10):
+                    while len(records) < 5:
+                        await asyncio.sleep(0.01)
+                        records = await context.conversation()
                 assert [r.sender for r in records[3:]] == ["bob", "creature"]
                 assert report in records[3].text
                 await written(plugin)

@@ -2,7 +2,7 @@
 
 The shims let a desktop-app install run ``kt`` from a terminal. Installing writes
 launcher scripts into a per-user directory and, on request, adds that directory to
-the user's PATH; both only ever happen for requests from the same machine.
+the user's PATH, on the machine of the server wherever the request comes from.
 """
 
 from typing import Any
@@ -11,11 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import verify_admin_token
-from kohakuterrarium.api.routes._local import (
-    is_local,
-    is_source_development,
-    local_only,
-)
+from kohakuterrarium.api.routes._local import is_source_development
 from kohakuterrarium.cli.shims import (
     MODE_DEFER_PIPX,
     SHIM_SUBCOMMANDS,
@@ -41,21 +37,19 @@ class UninstallRequest(BaseModel):
     remove_from_path: bool = True
 
 
-def _local_only(request: Request) -> None:
+def _refuse_in_source_mode(request: Request) -> None:
     if is_source_development(request):
         raise HTTPException(
             409, "terminal command installation is unavailable in source mode"
         )
-    local_only(request, "terminal commands can only be managed locally")
 
 
 def _status(request: Request) -> dict[str, Any]:
     if is_source_development(request):
-        return {"local": True, "supported": False, "installed": [], "commands": []}
+        return {"supported": False, "installed": [], "commands": []}
     plan = build_plan()
     installed = [name for name in SHIM_SUBCOMMANDS if is_ours(shim_path(plan, name))]
     return {
-        "local": is_local(request),
         "supported": plan.mode != MODE_DEFER_PIPX,
         "mode": plan.mode,
         "note": plan.note,
@@ -78,7 +72,7 @@ async def get_shims(request: Request) -> dict[str, Any]:
 )
 async def install_shims(request: Request, body: InstallRequest) -> dict[str, Any]:
     """Write the launcher scripts and optionally put their directory on PATH."""
-    _local_only(request)
+    _refuse_in_source_mode(request)
     plan = build_plan()
     if plan.mode == MODE_DEFER_PIPX:
         raise HTTPException(409, plan.note)
@@ -94,7 +88,7 @@ async def install_shims(request: Request, body: InstallRequest) -> dict[str, Any
 )
 async def uninstall_shims(request: Request, body: UninstallRequest) -> dict[str, Any]:
     """Remove the launcher scripts this app wrote, and optionally the PATH entry."""
-    _local_only(request)
+    _refuse_in_source_mode(request)
     plan = build_plan()
     removed = []
     for name in SHIM_SUBCOMMANDS:

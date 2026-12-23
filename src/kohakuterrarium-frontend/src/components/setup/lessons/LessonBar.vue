@@ -1,0 +1,177 @@
+<template>
+  <section v-if="view" class="kt-v2 kt-v2-chrome kt-v2-line kt-tap shrink-0 border-b px-4 py-2.5 flex flex-col gap-2 max-h-[60%] overflow-y-auto" :aria-label="view.texts.title.text" data-test="lesson-bar">
+    <template v-if="lesson">
+      <div class="flex items-start gap-x-4 gap-y-2 flex-wrap">
+        <div class="flex-1 min-w-[15rem]">
+          <h2 class="m-0 flex items-center gap-2 text-sm font-semibold text-warm-800 dark:text-warm-100" data-test="lesson-title">
+            <span class="flex gap-1" aria-hidden="true"><i v-for="n in lesson.total" :key="n" class="w-4 h-1 rounded-full" :class="n < lesson.number || (n === lesson.number && lesson.done) ? 'bg-sage' : n === lesson.number ? 'bg-iolite-mark' : 'bg-warm-300 dark:bg-warm-600'" /></span>
+            {{ lesson.number }}/{{ lesson.total }} {{ lesson.title.text }}
+          </h2>
+          <p class="m-0 mt-1 text-[13px] leading-5 text-warm-600 dark:text-warm-300">{{ lesson.say.text }}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button v-if="!lesson.done" type="button" :class="PRIMARY" :disabled="busy || working" data-test="lesson-act" @click="act"><span v-if="busy || working" class="i-carbon-circle-dash animate-spin" />{{ lesson.action.text }}</button>
+          <button type="button" :class="lesson.done ? PRIMARY : SECONDARY" :disabled="busy" data-test="lesson-next" @click="next">{{ view.texts[lesson.last ? "finish" : "next"].text }}</button>
+          <button v-if="!(lesson.done && lesson.last)" type="button" :class="LINK" :disabled="busy" data-test="lesson-leave" @click="leave">{{ view.texts.leave.text }}</button>
+        </div>
+      </div>
+      <div v-if="card" class="kt-v2-card p-3 max-h-40 overflow-y-auto flex items-start gap-3" data-test="lesson-card">
+        <div class="flex-1 min-w-0 text-[13px] leading-5 text-warm-700 dark:text-warm-200">
+          <strong>{{ card.title }}</strong>
+          <p v-for="line in card.lines" :key="line" class="m-0 break-words">{{ line }}</p>
+        </div>
+        <button type="button" class="w-9 h-9 shrink-0 flex items-center justify-center bg-transparent border-none text-warm-500" :aria-label="t('common.close')" data-test="lesson-card-close" @click="card = null"><span class="i-carbon-close" /></button>
+      </div>
+      <p v-if="view.demo_text" class="m-0 text-xs leading-5 text-warm-500" data-test="lesson-demo">{{ view.demo_text.text }}</p>
+    </template>
+    <template v-else>
+      <ul class="m-0 p-0 list-none grid gap-2 sm:grid-cols-3" data-test="lesson-after">
+        <li v-for="part in after" :key="part.id" class="kt-v2-card p-3 text-[13px] leading-5 text-warm-600 dark:text-warm-300">
+          <strong class="block text-warm-800 dark:text-warm-100">{{ part.title.text }}</strong
+          >{{ part.detail.text }}
+          <button v-if="WAYS[part.id]" type="button" :class="LINK" class="block -ml-1" :disabled="busy" :data-test="`lesson-after-${part.id}`" @click="WAYS[part.id].go()">{{ t(WAYS[part.id].label()) }}</button>
+        </li>
+      </ul>
+      <div class="flex justify-end">
+        <button type="button" :class="SECONDARY" data-test="lesson-close" @click="follow(null)">{{ t("common.close") }}</button>
+      </div>
+    </template>
+    <p v-if="error" :class="ERROR" role="alert" data-test="lesson-error">{{ error }}</p>
+  </section>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, ref, watch } from "vue"
+
+import { ERROR, LINK, PRIMARY, SECONDARY } from "@/components/hosts/fields/styles"
+import { errorOf, openFirstSession, showPractice } from "@/components/setup/sessions"
+import { follow, loadSetup, setup } from "@/components/setup/state"
+import { leaveFirstMessage } from "@/components/shell/newSession/firstMessage"
+import { useDensity } from "@/composables/useDensity"
+import { useVisibilityInterval } from "@/composables/useVisibilityInterval"
+import { useChatStore } from "@/stores/chat"
+import { openSettingsSection } from "@/stores/settingsNav"
+import { useTabsStore } from "@/stores/tabs"
+import { useI18n } from "@/utils/i18n"
+import { setupAPI } from "@/utils/setupApi"
+
+/**
+ * The lesson over the practice session: what it is about, the button that
+ * carries out its step, and the next one, which is always offered. After the
+ * last lesson it says where to go from here.
+ */
+const props = defineProps({ instance: { type: Object, required: true } })
+
+const POLL_MS = 1500
+const START_MS = 10000
+
+const { t } = useI18n()
+const chat = useChatStore()
+const tabs = useTabsStore()
+const view = ref(null)
+const card = ref(null)
+const busy = ref(false)
+const error = ref("")
+const lesson = computed(() => view.value?.lesson || null)
+const { isCompact } = useDensity()
+// The advice to use a phone is for somebody who is not on one.
+const after = computed(() => view.value.after.filter((part) => part.id !== "phone" || !isCompact.value))
+// A step was sent and the guide has not finished with it; a background job leaves the button free.
+const sent = ref(false)
+const working = computed(() => sent.value || chat.processing)
+const connected = computed(() => setup.view?.connected && !view.value?.demo)
+const WAYS = {
+  own_folder: {
+    label: () => (connected.value ? "setup.begin" : "setup.connect"),
+    go: () => (connected.value ? run(() => openFirstSession("")) : openSettingsSection("setup")),
+  },
+  more: { label: () => "setup.library", go: () => tabs.openTab({ kind: "catalog", id: "catalog" }) },
+}
+let gone = false
+let asked = 0
+onBeforeUnmount(() => {
+  gone = true
+  clearTimeout(patience)
+})
+
+/** Keep `next` unless a later answer is here already. */
+function show(next, number) {
+  if (gone || number < asked) return
+  if (next.lesson?.id !== lesson.value?.id) card.value = null
+  view.value = next
+}
+
+async function refresh() {
+  if (busy.value) return
+  const number = ++asked
+  try {
+    show(await setupAPI.tutorial(), number)
+  } catch (err) {
+    if (!view.value) error.value = errorOf(err)
+  }
+}
+
+async function run(work) {
+  if (busy.value) return
+  busy.value = true
+  error.value = ""
+  try {
+    await work()
+  } catch (err) {
+    error.value = errorOf(err)
+  } finally {
+    busy.value = false
+  }
+}
+
+const step = async (action, body) => {
+  const number = ++asked
+  const next = await setupAPI.tutorialStep(action, body)
+  show(next, number)
+  return next
+}
+
+const act = () =>
+  run(async () => {
+    const now = lesson.value.id
+    const { todo } = await step("act")
+    if (todo.send) {
+      leaveFirstMessage(todo.session_id, { text: todo.send })
+      wait()
+    }
+    if (todo.open) {
+      card.value = todo.card
+      await step("done", { lesson: now })
+    }
+    if (todo.session_id !== props.instance.id) await showPractice(todo.session_id, props.instance.id)
+  })
+
+let patience = 0
+/** Hold the button until the turn of the sent message is over, or never began. */
+function wait() {
+  sent.value = true
+  clearTimeout(patience)
+  patience = setTimeout(() => (sent.value = false), START_MS)
+}
+watch(
+  () => chat.processing,
+  async (processing) => {
+    clearTimeout(patience)
+    if (processing || !sent.value) return
+    await refresh()
+    sent.value = false
+  },
+)
+
+const next = () => run(() => step("next"))
+
+const leave = () =>
+  run(async () => {
+    await step("leave")
+    follow(null)
+  })
+
+useVisibilityInterval(refresh, POLL_MS)
+refresh()
+if (!setup.view) loadSetup()
+</script>

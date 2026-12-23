@@ -45,7 +45,9 @@ class SessionActivityMixin:
         "scratchpad_write": "_handle_scratchpad_write",
         # Suppress duplicate activity rows for input already persisted by the agent.
         "user_input_injected": "_handle_user_input_injected",
-        "event_queue": "_handle_event_queue",
+        # Shown while it lasts; ``tool_wait`` keeps how long it took.
+        "tool_waiting": "_skip_activity",
+        "event_queue": "_skip_activity",
     }
 
     def _record_activity(
@@ -64,6 +66,9 @@ class SessionActivityMixin:
                 f"activity:{activity_type}",
                 {"name": name, "detail": detail, **metadata},
             )
+
+    def _skip_activity(self, name: str, detail: str, metadata: dict) -> None:
+        """An activity that is only for whoever watches now."""
 
     def _handle_assistant_reasoning(
         self, name: str, detail: str, metadata: dict
@@ -541,10 +546,6 @@ class SessionActivityMixin:
         self, name: str, detail: str, metadata: dict
     ) -> None:
         # The agent already wrote the canonical event with branch attribution.
-        return
-
-    def _handle_event_queue(self, name: str, detail: str, metadata: dict) -> None:
-        # What waits is live state; the log holds an event where a turn took it.
         return
 
 

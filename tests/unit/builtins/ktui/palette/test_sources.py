@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 import kohakuterrarium.builtins.ktui.palette.sources as sources
+from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 
 PRESETS = [
@@ -29,9 +30,7 @@ def _shell(mode="fullscreen"):
         creature = SimpleNamespace(creature_id=f"id-{name}", graph_id="g")
         return SimpleNamespace(view=view, agent=agent, creature=creature)
 
-    job = SimpleNamespace(
-        job_id="j1", name="bash", kind="tool", background=False, started=0.0
-    )
+    job = Job("j1", "bash", kind="tool", started=0.0)
     entries = {"id-coder": entry("coder", job), "id-lead": entry("lead")}
     graph = SimpleNamespace(
         creature_ids=set(entries),

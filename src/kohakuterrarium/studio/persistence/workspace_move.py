@@ -52,7 +52,7 @@ def live_creatures(engine, graph_id: str) -> tuple:
     if topology is None or graph_id not in topology.graphs:
         return ()
     return tuple(
-        engine.get_creature(cid) for cid in engine.get_graph(graph_id).creature_ids
+        engine.get_creature(cid) for cid in engine.get_graph(graph_id).resident_ids
     )
 
 

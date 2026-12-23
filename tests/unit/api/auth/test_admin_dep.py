@@ -1,18 +1,21 @@
 """Unit tests for :func:`verify_admin_token`.
 
-The dependency is a thin admin gate.  Off when ``admin_token`` empty;
-on, requires the ``X-Admin-Token`` header to constant-time-equal the
-configured secret; raises 401 with a structured detail body on miss.
+The dependency is a thin admin gate.  Off when ``admin_token`` empty and
+there are no accounts; on, requires the ``X-Admin-Token`` header to
+constant-time-equal the configured secret, or a user with the admin role;
+raises 401 with a structured detail body on miss.
 The 401 carries ``X-Auth-Required: admin`` so the frontend can
 distinguish "needs admin pswd" from "needs login."
 """
 
 import pytest
-from fastapi import APIRouter, Depends, FastAPI
+from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.dependencies import verify_admin_token
+from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY, verify_admin_token
+from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.ext import caller_is_admin, require_admin
 
 
 def _make_app(config: AuthConfig) -> FastAPI:
@@ -110,3 +113,43 @@ class TestConfigSnapshotEffective:
                 client.post("/mutate", headers={"X-Admin-Token": "secret"}).status_code
                 == 200
             )
+
+
+class TestAccounts:
+    """With accounts on, the admin role and the admin token open the same gate."""
+
+    @pytest.mark.parametrize("token", ["", "secret"])
+    @pytest.mark.parametrize(
+        ("role", "sent", "gate", "package"),
+        [
+            ("admin", "", 200, 200),
+            ("admin", "wrong", 200, 200),
+            ("user", "", 403, 403),
+            ("user", "secret", 403, 403),
+            (None, "", 401, 401),
+        ],
+    )
+    def test_who_may_change_the_host(self, token, role, sent, gate, package):
+        config = AuthConfig(multi_user="required", admin_token=token)
+        user = role and User(1, "ann", role, True, "", None)
+        app = _make_app(config)
+
+        @app.middleware("http")
+        async def sign_in(request, call_next):
+            request.scope[USER_SCOPE_KEY] = user
+            request.scope["said"] = caller_is_admin(request, user)
+            return await call_next(request)
+
+        @app.post("/package", dependencies=[Depends(require_admin)])
+        def of_a_package(request: Request) -> dict[str, bool]:
+            return {"said": request.scope["said"]}
+
+        headers = {"X-Admin-Token": sent} if sent else {}
+        with TestClient(app) as client:
+            answers = [client.post(p, headers=headers) for p in ("/mutate", "/package")]
+        if token and role != "admin":
+            gate = 200 if sent == token else 401
+            package = 403 if sent == token else 401
+        assert [a.status_code for a in answers] == [gate, package]
+        if package == 200:
+            assert answers[1].json() == {"said": True}

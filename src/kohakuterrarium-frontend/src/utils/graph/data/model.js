@@ -67,6 +67,8 @@ function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
     status: creatureStatus(raw),
     killed: !!raw.killed,
     privileged: !!(raw.is_privileged || raw.is_root),
+    // An agent outside KT: `{last_seen, waiting}`, else null.
+    guest: raw.guest || null,
     // The chat store aliases this creature as the "root" tab only when the session has a root.
     root: !!raw.is_root && hasRoot,
     parentId: raw.parent_creature_id || null,
@@ -324,7 +326,7 @@ export function descendantsOf(model, creatureId) {
  * Predict a session's connected components after removing creatures or
  * one channel. Mirrors the engine rule: creatures are connected when they
  * share a channel or an output wire. Returns arrays of creature names,
- * largest first.
+ * largest first. An agent outside KT connects nobody and is left out.
  */
 export function predictComponents(
   model,
@@ -332,7 +334,7 @@ export function predictComponents(
   { removeCreatures = [], removeChannel = null } = {},
 ) {
   const members = model.creatures.filter(
-    (c) => c.sessionId === sessionId && !removeCreatures.includes(c.id),
+    (c) => c.sessionId === sessionId && !c.guest && !removeCreatures.includes(c.id),
   )
   const ids = new Set(members.map((c) => c.id))
   const parent = new Map(members.map((c) => [c.id, c.id]))
@@ -371,7 +373,7 @@ export function predictComponents(
 /** Components left after removing `creatureId`, with `subtree` also all below it. */
 export function predictRemoval(model, creatureId, { subtree = false } = {}) {
   const target = model.creatures.find((c) => c.id === creatureId)
-  if (!target) return []
+  if (!target || (target.guest && !subtree)) return []
   const below = subtree ? descendantsOf(model, creatureId).map((c) => c.id) : []
   return predictComponents(model, target.sessionId, { removeCreatures: [creatureId, ...below] })
 }

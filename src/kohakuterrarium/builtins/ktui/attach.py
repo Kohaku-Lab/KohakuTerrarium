@@ -19,6 +19,7 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.llm.media.preparation import shrink_image
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.utils.logging import get_logger
 
@@ -32,8 +33,9 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
-MAX_IMAGE_BYTES = 5 * 1024 * 1024
+# Larger text files go by path, larger images are made smaller.
+INLINE_ATTACHMENT_BYTES = 10 * 1024 * 1024
+INLINE_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_SUGGESTIONS = 40
 TEXT_SUFFIXES = {
     ".md", ".txt", ".py", ".js", ".ts", ".tsx", ".jsx", ".json", ".yaml", ".yml", ".toml",
@@ -110,22 +112,24 @@ def mentioned_files(text: str, root: Path) -> list[Path]:
 
 
 def to_part(path: Path) -> Any:
-    """A content part for ``path``, as the web builds one; raises ValueError when too big."""
+    """A content part for ``path``, as the web builds one."""
     size = path.stat().st_size
     mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
     if mime.startswith("image/") and mime != "image/svg+xml":
-        if size > MAX_IMAGE_BYTES:
-            raise ValueError(f"{path.name}: images are limited to 5 MB")
-        data = base64.b64encode(path.read_bytes()).decode("ascii")
+        raw = path.read_bytes()
+        if size > INLINE_IMAGE_BYTES:
+            raw, smaller = shrink_image(raw, INLINE_IMAGE_BYTES)
+            if not smaller:
+                return FilePart(path=str(path), name=path.name, mime=mime)
+            mime = smaller
+        data = base64.b64encode(raw).decode("ascii")
         return ImagePart(
             url=f"data:{mime};base64,{data}",
             detail="low",
             source_type="attachment",
             source_name=path.name,
         )
-    if size > MAX_ATTACHMENT_BYTES:
-        raise ValueError(f"{path.name}: attachments are limited to 10 MB")
-    if (
+    if size <= INLINE_ATTACHMENT_BYTES and (
         mime.startswith("text/")
         or mime in TEXT_MIMES
         or path.suffix.lower() in TEXT_SUFFIXES

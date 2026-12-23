@@ -468,7 +468,8 @@ def capture_manifest(
     """Capture a complete canonical manifest from one live engine graph."""
     graph = engine.get_graph(graph_id)
     creatures: list[dict[str, Any]] = []
-    for creature_id in graph.creature_ids:
+    residents = graph.resident_ids
+    for creature_id in residents:
         creature = engine.get_creature(creature_id)
         build_pwd = getattr(creature, "build_pwd", "")
         if not isinstance(build_pwd, str) or not build_pwd:
@@ -484,7 +485,7 @@ def capture_manifest(
                 f"non-declarative runtime injection: {labels}"
             )
         parent_id = creature.parent_creature_id
-        if parent_id not in graph.creature_ids:
+        if parent_id not in residents:
             parent_id = None
         snapshot = _capture_config(creature)
         creatures.append(
@@ -515,15 +516,24 @@ def capture_manifest(
         "max_creatures": graph.max_creatures,
         "graph_id": graph_id,
         "creatures": creatures,
-        "channels": [_channel_dict(channel) for channel in graph.channels.values()],
+        "channels": [
+            _channel_dict(
+                replace(channel, creator=None)
+                if channel.creator in graph.guests
+                else channel
+            )
+            for channel in graph.channels.values()
+        ],
         "listen": [
             [creature_id, channel]
             for creature_id, channels in graph.listen_edges.items()
+            if creature_id not in graph.guests
             for channel in channels
         ],
         "send": [
             [creature_id, channel]
             for creature_id, channels in graph.send_edges.items()
+            if creature_id not in graph.guests
             for channel in channels
         ],
     }

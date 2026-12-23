@@ -53,10 +53,10 @@ def test_source_mode_cannot_replace_or_remove_installed_commands(home):
 def test_status_reports_nothing_installed_before_the_user_opts_in(home):
     body = _client().get("/api/app/shims").json()
 
-    assert body["supported"] is True and body["local"] is True
+    assert body["supported"] is True
     assert body["mode"] == shims.MODE_RUNTIME
     assert body["installed"] == [] and body["on_path"] is False
-    assert body["commands"] == ["kt", "kt-ui", "kt-cli", "kt-tui"]
+    assert body["commands"] == ["kt", "kt-ui", "kt-cli", "kt-tui", "kt-link"]
 
 
 def test_install_writes_the_wrappers_and_adds_the_directory_to_path(home):
@@ -64,7 +64,7 @@ def test_install_writes_the_wrappers_and_adds_the_directory_to_path(home):
 
     body = client.post("/api/app/shims/install", json={"add_to_path": True}).json()
 
-    assert body["installed"] == ["kt", "kt-ui", "kt-cli", "kt-tui"]
+    assert body["installed"] == ["kt", "kt-ui", "kt-cli", "kt-tui", "kt-link"]
     assert body["on_path"] is True
     assert [call[0] for call in home["calls"]] == ["add"]
     assert home["calls"][0][1] == shims.build_plan().target_dir
@@ -90,20 +90,19 @@ def test_uninstall_removes_only_our_wrappers_and_the_path_entry(home, tmp_path):
         "/api/app/shims/uninstall", json={"remove_from_path": True}
     ).json()
 
-    assert body["removed"] == ["kt-ui", "kt-cli", "kt-tui"]
+    assert body["removed"] == ["kt-ui", "kt-cli", "kt-tui", "kt-link"]
     assert foreign.read_text(encoding="utf-8") == "someone else's kt\n"
     assert body["on_path"] is False
     assert home["calls"][-1][0] == "remove"
 
 
-def test_remote_clients_cannot_change_the_machine(home):
+def test_another_machine_manages_the_commands_too(home):
     remote = _client("203.0.113.9")
 
-    assert remote.post("/api/app/shims/install", json={}).status_code == 403
-    assert remote.post("/api/app/shims/uninstall", json={}).status_code == 403
-    assert home["calls"] == []
-    status = remote.get("/api/app/shims")
-    assert status.status_code == 200 and status.json()["local"] is False
+    installed = remote.post("/api/app/shims/install", json={}).json()
+    assert installed["installed"] == installed["commands"]
+    assert remote.post("/api/app/shims/uninstall", json={}).json()["installed"] == []
+    assert [call[0] for call in home["calls"]] == ["add", "remove"]
 
 
 def test_pip_installs_on_windows_are_pointed_at_pipx(home, monkeypatch):

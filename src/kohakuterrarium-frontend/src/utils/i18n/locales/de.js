@@ -1471,7 +1471,7 @@ export default {
   "admin.users.createdOk": "Nutzer angelegt.",
   "admin.users.you": "du",
   "admin.users.none": "Keine Nutzer.",
-  "admin.invitations.subtitle": "Einmal nutzbare Tokens zum Registrieren.",
+  "admin.invitations.subtitle": "Links, mit denen je ein Konto angelegt wird.",
   "admin.invitations.create": "Einladung anlegen",
   "admin.invitations.id": "ID",
   "admin.invitations.role": "Rolle",
@@ -1481,10 +1481,14 @@ export default {
   "admin.invitations.created": "Angelegt",
   "admin.invitations.createdOk": "Einladung angelegt.",
   "admin.invitations.noExpiry": "unbegrenzt",
-  "admin.invitations.newTitle": "Einladung angelegt – Token jetzt kopieren",
+  "admin.invitations.newTitle": "Einladung angelegt: Link jetzt kopieren",
   "admin.invitations.linkHint":
-    "Gib dieses Token der eingeladenen Person – sie fügt es beim Registrieren ins Einladungsfeld ein. Es wird nur einmal gezeigt.",
-  "admin.invitations.copyToken": "Token kopieren",
+    "Schicke diesen Link der eingeladenen Person. Er öffnet die Seite, auf der sie Name und Passwort wählt. Er wird nur einmal gezeigt.",
+  "admin.invitations.onlyHere":
+    "Diese Seite ist unter einer Adresse offen, die nur dieser Computer kennt. Öffne KT unter seiner Netzwerkadresse, damit der Link auch für andere funktioniert.",
+  "admin.invitations.closed":
+    "Auf diesem Server legen nur Administratoren Konten an, daher funktioniert ein Einladungslink nicht. Stelle registration in den Servereinstellungen auf invite_only, um Links zu nutzen.",
+  "admin.invitations.copyLink": "Link kopieren",
   "admin.invitations.revoke": "Widerrufen",
   "admin.invitations.revokeConfirm":
     "Diese Einladung widerrufen? Sie lässt sich dann nicht mehr zum Registrieren nutzen.",

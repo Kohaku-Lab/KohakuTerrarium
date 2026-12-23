@@ -298,6 +298,7 @@ class TestAgentLifecycle:
         a.plugins = None
         a.output_router.notify_activity = MagicMock()
         store = a.executor.job_store = JobStore()
+        a.executor.background_note = lambda job_id: ""
         status = JobStatus("job", JobType.TOOL, "work", state=JobState.RUNNING)
         store.register(status)
         a.executor.get_running_jobs = lambda: [status] if status.is_running else []
