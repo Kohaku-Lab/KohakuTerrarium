@@ -63,7 +63,7 @@ Positional：
 
 - `@package/...` 會解析到 `~/.kohakuterrarium/packages/<pkg>/...`，遇到 `.link` 指標會跟 (給 editable 安裝用)。
 - 除非有 `--no-session`，會在 `~/.kohakuterrarium/sessions/` 自動建一個 `.kohakutr` 工作階段。
-- 離開時會印 `kt resume <name>` 提示。
+- 離開時會印 `kt resume <name>` 提示。什麼都沒發生的工作階段不會保留，也就沒有提示。
 - 在 Rich CLI 模式下，Ctrl+C 會中斷目前 turn；閒置時按兩次 Ctrl+C（或 Ctrl+D / `/exit`）會乾淨退出。
 
 執行一個任務後結束（`--task` / `--task-file`）：
