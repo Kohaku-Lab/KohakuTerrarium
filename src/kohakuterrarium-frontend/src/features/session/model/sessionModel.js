@@ -70,7 +70,8 @@ export function soleConfigName(instance, name) {
 /**
  * Members of a channel: every creature that sends to or listens on it,
  * privileged first then by name — {name, key, status, privileged, sends,
- * listens}; `key` is the creature's chat tab key.
+ * listens}; `key` is the creature's chat tab key. One whose machine is away
+ * has `absence` too.
  */
 export function channelMembers(instance, channel, rootName = null) {
   return (instance?.creatures || [])
@@ -82,6 +83,7 @@ export function channelMembers(instance, channel, rootName = null) {
       guest: !!c.guest,
       sends: (c.send_channels || []).includes(channel),
       listens: (c.listen_channels || []).includes(channel),
+      ...absenceIn(c),
     }))
     .filter((m) => m.sends || m.listens)
     .sort((a, b) => Number(b.privileged) - Number(a.privileged) || a.name.localeCompare(b.name))
@@ -135,6 +137,12 @@ export function awayInstance(instance, machine = {}) {
 export function creatureStatus(c) {
   if (c?.status === "away") return "away"
   return c?.running === false || c?.status === "stopped" ? "stopped" : "running"
+}
+
+/** `{absence: {awaySince, held, silent}}` of a mapped creature whose machine is away, else `{}`. */
+export function absenceIn(c) {
+  if (creatureStatus(c) !== "away") return {}
+  return { absence: { awaySince: c.awaySince, held: c.held, silent: c.silent } }
 }
 
 /** Whether the creature of chat tab `key` streams or has a tool or sub-agent running. */
