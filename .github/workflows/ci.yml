@@ -296,6 +296,10 @@ jobs:
         run: >-
           npm test -- --maxWorkers=4
           src/ext
+      - name: Run tests of the controls a guide points at
+        run: >-
+          npm test -- --maxWorkers=4
+          src/features/pointing
       - name: Run history and branch regression tests
         run: >-
           npm test -- --maxWorkers=4
