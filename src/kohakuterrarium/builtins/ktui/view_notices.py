@@ -17,6 +17,9 @@ from kohakuterrarium.builtins.ktui.tool_bodies import (
 from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.builtins.ktui.view_state import Message
 
+# How long a line that waits for the end of a reply is shown as a passing notice.
+TOLD_SECONDS = 12.0
+
 
 class NoticeCells:
     app: Any
@@ -25,12 +28,20 @@ class NoticeCells:
     messages: dict[int, Message]
     artifacts: list[tuple[str, str, str]]
     media: MediaPlace | None
+    _assistant: Node | None
     _compacting: Node | None
     _progress: dict[str, Node]
 
     def _notice(self, text: str, tone: str = "muted", icon: str | None = None) -> None:
         self._assistant_end()
         self._seal(Cell(role="system", icon=icon, children=[Text(text, tone=tone)]))
+
+    def tell(self, text: str) -> None:
+        """A line that stays in the chat: after a running reply, and until then as a
+        passing notice."""
+        if self._assistant is not None:
+            self.app.notify(text, "info", ttl=TOLD_SECONDS)
+        self._seal_late(Cell(role="system", children=[Text(text, tone="muted")]))
 
     def _markdown_notice(
         self, title: str, body: str, collapsed: bool = False, late: bool = False

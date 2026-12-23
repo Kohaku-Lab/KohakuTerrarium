@@ -104,6 +104,7 @@ async def redraw(session: RemoteSession, shell: KtuiShell) -> None:
         entry.view.jobs.clear()
         await entry.output.on_resume(await session.history(entry.creature))
         entry.view.processing = entry.agent.processing
+    shell.splits.tell_again()
     shell.refresh()
 
 
