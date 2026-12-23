@@ -1,7 +1,7 @@
 """Pure workspace validation and replacement planning for manifest resume."""
 
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
@@ -24,6 +24,7 @@ class WorkspaceStatus(str, Enum):
     VALID = "valid"
     INVALID = "invalid"
     MISSING = "missing"
+    NOT_OPEN = "not_open"
 
 
 class WorkspaceResumeFailure(str, Enum):
@@ -67,11 +68,12 @@ class WorkspaceMember:
 
 @dataclass(frozen=True)
 class WorkspaceGap:
-    """A replacement target shared by members with the same missing path."""
+    """A replacement target shared by members with the same unusable path."""
 
     target: str
     pwd: str | None
     creature_ids: tuple[str, ...]
+    status: WorkspaceStatus = WorkspaceStatus.INVALID
 
 
 @dataclass(frozen=True)
@@ -112,11 +114,7 @@ def preflight_to_dict(preflight: WorkspacePreflight) -> dict[str, Any]:
             {
                 "gap_id": gap.target,
                 "saved_pwd": gap.pwd,
-                "status": (
-                    WorkspaceStatus.MISSING.value
-                    if gap.pwd is None
-                    else WorkspaceStatus.INVALID.value
-                ),
+                "status": gap.status.value,
                 "creature_ids": list(gap.creature_ids),
             }
             for gap in preflight.gaps
@@ -145,7 +143,9 @@ def preflight_session_workspaces(
     return preflight_workspace_resume(parse_manifest(raw_manifest))
 
 
-def preflight_workspace_resume(manifest: GraphManifest) -> WorkspacePreflight:
+def preflight_workspace_resume(
+    manifest: GraphManifest, closed_members: Collection[str] = ()
+) -> WorkspacePreflight:
     """Inspect every saved creature pwd without starting or writing anything."""
     members: list[WorkspaceMember] = []
     grouped: dict[str, list[str]] = {}
@@ -154,19 +154,32 @@ def preflight_workspace_resume(manifest: GraphManifest) -> WorkspacePreflight:
     for creature in manifest.creatures:
         pwd = creature.pwd if isinstance(creature.pwd, str) and creature.pwd else None
         status = _workspace_status(pwd)
+        if pwd is not None and creature.creature_id in closed_members:
+            status = WorkspaceStatus.NOT_OPEN
         members.append(WorkspaceMember(creature.creature_id, pwd, status))
-        if status is WorkspaceStatus.INVALID:
+        if status in (WorkspaceStatus.INVALID, WorkspaceStatus.NOT_OPEN):
             assert pwd is not None
             grouped.setdefault(_path_key(pwd), []).append(creature.creature_id)
         elif status is WorkspaceStatus.MISSING:
             missing_ids.append(creature.creature_id)
 
     gaps = [
-        WorkspaceGap(f"path:{key}", _saved_pwd(manifest, ids[0]), tuple(ids))
+        WorkspaceGap(
+            f"path:{key}",
+            _saved_pwd(manifest, ids[0]),
+            tuple(ids),
+            (
+                WorkspaceStatus.NOT_OPEN
+                if ids[0] in closed_members
+                else WorkspaceStatus.INVALID
+            ),
+        )
         for key, ids in grouped.items()
     ]
     gaps.extend(
-        WorkspaceGap(f"creature:{creature_id}", None, (creature_id,))
+        WorkspaceGap(
+            f"creature:{creature_id}", None, (creature_id,), WorkspaceStatus.MISSING
+        )
         for creature_id in missing_ids
     )
     return WorkspacePreflight(manifest.revision, tuple(members), tuple(gaps))
@@ -177,14 +190,16 @@ def plan_workspace_resume(
     replacements: Mapping[str, str] | None = None,
     *,
     allow_valid_targets: bool = False,
+    closed_members: Collection[str] = (),
 ) -> WorkspaceResumePlan:
     """Validate replacements and return an all-resolved, immutable plan.
 
     Replacement keys may be an invalid member's creature id or a gap target from
     :func:`preflight_workspace_resume`. A grouped path target updates every
-    member that shared that invalid saved path.
+    member that shared that invalid saved path. ``closed_members`` are creatures
+    whose saved folder may not be used, so each of them needs a replacement.
     """
-    preflight = preflight_workspace_resume(manifest)
+    preflight = preflight_workspace_resume(manifest, closed_members)
     requested = dict(replacements or {})
     member_by_id = {member.creature_id: member for member in preflight.members}
     gap_by_target = {gap.target: gap for gap in preflight.gaps}

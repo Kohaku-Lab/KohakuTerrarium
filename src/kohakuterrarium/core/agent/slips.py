@@ -3,6 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
+from kohakuterrarium.core.conversation.locator import is_user_turn_message
 from kohakuterrarium.core.conversation.slips import placed_slips, put_slip
 from kohakuterrarium.core.notes.slips import (
     NOTES_SOURCE,
@@ -95,6 +96,17 @@ class AgentSlipsMixin:
         """Record the slips of a message again for the branch it now opens."""
         for slip in placed_slips(message.metadata):
             self._record_slip(slip)
+
+    def _carry_opening_slips(self, messages: list[Any]) -> int:
+        """Carry the slips of the message that opened the turn; return its index.
+
+        Messages of others may follow it in the same turn.
+        """
+        opening = len(messages) - 1
+        while opening > 0 and not is_user_turn_message(messages[opening]):
+            opening -= 1
+        self._carry_slips(messages[opening])
+        return opening
 
     def _record_slip(self, slip: Slip) -> None:
         output = getattr(self, "_session_output", None)

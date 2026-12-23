@@ -519,5 +519,5 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e = dict(e)
     e.pop("_search_rowid", None)
     e.pop("_fts_score", None)
-    e["stop_reason"] = run_state.stop_reason(e.get("lifecycle") or {})
+    e["stop_reason"] = run_state.saved_stop_reason(e)
     return e

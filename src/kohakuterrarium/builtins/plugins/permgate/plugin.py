@@ -23,7 +23,11 @@ from kohakuterrarium.modules.plugin.base import (
     PluginContext,
 )
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.tool_names import current_tool_name, current_tool_names
+from kohakuterrarium.utils.tool_names import (
+    current_tool_name,
+    current_tool_names,
+    whole_tool_names,
+)
 
 logger = get_logger(__name__)
 
@@ -144,7 +148,7 @@ class PermGatePlugin(BasePlugin):
     def refresh_options(self) -> None:
         """Re-derive cached fields from :attr:`options`."""
         self._gated = current_tool_names(self.options.get("gated_tools") or [])
-        self._allowlist = set(current_tool_names(self.options.get("allowlist") or []))
+        self._allowlist = set(whole_tool_names(self.options.get("allowlist") or []))
         self._skip_unchanging = bool(self.options.get("skip_unchanging"))
         ts = self.options.get("timeout_s")
         self._timeout_s = float(ts) if ts is not None else None

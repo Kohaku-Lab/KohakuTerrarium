@@ -228,6 +228,14 @@ KEYS = (
         page="graph",
     ),
     Key(
+        "e",
+        "change the channel, or how many the creature may spawn",
+        GRAPH,
+        (("e", "graph_change"),),
+        lambda s: _can("edit", "edit")(s) or _can("limits", "limits")(s),
+        page="graph",
+    ),
+    Key(
         "n",
         "a new channel",
         GRAPH,
@@ -237,7 +245,7 @@ KEYS = (
     ),
     Key(
         "u",
-        "undo the last change to who sends or listens, or the new channel",
+        "undo the last change to a channel or to who sends or listens",
         GRAPH,
         (("u", "graph_undo"),),
         _can("undo", "undo"),

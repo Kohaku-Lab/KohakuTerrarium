@@ -28,15 +28,17 @@ class InputConfig:
 
 @dataclass
 class SpawnConfig:
-    """How far a creature's team may grow; ``None`` keeps the default.
+    """How many creatures may live below others; ``None`` keeps the setting of the KT.
 
-    ``generations`` counts the generations below a child of this creature, or
-    below the creature itself when it is not privileged. ``total`` counts the
-    living creatures below it. Either may be ``"unlimited"``.
+    ``first`` is the number for a creature of the first generation and ``ratio``
+    (0 to 1) what each further generation keeps of it; both hold for the line
+    below this creature. ``limit`` is the number for this creature alone.
+    ``first`` and ``limit`` may be ``"unlimited"``.
     """
 
-    generations: int | str | None = None
-    total: int | str | None = None
+    first: int | str | None = None
+    ratio: float | None = None
+    limit: int | str | None = None
 
 
 @dataclass

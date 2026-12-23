@@ -60,7 +60,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `plugins` | list | `[]` | 否 | 外掛。見 [外掛](#外掛)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合併的 key。例如 `[tools, subagents]`。 |
 | `history` | dict | `{}` | 否 | 工作階段歷史的搜尋：`history.embedding.{provider,model}`。見 [歷史搜尋](#歷史搜尋)。 |
-| `spawn` | dict | `{}` | 否 | 這隻生物生成的生物可以長多大：`generations`、`total`。見 [生成上限](#生成上限)。 |
+| `spawn` | dict | `{}` | 否 | 生物底下可以活著多少生物：`first`、`ratio`、`limit`。見 [生成上限](#生成上限)。 |
 | `output_wiring` | list | `[]` | 否 | 每隻生物的回合輸出自動路由。見 [輸出接線](#輸出接線)。 |
 
 ### Controller 區塊
@@ -446,16 +446,26 @@ creatures/<name>/
 
 ```yaml
 spawn:
-  generations: 2       # 預設；從 0 起的整數，或 unlimited
-  total: 20            # 預設；從 0 起的整數，或 unlimited
+  first: 16            # 從 0 起的整數，或 unlimited
+  ratio: 0.5           # 0 到 1
+  limit: 4             # 從 0 起的整數，或 unlimited
 ```
 
-- `generations`：這隻生物底下可以再長幾代。對特權生物來說，它是每個孩子的起始值；
-  再往下每一代少一。到 0 時該生物沒有 `group_add_node`。
-- `total`：這隻生物底下同時可以有多少隻活著的生物。一條線最上面那隻的值一定生效；
-  下面的生物若在自己的設定中寫了，再加上它自己的上限。
+第 n 代的生物底下可以有 `floor(first * ratio^(n-1))` 隻活著的生物，孩子的孩子也算。
+特權生物生成的是第 1 代。到 0 時該生物沒有 `group_add_node`。
 
-被生成的生物，自己的設定只能降低創建者給它的額度。見
+- `first`、`ratio`：這隻生物底下整條線的規則。只看一條線最上面那隻，也就是不由其他
+  生物生成的那隻。沒寫的就用整個 KT 的值。
+- `limit`：只給這隻生物的數字，取代規則。特權生物沒有上限，會忽略它。
+
+整個 KT 的值在設定裡 (網頁的「代理執行」、`kt ui` 的 Spawned creatures)，也可以用
+[`kt config spawn`](cli.md#kt-config-spawn) 改，存在 `~/.kohakuterrarium/spawn.json`：
+
+```json
+{ "first": 16, "ratio": 0.5 }
+```
+
+被生成的生物，自己的設定只看 `limit`，而且只能降低規則給它的數字。見
 [特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
 
 ---

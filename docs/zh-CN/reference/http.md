@@ -93,7 +93,7 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 往频道塞一则消息。
 
 - Body：`ChannelSend` (`content` 可以是 `str` 或 `list[ContentPartPayload]`、`sender` 默认 `"human"`)。
-- Response：`{"message_id": str, "status": "sent"}`。
+- Response：`{"message_id": str, "held_for"?: [str], "not_delivered_to"?: [str], "status": "sent"}`。`held_for` 是消息正在等待的机器，`not_delivered_to` 是没有送达的机器；没有时省略。
 - Side effect：消息写入历程、listener 触发 `on_send` callback。
 
 ### `POST /api/terrariums/{terrarium_id}/chat/{target}`
@@ -492,14 +492,15 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 #### 由谁建立，以及生成上限
 
-Creature 带有 `parent_creature_id`、`generations_left`（`null`：不限）与 `spawn`
-（`{"child_generations", "total"}`，新孩子的起始代数与下面最多几只）；频道带有
-`creator` 与 `closed`。
+Creature 带有 `parent_creature_id` 与 `spawn`；频道带有 `creator` 与 `closed`。`spawn` 中，
+`limit` 是它下面可以活着多少 Creature，`child_limit` 是它的新孩子下面可以有多少，
+`generation` 是它在这条线的第几代（0：特权），`first` 与 `ratio` 是这条线的规则。
+`null` 表示不限。
 
 | 方法 + 路径 | 用途 |
 |---|---|
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只 Creature。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。 |
-| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `generations` 与／或 `total`，从 0 起的整数或 `"unlimited"`。返回 `{"generations_left", "spawn"}`。 |
+| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `limit`（这只 Creature；特权 Creature 返回 400）、`first` 与／或 `ratio`（整条线）。数量是从 0 起的整数或 `"unlimited"`，`ratio` 为 0 到 1，`"default"` 清除设定。返回 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
 
 ### 运行中 creature 的 job
@@ -586,6 +587,27 @@ job 不存在时返回 404。
 - Response：`{"status": "forgotten", "id"}`。没有该 id 的已存项目时返回 `404`。
 
 开启多用户认证时，所有项目路由都跟随请求的用户（不需要 admin token）。
+
+---
+
+## Gem
+
+调用者账号的 [Gem](../guides/gems.md)。开启账号时，未登录得到 401；laboratory host 回答 409。
+
+| Method + path | 用途 |
+|---|---|
+| `GET /api/gems` | 账号的所有 Gem：状态、下次醒来、未完成项目、新结果。 |
+| `POST /api/gems` | 新增一个：`name`、`purpose`、`looks_after`、`creature`、`model`、`color`、`settings`。它立刻醒来。 |
+| `GET /api/gems/options` | 节奏、可用的时间写法与默认设置。 |
+| `GET \| PATCH \| DELETE /api/gems/{gem_id}` | 读取（含所有设置）、修改给出的字段，或移除。会话留着。 |
+| `POST /api/gems/{gem_id}/open` | 加载它的会话；返回可对话的 `session_id` 与 `creature_id`。 |
+| `POST /api/gems/{gem_id}/wake` | 立刻叫醒。 |
+| `POST /api/gems/{gem_id}/rest` | 休息到第二天早上或 `until`；`end: true` 结束休息。 |
+| `GET /api/gems/{gem_id}/diary` | 每次醒来的记录，最新的在前。Query：`limit`、`before`。 |
+| `GET \| POST /api/gems/{gem_id}/work` | 它的清单，或新增一项：`what`、`state`、`note`、`wake`。 |
+| `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | 修改或移除一项；空的 `wake` 取消它的时间。 |
+| `GET /api/gems/{gem_id}/results` | 它告诉用户的结果，最新的在前。 |
+| `POST /api/gems/{gem_id}/results/{result_id}/opened` | 标记为已读。 |
 
 ---
 
@@ -845,6 +867,11 @@ Response：`{"status": "deleted", "name"}`。
 同 `GET /api/configs/models`。
 
 ### 工具与插件默认值
+
+#### `GET /api/settings/spawn`、`PUT /api/settings/spawn`
+
+整个 KT 的[生成上限](configuration.md#生成上限)：`{"first": 16, "ratio": 0.5}`。body 放要变更
+的值；`null` 恢复默认。变更立刻对运行中的 Creature 生效。设有管理令牌时，`PUT` 需要它。
 
 #### `GET /api/settings/module-defaults`
 

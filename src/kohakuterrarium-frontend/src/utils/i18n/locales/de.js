@@ -1531,14 +1531,15 @@ export default {
   "graph.status.error": "Fehler",
   "graph.node.privileged": "Privilegierter Knoten",
   "graph.node.tools": "Registrierte Werkzeuge",
-  "graph.node.toolCount": "{count} Werkzeuge",
-  "graph.node.subagentCount": "{count} Sub-Agenten",
+  "graph.node.toolCount": ({ count }) => (count === 1 ? "1 Werkzeug" : `${count} Werkzeuge`),
+  "graph.node.subagentCount": ({ count }) => (count === 1 ? "1 Sub-Agent" : `${count} Sub-Agenten`),
   "graph.channel.members": "{senders} rein · {listeners} raus",
   "graph.channel.summary": "{senders} senden · {listeners} hören zu · {messages} Nachrichten",
   "graph.channel.latest": "Zuletzt von {sender}",
   "graph.channel.postPlaceholder": "Selbst in diesen Kanal schreiben…",
   "graph.channel.noMembers": "Mit diesem Kanal ist keine Kreatur verbunden.",
-  "graph.group.counts": "{n} Kreaturen · {busy} arbeiten",
+  "graph.group.counts": ({ n, busy }) =>
+    `${n === 1 ? "1 Kreatur" : `${n} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"}`,
   "graph.group.collapse": "Gruppe einklappen",
   "graph.group.expand": "Gruppe ausklappen",
   "graph.empty.title": "Nichts anzuzeigen",
@@ -1584,8 +1585,6 @@ export default {
   "graph.layer.privilegedListen": "Privilegierte hören",
   "graph.layer.privilegedSend": "Privilegierte senden",
   "graph.layer.direct": "Direkte Verbindungen",
-  "graph.toolbar.links": "Verbindungen",
-  "graph.toolbar.linksHint": "Welche Arten von Verbindungen gezeichnet werden",
   "graph.tiers.user": "Nutzer",
   "graph.tiers.privileged": "privilegiert",
   "graph.tiers.listens": "hört",
@@ -1642,11 +1641,11 @@ export default {
   "graph.confirm.privileged":
     "Das ist ein privilegierter Knoten; die von ihm geführten Kreaturen verlieren ihre Leitung.",
   "graph.confirm.removeChannel": "Kanal {name} entfernen?",
-  "graph.confirm.removeChannelBody":
-    "{n} Kreaturen werden von {name} getrennt. Der Verlauf bleibt in der Sitzungsdatei.",
+  "graph.confirm.removeChannelBody": ({ n, name }) =>
+    `${n === 1 ? "1 Kreatur wird" : `${n} Kreaturen werden`} von ${name} getrennt. Der Verlauf bleibt in der Sitzungsdatei.`,
   "graph.confirm.stopSession": "Sitzung {name} stoppen?",
-  "graph.confirm.stopSessionBody":
-    "Alle {n} Kreaturen stoppen. Du kannst die Sitzung später fortsetzen.",
+  "graph.confirm.stopSessionBody": ({ n }) =>
+    `${n === 1 ? "Ihre Kreatur stoppt" : `Alle ${n} Kreaturen stoppen`}. Du kannst die Sitzung später fortsetzen.`,
   "graph.action.remove": "Entfernen",
   "graph.action.stopSession": "Sitzung stoppen",
   "graph.action.cancel": "Abbrechen",
@@ -1676,10 +1675,11 @@ export default {
   "graph.section.wires": "Ausgabeverbindungen",
   "graph.section.lineage": "Abstammung",
   "graph.section.members": "Mitglieder",
-  "graph.summary.counts":
-    "{creatures} Kreaturen · {busy} arbeiten · {channels} Kanäle · {wires} Verbindungen",
-  "graph.summary.allSessions": "{n} laufende Sitzungen",
-  "graph.summary.hosts": "{n} Hosts",
+  "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
+    `${creatures === 1 ? "1 Kreatur" : `${creatures} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"} · ${channels === 1 ? "1 Kanal" : `${channels} Kanäle`} · ${wires === 1 ? "1 Verbindung" : `${wires} Verbindungen`}`,
+  "graph.summary.allSessions": ({ n }) =>
+    n === 1 ? "1 laufende Sitzung" : `${n} laufende Sitzungen`,
+  "graph.summary.hosts": ({ n }) => (n === 1 ? "1 Host" : `${n} Hosts`),
   "graph.summary.sample": "Beispieldaten",
   "graph.summary.sampleData": "Beispiel",
   "graph.summary.keys":
@@ -1731,9 +1731,8 @@ export default {
   "graph.toolbar.sample": "Beispiel: {name}",
   "graph.toolbar.relayout": "Neu anordnen (verwirft verschobene Positionen)",
   "graph.toolbar.fit": "Einpassen",
-  "graph.toolbar.minimap": "Übersichtskarte ein- oder ausblenden",
   "graph.toolbar.hideMinimap":
-    "Übersichtskarte ausblenden (der Kartenknopf in der Leiste holt sie zurück)",
+    "Übersichtskarte ausblenden (»Anzeige« in der Leiste holt sie zurück)",
   "graph.toolbar.add": "Hinzufügen",
   "graph.groupBy.auto": "Gruppe: automatisch",
   "graph.groupBy.none": "Gruppe: keine",

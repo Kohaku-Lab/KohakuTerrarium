@@ -358,12 +358,12 @@ class TestLifecycle:
 
     async def test_set_spawn_budget(self):
         svc = _make_service({"set_spawn_budget": {}})
-        await svc.set_spawn_budget("cid", generations="unlimited", total=4)
+        await svc.set_spawn_budget("cid", first="unlimited", ratio=0.25)
         _, typ, body = svc._sender.calls[-1]
         assert typ == "set_spawn_budget"
         assert body == {
             "creature_id": "cid",
-            "limits": {"generations": "unlimited", "total": 4},
+            "limits": {"first": "unlimited", "ratio": 0.25},
         }
 
     async def test_start_stop_creature(self):

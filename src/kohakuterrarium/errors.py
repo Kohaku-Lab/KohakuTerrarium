@@ -114,6 +114,10 @@ class ConfigNotFoundError(ConfigError, FileNotFoundError):
     """An agent or terrarium config path or package reference was not found."""
 
 
+class ClosedPathError(ConfigError, PermissionError):
+    """A creature's config names a file that is not open to its account."""
+
+
 # ---------------------------------------------------------------------------
 # Packages
 # ---------------------------------------------------------------------------

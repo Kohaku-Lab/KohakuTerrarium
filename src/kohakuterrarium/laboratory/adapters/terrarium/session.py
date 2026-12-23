@@ -8,6 +8,7 @@ import asyncio
 import os
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,7 @@ from kohakuterrarium.terrarium.resume.workspace import (
     preflight_to_dict,
     preflight_workspace_resume,
 )
+from kohakuterrarium.terrarium.service.limited import received
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -115,7 +117,8 @@ class TerrariumSessionAdapter:
 
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any]:
         try:
-            return await self._handle(msg)
+            with received(msg.type, msg.body or {}) as type_:
+                return await self._handle(replace(msg, type=type_))
         except KeyError as e:
             return {"error": {"kind": "not_found", "message": str(e)}}
         except ValueError as e:
@@ -274,13 +277,18 @@ class TerrariumSessionAdapter:
         return {"ok": True, "removed": list(removed)}
 
     async def _op_set_aside(self, body: dict[str, Any]) -> dict[str, Any]:
-        """Stop a session that was resumed on another worker.
+        """Stop a session that was resumed on another worker, named ``resumed_on``.
 
         ``known`` counts the events that worker started with. What this copy has
         beyond them becomes a saved session of its own, named after ``label``.
         """
         graph_id = str(body.get("graph_id") or "")
         store = self._engine._session_stores.get(graph_id)
+        logger.warning(
+            "stopping session %s here: the user resumed it on machine %s",
+            graph_id,
+            body.get("resumed_on") or "another one",
+        )
         await self._op_unload({"graph_id": graph_id})
         if store is None or self._session_attacher is None:
             return {"ok": True, "saved_as": None}
@@ -433,11 +441,16 @@ class TerrariumSessionAdapter:
                 replacements = {
                     item.creature_id: pwd_override for item in manifest.creatures
                 }
+            closed = body.get("closed_members") or ()
+            if not replacements:
+                preflight = preflight_workspace_resume(manifest, closed)
+                return {"legacy": False, **preflight_to_dict(preflight)}
             try:
                 plan = plan_workspace_resume(
                     manifest,
                     replacements,
                     allow_valid_targets=pwd_override is not None,
+                    closed_members=closed,
                 )
             except WorkspaceResumeError as exc:
                 return {
@@ -534,6 +547,7 @@ class TerrariumSessionAdapter:
                     missing_images=body.get("missing_images", "warn"),
                     image_repair_confirmation=body.get("image_repair_confirmation"),
                     graph_id=graph_id,
+                    closed_members=body.get("closed_members") or (),
                 )
         except MissingResumeImagesError as exc:
             return {"missing_resume_images": exc.report.detail()}

@@ -28,6 +28,7 @@ from kohakuterrarium.core.agent.history.raw_history import (
     prepare_raw_prefix_for_target,
     raw_target_content,
 )
+from kohakuterrarium.core.agent.turn.inbound import carry_inbound
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
     persist_branch_view,
@@ -41,7 +42,11 @@ from kohakuterrarium.core.compact.branch import (
     is_summary_message,
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent
-from kohakuterrarium.core.conversation.locator import is_user_turn_message
+from kohakuterrarium.core.conversation.locator import (
+    INBOUND_KIND,
+    is_answerable_message,
+    is_user_turn_message,
+)
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.conversation.source import (
     PreparedHistorySource,
@@ -369,7 +374,21 @@ class AgentMessagesMixin:
                 ppath,
             )
             conv.get_messages()[last_user].metadata["event_id"] = event_id
-        self._carry_slips(conv.get_messages()[last_user])
+        opening = self._carry_opening_slips(conv.get_messages())
+        if self.session_store is not None and any(
+            message.metadata.get("kind") == INBOUND_KIND
+            for message in conv.get_messages()
+        ):
+            await self.session_store.run(
+                carry_inbound,
+                self.session_store,
+                self.config.name,
+                self._turn_index,
+                (source.branch_id, self._branch_id),
+                [tuple(p) for p in getattr(self, "_parent_branch_path", [])],
+            )
+        for message in conv.get_messages()[opening + 1 :]:
+            self._carry_slips(message)
         persist_branch_view(
             self.session_store, self.config.name, live_branch_path(self)
         )
@@ -575,7 +594,7 @@ class AgentMessagesMixin:
         )
         msgs = source.conversation.get_messages()
         target = msgs[resolved_idx]
-        if not is_user_turn_message(target):
+        if not is_answerable_message(target):
             logger.warning("Can only edit user messages", role=target.role)
             return False
         # Compute the user-message position so we can map back to a

@@ -371,6 +371,8 @@ class RemoteCreature:
         self.send_channels = list(info.get("send_channels") or [])
         self.is_privileged = bool(info.get("is_privileged"))
         self.parent_creature_id = info.get("parent_creature_id")
+        # how many may live below it; None from a server that does not say
+        self.growth = info.get("spawn")
 
 
 class RemoteEngine:
@@ -424,6 +426,8 @@ class RemoteEngine:
                 name=c["name"],
                 description=c.get("description", ""),
                 direct=bool(c.get("direct", False)),
+                creator=c.get("creator"),
+                closed=bool(c.get("closed", False)),
             )
             for c in session.channels
         }
@@ -468,9 +472,17 @@ class RemoteEngine:
         await self.session.refresh_creatures()
         return SimpleNamespace(name=label, creature_id=(body or {}).get("creature_id"))
 
-    async def remove_creature(self, cid: str, **_: Any) -> None:
-        await self.session.delete(
-            f"/api/sessions/active/{self.session.session_id}/creatures/{cid}"
+    async def remove_creature(
+        self, cid: str, *, subtree: bool = False, **_: Any
+    ) -> None:
+        path = f"/api/sessions/active/{self.session.session_id}/creatures/{cid}"
+        await self.session.delete(f"{path}?subtree=true" if subtree else path)
+        await self.session.refresh_creatures()
+
+    async def set_spawn_budget(self, cid: str, **limits: int | float | str) -> None:
+        await self.session.put(
+            f"/api/sessions/active/{self.session.session_id}/creatures/{cid}/spawn",
+            limits,
         )
         await self.session.refresh_creatures()
 
@@ -480,6 +492,14 @@ class RemoteEngine:
         await self.session.post(
             f"/api/sessions/topology/{self.session.session_id}/channels",
             {"name": name, "description": description},
+        )
+        await self.session.refresh_creatures()
+
+    async def update_channel(self, graph_id: str, name: str, **changes: Any) -> None:
+        """``description`` and ``closed``, those that are given."""
+        await self.session.patch(
+            f"/api/sessions/topology/{self.session.session_id}/channels/{quote(name, safe='')}",
+            changes,
         )
         await self.session.refresh_creatures()
 

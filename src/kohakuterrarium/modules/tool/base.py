@@ -179,6 +179,9 @@ class BaseTool(UIOwnerMixin):
     needs_context: bool = False
     require_manual_read: bool = False
 
+    # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
+    runs_code: bool | None = None
+
     # Native tools remain in inventory but must be executed by the provider,
     # never by the local runner. Unsupported explicit registrations are dropped.
     is_provider_native: bool = False

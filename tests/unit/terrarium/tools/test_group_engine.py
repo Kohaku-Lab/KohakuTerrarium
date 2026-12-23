@@ -73,9 +73,12 @@ async def _privileged_pair():
 # ---------------------------------------------------------------------------
 
 
-def _host(privileged=False, generations=2):
+def _host(privileged=False, limit=None):
     return SimpleNamespace(
-        agent=_RegistryAgent(), is_privileged=privileged, generations=generations
+        agent=_RegistryAgent(),
+        is_privileged=privileged,
+        generation=1,
+        spawn=SpawnConfig(limit=limit),
     )
 
 
@@ -85,15 +88,15 @@ class TestToolRegistration:
             tg.sync_group_tools(host)
             assert set(host.agent.registry.list_tools()) == set(tg.GROUP_TOOL_NAMES)
 
-    def test_the_spawn_tool_follows_the_generations_left(self):
-        host = _host(generations=0)
+    def test_the_spawn_tool_follows_the_limit(self):
+        host = _host(limit=0)
         tg.sync_group_tools(host)
         names = set(host.agent.registry.list_tools())
         assert set(tg.GROUP_TOOL_NAMES) - names == {"group_add_node"}
-        host.generations = 1
+        host.spawn = SpawnConfig(limit=1)
         tg.sync_group_tools(host)
         assert host.agent.registry.get_tool("group_add_node") is not None
-        host.generations = 0
+        host.spawn = SpawnConfig(limit=0)
         tg.sync_group_tools(host)
         assert host.agent.registry.get_tool("group_add_node") is None
         host.is_privileged = True
@@ -107,7 +110,7 @@ class TestToolRegistration:
         tg.sync_group_tools(host)
         tg.sync_group_tools(host)
         assert rebuilt == [1]
-        host.generations = 0
+        host.spawn = SpawnConfig(limit=0)
         tg.sync_group_tools(host)
         tg.sync_group_tools(host)
         assert rebuilt == [1, 1]
@@ -121,6 +124,7 @@ class TestToolRegistration:
 
     def test_the_merged_tools_former_name_still_resolves(self):
         assert get_builtin_tool("group_spawn_child").tool_name == "group_add_node"
+        assert get_builtin_tool("group_kill_node").tool_name == "group_control_node"
 
     def test_register_named_noop_without_registry(self):
         """A bare object with no ``registry`` is silently skipped."""
@@ -158,7 +162,7 @@ class TestGroupStatusBehaviour:
             head, members = result.output.split("\n\n")[:2]
             assert head == (
                 f"Group {root.graph_id}. You are root (privileged). "
-                "Spawned in your line: 0 of 20."
+                "Creatures below you: 0."
             )
             # Both creatures share the graph → both in the snapshot.
             assert members.splitlines()[0] == "## Members (2)"
@@ -211,7 +215,7 @@ class TestGroupStatusBehaviour:
                 t.get_creature("lead").graph_id, "team", creator="lead", closed=True
             )
             t.get_graph(t.get_creature("lead").graph_id).max_creatures = 9
-            t.get_creature("kid").generations = 0
+            t.get_creature("kid").spawn = SpawnConfig(limit=0)
 
             async def status(name):
                 result = await status_mod.GroupStatusTool()._execute(
@@ -220,8 +224,8 @@ class TestGroupStatusBehaviour:
                 return result.output
 
             seen = await status("lead")
-            assert "Spawned in your line: 2 of 20. Group: 6 of 9." in seen
-            assert "- lead (you): idle, child of root, may grow 2 more generations" in (
+            assert "Creatures below you: 1 of 16. Group: 6 of 9." in seen
+            assert "- lead (you): idle, child of root, at most 16 below it" in (
                 seen.replace("not_started", "idle")
             )
             assert "child of you, cannot spawn" in seen
@@ -236,7 +240,7 @@ class TestGroupStatusBehaviour:
         t = await family()
         try:
             for left, listed in ((1, True), (0, False)):
-                t.get_creature("kid").generations = left
+                t.get_creature("kid").spawn = SpawnConfig(limit=left)
                 result = await status_mod.GroupStatusTool()._execute(
                     {}, context=_ctx_for(t, t.get_creature("kid"))
                 )
@@ -722,7 +726,7 @@ class TestSpawnChildChannels:
                 graph=graph,
                 parent_creature_id=parent_creature_id,
                 is_privileged=_kw["is_privileged"],
-                generations=_kw["generations"],
+                spawn_limit=_kw["spawn_limit"],
                 _admit=_kw["_admit"],
             )
 
@@ -795,7 +799,7 @@ class TestSpawnChildChannels:
 
 
 class TestTeamSpawning:
-    """A creature grows its own team within its generations and its room."""
+    """A creature grows its own team as far as there is room."""
 
     async def test_group_send_runs_along_the_parent_line_only(self):
         t = await family()
@@ -827,9 +831,7 @@ class TestTeamSpawning:
         )
         return (None, result.error) if result.error else (_parse(result), None)
 
-    async def test_a_child_joins_open_channels_and_has_one_generation_less(
-        self, monkeypatch
-    ):
+    async def test_a_child_joins_open_channels_and_has_half_the_room(self, monkeypatch):
         t = await family()
         try:
             TestSpawnChildChannels()._stub_spawn(monkeypatch, t, [], spawner="lead")
@@ -839,8 +841,8 @@ class TestTeamSpawning:
             assert "Channel `secret` is closed. Ask `root`" in error
             body, error = await self._spawn(t, "lead", name="kid2", channels=["shared"])
             assert error is None
-            assert body["generations_left"] == 1
-            assert body["team_size"] == "3 of 20"
+            assert body["spawn_limit"] == 8
+            assert body["team_size"] == "2 of 16"
             child = t.get_creature("kid2")
             assert child.parent_creature_id == "lead"
             assert child.is_privileged is False
@@ -848,22 +850,20 @@ class TestTeamSpawning:
         finally:
             await t.shutdown()
 
-    async def test_generations_run_out_and_are_only_ever_lowered(self, monkeypatch):
+    async def test_a_child_gets_what_was_asked_or_the_most_it_may(self, monkeypatch):
         t = await family()
         try:
             TestSpawnChildChannels()._stub_spawn(monkeypatch, t, [], spawner="lead")
-            t.get_creature("kid").agent.config = AgentConfig(name="kid")
-            _, error = await self._spawn(t, "lead", name="x", generations=2)
-            assert error == "A child of yours gets at most 1 generations, not 2."
             for bad in (-1, "many"):
-                _, error = await self._spawn(t, "lead", name="x", generations=bad)
+                _, error = await self._spawn(t, "lead", name="x", spawn_limit=bad)
                 assert "whole number" in error
-            body, _ = await self._spawn(t, "lead", name="leaf", generations=0)
-            assert body["generations_left"] == 0
-            body, _ = await self._spawn(t, "kid", name="last")
-            assert body["generations_left"] == 0
-            _, error = await self._spawn(t, "last", name="more")
-            assert "You may not spawn" in error and "Ask `kid`" in error
+            made = [
+                (await self._spawn(t, "lead", name=f"n{asked}", spawn_limit=asked))[0]
+                for asked in (0, 3, 99)
+            ]
+            assert [body["spawn_limit"] for body in made] == [0, 3, 8]
+            _, error = await self._spawn(t, "n0", name="more")
+            assert "Ask `lead` or the user" in error
         finally:
             await t.shutdown()
 
@@ -872,15 +872,15 @@ class TestTeamSpawning:
         try:
             TestSpawnChildChannels()._stub_spawn(monkeypatch, t, [], spawner="lead")
             root = t.get_creature("root")
-            root.agent.config = AgentConfig(name="root", spawn=SpawnConfig(total=3))
+            t.get_creature("lead").spawn = SpawnConfig(limit=2)
             assert (await self._spawn(t, "lead", name="a"))[1] is None
             _, error = await self._spawn(t, "lead", name="b")
-            assert error.startswith("No room: 3 of 3 creatures.")
+            assert error.startswith("You have 2 of 2 creatures below you: remove")
             await t.remove_creature("a")
             graph = t.get_graph(root.graph_id)
             graph.max_creatures = len(graph.creature_ids)
             _, error = await self._spawn(t, "lead", name="b")
-            assert error.startswith("No room: 6 of 6 creatures in the group.")
+            assert error.startswith("The group has 6 of 6 creatures: remove")
             graph.max_creatures += 1
             assert (await self._spawn(t, "lead", name="b"))[1] is None
         finally:
@@ -891,15 +891,13 @@ class TestTeamSpawning:
         t = await family()
         try:
             TestSpawnChildChannels()._stub_spawn(monkeypatch, t, [], spawner="lead")
-            t.get_creature("root").agent.config = AgentConfig(
-                name="root", spawn=SpawnConfig(total=4)
-            )
+            t.get_creature("lead").spawn = SpawnConfig(limit=3)
             results = await asyncio.gather(
                 *(self._spawn(t, "lead", name=f"n{i}") for i in range(5))
             )
             errors = [error for _, error in results if error]
             assert len(errors) == 3
-            assert all("No room: 4 of 4" in error for error in errors)
+            assert all("3 of 3 creatures" in error for error in errors)
             line = [c for c in t.list_creatures() if c.name.startswith("n")]
             assert len(line) == 2
         finally:

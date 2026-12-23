@@ -179,6 +179,7 @@ dev = [
     "pytest-asyncio>=1.3.0",
     "pytest-timeout>=2.3.0",
     "pytest-xdist>=3.8.0",
+    "psutil>=5.9",
     "keyring>=25.0.0",
     "markdown-it-py>=3.0.0",
     # Starlette 1.2+ uses HTTPX2 for TestClient and deprecates the HTTPX fallback.
@@ -200,10 +201,12 @@ exclude = ["kohakuterrarium-frontend*"]
 [tool.setuptools.package-data]
 "kohakuterrarium.builtin_skills" = ["**/*.md"]
 "kohakuterrarium.builtins.subagents" = ["*.md"]
+"kohakuterrarium.studio.gems" = ["creature/*"]
 "kohakuterrarium.api.remote_access.pairing" = ["page.html"]
 "kohakuterrarium.studio.editors" = ["templates_data/*.j2"]
 "kohakuterrarium.cli" = ["scaffold/ui_extension/*.tmpl"]
 "kohakuterrarium.studio.editors.starters" = ["data/*/*.yaml"]
+"kohakuterrarium.api.auth.migrations" = ["*.sql"]
 "kohakuterrarium.packaging.systemd" = ["*.template"]
 "kohakuterrarium" = ["web_dist/**/*", "app_icons/*", "bundled_packages/**/*"]
 

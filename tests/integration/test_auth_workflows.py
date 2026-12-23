@@ -25,6 +25,8 @@ Workflow exercised in one function:
     13. Each user's engine pool slot is distinct.
     13d. No route that takes a path opens another account's folder, the
         shared sessions or the server's settings; the user's own folder works.
+    13e. A limited account has its named folder and no commands; a trusted one has
+        everything; the administrator changes one into the other.
     14. Logout drops the session; subsequent /me → 401.
     15. Two signed-in users each subscribe to package:virtual-pet and
         only receive their own library pushes.
@@ -67,6 +69,7 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
+from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -166,6 +169,81 @@ def _work_folder_of_an_account(client, headers, me, config):
     assert catalog_deps.open_workspace_of(me) is not None
     assert catalog_deps.open_workspace_of() is None
     assert ask("POST", f"{studio}/close").status_code == 204
+
+
+def _an_account_does_what_its_administrator_chose(client, host, admin, folders):
+    """Invite a limited account, use it beside a trusted one, and trust it later."""
+    open_dir, other = folders("guest-folder"), folders("elsewhere")
+    for folder in (open_dir, other):
+        (folder / "note.txt").write_text("note", encoding="utf-8")
+        (folder / "config.yaml").write_text(
+            "name: helper\nsystem_prompt: probe\ninput: {type: none}\n"
+            "output: {type: stdout}\ntools: [{name: read}, {name: bash}]\n",
+            encoding="utf-8",
+        )
+
+    def joined(name, **choice):
+        invited = client.post(
+            "/api/auth/invitations", json={"role": "user", **choice}, headers=admin
+        )
+        account = {"username": name, "password": "x"}
+        client.post(
+            "/api/auth/register",
+            json=account | {"invitation_token": invited.json()["token"]},
+            headers={"X-KT-Host-Token": host},
+        )
+        issued = client.post(
+            "/api/auth/tokens", json={"name": "t"}, headers={"X-KT-Host-Token": host}
+        )
+        client.cookies.clear()
+        token = issued.json()["token"]
+        return {"X-KT-Host-Token": host, "Authorization": f"Bearer {token}"}
+
+    def start(who, folder):
+        return client.post(
+            "/api/sessions/active/creature",
+            json={"config_path": str(folder), "pwd": str(folder)},
+            headers=who,
+        )
+
+    def tools(who, folder):
+        made = start(who, folder)
+        assert made.status_code == 200, made.text
+        (creature,) = made.json()["creatures"]
+        ended = client.delete(
+            f"/api/sessions/active/{made.json()['session_id']}", headers=who
+        )
+        assert ended.status_code == 200
+        return set(creature["tools"])
+
+    def read(who, folder):
+        query = {"path": str(folder / "note.txt")}
+        return client.get("/api/files/read", params=query, headers=who)
+
+    guest = joined("guest", kind="limited", folders=[str(open_dir)])
+    friend = joined("friend")
+    access = client.get("/api/auth/access", headers=guest).json()
+    assert access["limited"] is True
+    assert client.get("/api/auth/access", headers=friend).json()["limited"] is False
+
+    assert read(guest, open_dir).json()["content"] == "note"
+    for closed in (read(guest, other), start(guest, other)):
+        assert closed.status_code == 403
+        assert closed.json()["detail"]["error"] == "folder_not_open"
+    assert "read" in tools(guest, open_dir) and "bash" not in tools(guest, open_dir)
+    assert read(friend, other).json()["content"] == "note"
+    assert {"read", "bash"} <= tools(friend, other)
+
+    users = client.get("/api/auth/users", headers=admin).json()["users"]
+    kinds = {user["username"]: (user["id"], user["kind"]) for user in users}
+    assert kinds["guest"][1] == "limited"
+    assert {kinds[name][1] for name in ("friend", "alice", "carol")} == {"trusted"}
+    changed = client.patch(
+        f"/api/auth/users/{kinds['guest'][0]}", json={"kind": "trusted"}, headers=admin
+    )
+    assert changed.status_code == 200, changed.text
+    assert read(guest, other).json()["content"] == "note"
+    assert {"read", "bash"} <= tools(guest, other)
 
 
 def _paths_stay_inside_an_account(app, client, headers, me, other, config):
@@ -563,6 +641,12 @@ class TestAuthIntegration:
                     "/api/files/read", params=query, headers=operator_login
                 )
                 assert seen.json()["content"] == "secret"
+
+            # ── 13e. The administrator chose what an account may do ──
+            client2.cookies.clear()
+            _an_account_does_what_its_administrator_chose(
+                client2, new_token, operator_login, tmp_path_factory.mktemp
+            )
             client2.cookies.update(alice_cookies)
 
             # ── 15. Two libraries, one package, no foreign push ─────
@@ -990,10 +1074,12 @@ def _a_phone_uses_this_computer(app, folder):
             assert made.status_code == 200, made.text
             session = made.json()["session_id"]
             assert session in computer.get("/api/sessions/active").text
-            for path in ("/api/settings/keys", "/api/setup/connect"):
-                kept = phone.post(path, json={"kind": "key", "provider": "x"})
-                assert kept.json()["detail"]["error"] == "only_at_computer"
-            assert phone.post(f"{base}/close").status_code == 403
+            key = {"provider": "openai", "key": "sk-from-the-phone"}
+            assert phone.post("/api/settings/keys", json=key).status_code == 200
+            assert "openai" in computer.get("/api/settings/keys").text
+            assert len(phone.get(base).json()["devices"]) == 1
+            kept = phone.post(f"{base}/requests/x", json=answer)
+            assert kept.json()["detail"]["error"] == "only_at_computer"
 
             name, secret = next(iter(phone.cookies.items()))
             cookie = {"Cookie": f"{name}={secret}"}
@@ -1040,7 +1126,7 @@ def _the_same_phone_through_a_tunnel(app, folder):
             allowed = phone.post("/pair/wait", json={"ticket": started["ticket"]})
             cookie = {"Cookie": allowed.headers["set-cookie"].partition(";")[0]}
             assert phone.get("/api/sessions/active", headers=cookie).status_code == 200
-            assert phone.get(base, headers=cookie).status_code == 403
+            assert phone.get(base, headers=cookie).json()["state"] == "open"
             url = f"ws://{public['Host']}/ws/changes"
             port = about(fake)["port"]
 
@@ -1059,6 +1145,35 @@ def _the_same_phone_through_a_tunnel(app, folder):
         assert closed["state"] == "closed" and closed["devices"] == []
         with pytest.raises(httpx.ConnectError):
             httpx.get(tunnel, trust_env=False)
+
+
+def _a_fixed_address_comes_back(app, folder):
+    """The server stops and starts; the phone gets in again without anybody's help."""
+    base, fake = "/api/remote-access", folder / "fake-ngrok"
+    program = str(launcher(fake, "ngrok"))
+    remote = app.state.remote_access
+    remote._ways["ngrok"] = NgrokWay(folder, name_known, lambda _: program)
+    remote._check = FakeInternet(fake).check
+    here = {"base_url": "http://127.0.0.1:8001", "client": ("127.0.0.1", 5000)}
+    with TestClient(app, **here) as computer:
+        key = {"key": "2abcDEF_" * 5}
+        assert computer.post(f"{base}/ways/ngrok/setup", json=key).status_code == 200
+        computer.post(f"{base}/open", json={"way": "ngrok"})
+        address = _eventually(lambda: computer.get(base).json()["code"])["link"]
+        address = address.partition("/#pair=")[0]
+        _, secret = remote.devices.add("iPhone, Safari", address)
+    phone = {
+        "Host": address.removeprefix("https://"),
+        "Cookie": f"__Host-kt_device={secret}",
+    }
+    (fake / "about.json").unlink()
+    with TestClient(app, **here) as computer:
+        _eventually(lambda: computer.get(base).json()["state"] == "open")
+        tunnel = f"http://127.0.0.1:{about(fake)['port']}/api/sessions/active"
+        assert httpx.get(tunnel, headers=phone, trust_env=False).status_code == 200
+        computer.post(f"{base}/close")
+    with TestClient(app, **here) as computer:
+        assert computer.get(base).json()["state"] == "closed"
 
 
 class TestAuthIntegrationOffMode:
@@ -1099,6 +1214,7 @@ class TestAuthIntegrationOffMode:
                 assert refused.json()["detail"]["error"] == "public_without_login"
             _a_phone_uses_this_computer(app, tmp_path)
             _the_same_phone_through_a_tunnel(app, tmp_path)
+            _a_fixed_address_comes_back(app, tmp_path)
         finally:
             set_service(None)
             _reset_migration_state_for_tests()

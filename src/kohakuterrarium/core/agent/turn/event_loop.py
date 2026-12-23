@@ -10,6 +10,11 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.core.agent.restore_hold import RestoreHold
+from kohakuterrarium.core.agent.turn.inbound import (
+    inbound_metadata,
+    is_inbound,
+    record_inbound,
+)
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
 from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output_turn
 from kohakuterrarium.core.controller.context import declare_message_origin
@@ -479,9 +484,11 @@ class AgentEventLoopMixin:
         # Folded events get their own injected record + queued-banner-clear
         # frame (only user-facing kinds — background completions get the
         # combined delivery banner below instead).
-        for evt in events[1:]:
-            if evt.type in ("user_input", "trigger"):
+        for evt in events:
+            if evt is not primary and evt.type in ("user_input", "trigger"):
                 await self._record_folded_user_event(evt, opens_turn=evt is opener)
+            elif is_inbound(evt):
+                await record_inbound(self, evt)
 
         self._announce_claimed_triggers(events)
         self._emit_batch_background_banner(events)
@@ -659,6 +666,7 @@ class AgentEventLoopMixin:
             "turn_index": turn_index,
             "branch_id": branch_id,
             "origin_known": pure_feedback or not carries_results,
+            **inbound_metadata(events),
         }
 
     def _clear_rerun_execution_error(self, event) -> None:

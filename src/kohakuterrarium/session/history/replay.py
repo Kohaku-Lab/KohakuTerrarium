@@ -8,6 +8,7 @@ from kohakuterrarium.core.compact.branch import (
     CompactRule,
     compact_rule_from_event,
 )
+from kohakuterrarium.core.conversation.locator import INBOUND_KIND
 from kohakuterrarium.core.conversation.slips import replay_slip
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
 from kohakuterrarium.core.notes.compaction import NOTES_CHARS
@@ -634,13 +635,16 @@ def replay_conversation(
                     "branch_id": evt.get("branch_id"),
                 }
             messages.append(message)
-        elif etype == "user_input_injected":
+        elif etype in ("user_input_injected", "inbound_message"):
+            inbound = etype == "inbound_message"
             content = evt.get("content", "")
             if injected_at == len(messages) - 1 and messages:
                 previous = messages[-1]
                 previous["content"] = coalesce_user_contents(
                     [previous["content"], content]
                 )
+                if include_metadata and not inbound:
+                    previous["metadata"].pop("kind", None)
             else:
                 message = {"role": "user", "content": content}
                 if include_metadata:
@@ -648,6 +652,7 @@ def replay_conversation(
                         "event_id": evt.get("event_id"),
                         "turn_index": evt.get("turn_index"),
                         "branch_id": evt.get("branch_id"),
+                        **({"kind": INBOUND_KIND} if inbound else {}),
                     }
                 messages.append(message)
                 injected_at = len(messages) - 1

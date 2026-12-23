@@ -1,0 +1,93 @@
+---
+title: Gem
+summary: 照看你整个 KohakuTerrarium 的 Creature。它自己醒来、开启并检查会话、记着自己的清单，并把结果告诉你。
+tags:
+  - guides
+  - gems
+---
+
+# Gem
+
+Gem 是照看你整个 KohakuTerrarium 的 Creature，而不是只在一个会话里。它自己醒来，看看发生了
+什么，把较大的工作交给新的会话，检查结果，并告诉你值得知道的事。没有事做时它什么也不做：
+一整周只有两三条消息是正常的。
+
+```bash
+kt gem new Ruby --for "整理我的项目" --folder ~/code/project
+kt gem list
+kt gem open Ruby
+```
+
+Gem 住在 KT server 里（`kt serve`、`kt web` 或桌面应用）。server 停了它就停；再次启动时
+它会继续，中间错过的时间合成一次醒来，并告诉它晚了多久。
+
+## 什么时候醒来
+
+永远有下一次，最晚在第二天。节奏决定平常的时间：
+
+| 节奏 | 平常的时间 |
+|---|---|
+| `day`（默认） | 早上与晚上：计划一天，收尾一天。 |
+| `patrol` | 09:00、13:00、17:00、21:00。 |
+| `steady` | 早上与晚上；清单上有未完成项目时大约每小时一次。 |
+
+另外在这些时候也会醒来：
+
+- 它开启的、或选择关注的会话结束回合、失败或提问；
+- 清单上某一项到时间，或它自己选的时间到了；
+- 有 Creature 写消息给它。每个 Creature 都能在 `group_status` 看到 Gem，用 `group_send` 写给它；
+- 你叫醒它。
+
+你自己开的会话不会叫醒它。醒来失败时（例如连不上模型），会在 5、30、120 分钟后再试，之后
+照平常的时间。
+
+`kt gem rest Ruby` 会中断它与它开启的会话正在做的事，让它睡到第二天早上。
+
+## 它能做什么
+
+Gem 有五个针对整个 KT 的工具：`kt_look`（什么在运行、什么已保存、谁在等回答）、`kt_start`
+（开启或继续会话）、`kt_send`（写给 Creature、频道或你）、`kt_change`（中断、停止、结束、改名、
+加入 Creature、频道与接线）、`kt_work`（它的清单与下一次时间）。此外还有它所用的 Creature 本来的工具。
+
+Gem 的任何事都不会等你。它自己的会话与它开启的会话都关闭工具批准；你在其中一个开启
+`permgate` 插件的话，就保持开启。30 分钟没有回答的问题会关闭，由 Creature 自己决定。你自己的
+会话里的批准仍由你决定：Gem 看不到，也不会回答。
+
+它自己想到的修改放在分支 `gem/<name>`。这是提示词里的指示，不是强制的限制。
+
+## 设置
+
+`kt gem set Ruby rhythm=patrol quiet_from=23:00`。除了 `name`、`purpose`、`looks_after`、
+`creature`、`model` 之外：
+
+| 设置 | 默认 | 意义 |
+|---|---|---|
+| `rhythm` | `day` | 见上。 |
+| `slots` | 节奏的时间 | 平常的时间，例如 `09:00,21:00`。 |
+| `timezone` | 这台电脑的 | IANA 名称。 |
+| `steady_minutes` | 60 | `steady` 两次醒来的间隔。 |
+| `own_ideas` | `branch` | `in_place`：自己想到的修改可以直接进项目。 |
+| `worker` | 通用 Creature | 开启会话而没有指定 Creature 时使用。 |
+| `quiet_from`、`quiet_to` | `22:00`、`08:00` | 这段时间结果不响铃。 |
+| `unanswered_minutes` | 30 | 未回答的问题多久后关闭；0 表示一直开着。 |
+| `collect_seconds` | 10 | 收集一个会话的消息多久才醒来。 |
+| `calm_wakes_per_hour` | 6 | 同一个会话一小时内叫醒它达到这个次数后，间隔每次加倍， |
+| `longest_collect_seconds` | 300 | 最多到这里。 |
+| `merge_minutes` | 15 | 相隔这么近的时间合成一次醒来。 |
+| `retry_minutes` | `5,30,120` | 醒来失败后的间隔。 |
+| `longest_turn_hours` | 12 | 更久的回合会被停止并重试。 |
+| `unopened_results` | 3 | 未读结果达到这个数量后，新的等到晚上。 |
+| `keep_done_days` | 14 | 完成的项目在清单上保留多久。 |
+| `quote_chars` | 600 | 醒来时读到会话回答的多少字。 |
+
+## 存在哪里
+
+一个 Gem 是会话旁边的文件夹 `gems/<id>/`：`gem.json`（描述、设置、状态）、清单、结果与
+日记。它的对话是普通的会话。`kt gem remove` 删除文件夹，所有会话都留着。
+
+开启账号时，每个账号有自己的 Gem。laboratory host 目前还没有。
+
+## 另见
+
+- [`kt gem`](../reference/cli.md#gemkt-gem)
+- [HTTP API](../reference/http.md#gem)

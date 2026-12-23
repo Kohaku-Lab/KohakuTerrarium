@@ -46,6 +46,11 @@ class Team:
     listens: dict[str, frozenset[str]] = field(default_factory=dict)
     # creature → those it can message without a channel; they can answer the same way
     reach: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    # creature → the one that created it
+    parents: dict[str, str] = field(default_factory=dict)
+    # channel → the creature that created it; channels others may not add members to
+    creators: dict[str, str] = field(default_factory=dict)
+    closed: frozenset[str] = frozenset()
 
     @property
     def rows(self) -> list[str]:
@@ -62,6 +67,22 @@ class Team:
     def on(self, channel: str, direction: str) -> list[str]:
         """The names of those who send, or listen."""
         return [n for c, n in self.names.items() if self.does(c, direction, channel)]
+
+    def children(self, cid: str) -> list[str]:
+        return [c for c in self.names if self.parents.get(c) == cid]
+
+    def below(self, cid: str) -> list[str]:
+        """What it created, what those created, and so on."""
+        found, nearest = [], [cid]
+        while nearest:
+            seen = {cid, *found}
+            nearest = [
+                c
+                for c in self.names
+                if self.parents.get(c) in nearest and c not in seen
+            ]
+            found += nearest
+        return found
 
     def has(self, spot: Spot) -> bool:
         return (
@@ -116,10 +137,14 @@ def read(shell: "KtuiShell") -> Team:
             to = tuple(c for c in entries if graph.parent_links.get(c) == cid)
         if to:
             reach[cid] = to
+    links = {c: p for c, p in graph.parent_links.items() if p in entries}
     return Team(
         names={cid: e.view.name for cid, e in entries.items()},
         channels={c: graph.channels[c].description or "" for c in known},
         sends=edges(graph.send_edges),
         listens=edges(graph.listen_edges),
         reach=reach,
+        parents={c: links[c] for c in entries if c in links},
+        creators={c: who for c in known if (who := graph.channels[c].creator)},
+        closed=frozenset(c for c in known if graph.channels[c].closed),
     )

@@ -18,6 +18,8 @@ class RemoteRecipeServiceMixin:
         self, type_: str, body: dict[str, Any]
     ) -> dict[str, Any]: ...
 
+    async def _making_req(self, type_: str, body: dict[str, Any]) -> dict[str, Any]: ...
+
     async def apply_recipe(
         self,
         recipe_path: str,
@@ -35,7 +37,7 @@ class RemoteRecipeServiceMixin:
         paths can never select the session file. ``taken_ids`` are creature ids
         in use on other nodes, which the worker then does not give out.
         """
-        body = await self._checked_req(
+        body = await self._making_req(
             "apply_recipe",
             {
                 "recipe_path": recipe_path,

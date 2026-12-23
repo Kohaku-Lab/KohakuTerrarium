@@ -14,7 +14,10 @@ CREATE TABLE users (
     role          TEXT NOT NULL DEFAULT 'user',
     is_active     INTEGER NOT NULL DEFAULT 1,
     created_at    TEXT NOT NULL,
-    last_login_at TEXT
+    last_login_at TEXT,
+    -- Added by migration 003: 'trusted' or 'limited', and a JSON list of folders.
+    kind          TEXT NOT NULL DEFAULT 'trusted',
+    folders       TEXT NOT NULL DEFAULT '[]'
 );
 -- Case-insensitive uniqueness applied at migration 002 — see
 -- 002_uniqueness_and_invitations_fk.sql.  Sqlite's BINARY collation
@@ -58,6 +61,8 @@ CREATE TABLE invitations (
     expires_at  TEXT,
     used_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
     used_at     TEXT,
-    created_at  TEXT NOT NULL
+    created_at  TEXT NOT NULL,
+    kind        TEXT NOT NULL DEFAULT 'trusted',
+    folders     TEXT NOT NULL DEFAULT '[]'
 );
 CREATE INDEX idx_invitations_token_hash ON invitations(token_hash);

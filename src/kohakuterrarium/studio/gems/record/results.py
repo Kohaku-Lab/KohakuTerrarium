@@ -1,0 +1,73 @@
+"""What a Gem told the user, when it may ring, and whether it was opened."""
+
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.studio.gems.record.settings import GemSettings
+from kohakuterrarium.studio.gems.rhythm.plan import slot_times
+from kohakuterrarium.studio.gems.rhythm.times import (
+    in_window,
+    next_clock_time,
+    zone_of,
+)
+from kohakuterrarium.utils.file.atomic import read_json, write_json
+
+KEPT = 500
+
+
+class Results:
+    """The results of one Gem, oldest first; every change is saved at once."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        saved = read_json(path)
+        self._results: list[dict[str, Any]] = saved if isinstance(saved, list) else []
+
+    def __iter__(self):
+        return iter(self._results)
+
+    def add(self, text: str, *, now: float, settings: GemSettings) -> dict[str, Any]:
+        """Store one result with the time from which it may ring."""
+        last = self._results[-1]["id"] if self._results else "r0"
+        result = {
+            "id": f"r{int(last[1:]) + 1}",
+            "at": now,
+            "text": text,
+            "ring_at": self._ring_at(now, settings),
+            "opened": None,
+        }
+        self._results = [*self._results, result][-KEPT:]
+        self._save()
+        return result
+
+    def opened(self, result_id: str, *, now: float) -> dict[str, Any]:
+        """The user has seen this result."""
+        for result in self._results:
+            if result["id"] == result_id:
+                result["opened"] = result["opened"] or now
+                self._save()
+                return result
+        raise NotFoundError(f"There is no result {result_id!r}")
+
+    def newest(self, limit: int) -> list[dict[str, Any]]:
+        return self._results[::-1][: max(0, limit)]
+
+    def _ring_at(self, now: float, settings: GemSettings) -> float:
+        """At once; in quiet hours after them; if nobody opens results, in the evening."""
+        zone = zone_of(settings.timezone)
+        at = now
+        recent = self._results[-settings.unopened_results :]
+        if len(recent) == settings.unopened_results and not any(
+            result["opened"] for result in recent
+        ):
+            at = next_clock_time(slot_times(settings)[-1], now, zone)
+        if in_window(at, settings.quiet_from, settings.quiet_to, zone):
+            at = next_clock_time(settings.quiet_to, at, zone)
+        return at
+
+    def _save(self) -> None:
+        write_json(self._path, self._results)
+
+
+__all__ = ["Results"]

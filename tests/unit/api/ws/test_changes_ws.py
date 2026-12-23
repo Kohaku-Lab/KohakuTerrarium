@@ -264,7 +264,7 @@ class TestRemoteAccess:
                 client.portal.call(app.state.remote_access.close)
                 changed = {"type": "changed", "kinds": ["remote_access"]}
                 assert page.receive_json() == changed
-                assert other.receive_json() == {"type": "alive"}
+                assert other.receive_json() == changed
 
 
 @pytest.fixture

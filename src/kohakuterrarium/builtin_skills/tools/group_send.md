@@ -20,3 +20,4 @@ Delivers a one-shot message to a single creature.
 
 - Arrives tagged `[direct from <you>]`, bypassing channels entirely.
 - Point-to-point; nothing else in the group sees it.
+- Also reaches the names that `group_status` lists outside the group.

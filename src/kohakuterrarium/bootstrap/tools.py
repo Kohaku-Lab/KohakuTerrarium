@@ -11,7 +11,11 @@ from typing import Any
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.config.load import AgentConfig
-from kohakuterrarium.core.loader import ModuleLoader, ModuleLoadError
+from kohakuterrarium.core.loader import (
+    CodeLeftOutError,
+    ModuleLoader,
+    ModuleLoadError,
+)
 from kohakuterrarium.core.notes.model import FORMER_TOOL_NAME, TOOL_NAME
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig
@@ -75,7 +79,8 @@ def create_tool(
     """Create one built-in, trigger-backed, custom, or package tool.
 
     Lenient mode returns ``None`` on failure; strict mode raises
-    :class:`ConfigError`.
+    :class:`ConfigError`. Both raise :class:`CodeLeftOutError` for a tool that a
+    creature without commands does not get.
     """
     raw_options = dict(tool_config.options or {})
     replay_override = None
@@ -179,6 +184,8 @@ def create_tool(
                     else:
                         tool.request_replay = replay_override
                 return tool
+            except CodeLeftOutError:
+                raise
             except ModuleLoadError as e:
                 if strict:
                     raise ConfigError(
@@ -245,7 +252,12 @@ def init_tools(
 ) -> None:
     """Create and register configured tools, honoring strict failure semantics."""
     for tool_config in config.tools:
-        tool = create_tool(tool_config, loader, strict=strict)
+        try:
+            tool = create_tool(tool_config, loader, strict=strict)
+        except CodeLeftOutError as exc:
+            registry.left_out.add(tool_config.name)
+            logger.info("Tool left out", tool_name=tool_config.name, reason=str(exc))
+            continue
         if tool:
             registry.register_tool(tool, origin=config_tool_origin(tool_config, config))
     if wants_memory_tool(config):

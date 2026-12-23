@@ -226,6 +226,13 @@ class TestPersistence:
         finally:
             store.close(update_status=False)
 
+    async def test_a_merged_tool_saved_as_off_keeps_the_tool_it_is_now_off(
+        self, tmp_path
+    ):
+        agent, _ = await _agent(tmp_path)
+        agent.restore_disabled_tools(["group_kill_node", "group_stop_node"])
+        assert agent.disabled_tools == frozenset({"group_control_node"})
+
     async def test_restore_replaces_the_off_set_and_refreshes_the_prompt(
         self, tmp_path
     ):

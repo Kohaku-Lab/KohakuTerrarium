@@ -513,6 +513,16 @@ Manage the global MCP server catalog
 - `edit <name>`: interactive edit.
 - `delete <name>`: remove entry.
 
+### `kt config spawn`
+
+Show or set how many creatures may live below one that another creature made,
+for the whole KT ([Spawn limits](configuration.md#spawn-limits)). A running KT
+follows a change from its next spawn on.
+
+```
+kt config spawn {show | set first <number|unlimited|default> | set ratio <0-1|default>}
+```
+
 ### `kt config drive`
 
 Manage the [Drive runtime settings](configuration.md#drive-settings-drive-settingsyaml)
@@ -661,6 +671,33 @@ this top-level automation CLI.
 
 ---
 
+## Gems: `kt gem`
+
+A [Gem](../guides/gems.md) is a creature that looks after your whole KT and
+wakes by itself. Gems live in the KT server: every command talks to the running
+one and starts one in the background when there is none.
+
+```
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+```
+
+- `--json`: print what the server answers. `<gem>` is a name or an id.
+
+| Subcommand | Form | Notes |
+|---|---|---|
+| `list` | `list` | All Gems and when each wakes next. The default. |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. `--folder` can be given several times. |
+| `show` | `show <gem>` | Its state and every setting. |
+| `open` | `open <gem>` | Talk to it in the terminal UI. |
+| `wake` | `wake <gem>` | Wake it now, also out of a rest. |
+| `rest` | `rest <gem> [--end]` | Rest until the next morning; `--end` ends the rest. |
+| `diary` | `diary <gem> [-n N]` | What it did, newest first (default 10 entries). |
+| `work` | `work <gem> [words ...] [--wake WHEN]` | Its open list; with words, a new entry. |
+| `set` | `set <gem> <key=value ...>` | Change settings, see [the guide](../guides/gems.md#settings). |
+| `remove` | `remove <gem>` | Remove it with its list and diary. Its sessions stay. |
+
+---
+
 ## Web and desktop UI
 
 ### `kt web`
@@ -758,7 +795,7 @@ Use the running server from a phone; see [Use from outside](../guides/use-from-o
 Without an action it opens the address, prints a QR code and asks whether to allow the device.
 
 ```
-kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way>]
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | allow-public | refuse-public]
 ```
 
 | Argument | Description |
@@ -767,6 +804,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `close` | Close the address. Devices paired at home stay in the list; those of a temporary address are removed. |
 | `remove <id>` | Remove a paired device and disconnect it. |
 | `forget <way>` | Forget the setup of `cloudflare-fixed` or `ngrok` and its devices. What was created in your account at the company stays there. |
+| `allow-public`, `refuse-public` | Let requests from the internet reach a KT without a login, because your own tunnel or proxy checks who gets in; and undo that. |
 | `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); asks before it downloads `cloudflared`. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
 | `--home-dir` | Config folder of the server, when it was started with `--home-dir`. |
 
@@ -855,12 +893,14 @@ Access tokens, user accounts and invitations of the web server. See
 | `kt admin show-host-qr [--url URL] --yes` | QR code that pairs a phone with this host. `--url` is the address the phone should use (default: this machine's LAN address). |
 | `kt admin set-admin-token` | Generate and save an admin token. |
 | `kt admin users list` | |
-| `kt admin users add <username> [--role user\|admin]` | Default role: `user`. |
+| `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | Default role: `user`. The account is trusted: everything works, and in effect it can read everything on the host. With `--limited` it has its own work folder and each `--folder`, and no commands. `'<machine>: <path>'` names a folder of a connected machine. |
 | `kt admin users grant <username>` / `kt admin users demote <username>` | Make a user an admin, or an admin a user. |
+| `kt admin users trust <username>` | Everything works for the account. |
+| `kt admin users limit <username> [--folder PATH]` | Limit it to its own work folder and each `--folder`, without commands. Its running creatures stop. |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | Disabling also revokes the user's sessions. |
 | `kt admin users delete <username> [--yes]` | Also deletes the user's login sessions and API tokens. `--yes` skips the question. |
 | `kt admin invitations list` | Unused invitations. |
-| `kt admin invitations create [--role user\|admin] [--expires-in-hours N]` | Never expires by default. |
+| `kt admin invitations create [--role user\|admin] [--limited] [--folder PATH] [--expires-in-hours N]` | Never expires by default. `--limited` and `--folder` as in `users add`. |
 | `kt admin invitations revoke <id>` | |
 | `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | Move the shared UI preferences and sessions to a user. `--dry-run` only prints what would move. |
 

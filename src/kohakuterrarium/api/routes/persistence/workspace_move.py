@@ -15,6 +15,7 @@ from kohakuterrarium.api.routes.persistence.open_sessions import (
     cluster_groups,
 )
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, WorkspaceMoveError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import host_engine_or_none
@@ -68,6 +69,7 @@ async def move_session(
     folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
+    work: WorkFolders = Depends(get_work_folders),
 ):
     running = live_store_entry(service, session_name) is not None
     session_dir = (
@@ -97,7 +99,7 @@ async def move_session(
         raise WorkspaceMoveError(
             "cross_node_move", "The target project is on a different node"
         )
-    pwd = move.validate_target(root.path)
+    pwd = move.validate_target(await work.check(root.path))
     entry = live_store_entry(service, runtime_id or saved_name)
     if runtime_id or entry:
         graph_id = entry[0] if entry else runtime_id

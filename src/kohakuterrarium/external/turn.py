@@ -12,6 +12,7 @@ import asyncio
 from dataclasses import replace
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.inbound import is_inbound, record_inbound
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
 from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.events import TriggerEvent
@@ -228,6 +229,8 @@ class ExternalTurnMixin:
         self._mirror_user_message(self.controller, events)
         for event in events:
             if event.type not in ("user_input", "trigger"):
+                if is_inbound(event):
+                    await record_inbound(self, event)
                 continue
             content = _to_serializable_content(self._resolve_injected_content(event))
             pending_id = pending_id_of(event)

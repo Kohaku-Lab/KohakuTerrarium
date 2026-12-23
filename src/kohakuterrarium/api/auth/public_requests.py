@@ -3,18 +3,23 @@
 A tunnel or proxy that somebody points at KT's own port makes every visitor look
 like a program on this computer. What gives such a request away is the public name
 it asked for, or the headers the tunnel adds. A server with a host token or with
-required accounts answers it; a server without either refuses, unless
-``refuse_public_without_login`` is off.
+required accounts answers it; a server without either refuses, until its owner says
+that something else guards it (``refuse_public_without_login`` is then off).
 """
 
+import dataclasses
+import time
+from collections.abc import Callable
+from typing import Any
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
-from starlette.datastructures import Headers
+from starlette.datastructures import Headers, State
 from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.entrance_mark import device_of
 
 _UNGATED_PATHS = frozenset({"/healthz", "/readyz"})
@@ -40,10 +45,14 @@ _PRIVATE_SUFFIXES = (
 )
 REFUSAL = (
     "This KohakuTerrarium has no login, so it does not answer requests from the "
-    "internet. On the computer, open Settings > Use from outside (or run "
-    "`kt serve tunnel`), or set a login first. To allow such requests anyway, set "
-    "refuse_public_without_login = false under [auth] in config.toml."
+    "internet. If something else already checks who gets in, open Settings > Use from "
+    "outside on the computer and press 'I protect it myself', or run "
+    "`kt serve tunnel allow-public`. Otherwise use 'Use from outside' there, or set a "
+    "login."
 )
+# A page is told again about the same name only after this long.
+_SAME_NAME_SECONDS = 60
+_MAX_NAME = 253
 
 
 def host_name(netloc: str) -> str:
@@ -101,14 +110,65 @@ def is_protected(cfg: AuthConfig) -> bool:
     return cfg.host_token_enabled or cfg.multi_user == "required"
 
 
-class PublicRequestMiddleware:
-    """Answer requests from the internet only when a login protects the server."""
+def _public_name(scope: Scope) -> str:
+    """The public name a request asked for; empty when it names none."""
+    headers = Headers(scope=scope)
+    names = headers.getlist("x-forwarded-host") + headers.getlist("host")
+    parts = [part for name in names for part in name.split(",")]
+    return next((host_name(p) for p in parts if _is_public_name(p)), "")[:_MAX_NAME]
 
-    def __init__(self, app: ASGIApp):
+
+class PublicRequests:
+    """What a server without a login does with requests from the internet.
+
+    ``state`` is the application's, which holds the login settings in force.
+    """
+
+    def __init__(self, state: State) -> None:
+        self._state = state
+        self._refused: dict[str, Any] | None = None
+        self.on_change: Callable[[], None] = lambda: None
+
+    def refuses(self) -> bool:
+        cfg = self._state.auth_config
+        return cfg.refuse_public_without_login and not is_protected(cfg)
+
+    def note_refused(self, name: str) -> None:
+        """Keep the last refusal, so that a page can offer to let such requests in."""
+        now, last = time.time(), self._refused
+        if last and last["name"] == name and now - last["at"] < _SAME_NAME_SECONDS:
+            return
+        self._refused = {"name": name, "at": now}
+        self.on_change()
+
+    def allow(self, allowed: bool) -> None:
+        """Let such requests in, or refuse them again; kept in ``config.toml``."""
+        change = {"refuse_public_without_login": not allowed}
+        write_auth_section(change)
+        self._state.auth_config = dataclasses.replace(self._state.auth_config, **change)
+        self._refused = None
+        self.on_change()
+
+    def status(self) -> dict[str, Any]:
+        """What a page shows; ``login`` says that a login decides instead."""
+        cfg = self._state.auth_config
+        return {
+            "login": is_protected(cfg),
+            "allowed": not cfg.refuse_public_without_login,
+            "refused": self._refused,
+        }
+
+
+class PublicRequestMiddleware:
+    """Answer requests from the internet only when something protects the server."""
+
+    def __init__(self, app: ASGIApp, requests: PublicRequests):
         self._app = app
+        self._requests = requests
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] in ("http", "websocket") and self._refuses(scope):
+            self._requests.note_refused(_public_name(scope))
             wants_page = "text/html" in Headers(scope=scope).get("accept", "")
             answer = (
                 PlainTextResponse(REFUSAL, 403)
@@ -122,12 +182,9 @@ class PublicRequestMiddleware:
             return
         await self._app(scope, receive, send)
 
-    @staticmethod
-    def _refuses(scope: Scope) -> bool:
-        cfg = scope["app"].state.auth_config
+    def _refuses(self, scope: Scope) -> bool:
         return (
-            cfg.refuse_public_without_login
-            and not is_protected(cfg)
+            self._requests.refuses()
             and device_of(scope) is None
             and scope.get("path") not in _UNGATED_PATHS
             and came_from_public(scope)
@@ -136,6 +193,7 @@ class PublicRequestMiddleware:
 
 __all__ = [
     "PublicRequestMiddleware",
+    "PublicRequests",
     "came_from_public",
     "host_name",
     "is_protected",

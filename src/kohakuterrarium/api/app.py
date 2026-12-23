@@ -15,19 +15,28 @@ from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
 from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
+from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
-from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
-from kohakuterrarium.api.auth.host_paths import HostPathMiddleware
+from kohakuterrarium.api.auth.engine_pool import (
+    EnginePool,
+    user_is_admin,
+    user_is_limited,
+)
+from kohakuterrarium.api.auth.host_paths import HostPathMiddleware, creature_limits
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
-from kohakuterrarium.api.auth.public_requests import PublicRequestMiddleware
+from kohakuterrarium.api.auth.public_requests import (
+    PublicRequestMiddleware,
+    PublicRequests,
+)
 from kohakuterrarium.api.auth.socket_ticket import (
     SocketTicketMiddleware,
     SocketTickets,
 )
+from kohakuterrarium.api.caller_limits import CallerLimitsMiddleware
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
@@ -74,6 +83,7 @@ from kohakuterrarium.api.routes import app_open as app_open_route
 from kohakuterrarium.api.routes import app_secrets as app_secrets_route
 from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
+from kohakuterrarium.api.routes import gems as gems_route
 from kohakuterrarium.api.routes import health as health_route
 from kohakuterrarium.api.routes import lab_clients as lab_clients_route
 from kohakuterrarium.api.routes import lab_status as lab_status_route
@@ -112,6 +122,7 @@ from kohakuterrarium.api.routes.identity import (
     session_summary as identity_session_summary,
 )
 from kohakuterrarium.api.routes.identity import settings as identity_settings
+from kohakuterrarium.api.routes.identity import spawn as identity_spawn
 from kohakuterrarium.api.routes.identity import (
     module_defaults as identity_module_defaults,
 )
@@ -210,6 +221,8 @@ async def lifespan(app: FastAPI):
         raise
 
     engine_pool: EnginePool | None = getattr(app.state, "engine_pool", None)
+    if engine_pool is not None:
+        engine_pool.loop = asyncio.get_running_loop()
 
     lab_mode = getattr(app.state, "lab_mode", "standalone")
     host_engine = None
@@ -319,6 +332,11 @@ async def lifespan(app: FastAPI):
     if multi_node_service is None and auto_resume_enabled():
         restore_task = asyncio.create_task(restore_on_boot(app))
     app.state.restore_task = restore_task
+    await app.state.remote_access.reopen()
+    app.state.gem_keeper = None
+    if multi_node_service is None:
+        app.state.gem_keeper = GemKeeper(app)
+        app.state.gem_keeper.start(after=restore_task)
     try:
         yield
     finally:
@@ -326,6 +344,12 @@ async def lifespan(app: FastAPI):
         if restore_task is not None and not restore_task.done():
             restore_task.cancel()
             await asyncio.gather(restore_task, return_exceptions=True)
+        # Gems use the engines, so they stop first.
+        if app.state.gem_keeper is not None:
+            try:
+                await app.state.gem_keeper.stop()
+            except Exception:  # pragma: no cover - defensive
+                logger.exception("gem_keeper.stop failed")
         # Loop-bound listeners must detach before a later lifespan uses another loop.
         if multi_node_service is None:
             try:
@@ -603,6 +627,8 @@ def create_app(
 
     app.add_middleware(JsonCompressionMiddleware)
 
+    app.add_middleware(CallerLimitsMiddleware)
+
     # Refuses paths of the host's own data (no-op without accounts). Inside, so
     # the login gate decides first whether the caller may ask at all.
     app.add_middleware(HostPathMiddleware)
@@ -614,6 +640,8 @@ def create_app(
         max_active=10,
         drive_resolver=_drive_settings.resolve_drive_kwargs,
         admin_resolver=user_is_admin,
+        limited_resolver=user_is_limited,
+        limits_resolver=partial(creature_limits, app),
     )
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
@@ -640,18 +668,20 @@ def create_app(
     )
 
     # Requests from the internet, while neither L2 nor L4 protects the server.
-    app.add_middleware(PublicRequestMiddleware)
+    public_requests = PublicRequests(app.state)
+    app.add_middleware(PublicRequestMiddleware, requests=public_requests)
 
     # Desktop shells set a per-launch token, checked before everything above.
     launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
         app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
 
-    # Use from other devices: closed until somebody at this computer opens it.
-    app.state.remote_access = RemoteAccess(app)
+    # Use from other devices: closed until somebody opens it.
+    app.state.remote_access = RemoteAccess(app, public=public_requests)
     app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
 
     # Configure config discovery directories on the new catalog scan routers.
+    app.state.config_roots = [*(creatures_dirs or []), *(terrariums_dirs or [])]
     if creatures_dirs or terrariums_dirs:
         catalog_creatures_scan.set_creatures_dirs(creatures_dirs or [])
         catalog_terrariums_scan.set_terrariums_dirs(terrariums_dirs or [])
@@ -749,6 +779,8 @@ def create_app(
     app.include_router(
         catalog_commands.router, prefix="/api/configs/commands", tags=["configs"]
     )
+
+    app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
 
     # The non-empty Studio prefix permits composite routers to expose empty-path
     # index routes under FastAPI's prefix/path validation rules.
@@ -913,6 +945,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(
         identity_session_summary.router, prefix="/api/settings", tags=["identity"]
     )
+    app.include_router(identity_spawn.router, prefix="/api/settings", tags=["identity"])
     app.include_router(
         identity_settings.router, prefix="/api/settings", tags=["identity"]
     )

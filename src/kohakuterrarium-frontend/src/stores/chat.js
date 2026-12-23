@@ -40,6 +40,7 @@ import {
   releaseLocalCommandResultContext,
   runsAsCommand,
 } from "@/stores/chatCommandResults"
+import { noteDelivery } from "@/stores/channelDelivery"
 import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { useInstancesStore } from "@/stores/instances"
@@ -3315,7 +3316,14 @@ const _chatStoreOptions = {
       const contentParts = typeof text === "string" ? [{ type: "text", text }] : text
       if (tab.startsWith("ch:")) {
         // The channel's own broadcast shows the message; no local row is added.
-        await terrariumAPI.sendToChannel(this._instanceGraphId, tab.slice(3), contentParts, "human")
+        noteDelivery(
+          await terrariumAPI.sendToChannel(
+            this._instanceGraphId,
+            tab.slice(3),
+            contentParts,
+            "human",
+          ),
+        )
         return
       }
       const normalized = normalizeMessageContent(contentParts)
@@ -3395,7 +3403,8 @@ const _chatStoreOptions = {
       const generation = this._instanceGeneration
       const held = markRaw([])
       this._heldFramesByTab[tab] = held
-      if (page?.loadFailed) this.historyPageByTab[tab] = { ...page, loadFailed: false }
+      if (page?.loadFailed)
+        this.historyPageByTab[tab] = { ...page, loadFailed: false, loadError: "" }
       try {
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const mutation = this._historyMutationSeqByTab[tab] || 0
@@ -3408,7 +3417,11 @@ const _chatStoreOptions = {
       } catch (err) {
         console.error("Visible tab history load failed:", err)
         if (generation === this._instanceGeneration)
-          this.historyPageByTab[tab] = { ...this.historyPageByTab[tab], loadFailed: true }
+          this.historyPageByTab[tab] = {
+            ...this.historyPageByTab[tab],
+            loadFailed: true,
+            loadError: apiErrorDetail(err),
+          }
         return false
       } finally {
         if (this._heldFramesByTab[tab] === held) {

@@ -176,6 +176,8 @@ needs an owner wake such as `/goal resume` for another delivery.
 compatibility setting can restore automatic unconditional wake for Goals.
 `paused` and `blocked` still require the owner or privileged authority to
 resume; the assignee's new recovery permission applies only to `waiting`.
+A creature with that authority may also resume a goal you paused: you then see a
+notice in its chat, and it is told to say so.
 
 ## Ownership
 

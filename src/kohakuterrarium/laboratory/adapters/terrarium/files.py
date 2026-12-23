@@ -7,6 +7,7 @@ import os
 import shutil
 import sys
 import uuid
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -24,17 +25,21 @@ from kohakuterrarium.laboratory.adapters.terrarium.file_mutations import (
     unlink_enrolled,
     write_bytes_enrolled,
 )
+from kohakuterrarium.laboratory.file_limits import (
+    FILES_NAMESPACE,
+    MAX_ONESHOT_BYTES,
+    STREAM_CHUNK_BYTES,
+)
 from kohakuterrarium.laboratory.protocols import LabRegistrar
+from kohakuterrarium.studio.catalog.packages.scan import scan_worker_creatures
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 
-MAX_ONESHOT_BYTES = 1 * 1024 * 1024  # Larger writes must use staged chunks.
 CHUNK_HASH_ALGO = "sha256"
-# Leave headroom for base64 and APP envelope overhead below transport limits.
-STREAM_CHUNK_BYTES = 256 * 1024
 
 
 class _StreamingWrite:
@@ -75,10 +80,24 @@ class _StreamingWrite:
         self.next_seq = 0
 
 
+def _judge_sync(body: dict[str, Any]) -> dict[str, Any]:
+    """Judge ``paths`` of this machine for a caller with ``folders`` open to them."""
+    listed = scan_worker_creatures() if body["paths"] else []
+    judged = OpenFolders.from_body(body["folders"]).judge(
+        body["paths"],
+        access=body["access"],
+        base=body.get("base"),
+        readable=[
+            entry["path"] for entry in listed if not entry["path"].startswith("@")
+        ],
+    )
+    return asdict(judged)
+
+
 class TerrariumFilesAdapter:
     """Worker-side ``terrarium.files`` APP extension."""
 
-    NAMESPACE = "terrarium.files"
+    NAMESPACE = FILES_NAMESPACE
 
     def __init__(self, engine: Terrarium, lab_node: LabRegistrar) -> None:
         self._engine = engine
@@ -158,6 +177,8 @@ class TerrariumFilesAdapter:
                 return await self._op_delete(msg.body)
             case "push_bundle":
                 return await self._op_push_bundle(msg.body)
+            case "judge":
+                return await asyncio.to_thread(_judge_sync, msg.body)
             case "getcwd":
                 return await self._op_getcwd(msg.body)
             case _:
@@ -594,7 +615,5 @@ def _decode_wire_bytes(body: dict[str, Any], key: str) -> bytes:
 
 
 __all__ = [
-    "MAX_ONESHOT_BYTES",
-    "STREAM_CHUNK_BYTES",
     "TerrariumFilesAdapter",
 ]

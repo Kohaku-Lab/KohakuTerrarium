@@ -7,6 +7,8 @@ from datetime import datetime
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.terrarium.service.dto import SentToChannel
+
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.remote import RemoteSession
     from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent
@@ -120,11 +122,13 @@ class RemoteChannel:
             if isinstance(m, dict)
         ]
 
-    async def send(self, message: Any) -> None:
-        await self.session.post(
+    async def send(self, message: Any) -> SentToChannel:
+        """Send a message; the answer names the machines that do not have it."""
+        answer = await self.session.post(
             f"/api/sessions/topology/{self.session.session_id}/channels/{self.name}/send",
             {"content": message.content, "sender": message.sender},
         )
+        return SentToChannel.from_dict(answer or {})
 
 
 class RemoteModules:

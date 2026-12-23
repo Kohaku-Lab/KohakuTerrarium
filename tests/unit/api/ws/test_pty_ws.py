@@ -8,6 +8,7 @@ import pytest
 from kohakuterrarium.api.auth.host_paths import HostPaths
 from kohakuterrarium.api.ws import files as files_ws
 from kohakuterrarium.api.ws import pty as pty_ws
+from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.bridge import NODE_LOST_CLOSE_CODE
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
@@ -142,7 +143,7 @@ class TestFileWatch:
         socket = await self._watch(_Service(stream), HostPaths(everything=True))
         assert socket.sent == [_change("/w/a.py")]
 
-    async def test_a_limited_user_sees_only_open_paths_of_this_machine(self, tmp_path):
+    async def test_private_paths_of_this_machine_are_left_out(self, tmp_path):
         private = tmp_path / "private"
         private.mkdir()
         stream = _Stream(
@@ -159,8 +160,15 @@ class TestFileWatch:
             _change(tmp_path / "a.py"),
         ]
 
-    async def test_an_account_watches_a_folder_it_can_read_on_another_machine(self):
+    @pytest.mark.parametrize("limited", [True, False])
+    async def test_the_node_has_judged_the_paths_of_a_limited_account(self, limited):
+        """``test_limited_caller`` shows that it does."""
         stream = _Stream({"node": "w1", "root": "/w"}, _change("/w/a.py"))
-        socket = await self._watch(_Service(stream), HostPaths(everything=False))
+        socket = await self._watch(_Service(stream), HostPaths(limited=limited))
         assert socket.sent == [_change("/w/a.py")]
         assert stream.left
+
+    async def test_a_closed_folder_is_refused_with_the_reason_of_the_node(self):
+        service = _Service(error=WorkspaceFileError("denied", "not available"))
+        socket = await self._watch(service, HostPaths(limited=True))
+        assert socket.sent == [{"type": "error", "text": "not available"}]

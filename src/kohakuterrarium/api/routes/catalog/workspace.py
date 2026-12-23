@@ -3,17 +3,14 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,
     get_workspace_owner,
     set_workspace,
 )
 from kohakuterrarium.errors import PackageError
-from kohakuterrarium.packages.locations import (
-    ensure_local_project,
-    is_local_project,
-    project_dir,
-)
+from kohakuterrarium.packages.locations import is_local_project
 from kohakuterrarium.packages.resolve import is_package_ref, resolve_package_path
 from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
@@ -25,12 +22,15 @@ class OpenBody(BaseModel):
     path: str
 
 
-def _resolve_root(path: str) -> str:
-    """A filesystem path, or an ``@pkg/...`` ref; ``@`` creates the local project."""
+def _resolve_root(path: str, paths: HostPaths) -> str:
+    """A filesystem path, or an ``@pkg/...`` ref; ``@`` creates the caller's project."""
     if not is_package_ref(path):
         return path
-    if is_local_project(path[1:].split("/", 1)[0]):
-        ensure_local_project()
+    package, _, inside = path[1:].partition("/")
+    if is_local_project(package):
+        project = paths.own_project(create=True)
+        if paths.limited:
+            return str(project / inside)
     try:
         return str(resolve_package_path(path))
     except PackageError as e:
@@ -43,17 +43,22 @@ async def get_summary(ws: Workspace = Depends(get_workspace)) -> dict:
 
 
 @router.get("/project")
-async def get_project() -> dict:
-    root = project_dir()
+async def get_project(paths: HostPaths = Depends(get_host_paths)) -> dict:
+    root = paths.own_project()
     return {"root": str(root), "ref": "@", "exists": root.is_dir()}
 
 
 @router.post("/open")
 async def open_workspace(
-    body: OpenBody, owner: int | None = Depends(get_workspace_owner)
+    body: OpenBody,
+    paths: HostPaths = Depends(get_host_paths),
+    owner: int | None = Depends(get_workspace_owner),
 ) -> dict:
+    root = _resolve_root(body.path, paths)
+    if paths.limited:
+        paths.check(root)
     try:
-        ws = LocalWorkspace.open(_resolve_root(body.path))
+        ws = LocalWorkspace.open(root)
     except FileNotFoundError as e:
         raise HTTPException(
             400,

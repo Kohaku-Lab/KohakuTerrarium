@@ -1,0 +1,88 @@
+"""The five operations of a manager behind one call."""
+
+from typing import Any
+
+from kohakuterrarium.builtins.plugins.gems.specs import TOOL_SPECS
+from kohakuterrarium.errors import KTError
+from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
+from kohakuterrarium.studio.manage.change import change
+from kohakuterrarium.studio.manage.look import look
+from kohakuterrarium.studio.manage.send import send
+from kohakuterrarium.studio.manage.start import start
+from kohakuterrarium.studio.manage.targets import Targets
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+class Manage:
+    """What can be done in the KT of one account.
+
+    Plain data goes in and words come out, so a caller may as well be outside this
+    process. Mistakes of the caller come back as a failed :class:`Outcome`.
+    """
+
+    def __init__(self, service: Any, reach: Reach) -> None:
+        self._service = service
+        self._reach = reach
+        self._targets = Targets(service, reach.session_dir)
+
+    @staticmethod
+    def tools() -> list[dict[str, Any]]:
+        """Name, description and parameters of every operation."""
+        return [dict(spec) for spec in TOOL_SPECS]
+
+    async def call(
+        self,
+        caller: Caller,
+        name: str,
+        args: dict[str, Any],
+        *,
+        book: Book,
+        call_id: str = "",
+        worker: str = "",
+    ) -> Outcome:
+        """Carry out one operation; ``worker`` is what it starts if none is named."""
+        try:
+            return await self._run(caller, name, args, book, call_id, worker)
+        except (KTError, ValueError, KeyError, OSError) as exc:
+            text = str(exc.args[0]) if isinstance(exc, KeyError) else str(exc)
+            return Outcome(text, failed=True)
+        except Exception as exc:  # noqa: BLE001 - the caller goes on with its turn
+            logger.exception("A call of a manager failed", tool_name=name)
+            return Outcome(f"{type(exc).__name__}: {exc}", failed=True)
+
+    async def _run(
+        self,
+        caller: Caller,
+        name: str,
+        args: dict[str, Any],
+        book: Book,
+        call_id: str,
+        worker: str,
+    ) -> Outcome:
+        service, reach, targets = self._service, self._reach, self._targets
+        match name:
+            case "kt_look":
+                return await look(service, reach, caller, args)
+            case "kt_start":
+                return await start(
+                    service,
+                    reach,
+                    caller,
+                    book,
+                    targets,
+                    args,
+                    call_id=call_id,
+                    worker=worker,
+                )
+            case "kt_send":
+                return await send(service, caller, book, targets, args)
+            case "kt_change":
+                return await change(service, reach, caller, book, targets, args)
+            case "kt_work":
+                return book.work(args)
+        return Outcome(f"There is no operation {name!r}", failed=True)
+
+
+__all__ = ["Manage"]

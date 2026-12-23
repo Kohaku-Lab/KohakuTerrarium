@@ -451,6 +451,15 @@ kt config key delete <provider>
 - `edit <name>`：互动式编辑。
 - `delete <name>`：移除条目。
 
+### `kt config spawn`
+
+显示或设置整个 KT 的[生成上限](configuration.md#生成上限)：由其他 Creature 生成的
+Creature，下面可以活着多少 Creature。运行中的 KT 从下一次生成起就按新的值。
+
+```
+kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|default>}
+```
+
 ### `kt config drive`
 
 经 Studio 设置门面管理 [Drive 运行时设置](configuration.md#drive-设置-drive-settingsyaml)
@@ -582,6 +591,32 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 
 ---
 
+## Gem：`kt gem`
+
+[Gem](../guides/gems.md) 是照看你整个 KT、会自己醒来的 Creature。Gem 住在 KT server
+里：每个命令都向运行中的 server 发出，没有就在后台启动一个。
+
+```
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+```
+
+- `--json`：打印 server 的回答。`<gem>` 是名称或 id。
+
+| 子命令 | 形式 | 说明 |
+|---|---|---|
+| `list` | `list` | 所有 Gem 与各自下次醒来的时间。默认子命令。 |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 设置一个新的，它立刻醒来。`--folder` 可以给多次。 |
+| `show` | `show <gem>` | 状态与所有设置。 |
+| `open` | `open <gem>` | 在终端 UI 里和它说话。 |
+| `wake` | `wake <gem>` | 立刻叫醒，休息中也一样。 |
+| `rest` | `rest <gem> [--end]` | 休息到第二天早上；`--end` 结束休息。 |
+| `diary` | `diary <gem> [-n N]` | 它做了什么，最新的在前（默认 10 条）。 |
+| `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清单；带文字则新增一项。 |
+| `set` | `set <gem> <key=value ...>` | 修改设置，见[指南](../guides/gems.md#设置)。 |
+| `remove` | `remove <gem>` | 连同清单与日记一起移除。它的会话留着。 |
+
+---
+
 ## Web 与桌面 UI
 
 ### `kt web`
@@ -674,7 +709,7 @@ kt serve logs [--follow] [--lines 80]
 用手机使用运行中的服务器，见[在外面使用](../guides/use-from-outside.md)。不加动作时会打开网址、打印二维码，并询问是否允许设备。
 
 ```
-kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way>]
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | allow-public | refuse-public]
 ```
 
 | 参数 | 说明 |
@@ -683,6 +718,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `close` | 关闭网址。在家庭网络配对的设备会留在列表中，临时网址的设备会移除。 |
 | `remove <id>` | 移除已配对的设备并断开它的连接。 |
 | `forget <way>` | 忘记 `cloudflare-fixed` 或 `ngrok` 的设置与它的设备。已经创建的东西会留在你在该公司的账号里。 |
+| `allow-public`、`refuse-public` | KT 没有登录时放行来自互联网的请求，因为你自己的隧道或代理会检查谁能进来；以及改回拒绝。 |
 | `--way` | 设备如何连到这台电脑。`home`：家庭网络。`cloudflare-quick`：通过 Cloudflare 的临时网址（实验功能），下载 `cloudflared` 前会先询问。`cloudflare-fixed`：Cloudflare 上你自己域名的名称。`ngrok`：你的 ngrok 账号的网址。后两种第一次使用时会询问设置。 |
 | `--home-dir` | 服务器以 `--home-dir` 启动时，它的配置文件夹。 |
 
@@ -765,12 +801,14 @@ Web server 的访问 token、用户账号与邀请。见[认证](../guides/authe
 | `kt admin show-host-qr [--url URL] --yes` | 让手机与这个 host 配对的 QR code。`--url` 是手机要用的地址（默认：这台机器的 LAN 地址）。 |
 | `kt admin set-admin-token` | 生成并保存 admin token。 |
 | `kt admin users list` | |
-| `kt admin users add <username> [--role user\|admin]` | 默认角色：`user`。 |
+| `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 默认角色：`user`。账户默认受信任：什么都能用，实际上能读取主机上的所有内容。加上 `--limited` 时只有自己的工作文件夹和每个 `--folder`，不能运行命令。`'<机器>: <路径>'` 表示已连接机器上的文件夹。 |
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把用户升为管理员，或把管理员降为用户。 |
+| `kt admin users trust <username>` | 这个账户什么都能用。 |
+| `kt admin users limit <username> [--folder PATH]` | 限制为自己的工作文件夹和每个 `--folder`，不能运行命令。正在运行的 creature 会停止。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用时也会吊销该用户的登录。 |
 | `kt admin users delete <username> [--yes]` | 一并删除该用户的登录会话与 API token。`--yes` 跳过确认。 |
 | `kt admin invitations list` | 未使用的邀请。 |
-| `kt admin invitations create [--role user\|admin] [--expires-in-hours N]` | 默认不会过期。 |
+| `kt admin invitations create [--role user\|admin] [--limited] [--folder PATH] [--expires-in-hours N]` | 默认不会过期。`--limited` 和 `--folder` 与 `users add` 相同。 |
 | `kt admin invitations revoke <id>` | |
 | `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | 把共用的 UI 偏好与会话移给某个用户。`--dry-run` 只打印会移动什么。 |
 

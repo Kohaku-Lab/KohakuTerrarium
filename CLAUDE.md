@@ -236,9 +236,9 @@ Topology can change at runtime. The engine keeps it consistent:
 ### Privileged tools and the `group_*` surface
 
 Every creature has `send_channel`, `group_send`, `group_status`,
-`group_add_node`, `group_remove_node`, `group_start_node`, `group_stop_node`,
-`group_pause_node`, `group_resume_node`, `group_kill_node`, `group_channel` and
-`group_wire`. The flag decides on what they act, not which exist:
+`group_add_node`, `group_remove_node`, `group_control_node` (start, stop, pause,
+resume, kill), `group_channel` and `group_wire`. The flag decides on what they act,
+not which exist:
 
 - An ordinary creature acts on its own team: itself, the creatures it spawned
   and the ones they spawned (`terrarium/graph/ownership.py`).
@@ -246,16 +246,17 @@ Every creature has `send_channel`, `group_send`, `group_status`,
   kill another privileged one; only the user does.
 - Every rule is a function in `terrarium/tools/permission.py`; a tool never
   decides by itself.
-- How far a team may grow (`terrarium/spawn/budget.py`): `spawn.generations`
-  (default 2, one less per generation; at 0 there is no `group_add_node`) and
-  `spawn.total` (default 20 below the topmost creature of a line). A child is
-  only ever stricter than its creator.
+- How far a team may grow (`terrarium/spawn/budget.py`): a creature of the first
+  generation may have `spawn.first` (default 16) living creatures below it, each
+  further generation `spawn.ratio` (default 0.5) times as many: 16, 8, 4, 2, 1, 0;
+  at 0 there is no `group_add_node`. A privileged creature has no limit;
+  `spawn.limit` sets the number of one creature.
 - A channel has a creator and may be closed. A removed creature's children and
   channels go to its creator.
 
 Mutations go through topology pure functions (`terrarium/graph/topology.py`) →
 environment updates → session coordination → emit `EngineEvent`. Creator,
-generations, channel owner, closed and `max_creatures` live in the live graph
+generation, spawn limits, channel owner, closed and `max_creatures` live in the live graph
 manifest and survive resume, merge and split.
 
 ### Channels are broadcast-only at the graph layer
@@ -447,7 +448,7 @@ src/kohakuterrarium/
 │   │                         # bash/, notebook/ (read, edit), web/ (fetch, search),
 │   │                         # media/ (image_gen, video_gen, canvas_*), app/ (show_app);
 │   │                         # singles: python, info, ask_user, scratchpad_tool,
-│   │                         # send_message, stop_task, search_memory, skill, show_card, …
+│   │                         # send_message, stop_task, search_history, skill, show_card, …
 │   │                         #: group_* terrarium tools live in terrarium/tools/
 │   ├── subagents/            # Built-in sub-agent configs
 │   │                         # (critic, explore, fork, summarize,
@@ -555,7 +556,7 @@ src/kohakuterrarium/
 │   │                         #   snapshot (runtime snapshot/replay), leftovers, manifest,
 │   │                         #   checkpoint, identity, identity_engine, ownership (who
 │   │                         #   spawned whom, whose channel)
-│   ├── spawn/                # budget: generations and total a creature may still spawn
+│   ├── spawn/                # budget: how many creatures may live below one
 │   ├── events.py             # EngineEvent / EventKind / EventFilter observable surface
 │   ├── channels/             # Channel layer for the engine (channels) + lifecycle
 │   ├── session/              # Engine-owned session persistence: autosession (session_dir),

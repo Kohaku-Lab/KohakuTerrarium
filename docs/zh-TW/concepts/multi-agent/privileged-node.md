@@ -49,8 +49,8 @@ tags:
 | 工具 | 一般生物 | 特權節點 |
 |---|---|---|
 | `group_status` | 看得到整個群組；只讀得到自己所在頻道的訊息 | 相同，且讀得到全部訊息 |
-| `group_add_node` | 還有剩餘代數時 | 一律可以，不超過總數 |
-| `group_remove_node`、`group_start_node`、`group_stop_node`、`group_pause_node`、`group_resume_node`、`group_kill_node` | 自己底下的生物 | 每一隻非特權的生物 |
+| `group_add_node` | 上限內還有空位時 | 一律可以 |
+| `group_remove_node`、`group_control_node` | 自己底下的生物 | 每一隻非特權的生物 |
 | `group_channel` | 見下 | 每一條頻道 |
 | `group_wire` | 從自己的團隊，到自己的團隊、自己的創建者或特權節點 | 任意 |
 | `group_send` | 給自己的創建者、自己的團隊或特權節點 | 任意 |
@@ -68,19 +68,23 @@ tags:
 
 ## 團隊可以長多大
 
-每次生成都受兩個上限約束，由生物[設定](../../reference/configuration.md#生成上限)中的
-`spawn:` 決定：
+上限是一隻生物底下同時可以活著的生物數。底下的全都算：它的孩子，以及孩子再生成的。
+所以孩子的團隊一定是創建者團隊的一部分，移除其中任何一隻都會空出位置。
 
-- **`generations`**（預設 2）。特權節點的孩子底下可以再長這麼多代，它的孩子少一代，
-  依此類推。到 0 時該生物沒有 `group_add_node`。
-- **`total`**（預設 20）。一條線最上面那隻生物底下，同時最多有這麼多隻活著的生物。
-  移除一隻就空出一個位置。
+- 特權節點沒有上限。
+- 它生成的生物是第一代，底下可以有 **16** 隻。之後每一代減半：8、4、2、1。第六代是
+  0，沒有 `group_add_node`。
 
-兩者都接受數字或 `unlimited`。孩子自己的設定與 `group_add_node` 的 `generations`
-參數只能更嚴格。使用者可以在網頁或用 `Terrarium.set_spawn_budget(...)` 變更執行中
-生物的上限。配方的 `max_creatures` 另外限制整張圖。
+`first`（16）與 `ratio`（0.5）由你決定：在設定頁為整個 KT 設定，在一條線最上面那隻
+生物的設定檔中為那條線設定（[`spawn:`](../../reference/configuration.md#生成上限)），
+或在圖上那隻生物為執行中的線設定。`first` 可以是 `unlimited`；`ratio` 為 1 表示不遞減。
+單一生物也可以有自己的數字 `limit`。
 
-創建者、剩餘代數、頻道擁有者、關閉狀態與 `max_creatures` 都隨 session 保存，
+滿了的生物在生成時會被告知，並可以向創建者或你要更多空間。圖上會標出它，按一下就把
+它的數字加倍。孩子自己的設定與 `group_add_node` 的 `spawn_limit` 參數只能降低它原本會
+得到的。配方的 `max_creatures` 另外限制整張圖。
+
+創建者、第幾代、上限、頻道擁有者、關閉狀態與 `max_creatures` 都隨 session 保存，
 恢復、合併與分裂後仍然有效。
 
 ## 我們怎麼定義它
@@ -144,7 +148,7 @@ async with Terrarium() as engine:
 - **規則：** 每個群組工具都問 `terrarium/tools/permission.py`；誰在誰底下來自
   `terrarium/graph/ownership.py`，生成上限來自 `terrarium/spawn/budget.py`。
 - **工具註冊：** `terrarium/tools/group.py:sync_group_tools` 給每隻生物群組工具，
-  沒有剩餘代數時收回 `group_add_node`。
+  上限為 0 時收回 `group_add_node`。
 - **配方 `root:`：** 配方載入器在節點建立後呼叫 `assign_root_to`。
   `terrarium/root.py:assign_root_to` 會確保 `report_to_root` 頻道存
   在、把圖中其他每一隻生物接線為可送往該頻道、讓特權節點監聽每一條已
@@ -160,7 +164,7 @@ async with Terrarium() as engine:
   `report_to_root` 得知完成情況。
 - **動態團隊建構。** 生物呼叫 `group_add_node` 生成專家、
   `group_channel` 宣告頻道、`group_wire` 加入輸出接線、
-  `group_remove_node` / `group_stop_node` 收掉成員。
+  `group_control_node` / `group_remove_node` 收掉成員。
 - **團隊裡的團隊。** 主管生成專家，專家再生成自己的助手並為他們建立關閉的頻道。
   主管仍然可以停止、重新接線或移除其中任何一隻；旁邊的團隊不行。
 - **每個圖可以有多個特權節點。** 沒有規定只能有一個。一個圖可以同時有

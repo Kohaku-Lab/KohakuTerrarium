@@ -15,9 +15,9 @@ from kohakuterrarium.terrarium.child_model import (
 )
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.spawn.budget import (
-    generations_left,
+    room_below,
+    spawn_limit,
     spawn_refusal,
-    team_room,
 )
 from kohakuterrarium.terrarium.tools.base import GroupTool
 from kohakuterrarium.terrarium.tools.channel import wire_member
@@ -60,9 +60,9 @@ class GroupAddNodeTool(GroupTool):
                     "items": {"type": "string"},
                     "description": "Existing channels it listens and sends on",
                 },
-                "generations": {
+                "spawn_limit": {
                     "type": "integer",
-                    "description": "Generations it may spawn itself; 0 for none",
+                    "description": "Creatures it may have below it; 0 for none",
                 },
                 "llm": {
                     "type": "string",
@@ -78,15 +78,15 @@ class GroupAddNodeTool(GroupTool):
         ref = str(args.get("config_path") or args.get("config_ref") or "").strip()
         if not ref:
             return err("config_path is required")
-        asked = args.get("generations")
+        asked = args.get("spawn_limit")
         try:
             asked = None if asked in (None, "") else int(asked)
         except (TypeError, ValueError):
             asked = -1
         if asked is not None and asked < 0:
-            return err("generations must be a whole number from 0")
+            return err("spawn_limit must be a whole number from 0")
         caller = gctx.caller
-        refusal = spawn_refusal(gctx.engine, caller, asked)
+        refusal = spawn_refusal(gctx.engine, caller)
         if refusal:
             return err(refusal)
         channels = list(dict.fromkeys(args.get("channels") or []))
@@ -107,7 +107,7 @@ class GroupAddNodeTool(GroupTool):
         def admit() -> None:
             if caller.graph_id != graph_id or caller.creature_id not in gctx.engine:
                 raise GroupToolError("your group changed; try again")
-            late = spawn_refusal(gctx.engine, caller, asked)
+            late = spawn_refusal(gctx.engine, caller)
             if late:
                 raise GroupToolError(late)
 
@@ -127,7 +127,7 @@ class GroupAddNodeTool(GroupTool):
                 name=(args.get("name") or "").strip() or None,
                 is_privileged=False,
                 parent_creature_id=caller.creature_id,
-                generations=asked,
+                spawn_limit=asked,
                 io="none",
                 # Started once it runs under its parent's plugin policies.
                 start=False,
@@ -166,16 +166,17 @@ class GroupAddNodeTool(GroupTool):
         if task:
             deliver_direct(caller, child, task, "group_add_node")
         await gctx.engine.checkpoint_graph(child.graph_id)
-        used, limit = team_room(gctx.engine, caller)
-        left = generations_left(child)
+        room, limit = room_below(gctx.engine, caller), spawn_limit(child)
         return ok(
             {
                 "creature_id": child.creature_id,
                 "name": child.name,
                 "graph_id": child.graph_id,
                 "parent_creature_id": child.parent_creature_id,
-                "generations_left": "unlimited" if left is None else left,
-                "team_size": used if limit is None else f"{used} of {limit}",
+                "spawn_limit": "unlimited" if limit is None else limit,
+                "team_size": (
+                    room.used if room.limit is None else f"{room.used} of {room.limit}"
+                ),
                 "task_delivered": bool(task),
                 "channels": channels,
                 **model_payload(choice),

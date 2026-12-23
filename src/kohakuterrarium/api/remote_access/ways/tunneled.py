@@ -56,6 +56,7 @@ class TunneledWay:
     id: str
     experimental = False
     temporary = False
+    reopens = True
     download = None
     setup = None
 

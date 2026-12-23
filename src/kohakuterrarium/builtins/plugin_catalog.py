@@ -27,6 +27,10 @@ _PLUGINS: dict[str, dict[str, str]] = {
         "module": "kohakuterrarium.builtins.plugins.permgate.plugin",
         "class": "PermGatePlugin",
     },
+    "gems": {
+        "module": "kohakuterrarium.builtins.plugins.gems.plugin",
+        "class": "GemsPlugin",
+    },
     "persistent": {
         "module": "kohakuterrarium.builtins.plugins.persistent.plugin",
         "class": "PersistentPlugin",
