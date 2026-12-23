@@ -200,6 +200,27 @@ async def test_all_machines_count_for_one_limit(scout):
         await use(lead, ADD, config_path=scout, name="d")
 
 
+async def test_a_child_that_is_still_starting_elsewhere_counts(scout, monkeypatch):
+    async with lead_on_w1() as (service, _engines, lead):
+        lead.is_privileged = False
+        lead.spawn = SpawnConfig(limit=1)
+        spawns, begun, go_on = service.group.spawns, asyncio.Event(), asyncio.Event()
+        start = spawns._start
+
+        async def start_later(*args):
+            begun.set()
+            await go_on.wait()
+            return await start(*args)
+
+        monkeypatch.setattr(spawns, "_start", start_later)
+        far = asyncio.create_task(run(lead, ADD, config_path=scout, machine="w2"))
+        await asyncio.wait_for(begun.wait(), 20)
+        why = await refusal(lead, ADD, config_path=scout, name="near")
+        assert "You have 1 of 1 creatures below you" in why
+        go_on.set()
+        assert (await far).error is None
+
+
 async def test_a_grandchild_counts_and_comes_back_to_the_first_machine(scout):
     async with lead_on_w1() as (service, engines, lead):
         middle = await child_of(engines, lead, "w2", scout, name="middle")

@@ -266,7 +266,8 @@ The other group tools and the Drive tools cover the whole graph. A node knows
 only its own part, so it asks the host (`terrarium.group`). The host gathers the
 parts of the other nodes, applies the same rules as on one node, and has each
 node carry out its part. It answers a node only for the creatures that node runs.
-A graph on one node never asks the host.
+A graph on one node asks the host only before it starts a creature, because one
+may be starting on another node.
 
 - While a node that a change needs is away, nothing changes and the answer says
   since when. It is not carried out later either. A `group_send` message waits.

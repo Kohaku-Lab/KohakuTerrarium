@@ -25,7 +25,11 @@ from kohakuterrarium.terrarium.tools.across import host_link, link_of
 from kohakuterrarium.terrarium.tools.base import GroupTool
 from kohakuterrarium.terrarium.tools.channel import wire_member
 from kohakuterrarium.terrarium.tools.common import err, missing_channel_error, ok
-from kohakuterrarium.terrarium.tools.context import GroupContext, GroupToolError
+from kohakuterrarium.terrarium.tools.context import (
+    GroupContext,
+    GroupToolError,
+    engine_is_in_cluster,
+)
 from kohakuterrarium.terrarium.tools.deliver import SPAWN_KIND, deliver_direct
 from kohakuterrarium.terrarium.tools.inherit import (
     child_working_dir,
@@ -145,10 +149,10 @@ async def _place(
 ) -> AsyncIterator[dict[str, Any]]:
     """The host's answer that the caller may have the child, held while it starts.
 
-    ``refused`` says why not. Empty when this machine decides alone: it has the
-    whole graph, or the host cannot be asked.
+    ``refused`` says why not. Empty when this machine decides alone: it has no
+    others beside it, or the host cannot be asked.
     """
-    link = link_of(gctx)
+    link = host_link(gctx) if engine_is_in_cluster(gctx.engine) else None
     held = None
     if link is not None:
         try:
