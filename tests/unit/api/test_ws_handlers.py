@@ -130,7 +130,7 @@ class TestObserverWs:
 
 class TestLogsWs:
     async def test_no_log_file(self, monkeypatch):
-        monkeypatch.setattr(logs_mod, "_find_current_process_log", lambda: None)
+        monkeypatch.setattr(logs_mod, "current_log_path", lambda: None)
         ws = _FakeWebSocket()
         await logs_mod.tail_logs(ws)
         assert ws.sent[0]["type"] == "error"
@@ -140,7 +140,7 @@ class TestLogsWs:
         log_path = tmp_path / "log.txt"
         log_path.write_text("hi\n")
 
-        monkeypatch.setattr(logs_mod, "_find_current_process_log", lambda: log_path)
+        monkeypatch.setattr(logs_mod, "current_log_path", lambda: log_path)
 
         async def fake_tail(path, ws):
             await ws.send_json({"type": "line", "text": "tailed"})
@@ -153,9 +153,7 @@ class TestLogsWs:
         assert "line" in types
 
     async def test_swallows_disconnect(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(
-            logs_mod, "_find_current_process_log", lambda: tmp_path / "x"
-        )
+        monkeypatch.setattr(logs_mod, "current_log_path", lambda: tmp_path / "x")
 
         async def boom(path, ws):
             raise WebSocketDisconnect()

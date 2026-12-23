@@ -32,7 +32,7 @@ def _app(routers, *, service=None):
 
 class TestWsLogsErrors:
     def test_no_log_file(self, monkeypatch):
-        monkeypatch.setattr(ws_logs, "_find_current_process_log", lambda: None)
+        monkeypatch.setattr(ws_logs, "current_log_path", lambda: None)
         app = _app([ws_logs.router])
         with TestClient(app) as client:
             with client.websocket_connect("/ws/logs") as ws:
@@ -44,7 +44,7 @@ class TestWsLogsErrors:
 
         log_file = tmp_path / "log.txt"
         log_file.write_text("x")
-        monkeypatch.setattr(ws_logs, "_find_current_process_log", lambda: log_file)
+        monkeypatch.setattr(ws_logs, "current_log_path", lambda: log_file)
 
         async def _boom(path, ws):
             raise RuntimeError("tail crashed")

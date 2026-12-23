@@ -110,7 +110,7 @@ npm run dev --prefix src/kohakuterrarium-frontend
 
 ## 伺服器停止回應時
 
-伺服器裡的所有工作階段共用一個事件迴圈，所以一段不讓出控制權的程式碼會卡住所有工作階段。伺服器行程（`kt web`、`kt serve`、`kt app`、lab worker）會監看自己的事件迴圈。迴圈超過 500 毫秒沒有回應時，會向 `~/.kohakuterrarium/logs/kt.log` 和伺服器的 stderr（`kt serve logs`）寫一筆警告：
+伺服器裡的所有工作階段共用一個事件迴圈，所以一段不讓出控制權的程式碼會卡住所有工作階段。伺服器行程（`kt web`、`kt serve`、`kt app`、lab worker）會監看自己的事件迴圈。迴圈超過 500 毫秒沒有回應時，會向該行程在 `~/.kohakuterrarium/logs/` 裡自己的記錄檔和伺服器的 stderr（`kt serve logs`）寫一筆警告：
 
 ```
 Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, stalled_ms=530, gc_pause_ms=0, busy_threads=kt-io_2: kohakuterrarium/session/history/replay.py:312:dedupe_adjacent_duplicate_events, stalls_not_logged=0]
