@@ -552,7 +552,9 @@ src/kohakuterrarium/
 │   │                         #   shared with studio.sessions), host_resources
 │   ├── graph/                # topology (pure-data graph/channel model + merge/split deltas),
 │   │                         #   snapshot (runtime snapshot/replay), leftovers, manifest,
-│   │                         #   checkpoint, identity, identity_engine
+│   │                         #   checkpoint, identity, identity_engine, ownership (who
+│   │                         #   spawned whom, whose channel)
+│   ├── spawn/                # budget: generations and total a creature may still spawn
 │   ├── events.py             # EngineEvent / EventKind / EventFilter observable surface
 │   ├── channels/             # Channel layer for the engine (channels) + lifecycle
 │   ├── session/              # Engine-owned session persistence: autosession (session_dir),
@@ -564,8 +566,9 @@ src/kohakuterrarium/
 │   │                         #   workspace)
 │   ├── root.py               # assign_root: privileged-node promotion + root wiring
 │   ├── runtime_prompt.py     # Keeps creature system prompts in sync with the group
-│   ├── tools/                # group_* tool surface: group (registration), lifecycle,
-│   │                         #   channel, send, status, wire + common helpers, hooks, context
+│   ├── tools/                # group_* tool surface: group (registration), permission (who
+│   │                         #   may do what), spawn, lifecycle, channel, send, status,
+│   │                         #   wire + base, deliver, common, hooks, context
 │   ├── multi_node/           # Multi-node service: service, cluster fold, routing,
 │   │                         #   replication, channels, runtime_options (lab-host mode)
 │   ├── service/              # TerrariumService: runtime abstraction Studio depends on
