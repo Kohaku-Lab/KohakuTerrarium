@@ -61,7 +61,7 @@ async def change_place(
     link_id: str, place_id: str, body: PlaceBody, gem: LivingGem = Depends(get_gem)
 ) -> dict[str, Any]:
     key = f"{link_id}/{place_id}"
-    gem.places.door.change_place(key, body.model_dump(exclude_none=True))
+    gem.places.door.change_place(key, body.model_dump(exclude_unset=True))
     rows = _link_row(gem, link_id)["places"]
     return next(row for row in rows if row["key"] == key)
 
