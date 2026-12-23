@@ -13,8 +13,6 @@ import uvicorn
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.remote_access.control import ControlMiddleware
-from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.ways.cloudflare.fixed import CloudflareFixedWay
 from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
@@ -36,12 +34,10 @@ def served(tmp_path, monkeypatch):
     app = create_app()
     app.state.auth_config = AuthConfig(multi_user="required", host_token="h")
     way = HomeWay(tmp_path / "remote-access", lambda: "127.0.0.1")
-    public = app.state.remote_access.public
-    remote = app.state.remote_access = RemoteAccess(app, ways=[way], public=public)
+    remote = app.state.remote_access
+    remote._ways = {way.id: way}
     sock = socket.create_server(("127.0.0.1", 0))
-    config = uvicorn.Config(
-        ControlMiddleware(app, remote), log_level="warning", lifespan="on"
-    )
+    config = uvicorn.Config(app, log_level="warning", lifespan="on")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, args=([sock],), daemon=True)
     thread.start()
@@ -226,3 +222,44 @@ def test_it_says_what_is_wrong(served, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "other"))
     assert _run(url, "status") == 1
     assert "--home-dir" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("answer, allowed", [("y", True), ("", False)])
+def test_the_code_for_a_page_and_the_question_about_it(
+    served, monkeypatch, capsys, answer, allowed
+):
+    url, remote = served
+    assert _run(url, "page") == 1
+    assert "no page needs a code" in capsys.readouterr().out
+    remote.public._state.auth_config = AuthConfig()
+    site = "https://kt.example.com"
+    numbers = []
+
+    def bring_code():
+        until = time.monotonic() + 20
+        while (code := remote.pages.desk.code) is None:
+            assert time.monotonic() < until
+            time.sleep(0.02)
+        steps = f"{url}/api/remote-access/pages/start"
+        started = httpx.post(
+            steps, json={"code": code}, headers={"Origin": site}, trust_env=False
+        )
+        numbers.append(started.json()["number"])
+
+    asked = []
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr(builtins, "input", lambda text: asked.append(text) or answer)
+    page = threading.Thread(target=bring_code)
+    page.start()
+    assert _run(url, "page", "kt.example.com") == (0 if allowed else 1)
+    page.join(20)
+    said = capsys.readouterr().out
+    assert len(asked) == 1 and numbers[0] in said and f"The website {site}" in said
+    assert f"{site}/#connect=" in said and "on this computer" in said
+
+    remote.pages.allow("Windows, Chrome", site)
+    remote.pages.note_refused("https://evil.example")
+    assert _run(url, "status") == 0
+    said = capsys.readouterr().out
+    assert f"{site}, Windows, Chrome" in said
+    assert "1 requests of the website https://evil.example" in said

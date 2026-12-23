@@ -37,6 +37,10 @@ export default {
       "{count} accounts besides the administrators may do everything here",
     "audit.accounts.full.meaning":
       "They can run commands and in effect read everything on this computer. A limited account gets only the folders you name.",
+    "audit.level.note": "Only for your information",
+    "audit.reach.page_refused.title": "Refused: requests of the website {page} ({count})",
+    "audit.reach.page_refused.meaning":
+      "It is the website that was refused last since KohakuTerrarium started. If it is yours, allow it with a code under Use from outside.",
     "audit.reach.public_allowed.title": "Requests from the internet are answered without a login",
     "audit.reach.public_allowed.meaning":
       "refuse_public_without_login is off. If a tunnel or a proxy leads here, anyone who finds its address can run commands on this computer.",
@@ -100,6 +104,10 @@ export default {
     "audit.accounts.full.title": "除了管理員，還有 {count} 個帳號能在這裡做所有事",
     "audit.accounts.full.meaning":
       "它們能執行指令，實際上讀得到這台電腦上的所有內容。受限的帳號只碰得到你指定的資料夾。",
+    "audit.level.note": "只是讓你知道",
+    "audit.reach.page_refused.title": "已拒絕：網站 {page} 的請求（{count} 個）",
+    "audit.reach.page_refused.meaning":
+      "這是 KohakuTerrarium 啟動後最近一次被拒絕的網站。如果是你自己的，請在「在外面使用」用代碼允許它。",
     "audit.reach.public_allowed.title": "來自網際網路的請求不用登入就會得到回應",
     "audit.reach.public_allowed.meaning":
       "refuse_public_without_login 是關的。如果有通道或代理伺服器通到這裡，找到位址的人都能在這台電腦上執行指令。",
@@ -162,6 +170,10 @@ export default {
     "audit.accounts.full.title": "除了管理员，还有 {count} 个账号能在这里做所有事",
     "audit.accounts.full.meaning":
       "它们能执行命令，实际上能读到这台电脑上的所有内容。受限的账号只能接触你指定的文件夹。",
+    "audit.level.note": "只是让你知道",
+    "audit.reach.page_refused.title": "已拒绝：网站 {page} 的请求（{count} 个）",
+    "audit.reach.page_refused.meaning":
+      "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“在外面使用”用代码允许它。",
     "audit.reach.public_allowed.title": "来自互联网的请求不用登录就会得到回应",
     "audit.reach.public_allowed.meaning":
       "refuse_public_without_login 是关的。如果有隧道或代理服务器通到这里，找到地址的人都能在这台电脑上执行命令。",
@@ -229,6 +241,10 @@ export default {
       "管理者のほかに {count} 個のアカウントが、ここですべてのことを行えます",
     "audit.accounts.full.meaning":
       "コマンドを実行でき、実質的にこのコンピューターのすべての内容を読めます。制限付きアカウントが使えるのは、指定したフォルダーだけです。",
+    "audit.level.note": "お知らせだけです",
+    "audit.reach.page_refused.title": "拒否しました: サイト {page} のリクエスト（{count} 件）",
+    "audit.reach.page_refused.meaning":
+      "KohakuTerrarium の起動後、最後に拒否されたサイトです。自分のサイトなら「外出先で使う」でコードを使って許可してください。",
     "audit.reach.public_allowed.title": "インターネットからのリクエストにログインなしで応答します",
     "audit.reach.public_allowed.meaning":
       "refuse_public_without_login がオフです。トンネルやプロキシがここにつながっていると、アドレスを見つけた人は誰でもこのコンピューターでコマンドを実行できます。",
@@ -296,6 +312,10 @@ export default {
     "audit.accounts.full.title": "관리자 외에 계정 {count}개가 여기서 모든 일을 할 수 있습니다",
     "audit.accounts.full.meaning":
       "명령을 실행할 수 있고 사실상 이 컴퓨터의 모든 내용을 읽을 수 있습니다. 제한된 계정은 지정한 폴더만 사용합니다.",
+    "audit.level.note": "참고용",
+    "audit.reach.page_refused.title": "거부함: {page} 사이트의 요청 ({count}건)",
+    "audit.reach.page_refused.meaning":
+      "KohakuTerrarium이 시작된 뒤 마지막으로 거부된 사이트입니다. 내 사이트라면 ‘밖에서 사용’에서 코드로 허용하세요.",
     "audit.reach.public_allowed.title": "인터넷에서 온 요청에 로그인 없이 응답합니다",
     "audit.reach.public_allowed.meaning":
       "refuse_public_without_login이 꺼져 있습니다. 터널이나 프록시가 여기로 이어지면 주소를 아는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다.",
@@ -364,6 +384,10 @@ export default {
     "audit.accounts.full.title": "{count} Konten außer den Administratoren dürfen hier alles",
     "audit.accounts.full.meaning":
       "Sie können Befehle ausführen und praktisch alles auf diesem Computer lesen. Ein eingeschränktes Konto bekommt nur die Ordner, die du nennst.",
+    "audit.level.note": "Nur zur Information",
+    "audit.reach.page_refused.title": "Abgelehnt: Anfragen der Website {page} ({count})",
+    "audit.reach.page_refused.meaning":
+      "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Von außen nutzen“ mit einem Code.",
     "audit.reach.public_allowed.title":
       "Anfragen aus dem Internet werden ohne Anmeldung beantwortet",
     "audit.reach.public_allowed.meaning":

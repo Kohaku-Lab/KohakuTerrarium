@@ -45,7 +45,7 @@ const remote = useRemoteAccessStore()
 
 const code = computed(() => remote.status.code)
 /** A device waits for its answer, which only somebody at the computer can give. */
-const waitsThere = computed(() => remote.status.request && !remote.self.at_computer)
+const waitsThere = computed(() => remote.status.request && !remote.status.request.page && !remote.self.at_computer)
 const left = useSecondsLeft((status) => status?.code?.seconds_left)
 const time = computed(() => `${Math.floor((left.value || 0) / 60)}:${String((left.value || 0) % 60).padStart(2, "0")}`)
 </script>

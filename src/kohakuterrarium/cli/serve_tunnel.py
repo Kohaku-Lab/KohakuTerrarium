@@ -4,6 +4,7 @@ import argparse
 import getpass
 import sys
 import time
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -22,6 +23,7 @@ WAYS = ("home", "cloudflare-quick", "cloudflare-fixed", "ngrok")
 
 # What the server reports, in words.
 REASONS = {
+    "desktop_only": "the desktop app answers no page but its own window",
     "download_failed": "the program could not be downloaded",
     "failed": "it failed; see `kt serve logs`",
     "fingerprint_wrong": "the program is not the published one, so it was deleted",
@@ -35,11 +37,13 @@ REASONS = {
     "ngrok_missing": "ngrok is not installed; get it from https://ngrok.com/download",
     "ngrok_refused": "ngrok refused; see the code at https://ngrok.com/docs/errors",
     "no_network": "this computer is not on a network",
+    "not_needed": "this KT has a login or is protected by you, so no page needs a code",
     "not_open": "it is not open; run `kt serve tunnel` first",
     "not_supported": "there is no cloudflared for this computer",
     "not_protected": "KT could get in without pairing, so it was closed at once",
     "entrance_stopped": "the entrance stopped",
     "open_elsewhere": "another KohakuTerrarium on this computer has it open",
+    "page_invalid": "this is not an address like https://kt.example.com",
     "program_missing": "its program is not on this computer",
     "request_over": "the device no longer waits",
     "setup_failed": "the setup failed; see `kt serve logs`",
@@ -58,6 +62,7 @@ class _Server:
     """The running server's switch, reached with the config folder's key."""
 
     def __init__(self, url: str) -> None:
+        self.url = url
         self._client = httpx.Client(base_url=url, timeout=15, trust_env=False)
 
     def ask(self, method: str, path: str = "", body: dict | None = None) -> dict:
@@ -114,6 +119,8 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
                 way = _way_id(args.forgotten_way)
                 server.ask("DELETE", f"/ways/{way}/setup")
                 print("Forgotten here. The address stays in your account there.")
+            case "page":
+                return _allow_page(server, args.page)
             case "allow-public":
                 server.ask("POST", "/public", {"allow": True})
                 print(
@@ -164,7 +171,33 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         _print_code(status["code"])
     if not sys.stdin.isatty():
         return 0
-    return _wait_for_device(server, way)
+    if not _wait_and_ask(server, lambda now: now["code"]):
+        return 1
+    print("Allowed. See it with `kt serve tunnel status`.")
+    print("It stays open until `kt serve tunnel close` or until KT stops.")
+    if way in _REOPENING:
+        print("When KT starts again, it opens by itself.")
+    return 0
+
+
+def _allow_page(server: _Server, page: str) -> int:
+    """Show the code for a page of another website and ask about the page."""
+    here = {"page": page, "here": server.url}
+    code = server.ask("POST", "/pages/code", here)["pages"]["code"]
+    print("On the page of the other KohakuTerrarium, add this one as a server and")
+    print(f"enter this code:\n\n    {code['text']}\n")
+    if code["link"]:
+        if not code["only_here"]:
+            print_qr(code["link"])
+        where = " in a browser on this computer" if code["only_here"] else ""
+        print(f"Or open this link{where}: {code['link']}")
+    print("The code is valid for 5 minutes and for one page.")
+    if not sys.stdin.isatty():
+        return 0
+    if not _wait_and_ask(server, lambda now: now["pages"]["code"]):
+        return 1
+    print("Allowed, in that browser. See it with `kt serve tunnel status`.")
+    return 0
 
 
 def _have_program(server: _Server, status: dict[str, Any], way: str) -> bool:
@@ -259,30 +292,27 @@ def _print_code(code: dict[str, Any]) -> None:
     print("The code is valid for 5 minutes and for one device.")
 
 
-def _wait_for_device(server: _Server, way: str) -> int:
-    """Ask about the device that brings the code; returns when that is settled."""
+def _wait_and_ask(server: _Server, code_of: Callable[[dict], Any]) -> bool:
+    """Ask about the device or page that brings the code; whether it was allowed."""
     while True:
         status = server.ask("GET")
         request = status["request"]
         if request is not None:
             break
-        if status["code"] is None:
-            print("The code is over. Run `kt serve tunnel` again for a new one.")
-            return 1
+        if code_of(status) is None:
+            print("The code is over. Run the command again for a new one.")
+            return False
         time.sleep(_POLL_SECONDS)
     device = request["device"] or "an unknown device"
+    if request["page"]:
+        device = f"The website {request['page']} ({device})"
     print(f"\n{device} wants to use this computer. Its screen must show:")
     print(f"\n    {request['number']}\n")
     allow = input("Same number, and allow it? [y/N] ").strip().lower() in ("y", "yes")
     server.ask("POST", f"/requests/{request['id']}", {"allow": allow})
     if not allow:
         print("Refused.")
-        return 1
-    print("Allowed. See it with `kt serve tunnel status`.")
-    print("It stays open until `kt serve tunnel close` or until KT stops.")
-    if way in _REOPENING:
-        print("When KT starts again, it opens by itself.")
-    return 0
+    return allow
 
 
 def _print_status(status: dict[str, Any]) -> None:
@@ -297,7 +327,9 @@ def _print_status(status: dict[str, Any]) -> None:
         used = time.strftime("%Y-%m-%d %H:%M", time.localtime(device["used_at"]))
         now = "connected" if device["connected"] else f"last used {used}"
         now += ", not used for 90 days" if device["unused"] else ""
-        print(f"  {device['id']}  {device['name'] or 'unknown device'}  ({now})")
+        name = device["name"] or "unknown device"
+        name = f"{device['page']}, {name}" if device["page"] else name
+        print(f"  {device['id']}  {name}  ({now})")
     if not status["devices"]:
         print("  no paired devices")
     public = status["public"]
@@ -311,6 +343,10 @@ def _print_status(status: dict[str, Any]) -> None:
             f"A request from the internet through {name} was refused: KT has no login."
         )
         print("If something else checks who gets in: kt serve tunnel allow-public")
+    page = status["pages"]["refused"]
+    if page:
+        print(f"Refused: {page['count']} requests of the website {page['name']}.")
+        print("If it is yours: kt serve tunnel page")
 
 
 def add_tunnel_subparser(serve_sub: Any) -> None:
@@ -334,6 +370,15 @@ def add_tunnel_subparser(serve_sub: Any) -> None:
     forget = actions.add_parser("forget", help="Set a fixed address up again")
     forget.add_argument(
         "forgotten_way", metavar="way", choices=("cloudflare-fixed", "ngrok")
+    )
+    page = actions.add_parser(
+        "page", help="Let a page of another website use this KT, with a code"
+    )
+    page.add_argument(
+        "page",
+        nargs="?",
+        default="",
+        help="its address, for example https://kt.example.com: adds a link and QR code",
     )
     actions.add_parser(
         "allow-public", help="Let your own tunnel or proxy reach KT without a login"

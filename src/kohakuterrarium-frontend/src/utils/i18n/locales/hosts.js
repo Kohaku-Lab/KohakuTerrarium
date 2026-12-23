@@ -52,6 +52,18 @@ export default {
     "hosts.gate.again": "Try again",
     "hosts.gate.home": "Back to: {name}",
     "hosts.gate.other": "Other servers",
+    "hosts.status.page": "Does not know this page",
+    "hosts.gate.page": "{name} does not know this page",
+    "hosts.page.where":
+      "On the computer of that KohakuTerrarium, open Settings > Use from outside, press “Show a code” at “Allow another page”, and enter the code here.",
+    "hosts.page.label": "Code",
+    "hosts.page.otherWays":
+      "A server token or a required login there works too, and so does “I protect it myself” in the same place.",
+    "hosts.page.compare":
+      "The computer asks whether to allow this page. It must show the same number:",
+    "hosts.page.wrong": "That code is not right or no longer valid. Show a new one there.",
+    "hosts.page.refused": "The page was refused at the computer.",
+    "hosts.page.over": "Nobody answered in time. Show a new code there.",
     "hosts.login.username": "User name",
     "hosts.login.password": "Password",
     "hosts.login.invitation": "Invitation code",
@@ -128,6 +140,17 @@ export default {
     "hosts.gate.again": "再试一次",
     "hosts.gate.home": "回到：{name}",
     "hosts.gate.other": "其他服务器",
+    "hosts.status.page": "不认识这个网页",
+    "hosts.gate.page": "{name}不认识这个网页",
+    "hosts.page.where":
+      "在运行那个 KohakuTerrarium 的电脑上，打开“设置 > 在外面使用”，在“允许另一个网页”按“显示代码”，再把代码输入到这里。",
+    "hosts.page.label": "代码",
+    "hosts.page.otherWays":
+      "在那里设置服务器令牌或必须登录也可以，或在同一个地方按“我自己有保护”。",
+    "hosts.page.compare": "那台电脑会问要不要允许这个网页，上面必须显示相同的数字：",
+    "hosts.page.wrong": "代码不正确或已经过期，请在那里显示新的代码。",
+    "hosts.page.refused": "那台电脑拒绝了这个网页。",
+    "hosts.page.over": "没有人及时回应，请在那里显示新的代码。",
     "hosts.login.username": "用户名",
     "hosts.login.password": "密码",
     "hosts.login.invitation": "邀请码",
@@ -203,6 +226,17 @@ export default {
     "hosts.gate.again": "再試一次",
     "hosts.gate.home": "回到：{name}",
     "hosts.gate.other": "其他伺服器",
+    "hosts.status.page": "不認得這個網頁",
+    "hosts.gate.page": "{name}不認得這個網頁",
+    "hosts.page.where":
+      "在執行那個 KohakuTerrarium 的電腦上，打開「設定 > 在外面使用」，在「允許另一個網頁」按「顯示代碼」，再把代碼輸入到這裡。",
+    "hosts.page.label": "代碼",
+    "hosts.page.otherWays":
+      "在那裡設定伺服器權杖或必須登入也可以，或在同一個地方按「我自己有擋」。",
+    "hosts.page.compare": "那台電腦會問要不要允許這個網頁，上面必須顯示相同的數字：",
+    "hosts.page.wrong": "代碼不正確或已經過期，請在那裡顯示新的代碼。",
+    "hosts.page.refused": "那台電腦拒絕了這個網頁。",
+    "hosts.page.over": "沒有人及時回應，請在那裡顯示新的代碼。",
     "hosts.login.username": "使用者名稱",
     "hosts.login.password": "密碼",
     "hosts.login.invitation": "邀請碼",
@@ -281,6 +315,19 @@ export default {
     "hosts.gate.again": "もう一度試す",
     "hosts.gate.home": "{name}に戻る",
     "hosts.gate.other": "ほかのサーバー",
+    "hosts.status.page": "このページを知りません",
+    "hosts.gate.page": "{name}はこのページを知りません",
+    "hosts.page.where":
+      "その KohakuTerrarium が動いているコンピューターで「設定 > 外出先で使う」を開き、「別のページを許可」の「コードを表示」を押して、そのコードをここに入力してください。",
+    "hosts.page.label": "コード",
+    "hosts.page.otherWays":
+      "そこでサーバートークンか必須のログインを設定しても使えます。同じ場所の「自分で保護している」でもかまいません。",
+    "hosts.page.compare":
+      "コンピューター側でこのページを許可するか確認されます。同じ番号が表示されている必要があります:",
+    "hosts.page.wrong":
+      "コードが違うか、期限が切れています。向こうで新しいコードを表示してください。",
+    "hosts.page.refused": "コンピューター側でこのページは拒否されました。",
+    "hosts.page.over": "時間内に応答がありませんでした。向こうで新しいコードを表示してください。",
     "hosts.login.username": "ユーザー名",
     "hosts.login.password": "パスワード",
     "hosts.login.invitation": "招待コード",
@@ -358,6 +405,18 @@ export default {
     "hosts.gate.again": "다시 시도",
     "hosts.gate.home": "돌아가기: {name}",
     "hosts.gate.other": "다른 서버",
+    "hosts.status.page": "이 페이지를 모름",
+    "hosts.gate.page": "{name}: 이 페이지를 모릅니다",
+    "hosts.page.where":
+      "그 KohakuTerrarium이 실행되는 컴퓨터에서 ‘설정 > 밖에서 사용’을 열고 ‘다른 페이지 허용’의 ‘코드 표시’를 누른 뒤 그 코드를 여기에 입력하세요.",
+    "hosts.page.label": "코드",
+    "hosts.page.otherWays":
+      "그곳에 서버 토큰이나 필수 로그인을 설정해도 되고, 같은 곳의 ‘내가 직접 보호함’을 눌러도 됩니다.",
+    "hosts.page.compare":
+      "그 컴퓨터가 이 페이지를 허용할지 묻습니다. 같은 숫자가 표시되어야 합니다:",
+    "hosts.page.wrong": "코드가 맞지 않거나 만료되었습니다. 그곳에서 새 코드를 표시하세요.",
+    "hosts.page.refused": "그 컴퓨터에서 이 페이지를 거부했습니다.",
+    "hosts.page.over": "시간 안에 응답이 없었습니다. 그곳에서 새 코드를 표시하세요.",
     "hosts.login.username": "사용자 이름",
     "hosts.login.password": "비밀번호",
     "hosts.login.invitation": "초대 코드",
@@ -433,6 +492,19 @@ export default {
     "hosts.gate.again": "Erneut versuchen",
     "hosts.gate.home": "Zurück zu: {name}",
     "hosts.gate.other": "Andere Server",
+    "hosts.status.page": "Kennt diese Seite nicht",
+    "hosts.gate.page": "{name} kennt diese Seite nicht",
+    "hosts.page.where":
+      "Öffne auf dem Computer dieses KohakuTerrariums „Einstellungen > Von außen nutzen“, drücke bei „Weitere Seite erlauben“ auf „Code anzeigen“ und gib den Code hier ein.",
+    "hosts.page.label": "Code",
+    "hosts.page.otherWays":
+      "Ein Server-Token oder eine Pflicht-Anmeldung dort geht auch, ebenso „Ich schütze es selbst“ an derselben Stelle.",
+    "hosts.page.compare":
+      "Der Computer fragt, ob er diese Seite erlauben soll. Er muss dieselbe Zahl zeigen:",
+    "hosts.page.wrong":
+      "Dieser Code stimmt nicht oder ist nicht mehr gültig. Lass dort einen neuen anzeigen.",
+    "hosts.page.refused": "Die Seite wurde am Computer abgelehnt.",
+    "hosts.page.over": "Niemand hat rechtzeitig geantwortet. Lass dort einen neuen Code anzeigen.",
     "hosts.login.username": "Benutzername",
     "hosts.login.password": "Passwort",
     "hosts.login.invitation": "Einladungscode",
