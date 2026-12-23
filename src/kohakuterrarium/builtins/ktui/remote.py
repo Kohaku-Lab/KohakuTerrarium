@@ -24,7 +24,11 @@ import httpx
 from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake
 
-from kohakuterrarium.builtins.ktui.absence import absence_of, session_away
+from kohakuterrarium.builtins.ktui.absence import (
+    Absence,
+    absence_of,
+    session_away,
+)
 from kohakuterrarium.builtins.ktui.remote_errors import NotRunning, RemoteError
 from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
 from kohakuterrarium.builtins.ktui.remote_proxies import (
@@ -209,23 +213,21 @@ class RemoteSession(FrameDispatch):
                 raise
             raise NotRunning(await self._where_it_is()) from exc
 
-    async def _where_it_is(self) -> str:
-        """The machine the session is on, in words, while that is away."""
+    async def _where_it_is(self) -> Absence | None:
+        """The machine the session is on, while that is away."""
         try:
             machines = (await self.get("/api/lab/status") or {}).get("away") or []
         except RemoteError:
-            return ""
-        away = session_away(machines, self.session_id)
-        if away is None:
-            return ""
-        then = away.later or "the session is there again when it is back"
-        return f"this session runs on {away.machine}, {away}; {then}"
+            return None
+        return session_away(machines, self.session_id)
 
     async def refresh_creatures(self, announce: bool = True) -> None:
         before = self.session_id
         try:
             listed = await self._members()
         except NotRunning as exc:
+            for creature in self.creatures.values():
+                creature.left(exc.away)
             if announce and self.running:
                 self.running = False
                 self.on_state("warning", str(exc))

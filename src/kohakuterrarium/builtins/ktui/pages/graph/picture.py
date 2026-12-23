@@ -100,6 +100,13 @@ def state(shell: "KtuiShell", entry: "Entry") -> tuple[str, str, str]:
             return "⚙", "running", "working"
         ran = clock(time.monotonic() - jobs[-1].started)
         return "⚙", "running", f"{one_line(jobs[-1].name, 12)} {ran}"
+    return resting(entry)
+
+
+def resting(entry: "Entry") -> tuple[str, str, str]:
+    """:func:`state` of one that does nothing now."""
+    if (away := absence_of(entry.creature)) is not None:
+        return AWAY, "muted", str(away)
     if (guest := guest_of(entry.creature)) is not None:
         return MARK, "agent", presence(guest)
     if not runs(entry):

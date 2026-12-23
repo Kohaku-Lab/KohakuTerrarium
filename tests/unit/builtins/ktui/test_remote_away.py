@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -20,8 +21,10 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 )
 from kohakuterrarium.builtins.ktui import servers
 from kohakuterrarium.builtins.ktui.absence import absence_in, absence_of
+from kohakuterrarium.builtins.ktui.pages.graph.picture import resting
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.ktui.remote_errors import NotRunning
+from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.sessions import lifecycle
 from tests.helpers.host_and_worker import host_and_worker
@@ -42,6 +45,11 @@ async def _page(service):
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
         yield http
+
+
+def _marks(creature):
+    """How the graph and the lists show it: mark, tone and word."""
+    return {resting(SimpleNamespace(creature=creature, agent=creature.agent))}
 
 
 @asynccontextmanager
@@ -151,6 +159,11 @@ async def test_a_session_on_an_absent_machine_says_where_it_is(tmp_path, monkeyp
         )
         copy = one.service.mirror.path_of(far.session_id)
         await wait_until(lambda: copy.exists(), timeout=10)
+        open_one = RemoteSession("http://kt", far.session_id)
+        await open_one.http.aclose()
+        open_one.http = http
+        await open_one.open()
+        (shown,) = open_one.creatures.values()
         await one.leave()
         words = r"runs on w1, away since \d\d:\d\d; the session is there again"
         for _host in range(2):
@@ -159,11 +172,17 @@ async def test_a_session_on_an_absent_machine_says_where_it_is(tmp_path, monkeyp
             terminal.http = http
             with pytest.raises(NotRunning, match=words):
                 await terminal.open()
+            with pytest.raises(NotRunning):
+                await open_one.refresh_creatures()
+            assert _marks(shown) == {("–", "muted", str(absence_of(shown)))}
+            assert absence_of(shown).machine == "w1"
             await one.restart_host()
         await one.come_back()
         await wait_until(lambda: lifecycle.list_sessions(one.service), timeout=10)
         await terminal.open()
         assert [c.name for c in terminal.creatures.values()] == ["far"]
+        await open_one.refresh_creatures()
+        assert _marks(shown) == {("●", "attention", "idle")}
 
 
 async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
@@ -192,6 +211,9 @@ async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
         attached = RemoteSession("http://kt", far.session_id)
         await attached.http.aclose()
         attached.http = http
+        shown = RemoteCreature(attached, {"creature_id": "far", "name": "far"})
+        attached.creatures["far"] = shown
+        assert _marks(shown) == {("●", "attention", "idle")}
         said = []
         attached.on_state = lambda _level, text: said.append(text)
         for _ in range(2):
@@ -199,3 +221,4 @@ async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
                 await attached.refresh_creatures()
         assert said == ["this session does not run in the server now"]
         assert not attached.running
+        assert _marks(shown) == {("○", "muted", "stopped")}

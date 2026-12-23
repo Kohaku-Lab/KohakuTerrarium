@@ -1,5 +1,7 @@
 """What a call to the server a session runs in can fail with."""
 
+from kohakuterrarium.builtins.ktui.absence import Absence
+
 
 class RemoteError(RuntimeError):
     """``detail``: what went wrong, in the server's words when it answered. ``status``: its
@@ -14,8 +16,13 @@ class RemoteError(RuntimeError):
 class NotRunning(RemoteError):
     """The server is there and does not run the attached session.
 
-    ``away``: the machine that has it is away, in words.
+    ``away``: set when the machine that has it is away.
     """
 
-    def __init__(self, away: str = "") -> None:
-        super().__init__(away or "this session does not run in the server now")
+    def __init__(self, away: Absence | None = None) -> None:
+        said = "this session does not run in the server now"
+        if away is not None:
+            then = away.later or "the session is there again when it is back"
+            said = f"this session runs on {away.machine}, {away}; {then}"
+        super().__init__(said)
+        self.away = away

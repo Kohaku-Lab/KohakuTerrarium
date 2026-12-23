@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
-from kohakuterrarium.builtins.ktui.absence import absence_in, absence_of
+from kohakuterrarium.builtins.ktui.absence import Absence, absence_in, absence_of
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_parts import (
@@ -441,6 +441,12 @@ class RemoteCreature:
         self.absence = absence_in(info)
         # how many may live below it; None from a server that does not say
         self.growth = info.get("spawn")
+
+    def left(self, away: Absence | None) -> None:
+        """Its session does not run in the server now: it is ``away``, or stopped."""
+        self.absence = away
+        self.agent.processing = False
+        self.agent._running = away is not None
 
 
 class RemoteEngine:
