@@ -375,7 +375,6 @@ class RemoteCreature:
     def __init__(self, session: "RemoteSession", info: dict):
         self.creature_id = str(info.get("creature_id") or info.get("agent_id") or "")
         self.name = str(info.get("name", ""))
-        self.graph_id = str(info.get("graph_id") or session.session_id)
         self._session = session
         self._home = str(info.get("home_node") or HOST_NODE)
         self.agent = RemoteAgent(session, info)
@@ -397,6 +396,7 @@ class RemoteCreature:
         )
 
     def _wiring(self, info: dict) -> None:
+        self.graph_id = str(info.get("graph_id") or self._session.session_id)
         self.listen_channels = list(info.get("listen_channels") or [])
         self.send_channels = list(info.get("send_channels") or [])
         self.is_privileged = bool(info.get("is_privileged"))

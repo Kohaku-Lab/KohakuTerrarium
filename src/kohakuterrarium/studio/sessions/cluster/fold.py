@@ -21,6 +21,7 @@ from kohakuterrarium.studio.sessions.cluster.members import saved_member
 from kohakuterrarium.studio.sessions.handles import SessionListing
 from kohakuterrarium.studio.sessions.remote_meta import is_away, own_name
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -89,148 +90,83 @@ def fold_session_listings(
     return passthrough + folded
 
 
+def worker_creatures(
+    service: "TerrariumService", session_id: str, meta: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """The status of the creatures of a session on a worker, as it told last.
+
+    The one ``meta`` names comes first and with the model chosen for it here, also
+    while the worker has told nothing yet.
+    """
+    node = meta.get("on_node") or "_host"
+    lead = meta.get("creature_id") or session_id
+    rows = {
+        info.creature_id: {
+            "creature_id": info.creature_id,
+            "agent_id": info.creature_id,
+            "name": info.name,
+            "config_name": info.config_name,
+            "graph_id": session_id,
+            "home_node": node,
+            "running": info.is_running,
+            "is_privileged": info.is_privileged,
+            "parent_creature_id": info.parent_creature_id,
+            "listen_channels": list(info.listen_channels),
+            "send_channels": list(info.send_channels),
+            "model": info.model,
+            "llm_name": info.llm_name,
+            "token_usage": dict(info.token_usage),
+            "context_tokens": info.context_tokens,
+            "capabilities": normalize_capabilities(info.capabilities),
+            "turn": info.turn,
+            "guest": info.guest,
+        }
+        for info in record_of(service).creatures.get(node, ())
+        if info.graph_id == session_id
+    }
+    first = {
+        **rows.pop(lead, {}),
+        "creature_id": lead,
+        "agent_id": lead,
+        "name": own_name(meta),
+        "graph_id": session_id,
+        "home_node": node,
+        "running": bool(meta.get("running", True)),
+        "is_privileged": bool(meta.get("is_privileged", False)),
+        "model": str(meta.get("model") or ""),
+        "llm_name": str(meta.get("llm_name") or ""),
+        "token_usage": dict(meta.get("token_usage") or {}),
+        "context_tokens": int(meta.get("context_tokens") or 0),
+        "capabilities": normalize_capabilities(meta.get("capabilities")),
+    }
+    return [first, *rows.values()]
+
+
 def fold_session_creatures(
     service: "TerrariumService",
     primary_sid: str,
     meta_registry: dict[str, dict[str, Any]],
-    *,
-    live_creatures: list[dict] | None = None,
 ) -> list[dict] | None:
-    """For a primary cluster sid, gather creatures from every member.
+    """The creatures of every member of a cluster, each with its ``home_node``.
 
-    Returns ``None`` if ``primary_sid`` is not the primary of any
-    cluster recorded in ``service._cluster_links``. Otherwise walks the
-    cluster's member sids (sorted, primary first) and unions each
-    member's ``_meta`` creature info, and what the engine of this computer
-    says of its own members; ``home_node`` is preserved per-
-    creature so the frontend renders the correct site chip for each.
-
-    ``meta_registry`` is the lifecycle module's ``_meta`` dict — passed
-    in rather than imported to keep this module side-effect-free.
-
-    CF-12: ``live_creatures`` is an optional list of per-creature dicts
-    (as returned by ``service.list_creatures`` fan-out) that takes
-    precedence over ``_meta`` lookups. Newly spawned cluster peers may
-    not yet have their ``_meta`` row populated by the host's lifecycle
-    layer, so reading ``_meta`` alone misses them; folding the live
-    roster ensures every reachable creature surfaces immediately.
+    ``None`` when ``primary_sid`` is not the primary of a cluster in
+    ``service._cluster_links``. Those of this computer come first; members on
+    workers that are away are left out.
     """
-    groups = cluster_groups(service)
-    members = groups.get(primary_sid)
+    members = cluster_groups(service).get(primary_sid)
     if not members or len(members) < 2:
         return None
-    creatures: list[dict] = []
-    seen: set[str] = set()
-    # Live worker data takes precedence over the host's eventually consistent cache.
-    if live_creatures:
-        for entry in live_creatures:
-            cid = entry.get("creature_id") or entry.get("agent_id")
-            if not cid or cid in seen:
-                continue
-            seen.add(cid)
-            creatures.append(
-                {
-                    "creature_id": cid,
-                    "agent_id": cid,
-                    "name": entry.get("name", ""),
-                    "home_node": entry.get("home_node", "_host") or "_host",
-                    "running": bool(entry.get("running", True)),
-                    "is_privileged": bool(entry.get("is_privileged", False)),
-                    "model": str(entry.get("model", "") or ""),
-                    "llm_name": str(entry.get("llm_name", "") or ""),
-                    "token_usage": dict(entry.get("token_usage") or {}),
-                    "context_tokens": int(entry.get("context_tokens", 0) or 0),
-                    "capabilities": normalize_capabilities(entry.get("capabilities")),
-                }
-            )
-    for creature in creatures_here(service, sorted(members)):
-        if creature["creature_id"] not in seen:
-            seen.add(creature["creature_id"])
-            creatures.append(creature)
+    creatures = creatures_here(service, sorted(members))
+    seen = {creature["creature_id"] for creature in creatures}
     for sid in sorted(members):
         meta = meta_registry.get(sid)
         if meta is None or not meta.get("on_node") or is_away(service, meta):
             continue
-        cid = meta.get("creature_id") or sid
-        if cid in seen:
-            continue
-        seen.add(cid)
-        creatures.append(
-            {
-                "creature_id": cid,
-                "agent_id": cid,
-                "name": own_name(meta),
-                "home_node": meta.get("on_node", "_host") or "_host",
-                "running": bool(meta.get("running", True)),
-                "is_privileged": bool(meta.get("is_privileged", False)),
-                # B3/B4: surface the cached model + llm_name so the
-                # ModelSwitcher renders the chip without a follow-up
-                # status fetch on every cluster-member entry.
-                "model": str(meta.get("model", "") or ""),
-                "llm_name": str(meta.get("llm_name", "") or ""),
-                "token_usage": dict(meta.get("token_usage") or {}),
-                "context_tokens": int(meta.get("context_tokens", 0) or 0),
-                "capabilities": normalize_capabilities(meta.get("capabilities")),
-            }
-        )
+        for creature in worker_creatures(service, sid, meta):
+            if creature["creature_id"] not in seen:
+                seen.add(creature["creature_id"])
+                creatures.append(creature)
     return creatures or None
-
-
-async def refresh_cluster_creatures_live(
-    service: "TerrariumService", session_id: str
-) -> list[dict] | None:
-    """Pull a live cluster roster through ``service.list_creatures()``.
-
-    Returns a list of per-creature dicts (in the shape that
-    :func:`fold_session_creatures` accepts as ``live_creatures``) for
-    every creature whose ``graph_id`` belongs to the cluster keyed by
-    ``session_id``'s primary sid. ``None`` is returned when
-    ``session_id`` is not part of any recorded cluster — callers fall
-    through to the ``_meta``-only fold.
-
-    This decouples ``get_session_async`` from the live-refresh logic
-    (keeps lifecycle.py under the 1000-line hard cap) and lets unit
-    tests probe the live-fold path directly.
-    """
-    primary_id = sid_to_primary(service).get(session_id, session_id)
-    member_sids = cluster_groups(service).get(primary_id, set())
-    if not member_sids or len(member_sids) < 2:
-        return None
-    try:
-        live_infos = await service.list_creatures()
-    except Exception:  # pragma: no cover - best-effort live refresh
-        return None
-    live_for_cluster: list[dict] = []
-    for info in live_infos or ():
-        graph_id = getattr(info, "graph_id", None) or (
-            info.get("graph_id") if isinstance(info, dict) else None
-        )
-        if graph_id not in member_sids:
-            continue
-        cid = getattr(info, "creature_id", None) or (
-            info.get("creature_id") if isinstance(info, dict) else None
-        )
-        if not cid:
-            continue
-        home = service.home_of(cid) or "_host"
-        live_for_cluster.append(
-            {
-                "creature_id": cid,
-                "agent_id": cid,
-                "name": getattr(info, "name", "") or "",
-                "home_node": home,
-                "running": bool(getattr(info, "is_running", True)),
-                "is_privileged": bool(getattr(info, "is_privileged", False)),
-                "model": str(getattr(info, "model", "") or ""),
-                "llm_name": str(getattr(info, "llm_name", "") or ""),
-                "token_usage": dict(getattr(info, "token_usage", None) or {}),
-                "context_tokens": int(getattr(info, "context_tokens", 0) or 0),
-                "capabilities": normalize_capabilities(
-                    getattr(info, "capabilities", None)
-                ),
-            }
-        )
-    return live_for_cluster or None
 
 
 def persist_cluster_members_to_mirror(
@@ -355,6 +291,6 @@ __all__ = [
     "fold_session_creatures",
     "fold_session_listings",
     "persist_cluster_members_to_mirror",
-    "refresh_cluster_creatures_live",
     "sid_to_primary",
+    "worker_creatures",
 ]

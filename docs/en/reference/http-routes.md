@@ -259,7 +259,7 @@ server shows the types.
 | `POST /api/files/rename` | Rename or move a file/directory. | `?node` `{old_path*, new_path*}` |
 | `GET /api/files/space` | Return the free bytes of the disk that `path` is on or would be on. | `?path*, node` |
 | `GET /api/files/tree` | Return a bounded file tree for lazy branch expansion. | `?root*, depth, node` |
-| `POST /api/files/upload` | Save the request body, the bytes of one file, as `path`. | `?path*, replace, session, creature, node` |
+| `POST /api/files/upload` | Save the request body, the bytes of one file, as `path`. | `?path*, replace, session, creature, folder, node` |
 | `POST /api/files/write` | Write content to a file, creating parent directories if needed. | `?node` `{path*, content*}` |
 
 ## Long work

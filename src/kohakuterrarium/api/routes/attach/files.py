@@ -231,24 +231,27 @@ async def upload_file(
     replace: bool = False,
     session: str | None = None,
     creature: str | None = None,
+    folder: str = "attachments",
     service: Callable[[], TerrariumService] = Depends(get_service_factory),
     paths: HostPaths = Depends(get_host_paths),
     files: _FilesHere | NodeFiles = Depends(get_files),
 ):
     """Save the request body, the bytes of one file, as ``path``.
 
-    With ``session`` and ``creature`` the file is an attachment of a message:
-    ``path`` is its name, and the answer says where it was saved, on the machine
-    that runs the creature.
+    With ``session`` and ``creature`` ``path`` is a name: the file goes into
+    ``folder`` of that creature's working directory (``.`` is the directory itself)
+    under a name not taken yet, and the answer says where, on the machine that runs
+    the creature.
     """
     if not _is_scoped(session, creature):
         return await files.upload(path, request.stream(), replace=replace)
-    return await scoped_files.save_attachment(
+    return await scoped_files.save_new_file(
         service(),
         session,
         creature,
         path,
         request.stream(),
+        folder=folder,
         private_closed=not paths.everything,
         here=paths.places(),
     )

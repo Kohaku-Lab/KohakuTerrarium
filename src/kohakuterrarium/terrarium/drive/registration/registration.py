@@ -29,6 +29,7 @@ from kohakuterrarium.terrarium.drive.errors import (
 from kohakuterrarium.terrarium.drive.registration.options import (
     EFFECTIVE_OPTIONS_ATTR,
     apply_registration_options,
+    drive_only,
     effective_options,
     json_bytes,
     json_type_equal,
@@ -84,6 +85,8 @@ class Readiness:
     delivery once the prior one settles (design §4.4 "creates the next readiness
     generation, according to enabled registration policy"). All default False so
     a plain ``Readiness(ready=False)`` is unambiguously "never deliver".
+    ``next_check_at`` says when to ask again after a refusal; without it the
+    drive is asked about every few seconds, unless ``drive_only`` marks the role.
     """
 
     ready: bool
@@ -421,6 +424,7 @@ class GenericDriveRegistration:
     def validate_transition(self, before: Any, proposal: Any, context: Any) -> None:
         return None
 
+    @drive_only
     def readiness(self, drive: Any, dependencies: Any, now: Any) -> Readiness:
         return Readiness(ready=True)
 

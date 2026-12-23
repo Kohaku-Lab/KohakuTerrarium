@@ -7,7 +7,7 @@
         </SettingsRow>
         <SettingsRow v-if="showTray" data-setting="close-to-tray" :title="t('settings.desktop.trayTitle')" :hint="t('settings.desktop.trayHint')" inline>
           <template v-if="shell.settings.value?.gemLives" #detail>
-            <div class="mt-1 text-[12px] text-iolite dark:text-iolite-light" data-tray-gem>{{ t("settings.desktop.trayGem") }}</div>
+            <div class="mt-1 kt-text-caption text-iolite dark:text-iolite-light" data-tray-gem>{{ t("settings.desktop.trayGem") }}</div>
           </template>
           <el-switch :model-value="closeToTray" @change="setTray" />
         </SettingsRow>
@@ -43,7 +43,7 @@
       <SettingsGroup data-place="shortcuts" v-if="showSummon" :title="t('settings.desktop.sectionShortcuts')" data-section="shortcuts">
         <SettingsRow data-setting="summon-shortcut" :title="t('settings.desktop.summonTitle')" :hint="t('settings.desktop.summonHint')">
           <template #detail>
-            <div v-if="summonError" class="mt-1 text-[12px] text-coral" data-summon-error>{{ t("settings.desktop.summonUnavailable") }}</div>
+            <div v-if="summonError" class="mt-1 kt-text-caption text-coral" data-summon-error>{{ t("settings.desktop.summonUnavailable") }}</div>
           </template>
           <KButton size="sm" data-summon-record @click="recordSummon">{{ summonRecording ? t("settings.desktop.summonRecording") : summonShortcut ? displayAccelerator(summonShortcut) : t("settings.desktop.summonSet") }}</KButton>
           <KButton v-if="summonShortcut && !summonRecording" size="sm" variant="ghost" data-summon-clear @click="clearSummon">{{ t("settings.desktop.summonClear") }}</KButton>
@@ -53,9 +53,9 @@
       <SettingsGroup data-place="app-updates" v-if="showUpdate" :title="t('settings.desktop.sectionUpdates')" data-section="updates">
         <SettingsRow data-setting="shell-update" :title="t('settings.desktop.updateTitle')" :hint="t('settings.desktop.updateHint')">
           <template #detail>
-            <div v-if="updateStatus === 'current'" class="mt-1 text-[12px] text-warm-500" data-update-status>{{ t("settings.desktop.updateCurrent") }}</div>
-            <div v-else-if="updateStatus === 'available'" class="mt-1 text-[12px] text-iolite dark:text-iolite-light" data-update-status>{{ t(shellUpdateInstall ? "settings.desktop.updateAvailable" : "settings.desktop.updateAvailableManual", { version: updateVersion }) }}</div>
-            <div v-else-if="updateStatus === 'failed'" class="mt-1 text-[12px] text-coral" data-update-status>{{ t("settings.desktop.updateFailed") }}</div>
+            <div v-if="updateStatus === 'current'" class="mt-1 kt-text-caption text-warm-500" data-update-status>{{ t("settings.desktop.updateCurrent") }}</div>
+            <div v-else-if="updateStatus === 'available'" class="mt-1 kt-text-caption text-iolite dark:text-iolite-light" data-update-status>{{ t(shellUpdateInstall ? "settings.desktop.updateAvailable" : "settings.desktop.updateAvailableManual", { version: updateVersion }) }}</div>
+            <div v-else-if="updateStatus === 'failed'" class="mt-1 kt-text-caption text-coral" data-update-status>{{ t("settings.desktop.updateFailed") }}</div>
           </template>
           <KButton v-if="updateStatus === 'available' && !shellUpdateInstall" variant="primary" size="sm" data-update-download @click="openReleases">{{ t("settings.desktop.updateDownload") }}</KButton>
           <KButton v-else-if="updateStatus === 'available'" variant="primary" size="sm" data-update-install :disabled="updateBusy" @click="installUpdate">{{ t("settings.desktop.updateInstall") }}</KButton>
@@ -66,22 +66,22 @@
       <SettingsGroup data-place="backend" v-if="backend.status.value" :title="t('settings.desktop.sectionBackend')" data-section="backend">
         <SettingsRow data-setting="backend" :title="t('settings.desktop.backendTitle')">
           <template #detail>
-            <div class="mt-0.5 text-[12px] text-warm-500" data-backend-summary>{{ backendSummary }}</div>
+            <div class="mt-0.5 kt-text-caption text-warm-500" data-backend-summary>{{ backendSummary }}</div>
           </template>
           <KButton size="sm" data-backend-logs @click="openLogs">{{ t("settings.desktop.backendLogs") }}</KButton>
           <KButton size="sm" data-backend-restart :disabled="backend.status.value.state === 'restarting'" @click="backend.restart">{{ t("settings.desktop.backendRestart") }}</KButton>
         </SettingsRow>
         <SettingsRow v-if="sourceDevelopment === false" data-setting="runtime" :title="t('settings.desktop.runtimeTitle')">
           <template #detail>
-            <div class="mt-0.5 text-[12px] text-warm-500" data-runtime-summary>{{ runtimeSummary }}</div>
-            <div v-if="runtime?.bundled_newer" class="mt-1 text-[12px] text-amber-shadow dark:text-amber-light" data-runtime-newer>{{ t("settings.desktop.runtimeNewer", { version: runtime.bundled }) }}</div>
+            <div class="mt-0.5 kt-text-caption text-warm-500" data-runtime-summary>{{ runtimeSummary }}</div>
+            <div v-if="runtime?.bundled_newer" class="mt-1 kt-text-caption text-amber-shadow dark:text-amber-light" data-runtime-newer>{{ t("settings.desktop.runtimeNewer", { version: runtime.bundled }) }}</div>
           </template>
           <KButton size="sm" :variant="repairArmed ? 'danger' : 'secondary'" data-runtime-repair @click="repair">{{ repairArmed ? t("settings.desktop.runtimeRepairConfirm") : t("settings.desktop.runtimeRepair") }}</KButton>
         </SettingsRow>
         <SettingsRow data-setting="diagnostics" :title="t('settings.desktop.diagnosticsTitle')" :hint="t('settings.desktop.diagnosticsHint')">
           <template #detail>
-            <div v-if="diagnosticsResult?.ok" class="mt-1 text-[12px] text-sage-ink" data-diagnostics-result>{{ t("settings.desktop.diagnosticsSaved", { path: diagnosticsResult.path }) }}</div>
-            <div v-else-if="diagnosticsResult" class="mt-1 text-[12px] text-coral" data-diagnostics-result>{{ t("settings.desktop.diagnosticsFailed") }}</div>
+            <div v-if="diagnosticsResult?.ok" class="mt-1 kt-text-caption text-sage-ink" data-diagnostics-result>{{ t("settings.desktop.diagnosticsSaved", { path: diagnosticsResult.path }) }}</div>
+            <div v-else-if="diagnosticsResult" class="mt-1 kt-text-caption text-coral" data-diagnostics-result>{{ t("settings.desktop.diagnosticsFailed") }}</div>
           </template>
           <KButton size="sm" :disabled="diagnosticsBusy" data-diagnostics-export @click="exportBundle">{{ t("settings.desktop.diagnosticsExport") }}</KButton>
         </SettingsRow>
@@ -93,15 +93,15 @@
         </SettingsRow>
         <SettingsRow v-if="showTerminal" data-setting="terminal-command" :title="t('settings.desktop.terminalTitle')" :hint="t('settings.desktop.terminalHint')" inline>
           <template #detail>
-            <div v-if="shims.installed.length" class="mt-1 text-[12px] text-warm-500 font-mono break-all" data-terminal-location>{{ t("settings.desktop.terminalLocation", { dir: shims.target_dir }) }}</div>
-            <div v-if="justChanged && terminalEnabled" class="mt-1 text-[12px] text-iolite dark:text-iolite-light" data-terminal-reopen>{{ t("settings.desktop.terminalReopen") }}</div>
-            <div v-if="error" class="mt-1 text-[12px] text-coral" data-terminal-error>{{ error }}</div>
+            <div v-if="shims.installed.length" class="mt-1 kt-text-caption text-warm-500 font-mono break-all" data-terminal-location>{{ t("settings.desktop.terminalLocation", { dir: shims.target_dir }) }}</div>
+            <div v-if="justChanged && terminalEnabled" class="mt-1 kt-text-caption text-iolite dark:text-iolite-light" data-terminal-reopen>{{ t("settings.desktop.terminalReopen") }}</div>
+            <div v-if="error" class="mt-1 kt-text-caption text-coral" data-terminal-error>{{ error }}</div>
           </template>
           <el-switch :model-value="terminalEnabled" :loading="busy" @change="setTerminal" />
         </SettingsRow>
         <SettingsRow v-if="showKeychain" data-setting="keychain" :title="t('settings.desktop.keychainTitle')" :hint="t('settings.desktop.keychainHint', { backend: secrets.backend })" inline>
           <template #detail>
-            <div v-if="keychainError" class="mt-1 text-[12px] text-coral" data-keychain-error>{{ keychainError }}</div>
+            <div v-if="keychainError" class="mt-1 kt-text-caption text-coral" data-keychain-error>{{ keychainError }}</div>
           </template>
           <el-switch :model-value="secrets.mode === 'keychain'" :loading="keychainBusy" @change="setKeychain" />
         </SettingsRow>

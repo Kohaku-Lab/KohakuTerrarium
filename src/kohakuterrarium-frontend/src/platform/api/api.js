@@ -961,9 +961,17 @@ export const filesAPI = {
   },
 
   /** Save a file attached to a message of `scope.creature`; answers its `path`. */
-  async saveAttachment({ session, creature }, file) {
-    const { data } = await api.post("/files/upload", file, {
-      params: { path: file.name, session, creature },
+  saveAttachment(scope, file) {
+    return this.saveNew(scope, file.name, file, "attachments")
+  },
+
+  /**
+   * Save a file in `folder` of the working directory of `scope.creature`, under a
+   * name that is not taken; answers its `path`.
+   */
+  async saveNew({ session, creature }, name, body, folder = ".") {
+    const { data } = await api.post("/files/upload", body, {
+      params: { path: name, session, creature, folder },
       headers: { "Content-Type": "application/octet-stream" },
       timeout: 0,
     })

@@ -164,9 +164,11 @@ def _keep_out(
 
 
 async def list_creatures_fanout(
-    service: "MultiNodeTerrariumService",
+    service: "MultiNodeTerrariumService", nodes: Collection[str] | None = None
 ) -> tuple[CreatureInfo, ...]:
     """Fan out across workers in parallel; merge prior cache on failure.
+
+    ``nodes`` names the ones to ask; without it everybody is.
 
     Two properties this method must hold (both were broken before):
 
@@ -184,20 +186,24 @@ async def list_creatures_fanout(
       nodes that **did** report (so their state is authoritative), and
       then merging in the fresh results.
     """
-    nodes = list(service._remotes.items())
-    if not nodes:
+    asked = [
+        (node_id, svc)
+        for node_id, svc in service._remotes.items()
+        if nodes is None or node_id in nodes
+    ]
+    if not asked:
         return ()
     known = {
         one for entries in service._creature_name_cache.values() for one in entries
     }
     answers = await asyncio.gather(
-        *(svc.list_creatures() for _, svc in nodes),
+        *(svc.list_creatures() for _, svc in asked),
         return_exceptions=True,
     )
     # A worker that left while it was asked is known to the record alone.
     answered = [
         (node_id, resp)
-        for (node_id, svc), resp in zip(nodes, answers)
+        for (node_id, svc), resp in zip(asked, answers)
         if service._remotes.get(node_id) is svc
     ]
 
@@ -240,7 +246,7 @@ async def list_creatures_fanout(
                 merged_cache[key] = retained
             else:
                 merged_cache.pop(key, None)
-        record.creatures[node_id] = tuple(resp)
+        record.listed_by(node_id, resp)
         for c in resp:
             unsettled = is_being_resumed(service, c.graph_id)
             if record.is_elsewhere(c.graph_id, node_id):

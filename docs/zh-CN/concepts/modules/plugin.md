@@ -15,7 +15,7 @@ tags:
 
 plugin 是一个 `BasePlugin` subclass，可以做其中一件或两件事：
 
-- **挂进运行时事件**，例如 LLM 调用前后、工具调用前后、子 Agent 产生前后。
+- **挂进运行时事件**，例如 LLM 调用前后、工具调用前后、子代理产生前后。
 - **贡献 prompt 文字**：控制器建构 system prompt 时，聚合器把它放进去。
 
 plugin 是在 *不 fork 任何模块* 的前提下加行为的主要方式。

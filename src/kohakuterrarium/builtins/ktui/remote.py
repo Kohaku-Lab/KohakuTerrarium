@@ -177,12 +177,23 @@ class RemoteSession(FrameDispatch):
             *(c.agent.load_state() for c in self.creatures.values()),
         )
 
+    async def _members(self) -> list[dict]:
+        """The creatures of the session; of the one it is part of once a merge ended it."""
+        path = "/api/sessions/active"
+        try:
+            return await self.get(f"{path}/{self.session_id}/creatures") or []
+        except RemoteError as exc:
+            if exc.status != 404:
+                raise
+            there = await self.get(f"{path}/{self.session_id}") or {}
+            self.session_id = str(there.get("session_id") or self.session_id)
+            return await self.get(f"{path}/{self.session_id}/creatures") or []
+
     async def refresh_creatures(self, announce: bool = True) -> None:
-        listed = (
-            await self.get(f"/api/sessions/active/{self.session_id}/creatures") or []
-        )
+        before = self.session_id
+        listed = await self._members()
         seen = set()
-        changed = False
+        changed = self.session_id != before
         for info in listed:
             cid = str(info.get("creature_id") or info.get("agent_id") or "")
             if not cid:

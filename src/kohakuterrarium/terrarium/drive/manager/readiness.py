@@ -9,7 +9,7 @@ clock, event emission, dispatch, and readiness-generation state.
 
 import inspect
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import Enum
 from typing import Any
 
@@ -38,6 +38,7 @@ from kohakuterrarium.terrarium.drive.policy import (
     is_deliverable_status,
     wake_conditions_met,
 )
+from kohakuterrarium.terrarium.drive.registration.options import follows_drive_only
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQuery
 from kohakuterrarium.utils.logging import get_logger
 
@@ -198,6 +199,24 @@ class ManagerReadinessMixin:
             out[dep_id] = dep.status if dep is not None else DriveStatus.ACTIVE
         return out
 
+    def _wake_met(
+        self, record: DriveRecord, now: datetime, deps: dict[str, DriveStatus]
+    ) -> bool:
+        """``wake_conditions_met``, noting the time when only that is missing."""
+        if wake_conditions_met(record, now, deps):
+            return True
+        if record.not_before is not None and record.not_before > now:
+            self._dispatcher.rest.look_at(record.not_before)
+        return False
+
+    def _note_refusal(self, registration: Any, verdict: Any) -> None:
+        """Note when a registration that refused a drive is asked again."""
+        when = getattr(verdict, "next_check_at", None)
+        if when is not None:
+            self._dispatcher.rest.look_at(when)
+        elif not follows_drive_only(registration.readiness):
+            self._dispatcher.rest.look_soon()
+
     async def _has_live_delivery(
         self, drive_id: str, revision: int | None = None
     ) -> bool:
@@ -264,7 +283,7 @@ class ManagerReadinessMixin:
         if assignment is None or assignment.assignee_creature_id is None:
             return None
         deps = await self._dependency_statuses(record)
-        if not wake_conditions_met(record, self._clock(), deps):
+        if not self._wake_met(record, self._clock(), deps):
             return None
         if await self._has_live_delivery(record.drive_id, record.revision):
             return None
@@ -329,6 +348,7 @@ class ManagerReadinessMixin:
             await self._block_on_readiness_error(record, str(exc))
             return False
         if verdict is None:
+            self._note_refusal(registration, verdict)
             return False
         if getattr(verdict, "ready", False):
             return True
@@ -340,7 +360,10 @@ class ManagerReadinessMixin:
                 d.lifecycle_epoch == record.lifecycle_epoch and d.state != "superseded"
                 for d in considered
             )
+            if not is_initial:
+                self._note_refusal(registration, verdict)
             return is_initial
+        self._note_refusal(registration, verdict)
         return False
 
     async def _recovery_admitted(
@@ -447,7 +470,7 @@ class ManagerReadinessMixin:
             if assignment is None or assignment.assignee_creature_id is None:
                 continue
             deps = await self._dependency_statuses(record)
-            if not wake_conditions_met(record, now, deps):
+            if not self._wake_met(record, now, deps):
                 continue
             entry = self._snapshot.for_kind(record.kind) if self._snapshot else None
             if (
@@ -465,6 +488,7 @@ class ManagerReadinessMixin:
                     operation="wake",
                 )
             except DriveError:
+                self._dispatcher.rest.look_soon()
                 continue
             self._emit(
                 "drive_status_changed",
@@ -485,7 +509,7 @@ class ManagerReadinessMixin:
                 await self._reevaluate_readiness(record)
                 continue
             deps = await self._dependency_statuses(record)
-            if wake_conditions_met(record, now, deps):
+            if self._wake_met(record, now, deps):
                 await self._maybe_enqueue(record, "activated")
 
     async def _reevaluate_readiness(
@@ -537,6 +561,7 @@ class ManagerReadinessMixin:
             # Blocking forbids resume fallback.
             return ReadinessOutcome.DEFERRED
         if verdict is None or not getattr(verdict, "re_arm", False):
+            self._note_refusal(registration, verdict)
             return ReadinessOutcome.NOT_APPLICABLE
         # Once continuation is requested, every remaining gate is temporary;
         # ordinary resume would create stale work that dispatch must supersede.
@@ -550,9 +575,9 @@ class ManagerReadinessMixin:
             and cooldown > 0
             and (now - last_ack).total_seconds() < cooldown
         ):
-            # A later scan retries after cooldown.
+            self._dispatcher.rest.look_at(last_ack + timedelta(seconds=cooldown))
             return ReadinessOutcome.DEFERRED
-        if not wake_conditions_met(record, now, deps):
+        if not self._wake_met(record, now, deps):
             return ReadinessOutcome.DEFERRED
         if (
             await self._pending_count(assignment.assignee_graph_id)

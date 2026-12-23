@@ -9,7 +9,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
-import { pearlFileName } from "@/features/canvas/cards/pearlText"
 import { pointingAttachment } from "@/features/canvas/pointing/pointing"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { canvasPicture } from "@/features/session/model/files/conversationFiles"
@@ -17,7 +16,9 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { artifactFileName } from "@/features/session/model/widgets/widgetData"
 import { copyImage, copyText, saveBlob } from "@/platform/clipboard/clipboardMedia"
 import { useI18n } from "@/platform/i18n/i18n"
+import { pearlFile } from "@/features/canvas/store/pearlFile"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+import { filesAPI } from "@/platform/api/api"
 
 export function useCanvasView() {
   const canvas = useSessionCanvas()
@@ -52,7 +53,7 @@ export function useCanvasView() {
       (isPage.value ||
         active.value?.pearl?.kind === "doc" ||
         active.value?.local?.type === "markdown") &&
-      !(comparing.value && older.value),
+      !(comparing.value && older.value && active.value?.pearl?.kind !== "page"),
   )
   const canPoint = computed(
     () =>
@@ -130,6 +131,12 @@ export function useCanvasView() {
       running && { id: "fullscreen", icon: "i-carbon-maximize", label: t("pearl.fullscreen") },
       running && { id: "openInTab", icon: "i-carbon-new-tab", label: t("pearl.newTab") },
       { id: "download", icon: "i-carbon-download", label: t("pearl.download") },
+      !!entry.pearl &&
+        canvas.isLive.value && {
+          id: "saveToFolder",
+          icon: "i-carbon-folder-add",
+          label: t("pearl.saveToFolder"),
+        },
       { id: "copy", icon: "i-carbon-copy", label: t("pearl.copy") },
     ].filter(Boolean)
   })
@@ -176,6 +183,7 @@ export function useCanvasView() {
       )
       return copied ? ElMessage.success(t("pearl.copied")) : ElMessage.error(t("pearl.copyFailed"))
     }
+    if (id === "saveToFolder") return saveToFolder()
     try {
       await download()
     } catch (error) {
@@ -206,16 +214,28 @@ export function useCanvasView() {
 
   async function download() {
     const { pearl, local } = active.value
-    if (pearl)
-      return saveBlob(
-        await pearlBlob(),
-        pearlFileName(version.value.title || pearl.title, version.value.media_type),
-      )
+    if (pearl) {
+      const { name, blob } = await pearlFile(pearl, version.value)
+      return saveBlob(blob, name)
+    }
     const blob =
       local.type === "image"
         ? await (await fetch(canvasPicture(ctx, local))).blob()
         : new Blob([local.content], { type: "text/plain" })
     saveBlob(blob, artifactFileName(local))
+  }
+
+  /** Save the open version as a new file in the working folder of its creature. */
+  async function saveToFolder() {
+    const { pearl } = active.value
+    try {
+      const { name, blob } = await pearlFile(pearl, version.value)
+      const { path } = await filesAPI.saveNew(pearl.scope, name, blob)
+      ElMessage.success(t("pearl.savedAs", { path }))
+    } catch (error) {
+      const text = error?.response?.data?.detail || error?.message || String(error)
+      ElMessage.error(t("pearl.saveFailed", { error: text }))
+    }
   }
 
   async function copy() {

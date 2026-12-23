@@ -97,6 +97,14 @@ describe("provider card hierarchy", () => {
     expect(wrapper.get("footer time").attributes("title")).toBe(full(CAPTURED))
   })
 
+  it("offers the login where Codex is not signed in", async () => {
+    const wrapper = card(CodexUsageCard, { status: "not_logged_in" })
+    expect(wrapper.text()).toContain("Not logged into Codex.")
+    expect(wrapper.text()).not.toContain("kt login")
+    await wrapper.get("[data-login]").trigger("click")
+    expect(wrapper.emitted("login")).toHaveLength(1)
+  })
+
   it("retains distinct limit names and plans when Codex returns multiple snapshots", () => {
     const wrapper = card(
       CodexUsageCard,

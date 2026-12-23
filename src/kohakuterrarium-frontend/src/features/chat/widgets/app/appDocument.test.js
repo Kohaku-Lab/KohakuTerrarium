@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   bootstrapScript,
   buildCsp,
+  buildPageFile,
   buildSrcdoc,
   buildTabPage,
   cleanHosts,
@@ -391,5 +392,44 @@ describe("kt.app frame document", () => {
       method: "kt/viewport",
       params: { width: 900, height: 700, mode: "tab" },
     })
+  })
+
+  it("the page file runs its app without a host and refuses to send", async () => {
+    const init = { widgetId: "w", title: "Plan", data: { a: 1 }, state: { n: 1 }, theme: null }
+    const page = buildPageFile({ html: "<p>x</p>", hosts: [], title: "Plan <b>", init })
+    expect(page.startsWith('<!doctype html>\n<meta http-equiv="Content-Security-Policy"')).toBe(
+      true,
+    )
+    expect(page).toContain("connect-src 'none'")
+    expect(page).toContain("<title>Plan &lt;b></title>")
+    expect(page).not.toContain("<iframe")
+    const named = buildPageFile({ html: "<title>Own</title>", hosts: [], title: "Plan", init })
+    expect(named.match(/<title>/g)).toHaveLength(1)
+
+    const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((found) => found[1])
+    const listeners = {}
+    const win = {
+      innerWidth: 800,
+      innerHeight: 600,
+      addEventListener: (name, fn) => (listeners[name] ||= []).push(fn),
+    }
+    const deliver = (source, data) => listeners.message.forEach((fn) => fn({ source, data }))
+    win.postMessage = (data) => queueMicrotask(() => deliver(win, data))
+    for (const script of scripts)
+      new Function("window", "document", "ResizeObserver", "confirm", script)(
+        win,
+        { documentElement: { scrollHeight: 1, style: {} } },
+        undefined,
+        () => false,
+      )
+    await win.kt.ready
+    expect(win.kt.viewport).toEqual({ width: 800, height: 600, mode: "tab" })
+    expect(win.kt.data).toEqual({ a: 1 })
+    win.kt.state.set({ n: 2 })
+    expect(win.kt.state.get()).toEqual({ n: 2 })
+    await expect(win.kt.send("go")).rejects.toThrow("saved copy")
+    expect("__ktTransport" in win).toBe(false)
+    deliver({}, { jsonrpc: "2.0", method: "kt/data", params: { data: "from elsewhere" } })
+    expect(win.kt.data).toEqual({ a: 1 })
   })
 })

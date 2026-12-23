@@ -26,7 +26,7 @@ tags:
 ## 曾考虑的方案
 
 - **仅储存对话记录**。 Resume 很便宜；搜寻很糟糕
-  （没有工具活动、没有 trigger 触发、没有子 Agent 输出）。
+  （没有工具活动、没有 trigger 触发、没有子代理输出）。
 - **只有完整事件日志，没有快照**。 搜寻很好；resume 很慢
   （必须重播所有事件）。
 - **只有快照**。 Resume 很快；但没有可搜寻的历史。
@@ -46,8 +46,8 @@ tags:
   读过哪些。团队笔记每条一行，键是 `team_note:<name>`，并记下它接在哪些改动之后，
   所以两个关系图不论先后都能合并。
 - `channels`：频道消息历史。
-- `sub-agents`：已生成子 Agent 的对话快照，会在销毁前储存。
-- `jobs`：工具／子 Agent 执行纪录（状态、参数、结果）。
+- `sub-agents`：已生成子代理的对话快照，会在销毁前储存。
+- `jobs`：工具／子代理执行纪录（状态、参数、结果）。
 - `meta`：会话中继数据、配置文件路径、执行识别资讯。
 - `history_blocks`：建立在 events 上的 SQLite FTS5 索引（关键字搜寻）。
 - `history_vectors`：同一批区块的向量（选用）。
@@ -63,7 +63,7 @@ tags:
   `from_resume_dict` 重新建立 triggers。
 5. 将事件重播给 output module 的 `on_resume` → 为 TTY 用户
   重绘 scrollback。
-6. 加载 `sub-agents[parent:name:run]` → 重新接回子 Agent 对话。
+6. 加载 `sub-agents[parent:name:run]` → 重新接回子代理对话。
 7. 关闭上一个进程留下、还没回答的问题与审批：记录一条原因为 `cancelled` 的
    `widget_close`。它不属于任何回合，所以在每个显示这张卡片的分支都有效。
 

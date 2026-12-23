@@ -62,6 +62,9 @@ class _FakeService:
     async def get_creature_info(self, creature_id):
         return None
 
+    def successor_of(self, session_id):
+        return None
+
 
 def _client(monkeypatch_responses=None):
     """Build a TestClient with active_mod.router mounted; install fake
