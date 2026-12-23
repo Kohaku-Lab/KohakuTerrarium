@@ -3,7 +3,9 @@ Store provider API keys and resolve them from worker or standalone sources.
 """
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 import yaml
@@ -40,6 +42,23 @@ PROVIDER_KEY_MAP: dict[str, str] = {
 
 # Workers install one synchronous resolver for local and host identity caches.
 _resolver: Callable[[str], str] | None = None
+
+_trial: ContextVar[tuple[str, str]] = ContextVar("api_key_trial", default=("", ""))
+
+
+@contextmanager
+def trial_key(provider: str, key: str) -> Iterator[None]:
+    """Use ``key`` for ``provider`` inside the block without storing it."""
+    token = _trial.set((provider, key))
+    try:
+        yield
+    finally:
+        _trial.reset(token)
+
+
+def _tried(provider: str) -> str:
+    name, key = _trial.get()
+    return key if name and name == provider else ""
 
 
 def register_api_key_resolver(resolver: Callable[[str], str]) -> None:
@@ -117,6 +136,9 @@ def get_api_key(provider_or_env: str) -> str:
             provider = prov
             break
 
+    if tried := _tried(provider):
+        return tried
+
     # Worker mode delegates the complete local/host resolution policy to the resolver.
     if _resolver is not None:
         try:
@@ -174,8 +196,15 @@ def local_backend_key(name: str, env_var: str) -> str:
     return interpolate_env_vars(stored or os.environ.get(env_var, ""))
 
 
+def stored_key(name: str) -> str:
+    """The key saved under ``name``, not one from the environment."""
+    return str(_load_api_keys().get(name) or "")
+
+
 def backend_api_key(name: str, env_var: str) -> str:
     """Use the same scoped credential for discovery, chat and credential rotation."""
+    if tried := _tried(name):
+        return tried
     if _resolver is not None:
         return get_api_key(name) or (get_api_key(env_var) if env_var else "")
     return local_backend_key(name, env_var)

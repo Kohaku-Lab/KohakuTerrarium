@@ -1,0 +1,229 @@
+"""Setup over HTTP: what a screen shows, connecting a model, the first creature.
+
+Setup belongs to whoever runs the host. Without accounts that is everybody who
+can open the server; with accounts it takes the admin role or the admin token.
+Anybody else is told who has to act, and nothing about the host.
+"""
+
+import asyncio
+import json
+import secrets
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from starlette.requests import HTTPConnection
+
+from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.db import connection
+from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
+from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.auth.users import count_admins
+from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.studio.setup.connect.attempt import Attempt
+from kohakuterrarium.studio.setup.connect.request import ConnectRequest
+from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.studio.setup.view import build_guest
+
+HEARTBEAT_SECONDS = 10
+
+router = APIRouter()
+_owner = [Depends(verify_admin_token)]
+_running: dict[str, Attempt] = {}
+
+
+class ConnectBody(BaseModel):
+    """One choice of the user; ``key`` is used for the check and never returned."""
+
+    kind: str
+    provider: str = ""
+    key: str = Field(default="", repr=False)
+    base_url: str = ""
+    model: str = ""
+    consent: bool = False
+    same_computer: bool = False
+
+
+class CodeBody(BaseModel):
+    """The code a sign-in page showed, for the attempt that waits for it."""
+
+    attempt: str
+    code: str = Field(repr=False)
+
+
+class StartBody(BaseModel):
+    """``ready`` for the creatures of kt-biome, ``own`` for a plain new one."""
+
+    choice: str
+
+
+class SourceBody(BaseModel):
+    """The other application whose login is meant."""
+
+    source: str
+
+
+def get_flow(conn: HTTPConnection) -> SetupFlow:
+    """The setup of this host; one per server."""
+    state = conn.app.state
+    if not isinstance(getattr(state, "setup_flow", None), SetupFlow):
+        state.setup_flow = SetupFlow()
+    return state.setup_flow
+
+
+def guest_reason(
+    conn: HTTPConnection, user: User | None = Depends(get_optional_user)
+) -> str:
+    """Why the caller may not set up this host; empty for one who may."""
+    try:
+        verify_admin_token(conn, user)
+    except HTTPException:
+        pass
+    else:
+        return ""
+    config = get_auth_config(conn)
+    if not config.admin_token_enabled:
+        with connection() as accounts:
+            if not count_admins(accounts):
+                return "admin_first"
+    if _must_sign_in(config, user):
+        return "sign_in"
+    if user is not None and user.role != "admin":
+        return "not_ready"
+    return "admin_token" if config.admin_token_enabled else "not_ready"
+
+
+def _must_sign_in(config: AuthConfig, user: User | None) -> bool:
+    return user is None and config.multi_user == "required"
+
+
+@router.get("")
+async def read_setup(
+    lang: str = Query(default="en"),
+    reason: str = Depends(guest_reason),
+    flow: SetupFlow = Depends(get_flow),
+):
+    """What the setup screen shows to this caller."""
+    if not reason:
+        return await flow.view(lang)
+    needed = reason == "admin_first"
+    if reason in ("not_ready", "admin_token"):
+        needed = not await asyncio.to_thread(flow.answers)
+    return build_guest(reason, lang=lang, needed=needed)
+
+
+@router.post("/detect", dependencies=_owner)
+async def detect(lang: str = Query(default="en"), flow: SetupFlow = Depends(get_flow)):
+    """Look for logins, keys and servers on the host and return the view."""
+    return await flow.view(lang, search=True)
+
+
+@router.post("/connect", dependencies=_owner)
+async def connect(
+    body: ConnectBody,
+    lang: str = Query(default="en"),
+    flow: SetupFlow = Depends(get_flow),
+):
+    """Check one choice and save it once it answered, as lines of JSON.
+
+    The first line names the attempt, ``ping`` keeps the connection open, and
+    closing it cancels the attempt.
+    """
+    attempt = flow.connect(ConnectRequest(**body.model_dump()), lang)
+    return StreamingResponse(
+        _lines(attempt),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
+async def _lines(attempt: Attempt) -> AsyncIterator[str]:
+    name = secrets.token_urlsafe(16)
+    queue: asyncio.Queue[dict | None] = asyncio.Queue()
+
+    async def run() -> None:
+        try:
+            async for event in attempt.events():
+                queue.put_nowait(event)
+        finally:
+            queue.put_nowait(None)
+
+    _running[name] = attempt
+    task = asyncio.create_task(run())
+    try:
+        yield _line({"type": "attempt", "attempt": name})
+        while True:
+            try:
+                event = await asyncio.wait_for(queue.get(), HEARTBEAT_SECONDS)
+            except asyncio.TimeoutError:
+                event = {"type": "ping"}
+            if event is None:
+                return
+            yield _line(event)
+    finally:
+        _running.pop(name, None)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+def _line(event: dict) -> str:
+    return json.dumps(event, ensure_ascii=False) + "\n"
+
+
+@router.post("/code", dependencies=_owner)
+async def paste_code(body: CodeBody):
+    """Hand the pasted code to a waiting sign-in."""
+    attempt = _running.get(body.attempt)
+    if attempt is None:
+        raise NotFoundError("This sign-in is no longer running")
+    attempt.paste_code(body.code)
+    return {"ok": True}
+
+
+@router.post("/start", dependencies=_owner)
+async def start(
+    body: StartBody,
+    lang: str = Query(default="en"),
+    flow: SetupFlow = Depends(get_flow),
+):
+    """Prepare the first creature and its folder; the screen opens the session."""
+    creature = await flow.choose_start(body.choice)
+    view = await flow.view(lang)
+    folder = Path(view["defaults"]["folder"])
+    await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
+    message = view["texts"]["first_message"]["text"]
+    return {"creature": creature, "folder": str(folder), "message": message}
+
+
+@router.post("/answered", dependencies=_owner)
+def answered(flow: SetupFlow = Depends(get_flow)):
+    """Remember that the first question was answered."""
+    flow.first_answer()
+    return {"ok": True}
+
+
+@router.post("/dismiss", dependencies=_owner)
+def dismiss(flow: SetupFlow = Depends(get_flow)):
+    """Leave setup; it does not open by itself again."""
+    flow.dismiss()
+    return {"ok": True}
+
+
+@router.post("/reopen", dependencies=_owner)
+def reopen(flow: SetupFlow = Depends(get_flow)):
+    """Offer setup again."""
+    flow.reopen()
+    return {"ok": True}
+
+
+@router.post("/withdraw", dependencies=_owner)
+def withdraw(body: SourceBody, flow: SetupFlow = Depends(get_flow)):
+    """Stop using the login of another application."""
+    flow.withdraw(body.source)
+    return {"ok": True}
+
+
+__all__ = ["router"]

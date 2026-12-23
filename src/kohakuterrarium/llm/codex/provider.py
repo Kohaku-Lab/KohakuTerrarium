@@ -47,6 +47,7 @@ from kohakuterrarium.llm.codex.rate_limits import (
 )
 from kohakuterrarium.llm.codex.stream import process_codex_event, stream_codex_ws_turn
 from kohakuterrarium.llm.codex.ws import CodexWSMixin
+from kohakuterrarium.llm.profiles.login_consent import unread_hint
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.recovery.errors import (
@@ -136,10 +137,18 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         """``(base_url, api_key)`` for image requests; both ``None`` on the ChatGPT login."""
         return self._base_url, self._api_key
 
+    def stop_retrying(self) -> None:
+        super().stop_retrying()
+        self.max_retries = 0
+        if self._client is not None:
+            self._client = self._client.with_options(max_retries=0)
+
     def check_credentials(self) -> None:
         """Raise :class:`LLMNotConfiguredError` when nobody is signed in."""
         if not self._api_key and CodexTokens.load() is None:
-            raise LLMNotConfiguredError(f"Not signed in to Codex. {SIGN_IN_HINT}")
+            raise LLMNotConfiguredError(
+                f"Not signed in to Codex. {SIGN_IN_HINT}{unread_hint('codex')}"
+            )
 
     async def ensure_authenticated(self) -> None:
         """Build the client from an API key or a valid OAuth token set.

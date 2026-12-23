@@ -69,7 +69,7 @@ def _tabs(parent: Slot, node: dict, scope: dict) -> None:
             active=ui.remembered(key, 0),
         )
     )
-    ui.on_change(drawn.node, lambda at: ui.remember(key, at))
+    ui.on_change(drawn.node, lambda at: ui.remember(key, at), "tabs")
     for tab in tabs:
         mount_children(drawn, tab, scope, 1)
 

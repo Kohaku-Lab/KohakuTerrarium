@@ -27,7 +27,11 @@ def _quiz(parent: Slot, node: dict, scope: dict) -> None:
         for row in rows:
             segments = [{"label": f"○ {labels[i]}", "value": i} for i in row]
             drawn = box.add(Button(segments=segments, separator=GAP, tone="text"))
-            ui.on_select(drawn.node, lambda at: ui.remember(key, at, draw=True))
+            ui.on_select(
+                drawn.node,
+                lambda at: ui.remember(key, at, draw=True),
+                "quiz" if one_row else "quiz_row",
+            )
         return
     answer = str(node.get("answer"))
     runs = []

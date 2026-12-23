@@ -37,7 +37,7 @@ def _table(parent: Slot, node: dict, scope: dict) -> None:
         field = Field(control="text", value=query, placeholder="filter the rows")
         drawn = box.add(field)
         ui.on_change(
-            drawn.node, lambda q: ui.remember(key, {**view, "q": q}, draw=True)
+            drawn.node, lambda q: ui.remember(key, {**view, "q": q}, draw=True), "text"
         )
     table = box.add(
         Table(
@@ -61,7 +61,7 @@ def _table(parent: Slot, node: dict, scope: dict) -> None:
         ui.remember(key, after, draw=True)
 
     if sortable:
-        ui.on_select(table.node, pick)
+        ui.on_select(table.node, pick, "table")
 
 
 def _rows(raw: list, columns: list[dict]) -> list[list]:
@@ -165,7 +165,7 @@ def _tree(parent: Slot, node: dict, scope: dict) -> None:
     drawn = parent.add(
         Tree(items=nodes, height=TREE_ROWS if rows > TREE_ROWS else None)
     )
-    ui.takes_keys(drawn.node)
+    ui.takes_keys(drawn.node, "tree")
 
 
 HANDLERS = {"table": _table, "tree": _tree}

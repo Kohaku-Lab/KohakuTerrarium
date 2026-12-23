@@ -499,6 +499,16 @@ class TestAuthIntegration:
             live = set(app.state.engine_pool.live_user_ids())
             assert None not in live
 
+            # ── 13a. Setup belongs to the host, not to its users ─────
+            setup = client2.get("/api/setup", headers=new_bearer).json()
+            assert setup["reason"] == "not_ready"
+            refused = client2.post("/api/setup/detect", headers=new_bearer)
+            assert refused.status_code == 401
+            operator_view = client2.get(
+                "/api/setup", headers={**new_bearer, "X-Admin-Token": "ADMIN-TOKEN"}
+            )
+            assert operator_view.json()["audience"] == "owner"
+
             # ── 13b. A non-admin user's engine gets no host resources ─
             alice_id = r.json()["id"]
             client2.get("/api/nodes", headers=new_bearer)
@@ -954,6 +964,10 @@ class TestAuthIntegrationOffMode:
                 r = client.get("/api/auth/me")
                 assert r.status_code == 401
                 assert r.json()["detail"]["error"] == "multi_user_disabled"
+                # Whoever opens a host without accounts may set it up.
+                assert client.get("/api/setup").json()["needed"] is True
+                assert client.post("/api/setup/dismiss").status_code == 200
+                assert client.get("/api/setup").json()["needed"] is False
         finally:
             set_service(None)
             _reset_migration_state_for_tests()

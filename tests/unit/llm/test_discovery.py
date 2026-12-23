@@ -15,6 +15,7 @@ from kohakuterrarium.llm.discovery import (
     suggested_presets,
     supports_discovery,
 )
+from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.profiles.resolve import save_backend
@@ -605,6 +606,7 @@ async def test_subscription_catalog_uses_its_own_login(kt_home, monkeypatch):
         transport=httpx.MockTransport(codex),
         registry_transport=_empty_registry,
     ) == [DiscoveredModel("new", "New", reasoning_levels=("medium",))]
+    login_consent.allow(login_consent.OPENCODE)
     grok_file = kt_home / "grok-login.json"
     monkeypatch.setenv("OPENCODE_AUTH_FILE", str(grok_file))
     with pytest.raises(ModelDiscoveryError, match="Sign in"):
@@ -633,6 +635,8 @@ async def test_grok_catalog_tries_alternate_login_only_on_401(
     grok_home = kt_home / "grok"
     grok_home.mkdir()
     monkeypatch.setenv("GROK_HOME", str(grok_home))
+    login_consent.allow(login_consent.GROK_CLI)
+    login_consent.allow(login_consent.OPENCODE)
     (grok_home / "auth.json").write_text(
         json.dumps({"access_token": "first", "expires_at": time.time() + 86400})
     )

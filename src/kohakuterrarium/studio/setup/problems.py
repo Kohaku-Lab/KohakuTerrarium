@@ -1,0 +1,283 @@
+"""Turns a failure during setup into what happened, why, and what can be done."""
+
+import re
+import socket
+import ssl
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.request import getproxies
+
+from kohakuterrarium.errors import (
+    ConfigError,
+    LLMNotConfiguredError,
+    UnusableResponseError,
+)
+from kohakuterrarium.llm.model_registry import is_local_endpoint
+from kohakuterrarium.llm.recovery.errors import provider_error_text
+from kohakuterrarium.studio.setup import providers
+from kohakuterrarium.studio.setup.texts import message, text
+
+_DETAIL_LIMIT = 600
+_DEFAULT_WAIT = 30
+
+_SECRETS = re.compile(
+    r"\b(sk-[\w-]{6,}|AIza[\w-]{6,}|xai-[\w-]{6,}|eyJ[\w.-]{10,})|(?i:(?<=bearer )\S+)"
+)
+
+_NO_CREDIT = (
+    "insufficient_quota",
+    "insufficient credits",
+    "insufficient balance",
+    "credit balance",
+    "exceeded your current quota",
+    "requires more credits",
+)
+_BAD_KEY = (
+    "invalid_api_key",
+    "incorrect api key",
+    "api key not valid",
+    "invalid x-api-key",
+    "invalid api key",
+)
+_NO_MODEL = (
+    "model_not_found",
+    "model not found",
+    "does not exist",
+    "not supported when using codex",
+    "is not a valid model",
+    "not_found_error",
+)
+_REGION = (
+    "unsupported_country",
+    "user location is not supported",
+    "not available in your",
+)
+
+
+@dataclass(frozen=True)
+class Problem:
+    """One failure as every screen shows it."""
+
+    id: str
+    values: dict[str, Any] = field(default_factory=dict)
+    actions: tuple[dict[str, Any], ...] = ()
+    detail: str = ""
+    cause: str = "cause"
+
+    def view(self, lang: str) -> dict[str, Any]:
+        """Title, cause, actions and the raw text, in ``lang``."""
+        return {
+            "id": self.id,
+            "title": message(f"problem.{self.id}.title", lang, **self.values),
+            "cause": message(f"problem.{self.id}.{self.cause}", lang, **self.values),
+            "actions": [_action_view(action, lang) for action in self.actions],
+            "detail": self.detail,
+        }
+
+
+class SetupProblem(Exception):
+    """Ends an attempt with a known :class:`Problem`."""
+
+    def __init__(self, problem: Problem) -> None:
+        super().__init__(problem.id)
+        self.problem = problem
+
+
+def action(name: str, **extra: Any) -> dict[str, Any]:
+    """An action by its id with what a screen needs to carry it out."""
+    return {"id": name, **extra}
+
+
+def problem(name: str, *actions: Any, detail: str = "", **values: Any) -> SetupProblem:
+    """A raisable problem; an action is an id or the result of :func:`action`."""
+    ready = tuple(action(a) if isinstance(a, str) else a for a in actions)
+    return SetupProblem(Problem(name, values, ready, detail))
+
+
+def without_secrets(raw: str, *secrets: str) -> str:
+    """``raw`` shortened, with every key and token in it blanked."""
+    for secret in secrets:
+        if secret:
+            raw = raw.replace(secret, "***")
+    return _SECRETS.sub("***", raw)[:_DETAIL_LIMIT]
+
+
+def explain(
+    error: BaseException,
+    *,
+    provider: str,
+    base_url: str = "",
+    model: str = "",
+    secrets: tuple[str, ...] = (),
+    seconds: int = 20,
+    signed_in: bool = False,
+) -> Problem:
+    """The problem behind ``error``, which happened while talking to ``provider``."""
+    if isinstance(error, SetupProblem):
+        return error.problem
+    chain = list(_chain(error))
+    raw = " ".join(dict.fromkeys(provider_error_text(e) for e in chain)).strip()
+    detail = without_secrets(raw or type(error).__name__, *secrets)
+    found = _name(chain, raw.lower(), base_url, bool(model), signed_in)
+    known = providers.info(provider)
+    host = _host(base_url) or known.name
+    values: dict[str, Any] = {}
+    cause = "cause"
+    match found:
+        case "key_rejected":
+            values = {"provider": known.name}
+            actions = ["edit_key", *_page("key_page", known.key_page), "other_way"]
+        case "sign_in_expired":
+            actions = ["new_code", "other_way"]
+        case "no_credit":
+            values = {"provider": known.name}
+            page = known.billing_page or known.key_page
+            actions = [*_page("billing_page", page), "retry", "other_way"]
+        case "rate_limited":
+            values = {"provider": known.name, "seconds": _wait_seconds(chain)}
+            actions = ["retry", "other_way"]
+        case "unreachable":
+            proxy = _proxy()
+            values = {"host": host, "proxy": proxy}
+            cause = "cause_proxy" if proxy else "cause"
+            actions = ["retry", _explained("set_proxy"), "other_way", "demo"]
+        case "tls":
+            values = {"host": host}
+            actions = [_explained("certificate"), "retry", "other_way"]
+        case "server_down":
+            values = {"host": host}
+            actions = ["retry", "edit_address", "other_way"]
+        case "model_unavailable":
+            values = {"model": model}
+            actions = ["choose_model", "other_way"]
+        case "region" | "service_down":
+            values = {"provider": known.name}
+            actions = ["retry", "other_way"]
+        case "no_answer":
+            values = {"model": model or known.name, "seconds": seconds}
+            actions = ["retry", "choose_model", "other_way"]
+        case "no_text":
+            values = {"model": model or known.name}
+            actions = ["retry", "choose_model", "other_way"]
+        case "config_damaged":
+            values = {"file": "llm_profiles.yaml"}
+            actions = ["open_settings_file", "retry"]
+        case _:
+            actions = ["retry", "other_way"]
+    ready = tuple(action(a) if isinstance(a, str) else a for a in actions)
+    return Problem(found, values, ready, detail, cause)
+
+
+def _name(
+    chain: list[BaseException],
+    raw: str,
+    base_url: str,
+    asked_model: bool,
+    signed_in: bool,
+) -> str:
+    status = next((s for s in map(_status, chain) if s), 0)
+    if any(isinstance(e, ConfigError) for e in chain):
+        return "config_damaged"
+    if any(isinstance(e, LLMNotConfiguredError) for e in chain):
+        return "sign_in_expired" if signed_in else "key_rejected"
+    if any(isinstance(e, UnusableResponseError) for e in chain):
+        return "no_text"
+    if _has(raw, _REGION):
+        return "region"
+    if status == 402 or _has(raw, _NO_CREDIT):
+        return "no_credit"
+    if status == 429:
+        return "rate_limited"
+    if status in (401, 403) or _has(raw, _BAD_KEY):
+        return "sign_in_expired" if signed_in else "key_rejected"
+    if asked_model and (status == 404 or (status and _has(raw, _NO_MODEL))):
+        return "model_unavailable"
+    if status >= 500:
+        return "service_down"
+    if status:
+        return "unknown"
+    return _transport(chain, raw, base_url, asked_model)
+
+
+def _transport(
+    chain: list[BaseException], raw: str, base_url: str, asked_model: bool
+) -> str:
+    names = " ".join(type(e).__name__ for e in chain)
+    if any(isinstance(e, ssl.SSLError) for e in chain) or "certificate" in raw:
+        return "tls"
+    refused = (
+        any(isinstance(e, (ConnectionError, socket.gaierror)) for e in chain)
+        or "ConnectError" in names
+    )
+    if refused or "ConnectTimeout" in names:
+        return "server_down" if is_local_endpoint(base_url) else "unreachable"
+    if "Timeout" in names:
+        return "no_answer" if asked_model else "unreachable"
+    if "APIConnectionError" in names or "NetworkError" in names:
+        return "server_down" if is_local_endpoint(base_url) else "unreachable"
+    return "unknown"
+
+
+def _chain(error: BaseException) -> Iterator[BaseException]:
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        yield current
+        current = current.__cause__ or current.__context__
+
+
+def _status(error: BaseException) -> int:
+    response = getattr(error, "response", None)
+    for value in (
+        getattr(error, "status_code", None),
+        getattr(response, "status_code", None),
+    ):
+        if isinstance(value, int):
+            return value
+    return 0
+
+
+def _wait_seconds(chain: list[BaseException]) -> int:
+    for error in chain:
+        headers = getattr(getattr(error, "response", None), "headers", None) or {}
+        try:
+            return max(1, round(float(headers.get("retry-after"))))
+        except (TypeError, ValueError):
+            continue
+    return _DEFAULT_WAIT
+
+
+def _has(raw: str, markers: tuple[str, ...]) -> bool:
+    return any(marker in raw for marker in markers)
+
+
+def _host(base_url: str) -> str:
+    return base_url.split("://")[-1].split("/")[0].rsplit("@", 1)[-1]
+
+
+def _proxy() -> str:
+    known = getproxies()
+    address = known.get("https") or known.get("all") or known.get("http") or ""
+    return _host(address)
+
+
+def _page(name: str, url: str) -> list[dict[str, Any]]:
+    return [action(name, url=url)] if url else []
+
+
+def _explained(name: str) -> dict[str, Any]:
+    return action(name, explain=f"action.{name}.text")
+
+
+def _action_view(entry: dict[str, Any], lang: str) -> dict[str, Any]:
+    values = entry.get("values", {})
+    shown = {key: value for key, value in entry.items() if key not in ("explain",)}
+    shown["label"] = text(f"action.{entry['id']}", lang, **values)
+    if key := entry.get("explain"):
+        shown["text"] = text(key, lang)
+    return shown
+
+
+__all__ = ["Problem", "SetupProblem", "action", "explain", "problem", "without_secrets"]
