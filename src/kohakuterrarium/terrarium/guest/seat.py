@@ -107,8 +107,10 @@ def _record_arrival(creature: Creature, item: ExternalInput) -> None:
     sender = item.sender or item.source
     if item.channel:
         if record.in_memory:
-            sender_id = str(item.metadata.get("sender_id") or "")
-            record.save_heard(item.channel, sender, item.text, sender_id)
+            known = ("message_id", "sender_id", "reply_to", "quote")
+            message = {key: item.metadata.get(key) for key in known}
+            message["content"] = item.metadata.get("raw_content", item.text)
+            record.save_heard(item.channel, {"sender": sender, **message})
         return
     if item.kind == "user_input":
         sender = "user"
