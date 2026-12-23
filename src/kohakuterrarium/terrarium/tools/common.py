@@ -66,8 +66,8 @@ def resolve_target_or_error(
         return resolve_group_target(gctx, identifier), None
     except GroupToolError as exc:
         elsewhere = (
-            " It may run on another worker, which the group tools do not reach: "
-            "ask the user."
+            " If group_status lists it on another machine, only group_send and "
+            "channels reach it: ask the user for the rest."
             if isinstance(exc.__cause__, TargetNotFoundError)
             and engine_is_in_cluster(gctx.engine)
             else ""

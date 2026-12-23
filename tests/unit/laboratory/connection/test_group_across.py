@@ -1,0 +1,166 @@
+"""``group_status`` and ``group_send`` in a graph that runs on two workers."""
+
+import json
+from datetime import datetime
+
+import pytest
+
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory.adapters.terrarium.group import NAMESPACE
+from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.terrarium.tools.send import GroupSendTool
+from kohakuterrarium.terrarium.tools.status import GroupStatusTool
+from tests.helpers.two_workers import read_by, team_of_two, two_workers
+from tests.helpers.waiting import wait_until
+
+pytestmark = pytest.mark.timeout(60)
+
+
+def context_of(creature):
+    return ToolContext(
+        agent_name=creature.name,
+        creature_id=creature.creature_id,
+        session=None,
+        working_dir=None,
+        environment=creature.agent.environment,
+    )
+
+
+async def status(creature):
+    result = await GroupStatusTool()._execute(
+        {"include_spawnable": False}, context=context_of(creature)
+    )
+    assert result.error is None, result.error
+    return result.output
+
+
+async def send(creature, to, text):
+    return await GroupSendTool()._execute(
+        {"to": to, "message": text}, context=context_of(creature)
+    )
+
+
+async def test_the_status_lists_the_creatures_of_every_machine_and_who_is_away():
+    async with two_workers() as (service, engines, _w1, w2):
+        a, b = await team_of_two(service, engines)
+        alone = await service.add_creature(AgentConfig(name="alone"), on_node="w1")
+        seen = await status(b)
+        assert "runs on several machines: w2 (yours), w1." in seen
+        assert f"- a [{a.creature_id}]: idle, privileged, on w1\n" in seen
+        assert f"- b [{b.creature_id}] (you): idle, privileged\n" in seen
+        assert "## Members (2)" in seen and "alone" not in seen
+        b_label, a_label = f"b [{b.creature_id}]", f"a [{a.creature_id}]"
+        assert f"- news: {b_label} → {a_label}" in seen
+        assert f"news: {b_label} → {a_label}" in await status(a)
+        assert "several machines" not in await status(
+            engines["w1"].get_creature(alone.creature_id)
+        )
+
+        await service.leave()
+        left = datetime.fromtimestamp(service._record.left["w1"])
+        seen = await status(b)
+        assert f"w1 (away since {left:%H:%M})" in seen or f"{left:%Y-%m-%d}" in seen
+        assert f"- a [{a.creature_id}]: away, privileged, on w1\n" in seen
+        assert "known last" in seen and "INCOMPLETE" not in seen
+
+        await service.come_back()
+        await service.list_creatures()
+        assert f"- a [{a.creature_id}]: idle, privileged, on w1\n" in await status(b)
+
+        # A machine that is there and does not answer is told apart.
+        engines["w1"]._group_link._node.unregister_app_extension("terrarium.node")
+        seen = await status(b)
+        assert "w1 (no answer)" in seen
+        assert f"- a [{a.creature_id}]: no answer, privileged, on w1\n" in seen
+
+
+async def test_without_the_host_the_status_says_that_it_is_incomplete():
+    async with two_workers() as (service, engines, _w1, _w2):
+        _a, b = await team_of_two(service, engines)
+        service._host.unregister_app_extension(NAMESPACE)
+        seen = await status(b)
+        assert "INCOMPLETE: this group has more creatures on machine w1" in seen
+        assert "## Members (1)" in seen
+        refused = await send(b, "a", "hello")
+        assert "does not offer" in refused.error
+
+
+async def test_a_message_reaches_a_creature_of_another_machine_once():
+    async with two_workers() as (service, engines, _w1, _w2):
+        a, b = await team_of_two(service, engines)
+        for to in ("a", a.creature_id):
+            sent = await send(b, to, f"work for {to}")
+            answer = json.loads(sent.output)
+            assert answer["delivered"] is True
+            assert answer["to"] == a.creature_id
+            await wait_until(
+                lambda: f"[direct from b] work for {to}" in read_by(a), timeout=10
+            )
+        lost = await send(b, "nobody", "x")
+        assert "'nobody' is not a creature" in lost.error
+
+        # The rules hold for creatures of other machines too.
+        for one in (a, b):
+            one.is_privileged = False
+        refused = await send(b, "a", "not allowed")
+        assert "can only group_send to privileged creatures" in refused.error
+        a.parent_creature_id = b.creature_id
+        assert (await send(b, "a", "for my child")).error is None
+        await wait_until(lambda: "for my child" in read_by(a), timeout=10)
+        assert "not allowed" not in read_by(a)
+
+        a.is_privileged = True
+        await a.stop()
+        stopped = await send(b, "a", "are you there")
+        assert "is not running" in stopped.error
+
+
+async def test_a_message_for_an_absent_machine_waits_and_arrives_in_order(monkeypatch):
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    async with two_workers() as (service, engines, _w1, _w2):
+        a, b = await team_of_two(service, engines)
+        await service.list_creatures()
+        await service.leave()
+        for text in ("task one", "task two"):
+            answer = json.loads((await send(b, "a", text)).output)
+            assert answer["delivered"] is False
+            assert answer["held_for"] == "w1"
+            assert "is back" in answer["note"]
+        await service.come_back()
+        await wait_until(lambda: "task two" in read_by(a), timeout=15)
+        told = read_by(a)
+        assert [told.count(f"task {n}") for n in ("one", "two")] == [1, 1]
+        assert told.index("task one") < told.index("task two")
+        assert "not delivered" not in read_by(b)
+
+
+async def test_the_sender_is_told_when_its_message_is_given_up(monkeypatch):
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    monkeypatch.setattr(held, "HOLD_SECONDS", 1.0)
+    async with two_workers() as (service, engines, _w1, _w2):
+        _a, b = await team_of_two(service, engines)
+        await service.list_creatures()
+        await service.leave()
+        answer = json.loads((await send(b, "a", "never read")).output)
+        await wait_until(lambda: "was not delivered" in read_by(b), timeout=10)
+        told = read_by(b)
+        assert answer["message_id"] in told and "never read" in told
+        assert "w1 stayed away too long" in told
+
+
+async def test_a_machine_asks_only_for_its_own_creatures():
+    async with two_workers() as (service, engines, _w1, w2):
+        a, b = await team_of_two(service, engines)
+        for type_, more in (
+            ("parts", {}),
+            ("send", {"to": "b", "message": "forged", "message_id": "m1"}),
+        ):
+            answer = await w2.request(
+                to_node="_host",
+                namespace=NAMESPACE,
+                type=type_,
+                body={"creature_id": a.creature_id, **more},
+            )
+            assert "does not run" in answer["error"]["message"]
+        assert "forged" not in read_by(b)

@@ -44,9 +44,9 @@ def replay(
     last_turns: int | None = None,
 ) -> None:
     """Draws ``events`` (as stored by the session) into ``view``: the branches of
-    ``branch_view`` (the latest of every turn without one). ``until`` = (turn, keep its user
-    message) stops at that turn: an edit redraws up to the message it replaces, a retry up to
-    and with the message it answers again."""
+    ``branch_view`` (the latest of every turn without one). ``until`` = (turn, keep its
+    messages) stops at that turn: an edit redraws up to the message it replaces, a retry up to
+    and with the message it answers again and those that joined it."""
     if not events:
         return
     events = dedupe_adjacent_duplicate_events(events)
@@ -72,9 +72,10 @@ def replay(
     for event in events:
         turn = event.get("turn_index")
         if until is not None and isinstance(turn, int) and turn >= until[0]:
-            kind = event.get("type") or ""
-            if not (until[1] and turn == until[0] and kind in USER_KINDS):
+            if turn > until[0] or not until[1]:
                 break
+            if event.get("type") not in SPOKEN_KINDS:
+                continue
         state.handle(event)
     state.finish()
     if dividers:
@@ -82,6 +83,13 @@ def replay(
 
 
 USER_KINDS = ("user_input", "user_input_injected")
+# what the user and others said in a turn
+SPOKEN_KINDS = (
+    *USER_KINDS,
+    "inbound_message",
+    "trigger_fired",
+    "activity:wire_inbound",
+)
 # a resumed (or redrawn) history shows its last turns; the older ones load on demand
 RESUME_TURNS = 40
 

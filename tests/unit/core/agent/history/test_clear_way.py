@@ -117,7 +117,7 @@ class TestRejectPath:
             agent._event_inbox.wake()
             await asyncio.sleep(0)
             with pytest.raises(HistoryMutationConflictError) as excinfo:
-                await agent._regenerate_tail_response(request_id=None)
+                await agent._regenerate_locked(request_id=None)
             assert excinfo.value.code == "input_queued"
         finally:
             agent._consumer_hold = None
@@ -1161,14 +1161,14 @@ class TestRejectParity:
 
             agent.compact_manager = _FakeManager()
             with pytest.raises(HistoryMutationConflictError) as excinfo:
-                await agent._regenerate_tail_response(request_id=None)
+                await agent._regenerate_locked(request_id=None)
             assert excinfo.value.code == "compaction_running"
             with pytest.raises(HistoryMutationConflictError) as excinfo:
-                await agent._regenerate_tail_response(request_id=None)
+                await agent._regenerate_locked(request_id=None)
             assert excinfo.value.code == "compaction_running"
             agent.compact_manager = None
             with pytest.raises(HistoryMutationConflictError) as excinfo:
-                await agent._regenerate_tail_response(request_id=None)
+                await agent._regenerate_locked(request_id=None)
             assert excinfo.value.code == "input_queued"
             assert (
                 str(excinfo.value)

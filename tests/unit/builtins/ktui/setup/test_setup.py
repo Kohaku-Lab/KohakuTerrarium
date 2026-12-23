@@ -7,9 +7,15 @@ import pytest
 
 import kohakuterrarium.builtins.ktui.setup.attempt as attempt_mod
 import kohakuterrarium.builtins.ktui.setup.setup as mod
+from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.setup.attempt import AttemptCard
+from kohakuterrarium.builtins.ktui.setup.lessons import Lessons
 from kohakuterrarium.builtins.ktui.setup.steps import DEMO, Steps
-from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.errors import PackageError
+from kohakuterrarium.llm.deferred_provider import (
+    NO_MODEL_CHOSEN,
+    DeferredLLMProvider,
+)
 from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.studio.setup import approvals, state
 from kohakuterrarium.studio.setup.flow import SetupFlow
@@ -121,6 +127,89 @@ async def test_held_messages_go_out_once_the_offer_ends(view, monkeypatch, elsew
     assert not setup.hold(shell, "four")
 
 
+async def test_the_offer_names_a_reason_only_when_a_model_was_chosen(view):
+    shell = _Shell()
+    shell.agent.llm = DeferredLLMProvider(f"{NO_MODEL_CHOSEN}. Use 'kt login'.")
+    _, task = await _offered(shell)
+    assert shell.notices == ["Connect a model"]
+    task.cancel()
+
+
+@pytest.mark.parametrize("draft", ["", "mine"])
+async def test_ready_made_goes_on_here_when_this_is_its_creature(
+    view, monkeypatch, tmp_path, draft
+):
+    question = {"title": {"text": "Begin?"}, "options": []}
+    view["start"] = question
+    view["texts"]["first_message"] = {"text": "Look around"}
+
+    async def choose(self, choice):
+        return f"@kt-biome/creatures/{choice}"
+
+    monkeypatch.setattr(SetupFlow, "choose_start", choose)
+    monkeypatch.setattr(mod, "resolve_package_path", lambda ref: tmp_path / ref[-5:])
+    shell = _Shell("ready", "ready")
+    shell.agent.config = SimpleNamespace(agent_path=tmp_path / "ready")
+    chrome = SimpleNamespace(channel=None)
+    screen = SimpleNamespace(composer=None, focus_id="c", chrome=chrome)
+    shell.composing = ComposerHelper(screen)
+    shell.composing.set_text(draft)
+    await mod.Setup(shell)._choose_start()
+    assert shell.composing.drafts == {"c": draft or "Look around"} and not shell.left
+
+    # from another creature, such as the guide of the lessons, it is offered
+    shell.agent.config = SimpleNamespace(agent_path=tmp_path / "guide")
+    shell.answers.append("start")
+    await mod.Setup(shell)._choose_start()
+    assert shell.left and shell.next_creature == "@kt-biome/creatures/ready"
+    assert shell.draft == "Look around"
+
+
+async def test_a_package_that_cannot_be_fetched_leaves_the_session_open(
+    view, monkeypatch
+):
+    view["start"] = {"title": {"text": "Begin?"}, "options": []}
+
+    async def choose(self, choice):
+        raise PackageError("no network")
+
+    monkeypatch.setattr(SetupFlow, "choose_start", choose)
+    shell = _Shell("ready")
+    await mod.Setup(shell)._choose_start()
+    assert shell.notices == ["no network"] and not shell.left
+
+
+@pytest.mark.parametrize("answers", [True, False])
+async def test_after_the_lessons_a_model_is_offered_where_none_answers(
+    monkeypatch, answers
+):
+    monkeypatch.setattr(SetupFlow, "answers", lambda self: answers)
+
+    async def creature(self):
+        return "@kt-biome/creatures/general"
+
+    monkeypatch.setattr(SetupFlow, "first_creature", creature)
+    left, opened = [], []
+
+    async def connect():
+        opened.append(True)
+
+    shell = _Shell("start" if answers else "connect")
+    lessons = Lessons(shell, SetupFlow(), "en", left.append, connect)
+    await lessons._after({"after": [], "texts": {"title": {"text": "Tutorial"}}})
+    offered = [action["id"] for action in shell.panels[0].actions]
+    assert offered == ["start" if answers else "connect", "stay"]
+    assert bool(left) is answers and bool(opened) is not answers
+
+
+def test_the_card_of_a_creature_shows_its_folder_as_it_is():
+    path = r"C:\Users\me\.kohakuterrarium\my_practice"
+    shown = Lessons(_Shell(), SetupFlow(), "en", None, None)._card(
+        {"title": "guide", "lines": [path]}
+    )
+    assert shown.body == r"C:\\Users\\me\\.kohakuterrarium\\my\_practice"
+
+
 async def test_nothing_is_offered_with_a_model_or_for_a_servers_creature(view):
     shell = _Shell()
     shell.engine.keeps_running = True
@@ -163,7 +252,7 @@ async def test_the_approvals_question_comes_once_a_model_answers(
     view["approvals"]["answered"] = False
     shell = _Shell(answer)
     await mod.Setup(shell)._choose_approvals()
-    assert [option["value"] for option in shell.panels[0].items] == ["ask", "free"]
+    assert [action["id"] for action in shell.panels[0].actions] == ["ask", "free"]
     assert approvals.asks() is asks and approvals.answered() is bool(answer)
 
 

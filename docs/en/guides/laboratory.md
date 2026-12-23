@@ -446,9 +446,12 @@ again by itself. Until then the host remembers what it runs:
   that names one of them is ignored, and new creatures get other ids.
 - A team that spans it is a team again as soon as it is back.
 - What was recorded meanwhile is sent to the host's mirror.
-- Channel messages and wired outputs for its creatures wait on the sender's
-  machine and arrive in order, each once, when it is back. After an hour they
-  are given up, and the sender of a channel message is told. They do not
+- `group_status` still lists its creatures, as they were known last and with
+  the time it left.
+- Channel messages, `group_send` messages and wired outputs for its creatures
+  wait on the sender's machine and arrive in order, each once, when it is back.
+  After an hour they are given up, and the creature that sent a message is
+  told. They do not
   outlive the sender's process. When you send one yourself, a note names the
   machines that did not confirm it.
 - The list of saved sessions marks what ran there as `machine away`. Once the
@@ -477,8 +480,9 @@ ends, all of it is kept as a separate saved session, with the title of the sessi
 and the name of the worker (`Meeting notes (worker-1)`), which you can open and resume like any other. The two
 are never merged.
 
-The host remembers this until it is restarted. After a restart the saved
-session still says which worker it belongs to, so of two running copies the
+The host remembers this until it is restarted. After a restart it asks each worker
+that connects which sessions it runs, so they are back in the lists under their
+names. The saved session still says which worker it belongs to, so of two running copies the
 other one stops, and is always kept as a separate session.
 
 ## Common workflows

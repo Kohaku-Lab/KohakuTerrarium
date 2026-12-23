@@ -31,6 +31,7 @@ from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.tools import search_history as _search_history_mod
 from kohakuterrarium.core.agent import model as _agent_model_mod
+from kohakuterrarium.core.agent import model_name as _agent_model_name_mod
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import (
@@ -228,6 +229,7 @@ def patched_model_switch(monkeypatch):
         return llm
 
     monkeypatch.setattr(_agent_model_mod, "resolve_controller_llm", _resolve)
+    monkeypatch.setattr(_agent_model_name_mod, "resolve_controller_llm", _resolve)
     monkeypatch.setattr(
         _agent_model_mod, "create_llm_from_profile_name", _create_from_name
     )

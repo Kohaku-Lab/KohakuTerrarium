@@ -14,8 +14,13 @@ from kohakutui.ui import Card, Picker
 
 from kohakuterrarium.builtins.ktui.setup.lessons import Lessons
 from kohakuterrarium.builtins.ktui.setup.steps import DEMO, Steps
-from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.errors import KTError
+from kohakuterrarium.llm.deferred_provider import (
+    NO_MODEL_CHOSEN,
+    DeferredLLMProvider,
+)
 from kohakuterrarium.llm.demo.provider import DemoProvider
+from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.studio.setup.connect.choice import described
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import practice_folder
@@ -50,7 +55,9 @@ class Setup:
         self._lang = system_language()
         self._offering = False
         self._question = ""
-        self._lessons = Lessons(shell, self._flow, self._lang, self._leave_for)
+        self._lessons = Lessons(
+            shell, self._flow, self._lang, self._leave_for, self.open
+        )
         self._held: dict[str, tuple[str, str, Any]] = {}
         self._answered = False
 
@@ -108,7 +115,9 @@ class Setup:
     async def _offer(self, items: list[dict[str, Any]]) -> str | None:
         """The chosen id; None once a model was set up another way."""
         self._question = f"ktui:{uuid4().hex[:8]}"
-        title = self._text("ktui.notice", reason=self.missing())
+        why = self.missing()
+        chosen = not why.startswith(NO_MODEL_CHOSEN)
+        title = self._text("ktui.notice" if chosen else "view.title", reason=why)
         about = self._text("view.intro")
         asking = asyncio.create_task(
             self._shell.interactions.ask(
@@ -194,17 +203,20 @@ class Setup:
             await shell.settings.use_model(entry, model)
 
     async def _pick(self, question: dict[str, Any]) -> str:
-        """The id of the picked option, or an empty string."""
-        items = [
-            {
-                "label": option["title"]["text"],
-                "detail": option["detail"]["text"],
-                "value": option["id"],
-            }
-            for option in question["options"]
-        ]
-        picker = Picker(items=items, title=question["title"]["text"])
-        return str(await self._shell.panel(picker) or "")
+        """The id of the picked option, each explained in full, or an empty string."""
+        options = question["options"]
+        card = Card(
+            title=question["title"]["text"],
+            body="\n\n".join(
+                f"**{option['title']['text']}**\n{option['detail']['text']}"
+                for option in options
+            ),
+            actions=[
+                {"id": option["id"], "label": option["title"]["text"]}
+                for option in options
+            ],
+        )
+        return str(await self._shell.panel(card) or "")
 
     async def _choose_approvals(self) -> None:
         """Ask once whether creatures ask before changes; esc keeps that they do."""
@@ -215,7 +227,10 @@ class Setup:
             self._flow.choose_approvals(picked)
 
     async def _choose_start(self) -> None:
-        """The first run asks how to begin: ready-made creatures or an own one."""
+        """The first run asks how to begin: ready-made creatures or an own one.
+
+        Ready-made goes on here when this is that creature already.
+        """
         view = await self._flow.view(self._lang)
         lessons = {
             "id": LESSONS,
@@ -224,10 +239,27 @@ class Setup:
         }
         start = {**view["start"], "options": [*view["start"]["options"], lessons]}
         match await self._pick(start):
-            case "own":
-                await self._start(await self._flow.choose_start("own"))
+            case "ready" | "own" as choice:
+                try:
+                    creature = await self._flow.choose_start(choice)
+                except (KTError, OSError) as error:
+                    self._shell.app.notify(str(error), "error")
+                    return
+                first = view["texts"]["first_message"]["text"]
+                if not self._runs(creature):
+                    await self._start(creature, first)
+                elif not self._shell.composing.has_draft:
+                    self._shell.composing.set_text(first)
             case "lessons":
                 await self._start_lessons()
+
+    def _runs(self, creature: str) -> bool:
+        """Whether the focused creature was built from the reference ``creature``."""
+        path = getattr(self._shell.focused.agent.config, "agent_path", None)
+        return (
+            bool(path)
+            and Path(path).resolve() == resolve_package_path(creature).resolve()
+        )
 
     async def _start_lessons(self, *, demo: bool = False) -> bool:
         """Close this session and open the practice session of the tutorial."""
@@ -235,13 +267,15 @@ class Setup:
         self._leave_for(str(creature), str(practice_folder()))
         return True
 
-    def _leave_for(self, creature: str, folder: str = "") -> None:
+    def _leave_for(self, creature: str, folder: str = "", first: str = "") -> None:
+        """Go on in a new session, with the held messages or ``first`` in its input."""
         shell = self._shell
         shell.next_creature, shell.next_folder = creature, folder
-        shell.draft = "\n\n".join(said for _, said, _ in self._held.values())
+        held = "\n\n".join(said for _, said, _ in self._held.values())
+        shell.draft = held or first
         shell.exit()
 
-    async def _start(self, creature: str) -> bool:
+    async def _start(self, creature: str, first: str = "") -> bool:
         """Offer to go on in a new session with ``creature``."""
         name = creature.rstrip("/").rsplit("/", 1)[-1]
         card = Card(
@@ -254,7 +288,7 @@ class Setup:
         )
         if await self._shell.panel(card) != "start":
             return False
-        self._leave_for(creature)
+        self._leave_for(creature, first=first)
         return True
 
     # -- messages without a model ---------------------------------------

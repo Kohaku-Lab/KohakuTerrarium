@@ -75,6 +75,54 @@ function snapshot(chat) {
   )
 }
 
+function turnWithJoined() {
+  const at = { turn_index: 1, branch_id: 1 }
+  const [input, message, start, chunk, end] = events()
+  const wire = { activity: "wire_inbound", from: "ann", content: "a note" }
+  return [
+    input,
+    message,
+    start,
+    { type: "user_input_injected", event_id: 20, content: "and this", ...at },
+    { type: "inbound_message", event_id: 21, content: "a note", notice: wire, ...at },
+    { ...chunk, event_id: 22 },
+    { ...end, event_id: 23 },
+  ]
+}
+
+describe("a retry keeps what joined the turn on screen", () => {
+  it.each([{ turnIndex: 1 }, {}])("while it runs, named by %o", async (named) => {
+    const chat = seed()
+    chat.eventsByTab.main = turnWithJoined()
+    chat.messagesByTab.main = _replayEvents([], turnWithJoined()).messages
+    const drawn = () =>
+      chat.messagesByTab.main
+        .filter((m) => m.role !== "assistant")
+        .map((m) => [m.role, m.from ?? m.content])
+    const said = [
+      ["user", "original"],
+      ["user", "and this"],
+      ["wire_inbound", "ann"],
+    ]
+    expect(drawn()).toEqual(said)
+    const sent = deferred()
+    const reply = deferred()
+    vi.spyOn(agentAPI, "regenerate").mockImplementation((_sid, _cid, options) => {
+      sent.resolve(options)
+      return reply.promise
+    })
+    vi.spyOn(terrariumAPI, "getHistory").mockResolvedValue({ events: turnWithJoined() })
+    const running = chat.regenerateLastResponse({ ...named, tabId: "main" })
+    const options = await sent.promise
+    expect(options.locator).toEqual({ eventId: 12, turnIndex: 1, branchId: 1 })
+    expect(options.onBusy).toBe("clear")
+    expect(drawn()).toEqual(said)
+    expect(JSON.stringify(chat.messagesByTab.main)).not.toContain("original-answer")
+    reply.resolve({ status: "ok", turn_index: 1, branch_id: 2 })
+    await running
+  })
+})
+
 describe("branch outcome and resync ownership", () => {
   it("an exhausted old retry budget cannot discard a newer running edit", async () => {
     const chat = seed()

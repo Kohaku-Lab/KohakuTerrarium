@@ -12,6 +12,7 @@ failure, push detection down into a unit test FIRST, then fix.
 
 import asyncio
 import hashlib
+import json
 
 import pytest
 from fastapi import WebSocketDisconnect
@@ -42,6 +43,8 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumBroadcastAdapter,
     TerrariumEventsAdapter,
     TerrariumFilesAdapter,
+    TerrariumGroupAdapter,
+    TerrariumGroupHostAdapter,
     TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
     TerrariumRuntimeAdapter,
@@ -97,6 +100,7 @@ from tests.helpers.grok_usage_script import (
     write_cli_auth,
 )
 from tests.helpers.shared_paths import with_paths
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -243,6 +247,7 @@ def _attach_worker_stack(engine: Terrarium, client: ClientConnector, session_dir
     TerrariumNodeAdapter(engine, client)
     TerrariumBroadcastAdapter(engine, client)
     TerrariumOutputWireAdapter(engine, client)
+    TerrariumGroupAdapter(engine, client)
     files_adapter = TerrariumFilesAdapter(engine, client)
     StudioDeployAdapter(engine, client, files_adapter=files_adapter)
     TerrariumSessionAdapter(engine, client, session_attacher=session_attacher)
@@ -290,6 +295,7 @@ class TestLaboratoryMultiNodeService:
             host=host_engine_lab, coordination_engine=host_terrarium
         )
         TerrariumBroadcastAdapter(host_terrarium, host_engine_lab)
+        TerrariumGroupHostAdapter(service.group, host_engine_lab)
 
         # ── 2. Start two clients and wire the full adapter stack ──
         async def start_worker(name: str, session_dir):
@@ -907,16 +913,29 @@ class TestLaboratoryMultiNodeService:
             await service.connect(
                 bravo_info.creature_id, alpha_info.creature_id, channel="ch2"
             )
-            # Each side's own tool says that the group goes on elsewhere.
-            for engine, info, other in (
-                (w1_engine, alpha_info, "machine w2"),
-                (w2_engine, bravo_info, "machine w1"),
+            # Each side's own tools see the other one, and write to it.
+            for engine, info, there, other, machine in (
+                (w1_engine, alpha_info, w2_engine, bravo_info, "w2"),
+                (w2_engine, bravo_info, w1_engine, alpha_info, "w1"),
             ):
                 agent = engine.get_creature(info.creature_id).agent
                 told = await agent.registry.get_tool("group_status").execute(
                     {}, context=agent.executor._build_tool_context()
                 )
-                assert f"more creatures on {other} (channels: ch2)" in told.output
+                assert f"{other.creature_id}]: idle, " in told.output
+                assert f", on {machine}\n" in told.output
+                assert "INCOMPLETE" not in told.output
+                sent = await agent.registry.get_tool("group_send").execute(
+                    {"to": other.name, "message": f"direct to {machine}"},
+                    context=agent.executor._build_tool_context(),
+                )
+                assert sent.error is None, sent.error
+                assert json.loads(sent.output)["to"] == other.creature_id
+                reader = there.get_creature(other.creature_id).agent
+                await wait_until(
+                    lambda: f"[direct from {info.name}] direct to {machine}"
+                    in str(reader.controller.conversation.to_messages())
+                )
 
             # ── 19b. an unrelated session shares alpha's worker ──
             # The cluster's tab neither shows it nor reaches it, by id or by name.

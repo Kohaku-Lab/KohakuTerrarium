@@ -1,0 +1,122 @@
+"""Unit tests for :mod:`kohakuterrarium.studio.sessions.rejoined`."""
+
+from kohakuterrarium.studio.sessions import rejoined
+from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.terrarium.multi_node.record import HostRecord
+from kohakuterrarium.terrarium.service.dto import CreatureInfo
+
+
+def _creature(creature_id: str, graph_id: str, *, privileged: bool = True, **fields):
+    return CreatureInfo(
+        creature_id=creature_id,
+        name=creature_id.split("_")[0],
+        graph_id=graph_id,
+        is_running=True,
+        is_privileged=privileged,
+        parent_creature_id=None,
+        listen_channels=(),
+        send_channels=(),
+        **fields,
+    )
+
+
+class _Host:
+    """A host whose workers ``desk`` and ``lab-pc`` run ``creatures``."""
+
+    def __init__(self, creatures, facts):
+        self.nodes = {"desk", "lab-pc"}
+        self._remotes = dict.fromkeys(self.nodes)
+        self._record = HostRecord()
+        self._creature_name_cache = {
+            c.creature_id: {(c.graph_id, node, c.creature_id)} for node, c in creatures
+        }
+        self.creatures = [c for _node, c in creatures]
+        self.facts = facts
+        self.silent = 0
+        self.asked = []
+
+    def connected_nodes(self):
+        return tuple(self.nodes)
+
+    def unanswered_nodes(self):
+        return {"desk": "no answer"} if self.silent > 0 else {}
+
+    async def list_creatures(self):
+        self.silent -= 1
+        return tuple(self.creatures) if self.silent <= 0 else ()
+
+    async def node_call(self, name, *, node):
+        self.asked.append((name, node))
+        if isinstance(self.facts, Exception):
+            raise self.facts
+        return self.facts
+
+
+async def test_a_team_is_entered_under_its_own_name_with_its_leader():
+    fact = {
+        "path": "C:/kt/g1.kohakutr",
+        "meta": {
+            "terrarium_name": "crew",
+            "config_type": "terrarium",
+            "conversation_id": "c1",
+            "pwd": "D:/work",
+            "config_path": "@pkg/crew",
+            "created_at": "2026-12-01T00:00:00+00:00",
+        },
+    }
+    team = [_creature("scout_1", "g1", privileged=False), _creature("lead_2", "g1")]
+    other = _creature("far_3", "g2")
+    host = _Host([*(("desk", c) for c in team), ("lab-pc", other)], {"g1": fact})
+    await rejoined.learn_sessions(host, "desk")
+    entry = meta_for(host)["g1"]
+    assert list(meta_for(host)) == ["g1"]
+    assert (entry["name"], entry["kind"]) == ("crew", "terrarium")
+    assert (entry["creature_id"], entry["creature_name"]) == ("lead_2", "lead")
+    assert entry["creature_ids"] == ["scout_1", "lead_2"]
+    assert (entry["on_node"], entry["pwd"]) == ("desk", "D:/work")
+    assert entry["created_at"] == "2026-12-01T00:00:00+00:00"
+    assert entry["remote_session_path"] == "C:/kt/g1.kohakutr"
+
+    # What the host knows already is not asked for, nor changed.
+    entry["name"] = "chosen"
+    await rejoined.learn_sessions(host, "desk")
+    assert meta_for(host)["g1"]["name"] == "chosen"
+    assert len(host.asked) == 1
+
+
+async def test_a_session_that_ended_meanwhile_is_not_entered():
+    host = _Host([("desk", _creature("a_1", "g1"))], {})
+    await rejoined.learn_sessions(host, "desk")
+    assert meta_for(host) == {}
+
+
+async def test_an_older_worker_is_known_by_its_creatures():
+    host = _Host([("desk", _creature("a_1", "g1"))], RuntimeError("unknown operation"))
+    await rejoined.learn_sessions(host, "desk")
+    entry = meta_for(host)["g1"]
+    assert (entry["name"], entry["on_node"], entry["pwd"]) == ("a", "desk", "")
+
+
+async def test_a_worker_that_does_not_answer_is_asked_until_it_does_or_leaves(
+    monkeypatch,
+):
+    waits = []
+
+    async def sleep(seconds):
+        waits.append(seconds)
+        if len(waits) == 5:
+            host.nodes.clear()
+
+    monkeypatch.setattr(rejoined.asyncio, "sleep", sleep)
+    host = _Host([("desk", _creature("a_1", "g1"))], {"g1": {}})
+    host.silent = 3
+    await rejoined.learn_sessions(host, "desk")
+    assert len(waits) == 2
+    assert list(meta_for(host)) == ["g1"]
+
+    waits.clear()
+    host = _Host([("desk", _creature("a_1", "g1"))], {"g1": {}})
+    host.silent = 99
+    await rejoined.learn_sessions(host, "desk")
+    assert len(waits) == 5
+    assert meta_for(host) == {}
