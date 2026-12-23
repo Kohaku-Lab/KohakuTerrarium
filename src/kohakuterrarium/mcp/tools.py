@@ -119,6 +119,7 @@ def _resource_error(action: str, exc: Exception, **fields: Any) -> ToolResult:
 class MCPListTool(BaseTool):
     """List MCP servers, their tools, and one tool's full parameters."""
 
+    changes_nothing = True
     needs_context = True
 
     @property
@@ -453,6 +454,7 @@ class MCPCallTool(BaseTool):
 class MCPListResourcesTool(BaseTool):
     """List the resources and resource templates of one MCP server."""
 
+    changes_nothing = True
     needs_context = True
 
     @property
@@ -528,6 +530,7 @@ class MCPListResourcesTool(BaseTool):
 class MCPReadResourceTool(BaseTool):
     """Read one resource from a connected MCP server."""
 
+    changes_nothing = True
     needs_context = True
 
     @property

@@ -105,6 +105,7 @@ def _turn_inputs(agent: Any) -> list[str]:
 class AdjustViewTool(BaseTool):
     """Ask the requesting window for its views, or propose a change for the user to apply."""
 
+    changes_nothing = True
     needs_context: bool = True
     requires_renderers: ClassVar[frozenset[str]] = frozenset({RENDERER})
     list_wait_s: float = LIST_WAIT_S

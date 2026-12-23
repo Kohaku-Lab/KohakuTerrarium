@@ -242,7 +242,7 @@ function _mergeSession(data, previous) {
 }
 
 /** Index of the creature the backend's "root" alias resolves to, or -1.
- * Mirrors ``studio/sessions/find.py``: an ``is_root`` flag, then the id or
+ * Mirrors ``studio/node/find.py``: an ``is_root`` flag, then the id or
  * name "root", then the first privileged creature by id.
  */
 function _rootCreatureIndex(creatures) {

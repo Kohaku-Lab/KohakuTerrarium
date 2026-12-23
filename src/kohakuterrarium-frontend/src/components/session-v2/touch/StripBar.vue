@@ -24,7 +24,7 @@
         </button>
       </div>
       <template v-for="side in ['left', 'right']" :key="side">
-        <span v-if="marks[side]" class="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full pointer-events-none" :class="[side === 'left' ? 'left-0.5' : 'right-0.5', marks[side] === 'waits' ? 'bg-amber ring-2 ring-amber/30' : 'bg-iolite']" :data-test="`strip-more-${side}`" />
+        <span v-if="marks[side]" class="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full pointer-events-none" :class="[side === 'left' ? 'left-0.5' : 'right-0.5', marks[side] === 'waits' ? 'bg-amber ring-2 ring-amber/30' : 'bg-iolite-mark']" :data-test="`strip-more-${side}`" />
       </template>
     </div>
   </div>

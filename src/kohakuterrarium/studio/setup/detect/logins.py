@@ -46,7 +46,7 @@ def _program(program: Program) -> Source:
         program.provider,
         package=program.package,
         detail=detail,
-        needs_consent=not installed(program),
+        installs=not installed(program),
         values={"program": program.name, "command": program.sign_in},
     )
 

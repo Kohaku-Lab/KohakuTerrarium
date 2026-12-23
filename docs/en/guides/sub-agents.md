@@ -214,9 +214,8 @@ With `permgate` on the parent:
 
 - The question appears where the parent's own questions appear and names the
   sub-agent: `Allow tool: write? (sub-agent worker)`.
-- A tool the user has already set to "Always allow" on the parent is not asked
-  about again. "Always allow in this run" on a sub-agent's question counts for that
-  run only, not for the parent or for other sub-agents.
+- "Always allow" holds for the whole session: a tool allowed on the parent's question
+  is not asked about in a sub-agent, and the other way round.
 - A background sub-agent waits for the answer while the parent goes on. Without
   an answer it waits until `timeout_s` passes (the call is then denied) or until
   the job is stopped; its own `timeout` stands still while a question of the run

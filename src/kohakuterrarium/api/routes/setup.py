@@ -43,7 +43,6 @@ class ConnectBody(BaseModel):
     key: str = Field(default="", repr=False)
     base_url: str = ""
     model: str = ""
-    consent: bool = False
     same_computer: bool = False
 
 
@@ -56,6 +55,12 @@ class CodeBody(BaseModel):
 
 class StartBody(BaseModel):
     """``ready`` for the creatures of kt-biome, ``own`` for a plain new one."""
+
+    choice: str
+
+
+class ApprovalsBody(BaseModel):
+    """``ask`` before changes, or ``free``: never ask, running creatures too."""
 
     choice: str
 
@@ -196,6 +201,17 @@ async def start(
     await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
     message = view["texts"]["first_message"]["text"]
     return {"creature": creature, "folder": str(folder), "message": message}
+
+
+@router.post("/approvals", dependencies=_owner)
+async def approvals(
+    body: ApprovalsBody,
+    lang: str = Query(default="en"),
+    flow: SetupFlow = Depends(get_flow),
+):
+    """Choose whether creatures ask before they change something; returns the choice."""
+    flow.choose_approvals(body.choice)
+    return (await flow.view(lang))["approvals"]
 
 
 @router.post("/answered", dependencies=_owner)

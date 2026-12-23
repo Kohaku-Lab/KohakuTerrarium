@@ -1,18 +1,11 @@
-"""R1-04: Laboratory workers must not trust peer-worker control-plane traffic.
+"""Unit tests: the managing adapters of a worker serve the host only.
 
-The host forwards APP envelopes between authenticated clients, and ``from_node``
-is attacker-controllable on the client-to-client hop. So:
-
-- worker control-plane adapters (``studio.settings`` drive_save/apply and
-  ``terrarium.runtime`` drive_*) must reject any envelope whose
-  ``sender_node`` is not the host, and must not mutate disk/runtime;
-- the host must refuse to forward these host-only namespaces client-to-client.
+What the host passes on between workers is tested in ``trust/``.
 """
 
 import pytest
 
-from kohakuterrarium.laboratory._internal.app.app import AppMessage, build_app_envelope
-from kohakuterrarium.laboratory._internal.app.acl import is_host_only_client_forward
+from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.adapters.studio.settings import StudioSettingsAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.runtime_drive import (
@@ -163,30 +156,3 @@ async def test_studio_settings_rejects_peer_sender(tmp_path, monkeypatch):
         }
     finally:
         await engine.shutdown()
-
-
-# ---------------------------------------------------------------------------
-# host-side: never forward host-only namespaces client-to-client
-# ---------------------------------------------------------------------------
-
-
-def test_host_acl_flags_client_to_client_control_plane():
-    for ns in ("studio.settings", "terrarium.runtime"):
-        env = build_app_envelope(
-            from_node="worker-1",
-            to_node="worker-2",
-            namespace=ns,
-            type="drive_save",
-            body={},
-        )
-        assert is_host_only_client_forward(env) is True
-
-    # A benign user-defined namespace is still forwardable client-to-client.
-    ok = build_app_envelope(
-        from_node="worker-1",
-        to_node="worker-2",
-        namespace="user.app",
-        type="ping",
-        body={},
-    )
-    assert is_host_only_client_forward(ok) is False

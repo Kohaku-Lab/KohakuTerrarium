@@ -109,6 +109,9 @@ You can also declare a cheap static gate with `applies_to = {agent_names: [...],
 
 ### Persistent plugin state
 
+`context.get_session_state(key)` / `set_session_state(key, value)` keep state that all creatures
+of the session share.
+
 Use `context.get_state(key)` and `context.set_state(key, value)` for state that
 should survive session resume. New writes are private to the creature name and
 plugin name, even when several creatures share one session store. Without an

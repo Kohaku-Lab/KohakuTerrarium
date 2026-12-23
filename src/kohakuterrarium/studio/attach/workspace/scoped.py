@@ -21,7 +21,7 @@ from kohakuterrarium.studio.attach.workspace.files import (
     detect_language,
     upload_file,
 )
-from kohakuterrarium.studio.sessions.find import find_addressed
+from kohakuterrarium.studio.node.find import find_addressed
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
@@ -37,9 +37,6 @@ _ARTIFACT_URL_RE = re.compile(r"/api/sessions/[^/?#]+/artifacts/([^?#]+)")
 _SCHEME_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
 _UNSAFE_NAME_RE = re.compile(r'[<>:"|?*\x00-\x1f]')
 _ACTIVE_TYPES = frozenset({"text/html", "application/xhtml+xml"})
-
-# Raises when the caller may not read a resolved path of the working directory.
-PathCheck = Callable[[Path], None]
 
 
 def resolve_in_root(root: Path, raw: str) -> Path:

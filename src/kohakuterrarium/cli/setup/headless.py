@@ -67,7 +67,7 @@ def _missing(args: argparse.Namespace) -> str:
             return "--provider NAME"
         case "server" if not args.url:
             return "--url ADDRESS"
-    return "--yes" if args.source in PROGRAMS and not args.yes else ""
+    return ""
 
 
 def _request(args: argparse.Namespace) -> ConnectRequest:
@@ -78,7 +78,6 @@ def _request(args: argparse.Namespace) -> ConnectRequest:
         key=os.environ.get(args.key_env or "", ""),
         base_url=args.url or "",
         model=args.model or "",
-        consent=args.yes,
     )
 
 

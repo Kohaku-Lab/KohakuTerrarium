@@ -583,7 +583,7 @@ def add_serve_subparser(subparsers) -> None:
     start_parser.add_argument(
         "--lab-token",
         default="",
-        help="lab-host: shared token clients must present (required for lab-host)",
+        help="lab-host: token workers must present (default: one the host makes and shows)",
     )
     start_parser.add_argument(
         "--home-dir",

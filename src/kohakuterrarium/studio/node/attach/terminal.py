@@ -1,0 +1,38 @@
+"""The ``attach.terminal`` stream: a shell in the working folder of a creature."""
+
+import json
+from typing import Any
+
+from kohakuterrarium.studio.node.attach.pty.router import pty_session, session_cwd
+from kohakuterrarium.terrarium.service.node.registry import node_stream
+from kohakuterrarium.terrarium.service.node.stream import NodePort
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+
+
+class _PortSocket:
+    """A port as the part of a websocket that ``pty_session`` uses."""
+
+    def __init__(self, port: NodePort) -> None:
+        self._port = port
+
+    async def send_json(self, frame: dict[str, Any]) -> None:
+        await self._port.send(frame)
+
+    async def receive_text(self) -> str:
+        return json.dumps(await self._port.receive())
+
+    async def close(self) -> None:
+        return None
+
+
+@node_stream("attach.terminal")
+async def attach_terminal(
+    service: LocalTerrariumService, port: NodePort, *, creature_id: str
+) -> None:
+    """Run a shell for ``creature_id`` until it exits or the client leaves."""
+    cwd = session_cwd(service.engine.get_creature(creature_id))
+    port.ready({"cwd": cwd})
+    await pty_session(_PortSocket(port), cwd)
+
+
+__all__ = ["attach_terminal"]

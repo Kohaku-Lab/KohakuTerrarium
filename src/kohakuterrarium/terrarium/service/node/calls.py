@@ -1,0 +1,368 @@
+"""``node_call``, ``node_stream`` and jobs on the local, remote and multi-node service.
+
+A caller names the creature, the graph or the node the call belongs to. On one
+machine the call is a plain function call; a multi-node service finds the node.
+"""
+
+from collections.abc import AsyncIterator
+from typing import Any, Protocol
+
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.terrarium.service.node.jobs import (
+    MAX_WAIT_SECONDS,
+    job_result,
+    jobs_of,
+)
+from kohakuterrarium.terrarium.service.node.link import (
+    NAMESPACE,
+    pack_value,
+    unpack_value,
+)
+from kohakuterrarium.terrarium.service.node.registry import operation, stream_handler
+from kohakuterrarium.terrarium.service.node.remote import RemoteNodeStream, checked
+from kohakuterrarium.terrarium.service.node.stream import LocalNodeStream, NodeStream
+
+STREAM_START_SECONDS = 60.0
+
+
+class NodeCallsProtocol(Protocol):
+    async def node_call(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        creature: str | None = None,
+        graph: str | None = None,
+        node: str | None = None,
+        timeout: float | None = None,
+    ) -> Any:
+        """Run the operation ``name`` and return its answer; a long one runs as a job."""
+        ...
+
+    async def node_stream(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        creature: str | None = None,
+        graph: str | None = None,
+        node: str | None = None,
+    ) -> NodeStream: ...
+
+    async def start_job(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        creature: str | None = None,
+        graph: str | None = None,
+        node: str | None = None,
+        about: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        """Start a long operation; the answer carries its ``job_id`` at once."""
+        ...
+
+    async def read_job(
+        self, job_id: str, *, seen: int = 0, wait: float = 0.0
+    ) -> dict[str, Any]:
+        """The state of a job, at the latest after ``wait`` seconds without news."""
+        ...
+
+    async def cancel_job(self, job_id: str) -> dict[str, Any]: ...
+
+
+async def follow_job(
+    service: NodeCallsProtocol, started: dict[str, Any]
+) -> AsyncIterator[dict[str, Any]]:
+    """Every new state of a job, the finished one last."""
+    state = started
+    while True:
+        yield state
+        if state["state"] != "running":
+            return
+        state = await service.read_job(
+            state["job_id"], seen=state["version"], wait=MAX_WAIT_SECONDS
+        )
+
+
+async def finish_job(service: NodeCallsProtocol, started: dict[str, Any]) -> Any:
+    """Wait for a job and return its result; leaving early does not stop the job."""
+    state = started
+    async for state in follow_job(service, started):
+        pass
+    return job_result(state)
+
+
+def _split_job_id(job_id: str) -> tuple[str, str]:
+    node, _, number = job_id.rpartition(".")
+    if not node or not number:
+        raise NotFoundError(f"job {job_id!r} not found")
+    return node, number
+
+
+class LocalNodeCallsMixin:
+    """Runs operations on this service's own engine."""
+
+    async def node_call(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        creature: str | None = None,
+        graph: str | None = None,
+        node: str | None = None,
+        timeout: float | None = None,
+    ) -> Any:
+        self._check_node(node)
+        found = operation(name)
+        if found.job:
+            return await finish_job(self, await self.start_job(name, args))
+        return await found.run(self, **(args or {}))
+
+    async def node_stream(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        creature: str | None = None,
+        graph: str | None = None,
+        node: str | None = None,
+    ) -> NodeStream:
+        self._check_node(node)
+        return await LocalNodeStream.open(stream_handler(name), self, dict(args or {}))
+
+    async def start_job(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        creature: str | None = None,
+        graph: str | None = None,
+        node: str | None = None,
+        about: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        self._check_node(node)
+        found = operation(name)
+        if not found.job:
+            raise InvalidRequestError(f"{name!r} does not run as a job")
+        job = jobs_of(self._engine).start(self, found, dict(args or {}), about)
+        return self._job_state(job)
+
+    async def read_job(
+        self, job_id: str, *, seen: int = 0, wait: float = 0.0
+    ) -> dict[str, Any]:
+        job = self._job(job_id)
+        await job.wait(seen, min(wait, MAX_WAIT_SECONDS))
+        return self._job_state(job)
+
+    async def cancel_job(self, job_id: str) -> dict[str, Any]:
+        job = self._job(job_id)
+        return self._job_state(await jobs_of(self._engine).cancel(job.job_id))
+
+    async def list_jobs_of_node(self) -> list[dict[str, Any]]:
+        return [
+            self._job_state(job, with_result=False)
+            for job in jobs_of(self._engine).list()
+        ]
+
+    def _job(self, job_id: str):
+        node, number = _split_job_id(job_id)
+        self._check_node(node)
+        return jobs_of(self._engine).get(number)
+
+    def _job_state(self, job: Any, *, with_result: bool = True) -> dict[str, Any]:
+        state = job.snapshot(with_result=with_result)
+        return {**state, "job_id": f"{self._node_id}.{job.job_id}"}
+
+    def _check_node(self, node: str | None) -> None:
+        if node is not None and node != self._node_id:
+            raise NotFoundError(f"node {node!r} is not connected")
+
+
+class RemoteNodeCallsMixin:
+    """Sends calls to one node over its link."""
+
+    async def node_call(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        creature: str | None = None,
+        graph: str | None = None,
+        node: str | None = None,
+        timeout: float | None = None,
+    ) -> Any:
+        reply = await self._node_request(
+            "call", {"name": name, **_packed(args, creature)}, timeout=timeout
+        )
+        if "job" in reply:
+            return await finish_job(self, self._named(reply["job"]))
+        return unpack_value(reply["result"])
+
+    async def node_stream(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        creature: str | None = None,
+        graph: str | None = None,
+        node: str | None = None,
+    ) -> NodeStream:
+        return await RemoteNodeStream.open(
+            self._sender,
+            self._demux,
+            self._target_node,
+            {"name": name, **_packed(args, creature)},
+            timeout=STREAM_START_SECONDS,
+        )
+
+    async def start_job(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        creature: str | None = None,
+        graph: str | None = None,
+        node: str | None = None,
+        about: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        body = {"name": name, "about": about or {}, **_packed(args, creature)}
+        return self._named((await self._node_request("job_start", body))["job"])
+
+    async def read_job(
+        self, job_id: str, *, seen: int = 0, wait: float = 0.0
+    ) -> dict[str, Any]:
+        body = {"number": _split_job_id(job_id)[1], "seen": seen, "wait": wait}
+        return self._named((await self._node_request("job_read", body))["job"])
+
+    async def cancel_job(self, job_id: str) -> dict[str, Any]:
+        body = {"number": _split_job_id(job_id)[1]}
+        return self._named((await self._node_request("job_cancel", body))["job"])
+
+    async def list_jobs_of_node(self) -> list[dict[str, Any]]:
+        reply = await self._node_request("job_list", {})
+        return [self._named(job) for job in reply["jobs"]]
+
+    def _named(self, job: dict[str, Any]) -> dict[str, Any]:
+        """The job with the name this side knows the node by."""
+        number = job["job_id"].rpartition(".")[2]
+        named = {**job, "job_id": f"{self._target_node}.{number}"}
+        if "result" in named:
+            named["result"] = unpack_value(named["result"])
+        return named
+
+    async def _node_request(
+        self, kind: str, body: dict[str, Any], *, timeout: float | None = None
+    ) -> dict[str, Any]:
+        return checked(
+            await self._sender.request(
+                to_node=self._target_node,
+                namespace=NAMESPACE,
+                type=kind,
+                body=body,
+                timeout=self._timeout if timeout is None else timeout,
+            )
+        )
+
+
+def _packed(args: dict[str, Any] | None, creature: str | None) -> dict[str, Any]:
+    return {"args": pack_value(dict(args or {})), "creature": creature}
+
+
+class MultiNodeCallsMixin:
+    """Finds the node a call belongs to and passes the call on."""
+
+    async def node_call(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        creature: str | None = None,
+        graph: str | None = None,
+        node: str | None = None,
+        timeout: float | None = None,
+    ) -> Any:
+        return await self._at_node(
+            lambda service: service.node_call(
+                name, args, creature=creature, timeout=timeout
+            ),
+            creature=creature,
+            graph=graph,
+            node=node,
+        )
+
+    async def node_stream(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        creature: str | None = None,
+        graph: str | None = None,
+        node: str | None = None,
+    ) -> NodeStream:
+        return await self._at_node(
+            lambda service: service.node_stream(name, args, creature=creature),
+            creature=creature,
+            graph=graph,
+            node=node,
+        )
+
+    async def start_job(
+        self,
+        name: str,
+        args: dict[str, Any] | None = None,
+        *,
+        creature: str | None = None,
+        graph: str | None = None,
+        node: str | None = None,
+        about: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        return await self._at_node(
+            lambda service: service.start_job(
+                name, args, creature=creature, about=about
+            ),
+            creature=creature,
+            graph=graph,
+            node=node,
+        )
+
+    async def read_job(
+        self, job_id: str, *, seen: int = 0, wait: float = 0.0
+    ) -> dict[str, Any]:
+        service = self._named_node(_split_job_id(job_id)[0])
+        return await service.read_job(job_id, seen=seen, wait=wait)
+
+    async def cancel_job(self, job_id: str) -> dict[str, Any]:
+        return await self._named_node(_split_job_id(job_id)[0]).cancel_job(job_id)
+
+    def _named_node(self, node: str) -> Any:
+        found = self._remotes.get(node)
+        if found is None:
+            raise NotFoundError(f"node {node!r} is not connected")
+        return found
+
+    async def _at_node(
+        self,
+        call: Any,
+        *,
+        creature: str | None,
+        graph: str | None,
+        node: str | None,
+    ) -> Any:
+        if node is not None:
+            return await call(self._named_node(node))
+        if creature is not None:
+            return await self._route_per_creature(creature, call)
+        if graph is not None:
+            return await call(self.service_for(await self._resolve_graph_home(graph)))
+        raise InvalidRequestError("the call names no creature, graph or node")
+
+
+__all__ = [
+    "LocalNodeCallsMixin",
+    "MultiNodeCallsMixin",
+    "NodeCallsProtocol",
+    "RemoteNodeCallsMixin",
+    "finish_job",
+    "follow_job",
+]

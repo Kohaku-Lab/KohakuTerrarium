@@ -37,7 +37,7 @@
       <div class="overflow-hidden" :style="firstStyle">
         <ChatGroupNode :node="node.children[0]" :path="[...path, 0]" :instance="instance" :read-only="readOnly" :empty-title="emptyTitle" :empty-subtitle="emptySubtitle" />
       </div>
-      <div class="layout-split__handle shrink-0" :class="handleClass" :style="{ background: dragging ? 'var(--color-iolite, #6366f1)' : '' }" @pointerdown.prevent="onPointerDown" />
+      <div class="layout-split__handle shrink-0" :class="handleClass" :style="{ background: dragging ? 'var(--kg-mark-iolite)' : '' }" @pointerdown.prevent="onPointerDown" />
       <div class="overflow-hidden" :style="secondStyle">
         <ChatGroupNode :node="node.children[1]" :path="[...path, 1]" :instance="instance" :read-only="readOnly" :empty-title="emptyTitle" :empty-subtitle="emptySubtitle" />
       </div>

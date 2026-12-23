@@ -117,12 +117,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
   font-variant-numeric: tabular-nums;
 }
 .canvas-version-old {
-  background: #fbf0d9;
-  color: #7a5200;
-}
-html.dark .canvas-version-old {
-  background: #3a2e17;
-  color: #f0c878;
+  background: var(--kg-wash-amber);
+  color: var(--kg-ink-amber);
 }
 .canvas-btn {
   display: grid;
@@ -134,11 +130,8 @@ html.dark .canvas-version-old {
   color: var(--color-text-muted, #7a7570);
 }
 .canvas-btn-on {
-  background: rgba(90, 79, 207, 0.14);
-  color: #5a4fcf;
-}
-html.dark .canvas-btn-on {
-  color: #b9aef2;
+  background: var(--kg-wash-iolite);
+  color: var(--kg-ink-iolite);
 }
 .canvas-pop {
   position: absolute;

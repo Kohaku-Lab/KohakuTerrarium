@@ -243,7 +243,7 @@ function submitProgress() {
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--el-text-color-placeholder, #909399);
+  color: var(--kg-faint);
   margin-bottom: 0.25rem;
 }
 </style>

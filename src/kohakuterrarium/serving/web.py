@@ -18,10 +18,12 @@ import uvicorn
 from uvicorn.main import STARTUP_FAILURE
 
 import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.laboratory.host_token import host_token_path
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
+from kohakuterrarium.utils.file.private import restrict_to_owner
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
@@ -216,6 +218,7 @@ def _publish_actual_port(
         data["url"] = _probe_url(host, port)
         data["notes"] = notes or []
         data["bound"] = True
+        restrict_to_owner(path)
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2, sort_keys=True)
     except Exception:
@@ -273,6 +276,20 @@ def server_address_lines(app, host: str, port: int) -> list[str]:
     )
 
 
+def worker_join_lines(app) -> list[str]:
+    """How workers join a host that made its own token; empty when it was given one."""
+    if not getattr(app.state, "lab_token_made", False):
+        return []
+    bind_host, _, port = app.state.lab_bind.rpartition(":")
+    if bind_host in ("", "0.0.0.0", "::", "[::]"):
+        bind_host = _lan_address() or "127.0.0.1"
+    return [
+        "workers join with: kt lab-client "
+        f"--host ws://{bind_host}:{port} --name <name> --token {app.state.lab_token}",
+        f"the token is kept in {host_token_path()}",
+    ]
+
+
 def run_web_server(
     host: str = "127.0.0.1",
     port: int = 8001,
@@ -291,7 +308,8 @@ def run_web_server(
 
     Development mode omits static frontend serving. Daemon callers may provide
     ``state_path`` to receive the selected port. Lab-host mode also starts the
-    WebSocket transport at ``lab_bind`` and requires ``lab_token``.
+    WebSocket transport at ``lab_bind``, for workers that present ``lab_token`` or,
+    without one, the token the host makes and shows.
     """
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
@@ -312,15 +330,12 @@ def run_web_server(
         sys.exit(1)
 
     if mode == "lab-host":
-        if not lab_token:
-            logger.error("lab-host mode requires --lab-token")
-            sys.exit(1)
         if not lab_bind:
             lab_bind = "127.0.0.1:8100"
         logger.info(
             "boot mode: lab-host",
             lab_bind=lab_bind,
-            token_present=bool(lab_token),
+            token_source="operator" if lab_token else "host",
         )
         print(f"Lab-host mode: Lab transport on ws://{lab_bind}")
     else:
@@ -364,7 +379,9 @@ def run_web_server(
     else:
         print(f"KohakuTerrarium web UI: {url}")
 
-    for note in notes:
+    join_lines = worker_join_lines(app)
+    # The output of a background server is a log, which holds no secrets.
+    for note in notes if state_path else notes + join_lines:
         print(f"  {note}")
 
     mark_startup("web_server_run", surface="web", host=host, port=port)
@@ -373,7 +390,7 @@ def run_web_server(
         activity = _Activity(app) if idle_exit else None
         server = _ListeningServer(
             uvicorn.Config(activity or app, host=host, port=port),
-            partial(_publish_actual_port, state_path, host, port, notes),
+            partial(_publish_actual_port, state_path, host, port, notes + join_lines),
         )
         if idle_exit:
             threading.Thread(

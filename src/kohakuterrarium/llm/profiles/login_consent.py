@@ -1,9 +1,9 @@
 """Which logins of other applications KT may read.
 
 The Codex CLI, the Grok CLI and OpenCode keep their own login files. KT reads
-one once the user chose it, or a model it is for; ``login_consents.json`` in the
-config directory holds the choices. Until then the loaders act as if the file did
-not exist, and :func:`found` only says that it does.
+one only after the user chose that login or one of its models;
+``login_consents.json`` in the config directory holds these choices. Until then the loaders act as if the file did not exist, and
+:func:`found` only says that it does.
 """
 
 import json
@@ -38,19 +38,6 @@ SOURCES: dict[str, str] = {
 _trial: ContextVar[frozenset[str]] = ContextVar(
     "login_consent_trial", default=frozenset()
 )
-
-
-_model_choice_counts = True
-
-
-def count_model_choices(counts: bool) -> None:
-    """Whether choosing a model also chooses the login for it.
-
-    A server with user accounts turns this off: its users are not the owner of
-    the logins on the computer.
-    """
-    global _model_choice_counts
-    _model_choice_counts = counts
 
 
 def login_path(source: str) -> Path:
@@ -90,31 +77,27 @@ def allowed(source: str) -> bool:
 
 
 def allow(source: str) -> None:
-    """Remember that the user chose ``source``."""
+    """Remember that the user agreed to have ``source`` read."""
     _check(source)
-    _store({**_load(), source: _now()}, _withdrawn() - {source})
+    _store({**_load(), source: _now()})
 
 
-def model_chosen(provider: str) -> None:
-    """Take a choice of a model of ``provider`` as the choice of the logins for it.
+def waiting(provider: str) -> bool:
+    """Whether a login for ``provider`` is here that nobody has chosen yet."""
+    return any(found(name) and not allowed(name) for name in _sources(provider))
 
-    A login the user withdrew stays unread until they choose it by name.
-    """
-    if not _model_choice_counts:
-        return
-    for source, name in SOURCES.items():
-        if name != provider or not found(source):
-            continue
-        if not allowed(source) and source not in _withdrawn():
-            allow(source)
-            logger.info("A login is used, its model was chosen", source=source)
+
+def choose(provider: str) -> None:
+    """The user picked ``provider`` or one of its models: its logins may be read."""
+    for name in _sources(provider):
+        if found(name) and not allowed(name):
+            allow(name)
 
 
 def withdraw(source: str) -> None:
     """Stop reading ``source``."""
     _check(source)
-    kept = {name: date for name, date in _load().items() if name != source}
-    _store(kept, _withdrawn() | {source})
+    _store({name: date for name, date in _load().items() if name != source})
 
 
 @contextmanager
@@ -129,16 +112,22 @@ def trial(source: str) -> Iterator[None]:
 
 
 def unread_hint(provider: str) -> str:
-    """A sentence for an error of ``provider`` when a login is there unread."""
-    names = [s for s, p in SOURCES.items() if p == provider]
-    if any(found(name) and not allowed(name) for name in names):
-        return " A login of another application is on this computer; `kt setup` can use it."
+    """A sentence for an error of ``provider`` when a login waits for consent."""
+    if waiting(provider):
+        return (
+            " A login of another application is on the computer that runs KT; "
+            "whoever runs it can switch it on in Settings or with `kt setup`."
+        )
     return ""
 
 
 def ensure_recorded() -> None:
     """Settle, before the first session is created, what an existing install keeps."""
     _load()
+
+
+def _sources(provider: str) -> list[str]:
+    return [source for source, name in SOURCES.items() if name == provider]
 
 
 def _check(source: str) -> None:
@@ -168,26 +157,14 @@ def _load() -> dict[str, str]:
         return {}
 
 
-def _withdrawn() -> set[str]:
-    """The sources taken back; every one of them while the file is unreadable."""
-    try:
-        data = json.loads(_file().read_text(encoding="utf-8"))
-        return set(data.get("withdrawn", ()))
-    except FileNotFoundError:
-        return set()
-    except (OSError, ValueError, TypeError, AttributeError):
-        return set(SOURCES)
-
-
-def _store(answers: dict[str, str], withdrawn: set[str] = frozenset()) -> None:
+def _store(answers: dict[str, str]) -> None:
     path = _file()
-    data = {"version": 1, "allowed": answers, "withdrawn": sorted(withdrawn)}
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, staging = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                json.dump(data, stream, indent=2)
+                json.dump({"version": 1, "allowed": answers}, stream, indent=2)
             os.replace(staging, path)
         finally:
             Path(staging).unlink(missing_ok=True)
@@ -208,7 +185,7 @@ def _in_use_before() -> list[str]:
         return []
     model: Any = stored.get("default_model") if isinstance(stored, dict) else None
     provider = str(model or "").partition("/")[0]
-    return [source for source, name in SOURCES.items() if name == provider]
+    return _sources(provider)
 
 
 __all__ = [
@@ -218,13 +195,13 @@ __all__ = [
     "SOURCES",
     "allow",
     "allowed",
-    "count_model_choices",
+    "choose",
     "ensure_recorded",
     "found",
     "login_path",
-    "model_chosen",
     "shown_path",
     "trial",
     "unread_hint",
+    "waiting",
     "withdraw",
 ]

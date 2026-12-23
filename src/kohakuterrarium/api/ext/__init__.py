@@ -14,7 +14,6 @@ Its routes use these dependencies instead of importing ``api.auth`` or
         ...
 """
 
-from dataclasses import dataclass
 from typing import Any
 
 from fastapi import Depends, HTTPException, Request
@@ -29,28 +28,15 @@ from kohakuterrarium.api.auth.dependencies import (
 )
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.modules.ui_owner import OwnerArgumentError, OwnerForbiddenError
+from kohakuterrarium.modules.ui_owner import (
+    OwnerArgumentError,
+    OwnerForbiddenError,
+    UICallContext,
+)
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.terrarium import LocalTerrariumService, TerrariumService
 
 EXT_PACKAGE_SCOPE_KEY = "kt.ext.package"
-
-
-@dataclass(frozen=True)
-class UICallContext:
-    """Who is calling an owner; passed as ``context=`` to ``ui_state`` / ``ui_call``.
-
-    ``multi_user`` tells a single-user host (False) from multi-user mode,
-    where ``user_id`` is ``None`` for an anonymous caller. ``is_admin``
-    uses the same rule as :func:`require_admin`.
-    """
-
-    user_id: int | None
-    role: str
-    owner: str
-    creature_id: str
-    multi_user: bool
-    is_admin: bool
 
 
 def caller_is_admin(conn: HTTPConnection, user: User | None) -> bool:

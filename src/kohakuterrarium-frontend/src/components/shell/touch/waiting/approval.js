@@ -5,6 +5,9 @@
 
 export const LONG_LINES = 8
 const LONG_CHARS = 600
+// The part of a long call a card has room for.
+const HEAD = { lines: 4, chars: 200 }
+const TAIL = { lines: 2, chars: 130 }
 
 /** One value alone is its own text; several are named, long ones on lines of their own. */
 export function callText(args) {
@@ -19,7 +22,7 @@ export function callText(args) {
 /**
  * The approval `message` asks for, or null when it is another kind of question:
  * `{ tool, subagent, cwd, truncated, text, lines, long, allow, always, deny }`.
- * `long` ones are only allowed after they were read to the end.
+ * A card shows only the `excerptOf` a `long` one.
  */
 export function approvalOf(message) {
   const payload = message?.payload || {}
@@ -44,6 +47,20 @@ export function approvalOf(message) {
     always: option("allow_session")?.id || null,
     deny: deny.id,
   }
+}
+
+/**
+ * The first and the last lines of a long approval, `{ head, tail }`. The end of
+ * a `truncated` call is not known here, so it has no tail.
+ */
+export function excerptOf({ text, lines, truncated }) {
+  const many = lines.length > LONG_LINES
+  const start = [...(many ? lines.slice(0, HEAD.lines).join("\n") : text)]
+  const end = [...(many ? lines.slice(-TAIL.lines).join("\n") : text)]
+  const head = start.slice(0, HEAD.chars).join("") + (start.length > HEAD.chars ? "…" : "")
+  if (truncated) return { head, tail: "" }
+  const cut = end.length > TAIL.chars
+  return { head, tail: (cut ? "…" : "") + end.slice(-TAIL.chars).join("") }
 }
 
 const width = (text) => [...text].reduce((n, ch) => n + (ch > "\u2e7f" ? 2 : 1), 0)

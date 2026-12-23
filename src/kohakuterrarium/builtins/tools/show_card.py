@@ -29,6 +29,7 @@ _VALID_STYLES = {"primary", "secondary", "danger", "link"}
 class ShowCardTool(BaseTool):
     """Render a styled card and optionally wait for an action selection."""
 
+    changes_nothing = True
     needs_context: bool = True
     # The manual distinguishes display, interactive, and link-only call shapes,
     # which cannot be inferred safely from the compact tool description.

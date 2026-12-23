@@ -28,6 +28,7 @@ from kohakuterrarium.laboratory._internal.client import (
     ServiceNotAvailableError,
 )
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
+from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.service.remote import CreatureNotHostedHere
 from kohakuterrarium.terrarium.service.service import CreatureInfo
@@ -39,6 +40,9 @@ if TYPE_CHECKING:
     )
 
 logger = get_logger(__name__)
+
+# How long a worker has to say whether it has a graph nobody is known to hold.
+_FIND_SECONDS = 5.0
 
 
 class GraphHomeIntegrityError(ConflictError):
@@ -62,6 +66,7 @@ def purge_node_caches(service: "MultiNodeTerrariumService", node_id: str) -> Non
     """
     service._remotes.pop(node_id, None)
     service._unanswered.pop(node_id, None)
+    service._disputed = {one for one in service._disputed if one[0] != node_id}
     # Drop home_node entries pointing at this client.
     for cid in [c for c, n in service._home.items() if n == node_id]:
         service._home.pop(cid, None)
@@ -84,6 +89,43 @@ def purge_node_caches(service: "MultiNodeTerrariumService", node_id: str) -> Non
     # ``my_node`` or ``peer_node``.
     for key in [k for k in service._cross_subs if k[0] == node_id or k[1] == node_id]:
         service._cross_subs.pop(key, None)
+
+
+def bind_home(service: object, creature_id: str, node_id: str) -> bool:
+    """Record that ``creature_id`` runs on ``node_id``.
+
+    False when another connected worker holds that creature: it stays there.
+    """
+    home = getattr(service, "_home", None)
+    if not isinstance(home, dict):
+        return False
+    holder = home.get(creature_id)
+    if holder not in (None, node_id) and holder in getattr(service, "_remotes", {}):
+        _note_disputed(service, node_id, holder, creature_id)
+        return False
+    home[creature_id] = node_id
+    return True
+
+
+def graph_homes(service: object) -> dict[str, str]:
+    """The connected worker that holds each graph, as the workers reported last."""
+    remotes = getattr(service, "_remotes", {})
+    cache = getattr(service, "_creature_name_cache", None) or {}
+    return {
+        graph_id: node
+        for entries in cache.values()
+        for graph_id, node, _creature_id in entries
+        if node in remotes
+    }
+
+
+def _note_disputed(service: object, node_id: str, holder: str, what: str) -> None:
+    """Log once that a worker names a creature or graph of another as its own."""
+    disputed = getattr(service, "_disputed", set())
+    if (node_id, what) in disputed:
+        return
+    disputed.add((node_id, what))
+    logger.warning("worker %s names %s, which runs on %s", node_id, what, holder)
 
 
 async def list_creatures_fanout(
@@ -124,6 +166,12 @@ async def list_creatures_fanout(
     # authoritative — drop any stale entries we may have for them
     # before re-adding what they reported now.
     results: list[CreatureInfo] = []
+    reported = {
+        node_id: {one for c in resp for one in (c.creature_id, c.graph_id)}
+        for node_id, resp in zip(node_ids, responses)
+        if not isinstance(resp, BaseException)
+    }
+    homes = graph_homes(service)
     for node_id, resp in zip(node_ids, responses):
         if isinstance(resp, BaseException):
             _note_unanswered(service, node_id, resp)
@@ -139,8 +187,18 @@ async def list_creatures_fanout(
             else:
                 merged_cache.pop(key, None)
         for c in resp:
+            # What its worker no longer reports is free for another one.
+            holder = homes.get(c.graph_id, node_id)
+            if holder != node_id and c.graph_id in reported.get(holder, {c.graph_id}):
+                _note_disputed(service, node_id, holder, c.graph_id)
+                continue
+            holder = service._home.get(c.creature_id)
+            if c.creature_id not in reported.get(holder, {c.creature_id}):
+                service._home.pop(c.creature_id, None)
+            if not bind_home(service, c.creature_id, node_id):
+                continue
+            homes[c.graph_id] = node_id
             results.append(c)
-            service._home[c.creature_id] = node_id
             identity = (c.graph_id, node_id, c.creature_id)
             merged_cache.setdefault(c.name, set()).add(identity)
             config_name = getattr(c, "config_name", None)
@@ -207,22 +265,37 @@ async def resolve_graph_home(
 ) -> str:
     """The single worker that homes ``graph_id``.
 
-    Probes every connected worker (not just the first) so two workers claiming
-    the same graph fail closed with :class:`GraphHomeIntegrityError` rather than
-    letting a create pick an arbitrary writer. ``KeyError`` when no worker hosts
-    the graph.
+    The worker known to hold the graph is asked alone. For an unknown graph every
+    connected worker is asked at once, so two workers claiming it fail closed with
+    :class:`GraphHomeIntegrityError` rather than letting a create pick an arbitrary
+    writer. ``KeyError`` when no worker hosts the graph; the timeout of a worker
+    when none of the others does.
     """
+    holder = graph_homes(service).get(graph_id)
+    if holder is not None:
+        try:
+            if await service._remotes[holder].get_graph(graph_id) is not None:
+                return holder
+        except (KeyError, ServiceNotAvailableError):
+            pass
     for attempt in range(2):
         epoch = getattr(service, "_membership_epoch", 0)
         nodes = list(service._remotes.items())
+        answers = await ask_each(
+            ((node_id, svc.get_graph(graph_id)) for node_id, svc in nodes),
+            within=_FIND_SECONDS,
+        )
         homes: list[str] = []
-        for node_id, svc in nodes:
-            try:
-                g = await svc.get_graph(graph_id)
-            except ServiceNotAvailableError:
-                # A worker without a runtime hosts no graph.
+        silent: BaseException | None = None
+        for node_id, answer in answers:
+            # A worker without a runtime hosts no graph.
+            if isinstance(answer, ServiceNotAvailableError):
                 continue
-            if g is not None:
+            if isinstance(answer, TimeoutError):
+                silent = answer
+            elif isinstance(answer, BaseException):
+                raise answer
+            elif answer is not None:
                 homes.append(node_id)
         if getattr(service, "_membership_epoch", 0) != epoch:
             if attempt == 0:
@@ -238,6 +311,8 @@ async def resolve_graph_home(
             )
         if homes:
             return homes[0]
+        if silent is not None:
+            raise silent
         raise KeyError(f"graph {graph_id!r} not found on any connected worker")
     raise AssertionError("unreachable")
 
@@ -380,11 +455,16 @@ async def runtime_graph_snapshot_fanout(
     skipped.
     """
     snaps: list[dict[str, Any]] = []
-    for node_id, svc in list(service._remotes.items()):
-        try:
-            snaps.append(await svc.runtime_graph_snapshot())
-        except Exception:
-            logger.exception("runtime_graph_snapshot failed on %s", node_id)
+    for node_id, answer in await ask_each(
+        (node_id, svc.runtime_graph_snapshot())
+        for node_id, svc in service._remotes.items()
+    ):
+        if isinstance(answer, BaseException):
+            logger.warning(
+                "runtime_graph_snapshot failed on %s", node_id, exc_info=answer
+            )
+        else:
+            snaps.append(answer)
     engine_graphs: list[dict[str, Any]] = []
     version = 0
     for snap in snaps:
@@ -395,7 +475,9 @@ async def runtime_graph_snapshot_fanout(
 
 __all__ = [
     "GraphHomeIntegrityError",
+    "bind_home",
     "creature_graph_id",
+    "graph_homes",
     "list_creatures_fanout",
     "purge_node_caches",
     "resolve_cluster_target",

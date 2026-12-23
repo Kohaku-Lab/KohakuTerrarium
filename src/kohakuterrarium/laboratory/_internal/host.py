@@ -18,6 +18,7 @@ from kohakuterrarium.laboratory.config import (
 )
 from kohakuterrarium.laboratory._internal.addressing import AddressDirectory
 from kohakuterrarium.laboratory._internal.app.app import (
+    AppMessage,
     AppMessageError,
     ExtensionHandler,
     answer_not_available,
@@ -28,7 +29,11 @@ from kohakuterrarium.laboratory._internal.app.app import (
     new_request_id,
     parse_app_envelope,
 )
-from kohakuterrarium.laboratory._internal.app.acl import is_host_only_client_forward
+from kohakuterrarium.laboratory._internal.app.rights import (
+    Ask,
+    OpenRequest,
+    WorkerRights,
+)
 from kohakuterrarium.laboratory._internal.auth import TokenAuth
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
@@ -52,11 +57,13 @@ from kohakuterrarium.laboratory._internal.membership import Membership
 from kohakuterrarium.laboratory._internal.protocol import (
     HOST_NODE_ID,
     LAB_PROTOCOL_VERSION,
+    HelloPayload,
     ProtocolError,
     RejectPayload,
     WelcomePayload,
     build_reject,
     build_welcome,
+    is_node_name,
     parse_hello,
     protocol_compatible,
 )
@@ -76,6 +83,8 @@ ControlHandler = Callable[
 
 _log = get_logger(__name__)
 
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1", "[::1]")
+
 # How many open requests to other clients are remembered for each client.
 MAX_FORWARDED_REQUESTS = 1024
 
@@ -91,6 +100,8 @@ class ConnectedClient:
     read_task: asyncio.Task | None = None
     write_task: asyncio.Task | None = None
     is_disconnecting: bool = False
+    # Random key of its process, or of this connection when it sent none.
+    instance: str = field(default_factory=new_request_id)
     # Its requests to other clients without a reply yet: request id to client.
     forwarded: dict[str, str] = field(default_factory=dict)
 
@@ -115,6 +126,11 @@ class HostEngine:
         )
         self._addressing = AddressDirectory()
         self._clients: dict[str, ConnectedClient] = {}
+        # Names in a handshake that is not finished.
+        self._joining: set[str] = set()
+        # Connections their process replaced, on their way to be closed.
+        self._closing: set[asyncio.Task] = set()
+        self.rights = WorkerRights()
         self._server: Server | None = None
         self._accept_task: asyncio.Task | None = None
         self._reaper_task: asyncio.Task | None = None
@@ -125,6 +141,7 @@ class HostEngine:
         # Pair pending requests with targets so disconnects fail them immediately.
         self._pending_requests: dict[str, asyncio.Future] = {}
         self._pending_request_targets: dict[str, str] = {}
+        self._pending_asks: dict[str, OpenRequest] = {}
         # Disconnect callbacks unblock consumers waiting on departed producers.
         self._disconnect_callbacks: list[Callable[[str], None]] = []
 
@@ -135,7 +152,17 @@ class HostEngine:
     async def start(self) -> None:
         if self._server is not None:
             raise RuntimeError("HostEngine already started")
-        bind_addr = f"{self._config.bind_host}:{self._config.bind_port}"
+        bind_host = self._config.bind_host
+        if (
+            self._auth.is_disabled
+            and getattr(self._transport, "crosses_machines", True)
+            and bind_host not in LOOPBACK_HOSTS
+        ):
+            _log.warning(
+                "no token: listening on this machine only", asked_for=bind_host
+            )
+            bind_host = LOOPBACK_HOSTS[0]
+        bind_addr = f"{bind_host}:{self._config.bind_port}"
         self._server = await self._transport.serve(bind_addr)
         self._accept_task = asyncio.create_task(self._accept_loop())
         self._reaper_task = asyncio.create_task(self._reaper_loop())
@@ -163,6 +190,8 @@ class HostEngine:
             await self._accept_task
         for client in list(self._clients.values()):
             await self._disconnect_client(client, reason="host stopped")
+        for closing in self._closing:
+            closing.cancel()
         # Fail requests whose targets disappeared before client teardown began.
         for request_id, future in list(self._pending_requests.items()):
             if not future.done():
@@ -187,8 +216,27 @@ class HostEngine:
         return self._membership
 
     def set_token(self, token: str) -> None:
-        # HostConfig is frozen; handshakes consult the replaceable authenticator.
+        """Ask for ``token`` from now on; connected clients stay."""
+        if not token:
+            raise ValueError("the token of a running host cannot be empty")
         self._auth = TokenAuth(token)
+
+    def open_requests(self, node_id: str) -> list[OpenRequest]:
+        """The requests of the host that ``node_id`` has not answered yet."""
+        return [
+            self._pending_asks[request_id]
+            for request_id, target in self._pending_request_targets.items()
+            if target == node_id
+        ]
+
+    def is_open(self, request_id: str) -> bool:
+        """Whether a request of the host still waits for its answer."""
+        return request_id in self._pending_asks
+
+    def client_instance(self, node_id: str) -> str | None:
+        """The key of the process behind a connected client; None when unknown."""
+        client = self._clients.get(node_id)
+        return client.instance if client is not None else None
 
     def block_client_id(self, client_id: str) -> None:
         self._blocked_clients.add(client_id)
@@ -280,6 +328,7 @@ class HostEngine:
         future: asyncio.Future = loop.create_future()
         self._pending_requests[request_id] = future
         self._pending_request_targets[request_id] = to_node
+        self._pending_asks[request_id] = OpenRequest(request_id, namespace, type, body)
         env = build_app_envelope(
             from_node=HOST_NODE_ID,
             to_node=to_node,
@@ -311,6 +360,7 @@ class HostEngine:
         finally:
             self._pending_requests.pop(request_id, None)
             self._pending_request_targets.pop(request_id, None)
+            self._pending_asks.pop(request_id, None)
 
     async def _accept_loop(self) -> None:
         assert self._server is not None
@@ -325,24 +375,14 @@ class HostEngine:
     async def _handle_new_connection(self, conn: Connection) -> None:
         try:
             _log.debug("new connection accepted; starting handshake")
-            client = await self._perform_handshake(conn)
-            if client is None:
+            hello = await self._receive_hello(conn)
+            if hello is None:
                 return
-            self._clients[client.client_id] = client
-            is_new = self._membership.join(
-                client.client_id,
-                client.capabilities,
-                now=time.monotonic(),
-            )
-            client.read_task = asyncio.create_task(self._client_read_loop(client))
-            client.write_task = asyncio.create_task(self._client_write_loop(client))
-            _log.info(
-                "client registered",
-                client_name=client.client_id,
-                capabilities=list(client.capabilities),
-                first_join=is_new,
-                connected_count=len(self._clients),
-            )
+            self._joining.add(hello.client_name)
+            try:
+                await self._welcome(conn, hello)
+            finally:
+                self._joining.discard(hello.client_name)
         except Exception:
             _log.exception("new connection handler failed")
             try:
@@ -350,8 +390,12 @@ class HostEngine:
             except Exception:
                 pass
 
-    async def _perform_handshake(self, conn: Connection) -> ConnectedClient | None:
-        """Receive Hello, validate, send Welcome or Reject."""
+    async def _receive_hello(self, conn: Connection) -> HelloPayload | None:
+        """The Hello of a client that may join, or None after refusing it.
+
+        Nothing is awaited between the last check and the return, so the caller
+        can take the name before another connection does.
+        """
         try:
             raw = await conn.recv_frame()
         except ConnectionClosed:
@@ -412,6 +456,18 @@ class HostEngine:
             return None
 
         client_id = hello.client_name
+        if not is_node_name(client_id):
+            _log.warning("rejecting client: invalid name", client_name=client_id)
+            await self._send_reject(
+                conn,
+                client_id,
+                reason="invalid_name",
+                detail=(
+                    f"{client_id!r} cannot be the name of a worker: a name is not "
+                    "empty and does not begin with '_'"
+                ),
+            )
+            return None
         if client_id in self._blocked_clients:
             _log.warning("rejecting client: blocked", client_name=client_id)
             await self._send_reject(
@@ -421,7 +477,17 @@ class HostEngine:
                 detail=f"client name {client_id!r} is blocked by operator policy",
             )
             return None
-        if client_id in self._clients:
+        # The process that has the name connects again: its old connection is dead.
+        while (
+            hello.instance
+            and (old := self._clients.get(client_id)) is not None
+            and old.instance == hello.instance
+        ):
+            await self._evict_client(old, reason="its process connected again")
+            closing = asyncio.create_task(self._close_client(old))
+            self._closing.add(closing)
+            closing.add_done_callback(self._closing.discard)
+        if client_id in self._clients or client_id in self._joining:
             _log.warning("rejecting client: name conflict", client_name=client_id)
             await self._send_reject(
                 conn,
@@ -430,7 +496,11 @@ class HostEngine:
                 detail=f"client name {client_id!r} already connected",
             )
             return None
+        return hello
 
+    async def _welcome(self, conn: Connection, hello: HelloPayload) -> None:
+        """Send the Welcome and register the client."""
+        client_id = hello.client_name
         welcome = WelcomePayload(
             protocol_version=LAB_PROTOCOL_VERSION,
             framework_version=self._framework_version,
@@ -445,16 +515,33 @@ class HostEngine:
             await conn.send_frame(build_welcome(welcome, to_node=client_id).encode())
         except ConnectionClosed:
             _log.warning("welcome send failed: closed", client_name=client_id)
-            return None
+            return
 
         _log.debug("WELCOME sent", client_name=client_id)
-        return ConnectedClient(
+        client = ConnectedClient(
             client_id=client_id,
             connection=conn,
             capabilities=hello.capabilities,
             send_buffer=BoundedSendBuffer(
                 maxsize=self._config.backpressure_buffer_size
             ),
+        )
+        if hello.instance:
+            client.instance = hello.instance
+        self._clients[client.client_id] = client
+        is_new = self._membership.join(
+            client.client_id,
+            client.capabilities,
+            now=time.monotonic(),
+        )
+        client.read_task = asyncio.create_task(self._client_read_loop(client))
+        client.write_task = asyncio.create_task(self._client_write_loop(client))
+        _log.info(
+            "client registered",
+            client_name=client.client_id,
+            capabilities=list(client.capabilities),
+            first_join=is_new,
+            connected_count=len(self._clients),
         )
 
     async def _send_reject(
@@ -522,8 +609,13 @@ class HostEngine:
         *,
         reason: str,
     ) -> None:
+        if await self._evict_client(client, reason=reason):
+            await self._close_client(client)
+
+    async def _evict_client(self, client: ConnectedClient, *, reason: str) -> bool:
+        """Free the name of a client and end its requests; False when that was done."""
         if client.is_disconnecting:
-            return
+            return False
         client.is_disconnecting = True
         # Evict registries first so immediate reconnects can reuse the client ID.
         self._addressing.evict_node(client.client_id)
@@ -564,6 +656,10 @@ class HostEngine:
             aborted_requests=aborted,
             remaining_clients=len(self._clients),
         )
+        return True
+
+    async def _close_client(self, client: ConnectedClient) -> None:
+        """Close the connection of an evicted client, which a dead one takes long for."""
         if client.write_task is not None:
             client.write_task.cancel()
         try:
@@ -599,16 +695,16 @@ class HostEngine:
                     env.kind.value,
                 )
             case EnvelopeKind.CONTROL:
-                # Non-host CONTROL envelopes remain routable like SEND envelopes.
                 if env.to_node == HOST_NODE_ID:
                     await self._handle_control(sender, env)
                 else:
-                    await self._route_send_forwarded(env)
+                    _log.warning(
+                        "refused CONTROL from a client to another",
+                        client_name=sender.client_id,
+                        target=env.to_node,
+                    )
             case EnvelopeKind.APP:
-                if env.to_node == HOST_NODE_ID:
-                    await self._handle_app(sender, env)
-                else:
-                    await self._forward_app(sender, env)
+                await self._route_app(sender, env)
             case EnvelopeKind.BROADCAST:
                 await self._fanout_broadcast(env)
             case EnvelopeKind.SEND | EnvelopeKind.ACK:
@@ -621,31 +717,79 @@ class HostEngine:
                     env.kind.value,
                 )
 
-    async def _forward_app(self, sender: ConnectedClient, env: Envelope) -> None:
-        """Pass an APP message on, and answer a request that cannot be passed on."""
-        is_request = env.request_id is not None and env.in_reply_to is None
-        # Refused before the target is looked up: the answer tells nothing of it.
-        if is_host_only_client_forward(env):
+    async def _route_app(self, sender: ConnectedClient, env: Envelope) -> None:
+        """Take or pass on an APP message that the table of rights allows.
+
+        A reply needs no right: it counts only from the node that was asked.
+        """
+        try:
+            msg = parse_app_envelope(env)
+        except AppMessageError as exc:
             _log.warning(
-                "dropping client-to-client control-plane APP to %s",
-                env.to_node,
+                "client %s sent malformed APP: %s",
+                sender.client_id,
+                exc,
             )
-            if is_request:
-                await self._answer_unserved(sender, env.request_id, "not_allowed")
             return
-        target = self._resolve_client(env)
+        for_host = env.to_node == HOST_NODE_ID
+        if msg.in_reply_to is not None:
+            if for_host:
+                self._take_reply(sender, msg)
+            else:
+                await self._forward_reply(sender, env)
+            return
+        ask = Ask(
+            target=env.to_node,
+            namespace=msg.namespace,
+            type=msg.type,
+            body=msg.body,
+            open_requests=self.open_requests(sender.client_id),
+        )
+        # Refused before the target is looked up: the answer tells nothing of it.
+        if not self.rights.permits(ask):
+            _log.warning(
+                "refused a request of a client",
+                client_name=sender.client_id,
+                target=env.to_node,
+                namespace=msg.namespace,
+                msg_type=msg.type,
+            )
+            if msg.request_id is not None:
+                await self._answer_unserved(sender, msg.request_id, "not_allowed")
+        elif for_host:
+            self._serve_app(sender, msg)
+        else:
+            await self._forward_request(sender, env)
+
+    async def _forward_request(self, sender: ConnectedClient, env: Envelope) -> None:
+        """Pass a message on, and answer a request that cannot be passed on."""
+        target = self._clients.get(env.to_node)
         if target is None:
-            if is_request:
+            if env.request_id is not None:
                 await self._answer_unserved(sender, env.request_id, "not_connected")
             return
-        if is_request:
+        if env.request_id is not None:
             sender.forwarded[env.request_id] = target.client_id
             if len(sender.forwarded) > MAX_FORWARDED_REQUESTS:
                 sender.forwarded.pop(next(iter(sender.forwarded)))
-        elif target.forwarded.get(env.in_reply_to) == sender.client_id:
-            del target.forwarded[env.in_reply_to]
         try:
             await self._enqueue(target, env)
+        except BackpressureError:
+            pass
+
+    async def _forward_reply(self, sender: ConnectedClient, env: Envelope) -> None:
+        """Pass a reply on to the client whose request was passed on to ``sender``."""
+        asker = self._clients.get(env.to_node)
+        if asker is None or asker.forwarded.get(env.in_reply_to) != sender.client_id:
+            _log.debug(
+                "dropping a reply nobody waits for",
+                client_name=sender.client_id,
+                target=env.to_node,
+            )
+            return
+        del asker.forwarded[env.in_reply_to]
+        try:
+            await self._enqueue(asker, env)
         except BackpressureError:
             pass
 
@@ -679,7 +823,9 @@ class HostEngine:
             await self._enqueue(client, env)
 
     def _resolve_client(self, env: Envelope) -> ConnectedClient | None:
-        """The client an envelope is for: by creature ref, channel, then node name."""
+        """The client an envelope is for: by node name, creature ref, then channel."""
+        if (named := self._clients.get(env.to_node)) is not None:
+            return named
         target_node: str | None = self._addressing.resolve_creature(env.to_node)
         if target_node is None and env.to_node.startswith("channel://"):
             channel = env.to_node[len("channel://") :]
@@ -738,10 +884,21 @@ class HostEngine:
             case "register_creature":
                 ref = fields.get("ref")
                 if isinstance(ref, str):
+                    owner = self._addressing.resolve_creature(ref)
+                    if owner not in (None, sender.client_id):
+                        _log.warning(
+                            "refused a creature ref another client registered",
+                            client_name=sender.client_id,
+                            ref=ref,
+                            owner=owner,
+                        )
+                        return
                     self._addressing.register_creature(ref, sender.client_id)
             case "unregister_creature":
                 ref = fields.get("ref")
-                if isinstance(ref, str):
+                if isinstance(ref, str) and (
+                    self._addressing.resolve_creature(ref) == sender.client_id
+                ):
                     self._addressing.unregister_creature(ref)
             case _:
                 handler = self._control_handlers.get(control_type)
@@ -760,39 +917,28 @@ class HostEngine:
                         control_type,
                     )
 
-    async def _handle_app(
-        self,
-        sender: ConnectedClient,
-        env: Envelope,
-    ) -> None:
-        try:
-            msg = parse_app_envelope(env)
-        except AppMessageError as exc:
-            _log.warning(
-                "client %s sent malformed APP: %s",
-                sender.client_id,
-                exc,
+    def _take_reply(self, sender: ConnectedClient, msg: AppMessage) -> None:
+        """Complete the request of the host that ``sender`` was asked."""
+        future = self._pending_requests.get(msg.in_reply_to)
+        asked = self._pending_request_targets.get(msg.in_reply_to)
+        if future is None or future.done() or asked != sender.client_id:
+            _log.debug(
+                "dropping a reply the host does not wait for",
+                client_name=sender.client_id,
+                in_reply_to=msg.in_reply_to,
             )
             return
-        # Responses complete pending host requests rather than invoking extensions.
-        if msg.in_reply_to is not None:
-            future = self._pending_requests.pop(msg.in_reply_to, None)
-            self._pending_request_targets.pop(msg.in_reply_to, None)
-            if future is not None and not future.done():
-                _log.debug(
-                    "APP response received",
-                    from_node=sender.client_id,
-                    namespace=msg.namespace,
-                    msg_type=msg.type,
-                    in_reply_to=msg.in_reply_to,
-                )
-                future.set_result(msg.body)
-            else:
-                _log.debug(
-                    "received APP response with no pending request " "(in_reply_to=%s)",
-                    msg.in_reply_to,
-                )
-            return
+        _log.debug(
+            "APP response received",
+            from_node=sender.client_id,
+            namespace=msg.namespace,
+            msg_type=msg.type,
+            in_reply_to=msg.in_reply_to,
+        )
+        future.set_result(msg.body)
+
+    def _serve_app(self, sender: ConnectedClient, msg: AppMessage) -> None:
+        """Run the host's extension for a message and send its answer."""
         _log.debug(
             "APP request received",
             from_node=sender.client_id,

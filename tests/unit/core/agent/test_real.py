@@ -5321,7 +5321,7 @@ class TestOpportunisticInputInjection:
         # signature matching.
         import asyncio as _asyncio
         from kohakuterrarium.core.events import TriggerEvent
-        from kohakuterrarium.studio.attach._event_stream import StreamOutput
+        from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 
         agent = make_agent()
         await agent.start()
@@ -5438,7 +5438,7 @@ class TestOpportunisticInputInjection:
         from pathlib import Path
 
         from kohakuterrarium.session.store import SessionStore
-        from kohakuterrarium.studio.attach._event_stream import StreamOutput
+        from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 
         # Tool that blocks until released. Lets us inject B WHILE turn A
         # is running, then unblock so the drain runs at the round

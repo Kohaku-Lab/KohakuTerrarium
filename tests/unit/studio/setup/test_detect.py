@@ -67,7 +67,7 @@ async def test_logins_and_keys_are_found_without_being_read(monkeypatch):
     shown = json.dumps([source.view("en") for source in sources.found])
     assert SECRET not in shown and "ANTHROPIC_API_KEY" in shown
     assert "Login information found" in shown
-    assert not login_consent.allowed("codex-cli"), "found, and still unread"
+    assert not login_consent.allowed("codex-cli")
 
 
 async def test_a_server_is_listed_with_its_chat_models(monkeypatch):

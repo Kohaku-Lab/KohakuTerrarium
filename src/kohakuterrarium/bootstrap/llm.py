@@ -219,8 +219,6 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
                     f"via 'kt login {profile.provider or profile.name}' or "
                     f"the {profile.api_key_env or 'provider'} key."
                 )
-        else:
-            login_consent.model_chosen("codex")
         provider = CodexOAuthProvider(
             model=profile.model,
             reasoning_effort=profile.reasoning_effort or "medium",
@@ -237,7 +235,6 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
     if profile.backend_type == "grok-subscription":
         from kohakuterrarium.llm.grok.provider import GrokSubscriptionProvider
 
-        login_consent.model_chosen("grok-subscription")
         provider = GrokSubscriptionProvider(
             model=profile.model,
             temperature=profile.temperature,

@@ -2,11 +2,11 @@
 
 import argparse
 import asyncio
-import os
 import sys
 from pathlib import Path
 
-from kohakuterrarium.cli.entry.ui import main as open_ui
+from kohakuterrarium.cli.entry.first import enter_first_folder
+from kohakuterrarium.cli.entry.open import open_creature
 from kohakuterrarium.cli.setup import headless
 from kohakuterrarium.cli.setup.dialog import Dialog
 from kohakuterrarium.cli.setup.prompts import Left, Prompts
@@ -18,7 +18,8 @@ from kohakuterrarium.studio.setup.texts import LANGUAGES, system_language
 
 def in_terminal() -> bool:
     """Whether somebody can read the questions and answer them."""
-    return sys.stdin.isatty() and sys.stdout.isatty()
+    # a program without a console has no streams at all
+    return all(stream and stream.isatty() for stream in (sys.stdin, sys.stdout))
 
 
 def setup_cli(args: argparse.Namespace) -> int:
@@ -34,11 +35,24 @@ def setup_cli(args: argparse.Namespace) -> int:
         return headless.check(flow, prompts, lang, as_json=args.json)
     if args.if_needed and not flow.needed():
         return 0
+    if args.approvals:
+        flow.choose_approvals(args.approvals)
+        if not args.source:
+            chosen = f"default.approvals.{args.approvals}"
+            prompts.say(prompts.text(chosen))
+            return 0
     if args.source:
         return headless.connect(flow, args, prompts, lang)
     if not in_terminal():
         print(prompts.text("cli.needs_terminal"), file=sys.stderr)
         return 2
+    return guided_setup(lang)
+
+
+def guided_setup(lang: str = "") -> int:
+    """Ask everything in this terminal, then open the first session."""
+    lang = lang or system_language()
+    flow, prompts = SetupFlow(), Prompts(lang)
     try:
         return _ask(flow, prompts, lang)
     except (Left, KeyboardInterrupt):
@@ -57,6 +71,7 @@ def _ask(flow: SetupFlow, prompts: Prompts, lang: str) -> int:
             return 0
     dialog = Dialog(flow, prompts, lang)
     creature = dialog.connect()["creature"]
+    dialog.choose_approvals()
     if not creature:
         try:
             creature = dialog.choose_creature()
@@ -77,11 +92,8 @@ def _start(flow: SetupFlow, prompts: Prompts, lang: str, creature: str) -> int:
         command = f"kt-ui {creature}"
         prompts.say(prompts.text("cli.next", command=command))
         return 0
-    if view["defaults"]["practice"]:
-        folder = Path(view["defaults"]["folder"])
-        folder.mkdir(parents=True, exist_ok=True)
-        os.chdir(folder)
-    return open_ui([creature])
+    enter_first_folder(flow)
+    return open_creature(creature)
 
 
 def add_setup_subparser(subparsers) -> None:
@@ -105,10 +117,9 @@ def add_setup_subparser(subparsers) -> None:
         help="begin with the creatures of kt-biome, or with one of your own",
     )
     parser.add_argument(
-        "--yes",
-        "-y",
-        action="store_true",
-        help="agree to installing the package the named program needs",
+        "--approvals",
+        choices=("ask", "free"),
+        help="whether creatures ask before they change something; free: none ever asks",
     )
     parser.add_argument(
         "--check", action="store_true", help="only say whether a model is connected"

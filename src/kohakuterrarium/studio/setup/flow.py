@@ -7,7 +7,7 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.profiles import login_consent
-from kohakuterrarium.studio.setup import readiness, start, state, view
+from kohakuterrarium.studio.setup import approvals, readiness, start, state, view
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.detect import Sources, find_sources
@@ -23,6 +23,16 @@ class SetupFlow:
         """Whether setup should open by itself."""
         return readiness.needed(state.load())
 
+    def begin(self) -> None:
+        """Setup is on screen: a session saved meanwhile does not end it."""
+        if self.needed() and not state.load().begun:
+            state.update(begun=True)
+
+    def fresh(self) -> bool:
+        """Whether this is the first run and nothing was answered yet."""
+        known = state.load()
+        return known.begun and not known.first_answer
+
     def answers(self) -> bool:
         """Whether sessions of this KT have something that answers."""
         known = state.load()
@@ -33,6 +43,7 @@ class SetupFlow:
     ) -> dict[str, Any]:
         """The current state for a screen; ``search`` looks for sources again."""
         if search:
+            await asyncio.to_thread(self.begin)
             self._sources = await find_sources()
         return await asyncio.to_thread(
             lambda: view.build(state.load(), self._sources, lang=lang, here=here)
@@ -51,6 +62,29 @@ class SetupFlow:
         chosen = "" if choice == "ready" else creature
         await asyncio.to_thread(state.update, creature=chosen)
         return creature
+
+    def choose_approvals(self, choice: str) -> None:
+        """Whether creatures ask before they change something, in the whole KT.
+
+        ``ask`` holds for the sessions from now on; ``free`` also for every
+        creature that is running, and for what it is asking right now.
+        """
+        if choice not in ("ask", "free"):
+            raise InvalidRequestError(f"Unknown answer: {choice}")
+        approvals.choose(choice == "ask")
+
+    async def first_creature(self) -> str:
+        """The creature of the first session; empty when it has to be fetched."""
+        known = state.load()
+        if known.creature:
+            return known.creature
+        if not start.ready_made_available():
+            return ""
+        return await asyncio.to_thread(start.prepare_ready_made)
+
+    def first_folder(self, here: Path | None) -> Path:
+        """Where the first session works when the user stands in ``here``."""
+        return start.start_folder(here)
 
     def first_answer(self) -> None:
         """Remember that the first question was answered."""

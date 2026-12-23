@@ -328,14 +328,14 @@ async function stopTask(jobId) {
 @keyframes rail-glow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(90, 79, 207, 0);
+    box-shadow: 0 0 0 0 transparent;
   }
   50% {
-    box-shadow: 0 0 0 4px rgba(90, 79, 207, 0.35);
+    box-shadow: 0 0 0 4px var(--kg-edge-iolite);
   }
 }
 .rail-glow {
   animation: rail-glow 1.6s ease-in-out infinite;
-  color: rgb(90, 79, 207);
+  color: var(--kg-ink-iolite);
 }
 </style>

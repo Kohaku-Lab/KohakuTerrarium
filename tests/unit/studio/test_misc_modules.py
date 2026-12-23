@@ -4,11 +4,9 @@ modules.py, catalog/packages_remote.py, editors/codegen_init.py,
 editors/codegen_pending.py, attach/workspace_watch.py.
 """
 
-import asyncio
-
 import pytest
 
-from kohakuterrarium.studio.attach.workspace import watch as ww_mod
+from kohakuterrarium.studio.node.attach import file_watch as ww_mod
 from kohakuterrarium.studio.catalog import modules as catalog_modules
 from kohakuterrarium.studio.catalog.packages import remote as remote_mod
 from kohakuterrarium.studio.editors.codegen import init as codegen_init
@@ -138,7 +136,7 @@ class _FakeWebSocket:
     def __init__(self):
         self.sent = []
 
-    async def send_json(self, data):
+    async def send(self, data):
         self.sent.append(data)
 
 
@@ -207,19 +205,3 @@ class TestWorkspaceWatch:
         assert changes
         paths = [c["path"] for c in changes[0]["changes"]]
         assert paths == ["real.txt"]
-
-    async def test_cancelled_silent(self, monkeypatch, tmp_path):
-        async def _awatch(root, **kw):
-            raise asyncio.CancelledError()
-            yield  # pragma: no cover
-
-        import sys
-        import types
-
-        fake_module = types.ModuleType("watchfiles")
-        fake_module.awatch = _awatch
-        monkeypatch.setitem(sys.modules, "watchfiles", fake_module)
-
-        ws = _FakeWebSocket()
-        await ww_mod.watch_directory(str(tmp_path), ws)
-        # No re-raise.

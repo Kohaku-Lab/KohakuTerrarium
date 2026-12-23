@@ -59,13 +59,13 @@ user-facing UI (web / CLI / TUI / desktop)
         │       ▼                                          │
         │  HostEngine (Lab L1–L4)                          │
         └───────┬───────────────────────────────┬──────────┘
-                │ wss://host:8100               │
+                │ ws://host:8100                │
                 │                               │
         ┌───────▼─────── WORKER 1 ──────┐   ┌───▼────── WORKER N ──────┐
         │  ClientConnector              │   │  ClientConnector         │
         │     ├ TerrariumRuntimeAdapter │   │     ├ …adapters…         │
         │     ├ TerrariumEventsAdapter  │   │     │                    │
-        │     ├ TerrariumAttachAdapter  │   │     ▼                    │
+        │     ├ TerrariumNodeAdapter    │   │     ▼                    │
         │     ├ TerrariumFilesAdapter   │   │  Terrarium               │
         │     ├ TerrariumSessionAdapter │   │     │                    │
         │     ├ StudioDeployAdapter     │   │     ▼                    │
@@ -298,9 +298,9 @@ Studio 的读 API（history、viewer、search、fork）都从镜像读，
 1. **实时读取。** Studio 的历史 viewer 一收到事件就能展示；
    没有 polling、没有秒级的最终一致性意外。
 2. **断线生还。** 如果工作节点在对话中途掉线，主机仍然拥有
-   到断线为止的每一个事件（Studio 继续响应历史查询），而
-   当工作节点重连时，镜像已经是最新的；tee 从下一个事件继续
-   推送，无需 resync RPC。
+   到断线为止的每一个事件（Studio 继续响应历史查询）。工作
+   节点重连时，tee 先询问镜像已有什么，从工作节点的文件补上
+   缺少的部分，再从下一个事件继续推送。
 
 代价是一份 session 同时存在于两个地方。我们始终把工作节点的
 文件视为权威；镜像存在是为了读取方便，以及作为 resume 时推回
@@ -461,12 +461,11 @@ LLM 凭据是 per-process 的，而不是 per-cluster 的。1.5.x 的默
 1. 工作节点的 `IdentityCache.sync_api_key(provider)` 先读取
    工作节点自己的 `<KT_CONFIG_DIR>/api_keys.yaml` 与 provider
    的环境变量。
-2. 只有 miss 时才会 fallback 到主机最近一次通过
-   `studio.identity` 推过来的内容。
+2. 只有 miss 时才会通过 `studio.identity` 询问主机。主机只在为该
+   工作节点启动生物、应用 recipe 或切换模型期间借出该模型的登录。
 3. Codex OAuth token（`<KT_CONFIG_DIR>/codex-auth.json`）也一
-   样：本地优先、主机其次。**Codex token 必须在本地**，因
-   为 OAuth refresh 是进程绑定的：试图在工作节点进程里使用主
-   机的 token 永远会让用户被重新提示。
+   样：本地优先、主机其次。主机只借出 access token，自己保留
+   refresh token，因此登录只由主机更新。
 
 `--home-dir` 旗标（`kt serve`、`kt lab-client`）会设置
 `KT_CONFIG_DIR`，所以每个工作节点都能在磁盘上携带自己独立的
@@ -524,9 +523,10 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
   文件夹，计算每文件 SHA，通过 `terrarium.files` 推送，原子
   rename 到 `recipe://<name>/...`。重复推送通过哈希检查保持
   幂等，所以已经有该 recipe 的工作节点不会再下载一次。
-- **`terrarium.pty`**：把工作节点的 shell session 代理到主
-  机侧的 WebSocket。前端的 terminal 面板针对远端生物的工作目
-  录的运作方式毫无变化。
+- **`terrarium.node`**：节点操作。Studio 按名称调用，在生物所在
+  的节点上执行，本机引擎与工作节点使用同一套代码：聊天、终端、
+  文件监视，以及插件、工具和触发器的页面。节点断开时，其生物的
+  WebSocket 以代码 1012 关闭，它为主机运行的 shell 也随之结束。
 - 路径形式的 `add_creature("./my-creature/")` 如果工作节点的
   文件系统看不到该路径就会被拒绝。请先用 `studio.deploy` 推
   bundle，然后用工作节点侧的 `recipe://` 路径生成。

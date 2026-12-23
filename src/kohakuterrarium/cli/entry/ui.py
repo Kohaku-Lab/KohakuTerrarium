@@ -2,7 +2,8 @@
 
 * ``kt-ui`` opens the launcher: running sessions in a KT server to attach to, recent saved
   sessions (search, resume, rename, delete), installed creatures and terrariums to start.
-  With nothing to start yet it offers to install the starter package.
+  With nothing to start yet it offers to install the starter package. On a new install the
+  first creature starts at once, and connecting a model is offered inside.
 * ``kt-ui <creature>`` starts it (``--add`` / ``--channel`` as in ``kt-cli``); with
   ``--daemon`` it runs in the background KT server and outlives the terminal.
 * ``kt-ui resume [query|--last]`` resumes a saved session.
@@ -20,6 +21,8 @@ import os
 import sys
 from typing import Callable
 
+from kohakuterrarium.cli.entry.first import first_session
+from kohakuterrarium.cli.entry.follow import run_and_follow
 from kohakuterrarium.cli.packages import install_cli
 from kohakuterrarium.cli.resume import resume_cli
 from kohakuterrarium.cli.run import resolve_then_run
@@ -28,6 +31,7 @@ from kohakuterrarium.cli.select.args import (
     add_resume_like_args,
     add_run_like_args,
 )
+from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     RENDERER_ENV,
     ktui_unavailable,
@@ -101,30 +105,44 @@ def parse(argv: list[str], prog: str = "kt-ui") -> argparse.Namespace:
 
 
 def _resume(ns: argparse.Namespace, query: str | None) -> int:
-    return resume_cli(
-        query,
-        getattr(ns, "pwd", None),
-        getattr(ns, "log_level", "INFO"),
-        last=bool(getattr(ns, "last", False)),
-        io_mode="ktui",
-        llm=getattr(ns, "llm", None),
-        log_stderr=getattr(ns, "log_stderr", "auto"),
-        missing_images=getattr(ns, "missing_images", None),
-    )
+    log_level = getattr(ns, "log_level", "INFO")
+    log_stderr = getattr(ns, "log_stderr", "auto")
+    llm = getattr(ns, "llm", None)
+
+    def start() -> int:
+        return resume_cli(
+            query,
+            getattr(ns, "pwd", None),
+            log_level,
+            last=bool(getattr(ns, "last", False)),
+            io_mode="ktui",
+            llm=llm,
+            log_stderr=log_stderr,
+            missing_images=getattr(ns, "missing_images", None),
+        )
+
+    return run_and_follow(start, llm=llm, log_level=log_level, log_stderr=log_stderr)
 
 
 def _run(ns: argparse.Namespace, ref: str) -> int:
     session = None if getattr(ns, "no_session", False) else getattr(ns, "session", None)
-    return resolve_then_run(
-        ref,
-        io_mode="ktui",
-        log_level=getattr(ns, "log_level", "INFO"),
-        session=session,
-        llm=getattr(ns, "llm", None),
-        log_stderr=getattr(ns, "log_stderr", "auto"),
-        extra_creatures=list(getattr(ns, "add_creatures", None) or []),
-        extra_channels=list(getattr(ns, "add_channels", None) or []),
-    )
+    log_level = getattr(ns, "log_level", "INFO")
+    log_stderr = getattr(ns, "log_stderr", "auto")
+    llm = getattr(ns, "llm", None)
+
+    def start() -> int:
+        return resolve_then_run(
+            ref,
+            io_mode="ktui",
+            log_level=log_level,
+            session=session,
+            llm=llm,
+            log_stderr=log_stderr,
+            extra_creatures=list(getattr(ns, "add_creatures", None) or []),
+            extra_channels=list(getattr(ns, "add_channels", None) or []),
+        )
+
+    return run_and_follow(start, llm=llm, log_level=log_level, log_stderr=log_stderr)
 
 
 def _wants(package: str) -> bool:
@@ -175,12 +193,16 @@ def main(
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         print("kt-ui needs an interactive terminal for its launcher; pass a creature.")
         return 2
+    if creature := first_session(SetupFlow()):
+        return _run(ns, creature)
     chosen = asyncio.run(launch(ns.url))
     if chosen is not None and chosen[0] == "install":
         if not _wants(chosen[1]):
             return 0
         if code := install_cli(chosen[1]):
             return code
+        if creature := first_session(SetupFlow()):
+            return _run(ns, creature)
         chosen = asyncio.run(launch(ns.url))
     if chosen is None:
         return 0

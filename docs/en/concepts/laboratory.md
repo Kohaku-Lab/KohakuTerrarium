@@ -60,13 +60,13 @@ One process, no network, no Lab module imported. This is what
         │       ▼                                          │
         │  HostEngine (Lab L1–L4)                          │
         └───────┬───────────────────────────────┬──────────┘
-                │ wss://host:8100               │
+                │ ws://host:8100                │
                 │                               │
         ┌───────▼─────── WORKER 1 ──────┐   ┌───▼────── WORKER N ──────┐
         │  ClientConnector              │   │  ClientConnector         │
         │     ├ TerrariumRuntimeAdapter │   │     ├ …adapters…         │
         │     ├ TerrariumEventsAdapter  │   │     │                    │
-        │     ├ TerrariumAttachAdapter  │   │     ▼                    │
+        │     ├ TerrariumNodeAdapter    │   │     ▼                    │
         │     ├ TerrariumFilesAdapter   │   │  Terrarium               │
         │     ├ TerrariumSessionAdapter │   │     │                    │
         │     ├ StudioDeployAdapter     │   │     ▼                    │
@@ -315,9 +315,9 @@ Two reasons it's mirror-by-event rather than mirror-by-snapshot:
    surprises on the order of seconds.
 2. **Disconnection survival.** If a worker drops mid-conversation,
    the host still has every event up to the disconnect (Studio
-   keeps responding to history queries), and when the worker
-   reconnects, the mirror is already current; the tee picks up
-   from the next event with no resync RPC.
+   keeps responding to history queries). When the worker reconnects,
+   the tee asks what the mirror holds, sends what is missing from
+   the worker's file, and goes on with the next event.
 
 The trade-off is that a session lives in two places. We always treat
 the worker's file as authoritative; the mirror exists for read
@@ -488,12 +488,12 @@ is **local-first**:
 1. The worker's `IdentityCache.sync_api_key(provider)` first reads
    the worker's own `<KT_CONFIG_DIR>/api_keys.yaml` and provider
    env vars.
-2. Only on miss does it fall back to whatever the host most recently
-   pushed via `studio.identity`.
+2. Only on miss does it ask the host over `studio.identity`. The host
+   lends the login of a model while it starts a creature, applies a
+   recipe or switches a model on that worker.
 3. Codex OAuth tokens (`<KT_CONFIG_DIR>/codex-auth.json`) are the
-   same: local first, host second. **Codex tokens MUST be local**
-   because OAuth refresh is process-bound: trying to use the host's
-   token from a worker process always re-prompts the user.
+   same: local first, host second. The host lends only an access
+   token and keeps the refresh token, so it alone renews the login.
 
 The `--home-dir` flag (`kt serve`, `kt lab-client`) sets
 `KT_CONFIG_DIR`, so each worker can carry its own independent
@@ -558,9 +558,12 @@ Two invariants carry over from the rest of the Lab design:
   atomic rename into `recipe://<name>/...`. Re-pushes are
   idempotent via the hash check, so a worker that already has a
   recipe doesn't redownload it.
-- **`terrarium.pty`**: proxy a worker shell session to a host-side
-  WebSocket. Frontend's terminal panel works against a remote
-  creature's working directory unchanged.
+- **`terrarium.node`**: node operations. Studio asks them by name and
+  they run on the node that hosts the creature, with the same code for
+  the local engine and for a worker: chat, terminal, file watching, and
+  the pages of plugins, tools and triggers. When a node is lost, the
+  WebSockets of its creatures close with code 1012 and the shells it ran
+  for the host end.
 - Path-form `add_creature("./my-creature/")` is REJECTED if the
   worker's filesystem can't see the path. Use `studio.deploy` to
   push the bundle first, then spawn with the worker-side

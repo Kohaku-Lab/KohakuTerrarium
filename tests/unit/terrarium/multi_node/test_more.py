@@ -116,7 +116,10 @@ class TestReadsErrorPaths:
     async def test_list_channels_falls_back_to_remote(self):
         svc = _make_service()
         ch = ChannelInfo(name="chat")
-        svc._remotes["w1"] = _FakeService(node_id="w1", channels_by_graph={"g1": [ch]})
+        g = GraphTopology(graph_id="g1", creature_ids=set(), channels={})
+        svc._remotes["w1"] = _FakeService(
+            node_id="w1", graphs=[g], channels_by_graph={"g1": [ch]}
+        )
         out = await svc.list_channels("g1")
         assert out == (ch,)
 

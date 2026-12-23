@@ -109,8 +109,6 @@ class Attempt:
         if program is None:
             raise InvalidRequestError(f"Unknown program: {self._request.provider}")
         if not installed(program):
-            if not self._request.consent:
-                raise InvalidRequestError(f"No consent to install {program.package}")
             self._check(
                 "package", "running", package=program.package, repo=program.repo
             )
@@ -144,8 +142,8 @@ class Attempt:
         wanted = self._request.model or wanted
         name = _shown_name(target)
         with ExitStack() as trials:
-            if target.consent:
-                trials.enter_context(login_consent.trial(target.consent))
+            if target.login:
+                trials.enter_context(login_consent.trial(target.login))
             if target.key:
                 trials.enter_context(trial_key(target.provider, target.key))
             await self._read_login(target)
@@ -203,7 +201,7 @@ class Attempt:
                 return Target("openrouter", key=await self._sign_in_openrouter())
             case source:
                 provider = login_consent.SOURCES[source]
-                return Target(provider, consent=source, signed_in=True)
+                return Target(provider, login=source, signed_in=True)
 
     async def _read_login(self, target: Target) -> None:
         if not target.signed_in:
@@ -314,8 +312,8 @@ def _save(target: Target, choice: check.Choice) -> None:
         if target.key:
             save_api_key(target.provider, before)
         raise
-    if target.consent:
-        login_consent.allow(target.consent)
+    if target.login:
+        login_consent.allow(target.login)
     invalidate_discovery(target.provider)
 
 

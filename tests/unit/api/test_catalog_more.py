@@ -80,7 +80,6 @@ class TestBuiltinsRoute:
             "critic",
             "explore",
             "summarize",
-            "response",
             "memory_read",
             "memory_write",
         } == names

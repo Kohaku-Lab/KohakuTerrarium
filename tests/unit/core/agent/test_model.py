@@ -225,6 +225,9 @@ def _build_agent(
 # ── switch_model ─────────────────────────────────────────────────
 
 
+_OPENAI = types.SimpleNamespace(provider="openai")
+
+
 class TestSwitchModel:
     @pytest.mark.real_llm_provider
     def test_plugin_identity_tracks_variation_only_switch(self, monkeypatch):
@@ -251,7 +254,7 @@ class TestSwitchModel:
         new_llm = types.SimpleNamespace(model="gpt-5", _profile_max_context=20000)
         provider_tool_syncs = []
         monkeypatch.setattr(am, "sync_provider_tools", provider_tool_syncs.append)
-        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: object())
+        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: _OPENAI)
         monkeypatch.setattr(am, "create_llm_from_profile_name", lambda n: new_llm)
         monkeypatch.setattr(am, "profile_to_identifier", lambda p: "openai/gpt-5")
 
@@ -299,7 +302,7 @@ class TestSwitchModel:
             _profile_max_context=0,
             on_emergency_drop=lambda cb: registered.append(cb),
         )
-        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: object())
+        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: _OPENAI)
         monkeypatch.setattr(am, "create_llm_from_profile_name", lambda n: new_llm)
         monkeypatch.setattr(am, "profile_to_identifier", lambda p: "openai/gpt-5")
         monkeypatch.setattr(
@@ -313,7 +316,7 @@ class TestSwitchModel:
 
     def test_compact_manager_optional(self, monkeypatch):
         new_llm = types.SimpleNamespace(model="x", _profile_max_context=0)
-        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: object())
+        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: _OPENAI)
         monkeypatch.setattr(am, "create_llm_from_profile_name", lambda n: new_llm)
         monkeypatch.setattr(am, "profile_to_identifier", lambda p: "x/y")
         a = _build_agent(has_compact=False)
@@ -327,7 +330,7 @@ class TestSwitchModel:
         distinct_compact = types.SimpleNamespace(
             model="compact-m", _profile_max_context=8000
         )
-        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: object())
+        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: _OPENAI)
         monkeypatch.setattr(am, "create_llm_from_profile_name", lambda n: new_llm)
         monkeypatch.setattr(am, "profile_to_identifier", lambda p: "id")
         monkeypatch.setattr(
@@ -351,7 +354,7 @@ class TestLLMIdentifier:
         assert a.llm_identifier() == "cached/id"
 
     def test_resolved_via_profile_when_empty(self, monkeypatch):
-        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: object())
+        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: _OPENAI)
         monkeypatch.setattr(am, "profile_to_identifier", lambda p: "resolved/id")
         a = _build_agent(llm_profile="x")
         assert a.llm_identifier() == "resolved/id"

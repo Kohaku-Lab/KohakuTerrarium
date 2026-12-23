@@ -928,7 +928,7 @@ package whose UI is disabled is refused as well. Failures return
 | `owner_forbidden` | 403 | the owner raised `OwnerForbiddenError` |
 | `owner_not_multi_user` | 403 | package owner without `context` on a multi-user host |
 | `bad_request` | 400 | `OwnerArgumentError`, or a malformed request |
-| `owner_unsupported` | 501 | e.g. a creature on another node |
+| `owner_unsupported` | 501 | the node of the creature runs a KT version without plugin pages |
 | `owner_failed` | 500 | any other exception from the owner |
 
 Pushes use one dedicated, multiplexed WebSocket per host,
