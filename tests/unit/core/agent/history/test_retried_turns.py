@@ -53,10 +53,11 @@ WAYS = {
 }
 
 
-def without_ids(messages):
-    """``messages`` with the random part of a job's name taken out."""
+def comparable(messages):
+    """``messages`` without a job's random id and running time, which differ per run."""
     return [
-        (role, re.sub(r"gate_[0-9a-f]{8}", "gate", text)) for role, text in messages
+        (role, re.sub(r"(gate)_[0-9a-f]{8}|(duration=)[\d.]+s", r"\1\2", text))
+        for role, text in messages
     ]
 
 
@@ -95,7 +96,7 @@ def regenerated(tmp_path):
             await say(turns, "hi")
             await turn(turns)
             await retry(turns)
-            found = without_ids(live(turns)), rows(store)
+            found = comparable(live(turns)), rows(store)
         store.close()
         return found
 
@@ -115,7 +116,7 @@ async def test_every_way_to_retry_is_that_of_regen(
         for text in later:
             await say(turns, text)
         await retry(turns, **WAYS[way](turns))
-        found = without_ids(live(turns)), rows(store)
+        found = comparable(live(turns)), rows(store)
         assert found == await regenerated(turn)
         assert (turns.agent._turn_index, turns.agent._branch_id) == (2, 2)
         assert turns.agent._parent_branch_path == [(1, 1)]
@@ -225,10 +226,10 @@ async def test_the_result_of_a_background_tool_stays_apart_from_the_user(
     ) as turns:
         await say(turns, "hi")
         await turn(turns)
-        said = without_ids(live(turns))
+        said = comparable(live(turns))
         assert all(message in said for message in KEPT[turn])
         await retry(turns)
-        assert without_ids(live(turns)[-3:]) == [*KEPT[turn], ("assistant", "again")]
+        assert comparable(live(turns)[-3:]) == [*KEPT[turn], ("assistant", "again")]
         recorded, rebuilt = RECORDED[turn]
         assert rows(store)[1:] == [
             ("user_message", "question"),
@@ -252,7 +253,7 @@ async def test_the_result_of_an_older_turn_stays_with_the_retried_one(tmp_path, 
         await wait_until(lambda: turns.llm.call_count == 4, timeout=10)
         await turns.settle()
         await retry(turns)
-        assert without_ids(live(turns)[-2:]) == [RESULT, ("assistant", "again")]
+        assert comparable(live(turns)[-2:]) == [RESULT, ("assistant", "again")]
         kinds = [kind for kind, _ in rows(store)]
         assert "tool_result" in kinds and "tool_call" not in kinds
         told = from_log(store)
