@@ -11,6 +11,7 @@ from kohakuterrarium.bootstrap import agent_init
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import model as am
+from kohakuterrarium.core.agent import model_name
 from kohakuterrarium import Agent, Terrarium
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
@@ -355,15 +356,19 @@ class TestLLMIdentifier:
         assert a.llm_identifier() == "cached/id"
 
     def test_resolved_via_profile_when_empty(self, monkeypatch):
-        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: _OPENAI)
-        monkeypatch.setattr(am, "profile_to_identifier", lambda p: "resolved/id")
+        monkeypatch.setattr(
+            model_name, "resolve_controller_llm", lambda *a, **k: _OPENAI
+        )
+        monkeypatch.setattr(
+            model_name, "profile_to_identifier", lambda p: "resolved/id"
+        )
         a = _build_agent(llm_profile="x")
         assert a.llm_identifier() == "resolved/id"
         # Cached now.
         assert a._llm_identifier == "resolved/id"
 
     def test_falls_back_to_llm_model_when_unresolvable(self, monkeypatch):
-        monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: None)
+        monkeypatch.setattr(model_name, "resolve_controller_llm", lambda *a, **k: None)
         a = _build_agent()
         a.llm.model = "raw-name"
         assert a.llm_identifier() == "raw-name"
@@ -375,7 +380,7 @@ class TestLLMIdentifier:
             captured["data"] = data
             return None
 
-        monkeypatch.setattr(am, "resolve_controller_llm", fake_resolve)
+        monkeypatch.setattr(model_name, "resolve_controller_llm", fake_resolve)
         a = _build_agent()
         a._llm_selector = "override/profile"
         a.llm.model = "fallback"
