@@ -1,7 +1,10 @@
-"""``/api/remote-access``: the switch, pairing and devices, for this computer only."""
+"""``/api/remote-access``: the switch, pairing and devices.
+
+Whoever runs this KT may use them from anywhere, with one exception: a new device is
+allowed at the computer only.
+"""
 
 from typing import Any
-from urllib.parse import urlsplit
 
 from fastapi import (
     APIRouter,
@@ -11,22 +14,19 @@ from fastapi import (
     Request,
 )
 from pydantic import BaseModel, Field
-from starlette.requests import HTTPConnection
 
+from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.dependencies import (
     User,
     get_optional_user,
     require_operator,
 )
 from kohakuterrarium.api.auth.entrance_mark import device_of
-from kohakuterrarium.api.auth.public_requests import host_name
+from kohakuterrarium.api.remote_access.caller import is_at_the_computer
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.ways.base import WayError
-from kohakuterrarium.api.routes._local import LOOPBACK, is_local
 
 router = APIRouter()
-
-_PROXY_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip")
 
 
 class OpenRequest(BaseModel):
@@ -44,25 +44,14 @@ class AnswerRequest(BaseModel):
     allow: bool
 
 
-def is_at_the_computer(conn: HTTPConnection) -> bool:
-    """Whether the person asking sits at this computer, on one of its own pages.
-
-    A page of any other site can also send requests to this computer from its browser,
-    so the page's address counts as much as the caller's.
-    """
-    names = [conn.headers.get("host", "")]
-    names += [urlsplit(origin).netloc for origin in conn.headers.getlist("origin")]
-    return (
-        is_local(conn)
-        and all(host_name(name) in LOOPBACK for name in names)
-        and not any(name in conn.headers for name in _PROXY_HEADERS)
-    )
+class PublicRequest(BaseModel):
+    allow: bool
 
 
 def at_the_computer(request: Request) -> None:
     """Dependency: refuse everybody who is not at this computer."""
     if not is_at_the_computer(request):
-        message = "use from outside can only be managed at the computer"
+        message = "a new device can only be allowed at the computer"
         raise HTTPException(403, {"error": "only_at_computer", "message": message})
 
 
@@ -74,7 +63,7 @@ def _refused(exc: WayError) -> HTTPException:
     return HTTPException(409, {"error": exc.reason, "message": str(exc)})
 
 
-_MANAGE = [Depends(require_operator), Depends(at_the_computer)]
+_MANAGE = [Depends(require_operator)]
 
 
 @router.get("", dependencies=_MANAGE)
@@ -160,7 +149,9 @@ async def new_code(remote: RemoteAccess = Depends(_remote_access)) -> dict[str, 
     return remote.status()
 
 
-@router.post("/requests/{request_id}", dependencies=_MANAGE)
+@router.post(
+    "/requests/{request_id}", dependencies=[*_MANAGE, Depends(at_the_computer)]
+)
 async def answer_request(
     request_id: str, body: AnswerRequest, remote: RemoteAccess = Depends(_remote_access)
 ) -> dict[str, Any]:
@@ -182,6 +173,19 @@ async def remove_device(
     return remote.status()
 
 
+@router.post("/public", dependencies=_MANAGE)
+async def set_public(
+    body: PublicRequest, remote: RemoteAccess = Depends(_remote_access)
+) -> dict[str, Any]:
+    """Let requests from the internet in without a login of KT, or refuse them again."""
+    try:
+        await run_in_io_executor(remote.public.allow, body.allow)
+    except ValueError as exc:
+        error = {"error": "config_toml_unsupported_shape", "message": str(exc)}
+        raise HTTPException(400, error) from exc
+    return remote.status()
+
+
 def _may_manage(
     request: Request,
     user: User | None = Depends(get_optional_user),
@@ -191,7 +195,7 @@ def _may_manage(
         require_operator(request, user)
     except HTTPException:
         return False
-    return is_at_the_computer(request)
+    return True
 
 
 @router.get("/self")
@@ -223,4 +227,4 @@ async def leave(
     return {"left": True}
 
 
-__all__ = ["is_at_the_computer", "router"]
+__all__ = ["router"]
