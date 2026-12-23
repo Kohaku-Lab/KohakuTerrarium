@@ -58,9 +58,8 @@
         <button v-if="auth.isAdmin" class="w-7 h-7 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-400 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('shell.quick.admin')" data-test="rail-admin" @click="openShellTab({ kind: 'admin', id: 'admin' })"><span class="i-carbon-user-admin" /></button>
       </div>
       <div class="flex shrink-0 items-center justify-between gap-2 px-3 py-1.5">
-        <!-- Host-picker chip — clickable indicator of which backend
-             we're talking to, opens the modal to add / switch hosts. -->
-        <HostStatusChip :show-label="true" @open="openHostPicker" />
+        <!-- Which server the page works with; opens the list of servers. -->
+        <HostChip @open="openHostPicker" />
       </div>
       <div class="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
         <button class="w-9 h-9 sm:w-5 sm:h-5 flex items-center justify-center text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200 rounded sm:rounded-none" :class="theme.dark ? 'i-carbon-sun' : 'i-carbon-moon'" :title="theme.dark ? t('shell.rail.themeToLight') : t('shell.rail.themeToDark')" @click="theme.toggle()" />
@@ -81,7 +80,7 @@
 import { computed, ref } from "vue"
 
 import DesktopStatusChip from "@/components/chrome/DesktopStatusChip.vue"
-import HostStatusChip from "@/components/host-picker/HostStatusChip.vue"
+import HostChip from "@/components/hosts/HostChip.vue"
 import BrandMark from "@/components/shell/BrandMark.vue"
 import NewSessionDialog from "@/components/shell/newSession/NewSessionDialog.vue"
 import RailAppSwitch from "@/components/shell/rail/RailAppSwitch.vue"

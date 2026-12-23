@@ -139,8 +139,7 @@ async function start() {
   phase.value = "running"
   abortController = new AbortController()
   try {
-    const active = hosts.activeHost
-    const headers = { "Content-Type": "application/json", ...hostHeaders(active) }
+    const headers = { "Content-Type": "application/json", ...hostHeaders(hosts.loginHost) }
     const resp = await fetch(buildLoginUrl(), {
       method: "POST",
       headers,

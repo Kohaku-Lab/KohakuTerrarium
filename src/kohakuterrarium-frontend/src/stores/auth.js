@@ -32,6 +32,7 @@ import axios from "axios"
 import { defineStore } from "pinia"
 
 import { useHostsStore } from "@/stores/hosts"
+import { probeHost } from "@/utils/hosts/probe"
 
 /** Default capabilities snapshot — used when no probe has run yet, or
  *  when the probe failed (e.g. host unreachable).  Conservative
@@ -45,34 +46,32 @@ function _defaultCapabilities() {
   }
 }
 
-/** Build the absolute URL for an unauthenticated probe to a host.
- *  The capabilities endpoint bypasses L2 by design, so we don't need
- *  to thread a token here.  For same-origin mode we hit the relative
- *  path. */
-function _capabilitiesUrl(activeHost) {
-  if (activeHost) {
-    return `${activeHost.url}/api/auth/capabilities`
-  }
-  return "/api/auth/capabilities"
-}
+/** The host as requests address it: the page's own server by relative paths. */
+const _addressed = (host) => (host.id === null ? { ...host, url: "" } : host)
+
+const _hostTokenHeader = (host) => (host.token ? { "X-KT-Host-Token": host.token } : {})
 
 export const useAuthStore = defineStore("auth", {
   state: () => ({
     /** Capabilities for the currently active host, keyed by hostId
      *  (``"_same_origin"`` for null active host).  We cache so a host
-     *  switch doesn't always re-probe — refetched explicitly via
-     *  ``refresh()``. */
+     *  switch keeps what it knew until ``check()`` has asked again. */
     capabilitiesByHost: {},
-    /** Last fetch error per host (for surfacing connection failures). */
-    lastErrorByHost: {},
+    /** What the last ``check()`` found per host: a status of ``utils/hosts/probe``. */
+    statusByHost: {},
+    /** Host → true once this page could use it. */
+    openedByHost: {},
+    /** Pending host-token prompt: { promise, resolve, reject, hostKey } while
+     *  requests wait for the token the gate asks for. */
+    pendingHostPrompt: null,
     /** Pending L3 admin-prompt: { resolve, reject, hostId } when an
      *  interceptor is awaiting a fresh adminToken. */
     pendingAdminPrompt: null,
-    /** Pending L4 login prompt: { resolve, reject, hostId } when an
-     *  interceptor is awaiting login (used for the AuthGate). */
+    /** Pending L4 login prompt: { resolve, reject } when an interceptor is
+     *  awaiting login. */
     pendingLoginPrompt: null,
-    /** True after the first capabilities fetch for the active host —
-     *  components can use this to hold UI until we know what's on. */
+    /** True after the first check of a host — components can use this to
+     *  hold UI until we know what's on. */
     ready: false,
     /** L4 identity for SAME-ORIGIN mode.  Remote hosts persist the
      *  logged-in user on their host record (``hosts.activeUser``);
@@ -119,31 +118,20 @@ export const useAuthStore = defineStore("auth", {
       return !!this.capabilities.host_token?.enabled
     },
 
-    /** When ``multi_user`` is ``required`` and the active host has no
-     *  stored userToken, the app shell should block the main UI and
-     *  show the LoginPane.  Same-origin hosts in required mode can't
-     *  log in via the host-picker flow (no host record to attach the
-     *  token to), so we surface the gate identically — they just need
-     *  the same form. */
-    needsLogin() {
-      if (!this.multiUserEnabled) return false
-      if (this.multiUserMode !== "required") return false
-      const hosts = useHostsStore()
-      const active = hosts.activeHost
-      // Same-origin: cookie auth path — we can't tell from the client
-      // whether the cookie is valid without a probe; rely on the
-      // user-info-fetch on app boot to decide.  For now, treat
-      // same-origin as "let through and let route handlers 401 if
-      // needed" since multi-user-required + same-origin is the
-      // packaged-host case where cookies work natively.
-      if (!active) return false
-      return !active.userToken
+    /** What the page needs before it can show anything of the active host:
+     *  ``"token"`` or ``"login"``; for another server also why it cannot be
+     *  used (``"unreachable"``, ``"mixed"``, ``"notKt"``); else ``""``. */
+    gate() {
+      const status = this.statusByHost[this._activeKey] || "ok"
+      if (status === "ok") return ""
+      if (status === "token" || status === "login") return status
+      return this._activeKey === "_same_origin" ? "" : status
     },
 
     /** The logged-in user for the active host, or ``null``.  Remote
      *  hosts persist this on the host record; same-origin (cookie)
      *  keeps it in ``sameOriginUser`` since there's no host record to
-     *  attach to.  Populated by ``fetchMe`` on boot + after login. */
+     *  attach to.  Populated by ``check`` on boot + after login. */
     currentUser() {
       const hosts = useHostsStore()
       if (hosts.activeHostId) return hosts.activeUser
@@ -161,39 +149,68 @@ export const useAuthStore = defineStore("auth", {
   },
 
   actions: {
-    /** Fetch capabilities for the active host.  Idempotent; refreshes
-     *  the cached value.  Returns the capabilities dict (or the
-     *  default fallback on error). */
-    async fetch() {
+    /** Ask the active host whether it answers, what it advertises and whether
+     *  the saved logins are good, and keep the answer: capabilities, status,
+     *  and who is logged in. Without an answer the known user stays. Returns
+     *  the probe's answer. */
+    async check() {
       const hosts = useHostsStore()
-      const active = hosts.activeHost
-      const key = active ? active.id : "_same_origin"
-      const url = _capabilitiesUrl(active)
-      try {
-        // Unauthenticated probe — capabilities bypasses L2 server-
-        // side, so we MUST NOT inject the user token (it would just
-        // get ignored, but keeping this call out of the axios
-        // interceptor avoids feedback loops on a 401 storm).  Use a
-        // raw axios call rather than the shared ``api`` instance.
-        const { data } = await axios.get(url, { timeout: 10000 })
-        const caps = data?.auth || _defaultCapabilities()
-        this.capabilitiesByHost = { ...this.capabilitiesByHost, [key]: caps }
-        this.lastErrorByHost = { ...this.lastErrorByHost, [key]: null }
-        this.ready = true
-        return caps
-      } catch (err) {
-        const fallback = _defaultCapabilities()
-        this.capabilitiesByHost = {
-          ...this.capabilitiesByHost,
-          [key]: fallback,
-        }
-        this.lastErrorByHost = {
-          ...this.lastErrorByHost,
-          [key]: err?.message || String(err),
-        }
-        this.ready = true
-        return fallback
+      const key = this._activeKey
+      const answer = await probeHost(_addressed(hosts.loginHost))
+      if (key !== this._activeKey) return answer
+      this.capabilitiesByHost = {
+        ...this.capabilitiesByHost,
+        [key]: answer.capabilities || this.capabilitiesByHost[key] || _defaultCapabilities(),
       }
+      if (answer.user !== undefined) this._keepUser(hosts.activeHost, answer.user)
+      this._setStatus(key, answer.status)
+      this.ready = true
+      return answer
+    },
+
+    _keepUser(active, user) {
+      const hosts = useHostsStore()
+      if (!active) this.sameOriginUser = user
+      else if (user) hosts.setUserSession(active.id, { userToken: active.userToken, user })
+      else if (active.userToken) hosts.clearUserSession(active.id)
+    },
+
+    /** Whoever waits for a login of this host goes on or gives up with it. */
+    _setStatus(key, status) {
+      this.statusByHost = { ...this.statusByHost, [key]: status }
+      if (status === "ok") this.openedByHost = { ...this.openedByHost, [key]: true }
+      const pending = this.pendingHostPrompt
+      if (!pending || (pending.hostKey === key && status === "token")) return
+      this.pendingHostPrompt = null
+      if (pending.hostKey === key && status !== "unreachable") pending.resolve()
+      else pending.reject(new Error("host token prompt cancelled"))
+    },
+
+    /** Test ``token`` with the active host and save it when it is right.
+     *  Returns the probe's answer; ``status: "token"`` means it is not. */
+    async submitHostToken(token) {
+      const hosts = useHostsStore()
+      const answer = await probeHost({ ..._addressed(hosts.loginHost), token })
+      if (answer.status !== "ok" && answer.status !== "login") return answer
+      hosts.updateHost(hosts.activeHostId, { token })
+      await this.check()
+      return answer
+    },
+
+    /** Wait until the gate got the host token. ``sent`` is the token of the
+     *  refused request; one saved since then is tried at once. */
+    requestHostToken(sent = "") {
+      const hosts = useHostsStore()
+      if ((hosts.loginHost.token || "") !== sent) return Promise.resolve()
+      if (!this.pendingHostPrompt) {
+        const pending = { hostKey: this._activeKey }
+        pending.promise = new Promise((resolve, reject) =>
+          Object.assign(pending, { resolve, reject }),
+        )
+        this.pendingHostPrompt = pending
+        this.statusByHost = { ...this.statusByHost, [this._activeKey]: "token" }
+      }
+      return this.pendingHostPrompt.promise
     },
 
     /** L4 login.  Posts to ``/api/auth/login`` with
@@ -206,58 +223,54 @@ export const useAuthStore = defineStore("auth", {
      *  host record (remote case only — same-origin has no host
      *  record to attach to).
      *
+     *  ``host`` logs in to another host than the active one. For a host
+     *  without an id, one that is not saved yet, the caller keeps the token.
+     *
      *  Returns ``{ user, expires_at, token? }`` on success; throws on
      *  failure.  Callers (LoginPane) format the error via
      *  ``error.response.data.detail``.
      */
-    async login({ username, password }) {
+    async login({ username, password, host = null }) {
       const hosts = useHostsStore()
-      const active = hosts.activeHost
-      const clientKind = active ? "api" : "browser"
-      const base = active ? active.url : ""
-      const url = `${base}/api/auth/login`
-      const headers = {}
+      const target = _addressed(host || hosts.loginHost)
+      const remote = target.id !== null
+      const clientKind = remote ? "api" : "browser"
+      const url = `${target.url}/api/auth/login`
       // L2 must still pass during the login call — capabilities is
-      // ungated, but ``/login`` is not.  Send the host token in its
-      // dedicated header.
-      if (active?.token) headers["X-KT-Host-Token"] = active.token
+      // ungated, but ``/login`` is not.
+      const headers = _hostTokenHeader(target)
       const config = { headers, timeout: 30000 }
       // Same-origin: ensure the cookie the response sets is actually
       // attached to the response so subsequent axios calls carry it.
-      if (!active) config.withCredentials = true
+      if (!remote) config.withCredentials = true
       const { data } = await axios.post(
         url,
         { username, password, client_kind: clientKind },
         config,
       )
-      if (active && data?.token) {
-        hosts.setUserSession(active.id, {
+      if (remote && data?.token) {
+        hosts.setUserSession(target.id, {
           userToken: data.token,
           user: data.user,
         })
-      } else if (!active && data?.user) {
+      } else if (!remote && data?.user) {
         // Same-origin: no host record to attach to — hold identity in
         // the runtime store (cookie carries the actual session).
         this.sameOriginUser = data.user
       }
-      // Resolve any pending login prompt (AuthGate listeners).
-      if (this.pendingLoginPrompt) {
-        this.pendingLoginPrompt.resolve()
-        this.pendingLoginPrompt = null
-      }
+      if (target.id === hosts.activeHostId) this._loggedIn()
       return data
     },
 
     /** L4 registration.  Same shape as ``login`` plus optional
      *  ``invitationToken`` for invite-only hosts. */
-    async register({ username, password, invitationToken = "" }) {
+    async register({ username, password, invitationToken = "", host = null }) {
       const hosts = useHostsStore()
-      const active = hosts.activeHost
-      const clientKind = active ? "api" : "browser"
-      const base = active ? active.url : ""
-      const url = `${base}/api/auth/register`
-      const headers = {}
-      if (active?.token) headers["X-KT-Host-Token"] = active.token
+      const target = _addressed(host || hosts.loginHost)
+      const remote = target.id !== null
+      const clientKind = remote ? "api" : "browser"
+      const url = `${target.url}/api/auth/register`
+      const headers = _hostTokenHeader(target)
       const body = {
         username,
         password,
@@ -265,109 +278,73 @@ export const useAuthStore = defineStore("auth", {
         invitation_token: invitationToken,
       }
       const config = { headers, timeout: 30000 }
-      if (!active) config.withCredentials = true
+      if (!remote) config.withCredentials = true
       const { data } = await axios.post(url, body, config)
-      if (active && data?.token) {
-        hosts.setUserSession(active.id, {
+      if (remote && data?.token) {
+        hosts.setUserSession(target.id, {
           userToken: data.token,
           user: data.user,
         })
-      } else if (!active && data?.user) {
+      } else if (!remote && data?.user) {
         this.sameOriginUser = data.user
       }
-      if (this.pendingLoginPrompt) {
-        this.pendingLoginPrompt.resolve()
-        this.pendingLoginPrompt = null
-      }
+      if (target.id === hosts.activeHostId) this._loggedIn()
       return data
+    },
+
+    /** The gate opens and whoever waits for the login goes on. */
+    _loggedIn() {
+      this._setStatus(this._activeKey, "ok")
+      this.resolveLoginPrompt()
     },
 
     /** L4 logout.  Best-effort call to ``/api/auth/logout`` so the
      *  server invalidates its session row (the cookie path), then
      *  clears the locally stored bearer + user record so subsequent
      *  requests go anonymous.  Errors are swallowed — local state
-     *  always clears. */
-    async logout() {
+     *  always clears. ``host`` logs out of another host than the active one. */
+    async logout(host = null) {
       const hosts = useHostsStore()
-      const active = hosts.activeHost
+      const target = _addressed(host || hosts.loginHost)
+      const remote = target.id !== null
       // Same-origin always calls (cookie session drop); remote only when
-      // we hold a bearer.  Best-effort — local clear below always runs.
-      const shouldCall = active ? !!active.userToken : true
-      if (shouldCall) {
-        const base = active ? active.url : ""
-        const url = `${base}/api/auth/logout`
-        const headers = {}
-        if (active?.userToken) headers.Authorization = `Bearer ${active.userToken}`
-        if (active?.token) headers["X-KT-Host-Token"] = active.token
+      // we hold a bearer.
+      if (!remote || target.userToken) {
+        const headers = _hostTokenHeader(target)
+        if (target.userToken) headers.Authorization = `Bearer ${target.userToken}`
         const config = { headers, timeout: 10000 }
-        if (!active) config.withCredentials = true
+        if (!remote) config.withCredentials = true
         try {
-          await axios.post(url, {}, config)
+          await axios.post(`${target.url}/api/auth/logout`, {}, config)
         } catch (_err) {
           // Best-effort — local clear below always happens.
         }
       }
-      if (active) hosts.clearUserSession(active.id)
+      if (remote) hosts.clearUserSession(target.id)
       else this.sameOriginUser = null
-    },
-
-    /** Validate + refresh the current session via ``GET /api/auth/me``.
-     *
-     *  Called on boot (and host switch) AFTER ``fetch()`` so we know
-     *  whether the host even has user accounts.  Uses RAW axios (like
-     *  ``login``) so a boot-time 401 does NOT trigger the interceptor's
-     *  login-modal prompt — boot should populate identity silently.
-     *
-     *  - Same-origin: hits ``/me`` with the cookie (``withCredentials``);
-     *    200 fills ``sameOriginUser``, 401 clears it.
-     *  - Remote: only meaningful when we hold a stored bearer token;
-     *    200 refreshes the persisted user snapshot (role may have
-     *    changed), 401 drops the stale session.
-     *
-     *  Network / non-401 errors leave existing state intact — the host
-     *  may be transiently unreachable and we must not silently log the
-     *  user out. */
-    async fetchMe() {
-      if (!this.multiUserEnabled) return null
-      const hosts = useHostsStore()
-      const active = hosts.activeHost
-      if (active && !active.userToken) return null
-      const base = active ? active.url : ""
-      const url = `${base}/api/auth/me`
-      const headers = {}
-      if (active?.token) headers["X-KT-Host-Token"] = active.token
-      if (active?.userToken) headers.Authorization = `Bearer ${active.userToken}`
-      const config = { headers, timeout: 10000 }
-      if (!active) config.withCredentials = true
-      try {
-        const { data } = await axios.get(url, config)
-        if (active) {
-          hosts.setUserSession(active.id, { userToken: active.userToken, user: data })
-        } else {
-          this.sameOriginUser = data
-        }
-        return data
-      } catch (err) {
-        if (err?.response?.status === 401) {
-          if (active) hosts.clearUserSession(active.id)
-          else this.sameOriginUser = null
-        }
-        return null
-      }
+      if (target.id === hosts.activeHostId && this.multiUserMode === "required")
+        this.statusByHost = { ...this.statusByHost, [this._activeKey]: "login" }
     },
 
     /** Record an L3 admin token.  Stored on the active host so future
-     *  config-mutating requests carry it.  Caller is responsible for
-     *  validating server-side via a real mutation. */
+     *  config-mutating requests carry it. */
     setAdminToken(token) {
       const hosts = useHostsStore()
-      const active = hosts.activeHost
-      if (!active) return
-      hosts.updateHost(active.id, { adminToken: token })
+      hosts.updateHost(hosts.activeHostId, { adminToken: token })
+    },
+
+    /** Save ``token`` as the admin token of the active host, unless the host
+     *  says it is wrong; returns whether it was saved. */
+    async submitAdminToken(token) {
+      const hosts = useHostsStore()
+      const answer = await probeHost({ ..._addressed(hosts.loginHost), adminToken: token })
+      if (answer.adminToken === "wrong") return false
+      this.setAdminToken(token)
+      return true
     },
 
     /** Open an admin-token prompt.  Returns a promise the caller
-     *  awaits.  ``AdminTokenModal`` calls ``setAdminToken`` then
+     *  awaits.  ``AdminTokenModal`` calls ``submitAdminToken`` then
      *  ``resolveAdminPrompt`` to release the awaiter; cancel resolves
      *  with a rejection. */
     requestAdminToken() {
@@ -415,6 +392,9 @@ export const useAuthStore = defineStore("auth", {
 
     /** Open the login prompt (used by AuthGate / 401 interceptor). */
     requestLogin() {
+      // Without a login nothing of this host works, so the gate asks for it.
+      if (this.multiUserMode === "required")
+        this.statusByHost = { ...this.statusByHost, [this._activeKey]: "login" }
       if (this.pendingLoginPrompt) {
         return this.pendingLoginPrompt.promise
       }
