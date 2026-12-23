@@ -97,6 +97,30 @@ Enrolment precedes any native open; a failed open discards partial handles.
 Writable construction consumes a previous clean continuation record after counter
 restoration; read-only construction does not consume it.
 
+## One file, one writer
+
+A session file has one writable store at a time. A store that writes keeps in
+memory how often each segment is used, the next event id and what is not committed
+yet; a second writable store on the same file knows none of that, and the saved
+conversation can be lost between the two. Whoever continues a session opens it with
+`writer_lock=True`, which refuses a second writer in any process. Everything else
+that writes to a file it does not run goes through `session/occupancy/`, and what
+only reads uses `SessionStore.open_readonly`.
+
+## Damaged files
+
+A session opens with everything that can be read. The tables with rows of their own
+(`vault/lenient.py`) read a damaged row as absent and remember it; segments, branch
+paths and conversations are made again from the events where that is possible.
+`session/repair/` deals with a file that is damaged as a whole: `check.py` finds it,
+`mend.py` puts it aside as `<name>.damaged-<n>`, never deletes it, and makes a new
+one from its readable rows and the file of the older format. `older.py` keeps what
+an older KT wrote into the old file of a converted session as a session of its own.
+Each of these leaves a `file_note` event (`note.py`, texts in
+`session/file_note.py`), one line in every
+view of the history. Values that are cut short inside a text cannot be told from
+whole ones.
+
 ## What a commit costs
 
 Every table is a SQLite connection of its own, and a commit writes each page it

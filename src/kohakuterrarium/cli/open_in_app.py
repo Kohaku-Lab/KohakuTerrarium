@@ -5,6 +5,7 @@ forwards them to the running app (or starts it) and exits.
 """
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -13,6 +14,8 @@ from kohakuterrarium.launcher.paths import config_home
 
 SHELL_RECORD = "desktop-shell.json"
 SESSION_SUFFIX = ".kohakutr"
+# A session that goes on in a newer format has that at the end of its name.
+_SESSION_NAME = re.compile(rf"{re.escape(SESSION_SUFFIX)}(?:\.v[0-9]+)?\Z")
 
 
 def shell_executable() -> Path | None:
@@ -27,7 +30,9 @@ def shell_executable() -> Path | None:
 
 def openable(path: Path) -> bool:
     """Whether the app opens ``path``: an existing folder or a session file."""
-    return path.is_dir() or (path.is_file() and path.suffix == SESSION_SUFFIX)
+    return path.is_dir() or (
+        path.is_file() and _SESSION_NAME.search(path.name) is not None
+    )
 
 
 def open_cli(paths: list[str]) -> int:

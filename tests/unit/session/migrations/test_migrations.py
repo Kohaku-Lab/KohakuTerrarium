@@ -106,7 +106,7 @@ class TestDiscoverVersions:
         v2 = tmp_path / "alice.kohakutr.v2"
         v2.write_bytes(b"")
         monkeypatch.setattr(
-            mig_mod, "read_session_meta", lambda p: {"format_version": 2}
+            mig_mod, "read_session_meta", lambda p, **_: {"format_version": 2}
         )
         assert discover_versions(bare) == [(2, bare)]
         assert discover_versions(v2) == [(2, bare)]

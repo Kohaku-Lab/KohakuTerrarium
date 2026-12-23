@@ -32,6 +32,7 @@ from kohakuterrarium.session.store.joined.names import (
 from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
+from kohakuterrarium.session.vault.lenient import LenientTable
 from kohakuterrarium.session.vault.read import AbsentTable, open_read_table
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -39,6 +40,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 _TABLES = frozenset({"meta", "events", "state", "conversation", "messages"})
+_LENIENT = frozenset({"meta", "state", "messages"})
 _PATHS = "event_paths"
 
 
@@ -85,14 +87,18 @@ class SessionReadView:
         self._check_open()
         if table not in self._handles:
             self._handles[table] = open_read_table(self._source, table, snapshot=True)
+            if table in _LENIENT and self._handles[table] is not None:
+                self._handles[table] = LenientTable(self._handles[table])
             if table == "events" and self._handles[table] is not None:
                 self._handles[table] = self._with_paths(self._handles[table])
                 joined = self._joined_names()
                 if joined:
                     self._handles[table] = joined.events(self._handles[table])
             if table == "conversation":
+                whole = self._handles[table]
                 self._handles[table] = ConversationTable(
-                    *map(self._or_absent, ("conversation", "messages", "meta"))
+                    AbsentTable(table) if whole is None else LenientTable(whole),
+                    *map(self._or_absent, ("messages", "meta")),
                 )
         return self._handles[table]
 

@@ -8,14 +8,17 @@ decide which thread or executor runs it.
 import os
 from pathlib import Path
 
-from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.errors import SessionLockedError, SessionNotResumableError
 from kohakuterrarium.session.migrations import (
     ensure_latest_version,
     latest_readable_version,
 )
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.repair.mend import mend_if_broken
+from kohakuterrarium.session.repair.older import keep_older_writes
 from kohakuterrarium.session.resume.target import reject_retired_writer
+from kohakuterrarium.session.store.lifecycle.version import SessionFormatError
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import report_progress
 
@@ -45,7 +48,9 @@ def open_store_with_migration(
             original=str(session_path),
             opened=str(resolved),
         )
-    store = SessionStore(resolved, writer_lock=writer_lock)
+    if writer_lock:
+        _keep_older_writes(resolved)
+    store = _open_mended(resolved, writer_lock)
     if writer_lock:
         try:
             if not latest_readable_version(session_path).samefile(resolved):
@@ -57,6 +62,27 @@ def open_store_with_migration(
             store.close(update_status=False)
             raise
     return store
+
+
+def _open_mended(path: Path, writer_lock: bool) -> SessionStore:
+    """Open ``path``; when damage deep in the file is in the way, mend it first."""
+    try:
+        return SessionStore(path, writer_lock=writer_lock)
+    except (SessionLockedError, SessionFormatError):
+        raise
+    except Exception:
+        if not mend_if_broken(path, thorough=True):
+            raise
+        return SessionStore(path, writer_lock=writer_lock)
+
+
+def _keep_older_writes(path: Path) -> None:
+    try:
+        keep_older_writes(path)
+    except Exception as exc:
+        logger.warning(
+            "Old file of a session not looked at", path=str(path), error=str(exc)
+        )
 
 
 def preflight_legacy_workspace(

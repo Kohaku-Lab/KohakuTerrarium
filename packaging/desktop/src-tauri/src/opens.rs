@@ -18,16 +18,26 @@ pub const SESSION_EXTENSION: &str = "kohakutr";
 #[derive(Default)]
 pub struct PendingOpens(Mutex<Vec<Value>>);
 
+/// Whether `path` is named like a session file: `x.kohakutr`, or `x.kohakutr.v4` for one
+/// that goes on in a newer format.
+pub fn is_session_name(path: &Path) -> bool {
+    let extension = |path: &Path| path.extension()?.to_str().map(str::to_ascii_lowercase);
+    match extension(path) {
+        Some(last) if last == SESSION_EXTENSION => true,
+        Some(last) => {
+            let number = last.strip_prefix('v').unwrap_or("");
+            let numbered = !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit());
+            numbered && extension(&path.with_extension("")).as_deref() == Some(SESSION_EXTENSION)
+        }
+        None => false,
+    }
+}
+
 /// What opening `path` means: a session file or a folder to work in.
 pub fn classify(path: &Path) -> Option<Value> {
     let kind = if path.is_dir() {
         "workspace"
-    } else if path.is_file()
-        && path
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| extension.eq_ignore_ascii_case(SESSION_EXTENSION))
-    {
+    } else if path.is_file() && is_session_name(path) {
         "session"
     } else {
         return None;
@@ -118,6 +128,19 @@ mod tests {
         assert!(classify(&text).is_none());
         assert!(classify(&dir.join("missing.kohakutr")).is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_session_in_a_newer_format_is_a_session() {
+        for (name, is_session) in [
+            ("s.kohakutr.v4", true),
+            ("S.KOHAKUTR.V12", true),
+            ("s.kohakutr.v", false),
+            ("s.kohakutr.v4.lock", false),
+            ("notes.v4", false),
+        ] {
+            assert_eq!(is_session_name(Path::new(name)), is_session, "{name}");
+        }
     }
 
     #[test]

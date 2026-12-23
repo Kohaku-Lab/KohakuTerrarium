@@ -1878,6 +1878,25 @@ describe("chat store — interrupted task handling", () => {
     expect(tool.model).toBe("claude-actual")
   })
 
+  it("shows a note about the session file between the turns, not inside an answer", () => {
+    const { messages } = _replayEvents(
+      [],
+      [
+        { type: "user_message", event_id: 1, content: "one", turn_index: 1, branch_id: 1 },
+        { type: "text_chunk", event_id: 2, content: "answer", turn_index: 1, branch_id: 1 },
+        { type: "file_note", event_id: 3, kind: "unreadable", entries: 2, file: "/s.kohakutr" },
+        { type: "user_message", event_id: 4, content: "two", turn_index: 2, branch_id: 1 },
+      ],
+    )
+    expect(messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+      "file_note",
+      "user",
+    ])
+    expect(messages[2].note).toMatchObject({ entries: 2, file: "/s.kohakutr" })
+  })
+
   it("accepts model identity from a replay terminal when the start is missing", () => {
     const { messages: replayed } = _replayEvents(
       [],

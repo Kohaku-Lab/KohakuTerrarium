@@ -2016,6 +2016,9 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         },
         evt,
       )
+    } else if (t === "file_note") {
+      cur = null
+      pushKeyed({ id: stableId("note_"), role: "file_note", note: evt, timestamp: "" }, evt)
     } else if (t === "context_cleared") {
       cur = null
       pushKeyed(

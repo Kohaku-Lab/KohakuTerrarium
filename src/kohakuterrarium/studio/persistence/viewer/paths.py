@@ -14,6 +14,10 @@ from kohakuterrarium.session.files import (
     normalize_session_stem,
     version_in_name,
 )
+from kohakuterrarium.session.repair.check import looks_broken
+
+# Path -> size and time of a file when it was looked at, and what was found.
+_judged: dict[str, tuple[tuple[int, int], bool]] = {}
 
 
 @dataclass(frozen=True)
@@ -126,17 +130,34 @@ def all_versions_for_session(session_name: str, session_dir: Path) -> list[Path]
     ]
 
 
-def canonical_files(session_dir: Path) -> list[FoundFile]:
-    """The highest-versioned file of each logical session."""
-    by_canonical: dict[str, FoundFile] = {}
+def session_file_groups(session_dir: Path) -> list[list[FoundFile]]:
+    """The files of each logical session, the one in use first, then by version.
+
+    A damaged file comes after the others of its session.
+    """
+    groups: dict[str, list[FoundFile]] = {}
     for found in scan_session_files(session_dir):
-        key = normalize_session_stem(found.path)
-        existing = by_canonical.get(key)
-        if existing is None or version_in_name(found.path) > version_in_name(
-            existing.path
-        ):
-            by_canonical[key] = found
-    return list(by_canonical.values())
+        groups.setdefault(normalize_session_stem(found.path), []).append(found)
+    for group in groups.values():
+        if len(group) > 1:
+            group.sort(key=lambda f: (_is_broken(f), -version_in_name(f.path)))
+    return list(groups.values())
+
+
+def canonical_files(session_dir: Path) -> list[FoundFile]:
+    """The file in use of each logical session."""
+    return [group[0] for group in session_file_groups(session_dir)]
+
+
+def _is_broken(found: FoundFile) -> bool:
+    """:func:`looks_broken`, asked once for a file as it is now."""
+    if found.in_use or found.stat is None:
+        return False
+    key, now = str(found.path), (found.stat.st_size, found.stat.st_mtime_ns)
+    known = _judged.get(key)
+    if known is None or known[0] != now:
+        known = _judged[key] = (now, looks_broken(found.path))
+    return known[1]
 
 
 def pick_canonical_per_session(session_dir: Path) -> list[Path]:

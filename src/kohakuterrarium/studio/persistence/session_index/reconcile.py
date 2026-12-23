@@ -12,7 +12,7 @@ import os
 import time
 from collections.abc import Callable, Collection
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache, partial
 from pathlib import Path
 from typing import Any
@@ -20,6 +20,7 @@ from typing import Any
 from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.readonly.view import SessionReadView
+from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.studio.persistence.session_index.entry import (
@@ -38,7 +39,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.viewer.paths import (
     FoundFile,
-    canonical_files,
+    session_file_groups,
 )
 from kohakuterrarium.utils.fd_limit import soft_fd_limit
 from kohakuterrarium.utils.file.look import file_key
@@ -52,6 +53,8 @@ _MAX_WORKERS = 8
 # sockets, config files, and live sessions; do not increase concurrency here.
 _FDS_PER_STORE = 20
 _FD_HEADROOM = 128
+# An old file changed more recently may still be in use by an older KT.
+_AT_REST_SECONDS = 60.0
 
 
 def _worker_budget() -> int:
@@ -76,6 +79,8 @@ class ReconcileReport:
     total: int
     elapsed_ms: float
     aborted: bool = False
+    # Converted sessions whose old file an older KT wrote to since.
+    went_on: list[Path] = field(default_factory=list)
 
 
 _extract_text_preview = flatten_text
@@ -258,6 +263,24 @@ def _entry_is_current(index: SessionIndex, found: FoundFile) -> bool:
     return bool(cached) and abs(cached[0] - changed_at) <= 0.001 and cached[1] == size
 
 
+def _source_changed(index: SessionIndex, group: list[FoundFile]) -> bool:
+    """Whether the file a session was converted from is not as it was, and at rest."""
+    if len(group) < 2:
+        return False
+    used = group[0]
+    source = (index.get(used.path.name) or {}).get("converted_from")
+    if not source:
+        return False
+    for old in group[1:]:
+        if old.path.name != source[0] or old.path.parent != used.path.parent:
+            continue
+        if old.stat is None or time.time() - old.stat.st_mtime < _AT_REST_SECONDS:
+            return False
+        wal = wal_bytes(old.path) if old.in_use else 0
+        return mark_of(old.stat, wal) != source[1:]
+    return False
+
+
 def _reconcile(
     index: SessionIndex,
     session_dir: Path,
@@ -272,7 +295,7 @@ def _reconcile(
         return ReconcileReport(read=0, deleted=0, total=0, elapsed_ms=0.0)
 
     try:
-        canonical = canonical_files(session_dir)
+        groups = session_file_groups(session_dir)
     except OSError as exc:
         logger.error(
             "session directory scan failed; index left untouched",
@@ -287,6 +310,7 @@ def _reconcile(
             elapsed_ms=(time.monotonic() - started) * 1000.0,
             aborted=True,
         )
+    canonical = [group[0] for group in groups]
     on_disk = {found.path.name: found for found in canonical}
     in_index = set(index.all_filenames())
 
@@ -351,6 +375,7 @@ def _reconcile(
         deleted=len(gone),
         total=len(on_disk),
         elapsed_ms=elapsed,
+        went_on=[group[0].path for group in groups if _source_changed(index, group)],
     )
     if report.read or report.deleted:
         logger.info(

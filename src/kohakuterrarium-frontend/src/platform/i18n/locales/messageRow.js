@@ -40,6 +40,19 @@ export default {
     "chat.row.compacted": "Context Compacted (round {round})",
     "chat.row.messagesCompacted": ({ count }) =>
       `${count} message${count === 1 ? "" : "s"} summarized`,
+    "chat.fileNote.wentOn":
+      "An older version of KT went on in the old file of this session. That part is now the session “{session}”.",
+    "chat.fileNote.damaged":
+      "The file of this session was damaged. Everything that could still be read is here.",
+    "chat.fileNote.damagedWithOld":
+      "The file of this session was damaged. What could still be read, and what the older file has, is here.",
+    "chat.fileNote.unreadable": "Part of this session could not be read:",
+    "chat.fileNote.entries": ({ count }) =>
+      `${count} ${count === 1 ? "entry of the history" : "entries of the history"}`,
+    "chat.fileNote.others": ({ count }) =>
+      `${count} ${count === 1 ? "other record" : "other records"}`,
+    "chat.fileNote.conversation": "the saved conversation, put together again from the history",
+    "chat.fileNote.file": "Untouched file:",
     "chat.row.cleared": "Context Cleared",
     "chat.row.messagesCleared": ({ count }) => `${count} message${count === 1 ? "" : "s"}`,
     "chat.row.thinking": "Thinking",
@@ -89,6 +102,16 @@ export default {
     "chat.compactSkip.error": "發生錯誤",
     "chat.row.compacted": "上下文已壓縮（第 {round} 次）",
     "chat.row.messagesCompacted": "已摘要 {count} 則訊息",
+    "chat.fileNote.wentOn":
+      "舊版 KT 在這個工作階段的舊檔案裡繼續了對話。那一段現在是工作階段「{session}」。",
+    "chat.fileNote.damaged": "這個工作階段的檔案損壞了。還能讀取的內容都在這裡。",
+    "chat.fileNote.damagedWithOld":
+      "這個工作階段的檔案損壞了。還能讀取的內容，加上舊檔案裡的內容，都在這裡。",
+    "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
+    "chat.fileNote.entries": "{count} 筆歷史紀錄",
+    "chat.fileNote.others": "{count} 筆其他紀錄",
+    "chat.fileNote.conversation": "儲存的對話，已從歷史紀錄重新組成",
+    "chat.fileNote.file": "未更動的檔案：",
     "chat.row.cleared": "上下文已清除",
     "chat.row.messagesCleared": "{count} 則訊息",
     "chat.row.thinking": "思考",
@@ -138,6 +161,15 @@ export default {
     "chat.compactSkip.error": "发生错误",
     "chat.row.compacted": "上下文已压缩（第 {round} 次）",
     "chat.row.messagesCompacted": "已总结 {count} 条消息",
+    "chat.fileNote.wentOn": "旧版 KT 在这个会话的旧文件里继续了对话。那一段现在是会话“{session}”。",
+    "chat.fileNote.damaged": "这个会话的文件损坏了。还能读取的内容都在这里。",
+    "chat.fileNote.damagedWithOld":
+      "这个会话的文件损坏了。还能读取的内容，加上旧文件里的内容，都在这里。",
+    "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
+    "chat.fileNote.entries": "{count} 条历史记录",
+    "chat.fileNote.others": "{count} 条其他记录",
+    "chat.fileNote.conversation": "保存的对话，已从历史记录重新组成",
+    "chat.fileNote.file": "未改动的文件：",
     "chat.row.cleared": "上下文已清除",
     "chat.row.messagesCleared": "{count} 条消息",
     "chat.row.thinking": "思考",
@@ -187,6 +219,17 @@ export default {
     "chat.compactSkip.error": "エラーが発生しました",
     "chat.row.compacted": "コンテキストを圧縮しました（{round} 回目）",
     "chat.row.messagesCompacted": "{count} 件のメッセージを要約",
+    "chat.fileNote.wentOn":
+      "古いバージョンの KT が、このセッションの古いファイルで会話を続けました。その部分はセッション「{session}」になっています。",
+    "chat.fileNote.damaged":
+      "このセッションのファイルは破損していました。読み取れた内容はすべてここにあります。",
+    "chat.fileNote.damagedWithOld":
+      "このセッションのファイルは破損していました。読み取れた内容と、古いファイルの内容がここにあります。",
+    "chat.fileNote.unreadable": "このセッションの一部を読み取れませんでした：",
+    "chat.fileNote.entries": "履歴 {count} 件",
+    "chat.fileNote.others": "その他の記録 {count} 件",
+    "chat.fileNote.conversation": "保存された会話（履歴から組み立て直しました）",
+    "chat.fileNote.file": "元のままのファイル：",
     "chat.row.cleared": "コンテキストを消去しました",
     "chat.row.messagesCleared": "{count} 件のメッセージ",
     "chat.row.thinking": "思考",
@@ -236,6 +279,17 @@ export default {
     "chat.compactSkip.error": "오류 발생",
     "chat.row.compacted": "컨텍스트 압축됨({round}회차)",
     "chat.row.messagesCompacted": "메시지 {count}개 요약됨",
+    "chat.fileNote.wentOn":
+      "이전 버전의 KT가 이 세션의 이전 파일에서 대화를 이어 갔습니다. 그 부분은 이제 세션 “{session}”입니다.",
+    "chat.fileNote.damaged":
+      "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용은 모두 여기에 있습니다.",
+    "chat.fileNote.damagedWithOld":
+      "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용과 이전 파일의 내용이 여기에 있습니다.",
+    "chat.fileNote.unreadable": "이 세션의 일부를 읽을 수 없습니다:",
+    "chat.fileNote.entries": "기록 {count}개",
+    "chat.fileNote.others": "기타 기록 {count}개",
+    "chat.fileNote.conversation": "저장된 대화 (기록에서 다시 구성함)",
+    "chat.fileNote.file": "그대로 둔 파일:",
     "chat.row.cleared": "컨텍스트 지워짐",
     "chat.row.messagesCleared": "메시지 {count}개",
     "chat.row.thinking": "생각",
@@ -288,6 +342,19 @@ export default {
     "chat.row.compacted": "Kontext verdichtet (Durchgang {round})",
     "chat.row.messagesCompacted": ({ count }) =>
       `${count} ${count === 1 ? "Nachricht" : "Nachrichten"} zusammengefasst`,
+    "chat.fileNote.wentOn":
+      "Eine ältere Version von KT hat in der alten Datei dieser Sitzung weitergeschrieben. Dieser Teil ist jetzt die Sitzung „{session}“.",
+    "chat.fileNote.damaged":
+      "Die Datei dieser Sitzung war beschädigt. Alles, was noch lesbar war, ist hier.",
+    "chat.fileNote.damagedWithOld":
+      "Die Datei dieser Sitzung war beschädigt. Was noch lesbar war und was die ältere Datei enthält, ist hier.",
+    "chat.fileNote.unreadable": "Ein Teil dieser Sitzung war nicht lesbar:",
+    "chat.fileNote.entries": ({ count }) =>
+      `${count} ${count === 1 ? "Eintrag des Verlaufs" : "Einträge des Verlaufs"}`,
+    "chat.fileNote.others": ({ count }) =>
+      `${count} ${count === 1 ? "anderer Eintrag" : "andere Einträge"}`,
+    "chat.fileNote.conversation": "das gespeicherte Gespräch, aus dem Verlauf neu zusammengesetzt",
+    "chat.fileNote.file": "Unveränderte Datei:",
     "chat.row.cleared": "Kontext geleert",
     "chat.row.messagesCleared": ({ count }) =>
       `${count} ${count === 1 ? "Nachricht" : "Nachrichten"}`,

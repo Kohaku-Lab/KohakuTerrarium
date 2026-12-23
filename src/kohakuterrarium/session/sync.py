@@ -30,6 +30,7 @@ from kohakuterrarium.session.machines import MACHINE_KEYS, ends_left_by
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
@@ -42,7 +43,7 @@ logger = get_logger(__name__)
 NAMESPACE = "terrarium.session.sync"
 
 # What tells about the mirror's own file, never taken from its worker.
-_OWN_META = frozenset({*MACHINE_KEYS, "format_version"})
+_OWN_META = frozenset({*MACHINE_KEYS, "format_version", SOURCE_KEY})
 
 # Events read from the store at once when the mirror is brought up to date.
 _HISTORY_BATCH = 256

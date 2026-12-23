@@ -152,7 +152,8 @@ def test_segments_answer_like_whole_conversations(tmp_path, seed):
 def test_a_turn_writes_only_what_changed(tmp_path):
     store = SessionStore(tmp_path / "s.kohakutr")
     written = []
-    put_many = store.messages.put_many
+    table = store.messages.raw
+    put_many = table.put_many
 
     def record(rows):
         written.append([key for key, _ in rows])
@@ -163,7 +164,7 @@ def test_a_turn_writes_only_what_changed(tmp_path):
         tag = {"turn_index": 1, "branch_id": 1, "parent_branch_path": []}
         save = {"branch": tag, "watermark": 1, "compact_state": ZERO}
         store.save_branch_snapshot("a", messages, **save)
-        store.messages.put_many = record
+        table.put_many = record
         messages = [*messages, {"role": "user", "content": "more"}]
         store.save_branch_snapshot("a", messages, **save)
         assert written.pop() == ["r:a:000000"]

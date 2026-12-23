@@ -9,6 +9,7 @@ from kohakuvault import KVault
 from kohakuterrarium.session.store.events.path_codec import coded_events, writes_nodes
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
 from kohakuterrarium.session.store.records.storage import ConversationTable
+from kohakuterrarium.session.vault.lenient import LenientTable
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 
@@ -50,11 +51,14 @@ def open_store_tables(
             table = KVault(path, table=name, page_size=PAGE_SIZE, **options)
             table.enable_auto_pack()
         setattr(store, name, table)
+    store.meta = LenientTable(store.meta)
+    store.state = LenientTable(store.state)
+    store.messages = LenientTable(store.messages)
     store.events = coded_events(
         store.events,
         store.event_paths,
         encodes=_never if read_only else partial(writes_nodes, store.meta),
     )
     store.conversation = ConversationTable(
-        store.conversation, store.messages, store.meta
+        LenientTable(store.conversation), store.messages, store.meta
     )

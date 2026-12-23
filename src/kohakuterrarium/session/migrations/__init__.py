@@ -6,6 +6,7 @@ suffixes so source files remain available.
 
 import os
 import re
+import time
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
@@ -14,10 +15,15 @@ from pathlib import Path
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.attach.service import attached_outputs
 from kohakuterrarium.session.migrations import v1_to_v2
+from kohakuterrarium.session.migrations.v4.copying import is_being_built
 from kohakuterrarium.session.migrations.v4.migrate import migrate_v2, migrate_v3
-from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.readonly.metadata import (
+    MetaDecodeError,
+    read_session_meta,
+)
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.occupancy.registry import live_store_for
+from kohakuterrarium.session.repair.check import is_sound, looks_broken
 from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
     release_writer_lock,
@@ -27,14 +33,22 @@ from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
     archive_family,
     detect_format_version,
+    format_of_tables,
     require_writable_format,
 )
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# Mending converts older files, so that module needs this package first.
+mend_if_broken = deferred("kohakuterrarium.session.repair.mend:mend_if_broken")
+
 # Every supported version increment requires a registered migration path.
 MAX_SUPPORTED_VERSION: int = FORMAT_VERSION
+# How many seconds a conversion by another process is waited for, and its first file.
+_CONVERSION_WAIT = 60.0
+_CONVERSION_START = 0.5
 
 # Migrators build a fresh destination and must never modify their source.
 MIGRATORS: dict[tuple[int, int], Callable[[str, str], None]] = {
@@ -71,8 +85,11 @@ def path_for_version(base_path: str | Path, version: int) -> Path:
 def _read_discovery_version(path: Path) -> int:
     """Describe a bare archive using the read-only discovery policy."""
     try:
-        value = read_session_meta(path).get("format_version", 1)
-        return int(value)
+        marker = ("format_version",)
+        found = read_session_meta(path, keys=marker, strict_values=True)
+        return int(found.get("format_version", 1))
+    except MetaDecodeError:
+        return format_of_tables(path)
     except Exception as exc:
         logger.warning(
             "Failed to probe bare session version",
@@ -206,6 +223,8 @@ def latest_readable_version(base_path: str | Path) -> Path:
     candidates = discover_versions(base_path)
     if not candidates:
         return Path(base_path)
+    # A damaged file is shown only when it is all there is.
+    candidates = [c for c in candidates if not looks_broken(c[1])] or candidates
     readable = [
         candidate for candidate in candidates if candidate[0] <= MAX_SUPPORTED_VERSION
     ]
@@ -216,12 +235,18 @@ def ensure_latest_version(base_path: str | Path) -> Path:
     """Pick the newest readable version for ``base_path``, migrating if needed.
 
     Select the newest readable candidate and migrate it to the framework's
-    maximum supported version when necessary. A session that is open for writing
-    keeps its format until the next time it is opened.
+    maximum supported version when necessary. A damaged file is mended first.
+    A session that is open for writing keeps its format until the next time it
+    is opened; one that another process is converting is waited for.
     """
-    require_writable_format(base_path)
     candidates = discover_versions(base_path)
-    if not candidates:
+    if not candidates or candidates[0][0] > MAX_SUPPORTED_VERSION:
+        require_writable_format(base_path)
+    elif mend_if_broken(candidates[0][1]):
+        candidates = discover_versions(base_path)
+    if candidates:
+        require_writable_format(candidates[0][1])
+    else:
         # Preserve normal file-not-found behavior at the eventual open call.
         return Path(base_path)
 
@@ -246,14 +271,41 @@ def ensure_latest_version(base_path: str | Path) -> Path:
         target_version=MAX_SUPPORTED_VERSION,
     )
     try:
-        return migrate(best_path, MAX_SUPPORTED_VERSION)
+        return _migrate_mended(best_path)
     except SessionLockedError as exc:
+        converted = path_for_version(best_path, MAX_SUPPORTED_VERSION)
+        if exc.holder_pid != os.getpid() and _made_by_another(converted):
+            return ensure_latest_version(base_path)
         logger.info(
             "Session keeps its format while it is open",
             source=str(best_path),
             holder=exc.holder_pid,
         )
         return best_path
+
+
+def _made_by_another(converted: Path) -> bool:
+    """Wait while another process converts to ``converted``; whether it is there then."""
+    start = time.monotonic()
+    while not converted.exists():
+        waited = time.monotonic() - start
+        limit = _CONVERSION_WAIT if is_being_built(converted) else _CONVERSION_START
+        if waited > limit:
+            return False
+        time.sleep(0.05)
+    return True
+
+
+def _migrate_mended(path: Path) -> Path:
+    """Migrate ``path``; when damage deep in the file is in the way, mend it first."""
+    try:
+        return migrate(path, MAX_SUPPORTED_VERSION)
+    except SessionLockedError:
+        raise
+    except Exception:
+        if is_sound(path) or not mend_if_broken(path, thorough=True):
+            raise
+        return migrate(path, MAX_SUPPORTED_VERSION)
 
 
 def migration_marker() -> str:

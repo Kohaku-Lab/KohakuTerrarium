@@ -8,8 +8,11 @@ from collections.abc import Callable
 
 from kohakuterrarium.session.store.events.former_names import with_current_types
 from kohakuterrarium.session.store.lifecycle.marker import format_marker
-from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.vault.coded import CodedTable
+from kohakuterrarium.session.vault.io import key_text, read_prefix, read_values
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 # First session format whose events may carry a node instead of a path.
 NODE_FORMAT_VERSION = 3
@@ -18,6 +21,8 @@ NODE_FIELD = "pbn"
 ROOT = 0
 # Decoded paths kept between reads.
 PATH_CACHE = 128
+# How many turns after a known node a node without a readable row is looked for.
+NEXT_TURNS = 3
 
 Pair = tuple[int, int]
 
@@ -63,6 +68,9 @@ class BranchPathCodec:
         self._lock = threading.RLock()
         self._rows: dict[int, tuple[int, int, int]] = {}
         self._loaded = False
+        # Nodes whose rows are gone and cannot be made out, and those already logged.
+        self._lost: set[Any] = set()
+        self._told: set[Any] = set()
         # Nodes whose rows are known to be in the table.
         self._stored: set[int] = set()
         self._last_pairs: tuple[Pair, ...] = ()
@@ -93,7 +101,8 @@ class BranchPathCodec:
     def decode_many(self, values: list[Any]) -> list[Any]:
         """``values`` with every node id replaced by the path it stands for.
 
-        A path that extends the one before it shares that path's pairs.
+        A path that extends the one before it shares that path's pairs. An
+        event whose node cannot be made out keeps no path.
         """
         shared: dict[int, list[list[int]]] = {}
         pairs: tuple[Pair, ...] = ()
@@ -109,7 +118,9 @@ class BranchPathCodec:
             known = shared.get(node) if type(node) is int else None
             if known is None:
                 with self._lock:
-                    wanted = self._path(node)
+                    wanted = self._known_path(node, value)
+                if wanted is None:
+                    continue
                 start = len(pairs) if wanted[: len(pairs)] == pairs else 0
                 path = path[:start] + [[t, b] for t, b in wanted[start:]]
                 known = shared[node] = path
@@ -145,13 +156,13 @@ class BranchPathCodec:
         unknown = [(node, row) for node, row in rows if node not in self._stored]
         if not unknown:
             return
-        found = self._table.get_many([str(node) for node, _ in unknown], None)
+        keys = [str(node) for node, _ in unknown]
+        found = dict(read_values(self._table, keys, what="branch path node"))
         missing = []
-        for (node, row), stored in zip(unknown, found):
-            if stored is None:
-                missing.append((str(node), list(row)))
-            elif _row(stored) != row:
-                raise ValueError(f"branch path node {node} names another lineage")
+        for key, (_, row) in zip(keys, unknown):
+            # A damaged row is written anew: the id stands for this row alone.
+            if _row(key, found.get(key)) != row:
+                missing.append((key, list(row)))
         if missing:
             self._table.put_many(missing)
         for node, row in unknown:
@@ -166,18 +177,45 @@ class BranchPathCodec:
             self._loaded = True
             for key, stored in read_prefix(self._table, what="branch path node"):
                 name = key_text(key)
-                try:
-                    self._rows.setdefault(int(name), _row(stored))
-                except ValueError:
-                    # A bad row fails the read that needs it, not this pass.
-                    continue
+                if (known := _row(name, stored)) is not None:
+                    self._rows.setdefault(int(name), known)
             row = self._rows.get(node)
         if row is None:
-            stored = self._table.get(str(node))
-            if stored is None:
+            name = str(node)
+            found = dict(read_values(self._table, [name], what="branch path node"))
+            row = _row(name, found.get(name)) or self._made_out(node)
+            if row is None:
                 raise ValueError(f"unknown branch path node {node!r}")
-            row = self._rows[node] = _row(stored)
+            self._rows[node] = row
         return row
+
+    def _made_out(self, node: int) -> tuple[int, int, int] | None:
+        """The row of ``node`` found by trying what may follow the known nodes."""
+        if node in self._lost:
+            return None
+        branches = range(1, max((b for _, _, b in self._rows.values()), default=1) + 2)
+        turns = {ROOT: 0, **{known: turn for known, (_, turn, _) in self._rows.items()}}
+        # The turn before is nearly always among the nodes read last.
+        for parent, turn in reversed(turns.items()):
+            for step in range(turn + 1, turn + 1 + NEXT_TURNS):
+                for branch in branches:
+                    if node_id(parent, step, branch) == node:
+                        return (parent, step, branch)
+        self._lost.add(node)
+        return None
+
+    def _known_path(self, node: Any, event: dict) -> tuple[Pair, ...] | None:
+        try:
+            return self._path(node)
+        except ValueError as error:
+            if node not in self._told:
+                self._told.add(node)
+                logger.warning(
+                    "Branch path of events unknown",
+                    event_id=event.get("event_id"),
+                    error=str(error),
+                )
+            return None
 
     def _path(self, node: Any) -> tuple[Pair, ...]:
         if type(node) is not int or node < ROOT:
@@ -209,13 +247,15 @@ class BranchPathCodec:
         return path
 
 
-def _row(stored: Any) -> tuple[int, int, int]:
+def _row(name: str, stored: Any) -> tuple[int, int, int] | None:
+    """The row stored for the node called ``name``; None unless it is that node's."""
     if (
         not isinstance(stored, (list, tuple))
         or len(stored) != 3
         or any(type(item) is not int for item in stored)
+        or str(node_id(*stored)) != name
     ):
-        raise ValueError(f"malformed branch path node {stored!r}")
+        return None
     return (stored[0], stored[1], stored[2])
 
 

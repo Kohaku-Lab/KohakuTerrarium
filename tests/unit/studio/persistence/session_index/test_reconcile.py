@@ -110,7 +110,7 @@ def test_scan_does_not_delete_session_created_after_directory_walk(
 ):
     captured = threading.Event()
     release = threading.Event()
-    original = reconcile_mod.canonical_files
+    original = reconcile_mod.session_file_groups
 
     def paused_walk(directory):
         paths = original(directory)
@@ -118,7 +118,7 @@ def test_scan_does_not_delete_session_created_after_directory_walk(
         assert release.wait(10)
         return paths
 
-    monkeypatch.setattr(reconcile_mod, "canonical_files", paused_walk)
+    monkeypatch.setattr(reconcile_mod, "session_file_groups", paused_walk)
     with ThreadPoolExecutor(max_workers=1) as pool:
         scan = pool.submit(reconcile, idx, session_dir)
         try:

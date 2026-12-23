@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterator, Sequence
 from typing import Any
 
+from kohakuterrarium.session.vault.lenient import is_damaged_value
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -83,9 +84,18 @@ def read_values(
             if strict:
                 raise
             values = [_read_one(table, key, report) for key in chunk]
+        # A table that reads damaged rows as absent says which they were.
+        lost = getattr(table, "damaged", ())
         for key, value in zip(chunk, values):
-            if value is not _MISSING:
-                yield key, value
+            if value is _MISSING and key_text(key) not in lost:
+                continue
+            if value is _MISSING or is_damaged_value(value):
+                error = ValueError(f"damaged row {key_text(key)}")
+                if strict:
+                    raise error
+                report(key, error)
+                continue
+            yield key, value
 
 
 def read_prefix(

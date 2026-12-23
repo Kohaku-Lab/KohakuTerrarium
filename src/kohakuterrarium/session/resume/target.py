@@ -6,10 +6,15 @@ from typing import Any
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.readonly.view import SessionReadView
+from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
     archive_family,
 )
+from kohakuterrarium.utils.deferred import deferred
+
+# Only a resume that opens the file mends it.
+mend_if_broken = deferred("kohakuterrarium.session.repair.mend:mend_if_broken")
 
 SUCCESSOR_KEY = "resume_successor"
 
@@ -17,7 +22,8 @@ SUCCESSOR_KEY = "resume_successor"
 def current_file(path: str | Path) -> Path:
     """The newest file this version can read of the session at ``path``.
 
-    ``path`` itself when nothing newer is there, also if it does not exist.
+    ``path`` itself when nothing newer is there, also if it does not exist. A
+    damaged file is chosen only when it is all there is.
     """
     path = Path(path)
     family = archive_family(path)
@@ -26,10 +32,14 @@ def current_file(path: str | Path) -> Path:
         for version, file in family
         if version is not None and file.is_file()
     ]
+    if any(not looks_broken(file) for _, file in family):
+        candidates = [item for item in candidates if not looks_broken(item[2])]
+        if not candidates and path.exists() and looks_broken(path):
+            path = next(f for version, f in family if version is None)
     bare = next((file for version, file in family if version is None), None)
     if not candidates:
         return bare if bare is not None and not path.exists() else path
-    if bare is not None and bare.is_file():
+    if bare is not None and bare.is_file() and not looks_broken(bare):
         with SessionReadView(bare) as view:
             try:
                 version = int(view.get("meta", "format_version", 1))
@@ -58,7 +68,9 @@ def resolve_resume_path(
             raise SessionNotResumableError(
                 "Resume successor is outside the session directory"
             )
-        current = current_file(current).resolve()
+        current = current_file(current)
+        mend_if_broken(current)
+        current = current.resolve()
         if root is not None and not current.is_relative_to(root):
             raise SessionNotResumableError(
                 "Resume successor is outside the session directory"

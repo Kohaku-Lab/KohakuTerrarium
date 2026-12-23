@@ -53,6 +53,12 @@ def test_writable_open_assigns_every_table_with_its_policy(tmp_path, monkeypatch
         _release(store)
 
 
+def _innermost(table):
+    while hasattr(table, "raw"):
+        table = table.raw
+    return table
+
+
 def test_read_only_open_never_creates_tables(tmp_path):
     path = tmp_path / "s.kohakutr"
     meta = KVault(str(path), table="meta")
@@ -65,8 +71,7 @@ def test_read_only_open_never_creates_tables(tmp_path):
     try:
         assert store.meta.get("k") == 1
         assert all(
-            isinstance(getattr(store, name), AbsentTable)
-            or isinstance(getattr(store, name).raw, AbsentTable)
+            isinstance(_innermost(getattr(store, name)), AbsentTable)
             for name in TABLE_NAMES
             if name != "meta"
         )

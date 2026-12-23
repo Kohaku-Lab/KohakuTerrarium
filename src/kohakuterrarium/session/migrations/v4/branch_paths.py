@@ -1,11 +1,12 @@
-"""Store the branch paths of a session's events once, as lineage nodes."""
+"""Read every event of a session being converted; store their branch paths once."""
 
 import time
+from collections import Counter
 from typing import Any
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.path_codec import NODE_FORMAT_VERSION
-from kohakuterrarium.session.vault.io import read_values, scan_keys
+from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import report_progress
 
@@ -49,22 +50,24 @@ def _worth_rewriting(event: Any) -> bool:
     return _weight(rest, saved * MIN_SAVING) <= saved * MIN_SAVING
 
 
-def rewrite_branch_paths(store: SessionStore) -> None:
-    """Write event rows back with nodes.
+def convert_events(store: SessionStore, *, rewrite: bool) -> Counter[str]:
+    """Take damaged event rows out of the copy ``store``; return how many per creature.
 
-    A row whose payload dwarfs its path is left as it is: both forms are read.
+    With ``rewrite`` event rows are written back with nodes. A row whose payload
+    dwarfs its path is left as it is: both forms are read.
     """
-    # Stamped before the first write, which is what turns node storage on.
-    store.meta["format_version"] = NODE_FORMAT_VERSION
+    if rewrite:
+        # Stamped before the first write, which is what turns node storage on.
+        store.meta["format_version"] = NODE_FORMAT_VERSION
     keys = scan_keys(store.events)
+    damaged: list[Any] = []
     rewritten = 0
     reported = time.monotonic()
     for start in range(0, len(keys), REWRITE_CHUNK):
         chunk = keys[start : start + REWRITE_CHUNK]
-        rows = list(read_values(store.events, chunk, what="event", strict=True))
-        if len(rows) != len(chunk):
-            raise ValueError("event rows changed during migration")
-        rows = [row for row in rows if _worth_rewriting(row[1])]
+        rows = list(read_values(store.events, chunk, what="event", unreadable=damaged))
+        damaged += [key for key, event in rows if not isinstance(event, dict)]
+        rows = [row for row in rows if rewrite and _worth_rewriting(row[1])]
         store.events.put_many([(key, dict(event)) for key, event in rows])
         # Committed per batch, so rewritten rows never pile up in memory.
         store.events.flush_cache()
@@ -78,3 +81,6 @@ def rewrite_branch_paths(store: SessionStore) -> None:
                 total=len(keys),
                 rewritten=rewritten,
             )
+    for key in damaged:
+        store.events.delete(key)
+    return Counter(key_text(key).rsplit(":e", 1)[0] for key in damaged)

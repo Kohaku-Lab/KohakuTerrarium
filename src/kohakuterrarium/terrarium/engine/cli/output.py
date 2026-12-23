@@ -3,6 +3,7 @@
 import sys
 
 from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.session.file_note import FILE_NOTE, file_note_text
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -86,6 +87,9 @@ class CLIOutput(BaseOutputModule):
                 if turn["tools"]:
                     tools_str = f" [used {', '.join(turn['tools'])}]"
                 print(f"[{self.speaker}]{tools_str} {text_preview}")
+        for event in events:
+            if event.get("type") == FILE_NOTE:
+                print(f"[{self.speaker}] {file_note_text(event)}")
         print(f"--- End of {self.speaker} history ---\n")
 
     def reset(self) -> None:

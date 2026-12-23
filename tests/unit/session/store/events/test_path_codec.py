@@ -1,5 +1,8 @@
 """Branch paths stored as lineage nodes, against real session files."""
 
+import sqlite3
+from contextlib import closing
+
 import pytest
 from kohakuvault import KVault
 
@@ -228,24 +231,53 @@ def test_a_new_turn_writes_one_node_and_a_reopened_store_writes_none(tmp_path):
         store.close()
 
 
-def test_an_event_naming_a_missing_node_is_unreadable_not_rootless(tmp_path, caplog):
-    store = _open(tmp_path / "s.kohakutr")
+@pytest.mark.parametrize("damage", ["gone", "cut short", "another row"])
+def test_events_under_a_damaged_node_keep_their_branch(tmp_path, damage):
+    """One bad row of the lineage table must not take the events after it away."""
+    path = tmp_path / "s.kohakutr"
+    store = _open(path)
+    lineage = [(1, 1), (2, 2), (3, 1)]
+    for turn in range(1, 5):
+        _append(store, turn, 1, lineage[: turn - 1])
+    store.flush()
+    expected = store.get_events(AGENT)
+    store.close()
+    key = str(node_id(node_id(0, 1, 1), 2, 2)).encode()
+    with closing(sqlite3.connect(path)) as db, db:
+        if damage == "gone":
+            db.execute("DELETE FROM event_paths WHERE key = ?", (key,))
+        elif damage == "cut short":
+            cut = "substr(value, 1, length(value) - 2)"
+            db.execute(f"UPDATE event_paths SET value = {cut} WHERE key = ?", (key,))
+        else:
+            other = str(node_id(0, 1, 1)).encode()
+            db.execute(
+                "UPDATE event_paths SET value = "
+                "(SELECT value FROM event_paths WHERE key = ?) WHERE key = ?",
+                (other, key),
+            )
+    store = SessionStore(path)
     try:
-        _append(store, 2, 1, [(1, 1)])
-        _append(store, 1, 1, [])
+        assert store.get_events(AGENT) == expected
+        _append(store, 5, 1, [*lineage, (4, 1)])
         store.flush()
-        del store.event_paths[str(node_id(0, 1, 1))]
+    finally:
         store.close()
-        store = SessionStore(tmp_path / "s.kohakutr")
-        with pytest.raises(ValueError, match="unknown branch path node"):
-            store.events[f"{AGENT}:e000000"]
-        assert [e["content"] for e in store.get_events(AGENT)] == ["1.1"]
-        assert "Failed to read event" in caplog.text
+    with closing(sqlite3.connect(path)) as db:
+        stored = db.execute(
+            "SELECT count(*) FROM event_paths WHERE key = ?", (key,)
+        ).fetchone()[0]
+    assert stored == 1
+    store = SessionStore(path)
+    try:
+        # The rewritten row is the right one again.
+        assert store.event_paths[key.decode()] == [node_id(0, 1, 1), 2, 2]
+        assert store.get_events(AGENT)[:-1] == expected
     finally:
         store.close()
 
 
-def test_malformed_and_cyclic_nodes_are_refused(tmp_path):
+def test_an_event_whose_node_stands_for_nothing_known_stays_readable(tmp_path):
     table = KVault(str(tmp_path / "paths.kvault"), table="event_paths")
     table.enable_auto_pack()
     try:
@@ -253,21 +285,10 @@ def test_malformed_and_cyclic_nodes_are_refused(tmp_path):
         table["6"] = [5, 2, 1]
         table["7"] = [0, "1", 1]
         codec = BranchPathCodec(table, encodes=lambda: False)
-        for node, message in (
-            (5, "its own ancestor"),
-            (7, "malformed"),
-            (-1, "invalid"),
-            ("5", "invalid"),
-            (True, "invalid"),
-        ):
-            with pytest.raises(ValueError, match=message):
-                codec.decode_many([{"pbn": node}])
-        clash = node_id(0, 1, 1)
-        table[str(clash)] = [0, 8, 8]
-        with pytest.raises(ValueError, match="names another lineage"):
-            BranchPathCodec(table, encodes=lambda: True).encode(
-                {"parent_branch_path": [[1, 1]]}
-            )
+        for node in (5, 7, -1, "5", True):
+            assert codec.decode_many([{"content": "said", "pbn": node}]) == [
+                {"content": "said"}
+            ]
     finally:
         table.close()
 

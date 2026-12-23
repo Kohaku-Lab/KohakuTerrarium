@@ -23,7 +23,7 @@ LARGE = 64 * 1024
 ATTEMPTS = 5
 _GONE = b""
 # Fields of a row that only this module uses.
-_OWN_FIELDS = frozenset({"parts", "at", "held", "count"})
+_OWN_FIELDS = frozenset({"parts", "at", "held", "count", "lost"})
 _new_packer = deferred("kohakuvault:DataPacker")
 
 # One stored piece: the name of a segment, or messages kept in the row itself.
@@ -32,6 +32,10 @@ Part = str | list
 
 class MissingSegmentError(ValueError):
     """A row names a segment that the file does not hold."""
+
+
+class DamagedSegmentError(ValueError):
+    """A row names a segment whose content cannot be read."""
 
 
 @cache
@@ -55,8 +59,15 @@ def _size(value: Any) -> int:
     return len(value) if isinstance(value, bytes) else LARGE + 1
 
 
-def _unpack(value: Any) -> list[dict]:
-    return _packer().unpack(value, 0) if isinstance(value, bytes) else value
+def _unpack(value: Any) -> list[dict] | None:
+    """The messages of a segment; None when its content is damaged."""
+    try:
+        found = _packer().unpack(value, 0) if isinstance(value, bytes) else value
+    except Exception as error:
+        logger.warning("Damaged conversation segment", error=str(error))
+        return None
+    whole = isinstance(found, list) and all(isinstance(m, dict) for m in found)
+    return found if whole else None
 
 
 @dataclass(slots=True)
@@ -76,6 +87,12 @@ class _Row:
     names: list[str] = field(default_factory=list)
 
 
+def _row_name(key: str) -> tuple[str, int]:
+    """Agent and slot of the row stored under ``key``; the slot is -1 for no row."""
+    agent, _, slot = key[2:].rpartition(":")
+    return agent, int(slot) if slot.isdigit() else -1
+
+
 def _names(parts: Iterable[Part]) -> list[str]:
     return [part for part in parts if isinstance(part, str)]
 
@@ -87,7 +104,8 @@ class Segments:
     <slot>`` holds one conversation: the parts it is made of and what a
     checkpoint records about it. The row written last is the agent's latest.
     A row or segment that is no longer needed is emptied in the same commit
-    that stops using it.
+    that stops using it. A damaged row stays in the file: rows written after it
+    list its slot under ``lost``.
     """
 
     def __init__(self, table: Any) -> None:
@@ -96,6 +114,8 @@ class Segments:
         self._used: Counter[str] = Counter()
         # The latest conversation of each agent as it was cut last.
         self._groups: dict[str, list[_Group]] = {}
+        # Segments that could not be read; saving their messages writes them anew.
+        self._unread: set[str] = set()
 
     def forget(self) -> None:
         """Drop what is remembered; the next write reads the file again."""
@@ -106,19 +126,45 @@ class Segments:
     # Reading
 
     def agents(self) -> list[str]:
-        """Every agent with a stored row, in key order."""
-        return list(dict.fromkeys(agent for agent, _, _ in self._stored("r:")))
+        """Every agent with a stored row, damaged or not, in key order."""
+        keys = [key_text(key) for key in scan_keys(self._table, "r:")]
+        names = {agent for agent, _, _ in self._stored("r:")}
+        names |= {agent for agent, _ in self._damaged_rows()}
+        return [
+            a for a in dict.fromkeys(_row_name(key)[0] for key in keys) if a in names
+        ]
 
     def holds(self, agent: str) -> bool:
         """Whether a conversation of ``agent`` is saved."""
-        return any(row["held"] for row in self.rows(agent)[-1:])
+        held = any(row["held"] for row in self.rows(agent)[-1:])
+        return held and not self.latest_is_lost(agent)
+
+    def _damaged_rows(self) -> set[tuple[str, int]]:
+        """Agent and slot of the damaged rows met so far."""
+        damaged = getattr(self._table, "damaged", ())
+        return {_row_name(key) for key in damaged if key.startswith("r:")}
+
+    def _lost(self, agent: str) -> set[int]:
+        return {slot for name, slot in self._damaged_rows() if name == agent}
+
+    def latest_is_lost(self, agent: str) -> bool:
+        """Whether a damaged row may be the one ``agent`` saved last."""
+        rows = self.rows(agent)
+        known = rows[-1].get("lost", ()) if rows else ()
+        return bool(self._lost(agent) - set(known))
+
+    def unreadable(self, agent: str) -> list[str]:
+        """Keys of the damaged rows and segments met in ``agent``'s conversations."""
+        names = {name for row in self.rows(agent) for name in _names(row["parts"])}
+        found = [f"r:{agent}:{slot:06d}" for slot in self._lost(agent)]
+        return sorted(found + [f"c:{name}" for name in names & self._unread])
 
     def _stored(self, prefix: str) -> Iterator[tuple[str, int, dict]]:
         keys = [key_text(key) for key in scan_keys(self._table, prefix)]
         for key, value in zip(keys, self._table.get_many(keys, None)):
-            agent, _, slot = key[2:].rpartition(":")
-            if isinstance(value, dict) and slot.isdigit():
-                yield agent, int(slot), value
+            agent, slot = _row_name(key)
+            if isinstance(value, dict) and slot >= 0:
+                yield agent, slot, value
 
     def rows(self, agent: str) -> list[dict]:
         """The agent's stored rows without their messages, oldest first."""
@@ -135,6 +181,8 @@ class Segments:
     def latest(self, agent: str) -> list[dict] | None:
         """The messages of the conversation saved last."""
         found = self._assembled(lambda: self.rows(agent)[-1:])
+        if self.latest_is_lost(agent):
+            return None
         return found[0]["messages"] if found and found[0]["held"] else None
 
     def written(self, agent: str) -> list[dict]:
@@ -153,6 +201,9 @@ class Segments:
                     if attempt == ATTEMPTS - 1:
                         logger.warning("Unreadable conversation", error=str(error))
                     continue
+                except DamagedSegmentError as error:
+                    logger.warning("Unreadable conversation", error=str(error))
+                    continue
                 out.append({**row, "messages": messages})
             if not broken:
                 break
@@ -162,14 +213,23 @@ class Segments:
         names = _names(row["parts"])
         values = self._table.get_many([f"c:{name}" for name in names], _GONE)
         held = dict(zip(names, values))
+        damaged = getattr(self._table, "damaged", ())
         out: list[dict] = []
         for part in row["parts"]:
-            if isinstance(part, str):
-                if held[part] == _GONE:
-                    raise MissingSegmentError(f"missing segment {part}")
-                out += _unpack(held[part])
-            else:
+            if not isinstance(part, str):
                 out += part
+                continue
+            messages = None
+            if f"c:{part}" not in damaged:
+                if held[part] == _GONE:
+                    self._unread.add(part)
+                    raise MissingSegmentError(f"missing segment {part}")
+                messages = _unpack(held[part])
+            if messages is None:
+                self._unread.add(part)
+                raise DamagedSegmentError(f"damaged segment {part}")
+            out += messages
+            self._unread.discard(part)
         if len(out) != row["count"]:
             raise MissingSegmentError(f"{len(out)} of {row['count']} messages")
         return out
@@ -202,7 +262,8 @@ class Segments:
         """
         rows = self._index().setdefault(agent, {})
         dropped = [s for s, r in rows.items() if r.path is None or not keep(r.path)]
-        slot = dropped[0] if dropped else max(rows, default=-1) + 1
+        lost = self._lost(agent)
+        slot = dropped[0] if dropped else max({*rows, *lost}, default=-1) + 1
         fresh: dict[str, Any] = {}
         groups = self._cut(messages or [], self._groups.get(agent, []), fresh)
         parts: list[Part] = []
@@ -222,6 +283,7 @@ class Segments:
             "held": messages is not None,
             "parts": parts,
             "count": len(messages or []),
+            **({"lost": sorted(lost)} if lost else {}),
             **marks,
         }
         batch.append((f"r:{agent}:{slot:06d}", row))
@@ -231,6 +293,7 @@ class Segments:
             self.forget()
             raise
         self._used = +self._used
+        self._unread -= fresh.keys()
         for old in dropped:
             del rows[old]
         rows[slot] = new
@@ -288,7 +351,7 @@ class Segments:
         return parts
 
     def _name(self, name: str, value: Any, fresh: dict[str, Any]) -> str:
-        if self._used[name] <= 0:
+        if self._used[name] <= 0 or name in self._unread:
             fresh[name] = value
         return name
 
@@ -297,7 +360,8 @@ class Segments:
         rows = self._index().pop(agent, {})
         released = Counter(name for row in rows.values() for name in row.names)
         self._used.subtract(released)
-        batch = [(f"r:{agent}:{slot:06d}", _GONE) for slot in rows]
+        slots = {*rows, *self._lost(agent)}
+        batch = [(f"r:{agent}:{slot:06d}", _GONE) for slot in slots]
         batch += [(f"c:{n}", _GONE) for n in released if self._used[n] <= 0]
         self._used = +self._used
         self._groups.pop(agent, None)

@@ -43,6 +43,10 @@ class ConversationTable:
             return False
         return True if _has_rows(self.raw) else None
 
+    def damaged(self) -> set[str]:
+        """Agents whose whole conversation was met damaged."""
+        return set(getattr(self.raw, "damaged", ()))
+
     def has_rows(self) -> bool:
         """Whether anything is saved of any conversation."""
         return _has_rows(self.raw) or _has_rows(self._messages)

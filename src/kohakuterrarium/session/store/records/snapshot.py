@@ -100,8 +100,23 @@ def holds_checkpoints(store: Any, agent: str) -> bool:
     """Whether a checkpoint of ``agent`` is saved, valid or not."""
     if (segments := _segments(store)) is not None:
         rows = segments.rows(agent)
+        if segments.latest_is_lost(agent):
+            return True
         return any(row["path"] is not None or row.get("damaged") for row in rows)
-    return bool(store.state.get(f"{agent}{_RECORDS}"))
+    return bool(store.state.get(f"{agent}{_RECORDS}") or unreadable_rows(store, agent))
+
+
+def unreadable_rows(store: Any, agent: str) -> list[str]:
+    """Names of the damaged rows met while ``agent``'s conversation was read."""
+    if (segments := _segments(store)) is not None:
+        return segments.unreadable(agent)
+    table = getattr(store, "conversation", None)
+    whole = table.damaged() if isinstance(table, ConversationTable) else set()
+    records = f"{agent}{_RECORDS}"
+    found = [f"conversation:{agent}"] if agent in whole else []
+    if records in getattr(getattr(store, "state", None), "damaged", ()):
+        found.append(records)
+    return found
 
 
 def clear_checkpoints(store: Any, agent: str) -> None:
@@ -344,9 +359,14 @@ class SavedConversations:
     @classmethod
     def of(cls, store: Any, agent: str) -> "SavedConversations":
         records = load_records(store, agent)
+        latest = store.load_conversation(agent)
+        if latest is None and records and unreadable_rows(store, agent):
+            if _segments(store) is None:
+                # Whole rows: the last checkpoint was written with the conversation.
+                latest = records[-1]["messages"]
         return cls(
             records,
-            store.load_conversation(agent),
+            latest,
             records_checkpoints(store, agent),
             not records and holds_checkpoints(store, agent),
         )

@@ -10,6 +10,7 @@ from typing import Any
 
 from kohakuvault import KVault
 
+from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.snapshot import (
@@ -45,11 +46,12 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Its format, its forks, what a resume made of it, which manager of the whole KT
+# Its format, the file it was converted from, its forks, what a resume made of it, which manager of the whole KT
 # started it, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
         "format_version",
+        SOURCE_KEY,
         "forked_children",
         "resume_successor",
         "started_by",

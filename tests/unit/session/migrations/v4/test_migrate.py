@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+from kohakuvault import KohakuVaultError
 
 from kohakuterrarium.session.migrations import MIGRATORS, ensure_latest_version
 import kohakuterrarium.session.migrations.v4.migrate as migrate_module
@@ -219,11 +220,11 @@ def test_resume_path_migrates_and_a_failed_rewrite_leaves_no_target(
     source = tmp_path / "s.kohakutr.v2"
     before = _build(source, 2, turns=3)
 
-    def broken(store):
+    def broken(store, **_):
         raise OSError("disk full")
 
     with monkeypatch.context() as patched:
-        patched.setattr(migrate_module, "rewrite_branch_paths", broken)
+        patched.setattr(migrate_module, "convert_events", broken)
         with pytest.raises(RuntimeError, match="v2→v4 failed"):
             ensure_latest_version(source)
     assert not (tmp_path / "s.kohakutr.v4").exists()
@@ -269,14 +270,14 @@ async def test_the_drives_of_a_session_move_to_the_new_version(tmp_path, monkeyp
     source = tmp_path / "s.kohakutr"
     _build(source, 2, turns=2)
     assert await _titles(source, new="keep watching") == ["keep watching"]
-    place = copying._place
+    place = copying.place
 
     def stop_before_the_session(copy, target):
         if target.name.endswith(".v4"):
             raise OSError("killed")
         place(copy, target)
 
-    monkeypatch.setattr(copying, "_place", stop_before_the_session)
+    monkeypatch.setattr(copying, "place", stop_before_the_session)
     with pytest.raises(RuntimeError, match="killed"):
         ensure_latest_version(source)
     monkeypatch.undo()
@@ -300,22 +301,22 @@ def test_a_copy_in_progress_is_not_a_session_file(tmp_path, monkeypatch):
     def watched(module, name):
         real = getattr(module, name)
 
-        def step(subject, *args):
+        def step(subject, *args, **options):
             # A listing taken mid-migration shows only the source.
             path = Path(getattr(subject, "path", subject))
             seen.append(
                 (name, _session_files(tmp_path), is_session_file_name(path.name))
             )
-            return real(subject, *args)
+            return real(subject, *args, **options)
 
         monkeypatch.setattr(module, name, step)
 
-    watched(migrate_module, "rewrite_branch_paths")
+    watched(migrate_module, "convert_events")
     watched(migrate_module, "cut_conversations")
     watched(copying, "_seal")
     migrate_v2(str(source), str(target))
     assert seen == [
-        ("rewrite_branch_paths", ["s.kohakutr.v2"], False),
+        ("convert_events", ["s.kohakutr.v2"], False),
         ("cut_conversations", ["s.kohakutr.v2"], False),
         ("_seal", ["s.kohakutr.v2"], False),
     ]
@@ -369,13 +370,13 @@ def test_the_next_attempt_removes_what_a_killed_one_left(tmp_path, monkeypatch):
     _build(source, 2, turns=2)
     left = []
 
-    def killed(store):
+    def killed(store, **_):
         [copy] = tmp_path.glob(".*.migrating")
         left.append(copy.with_name(copy.name.replace("-", "-0", 1)))
         raise RuntimeError("killed")
 
     with monkeypatch.context() as scoped:
-        scoped.setattr(migrate_module, "rewrite_branch_paths", killed)
+        scoped.setattr(migrate_module, "convert_events", killed)
         with pytest.raises(RuntimeError, match="killed"):
             migrate_v2(str(source), str(target))
     left.append(Path(f"{left[0]}-wal"))
@@ -401,6 +402,22 @@ def test_a_disk_that_is_full_leaves_only_the_source(tmp_path, monkeypatch):
     assert source.read_bytes() == before
     assert not list(tmp_path.glob(".*.migrating*"))
     assert _session_files(tmp_path) == [source.name]
+
+
+def test_a_disk_that_is_full_does_not_cost_a_conversation(tmp_path, monkeypatch):
+    source = tmp_path / "s.kohakutr"
+    before = _build(source, 3, turns=2)
+
+    def full(self, agent, *_, **__):
+        raise KohakuVaultError("SQLite error: database or disk is full")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(conversations.Segments, "save", full)
+        with pytest.raises(RuntimeError, match="full"):
+            ensure_latest_version(source)
+    assert _session_files(tmp_path) == [source.name]
+    with closing(SessionStore(ensure_latest_version(source), read_only=True)) as store:
+        assert load_records(store, AGENT) == before["conversations"][AGENT][0]
 
 
 def test_a_copy_that_cannot_be_packed_is_used_as_it_is(tmp_path, monkeypatch, caplog):
@@ -516,11 +533,12 @@ def test_every_conversation_moves_into_segments(tmp_path, version):
 
 
 @both
-def test_a_conversation_that_reads_back_differently_fails_the_migration(
+def test_a_conversation_that_reads_back_differently_is_told_and_converted(
     tmp_path, monkeypatch, version
 ):
     source = tmp_path / "s.kohakutr"
     before = _build(source, version, turns=40)
+    old = source.read_bytes()
     read = Segments.records
 
     def altered(self, agent):
@@ -531,15 +549,29 @@ def test_a_conversation_that_reads_back_differently_fails_the_migration(
 
     with monkeypatch.context() as patched:
         patched.setattr(conversations.Segments, "records", altered)
-        with pytest.raises(RuntimeError, match="'alice' differs"):
-            ensure_latest_version(source)
-    assert _session_files(tmp_path) == ["s.kohakutr"]
-    assert not list(tmp_path.glob(".*.migrating*"))
-    store = SessionStore(source, read_only=True)
-    try:
-        assert load_records(store, AGENT) == before["conversations"][AGENT][0]
-    finally:
-        store.close()
+        migrated = ensure_latest_version(source)
+    assert source.read_bytes() == old
+    with closing(SessionStore(migrated, read_only=True)) as store:
+        *events, note = store.get_events(AGENT)
+        assert events == before["events"]
+        assert (note["type"], note["file"]) == ("file_note", str(source))
+    assert ensure_latest_version(source) == migrated
+
+
+@both
+def test_a_tuple_and_a_number_that_is_none_are_no_difference(tmp_path, version):
+    source = tmp_path / "s.kohakutr"
+    store = SessionStore(source)
+    store.init_meta("sess", "agent", "/p", "/w", [AGENT])
+    store.meta["format_version"] = version
+    odd = {"role": "user", "content": "x", "metadata": {"at": (1, 2)}}
+    odd["metadata"]["score"] = float("nan")
+    store.save_conversation(AGENT, [odd])
+    store.close(update_status=False)
+    with closing(SessionStore(ensure_latest_version(source), read_only=True)) as store:
+        assert store.get_events(AGENT) == []
+        [message] = store.load_conversation(AGENT)
+        assert list(message["metadata"]["at"]) == [1, 2]
 
 
 @both
