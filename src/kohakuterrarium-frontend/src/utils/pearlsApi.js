@@ -12,6 +12,10 @@ const one = (scope, pearlId, versionId) =>
   `${base(scope)}/${encodeURIComponent(pearlId)}/versions/${encodeURIComponent(versionId)}`
 
 export const pearlsAPI = {
+  /** `{recorded, pearls}` by creature id for a whole session; a creature that could not be read soon is left out. */
+  async session(session) {
+    return (await api.get(`/sessions/${encodeURIComponent(session)}/pearls`)).data.creatures
+  },
   /** `{recorded, pearls}` on the branch `branchView` names, or the creature's own. */
   async list(scope, branchView = null) {
     const params = branchView ? { branch_view: JSON.stringify(branchView) } : {}

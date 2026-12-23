@@ -107,8 +107,9 @@ export function useSessionCanvas() {
 
 /** Keep the lists current; returns whether every creature's list was read once. */
 function loadPearls(ctx, pearls, tabOf) {
-  const timers = new Map()
+  let timer = null
   const seen = new Map()
+  const changed = new Set()
   const creatures = computed(() =>
     (ctx.instance.value?.creatures || [])
       .filter((creature) => creature?.name)
@@ -120,34 +121,42 @@ function loadPearls(ctx, pearls, tabOf) {
     return JSON.stringify([ctx.sessionId.value, id, revision])
   }
 
-  function load({ name, id }) {
+  function browsed(name) {
     const tab = tabOf(name)
-    const view = ctx.chat._browsedBranchByTab?.[tab] ? ctx.chat.branchViewByTab?.[tab] : null
-    return pearls.load(name, { session: ctx.sessionId.value, creature: id }, view)
+    return ctx.chat._browsedBranchByTab?.[tab] ? ctx.chat.branchViewByTab?.[tab] : null
+  }
+
+  /** Load what changed: one request for several creatures, but for a browsed branch its own. */
+  function load() {
+    clearTimeout(timer)
+    timer = null
+    const session = ctx.sessionId.value
+    const due = creatures.value.filter(({ name }) => changed.has(name))
+    changed.clear()
+    const plain = due.filter(({ name }) => !browsed(name))
+    if (plain.length > 1) pearls.loadSession(session, plain)
+    for (const { name, id } of plain.length > 1 ? due.filter((one) => !plain.includes(one)) : due)
+      pearls.load(name, { session, creature: id }, browsed(name))
   }
 
   watch(
     () => creatures.value.map((creature) => [creature, stamp(creature)]),
     (rows) => {
       pearls.keepOnly(rows.map(([creature]) => creature.name))
+      let isNew = false
       for (const [creature, now] of rows) {
         const before = seen.get(creature.name)
         if (before === now) continue
         seen.set(creature.name, now)
-        clearTimeout(timers.get(creature.name))
-        if (before === undefined) load(creature)
-        else
-          timers.set(
-            creature.name,
-            setTimeout(() => load(creature), RELOAD_DELAY_MS),
-          )
+        changed.add(creature.name)
+        if (before === undefined) isNew = true
       }
+      if (isNew) load()
+      else if (changed.size && !timer) timer = setTimeout(load, RELOAD_DELAY_MS)
     },
     { immediate: true },
   )
-  onBeforeUnmount(() => {
-    for (const timer of timers.values()) clearTimeout(timer)
-  })
+  onBeforeUnmount(() => clearTimeout(timer))
   return computed(
     () => creatures.value.length > 0 && creatures.value.every(({ name }) => pearls.lists[name]),
   )

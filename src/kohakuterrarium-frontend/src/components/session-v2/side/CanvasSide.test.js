@@ -4,7 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, reactive, ref } from "vue"
 
 vi.mock("@/utils/pearlsApi", () => ({
-  pearlsAPI: { list: vi.fn(), version: vi.fn(), blob: vi.fn(), image: vi.fn(), restore: vi.fn() },
+  pearlsAPI: {
+    session: vi.fn(),
+    list: vi.fn(),
+    version: vi.fn(),
+    blob: vi.fn(),
+    image: vi.fn(),
+    restore: vi.fn(),
+  },
 }))
 vi.mock("@/utils/clipboardMedia", () => ({
   copyText: vi.fn(async () => {}),
@@ -57,6 +64,7 @@ afterEach(() => wrapper?.unmount())
 
 async function open(pearls, instance = {}) {
   pearlsAPI.list.mockResolvedValue({ recorded: true, pearls })
+  pearlsAPI.session.mockResolvedValue({})
   chat = reactive({
     activeTab: "alice",
     messagesByTab: {},

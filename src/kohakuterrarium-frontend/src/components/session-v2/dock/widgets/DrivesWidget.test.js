@@ -126,4 +126,17 @@ describe("DrivesWidget", () => {
     expect(editor.props("modelValue")).toBe(false)
     expect(titles(wrapper)).toEqual(["Drive d9"])
   })
+
+  it("says that it loads until the drives were read, then that there are none", async () => {
+    let answer
+    drivesAPI.list.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const { wrapper } = mountInSession(DrivesWidget, { instance: INSTANCE })
+    await flushPromises()
+    expect(wrapper.find("[data-test='drives-loading']").text()).toBe("Loading...")
+    expect(wrapper.find("[data-test='drives-empty']").exists()).toBe(false)
+    answer([])
+    await flushPromises()
+    expect(wrapper.find("[data-test='drives-loading']").exists()).toBe(false)
+    expect(wrapper.find("[data-test='drives-empty']").exists()).toBe(true)
+  })
 })

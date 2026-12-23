@@ -40,4 +40,14 @@ describe("TouchSession", () => {
     })
     expect(stopped.find(".bg-warm-400").exists()).toBe(true)
   })
+
+  it("says that it loads while only the number of creatures is known", async () => {
+    const line = async (instance) => {
+      const { wrapper } = mountInSession(TouchSession, { stubs, instance })
+      await flushPromises()
+      return wrapper.find("[data-test='touch-session-state']").text()
+    }
+    expect(await line({ id: "g1", creatures: [], creature_count: 2 })).toBe("Loading…")
+    expect(await line(PHONE_INSTANCE)).toContain("2 creatures")
+  })
 })
