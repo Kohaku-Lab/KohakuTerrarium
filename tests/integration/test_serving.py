@@ -755,7 +755,10 @@ class TestServingIntegration:
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
         parser = argparse.ArgumentParser()
         serve.add_serve_subparser(parser.add_subparsers(dest="command"))
-        port = str(find_free_port(start=18600))
+        # A port of its own: a second run on this machine counts up from the same start.
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = str(free.getsockname()[1])
 
         def kt_serve(*argv):
             code = serve.serve_cli(parser.parse_args(["serve", *argv]))

@@ -44,6 +44,8 @@
     </template>
 
     <div v-else class="card p-4 text-[12px] text-coral">{{ loadError }}</div>
+
+    <AccountReach />
   </div>
 </template>
 
@@ -51,6 +53,7 @@
 import { ref } from "vue"
 import { ElButton, ElMessage, ElMessageBox } from "element-plus"
 
+import AccountReach from "@/components/admin/AccountReach.vue"
 import { useAdminStore } from "@/stores/admin"
 import { copyText } from "@/public/chat/clipboard"
 import { useI18n } from "@/utils/i18n"

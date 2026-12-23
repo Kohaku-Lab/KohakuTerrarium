@@ -15,8 +15,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.api.auth.db import connection
+from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.scope import FolderScope
+from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -55,19 +58,30 @@ def user_id_for_session_dir(path: str | Path) -> tuple[bool, int | None]:
     return False, None
 
 
-def user_is_admin(user_id: int | None) -> bool:
-    """Return whether ``user_id`` is an active admin in the auth database."""
-    if user_id is None:
-        return False
+def _stored_user(user_id: int) -> User | None:
+    """The account in the auth database; ``None`` when it cannot be read."""
     try:
         with connection() as conn:
-            user = get_user_by_id(conn, int(user_id))
+            return get_user_by_id(conn, int(user_id))
     except Exception as e:
         logger.warning(
             "engine_pool: user role lookup failed", user_id=user_id, error=str(e)
         )
-        return False
+        return None
+
+
+def user_is_admin(user_id: int | None) -> bool:
+    """Return whether ``user_id`` is an active admin in the auth database."""
+    user = _stored_user(user_id) if user_id is not None else None
     return user is not None and user.is_active and user.role == "admin"
+
+
+def user_is_limited(user_id: int | None) -> bool:
+    """Whether ``user_id`` is a limited account, or one that cannot be found."""
+    if user_id is None:
+        return False
+    user = _stored_user(user_id)
+    return user is None or user.limited
 
 
 class EnginePool:
@@ -79,6 +93,8 @@ class EnginePool:
         max_active: int = 10,
         drive_resolver: Callable[[], dict[str, Any]] | None = None,
         admin_resolver: Callable[[int | None], bool] | None = None,
+        limited_resolver: Callable[[int | None], bool] | None = None,
+        limits_resolver: Callable[[int | None], Limits] | None = None,
     ) -> None:
         self._max_active = max(1, int(max_active))
         # Resolve a fresh immutable Drive policy for each engine so users never
@@ -86,6 +102,12 @@ class EnginePool:
         self._drive_resolver = drive_resolver
         # Decides an engine's host_resources flag when the caller passes no role.
         self._admin_resolver = admin_resolver
+        # Decides whether an engine is limited when the caller does not say.
+        self._limited_resolver = limited_resolver
+        # The limits of a limited account's creatures; without it no folder is open.
+        self._limits_resolver = limits_resolver
+        # The event loop the engines run in, once the app has started.
+        self.loop: asyncio.AbstractEventLoop | None = None
         self._engines: dict[str, Terrarium] = {}
         self._last_used: dict[str, float] = {}
         # A threading lock supports synchronous dependency and CLI callers without
@@ -97,18 +119,28 @@ class EnginePool:
     # Engine lookup and lifecycle operations.
 
     def get_or_create(
-        self, user_id: int | None, *, is_admin: bool | None = None
+        self,
+        user_id: int | None,
+        *,
+        is_admin: bool | None = None,
+        limited: bool | None = None,
     ) -> "Terrarium":
         """Return the user's engine, touching LRU state and evicting at capacity.
 
-        Only admin users' engines get ``host_resources=True``; ``is_admin=None``
-        asks the pool's admin resolver. The flag is refreshed on every call so
-        a role change applies to the live engine.
+        Only admin users' engines get ``host_resources=True``; the creatures of a
+        ``limited`` account get limits. ``None`` asks the pool's resolver for either.
+        Both are refreshed on every call so a change applies to the live engine. The
+        engine of an account that the caller says is limited now is replaced, which
+        stops its creatures.
         """
         key = self._key(user_id)
         host_resources = self._host_resources_for(user_id, is_admin)
+        limits = self._limits_for(user_id, limited)
         engine_to_shut_down: Terrarium | None = None
         with self._lock:
+            live = self._engines.get(key)
+            if limited and live is not None and getattr(live, "limits", None) is None:
+                engine_to_shut_down = self._evict_key_locked(key)
             if key in self._engines:
                 # Reinsert recency state so dict order breaks equal-clock ties in LRU
                 # order; monotonic timestamps can repeat on some platforms.
@@ -118,9 +150,11 @@ class EnginePool:
                 setter = getattr(engine, "set_host_resources", None)
                 if callable(setter):
                     setter(host_resources)
+                if limits is not None or getattr(engine, "limits", None) is not None:
+                    engine.set_limits(limits)
                 return engine
 
-            if len(self._engines) >= self._max_active:
+            if engine_to_shut_down is None and len(self._engines) >= self._max_active:
                 engine_to_shut_down = self._evict_oldest_idle_locked()
 
             session_dir = _user_session_dir(user_id)
@@ -133,6 +167,7 @@ class EnginePool:
                 session_dir=str(session_dir),
                 data_dir=str(data_dir) if data_dir else None,
                 host_resources=host_resources,
+                limits=limits,
                 **drive_kwargs,
             )
             self._engines[key] = engine
@@ -145,8 +180,25 @@ class EnginePool:
             )
         # Shutdown may close sessions and join tasks, so it must not hold the pool lock.
         if engine_to_shut_down is not None:
-            _try_shutdown_sync(engine_to_shut_down)
+            self._shut_down(engine_to_shut_down)
         return engine
+
+    def _shut_down(self, engine: "Terrarium") -> None:
+        """Stop an engine in the loop its creatures run in, when that is known."""
+        loop = self.loop
+        if loop is not None and loop.is_running():
+            asyncio.run_coroutine_threadsafe(_try_shutdown_async(engine), loop)
+        else:
+            _try_shutdown_sync(engine)
+
+    def _limits_for(self, user_id: int | None, limited: bool | None) -> Limits | None:
+        if limited is None and self._limited_resolver is not None:
+            limited = self._limited_resolver(user_id)
+        if not limited:
+            return None
+        if self._limits_resolver is None:
+            return Limits(FolderScope)
+        return self._limits_resolver(user_id)
 
     def peek(self, user_id: int | None) -> "Terrarium | None":
         """Return the user's live engine without creating or touching it."""
@@ -178,7 +230,7 @@ class EnginePool:
             engine = self._evict_key_locked(key)
         if engine is None:
             return False
-        _try_shutdown_sync(engine)
+        self._shut_down(engine)
         return True
 
     def evict_others(self, keep: "Terrarium | None") -> list[int | None]:

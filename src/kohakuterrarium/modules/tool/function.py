@@ -47,6 +47,8 @@ def _names(value: Iterable[str]) -> tuple[str, ...]:
 class FunctionTool(BaseTool):
     """Wrap a function with signature-derived schema and optional tool context."""
 
+    runs_code = True
+
     def __init__(
         self,
         fn: Callable[..., Any],

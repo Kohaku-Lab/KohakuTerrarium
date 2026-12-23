@@ -15,6 +15,7 @@ real session-dir creation that the pool depends on.
 """
 
 import asyncio
+from functools import partial
 
 import pytest
 
@@ -35,6 +36,8 @@ from kohakuterrarium.terrarium import host_resources_allowed
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import _FakeAgent
+from kohakuterrarium.utils.file.scope import FolderScope
+from kohakuterrarium.utils.limits import Limits
 
 
 @pytest.fixture
@@ -81,6 +84,7 @@ class TestGetOrCreate:
                 "session_dir": str(fresh_dirs / "users" / "7" / "sessions"),
                 "data_dir": str(fresh_dirs / "users" / "7"),
                 "host_resources": False,
+                "limits": None,
             }
         ]
 
@@ -128,6 +132,48 @@ class TestHostResources:
         assert engine.host_resources is False
         pool.get_or_create(1, is_admin=True)
         assert engine.host_resources is True
+        pool.evict_all()
+
+    async def test_an_account_that_becomes_limited_starts_afresh(self, fresh_dirs):
+        pool = EnginePool(max_active=4)
+        pool.loop = asyncio.get_running_loop()
+        engine = pool.get_or_create(1, limited=False)
+        agent = _FakeAgent("shell")
+        await engine.add_creature(
+            Creature(creature_id="shell", name="shell", agent=agent)
+        )
+        assert engine.limits is None and agent.is_running
+
+        limited = pool.get_or_create(1, limited=True)
+        assert limited is not engine and limited.limits is not None
+        assert limited.list_creatures() == []
+        async with asyncio.timeout(10):
+            while agent.is_running:
+                await asyncio.sleep(0.01)
+
+        assert pool.get_or_create(1, limited=False) is limited
+        assert limited.limits is None
+        await pool.evict_all_async()
+
+    def test_named_folders_reach_the_creatures_that_run(self, fresh_dirs):
+        named = [fresh_dirs / "a"]
+        for name in "ab":
+            (fresh_dirs / name).mkdir()
+        pool = EnginePool(
+            limits_resolver=lambda _user: Limits(partial(FolderScope, list(named)))
+        )
+        limits = pool.get_or_create(1, limited=True).limits
+        assert not limits.refusal(fresh_dirs / "a") and limits.refusal(fresh_dirs / "b")
+        named[:] = [fresh_dirs / "b"]
+        assert pool.get_or_create(1, limited=True).limits is limits
+        assert limits.refusal(fresh_dirs / "a") and not limits.refusal(fresh_dirs / "b")
+        pool.evict_all()
+
+    def test_a_failed_lookup_stops_nothing_that_runs(self, fresh_dirs):
+        pool = EnginePool(limited_resolver=lambda _user: True)
+        engine = pool.get_or_create(1, limited=False)
+        assert pool.get_or_create(1) is engine
+        assert pool.get_or_create(2).limits is not None
         pool.evict_all()
 
     def test_resolver_decides_when_the_caller_does_not(self, fresh_dirs):

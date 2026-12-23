@@ -1,69 +1,71 @@
 <template>
-  <div class="flex items-center gap-2 px-2 py-1.5 border-b border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-950 flex-wrap">
-    <select v-if="!view.lockedSession" id="graph-scope" v-model="scope" class="kt-graph-select max-w-48" :title="t('graph.toolbar.scope')">
-      <option value="">{{ t("graph.toolbar.allSessions", { n: view.model.sessions.length }) }}</option>
-      <option v-for="s in view.model.sessions" :key="s.id" :value="s.id">{{ s.name }} · {{ s.creatureIds.length }}</option>
-    </select>
+  <div class="kt-graph-toolbar border-b border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-950">
+    <div class="flex flex-wrap items-center gap-2 px-2 py-1.5">
+      <select v-if="!view.lockedSession" id="graph-scope" v-model="scope" class="kt-graph-select w-40" :title="t('graph.toolbar.scope')">
+        <option value="">{{ t("graph.toolbar.allSessions", { n: view.model.sessions.length }) }}</option>
+        <option v-for="s in view.model.sessions" :key="s.id" :value="s.id">{{ s.name }} · {{ s.creatureIds.length }}</option>
+      </select>
 
-    <div class="flex rounded-md border border-warm-200 dark:border-warm-700 overflow-hidden" role="radiogroup" :aria-label="t('graph.toolbar.view')">
-      <button v-for="m in viewModes" :key="m.id" role="radio" :aria-checked="view.view === m.id" class="h-7 px-2 text-xs flex items-center gap-1" :class="view.view === m.id ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :title="m.hint" @click="view.view = m.id">
-        <span :class="m.icon" /><span v-if="!compact">{{ m.label }}</span>
-      </button>
-    </div>
-
-    <select id="graph-group-by" v-model="view.groupBy" class="kt-graph-select" :title="t('graph.toolbar.groupBy')">
-      <option v-for="g in groupModes" :key="g" :value="g">{{ t(`graph.groupBy.${g}`) }}</option>
-    </select>
-
-    <div v-if="layerDefs.length" class="flex flex-wrap items-center gap-1">
-      <div ref="linksEl" class="relative">
-        <button class="kt-graph-chip" :class="linksOpen ? 'kt-graph-chip--on' : ''" :aria-expanded="linksOpen" aria-haspopup="menu" :title="t('graph.toolbar.linksHint')" @click="linksOpen = !linksOpen">
-          <span class="i-carbon-connect" />{{ t("graph.toolbar.links") }}
-          <span class="text-warm-500 dark:text-warm-400 tabular-nums">{{ shownLayers }}/{{ layerDefs.length }}</span>
-          <span :class="linksOpen ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />
+      <div class="flex rounded-md border border-warm-200 dark:border-warm-700 overflow-hidden" role="radiogroup" :aria-label="t('graph.toolbar.view')">
+        <button v-for="m in viewModes" :key="m.id" role="radio" :aria-checked="view.view === m.id" :aria-label="m.label" class="h-7 px-2 text-xs flex items-center gap-1" :class="view.view === m.id ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :title="`${m.label}: ${m.hint}`" @click="view.view = m.id">
+          <span :class="m.icon" /><span v-if="!compact" class="whitespace-nowrap" :class="view.view === m.id ? '' : 'kt-graph-toolbar-roomy'">{{ m.label }}</span>
         </button>
-        <div v-if="linksOpen" role="menu" class="absolute left-0 top-full mt-1 z-30 min-w-52 rounded-lg border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg p-1 flex flex-col" @keydown.escape.stop="linksOpen = false">
-          <button v-for="layer in layerDefs" :key="layer.id" role="menuitemcheckbox" :aria-checked="!!view.layers[layer.id]" :data-layer="layer.id" class="flex items-center gap-2 px-2 py-1.5 rounded text-xs text-left text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" @click="view.toggleLayer(layer.id)">
-            <span class="shrink-0" :class="view.layers[layer.id] ? 'i-carbon-checkbox-checked text-iolite dark:text-iolite-light' : 'i-carbon-checkbox text-warm-400'" />
+      </div>
+
+      <select id="graph-group-by" v-model="view.groupBy" class="kt-graph-select" :title="t('graph.toolbar.groupBy')">
+        <option v-for="g in groupModes" :key="g" :value="g">{{ t(`graph.groupBy.${g}`) }}</option>
+      </select>
+
+      <div ref="displayEl" class="relative">
+        <button class="kt-graph-chip" :class="displayOpen ? 'kt-graph-chip--on' : ''" :aria-expanded="displayOpen" aria-haspopup="menu" :title="t('graph.toolbar.displayHint')" data-test="graph-display" @click="displayOpen = !displayOpen">
+          <span class="i-carbon-view" />{{ t("graph.toolbar.display") }}
+          <span v-if="layerDefs.length" class="text-warm-500 dark:text-warm-400 tabular-nums">{{ shownLayers }}/{{ layerDefs.length }}</span>
+          <span :class="displayOpen ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />
+        </button>
+        <div v-if="displayOpen" role="menu" class="absolute left-0 top-full mt-1 z-30 min-w-60 rounded-lg border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg p-1 flex flex-col" @keydown.escape.stop="displayOpen = false">
+          <button v-for="layer in layerDefs" :key="layer.id" role="menuitemcheckbox" :aria-checked="!!view.layers[layer.id]" :data-layer="layer.id" class="kt-graph-menu-row" @click="view.toggleLayer(layer.id)">
+            <span class="shrink-0" :class="view.layers[layer.id] ? CHECKED : 'i-carbon-checkbox text-warm-400'" />
             <svg width="24" height="10" class="shrink-0" aria-hidden="true">
               <line x1="1" y1="5" x2="23" y2="5" :stroke="layer.color" stroke-width="2" :stroke-dasharray="layer.dash" />
             </svg>
             <span>{{ layer.label }}</span>
           </button>
+          <div v-for="choice in choices" :key="choice.id" role="group" :aria-label="choice.title" :title="choice.title" class="flex flex-col" :class="divided">
+            <button v-for="option in choice.options" :key="option.id" role="menuitemradio" :aria-checked="option.id === choice.value" :data-option="`${choice.id}:${option.id}`" class="kt-graph-menu-row" @click="choice.pick(option.id)">
+              <span class="shrink-0" :class="option.id === choice.value ? 'i-carbon-radio-button-checked text-iolite dark:text-iolite-light' : 'i-carbon-radio-button text-warm-400'" />
+              <span>{{ option.label }}</span>
+            </button>
+          </div>
+          <div :class="divided">
+            <button v-if="view.view !== 'bus'" role="menuitemcheckbox" :aria-checked="view.minimap" data-option="minimap" class="kt-graph-menu-row w-full" @click="view.minimap = !view.minimap">
+              <span class="shrink-0" :class="view.minimap ? CHECKED : 'i-carbon-checkbox text-warm-400'" />
+              <span>{{ t("graph.toolbar.minimapShown") }}</span>
+            </button>
+            <select v-if="!view.lockedSession" id="graph-sample" v-model="sampleValue" class="kt-graph-select w-full my-1" :title="t('graph.toolbar.sampleHint')">
+              <option value="">{{ t("graph.toolbar.live") }}</option>
+              <option v-for="p in samplePresets" :key="p" :value="p">{{ t("graph.toolbar.sample", { name: p }) }}</option>
+            </select>
+          </div>
         </div>
       </div>
-      <button v-if="view.view === 'network' && view.layers.channels" class="kt-graph-chip" :title="t('graph.toolbar.channelModeHint')" @click="view.channelMode = view.channelMode === 'node' ? 'inline' : 'node'">
-        {{ view.channelMode === "node" ? t("graph.toolbar.channelHubs") : t("graph.toolbar.channelInline") }}
-      </button>
-      <select v-if="view.view === 'network'" id="graph-edge-style" v-model="view.edgeStyle" class="kt-graph-select" :title="t('graph.toolbar.edgeStyle')">
-        <option v-for="s in edgeStyles" :key="s" :value="s">{{ t(`graph.edgeStyle.${s}`) }}</option>
-      </select>
-    </div>
 
-    <select v-if="view.view === 'flow'" id="graph-privileged-links" v-model="view.privilegedLinks" class="kt-graph-select" :title="t('graph.toolbar.privilegedLinks')">
-      <option v-for="m in privilegedLinkModes" :key="m" :value="m">{{ t(`graph.privilegedLinks.${m}`) }}</option>
-    </select>
+      <div class="relative flex-1 min-w-28 max-w-64">
+        <span class="i-carbon-search absolute left-2 top-1/2 -translate-y-1/2 text-xs text-warm-400" />
+        <input id="graph-search" ref="searchEl" v-model="view.search" class="kt-graph-select w-full pl-6" :placeholder="t('graph.toolbar.search')" @keydown.escape="view.search = ''" />
+      </div>
 
-    <div class="relative flex-1 min-w-32 max-w-64">
-      <span class="i-carbon-search absolute left-2 top-1/2 -translate-y-1/2 text-xs text-warm-400" />
-      <input id="graph-search" ref="searchEl" v-model="view.search" class="kt-graph-select w-full pl-6" :placeholder="t('graph.toolbar.search')" @keydown.escape="view.search = ''" />
-    </div>
-
-    <button class="kt-graph-chip" :class="view.focusMode ? 'kt-graph-chip--on' : ''" :aria-pressed="view.focusMode" :title="t('graph.toolbar.focusHint')" @click="view.focusMode = !view.focusMode"><span class="i-carbon-center-circle" /> {{ t("graph.toolbar.focus") }}</button>
-
-    <span class="flex-1" />
-
-    <select v-if="!view.lockedSession" id="graph-sample" v-model="sampleValue" class="kt-graph-select" :title="t('graph.toolbar.sampleHint')">
-      <option value="">{{ t("graph.toolbar.live") }}</option>
-      <option v-for="p in samplePresets" :key="p" :value="p">{{ t("graph.toolbar.sample", { name: p }) }}</option>
-    </select>
-    <button class="kt-graph-action" :title="t('graph.toolbar.relayout')" @click="view.relayout()"><span class="i-carbon-renew" /></button>
-    <button class="kt-graph-action" :title="t('graph.toolbar.fit')" @click="$emit('fit')"><span class="i-carbon-fit-to-screen" /></button>
-    <button class="kt-graph-action" :class="view.minimap ? 'kt-graph-chip--on' : ''" :title="t('graph.toolbar.minimap')" @click="view.minimap = !view.minimap"><span class="i-carbon-map" /></button>
-    <div class="relative">
-      <button class="kt-graph-action kt-graph-action--primary" :aria-expanded="addOpen" @click="addOpen = !addOpen"><span class="i-carbon-add" />{{ compact ? "" : t("graph.toolbar.add") }}</button>
-      <div v-if="addOpen" class="absolute right-0 top-full mt-1 z-30 min-w-44 rounded-lg border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg py-1" @mouseleave="addOpen = false">
-        <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
+      <div class="ml-auto flex items-center gap-2 shrink-0">
+        <button class="kt-graph-chip" :class="view.focusMode ? 'kt-graph-chip--on' : ''" :aria-pressed="view.focusMode" :aria-label="t('graph.toolbar.focus')" :title="t('graph.toolbar.focusHint')" @click="view.focusMode = !view.focusMode">
+          <span class="i-carbon-center-circle" /><span class="kt-graph-toolbar-roomy">{{ t("graph.toolbar.focus") }}</span>
+        </button>
+        <button class="kt-graph-action" :title="t('graph.toolbar.relayout')" @click="view.relayout()"><span class="i-carbon-renew" /></button>
+        <button class="kt-graph-action" :title="t('graph.toolbar.fit')" @click="$emit('fit')"><span class="i-carbon-fit-to-screen" /></button>
+        <div class="relative">
+          <button class="kt-graph-action kt-graph-action--primary" :aria-expanded="addOpen" @click="addOpen = !addOpen"><span class="i-carbon-add" />{{ compact ? "" : t("graph.toolbar.add") }}</button>
+          <div v-if="addOpen" class="absolute right-0 top-full mt-1 z-30 min-w-44 rounded-lg border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg py-1" @mouseleave="addOpen = false">
+            <button v-for="item in addItems" :key="item.id" class="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-40" :disabled="item.disabled" @click="pickAdd(item.id)"><span :class="item.icon" />{{ item.label }}</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -89,9 +91,9 @@ const view = useGraphViewStore(props.storeKey)
 const addOpen = ref(false)
 const searchEl = ref(null)
 
+const CHECKED = "i-carbon-checkbox-checked text-iolite dark:text-iolite-light"
+const divided = "mt-1 pt-1 border-t border-warm-200 dark:border-warm-700"
 const groupModes = GROUP_MODES
-const edgeStyles = EDGE_STYLES
-const privilegedLinkModes = PRIVILEGED_LINK_MODES
 const samplePresets = Object.keys(SAMPLE_PRESETS)
 
 const scope = computed({
@@ -126,15 +128,35 @@ const LAYER_LINES = {
 const layerDefs = computed(() => (VIEW_LAYERS[view.view] || []).map((id) => ({ id, label: t(`graph.layer.${id}`), ...LAYER_LINES[id] })))
 const shownLayers = computed(() => layerDefs.value.filter((l) => view.layers[l.id]).length)
 
-const linksOpen = ref(false)
-const linksEl = ref(null)
+// The settings of the shown view of which one option holds at a time.
+const choices = computed(() => {
+  const labelled = (ids, key) => ids.map((id) => ({ id, label: t(`${key}.${id}`) }))
+  const found = []
+  if (view.view === "network" && view.layers.channels)
+    found.push({
+      id: "channels",
+      title: t("graph.toolbar.channelModeHint"),
+      value: view.channelMode,
+      options: [
+        { id: "node", label: t("graph.toolbar.channelHubs") },
+        { id: "inline", label: t("graph.toolbar.channelInline") },
+      ],
+      pick: (id) => (view.channelMode = id),
+    })
+  if (view.view === "network") found.push({ id: "edges", title: t("graph.toolbar.edgeStyle"), value: view.edgeStyle, options: labelled(EDGE_STYLES, "graph.edgeStyle"), pick: (id) => (view.edgeStyle = id) })
+  if (view.view === "flow") found.push({ id: "privileged", title: t("graph.toolbar.privilegedLinks"), value: view.privilegedLinks, options: labelled(PRIVILEGED_LINK_MODES, "graph.privilegedLinks"), pick: (id) => (view.privilegedLinks = id) })
+  return found
+})
 
-function closeLinksOutside(event) {
-  if (linksOpen.value && !linksEl.value?.contains(event.target)) linksOpen.value = false
+const displayOpen = ref(false)
+const displayEl = ref(null)
+
+function closeOutside(event) {
+  if (displayOpen.value && !displayEl.value?.contains(event.target)) displayOpen.value = false
 }
 
-onMounted(() => document.addEventListener("pointerdown", closeLinksOutside))
-onBeforeUnmount(() => document.removeEventListener("pointerdown", closeLinksOutside))
+onMounted(() => document.addEventListener("pointerdown", closeOutside))
+onBeforeUnmount(() => document.removeEventListener("pointerdown", closeOutside))
 
 const addItems = computed(() => [
   { id: "creature", label: t("graph.action.addCreature"), icon: "i-carbon-bot", disabled: !view.model.sessions.length || view.isSample },

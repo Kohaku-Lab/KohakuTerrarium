@@ -41,6 +41,9 @@ class Command(Protocol):
 class BaseCommand:
     """Base class for commands."""
 
+    # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
+    runs_code: bool | None = None
+
     @property
     def command_name(self) -> str:
         raise NotImplementedError

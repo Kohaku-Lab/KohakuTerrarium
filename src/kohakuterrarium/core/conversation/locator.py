@@ -4,11 +4,26 @@ import json
 
 from kohakuterrarium.llm.message import TextPart, normalize_content_parts
 
+# ``metadata["kind"]`` of a message that came from another creature, a channel,
+# a timer or a Drive.
+INBOUND_KIND = "inbound_message"
+
+
+def _user_role_kind(message: object) -> str | None:
+    """The kind of a ``role=user`` message, "" without one; None for other roles."""
+    if getattr(message, "role", None) != "user":
+        return None
+    return (getattr(message, "metadata", None) or {}).get("kind") or ""
+
 
 def is_user_turn_message(message: object) -> bool:
-    return getattr(message, "role", None) == "user" and (
-        (getattr(message, "metadata", None) or {}).get("kind") != "workspace_moved"
-    )
+    """Whether a message stands for one the user can see as theirs and edit."""
+    return _user_role_kind(message) not in (None, "workspace_moved", INBOUND_KIND)
+
+
+def is_answerable_message(message: object) -> bool:
+    """Whether a reply can be generated again from this message."""
+    return _user_role_kind(message) not in (None, "workspace_moved")
 
 
 def _content_signature(content: object) -> tuple[str, str]:

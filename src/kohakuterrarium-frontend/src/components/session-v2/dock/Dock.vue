@@ -32,6 +32,7 @@ import { useUsage } from "@/components/session-v2/model/status/useUsage"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { dockPanelList } from "@/ext/dockPanels"
+import { useAccessStore } from "@/stores/access"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
 /**
@@ -44,6 +45,7 @@ import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 const EXPANDED_KEY = "kt.v2.dock.expanded"
 const ctx = useSessionV2()
 const t = useV2T()
+const access = useAccessStore()
 const canvas = useSessionCanvas()
 const { store: drives } = useSessionDrives(ctx, { poll: true, kept: true })
 const usage = useUsage(ctx)
@@ -67,7 +69,7 @@ const builtinItems = computed(() =>
     },
   }),
 )
-const more = computed(() => [...moreItems({ drives: drives.order.length }), ...panels.value.filter((panel) => !panel.button)])
+const more = computed(() => [...moreItems({ drives: drives.order.length }).filter((item) => access.isOpen(item.id)), ...panels.value.filter((panel) => !panel.button)])
 const total = computed(() => builtinItems.value.reduce((sum, i) => sum + (i.count || 0), 0))
 
 function isActive(id) {

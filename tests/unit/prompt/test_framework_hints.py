@@ -178,7 +178,8 @@ class TestTeamBlock:
         facts = {
             "privileged": False,
             "may_spawn": True,
-            "child_generations": 1,
+            "limit": 8,
+            "child_limit": 4,
             "creator": None,
             "has_team": False,
         }
@@ -192,11 +193,15 @@ class TestTeamBlock:
         assert "are your team" in self._block(may_spawn=False, has_team=True)
         assert "are your team" not in self._block(may_spawn=False)
 
-    def test_the_generations_of_children(self):
-        assert "for 1 more generation." in self._block()
-        assert "for 3 more generations." in self._block(child_generations=3)
-        assert "cannot spawn" in self._block(child_generations=0)
-        assert "generation" not in self._block(child_generations=None)
+    def test_the_limits_are_told_where_there_are_any(self):
+        text = self._block()
+        assert "Up to 8 creatures may live below you" in text
+        assert "Each child of yours may have up to 4 below it." in text
+        assert "children cannot spawn" in self._block(child_limit=0)
+        free = self._block(limit=None, child_limit=None)
+        assert "below" not in free and "cannot spawn" not in free
+        none = self._block(may_spawn=False, limit=0, child_limit=4)
+        assert "below" not in none
 
     def test_only_a_privileged_one_is_told_that_it_is(self):
         text = self._block(privileged=True)

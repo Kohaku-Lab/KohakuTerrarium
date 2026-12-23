@@ -27,6 +27,7 @@ from kohakuterrarium.core.config.load import (
     load_agent_config,
 )
 from kohakuterrarium.core.config.serde import pack_agent_config
+from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.core.events import TriggerEvent
@@ -51,7 +52,7 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     replace_input,
 )
 from kohakuterrarium.terrarium.output_log import LogEntry, OutputLogCapture
-from kohakuterrarium.terrarium.spawn.budget import generations_left, spawn_limits
+from kohakuterrarium.terrarium.spawn.budget import spawn_facts
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -121,9 +122,10 @@ class Creature:
     # The creature that spawned this one, or took it over when its creator was
     # removed; None for creatures the user or a recipe added.
     parent_creature_id: str | None = None
-    # Generations that may still grow below it; None is unlimited. Read it
-    # through ``spawn.budget.generations_left``.
-    generations: int | None = None
+    # How many creators were above it when it was made, a privileged one counting
+    # as none, and its spawn limits; read both through ``spawn/budget.py``.
+    generation: int = 1
+    spawn: SpawnConfig = field(default_factory=SpawnConfig)
     # Creature_id of the privileged root created by the same recipe; None
     # for that root itself and for creatures not made by a rooted recipe.
     recipe_root_id: str | None = None
@@ -730,8 +732,7 @@ class Creature:
             "send_channels": list(self.send_channels),
             "is_privileged": self.is_privileged,
             "parent_creature_id": self.parent_creature_id,
-            "generations_left": generations_left(self),
-            "spawn": spawn_limits(self),
+            "spawn": spawn_facts(self),
             "recipe_root_id": self.recipe_root_id,
             "capabilities": creature_capabilities(agent),
             **selection_status(agent),

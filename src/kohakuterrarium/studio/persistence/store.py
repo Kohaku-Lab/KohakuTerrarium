@@ -38,7 +38,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 )
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.utils import drive_migration_lock
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import saved_sessions_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -58,13 +58,11 @@ def _session_dir() -> Path:
     Values are read on every call so environment and test overrides remain
     live.
     """
-    env = os.environ.get("KT_SESSION_DIR")
-    if env:
-        return coerce_fs_path(env)
     # Replacement is judged against the import-time value, not a HOME read now.
-    if _SESSION_DIR != _IMPORT_SESSION_DIR:
+    replaced = _SESSION_DIR != _IMPORT_SESSION_DIR
+    if replaced and not os.environ.get("KT_SESSION_DIR"):
         return _SESSION_DIR
-    return config_dir() / "sessions"
+    return saved_sessions_dir()
 
 
 def all_session_files_default() -> list[Path]:

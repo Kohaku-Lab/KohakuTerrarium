@@ -13,9 +13,11 @@ Verb surface:
 | ``set-admin-token``       | Generate + save admin_token |
 | ``show-host-token``       | Print current host_token (gated behind ``--yes``) |
 | ``rotate-host-token``     | Generate new, save, hint about restarting |
-| ``users add``             | Interactive password prompt; sets role |
+| ``users add``             | Interactive password prompt; sets role and kind |
 | ``users list``            | Tabular list of all users |
 | ``users grant``           | Promote a user to admin |
+| ``users trust``           | Everything works for the account |
+| ``users limit``           | Own work folder and named folders, no commands |
 | ``users disable``         | Set ``is_active=0`` |
 | ``users delete``          | Drop the user row (cascades sessions + tokens) |
 | ``invitations create``    | Generate an invite token |
@@ -32,6 +34,7 @@ import getpass
 import secrets
 import shutil
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from kohakuterrarium.api.auth import invitations as invitations_db
@@ -42,6 +45,8 @@ from kohakuterrarium.api.auth.config_write import (
     write_auth_section,
 )
 from kohakuterrarium.api.auth.db import connection, ensure_migrated
+from kohakuterrarium.api.auth.kinds import LIMITED, TRUSTED
+from kohakuterrarium.api.auth.named_folders import checked_folders
 from kohakuterrarium.api.auth.namespace import (
     shared_session_dir,
     shared_ui_prefs_path,
@@ -120,11 +125,29 @@ def add_admin_subparser(subparsers: argparse._SubParsersAction) -> None:
         default="user",
         help="Role for the new user (default: user)",
     )
+    _add_kind_arguments(add_user)
     users_sub.add_parser("list", help="List all users")
     grant = users_sub.add_parser("grant", help="Promote a user to admin")
     grant.add_argument("username")
     demote = users_sub.add_parser("demote", help="Demote an admin to user")
     demote.add_argument("username")
+    trust = users_sub.add_parser(
+        "trust",
+        help=(
+            "Everything works for the account: commands, terminal, all folders. "
+            "In effect it can read everything on this machine"
+        ),
+    )
+    trust.add_argument("username")
+    limit = users_sub.add_parser(
+        "limit",
+        help=(
+            "The account gets its own work folder and the folders named here, and "
+            "no commands. Its running creatures stop"
+        ),
+    )
+    limit.add_argument("username")
+    _add_folder_argument(limit)
     disable = users_sub.add_parser(
         "disable", help="Disable a user (sessions are revoked)"
     )
@@ -152,6 +175,7 @@ def add_admin_subparser(subparsers: argparse._SubParsersAction) -> None:
         default="user",
         help="Role for the user who consumes this invitation",
     )
+    _add_kind_arguments(create)
     create.add_argument(
         "--expires-in-hours",
         type=int,
@@ -180,6 +204,33 @@ def add_admin_subparser(subparsers: argparse._SubParsersAction) -> None:
         "--dry-run",
         action="store_true",
         help="Print what would be moved without touching the filesystem",
+    )
+
+
+def _add_kind_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--limited",
+        action="store_true",
+        help=(
+            "Own work folder and the folders named with --folder, no commands. "
+            "Without it the account is trusted: everything works, and in effect it "
+            "can read everything on this machine"
+        ),
+    )
+    _add_folder_argument(parser)
+
+
+def _add_folder_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--folder",
+        action="append",
+        default=[],
+        dest="folders",
+        metavar="PATH",
+        help=(
+            "A folder a limited account may use; repeat for more. "
+            "'<machine>: <path>' names one of a connected machine"
+        ),
     )
 
 
@@ -311,13 +362,17 @@ def _dispatch_users(args: argparse.Namespace) -> int:
     """Dispatch user administration commands."""
     cmd = args.users_command
     if cmd == "add":
-        return _users_add(args.username, args.role)
+        return _users_add(args.username, args.role, args.limited, args.folders)
     if cmd == "list":
         return _users_list()
     if cmd == "grant":
         return _users_set_role(args.username, "admin")
     if cmd == "demote":
         return _users_set_role(args.username, "user")
+    if cmd == "trust":
+        return _users_set_kind(args.username, TRUSTED)
+    if cmd == "limit":
+        return _users_set_kind(args.username, LIMITED, args.folders)
     if cmd == "disable":
         return _users_set_active(args.username, False)
     if cmd == "enable":
@@ -328,9 +383,30 @@ def _dispatch_users(args: argparse.Namespace) -> int:
     return 2
 
 
-def _users_add(username: str, role: str) -> int:
+def _kind_and_folders(limited: bool, folders: list[str]) -> tuple[str, list[str]]:
+    """The kind of a new account; ``ValueError`` for folders that cannot be used."""
+    if folders and not limited:
+        raise ValueError("--folder needs --limited: a trusted account uses any folder")
+    return (LIMITED if limited else TRUSTED), checked_folders(folders)
+
+
+def _kind_text(kind: str, role: str, folders: Sequence[str]) -> str:
+    """How an account or invitation is listed; an administrator has no kind."""
+    if role == "admin":
+        return "-"
+    return f"{kind} ({', '.join(folders)})" if folders and kind == LIMITED else kind
+
+
+def _users_add(
+    username: str, role: str, limited: bool = False, folders: Sequence[str] = ()
+) -> int:
     """Create a user after interactive password confirmation."""
     _ensure_db()
+    try:
+        kind, named = _kind_and_folders(limited, list(folders))
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 1
     password = _read_password_twice()
     if password is None:
         return 1
@@ -342,6 +418,8 @@ def _users_add(username: str, role: str) -> int:
                 username,
                 password,
                 role=role,
+                kind=kind,
+                folders=named,
                 bcrypt_rounds=cfg.bcrypt_rounds,
             )
     except users_db.UsernameInUseError as e:
@@ -350,7 +428,10 @@ def _users_add(username: str, role: str) -> int:
     except users_db.InvalidUsernameError as e:
         print(str(e), file=sys.stderr)
         return 1
-    print(f"user created: id={user.id} username={user.username} role={user.role}")
+    print(
+        f"user created: id={user.id} username={user.username} role={user.role} "
+        f"kind={_kind_text(user.kind, user.role, user.folders)}"
+    )
     return 0
 
 
@@ -362,13 +443,16 @@ def _users_list() -> int:
     if not users:
         print("(no users)")
         return 0
-    print(f"{'ID':<4}  {'USERNAME':<24}  {'ROLE':<8}  {'ACTIVE':<8}  LAST_LOGIN")
-    print("-" * 70)
+    print(
+        f"{'ID':<4}  {'USERNAME':<24}  {'ROLE':<8}  {'ACTIVE':<8}  {'LAST_LOGIN':<32}  KIND"
+    )
+    print("-" * 100)
     for u in users:
         print(
             f"{u.id:<4}  {u.username:<24}  {u.role:<8}  "
             f"{'yes' if u.is_active else 'no':<8}  "
-            f"{u.last_login_at or '-'}"
+            f"{u.last_login_at or '-':<32}  "
+            f"{_kind_text(u.kind, u.role, u.folders)}"
         )
     return 0
 
@@ -395,6 +479,33 @@ def _users_set_role(username: str, role: str) -> int:
             return 1
         users_db.set_role(conn, user.id, role)
     print(f"user {username!r} role set to {role}")
+    return 0
+
+
+def _users_set_kind(username: str, kind: str, folders: Sequence[str] = ()) -> int:
+    """Trust an account, or limit it to its own work folder and ``folders``."""
+    _ensure_db()
+    try:
+        named = checked_folders(list(folders))
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    with connection() as conn:
+        user = users_db.get_user_by_username(conn, username)
+        if user is None:
+            print(f"user not found: {username}", file=sys.stderr)
+            return 1
+        users_db.set_kind(conn, user.id, kind)
+        if kind == LIMITED:
+            users_db.set_folders(conn, user.id, named)
+    print(f"user {username!r} is {_kind_text(kind, 'user', named)}")
+    if user.role == "admin":
+        print("note: this has no effect while the account is an administrator.")
+    elif kind == LIMITED:
+        print(
+            "note: on a running server its creatures stop at the account's next "
+            "request; their sessions stay saved."
+        )
     return 0
 
 
@@ -462,7 +573,9 @@ def _dispatch_invitations(args: argparse.Namespace) -> int:
     """Dispatch invitation administration commands."""
     cmd = args.inv_command
     if cmd == "create":
-        return _invitations_create(args.role, args.expires_in_hours)
+        return _invitations_create(
+            args.role, args.expires_in_hours, args.limited, args.folders
+        )
     if cmd == "list":
         return _invitations_list()
     if cmd == "revoke":
@@ -471,17 +584,30 @@ def _dispatch_invitations(args: argparse.Namespace) -> int:
     return 2
 
 
-def _invitations_create(role: str, expires_in_hours: int | None) -> int:
+def _invitations_create(
+    role: str,
+    expires_in_hours: int | None,
+    limited: bool = False,
+    folders: Sequence[str] = (),
+) -> int:
     """Create and print a one-shot invitation token."""
     _ensure_db()
+    try:
+        kind, named = _kind_and_folders(limited, list(folders))
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 1
     with connection() as conn:
         plaintext, invite = invitations_db.create(
             conn,
             created_by=None,
             role=role,
+            kind=kind,
+            folders=named,
             expires_in_hours=expires_in_hours,
         )
-    print(f"invitation created (id={invite.id}, role={invite.role}):")
+    shown = _kind_text(invite.kind, invite.role, invite.folders)
+    print(f"invitation created (id={invite.id}, role={invite.role}, kind={shown}):")
     print(f"  token: {plaintext}")
     if invite.expires_at:
         print(f"  expires_at: {invite.expires_at}")
@@ -500,12 +626,13 @@ def _invitations_list() -> int:
     if not unused:
         print("(no unused invitations)")
         return 0
-    print(f"{'ID':<4}  {'ROLE':<8}  {'EXPIRES_AT':<32}  CREATED_AT")
-    print("-" * 70)
+    print(f"{'ID':<4}  {'ROLE':<8}  {'EXPIRES_AT':<32}  {'CREATED_AT':<32}  KIND")
+    print("-" * 100)
     for inv in unused:
         print(
             f"{inv.id:<4}  {inv.role:<8}  "
-            f"{(inv.expires_at or '-'):<32}  {inv.created_at}"
+            f"{(inv.expires_at or '-'):<32}  {inv.created_at:<32}  "
+            f"{_kind_text(inv.kind, inv.role, inv.folders)}"
         )
     return 0
 

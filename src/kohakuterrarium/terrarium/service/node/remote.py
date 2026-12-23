@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.laboratory.streams import StreamDemux
+from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.terrarium.service.node.link import (
     NAMESPACE,
     NodeLostError,
@@ -55,11 +56,12 @@ class RemoteNodeStream(NodeStream):
         timeout: float,
     ) -> "RemoteNodeStream":
         stream = cls(node, demux, target)
+        kind, body = addressed(target, "stream_start", body)
         try:
             reply = await node.request(
                 to_node=target,
                 namespace=NAMESPACE,
-                type="stream_start",
+                type=kind,
                 body={**body, "stream_id": stream._stream_id},
                 timeout=timeout,
             )

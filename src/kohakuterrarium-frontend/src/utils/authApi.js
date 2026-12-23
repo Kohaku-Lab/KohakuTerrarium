@@ -61,14 +61,15 @@ export const authApi = {
     return data.users || []
   },
 
-  async createUser({ username, password, role = "user" }) {
-    const { data } = await api.post(`${PREFIX}/users`, { username, password, role })
+  async createUser({ username, password, role = "user", kind, folders }) {
+    const body = { username, password, role, kind, folders }
+    const { data } = await api.post(`${PREFIX}/users`, body)
     return data.user
   },
 
-  /** Patch role / is_active.  Backend guards the last active admin. */
-  async patchUser(userId, { role, isActive } = {}) {
-    const body = {}
+  /** Patch role / is_active / kind / folders.  Backend guards the last active admin. */
+  async patchUser(userId, { role, isActive, kind, folders } = {}) {
+    const body = { kind, folders }
     if (role !== undefined) body.role = role
     if (isActive !== undefined) body.is_active = isActive
     const { data } = await api.patch(`${PREFIX}/users/${userId}`, body)
@@ -87,8 +88,8 @@ export const authApi = {
   },
 
   /** Create an invitation.  Plaintext ``token`` returned ONCE. */
-  async createInvitation({ role = "user", expiresInHours = null } = {}) {
-    const body = { role }
+  async createInvitation({ role = "user", expiresInHours = null, kind, folders } = {}) {
+    const body = { role, kind, folders }
     if (expiresInHours != null) body.expires_in_hours = expiresInHours
     const { data } = await api.post(`${PREFIX}/invitations`, body)
     return data

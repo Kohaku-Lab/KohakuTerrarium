@@ -16,7 +16,8 @@ import pytest
 import kohakuterrarium.terrarium.child_model as child_model_mod
 import kohakuterrarium.terrarium.tools.base as base_mod
 import kohakuterrarium.terrarium.tools.spawn as spawn_mod
-from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
+from kohakuterrarium.terrarium.spawn.budget import Room
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 
 # ── helpers ───────────────────────────────────────────────────
@@ -39,7 +40,8 @@ class _FakeCreature:
         self.is_running = is_running
         self.parent_creature_id = parent_creature_id
         self.agent = SimpleNamespace(executor=None, config=AgentConfig(name=name))
-        self.generations = 1
+        self.generation = 1
+        self.spawn = SpawnConfig()
 
 
 class _FakeEngine:
@@ -70,7 +72,7 @@ def _patch_resolve(monkeypatch, gctx_value, err_value=None):
         base_mod, "resolve_or_error", lambda ctx, **_: (gctx_value, err_value)
     )
     monkeypatch.setattr(spawn_mod, "spawn_refusal", lambda *_: "")
-    monkeypatch.setattr(spawn_mod, "team_room", lambda *_: (1, 20))
+    monkeypatch.setattr(spawn_mod, "room_below", lambda *_: Room(1, 20, 19))
 
 
 def _parse(result):

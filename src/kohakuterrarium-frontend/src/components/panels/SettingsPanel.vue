@@ -39,12 +39,14 @@ import ExtensionsTab from "./settings/ExtensionsTab.vue"
 import ModelTab from "./settings/ModelTab.vue"
 import TriggersTab from "./settings/TriggersTab.vue"
 import WorkspaceTab from "./settings/WorkspaceTab.vue"
+import { useAccessStore } from "@/stores/access"
 
 defineProps({
   instance: { type: Object, default: null },
 })
 
-const tabs = [
+const access = useAccessStore()
+const TABS = [
   { id: "model", label: "Model", icon: "i-carbon-chip" },
   { id: "workspace", label: "Workspace", icon: "i-carbon-folder" },
   { id: "modules", label: "Modules", icon: "i-carbon-3d-mpr-toggle" },
@@ -53,8 +55,9 @@ const tabs = [
   { id: "cost", label: "Cost", icon: "i-carbon-currency-dollar" },
   { id: "env", label: "Environment", icon: "i-carbon-cloud" },
 ]
+const tabs = computed(() => TABS.filter((tab) => access.isOpen(tab.id)))
 
 const activeTab = ref("model")
 
-const activeLabel = computed(() => tabs.find((t) => t.id === activeTab.value)?.label || "")
+const activeLabel = computed(() => tabs.value.find((t) => t.id === activeTab.value)?.label || "")
 </script>

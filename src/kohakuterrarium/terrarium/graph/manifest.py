@@ -1,12 +1,12 @@
 """Versioned reconstruction manifests for live Terrarium graphs."""
 
-from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from collections.abc import Iterable, Mapping
+from dataclasses import asdict, dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config, unpack_agent_config
-from kohakuterrarium.core.config.types import UNLIMITED
+from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.errors import (
     GraphManifestError,
     GraphManifestPersistenceError,
@@ -51,8 +51,8 @@ class ManifestCreature:
     created_name: str | None = None
     # Ids of earlier runs, which still address the creature in its session.
     former_ids: tuple[str, ...] = ()
-    # Generations that may grow below it; None when the session has no record.
-    generations: int | str | None = None
+    # Its place in the line of creators; None for a privileged one.
+    generation: int | None = None
 
     def unpack_config(self) -> AgentConfig:
         """Recreate the resolved agent config stored in this record."""
@@ -127,10 +127,10 @@ def _optional_bool(data: Mapping[str, Any], key: str, prefix: str) -> bool | Non
     return value
 
 
-def _optional_limit(value: object, field: str) -> int | str | None:
-    if value is None or value == UNLIMITED or (type(value) is int and value >= 0):
+def _optional_count(value: object, field: str) -> int | None:
+    if value is None or (type(value) is int and value >= 0):
         return value
-    raise _error(f"expected a non-negative integer or {UNLIMITED!r}", field)
+    raise _error("expected a non-negative integer", field)
 
 
 def _parse_creature(value: object, index: int) -> ManifestCreature:
@@ -179,7 +179,7 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
         former_ids=tuple(
             _string(value, f"{prefix}.former_ids") for value in former_ids
         ),
-        generations=_optional_limit(data.get("generations"), f"{prefix}.generations"),
+        generation=_optional_count(data.get("generation"), f"{prefix}.generation"),
     )
 
 
@@ -239,8 +239,8 @@ def _creature_dict(creature: ManifestCreature) -> dict[str, Any]:
         out["created_name"] = creature.created_name
     if creature.former_ids:
         out["former_ids"] = list(creature.former_ids)
-    if creature.generations is not None:
-        out["generations"] = creature.generations
+    if creature.generation is not None:
+        out["generation"] = creature.generation
     return out
 
 
@@ -431,6 +431,9 @@ def _capture_config(creature: Any) -> dict[str, Any]:
         stable_name = getattr(creature, "config_name", "")
         if stable_name:
             snapshot["name"] = stable_name
+        limits = getattr(creature, "spawn", None)
+        if isinstance(limits, SpawnConfig):
+            snapshot["spawn"] = asdict(limits)
         creature.config_snapshot = snapshot
     try:
         unpack_agent_config(snapshot)
@@ -442,11 +445,21 @@ def _capture_config(creature: Any) -> dict[str, Any]:
     return dict(snapshot)
 
 
-def _saved_generations(creature: Any) -> int | str | None:
-    """A creature's generations as recorded; a privileged one has none."""
-    if creature.is_privileged:
-        return None
-    return UNLIMITED if creature.generations is None else creature.generations
+def saved_generations(creatures: Iterable[ManifestCreature]) -> dict[str, int]:
+    """Each creature's generation; counted from its creators when not recorded."""
+    known = {item.creature_id: item for item in creatures}
+    found: dict[str, int] = {}
+    for cid in known:
+        line: list[ManifestCreature] = []
+        current = known.get(cid)
+        while current and current.creature_id not in found and current not in line:
+            line.append(current)
+            current = known.get(current.parent_creature_id or "")
+        above = found.get(current.creature_id, 0) if current else 0
+        for item in reversed(line):
+            above = 0 if item.is_privileged else item.generation or above + 1
+            found[item.creature_id] = above
+    return found
 
 
 def capture_manifest(
@@ -491,7 +504,7 @@ def capture_manifest(
                 "parent_creature_id": parent_id,
                 "member_group": graph.member_groups.get(creature_id),
                 "former_ids": list(getattr(creature, "former_ids", ())),
-                "generations": _saved_generations(creature),
+                "generation": (None if creature.is_privileged else creature.generation),
             }
         )
 
