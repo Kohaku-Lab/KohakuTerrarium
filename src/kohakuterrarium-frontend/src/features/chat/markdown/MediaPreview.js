@@ -1,12 +1,5 @@
-// Shared media leaf for the two chat hosts. Both consume the injected
-// ``ktMediaResolver`` (see ``mediaResolver.js``); neither imports a host route
-// or transport. The browser resolver answers with a direct same-origin URL, so
-// the Dashboard keeps its native inline rendering. The VS Code resolver answers
-// asynchronously with a Host-spooled webview URI.
-//
-// Video previews are NOT forked here: both hosts render the single production
-// ``VideoFilePreview.vue`` (exported from ``public/chat/index.js``) so the
-// playable/downloadable markup lives in exactly one place.
+// A picture of a message, taken through the media resolver (``mediaResolver.js``).
+// Videos are drawn by ``VideoFilePreview.vue``.
 import { defineComponent, h } from "vue"
 
 import { useI18n } from "@/platform/i18n/i18n"

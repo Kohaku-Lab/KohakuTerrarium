@@ -287,10 +287,7 @@ import { readSkillTurn } from "@/features/chat/message/skillTurn"
 
 const { t, locale } = useI18n()
 
-// Host seam: the pieces a host owns (copy platform, UI-event reply transport,
-// markdown origin). Absent =>
-// browser defaults, so the Dashboard leaves it uninstalled and the VS Code
-// webview installs the Host-backed implementations.
+// What the page around the row brings: copying, replies to UI events, the address links belong to.
 const hostActions = useMessageActions()
 const writeClipboard = hostActions?.writeClipboard || copyText
 const markdownOrigin = hostActions?.markdownOrigin ?? null
@@ -383,10 +380,6 @@ function renderSharedUIEvent(message, reply) {
 }
 
 function renderSharedContentPart(part) {
-  // Media resolution is a host seam: the shared leaves consume the injected
-  // resolver (browser direct URL or Host-spooled webview URI). The Dashboard
-  // layers its own media routing through the resolver seam; the VS Code
-  // webview's ConversationMessage renders them without this hook.
   if (part.type === "image_url") {
     return h(MediaImage, {
       src: part.image_url?.url,
@@ -414,9 +407,7 @@ provide("messageTab", messageTab)
 const historyEditSupported = computed(() => chat.historyEditSupported?.(messageTab.value) ?? true)
 const uiAddress = computed(() => ({ tab: messageTab.value, turn: props.message.turnIndex, branch: props.message.branchId }))
 
-// Phase B UI event reply: route through the host seam so the VS Code webview
-// keeps its accepted-reply transport (never a raw store bypass) while the
-// Dashboard keeps ``chat.submitUIReply``.
+// The answer to a UI event goes through the page around the row, else through the chat store.
 function onUIEventReply({ actionId, values }) {
   if (!props.message?.eventId) return
   if (hostActions?.submitReply) {

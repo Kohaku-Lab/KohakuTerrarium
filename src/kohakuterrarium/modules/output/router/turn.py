@@ -10,6 +10,15 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def fails_turn(activity_type: str, metadata: dict) -> bool:
+    """Whether an activity means that the turn it came up in went wrong."""
+    return (
+        activity_type in ("processing_error", "turn_error")
+        and not metadata.get("stopped")
+        and metadata.get("error_type") != "CompactError"
+    )
+
+
 class TurnObserver(BaseOutputModule):
     """Track existing processing markers without emitting output.
 
@@ -45,12 +54,11 @@ class TurnObserver(BaseOutputModule):
     ) -> None:
         if self.started_at is None or self.ended_at is not None:
             return
-        if activity_type in ("processing_error", "turn_error"):
-            if metadata.get("stopped"):
-                if self.outcome != "failed":
-                    self.outcome = "stopped"
-            elif metadata.get("error_type") != "CompactError":
-                self.outcome = "failed"
+        if fails_turn(activity_type, metadata):
+            self.outcome = "failed"
+        elif activity_type in ("processing_error", "turn_error"):
+            if metadata.get("stopped") and self.outcome != "failed":
+                self.outcome = "stopped"
         elif activity_type == "interrupt" and self.outcome == "completed":
             self.outcome = "interrupted"
 

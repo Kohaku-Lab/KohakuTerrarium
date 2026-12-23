@@ -1,7 +1,7 @@
 """Crash-tolerant run records: what each creature was doing, per process boot.
 
 ``state["run:<agent>"]`` = {state, turn_id, started_at, last_beat, ended_at,
-boot_id, left_to_user?}; ``state`` is ``started`` / ``active`` (beat every
+boot_id, left_to_user?, failed?}; ``state`` is ``started`` / ``active`` (beat every
 :data:`BEAT_INTERVAL` s) / ``idle`` / ``stopped``. The ``state`` table writes
 straight to SQLite (WAL, no cache), so the last record survives a killed
 process. ``meta["lifecycle"]`` = {live, stop_reason, boot_id, updated_at,
@@ -105,9 +105,13 @@ def write_run(
     state: str,
     *,
     turn_id: Any = None,
+    failed: bool | None = None,
     now: float | None = None,
 ) -> dict | None:
-    """Write ``agent``'s run record; returns it, or None while frozen."""
+    """Write ``agent``'s run record; returns it, or None while frozen.
+
+    ``failed`` says whether the turn ended with an error; None keeps what is known.
+    """
     if is_frozen(store):
         return None
     now = time.time() if now is None else now
@@ -121,6 +125,8 @@ def write_run(
         "ended_at": now if state in (IDLE, STOPPED) else None,
         "boot_id": BOOT_ID,
     }
+    if not turn_started and (prev.get("failed") if failed is None else failed):
+        record["failed"] = True
     store.state[f"{RUN_PREFIX}{agent}"] = record
     return record
 
@@ -242,6 +248,7 @@ class RunTracker:
         self._agent = agent
         self._submit = submit
         self._in_turn = False
+        self._failed = False
         self._last_beat = 0.0
 
     def rebind(self, store: Any, agent: str) -> None:
@@ -254,6 +261,7 @@ class RunTracker:
 
     def turn_started(self, turn_id: Any = None) -> None:
         self._in_turn = True
+        self._failed = False
         self._last_beat = time.monotonic()
         self._write(STARTED, turn_id=turn_id)
 
@@ -266,9 +274,13 @@ class RunTracker:
         self._last_beat = now
         self._write(ACTIVE)
 
+    def turn_failed(self) -> None:
+        """An error came up in the open turn."""
+        self._failed = self._in_turn
+
     def turn_ended(self) -> None:
         self._in_turn = False
-        self._write(IDLE)
+        self._write(IDLE, failed=self._failed)
 
     def stopped(self) -> None:
         self._in_turn = False

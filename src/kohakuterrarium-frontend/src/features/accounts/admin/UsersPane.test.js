@@ -120,7 +120,9 @@ describe("UsersPane — delete flow", () => {
     vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
     await buttonByText(wrapper, "Delete").trigger("click")
     await flushPromises()
-    expect(ElMessage.error).toHaveBeenCalledWith("cannot delete last active admin")
+    expect(ElMessage.error).toHaveBeenCalledWith(
+      expect.stringContaining("This is the last administrator"),
+    )
   })
 
   it("does not delete when the confirm is dismissed", async () => {

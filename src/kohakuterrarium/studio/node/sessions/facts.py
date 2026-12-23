@@ -46,12 +46,17 @@ def _key_of(store: Any) -> str:
     return key
 
 
-def _fact(engine: Any, graph_id: str, store: Any) -> dict[str, Any]:
+def _comes_back(engine: Any, graph_id: str) -> bool:
+    """Whether a session that has no open store yet is still being resumed."""
+    if graph_id in getattr(engine, "_restoring_stores", {}):
+        return True
+    return not any(member.is_running for member in graph_members(engine, graph_id))
+
+
+def _fact(engine: Any, graph_id: str, store: Any, comes_back: bool) -> dict[str, Any]:
     fact: dict[str, Any] = {"path": None, "key": None, "meta": {}, "move": None}
-    if store is None:
-        members = graph_members(engine, graph_id)
-        fact["comes_back"] = not any(creature.is_running for creature in members)
-    else:
+    fact["comes_back"] = comes_back
+    if store is not None:
         fact["path"] = str(store.path)
         fact["key"] = _key_of(store)
         try:
@@ -65,12 +70,8 @@ def _fact(engine: Any, graph_id: str, store: Any) -> dict[str, Any]:
     return fact
 
 
-def _facts(engine: Any, graph_ids: list[str]) -> dict[str, dict[str, Any]]:
-    stores = _open_stores(engine)
-    return {
-        graph_id: _fact(engine, graph_id, stores.get(graph_id))
-        for graph_id in graph_ids
-    }
+def _facts(engine: Any, found: dict[str, tuple]) -> dict[str, dict[str, Any]]:
+    return {graph_id: _fact(engine, graph_id, *one) for graph_id, one in found.items()}
 
 
 @node_op("sessions.bridges")
@@ -87,5 +88,13 @@ async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
     ``comes_back`` says that a session without a file is still being resumed.
     """
     engine = service.engine
-    graph_ids = [graph.graph_id for graph in engine.list_graphs()]
-    return await asyncio.to_thread(_facts, engine, graph_ids)
+    stores = _open_stores(engine)
+    # What belongs together is read in one go; the thread only reads the metadata.
+    found = {
+        graph_id: (
+            store := stores.get(graph_id),
+            store is None and _comes_back(engine, graph_id),
+        )
+        for graph_id in [graph.graph_id for graph in engine.list_graphs()]
+    }
+    return await asyncio.to_thread(_facts, engine, found)

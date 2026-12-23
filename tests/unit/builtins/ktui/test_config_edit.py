@@ -125,7 +125,8 @@ async def test_model_edit_keeps_fields_the_form_does_not_show(
 
 @pytest.mark.parametrize("transport", ["openai", "anthropic", "codex"])
 async def test_provider_edit_preserves_compatible_dialect(transport):
-    save_backend(LLMBackend(name="relay", backend_type="openai", api_dialect="gemini"))
+    kept = {"provider_name": "openai", "provider_native_tools": ["image_gen"]}
+    save_backend(LLMBackend("relay", "openai", api_dialect="gemini", **kept))
     shell = SimpleNamespace(
         panel=AsyncMock(return_value="edit"),
         forms=SimpleNamespace(
@@ -145,6 +146,8 @@ async def test_provider_edit_preserves_compatible_dialect(transport):
     assert saved.base_url == "https://relay.example/v1"
     assert saved.backend_type == transport
     assert saved.api_dialect == ("gemini" if transport == "openai" else None)
+    if transport == "openai":
+        assert {key: getattr(saved, key) for key in kept} == kept
 
 
 class _Tries:

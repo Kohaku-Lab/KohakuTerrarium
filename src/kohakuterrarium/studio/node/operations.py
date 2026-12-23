@@ -74,6 +74,8 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
             "gems.change",
             "gems.change_place",
             "gems.chat",
+            "gems.chat_symbol_picture",
+            "gems.chat_symbols",
             "gems.check_link",
             "gems.create",
             "gems.diary",

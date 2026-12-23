@@ -8,11 +8,13 @@ feedback skipped), the last reply text after it, and the number of prompts.
 import json
 import re
 import sys
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.jobs.job import without_job_list
 from kohakuterrarium.modules.trigger.channel_text import said_in_channel
+from kohakuterrarium.session.run_state import RUN_PREFIX
 
 QUOTE_LIMIT = 400
 _SENDER = re.compile(r"^\[direct from [^\]\n]*\]\s*")
@@ -78,6 +80,12 @@ def primary_agent(meta: dict) -> str:
     if "root" in agents:
         return "root"
     return agents[0] if agents else ""
+
+
+def primary_run(get_state: Callable[[str], Any], meta: dict) -> dict | None:
+    """The run record of the primary creature; ``get_state`` reads the state table."""
+    run = get_state(f"{RUN_PREFIX}{primary_agent(meta)}")
+    return run if isinstance(run, dict) else None
 
 
 def messages_of(snapshot: Any) -> list | None:

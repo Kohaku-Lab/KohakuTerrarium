@@ -38,7 +38,6 @@ from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
-from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
@@ -46,14 +45,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 router = APIRouter()
-
-
-def _comes_back(session: Session, fact: dict[str, Any]) -> bool:
-    """Whether a session is still being resumed; until then its saved row stands for it."""
-    return not fact.get("path") and (
-        fact.get("comes_back", False)
-        or not any(creature.get("running") for creature in session.creatures)
-    )
 
 
 def _live_rows(
@@ -71,10 +62,13 @@ def _live_rows(
             session = lifecycle.get_session(service, listing.session_id)
         except KeyError:
             continue
-        fact = facts.get(listing.session_id) or {}
+        fact = facts.get(listing.session_id)
         own = not normalize_node(listing.node_id)
-        if own and _comes_back(session, fact):
+        # One still being resumed, or here only since the facts were asked for: its
+        # saved row stands for it.
+        if own and (fact is None or fact.get("comes_back")):
             continue
+        fact = fact or {}
         meta: dict[str, Any] = {}
         saved_name: str | None = None
         if fact.get("path"):

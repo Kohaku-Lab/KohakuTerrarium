@@ -14,7 +14,7 @@
           <div class="font-medium text-warm-700 dark:text-warm-200">{{ t("admin.security.hostToken") }}</div>
           <div class="text-[12px] text-warm-400">{{ statusLine(admin.tokenStatus.host_token) }}</div>
         </div>
-        <el-button size="small" plain @click="rotate('host')">{{ t("admin.security.rotateHost") }}</el-button>
+        <el-button size="small" plain @click="rotate('host')">{{ t(admin.tokenStatus.host_token?.enabled ? "admin.security.rotateHost" : "admin.security.turnOn") }}</el-button>
       </div>
 
       <!-- Admin token (L3) -->
@@ -24,7 +24,7 @@
           <div class="font-medium text-warm-700 dark:text-warm-200">{{ t("admin.security.adminToken") }}</div>
           <div class="text-[12px] text-warm-400">{{ statusLine(admin.tokenStatus.admin_token) }}</div>
         </div>
-        <el-button size="small" plain @click="rotate('admin')">{{ t("admin.security.rotateAdmin") }}</el-button>
+        <el-button size="small" plain @click="rotate('admin')">{{ t(admin.tokenStatus.admin_token?.enabled ? "admin.security.rotateAdmin" : "admin.security.turnOn") }}</el-button>
       </div>
 
       <!-- One-time new-token display -->
@@ -39,7 +39,7 @@
             {{ t("admin.security.copy") }}
           </el-button>
         </div>
-        <p class="text-[11px] text-warm-400 italic">{{ t("admin.security.newTokenHint") }}</p>
+        <p class="text-[12px] text-warm-400 italic">{{ t("admin.security.newTokenHint") }}</p>
       </div>
     </template>
 
@@ -57,7 +57,8 @@ import AccountReach from "@/features/accounts/admin/AccountReach.vue"
 import { useAdminStore } from "@/features/accounts/store/admin"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { useI18n } from "@/platform/i18n/i18n"
-import { apiErrorDetail } from "@/platform/api/apiErrors"
+import "@/platform/i18n/accountsTexts"
+import { refusalText } from "@/features/accounts/refusal"
 
 const admin = useAdminStore()
 const { t } = useI18n()
@@ -71,10 +72,14 @@ function statusLine(entry) {
 }
 
 async function rotate(which) {
-  const confirmMsg = which === "host" ? t("admin.security.rotateHostConfirm") : t("admin.security.rotateAdminConfirm")
-  const confirmLabel = which === "host" ? t("admin.security.rotateHost") : t("admin.security.rotateAdmin")
+  const isHost = which === "host"
+  const renews = admin.tokenStatus[isHost ? "host_token" : "admin_token"]?.enabled
+  const name = t(isHost ? "admin.security.hostToken" : "admin.security.adminToken")
+  const rotateLabel = t(isHost ? "admin.security.rotateHost" : "admin.security.rotateAdmin")
+  const confirmMsg = t(`admin.security.${renews ? "rotate" : "turnOn"}${isHost ? "Host" : "Admin"}Confirm`)
+  const confirmLabel = renews ? rotateLabel : t("admin.security.turnOn")
   try {
-    await ElMessageBox.confirm(confirmMsg, confirmLabel, {
+    await ElMessageBox.confirm(confirmMsg, renews ? rotateLabel : name, {
       type: "warning",
       confirmButtonText: confirmLabel,
       cancelButtonText: t("common.cancel"),
@@ -85,9 +90,9 @@ async function rotate(which) {
   try {
     const res = which === "host" ? await admin.rotateHostToken() : await admin.rotateAdminToken()
     rotated.value = res.token || ""
-    ElMessage.success(t("admin.security.rotated"))
+    ElMessage.success(t(renews ? "admin.security.rotated" : "admin.security.turnedOn"))
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   }
 }
 
@@ -105,7 +110,7 @@ async function load() {
   try {
     await admin.fetchTokenStatus()
   } catch (e) {
-    loadError.value = apiErrorDetail(e)
+    loadError.value = refusalText(e, t)
   }
 }
 

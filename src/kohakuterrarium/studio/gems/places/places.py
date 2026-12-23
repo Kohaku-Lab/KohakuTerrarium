@@ -12,6 +12,7 @@ from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.studio.chat.conversation import Conversation, Said, TurnOver
 from kohakuterrarium.studio.chat.door import ChatDoor
 from kohakuterrarium.studio.chat.record import MINE, Heard, Link, Place
+from kohakuterrarium.studio.gems.places.pictures import sees, symbol_parts
 from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
 from kohakuterrarium.studio.gems.talk.places import places_prompt
 from kohakuterrarium.studio.manage.caller import Outcome, Reach
@@ -266,7 +267,7 @@ class GemPlaces:
         if heard not in self.door.record.heard:
             return True
         heard.handed = True
-        key, content = heard.key, self._content(heard)
+        key, content = heard.key, self._content(heard, creature.agent)
         if heard.begun:
             key, content = f"{key}{AGAIN}{heard.tries}", GO_ON
         turn = asyncio.create_task(self._turn(creature.agent, content, key, heard))
@@ -294,6 +295,7 @@ class GemPlaces:
             f"{self._words(message)}"
             for message in heard.messages
         ]
+        symbols = [one for message in heard.messages for one in _symbols(message)]
         names = dict.fromkeys(message["author"] for message in heard.messages)
         link = self.door.record.link(place.link)
         self._gem.hear(
@@ -306,6 +308,7 @@ class GemPlaces:
                 "path": "",
                 "creature": ", ".join(names),
                 "text": "\n".join(lines)[-LETTER_CHARS:],
+                **({"symbols": symbols} if symbols else {}),
             }
         )
 
@@ -316,23 +319,34 @@ class GemPlaces:
             if (place := self.door.record.place(key)) is not None:
                 self.door.inbox.show_typing(place, self._gem.is_busy)
 
-    def _content(self, heard: Heard) -> str | list[dict[str, Any]]:
+    def _content(self, heard: Heard, agent: Any) -> str | list[dict[str, Any]]:
         """The user's messages as one, with pictures and files attached."""
+        seeing = sees(agent)
         text = "\n".join(
-            words for message in heard.messages if (words := self._words(message))
+            words
+            for message in heard.messages
+            if (words := self._words(message, seeing=seeing))
         )
+        symbols = [one for message in heard.messages for one in _symbols(message)]
+        shown = symbol_parts(agent, symbols)
         paths = [
             Path(file["path"])
             for message in heard.messages
             for file in message["files"]
             if file["path"]
         ]
-        if not paths:
+        if not (paths or shown):
             return text
-        return [{"type": "text", "text": text}, *map(_part, paths)]
+        return [{"type": "text", "text": text}, *shown, *map(_part, paths)]
 
-    def _words(self, message: dict[str, Any]) -> str:
-        words = [message["text"]] if message["text"] else []
+    def _words(self, message: dict[str, Any], *, seeing: bool = False) -> str:
+        """``seeing``: the pictures of its emoji and stickers are shown as well."""
+        words = [
+            f'[{one["author"]} put {one["emoji"]} on your message "{one["to"]}"]'
+            for one in message.get("reactions") or []
+        ]
+        if message["text"]:
+            words.append(_explained(message, seeing=seeing))
         for file in message["files"]:
             words.append(f"[file: {file['path'] or file['name'] + ', not loaded'}]")
         text = "\n".join(words)
@@ -365,6 +379,37 @@ class GemPlaces:
         if problem:
             return Outcome(f"It waits: {problem}", did=did)
         return Outcome(f"{place.address} gets it.", did=did)
+
+    def react(self, address: str, emoji: str) -> Outcome:
+        """Put an emoji on the last message of ``address``, or of the user."""
+        mine = address == "user"
+        place = self.door.last_of_mine() if mine else self.door.find(address)
+        if place is None or not place.heard:
+            return Outcome(f"{address} has no message to react to.", failed=True)
+        if emoji.isascii() and not self.door.symbols.can_write(place, emoji):
+            return Outcome(
+                f"There is no emoji {emoji} there; use one as a character, like 👍.",
+                failed=True,
+            )
+        self.door.react(place, emoji)
+        return Outcome(
+            f"{emoji} is on the last message of {address}. When that says it all, end "
+            "your turn without a word."
+        )
+
+
+def _symbols(message: dict[str, Any]) -> list[dict[str, Any]]:
+    return message.get("symbols") or []
+
+
+def _explained(message: dict[str, Any], *, seeing: bool) -> str:
+    """The text, with what a symbol shows where its picture is not seen."""
+    text = message["text"]
+    for symbol in _symbols(message):
+        token, about = symbol["token"], symbol["about"]
+        if about and not (seeing and symbol["view"]):
+            text = text.replace(token, f"{token} ({about})", 1)
+    return text
 
 
 def _source(result: dict[str, Any]) -> str:

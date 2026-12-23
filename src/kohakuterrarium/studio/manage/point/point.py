@@ -26,7 +26,7 @@ IN_VIEW = 60
 _HOW = """\
 kt_point(steps=[{"control": NAME, "text": ONE SENTENCE}, ...]) frames these one after the
 other. The user does each step; the next one comes by itself, in another part of the page
-too. Say in each text what to do there and why, in the user's language, and use the words
+too. Say in each text what to do there and why, in {language}, and use the words
 the page has. Name every control they have to use, until what they want works and not only
 to the first save. A control that only opens the next one is left out when that is open
 already, and shown when it is closed, also if you did not name it.
@@ -37,7 +37,7 @@ stands behind the name: click, filled, gone (something was chosen and it went aw
 _SHOW = (
     "## The user has KT open now\n\nWhen they ask how to do something, show it before you "
     "answer: call kt_point with steps, each a control of these and a text of yours in "
-    "the user's language, one for each thing they press or fill in, until what they want "
+    "{language}, one for each thing they press or fill in, until what they want "
     "works and not only to the first save. It frames them one after the other in their "
     "page, across parts of it too. Then one sentence that it is there is enough."
 )
@@ -166,7 +166,14 @@ def ways_to_show(here: Here, entries: list[Entry]) -> str:
         if any(_covers(entry, control.place) for entry in entries)
         and _is_there(here, control)
     ]
-    return "\n".join([_SHOW, *lines]) if lines else ""
+    page = pages_of(as_engine(here.service)).front()
+    return "\n".join([_in_language(_SHOW, page), *lines]) if lines else ""
+
+
+def _in_language(text: str, page: Page | None) -> str:
+    """``text`` with the language the notes of a guide are written in."""
+    shown = f" (their page is in {page.language})" if page and page.language else ""
+    return text.replace("{language}", f"the language they write to you in{shown}")
 
 
 def _line(control: Control) -> str:
@@ -177,7 +184,9 @@ async def look_at_page(service: Any, reach: Reach) -> str:
     """The page the user has open, and every control that can be shown."""
     here = Here(service, reach)
     pages = pages_of(as_engine(service))
-    lines = [*await _open_page(pages.front()), *_last(pages.last_guide()), "", _HOW]
+    page = pages.front()
+    how = _in_language(_HOW, page)
+    lines = [*await _open_page(page), *_last(pages.last_guide()), "", how]
     place = ""
     for control in controls().values():
         if not await asyncio.to_thread(_is_there, here, control):

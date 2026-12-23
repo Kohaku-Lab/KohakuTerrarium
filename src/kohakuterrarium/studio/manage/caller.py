@@ -55,6 +55,9 @@ class Book(Protocol):
     def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
         """Write to a chat app; ``None`` when no place there has this address."""
 
+    def react(self, address: str, emoji: str) -> Outcome:
+        """Put an emoji on the last message heard from the user or a chat app."""
+
     def follow(self, session_path: str, *, always: bool) -> bool:
         """Hear from this session: until its next end, or as long as it exists.
 

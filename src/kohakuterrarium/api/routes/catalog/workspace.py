@@ -3,6 +3,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,
@@ -41,9 +43,23 @@ def _resolve_root(path: str, paths: HostPaths) -> str:
         raise HTTPException(400, detail={"code": "bad_ref", "message": str(e)})
 
 
+def _summary(ws: Workspace, paths: HostPaths, auth: AuthConfig) -> dict:
+    """What Studio lists, and for a package who else has it and whether it may be changed."""
+    summary = ws.summary()  # type: ignore[attr-defined]
+    package = ws.package()  # type: ignore[attr-defined]
+    if package is not None:
+        package["shared"] = auth.multi_user_enabled
+        package["writable"] = not (paths.limited and paths.refuses(ws.root, "write"))
+    return {**summary, "package": package}
+
+
 @router.get("")
-async def get_summary(ws: Workspace = Depends(get_workspace)) -> dict:
-    return ws.summary()  # type: ignore[attr-defined]
+async def get_summary(
+    ws: Workspace = Depends(get_workspace),
+    paths: HostPaths = Depends(get_host_paths),
+    auth: AuthConfig = Depends(get_auth_config),
+) -> dict:
+    return _summary(ws, paths, auth)
 
 
 @router.get("/project")
@@ -57,6 +73,7 @@ async def open_workspace(
     body: OpenBody,
     paths: HostPaths = Depends(get_host_paths),
     owner: int | None = Depends(get_workspace_owner),
+    auth: AuthConfig = Depends(get_auth_config),
 ) -> dict:
     root = _resolve_root(body.path, paths)
     if paths.limited:
@@ -80,7 +97,7 @@ async def open_workspace(
             },
         )
     set_workspace(ws, owner)
-    return ws.summary()
+    return _summary(ws, paths, auth)
 
 
 @router.post("/close", status_code=204)

@@ -27,6 +27,8 @@ import { closeQuestionsOnBack } from "@/platform/navigation/windowBack"
 import { takeConnectLink } from "@/features/accounts/hosts/useConnectIntent"
 import { restoredTabKind } from "@/features/shell/tabs/store/useTabPersistence"
 import { installExternalLinkGuard } from "@/platform/links/openLinks"
+import { listenToEditor } from "@/platform/desktop/vscode/inbox"
+import { watchVersions } from "@/platform/desktop/vscode/versions"
 import { installDefaultContextMenuGuard } from "@/platform/desktop/defaultContextMenu"
 import { installElementLocale } from "@/platform/i18n/elementLocale"
 import { loadView, prefetchViews } from "@/platform/pageVersion/lazyView"
@@ -102,6 +104,7 @@ async function bootstrap() {
   closeQuestionsOnBack(ElMessageBox)
   watchPageVersion()
   watchTyping()
+  watchVersions()
   const contextReady = await startDesktopContext(
     overlayKey ? "overlay" : popoutScope ? "popout" : "main",
     () => {
@@ -114,6 +117,7 @@ async function bootstrap() {
     return
   }
   app.mount("#app")
+  listenToEditor()
   startUiExtensions()
   if (!secondary) {
     startMainNavigation()

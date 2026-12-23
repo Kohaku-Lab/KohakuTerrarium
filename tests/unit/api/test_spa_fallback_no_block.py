@@ -119,7 +119,7 @@ class TestSpaFallbackOffLoadsToExecutor:
         handler = next(
             route.endpoint
             for route in app.routes
-            if isinstance(route, APIRoute) and route.path == "/{full_path:path}"
+            if isinstance(route, APIRoute) and route.path == "/{full_path:page}"
         )
         await handler("favicon.ico")
         assert witness.never_blocked, (

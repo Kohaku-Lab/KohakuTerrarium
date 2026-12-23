@@ -376,7 +376,11 @@ class Settings:
         shell, current = self.shell, get_compact_model()
         items = [
             {"label": "The creature's own model", "value": "own"},
-            {"label": "Another model…", "value": "other", "detail": current or None},
+            {
+                "label": "Another model…",
+                "value": "other",
+                "detail": current or "tried: openrouter/deepseek-v4.1-flash-1214",
+            },
         ]
         items[bool(current)]["current"] = True
         answer = await shell.panel(Picker(items=items, title="Model for compaction"))

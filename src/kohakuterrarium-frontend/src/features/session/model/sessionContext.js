@@ -41,6 +41,7 @@
 import { computed, inject, provide, ref, shallowRef, watch } from "vue"
 
 import { agentAPI, terrariumAPI } from "@/platform/api/api"
+import { besideEditor } from "@/platform/hosts/besideEditor"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { markDirectOpen } from "@/features/settings/store/settingsNav"
 import { chatViewState } from "@/features/chat/transcript/chatRenderWindow"
@@ -48,6 +49,7 @@ import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 import { createUndo } from "./changes/undo"
+import { openInEditor } from "./editor/openInEditor"
 import { createViewing } from "./files/reference/viewing"
 import { visibleChannels } from "./sessionChannels"
 import { SESSION_TABS, sessionTabs } from "./sessionModel"
@@ -124,6 +126,13 @@ export function createSessionV2({
     }
     chosen.value = id
     writeLocalPref(tabKey(), id)
+  }
+
+  function showSide(kind, payload) {
+    if (phone.value) return over.openSide(kind, payload)
+    floating.value = null
+    beside.value = { kind, payload }
+    if (tab.value !== "chat") setTab("chat")
   }
 
   return {
@@ -252,10 +261,11 @@ export function createSessionV2({
       floating.value = null
     },
     openSide(kind, payload = {}) {
-      if (phone.value) return over.openSide(kind, payload)
-      floating.value = null
-      beside.value = { kind, payload }
-      if (tab.value !== "chat") setTab("chat")
+      if (kind !== "file" || !besideEditor()) return showSide(kind, payload)
+      // A file VS Code cannot show is shown here.
+      void openInEditor({ instance, chat }, payload).then(
+        (opened) => opened || showSide(kind, payload),
+      )
     },
     closeSide() {
       if (phone.value) over.leavePage()

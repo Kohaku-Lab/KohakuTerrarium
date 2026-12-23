@@ -12,6 +12,7 @@ from kohakuterrarium.errors import NotFoundError, SessionError, SessionNotFoundE
 from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.history.records import history_page
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.persistence.store import (
     session_history_payload,
     session_targets,
@@ -27,6 +28,7 @@ def history_index_from_store(store: SessionStore, session_name: str) -> dict[str
         return {
             "session_name": session_name,
             "meta": meta,
+            "summary": saved_summary(meta)["text"],
             "targets": targets,
             "viewer_agents": viewer_agent_names(meta, store),
         }

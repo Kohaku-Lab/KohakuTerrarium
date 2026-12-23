@@ -132,7 +132,7 @@ agent 工作目录下的 PTY shell。消息格式如下：
 
 `platform/theme/theme.js` 管 dark/light 模式。组件用 `useThemeStore().dark` 反应式读取。CSS 以 `html.dark` class 做暗色覆盖。UnoCSS 的 `dark:` prefix 整个 app 都通。
 
-Studio 在它的 `ChatTranscriptSection` 实例上加 `kt-conversation-host`，提供共享的对话配色。共享的对话组件沿用宿主的 token，不自己创建另一个配色范围。VS Code 提供自己的范围，把 token 对应到编辑器的主题变量。
+Studio 在它的 `ChatTranscriptSection` 实例上加 `kt-conversation-host`，提供共享的对话配色。共享的对话组件沿用宿主的 token，不自己创建另一个配色范围。
 
 在 scoped 的 Vue 样式里使用全域暗色选择器时，把完整的选择器放进 `:global(...)`，例如 `:global(html.dark .kt-chat-composer__shell)`。把 `:global(.dark) :deep(...)` 组合起来，可能编译成单独的 `.dark` 规则而失去目标组件的选择器。
 

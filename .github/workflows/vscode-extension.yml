@@ -1,0 +1,118 @@
+name: VS Code extension
+
+# Builds the extension as one .vsix and, when asked, publishes it to the
+# Visual Studio Marketplace and to Open VSX. Both stores trust this workflow by its
+# file name and the environment below; no password is stored.
+# The steps before the first run are in extensions/vscode/RELEASING.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the package (off: only build it, to download from the run)"
+        required: false
+        default: false
+        type: boolean
+      store:
+        description: "Where to publish"
+        required: false
+        default: both
+        type: choice
+        options:
+          - both
+          - marketplace
+          - open-vsx
+
+concurrency:
+  group: vscode-extension
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: extensions/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci
+      - name: Install what the page is built with
+        working-directory: src/kohakuterrarium-frontend
+        run: npm ci
+      - run: npm test
+      - run: npm run package -- --out kohakuterrarium.vsix
+      - name: Compare the versions of the extension and of its page
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          extension=$(node -p "require('./package.json').version")
+          page=$(sed -n 's/^version = "\(.*\)"/\1/p' ../../pyproject.toml | head -n 1)
+          {
+            echo "Extension ${extension}, page of KohakuTerrarium ${page}"
+            echo
+            echo "SHA-256 of kohakuterrarium.vsix: $(sha256sum kohakuterrarium.vsix | cut -d ' ' -f 1)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "${extension%%.*}" != "${page%%.*}" ]; then
+            echo "::warning::The main versions differ: users would be told to update."
+            if [ "${PUBLISH}" = "true" ]; then exit 1; fi
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vscode-extension
+          path: extensions/vscode/kohakuterrarium.vsix
+          if-no-files-found: error
+
+  marketplace:
+    if: ${{ inputs.publish && inputs.store != 'open-vsx' }}
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: extension-stores
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: extensions/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: vscode-extension
+          path: extensions/vscode
+      - run: npx --no-install vsce publish --oidc --packagePath kohakuterrarium.vsix
+
+  open-vsx:
+    if: ${{ inputs.publish && inputs.store != 'marketplace' }}
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: extension-stores
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: extensions/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: vscode-extension
+          path: extensions/vscode
+      - run: npx --no-install ovsx publish --trusted-publishing --packagePath kohakuterrarium.vsix

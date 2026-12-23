@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence import session_index as pkg
 from kohakuterrarium.studio.persistence.session_index import (
@@ -23,7 +24,11 @@ from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
     sidecar_path_for,
 )
-from kohakuterrarium.studio.persistence.session_index.reconcile import reconcile
+from kohakuterrarium.studio.persistence.session_index.hooks import push_index_update
+from kohakuterrarium.studio.persistence.session_index.reconcile import (
+    read_entry_from_disk,
+    reconcile,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -61,6 +66,40 @@ def _create_session(
     finally:
         s.close(update_status=False)
     return path
+
+
+class _Agent:
+    controller = session = None
+    _turn_index = _branch_id = 1
+    _parent_branch_path: list = []
+
+
+async def test_a_last_turn_that_failed_is_listed_until_the_next_one(tmp_path):
+    path = _create_session(tmp_path, "alice", preview="hello")
+    store = SessionStore(str(path))
+    index = get_session_index_default(tmp_path)
+    out = SessionOutput("alice", store, _Agent())
+
+    async def turn(**error) -> tuple[bool, bool]:
+        await out.on_processing_start()
+        if error:
+            out.on_activity_with_metadata("processing_error", "", error)
+        await out.on_processing_end()
+        await out.drain()
+        pushed = push_index_update(store, index)
+        return pushed.last_turn_failed, read_entry_from_disk(path).last_turn_failed
+
+    try:
+        assert await turn(error_type="APIError") == (True, True)
+        assert index.list().rows[0]["last_turn_failed"]
+        assert await turn(error_type="Stopped", stopped=True) == (False, False)
+        assert await turn(error_type="CompactError") == (False, False)
+        assert await turn(error_type="APIError") == (True, True)
+        assert await turn() == (False, False)
+    finally:
+        await out.stop()
+        store.close()
+        close_session_index()
 
 
 class TestSessionIndexWorkflow:

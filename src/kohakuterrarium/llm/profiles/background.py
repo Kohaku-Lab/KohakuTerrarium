@@ -11,14 +11,13 @@ from urllib.parse import urlsplit
 
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.presets.catalog import get_all_presets
+from kohakuterrarium.llm.presets.groups import REASONING_ORDER
 from kohakuterrarium.llm.presets.store import load_presets, preset_from_data
 from kohakuterrarium.llm.profiles.resolve import load_backends
 from kohakuterrarium.llm.profiles.types import LLMPreset, ModelIdentity
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
 
 _REASONING_GROUPS = ("reasoning", "thinking")
-# From least to most; an option with another name is never chosen.
-_REASONING_ORDER = ("none", "off", "minimal", "low", "medium", "high", "xhigh", "max")
 _NEAR_SUFFIXES = (".local", ".lan", ".internal", ".localhost")
 
 
@@ -64,7 +63,7 @@ def least_reasoning(preset: LLMPreset, selections: dict[str, str]) -> dict[str, 
     chosen = dict(selections)
     for group in _REASONING_GROUPS:
         options = preset.variation_groups.get(group) or {}
-        least = next((name for name in _REASONING_ORDER if name in options), None)
+        least = next((name for name in REASONING_ORDER if name in options), None)
         if least is not None:
             chosen[group] = least
     return chosen

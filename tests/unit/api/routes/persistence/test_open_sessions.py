@@ -28,6 +28,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     reconcile as reconcile_mod,
 )
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
@@ -154,7 +155,8 @@ async def test_a_model_chosen_by_another_process_is_in_the_next_reading(tmp_path
         await engine.shutdown()
 
 
-async def test_a_session_that_comes_back_is_never_listed_twice(tmp_path):
+async def test_a_session_that_comes_back_is_never_listed_twice(tmp_path, monkeypatch):
+    """Whenever the facts were asked for, and whenever the list is made of them."""
     folder = tmp_path / "sessions"
     engine = await _running(tmp_path, 1)
     await engine.shutdown()
@@ -162,25 +164,37 @@ async def test_a_session_that_comes_back_is_never_listed_twice(tmp_path):
     saved_file = saved_file.rename(folder / "of_another_name.kohakutr")
     engine = Terrarium(session_dir=folder)
     service = LocalTerrariumService(engine)
-    seen = []
+    started, go_on = asyncio.Event(), asyncio.Event()
+    start = Creature.start
 
-    async def read():
-        rows = open_sessions.build_open_session_rows(
+    async def start_and_wait(creature):
+        await start(creature)
+        started.set()
+        await go_on.wait()
+
+    monkeypatch.setattr(Creature, "start", start_and_wait)
+
+    def names(facts):
+        rows = open_sessions.build_open_session_rows(service, folder, facts)
+        return [row["saved_name"] for row in rows]
+
+    once = ["of_another_name"]
+    try:
+        before = await live_facts(service)
+        assert names(before) == once
+        coming = asyncio.create_task(engine.adopt_session(saved_file))
+        await started.wait()
+        between = await live_facts(service)
+        assert (names(before), names(between)) == (once, once)
+        go_on.set()
+        await coming
+        assert (names(before), names(between)) == (once, once)
+        (row,) = open_sessions.build_open_session_rows(
             service, folder, await live_facts(service)
         )
-        seen.append([(row["saved_name"], row["status"]) for row in rows])
-
-    try:
-        await read()
-        coming = asyncio.create_task(engine.adopt_session(saved_file))
-        while not coming.done():
-            await read()
-        await coming
-        await read()
-        assert {len(rows) for rows in seen} == {1}
-        assert seen[0] == [("of_another_name", "paused")]
-        assert seen[-1] == [("of_another_name", "running")]
+        assert (row["saved_name"], row["is_live"]) == ("of_another_name", True)
     finally:
+        go_on.set()
         close_session_index()
         await engine.shutdown()
 

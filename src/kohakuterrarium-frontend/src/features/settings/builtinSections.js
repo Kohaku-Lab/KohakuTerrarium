@@ -54,7 +54,10 @@ const BUILTIN_SECTIONS = [
     group: "general",
     order: 40,
     keywords: ["phone", "tablet", "qr", "tunnel", "device", "pair", "outside", "network"],
-    visible: () => useRemoteAccessStore().relevant,
+    visible: () => {
+      const remote = useRemoteAccessStore()
+      return remote.relevant && (!!remote.self.device || !useAuthStore().refusedForGood)
+    },
   },
   {
     id: "providers",
