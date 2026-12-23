@@ -214,6 +214,22 @@ it("opens each of its views at the top", async () => {
   expect(wrapper.get("main").element.scrollTop).toBe(0)
 })
 
+it("shows the length its conversation is kept at, also one that was set elsewhere", async () => {
+  gems.get.mockResolvedValue(gemRow({ settings: { ...gemRow().settings, compact_at: 60_000 } }))
+  await open()
+  await part("gem-view-settings").trigger("click")
+  await flushPromises()
+  const sizes = wrapper
+    .findAllComponents({ name: "ElSelect" })
+    .find((one) => one.attributes("data-test") === "gem-length")
+  expect(sizes.text()).toContain("60K")
+  sizes.vm.$emit("update:modelValue", 0)
+  await flushPromises()
+  await part("gem-save").trigger("click")
+  await flushPromises()
+  expect(gems.change.mock.calls.at(-1)[1].settings.compact_at).toBe(0)
+})
+
 it("saves quiet hours and notices with the settings", async () => {
   await open()
   await part("gem-view-settings").trigger("click")

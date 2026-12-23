@@ -19,7 +19,8 @@ const ABSOLUTE = /^(?:[\\/]|[A-Za-z]:[\\/])/
 
 /** `path` as seen from the folder `base`: absolute, "/" between parts, no "." or "..". */
 export function fullPath(base, path) {
-  const text = (ABSOLUTE.test(path) || !base ? path : `${base}/${path}`).replace(/\\/g, "/")
+  const joined = ABSOLUTE.test(path) || !base ? path : `${base.replace(/[\\/]+$/, "")}/${path}`
+  const text = joined.replace(/\\/g, "/")
   const lead = /^\/{0,2}/.exec(text)[0]
   const parts = []
   for (const part of text.slice(lead.length).split("/")) {

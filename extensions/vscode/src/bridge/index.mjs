@@ -27,8 +27,9 @@ showMedia({ fetch: window.fetch })
 saveDownloads(channel, { read })
 
 // A KT that was started again may have another address and version.
-channel.on('server', ({ server, version }) => {
+channel.on('server', ({ server, version, here }) => {
   told.server = server
+  told.here = here
   told.versions = { ...told.versions, kt: version }
 })
 
@@ -40,6 +41,10 @@ window.ktEditor = Object.freeze({
   /** The address of that KT. */
   get server() {
     return told.server
+  },
+  /** Whether that KT runs on the computer whose files VS Code shows. */
+  get here() {
+    return told.here
   },
   language: told.language,
   /** The folder open in VS Code, or "". */

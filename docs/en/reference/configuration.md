@@ -580,6 +580,7 @@ setup tool via a `tools` entry with `type: trigger, name: add_schedule`
 | `enabled` | bool | `true` | Enable automatic compaction. When false, manual `/compact` remains available. |
 | `max_tokens` | int | profile-default | Target token ceiling. |
 | `threshold` | float | `0.8` | Fraction of `max_tokens` at which compaction starts. |
+| `at_most` | int | none | Compaction starts at this many tokens already, when the share of the window is larger. `target` is then a share of this number. |
 | `target` | float | `0.5` | Target fraction after compaction; recent turns remain verbatim when they fit. |
 | `keep_recent_turns` | int | `8` | Turns preserved verbatim. |
 | `compact_model` | str | the setting | Model that writes the summary. Without it the **Model for compaction** of Settings (`compact_model:` in `llm_profiles.yaml`), else the creature's own; `inherit` is always the creature's own. |

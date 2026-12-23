@@ -25,6 +25,10 @@ from kohakuterrarium.utils.limits import Limits
 
 from tests.helpers.gem_life import DAY, HOUR, call
 from tests.helpers.waiting import wait_until
+from tests.unit._fakes.package_backend import (
+    install_harness_package,
+    kt_home,  # noqa: F401
+)
 
 
 async def test_the_gem_of_kt_makes_a_page_while_nobody_looks(life):
@@ -57,6 +61,22 @@ async def _hang(life, ruby):
     life.minds.hold = asyncio.Event()
     ruby.wake_now()
     await wait_until(lambda: ruby.session.creature.agent._processing_lock.locked())
+
+
+async def test_a_wake_asked_for_in_a_talk_begins_when_that_ends(life, ruby):
+    start, agent = life.clock.now(), ruby.session.creature.agent
+    life.minds.hold = asyncio.Event()
+    talk = asyncio.create_task(agent.inject_input("hello", source="chat"))
+    await wait_until(lambda: life.minds.held)
+    ruby.wake_now()
+    await asyncio.sleep(0.05)
+    assert life.wakes(start) == [] and ruby.gem.state.open_wake is None
+    life.minds.release()
+    await talk
+    await life.settled()
+    (wake,) = life.wakes(start)
+    assert wake["reasons"] == ["the user woke you"]
+    assert life.clock.now() == start, "no time had to pass"
 
 
 async def test_a_turn_without_end_is_stopped_and_tried_again(life, ruby):
@@ -190,6 +210,16 @@ async def test_an_unknown_creature_is_said_and_can_be_corrected(life):
     gem.wake_now()
     await life.settled()
     assert gem.gem.state.error == "" and gem.session.id
+
+
+async def test_a_gem_may_be_an_agent_that_keeps_its_own_conversation(kt_home, life):
+    install_harness_package(kt_home, name="fakeh", creature_class="FakeHarness")
+    gem = await life.host.create(
+        {"name": "Opal", "creature": str(life.folder / "jewel"), "model": "fakeh/h-1"}
+    )
+    await life.settled()
+    assert type(gem.session.creature.agent).__name__ == "FakeHarness"
+    assert gem.gem.state.error == ""
 
 
 async def test_its_own_question_is_closed_too(life, ruby):

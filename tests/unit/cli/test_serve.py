@@ -4,6 +4,7 @@ import argparse
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import mock_open
@@ -209,6 +210,22 @@ class TestRecordedServer:
         uninstall = argparse.Namespace(purge=False, yes=True)
         assert self_uninstall.self_uninstall_cli(uninstall) == 0
         assert process.poll() is None
+
+    def test_two_starts_at_once_make_one_server(self, monkeypatch, process):
+        spawned = []
+
+        def spawn(*_args, **_kwargs):
+            spawned.append(1)
+            return process.pid
+
+        monkeypatch.setattr(serve, "_spawn_server_process", spawn)
+        monkeypatch.setattr(serve, "_wait_until_bound", lambda _pid: "bound")
+        parser = argparse.ArgumentParser()
+        add_serve_subparser(parser.add_subparsers(dest="command"))
+        args = [parser.parse_args(["serve", "start"]) for _ in range(4)]
+        with ThreadPoolExecutor(4) as pool:
+            assert list(pool.map(serve.serve_cli, args)) == [0] * 4
+        assert len(spawned) == 1
 
     @pytest.mark.parametrize("known", [True, False], ids=["identity", "old release"])
     def test_the_server_itself_is_stopped(self, capsys, process, known):

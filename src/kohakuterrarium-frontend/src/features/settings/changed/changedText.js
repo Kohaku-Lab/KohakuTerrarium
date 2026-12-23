@@ -51,6 +51,7 @@ export const LABELS = {
   "gems.rhythm": "gems.setup.rhythm",
   "gems.slots": "gems.setup.times",
   "gems.own_ideas": "gems.setup.ideas",
+  "gems.compact_at": "gems.setup.length",
   "tray.tray": "settings.desktop.trayTitle",
   "tray.start_at_login": "settings.desktop.autostartTitle",
   "tray.start_hidden": "settings.desktop.startHiddenTitle",

@@ -69,6 +69,7 @@ const sidebarStructure = {
     "guides/deployment-systemd.md",
     "guides/deployment-reverse-proxy.md",
     "guides/desktop-app.md",
+    "guides/vscode.md",
     "guides/app-update.md",
     "guides/examples.md",
     "guides/frontend-layout.md",

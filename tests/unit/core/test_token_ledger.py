@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.token_ledger import (
     TokenLedger,
     context_window,
@@ -157,7 +158,7 @@ class TestContextWindow:
         agent = SimpleNamespace(
             llm=SimpleNamespace(_profile_max_context=200_000),
             compact_manager=SimpleNamespace(
-                config=SimpleNamespace(max_tokens=100_000, threshold=0.8)
+                config=CompactConfig(max_tokens=100_000, threshold=0.8)
             ),
         )
         assert context_window(agent) == (200_000, 80_000)
@@ -166,7 +167,7 @@ class TestContextWindow:
         agent = SimpleNamespace(
             llm=SimpleNamespace(),
             compact_manager=SimpleNamespace(
-                config=SimpleNamespace(max_tokens=64_000, threshold=0.5)
+                config=CompactConfig(max_tokens=64_000, threshold=0.5)
             ),
         )
         assert context_window(agent) == (64_000, 32_000)

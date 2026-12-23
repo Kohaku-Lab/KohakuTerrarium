@@ -6,5 +6,8 @@
   "openTab": "In einem Editor-Tab öffnen",
   "reload": "Neu laden",
   "configure": "Adresse von KohakuTerrarium festlegen",
-  "useAutomaticDiscovery": "KohakuTerrarium selbst finden"
+  "useAutomaticDiscovery": "KohakuTerrarium selbst finden",
+  "open": "KohakuTerrarium öffnen",
+  "setting.startAutomatically": "KohakuTerrarium starten, wenn seine Ansicht geöffnet wird und keines läuft. Es läuft weiter, wenn VS Code geschlossen wird.",
+  "setting.command": "Vollständiger Pfad des Befehls kt. Leer: der aus PATH oder der, den das Installationsprogramm anlegt."
 }

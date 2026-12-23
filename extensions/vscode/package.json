@@ -46,6 +46,11 @@
   "contributes": {
     "commands": [
       {
+        "command": "kohakuterrarium.open",
+        "title": "%open%",
+        "category": "KohakuTerrarium"
+      },
+      {
         "command": "kohakuterrarium.ask",
         "title": "%ask%"
       },
@@ -164,6 +169,22 @@
           "name": "KohakuTerrarium"
         }
       ]
+    },
+    "configuration": {
+      "title": "KohakuTerrarium",
+      "properties": {
+        "kohakuterrarium.startAutomatically": {
+          "type": "boolean",
+          "default": true,
+          "description": "%setting.startAutomatically%"
+        },
+        "kohakuterrarium.command": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "%setting.command%"
+        }
+      }
     }
   },
   "scripts": {

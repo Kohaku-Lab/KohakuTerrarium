@@ -95,6 +95,19 @@ class TestGemsIntegration:
         assert week[-1]["reasons"] == ["end of the week: look back at it"]
         life.ruby.change(lambda: life.ruby.folder.work.remove("g1"))
 
+        # Its conversation is kept short at the length the user sets, for the running
+        # one too; the wakes go on.
+        manager = ruby.session.creature.agent.compact_manager
+        assert (manager.config.starts_at, manager._compact_count) == (100_000, 0)
+        life.host.change("ruby", {"settings": {"compact_at": 900}})
+        await life.pass_time(DAY)
+        await manager.wait_for_current()
+        assert manager._compact_count == 1
+        life.host.change("ruby", {"settings": {"compact_at": 0}})
+        await life.pass_time(6 * DAY)
+        assert manager.config.starts_at == manager.config.window_share
+        assert life.wakes()[-1]["outcome"] == "done"
+
         # The model is away: tried again after 5 and 30 minutes, then all is well.
         minds.down = True
         start = clock.now()

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import threading
 import time
 from contextlib import asynccontextmanager
 
@@ -11,6 +12,7 @@ from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.laboratory.adapters.terrarium import broadcast
 from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
@@ -231,6 +233,35 @@ async def test_what_the_others_join_and_part_while_a_worker_is_away_holds_for_it
         await part()
         await pairs.is_back()
         await pairs.are_two_teams()
+
+
+@pytest.mark.usefixtures("soon")
+async def test_a_message_under_way_follows_a_graph_that_split_meanwhile(monkeypatch):
+    under_way, go_on = threading.Event(), threading.Event()
+    with_pictures = broadcast.with_pictures
+
+    def slowly(content, session):
+        under_way.set()
+        go_on.wait(20)
+        return with_pictures(content, session)
+
+    async with two_pairs() as pairs:
+        service, b, c = pairs.service, pairs.b, pairs.c
+        await service.connect(b.creature_id, c.creature_id, channel="near")
+        await service.leave()
+        text = await pairs.say(c, "c")
+        await _delete_channel(b, "near")
+        monkeypatch.setattr(broadcast, "with_pictures", slowly)
+        try:
+            # It goes out as soon as the line is there, before the host follows.
+            service.wire.repair()
+            await wait_until(under_way.is_set, timeout=10)
+            await service.come_back()
+            await learn_sessions(service, "w1")
+            await service.group.kin.settled()
+        finally:
+            go_on.set()
+        await pairs.have_heard([(text, pairs.far_c)])
 
 
 @pytest.mark.usefixtures("soon")
