@@ -26,13 +26,13 @@ tags:
 
 CLI 入口在 `cli/run.py:run_agent_cli()`。它會驗證設定檔路徑、挑一種 I/O 模式 (`cli` / TUI)，然後一切都走 Terrarium 引擎：`Terrarium(pwd=…)` 加 `engine.add_creature(…)` (配方則用 `engine.apply_recipe(…)`)，再把引擎交給 `run_engine_with_rich_cli()` / `run_engine_with_tui()`。程式化嵌入則直接用 `await Agent.build(…)` 建構 agent。
 
-`Agent.__init__` (`src/kohakuterrarium/core/agent/assembly.py`) 會依固定順序跑一連串 bootstrap：`_init_llm`、`_init_registry`、`_init_executor`、`_init_subagents`、`_init_output`、`_init_controller`、`_init_input`、`_init_user_commands`、`_init_triggers`。Mixin 的堆疊是 `AgentInitMixin` (`bootstrap/agent_init.py`) + `AgentHandlersMixin` (`core/agent/turn/handlers.py`) + `AgentToolsMixin` (`core/agent/tools/dispatch.py`)，加上 2.0 之後的 mixin：`AgentConstructMixin` (`Agent.build` / `Agent.from_path`)、`AgentTurnMixin` (有型別的 `run` / `run_stream`)、`AgentExtensionsMixin`、`AgentMessagesMixin`、`AgentModelMixin`、`AgentCompactMixin`、`AgentLifecycleMixin`。
+`Agent.__init__` (`src/kohakuterrarium/core/agent/assembly.py`) 會依固定順序跑一連串 bootstrap：`_init_llm`、`_init_registry`、`_init_executor`、`_init_subagents`、`_init_output`、`_init_controller`、`_init_input`、`_init_user_commands`、`_init_triggers`。Mixin 的堆疊是 `AgentInitMixin` (`bootstrap/agent_init.py`) + `AgentHandlersMixin` (`core/agent/turn/handlers.py`) + `AgentToolsMixin` (`core/agent/tools/dispatch.py`)，再加上：`AgentConstructMixin` (`Agent.build` / `Agent.from_path`)、`AgentTurnMixin` (有型別的 `run` / `run_stream`)、`AgentExtensionsMixin`、`AgentMessagesMixin`、`AgentModelMixin`、`AgentCompactMixin`、`AgentLifecycleMixin`。
 
-Registry 初始化現在有三個明確的階段：接上生物宣告的工具、丟掉當前 provider 不支援的 provider-native 工具，再自動注入該 provider 宣告的 provider-native 工具 (除非生物明確退出)。
+Registry 初始化有三個階段：接上生物宣告的工具、丟掉當前 provider 不支援的 provider-native 工具，再自動注入該 provider 宣告的 provider-native 工具 (除非生物明確退出)。
 
-`await agent.start()` (`core/agent.py`) 會啟動輸入與輸出模組、在需要時接上 TUI callback、啟動 trigger manager、接完成事件的 callback、初始化 MCP (連線到 server 並把工具描述塞進 prompt)、初始化 `CompactManager`、載入外掛、發布 session info，最後啟動終止條件檢查器。
+`await agent.start()` (`core/agent/startup.py`) 會啟動輸入與輸出模組、在需要時接上 TUI callback、啟動 trigger manager、接完成事件的 callback、初始化 MCP (連線到 server 並把工具描述塞進 prompt)、初始化 `CompactManager`、載入外掛、發布 session info，最後啟動終止條件檢查器。
 
-`await agent.run_forever()` (`core/agent.py`) 是自主主迴圈：如果是 resume，就先重播 session 事件、還原觸發器、發出 startup trigger，然後進入迴圈：`event = await input.get_input()` → `_process_event(event)`。(`agent.run(content)` 已經不是主迴圈，而是有型別的單輪驅動，回傳 `TurnResult`；`run_stream` 是它的串流版本。) `stop()` 會反向拆掉每個東西。代理擁有這些欄位：`llm`、`registry`、`executor`、`session`、`environment`、`subagent_manager`、`output_router`、`controller`、`input`、`trigger_manager`、`compact_manager`、`plugins`。
+`await agent.run_forever()` (`core/agent/turn/drive.py`) 是自主主迴圈：如果是 resume，就先重播 session 事件、還原觸發器、發出 startup trigger，然後進入迴圈：`event = await input.get_input()` → `_process_event(event)`。(`agent.run(content)` 不是主迴圈，而是有型別的單輪驅動，回傳 `TurnResult`；`run_stream` 是它的串流版本。) `stop()` 會反向拆掉每個東西。代理擁有這些欄位：`llm`、`registry`、`executor`、`session`、`environment`、`subagent_manager`、`output_router`、`controller`、`input`、`trigger_manager`、`compact_manager`、`plugins`。
 
 觀念層面的說明請看 [concepts/foundations/composing-an-agent.md](../concepts/foundations/composing-an-agent.md)。
 
@@ -44,7 +44,7 @@ Registry 初始化現在有三個明確的階段：接上生物宣告的工具�
 
 事件在用戶端的顯示內容放在 `event.notice` (`EventNotice`)，回合取走事件時才發出。在那之前它屬於 `agent.waiting_events`，每次變動都以 `event_queue` activity 發布。每則不是使用者送來的訊息，在工作階段記錄裡只有一列 `inbound_message`：模型讀到的完整文字，加上顯示內容；`session/history/inbound.py:as_shown` 把它轉成用戶端要畫的那一列。等待清單不寫入記錄，所以重播的順序與當時看到的一致。
 
-每回合的流程在 `agent_handlers.py:_run_controller_loop`：
+每回合的流程在 `core/agent/turn/handlers.py:_run_controller_loop`：
 
 1. 收集事件、建出這一回合的 context。
 2. 組 messages、從 LLM 串流。
@@ -57,7 +57,7 @@ Registry 初始化現在有三個明確的階段：接上生物宣告的工具�
 
 ### 1.3 工具執行管線
 
-串流 parser (`parsing/`) 在偵測到設定 `tool_format` 裡的工具區塊時就會發出事件：bracket (預設：`[/bash]@@command=ls\n[bash/]`)、XML (`<bash command="ls"></bash>`)、或 native (LLM provider 自己的 function-calling 包裝)。每個偵測到的工具都會透過 `executor.submit_from_event()` 變成一個 executor task。
+串流 parser (`parsing/`) 在偵測到設定 `tool_format` 裡的工具區塊時就會發出事件：native (預設：LLM provider 自己的 function-calling 包裝)、bracket (`[/bash]@@command=ls\n[bash/]`)、或 XML (`<bash command="ls"></bash>`)。每個偵測到的工具都會透過 `executor.submit_from_event()` 變成一個 executor task。
 
 Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並為每次呼叫建一個 `ToolContext`，裡面有 `working_dir`、`session`、`environment`、file guards、檔案讀取狀態表、job store、代理名稱。
 
@@ -67,10 +67,12 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並�
 - **Background**：工具結果中設 `run_in_background=true`。Task 繼續跑，完成時發出未來的 `tool_complete` 事件。
 - **Stateful**：子代理這類長期存在的 handle。結果會存在 `jobs` 裡，用 `wait` 框架指令取回。
 
-不變條件 (在 `agent_handlers.py` 與 `executor.py` 裡強制)：
+不變條件 (在 `core/agent/turn/handlers.py` 與 `core/jobs/executor.py` 裡強制)：
 
 - 工具在它的區塊被 parse 出來的那一刻就啟動，不是排隊等 LLM 講完。
 - 同一回合的多個工具會平行跑 (`asyncio.gather`)。
+- 標記 `is_concurrency_safe = False` 的工具經由 executor 的一把共用鎖依序執行，安全的工具仍然平行。
+- Provider-native 工具會告知 provider，但絕不經由工具執行器執行。
 - LLM 串流從不會因為工具執行而被卡住。
 
 細節參考 [concepts/modules/tool.md](../concepts/modules/tool.md) 與 [impl-notes/stream-parser.md](../concepts/impl-notes/stream-parser.md)。
@@ -80,6 +82,8 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起來，並�
 子代理由 `modules/subagent/manager.py:spawn` 產生。子代理不能再產生子代理，因此沒有深度設定。新的 `SubAgent` (`modules/subagent/base.py`) 共用父代理的 registry、LLM、工具格式，但維護自己的對話。
 
 執行完成後會推一個 `subagent_output` 事件回父控制器。
+
+共用的迭代預算由 `SubAgentManager._resolve_child_budget` 決定：`budget_allocation` 建立子代理自己的新預算；否則父代理有預算物件時，`budget_inherit` 重用它。
 
 細節參考 [concepts/modules/sub-agent.md](../concepts/modules/sub-agent.md)。
 
@@ -113,7 +117,9 @@ Resume 時，觸發器的狀態會從 session store 的 `events[agent]:*` 列重
 
 **Prompt 貢獻** (`get_prompt_content`、`presentation_contribution`) 由 manager 依 priority 收集，aggregate 時由 aggregator 放入；工具清單、工具指引、skills 與 group 區塊是框架區段，不是外掛。
 
-**Lifecycle hook** 掛進代理的事件流。`PluginManager.notify(hook, **kwargs)` 會 await 每個啟用的外掛對應方法。`pre_*` hook 丟出 `PluginBlockError` 會中止該操作。所有 hook 列在內建清單裡。
+**Lifecycle hook** 掛進代理的事件流。manager 在每次呼叫 hook 之前評估 `should_apply` / `applies_to`，支援外掛提供的控制器指令與終止檢查函式，並把 `pre_*` hook 丟出的 `PluginBlockError` 當作否決。
+
+LLM 之後的路徑是一條改寫鏈：外掛可以改寫最終的助理文字，之後執行期會發出 `assistant_message_edited` activity 事件，供稽核使用。
 
 套件在 `kohaku.yaml` 宣告外掛；列在 `config.plugins[]` 裡的外掛會在代理啟動時載入。
 
@@ -125,7 +131,7 @@ Resume 時，觸發器的狀態會從 session store 的 `events[agent]:*` 列重
 
 ### 2.1 工作階段持久化
 
-一個工作階段是一個 `.kohakutr` 檔案，底下是 KohakuVault (SQLite)。`session/store.py` 裡的資料表：`meta`、`state`、`events` (append-only)、`channels` (訊息歷史)、`subagents` (銷毀前的快照)、`jobs`、`conversation` (每個代理最新的快照)、`fts` (全文索引)。
+一個工作階段是一個 `.kohakutr` 檔案，底下是 KohakuVault (SQLite)。資料表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (訊息歷史)、`subagents` (銷毀前的快照)、`jobs`、`conversation` (每個代理最新的快照)、`fts` (全文索引)。二進位 artifact 放在資料庫旁邊的 `<session>.artifacts/`，由 `session/store/records/artifacts.py` 管理。
 
 寫入發生的時機：
 
@@ -160,7 +166,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個代理的 conversati
 - `_session_stores: dict[str, SessionStore]`：每個掛著 store 的 graph 一份。
 - `_subscribers: list[_Subscriber]`：`EngineEvent` 發布訂閱。
 
-獨立 agent 是 只有一隻生物的 graph；recipe 是用頻道連起來的 connected graph。`Terrarium.with_creature(config)` 是獨立 agent 的捷徑；`Terrarium.from_recipe(recipe)` 透過 `terrarium/recipe/loader.py:apply_recipe` 走完一份 `TerrariumConfig` (宣告頻道、為每隻生物加一條 direct channel、若有 root 加 `report_to_root`、接 listen / send 邊、啟動一切)。生物除了透過頻道和 (選擇性的) 嵌進 system prompt 的拓樸提示外，不會知道自己處於生態瓶中。
+獨立 agent 是只有一隻生物的 graph；recipe 是用頻道連起來的 connected graph。`Terrarium.with_creature(config)` 是獨立 agent 的捷徑；`Terrarium.from_recipe(recipe)` 透過 `terrarium/recipe/loader.py:apply_recipe` 走完一份 `TerrariumConfig` (宣告頻道、為每隻生物加一條 direct channel、若有 root 加 `report_to_root`、接 listen / send 邊、啟動一切)。生物除了透過頻道和 (選擇性的) 嵌進 system prompt 的拓樸提示外，不會知道自己處於生態瓶中。
 
 **頻道注入**。當一隻生物加入了一個有它要 listen 的頻道的 graph，`terrarium/channels/channels.py:inject_channel_trigger` 會往它的 `trigger_manager` 加一個 `ChannelTrigger`。這是 layer 模型裡唯一被允許的向下注入：在 graph 裡的生物 *會* 知道自己有同伴 (它得知道)，但只透過引擎給它的 handle。獨立生物不會有任何注入。
 
@@ -170,7 +176,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個代理的 conversati
 
 **事件 bus**。`terrarium/events.py:EngineEvent` 是統一的可觀測面。kind 涵蓋 text chunk、頻道訊息、拓樸變更、session fork、生物生命週期、processing start / end、error。`Terrarium.subscribe(filter)` 回傳與 `EventFilter` 匹配的事件 async iterator。每個訂閱者各有一個 queue；取消 iterator 會自動撤銷訂閱。
 
-舊版的 `TerrariumRuntime` 與 `KohakuManager` 那兩疊已經移除；引擎與 `group_*` 工具面是僅存的路徑。HTTP route 走 `api/deps.py:get_service()` 與 Studio 的 route / session 模組。
+HTTP route 走 `api/deps.py:get_service()` 與 Studio 的 route / session 模組。
 
 細節參考 [concepts/multi-agent/terrarium.md](../concepts/multi-agent/terrarium.md) 與 [concepts/multi-agent/privileged-node.md](../concepts/multi-agent/privileged-node.md)。
 
@@ -200,7 +206,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個代理的 conversati
 
 `api/deps.py:get_service()` 給 route handler 發出請求的帳戶的 `TerrariumService`；需要這台電腦的執行期圖時使用它的引擎。Session 的聊天 / 控制路由走 Studio 的 session 模組與引擎支撐的 `Creature.chat()` 語意。
 
-`serving/` 只剩 `web.py` 的啟動輔助 (加上 `process_metrics.py` 與舊式事件 dataclass)；舊的 `AgentSession` / `KohakuManager` wrapper 已經刪除，改用 `Creature.chat()`、`Agent.build` 或 Studio 的 session 模組。
+`serving/` 放啟動輔助 (`web.py`、`desktop/`、`tunnel/`) 與行程的指標彙整 (`process_metrics.py`)。
 
 
 ### 3.5 Compose 代數內部
@@ -218,11 +224,11 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個代理的 conversati
 
 ### 3.6 套件 / extension 系統
 
-安裝：`packages.py:install_package(source, editable=False)`。三種模式：git clone、本地複製、或用 `.link` 指標做 editable。落點：`~/.kohakuterrarium/packages/<name>/`。
+安裝：`packages/install.py:install_package(source, editable=False)`。三種模式：git clone、本地複製、或用 `.link` 指標做 editable。落點：`~/.kohakuterrarium/packages/<name>/`。
 
-解析：`resolve_package_path("@<pkg>/<sub>")` 會跟 `.link` 指標走、或沿資料夾走。設定載入器 (例如 `base_config: "@pkg/creatures/…"`) 與 CLI 指令都用這個。
+解析：`packages/resolve.py:resolve_package_path("@<pkg>/<sub>")` 會跟 `.link` 指標走、或沿資料夾走。設定載入器 (例如 `base_config: "@pkg/creatures/…"`) 與 CLI 指令都用這個。
 
-`kohaku.yaml` manifest 宣告一個套件的 `creatures`、`terrariums`、`tools`、`plugins`、`llm_presets`、`python_dependencies`。
+`kohaku.yaml` manifest 宣告一個套件的 `creatures`、`terrariums`、`tools`、`plugins`、`io`、`triggers`、`skills`、`commands`、`user_commands`、`prompts` / `templates`、`framework_hints`、`llm_presets`、`python_dependencies`。
 
 術語：
 
@@ -234,9 +240,9 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個代理的 conversati
 
 `mcp/client.py:MCPClientManager.connect(cfg)` 開一個 stdio 或 HTTP MCP session、呼叫 `session.initialize()`、透過 `list_tools` 探索工具、結果快取到 `self._servers[name]`。`disconnect(name)` 清理。
 
-代理啟動時，MCP 連線完成之後，代理會呼叫 `_inject_mcp_tools_into_prompt()`。預設（`mcp_tool_listing: compact`）會建一段有界的「Available MCP Tools」區塊，只包含每台已連線 server 的名稱、instructions 第一個非空行與探索指引；設為 `full` 可恢復舊版 server / 工具 / 參數清單。執行時的 `mcp_connect` / `mcp_disconnect` 會同步重新整理同一區塊。代理透過內建的 `mcp_call(server, tool, args)` meta 工具呼叫 MCP 工具，加上 `mcp_list` / `mcp_connect` / `mcp_disconnect`。
+代理啟動時，MCP 連線完成之後，代理會呼叫 `_inject_mcp_tools_into_prompt()`。預設（`mcp_tool_listing: compact`）會建一段有界的「Available MCP Tools」區塊，只包含每台已連線 server 的名稱、instructions 第一個非空行與探索指引；設為 `full` 則列出每個 server、工具與參數。執行時的 `mcp_connect` / `mcp_disconnect` 會同步重新整理同一區塊。代理透過內建的 `mcp_call(server, tool, args)` meta 工具呼叫 MCP 工具，加上 `mcp_list` / `mcp_connect` / `mcp_disconnect`。`mcp_list_resources(server)` 與 `mcp_read_resource(server, uri)` 經由同一個 session 按需讀取資源。
 
-Transport：`stdio` (子行程走 stdin/stdout) 與 `streamable_http plus legacy http/sse`。
+Transport：`stdio` (子行程走 stdin/stdout) 與 `streamable_http`、`http` / `sse`。
 
 ---
 
@@ -244,8 +250,10 @@ Transport：`stdio` (子行程走 stdin/stdout) 與 `streamable_http plus legacy
 
 下面這些規則跨越上面的流程都適用。違反任何一條都會弄壞某個東西。
 
-- **一隻代理一個 `_processing_lock`。** 同時只會跑一個 LLM 回合。在 `agent_handlers.py` 強制。
+- **一隻代理一個 `_processing_lock`。** 同時只會跑一個 LLM 回合。在 `core/agent/turn/event_loop.py` 強制。
 - **工具平行派發。** 同一回合偵測到的所有工具會一起開始跑。一個一個派發是 bug。
+- **不安全工具的序列化。** 標記為不可並行的工具必須共用一把序列鎖，否則會改動狀態的操作會互相競爭。
+- **略過 provider-native 工具。** Provider-native 工具絕不能進入 executor 執行。
 - **非阻塞壓縮。** 對話的替換是原子的，而且只發生在回合之間。控制器絕對不會在 LLM 呼叫中間看到訊息消失。
 - **事件可堆疊性。** 一連串同類的可堆疊事件會合併成一則 user message；不可堆疊事件永遠會切斷批次。
 - **Backpressure。** 佇列滿時，`controller.push_event` 會 await。失控的觸發器會被節流，而不是丟事件。

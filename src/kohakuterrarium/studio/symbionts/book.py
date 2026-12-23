@@ -39,8 +39,9 @@ class SymbiontBook:
         """A Symbiont is in no chat app."""
         return None
 
-    def follow(self, session_path: str, *, always: bool) -> None:
+    def follow(self, session_path: str, *, always: bool) -> bool:
         self._watcher.follow(session_path, always=always)
+        return True
 
     def unfollow(self, session_path: str) -> None:
         self._watcher.unfollow(session_path)

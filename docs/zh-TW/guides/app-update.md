@@ -1,80 +1,66 @@
 ---
 title: 應用更新
-summary: KohakuTerrarium 桌面 app 的更新機制：下載預建的發布 tarball、版本並列安裝、原子指針切換、自訂鏡像、發布通道。
+summary: 桌面應用程式與一行安裝怎麼更新 KohakuTerrarium：做好的發布版、並列的版本、回到前一版、通道與鏡像。
 tags:
   - guides
   - update
-  - briefcase
   - desktop
 ---
 
 # 應用更新
 
-KohakuTerrarium 桌面 app 透過**下載與你的平台 + Python ABI 相符的預建
-發布 tarball**自我更新：在本機解壓到目前版本的並列目錄、做冒煙測試,
-再原子性地切換一個小指針檔來決定下次啟動哪一份。這個模型借鏡自
-Squirrel / Velopack / Sparkle 這類原生 app 更新器：小、事務化,
-每次更新只需要一次 HTTPS GET + 一次解壓。
+桌面應用程式與[一行安裝](terminal-commands.md)會自己更新 KohakuTerrarium：啟動器下載適合你系統的現成發布版，檢查後放在現有版本旁邊，下次啟動時切換過去。用 `pip`、`pipx` 或 `git` 安裝的，請用該工具更新。
 
-更關鍵的是:你的機器**不需要**執行 `pip`、`venv`、`git` 或 `ensurepip`。
-這些只存在於建置機上;你拿到的就是建置好的成品。
+更新時不會在你的電腦上執行 `pip`、`venv` 或 `git`。
 
-## 心智模型
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | 命令列 |
+|---|---|---|
+| 看版本、檢查、更新 | 設定 → **軟體** → **檢查更新**、**更新到 …** | `kt self-update --check-only`、`kt self-update` |
+| 回到前一個版本 | 設定 → **軟體** → **回復到 …** | `kt self-update --rollback` |
+| 選擇啟動時怎麼做 | 設定 → **軟體** → **自動更新** | |
+| 選擇通道 | 設定 → **軟體** → **更新通道** | `kt self-update --channel <name>` |
+| 停在某個版本、使用鏡像 | 設定 → **軟體** → **進階** | `--pin <version>`、`--feed-url <url>` |
+| 更新視窗本身 | 設定 → **桌面應用程式** → [應用程式更新](desktop-app.md#更新) | |
+
+## 運作方式
+
+啟動器是一個只用 Python 標準函式庫的小程式。它知道目前用哪個版本，負責下載與解壓發布版，並啟動目前的版本：
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│  Briefcase 桌面包                                            │
-│  ┌────────────────────────────────────────────────────────┐  │
-│  │  Launcher (~50KB Python，urllib + hashlib + tarfile)   │  │
-│  │  - 讀取 runtime/active                                 │  │
-│  │  - 下載 + 解壓發布 tarball                             │  │
-│  │  - exec 進入 versions/<active>/scripts/kt              │  │
-│  └────────────────────────────────────────────────────────┘  │
-│  + bundled-release/kohakuterrarium-<v>-<plat>-py<X.Y>.tar.zst│  ← 離線首次啟動
-└──────────────────────────────────────────────────────────────┘
-
-使用者家目錄 (~/.kohakuterrarium/):
+~/.kohakuterrarium/
 ├── app-settings.json
 └── runtime/
-    ├── active                      ← 指針 JSON
+    ├── active                      ← 目前用哪個版本
     ├── versions/
-    │   ├── 1.5.0/                  ← 解壓好的發布目錄
+    │   ├── 3.0.0/                  ← 一份解壓好的發布版
     │   │   ├── site-packages/
     │   │   ├── scripts/kt
     │   │   └── manifest.json
-    │   ├── 1.5.1/
-    │   └── 1.5.2-nightly-2026-05-19/
-    └── manifest-cache/
-        ├── stable.json
-        ├── beta.json
-        └── nightly.json
+    │   └── 3.0.1/
+    └── manifest-cache/             ← 各通道最近一次的清單
 ```
 
-每個版本都在自己的獨立目錄。切換版本只是改寫 50 byte 的 `active` 指針
-(在 POSIX 與 Windows 都是原子的)。目前執行中的行程不受影響，
-新版本在下次啟動時生效。
+每個版本都有自己的目錄。切換版本就是一次改寫小小的 `active` 檔案。執行中的行程不受影響，新版本在下次啟動時生效。
 
 ## 首次啟動
 
-如果安裝包帶了 `bundled-release/<tarball>`,首次啟動會把這個離線 tarball
-解壓到 `versions/<v>/` 並指向它。之後連網時你可以從 GUI 或 CLI 更新到
-更新的版本。
+桌面應用程式自帶一份發布版。第一次啟動時會把它解壓到 `versions/` 並設為目前版本，不需要網路。用較新的應用程式蓋過舊的安裝時，如果自帶的發布版比使用中的新，也會改用它。
 
-沒有 bundled tarball(開發者安裝 / 最小化包)時,首次啟動會從配置的通道
-清單解析、下載、驗證、解壓相符的工件,再寫指針。如果連網也沒有,啟動器
-會顯示「首次啟動需要網路」錯誤,而不會悄悄變磚。
+沒有自帶發布版時（例如一行安裝），第一次啟動會下載該通道最新的發布版。沒有網路時會停下，並說明首次啟動需要網路。
 
 ## 更新
 
 | 入口 | 怎麼用 |
 |---|---|
-| 桌面 app Admin → Updates 分頁 | 設定 + 「立即檢查」+「更新」按鈕 |
-| `kt self-update` | CLI 對應入口 |
-| `kt self-update --check-only` | 解析並印出最新版;有更新回傳 0,已是最新回傳 1 |
+| **設定 → 軟體** | **檢查更新**，再按 **更新到 …** |
+| `kt self-update` | 立刻更新 |
+| `kt self-update --check-only` | 解析並印出最新版；有更新回傳 0，已是最新回傳 1 |
 | `kt self-update --dry-run` | 解析並印出將要安裝的內容 |
 | `kt self-update --rollback` | 指針回退到上一個已安裝版本 |
 
-更新不會修改目前執行的行程。更新成功後,離開並重新啟動 app，新指針
+更新不會修改目前執行的行程。更新成功後，離開並重新啟動應用程式，新指針
 會在下次啟動時讀取。
 
 ## 發布通道
@@ -85,35 +71,32 @@ Squirrel / Velopack / Sparkle 這類原生 app 更新器：小、事務化,
 | `beta` | 預發布候選 | 幫我們驗證下個大版本 |
 | `nightly` | 每日自動建置 | 追前緣 / 貢獻者 |
 
-通道選擇在 **Admin → Updates → Channel** 以及
-`kt self-update --channel <name>`(黏性，會寫回設定)。
+在 **設定 → 軟體 → 更新通道** 選擇，或用 `kt self-update --channel <name>`；選擇會保留。
 
 ## 版本固定
 
-固定到某個版本,忽略通道更新直到取消固定。適用於:
+固定到某個版本，忽略通道更新直到取消固定。適用於：
 
-- 新版本破壞了你依賴的行為,你想留時間回報 + 等修復。
+- 新版本破壞了你依賴的行為，你想留時間回報 + 等修復。
 - 受管部署在多節點上統一一個已知版本。
 
-`kt self-update --pin 1.5.0` 設定;`--pin ""` 清除。GUI 提供下拉,
-內容來自通道清單。
+`kt self-update --pin 3.0.0` 設定；`--pin ""` 清除。**設定 → 軟體 → 進階 → 固定版本** 列出該通道的版本。
 
-## 自訂 feed(鏡像 / 離線伺服器)
+## 自訂 feed（鏡像 / 離線伺服器）
 
 公司 / 內網使用者可以把發布 tarball 託管到自己的 HTTPS 伺服器。
-啟動器需要:
+啟動器需要：
 
 - `<channel>.json` 清單放在 `<your-base-url>/<channel>.json`。
-- 清單裡的 tarball URL 指向你放工件的位置(你的鏡像、內網、物件儲存…)。
+- 清單裡的 tarball URL 指向你放工件的位置（你的鏡像、內網、物件儲存…）。
 
-透過 **Admin → Updates → Release feed → Custom mirror** 貼上 base URL,
-或用 CLI 切換:
+在 **設定 → 軟體 → 進階 → 發佈來源** 選 **自訂鏡像** 並貼上 base URL，或執行：
 
 ```
 kt self-update --feed-url https://internal.mirror/kt --channel stable
 ```
 
-啟動器會原樣抓取 `<base>/<channel>.json`,再下載並驗證
+啟動器會原樣抓取 `<base>/<channel>.json`，再下載並驗證
 `(platform, py_abi)` 相符的工件。自訂 feed 支援與預設 GitHub Releases
 feed 完全相同的通道 + 固定語意。
 
@@ -123,17 +106,17 @@ feed 完全相同的通道 + 固定語意。
 {
   "schema": 1,
   "channel": "stable",
-  "generated_at": "2026-05-19T00:00:00Z",
+  "generated_at": "2027-01-19T00:00:00Z",
   "releases": [
     {
-      "version": "1.5.1",
-      "build_id": "20260519-153000-abc1234",
-      "release_notes_url": "https://your.mirror/notes/1.5.1.md",
+      "version": "3.0.1",
+      "build_id": "20270119-153000-abc1234",
+      "release_notes_url": "https://your.mirror/notes/3.0.1.md",
       "artifacts": [
         {
           "platform": "linux-x64",
           "py_abi": "cp313",
-          "url": "https://your.mirror/dl/kohakuterrarium-1.5.1-linux-x64-py3.13.tar.zst",
+          "url": "https://your.mirror/dl/kohakuterrarium-3.0.1-linux-x64-py3.13.tar.zst",
           "sha256": "9f86d0...",
           "size_bytes": 178234567
         }
@@ -143,18 +126,18 @@ feed 完全相同的通道 + 固定語意。
 }
 ```
 
-平台標籤:`linux-x64`、`linux-arm64`、`macos-x64`、`macos-arm64`、
-`win-x64`。ABI 標籤:`cp311`、`cp312`、`cp313`、`cp314`。
+平台標籤：`linux-x64`、`linux-arm64`、`macos-x64`、`macos-arm64`、
+`win-x64`。ABI 標籤：`cp311`、`cp312`、`cp313`、`cp314`。
 
 ## 更新模式
 
 | 模式 | 啟動時行為 |
 |---|---|
-| `manual` | 不檢查;你從 UI 顯式更新 |
-| `notify-on-launch` | 每天檢查;有新版本就跳橫幅 |
-| `auto-on-launch` | 在 exec 框架前先檢查並安裝 |
+| `manual` | 不檢查；你從 UI 顯式更新 |
+| `notify-on-launch` | 每天檢查；有新版本就跳橫幅 |
+| `auto-on-launch` | 在 KohakuTerrarium 啟動前先檢查並安裝 |
 
-在 **Admin → Updates → Update mode** 設定。
+在 **設定 → 軟體 → 自動更新** 設定。
 
 ## 回滾
 
@@ -165,13 +148,11 @@ feed 完全相同的通道 + 固定語意。
 kt self-update --rollback
 ```
 
-或在 Admin → Updates 分頁點 **Rollback to <prev>**。GC 保留 active
-+ 上一個 + `update.keep-versions` 個最近版本(預設 3,因此磁碟上
-最多 5 個版本)。
+或在 **設定 → 軟體** 按 **回復到 …**。更新後，啟動器會保留目前的版本，以及最近的 `update.keep-versions` 個其他版本（預設 3），更舊的會移除。
 
 ## 設定檔
 
-`~/.kohakuterrarium/app-settings.json`:
+`~/.kohakuterrarium/app-settings.json`：
 
 ```json
 {
@@ -188,48 +169,46 @@ kt self-update --rollback
     "keep-versions": 3
   },
   "runtime": {
-    "active-version": "1.5.1",
-    "active-build-id": "20260519-153000-abc1234",
-    "last-check-at": "2026-05-19T12:34:56Z",
+    "active-version": "3.0.1",
+    "active-build-id": "20270119-153000-abc1234",
+    "last-check-at": "2027-01-19T12:34:56Z",
     "last-check-error": null
   }
 }
 ```
 
-手動編輯沒問題;無效欄位會退回預設值並印一行警告,而不會卡住啟動器。
+手動編輯沒問題；無效欄位會退回預設值並印一行警告，而不會卡住啟動器。
 
-`--reset-settings` 用預設值覆寫;`--reset-runtime` 清空
-`runtime/versions/` 並重新首次安裝。
+桌面應用程式的 **設定 → 桌面應用程式 → 修復執行環境** 會清空 `runtime/versions/` 並重新安裝。
 
 ## 啟動器**不**依賴的
 
 - `pip`：沒打包、也不呼叫
-- `venv` / `ensurepip`：不使用(Windows 上 briefcase 殼層會剝掉這些,
-  這就是之前的設計走不通的原因)
+- `venv` / `ensurepip`：不使用
 - `git`：不呼叫
-- PyPI：只查詢配置的 feed(github_releases 或 custom)
+- PyPI：只查詢配置的 feed（github_releases 或 custom）
 - 任何第三方 HTTP 客戶端：只用 `urllib`
 
-唯一可選的第三方依賴是 `zstandard`(用於 `.tar.zst`)。`.tar.gz` 是
-fallback 路徑;如果你的鏡像供應 `.tar.gz` 工件,沒有 `zstandard` 一切
+唯一可選的第三方依賴是 `zstandard`（用於 `.tar.zst`）。`.tar.gz` 是
+fallback 路徑；如果你的鏡像供應 `.tar.gz` 工件，沒有 `zstandard` 一切
 照常運作。
 
 ## 開發者提示
 
-如果你從 git 工作樹執行框架(在你自己的 Python 裡 `pip install -e .`),
-啟動器與你無關。`kt self-update` 會發現你不在啟動器安裝裡,並以
-「用 git pull」的一行提示拒絕,而不會試圖管理你的開發環境。
+如果你從 git 工作樹執行框架（在你自己的 Python 裡 `pip install -e .`），
+啟動器與你無關。`kt self-update` 會發現你不在啟動器安裝裡，並以
+「用 git pull」的一行提示拒絕，而不會試圖管理你的開發環境。
 
 ## 失敗復原
 
 | 失敗 | 表現 |
 |---|---|
-| tarball sha256 不相符 | 刪 partial,報「下載損毀」 |
-| 新版本冒煙測試失敗 | 刪 partial,活動版本不動 |
+| tarball sha256 不相符 | 刪 partial，報「下載損毀」 |
+| 新版本冒煙測試失敗 | 刪 partial，活動版本不動 |
 | 解壓中盤滿 | 刪 partial |
 | 指針檔損毀 | 啟動器掃描 `versions/` 自動復原到最新的有效版本 |
-| 清單 URL 5xx | 用 <24h 的快取清單;否則報錯 |
-| `versions/` 與 bundled-release 都缺 | 「需要網路」錯誤,不靜默變磚 |
+| 清單 URL 5xx | 用 <24h 的快取清單；否則報錯 |
+| `versions/` 與 bundled-release 都缺 | 「需要網路」錯誤，不靜默變磚 |
 
 ## 參見
 

@@ -1,0 +1,147 @@
+"""``computer_do``: a list of operations on the screen in one call."""
+
+from collections.abc import Callable
+from typing import Any
+
+from kohakuterrarium.builtins.tools.arguments import ArgumentError, text_arg
+from kohakuterrarium.builtins.tools.computer.common import ComputerTool
+from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.computer.session import ComputerSession
+from kohakuterrarium.computer.steps.kinds import (
+    BUTTONS,
+    CONDITION,
+    CONDITIONS,
+    FIELDS,
+    KINDS,
+    LANGUAGES,
+    NUMBER,
+    POINT_LIST,
+    REGION,
+    STEPS,
+    WHOLE,
+)
+from kohakuterrarium.computer.steps.run import GO, STOP, StepReport
+from kohakuterrarium.modules.tool.base import ToolResult
+
+_TYPES: dict[str, dict[str, Any]] = {
+    NUMBER: {"type": "number"},
+    WHOLE: {"type": "integer"},
+    POINT_LIST: {
+        "type": "array",
+        "items": {"type": "array", "items": {"type": "number"}},
+    },
+    REGION: {"type": "array", "items": {"type": "integer"}},
+    STEPS: {"type": "array", "items": {"type": "object"}},
+}
+_CONDITION = {
+    "type": "object",
+    "description": "One of " + ", ".join(CONDITIONS) + "; may add region",
+}
+_NOTES = {
+    "with": "Keys held meanwhile, e.g. ctrl+shift",
+    "path": "Points [x, y] to pass through",
+    "dy": "Notches down",
+    "dx": "Notches right",
+    "keys": "e.g. ctrl+s",
+}
+
+
+@register_builtin("computer_do")
+class ComputerDoTool(ComputerTool):
+    """Do steps in order, ending early at the first that fails or does not hold.
+
+    A list that ends early is an answer, not an error: an error loses its picture.
+    """
+
+    arguments = ("steps", "on_new_window")
+
+    @property
+    def tool_name(self) -> str:
+        return "computer_do"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Do a list of mouse, keyboard, wait, check and script steps on your "
+            "computer. Use it to work on the screen; it returns a new picture."
+        )
+
+    def properties(self) -> dict[str, Any]:
+        return {
+            "steps": {
+                "type": "array",
+                "description": "Any number, done in order; ends early where one fails",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "do": {"type": "string", "enum": list(KINDS)},
+                        **{name: _field(name) for name in FIELDS},
+                    },
+                    "required": ["do"],
+                },
+            },
+            "on_new_window": {
+                "type": "string",
+                "enum": [STOP, GO],
+                "description": "When a window opens that no wait or check follows",
+            },
+        }
+
+    def get_parameters_schema(self) -> dict[str, Any]:
+        return {**super().get_parameters_schema(), "required": ["steps"]}
+
+    async def work(
+        self,
+        session: ComputerSession,
+        args: dict[str, Any],
+        sees: bool,
+        on_wait: Callable[[bool], None],
+    ) -> ToolResult:
+        steps = args.get("steps") or args.get("content")
+        if not steps:
+            raise ArgumentError(
+                'steps is required, e.g. [{"do": "click", "x": 400, "y": 300}]'
+            )
+        on_new_window = text_arg(args, "on_new_window") or STOP
+        if on_new_window not in (STOP, GO):
+            raise ArgumentError(f"on_new_window must be {STOP} or {GO}")
+        done = await session.do(
+            steps, on_new_window=on_new_window, words=not sees, on_wait=on_wait
+        )
+        report = done.report
+        return await self.answer(
+            _told(report),
+            done.look,
+            sees,
+            extra=report.pictures,
+        )
+
+
+def _field(name: str) -> dict[str, Any]:
+    kind = FIELDS[name]
+    if kind == CONDITION:
+        return _CONDITION
+    field = dict(_TYPES.get(kind, {"type": "string"}))
+    if name == "button":
+        field["enum"] = list(BUTTONS)
+    if name == "language":
+        field["enum"] = list(LANGUAGES)
+    if name in _NOTES:
+        field["description"] = _NOTES[name]
+    return field
+
+
+def _told(report: StepReport) -> list[str]:
+    steps = "1 step" if report.done == 1 else f"{report.done} steps"
+    lines = [f"{steps} done in {report.seconds:.1f} s."]
+    if report.stopped:
+        lines = [
+            f"Stopped at step {report.stopped_at}: {report.stopped}",
+            f"{steps} done before it; those after it were not.",
+        ]
+    lines += report.notes
+    if report.opened:
+        lines.append("Opened: " + "; ".join(t or "(no title)" for t in report.opened))
+    if report.closed:
+        lines.append("Closed: " + "; ".join(t or "(no title)" for t in report.closed))
+    return lines

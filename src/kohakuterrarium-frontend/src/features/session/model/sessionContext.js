@@ -14,11 +14,12 @@
  * - `openSettings(section)`: the Settings tab on one of its sections, for the
  *   creature of the active conversation (`settingsRequest` counts these).
  * - `stop()`: asks whether to stop the session.
- * - `openAdd(kind)` / `closeAdd()`: the "Add to session" dialog, opened on
- *   one of its kinds (creature, inline, terrarium, channel).
+ * - `openAdd(kind, { channel })` / `closeAdd()`: the "Add to session" dialog,
+ *   opened on one of its kinds (creature, inline, terrarium, channel); a new
+ *   creature joins `channel`.
  * - On a `phone` the chat stays and everything else lies over it in `layers`
  *   (see `touch/model/layers.js`): `setTab`, `openSide`, `openWidget` and
- *   `openSheet(kind, payload)` (inside, model, agent) add one, `closeSheet()`
+ *   `openSheet(kind, payload)` (inside, model, agent, members) add one, `closeSheet()`
  *   closes the sheets, `backSheet()` and `closeSide()` go back one, and the
  *   Chat tab clears them all. Nothing of it is remembered.
  * - `refresh()`: reloads the shown instance after a mutation.
@@ -66,6 +67,7 @@ export function createSessionV2({
   const widget = computed(() => (phone.value ? over.widget.value : floating.value))
   const side = computed(() => (phone.value ? over.side.value : beside.value))
   const addKind = ref(null)
+  const addChannel = ref("")
   const debugView = ref("events")
   const settingsSection = ref("")
   const settingsRequest = ref(0)
@@ -253,7 +255,9 @@ export function createSessionV2({
     closeSheet: () => over.leaveSheet({ all: true }),
     backSheet: () => over.leaveSheet(),
     addKind,
-    openAdd(kind = "creature") {
+    addChannel,
+    openAdd(kind = "creature", { channel = "" } = {}) {
+      addChannel.value = channel
       addKind.value = kind
     },
     closeAdd() {

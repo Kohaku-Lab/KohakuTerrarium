@@ -14,6 +14,7 @@ from typing import Any
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.store.owners import owners_of
 from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KEY
+from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 
 
@@ -48,7 +49,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # version 4 added stable conversation identities.
 # Version 5 refreshes listing previews from the saved active conversation.
 # Version 6 adds the title, summary, latest exchange and lifecycle.
-SCHEMA_VERSION = 6
+# Version 7 has only what was said of prompts that came through a channel.
+SCHEMA_VERSION = 7
 
 
 def starter_name(meta: dict[str, Any]) -> str:
@@ -143,7 +145,7 @@ class SessionIndexEntry:
             if isinstance((lineage or {}).get("migration"), dict)
             else None
         )
-        summary = meta.get("summary") if isinstance(meta.get("summary"), dict) else {}
+        summary = saved_summary(meta)
         exchange = exchange or {}
         forked_raw = meta.get("forked_children") or []
         forked_children = [
@@ -180,8 +182,8 @@ class SessionIndexEntry:
                 (migration or {}).get("source_version") if migration else None
             ),
             title=str(meta.get("name") or ""),
-            summary=str(summary.get("text") or ""),
-            summary_source=str(summary.get("source") or ""),
+            summary=summary["text"],
+            summary_source=summary["source"],
             last_user=str(exchange.get("last_user") or ""),
             last_reply=str(exchange.get("last_reply") or ""),
             turn_count=int(exchange.get("turn_count") or 0),

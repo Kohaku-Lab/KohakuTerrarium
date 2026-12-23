@@ -15,6 +15,14 @@ conversation. The default-on `fork` helper instead inherits a detached snapshot
 of the parent's effective context. Lightweight helpers inspect; graph creatures
 own substantial delegated work. The parent retains planning and decisions.
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Files |
+|---|---|---|---|
+| Give a creature sub-agents | **Studio** → the creature → **Sub-agents** | | `subagents:` in its config |
+| Choose their model, prompt and limits | | | The entry under `subagents:` |
+| Watch or stop a running one | Its block in the chat | Work (`alt+3`) | |
+
 ## Builtin task helpers
 
 ```yaml

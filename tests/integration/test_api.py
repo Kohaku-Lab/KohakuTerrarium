@@ -1157,6 +1157,16 @@ class TestApiIntegration:
         for refused in ({**note, "content": ""}, {"kind": "image", "artifact": "../x"}):
             assert client.post(f"{base}/pearls", json=refused).status_code == 400
 
+        # The creature reads of both changes with the next message, and only once.
+        for text in ("what now", "and then"):
+            said = client.post(f"{base}/chat", json={"message": text})
+            assert said.status_code == 200, said.text
+        read = [str(m) for m in live.agent.llm.last_messages if m["role"] == "user"]
+        assert "[canvas] The user changed image i_1" in read[-2]
+        assert "version 1 -> version 2 (+1 -1 lines)" in read[-2]
+        assert "+# Our plan" in read[-2] and "what now" in read[-2]
+        assert "[canvas]" not in read[-1]
+
         # Edit the first user message in place and re-run from there.
         # A stopped creature is started by the edit, as by a message.
         assert client.post(f"{base}/stop").status_code == 200

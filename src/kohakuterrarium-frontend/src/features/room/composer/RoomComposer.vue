@@ -1,0 +1,218 @@
+<template>
+  <div class="room-composer kt-tap relative" :class="{ 'room-composer--touch': touch }" @keyup="pick.look" @click="pick.look">
+    <MentionList v-if="pick.open.value" :names="pick.names.value" :selected="pick.selected.value" @choose="pick.choose" @select="pick.selected.value = $event" />
+    <p v-if="movePending" class="mb-1.5 text-xs text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
+    <div class="room-composer__box">
+      <div v-if="room.replying.value" class="room-composer__reply" data-test="room-replying">
+        <RoomQuote :id="messageId(room.replying.value)" class="flex-1" :quote="quoteOf(room.replying.value)" @jump="(id) => room.jumpTo(id)" />
+        <button type="button" class="room-composer__drop" :title="t('room.dropReply')" :aria-label="t('room.dropReply')" data-test="room-drop-reply" @mousedown.prevent @click="room.dropReply"><span class="i-carbon-close" /></button>
+      </div>
+      <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" host-attach :disabled="movePending" :compact-mode="isCompact" :touch="touch" :show-context-actions="false" managed-submit :placeholder="placeholder" :labels="{ ...composer.labels.value, message: placeholder }" aria-autocomplete="list" :aria-expanded="pick.open.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="tabKey || ''" @update:attachments="composer.onAttachmentsChanged" @attach="attach" @submit="composer.send()" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @blur="pick.close">
+        <template #after-input>
+          <button type="button" class="room-composer__at" :title="t('room.pickName')" :aria-label="t('room.pickName')" :disabled="movePending" data-test="room-at" @mousedown.prevent @click.stop="pick.begin">@</button>
+        </template>
+        <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
+        <template #remove-icon><span class="i-carbon-close" /></template>
+        <template #more-icon><span class="i-carbon-add" /></template>
+        <template #send-icon><span class="i-carbon-send" /></template>
+      </ChatComposer>
+    </div>
+    <input ref="filesEl" type="file" multiple class="hidden" data-test="room-files" @change="onFiles" />
+    <AttachSheet v-if="attaching" project @close="attaching = false" @files="attachFiles" @project="pickInProject" />
+  </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, ref } from "vue"
+
+import MentionList from "@/features/room/composer/MentionList.vue"
+import { useMentionPick } from "@/features/room/composer/useMentionPick"
+import RoomQuote from "@/features/room/message/RoomQuote.vue"
+import { useRoom } from "@/features/room/model/room"
+import { messageId, quoteOf } from "@/features/room/model/rows"
+import { useV2T } from "@/features/session/model/v2Strings"
+import AttachSheet from "@/features/session/touch/pick/AttachSheet.vue"
+import { PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
+import { clipboardFilePaths, hasDesktopHost } from "@/platform/desktop/hostBridge"
+import { formatDroppedPaths } from "@/platform/desktop/useDesktopFileDrop"
+import { useDensity } from "@/platform/device/useDensity"
+import { useI18n } from "@/platform/i18n/i18n"
+import { ChatComposer, shouldSendOnEnter } from "@kohakuterrarium/chat-ui"
+
+/**
+ * The composer of a channel, one line high until the text needs more: files,
+ * the text, an `@` that lists the members, and send. The message being
+ * answered lies on top of the text. What concerns one creature only (its
+ * model, its context, commands) is not here. Emits `pick-file` to choose a
+ * file of the project whose path goes into the message.
+ */
+const props = defineProps({
+  composer: { type: Object, required: true },
+  tabKey: { type: String, default: null },
+  movePending: { type: Boolean, default: false },
+})
+const emit = defineEmits(["pick-file"])
+
+const t = useV2T()
+const { t: it } = useI18n()
+const room = useRoom()
+const { isCompact } = useDensity()
+const touch = room.touch
+const { inputText, attachments, composerEl } = props.composer
+const setComposerEl = (el) => (composerEl.value = el)
+const box = () => composerEl.value?.textarea
+const placeholder = computed(() => t(touch.value ? "room.writeShort" : "room.write", { channel: room.channel.value }))
+const pastedFilesText = hasDesktopHost() ? async () => formatDroppedPaths(await clipboardFilePaths()) : null
+
+function write(text) {
+  inputText.value = text
+  props.composer.onInputChanged()
+}
+const pick = useMentionPick({ room, box, write })
+const handle = { focus: () => box()?.focus({ preventScroll: true }), insertName: pick.insert }
+room.useComposer(handle)
+onBeforeUnmount(() => room.useComposer(null))
+
+function onInput() {
+  props.composer.onInputChanged()
+  pick.look()
+}
+
+function onKeydown(event) {
+  if (props.movePending || pick.onKey(event)) return
+  if (event.key === "Escape" && room.replying.value) {
+    event.preventDefault()
+    room.dropReply()
+    return
+  }
+  if (shouldSendOnEnter(event, { isCompact: isCompact.value, isTouch: touch.value })) {
+    event.preventDefault()
+    props.composer.send()
+  }
+}
+
+const filesEl = ref(null)
+const attaching = ref(false)
+function attach() {
+  if (touch.value) attaching.value = true
+  else filesEl.value?.click()
+}
+function attachFiles(files, kind) {
+  attaching.value = false
+  composerEl.value?.addFiles(files, kind)
+}
+function onFiles(event) {
+  const files = [...event.target.files]
+  event.target.value = ""
+  if (files.length) attachFiles(files)
+}
+function pickInProject() {
+  attaching.value = false
+  emit("pick-file")
+}
+</script>
+
+<style scoped>
+.room-composer__box {
+  border: 1px solid var(--v2-line-strong);
+  border-radius: 0.75rem;
+  background: var(--kg-card);
+}
+.room-composer__box:focus-within {
+  border-color: var(--kg-mark-iolite);
+}
+.room-composer__reply {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.375rem 0 0.625rem;
+}
+.room-composer__drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--kg-muted);
+  cursor: pointer;
+}
+.room-composer :deep(.kt-chat-composer__attachments) {
+  margin: 0;
+  padding: 0.5rem 0.5rem 0;
+}
+.room-composer :deep(.kt-chat-composer__chip) {
+  padding: 0.25rem 0.625rem;
+  border-color: var(--kg-line-strong);
+  font-size: 0.75rem;
+}
+.room-composer :deep(.kt-chat-composer__shell) {
+  align-items: flex-end;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border: 0;
+}
+.room-composer :deep(.kt-chat-composer__shell textarea) {
+  min-height: 2.125rem;
+  padding: 0.375rem;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--kg-text);
+  font-size: var(--kt-fs-body);
+  line-height: 1.375rem;
+}
+.room-composer :deep(.kt-chat-composer__shell textarea::placeholder) {
+  color: var(--kg-faint);
+  opacity: 1;
+}
+.room-composer :deep(.kt-chat-composer__shell > button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.125rem;
+  height: 2.125rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0.5rem;
+  color: var(--kg-muted);
+  font: inherit;
+  font-size: 1rem;
+}
+.room-composer :deep(.kt-chat-composer__shell > button:hover:not(:disabled)) {
+  background: var(--kg-wash-iolite);
+  color: var(--kg-ink-iolite);
+}
+.room-composer :deep(.kt-chat-composer__shell > .kt-chat-composer__primary:not(:disabled)) {
+  background-color: var(--kg-solid-iolite);
+  color: #fff;
+}
+.room-composer :deep(.kt-chat-composer__shell > .kt-chat-composer__primary:hover:not(:disabled)) {
+  background-color: var(--kg-solid-iolite-hover);
+  color: #fff;
+}
+.room-composer--touch :deep(.kt-chat-composer__shell) {
+  padding: 0;
+}
+.room-composer--touch :deep(.kt-chat-composer__shell textarea) {
+  min-height: 2.75rem;
+  padding: 0.625rem 0.125rem;
+  line-height: 1.5rem;
+}
+.room-composer--touch :deep(.kt-chat-composer__shell > button) {
+  width: 2.625rem;
+  height: 2.75rem;
+  font-size: 1.125rem;
+}
+/* The coloured part is smaller than what a finger hits. */
+.room-composer--touch :deep(.kt-chat-composer__shell > .kt-chat-composer__primary) {
+  border: 0.25rem solid transparent;
+  border-radius: 0.75rem;
+  background-clip: padding-box;
+}
+</style>

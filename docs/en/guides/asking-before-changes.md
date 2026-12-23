@@ -1,0 +1,64 @@
+---
+title: Asking before changes
+summary: Whether creatures ask before they run a command or change a file, how to answer, and how to switch it off for everything at once.
+tags:
+  - guides
+  - approvals
+  - permgate
+---
+
+# Asking before changes
+
+A creature can ask you before it runs a command or changes something. This page is for switching
+that on or off, for the whole KT or one creature, and for choosing which tools need no answer.
+
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Ask, or never ask, in the whole KT | Settings → **Setup and tutorial** | Settings (`alt+5`) → **Ask before changes** | `kt setup --approvals ask` or `free` |
+| Answer a question | In the chat | `F2` | |
+| Choose which tools need no answer | Settings → **Tools & Plugins** → `permgate` | | |
+| Switch it for one running creature | The session's Settings → **Tools & Plugins** → `permgate` | Settings → **Plugins** → `permgate` | |
+| Fix it in a creature's own config | | | [`permgate`](../reference/builtin-plugins.md#permgate) under `plugins:` |
+
+## When a creature asks
+
+On a new install, a session that a person watches asks before a tool runs a command or changes
+something: the web page, the desktop app, the VS Code extension, ktui, and `kt run` with `--mode cli`,
+`tui` or `ktui`. Reading, searching, notes and messages inside the team need no answer.
+
+`kt run --task`, a creature that uses its configured input and output, and the Python API never ask
+because of this: nobody is there to answer.
+
+An install that already has saved sessions, or its own `permgate` default, keeps what it has until
+you choose.
+
+## The answers
+
+| Answer | Holds for |
+|---|---|
+| **Allow once** | This call. |
+| **Always allow** | This tool in this session, for every creature and sub-agent in it, after a resume too. |
+| **Deny** | This call. The creature is told and goes on. |
+| **Never ask again** | The whole KT, see below. |
+
+A creature that is spawned by one that asks, asks too.
+
+## Ask or never ask
+
+- **Ask** holds for sessions started from then on.
+- **Never ask again** holds for every creature at once, running ones and those whose own config lists
+  `permgate` too, and lets through what is being asked right now. To be asked again, choose it in
+  Settings, or switch `permgate` on in a creature.
+
+With accounts on, "Never ask again" on a question of an ordinary user's creature applies to that
+user's creatures only. The answer is stored in `approvals.json` in the config directory.
+
+**Settings → Check** shows the running creatures that change things without asking, and the tools you
+always allow.
+
+## See also
+
+- [`permgate`](../reference/builtin-plugins.md#permgate): every option of the plugin behind it.
+- [Locking down your host](../tutorials/locking-down-your-host.md): limits that hold without a question.

@@ -27,6 +27,8 @@ function setupPearlStore(scope) {
     // The version shown, or "" to follow the newest one.
     const activeVersion = ref(typeof saved.version === "string" ? saved.version : "")
     const open = ref(saved.open === true)
+    // What the user is writing, by entry key: `{basedOn, title, content}`, kept until saved or dropped.
+    const drafts = ref({})
     const requests = new Map()
 
     const pearls = computed(() =>
@@ -138,6 +140,37 @@ function setupPearlStore(scope) {
       if (activeKey.value === pearl.key) select(pearl.key)
     }
 
+    /** Change what the user writes for the entry `key`; `null` drops it. */
+    function setDraft(key, patch) {
+      const { [key]: before, ...others } = drafts.value
+      drafts.value = patch ? { ...others, [key]: { ...before, ...patch } } : others
+    }
+
+    /** Whether a version came after the one the draft of `pearl` started from. */
+    function isBehind(pearl) {
+      const draft = drafts.value[pearl.key]
+      return !!draft && !pearl.latest.ids.includes(draft.basedOn)
+    }
+
+    /**
+     * Save the draft of `pearl` as its newest version and show it. When a newer one
+     * exists than it started from, the list is read again and the draft stays.
+     */
+    async function saveDraft(pearl) {
+      const { basedOn, title, content } = drafts.value[pearl.key]
+      const current = begin(pearl.creature)
+      const own = { based_on: basedOn, title, content }
+      try {
+        const data = await pearlsAPI.save(pearl.scope, pearl.pearl_id, own)
+        if (current()) setList(pearl.creature, pearl.scope, data)
+      } catch (error) {
+        if (error?.response?.status === 409) await load(pearl.creature, pearl.scope)
+        throw error
+      }
+      setDraft(pearl.key, null)
+      if (activeKey.value === pearl.key) select(pearl.key)
+    }
+
     /** Keep `{kind, title, content}` as a pearl of `creature`; returns its key. */
     async function make(creature, pearl) {
       const { session, creature: id } = lists.value[creature]
@@ -164,6 +197,10 @@ function setupPearlStore(scope) {
       setOpen,
       restore,
       make,
+      drafts,
+      setDraft,
+      isBehind,
+      saveDraft,
     }
   }
 }

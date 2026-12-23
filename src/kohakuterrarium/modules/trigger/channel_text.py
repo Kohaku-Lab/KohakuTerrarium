@@ -1,0 +1,27 @@
+"""The words around a channel message in the text a creature gets, and the text without them."""
+
+import re
+
+MESSAGE_PROMPT = "[Channel '{channel}' from {sender}, id {short_id}]: {content}"
+
+# Messages from before ids were shown have none in their heading.
+_HEADING = re.compile(
+    r"\[Channel '.*?' from [^\]\n]*\]: ?" r'(?:\(in reply to .*? message: ".*?"\)\s*)?'
+)
+_STARTS = re.compile(rf"^{_HEADING.pattern}", re.MULTILINE)
+_EARLIER = re.compile(
+    r"\s*\((?:Earlier messages in the channel: \d+|"
+    r"The channel may have earlier messages); read them with .*?(?:\.\)|$)",
+    re.MULTILINE,
+)
+
+
+def said_in_channel(text: str) -> str:
+    """What was said in ``text``: without the heading of each channel message, the
+    line about the message it answers and the note on earlier ones.
+
+    The text may be shortened to one line. Any other text comes back unchanged.
+    """
+    if not _STARTS.search(text):
+        return text
+    return _EARLIER.sub("", _HEADING.sub("", text)).strip()

@@ -11,6 +11,7 @@
       <span v-else class="canvas-title-text px-2">{{ v2t("side.canvas.title") }}</span>
       <button v-if="version" type="button" class="canvas-version" :class="{ 'canvas-version-old': older }" :aria-expanded="menu === 'versions'" data-test="canvas-versions" @click="toggle('versions')">{{ t("pearl.version", { n: version.number }) }}</button>
       <span class="flex-1" />
+      <button v-if="canEdit" type="button" class="canvas-btn" :title="t('pearl.edit')" :aria-label="t('pearl.edit')" data-test="canvas-edit" @click="edit"><span class="i-carbon-edit" /></button>
       <button v-if="hasSource" type="button" class="canvas-btn" :class="{ 'canvas-btn-on': source }" :title="sourceLabel" :aria-label="sourceLabel" :aria-pressed="source" data-test="canvas-source" @click="toggleSource"><span class="i-carbon-code" /></button>
       <button v-if="actions.length" type="button" class="canvas-btn" :title="t('pearl.more')" :aria-label="t('pearl.more')" :aria-expanded="menu === 'more'" data-test="canvas-more" @click="toggle('more')"><span class="i-carbon-overflow-menu-horizontal" /></button>
       <button type="button" class="canvas-btn" :title="t('pearl.close')" :aria-label="t('pearl.close')" data-test="v2-side-close" @click="ctx.closeSide()"><span class="i-carbon-close" /></button>
@@ -27,7 +28,8 @@
       <span class="text-xs text-warm-500">{{ t("pearl.what") }} {{ t("pearl.emptyHint") }}</span>
     </div>
     <div v-else class="flex-1 min-h-0">
-      <PearlViewer v-if="active.pearl" :key="active.key" ref="viewer" :pearl="active.pearl" :version="version" :tab="canvas.tabOf(active.pearl.creature)" :source="source" :compare="comparing && older" />
+      <PearlEditor v-if="editing" :key="active.key" :pearl="active.pearl" />
+      <PearlViewer v-else-if="active.pearl" :key="active.key" ref="viewer" :pearl="active.pearl" :version="version" :tab="canvas.tabOf(active.pearl.creature)" :source="source" :compare="comparing && older" />
       <ArtifactViewer v-else :key="active.key" ref="viewer" :artifact="active.local" :source="source" />
     </div>
   </div>
@@ -40,6 +42,7 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import ArtifactViewer from "@/features/session/side/canvas/ArtifactViewer.vue"
 import CanvasLists from "@/features/session/side/canvas/CanvasLists.vue"
+import PearlEditor from "@/features/session/side/canvas/PearlEditor.vue"
 import PearlNotice from "@/features/session/side/canvas/PearlNotice.vue"
 import PearlViewer from "@/features/session/side/canvas/PearlViewer.vue"
 import { useCanvasView } from "@/features/session/side/canvas/useCanvasView"
@@ -47,13 +50,13 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * The canvas beside the chat: one header line (what is open, its version,
- * source, more), the notice above an earlier version, and the open entry at
- * full size.
+ * edit, source, more), the notice above an earlier version, and the open entry
+ * at full size, or its editor.
  */
 const ctx = useSessionV2()
 const { t } = useI18n()
 const v2t = useV2T()
-const { canvas, viewer, menu, source, comparing, restoring, active, version, older, hasSource, sourceLabel, actions, lists, listEvents, toggle, toggleSource, restore } = useCanvasView()
+const { canvas, viewer, menu, source, comparing, restoring, active, version, older, editing, canEdit, edit, hasSource, sourceLabel, actions, lists, listEvents, toggle, toggleSource, restore } = useCanvasView()
 
 function onKeydown(event) {
   if (event.key !== "Escape" || !menu.value) return

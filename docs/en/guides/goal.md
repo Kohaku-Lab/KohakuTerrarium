@@ -21,6 +21,17 @@ command and a kind called `goal`. Because it is only a composition,
 everything `/goal` does is also reachable through the generic Drive tools
 and APIs in the [programmatic guide](programmatic-drive.md).
 
+## Where to set it
+
+A goal is something a creature keeps working on over many turns until it is reached.
+
+| To do | Web page, desktop app | ktui | Command line, files |
+|---|---|---|---|
+| Allow goals on this KT | Settings → **Creature runtime** → **Registrations** → `goal` | | `kt config drive set registration:goal on` |
+| Give a creature `/goal` | The session's **Settings** → **Tools & Plugins** → `goal` | Settings (`alt+5`) → **Plugins** → `goal` | `plugins:` in its config |
+| Set a goal | `/goal <objective>` in the chat, or **Drives** → **Create Goal** | `/goal <objective>`, or `n` on the Work page (`alt+3`) | |
+| Pause, change or end it | **Drives** | Work | `kt drive` |
+
 ## Two independent toggles
 
 The single most important thing to understand: Goal is **two separate
@@ -29,7 +40,7 @@ switches**, and neither implies the other.
 | Toggle | What it is | How you enable it |
 |---|---|---|
 | The `goal` **registration** | The deterministic `kind="goal"` policy: schema, autonomy-aware readiness, projection, terminal verifier. | Enable the built-in `goal` registration in [Drive settings](../reference/configuration.md#drive-settings-drive-settingsyaml), or pass `GoalDriveRegistration()` to `Terrarium(drive_registrations=[...])`. |
-| `GoalPlugin` | The optional built-in plugin that contributes the `/goal` command and a short Goal-semantics prompt fragment. | Enable it in the plugin panel (`/plugin`, web/TUI Plugins tab), list it in a creature's `plugins:` config, or `agent.add_plugin(GoalPlugin())`. |
+| `GoalPlugin` | The optional built-in plugin that contributes the `/goal` command and a short Goal-semantics prompt fragment. | Enable it in the plugin panel (`/plugin`, the settings of the session), list it in a creature's `plugins:` config, or `agent.add_plugin(GoalPlugin())`. |
 
 - **Enabling `GoalPlugin` does not enable the `goal` registration**, and
   vice versa. They are two independent built-in toggles — one lives in
@@ -62,7 +73,7 @@ registrations:
 ```
 
 Then opt a creature into `/goal` by enabling the built-in plugin — in the
-plugin panel (`/plugin`, or the web/TUI Plugins tab), or by listing it in
+plugin panel (`/plugin`, or the settings of the session), or by listing it in
 the creature's config:
 
 ```yaml

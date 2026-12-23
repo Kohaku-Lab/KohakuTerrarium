@@ -15,6 +15,15 @@ tags:
 
 概念先讀：[歷史與壓縮](../concepts/modules/history-and-compaction.md)、[工作階段](sessions.md)。
 
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
+|---|---|---|---|
+| 搜尋已保存的工作階段 | **歷史** → 該工作階段 → **Find** | | `kt search <session> <query>` |
+| 建立依意思搜尋用的索引 | **歷史** → 該工作階段 → **Find** → **建立嵌入向量** | | `kt embedding <session>` |
+| 選擇生物用的嵌入模型 | **Studio** → 該生物 → **歷史搜尋 / 嵌入** | | 生物設定的 `history.embedding` |
+| 讓生物自己搜尋 | 直接請牠找；牠的工具是 `search_history` | 相同 | |
+
 ## 哪些內容可搜尋
 
 目前選中分支的使用者輸入、assistant 文字、工具呼叫、工具結果、trigger 內容、子代理的任務與輸出、頻道訊息，都是可搜尋的「區塊」。區塊會依輪次分組。
