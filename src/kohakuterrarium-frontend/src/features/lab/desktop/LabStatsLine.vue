@@ -1,8 +1,9 @@
 <template>
   <button type="button" class="w-full flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-warm-500 text-left hover:text-warm-700 dark:hover:text-warm-300" :title="t('lab.stats.open')" data-test="lab-stats" @click="tabs.openTab({ kind: 'stats', id: 'stats' })">
     <span v-for="s in items" :key="s.id" class="flex items-center gap-1" :data-test="`lab-stat-${s.id}`">
+      <span v-if="s.before">{{ s.before }}</span>
       <span class="font-mono" :class="s.tone || 'text-warm-700 dark:text-warm-200'">{{ s.value }}</span>
-      <span>{{ s.label }}</span>
+      <span v-if="s.after">{{ s.after }}</span>
     </span>
   </button>
 </template>
@@ -13,13 +14,15 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { statsAPI } from "@/platform/api/api"
+import { around } from "@/platform/i18n/around"
 import { useI18n } from "@/platform/i18n/i18n"
 import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 /**
- * The lab's numbers in one quiet line: saved sessions, disk, model p95 and
- * recent errors; opens the Stats page. The saved count and disk size are
- * read once, and again when a session is deleted in this window.
+ * The lab's numbers in one quiet line: saved sessions, disk, and once something
+ * ran in the last minutes how fast models answered and how much failed; opens
+ * the Stats page. The saved count and disk size are read once, and again when a
+ * session is deleted in this window.
  */
 const METRICS_MS = 10000
 const { t } = useI18n()
@@ -59,12 +62,19 @@ const p95 = computed(() => {
   return max
 })
 const errors = computed(() => (metrics.value?.rates?.error || []).reduce((a, b) => a + (Number(b) || 0), 0))
-const items = computed(() => [
-  { id: "saved", value: disk.value.count ?? "—", label: t("lab.stats.saved") },
-  { id: "disk", value: formatBytes(disk.value.total_bytes), label: t("lab.stats.disk") },
-  { id: "p95", value: p95.value ? `${(p95.value / 1000).toFixed(1)}s` : "—", label: t("lab.stats.p95"), tone: p95.value > 5000 ? "text-coral" : p95.value > 1500 ? "text-amber" : "" },
-  { id: "errors", value: errors.value, label: t("lab.stats.errors"), tone: errors.value ? "text-coral" : "" },
-])
+const ran = computed(() => p95.value > 0 || Object.values(metrics.value?.rates || {}).some((counts) => counts?.some(Number)))
+const items = computed(() =>
+  [
+    { id: "saved", value: disk.value.count ?? "—" },
+    { id: "disk", value: formatBytes(disk.value.total_bytes) },
+    { id: "p95", value: seconds(p95.value), tone: p95.value > 5000 ? "text-coral" : p95.value > 1500 ? "text-amber" : "", absent: !p95.value },
+    { id: "errors", value: errors.value, tone: errors.value ? "text-coral" : "", absent: !ran.value },
+  ]
+    .filter((item) => !item.absent)
+    .map((item) => ({ ...item, ...around(t, `lab.stats.${item.id}`, "n") })),
+)
+
+const seconds = (ms) => (ms < 10000 ? (Math.ceil(ms / 100) / 10).toFixed(1) : Math.ceil(ms / 1000))
 
 watch(
   () => deletes.completed,

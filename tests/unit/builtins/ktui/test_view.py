@@ -8,6 +8,7 @@ import pytest
 from kohakutui import App
 
 from kohakuterrarium.builtins.ktui.replay import replay
+from kohakuterrarium.builtins.ktui.tool_bodies import tool_body
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import KEEP_FINISHED, CreatureView
@@ -23,6 +24,22 @@ LINE = {
         "children": [{"type": "code", "value": "what it holds\n  *as it is*"}],
     },
 }
+
+
+def test_a_sent_message_is_shown_as_a_message(app):
+    app.set_mode("fullscreen")
+    view = CreatureView(app, "c", "coder")
+    view.focused = True
+    answer = '{"channel": "review", "caller_graph_id": "g1", "note": "It waits."}'
+    args = {"channel": "review", "message": "Please look at list.md"}
+    view.render("tool_start", "j1", "send_channel", "review", False)
+    view.render("tool_end", "j1", "send_channel", answer, "", 0.1, args)
+    app.sync()
+    shown = "\n".join(app.screen())
+    assert "send_channel  review" in shown and "Please look at list.md" in shown
+    assert "It waits." in shown and "caller_graph_id" not in shown
+    opened = tool_body("send_channel", args, answer)
+    assert [line.value for line in opened.children] == [args["message"], "It waits."]
 
 
 class Lines:

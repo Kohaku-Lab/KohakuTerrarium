@@ -38,6 +38,7 @@
         <button type="button" :class="SECONDARY" data-test="lesson-close" @click="follow(null)">{{ t("common.close") }}</button>
       </div>
     </template>
+    <FolderChoice v-model="choosing" @pick="(folder) => run(() => openFirstSession('', folder))" />
     <p v-if="error" :class="ERROR" role="alert" data-test="lesson-error">{{ error }}</p>
   </section>
 </template>
@@ -49,6 +50,7 @@ import { ERROR, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/field
 import { errorOf, openFirstSession, showPractice } from "@/features/setup/sessions"
 import { connectModel, follow, followedReturns, loadSetup, setup } from "@/features/setup/state"
 import { leaveFirstMessage } from "@/features/shell/newSession/firstMessage"
+import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useDensity } from "@/platform/device/useDensity"
 import { useVisibilityInterval } from "@/platform/time/useVisibilityInterval"
@@ -77,6 +79,7 @@ const tabs = useTabsStore()
 const view = ref(null)
 const card = ref(null)
 const busy = ref(false)
+const choosing = ref(false)
 const error = ref("")
 const lesson = computed(() => view.value?.lesson || null)
 const { isCompact } = useDensity()
@@ -89,8 +92,8 @@ const ways = computed(() =>
   [
     {
       id: "own_folder",
-      label: connected.value ? "setup.begin" : "setup.connect",
-      go: () => (connected.value ? run(() => openFirstSession("")) : connectModel()),
+      label: connected.value ? "setup.chooseFolder" : "setup.connect",
+      go: () => (connected.value ? (choosing.value = true) : connectModel({ own: true })),
     },
     // For somebody who is not on a phone.
     { id: "phone", label: "setup.outside", go: () => openSettingsSection("remote"), closed: !useRemoteAccessStore().relevant, absent: isCompact.value },

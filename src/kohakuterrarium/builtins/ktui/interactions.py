@@ -1,8 +1,8 @@
 """Approvals and questions from every creature: announced, then answered when asked for.
 
 An interactive event (``confirm``, ``ask_text``, ``selection``, a replyable ``card``) never
-takes the keys by itself. It is announced by a notice above the input, which keeps the keys
-and the draft. F2 (or its entry in the board, inline in the active row) opens the announced one
+takes the keys by itself; only ktui's own question at the very first start does. It is
+announced by a notice above the input, which keeps the keys and the draft. F2 (or its entry in the board, inline in the active row) opens the announced one
 as a dialog at the input; esc or "Later" closes that again with the agent still waiting. alt+j
 announces the next one. When an item goes away the keys return to the input and the next one
 is only announced. Answers go back to the waiting router as a ``UIReply``; a supersede or the
@@ -97,10 +97,12 @@ class Interactions:
         *,
         about: str = "",
         question_id: str = "",
+        opened: bool = False,
     ) -> str | None:
         """A question of ktui's own, waiting its turn like a creature's; the chosen id.
 
-        ``about`` is what its notice says instead of the choices.
+        ``about`` is what its notice says instead of the choices. ``opened`` shows its
+        dialog at once.
         """
         router = LocalRouter()
         event = OutputEvent(
@@ -110,6 +112,8 @@ class Interactions:
             payload={"prompt": title, "options": options, "about": about},
         )
         self.add(event, router, self.shell.focused.view)
+        if opened:
+            self.open(self.find(event.id))
         try:
             reply = await router.reply
         finally:
