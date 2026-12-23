@@ -26,14 +26,15 @@ from kohakuterrarium.builtins.ktui.config_edit import (
     provider_rows,
 )
 from kohakuterrarium.builtins.ktui.frame.look import paint
-from kohakuterrarium.builtins.ktui.models import model_id, model_items, selector_of
+from kohakuterrarium.builtins.ktui.models.items import model_id
+from kohakuterrarium.builtins.ktui.models.picker import ModelPicker
+from kohakuterrarium.builtins.ktui.models.sources import LocalModels, source_for
 from kohakuterrarium.builtins.ktui.sign_in import KEYLESS, signs_in_with_browser
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
     get_api_key,
 )
 from kohakuterrarium.llm.profiles.resolve import get_default_model, load_backends
-from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
 from kohakuterrarium.studio.identity.codex.oauth import get_status
 from kohakuterrarium.studio.identity.llm.default import resolve_and_set_default
 from kohakuterrarium.utils.logging import get_logger
@@ -244,20 +245,13 @@ class Settings:
     async def _default_model(self) -> None:
         shell = self.shell
         try:
-            presets = list_all_presets()
             current = get_default_model()
         except Exception as exc:
             shell.app.notify(f"could not list models: {exc}", "error")
             return
         # the same picker as /model: ←/→ choose the variations stored with the default
-        spec = Picker(
-            items=model_items(presets, current),
-            title=f"Default model · now {current or '(none)'}",
-            placeholder="type to filter by provider or model",
-            sidebar=True,
-            max_visible=10,
-        )
-        selector = selector_of(await shell.panel(spec))
+        title = f"Default model · now {current or '(none)'}"
+        selector = await ModelPicker(shell, LocalModels(), title, current).choose()
         if selector:
             self.use_default(selector)
 
@@ -277,26 +271,12 @@ class Settings:
     # -- /model, /theme, /renderer --------------------------------------
 
     async def pick_model(self, entry: Any) -> None:
-        """kt-cli's model picker: filter, ←/→ variations, enter applies through /model."""
-        try:
-            presets = list_all_presets()
-        except Exception as exc:
-            entry.view.render("error", f"could not list models: {exc}")
-            return
-        items = model_items(presets, model_id(entry.agent))
-        if not items:
-            self.shell.app.notify("no models configured", "warning")
-            return
-        title = f"Model · {entry.view.name} · now {model_id(entry.agent) or '?'}"
-        spec = Picker(
-            items=items,
-            title=title,
-            placeholder="type to filter by provider or model",
-            max_visible=10,
-            sidebar=True,
-        )
-        answer = await self.shell.panel(spec)
-        selector = selector_of(answer)
+        """The presets and each provider's own list: filter, ←/→ variations, enter applies
+        through /model."""
+        current = model_id(entry.agent)
+        title = f"Model · {entry.view.name} · now {current or '?'}"
+        source = source_for(entry.agent)
+        selector = await ModelPicker(self.shell, source, title, current).choose()
         if selector:
             await self.use_model(entry, selector)
 

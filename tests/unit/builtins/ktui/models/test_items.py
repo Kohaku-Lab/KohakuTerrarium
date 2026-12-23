@@ -1,6 +1,6 @@
 """The ``/model`` picker data: presets to picker items, picker answers to selectors."""
 
-from kohakuterrarium.builtins.ktui.models import model_items, selector_of
+from kohakuterrarium.builtins.ktui.models.items import model_items, selector_of
 
 PRESETS = [
     {

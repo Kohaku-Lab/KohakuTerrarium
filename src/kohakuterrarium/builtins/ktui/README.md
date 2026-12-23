@@ -14,7 +14,10 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `settings.py` | `Settings`: what is set now (display, models, keys, providers, MCP) and setting it; inline, `/config`, `/model` and `/theme` as lists |
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
 | `runs.py` | `ToolRuns`: consecutive tool calls grouped into batch cells; tool output in scroll boxes |
-| `models.py` | `/model` picker items from KT presets, answers back to selectors |
+| `models/picker.py` | `ModelPicker`: the presets at once, then each provider's own list as it arrives; saves a listed model and gives its selector |
+| `models/items.py` | Picker items from KT presets, answers back to selectors |
+| `models/offers.py` | Picker items from a provider's list (`catalog_rows`), and what choosing one saves |
+| `models/sources.py` | Where the lists come from and a choice is saved: this machine, or the server of the session |
 | `output.py` | `KtuiOutput`: a creature's default output; maps every KT output event to the view or the shell; reports the `kt.ui` renderer (not `kt.app`); `on_widget` takes kt.ui widgets and turns the legacy kinds back into their events |
 | `view.py` | `CreatureView`: one creature's document (a kohakutui document of its own), drawn focused or not; only the focused creature uses the live region |
 | `frame/chrome.py` | `Chrome`: what full screen draws around the conversation: the page tabs on top, the rail, the third column and the live row; which page is shown and the way back |
@@ -285,3 +288,5 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 - `kohakuterrarium.session.history.replay` (live-branch selection for resume)
 - `kohakuterrarium.llm.profiles` (presets, API keys, default model) and
   `studio.identity.mcp.servers` (MCP list) for `/model` and `/config`
+- `kohakuterrarium.studio.identity.llm` (providers, their model lists, saving a preset) and
+  `external.access` (which models a creature may use) for `/model`

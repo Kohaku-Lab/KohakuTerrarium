@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteTriggers,
     RemoteWidgets,
 )
+from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -132,6 +133,7 @@ class RemoteAgent:
             name=str(info.get("name", "")), model=str(info.get("model", ""))
         )
         self.llm_name = str(info.get("llm_name", "") or "")
+        self.access: dict[str, Any] = _access(info)
         self.pwd = str(info.get("pwd", "") or "")
         self._running = bool(info.get("running", True))
         self.processing = bool(info.get("is_processing", False))
@@ -157,6 +159,7 @@ class RemoteAgent:
     def update(self, info: dict) -> None:
         self.config.model = str(info.get("model", "") or self.config.model)
         self.llm_name = str(info.get("llm_name", "") or self.llm_name)
+        self.access = _access(info)
         self.pwd = str(info.get("pwd", "") or self.pwd)
         self.executor._working_dir = self.pwd
         self._running = bool(info.get("running", self._running))
@@ -295,6 +298,8 @@ class RemoteAgent:
         name, _, args = text.strip().lstrip("/").partition(" ")
         if not name:
             return None
+        if name in ("model", "llm") and args.strip():
+            return await self._switch_model(args.strip())
         try:
             body = await self.session.post(
                 self._path("command"), {"command": name, "args": args.strip()}
@@ -311,6 +316,22 @@ class RemoteAgent:
             error=body.get("error") or None,
             data=body.get("data"),
             success=bool(body.get("success", True)),
+        )
+
+    async def _switch_model(self, selector: str) -> CommandResult:
+        """Through the server's own route: it hands a preset on to the machine the creature
+        runs on, which a command there would not find."""
+        try:
+            body = await self.session.post(self._path("model"), {"model": selector})
+        except Exception as exc:
+            return CommandResult(
+                error=str(getattr(exc, "detail", "") or exc), success=False
+            )
+        self.llm_name = str((body or {}).get("model") or selector)
+        await self.session.refresh_creatures()
+        return CommandResult(
+            output=f"Switched to: {self.llm_name}",
+            data=ui_notify(f"Model switched to {self.llm_name}", level="success"),
         )
 
 
@@ -464,6 +485,11 @@ class RemoteEngine:
         call = self.session.post if enabled else self.session.delete
         await call(path, body)
         await self.session.refresh_creatures()
+
+
+def _access(info: dict) -> dict[str, Any]:
+    """The fields of a creature's status that say which models it may use."""
+    return {key: info.get(key) for key in ("creature_class", "locked_backend")}
 
 
 def _raise_failed(body: Any) -> None:

@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.models.offers import model_label
 from kohakuterrarium.llm.discovery import discover_models, supports_discovery
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend
 from kohakuterrarium.llm.profiles.resolve import (
@@ -258,7 +259,7 @@ class ConfigEdit:
         by_id = {model.id: model for model in models}
         items = [
             {
-                "label": f"{m.name} · {m.id}" if m.name and m.name != m.id else m.id,
+                "label": model_label(m.name, m.id),
                 "value": m.id,
             }
             for m in models

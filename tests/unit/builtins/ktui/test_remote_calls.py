@@ -33,7 +33,7 @@ async def test_job_output_reads_on_and_an_unknown_job_is_none():
     path = "/api/sessions/s1/creatures/c/jobs/j/output"
     assert session.calls == [(path, {}), (path, {"after": 40})]
 
-    session.error = RemoteError("404: no such job", 404)
+    session.error = RemoteError("no such job", 404)
     assert await engine.remote_job_output("c", "j", None) is None
     session.error = RemoteError("server not reachable")
     with pytest.raises(RemoteError):

@@ -14,7 +14,7 @@ from rich.cells import cell_len, set_cell_size
 from kohakuterrarium.builtins.ktui.attach import working_dir
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
-from kohakuterrarium.builtins.ktui.models import model_id
+from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.pages.frame import AROUND, HEAD, ListDetail
 from kohakuterrarium.builtins.ktui.pages.settings.modules import Modules
 from kohakuterrarium.builtins.ktui.pages.settings.rows import (

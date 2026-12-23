@@ -81,19 +81,31 @@ class RemoteSession(FrameDispatch):
     # -- REST -----------------------------------------------------------
 
     async def _call(
-        self, method: str, path: str, body: Any = None, timeout: Any = 30
+        self,
+        method: str,
+        path: str,
+        body: Any = None,
+        timeout: Any = 30,
+        params: dict[str, str] | None = None,
     ) -> Any:
-        response = await self._request(method, path, body, timeout)
+        response = await self._request(method, path, body, timeout, params)
         try:
             return response.json()
         except ValueError:
             return None
 
     async def _request(
-        self, method: str, path: str, body: Any = None, timeout: Any = 30
+        self,
+        method: str,
+        path: str,
+        body: Any = None,
+        timeout: Any = 30,
+        params: dict[str, str] | None = None,
     ) -> httpx.Response:
         try:
-            response = await self.http.request(method, path, json=body, timeout=timeout)
+            response = await self.http.request(
+                method, path, json=body, timeout=timeout, params=params
+            )
         except httpx.HTTPError as exc:
             raise RemoteError(f"server not reachable: {exc}") from exc
         if response.status_code >= 400:
@@ -101,8 +113,9 @@ class RemoteSession(FrameDispatch):
                 detail = response.json().get("detail")
             except Exception:
                 detail = response.text
-            code = response.status_code
-            raise RemoteError(f"{code}: {detail}", code)
+            if isinstance(detail, dict):
+                detail = detail.get("message") or detail
+            raise RemoteError(str(detail), response.status_code)
         return response
 
     async def get(self, path: str, **params: Any) -> Any:
@@ -116,9 +129,16 @@ class RemoteSession(FrameDispatch):
         path = f"/api/sessions/{self.session_id}/export?{query}"
         return (await self._request("GET", path, timeout=120)).text
 
-    async def post(self, path: str, body: Any = None, timeout: Any = 30) -> Any:
+    async def post(
+        self,
+        path: str,
+        body: Any = None,
+        timeout: Any = 30,
+        params: dict[str, str] | None = None,
+    ) -> Any:
         """``timeout=None`` for calls that last a whole turn (a re-run)."""
-        return await self._call("POST", path, body if body is not None else {}, timeout)
+        body = body if body is not None else {}
+        return await self._call("POST", path, body, timeout, params)
 
     async def put(self, path: str, body: Any = None) -> Any:
         return await self._call("PUT", path, body)

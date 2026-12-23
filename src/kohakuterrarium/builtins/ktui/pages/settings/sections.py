@@ -7,7 +7,11 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.attach import working_dir
-from kohakuterrarium.builtins.ktui.models import model_id, model_items, selector_of
+from kohakuterrarium.builtins.ktui.models.items import (
+    model_id,
+    model_items,
+    selector_of,
+)
 from kohakuterrarium.builtins.ktui.pages.settings.facts import (
     cost_rows,
     env_rows,
