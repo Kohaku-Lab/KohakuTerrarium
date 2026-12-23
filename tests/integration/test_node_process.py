@@ -7,6 +7,7 @@ model is scripted in both processes: in the other one by ``KT_TEST_LLM_SCRIPT``.
 import asyncio
 import json
 import time
+from contextlib import contextmanager
 from functools import partial
 
 import psutil
@@ -25,6 +26,7 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
 )
 from kohakuterrarium.api.auth.users import create_user
+from kohakuterrarium.api.ws import changes
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -101,6 +103,20 @@ async def endless():
             await asyncio.sleep(0.01)
     return StreamingResponse(lines(), headers={"x-kind": "endless"})
 
+made = []
+
+@router.get("/heavy")
+async def heavy():
+    async def pieces():
+        for number in range(400):
+            made.append(number)
+            yield bytes(65536)
+    return StreamingResponse(pieces())
+
+@router.get("/heavy/made")
+async def heavy_made():
+    return len(made)
+
 @router.get("/settings", dependencies=[Depends(require_admin)])
 async def settings():
     return "open"
@@ -170,21 +186,34 @@ def _read_until(ws, kind):
     return frames
 
 
-async def _leaves_after_a_piece(app, path):
-    """What a caller got from ``path`` who leaves as soon as something is there."""
-    got, seen = [], asyncio.Event()
+@contextmanager
+def _heard_at_once(client, *kinds):
+    """The page hears that ``kinds`` changed long before the next look at them."""
+    with client.websocket_connect("/ws/changes") as ws:
+        ws.send_json({"watch": list(kinds)})
+        assert ws.receive_json() == {"type": "watching", "kinds": list(kinds)}
+        yield
+        began, heard = time.monotonic(), set()
+        while heard != set(kinds):
+            heard |= set(_read_until(ws, "changed")[-1]["kinds"])
+        assert time.monotonic() - began < changes.BEAT_SECONDS / 2
+
+
+async def _asked_for(app, path, on_piece):
+    """What a caller got from ``path`` who leaves when ``on_piece`` returns True."""
+    got, left = [], asyncio.Event()
     asked = [{"type": "http.request", "body": b"", "more_body": False}]
 
     async def receive():
         if asked:
             return asked.pop()
-        await seen.wait()
+        await left.wait()
         return {"type": "http.disconnect"}
 
     async def send(message):
         got.append(message)
-        if message.get("body"):
-            seen.set()
+        if message.get("body") and await on_piece():
+            left.set()
 
     scope = {
         "type": "http",
@@ -204,6 +233,28 @@ async def _leaves_after_a_piece(app, path):
     return got
 
 
+async def _leaves():
+    return True
+
+
+async def _slow_download(app, path):
+    """How far the page is while its caller takes nothing, and all the caller got."""
+    seen = []
+
+    async def number():
+        _, answer = await _asked_for(app, f"{path}/made", _leaves)
+        return int(answer["body"])
+
+    async def on_piece():
+        while len(seen) < 2 or seen[-1] != seen[-2]:
+            await asyncio.sleep(0.2)
+            seen.append(await number())
+        return False
+
+    _, *pieces = await _asked_for(app, path, on_piece)
+    return seen[-1], sum(len(piece["body"]) for piece in pieces)
+
+
 def _keepers(client):
     """Who keeps each of the open conversations for itself."""
     rows = client.get("/api/sessions/open").json()
@@ -213,6 +264,8 @@ def _keepers(client):
 class TestNodeProcessIntegration:
     def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path, monkeypatch):
         monkeypatch.setattr(first_list, "WAITS_SECONDS", 60)
+        monkeypatch.setattr(changes, "BEAT_SECONDS", 20.0)
+        monkeypatch.setattr(changes, "SETTLE_SECONDS", 10.0)
         with TestClient(create_app()) as client:
 
             def get(url):
@@ -239,10 +292,12 @@ class TestNodeProcessIntegration:
             assert psutil.pid_exists(first_pid)
 
             # A session is started, talked to and watched like any other.
-            made = client.post(
-                "/api/sessions/active/creature",
-                json={"config_path": str(tmp_path / "alice"), "pwd": str(tmp_path)},
-            )
+            lists = ("open_sessions", "active_sessions", "runtime_graph")
+            with _heard_at_once(client, *lists):
+                made = client.post(
+                    "/api/sessions/active/creature",
+                    json={"config_path": str(tmp_path / "alice"), "pwd": str(tmp_path)},
+                )
             assert made.status_code == 200, made.text
             sid = made.json()["session_id"]
             cid = made.json()["creatures"][0]["creature_id"]
@@ -293,10 +348,13 @@ class TestNodeProcessIntegration:
                 assert closed.value.code == 4001
             # A stream without an end goes on until its caller leaves.
             first, *pieces = client.portal.call(
-                _leaves_after_a_piece, client.app, f"{old}/endless"
+                _asked_for, client.app, f"{old}/endless", _leaves
             )
             assert (b"x-kind", b"endless") in first["headers"]
             assert pieces[0]["body"].startswith(b"still here")
+            # One that is taken slowly is made as slowly, and arrives whole.
+            made, size = client.portal.call(_slow_download, client.app, f"{old}/heavy")
+            assert made < 100 and size == 400 * 65536
             before = client.app.state.auth_config
             client.app.state.auth_config = AuthConfig(admin_token="ADMIN")
             for token, status in (("ADMIN", 200), ("given", 401), ("", 401)):
@@ -342,8 +400,9 @@ class TestNodeProcessIntegration:
 
             # The process ends in the middle of an answer.
             world(SLOW)
-            assert client.post("/api/node/restart").status_code == 200
-            _until(lambda: get("/api/node")["state"] == "ready")
+            with _heard_at_once(client, "node"):
+                assert client.post("/api/node/restart").status_code == 200
+                _until(lambda: get("/api/node")["state"] == "ready")
             assert keeper.status.pid != first_pid and not psutil.pid_exists(first_pid)
             assert get("/api/node")["crashes"] == 0
             _until(lambda: turn_of(sid).get("state") is not None)
