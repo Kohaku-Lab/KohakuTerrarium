@@ -35,7 +35,6 @@ import DesktopBackendBanner from "@/components/chrome/DesktopBackendBanner.vue"
 import ShortcutHelp from "@/components/chrome/ShortcutHelp.vue"
 import UpdateBar from "@/components/chrome/update/UpdateBar.vue"
 import ToastCenter from "@/components/chrome/ToastCenter.vue"
-import DeviceRequest from "@/components/settings/remote/DeviceRequest.vue"
 import DeepLinkInstallDialog from "@/components/shell/DeepLinkInstallDialog.vue"
 import DesktopOpenHost from "@/components/shell/DesktopOpenHost.vue"
 import MacroShell from "@/components/shell/MacroShell.vue"
@@ -74,6 +73,7 @@ import { installExternalLinkGuard } from "@/utils/externalLinks"
 import { hasDesktopHost } from "@/utils/hostBridge"
 import { lazyView } from "@/utils/lazyView"
 
+const DeviceRequest = lazyView(() => import("@/components/settings/remote/DeviceRequest.vue"), { prefetch: false, quiet: true })
 const HostsSheet = lazyView(() => import("@/components/hosts/HostsSheet.vue"))
 const AdminTokenModal = lazyView(() => import("@/components/auth/AdminTokenModal.vue"))
 const DesktopFirstRun = lazyView(() => import("@/components/chrome/DesktopFirstRun.vue"), { prefetch: false })

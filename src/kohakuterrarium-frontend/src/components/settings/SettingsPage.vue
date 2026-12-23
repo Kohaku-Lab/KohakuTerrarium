@@ -217,6 +217,7 @@ import NotificationsSection from "@/components/settings/sections/NotificationsSe
 import SettingsLayout from "@/components/settings/layout/SettingsLayout.vue"
 import NodeScope from "@/components/settings/ui/NodeScope.vue"
 import SitesPane from "@/components/settings/SitesPane.vue"
+import { registerBuiltinSettingsSections } from "@/components/settings/builtinSections"
 import RemoteSection from "@/components/settings/remote/RemoteSection.vue"
 import SessionSummaryPanel from "@/components/settings/SessionSummaryPanel.vue"
 import SpawnSettingsPanel from "@/components/settings/SpawnSettingsPanel.vue"
@@ -224,8 +225,9 @@ import SoftwareSection from "@/components/settings/software/SoftwareSection.vue"
 import { useDensity } from "@/composables/useDensity"
 import { useAuthStore } from "@/stores/auth"
 import { activeSection, selectSection } from "@/stores/settingsNav"
-import { registerBuiltinSettingsSections, visibleSettingsGroups } from "@/stores/settingsSectionRegistry"
+import { visibleSettingsGroups } from "@/stores/settingsSectionRegistry"
 import { useI18n } from "@/utils/i18n"
+import "@/utils/i18n/settingsTexts"
 import { invalidateProviderModels } from "@/utils/providerModels"
 
 const auth = useAuthStore()
