@@ -191,7 +191,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
 
     # What it leaves open.
     left_open = await ask("audit.look")
-    assert "creatures.free" not in {finding["id"] for finding in left_open}
+    free = next(found for found in left_open if found["id"] == "creatures.free")
+    assert [item["creature"] for item in free["items"]] == [alice]
     assert await ask("audit.forget", creature_id=alice, tool="bash") is False
 
     # Names and notes.
