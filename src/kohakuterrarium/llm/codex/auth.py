@@ -28,7 +28,7 @@ import httpx
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.codex import cli_login
 from kohakuterrarium.llm.codex.claims import end_of_token
-from kohakuterrarium.llm.profiles import changes, login_consent
+from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
@@ -141,7 +141,6 @@ class CodexTokens:
                 }
             ),
         )
-        changes.note()
         logger.debug("Tokens saved", path=str(p))
 
     @classmethod

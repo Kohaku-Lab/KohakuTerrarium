@@ -80,8 +80,9 @@ async def test_history_is_prepared_away_from_the_event_loop(agent, monkeypatch):
 async def test_a_changed_system_prompt_is_not_lost(agent, monkeypatch):
     async def meanwhile(attempt):
         if attempt == 1:
-            conversation = agent.controller.conversation
-            conversation.get_messages()[0].content = "CHANGED"
+            agent.update_system_prompt("CHANGED", replace=True)
+            # As the engine does a moment after a creature joined.
+            agent.refresh_system_prompt()
 
     preparation = Preparation(monkeypatch, meanwhile)
     await _rerun(agent)
