@@ -5,6 +5,7 @@ import time
 from typing import Any
 
 from kohakuterrarium.core.pending_input import new_pending_id
+from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.laboratory.ws_proxy import WSFrameSink, WSProxyAdapter
 from kohakuterrarium.llm.message import (
@@ -22,7 +23,14 @@ from kohakuterrarium.studio.attach.widget_frames import (
     apply_client_hello,
     handle_widget_frame,
 )
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.creature.typed_input import (
+    is_typed_command,
+    run_typed_command,
+    typed_text,
+)
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -90,6 +98,9 @@ class TerrariumAttachAdapter(WSProxyAdapter):
 
     def __init__(self, engine: Terrarium, lab_node: LabRegistrar) -> None:
         self._engine = engine
+        self._service = LocalTerrariumService(
+            engine, node_id=getattr(lab_node, "client_id", None) or "_host"
+        )
         super().__init__(lab_node)
 
     async def on_start(
@@ -129,7 +140,16 @@ class TerrariumAttachAdapter(WSProxyAdapter):
         channel_cbs = self._register_channel_callbacks(creature.graph_id, sink)
         self._replay_channel_history(creature.graph_id, sink)
 
-        consumer_task = asyncio.create_task(self._consume_input(sink, creature, agent))
+        # Only the host says who types; another node attaches as an ordinary user.
+        authority = CommandAuthority()
+        if sink.consumer == HOST_NODE_ID:
+            authority = CommandAuthority(
+                principal=str(body.get("principal") or authority.principal),
+                is_operator=body.get("is_operator") is True,
+            )
+        consumer_task = asyncio.create_task(
+            self._consume_input(sink, creature, agent, authority)
+        )
         self._sessions[sink.stream_id] = _AttachSession(
             creature=creature,
             agent=agent,
@@ -151,6 +171,7 @@ class TerrariumAttachAdapter(WSProxyAdapter):
         sink: WSFrameSink,
         creature: Any,
         agent: Any,
+        authority: CommandAuthority = CommandAuthority(),
     ) -> None:
         try:
             while True:
@@ -210,6 +231,13 @@ class TerrariumAttachAdapter(WSProxyAdapter):
                         "ts": time.time(),
                     }
                 )
+                if is_typed_command(target_agent, content):
+                    asyncio.create_task(
+                        self._process_command(
+                            sink, target, content, target_name_eff, authority
+                        )
+                    )
+                    continue
                 asyncio.create_task(
                     self._process_input(
                         sink,
@@ -401,6 +429,34 @@ class TerrariumAttachAdapter(WSProxyAdapter):
             }
         )
 
+    async def _process_command(
+        self,
+        sink: WSFrameSink,
+        target: Any,
+        text: str,
+        source_name: str,
+        authority: CommandAuthority,
+    ) -> None:
+        """Run a typed command and answer the client that sent it."""
+        try:
+            answer = await run_typed_command(
+                target.agent,
+                text,
+                creature_id=target.creature_id,
+                authority=authority,
+                service=self._service,
+                engine=self._engine,
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            answer = {"type": "error", "content": str(e)}
+        sink.send_json_nowait({**answer, "source": source_name, "ts": time.time()})
+        if answer["type"] != "error" and not target.agent.is_processing:
+            sink.send_json_nowait(
+                {"type": "idle", "source": source_name, "ts": time.time()}
+            )
+
     async def _process_input(
         self,
         sink: WSFrameSink,
@@ -453,7 +509,7 @@ def _normalize_input_content(frame: dict) -> Any:
     content = frame.get("content")
     if isinstance(content, list):
         parts = normalize_content_parts(content) or []
-        return content_parts_to_dicts(parts)
+        return typed_text(content_parts_to_dicts(parts))
     if isinstance(content, str):
         return content
     message = frame.get("message", "")

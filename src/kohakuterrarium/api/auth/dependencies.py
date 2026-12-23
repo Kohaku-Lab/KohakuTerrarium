@@ -17,6 +17,7 @@ from kohakuterrarium.api.auth.sessions import (
     get_session_user,
     touch_last_seen,
 )
+from kohakuterrarium.api.auth.socket_ticket import ticket_of
 from kohakuterrarium.api.auth.tokens import get_token_user
 
 # Login and dependency code must use the same cookie name.
@@ -43,6 +44,14 @@ def admin_token_matches(cfg: AuthConfig, supplied: str) -> bool:
         cfg.admin_token_enabled
         and supplied
         and _constant_time_match(supplied, cfg.admin_token)
+    )
+
+
+def holds_admin_token(conn_info: HTTPConnection) -> bool:
+    """Whether a request, or the one that got a socket its ticket, had the admin token."""
+    ticket = ticket_of(conn_info.scope)
+    return (ticket is not None and ticket.admin_token) or admin_token_matches(
+        get_auth_config(conn_info), conn_info.headers.get("x-admin-token", "")
     )
 
 
@@ -153,7 +162,6 @@ def _refuse_non_admin(user: User | None) -> None:
 
 def verify_admin_token(
     conn_info: HTTPConnection,
-    x_admin_token: str = Header(default=""),
     user: User | None = Depends(get_optional_user),
 ) -> None:
     """Gate a change of the host's configuration.
@@ -163,7 +171,7 @@ def verify_admin_token(
     """
     cfg = get_auth_config(conn_info)
     if cfg.admin_token_enabled:
-        if not admin_token_matches(cfg, x_admin_token):
+        if not holds_admin_token(conn_info):
             raise _admin_token_required_error()
     elif cfg.multi_user_enabled:
         _refuse_non_admin(user)
@@ -171,7 +179,6 @@ def verify_admin_token(
 
 def require_operator(
     conn_info: HTTPConnection,
-    x_admin_token: str = Header(default=""),
     user: User | None = Depends(get_optional_user),
 ) -> None:
     """Gate an action on the whole host: the admin role or a valid admin token.
@@ -179,7 +186,7 @@ def require_operator(
     A host without user accounts is not gated.
     """
     cfg = get_auth_config(conn_info)
-    if not cfg.multi_user_enabled or admin_token_matches(cfg, x_admin_token):
+    if not cfg.multi_user_enabled or holds_admin_token(conn_info):
         return
     if user is not None and user.role != "admin" and cfg.admin_token_enabled:
         raise _admin_token_required_error()
@@ -214,6 +221,7 @@ __all__ = [
     "get_auth_config",
     "get_current_user",
     "get_optional_user",
+    "holds_admin_token",
     "login_required_error",
     "refuse_anonymous",
     "require_operator",

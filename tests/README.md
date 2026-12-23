@@ -53,6 +53,10 @@ What keeps tests independent across workers:
   and `KT_CONFIG_DIR` points into the test's `tmp_path`. Child processes
   inherit all of it. The operator's real home is only readable through
   `tests/helpers/kt_biome.real_home()` (captured before redirection).
+- Home is a temporary folder before KT is imported, so a path computed at
+  import stays out of the real one. A write of the test process into the real
+  `~/.kohakuterrarium`, `~/.codex`, `~/.grok` or OpenCode folder raises
+  `PermissionError` before it happens (`tests/helpers/real_config_guard.py`).
 - Tests that share one real resource carry `@pytest.mark.xdist_group(...)`
   and run in order on one worker: `ports` (probe-a-free-port-then-reuse),
   `mcp-subprocess` (real `mcp-serve` children), `browser` (real Chromium:

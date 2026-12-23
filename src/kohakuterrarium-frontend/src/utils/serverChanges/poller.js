@@ -4,14 +4,13 @@
  * Same shape and beat as `createVisibilityInterval`. While the change feed
  * watches `kind`, a beat with nothing changed asks for nothing, and a change
  * is fetched at once. Without the feed it asks on every beat for a minute,
- * then every `SLOW_MS`; when the feed is back it asks once more. A login the
- * feed cannot speak for keeps the plain beat. Another host or login is asked
- * at once.
+ * then every `SLOW_MS`; when the feed is back it asks once more. Another host
+ * or login is asked at once.
  */
 
 import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { watchRuntimeScope } from "@/stores/runtimeScope"
-import { feedSpeaksForUser, watchKind } from "@/utils/serverChanges/feed"
+import { watchKind } from "@/utils/serverChanges/feed"
 
 /** How often a list is read again although nothing was reported. */
 export const FULL_REFRESH_MS = 5 * 60 * 1000
@@ -42,7 +41,6 @@ export function createChangePoller(kind, callback, intervalMs, opts = {}) {
   const interval = createVisibilityInterval(beat, intervalMs, opts)
 
   function due(now) {
-    if (!feedSpeaksForUser()) return true
     const age = now - askedAt
     if (live) return stale || age >= FULL_REFRESH_MS
     return now - downSince < OUTAGE_GRACE_MS || age >= SLOW_MS

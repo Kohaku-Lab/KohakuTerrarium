@@ -48,7 +48,7 @@ vi.mock("@/composables/useVisibilityInterval", () => ({
   createVisibilityInterval: () => ({ start: () => {}, stop: () => {}, isRunning: () => false }),
 }))
 
-vi.mock("@/utils/wsUrl", () => ({ wsUrl: (p) => `ws://test${p}` }))
+vi.mock("@/utils/wsUrl", () => ({ openSocket: (p) => new WebSocket(`ws://test${p}`) }))
 
 import DrivesPanel from "./DrivesPanel.vue"
 import DriveEditor from "@/components/drives/DriveEditor.vue"

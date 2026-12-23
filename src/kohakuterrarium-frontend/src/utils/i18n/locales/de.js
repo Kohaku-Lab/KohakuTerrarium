@@ -1023,6 +1023,7 @@ export default {
   "cluster.popover.close": "Schließen",
   "cluster.site.host": "Host",
   "cluster.site.creatureCount": ({ n }) => `${n} ${n === 1 ? "Kreatur" : "Kreaturen"}`,
+  "chat.skillInstructions": "Anweisungen des Skills",
   "cluster.chat.crossSiteFrom": ({ source, site }) => `von ${source} · ${site}`,
   "cluster.chat.crossSiteBadge": "standortübergreifend",
   "cluster.column.site": "Standort",

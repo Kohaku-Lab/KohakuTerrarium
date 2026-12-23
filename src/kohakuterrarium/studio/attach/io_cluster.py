@@ -9,6 +9,7 @@ sessions on the same workers take no part.
 
 import asyncio
 import time
+from dataclasses import asdict
 from typing import Any
 
 from fastapi import WebSocket
@@ -17,6 +18,7 @@ from kohakuterrarium.laboratory.streams import RemoteStream
 from kohakuterrarium.studio.attach.session_creature import earlier_names, pick_creature
 from kohakuterrarium.studio.attach.widget_frames import WIDGET_CLIENT_FRAMES
 from kohakuterrarium.terrarium import TerrariumService
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -73,6 +75,7 @@ async def attach_io_cluster(
     service: "TerrariumService",
     primary_sid: str,
     bound_creature_id: str,
+    authority: CommandAuthority = CommandAuthority(),
 ) -> None:
     """Run the cluster attachment until the client websocket disconnects.
 
@@ -123,7 +126,7 @@ async def attach_io_cluster(
             start_namespace="terrarium.attach",
             start_type="start",
             cancel_namespace="terrarium.attach",
-            body={"creature_id": cid, "session_id": member_sid},
+            body={"creature_id": cid, "session_id": member_sid, **asdict(authority)},
         )
         upstreams.append((node_id, member_sid, rs))
         if holds_bound:
