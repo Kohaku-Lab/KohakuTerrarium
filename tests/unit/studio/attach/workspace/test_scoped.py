@@ -1,6 +1,5 @@
 """Reads confined to one creature: working directory plus its session's artifacts."""
 
-import asyncio
 import os
 import subprocess
 import sys
@@ -20,6 +19,7 @@ from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.utils.limits import Limits
 from tests.helpers.node_link import WORKER, node_under_test
+from tests.helpers.waiting import wait_until
 
 windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows path forms")
 
@@ -300,17 +300,23 @@ class TestAttachments:
         )
         assert Path(saved["path"]).read_bytes() == data
 
-    async def test_an_upload_that_breaks_off_leaves_nothing(self, world):
+    async def test_an_upload_that_breaks_off_leaves_nothing(self, world, monkeypatch):
+        monkeypatch.setattr(scoped, "PART_BYTES", 2)
+        folder = world.root / "attachments"
+
+        def kept():
+            return list(folder.iterdir()) if folder.exists() else []
+
         async def broken():
             yield b"half"
-            await asyncio.sleep(0.05)
+            await wait_until(kept)
             raise ConnectionResetError("the browser left")
 
         with pytest.raises(ConnectionResetError):
             await scoped.save_attachment(
                 world.service, world.g1, "alice", "x.txt", broken()
             )
-        assert list((world.root / "attachments").iterdir()) == []
+        await wait_until(lambda: not kept())
 
     async def test_a_refused_creature_keeps_nothing(self, world):
         def check(path):
