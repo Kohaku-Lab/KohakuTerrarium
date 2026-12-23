@@ -2,6 +2,7 @@
 
 import asyncio
 import io
+import re
 
 import pytest
 import yaml
@@ -34,7 +35,8 @@ class _Model(ScriptedLLM):
 
     async def chat(self, messages, **kwargs):
         said = self._normalize_messages(messages)[-1]["content"]
-        if "bad" in str(said):
+        # A whole word: the id of a job may have the letters in it.
+        if re.search(r"\bbad\b", str(said)):
             raise RuntimeError("401: wrong key")
         async for chunk in super().chat(messages, **kwargs):
             yield chunk

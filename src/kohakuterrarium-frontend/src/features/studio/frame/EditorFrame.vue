@@ -30,7 +30,7 @@
       </Splitpanes>
     </div>
 
-    <footer v-if="$slots.status" class="kt-v2-chrome kt-v2-line shrink-0 h-7 flex items-center gap-2 px-4 text-[11px] text-warm-500 border-t">
+    <footer v-if="$slots.status" class="kt-v2-chrome kt-v2-line shrink-0 h-7 flex items-center gap-2 px-4 text-[11px] whitespace-nowrap text-warm-500 border-t">
       <slot name="status" />
     </footer>
   </div>

@@ -193,7 +193,7 @@ export default defineComponent({
         )
       }
       const isEffectivelyEmpty =
-        !["loading", "failed", "away"].includes(props.earlierState) &&
+        !["loading", "failed", "away", "gone"].includes(props.earlierState) &&
         props.messages.length === 0 &&
         totalCount === 0 &&
         props.earlierCount === 0
