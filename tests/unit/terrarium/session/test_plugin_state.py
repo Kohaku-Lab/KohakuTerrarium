@@ -58,7 +58,7 @@ def test_unreadable_plugin_state_preserves_destination_and_other_creatures(
         good_key = 'plugin-state:["bob","p","count"]'
         source.state[bad_key] = {"count": 1}
         source.state.disable_auto_pack()
-        source.state[bad_key] = source.state[bad_key][:-1]
+        source.state[bad_key] = source.state.raw[bad_key][:-1]
         source.state.enable_auto_pack(use_pickle=False)
         source.state[good_key] = 9
         destination.state[bad_key] = 7

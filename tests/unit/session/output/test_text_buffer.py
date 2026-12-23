@@ -9,6 +9,11 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.output.text_buffer import OpenTextSegment
 
 
+def _saved(store):
+    """What the next start would recover."""
+    return OpenTextSegment(store, "alice").recover()
+
+
 def test_busy_writer_retains_one_latest_checkpoint(tmp_path):
     store = SessionStore(tmp_path / "busy.kohakutr")
     release = threading.Event()
@@ -33,7 +38,7 @@ def test_busy_writer_retains_one_latest_checkpoint(tmp_path):
         assert len(submitted) == 1
         release.set()
         store.submit(lambda: None).result(timeout=5)
-        assert store.state["alice:open_text"] == "x" * (512 * 512)
+        assert _saved(store) == "x" * (512 * 512)
         segment.append("y" * 512)
         store.submit(lambda: None).result(timeout=5)
         assert segment.recover() == "x" * (512 * 512) + "y" * 512
@@ -52,14 +57,14 @@ def test_pending_checkpoints_do_not_cross_clear_or_take(tmp_path, clear):
         old = "old" * 512
         new = "new" * 512
         segment.append(old)
-        before_clear = store.submit(lambda: store.state["alice:open_text"])
+        before_clear = store.submit(_saved, store)
         assert segment.take() == old
         event = store.submit(
             store.append_event, "alice", "text_chunk", {"content": old}
         )
         if clear:
             segment.clear(after=event)
-        after_clear = store.submit(lambda: store.state["alice:open_text"])
+        after_clear = store.submit(_saved, store)
         segment.append(new)
         release.set()
         store.submit(lambda: None).result(timeout=5)
@@ -124,3 +129,70 @@ def test_failed_event_preserves_coalesced_recovery(tmp_path, method):
     finally:
         release.set()
         store.close()
+
+
+class _Rows(dict):
+    """A state table that records every row written to it."""
+
+    def __init__(self):
+        super().__init__()
+        self.written = []
+
+    def __setitem__(self, key, value):
+        self.put_many([(key, value)])
+
+    def put_many(self, rows):
+        self.written.append([key for key, _ in rows])
+        self.update(rows)
+
+
+class _Memory:
+    def __init__(self):
+        self.state = _Rows()
+        self.flushes = 0
+
+    def flush(self):
+        self.flushes += 1
+
+
+def test_a_long_text_is_written_once_and_recovered_whole():
+    store = _Memory()
+    segment = OpenTextSegment(store, "alice")
+    text = ""
+    for n in range(40):
+        part = f"{n:03d}" * 200
+        text += part
+        segment.append(part)
+        assert _saved(store) == text
+    pieces = [key for rows in store.state.written for key in rows[:-1]]
+    assert len(pieces) == len(set(pieces)) == len(text) // 1500
+    assert max(len(value) for value in map(str, store.state.values())) < 1600
+
+    segment.take()
+    segment.clear()
+    assert _saved(store) == ""
+    assert not any(store.state.values()), "nothing of the text is left behind"
+
+
+def test_a_shorter_text_replaces_a_long_one_that_was_never_cleared():
+    store = _Memory()
+    segment = OpenTextSegment(store, "alice")
+    segment.append("old" * 2000)
+    segment.take()
+    segment.append("new" * 700)
+    assert _saved(store) == "new" * 700
+    segment.append("er" * 3000)
+    assert _saved(store) == "new" * 700 + "er" * 3000
+
+
+def test_an_empty_slot_is_not_cleared_again():
+    store = _Memory()
+    segment = OpenTextSegment(store, "alice")
+    segment.append("x" * 512)
+    segment.take()
+    segment.clear()
+    done = Future()
+    done.set_result(None)
+    written, flushes = len(store.state.written), store.flushes
+    segment.retire(after=done)
+    assert (len(store.state.written), store.flushes) == (written, flushes)

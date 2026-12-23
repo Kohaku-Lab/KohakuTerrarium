@@ -6,8 +6,10 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError
 
 import pytest
 
+import kohakuterrarium.studio.persistence.session_index.store as store_mod
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.vault.handles import dispose, is_disposed
+from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
     SessionIndexEntry,
@@ -212,11 +214,11 @@ class TestSchema:
         # constructors still need real KVault.
         calls = {"n": 0}
 
-        def _patched(path, *, table):
+        def _patched(path, *, table, **options):
             calls["n"] += 1
             if calls["n"] == 1 and table == "meta":
                 raise RuntimeError("meta probe exploded")
-            return original_kvault(path, table=table)
+            return original_kvault(path, table=table, **options)
 
         monkeypatch.setattr(store_mod, "KVault", _patched)
         # Must not raise + must rebuild (the rebuilt sidecar has the
@@ -460,6 +462,39 @@ class TestMutations:
         assert e2._search_rowid == rid
         # Latest preview wins.
         assert idx.get("a.kohakutr")["preview"] == "v2"
+
+    def test_the_same_text_is_not_indexed_again(self, idx, monkeypatch):
+        idx.upsert(_entry(filename="a.kohakutr", preview="same"))
+        updates = []
+        original = idx._search.update
+
+        def update(*args, **kwargs):
+            updates.append(args)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(idx._search, "update", update)
+        idx.upsert(_entry(filename="a.kohakutr", preview="same", last_active="later"))
+        assert updates == []
+        assert idx.get("a.kohakutr")["last_active"] == "later"
+        idx.upsert(_entry(filename="a.kohakutr", preview="another"))
+        assert len(updates) == 1
+        assert idx.list(search="another").total == 1
+        assert idx.list(search="same").total == 0
+
+    def test_an_index_with_large_pages_keeps_its_rows(self, tmp_path, monkeypatch):
+        side = tmp_path / ".kt-index.kvault"
+        with monkeypatch.context() as earlier:
+            earlier.setattr(store_mod, "PAGE_SIZE", 32768)
+            index = SessionIndex(side)
+            index.upsert(_entry(filename="a.kohakutr", preview="kept words"))
+            index.close()
+        assert page_size(side) == 32768
+        index = SessionIndex(side)
+        try:
+            assert page_size(side) == PAGE_SIZE
+            assert index.list(search="kept").total == 1
+        finally:
+            index.close()
 
     def test_upsert_recovers_when_fts_row_missing(self, idx):
         # If the FTS row is gone (sidecar corruption / manual edit)

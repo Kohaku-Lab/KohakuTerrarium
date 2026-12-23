@@ -328,6 +328,19 @@
   border-top: 1px dashed var(--kt-conversation-border);
 }
 
+.kt-conversation-file-note {
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 2px solid var(--kt-conversation-border);
+  color: var(--kt-conversation-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.kt-conversation-file-note code {
+  overflow-wrap: anywhere;
+}
+
 .kt-conversation-file,
 .kt-conversation-channel {
   padding: 0.5rem 0.65rem;

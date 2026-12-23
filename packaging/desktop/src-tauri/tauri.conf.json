@@ -31,7 +31,7 @@
     },
     "fileAssociations": [
       {
-        "ext": ["kohakutr"],
+        "ext": ["kohakutr", "kohakutr-v4"],
         "name": "KohakuTerrarium session",
         "description": "KohakuTerrarium session file",
         "mimeType": "application/vnd.kohakuterrarium.session",

@@ -146,10 +146,10 @@ def test_a_log_without_a_summary_is_not_indexed_for_one(checkpoint, monkeypatch)
     assert calls == []
 
 
-@pytest.mark.parametrize("records", [[], [None, {"path": "bad"}], "malformed"])
-def test_missing_checkpoint_does_not_index(checkpoint, monkeypatch, records):
+@pytest.mark.parametrize("path", [None, [[1, 2], [1, 1]], "bad"])
+def test_missing_checkpoint_does_not_index(checkpoint, monkeypatch, path):
     store, events = checkpoint
-    store.state["alice:branch_snapshots"] = records
+    store.conversation.segments.save("alice", [], path=path)
     calls = count_indexes(monkeypatch)
     assert resume_branch.prepare_saved_snapshot(store, "alice", events) is None
     assert (

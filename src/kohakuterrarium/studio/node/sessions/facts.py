@@ -4,12 +4,12 @@ import asyncio
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.vault.io import read_values
 from kohakuterrarium.studio.persistence import workspace_move as _move
 from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.service.node.registry import node_op
-from kohakuterrarium.utils.file.look import file_key
 
 # What the lists show of a session's metadata, and what a host keeps of one.
 _META = (
@@ -39,10 +39,10 @@ def _open_stores(engine: Any) -> dict[str, Any]:
 
 
 def _key_of(store: Any) -> str:
-    """The ``file_key`` of the file ``store`` holds open; it stays the same while it does."""
+    """The ``session_key`` of the file ``store`` holds open; it stays the same while it does."""
     key = _keys.get(store)
     if key is None:
-        key = _keys[store] = file_key(store.path)
+        key = _keys[store] = session_key(store.path)
     return key
 
 

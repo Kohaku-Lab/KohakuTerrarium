@@ -1878,6 +1878,25 @@ describe("chat store — interrupted task handling", () => {
     expect(tool.model).toBe("claude-actual")
   })
 
+  it("shows a note about the session file between the turns, not inside an answer", () => {
+    const { messages } = _replayEvents(
+      [],
+      [
+        { type: "user_message", event_id: 1, content: "one", turn_index: 1, branch_id: 1 },
+        { type: "text_chunk", event_id: 2, content: "answer", turn_index: 1, branch_id: 1 },
+        { type: "file_note", event_id: 3, kind: "unreadable", entries: 2, file: "/s.kohakutr" },
+        { type: "user_message", event_id: 4, content: "two", turn_index: 2, branch_id: 1 },
+      ],
+    )
+    expect(messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+      "file_note",
+      "user",
+    ])
+    expect(messages[2].note).toMatchObject({ entries: 2, file: "/s.kohakutr" })
+  })
+
   it("accepts model identity from a replay terminal when the start is missing", () => {
     const { messages: replayed } = _replayEvents(
       [],
@@ -7390,6 +7409,15 @@ describe("chat store — concurrent history resyncs apply in order", () => {
     chat._clearBranchResyncTimers()
     getHistorySpy.mockRestore()
   })
+})
+
+it("shows at once that a session could not be saved", () => {
+  const chat = useChatStore()
+  chat.messagesByTab = { main: [{ id: "m1", role: "assistant", parts: [] }] }
+  chat.activeTab = "main"
+  const note = { kind: "not_saved", error: "the disk is full" }
+  chat._handleActivity("main", { type: "activity", activity_type: "file_note", note })
+  expect(chat.messagesByTab.main.at(-1)).toMatchObject({ role: "file_note", note })
 })
 
 describe("chat store — drive-turn transcript marker", () => {

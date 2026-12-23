@@ -7,6 +7,7 @@ import { triggerRenderers } from "@/ext/kinds/renderers.js"
 import { RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { widgetHidden } from "@/ext/kinds/widgets.js"
 import { skippedReason, writerWords } from "@/features/chat/message/compaction"
+import { fileNoteText } from "@/features/chat/message/fileNote.js"
 import { deliverySummary } from "@/features/chat/message/backgroundResult.js"
 
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
@@ -270,6 +271,13 @@ export default defineComponent({
             "span",
             `${t("chat.row.cleared")}${message.messagesCleared ? ` — ${t("chat.row.messagesCleared", { count: message.messagesCleared })}` : ""}`,
           ),
+        ])
+      } else if (role === "file_note") {
+        content = h("div", { class: "kt-conversation-file-note" }, [
+          h("div", fileNoteText(t, message.note)),
+          message.note.file
+            ? h("div", [`${t("chat.fileNote.file")} `, h("code", message.note.file)])
+            : null,
         ])
       } else if (role === "compact") {
         const hasSummary = Boolean(message.summary)

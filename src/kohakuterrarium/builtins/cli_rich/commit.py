@@ -22,6 +22,7 @@ from kohakuterrarium.builtins.cli_rich.runtime import spawn
 from kohakuterrarium.builtins.cli_rich.theme import COLOR_USER, ICON_USER
 from kohakuterrarium.builtins.outputs.stdout import _write_safe
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.file_note import file_note_text
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
@@ -382,6 +383,12 @@ class SessionReplay:
                     completion_tokens=data.get("completion_tokens", 0),
                 )
             self._committer.block_renderable(block.to_committed())
+            return
+
+        if etype == "file_note":
+            self._flush_text_buffer()
+            line = escape(file_note_text(data))
+            self._committer.text(f"[dim]{line}[/dim]")
             return
 
         if etype == "processing_error":

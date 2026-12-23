@@ -13,7 +13,7 @@ const EXTENSIONS = new Set(
     "go rs rb php pl lua swift scala zig nim ex exs erl hs ml clj r jl dart m mm asm s v sv svh vh vhd vhdl xdc sdc tcl " +
     "f90 f95 cmake gradle tf hcl nix lock patch diff tex bib pdf png jpg jpeg gif webp bmp ico avif tif tiff " +
     "mp4 webm mov mkv mp3 wav ogg flac m4a doc docx xls xlsx ppt pptx zip tar gz whl db sqlite parquet npy npz " +
-    "safetensors ckpt pt pth onnx gguf kohakutr"
+    "safetensors ckpt pt pth onnx gguf kohakutr kohakutr-v4"
   ).split(" "),
 )
 

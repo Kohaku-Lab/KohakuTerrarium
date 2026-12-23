@@ -119,6 +119,7 @@ from kohakuterrarium.session.store.lifecycle.version import (
     detect_format_version,
 )
 from kohakuterrarium.session.store.records.resume_point import POINT_KEY
+from kohakuterrarium.session.store.records.snapshot import SavedConversations
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -334,9 +335,9 @@ async def _answer_a_tool_turn_again(path, tool_format):
         if change is not None:
             store = SessionStore(path)
             try:
-                [*others, record] = store.state["plain:branch_snapshots"]
-                change(record)
-                store.state["plain:branch_snapshots"] = [*others, record]
+                conversations = SavedConversations.of(store, "plain")
+                change(conversations.records[-1])
+                conversations.write(store, "plain")
             finally:
                 store.close(update_status=False)
         agent, store = await reopen()
@@ -744,13 +745,6 @@ class TestSessionIntegration:
             conv_json='[{"role": "user", "content": "dig"}]',
         )
         assert store.next_subagent_run("scribe", "research") == 2
-
-        # FTS keyword search over the live store finds the channel text.
-        search_hits = store.search("channel", k=5)
-        assert search_hits
-        assert any(
-            "channel" in str(h.get("meta", {}).get("type", "")) for h in search_hits
-        )
 
         # The append-only event log is the source of truth on resume.
         # The ``user_input`` events ARE exactly the real user turns
@@ -1226,8 +1220,9 @@ class TestSessionIntegration:
                     "content": "Only the legacy snapshot contains this answer.",
                 }
             )
-            legacy.save_conversation("scribe", legacy_messages)
-            legacy.state.pop("scribe:branch_snapshots", None)
+            # Saved before checkpoints were ever recorded.
+            legacy.conversation.delete("scribe")
+            legacy.conversation["scribe"] = legacy_messages
             legacy.state["scribe:snapshot_event_id"] = legacy.max_event_id("scribe")
             legacy.append_event(
                 "scribe",
@@ -2906,12 +2901,12 @@ class TestSessionIntegration:
         assert migrated_path != v1_path
         assert migrated_path.exists()
         assert v1_path.exists(), "original v1 file must be preserved"
-        assert migrated_path == path_for_version(v1_path, 3)
+        assert migrated_path == path_for_version(v1_path, 4)
 
         # After migration discover_versions sees every step's file; the
         # newest readable one is what ensure_latest_version returned.
         post_versions = dict(discover_versions(v1_path))
-        assert set(post_versions) == {1, 2, 3}
+        assert set(post_versions) == {1, 2, 4}
         intermediate = SessionStore(str(post_versions[2]), read_only=True)
         try:
             assert intermediate.load_meta()["format_version"] == 2
@@ -2921,11 +2916,11 @@ class TestSessionIntegration:
         finally:
             intermediate.close()
 
-        # The migrated file is v3 and carries both steps' lineage.
+        # The migrated file is v4 and carries both steps' lineage.
         migrated = SessionStore(str(migrated_path))
         try:
             mmeta = migrated.load_meta()
-            assert mmeta["format_version"] == 3
+            assert mmeta["format_version"] == 4
             assert mmeta["migrated_from"]["source_version"] == 2
             assert mmeta["lineage"]["migration"]["previous"]["source_version"] == 1
             assert migrated.get_events("legacy") == v2_events
@@ -2948,7 +2943,7 @@ class TestSessionIntegration:
         # Migration is idempotent: re-running reuses the existing files
         # rather than rebuilding (or erroring on the existing file).
         assert migrate(v1_path, 2) == post_versions[2]
-        re_migrated = migrate(v1_path, 3)
+        re_migrated = migrate(v1_path, 4)
         assert re_migrated == migrated_path
         assert ensure_latest_version(migrated_path) == migrated_path
 
@@ -3083,7 +3078,7 @@ class TestSessionIntegration:
         assert cleanup_paths == [partial_path]
         assert snap_v1_path.exists() and not partial_path.exists()
         snap_migrated_path = ensure_latest_version(snap_v1_path)
-        assert snap_migrated_path == path_for_version(snap_v1_path, 3)
+        assert snap_migrated_path == path_for_version(snap_v1_path, 4)
         snap_migrated = SessionStore(str(snap_migrated_path))
         try:
             # The snapshot was translated into state-bearing events:

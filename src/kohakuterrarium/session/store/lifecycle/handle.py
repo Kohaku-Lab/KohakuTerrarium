@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_dir_for,
     delete_artifact_file,
@@ -27,7 +28,7 @@ logger = get_logger(__name__)
 class StoreHandleMixin:
     """The file handle of a store: where it lives, whether it is open, how it closes."""
 
-    # Tables assigned by ``open_store_tables``; ``fts`` is None when read-only.
+    # Tables assigned by ``open_store_tables``.
     meta: Any
     state: Any
     events: Any
@@ -35,8 +36,8 @@ class StoreHandleMixin:
     subagents: Any
     jobs: Any
     conversation: Any
+    messages: Any
     turn_rollup: Any
-    fts: Any
 
     # Owned by the events part.
     _flush: EventFlushPipeline | None
@@ -92,9 +93,9 @@ class StoreHandleMixin:
         self.events.enable_cache()
         self._flush = EventFlushPipeline(
             self.events,
-            self.fts,
             every_n=self._flush_every_n_events,
             every_seconds=self._flush_every_n_seconds,
+            on_failure=self._saving_failed,
         )
 
     @property
@@ -103,7 +104,7 @@ class StoreHandleMixin:
         stored = self.meta.get("session_id") if "session_id" in self.meta else None
         if stored:
             return str(stored)
-        return Path(self._path).stem
+        return normalize_session_stem(Path(self._path))
 
     @property
     def path(self) -> str:
@@ -146,7 +147,7 @@ class StoreHandleMixin:
             self._companion_closers.append(closer)
 
     def flush(self) -> None:
-        """Commit buffered events and FTS rows."""
+        """Commit buffered events."""
         self._flush_events_cache()
 
     def checkpoint(self) -> None:

@@ -63,11 +63,13 @@ def _team(engine):
 
 
 @pytest.mark.parametrize("inline", [False, True], ids=["folder", "inline"])
-@pytest.mark.parametrize("saved_by", ["this KT", "an earlier KT"])
+@pytest.mark.parametrize("saved_by", ["this KT", "an earlier KT", "an older format"])
 async def test_a_team_given_objects_opens_again(tmp_path, inline, saved_by):
     path = await _saved_team(tmp_path, inline=inline)
-    if saved_by == "an earlier KT":
+    if saved_by != "this KT":
         store = SessionStore(path)
+        if saved_by == "an older format":
+            store.meta["format_version"] = 3
         store.meta[MANIFEST_KEY] = None
         store.close(update_status=False)
 

@@ -131,7 +131,7 @@ LLM 之後的路徑是一條改寫鏈：外掛可以改寫最終的助理文字�
 
 ### 2.1 工作階段持久化
 
-一個工作階段是一個 `.kohakutr` 檔案，底下是 KohakuVault (SQLite)。資料表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (訊息歷史)、`subagents` (銷毀前的快照)、`jobs`、`conversation` (每個代理最新的快照)、`fts` (全文索引)。二進位 artifact 放在資料庫旁邊的 `<session>.artifacts/`，由 `session/store/records/artifacts.py` 管理。
+一個工作階段是一個 `.kohakutr` 檔案，底下是 KohakuVault (SQLite)。資料表 (`session/store/lifecycle/tables.py`)：`meta`、`state`、`events` (append-only)、`channels` (訊息歷史)、`subagents` (銷毀前的快照)、`jobs`、`messages` (儲存的對話，切成共用的段)、`history_blocks` (全文索引，由第一次搜尋建立)。二進位 artifact 放在資料庫旁邊的 `<session>.artifacts/`，由 `session/store/records/artifacts.py` 管理。
 
 寫入發生的時機：
 

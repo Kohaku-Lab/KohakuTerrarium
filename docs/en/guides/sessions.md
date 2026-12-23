@@ -40,7 +40,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | `channels` | channel message history keyed by channel name |
 | `subagents` | sub-agent conversation snapshots keyed by parent + name + run |
 | `jobs` | tool and sub-agent job records |
-| `conversation` | latest conversation snapshot per agent (for fast resume) |
+| `messages` | saved conversations per agent and branch, in shared segments (for fast resume) |
 | `history_blocks`, `history_vectors` | Keyword (FTS5) and vector index over events (for `kt search`) |
 | `vectors` | optional embedding column (populated by `kt embedding`) |
 
@@ -117,6 +117,14 @@ writable workflows are outside the fast-path guarantee. Bulk/raw history edits
 must restore store counters and invalidate derived event indexes before reuse.
 
 ### Older session formats
+
+Opening a session of an older format to continue it writes a new file beside it,
+`<name>.kohakutr-v4`, and continues there. The old file stays as it was, so the
+two together need more disk space. KohakuTerrarium 2.x goes on in the old file,
+which holds the session as it was before; what is written there becomes a session
+of its own once a newer version opens or lists it. 2.2 refuses a session that also
+has a `.kohakutr.v3` file; move that file away first. Sessions made with the new
+version are only for the new version.
 
 Some older writers recorded canonical messages with event, turn, and branch IDs
 without updating the session format marker. Migration preserves those event logs,
@@ -223,7 +231,7 @@ initialization scans when persisted counters are missing.
 
 On each turn KohakuTerrarium records:
 
-- **Conversation snapshots**: raw message dicts via msgpack. Preserves `tool_calls`, multimodal content, and metadata.
+- **Conversation snapshots**: raw message dicts via msgpack, in segments that branches share. Preserves `tool_calls`, multimodal content, and metadata.
 - **Event log**: one entry per chunk, tool call, sub-agent output, trigger fire, channel message, compact, interrupt, or error. This is the canonical history.
 - **Sub-agent conversations**: saved before the sub-agent is destroyed, so you can inspect what it did after the fact.
 - **Memory and channel messages**: per-agent and per-channel.
@@ -445,7 +453,9 @@ History target endpoints return one bounded page, with a default and maximum
 `limit` of 400 records. Keep `history_page` alongside the records; a response is
 not the complete log.
 Pages leave out `plugin_hook_timing` records; the trace viewer's
-`GET /api/sessions/{session_name}/events` returns them.
+`GET /api/sessions/{session_name}/events` returns them. One record holds the
+calls of a whole turn: `hooks` lists each plugin and hook with `count`,
+`total_ms` and `longest_ms`. A call that blocked is a record of its own.
 
 - Live creature: `GET /api/sessions/{session_id}/creatures/{creature_id}/history`.
 - Saved target: `GET /api/sessions/{session_name}/history/{target}`.

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.media.reference import session_media_path
+from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.studio.chat.conversation import Conversation, Said, TurnOver
 from kohakuterrarium.studio.chat.door import ChatDoor
 from kohakuterrarium.studio.chat.record import MINE, Heard, Link, Place
@@ -125,10 +126,11 @@ class GemPlaces:
             self._listen(store)
             if store is None:
                 return
-            path, since, after = str(store.path), self._read_to, 0.0
+            path, since, after = lasting_path(store.path), self._read_to, 0.0
             position = self.door.record.position
             if path != self._path:
-                since = position.get("event") if path == position.get("path") else None
+                read = lasting_path(position.get("path") or "")
+                since = position.get("event") if path == read else None
                 if self._conversation is None:
                     self._conversation = Conversation()
                 if since is None or self._path:
@@ -142,7 +144,7 @@ class GemPlaces:
             if not events:
                 return
             for found in self._conversation.read(events):
-                self._pass_on(found, path, live=self._last_ts > 0)
+                self._pass_on(found, Path(store.path), live=self._last_ts > 0)
             last_ts = events[-1].get("ts") or 0
             same = [comparable_event(e) for e in events if e.get("ts") == last_ts]
             self._last = same + (self._last if last_ts == self._last_ts else [])
@@ -167,7 +169,7 @@ class GemPlaces:
             or (ts == after and known and comparable_event(event) not in known)
         ]
 
-    def _pass_on(self, found: Said | TurnOver, path: str, *, live: bool) -> None:
+    def _pass_on(self, found: Said | TurnOver, session: Path, *, live: bool) -> None:
         """``live``: it has happened in this process, so a stop was the user's."""
         if isinstance(found, TurnOver):
             if found.stopped and not live:
@@ -182,11 +184,11 @@ class GemPlaces:
         if not again:
             self.door.say(
                 found.text,
-                source=f"{path}:{found.event}",
+                source=f"{lasting_path(session)}:{found.event}",
                 user=found.by_user,
                 not_to=came_from,
                 quiet=found.quiet,
-                files=self._local_files(found.files, Path(path)),
+                files=self._local_files(found.files, session),
             )
 
     def _local_files(self, addresses: tuple[str, ...], session: Path) -> list[str]:

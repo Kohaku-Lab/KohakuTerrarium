@@ -6,19 +6,18 @@ from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.migrations.v1_to_v2 import (
     _backfill_assistant_tool_call_content,
     _coerce_args,
-    _copy_artifacts,
     _copy_kvault_table,
     _copy_meta_fields,
     _copy_state,
     _flush_pending_tool_calls,
     _highest_synthetic_event_id,
     _iter_agents,
-    _synth_events_from_message,
     _synth_events_from_snapshot,
     _translate_v1_events,
     migrate,
 )
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.history.message_events import events_of_message
 from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
     select_raw_history_prefix,
@@ -226,24 +225,24 @@ class TestTranslateV1Events:
         assert out == []
 
 
-# ── _synth_events_from_message ───────────────────────────────────
+# ── events_of_message ───────────────────────────────────
 
 
 class TestSynthEventsFromMessage:
     def test_system(self):
-        out = _synth_events_from_message({"role": "system", "content": "be x"})
+        out = events_of_message({"role": "system", "content": "be x"})
         assert out == [("system_prompt_set", {"content": "be x"})]
 
     def test_user(self):
-        out = _synth_events_from_message({"role": "user", "content": "hi"})
+        out = events_of_message({"role": "user", "content": "hi"})
         assert out == [("user_message", {"content": "hi"})]
 
     def test_assistant_text_only(self):
-        out = _synth_events_from_message({"role": "assistant", "content": "reply"})
+        out = events_of_message({"role": "assistant", "content": "reply"})
         assert out[0] == ("text_chunk", {"content": "reply", "chunk_seq": 0})
 
     def test_assistant_with_tool_calls(self):
-        out = _synth_events_from_message(
+        out = events_of_message(
             {
                 "role": "assistant",
                 "content": "calling",
@@ -255,12 +254,12 @@ class TestSynthEventsFromMessage:
         assert "assistant_tool_calls" in types
 
     def test_assistant_empty_emits_placeholder(self):
-        out = _synth_events_from_message({"role": "assistant", "content": ""})
+        out = events_of_message({"role": "assistant", "content": ""})
         # Falls through to the empty-chunk placeholder.
         assert out == [("text_chunk", {"content": "", "chunk_seq": 0})]
 
     def test_tool(self):
-        out = _synth_events_from_message(
+        out = events_of_message(
             {
                 "role": "tool",
                 "name": "bash",
@@ -273,7 +272,7 @@ class TestSynthEventsFromMessage:
         assert out[0][1]["call_id"] == "c1"
 
     def test_unknown_role_returns_empty(self):
-        assert _synth_events_from_message({"role": "weird"}) == []
+        assert events_of_message({"role": "weird"}) == []
 
 
 # ── _synth_events_from_snapshot ──────────────────────────────────
@@ -807,44 +806,3 @@ class TestCopyHelpersDefensive:
         finally:
             src._closed = True
             dst._closed = True
-
-    def test_copy_artifacts_copies_new_subdir_and_file(self, tmp_path):
-        # When the target subdir / file does NOT already exist, both are
-        # actually copied across (copytree for dirs, copy2 for files).
-        from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
-
-        source = tmp_path / "src.kohakutr"
-        source.write_bytes(b"")
-        art = tmp_path / "src.artifacts"
-        (art / "fresh").mkdir(parents=True)
-        (art / "fresh" / "n.txt").write_text("nested-data")
-        (art / "top.txt").write_text("top-data")
-        dest = tmp_path / "dst.kohakutr.v2"
-        dest.write_bytes(b"")
-        _copy_artifacts(source, dest)
-        dest_art = artifacts_dir_for(dest)
-        assert (dest_art / "fresh" / "n.txt").read_text() == "nested-data"
-        assert (dest_art / "top.txt").read_text() == "top-data"
-
-    def test_copy_artifacts_skips_existing_dir_and_file(self, tmp_path):
-        # Both a pre-existing target subdir AND a pre-existing target
-        # file are left untouched (the ``target.exists()`` skips).
-        from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
-
-        source = tmp_path / "src.kohakutr"
-        source.write_bytes(b"")
-        art = tmp_path / "src.artifacts"
-        (art / "sub").mkdir(parents=True)
-        (art / "sub" / "x.txt").write_text("parent-sub")
-        (art / "loose.txt").write_text("parent-loose")
-        dest = tmp_path / "dst.kohakutr.v2"
-        dest.write_bytes(b"")
-        dest_art = artifacts_dir_for(dest)
-        # Pre-seed BOTH a same-named subdir and a same-named file.
-        (dest_art / "sub").mkdir(parents=True, exist_ok=True)
-        (dest_art / "sub" / "x.txt").write_text("child-sub")
-        (dest_art / "loose.txt").write_text("child-loose")
-        _copy_artifacts(source, dest)
-        # Neither pre-existing target was clobbered.
-        assert (dest_art / "sub" / "x.txt").read_text() == "child-sub"
-        assert (dest_art / "loose.txt").read_text() == "child-loose"

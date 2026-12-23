@@ -172,17 +172,15 @@ class TestStoreEnrollment:
 
         class RecordingKVault(real_kvault):
             def __init__(self, *args, **kwargs):
+                if kwargs["table"] == store_tables_mod.TABLE_NAMES[-1]:
+                    raise RuntimeError("last table failed")
                 super().__init__(*args, **kwargs)
                 opened.append(self)
 
-        def boom(*args, **kwargs):
-            raise RuntimeError("fts open failed")
-
         monkeypatch.setattr(store_tables_mod, "KVault", RecordingKVault)
-        monkeypatch.setattr(store_tables_mod, "TextVault", boom)
         with pytest.raises(RuntimeError):
             SessionStore(path)
-        assert len(opened) == len(store_tables_mod.TABLE_NAMES)
+        assert len(opened) == len(store_tables_mod.TABLE_NAMES) - 1
         assert all(is_disposed(table) for table in opened)
         snap = GATE.snapshot(path)
         assert snap.legacy_uncertain is True
@@ -291,49 +289,44 @@ class TestStoreEnrollment:
 
 class TestCloseTablesCertainty:
     def test_successful_close_returns_true(self):
-        table, fts = _Closable(), _Closable()
-        assert close_tables((table,), fts, None) is True
-        assert table.closed and fts.closed
+        table, later = _Closable(), _Closable()
+        assert close_tables((table, later), None) is True
+        assert table.closed and later.closed
 
     def test_companion_failure_returns_false(self):
         def boom():
             raise RuntimeError("closer")
 
         table = _Closable()
-        assert close_tables((table,), _Closable(), None, (boom,)) is False
+        assert close_tables((table,), None, (boom,)) is False
         assert table.closed
 
     def test_table_close_failure_propagates_after_other_tables(self):
-        failing, later, fts = _Closable(fail=True), _Closable(), _Closable()
+        failing, later = _Closable(fail=True), _Closable()
         with pytest.raises(RuntimeError):
-            close_tables((failing, later), fts, None)
-        assert later.closed and fts.closed
+            close_tables((failing, later), None)
+        assert later.closed
 
 
 class TestDiscardPartialOpenCertainty:
     def test_missing_table_is_uncertain(self):
-        table, fts = _Closable(), _Closable()
-        handles = [("events", table), ("meta", None), ("fts", fts)]
+        table, later = _Closable(), _Closable()
+        handles = [("events", table), ("meta", None), ("state", later)]
         assert discard_partial_open(handles, "s") is False
-        assert table.closed and fts.closed
+        assert table.closed and later.closed
 
     def test_all_handles_released_returns_true(self):
         tables = [(name, _Closable()) for name in store_lock_mod.TABLE_ATTRS]
-        fts = _Closable()
-        assert discard_partial_open([*tables, ("fts", fts)], "s.kohakutr") is True
-        assert all(table.closed for _, table in tables) and fts.closed
-
-    def test_missing_fts_is_uncertain(self):
-        tables = [(name, _Closable()) for name in store_lock_mod.TABLE_ATTRS]
-        assert discard_partial_open([*tables, ("fts", None)], "s.kohakutr") is False
+        assert discard_partial_open(tables, "s.kohakutr") is True
+        assert all(table.closed for _, table in tables)
 
     def test_swallowed_cleanup_error_does_not_claim_release(self):
         tables = [(name, _Closable(fail=True)) for name in store_lock_mod.TABLE_ATTRS]
-        fts = _Closable()
-        assert discard_partial_open([*tables, ("fts", fts)], "s.kohakutr") is False
-        assert fts.closed
+        last = _Closable()
+        assert discard_partial_open([*tables, ("last", last)], "s.kohakutr") is False
+        assert last.closed
 
-    def test_failed_read_only_open_releases_without_fts(self, tmp_path, monkeypatch):
+    def test_failed_read_only_open_releases(self, tmp_path, monkeypatch):
         path = tmp_path / "ro.kohakutr"
         SessionStore(str(path)).close()
 
@@ -362,9 +355,7 @@ class TestDiscardPartialOpenCertainty:
         daemon = vault._daemon_thread
         try:
             assert entered.wait(5)
-            assert (
-                discard_partial_open([("t", vault), ("fts", _Closable())], "w") is False
-            )
+            assert discard_partial_open([("t", vault)], "w") is False
         finally:
             release.set()
             daemon.join(5)
@@ -380,11 +371,10 @@ class TestDiscardFailedOpenBaseException:
 
         class RecordingKVault(real_kvault):
             def __init__(self, *args, **kwargs):
+                if kwargs["table"] == store_tables_mod.TABLE_NAMES[-1]:
+                    raise RuntimeError("last table failed")
                 super().__init__(*args, **kwargs)
                 opened.append(self)
-
-        def boom(*args, **kwargs):
-            raise RuntimeError("fts open failed")
 
         real_discard = store_lock_mod.discard_partial_open
 
@@ -393,7 +383,6 @@ class TestDiscardFailedOpenBaseException:
             raise KeyboardInterrupt("discard interrupted")
 
         monkeypatch.setattr(store_tables_mod, "KVault", RecordingKVault)
-        monkeypatch.setattr(store_tables_mod, "TextVault", boom)
         monkeypatch.setattr(store_lock_mod, "discard_partial_open", interrupt_discard)
         monkeypatch.setattr(
             store_resources_mod, "discard_partial_open", interrupt_discard
@@ -422,14 +411,12 @@ class TestDiscardFailedOpenBaseException:
 
         class RecordingKVault(real_kvault):
             def __init__(self, *args, **kwargs):
+                if kwargs["table"] == store_tables_mod.TABLE_NAMES[-1]:
+                    raise KeyboardInterrupt("constructor interrupted")
                 super().__init__(*args, **kwargs)
                 opened.append(self)
 
-        def boom(*args, **kwargs):
-            raise KeyboardInterrupt("constructor interrupted")
-
         monkeypatch.setattr(store_tables_mod, "KVault", RecordingKVault)
-        monkeypatch.setattr(store_tables_mod, "TextVault", boom)
         with pytest.raises(KeyboardInterrupt):
             SessionStore(path, writer_lock=True)
         try:

@@ -233,6 +233,7 @@ async def resume_into_engine(
         )
     raw_manifest = meta.get(_manifest.MANIFEST_KEY)
     if raw_manifest is None and await rebuild_lost_manifest(path, meta):
+        path = await asyncio.to_thread(resolve_resume_path, path)
         meta = await asyncio.to_thread(read_session_meta, path)
         raw_manifest = meta.get(_manifest.MANIFEST_KEY)
     if raw_manifest is not None:

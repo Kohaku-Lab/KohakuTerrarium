@@ -11,6 +11,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
     UserCommandResult,
 )
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.migrations import path_for_version, FORMAT_VERSION
 from kohakuterrarium.utils.logging import get_logger
 
@@ -38,18 +39,11 @@ def _parse_args(args: str) -> tuple[int | None, str | None]:
 
 
 def _suggest_target_path(parent_path: str, name: str | None) -> str:
-    """Build a sibling session path using the current format-version suffix."""
+    """Build a sibling session path of the current format."""
     parent = Path(parent_path)
-    # Version suffixes must be removed before the fork name and current suffix apply.
-    stem = parent.name
-    for sep in (".v",):
-        if sep in stem:
-            stem = stem.split(sep)[0] + ".kohakutr"
-            break
-    base_dir = parent.parent
     fork_name = name or f"fork-{uuid.uuid4().hex[:8]}"
-    base = stem.replace(".kohakutr", f"-{fork_name}.kohakutr")
-    return path_for_version(str(base_dir / base), FORMAT_VERSION)
+    child = f"{normalize_session_stem(parent)}-{fork_name}.kohakutr"
+    return path_for_version(parent.with_name(child), FORMAT_VERSION)
 
 
 def _latest_event_id(store, agent_name: str) -> int:

@@ -11,6 +11,7 @@ from kohakuterrarium.errors import (
     NotFoundError,
 )
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.session.files import lasting_path, same_session
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.viewer.paths import (
@@ -38,9 +39,9 @@ def running(service: Any) -> dict[str, str]:
 
 
 def session_path(service: Any, session_id: str) -> str:
-    """The file of a running session; empty when it has none."""
+    """The lasting path of a running session's file; empty when it has none."""
     store = as_engine(service)._session_stores.get(session_id)
-    return str(store.path) if store is not None else ""
+    return lasting_path(store.path) if store is not None else ""
 
 
 def session_name(service: Any, session_id: str) -> str:
@@ -154,7 +155,7 @@ class Targets:
                     f"No session is called {name!r}. kt_look shows them all"
                 )
             for running_id in running(self._service):
-                if Path(session_path(self._service, running_id) or ".") == path:
+                if same_session(session_path(self._service, running_id) or ".", path):
                     return running_id
             try:
                 session = await resume_session(self._service, path)

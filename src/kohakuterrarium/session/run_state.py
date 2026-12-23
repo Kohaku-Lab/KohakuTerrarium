@@ -84,7 +84,7 @@ def thaw(store: Any) -> None:
 
 
 def is_frozen(store: Any) -> bool:
-    return _store_key(store) in _frozen
+    return bool(_frozen) and _store_key(store) in _frozen
 
 
 def read_run(store: Any, agent: str) -> dict | None:

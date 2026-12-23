@@ -1,6 +1,6 @@
 """Resolve and safely write session-local binary artifacts.
 
-Artifacts live beside the session file under ``<session-stem>.artifacts/``.
+Artifacts live in a folder beside the session file, see :func:`artifacts_folder`.
 """
 
 import hashlib
@@ -12,6 +12,7 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
 )
+from kohakuterrarium.session.files import lasting_path, version_in_name
 from kohakuterrarium.utils.file.path import real_path
 
 # The empty file that stays where the user deleted an artifact ends its name so.
@@ -43,8 +44,14 @@ def resolve_artifact_relpath(filename: str) -> Path:
 
 
 def artifacts_folder(session_path: Path) -> Path:
-    """The ``<stem>.artifacts/`` dir of a session file, whether or not it exists."""
-    return session_path.with_name(f"{session_path.stem}.artifacts")
+    """The ``.artifacts/`` dir of a session file, whether or not it exists.
+
+    ``s.kohakutr`` has ``s.artifacts``, and a file of a newer format beside it
+    ``s.kohakutr.artifacts``.
+    """
+    newer = version_in_name(session_path) > 0
+    stem = lasting_path(session_path.name) if newer else session_path.stem
+    return session_path.with_name(f"{stem}.artifacts")
 
 
 def artifacts_dir_for(session_path: Path) -> Path:
