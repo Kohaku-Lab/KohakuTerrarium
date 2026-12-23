@@ -138,7 +138,7 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 | Hook | 簽章 | 觸發時機 | 回傳語意 |
 |---|---|---|---|
 | `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | 子代理被建立並啟動前。 | `None` 保留任務；回傳字串則取代。可丟出 `PluginBlockError`。`kwargs` 包含 `name`、`job_id`、`is_background`。 |
-| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | 子代理完成後（其輸出即將以 `subagent_output` 事件送回）。 | `None` 保留結果；回傳值則取代。`kwargs` 包含 `name`、`job_id`。 |
+| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | 子代理完成後（其輸出即將以 `subagent_output` 事件送回），或被取消後：使用者取消時 `result.cancelled` 為真，agent 停止時 `result.interrupted` 為真。 | `None` 保留結果；回傳值則取代，但已取消的結果不會被取代。`kwargs` 包含 `name`、`job_id`。 |
 
 ---
 
@@ -165,7 +165,7 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 | Hook | 簽章 | 觸發時機 |
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` 完成。 |
-| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 開始。 |
+| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 開始；背景子代理已經結束。 |
 | `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件被注入 controller。 |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | `event` 開始的回合已結束，在送出 `processing_end` 之前。使用者提前中斷時 `interrupted` 為 true。 |
 | `on_interrupt` | `async on_interrupt() -> None` | 使用者中斷 agent。 |

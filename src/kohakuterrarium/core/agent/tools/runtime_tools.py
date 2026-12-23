@@ -202,7 +202,8 @@ class AgentRuntimeToolsMixin:
     def _on_bg_complete(self, event: TriggerEvent) -> None:
         """Handle background tool/sub-agent completion."""
         job_id = getattr(event, "job_id", "")
-        if not self._running:
+        cleared = job_id in getattr(self, "_cleared_job_ids", set())
+        if not self._running and not cleared:
             return
         self._end_call(job_id, event)
         is_subagent = job_id.startswith("agent_")
@@ -322,7 +323,7 @@ class AgentRuntimeToolsMixin:
             if event.context is None:
                 event.context = {}
             event.context["spawned_in_turn"] = spawn_turn
-        if job_id in getattr(self, "_cleared_job_ids", set()):
+        if cleared:
             # A clear flow discarded this job's turn: its output must not
             # re-enter the conversation that is being rerun.
             self._clear_direct_job_tracking(job_id)
