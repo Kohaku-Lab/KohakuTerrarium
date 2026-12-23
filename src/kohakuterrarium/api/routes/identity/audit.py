@@ -101,7 +101,7 @@ def machine_findings(laboratory: HostEngine | None) -> list[Finding]:
     if not names:
         return []
     items = tuple({"label": name} for name in names)
-    return [Finding("lab.unencrypted", OTHERS, items=items, fix="tls_guide")]
+    return [Finding("lab.unencrypted", OTHERS, items=items, fix="lab_guide")]
 
 
 @router.get("")

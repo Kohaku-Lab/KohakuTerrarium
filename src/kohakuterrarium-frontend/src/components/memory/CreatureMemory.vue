@@ -34,7 +34,7 @@ import { computed, nextTick, ref, watch } from "vue"
 import MemoryConflict from "@/components/memory/MemoryConflict.vue"
 import MemoryNote from "@/components/memory/MemoryNote.vue"
 import { useMemoryStore } from "@/stores/memory"
-import { useI18n } from "@/utils/i18n"
+import { useV2T } from "@/components/session-v2/model/v2Strings"
 
 /** The notes of one creature, to read, edit, add and delete; `revision` changes when they may have. */
 const props = defineProps({
@@ -43,7 +43,7 @@ const props = defineProps({
   revision: { type: [String, Number], default: 0 },
 })
 
-const { t } = useI18n()
+const t = useV2T()
 const memory = useMemoryStore()
 
 const entry = computed(() => memory.getFor(props.session, props.creature))

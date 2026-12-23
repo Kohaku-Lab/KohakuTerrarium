@@ -258,7 +258,7 @@ class TestEditAndRegenerate:
             turns.send("first")
             await turns.settle()
             turns.agent.add_slip("with the task", source="t", key="two")
-            await deliver(turns, LONG_TASK)
+            deliver(turns, LONG_TASK)
             await turns.settle()
             await turns.agent.regenerate_last_response()
             await turns.settle()

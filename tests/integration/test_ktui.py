@@ -278,7 +278,10 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
             screen = "\n".join(app.screen())
             return all(w in screen for w in words)
 
-        await _until(there, " and ".join(words))
+        try:
+            await _until(there, " and ".join(words))
+        except AssertionError as late:
+            raise AssertionError(f"{late}; it shows:\n" + "\n".join(app.screen()))
 
     app.inject({"key": "alt+4"})
     await says("this terminal", "↑↓ pick")
@@ -286,8 +289,8 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     await says("you     print please", "small records")
     app.inject({"key": "/"})
     await says("Find in events")
-    app.inject({"text": "printer"})
-    await says("› printer")
+    app.inject({"text": "python"})
+    await says("› python")
     app.inject({"key": "enter"})
     await says("command", "took")
     app.inject({"key": "enter"})

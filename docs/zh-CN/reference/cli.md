@@ -188,7 +188,7 @@ kt setup --tutorial
 kt setup --check [--json]
 ```
 
-- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程序的登录（`codex-cli`、`grok-cli`、`opencode`），或自己登录的程序（`claude-code`、`agy`）。写出某个登录，就是允许 KT 读取它；写出某个程序，就会安装它的扩展包。
+- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程序的登录（`codex-cli`、`grok-cli`、`opencode`），或自己登录的程序（`claude-code`、`agy`）。写出某个登录，就是允许 KT 读取它（`codex-cli` 还允许把更新后的登录写回 CLI 的文件）；写出某个程序，就会安装它的扩展包。
 - `--provider`：key 属于哪一家公司。
 - `--key-env NAME`：存放 key 的环境变量。`key` 会把它复制进 KT；`env` 每次读取变量，不复制。
 - `--url`：兼容 OpenAI 的服务器地址。

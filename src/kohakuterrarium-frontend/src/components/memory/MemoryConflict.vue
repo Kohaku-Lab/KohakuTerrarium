@@ -11,7 +11,7 @@
 
 <script setup>
 import { authorName } from "@/components/memory/author"
-import { useI18n } from "@/utils/i18n"
+import { useV2T } from "@/components/session-v2/model/v2Strings"
 
 /** What a note says now, when it is not what the user edited: keep theirs or save one's own. */
 defineProps({
@@ -20,5 +20,5 @@ defineProps({
 })
 defineEmits(["mine", "theirs"])
 
-const { t } = useI18n()
+const t = useV2T()
 </script>
