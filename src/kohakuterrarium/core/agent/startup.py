@@ -12,6 +12,7 @@ from kohakuterrarium.core.agent.history.selection import track_plugin_selection
 from kohakuterrarium.core.agent.mcp import init_mcp, inject_mcp_tools_into_prompt
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
+from kohakuterrarium.core.events import EventNotice
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.plugins_context import spawn_child_agent
 from kohakuterrarium.utils.logging import get_logger
@@ -102,7 +103,7 @@ class AgentStartupMixin:
             )
 
     def _wire_trigger_notifications(self) -> None:
-        """Stage a notice per fired trigger, shown when a turn claims its event."""
+        """Give each fired event the notice that is shown when a turn takes it."""
 
         def _on_trigger_fired(trigger_id, event):
             ctx = event.context or {}
@@ -110,8 +111,8 @@ class AgentStartupMixin:
             sender = ctx.get("sender", "")
             raw_content = ctx.get("raw_content", "")
             detail = f"[{trigger_id}] channel={channel} sender={sender}"
-            self._stage_trigger_notice(
-                event,
+            event.notice = EventNotice(
+                "trigger_fired",
                 detail,
                 {
                     "trigger_id": trigger_id,

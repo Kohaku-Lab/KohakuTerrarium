@@ -901,7 +901,6 @@ class AgentMessagesMixin:
             self._sweep_discarded_notifications(floor)
         fut = asyncio.get_running_loop().create_future()
         self._event_inbox.put_front([EventEnvelope(event, future=fut)])
-        self._flush_trigger_backlog_stash()
         return fut
 
     def _build_rerun_event(self, new_user_content: str | list = "") -> TriggerEvent:

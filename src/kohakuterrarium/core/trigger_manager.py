@@ -15,6 +15,10 @@ logger = get_logger(__name__)
 # Firings later than this threshold record scheduler backlog in the session.
 SCHEDULE_DRIFT_THRESHOLD_S = 1.0
 
+# Firings in a row without a wait after which a trigger is held to one per turn.
+MAX_UNPACED_FIRINGS = 32
+UNPACED_DELAY_S = 1.0
+
 
 @dataclass
 class TriggerInfo:
@@ -32,16 +36,18 @@ class TriggerManager:
     def __init__(
         self,
         process_event: Callable[..., Coroutine[Any, Any, None]],
+        *,
+        post_event: Callable[[Any], Any] | None = None,
     ) -> None:
+        """``post_event`` queues an event at once and returns the future of its
+        turn; without it every firing waits for ``process_event``."""
         self._triggers: dict[str, BaseTrigger] = {}
         self._tasks: dict[str, asyncio.Task] = {}
         self._created_at: dict[str, datetime] = {}
         self._process_event = process_event
+        self._post_event = post_event
         # Observers receive each firing without participating in delivery.
         self.on_trigger_fired: Callable[[str, Any], None] | None = None
-        # Backlog admission folds an already-ready burst into one turn; hosts
-        # without mid-turn buffering leave this unset.
-        self.admit_ready: Callable[[list[Any]], int] | None = None
         # Pausing blocks loops before they consume another source event.
         self._resume_gate = asyncio.Event()
         self._resume_gate.set()
@@ -287,14 +293,23 @@ class TriggerManager:
         self._resume_gate.set()
 
     async def _run_loop(self, trigger_id: str, trigger: BaseTrigger) -> None:
-        """Run a single trigger's event loop."""
+        """Queue the trigger's events as they come.
+
+        The loop goes on reading its source while a turn runs, unless the
+        trigger ``waits_for_turn``. One that returned ``MAX_UNPACED_FIRINGS``
+        events without ever waiting is paced by the turn as well.
+        """
+        unpaced = 0
         while trigger.is_running:
             try:
                 # Gate before source consumption so pausing cannot lose an event.
                 await self._resume_gate.wait()
                 if not trigger.is_running:
                     break
+                waited: list[bool] = []
+                asyncio.get_running_loop().call_soon(waited.append, True)
                 event = await trigger.wait_for_trigger()
+                unpaced = 0 if waited else unpaced + 1
                 if event:
                     trigger_id = next(
                         (
@@ -311,11 +326,17 @@ class TriggerManager:
                     )
                     # Record only material scheduling delays to avoid telemetry noise.
                     self._maybe_emit_schedule_drift(trigger_id, trigger, event)
-                    self._fire_notification(trigger_id, event)
-                    # Claim ready backlog before the primary turn starts so one burst
-                    # is processed as one turn rather than repeated rounds.
-                    self._admit_extra_ready(trigger_id, trigger)
-                    await self._process_event(event)
+                    if self._post_event is None:
+                        self._fire_notification(trigger_id, event)
+                        await self._process_event(event)
+                        continue
+                    turn_end = self._post_firing(trigger_id, event)
+                    self._post_backlog(trigger_id, trigger)
+                    if unpaced >= MAX_UNPACED_FIRINGS:
+                        unpaced = 0
+                        await (turn_end or asyncio.sleep(UNPACED_DELAY_S))
+                    elif turn_end and getattr(trigger, "waits_for_turn", False):
+                        await turn_end
             except asyncio.CancelledError:
                 break
             except Exception as e:
@@ -339,20 +360,22 @@ class TriggerManager:
                 exc_info=True,
             )
 
-    def _admit_extra_ready(self, trigger_id: str, trigger: BaseTrigger) -> None:
-        """Admit an already-ready trigger backlog into the current turn.
+    def _post_firing(self, trigger_id: str, event: Any) -> Any:
+        """Announce one firing and put its event on the agent's queue.
 
-        Draining occurs only when an admission hook exists, preventing destructive
-        reads on hosts that cannot accept the events. Each event retains normal
-        notification and drift observability.
+        Returns the future of the turn the event opens, if there is one.
         """
-        admit = self.admit_ready
+        self._fire_notification(trigger_id, event)
+        return self._post_event(event)
+
+    def _post_backlog(self, trigger_id: str, trigger: BaseTrigger) -> None:
+        """Queue everything else the trigger's source already holds."""
         drain = getattr(trigger, "drain_ready", None)
-        if admit is None or not callable(drain):
+        if not callable(drain):
             return
         try:
-            extra = drain()
-        except Exception as e:  # pragma: no cover - backlog failure is isolated
+            backlog = drain()
+        except Exception as e:
             logger.warning(
                 "trigger drain_ready failed",
                 trigger_id=trigger_id,
@@ -360,17 +383,9 @@ class TriggerManager:
                 exc_info=True,
             )
             return
-        if not extra:
-            return
-        for ev in extra:
-            self._maybe_emit_schedule_drift(trigger_id, trigger, ev)
-            self._fire_notification(trigger_id, ev)
-        admitted = admit(extra)
-        logger.info(
-            "Admitted channel backlog into one turn",
-            trigger_id=trigger_id,
-            count=admitted,
-        )
+        for event in backlog or ():
+            self._maybe_emit_schedule_drift(trigger_id, trigger, event)
+            self._post_firing(trigger_id, event)
 
     def _maybe_emit_schedule_drift(
         self, trigger_id: str, trigger: BaseTrigger, event: Any

@@ -217,3 +217,13 @@ async def test_non_blocking_stop_does_not_start_or_restart_reader(monkeypatch):
     await stopped_input.stop()
     assert await stopped_input.get_input() is None
     assert len(readers) == 1
+
+
+def test_only_piped_lines_are_turns_of_their_own(monkeypatch):
+    piped = io.StringIO("one\ntwo\n")
+    monkeypatch.setattr(cli.sys, "stdin", piped)
+    assert CLIInput().serial_turns is True
+    monkeypatch.setattr(piped, "isatty", lambda: True)
+    assert CLIInput().serial_turns is False
+    monkeypatch.setattr(cli.sys, "stdin", None)
+    assert CLIInput().serial_turns is True

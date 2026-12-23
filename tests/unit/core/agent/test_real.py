@@ -3737,54 +3737,28 @@ class TestCancelSubAgent:
 
 
 class TestWireTriggerNotifications:
-    async def test_trigger_fired_callback_emits_activity(self, make_agent):
-        agent = make_agent()
-        await agent.start()
-        try:
-            cb = agent.trigger_manager.on_trigger_fired
-            assert cb is not None
-            before = len(agent._recorder.activities)
-            # Build a fake event with channel context.
-            from kohakuterrarium.core.events import TriggerEvent
-
-            evt = TriggerEvent(
-                type="timer",
-                content="x",
-                context={"channel": "c1", "sender": "s1", "raw_content": "raw"},
-            )
-            cb("trigger_xyz", evt)
-            # Firing only stages the notice; claiming the event shows it.
-            assert len(agent._recorder.activities) == before
-            agent._announce_claimed_triggers([evt])
-            fired = agent._recorder.activities_of_type("trigger_fired")
-            assert len(fired) == 1
-            assert fired[0].detail == "[trigger_xyz] channel=c1 sender=s1"
-            # A claim announces it once.
-            agent._announce_claimed_triggers([evt])
-            assert len(agent._recorder.activities_of_type("trigger_fired")) == 1
-        finally:
-            await agent.stop()
-
-    async def test_a_trigger_fired_mid_turn_shows_when_the_turn_claims_it(
-        self, make_agent
-    ):
+    async def test_a_firing_shows_once_where_a_turn_takes_it(self, make_agent):
         from kohakuterrarium.core.events import TriggerEvent
 
         agent = make_agent()
         await agent.start()
         try:
-            evt = TriggerEvent(type="timer", content="tick", context={})
-            other = TriggerEvent(type="timer", content="other", context={})
+            evt = TriggerEvent(
+                type="timer",
+                content="x",
+                context={"channel": "c1", "sender": "s1", "raw_content": "raw"},
+            )
+            shown = agent._recorder.activities_of_type
             async with agent._processing_lock:
-                agent.trigger_manager._fire_notification("trigger_mid", evt)
-                assert await agent._process_event(evt) is False
-                assert agent._recorder.activities_of_type("trigger_fired") == []
-                # A claim of some other event leaves this notice waiting.
-                agent._announce_claimed_triggers([other])
-                assert agent._recorder.activities_of_type("trigger_fired") == []
+                agent.trigger_manager.on_trigger_fired("trigger_xyz", evt)
+                assert agent.post_event(evt) is None
+                assert shown("trigger_fired") == []
                 assert await agent._drain_mid_turn_pending_inputs(agent.controller)
-                fired = agent._recorder.activities_of_type("trigger_fired")
-                assert [a.detail.split("]")[0] for a in fired] == ["[trigger_mid"]
+                assert [a.detail for a in shown("trigger_fired")] == [
+                    "[trigger_xyz] channel=c1 sender=s1"
+                ]
+                assert not await agent._drain_mid_turn_pending_inputs(agent.controller)
+            assert len(shown("trigger_fired")) == 1
         finally:
             await agent.stop()
 
@@ -3797,27 +3771,12 @@ class TestWireTriggerNotifications:
         await agent.start()
         try:
             evt = TriggerEvent(type="timer", content="tick", context={})
-            agent.trigger_manager._fire_notification("trigger_idle", evt)
+            agent.trigger_manager.on_trigger_fired("trigger_idle", evt)
             await agent._process_event(evt)
             fired = agent._recorder.activities_of_type("trigger_fired")
             assert [a.detail.split("]")[0] for a in fired] == ["[trigger_idle"]
-            assert agent._trigger_notices == []
         finally:
             await agent.stop()
-
-    async def test_unclaimed_notices_are_bounded(self, make_agent):
-        from kohakuterrarium.core.agent.turn.event_loop import MAX_TRIGGER_NOTICES
-        from kohakuterrarium.core.events import TriggerEvent
-
-        agent = make_agent()
-        events = [
-            TriggerEvent(type="timer", content=str(i), context={})
-            for i in range(MAX_TRIGGER_NOTICES + 5)
-        ]
-        for i, evt in enumerate(events):
-            agent._stage_trigger_notice(evt, "d", {"trigger_id": str(i)})
-        assert len(agent._trigger_notices) == MAX_TRIGGER_NOTICES
-        assert agent._trigger_notices[-1][0] is events[-1]
 
     async def test_trigger_fired_metadata_carries_the_trigger_ui_name(
         self, make_agent, monkeypatch
@@ -3844,10 +3803,11 @@ class TestWireTriggerNotifications:
                 FeedTrigger(), trigger_id="trigger_9f1", autostart=False
             )
             evt = TriggerEvent(type="feed", content="x", context={})
+            gone = TriggerEvent(type="feed", content="y", context={})
             agent.trigger_manager.on_trigger_fired("trigger_9f1", evt)
-            agent.trigger_manager.on_trigger_fired("trigger_gone", evt)
+            agent.trigger_manager.on_trigger_fired("trigger_gone", gone)
             assert seen == []
-            agent._announce_claimed_triggers([evt])
+            await agent._show_claimed([evt, gone])
             assert [m["ui_name"] for m in seen] == ["qq_feed", ""]
             assert seen[0]["trigger_id"] == "trigger_9f1"
         finally:
@@ -4694,16 +4654,16 @@ class TestInterruptQueueHandoff:
         await agent.start()
         try:
             interrupted = create_user_input_event("active")
-            interrupted.context["interrupted_by_user"] = True
             queued_user = EventEnvelope(create_user_input_event("queued user"))
             background = EventEnvelope(
                 create_tool_complete_event("bg-1", "background done")
             )
-            agent._event_inbox.put(queued_user)
-            agent._event_inbox.put(background)
             rounds: list[list[str]] = []
 
             async def fake_process(events, _controller):
+                agent._event_inbox.put(queued_user)
+                agent._event_inbox.put(background)
+                interrupted.context["interrupted_by_user"] = True
                 rounds.append([event.type for event in events])
 
             agent._process_batch_with_controller = fake_process  # type: ignore[method-assign]
@@ -5175,7 +5135,9 @@ class TestOpportunisticInputInjection:
         finally:
             await agent.stop()
 
-    async def test_drain_preserves_awaited_boundary_and_fifo_tail(self, make_agent):
+    async def test_drain_leaves_an_awaited_run_and_what_its_sender_sent_after_it(
+        self, make_agent
+    ):
         agent = make_agent()
         await agent.start()
         try:
@@ -5186,6 +5148,7 @@ class TestOpportunisticInputInjection:
                 future=asyncio.get_running_loop().create_future(),
                 capture=capture,
             )
+            awaited.event.context["await_turn"] = True
             background = EventEnvelope(
                 create_tool_complete_event("bg-1", "background done")
             )
@@ -5198,10 +5161,10 @@ class TestOpportunisticInputInjection:
 
             drained = await agent._drain_mid_turn_pending_inputs(agent.controller)
 
-            assert drained == 0
-            assert agent._active_event_run == [first]
+            assert drained == 1
+            assert agent._active_event_run == [first, background]
             assert agent._active_event_captures == []
-            assert agent._event_inbox.drain_all() == [awaited, background, tail]
+            assert agent._event_inbox.drain_all() == [awaited, tail]
             assert not awaited.future.done()
         finally:
             await agent.stop()
@@ -6340,27 +6303,19 @@ class TestMidTurnBatchDrain:
         finally:
             await agent.stop()
 
-    async def test_nonstackable_active_turn_rejects_fold_ins(self, make_agent):
-        # A non-stackable ACTIVE turn (startup, error) must not absorb
-        # fold-in events — the incoming-event stackable check alone can't
-        # see the active turn's flag, so ``_active_turn_stackable`` gates it.
+    async def test_nothing_joins_the_startup_turn(self, make_agent):
         agent = make_agent()
         await agent.start()
         try:
-            agent._active_turn_stackable = False
             async with agent._processing_lock:
-                task = asyncio.ensure_future(agent.inject_input("queued", source="web"))
-                try:
-                    await asyncio.wait_for(asyncio.shield(task), timeout=0.05)
-                except asyncio.TimeoutError:
-                    pass
-                # Did NOT fold — enqueued as a primary (future-bearing) so
-                # it runs its own turn after the lock releases.
-                folds = [e for e in agent._event_inbox._dq if e.future is None]
-                assert folds == []
-                task.cancel()
+                agent._active_turn_open = False
+                assert agent.post_event(create_user_input_event("queued")) is not None
+                assert not await agent._drain_mid_turn_pending_inputs(agent.controller)
+                assert len(agent._event_inbox) == 1
+                agent._active_turn_open = True
+                assert await agent._drain_mid_turn_pending_inputs(agent.controller)
         finally:
-            agent._active_turn_stackable = True
+            agent._active_turn_open = True
             await agent.stop()
 
     async def test_drain_preserves_multimodal_completion_parts(self, make_agent):

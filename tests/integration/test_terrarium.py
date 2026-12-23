@@ -80,6 +80,10 @@ from kohakuterrarium.terrarium.drive.registration.registration import (
     GenericDriveRegistration,
 )
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQuery
+
+from tests.helpers.fed_llm import FedLLM
+from tests.helpers.shown import ShownInOrder
+from tests.helpers.waiting import wait_until
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.testing.llm import ScriptEntry
 from kohakuterrarium.terrarium.creature.ops import build_runtime_graph_snapshot_for
@@ -716,6 +720,56 @@ class TestTerrariumIntegration:
                     return text
 
         assert await asyncio.wait_for(next_reply("worker"), timeout=5) == "ack"
+
+        # 6a. while the worker writes, six messages reach it: they wait in the
+        # order they were sent, cut no reply, and its next round takes them all.
+        worker_agent = engine.get_creature(worker_id).agent
+        usual, writer = worker_agent.controller.llm, FedLLM()
+        worker_agent.controller.llm = writer
+        plan = writer.feed("write the plan")
+        writer.replies["direct 1"] = "all six read"
+        shown = ShownInOrder()
+        worker_agent.output_router.add_secondary(shown)
+        written = asyncio.create_task(worker_agent.run("write the plan"))
+        plan.put_nowait('The plan [1]: <ui title="Pl')
+        await wait_until(lambda: "text" in shown.kinds("text"), what="the first words")
+        for n in (1, 2, 3):
+            await GroupSendTool()._execute(
+                {"to": worker_id, "message": f"direct {n}"}, context=ctx
+            )
+            await SendChannelTool()._execute(
+                {"channel": "orders", "message": f"news {n}"}, context=ctx
+            )
+            await wait_until(
+                lambda n=n: len(worker_agent.waiting_events) == 2 * n,
+                what="both messages to wait",
+            )
+        previews = [f"{kind} {n}" for n in (1, 2, 3) for kind in ("direct", "news")]
+        waiting = worker_agent.waiting_events
+        assert [item["preview"] for item in waiting] == previews
+        assert [item["kind"] for item in waiting] == ["message", "channel"] * 3
+        plan.put_nowait('an"></ui>')
+        plan.put_nowait(None)
+        assert (await asyncio.wait_for(written, 10)).ok
+        assert len(writer.requests) == 2
+        places = [writer.requests[1].index(text) for text in previews]
+        assert places == sorted(places)
+        notices = ["wire_inbound", "trigger_fired"] * 3
+        rows = shown.conversation(*notices)
+        assert [kind for kind, _ in rows] == ["text", *notices, "text"]
+        texts = [value for kind, value in rows if kind == "text"]
+        assert texts == ['The plan [1]: <ui title="Plan"></ui>', "all six read"]
+        assert worker_agent.waiting_events == []
+        # The log replays in the order that was seen, without the waiting list.
+        logged = [
+            row["type"].removeprefix("activity:")
+            for row in worker_agent.session_store.get_events(worker_agent.config.name)
+        ]
+        assert "event_queue" not in logged
+        seen = [kind for kind in logged if kind in ("text_chunk", *notices)]
+        assert seen[-8:] == ["text_chunk", *notices, "text_chunk"]
+        worker_agent.output_router.remove_secondary(shown)
+        worker_agent.controller.llm = usual
 
         # 6b. a second spawn — a model-less child joins on the lead's model,
         # linked with no channel; group_send reaches it by name.

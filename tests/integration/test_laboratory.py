@@ -1623,14 +1623,13 @@ class TestLaboratoryModulesViaAgent:
         agent.executor.register_tool(sched_tool)
 
         fired = []
-        orig = agent._process_event
+        orig = agent.post_event
 
-        async def _spy(event):
+        def _spy(event):
             fired.append(event)
-            return await orig(event)
+            return orig(event)
 
-        agent._process_event = _spy
-        agent.trigger_manager._process_event = _spy
+        agent.trigger_manager._post_event = _spy
 
         await agent.start()
         try:

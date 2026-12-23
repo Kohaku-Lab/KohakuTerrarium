@@ -415,6 +415,7 @@ class TestPauseResumeMixin:
             set=lambda: a._gate_calls.append("set"),
         )
         a._event_inbox = types.SimpleNamespace(wake=lambda: a._woke.append(True))
+        a._schedule_waiting = lambda: None
         return a
 
     def test_a_held_agent_stays_gated_through_pause_and_resume(self):

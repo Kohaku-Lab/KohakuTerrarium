@@ -93,6 +93,7 @@ class AgentLifecycleMixin:
         self._paused = True
         self._consumer_resume.clear()
         self.trigger_manager.suspend_all()
+        self._schedule_waiting()
         logger.info("Agent paused", agent_name=self.config.name)
 
     def resume(self) -> None:

@@ -11,13 +11,10 @@ turn and cancels the KT jobs the harness is awaiting.
 import asyncio
 from typing import Any
 
-from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
 from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.metrics_hook import metrics
-from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.tools.output import render_content_text
-from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.external.types import ExternalInput
 from kohakuterrarium.llm.message import (
     FilePart,
@@ -173,7 +170,7 @@ class ExternalTurnMixin:
         """Hand input that arrives during the turn to ``steer``."""
         inbox = self._event_inbox
         while True:
-            claimed = inbox.drain_foldable()
+            claimed = self._claim_foldable()
             if not claimed:
                 await inbox.wait_put()
                 continue
@@ -197,39 +194,10 @@ class ExternalTurnMixin:
 
     async def _record_steered(self, claimed: list) -> None:
         """Attach steered envelopes to the running turn and record them like folded input."""
-        active_run = getattr(self, "_active_event_run", None)
-        if active_run is not None:
-            active_run.extend(claimed)
-        captures = getattr(self, "_active_event_captures", None)
+        self._join_claimed(claimed)
         events = [env.event for env in claimed]
-        for envelope in claimed:
-            capture = envelope.capture
-            if capture is None or captures is None:
-                continue
-            if isinstance(capture, ReplyCapture):
-                self._attach_claimed_capture(capture)
-            elif capture not in captures:
-                captures.append(capture)
-                self.output_router.add_secondary(capture)
-        self._emit_batch_background_banner(events)
         self._mirror_user_message(self.controller, events)
-        for event in events:
-            if event.type not in ("user_input", "trigger"):
-                continue
-            content = _to_serializable_content(self._resolve_injected_content(event))
-            pending_id = pending_id_of(event)
-            await self._record_injected_input_event(content, pending_id=pending_id)
-            metadata = {
-                "content": content,
-                "turn_index": self._turn_index,
-                "branch_id": self._branch_id,
-            }
-            if pending_id:
-                metadata["pending_id"] = pending_id
-            self.output_router.notify_activity(
-                "user_input_injected", "", metadata=metadata
-            )
-            await asyncio.sleep(0)
+        await self._show_claimed(events)
 
     def _interrupt_active_turn(self) -> None:
         """Mark the turn interrupted, cancel awaited KT jobs, and ask the harness to stop."""

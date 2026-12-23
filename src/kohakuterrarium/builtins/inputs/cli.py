@@ -35,6 +35,12 @@ class CLIInput(BaseInputModule):
         self._command_answer: asyncio.Future[str] | None = None
 
     @property
+    def serial_turns(self) -> bool:
+        """Lines piped in are separate requests; typed ones join the running turn."""
+        stdin = sys.stdin
+        return stdin is None or not stdin.isatty()
+
+    @property
     def exit_requested(self) -> bool:
         """Return whether terminal input requested shutdown."""
         return self._exit_requested or self._input_closed

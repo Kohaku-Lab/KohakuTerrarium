@@ -188,9 +188,12 @@ class PluginContext:
         return ""
 
     def inject_event(self, event: Any) -> None:
-        """Push a trigger event into the agent's event queue."""
+        """Queue an event: a running turn takes it at its next round, an idle
+        agent wakes for it. A sub-agent reads it with its next model call."""
         agent = self._host_agent
-        if agent is not None and hasattr(agent, "controller"):
+        if callable(post := getattr(agent, "post_event", None)):
+            post(event)
+        elif agent is not None and hasattr(agent, "controller"):
             agent.controller.push_event_sync(event)
 
     async def emit(self, event: Any) -> None:
