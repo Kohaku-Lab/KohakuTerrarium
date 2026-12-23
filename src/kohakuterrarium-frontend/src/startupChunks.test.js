@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { brotliDecompressSync } from "node:zlib"
 
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, onTestFinished } from "vitest"
 
 import {
   foreignAssets,
@@ -170,6 +170,7 @@ describe("styles of lazily opened views", () => {
 /** A writer into a new build folder, `dist`. */
 function files() {
   const dist = mkdtempSync(join(tmpdir(), "kt-startup-"))
+  onTestFinished(() => rmSync(dist, { recursive: true }))
   mkdirSync(join(dist, "assets"))
   return Object.assign((name, text) => writeFileSync(join(dist, name), text), { dist })
 }

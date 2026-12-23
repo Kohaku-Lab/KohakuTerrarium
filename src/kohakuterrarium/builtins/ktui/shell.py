@@ -40,6 +40,7 @@ from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
 from kohakuterrarium.builtins.ktui.updates import notice as update_notice
 from kohakuterrarium.builtins.ktui.sessions import Sessions
 from kohakuterrarium.builtins.ktui.setup.setup import Setup
+from kohakuterrarium.builtins.ktui.splits import Splits
 from kohakuterrarium.builtins.ktui.sign_in import SignIn
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.builtins.ktui.settings import Settings
@@ -100,8 +101,12 @@ class KtuiShell(ShellInput):
         self.config_edit = ConfigEdit(self)
         self.sign_in = SignIn(self)
         self.guests = Guests(self)
+        self.splits = Splits(self)
         # the session /resume chose: the launcher resumes it after this one ends
         self.next_session: str | None = None
+        # the session of the same server to attach to after this one, the creature to show
+        # and what stands in the input box there
+        self.next_attach: tuple[str, str, str] | None = None
         # the creature setup chose: the launcher starts it after this session ends
         self.next_creature: str | None = None
         # where that creature works; empty: where ktui was started
@@ -218,18 +223,21 @@ class KtuiShell(ShellInput):
             # way) while it is still there to show
             self.chrome.to_chat()
             self.chrome.leave_channel()
-        for cid in [c for c in self.entries if c not in alive]:
+        gone = [c for c in self.entries if c not in alive]
+        for cid in gone:
             entry = self.entries.pop(cid)
             # its rows leave the shared live region with it
             entry.view.set_focused(False)
             entry.view.doc.remove()
-            self.app.notify(f"{entry.creature.name} left", "info")
+            if cid not in self.splits.moved:
+                self.app.notify(f"{entry.creature.name} left", "info")
         if self.focus_id not in self.entries and self.entries:
             # the next creature's chat
             self.focus_id = next(iter(self.entries))
             view = self.focused.view
             view.focused = False
             view.set_focused(True, f"── {view.name} ──")
+        self.splits.tell(gone)
         self.refresh()
 
     async def _tick(self) -> None:
@@ -244,6 +252,7 @@ class KtuiShell(ShellInput):
         subscribe = getattr(self.engine, "subscribe", None)
         if not callable(subscribe):
             return
+        self.splits.follow()
         kinds = {"creature_added", "creature_stopped", "topology_changed"}
         async for ev in subscribe():
             if str(getattr(ev.kind, "value", ev.kind)) in kinds:
@@ -279,6 +288,7 @@ class KtuiShell(ShellInput):
             return
         self.focused.view.set_focused(False)
         self.focus_id = cid
+        self.splits.follow()
         view = self.focused.view
         view.set_focused(True, f"── {view.name} ──")
         self.refresh()
