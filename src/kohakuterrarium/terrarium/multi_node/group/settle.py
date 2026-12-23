@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 from kohakuterrarium.terrarium.graph.topology import find_components
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_graph
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts, is_there
-from kohakuterrarium.terrarium.multi_node.record import Bridge
+from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, Bridge
 from kohakuterrarium.terrarium.multi_node.replication import (
     forget_graphs,
     record_cluster_link,
@@ -47,27 +47,39 @@ class Settled:
 
 
 async def settle(
-    service: "MultiNodeTerrariumService", old: Collection[Part], changed: Iterable[str]
+    service: "MultiNodeTerrariumService",
+    old: Collection[Part],
+    changed: Iterable[str],
+    held: dict[str, str] | None = None,
 ) -> Settled:
     """Adjust links and subscriptions after a change.
 
     ``old`` are the parts before it, ``changed`` the graph ids it left on the
-    machines where it happened.
+    machines where it happened. ``held`` are the member groups from before it, when
+    ``old`` was not one team.
     """
     old = as_known(service, old)
+    held = joined_graph(old).member_groups if held is None else held
     before = {part["graph_id"]: part for part in old}
     known = before.keys()
     parts = [
         part if is_there(part) else _as_before(part, before.get(part["graph_id"]))
         for part in await gather_parts(service, known | set(changed))
     ]
-    settled = Settled(_groups(parts, joined_graph(old).member_groups))
-    await _drop_subscriptions(service, old, settled)
+    found = {part["graph_id"] for part in parts}
+    parts += [
+        part
+        for part in old
+        if part["graph_id"] not in found and _may_run_again(service, part)
+    ]
+    settled = Settled(_groups(parts, held))
     _cut_links(service, settled)
-    gone = known - {part["graph_id"] for part in parts}
-    forget_graphs(service, gone - service._record.removed_creatures.graphs())
+    # First, so that what waits for a machine goes on by the new graph ids.
     for group in settled.groups:
         settled.failures += await _join(service, group)
+    await _drop_subscriptions(service, old, settled)
+    gone = known - {part["graph_id"] for part in parts}
+    forget_graphs(service, gone - service._record.removed_creatures.graphs())
     return settled
 
 
@@ -152,6 +164,15 @@ def as_known(
             if place[0] == hearer and frozenset({place, (node, graph_id)}) in links:
                 used[place].add(channel)
     return [_with_channels(p, used.get(_place(p), ())) for p in parts]
+
+
+def _may_run_again(service: "MultiNodeTerrariumService", part: Part) -> bool:
+    """Whether a part that did not run before a change is only waited for."""
+    if is_there(part):
+        return False
+    machine = part["machine"]
+    away = machine == HOST_NODE or machine not in service._remotes
+    return away or _place(part) in service._record.awaited
 
 
 def _as_before(part: Part, before: Part | None) -> Part:

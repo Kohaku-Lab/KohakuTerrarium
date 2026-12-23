@@ -95,6 +95,38 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
   expect(openTab).toHaveBeenCalledWith(expect.objectContaining({ id: "session:s1" }))
 })
 
+it("shows what it did in a conversation without a click, and no cost of a wake", async () => {
+  const talk = (seq, did) =>
+    wake(seq, seq * 60, {
+      nothing: false,
+      did,
+      why: [{ kind: "talk", text: "" }],
+      tokens: { in: 0, out: 0 },
+    })
+  gems.diary.mockResolvedValue({
+    entries: [
+      talk(2, [{ do: "noted", text: "Read the logs" }]),
+      talk(3, [
+        {
+          do: "set",
+          setting: "look",
+          text: "theme: dark → light",
+          page: "settings/appearance/look",
+        },
+      ]),
+    ],
+    more: false,
+  })
+  await open()
+  const [noted, set] = wrapper.findAll('[data-test="diary-wake"]')
+  expect(noted.text()).toContain("Noted: Read the logs")
+  expect(set.find('[data-test="diary-set"]').attributes("href")).toBe(
+    "/?open=settings/appearance/look",
+  )
+  await noted.find('[data-test="diary-more"]').trigger("click")
+  expect(noted.find('[data-test="diary-more"]').text()).toBe("In a conversation")
+})
+
 it("wakes, rests and says so", async () => {
   await open()
   expect(part("gem-state").text()).toMatch(/^Wakes .* Time to look around$/)

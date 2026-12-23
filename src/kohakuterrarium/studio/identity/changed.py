@@ -7,22 +7,34 @@ server whose creatures run in processes of their own.
 from pathlib import Path
 
 from kohakuterrarium.builtins.plugins.permgate.asking import host_file
+from kohakuterrarium.computer import settings as computer
+from kohakuterrarium.laboratory.node import settings as node
+from kohakuterrarium.launcher import paths as launcher
 from kohakuterrarium.llm.codex.image.budget import image_count_path
 from kohakuterrarium.llm.profiles.backends import profiles_path
+from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.studio.identity import module_defaults, session_summary
+from kohakuterrarium.studio.identity.drive_settings.settings import (
+    drive_settings_path,
+)
 from kohakuterrarium.studio.identity.mcp.servers import mcp_config_path
 from kohakuterrarium.terrarium.spawn import settings as spawn
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.file.look import stat_of
 
 _FILES = (
+    computer.settings_path,
+    drive_settings_path,
     host_file,
     image_count_path,
+    launcher.settings_path,
     log_files.settings_path,
     mcp_config_path,
     module_defaults.defaults_path,
+    node.settings_path,
     profiles_path,
     session_summary.settings_path,
+    marketplace.sources_path,
     spawn.settings_path,
 )
 

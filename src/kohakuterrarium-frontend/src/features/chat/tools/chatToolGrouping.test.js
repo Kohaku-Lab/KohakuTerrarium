@@ -139,7 +139,7 @@ describe("summarizeBatch", () => {
     const s = summarizeBatch([
       tool("a", "read"),
       tool("b", "read"),
-      tool("c", "read"),
+      tool("c", "read[0e88b3]"),
       tool("d", "bash"),
       tool("e", "edit"),
     ])

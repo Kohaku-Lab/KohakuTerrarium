@@ -20,7 +20,6 @@ SET, NOT_SET = "set", "not set"
 
 # Why a manager does not change a group: what ``by_user`` of an entry says.
 ACCESS = "Keys, logins and who gets in are in the hands of the user."
-ON_THE_PAGE = "The user sets this."
 NOTHING = "There is nothing to set here."
 
 
@@ -73,7 +72,8 @@ class Entry:
 
     A manager changes the group with ``write`` when its user asks for it; ``own`` marks
     values that belong to the user and not to the whole KT. Where it does not,
-    ``by_user`` says why. ``part`` tells about one thing of the group by its name.
+    ``by_user`` says why. ``part`` tells
+    about one thing of the group, asked for with the name behind its own.
     """
 
     id: str
@@ -90,7 +90,7 @@ class Entry:
     write: Writer | None = None
     own: bool = False
     by_user: str = ""
-    part: Callable[[str], list[str]] | None = None
+    part: Callable[[Here, str], list[str]] | None = None
 
     def may_write(self, here: Here) -> bool:
         """Whether a manager of this user can change it."""
@@ -140,7 +140,6 @@ __all__ = [
     "ACCESS",
     "NOTHING",
     "NOT_KNOWN",
-    "ON_THE_PAGE",
     "Entry",
     "Here",
     "counted",

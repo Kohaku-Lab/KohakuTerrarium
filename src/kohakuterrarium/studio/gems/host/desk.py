@@ -55,7 +55,7 @@ class Desk:
         self.agent: Any = None
         # Its chat apps; set by the Gem.
         self.places: Any = None
-        # What it did since the wake began, for the diary.
+        # What it did that is not in the diary yet.
         self.did: list[dict[str, Any]] = []
         # The files of the sessions whose letters it reads in the turn it is in.
         self.wrote: set[str] = set()
@@ -83,6 +83,11 @@ class Desk:
             self.did = [*self.did, {**did, "at": self._now()}][-DID_KEPT:]
         self._changed()
         return outcome
+
+    def take_did(self) -> list[dict[str, Any]]:
+        """What it did since the last entry of the diary; it counts as written down."""
+        did, self.did = self.did, []
+        return did
 
     # The book
 

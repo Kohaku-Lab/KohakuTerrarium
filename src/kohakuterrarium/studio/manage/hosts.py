@@ -58,12 +58,16 @@ class _Place:
         return Reach(
             session_dir=session_dir,
             refuses=self._refuses,
+            protects=self._protects,
             server=lambda: self._server,
             **about,
         )
 
     def _refuses(self, path: str) -> bool:
         return self._scope is not None and bool(self._scope.refusal(path))
+
+    def _protects(self, path: str) -> bool:
+        return self._scope is not None and bool(self._scope.refusal(path, "write"))
 
 
 class Hosts:

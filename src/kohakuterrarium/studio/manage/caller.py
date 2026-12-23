@@ -21,8 +21,8 @@ class Reach:
     """The sessions and folders of the account a manager works for.
 
     ``owner`` and ``folder`` hold for sessions it starts: whose they are, and where
-    they work when no folder is named. ``refuses`` knows paths it may not name, and
-    ``server`` tells what only the server knows of its settings.
+    they work when no folder is named. ``refuses`` knows paths it may not name,
+    ``protects`` those it may not change, and ``server`` tells what only the server knows of its settings.
     """
 
     session_dir: Path
@@ -30,6 +30,7 @@ class Reach:
     user_id: int | None = None
     folder: str = ""
     refuses: Callable[[str], bool] = lambda path: False
+    protects: Callable[[str], bool] = lambda path: False
     server: Callable[[], Mapping[str, Any]] = dict
 
 

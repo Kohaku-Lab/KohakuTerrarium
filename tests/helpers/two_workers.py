@@ -13,6 +13,7 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumRuntimeAdapter,
 )
 from kohakuterrarium.studio.node import operations
+from kohakuterrarium.studio.sessions.rejoined import learn_sessions
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.routing import is_starting, may_return
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
@@ -25,18 +26,8 @@ async def two_workers(beat: float = 5.0):
     """A service with an engine on ``w1``, whose line can be cut, and on ``w2``."""
     async with laboratory("w2", beat=beat) as (host, w2), Wire(host) as wire:
         w1 = await join(host, "w1", over=wire)
-        here = Terrarium()
-        service = MultiNodeTerrariumService(host=host, engine=here)
-        TerrariumBroadcastAdapter(here, host)
-        relay = TerrariumOutputWireAdapter(here, host)
-        relay.set_names(service.names)
-        relay.set_cluster_members(lambda one: service._record.team_of(service, one))
-        relay.set_is_away(service._record.is_away)
-        relay.set_may_return(lambda one: may_return(service, one))
-        relay.set_is_starting(lambda one: is_starting(service, one))
         operations.load()
-        TerrariumGroupHostAdapter(service.group, host)
-        TerrariumGroupAdapter(here, host)
+        here, service, adapters = _on_the_host(host)
         engines, links = {}, []
         for node in (w1, w2):
             engine = engines[node.client_id] = Terrarium()
@@ -58,14 +49,51 @@ async def two_workers(beat: float = 5.0):
             await wait_until(lambda: w1.link not in (0, links[-1]), timeout=10)
             service.add_remote("w1")
 
-        service.leave, service.come_back, service.w2 = leave, come_back, w2
-        service.wire = wire
+        async def restart_host():
+            """The service of a host that knows nothing but what its workers tell."""
+            nonlocal here, service, adapters
+            connected = service.connected_nodes()
+            for one in adapters:
+                one.detach()
+            host.unregister_app_extension("terrarium.stream")
+            await service.shutdown()
+            here, service, adapters = _on_the_host(host)
+            equip()
+            for name in connected:
+                service.add_remote(name)
+                await learn_sessions(service, name)
+            return service
+
+        def equip():
+            service.leave, service.come_back, service.w2 = leave, come_back, w2
+            service.restart_host, service.wire = restart_host, wire
+
+        equip()
         try:
             yield service, engines, w1, w2
         finally:
             await w1.stop()
             for engine in (*engines.values(), here):
                 await engine.shutdown()
+
+
+def _on_the_host(host):
+    """The engine of the host, its service, and what answers the workers."""
+    here = Terrarium()
+    service = MultiNodeTerrariumService(host=host, engine=here)
+    relay = TerrariumOutputWireAdapter(here, host)
+    relay.set_names(service.names)
+    relay.set_cluster_members(lambda one: service._record.team_of(service, one))
+    relay.set_is_away(service._record.is_away)
+    relay.set_may_return(lambda one: may_return(service, one))
+    relay.set_is_starting(lambda one: is_starting(service, one))
+    adapters = [
+        TerrariumBroadcastAdapter(here, host),
+        relay,
+        TerrariumGroupHostAdapter(service.group, host),
+        TerrariumGroupAdapter(here, host),
+    ]
+    return here, service, adapters
 
 
 async def team_of_two(service, engines):

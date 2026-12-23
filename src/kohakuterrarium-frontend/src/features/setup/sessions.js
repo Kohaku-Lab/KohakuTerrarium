@@ -2,6 +2,8 @@
 
 import { follow, loadSetup } from "@/features/setup/state"
 import { leaveFirstMessage } from "@/features/shell/newSession/firstMessage"
+import { rememberConfig } from "@/features/shell/newSession/lastConfig"
+import { rememberWorkdir } from "@/features/shell/newSession/lastWorkdir"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { setupAPI } from "@/features/setup/setupApi"
@@ -9,12 +11,15 @@ import { setupAPI } from "@/features/setup/setupApi"
 /** Open a session with the creature of `choice` and a first message to send, in the practice folder unless `where` names one. */
 export async function openFirstSession(choice = "", where = "") {
   const { creature, folder, message } = await setupAPI.start(choice)
+  const pwd = where || folder
   const id = await useTabsStore().createSession({
     kind: "creature",
     configPath: creature,
-    pwd: where || folder,
+    pwd,
     onNode: "_host",
   })
+  rememberConfig("_host", { kind: "creature", configPath: creature })
+  rememberWorkdir("_host", pwd)
   leaveFirstMessage(id, { text: message, send: false })
   follow(id, "first")
   await loadSetup()
