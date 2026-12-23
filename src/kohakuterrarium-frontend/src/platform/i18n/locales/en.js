@@ -217,7 +217,7 @@ export default {
   "settings.desc.account": "Your account and provider usage.",
   "settings.desc.sites": "Machines connected to this lab.",
   "settings.desc.software": "Version, updates, install details and diagnostics.",
-  "settings.desc.storage": "Configuration files and where data lives.",
+  "settings.desc.storage": "What KohakuTerrarium keeps on the disk.",
   "settings.nav.search": "Search settings",
   "settings.nav.empty": "No matching settings.",
   "settings.appearance.look": "Look",

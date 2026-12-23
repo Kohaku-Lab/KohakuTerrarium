@@ -349,6 +349,21 @@ What deleting a session concerns, for the question before it: `files` and `bytes
 may show them, so they stay), `pearls`, `node` (the machines with a copy) and
 `node_away` (then `node` names only those that are away).
 
+### `GET /api/sessions/left-files`
+
+The files that sessions left on the disk and no saved session shows as its own:
+`{"items", "files", "bytes"}`, the largest item first. An item has `id`, `kind`,
+`name`, `title`, `files`, `bytes`, `last_changed`, `maybe_shown` and `samples` (up to
+four pictures as `{"session", "artifact"}`). `kind` is `deleted_session`, or
+`before_upgrade` for files the user deleted in a session that has an older session
+file with a copy of them. With `maybe_shown` another saved session may still show
+some of them.
+
+### `POST /api/sessions/left-files/delete`
+
+Delete the files of the items in `{"ids": [...]}`. The answer is the new list, with
+the ids that could not be deleted in `kept`.
+
 ### `POST /api/sessions/{session_name}/resume`
 
 Resume a saved session.

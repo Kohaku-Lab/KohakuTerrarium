@@ -301,6 +301,14 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 刪除工作階段會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個已儲存的工作階段可能還要顯示它們，因此會保留）、`pearls`、`node`（有副本的機器）與 `node_away`（為真時 `node` 只列出不在線的機器）。
 
+### `GET /api/sessions/left-files`
+
+工作階段留在磁碟上、已不屬於任何已儲存工作階段的檔案：`{"items", "files", "bytes"}`，最大的排在最前。每一項有 `id`、`kind`、`name`、`title`、`files`、`bytes`、`last_changed`、`maybe_shown` 與 `samples`（最多四張圖片，形式為 `{"session", "artifact"}`）。`kind` 是 `deleted_session`；如果使用者在工作階段裡刪除了檔案，而升級前的舊工作階段檔旁還有一份，則是 `before_upgrade`。`maybe_shown` 為真時，另一個已儲存的工作階段可能還會顯示其中一些。
+
+### `POST /api/sessions/left-files/delete`
+
+刪除 `{"ids": [...]}` 所列各項的檔案。回傳新的清單，沒能刪除的 id 在 `kept` 裡。
+
 ### `POST /api/sessions/{session_name}/resume`
 
 恢復一個已存的工作階段。

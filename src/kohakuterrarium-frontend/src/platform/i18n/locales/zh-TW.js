@@ -219,7 +219,7 @@ export default {
   "settings.desc.account": "你的帳戶與提供者用量。",
   "settings.desc.sites": "連接到此實驗室的機器。",
   "settings.desc.software": "版本、更新、安裝資訊與診斷。",
-  "settings.desc.storage": "設定檔與資料位置。",
+  "settings.desc.storage": "KohakuTerrarium 放在磁碟上的東西。",
   "settings.nav.search": "搜尋設定",
   "settings.nav.empty": "沒有符合的設定。",
   "settings.appearance.look": "外觀",

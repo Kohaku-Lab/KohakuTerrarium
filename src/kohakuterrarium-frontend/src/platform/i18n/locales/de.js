@@ -1126,7 +1126,7 @@ export default {
   "settings.desc.account": "Dein Konto und die Nutzung bei den Anbietern.",
   "settings.desc.sites": "Rechner, die mit diesem Labor verbunden sind.",
   "settings.desc.software": "Version, Updates, Installation und Diagnose.",
-  "settings.desc.storage": "Konfigurationsdateien und Speicherorte.",
+  "settings.desc.storage": "Was KohakuTerrarium auf der Festplatte ablegt.",
   "settings.nav.search": "Einstellungen durchsuchen",
   "settings.nav.empty": "Keine passenden Einstellungen.",
   "settings.appearance.look": "Aussehen",

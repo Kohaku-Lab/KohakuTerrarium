@@ -18,6 +18,7 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     setting,
 )
 from kohakuterrarium.studio.manage.know.settings.write import running, system
+from kohakuterrarium.studio.persistence.leftovers import find_leftovers
 from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_path
@@ -94,6 +95,12 @@ def _folders(here: Here) -> str:
         f"settings in {config_path()}, sessions in {here.reach.session_dir}, "
         f"log files in {log_dir()}"
     )
+
+
+def _left_files(here: Here) -> str:
+    left = find_leftovers([here.reach.session_dir])
+    files = sum(len(one.files) for one in left)
+    return f"{files} files of {len(left)} sessions" if left else "there are none"
 
 
 def _first_model(here: Here) -> str:
@@ -257,6 +264,16 @@ ENTRIES = (
         host=False,
         words=("lesson", "demo"),
         by_user=NOTHING,
+    ),
+    setting(
+        "storage",
+        "left-files",
+        "Pictures and other files that stayed when their session was deleted.",
+        _left_files,
+        "sessions",
+        host=False,
+        words=("disk", "space", "delete", "pictures", "videos", "clean"),
+        by_user="The user deletes them there; they cannot be brought back.",
     ),
     setting(
         "storage",

@@ -1,6 +1,7 @@
 """How much the artifacts of a session are, and whether other sessions may show them."""
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +29,7 @@ _KEYS = (
 )
 
 
-class _Relations:
+class Relations:
     """The names of one saved session, and those of the sessions it records."""
 
     def __init__(self, path: Path) -> None:
@@ -88,23 +89,28 @@ def is_shared(targets: list[Path]) -> bool:
 
 
 def count_files(folder: Path) -> tuple[int, int]:
-    """How many files of a session its artifact folder holds, and their size.
-
-    The records KT keeps of the pages, and marks of deleted files, are not counted.
-    """
+    """How many files of a session its artifact folder holds, and their size."""
     count = size = 0
+    for path in session_files_in(folder):
+        try:
+            size += path.stat().st_size
+        except OSError:
+            continue
+        count += 1
+    return count, size
+
+
+def session_files_in(folder: Path) -> Iterator[Path]:
+    """The files of a session in its artifact folder.
+
+    The records KT keeps of the pages, and marks of deleted files, are left out.
+    """
     for root, _folders, files in os.walk(folder):
         if Path(root) == folder / "apps" / "widgets":
             continue
         for name in files:
-            if name.endswith(DELETED_SUFFIX):
-                continue
-            try:
-                size += os.path.getsize(os.path.join(root, name))
-            except OSError:
-                continue
-            count += 1
-    return count, size
+            if not name.endswith(DELETED_SUFFIX):
+                yield Path(root) / name
 
 
 def _has_files(folder: Path) -> bool:
@@ -112,7 +118,7 @@ def _has_files(folder: Path) -> bool:
 
 
 def _is_related(targets: list[Path]) -> bool:
-    own = [_Relations(path) for path in targets]
+    own = [Relations(path) for path in targets]
     names = set().union(*(one.names for one in own))
     related = set().union(*(one.related for one in own)) - names
     gone = {path.resolve() for path in targets}
@@ -125,7 +131,7 @@ def _is_related(targets: list[Path]) -> bool:
     folders = {path.parent for path in targets}
     roots = {one.parent if one.name == "mirror" else one for one in folders}
     found = {path for root in roots for path in all_session_files(root)}
-    others = [_Relations(path) for path in found if path.resolve() not in gone]
+    others = [Relations(path) for path in found if path.resolve() not in gone]
     if any(one.names & (names | related) or one.related & names for one in others):
         return True
     # A session between this one and another may have been deleted before.
@@ -135,4 +141,10 @@ def _is_related(targets: list[Path]) -> bool:
     )
 
 
-__all__ = ["count_files", "is_shared", "shown_elsewhere"]
+__all__ = [
+    "Relations",
+    "count_files",
+    "is_shared",
+    "session_files_in",
+    "shown_elsewhere",
+]

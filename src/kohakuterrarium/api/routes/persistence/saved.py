@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.deps import get_service
@@ -40,6 +41,10 @@ from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.worker_rows import judge_worker_rows
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.studio.persistence.leftovers import (
+    delete_leftovers,
+    find_leftovers,
+)
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
     session_scope,
@@ -75,6 +80,12 @@ router = APIRouter()
 MAX_LIST_LIMIT = 500
 
 
+class LeftFilesRequest(BaseModel):
+    """Which rows of ``GET /left-files`` to delete."""
+
+    ids: list[str]
+
+
 @router.get("/disk-usage")
 async def get_disk_usage(folders: SessionFolders = Depends(get_session_folders)):
     """Return separate session, retained-artifact, and total disk usage.
@@ -84,6 +95,45 @@ async def get_disk_usage(folders: SessionFolders = Depends(get_session_folders))
     event-loop work.
     """
     return await run_in_persistence_executor(disk_usage, folders.widest)
+
+
+@router.get("/left-files")
+async def list_left_files(folders: SessionFolders = Depends(get_session_folders)):
+    """The files that sessions left behind and no saved session shows any more.
+
+    ``items`` has a row for each deleted session (``kind`` ``deleted_session``) and for
+    each upgraded one with deleted files in its older folder (``before_upgrade``).
+    ``maybe_shown``: another saved session may still show some of them.
+    """
+    return await run_in_persistence_executor(_left_files, folders)
+
+
+@router.post("/left-files/delete")
+async def delete_left_files(
+    req: LeftFilesRequest, folders: SessionFolders = Depends(get_session_folders)
+):
+    """Delete the left files of these ``ids``; returns the list, and ``kept`` ids."""
+
+    def delete() -> dict:
+        kept = delete_leftovers(_own_folders(folders), req.ids)
+        return {**_left_files(folders), "kept": kept}
+
+    return await run_in_persistence_executor(delete)
+
+
+def _own_folders(folders: SessionFolders) -> list[Path]:
+    """The folders whose files are all the caller's to delete."""
+    return [folder for folder, owner in folders.listed() if owner is None]
+
+
+def _left_files(folders: SessionFolders) -> dict:
+    items = [one.describe() for one in find_leftovers(_own_folders(folders))]
+    items.sort(key=lambda item: item["bytes"], reverse=True)
+    return {
+        "items": items,
+        "files": sum(item["files"] for item in items),
+        "bytes": sum(item["bytes"] for item in items),
+    }
 
 
 @router.get("/stats")

@@ -146,7 +146,8 @@ does not delete its artifacts unless you choose that: the question has a box for
 its pictures, videos and other files, not ticked at first, with their number and
 size. Even then they stay when another saved session may show them: a fork, a
 merged or split session, or one of the same team. The pearls of a session are
-deleted with it; a fork keeps its own. Use `--no-session` to opt out of session persistence.
+deleted with it; a fork keeps its own. What stayed is listed under Settings →
+**Storage** with its size, and can be deleted there. Use `--no-session` to opt out of session persistence.
 
 A `kt run` in which nothing happened leaves no session file. The file stays as soon
 as there was a turn, a message in a channel, a goal or another drive, a name, a change
