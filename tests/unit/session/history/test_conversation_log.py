@@ -186,13 +186,16 @@ def test_slips_and_memory_changes_keep_what_they_are_about():
     log.ask("hi")
     log.add("slip", slip_id="s", slip_text="you said x", source="p", key="r-0001")
     log.add(CHANGED_EVENT, note="plan", text="do it", by="creature", action="write")
-    log.add(CHANGED_EVENT, note="plan", text=None, by="user", action="delete")
+    kept = {"note": "plan", "by": "creature:ada", "where": "kept"}
+    log.add(CHANGED_EVENT, text="for later", action="write", **kept)
+    log.add(CHANGED_EVENT, note="plan", text=None, by="user", where="session")
 
     records = log.read()[1:]
-    assert [r.source for r in records] == ["p", "", ""]
+    assert [r.source for r in records] == ["p", "session", "kept", "session"]
     assert [(r.kind, r.sender, r.name, r.text) for r in records] == [
         ("slip", "", "r-0001", "you said x"),
         ("memory", "creature", "plan", "do it"),
+        ("memory", "creature:ada", "plan", "for later"),
         ("memory", "user", "plan", ""),
     ]
 

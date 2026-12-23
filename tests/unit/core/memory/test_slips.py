@@ -9,14 +9,15 @@ from kohakuterrarium.core.memory.model import CREATURE, USER, subagent_author
 from kohakuterrarium.core.memory.render import PLAIN
 from kohakuterrarium.core.memory.slips import REMINDER
 from kohakuterrarium.core.memory.store import notes_of
+from kohakuterrarium.core.memory.where import move_to_kept
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 
 
-def _agent(*answers, memory=True, enabled=True):
+def _agent(*answers, memory=True, enabled=True, name="a"):
     agent = Agent(
         AgentConfig(
-            name="a",
+            name=name,
             system_prompt="s",
             memory={"enabled": memory},
             compact={"max_tokens": 1000, "threshold": 0.8, "enabled": enabled},
@@ -105,3 +106,63 @@ async def test_the_reminder_comes_once_before_a_compaction(
         assert (REMINDER in _last(agent)) is reminded
         await agent.run("three")
         assert _last(agent) == "three"
+
+
+async def test_a_block_without_a_note_tells_its_deletion(agent):
+    notes = notes_of(agent)
+    notes.write("old", "GONE", CREATURE)
+    notes.write("plan", "STAYS", CREATURE)
+    notes.delete("old", USER)
+    agent.repeat_notes()
+    await agent.run("x")
+    assert "STAYS" in _last(agent) and "old" not in _last(agent)
+    await agent.run("y")
+    assert _last(agent) == "y"
+
+
+async def test_what_another_session_keeps_is_named_and_later_shown(agent):
+    async with _agent(None, name="b") as other:
+        await other.kept_notes.write("build", "USE-UV", CREATURE)
+        await agent.run("x")
+        said = _last(agent)
+        assert "Another session changed your memory. The kept note 'build' now" in said
+        assert "6 characters and begins: USE-UV" in said
+        await agent.run("y")
+        assert _last(agent) == "y"
+        agent.kept_notes.mark_read(agent.kept_notes.get("build"), CREATURE)
+        await other.kept_notes.write("build", "USE-PIP", CREATURE)
+        await agent.run("z")
+        assert "The kept note 'build' now says:]\nUSE-PIP\n" in _last(agent)
+        await other.kept_notes.delete("build", CREATURE)
+        await agent.run("z")
+        assert "[Your memory changed. The kept note 'build' is deleted.]" in _last(
+            agent
+        )
+        await agent.run("y")
+        assert _last(agent) == "y"
+
+
+async def test_the_first_message_brings_the_kept_notes(agent):
+    await agent.kept_notes.write("build", "USE-UV", CREATURE)
+    async with _agent(None, name="b") as other:
+        await other.run("start")
+        assert "## build (kept since " in _last(other) and "USE-UV" in _last(other)
+        await other.run("go on")
+        assert _last(other) == "go on"
+
+
+async def test_a_note_the_user_keeps_is_one_piece_of_news(agent):
+    notes, kept = notes_of(agent), agent.kept_notes
+    own = notes.write("plan", "OWN", CREATURE)
+    await move_to_kept(notes, kept, "plan", "OWN", USER, base=own.id)
+    await agent.run("x")
+    said = _last(agent)
+    assert "The user changed your memory. Of 'plan' there is now only the kept" in said
+    assert "OWN" not in said and "deleted" not in said
+
+
+async def test_a_creature_without_a_memory_has_no_kept_notes():
+    async with _agent(None, memory=False) as agent:
+        assert agent.kept_notes is None
+        await agent.run("start")
+        assert _last(agent) == "start"

@@ -1,5 +1,5 @@
 <template>
-  <div class="rounded-md kt-v2-line border px-2 py-1.5" :data-note="note.name">
+  <div class="rounded-md kt-v2-line border px-2 py-1.5" :data-note="note.name" :data-where="note.where">
     <div class="flex items-center gap-1.5">
       <span class="font-mono text-[11px] text-iolite dark:text-iolite-light truncate" :title="note.name">{{ note.name }}</span>
       <span v-if="note.secret" class="shrink-0 i-carbon-warning-alt text-xs text-amber-shadow dark:text-amber-light" :title="t(`memory.secret.${note.secret}`)" :aria-label="t(`memory.secret.${note.secret}`)" role="img" data-test="memory-secret" />
@@ -7,6 +7,7 @@
       <span class="flex-1" />
       <span class="shrink-0 text-[10px] text-warm-400">{{ facts }}</span>
       <template v-if="!editing">
+        <button v-if="canKeep" class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.keep')" :aria-label="t('memory.keep')" data-test="memory-keep" @click="keep(note)"><span class="block i-carbon-bookmark" /></button>
         <button class="shrink-0 p-0.5 text-warm-400 hover:text-iolite" :title="t('memory.edit')" :aria-label="t('memory.edit')" data-test="memory-edit" @click="edit"><span class="block i-carbon-edit" /></button>
         <button class="shrink-0 p-0.5 text-warm-400 hover:text-coral" :title="t('memory.delete')" :aria-label="t('memory.delete')" data-test="memory-delete" @click="remove(note)"><span class="block i-carbon-trash-can" /></button>
       </template>
@@ -22,7 +23,7 @@
     <template v-else>
       <div class="mt-0.5 text-[11px] leading-relaxed text-warm-600 dark:text-warm-300 whitespace-pre-wrap break-words" :class="long && !all ? 'line-clamp-6' : ''">{{ note.text }}</div>
       <button v-if="long" class="mt-0.5 text-[10px] text-iolite dark:text-iolite-light hover:underline" @click="all = !all">{{ all ? t("memory.less") : t("memory.more") }}</button>
-      <MemoryConflict v-if="newer" :note="newer" @mine="remove(newer)" @theirs="newer = null" />
+      <MemoryConflict v-if="newer" :note="newer" :exists="newer.where !== note.where" @mine="again(newer)" @theirs="newer = null" />
     </template>
   </div>
 </template>
@@ -36,10 +37,11 @@ import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useLocaleStore } from "@/stores/locale"
 import { relativeTime } from "@/utils/relativeTime"
 
-/** One note; `write` saves it and answers with the newer note that stopped it. */
+/** One note; `write` saves it and answers with the newer note that stopped it. `canKeep`: it can be kept for later sessions. */
 const props = defineProps({
   note: { type: Object, required: true },
   write: { type: Function, required: true },
+  canKeep: { type: Boolean, default: false },
 })
 
 const LONG_LINES = 6
@@ -81,13 +83,24 @@ async function save(over = null) {
     name: props.note.name,
     text: draft.value,
     base: over?.change_id || base.value,
+    where: props.note.where,
   })
   if (answer) newer.value = answer
   else if (answer === null) stop()
 }
 
+// What a newer note stopped, to do over it when the user says so.
+let again = () => {}
+
 async function remove(seen) {
-  const answer = await props.write({ name: seen.name, text: null, base: seen.change_id })
-  if (answer) newer.value = answer
+  again = remove
+  const { name, change_id: base, where } = seen
+  newer.value = (await props.write({ name, text: null, base, where })) || null
+}
+
+async function keep(seen) {
+  again = keep
+  const { name, text } = props.note
+  newer.value = (await props.write({ name, text, base: seen.change_id, where: "kept" })) || null
 }
 </script>

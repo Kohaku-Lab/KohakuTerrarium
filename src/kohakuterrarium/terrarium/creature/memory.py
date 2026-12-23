@@ -2,8 +2,10 @@
 
 from typing import Any
 
-from kohakuterrarium.core.memory.model import USER, check_name
+from kohakuterrarium.core.memory.kept.notes import kept_of
+from kohakuterrarium.core.memory.model import KEPT, SESSION, USER, check_name
 from kohakuterrarium.core.memory.store import NoteConflict
+from kohakuterrarium.core.memory.where import move_to_kept
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.utils.logging import get_logger
 
@@ -32,26 +34,54 @@ def agent_patch_scratchpad(
 
 
 def agent_memory(agent: Any) -> dict[str, Any]:
-    """The notes of the live branch, the newest first."""
-    notes = agent.scratchpad.notes.current().values()
-    return {"notes": [note.to_dict() for note in reversed(notes)]}
+    """The notes of the live branch and the kept ones as last read, the newest first.
+
+    ``kept`` tells whom the kept notes are shared with, None when there are none.
+    """
+    kept = kept_of(agent)
+    notes = [*reversed(agent.scratchpad.notes.current().values())]
+    if kept is not None:
+        notes += reversed(kept.current().values())
+    place = kept.place.to_dict() if kept is not None and kept.place else None
+    return {"notes": [note.to_dict() for note in notes], "kept": place}
 
 
-def agent_change_memory(
-    agent: Any, name: str, text: str | None, base: str | None = None
+async def read_memory(agent: Any) -> dict[str, Any]:
+    """:func:`agent_memory` with the kept notes as they are on disk now."""
+    if (kept := kept_of(agent)) is not None:
+        await kept.refresh()
+    return agent_memory(agent)
+
+
+async def agent_change_memory(
+    agent: Any,
+    name: str,
+    text: str | None,
+    base: str | None = None,
+    where: str = SESSION,
 ) -> dict[str, Any]:
     """Save a note for the user, or delete it without ``text``.
 
     ``base`` is the change the user edited, empty for a new note. When the note
     has changed since, nothing is saved and ``conflict`` holds what it says now.
+    A session note saved as ``kept`` moves there.
     """
+    kept = kept_of(agent)
+    if where not in (SESSION, KEPT):
+        raise ValueError(f"Unknown place for a note: {where}")
+    if where == KEPT and kept is None:
+        raise ValueError("The memory of this creature is off")
     pad = agent.scratchpad
     name = check_name(name)
-    if pad.is_code_entry(name):
+    if where == SESSION and pad.is_code_entry(name):
         raise ValueError(f"A plugin keeps its own data under the name '{name}'")
     conflict = None
     try:
-        if text is None:
+        if where == KEPT and text is None:
+            await kept.delete(name, USER, base=base)
+        elif where == KEPT:
+            await move_to_kept(pad.notes, kept, name, text, USER, base=base)
+        elif text is None:
             pad.notes.delete(name, USER, base=base)
         else:
             pad.notes.write(name, text, USER, base=base)

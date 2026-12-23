@@ -5,6 +5,8 @@ from kohakuterrarium.core.memory.model import (
     CODE,
     CREATURE,
     EARLIER,
+    KEPT,
+    OUTSIDE,
     USER,
     NoteChange,
     subagent_author,
@@ -46,6 +48,8 @@ def test_a_title_says_who_changed_the_note_and_that_it_may_repeat_a_page():
     )
     assert author_name(subagent_author("explore")) == "sub-agent explore"
     assert author_name(CODE) == "a program"
+    assert author_name("creature:ada") == "ada"
+    assert author_name(OUTSIDE) == "someone outside KT"
     assert author_name(CREATURE) == author_name(EARLIER) == ""
 
 
@@ -71,6 +75,17 @@ def test_many_notes_do_not_grow_the_block_without_end():
     assert text_tokens(out) < 4000
     assert "more\n" in out
     assert "There are 400 notes." in out
+
+
+def test_kept_notes_take_half_of_the_budget_at_most():
+    kept = [note(f"k{i}", "word " * 700, where=KEPT) for i in range(3)]
+    out, whole = render_block([note("a", "own")], 2000, PLAIN, kept)
+    assert out.index("## a") < out.index("## k2 (kept since ")
+    assert [c.name for c in whole] == ["a", "k2"] and "- k0: word" in out
+    own = [note(f"n{i}", "word " * 700) for i in range(2)]
+    out, whole = render_block(own, 2000, PLAIN, kept)
+    assert {c.name for c in whole} == {"n0", "n1"}
+    assert list_lines(kept[:1]).startswith("- k0 (kept, 3500 characters")
 
 
 def test_the_first_line_is_the_first_with_words():

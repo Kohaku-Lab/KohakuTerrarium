@@ -1,13 +1,13 @@
 ---
 name: memory_write
-description: 'Record a durable note into session memory. Dispatch it to save decisions and facts worth keeping. Not for files the user should see - use write.'
+description: "Write facts into the agent's memory folder for later sessions. Dispatch it to save facts worth keeping. Not for files the user should see - use write."
 category: subagent
 tags: [memory]
 ---
 
 # memory_write
 
-Writes a note into session memory for later recall.
+Writes facts into files of the agent's memory folder, where `memory_read` finds them.
 
 ## Task shape
 
@@ -20,4 +20,4 @@ Confirmation of what was stored.
 
 ## Limits
 
-- Session-scoped; not a substitute for writing a file.
+- Writes only for the agent itself; what the user should receive is another file.

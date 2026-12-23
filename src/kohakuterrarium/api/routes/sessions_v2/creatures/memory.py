@@ -14,12 +14,14 @@ class NoteWrite(BaseModel):
     """One note as the user leaves it; without ``text`` it is deleted.
 
     ``base`` is the ``change_id`` of the note the user edited, empty for a new
-    one. Without it the note is replaced whatever it says.
+    one. Without it the note is replaced whatever it says. ``where`` is ``kept``
+    for a note that later sessions have too.
     """
 
     name: str
     text: str | None = None
     base: str | None = None
+    where: str = "session"
 
 
 @router.get("/{session_id}/creatures/{creature_id}/memory")

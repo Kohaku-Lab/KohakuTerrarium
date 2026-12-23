@@ -9,6 +9,7 @@ from kohakuterrarium.core.memory.model import (
     CODE,
     CREATURE,
     EARLIER,
+    SESSION,
     USER,
     NoteChange,
     Pair,
@@ -22,6 +23,19 @@ logger = get_logger(__name__)
 # Tools whose result is text written outside this machine.
 OUTSIDE_TOOLS = frozenset({"web_fetch", "web_search", "mcp_call", "mcp_read_resource"})
 OUTSIDE_PREFIX = "browser_"
+_TOLD = "told:"
+
+
+def replace_once(note: NoteChange, old: str, new: str) -> str:
+    """The text of ``note`` with the one occurrence of ``old`` replaced.
+
+    Raises ``ValueError`` when there is none or more than one.
+    """
+    found = note.text.count(old) if old else 0
+    if found != 1:
+        problem = "is not in" if not found else f"is {found} times in"
+        raise ValueError(f"The old text {problem} the note, which says:\n{note.text}")
+    return note.text.replace(old, new)
 
 
 class NoteConflict(Exception):
@@ -84,9 +98,14 @@ class Notes:
         changes: Iterable[NoteChange],
         seen: Iterable[tuple[str, Pair | None]] = (),
     ) -> None:
-        """Take in recorded changes that are not here yet, without recording them."""
+        """Take in recorded changes that are not here yet, without recording them.
+
+        Those of kept notes are left out: their files say what holds.
+        """
         known = {change.id for change in self._changes}
-        self._changes.extend(c for c in changes if c.id not in known)
+        self._changes.extend(
+            c for c in changes if c.id not in known and c.where == SESSION
+        )
         for change_id, pair in seen:
             self._seen.setdefault(change_id, set()).add(pair)
 
@@ -113,10 +132,6 @@ class Notes:
         """The note ``name`` on the live branch."""
         return self.current().get(name)
 
-    def by_ids(self, ids: Collection[str]) -> list[NoteChange]:
-        """The changes with these ids, on any branch."""
-        return [change for change in self._changes if change.id in ids]
-
     def changes_by(self, author: str) -> list[NoteChange]:
         """Every change ``author`` made, on any branch."""
         return [change for change in self._changes if change.by == author]
@@ -136,7 +151,11 @@ class Notes:
 
     def mark_seen(self, changes: Iterable[NoteChange], pair: Pair | None) -> None:
         """Note that the creature has read ``changes``, in turn ``pair``."""
-        new = [c.id for c in changes if not self.has_seen(c)]
+        self.mark_ids([c.id for c in changes if not self.has_seen(c)], pair)
+
+    def mark_ids(self, ids: Iterable[str], pair: Pair | None) -> None:
+        """Note that the creature has read the changes with these ids."""
+        new = [change_id for change_id in ids if not self.has_read(change_id)]
         for change_id in new:
             self._seen.setdefault(change_id, set()).add(pair)
         if new:
@@ -145,13 +164,31 @@ class Notes:
 
     def has_seen(self, change: NoteChange) -> bool:
         """Whether the creature wrote ``change`` or read it on the live branch."""
-        if change.by in (CREATURE, EARLIER):
+        if change.where == SESSION and change.by in (CREATURE, EARLIER):
             return True
-        seen = self._seen.get(change.id)
-        if not seen:
-            return False
+        return self.has_read(change.id)
+
+    def seen_ids(self) -> list[str]:
+        """Ids of what the creature has read on the live branch."""
         pairs = self._path()
-        return pairs is None or None in seen or not seen.isdisjoint(pairs)
+        return [i for i, seen in self._seen.items() if _counts(seen, pairs)]
+
+    def was_read(self, change_id: str) -> bool:
+        """Whether the creature has read a change on any branch."""
+        return change_id in self._seen
+
+    def has_read(self, change_id: str) -> bool:
+        """Whether the creature has read the change with this id on the live branch."""
+        seen = self._seen.get(change_id)
+        return bool(seen) and _counts(seen, self._path())
+
+    def mark_told(self, changes: Iterable[NoteChange], pair: Pair | None) -> None:
+        """Note that the creature knows of ``changes`` without having read them."""
+        self.mark_ids(told_ids(changes), pair)
+
+    def was_told(self, change: NoteChange) -> bool:
+        """Whether :meth:`mark_told` holds for ``change`` on the live branch."""
+        return self.has_read(*told_ids([change]))
 
     def unseen(self) -> list[NoteChange]:
         """The newest change of every note the creature does not know yet.
@@ -203,13 +240,7 @@ class Notes:
         if note is None:
             raise ValueError(f"There is no note '{name}'")
         self._check_seen(name, by, None)
-        found = note.text.count(old) if old else 0
-        if found != 1:
-            problem = "is not in" if not found else f"is {found} times in"
-            raise ValueError(
-                f"The old text {problem} the note, which says:\n{note.text}"
-            )
-        return self.write(name, note.text.replace(old, new), by)
+        return self.write(name, replace_once(note, old, new), by)
 
     def delete(self, name: str, by: str, *, base: str | None = None) -> bool:
         """Delete a note; return whether there was one."""
@@ -230,6 +261,11 @@ class Notes:
         """Note that this turn reads text from outside, which its notes may repeat."""
         if name in OUTSIDE_TOOLS or name.startswith(OUTSIDE_PREFIX):
             self._outside = self.now()
+
+    def reads_outside(self) -> bool:
+        """Whether the turn that runs now has read text from outside."""
+        now = self.now()
+        return now is not None and self._outside == now
 
     def _check_seen(self, name: str, by: str, base: str | None) -> None:
         current = self.get(name)
@@ -253,8 +289,7 @@ class Notes:
             secret=secret,
             after_web=by not in (USER, CODE)
             and text is not None
-            and now is not None
-            and self._outside == now,
+            and self.reads_outside(),
         )
         self._changes.append(change)
         logger.debug("Note changed", note=name, by=by)
@@ -264,6 +299,16 @@ class Notes:
             except Exception as e:  # recording must not lose the note itself
                 logger.warning("Note change not recorded", note=name, error=str(e))
         return change
+
+
+def told_ids(changes: Iterable[NoteChange]) -> list[str]:
+    """The marks of changes the creature knows of but has not read."""
+    return [_TOLD + change.id for change in changes]
+
+
+def _counts(seen: set[Pair | None], pairs: Collection[Pair] | None) -> bool:
+    """Whether something seen in the turns ``seen`` is known in those of ``pairs``."""
+    return pairs is None or None in seen or not seen.isdisjoint(pairs)
 
 
 def notes_of(agent: Any) -> Notes | None:
