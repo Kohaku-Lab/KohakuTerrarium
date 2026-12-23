@@ -73,10 +73,11 @@ async def clear(service: Any, *, place: str) -> dict[str, Any]:
 async def desks(service: Any) -> list[dict[str, Any]]:
     """The desks that are kept, with their sizes; this may take some seconds.
 
-    ``about`` is how the session began, empty for one that is not saved here.
+    ``about`` is a message of the session as the list of sessions shows it, empty for
+    one that is not saved here.
     """
     found = await kept_desks(used_places())
-    about = await asyncio.to_thread(_beginnings, service.engine, found)
+    about = await asyncio.to_thread(_previews, service.engine, found)
     return [asdict(desk) | {"about": about[desk.session]} for desk in found]
 
 
@@ -86,7 +87,7 @@ async def delete_desk(service: Any, *, place: str, desk: str) -> None:
     await _known(place).remove(desk)
 
 
-def _beginnings(engine: Any, found: list[DeskInfo]) -> dict[str, str]:
+def _previews(engine: Any, found: list[DeskInfo]) -> dict[str, str]:
     about = {}
     for session in {desk.session for desk in found}:
         entries = map(read_entry_from_disk, sorted(files_of(engine, [session])))

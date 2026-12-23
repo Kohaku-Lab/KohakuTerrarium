@@ -1,6 +1,6 @@
 <template>
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-screen">
-    <div class="shrink-0 flex items-center gap-2 px-3 min-h-9 border-b kt-v2-line text-[11px] text-warm-500">
+    <div class="shrink-0 flex items-center gap-2 px-3 py-1 min-h-9 border-b kt-v2-line text-[11px] text-warm-500">
       <el-select v-if="names.length > 1" v-model="creature" size="small" class="!w-36" :teleported="true" :aria-label="t('side.screen.creature')">
         <el-option v-for="name in names" :key="name" :label="name" :value="name" />
       </el-select>

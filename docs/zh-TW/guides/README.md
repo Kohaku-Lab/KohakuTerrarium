@@ -46,6 +46,7 @@ tags:
 - [MCP](mcp.md)：連接 Model Context Protocol 伺服器，把它們的工具暴露給生物。
 - [MCP 伺服器](mcp-server.md)：向外部 MCP 用戶端提供 KT 工具與本機任務委派。
 - [瀏覽器](browser.md)：`browser` 外掛：真正的 Chromium、六個工具、網路政策、sandbox 與 permgate。
+- [電腦操作](computer-use.md)：生物自己的螢幕，在 Docker、WSL 裡，或 Linux 上你的螢幕旁邊。
 
 ## 發佈與部署
 

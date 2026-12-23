@@ -26,6 +26,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互動式使用者批准工具呼叫。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出檢視修改，由使用者套用（渲染器 `kt.view`）。預設關閉。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六個 `browser_*` 工具驅動的互動式 Chromium。 |
+| [`computer`](#computer) | 0 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 與 `computer_do` 操作。 |
 | `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gem](../guides/gems.md) 的工具（`kt_*`）與提示詞。由 KT server 為 Gem 開啟；在其他生物裡不增加任何東西。 |
 
 `pre_*` hook 在低 priority 先跑。上面列的順序是預設註冊順序。
@@ -448,6 +449,18 @@ plugins:
     options:
       timeout_s: 60
 ```
+
+## `computer`
+
+每隻生物自己的桌面，附 `computer_look` 與 `computer_do`。外掛對所有生物都是開的，但在**設定 >
+電腦操作**開啟一個地方之前什麼都不顯示。
+
+| 選項 | 預設 | 說明 |
+| --- | --- | --- |
+| `places` | `[]` | 只給這隻生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`。空的就用設定裡的。 |
+
+slash 指令 `/computer` 列出保留的桌面，`/computer reset` 讓這隻生物的桌面重新開始，
+`/computer delete <id>` 刪除一個。請見[指南](../guides/computer-use.md)。
 
 ## `browser`
 

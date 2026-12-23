@@ -1,5 +1,5 @@
 <template>
-  <div class="relative flex-1 min-h-0 flex items-center justify-center p-2 bg-[var(--kg-code)]">
+  <div class="relative flex-1 min-h-0 flex items-center max-md:items-start justify-center p-2 bg-[var(--kg-code)]">
     <img ref="imgEl" :src="picture" :width="size[0]" :height="size[1]" alt="" draggable="false" class="max-w-full max-h-full w-auto h-auto select-none rounded-sm" :class="held ? 'cursor-crosshair touch-none ring-2 ring-amber' : ''" data-test="screen-picture" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel="wheel" @contextmenu="held && $event.preventDefault()" />
     <!-- Takes the keys, the text of input methods and what is pasted. -->
     <textarea v-if="held" ref="keysEl" class="absolute left-2 bottom-2 w-px h-px opacity-0 resize-none" autocapitalize="off" autocomplete="off" spellcheck="false" :aria-label="label" data-test="screen-keys" @keydown="keydown" @keyup.stop @beforeinput="beforeInput" @input="input" @compositionend="typed" @paste="paste" />

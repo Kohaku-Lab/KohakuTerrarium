@@ -16,6 +16,16 @@ const MAX_VALUE = 50
 // Tools whose result has its own card in the chat; only these arguments say anything beside it.
 const CARD_TOOL_ARGS = { show_app: ["title"], canvas_image: ["path"] }
 
+// Tools that take a list of steps, each naming what it does.
+const STEP_TOOLS = new Set(["computer_do"])
+
+/** A value in words: steps as what they do, other lists and objects as JSON. */
+function textOf(value) {
+  if (!value || typeof value !== "object") return value
+  const steps = Array.isArray(value) && value.length && value.every((step) => step?.do)
+  return steps ? value.map((step) => step.do).join(", ") : JSON.stringify(value)
+}
+
 function argsOf(call) {
   if (typeof call.args !== "string") return call.args || {}
   try {
@@ -49,12 +59,14 @@ export function toolArgPieces(call) {
   if (
     !shownKeys &&
     typeof call.args === "string" &&
+    !STEP_TOOLS.has(call.name) &&
     !Object.keys(args).some((key) => PATH_KEYS.has(key))
   )
     return [{ text: call.args.slice(0, 80), file: null }]
   return Object.entries(args)
     .filter(([key, value]) => (shownKeys ? shownKeys.includes(key) : key !== "info" || value))
-    .flatMap(([key, value]) => {
+    .flatMap(([key, raw]) => {
+      const value = textOf(raw)
       const long = typeof value === "string" && value.length > MAX_VALUE
       const shown = long ? `${value.slice(0, MAX_VALUE)}...` : value
       const file =
