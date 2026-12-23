@@ -155,7 +155,7 @@ describe("AttachTab", () => {
     sessionAPI.describeDeletion.mockRejectedValue(gone)
     await w.get("[data-test='attach-retry']").trigger("click")
     await flushPromises()
-    expect(w.text()).toBe(t("touch.session.deleted"))
+    expect(w.text()).toBe(t("touch.session.unsaved"))
     expect(w.find("button").exists()).toBe(false)
     w.unmount()
   })
