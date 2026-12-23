@@ -81,7 +81,7 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 |---|---|
 | `POST /api/sessions/active/creature` | 启动一只生物。内容：[`SessionStart`](#sessionstart)。返回会话，并带 `status: "running"`。 |
 | `POST /api/sessions/active/terrarium` | 启动一份配方，内容相同。 |
-| `GET /api/sessions/active` | 所有运行中的会话。机器没有回答时，它的会话以最后已知的状态列出，请求头 `X-KT-Unanswered-Nodes` 写出那台机器。 |
+| `GET /api/sessions/active` | 所有运行中的会话。机器没有回答时，它的会话以最后已知的状态列出，响应头 `X-KT-Unanswered-Nodes` 写出那台机器。 |
 | `GET /api/sessions/active/{session_id}` | 一个会话，用它的 id，或其中一只生物的 id。 |
 | `DELETE /api/sessions/active/{session_id}` | 停止会话。它仍然保存着，可以恢复。 |
 | `POST /api/sessions/active/{session_id}/end` | 结束对话：停止它，并从打开的对话中删除。 |
@@ -1048,7 +1048,7 @@ Response：`{"status": "removed", "name"}`。
 | `GET /api/auth/me`、`POST /api/auth/me/password` | 账户本身，以及新密码：`{current_password, new_password}`。 |
 | `GET /api/auth/access` | 账户是否受限，以及对它开放的文件夹。 |
 | `GET \| POST /api/auth/tokens`、`DELETE /api/auth/tokens/{token_id}` | 账户的 API 令牌。 |
-| `POST /api/auth/socket-ticket` | 可以打开一个 WebSocket 一次的一次性票据：`{path}`。供不能附上请求头的客户端使用。 |
+| `POST /api/auth/socket-ticket` | 打开一个 WebSocket 的一次性票据：`{path}`。供不能附上请求头的客户端使用。 |
 | `GET \| POST /api/auth/users` | 所有账户，或新增一个：`{username, password, role?, kind?, folders?}`。限管理员。 |
 | `PATCH \| DELETE /api/auth/users/{user_id}` | 修改或删除账户。账户变成受限时，它的生物会停止，会话会留下。限管理员。 |
 | `GET \| POST /api/auth/invitations`、`DELETE /api/auth/invitations/{invite_id}` | 创建账户的邀请。限管理员。 |
