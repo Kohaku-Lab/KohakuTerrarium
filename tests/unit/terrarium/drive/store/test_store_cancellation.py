@@ -1,4 +1,4 @@
-"""SQLite connection ownership when Drive initialization is cancelled."""
+"""Drive initialization that is cancelled, or runs beside another one."""
 
 import asyncio
 import sqlite3
@@ -47,3 +47,30 @@ async def test_cancelled_open_releases_every_connection(tmp_path, retry):
         repo.close_blocking()
         for connection in connections:
             connection.close()
+
+
+async def test_two_repositories_may_initialize_one_file_at_once(tmp_path, monkeypatch):
+    path = tmp_path / "shared.drives"
+    connect = sqlite3.connect
+
+    class Overtaken(sqlite3.Connection):
+        """Lets another connection write the version just before this one does."""
+
+        def execute(self, sql, *args):
+            if sql.startswith("INSERT") and "drive_meta" in sql:
+                other = connect(path, isolation_level=None)
+                other.execute(sql, *args)
+                other.close()
+            return super().execute(sql, *args)
+
+    monkeypatch.setattr(
+        sqlite3, "connect", lambda *a, **kw: connect(*a, factory=Overtaken, **kw)
+    )
+    repo = SqliteDriveRepository(path)
+    try:
+        assert (await repo.export_rows())["drives"] == []
+    finally:
+        repo.close_blocking()
+    check = connect(path)
+    assert check.execute("SELECT COUNT(*) FROM drive_meta").fetchone() == (1,)
+    check.close()

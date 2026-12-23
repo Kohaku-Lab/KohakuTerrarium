@@ -22,8 +22,10 @@ paths, see [guides/getting-started](../guides/getting-started.md) and
 
 - `kt`: installed console script.
 - `python -m kohakuterrarium`: equivalent.
-- Invoked with no subcommand (e.g. from a Briefcase double-click), `kt`
-  starts the desktop app automatically.
+- `kt` with no subcommand opens the terminal UI ([`kt ui`](#kt-ui-kt-cli-kt-tui)).
+  On a new install it connects a model first.
+  Without a terminal (a script, a pipe) it prints the help. `kt app` opens the desktop window; so
+  does the packaged app when it is opened by its icon.
 
 ## Global flags
 
@@ -205,13 +207,15 @@ kt setup
 kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
 kt setup --source env --provider openai
 kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
-kt setup --source codex-cli --yes
+kt setup --source codex-cli
+kt setup --approvals free
 kt setup --check [--json]
 ```
 
 - `--source`: `key`, `env`, `server`, `codex`, `openrouter`, a login of another
   program (`codex-cli`, `grok-cli`, `opencode`) or a program of its own
-  (`claude-code`, `agy`).
+  (`claude-code`, `agy`). Naming a login allows KT to read it; naming a program
+  installs its package.
 - `--provider`: the company of the key.
 - `--key-env NAME`: the variable that holds the key. `key` copies it into KT;
   `env` uses the variable each time and copies nothing.
@@ -219,7 +223,8 @@ kt setup --check [--json]
 - `--model`: the model to use. Needed when a server offers several.
 - `--start`: `ready` begins with the creatures of kt-biome, `own` creates a
   plain creature of yours.
-- `--yes`, `-y`: agree to reading the named login or installing its package.
+- `--approvals`: `ask` or `free`: whether creatures ask before they change something;
+  see [Asking before changes](../guides/configuration.md#asking-before-changes).
 - `--check`: only say whether a model is connected. Exit code `0` when it is.
 - `--if-needed`: do nothing when KT was set up or used before.
 - `--json`: print the result as JSON.
@@ -698,7 +703,7 @@ kt serve start [flags]
 | `--no-resume` | flag | (none) | Do not restore the sessions that were running when the server last stopped. |
 | `--mode` | `standalone\|lab-host` | `standalone` | `lab-host` also accepts workers on other machines; see [Several machines](#several-machines). |
 | `--lab-bind` | host:port | `127.0.0.1:8100` | `lab-host`: where workers connect. |
-| `--lab-token` | str | (none) | `lab-host`, required: shared token that workers must present. |
+| `--lab-token` | str | made and saved in `<config dir>/host-token` | `lab-host`: shared token that workers must present. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder; sets `KT_CONFIG_DIR`. |
 
 #### `kt serve stop`
@@ -760,7 +765,7 @@ kt host [flags]
 | `--host` | str | `0.0.0.0` | HTTP bind host. |
 | `--port` | int | `8001` | HTTP port. |
 | `--lab-bind` | host:port | `0.0.0.0:8100` | Where workers connect. |
-| `--lab-token` | str | `KT_HOST_TOKEN` | Shared token that workers must present. |
+| `--lab-token` | str | `KT_HOST_TOKEN`, `<config dir>/host-token` | Shared token that workers must present. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder of this host. |
 | `--dev` | flag | (none) | As `kt web`. |
 | `--log-level` | as `kt run` | | |

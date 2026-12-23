@@ -89,7 +89,7 @@
           </div>
         </div>
         <p v-if="editTextRestricted" data-testid="edit-text-restricted" class="text-xs text-warm-500 dark:text-warm-400">{{ t("chat.editMergedTextDisabled") }}</p>
-        <div class="message-edit-input-row flex gap-2 pl-2 pr-3 py-2 rounded-xl bg-warm-50 dark:bg-warm-800 border border-warm-200 dark:border-warm-700 focus-within:border-iolite/40 dark:focus-within:border-iolite-light/30 transition-colors items-end">
+        <div class="message-edit-input-row flex gap-2 pl-2 pr-3 py-2 rounded-xl bg-warm-50 dark:bg-warm-800 border border-warm-200 dark:border-warm-700 focus-within:border-iolite/40 transition-colors items-end">
           <input ref="editImageInputEl" data-edit-role="add-image" type="file" accept="image/*" class="hidden" @change="(e) => onEditFileChange(e, 'image')" />
           <input ref="editFileInputEl" data-edit-role="add-file" type="file" class="hidden" @change="(e) => onEditFileChange(e, 'file')" />
           <div class="message-edit-attach flex items-center gap-0 shrink-0 mb-0.5">
@@ -525,9 +525,9 @@ const waitingPhaseLabel = computed(() => {
 }
 
 .message-edit-textarea:focus {
-  border-color: color-mix(in srgb, var(--kt-color-iolite, #5a4fcf) 55%, transparent);
+  border-color: color-mix(in srgb, var(--kg-mark-iolite) 55%, transparent);
   box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--kt-color-iolite, #5a4fcf) 12%, transparent),
+    0 0 0 2px color-mix(in srgb, var(--kg-mark-iolite) 12%, transparent),
     inset 0 1px 2px rgb(0 0 0 / 0.04);
 }
 

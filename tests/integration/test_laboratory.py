@@ -39,12 +39,11 @@ from kohakuterrarium.laboratory.adapters import (
     StudioDeployAdapter,
     StudioIdentityAdapter,
     StudioSettingsAdapter,
-    TerrariumAttachAdapter,
     TerrariumBroadcastAdapter,
     TerrariumEventsAdapter,
     TerrariumFilesAdapter,
+    TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
-    TerrariumPtyAdapter,
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
 )
@@ -239,8 +238,7 @@ def _attach_worker_stack(engine: Terrarium, client: ClientConnector, session_dir
         identity_cache=identity_cache,
     )
     TerrariumEventsAdapter(engine, client)
-    TerrariumAttachAdapter(engine, client)
-    TerrariumPtyAdapter(engine, client)
+    TerrariumNodeAdapter(engine, client)
     TerrariumBroadcastAdapter(engine, client)
     TerrariumOutputWireAdapter(engine, client)
     files_adapter = TerrariumFilesAdapter(engine, client)
@@ -1168,6 +1166,7 @@ class TestLaboratoryMultiNodeService:
                 raise RuntimeError("boom")
 
             w1_client.register_app_extension("user.app", broken)
+            host_engine_lab.rights.allow("worker", "user.app")
             for error, node, namespace in (
                 (RequestRefusedError, "w1", "studio.settings"),
                 (RequestAbortedError, "w-gone", "user.app"),

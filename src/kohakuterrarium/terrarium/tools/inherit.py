@@ -54,17 +54,24 @@ def _configured_options(agent: Any, plugin_name: str) -> dict[str, Any]:
 
 
 async def inherit_plugin_options(
-    parent_agent: Any, child_agent: Any, working_dir: str
+    parent_agent: Any,
+    child_agent: Any,
+    working_dir: str,
+    *,
+    only: tuple[str, ...] | None = None,
 ) -> list[str]:
     """Apply every option set a parent plugin passes on; return their names.
 
-    ``working_dir`` is the child's absolute working directory. Raises when
+    ``working_dir`` is the child's absolute working directory, ``only`` limits
+    the plugins that pass something on. Raises when
     the child cannot take an option set, so the caller can undo the spawn.
     """
     inherited: list[str] = []
     manager = getattr(child_agent, "plugins", None)
     for plugin in _enabled_plugins(parent_agent):
         name = plugin.name
+        if only is not None and name not in only:
+            continue
         options = plugin.options_for_child(
             _configured_options(child_agent, name),
             working_dir,
@@ -77,7 +84,7 @@ async def inherit_plugin_options(
         if manager is None or manager.get_plugin(name) is None:
             raise KeyError(f"the spawned creature has no {name!r} plugin")
         if not manager.is_enabled(name):
-            manager.enable(name)
+            manager.enable(name, by_hand=False)
             await manager.load_pending()
         child_agent.plugin_options.set(name, options)
         inherited.append(name)

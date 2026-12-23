@@ -196,9 +196,7 @@ export function createContextRelay({
 export async function startDesktopContext(mode, invalidate = () => {}) {
   if (hostKind() !== "tauri" || typeof BroadcastChannel !== "function" || connection) return
   if (mode === "main") {
-    const auth = useAuthStore()
-    await auth.fetch()
-    await auth.fetchMe()
+    await useAuthStore().check()
   }
   let resolve
   let readyTimer

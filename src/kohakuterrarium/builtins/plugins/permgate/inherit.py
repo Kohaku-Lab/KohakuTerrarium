@@ -1,13 +1,28 @@
 """Permgate options a spawned creature runs with: its parent's, made stricter."""
 
+from dataclasses import dataclass
 from typing import Any
 
 
-def _asks_about(options: dict[str, Any]) -> tuple[set[str] | None, set[str]]:
-    """``(gated, allowed)``: tools asked about, ``None`` for all but ``allowed``."""
-    gated = set(options.get("gated_tools") or [])
-    allowed = set(options.get("allowlist") or [])
-    return (None if not gated or "*" in gated else gated - allowed), allowed
+@dataclass(frozen=True)
+class _Gate:
+    """What one set of options asks about."""
+
+    named: frozenset[str]
+    allowed: frozenset[str]
+    everything: bool
+    skips_unchanging: bool
+
+    @classmethod
+    def of(cls, options: dict[str, Any]) -> "_Gate":
+        gated = frozenset(options.get("gated_tools") or [])
+        allowed = frozenset(options.get("allowlist") or [])
+        return cls(
+            named=gated - allowed - {"*"},
+            allowed=allowed,
+            everything=not gated or "*" in gated,
+            skips_unchanging=bool(options.get("skip_unchanging")),
+        )
 
 
 def child_options(
@@ -23,24 +38,27 @@ def child_options(
         **parent,
         "gated_tools": list(parent.get("gated_tools") or []),
         "allowlist": list(parent.get("allowlist") or []),
+        "skip_unchanging": bool(parent.get("skip_unchanging")),
     }
     if configured is None:
         return options
-    ours, our_allowed = _asks_about(parent)
-    theirs, their_allowed = _asks_about(configured)
-    gated = ["*"]
-    if ours is None and theirs is None:
-        allowed = our_allowed & their_allowed
-    elif ours is None:
-        allowed = our_allowed - theirs
-    elif theirs is None:
-        allowed = their_allowed - ours
-    else:
-        # Never empty: an empty ``gated_tools`` asks about every tool.
-        listed = {*parent["gated_tools"], *configured["gated_tools"]}
-        gated, allowed = sorted(listed), listed - ours - theirs
+    ours, theirs = _Gate.of(parent), _Gate.of(configured)
+    named = ours.named | theirs.named
+    everything = [gate for gate in (ours, theirs) if gate.everything]
+    match everything:
+        case []:
+            gated = sorted({*parent["gated_tools"], *configured["gated_tools"]})
+            allowed = set(gated) - named
+        case [one]:
+            gated, allowed = ["*", *sorted(named)], one.allowed - named
+        case _:
+            gated = ["*", *sorted(named)]
+            allowed = ours.allowed & theirs.allowed
     options["gated_tools"] = gated
     options["allowlist"] = sorted(allowed)
+    options["skip_unchanging"] = bool(everything) and all(
+        gate.skips_unchanging for gate in everything
+    )
     limits = [
         float(value)
         for value in (parent.get("timeout_s"), configured.get("timeout_s"))

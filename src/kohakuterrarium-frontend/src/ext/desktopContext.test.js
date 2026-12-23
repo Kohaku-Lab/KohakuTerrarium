@@ -1,4 +1,3 @@
-import axios from "axios"
 import { flushPromises, mount } from "@vue/test-utils"
 import { defineComponent, shallowRef } from "vue"
 import { desktopCapabilities } from "@/utils/hostBridge"
@@ -20,8 +19,7 @@ it("rejects delayed native focus claims after blur or eligibility changes", asyn
   vi.useFakeTimers()
   setActivePinia(createPinia())
   useHostsStore().setActive(null)
-  vi.spyOn(useAuthStore(), "fetch").mockResolvedValue()
-  vi.spyOn(useAuthStore(), "fetchMe").mockResolvedValue()
+  vi.spyOn(useAuthStore(), "check").mockResolvedValue()
   const focused = vi.spyOn(document, "hasFocus").mockReturnValue(true)
   const net = network(),
     pending = []
@@ -184,20 +182,12 @@ it("resolves initial cookie auth before publishing identity and never relays cre
   useHostsStore().setActive(null)
   const user = { id: 7, username: "alice", role: "admin", token: "never-relay" }
   let capabilities, identity
-  const get = vi
-    .spyOn(axios, "get")
-    .mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          capabilities = resolve
-        }),
-    )
-    .mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          identity = resolve
-        }),
-    )
+  const answer = (body) => ({ ok: true, status: 200, json: async () => body })
+  const fetch = vi
+    .fn()
+    .mockImplementationOnce(() => new Promise((resolve) => (capabilities = resolve)))
+    .mockImplementationOnce(() => new Promise((resolve) => (identity = resolve)))
+  vi.stubGlobal("fetch", fetch)
   const net = network()
   vi.stubGlobal(
     "BroadcastChannel",
@@ -214,16 +204,13 @@ it("resolves initial cookie auth before publishing identity and never relays cre
     requester.postMessage({ type: "request" })
     expect(net.traffic.filter((m) => m.type === "context")).toHaveLength(0)
     await vi.advanceTimersByTimeAsync(6000)
-    capabilities({ data: { auth: { multi_user: { enabled: true } } } })
+    capabilities(answer({ auth: { multi_user: { enabled: true } } }))
     await flushPromises()
-    expect(get).toHaveBeenLastCalledWith(
-      "/api/auth/me",
-      expect.objectContaining({ withCredentials: true }),
-    )
+    expect(fetch.mock.calls.at(-1)[0]).toBe("/api/auth/host")
     requester.postMessage({ type: "request" })
     await vi.advanceTimersByTimeAsync(6000)
     expect(net.traffic.filter((m) => m.type === "context")).toHaveLength(0)
-    identity({ data: user })
+    identity(answer({ user }))
     await starting
     requester.postMessage({ type: "request" })
     expect(net.traffic.at(-1).host.user).toEqual({ id: 7, username: "alice", role: "admin" })
@@ -272,7 +259,6 @@ it("resolves initial cookie auth before publishing identity and never relays cre
   } finally {
     window.dispatchEvent(new Event("pagehide"))
     requester.close()
-    get.mockRestore()
     delete window.__TAURI_INTERNALS__
     vi.unstubAllGlobals()
     vi.useRealTimers()

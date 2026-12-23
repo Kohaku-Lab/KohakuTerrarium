@@ -56,8 +56,8 @@ kt serve start --mode lab-host \
   endpoint。请使用工作节点能访问到的 bind 地址；生产环境请
   放在带 TLS 卸载的 nginx / Cloudflare 后面。
 - `--lab-token`：共享密钥。每个工作节点在 Hello 握手中出示
-  这个；token 不匹配会被拒绝。绑定到非 loopback 地址时 **务
-  必设置**。
+  这个；token 不匹配会被拒绝。未指定时主机会自己生成一个，保存在
+  `<KT_CONFIG_DIR>/host-token`，并显示工作节点加入所用的命令。
 - `--home-dir`：重新指定 `KT_CONFIG_DIR`。API key、OAuth
   token、LLM profile、MCP server、session 全部存在这里。省略
   时默认为 `~/.kohakuterrarium`。
@@ -80,9 +80,10 @@ kt lab-client \
 
 旗标：
 
-- `--host`：`ws://` 表示明文、`wss://` 表示 TLS。如果你用
-  Cloudflare 或 nginx 代理，这就是公共 endpoint；Lab 协议可
-  以原样穿越支持 WebSocket 的代理。
+- `--host`：直接连主机时用 `ws://<主机>:<lab 端口>`；该端口
+  本身没有 TLS。如果前面有加上 TLS 的 Cloudflare 或 nginx
+  代理，就填公共的 `wss://` endpoint；Lab 协议可以原样穿越
+  支持 WebSocket 的代理。
 - `--token`：必须与主机的 `--lab-token` 匹配。
 - `--name`：主机用来识别这个工作节点的 node id。在已连接的
   工作节点中必须唯一。
@@ -94,6 +95,11 @@ kt lab-client \
 
 工作节点连上后，主机会记录一条 CONTROL `register_creature`
 trace，dashboard 的 site 选择器会出现一个新条目。
+
+第一次连接就被拒绝的工作节点会带着原因停止。连上过的工作节点
+在每次断线后都会一直重试，主机拒绝它时也一样：token 改变后它
+会记录拒绝原因，等自己的 token 再次被接受就立刻重新加入。要换
+token，请重启它。
 
 ## 每工作节点的 provider 凭据
 
@@ -114,9 +120,16 @@ key 时按这个顺序：
 3. 主机的 identity 存储（通过 Lab APP 的 `studio.identity` 命
    名空间），仅在 (1) 和 (2) 都 miss 时。
 
-特别地对 Codex 而言：OAuth refresh token 是进程绑定的，所以
-**Codex 必须在使用它的那个工作节点上登录**。主机无法以可在
-refresh 后继续生效的方式与工作节点共享 Codex token。
+主机只在为该工作节点启动生物、应用 recipe 或切换模型期间借出登录信
+息，而且只借出该模型使用的那一个。如果生物的配置放在工作节点上，主机
+无法得知是哪一个，此时最多借出两个。
+
+Codex 登录以 access token 的形式借出，不含 refresh token；过期后工作
+节点会向主机请求新的。工作节点重启后，需要再次启动生物或选择模型才会
+重新借出。若要让工作节点不依赖主机，请在工作节点上登录 Codex。
+
+工作节点只能向主机请求运行生物所需的内容，对其他工作节点只能收发频道
+消息。
 
 ## 在工作节点上生成生物
 
@@ -377,7 +390,7 @@ kt serve start --mode lab-host --foreground \
                --lab-bind 0.0.0.0:8100 --lab-token T
 
 # 远端更强的机器运行真正的 Agent。
-ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
+ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
 
@@ -386,7 +399,7 @@ ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
 
 ### 在工作节点上使用 Codex
 
-主机不能与工作节点共享 Codex token。请在工作节点上登录：
+要让工作节点拥有自己的 Codex 登录，请在工作节点上登录：
 
 1. Settings → Providers → 把 **Manage on:** 设为你的工作节
    点。
@@ -406,7 +419,7 @@ ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
 
 ### 分布式调试
 
-每个工作节点有自己的文件系统、终端（`TerrariumPtyAdapter`）
+每个工作节点有自己的文件系统、终端
 和进程组。`worker-test` 上的生物可以跑 `pytest` 而不碰开发
 机。主机的 PTY 面板透明地代理 stdin/stdout/stderr。
 
@@ -438,7 +451,7 @@ WARNING 级别记录在工作节点侧，不会出现在主机的 log 里。
 | 生成时 `"on_node" is required` | 你处于 lab-host 模式但尝试在主机上生成。请选择已连接的工作节点；所选 recipe 会完整运行在该节点上，不会自动拆分到多个节点。 |
 | 工作节点连上后立刻断开 | Token 不匹配。Hello/Welcome 握手会在 INFO 级别记录拒绝。 |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 镜像文件早于 1.5.x 的 meta-sync 顺序。请重新生成该生物，并从新文件 resume。 |
-| Codex `re-login due to process mismatch` 错误 | 你在工作节点进程里使用主机的 Codex token。请通过 Settings → Providers（把 Manage on: 设为该工作节点）**在工作节点上** 登录 Codex。 |
+| Codex `re-login due to process mismatch` 错误 | 工作节点自己的 Codex 登录已在别处更新。请通过 Settings → Providers（把 Manage on: 设为该工作节点）**在工作节点上** 登录 Codex。 |
 | `worker 'X' is not a connected lab node`（resume） | 工作节点已断开。通过 `kt lab-client …` 重新连接后重试。 |
 | 远端生成时路径形式 `add_creature("./creature/")` 失败 | 工作节点看不到该路径。请共享文件系统，或者先 `studio.deploy.deploy_creature_to_node(...)`。 |
 

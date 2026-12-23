@@ -5,6 +5,10 @@ import { describe, expect, it, vi } from "vitest"
 
 import { ChatComposer } from "@kohakuterrarium/chat-ui"
 
+import { fitPicture } from "./pictureFit.js"
+
+vi.mock("./pictureFit.js", async (original) => ({ ...(await original()), fitPicture: vi.fn() }))
+
 const labels = {
   attachFile: "Attach file",
   attachImage: "Attach image",
@@ -214,6 +218,25 @@ describe("ChatComposer", () => {
       code: "too-large",
       name: "huge.bin",
     })
+  })
+
+  it("makes a photo over the limit fit, and sends nothing before it is there", async () => {
+    let ready
+    fitPicture.mockImplementation(() => new Promise((resolve) => (ready = resolve)))
+    const wrapper = mountComposer({ modelValue: "look", managedSubmit: true, maxImageBytes: 10 })
+    const added = wrapper.vm.addFiles([file("photo.jpg", "image/jpeg", "x".repeat(20))], "image")
+    await flushPromises()
+    await wrapper.get(".kt-chat-composer__primary").trigger("click")
+    expect(wrapper.emitted("submit")).toBeUndefined()
+
+    const small = file("photo.jpg", "image/jpeg", "x")
+    ready(small)
+    await added
+    await flushPromises()
+    expect(wrapper.emitted("error")).toBeUndefined()
+    expect(wrapper.emitted("update:attachments")[0][0]).toMatchObject([{ file: small }])
+    await wrapper.get(".kt-chat-composer__primary").trigger("click")
+    expect(wrapper.emitted("submit")).toHaveLength(1)
   })
 
   it("renders removal labels with literal dollar sequences and ordinary filenames", async () => {

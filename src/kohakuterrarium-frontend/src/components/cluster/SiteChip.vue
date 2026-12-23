@@ -70,7 +70,7 @@ const dotColor = computed(() => {
     case "amber":
       return "bg-amber"
     case "iolite":
-      return "bg-iolite"
+      return "bg-iolite-mark"
     case "rose":
       return "bg-rose"
     case "violet":

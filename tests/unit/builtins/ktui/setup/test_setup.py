@@ -1,0 +1,240 @@
+"""Setup inside ktui: what waits, what is asked, and what leaving means."""
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+
+import kohakuterrarium.builtins.ktui.setup.attempt as attempt_mod
+import kohakuterrarium.builtins.ktui.setup.setup as mod
+from kohakuterrarium.builtins.ktui.setup.attempt import AttemptCard
+from kohakuterrarium.builtins.ktui.setup.steps import Steps
+from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.studio.setup import approvals, state
+from kohakuterrarium.studio.setup.flow import SetupFlow
+
+CODEX = {
+    "id": "login",
+    "kind": "codex-cli",
+    "provider": "codex",
+    "title": {"text": "Codex"},
+    "detail": {"text": "found"},
+}
+
+
+class _Shell:
+    """A shell with one creature without a model; ``answers`` are given to its panels."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.panels, self.sent, self.notices, self.queued = [], [], [], []
+        self.engine = SimpleNamespace()
+        self.creature = SimpleNamespace(creature_id="c")
+        self.agent = SimpleNamespace(llm=DeferredLLMProvider("no key. Do this."))
+        self.focused = self.view = self.interactions = self.app = self
+        self.settings = self.composing = self
+        self.entries = {"c": self}
+        self.asked = asyncio.Queue()
+        self.next_creature = None
+        self.draft = ""
+        self.left = False
+
+    async def ask(self, title, options, *, about, question_id):
+        self.notices.append(title)
+        return await self.asked.get()
+
+    async def panel(self, spec, on_open=None):
+        self.panels.append(spec)
+        if not self.answers:
+            await asyncio.Event().wait()
+        return self.answers.pop(0)
+
+    def content(self, text, entry):
+        return f"<{text}>"
+
+    def queue(self, pending_id, text):
+        self.queued.append(pending_id)
+
+    def unqueue(self, pending_id):
+        self.queued.remove(pending_id)
+
+    def deliver(self, entry, text, content):
+        self.sent.append(content)
+
+    def notify(self, text, level):
+        self.notices.append(text)
+
+    def copy(self, text):
+        self.copied = text
+
+    def exit(self):
+        self.left = True
+
+
+@pytest.fixture
+def view(monkeypatch):
+    """What setup shows: one login of another application."""
+    monkeypatch.setenv("LC_ALL", "en")
+    shown = {"found": [CODEX], "other": [], "connected": False}
+    options = [
+        {"id": name, "title": {"text": name}, "detail": {"text": ""}}
+        for name in ("ask", "free")
+    ]
+    question = {"title": {"text": "Ask?"}, "options": options}
+    shown["approvals"] = {**question, "answered": True}
+    shown["texts"] = {"found": {"text": "Found"}, "other": {"text": "Other"}}
+
+    async def look(self, lang, **_):
+        return shown
+
+    monkeypatch.setattr(SetupFlow, "view", look)
+    return shown
+
+
+async def _offered(shell):
+    setup = mod.Setup(shell)
+    task = asyncio.create_task(setup.first_run())
+    while not shell.notices:
+        await asyncio.sleep(0)
+    return setup, task
+
+
+@pytest.mark.parametrize("elsewhere", [True, False])
+async def test_held_messages_go_out_once_the_offer_ends(view, monkeypatch, elsewhere):
+    monkeypatch.setattr(mod, "CHECK_SECONDS", 0.01)
+    shell = _Shell()
+    setup, task = await _offered(shell)
+    assert shell.notices == ["Connect a model · no key"]
+    assert setup.hold(shell, "one") and setup.hold(shell, "two")
+    assert setup.hold(shell, "three") and setup.forget(shell.queued.pop())
+    assert not setup.forget("a queued one of the creature")
+    assert shell.sent == []
+    if elsewhere:
+        shell.agent.llm = object()
+    else:
+        shell.asked.put_nowait(mod.LATER)
+    await asyncio.wait_for(task, 5)
+    assert shell.sent == ["<one>", "<two>"] and shell.queued == []
+    assert not setup.hold(shell, "four")
+
+
+async def test_nothing_is_offered_with_a_model_or_for_a_servers_creature(view):
+    shell = _Shell()
+    shell.engine.keeps_running = True
+    await mod.Setup(shell).first_run()
+    await mod.Setup(shell).open()
+    assert shell.notices == ["This session runs in a server. Connect a model there."]
+    shell = _Shell()
+    shell.agent.llm = object()
+    await mod.Setup(shell).first_run()
+    assert shell.notices == []
+
+
+async def test_a_picked_login_is_connected_without_another_question(view, monkeypatch):
+    connected = []
+
+    def connect(self, request, lang):
+        connected.append(request.kind)
+
+    async def run(self):
+        return None
+
+    monkeypatch.setattr(SetupFlow, "connect", connect)
+    monkeypatch.setattr(AttemptCard, "run", run)
+    shell = _Shell()
+    _, task = await _offered(shell)
+    shell.asked.put_nowait("login")
+    while len(shell.notices) < 2:
+        await asyncio.sleep(0)
+    assert connected == ["codex-cli"] and shell.panels == []
+    assert shell.notices[1] == shell.notices[0]
+    task.cancel()
+
+
+@pytest.mark.parametrize(
+    ("answer", "asks"), [("free", False), ("ask", True), (None, True)]
+)
+async def test_the_approvals_question_comes_once_a_model_answers(
+    view, monkeypatch, answer, asks
+):
+    view["approvals"]["answered"] = False
+    shell = _Shell(answer)
+    await mod.Setup(shell)._choose_approvals()
+    assert [option["value"] for option in shell.panels[0].items] == ["ask", "free"]
+    assert approvals.asks() is asks and approvals.answered() is bool(answer)
+
+
+async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch):
+    async def connect(self, source):
+        creature = "@kt-claude-code/creatures/claude"
+        return {"creature": creature, "model": "", "text": {"text": "Connected"}}
+
+    monkeypatch.setattr(Steps, "connect", connect)
+    shell = _Shell("start")
+    setup, task = await _offered(shell)
+    setup.hold(shell, "one")
+    shell.asked.put_nowait("login")
+    await asyncio.wait_for(task, 5)
+    assert shell.next_creature == "@kt-claude-code/creatures/claude" and shell.left
+    assert shell.sent == [] and shell.draft == "one"
+    following = _Shell()
+    following.draft, following.agent.llm = shell.draft, object()
+    following.set_text = following.notices.append
+    await mod.Setup(following).first_run()
+    assert following.notices == ["one"] and following.draft == ""
+
+
+async def test_only_an_answer_counts_as_the_first_one():
+    shell = _Shell()
+    shell.spawn = asyncio.ensure_future
+    setup = mod.Setup(shell)
+    setup.turn_finished(SimpleNamespace(_last_turn_text=[]))
+    await asyncio.sleep(0.05)
+    assert not state.load().first_answer
+    setup.turn_finished(SimpleNamespace(_last_turn_text=["hi"]))
+    await asyncio.gather(*asyncio.all_tasks() - {asyncio.current_task()})
+    assert state.load().first_answer
+
+
+class _Attempt:
+    """A sign-in that shows a page and ends once the code was pasted."""
+
+    def __init__(self):
+        self.code = asyncio.get_running_loop().create_future()
+        self.stopped = False
+
+    def paste_code(self, code):
+        self.code.set_result(code)
+
+    async def events(self):
+        try:
+            page = {"url": "https://x", "text": {"text": "Open https://x"}}
+            yield {"type": "check", "state": "running", "text": {"text": "Reading"}}
+            yield {
+                "type": "sign_in",
+                "paste": True,
+                "paste_text": {"text": "Paste"},
+                **page,
+            }
+            yield {"type": "done", "code": await self.code}
+        finally:
+            self.stopped = True
+
+
+async def test_a_pasted_code_ends_the_sign_in_and_esc_stops_it(monkeypatch):
+    monkeypatch.setattr(attempt_mod, "has_browser", lambda: False)
+
+    class Shell(_Shell):
+        async def panel(self, spec, on_open=None):
+            if spec.kind == "card":
+                await asyncio.Event().wait()
+            return await super().panel(spec, on_open)
+
+    shell, attempt = Shell(" code "), _Attempt()
+    event = await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 5)
+    assert event == {"type": "done", "code": "code"} and attempt.stopped
+    assert "Open https://x" in shell.panels[0].question
+
+    shell, attempt = Shell(None), _Attempt()
+    assert await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 5) is None
+    assert attempt.stopped and attempt.code.cancelled()

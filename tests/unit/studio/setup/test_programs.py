@@ -52,14 +52,9 @@ def world(monkeypatch):
     return world
 
 
-async def _run(consent=True):
-    request = ConnectRequest("program", "agy", consent=consent)
+async def _run():
+    request = ConnectRequest("program", "agy")
     return [event async for event in Attempt(request).events()]
-
-
-async def test_nothing_is_installed_without_a_yes(world):
-    events = await _run(consent=False)
-    assert events[-1]["type"] == "problem" and world.installed == []
 
 
 async def test_antigravity_is_installed_probed_and_becomes_the_first_creature(world):

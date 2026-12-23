@@ -1,14 +1,14 @@
 import { ref } from "vue"
 
 import { reloadAnyway, unsavedKinds } from "@/utils/pageVersion/unsavedWork"
-import { useI18n } from "@/utils/i18n"
+import { useSharedT } from "@/utils/i18n/sharedT"
 
 /**
  * Reloading the page on request: at once when nothing is lost, otherwise after
  * a second press. `losing` names what is lost while that question is open.
  */
 export function useReload() {
-  const { t } = useI18n()
+  const t = useSharedT()
   const losing = ref("")
 
   function reload() {

@@ -143,7 +143,7 @@ subagents:
 父代理启用 `permgate` 时：
 
 - 问题出现在父代理自己的问题出现的地方，并写明是哪个子代理：`Allow tool: write? (sub-agent worker)`。
-- 用户已在父代理上选了「Always allow」的工具不会再问。在子代理的问题上选「Always allow in this run」只对那一次运行有效，不影响父代理或其他子代理。
+- 「Always allow」对整个会话有效：在父代理的问题上允许的工具，子代理不会再问，反过来也一样。
 - 后台子代理等待回答时，父代理继续工作。没人回答时，它会一直等到 `timeout_s` 到期（该调用被拒绝）或任务被停止；这次运行有问题等待回答时，它自己的 `timeout` 暂停计时。在没有人能回答的环境（`kt run --task`、没有 UI 的脚本），`timeout` 照常计时并结束等待；请在那里设置 `timeout_s` 或 `allowlist`。
 - `default_plugins` 里的 `permgate` 只留在父代理；子代理遵循父代理的那一个，不会得到自己的副本。写在子代理自己 `plugins:` 里的 `permgate` 没有人可问：它会拒绝所有受管的工具，子代理启动时日志会说明。请改设在父代理上。
 

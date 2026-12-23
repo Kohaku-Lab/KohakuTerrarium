@@ -121,9 +121,11 @@ too.
 
 ### First run
 
-With no model set up yet, `kt-ui` asks before your first message: sign in with Codex (a
-ChatGPT subscription), add a provider with an API key, or pick a model. Settings (alt+5) and
-`/login` do the same any time.
+`kt` alone opens `kt-ui`. With no model connected yet, it starts your first creature and lists
+what it found on this computer (logins, keys, a local model server) and every other way to
+connect. You can type already: your messages wait and go out once a model answers. Then it
+asks whether creatures should ask before they change something. `/setup` opens the same list at
+any time; Settings (alt+5) and `/login` change single providers.
 
 ## `kt-cli` and `kt-tui`
 

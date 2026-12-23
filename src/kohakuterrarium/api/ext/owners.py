@@ -1,15 +1,17 @@
-"""Resolve a UI owner reference to a live instance, and fan out its pushes.
+"""Resolve a UI owner reference to something a request can read, call and follow.
 
-``package:<pkg>`` resolves to the package's process-wide ``ui.handler``
-instance. ``plugin:`` / ``tool:`` / ``trigger:`` owners resolve inside one
-creature: the creature must belong to the requested session on the
-request's own service, which is per-user under multi-user mode.
+``package:<pkg>`` is the package's process-wide ``ui.handler`` instance on
+this host. ``plugin:`` / ``tool:`` / ``trigger:`` owners live on one creature
+and are asked on the node that runs it: the creature must belong to the
+requested session on the request's own service, which is per-user under
+multi-user mode.
 """
 
 import asyncio
 import inspect
 import threading
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict, dataclass
 from functools import partial
 from typing import Any
 
@@ -19,20 +21,23 @@ from kohakuterrarium.api.ext.refs import import_package_ref
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.errors import InvalidRequestError, KTError
 from kohakuterrarium.modules.ui_owner import (
+    OwnerEventBus,
     OwnerHasNoUIError,
     OwnerNotLoadedError,
+    UICallContext,
     accepts_context,
     bind_publisher,
     has_ui,
+    owner_call,
+    owner_state,
     parse_owner,
-    resolve_runtime_owner,
 )
 from kohakuterrarium.packages.slots.ui import (
     UISlot,
     get_package_ui,
     packages_declaring,
 )
-from kohakuterrarium.terrarium import LocalTerrariumService
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -50,84 +55,9 @@ class OwnerNotMultiUserError(KTError):
     """A shared package owner that cannot tell users apart, on a multi-user host."""
 
 
-@dataclass(frozen=True)
-class ResolvedOwner:
-    """A live owner instance plus the push key its subscribers listen on."""
-
-    owner: str
-    kind: str
-    name: str
-    instance: Any
-    key: tuple
-    creature_id: str = ""
-
-
-@dataclass(frozen=True)
-class _Subscriber:
-    loop: asyncio.AbstractEventLoop
-    deliver: Any
-    user_id: int | None
-    multi_user: bool
-
-
-class OwnerEventBus:
-    """Process-wide fan-out from ``ui_emit`` to WebSocket subscribers.
-
-    Package keys are shared by every user of the host: a push targeted with
-    ``user_id`` reaches only that user's subscribers, and an untargeted push
-    reaches only single-user subscribers. Runtime keys already belong to one
-    user's engine, so their pushes reach every subscriber of the key.
-    """
-
-    def __init__(self) -> None:
-        self._subs: dict[tuple, dict[int, _Subscriber]] = {}
-        self._lock = threading.Lock()
-        self._next = 0
-
-    def subscribe(
-        self,
-        key: tuple,
-        deliver: Any,
-        *,
-        user_id: int | None = None,
-        multi_user: bool = False,
-    ) -> int:
-        """Register ``deliver(event, data)`` on ``key``; runs on the caller's loop."""
-        sub = _Subscriber(asyncio.get_running_loop(), deliver, user_id, multi_user)
-        with self._lock:
-            self._next += 1
-            self._subs.setdefault(key, {})[self._next] = sub
-            return self._next
-
-    def unsubscribe(self, key: tuple, token: int) -> None:
-        with self._lock:
-            subs = self._subs.get(key)
-            if subs is not None:
-                subs.pop(token, None)
-                if not subs:
-                    self._subs.pop(key, None)
-
-    def subscriber_count(self, key: tuple) -> int:
-        with self._lock:
-            return len(self._subs.get(key, {}))
-
-    def publish(
-        self, key: tuple, event: str, data: Any = None, user_id: int | None = None
-    ) -> None:
-        """Deliver to the matching subscribers of ``key``; safe from any thread."""
-        with self._lock:
-            targets = list(self._subs.get(key, {}).values())
-        shared = bool(key) and key[0] == "package"
-        for sub in targets:
-            if shared:
-                if user_id is not None and sub.user_id != user_id:
-                    continue
-                if user_id is None and sub.multi_user:
-                    continue
-            try:
-                sub.loop.call_soon_threadsafe(sub.deliver, str(event), data)
-            except RuntimeError:
-                continue
+# Ends one subscription.
+Leave = Callable[[], Awaitable[None]]
+Deliver = Callable[[str, Any], None]
 
 
 BUS = OwnerEventBus()
@@ -176,9 +106,92 @@ class PackageHandlers:
 HANDLERS = PackageHandlers()
 
 
-def _realm(service: Any) -> int:
-    """Identity of the engine a runtime owner lives in (one per L4 user)."""
-    return id(service.engine)
+@dataclass(frozen=True)
+class PackageOwner:
+    """A package's handler, which every user of this host shares."""
+
+    owner: str
+    instance: Any
+    key: tuple
+    creature_id: str = ""
+
+    async def state(self, context: UICallContext) -> Any:
+        return await owner_state(self.instance, context)
+
+    async def call(
+        self, action: str, args: dict[str, Any], context: UICallContext
+    ) -> Any:
+        return await owner_call(self.instance, action, args, context)
+
+    async def follow(
+        self, deliver: Deliver, lost: Callable[[Exception], None], context: Any
+    ) -> Leave:
+        """Pass every push to ``deliver``; the owner may refuse the caller."""
+        await owner_state(self.instance, context)
+        token = BUS.subscribe(
+            self.key, deliver, user_id=context.user_id, multi_user=context.multi_user
+        )
+
+        async def leave() -> None:
+            BUS.unsubscribe(self.key, token)
+
+        return leave
+
+
+@dataclass(frozen=True)
+class CreatureOwner:
+    """A plugin, tool or trigger, asked on the node of its creature."""
+
+    owner: str
+    creature_id: str
+    service: Any
+
+    async def state(self, context: UICallContext) -> Any:
+        return await self._ask("owners.state", {}, context)
+
+    async def call(
+        self, action: str, args: dict[str, Any], context: UICallContext
+    ) -> Any:
+        return await self._ask("owners.call", {"action": action, "args": args}, context)
+
+    async def _ask(
+        self, name: str, args: dict[str, Any], context: UICallContext
+    ) -> Any:
+        try:
+            return await self.service.node_call(
+                name, {**args, "context": asdict(context)}, creature=self.creature_id
+            )
+        except NodeOperationError as exc:
+            raise OwnerUnsupportedError(str(exc)) from exc
+
+    async def follow(
+        self, deliver: Deliver, lost: Callable[[Exception], None], context: Any
+    ) -> Leave:
+        """Pass every push to ``deliver``; ``lost`` hears why they ended early."""
+        try:
+            stream = await self.service.node_stream(
+                "owners.events", {"context": asdict(context)}, creature=self.creature_id
+            )
+        except NodeOperationError as exc:
+            raise OwnerUnsupportedError(str(exc)) from exc
+
+        async def pump() -> None:
+            try:
+                async for frame in stream:
+                    deliver(frame["event"], frame["data"])
+            except Exception as exc:
+                lost(exc)
+
+        task = asyncio.create_task(pump())
+
+        async def leave() -> None:
+            task.cancel()
+            try:
+                await asyncio.wait({task})
+            finally:
+                await stream.aclose()
+
+        return leave
 
 
 def _check_contributor_enabled(kind: str, name: str, auth_config: AuthConfig) -> None:
@@ -209,8 +222,8 @@ async def resolve_owner(
     owner: str,
     session_id: str = "",
     creature_id: str = "",
-) -> ResolvedOwner:
-    """Find the live owner and bind its ``ui_emit`` to :data:`BUS`."""
+) -> PackageOwner | CreatureOwner:
+    """Find the owner a request means, or say why it cannot be used."""
     kind, name = parse_owner(owner)
     if kind == "package":
         slot = get_package_ui(name)
@@ -220,19 +233,13 @@ async def resolve_owner(
             raise OwnerHasNoUIError(f"package:{name} declares no ui.handler")
         instance = await HANDLERS.get(slot)
         _check_multi_user_safe(instance, owner, auth_config)
-        resolved = ResolvedOwner(owner, kind, name, instance, ("package", name))
-    else:
-        if not session_id or not creature_id:
-            raise InvalidRequestError(f"{owner} needs session_id and creature_id")
-        if not isinstance(service, LocalTerrariumService):
-            raise OwnerUnsupportedError(f"{owner} is not reachable on this host")
-        _check_contributor_enabled(kind, name, auth_config)
-        cid = await resolve_creature_id(service, creature_id, session_id)
-        agent = service.engine.get_creature(cid).agent
-        instance = resolve_runtime_owner(agent, kind, name)
-        key = (_realm(service), kind, name, cid)
-        resolved = ResolvedOwner(owner, kind, name, instance, key, cid)
-    if not has_ui(resolved.instance):
-        raise OwnerHasNoUIError(f"{owner} exposes no UI interface")
-    bind_publisher(resolved.instance, partial(BUS.publish, resolved.key))
-    return resolved
+        if not has_ui(instance):
+            raise OwnerHasNoUIError(f"{owner} exposes no UI interface")
+        key = ("package", name)
+        bind_publisher(instance, partial(BUS.publish, key))
+        return PackageOwner(owner, instance, key)
+    if not session_id or not creature_id:
+        raise InvalidRequestError(f"{owner} needs session_id and creature_id")
+    _check_contributor_enabled(kind, name, auth_config)
+    cid = await resolve_creature_id(service, creature_id, session_id)
+    return CreatureOwner(owner, cid, service)

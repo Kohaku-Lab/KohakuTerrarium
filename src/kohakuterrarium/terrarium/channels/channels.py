@@ -66,6 +66,12 @@ def register_drive_service(env: "Environment", service: Any) -> None:
     env.register(DRIVE_SERVICE_KEY, service)
 
 
+async def nodes_not_reached(message: Any) -> list[str]:
+    """The other nodes with listeners that did not confirm a sent channel message."""
+    forwarding = getattr(message, "_forwarding", None)
+    return [] if forwarding is None else await asyncio.shield(forwarding)
+
+
 def register_channel_in_environment(
     registry: ChannelRegistry,
     info: ChannelInfo,
@@ -151,7 +157,7 @@ def _ensure_channel_persistence(
             if broadcast is not None and broadcast.peers_for(gid, channel_name):
                 try:
                     loop = asyncio.get_running_loop()
-                    loop.create_task(
+                    message._forwarding = loop.create_task(
                         broadcast.forward_send(gid, channel_name, wire_payload)
                     )
                 except RuntimeError:

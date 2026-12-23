@@ -6,7 +6,8 @@
  *
  * `chat` is the scoped chat store; `tabKey` and `instance` are refs;
  * `attachments` is a ref the caller may share across columns; `onSent()`
- * runs once a message leaves (the column follows the reply).
+ * runs once a message leaves (the column follows the reply). `pages` are the
+ * places that commands of the slash menu open ({name: open}).
  */
 
 import { ElMessage, ElMessageBox } from "element-plus"
@@ -16,9 +17,9 @@ import {
   attachmentErrorText,
   namePastedFile,
 } from "@/components/session-v2/chat/composerAttachments"
+import { useSlashMenu } from "@/components/session-v2/chat/slash/useSlashMenu"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useSideConversation } from "@/composables/useSideConversation"
-import { useSlashCommandCompletion } from "@/composables/useSlashCommandCompletion"
 import { _parseSlashCommand } from "@/stores/chat"
 import { runsAsCommand } from "@/stores/chatCommandResults"
 import { useConversationsStore } from "@/stores/conversations"
@@ -41,6 +42,7 @@ export function useComposerSend({
   instance,
   attachments = ref([]),
   movePending = ref(false),
+  pages = {},
   onSent,
 }) {
   const { t } = useI18n()
@@ -51,7 +53,7 @@ export function useComposerSend({
   const composerEl = ref(null)
   const sideConversation = useSideConversation({ chat, tabKey })
 
-  const slash = useSlashCommandCompletion({ chat, inputText, activeTabKey: tabKey })
+  const slash = useSlashMenu({ chat, inputText, tabKey, pages, onPage: () => leavesDraft() })
 
   const instanceKey = () => instance.value?.id || chat._instanceId || ""
   const draftKey = () => draftKeyFor(instanceKey(), tabKey.value)
@@ -63,6 +65,11 @@ export function useComposerSend({
   function persistDraft() {
     const key = draftKey()
     if (key) writeLocalPref(key, inputText.value || null)
+  }
+  // A page may show another conversation, so the emptied draft is saved first.
+  function leavesDraft() {
+    composerRevision.value += 1
+    persistDraft()
   }
   watch(() => draftKey(), restoreDraft, { immediate: true })
   watch(inputText, persistDraft)
@@ -165,8 +172,8 @@ export function useComposerSend({
         return
       }
       if (slash.open.value && slash.entries.value.length) {
-        slash.choose(slash.entries.value[slash.selectedIndex.value] || slash.entries.value[0])
-        return
+        const entry = slash.entries.value[slash.selectedIndex.value] || slash.entries.value[0]
+        if (!slash.choose(entry)) return
       }
       const sendText = inputText.value
       const sendAttachments = [...attachments.value]
@@ -229,7 +236,7 @@ export function useComposerSend({
         sessionId: graphId || instId,
         creatureId: sendTab || "root",
         tabKey: sendTab,
-        commandText: sendText,
+        commandText: sendText.trim(),
         inline,
         resultContext,
       }
@@ -248,6 +255,7 @@ export function useComposerSend({
           clearOwnedSlashTarget()
           return
         }
+        if (parsed) slash.noteSent(slashTarget)
         const pending = chat.send(parts, { tab: sendTab })
         let outcome = viaHttp ? null : await pending
         if (composerRevision.value === revision && sameComposer()) {
@@ -354,6 +362,7 @@ export function useComposerSend({
     placeholder,
     labels,
     slash,
+    pick: (entry, how) => (slash.choose(entry, how) ? send() : undefined),
     send,
     compact,
     clear,

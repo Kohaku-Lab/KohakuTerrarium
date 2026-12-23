@@ -10,7 +10,7 @@ import pytest
 
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.setup import detect, programs
-from kohakuterrarium.studio.setup.detect import local_servers, logins
+from kohakuterrarium.studio.setup.detect import local_servers
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from tests.helpers.fake_model_server import fake_model_server
 
@@ -67,9 +67,7 @@ async def test_logins_and_keys_are_found_without_being_read(monkeypatch):
     shown = json.dumps([source.view("en") for source in sources.found])
     assert SECRET not in shown and "ANTHROPIC_API_KEY" in shown
     assert "Login information found" in shown
-    assert sources.found[0].needs_consent
-    login_consent.allow("codex-cli")
-    assert not logins.find_logins()[0].needs_consent
+    assert not login_consent.allowed("codex-cli")
 
 
 async def test_a_server_is_listed_with_its_chat_models(monkeypatch):

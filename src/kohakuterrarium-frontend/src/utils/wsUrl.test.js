@@ -54,6 +54,17 @@ describe("openSocket", () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it("gets a ticket from the page's own server with the token saved for it", async () => {
+    vi.stubGlobal("fetch", answer(200, { ticket: "t" }))
+    useHostsStore().updateHost(null, { token: "own-secret" })
+    openSocket("/ws/logs")
+    await settled()
+    const [url, request] = fetch.mock.calls[0]
+    expect(url).toBe(`${window.location.origin}/api/auth/socket-ticket`)
+    expect(request.headers).toMatchObject({ "X-KT-Host-Token": "own-secret" })
+    expect(FakeSocket.opened[0].url).toBe(`ws://${window.location.host}/ws/logs?kt_ticket=t`)
+  })
+
   it("logs in with a ticket and puts no login in the address", async () => {
     vi.stubGlobal("fetch", answer(200, { ticket: "t+1" }))
     remote({ token: "host-secret", userToken: "user-secret", adminToken: "admin-secret" })

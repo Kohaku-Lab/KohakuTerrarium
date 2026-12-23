@@ -37,6 +37,7 @@ LOCAL_COMMANDS = [
     {"name": "keys", "desc": "every key (also ? or F1)"},
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
     {"name": "older", "desc": "load the older turns not shown"},
+    {"name": "setup", "desc": "connect a model: what was found, and every other way"},
     {"name": "login", "desc": "sign in to a provider: /login <provider>"},
     {"name": "rename", "args": "<title>", "desc": "title this session"},
     {
@@ -157,6 +158,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             return
         case "resume" if not args.strip():
             await shell.sessions.resume()
+            return
+        case "setup":
+            await shell.setup.open()
             return
         case "login":
             provider = args.strip()

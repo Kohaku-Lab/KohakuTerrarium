@@ -59,7 +59,7 @@ const flowing = computed(() => laid.value.links.filter((l) => l.sends && !l.cont
   stroke-width: 1;
 }
 .kt-lab-mini-link--control {
-  stroke: var(--kt-color-iolite);
+  stroke: var(--kg-mark-iolite);
   stroke-opacity: 0.3;
 }
 .kt-lab-mini-wire {

@@ -1,7 +1,12 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-const state = vi.hoisted(() => ({ activeHost: null }))
+const state = vi.hoisted(() => ({
+  activeHost: null,
+  get loginHost() {
+    return this.activeHost
+  },
+}))
 vi.mock("@/stores/hosts", () => ({ useHostsStore: () => state }))
 vi.mock("@/utils/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
 

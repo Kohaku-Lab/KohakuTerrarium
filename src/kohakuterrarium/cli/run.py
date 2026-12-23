@@ -21,6 +21,7 @@ from uuid import uuid4
 from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.cli.recipe_terminal import let_person_talk, person_at_terminal
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -307,6 +308,7 @@ async def _run(
     is_recipe = _looks_like_recipe(agent_path)
     on_screen = io_mode in ("cli", "tui", "ktui")
     approvals = TerminalApprovals(io_mode)
+    choose_login_of(llm)
 
     # Resolve node-local Drive settings once; absent or disabled settings keep
     # the engine Drive-free.

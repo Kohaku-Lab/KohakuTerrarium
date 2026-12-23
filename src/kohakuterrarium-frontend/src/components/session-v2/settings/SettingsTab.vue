@@ -5,9 +5,10 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, watch } from "vue"
 
 import { SETTINGS_GROUPS } from "@/components/session-v2/model/settings/settingsModel"
+import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import CostSection from "@/components/session-v2/settings/CostSection.vue"
 import EnvSection from "@/components/session-v2/settings/EnvSection.vue"
@@ -47,11 +48,10 @@ const groups = computed(() =>
   })),
 )
 
-const stored = readLocalPref(KEY)
-const section = ref(SECTION_COMPONENTS[stored] ? stored : "model")
-
-function setSection(id) {
-  section.value = id
-  writeLocalPref(KEY, id)
-}
+const asked = useSessionV2().settingsSection
+const stored = asked.value || readLocalPref(KEY)
+asked.value = SECTION_COMPONENTS[stored] ? stored : "model"
+const section = computed(() => asked.value)
+const setSection = (id) => (asked.value = id)
+watch(section, (id) => writeLocalPref(KEY, id))
 </script>

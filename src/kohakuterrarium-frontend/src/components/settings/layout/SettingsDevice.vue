@@ -19,6 +19,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { useHostWords } from "@/components/hosts/hostWords"
 import { useAuthStore } from "@/stores/auth"
 import { useHostsStore } from "@/stores/hosts"
 import { useTabsStore } from "@/stores/tabs"
@@ -31,7 +32,8 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const hosts = useHostsStore()
 const tabs = useTabsStore()
-const host = computed(() => (hosts.isSameOrigin ? t("hostPicker.sameOrigin") : hosts.activeHost?.name || hosts.activeHost?.url || ""))
+const { hostName } = useHostWords()
+const host = computed(() => hostName(hosts.loginHost))
 
 const pickHost = () => window.dispatchEvent(new Event("kt-open-host-picker"))
 </script>

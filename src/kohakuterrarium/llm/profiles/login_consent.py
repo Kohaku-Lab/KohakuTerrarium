@@ -1,8 +1,8 @@
 """Which logins of other applications KT may read.
 
 The Codex CLI, the Grok CLI and OpenCode keep their own login files. KT reads
-one only after the user agreed; ``login_consents.json`` in the config directory
-holds the answers. Until then the loaders act as if the file did not exist, and
+one only after the user chose that login or one of its models;
+``login_consents.json`` in the config directory holds these choices. Until then the loaders act as if the file did not exist, and
 :func:`found` only says that it does.
 """
 
@@ -82,6 +82,18 @@ def allow(source: str) -> None:
     _store({**_load(), source: _now()})
 
 
+def waiting(provider: str) -> bool:
+    """Whether a login for ``provider`` is here that nobody has chosen yet."""
+    return any(found(name) and not allowed(name) for name in _sources(provider))
+
+
+def choose(provider: str) -> None:
+    """The user picked ``provider`` or one of its models: its logins may be read."""
+    for name in _sources(provider):
+        if found(name) and not allowed(name):
+            allow(name)
+
+
 def withdraw(source: str) -> None:
     """Stop reading ``source``."""
     _check(source)
@@ -101,15 +113,21 @@ def trial(source: str) -> Iterator[None]:
 
 def unread_hint(provider: str) -> str:
     """A sentence for an error of ``provider`` when a login waits for consent."""
-    names = [s for s, p in SOURCES.items() if p == provider]
-    if any(found(name) and not allowed(name) for name in names):
-        return " A login of another application is on this computer; `kt setup` can use it."
+    if waiting(provider):
+        return (
+            " A login of another application is on the computer that runs KT; "
+            "whoever runs it can switch it on in Settings or with `kt setup`."
+        )
     return ""
 
 
 def ensure_recorded() -> None:
     """Settle, before the first session is created, what an existing install keeps."""
     _load()
+
+
+def _sources(provider: str) -> list[str]:
+    return [source for source, name in SOURCES.items() if name == provider]
 
 
 def _check(source: str) -> None:
@@ -167,7 +185,7 @@ def _in_use_before() -> list[str]:
         return []
     model: Any = stored.get("default_model") if isinstance(stored, dict) else None
     provider = str(model or "").partition("/")[0]
-    return [source for source, name in SOURCES.items() if name == provider]
+    return _sources(provider)
 
 
 __all__ = [
@@ -177,11 +195,13 @@ __all__ = [
     "SOURCES",
     "allow",
     "allowed",
+    "choose",
     "ensure_recorded",
     "found",
     "login_path",
     "shown_path",
     "trial",
     "unread_hint",
+    "waiting",
     "withdraw",
 ]

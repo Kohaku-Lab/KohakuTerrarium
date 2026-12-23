@@ -80,7 +80,7 @@ const label = computed(() => {
 const labelClass = computed(() => {
   if (props.selected) return "text-iolite"
   if (props.data.kind === "wire") return "text-sapphire dark:text-sapphire-light"
-  if (props.data.kind === "direct") return "text-sage-shadow dark:text-sage-light"
+  if (props.data.kind === "direct") return "text-sage-ink"
   if (props.data.control) return "text-iolite dark:text-iolite-light"
   return "text-aquamarine-shadow dark:text-aquamarine-light"
 })
