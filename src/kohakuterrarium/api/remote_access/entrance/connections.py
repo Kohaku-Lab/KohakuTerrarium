@@ -8,7 +8,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 # Close code of a socket whose device was removed; the page then asks to pair again.
 DEVICE_REMOVED = 4401
+# The entrance closes: it opens again by itself, or only when somebody opens it.
 ENTRANCE_CLOSED = 1001
+ADDRESS_CLOSED = 4410
 # How long a handler may take to notice that its connection was ended.
 _LEAVE_SECONDS = 0.5
 
@@ -114,10 +116,11 @@ class Connections:
         found = list(self._open.get(device_id, ()))
         await asyncio.gather(*(one.end(DEVICE_REMOVED) for one in found))
 
-    async def end_all(self) -> None:
-        """End everything that is open: the entrance closes."""
+    async def end_all(self, code: int = ENTRANCE_CLOSED) -> bool:
+        """End everything that is open: the entrance closes. False when nothing was."""
         found = [one for device in self._open.values() for one in device]
-        await asyncio.gather(*(one.end(ENTRANCE_CLOSED) for one in found))
+        await asyncio.gather(*(one.end(code) for one in found))
+        return bool(found)
 
     def _count(self, device_id: str, step: int) -> None:
         before = self._sockets[device_id]
@@ -128,4 +131,4 @@ class Connections:
             self._changed()
 
 
-__all__ = ["Connections", "DEVICE_REMOVED"]
+__all__ = ["ADDRESS_CLOSED", "Connections", "DEVICE_REMOVED", "ENTRANCE_CLOSED"]
