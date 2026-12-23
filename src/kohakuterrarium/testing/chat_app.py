@@ -1,0 +1,180 @@
+"""A chat app in memory: people write, bots answer, connections and sends can fail."""
+
+import asyncio
+from collections.abc import AsyncIterator
+from dataclasses import replace
+from typing import Any
+
+from kohakuterrarium.modules.chat_app.base import (
+    ChatAccount,
+    ChatApp,
+    ChatFile,
+    ChatMessage,
+    ChatRefused,
+    Connected,
+    Outgoing,
+    PlaceInfo,
+)
+
+
+class FakeChat:
+    """The server side; a test writes as people and reads what the places hold."""
+
+    def __init__(self) -> None:
+        self.bots: dict[str, ChatAccount] = {}
+        self.places: dict[str, PlaceInfo] = {}
+        self.messages: dict[str, list[ChatMessage]] = {}
+        # The Outgoing of every message a bot sent, by message id.
+        self.sent: dict[str, Outgoing] = {}
+        self.typed: list[str] = []
+        # Taken one by one by the next sends: an error to raise; "lost" stores the
+        # message and breaks before the answer.
+        self.troubles: list[Any] = []
+        self.online: list[FakeChatApp] = []
+        self._next_id = 100
+
+    def bot(self, token: str, name: str, owner: str) -> ChatAccount:
+        """Register a bot whose owner has the id and name ``owner``."""
+        account = ChatAccount(
+            id=f"bot-{name}", name=name, owner_id=owner, owner_name=owner
+        )
+        self.bots[token] = account
+        return account
+
+    def place(self, place: str, *, alone: bool, where: str = "") -> None:
+        self.places[place] = PlaceInfo(name=place, where=where, alone=alone)
+        self.messages[place] = []
+
+    def write(
+        self,
+        place: str,
+        author: str,
+        text: str,
+        *,
+        at: float,
+        to_bot: bool = False,
+        automatic: bool = False,
+        files: dict[str, bytes] | None = None,
+    ) -> ChatMessage:
+        """Somebody writes; every bot that is connected hears it."""
+        message = ChatMessage(
+            id=self._new_id(),
+            place=place,
+            author_id=author,
+            author=author,
+            text=text,
+            at=at,
+            automatic=automatic,
+            to_bot=to_bot or self.places[place].alone,
+            files=tuple(
+                ChatFile(name, len(content), content)
+                for name, content in (files or {}).items()
+            ),
+        )
+        self.messages[place].append(message)
+        self.tell(message)
+        return message
+
+    def edit(self, message: ChatMessage, text: str) -> None:
+        rows = self.messages[message.place]
+        new = replace(message, text=text)
+        rows[rows.index(message)] = new
+        self.tell(replace(new, edited=True))
+
+    def tell(self, message: ChatMessage) -> None:
+        for app in self.online:
+            app.events.put_nowait(app.seen(message))
+
+    def cut(self) -> None:
+        """Break every connection; the bots do not hear what comes until they are back."""
+        for app in list(self.online):
+            self.online.remove(app)
+            app.events.put_nowait(ConnectionError("cut"))
+
+    def texts(self, place: str) -> list[str]:
+        """What the place shows, one line per message: ``name: text``."""
+        return [f"{m.author}: {m.text}" for m in self.messages[place]]
+
+    def _new_id(self) -> str:
+        self._next_id += 1
+        return str(self._next_id)
+
+    def take(self, app: "FakeChatApp", place: str, message: Outgoing) -> str:
+        trouble = self.troubles.pop(0) if self.troubles else None
+        if isinstance(trouble, Exception):
+            raise trouble
+        bot = self.bots[app.token]
+        row = ChatMessage(
+            id=self._new_id(),
+            place=place,
+            author_id=bot.id,
+            author=message.speaker or bot.name,
+            text=message.text,
+            at=0,
+            automatic=True,
+            files=tuple(ChatFile(path.name) for path in message.files),
+        )
+        self.messages[place].append(row)
+        self.sent[row.id] = message
+        self.tell(row)
+        if trouble == "lost":
+            raise TimeoutError("no answer")
+        return row.id
+
+
+class FakeChatApp(ChatApp):
+    """The bot side; ``chat`` is the server all instances talk to."""
+
+    chat = FakeChat()
+    text_limit = 200
+    steps = ("Make a bot.", "Copy its token.")
+
+    def __init__(self, token: str) -> None:
+        super().__init__(token)
+        self.events: asyncio.Queue[Any] = asyncio.Queue()
+
+    def seen(self, message: ChatMessage) -> ChatMessage:
+        """A message as this bot sees it."""
+        return replace(message, own=message.author_id == self.chat.bots[self.token].id)
+
+    async def check(self) -> ChatAccount:
+        if self.token not in self.chat.bots:
+            raise ChatRefused("The token is wrong.", "Copy it again.")
+        return self.chat.bots[self.token]
+
+    async def receive(self) -> AsyncIterator[ChatMessage | Connected]:
+        await self.check()
+        self.events = asyncio.Queue()
+        self.chat.online.append(self)
+        yield Connected()
+        while True:
+            event = await self.events.get()
+            if isinstance(event, Exception):
+                raise event
+            yield event
+
+    async def send(self, place: str, message: Outgoing, key: str) -> str:
+        return self.chat.take(self, place, message)
+
+    async def history(self, place: str, after: str) -> list[ChatMessage]:
+        return [
+            self.seen(message)
+            for message in self.chat.messages[place]
+            if not after or int(message.id) > int(after)
+        ]
+
+    async def describe(self, place: str) -> PlaceInfo:
+        return self.chat.places[place]
+
+    async def fetch(self, file: ChatFile) -> bytes:
+        return file.ref
+
+    async def typing(self, place: str) -> None:
+        self.chat.typed.append(place)
+
+    async def close(self) -> None:
+        if self in self.chat.online:
+            self.chat.online.remove(self)
+
+
+__all__ = ["FakeChat", "FakeChatApp"]

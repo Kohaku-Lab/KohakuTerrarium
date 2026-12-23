@@ -1,0 +1,301 @@
+"""The door of one creature to its chat apps: set up, heard through, spoken through."""
+
+import asyncio
+import secrets
+import shutil
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
+from kohakuterrarium.modules.chat_app.base import ChatAccount, ChatApp
+from kohakuterrarium.studio.chat.apps import chat_app_class
+from kohakuterrarium.studio.chat.inbox import Clock, Inbox, Resident
+from kohakuterrarium.studio.chat.record import (
+    KINDS,
+    ChatRecord,
+    Link,
+    Place,
+)
+from kohakuterrarium.studio.chat.wire import Wire
+from kohakuterrarium.utils.file.entry_log import EntryLog
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+OUTBOX_KEPT = 2000
+SOURCES_KEPT = 1000
+
+
+class ChatDoor:
+    """Links, places and messages of one creature, kept in ``folder``."""
+
+    def __init__(self, folder: Path, resident: Resident, clock: Clock) -> None:
+        self._folder = folder
+        self.record = ChatRecord.load(folder / "door.json")
+        self._outbox = EntryLog(folder / "outbox.jsonl", keep=OUTBOX_KEPT)
+        self._sources = {
+            entry["source"] for entry in self._outbox.page(SOURCES_KEPT)
+        } - {""}
+        self.inbox = Inbox(self.record, resident, clock, self._typing, self.say)
+        self._wires: dict[str, Wire] = {}
+        self._broken: dict[str, str] = {}
+        self._lock = asyncio.Lock()
+
+    @property
+    def is_used(self) -> bool:
+        return bool(self.record.links)
+
+    async def start(self) -> None:
+        self.inbox.start()
+        async with self._lock:
+            for link in self.record.links:
+                if link.id not in self._wires:
+                    await self._open(link)
+
+    async def stop(self) -> None:
+        async with self._lock:
+            wires, self._wires = list(self._wires.values()), {}
+            for wire in wires:
+                await wire.stop()
+        await self.inbox.stop()
+        if self.is_used:
+            self.record.save()
+
+    async def delete(self) -> None:
+        """Forget everything, the tokens too; the door has been stopped."""
+        for link in self.record.links:
+            await asyncio.to_thread(save_api_key, link.token_name, "")
+        self.record.links, self.record.places = [], []
+        await asyncio.to_thread(shutil.rmtree, self._folder, ignore_errors=True)
+
+    # Setting up
+
+    async def add_link(self, app: str, token: str) -> Link:
+        """Link the bot of ``token``; one that is linked already gets the new token."""
+        token = token.strip()
+        if not token:
+            raise InvalidRequestError("Paste the token of the bot")
+        kind = await asyncio.to_thread(chat_app_class, app)
+        account = await _check(kind, token)
+        async with self._lock:
+            link = next(
+                (
+                    known
+                    for known in self.record.links
+                    if (known.app, known.account_id) == (app, account.id)
+                ),
+                None,
+            )
+            if link is None:
+                link = Link(id=secrets.token_hex(4), app=app)
+                self.record.links.append(link)
+            _describe(link, account)
+            await asyncio.to_thread(save_api_key, link.token_name, token)
+            self.record.save()
+            await self._open(link)
+        return link
+
+    async def check_link(self, link_id: str) -> Link:
+        """Ask the app again whose bot it is and what is missing, and connect anew."""
+        link = self._link(link_id)
+        kind = await asyncio.to_thread(chat_app_class, link.app)
+        token = await asyncio.to_thread(stored_key, link.token_name)
+        _describe(link, await _check(kind, token))
+        async with self._lock:
+            self.record.save()
+            await self._open(link)
+        return link
+
+    async def remove_link(self, link_id: str) -> None:
+        """Forget a bot with its places and its token."""
+        link = self._link(link_id)
+        async with self._lock:
+            wire = self._wires.pop(link_id, None)
+            if wire is not None:
+                await wire.stop()
+            for place in [p for p in self.record.places if p.link == link_id]:
+                self.inbox.forget(place.key)
+                self.record.places.remove(place)
+            self.record.links.remove(link)
+            self._broken.pop(link_id, None)
+            self.record.save()
+            await asyncio.to_thread(save_api_key, link.token_name, "")
+
+    def change_place(self, key: str, values: dict[str, Any]) -> Place:
+        """Change ``kind``, ``everybody`` or ``people`` (id: name), all or nothing."""
+        place = self._place(key)
+        kind = values.get("kind", place.kind)
+        everybody = values.get("everybody", place.everybody)
+        people = values.get("people", place.people)
+        if kind not in KINDS:
+            raise InvalidRequestError(f"A place is one of {', '.join(KINDS)}")
+        if not isinstance(everybody, bool):
+            raise InvalidRequestError("'everybody' is true or false")
+        if not isinstance(people, dict) or not all(
+            isinstance(word, str) for pair in people.items() for word in pair
+        ):
+            raise InvalidRequestError("'people' holds a name for every id")
+        place.kind, place.everybody, place.people = kind, everybody, dict(people)
+        self.record.save()
+        return place
+
+    async def remove_place(self, key: str) -> None:
+        """Forget a place; the owner can link it again by writing to the bot there."""
+        place = self._place(key)
+        wire = self._wires.get(place.link)
+        if wire is not None:
+            await wire.shut(place)
+        self.inbox.forget(key)
+        self.record.places.remove(place)
+        self.record.save()
+
+    def find(self, address: str) -> Place | None:
+        """The place that is called ``address``."""
+        wanted = address.strip().casefold()
+        return next(
+            (p for p in self.record.places if p.address.casefold() == wanted), None
+        )
+
+    def show(self) -> list[dict[str, Any]]:
+        """Every link with its state and places, for the setup; never a token."""
+        rows = []
+        for link in self.record.links:
+            wire = self._wires.get(link.id)
+            broken = self._broken.get(link.id, "")
+            problem = broken or (wire.problem if wire else "")
+            rows.append(
+                {
+                    "id": link.id,
+                    "app": link.app,
+                    "name": link.name,
+                    "owner": link.owner_name,
+                    "invite_url": link.invite_url,
+                    "state": wire.state if wire else "problem",
+                    "problems": [*([problem] if problem else []), *link.problems],
+                    "places": [
+                        self._show_place(place, wire)
+                        for place in self.record.places
+                        if place.link == link.id
+                    ],
+                }
+            )
+        return rows
+
+    # Speaking
+
+    def say(
+        self,
+        text: str,
+        *,
+        source: str,
+        user: bool = False,
+        to: list[str] | None = None,
+        not_to: str = "",
+        files: list[str] | None = None,
+        quiet: bool = False,
+    ) -> bool:
+        """Send ``text`` to the places ``to``, else to every place of the user.
+
+        ``source`` names where it comes from; what was sent once is not sent again.
+        Returns whether it goes anywhere.
+        """
+        places = to if to is not None else [p.key for p in self.record.mine()]
+        places = [key for key in places if key != not_to]
+        if not places or source in self._sources:
+            return bool(places)
+        self._sources.add(source)
+        self._outbox.append(
+            {
+                "source": source,
+                "text": text,
+                "user": user,
+                "places": places,
+                "files": files or [],
+                "quiet": quiet,
+            }
+        )
+        for wire in self._wires.values():
+            wire.look(places)
+        return True
+
+    def has_sent(self, source: str) -> bool:
+        """Whether something from ``source`` was given to the places lately."""
+        return source in self._sources
+
+    def problem_of(self, place: Place) -> str:
+        """Why nothing arrives in a place at present; mostly empty."""
+        wire = self._wires.get(place.link)
+        if wire is None:
+            return self._broken.get(place.link, "")
+        delivery = wire.deliveries.get(place.key)
+        return wire.problem or (delivery.problem if delivery else "")
+
+    # Inside
+
+    async def _open(self, link: Link) -> None:
+        old = self._wires.pop(link.id, None)
+        if old is not None:
+            await old.stop()
+        self._broken.pop(link.id, None)
+        try:
+            kind = await asyncio.to_thread(chat_app_class, link.app)
+            token = await asyncio.to_thread(stored_key, link.token_name)
+            if not token:
+                raise InvalidRequestError(
+                    "The token is not in the key store any more. Paste it again"
+                )
+        except Exception as exc:  # noqa: BLE001 - the other links still work
+            logger.warning("A chat link does not work", app=link.app, error=str(exc))
+            self._broken[link.id] = str(exc)
+            return
+        self._wires[link.id] = Wire(
+            link, kind, token, self.record, self._outbox, self.inbox
+        )
+
+    async def _typing(self, place: Place) -> None:
+        wire = self._wires.get(place.link)
+        if wire is not None:
+            await wire.app.typing(place.id)
+
+    def _show_place(self, place: Place, wire: Wire | None) -> dict[str, Any]:
+        passed = wire.passers_by.get(place.key, {}) if wire else {}
+        return {
+            "key": place.key,
+            "address": place.address,
+            "where": place.where,
+            "kind": place.kind,
+            "everybody": place.everybody,
+            "people": place.people,
+            "passers_by": {k: v for k, v in passed.items() if not place.hears(k)},
+            "problem": self.problem_of(place),
+        }
+
+    def _link(self, link_id: str) -> Link:
+        link = self.record.link(link_id)
+        if link is None:
+            raise NotFoundError(f"There is no link {link_id!r}")
+        return link
+
+    def _place(self, key: str) -> Place:
+        place = self.record.place(key)
+        if place is None:
+            raise NotFoundError(f"There is no place {key!r}")
+        return place
+
+
+async def _check(kind: type[ChatApp], token: str) -> ChatAccount:
+    app = kind(token)
+    try:
+        return await app.check()
+    finally:
+        await app.close()
+
+
+def _describe(link: Link, account: ChatAccount) -> None:
+    link.account_id, link.name = account.id, account.name
+    link.owner_id, link.owner_name = account.owner_id, account.owner_name
+    link.invite_url, link.problems = account.invite_url, list(account.problems)
+
+
+__all__ = ["ChatDoor"]

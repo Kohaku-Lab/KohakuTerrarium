@@ -6,13 +6,15 @@ again. User documentation: `docs/en/guides/gems.md`.
 ```
 gems/
 ├── record/      what is on disk, one folder per Gem: gem.json (model, settings), work,
-│                results, diary and news (log); folder.py puts them together
+│                results, diary and news; folder.py puts them together
 ├── rhythm/      times (every way to write a time), plan (next_wake, due), clock
 ├── watch/       watcher (which sessions did something), read (their news), questions
 │                (closes what nobody answered)
 ├── talk/        prompt (the system prompt section), wake_text (what a wake reads)
 ├── host/        host (all Gems of one engine), gem (one life: the loop and its wakes),
 │                session, turn, desk (its tools' other side), letters (group_send to it)
+├── places/      the chat apps a Gem is reached through: reads its session for the door
+│                of studio/chat, hears for it
 ├── creature/    the default creature of a Gem and of the sessions it starts
 └── view.py      what HTTP clients are shown
 ```

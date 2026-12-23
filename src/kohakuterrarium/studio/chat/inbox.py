@@ -1,0 +1,205 @@
+"""What was heard and is not answered yet: collected, handed on, tried again."""
+
+import asyncio
+from typing import Any, Awaitable, Callable, Protocol
+
+from kohakuterrarium.studio.chat.record import MINE, ChatRecord, Heard, Place
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+DAY_S = 86400
+# When a turn that failed is tried again, one after the other.
+RETRY_S = (300, 1800, 7200)
+NOT_TAKEN_S = 60
+TYPING_EVERY_S = 8
+SORRY = (
+    "⚠️ I could not answer just now; KT shows why. I try again by myself in "
+    "{minutes} minutes."
+)
+
+
+class Clock(Protocol):
+    def now(self) -> float: ...
+
+    async def wait_until(self, at: float, changed: asyncio.Event) -> None: ...
+
+
+class Resident(Protocol):
+    """The creature behind a door."""
+
+    @property
+    def collect_seconds(self) -> float:
+        """Messages that come this close together are taken as one."""
+
+    async def hear(self, place: Place, heard: Heard) -> bool:
+        """Take what was heard; whether that opens a turn that is told about.
+
+        ``heard.begun`` is set when its session has the messages already, and only
+        the answer is missing. An error means that it was not taken.
+        """
+
+
+class Inbox:
+    """Everything heard in the places of one door."""
+
+    def __init__(
+        self,
+        record: ChatRecord,
+        resident: Resident,
+        clock: Clock,
+        typing: Callable[[Place], Awaitable[None]],
+        say: Callable[..., Any],
+    ) -> None:
+        self._record = record
+        self._resident = resident
+        self._clock = clock
+        self._typing = typing
+        self._say = say
+        self._changed = asyncio.Event()
+        self._loop_task: asyncio.Task | None = None
+        self._tasks: set[asyncio.Task] = set()
+
+    def start(self) -> None:
+        """Hand on again what had no answer when this process began."""
+        for heard in self._record.heard:
+            heard.handed = False
+        self._loop_task = asyncio.create_task(self._run(), name="chat_inbox")
+
+    async def stop(self) -> None:
+        tasks = [*self._tasks, *([self._loop_task] if self._loop_task else [])]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    def add(self, place: Place, message: dict[str, Any], seen: str) -> None:
+        """Keep one message; those of one place close together become one.
+
+        ``seen`` is the last message of the place that is dealt with from now on.
+        """
+        heard = next(
+            (
+                h
+                for h in self._record.heard
+                if h.place == place.key and not h.handed and not h.begun and not h.tries
+            ),
+            None,
+        )
+        if heard is None:
+            key = f"chat:{place.key}/{message['id']}"
+            heard = Heard(key=key, place=place.key, since=self._clock.now())
+            self._record.heard.append(heard)
+            if place.kind == MINE:
+                self._start(self._show_typing(place, heard))
+        heard.messages.append(message)
+        place.seen = seen
+        self._record.save()
+        self._changed.set()
+
+    def correct(self, place: Place, message_id: str, text: str) -> bool:
+        """Put a new text in the place of one that was not handed on yet."""
+        for heard in self._record.heard:
+            if heard.place != place.key or heard.handed or heard.begun:
+                continue
+            for message in heard.messages:
+                if message["id"] == message_id:
+                    message["text"] = text
+                    self._record.save()
+                    return True
+        return False
+
+    def began(self, key: str) -> None:
+        """The session has these messages now."""
+        for heard in self._record.heard:
+            if heard.key == key:
+                heard.handed = heard.begun = True
+
+    def ended(self, *, failed: bool) -> None:
+        """The turn is over that answered everything that had begun."""
+        for heard in [h for h in self._record.heard if h.begun and h.handed]:
+            if not failed or heard.tries >= len(RETRY_S):
+                self._record.heard.remove(heard)
+                continue
+            wait = RETRY_S[heard.tries]
+            if not heard.tries:
+                minutes = round(wait / 60)
+                self._say(
+                    SORRY.format(minutes=minutes),
+                    to=[heard.place],
+                    source=f"sorry:{heard.key}",
+                )
+            heard.tries += 1
+            heard.handed, heard.again_at = False, self._clock.now() + wait
+        if not failed:
+            # What failed before was read together with what was answered now.
+            self._record.heard = [
+                h for h in self._record.heard if not (h.begun and h.tries)
+            ]
+        self._changed.set()
+
+    def cut(self) -> None:
+        """KT stopped before it was answered; it is handed on again at once."""
+        for heard in self._record.heard:
+            if heard.begun and heard.handed:
+                heard.handed, heard.again_at = False, self._clock.now()
+        self._changed.set()
+
+    def done(self, heard: Heard) -> None:
+        """Nothing is left to answer, as for a command of KT."""
+        if heard in self._record.heard:
+            self._record.heard.remove(heard)
+            self._record.save()
+
+    def not_taken(self, heard: Heard) -> None:
+        """The creature did not take it; it is handed on again after a while."""
+        if heard.handed:
+            heard.handed, heard.again_at = False, self._clock.now() + NOT_TAKEN_S
+            self._changed.set()
+
+    def forget(self, place_key: str) -> None:
+        self._record.heard = [h for h in self._record.heard if h.place != place_key]
+
+    async def _run(self) -> None:
+        while True:
+            self._changed.clear()
+            now, times = self._clock.now(), []
+            for heard in list(self._record.heard):
+                if heard.handed:
+                    continue
+                due = heard.again_at or heard.since + self._resident.collect_seconds
+                if due <= now:
+                    self._start(self._hand(heard))
+                else:
+                    times.append(due)
+            await self._clock.wait_until(min(times, default=now + DAY_S), self._changed)
+
+    async def _hand(self, heard: Heard) -> None:
+        place = self._record.place(heard.place)
+        if heard.handed or place is None:
+            return
+        heard.handed = True
+        self._record.save()
+        try:
+            opens_turn = await self._resident.hear(place, heard)
+        except Exception as exc:  # noqa: BLE001 - it is handed on again
+            logger.warning("A chat message was not taken", error=str(exc))
+            self.not_taken(heard)
+            return
+        if not opens_turn:
+            self.done(heard)
+
+    async def _show_typing(self, place: Place, heard: Heard) -> None:
+        while heard in self._record.heard and not heard.tries:
+            try:
+                await self._typing(place)
+            except Exception as exc:  # noqa: BLE001 - only a nicety
+                logger.debug("Typing was not shown", error=str(exc))
+            await asyncio.sleep(TYPING_EVERY_S)
+
+    def _start(self, work: Any) -> None:
+        task = asyncio.create_task(work)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+
+__all__ = ["Clock", "Inbox", "RETRY_S", "Resident"]

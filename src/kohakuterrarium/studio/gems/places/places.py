@@ -1,0 +1,336 @@
+"""How a Gem is spoken to from chat apps, and what of its life is told there."""
+
+import asyncio
+import base64
+import mimetypes
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from kohakuterrarium.studio.chat.conversation import Conversation, Said, TurnOver
+from kohakuterrarium.studio.chat.door import ChatDoor
+from kohakuterrarium.studio.chat.record import MINE, Heard, Link, Place
+from kohakuterrarium.studio.gems.host.letters import LETTER_CHARS
+from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
+from kohakuterrarium.studio.gems.talk.places import places_prompt
+from kohakuterrarium.studio.manage.caller import Outcome
+from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.studio.gems.host.gem import LivingGem
+
+logger = get_logger(__name__)
+
+# A message older than this is given with its time.
+LATE_S = 300
+LOOK_AGAIN_S = 3600
+MAX_PICTURE = 5 * 1024 * 1024
+AGAIN = "!again"
+# Events after which the conversation is read on.
+TELLING = frozenset(
+    {"user_input", "user_input_injected", "assistant_message", "processing_end"}
+)
+GO_ON = (
+    "[KT] The answer to the last message was cut off, so its writer waits for it. "
+    "Answer it now."
+)
+
+
+class GemPlaces:
+    """Reads the conversation of a Gem for its door, and hears for it."""
+
+    def __init__(self, gem: "LivingGem", clock: Any) -> None:
+        self._gem = gem
+        self._clock = clock
+        self.door = ChatDoor(gem.folder.path / "chat", self, clock)
+        self._changed = asyncio.Event()
+        self._task: asyncio.Task | None = None
+        self._store: Any = None
+        self._turns: set[asyncio.Task] = set()
+        # How far the session was read by this process.
+        self._reading = asyncio.Lock()
+        self._conversation: Conversation | None = None
+        self._path = ""
+        self._read_to: int | None = None
+        self._last_ts = 0.0
+
+    # Life
+
+    def start(self) -> None:
+        if self.door.is_used:
+            self._begin()
+
+    def _begin(self) -> None:
+        if self._task is None:
+            self._task = asyncio.create_task(
+                self._live(), name=f"gem_places_{self._gem.gem.id}"
+            )
+
+    async def stop(self) -> None:
+        task, self._task = self._task, None
+        if task is None:
+            return
+        tasks = [task, *self._turns]
+        for one in tasks:
+            one.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        self._listen(None)
+        await self.door.stop()
+
+    async def delete(self) -> None:
+        """Forget every link and token; the Gem has been stopped."""
+        await self.door.delete()
+
+    def look(self) -> None:
+        """Something may have been said."""
+        self._changed.set()
+
+    async def add_link(self, app: str, token: str) -> Link:
+        """Link a bot; what was said before is not sent to its places."""
+        if not self.door.is_used:
+            self.door.record.position = {"ts": time.time(), "waiting": []}
+        link = await self.door.add_link(app, token)
+        self._begin()
+        return link
+
+    # Reading what was said
+
+    async def _live(self) -> None:
+        await self._read_on()
+        await self.door.start()
+        while True:
+            self._changed.clear()
+            times = [self._clock.now() + LOOK_AGAIN_S]
+            try:
+                await self._read_on()
+                times += self._tell_results()
+            except Exception:  # noqa: BLE001 - the next look may do better
+                logger.exception("What a Gem said was not read", gem=self._gem.name)
+            await self._clock.wait_until(min(times), self._changed)
+
+    async def _read_on(self) -> None:
+        """Hand everything said since the last time to the door."""
+        async with self._reading:
+            creature = self._gem.session.creature
+            store = creature.agent.session_store if creature is not None else None
+            self._listen(store)
+            if store is None:
+                return
+            path, since, after = str(store.path), self._read_to, 0.0
+            position = self.door.record.position
+            if path != self._path:
+                since = position.get("event") if path == position.get("path") else None
+                if self._conversation is None:
+                    self._conversation = Conversation(bool(position.get("to_user")))
+                if since is None or self._path:
+                    since, after = None, self._last_ts or position.get("ts", 0)
+            agent = creature.agent.config.name
+            events = await store.run(store.get_events, agent, since)
+            self._path = path
+            self._read_to = max((e.get("event_id") or 0 for e in events), default=since)
+            events = [e for e in events if (e.get("ts") or 0) > after]
+            if not events:
+                return
+            for found in self._conversation.read(events):
+                self._pass_on(found, path, live=self._last_ts > 0)
+            self._last_ts = events[-1].get("ts") or 0
+            if self._conversation.settled:
+                position.update(self._conversation.settled, path=path)
+                self.door.record.save()
+
+    def _pass_on(self, found: Said | TurnOver, path: str, *, live: bool) -> None:
+        """``live``: it has happened in this process, so a stop was the user's."""
+        if isinstance(found, TurnOver):
+            if found.stopped and not live:
+                self.door.inbox.cut()
+            else:
+                self.door.inbox.ended(failed=found.failed)
+            return
+        key, again, _ = found.key.partition(AGAIN)
+        came_from = key.removeprefix("chat:").rpartition("/")[0] if key else ""
+        if key:
+            self.door.inbox.began(key)
+        if not again:
+            self.door.say(
+                found.text,
+                source=f"{path}:{found.event}",
+                user=found.by_user,
+                not_to=came_from,
+                quiet=found.quiet,
+            )
+
+    def _listen(self, store: Any) -> None:
+        """Be told when the session that is loaded now has something new."""
+        if store is self._store:
+            return
+        if self._store is not None:
+            self._store.unsubscribe(self._heard_event)
+        self._store = store
+        if store is not None:
+            self._loop = asyncio.get_running_loop()
+            store.subscribe(self._heard_event)
+
+    def _heard_event(self, _key: str, event: dict[str, Any]) -> None:
+        if event.get("type") in TELLING:
+            self._loop.call_soon_threadsafe(self._changed.set)
+
+    # Results
+
+    def told(self, result: dict[str, Any]) -> None:
+        """The Gem tells the user something; it is sent when it may ring."""
+        if self.door.record.mine():
+            self.door.record.position.setdefault("waiting", []).append(result["id"])
+            self.door.record.save()
+            self.look()
+
+    def _tell_results(self) -> list[float]:
+        """Send the results that may ring now; when the others may."""
+        waiting = self.door.record.position.get("waiting", [])
+        if not waiting:
+            return []
+        now, later = self._clock.now(), []
+        for result in self._gem.folder.results:
+            if result["id"] not in waiting:
+                continue
+            if result["ring_at"] > now:
+                later.append(result)
+                continue
+            self.door.say(
+                result["text"],
+                source=_source(result),
+                files=result.get("files"),
+            )
+        self.door.record.position["waiting"] = [result["id"] for result in later]
+        self.door.record.save()
+        return [result["ring_at"] for result in later]
+
+    # Hearing, for the door
+
+    @property
+    def collect_seconds(self) -> float:
+        return self._gem.gem.settings.collect_seconds
+
+    async def hear(self, place: Place, heard: Heard) -> bool:
+        """The user's own places are the chat with the Gem; a group writes letters."""
+        if place.kind != MINE:
+            self._letter(place, heard)
+            return False
+        self._saw_results()
+        creature = await self._gem.session.ready()
+        await self._read_on()
+        if heard not in self.door.record.heard:
+            return True
+        heard.handed = True
+        key, content = heard.key, self._content(heard)
+        if heard.begun:
+            key, content = f"{key}{AGAIN}{heard.tries}", GO_ON
+        turn = asyncio.create_task(self._turn(creature.agent, content, key, heard))
+        self._turns.add(turn)
+        turn.add_done_callback(self._turns.discard)
+        return True
+
+    async def _turn(self, agent: Any, content: Any, key: str, heard: Heard) -> None:
+        """Give the creature the user's words, like those typed in KT."""
+        inbox = self.door.inbox
+        try:
+            ran = await agent.inject_input(content, source="chat", pending_id=key)
+        except Exception as exc:  # noqa: BLE001 - what was not taken is given again
+            logger.warning("A turn from a chat app failed", error=str(exc))
+            await self._read_on()
+            inbox.not_taken(heard)
+            return
+        await self._read_on()
+        if ran and not heard.begun:
+            inbox.done(heard)
+
+    def _letter(self, place: Place, heard: Heard) -> None:
+        lines = [
+            f"{message['author']}{' (to you)' if message['to_bot'] else ''}: "
+            f"{self._words(message)}"
+            for message in heard.messages
+        ]
+        names = dict.fromkeys(message["author"] for message in heard.messages)
+        link = self.door.record.link(place.link)
+        self._gem.hear(
+            {
+                "kind": "message",
+                "wake": True,
+                "session": place.address,
+                "title": f"{link.app} {place.where}".strip(),
+                "path": "",
+                "creature": ", ".join(names),
+                "text": "\n".join(lines)[-LETTER_CHARS:],
+            }
+        )
+
+    def _content(self, heard: Heard) -> str | list[dict[str, Any]]:
+        """The user's messages as one, with pictures and files attached."""
+        text = "\n".join(
+            words for message in heard.messages if (words := self._words(message))
+        )
+        paths = [
+            Path(file["path"])
+            for message in heard.messages
+            for file in message["files"]
+            if file["path"]
+        ]
+        if not paths:
+            return text
+        return [{"type": "text", "text": text}, *map(_part, paths)]
+
+    def _words(self, message: dict[str, Any]) -> str:
+        words = [message["text"]] if message["text"] else []
+        for file in message["files"]:
+            words.append(f"[file: {file['path'] or file['name'] + ', not loaded'}]")
+        text = "\n".join(words)
+        if self._clock.now() - message["at"] < LATE_S:
+            return text
+        moment = local(message["at"], zone_of(self._gem.gem.settings.timezone))
+        return f"[{moment:%a %H:%M}] {text}"
+
+    def _saw_results(self) -> None:
+        """Who writes in a place has seen the results that were sent there."""
+        results = self._gem.folder.results
+        for result in list(results):
+            if not result["opened"] and self.door.has_sent(_source(result)):
+                results.opened(result["id"], now=self._clock.now())
+
+    # For the tools and words of the Gem
+
+    def prompt(self) -> str:
+        return places_prompt(self.door.record)
+
+    def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
+        """Write to the place ``address``; ``None`` when there is none."""
+        place = self.door.find(address)
+        if place is None:
+            return None
+        number = f"{time.time_ns():x}"
+        self.door.say(text, source=f"post:{number}", to=[place.key], files=files)
+        problem = self.door.problem_of(place)
+        did = {"do": "wrote", "session": place.address, "text": text}
+        if problem:
+            return Outcome(f"It waits: {problem}", did=did)
+        return Outcome(f"{place.address} gets it.", did=did)
+
+
+def _source(result: dict[str, Any]) -> str:
+    return f"result:{result['id']}"
+
+
+def _part(path: Path) -> dict[str, Any]:
+    """A picture as the model sees it, any other file by its path."""
+    mime = mimetypes.guess_type(path.name)[0] or ""
+    if mime not in ("image/png", "image/jpeg", "image/gif", "image/webp") or (
+        path.stat().st_size > MAX_PICTURE
+    ):
+        return {"type": "file", "file": {"path": str(path), "name": path.name}}
+    data = base64.b64encode(path.read_bytes()).decode("ascii")
+    return {
+        "type": "image_url",
+        "image_url": {"url": f"data:{mime};base64,{data}", "detail": "low"},
+        "meta": {"source_type": "attachment", "source_name": path.name},
+    }
+
+
+__all__ = ["GemPlaces"]

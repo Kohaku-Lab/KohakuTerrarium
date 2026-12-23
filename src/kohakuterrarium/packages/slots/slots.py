@@ -264,13 +264,25 @@ def iter_package_llm_backend_entries() -> list[tuple[str, dict]]:
     Does NOT import the implementation module and does not dedupe; the
     backend registry applies the per-name collision policy.
     """
-    out: list[tuple[str, dict]] = []
-    for pkg in list_packages():
-        pkg_name = pkg.get("name", "?")
-        for entry in pkg.get("llm_backends", []) or []:
-            if isinstance(entry, dict) and entry.get("name"):
-                out.append((pkg_name, entry))
-    return out
+    return _iter_named_entries("llm_backends")
+
+
+def iter_package_chat_app_entries() -> list[tuple[str, dict]]:
+    """Return ``(package_name, entry)`` for every named ``chat_apps:`` entry.
+
+    Does NOT import the implementation module and does not dedupe;
+    ``studio.chat.apps`` applies the per-name collision policy.
+    """
+    return _iter_named_entries("chat_apps")
+
+
+def _iter_named_entries(kind: str) -> list[tuple[str, dict]]:
+    return [
+        (pkg.get("name", "?"), entry)
+        for pkg in list_packages()
+        for entry in pkg.get(kind, []) or []
+        if isinstance(entry, dict) and entry.get("name")
+    ]
 
 
 # ---------------------------------------------------------------------------

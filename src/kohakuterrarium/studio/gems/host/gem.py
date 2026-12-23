@@ -7,6 +7,7 @@ from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.host.session import GemSession
 from kohakuterrarium.studio.gems.host.turn import TurnReport, run_turn
+from kohakuterrarium.studio.gems.places.places import GemPlaces
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.record.work import WorkItem
@@ -66,6 +67,7 @@ class LivingGem:
             self._changed.set,
         )
         self.session = GemSession(service, gem, self.desk, reach, folder.path / "home")
+        self.places = self.desk.places = GemPlaces(self, clock)
 
     # Life
 
@@ -77,10 +79,12 @@ class LivingGem:
             self._failed(CUT, cut["reasons"])
         self.save()
         self.watcher.start()
+        self.places.start()
         self._loop_task = asyncio.create_task(self._live(), name=f"gem_{self.gem.id}")
 
     async def stop(self) -> None:
         """Stop living in this process; what is running counts as cut off."""
+        await self.places.stop()
         tasks = [t for t in (self._loop_task, self._wake_task) if t is not None]
         for task in tasks:
             task.cancel()
@@ -115,6 +119,7 @@ class LivingGem:
         if self._engine._shutting_down:
             return self._clock.now() + AGAIN_AFTER_ERROR_S
         await self.session.follow()
+        self.places.look()
         for entry in await self.watcher.read():
             self.hear(entry)
         now = self._clock.now()
