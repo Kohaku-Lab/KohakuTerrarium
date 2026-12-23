@@ -8,6 +8,7 @@ import pytest
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.setup import command, prompts
 from kohakuterrarium.cli.setup.prompts import Left
+from kohakuterrarium.errors import PackageError
 from kohakuterrarium.llm.profiles import backends, login_consent
 from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.llm.profiles.resolve import get_default_model
@@ -87,10 +88,16 @@ def _number(capsys, title: str) -> str:
 def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
     server, answers, opened, capsys, tmp_path, monkeypatch
 ):
+    """The ready-made creatures cannot be fetched either, and an own one is taken."""
+
+    def ensure(spec):
+        raise PackageError("no network")
+
+    monkeypatch.setattr(start, "ensure", ensure)
     monkeypatch.chdir(tmp_path)
     assert _setup() == 1
     choice = _number(capsys, "Paste an API key")
-    answers += [choice, "sk-proj-wrong-0123456789", "1", KEY, "2", "2", ""]
+    answers += [choice, "sk-proj-wrong-0123456789", "1", KEY, "2", "1", "2", ""]
     assert _setup() == 0
     printed = capsys.readouterr().out
     assert "OpenAI does not accept this key" in printed
@@ -100,6 +107,7 @@ def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
     assert get_default_model() == "openai/gpt-5.6-sol"
     assert "Do creatures ask before they change something?" in printed
     assert not approvals.asks() and approvals.answered()
+    assert "kt-biome could not be installed" in printed and "no network" in printed
     assert opened == [(start.OWN_CREATURE, tmp_path)]
     assert answers == []
 

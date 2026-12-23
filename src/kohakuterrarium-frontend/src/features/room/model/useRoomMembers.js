@@ -35,6 +35,7 @@ export function useRoomMembers(ctx, channel) {
         key: tabKeyFor(creature.name, rootName()),
         status: creatureStatus(creature),
         guest: !!creature.guest,
+        site: creature.home_node || "",
         ...absenceIn(creature),
       }))
       .sort((a, b) => a.name.localeCompare(b.name))

@@ -106,7 +106,7 @@ def _handle_pending_op(
         ack_type = "input_cancel_ack"
         status = "cancelled" if committed else "already_sent"
         if committed:
-            run_detached(KeptInput(target, event_id).settle())
+            run_detached(KeptInput(target, event_id).withdraw())
     queue.put_nowait(
         {
             "type": ack_type,

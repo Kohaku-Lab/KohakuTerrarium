@@ -28,6 +28,7 @@ import { followed, isDemo } from "@/features/setup/state"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
 import { loadSessionShell } from "@/features/shell/touch/lazyParts"
 import ConfirmStopDialog from "@/features/shell/tabs/kinds/ConfirmStopDialog.vue"
+import { followJoined } from "@/features/shell/tabs/kinds/followJoined"
 import { useArtifactDetector } from "@/features/canvas/store/useArtifactDetector"
 import { useDensity } from "@/platform/device/useDensity"
 import { provideScope } from "@/platform/scope/useScope"
@@ -36,7 +37,6 @@ import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useClusterStore } from "@/features/cluster/store/cluster"
-import { moveDrafts } from "@/features/session/chat/drafts"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
@@ -153,13 +153,7 @@ async function loadInstance() {
     }
     unsaved.value = null
     if (loaded.id !== id && !_matchesInstance(loaded, id)) {
-      // It goes on under another id: a merge ended it, or the machine of its first part
-      // is away. The tab shows that one, at the conversation that was open.
-      const [only, ...others] = loadedInstance.value?.creatures || []
-      const { config_name, type } = loaded
-      const meta = { config_name, type, initialTab: chat.activeTab || (only && !others.length ? only.name : null) }
-      moveDrafts(id, loaded.id)
-      tabsStore.followSession(id, loaded.id, meta)
+      followJoined(props.tab, loadedInstance.value, loaded)
       return
     }
     loadedInstance.value = loaded

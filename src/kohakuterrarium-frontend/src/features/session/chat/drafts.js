@@ -14,17 +14,22 @@ export function draftKeyFor(instanceId, tab) {
 
 /**
  * Take what this device keeps of a session along to the one it goes on as: what was
- * typed and not sent or saved, where that one has none of its own, and what is open.
+ * typed and not sent or saved, and what is open. That one keeps all it has of its own.
+ * `renamed` has the new keys of conversations that changed theirs.
  */
-export function moveDrafts(from, to) {
+export function moveDrafts(from, to, renamed = {}) {
+  const typed = `${PREFIX}${from}.`
   const isOf = (key) => key.startsWith("kt.") && `${key}.`.includes(`.${from}.`)
   for (const key of Object.keys(localStorage).filter(isOf)) {
-    const next = `${key}.`.replace(`.${from}.`, () => `.${to}.`).slice(0, -1)
+    const tab = key.startsWith(typed) && key.slice(typed.length)
+    const next = tab
+      ? draftKeyFor(to, renamed[tab] || tab)
+      : `${key}.`.replace(`.${from}.`, () => `.${to}.`).slice(0, -1)
     if (UNSAVED.test(key)) {
       const there = readKept(next, () => true)
       for (const [name, entry] of Object.entries(readKept(key, () => true)))
         if (!(name in there) && keepWork(next, name, entry)) keepWork(key, name, null)
-    } else if (!key.startsWith(PREFIX) || !readLocalPref(next)) {
+    } else if (!readLocalPref(next)) {
       writeLocalPref(next, readLocalPref(key))
       writeLocalPref(key, null)
     }

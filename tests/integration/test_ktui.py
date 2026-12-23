@@ -656,12 +656,9 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             await _type(app, "own server")
             await _until(lambda: "Address of the server" in screen(), "the address")
             app.inject({"key": "esc"})
-            await _until(lambda: "F2 to answer" in screen(), "the offer again")
+            await _until(lambda: "My own server or" in screen(), "the open list")
             assert "queued · who are you" in screen()
-
             await asyncio.sleep(0.6)
-            app.inject({"key": "f2"})
-            await _until(lambda: "My own server or" in screen(), "the sources")
             await _type(app, "own server")
             await _until(lambda: "Address of the server" in screen(), "the address")
             await _type(app, "http://127.0.0.1:9/v1")
@@ -695,10 +692,12 @@ async def _lessons(monkeypatch, tmp_path) -> None:
     def screen() -> str:
         return "\n".join(app.screen())
 
-    async def next_step(title: str, action: str) -> None:
+    async def next_step(title: str, action: str, *, opened: bool = False) -> None:
+        """Answer a lesson; ``opened`` after a choice of the user, else it waits for F2."""
         await _until(lambda: title in screen(), title)
         await asyncio.sleep(0.6)
-        app.inject({"key": "f2"})
+        if not opened:
+            app.inject({"key": "f2"})
         await _until(lambda: action in screen(), action)
         app.inject({"key": "enter"})
 
@@ -712,14 +711,14 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         )
         shell.attach(guide)
         running = asyncio.create_task(shell.run())
-        await next_step("1/5  Creatures", "Ask what is in the folder")
+        await next_step("1/5  Creatures", "Ask what is in the folder", opened=True)
         await _until(lambda: "There are three files" in screen(), "the answer")
         await next_step("1/5  Creatures", "See what guide has")
         await _until(lambda: "practice_check" in screen(), "the card")
         app.inject({"key": "enter"})
-        await next_step("1/5  Creatures", "Next lesson")
+        await next_step("1/5  Creatures", "Next lesson", opened=True)
 
-        await next_step("2/5  Tools", "Ask it to write a file")
+        await next_step("2/5  Tools", "Ask it to write a file", opened=True)
         await _until(lambda: "[ ] Reply to Robin" in screen(), "what it would write")
         assert not (practice_folder() / "list.md").exists()
         await asyncio.sleep(0.6)
@@ -730,21 +729,21 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         assert (practice_folder() / "list.md").is_file()
         await next_step("2/5  Tools", "Next lesson")
 
-        await next_step("3/5  Channels", "Add reviewer and ask it")
+        await next_step("3/5  Channels", "Add reviewer and ask it", opened=True)
         await _until(lambda: "found a task I missed" in screen(), "the reviewer")
         await next_step("3/5  Channels", "Next lesson")
 
         # what a lesson sends goes to the guide, whoever is on screen
         reviewer = next(c for c in engine.list_creatures() if c.name == "reviewer")
         shell.focus(reviewer.creature_id)
-        await next_step("4/5  Background", "Start a check")
+        await next_step("4/5  Background", "Start a check", opened=True)
         await _until(lambda: "running in background" in screen(), "the job")
         await next_step("4/5  Background", "Ask something else")
         await _until(lambda: "Reply to Robin first" in screen(), "the answer meanwhile")
         assert guide.agent.executor.get_running_jobs()
         await next_step("4/5  Background", "Next lesson")
 
-        await next_step("5/5  Sessions", "Stop it and come back")
+        await next_step("5/5  Sessions", "Stop it and come back", opened=True)
         await asyncio.wait_for(running, 10)
         assert Path(shell.next_session).is_file()
     assert not setup_state.load().first_answer, "a demo is no answer"
@@ -762,6 +761,18 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         await next_step("5/5  Sessions", "Finish")
         await _until(lambda: "Use KT from your phone" in screen(), "what comes next")
         assert setup_state.load().lesson == ""
+
+        # on to a model, and to the question how to begin, without the lessons just had
+        with fake_model_server() as server:
+            app.inject({"key": "enter"})
+            await _until(lambda: "My own server or" in screen(), "the sources")
+            await _type(app, "own server")
+            await _until(lambda: "Address of the server" in screen(), "the address")
+            await _type(app, server.base_url)
+            await _until(lambda: "Do creatures ask before" in screen(), "the question")
+            app.inject({"key": "enter"})
+            await _until(lambda: "How do you want to begin" in screen(), "the ways")
+        assert "Design my own" in screen() and "five short lessons" not in screen()
         shell.exit()
         await asyncio.wait_for(running, 10)
 

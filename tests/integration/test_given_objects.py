@@ -1,16 +1,33 @@
 """A team built in Python from model and tool objects, closed and opened again."""
 
+import json
 import warnings
 
 import pytest
 
 from kohakuterrarium import tool
-from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.config.types import AgentConfig, SubAgentConfigItem
+from kohakuterrarium.llm.openai.provider import OpenAIProvider
+from kohakuterrarium.llm.profiles import api_keys
+from kohakuterrarium.llm.profiles.removal import delete_backend
+from kohakuterrarium.llm.profiles.resolve import (
+    LLMBackend,
+    LLMPreset,
+    save_backend,
+    save_profile,
+    set_default_model,
+)
+from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.sessions.summary.tracking import track
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.resume.not_restored import NotRestoredWarning
+from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm_seam import real_llm_providers
+from kohakuterrarium.testing.output import OutputRecorder
+from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.waiting import wait_until
 
 GROUP = "Working with the group"
@@ -134,3 +151,206 @@ async def test_a_team_whose_recipe_is_gone_is_not_made_up(tmp_path):
     store = SessionStore(path)
     assert store.meta.get(MANIFEST_KEY) is None
     store.close(update_status=False)
+
+
+def _default_model_at(server) -> None:
+    save_backend(LLMBackend("shop", "openai", base_url=server.base_url))
+    api_keys.save_api_key("shop", "shop-key")
+    save_profile(LLMPreset("usual", "shop-model", "shop"))
+    set_default_model("shop/usual")
+
+
+async def _compact_after(creature, said: str) -> None:
+    await creature.run(said)
+    before = creature.agent.compact_rounds
+    assert creature.agent.compact_manager.trigger_compact()
+    await wait_until(lambda: creature.agent.compact_rounds > before, timeout=10)
+
+
+def _heard(server, text: str) -> bool:
+    return any(text in str(chat["messages"]) for chat in server.chats)
+
+
+async def _hire(engine, boss, path, name):
+    """A creature that ``boss`` starts itself."""
+    context = ToolContext(
+        agent_name=boss.name,
+        creature_id=boss.creature_id,
+        session=None,
+        working_dir=path.parent,
+        environment=boss.agent.environment,
+    )
+    done = await GroupAddNodeTool()._execute(
+        {"config_path": str(path), "name": name}, context=context
+    )
+    assert done.error is None, done.error
+    return engine.get_creature(json.loads(done.output)["creature_id"])
+
+
+@pytest.mark.parametrize("picked", [True, False], ids=["picked before", "default"])
+async def test_nobody_but_the_given_model_hears_the_conversation(
+    tmp_path, monkeypatch, picked
+):
+    """The default model and the one of the saved session have keys and stay unasked."""
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "llm")
+    config = AgentConfig(
+        name="ann",
+        system_prompt="You are ann.",
+        subagents=[SubAgentConfigItem(name="explore")],
+        compact={"keep_recent_turns": 1, "cooldown_seconds": 0},
+    )
+    kid = tmp_path / "kid.yaml"
+    kid.write_text("name: kid\nsystem_prompt: You are kid.\n", encoding="utf-8")
+    with (
+        real_llm_providers(),
+        fake_model_server() as theirs,
+        fake_model_server() as mine,
+    ):
+        _default_model_at(theirs)
+        async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+            ann = await engine.add_creature(config, pwd=str(tmp_path))
+            if picked:
+                ann.agent.switch_model("shop/usual")
+            for n in range(3):
+                await ann.run(f"question {n}")
+        (path,) = (tmp_path / "sessions").glob("*.kohakutr")
+        assert len(theirs.chats) == 3
+        theirs.requests.clear()
+
+        given = OpenAIProvider(api_key="mine", base_url=mine.base_url, model="my-model")
+        engine = await Terrarium.resume(path, llm=given)
+        async with engine:
+            track(engine)
+            (ann,) = engine.list_creatures()
+            await _compact_after(ann, "one more")
+            await wait_until(
+                lambda: _heard(mine, "You title chat sessions"), timeout=10
+            )
+            assert _heard(mine, "You are summarizing a conversation")
+            job = await ann.agent.subagent_manager.spawn("explore", "look around")
+            await ann.agent.subagent_manager.wait_for(job)
+            assert _heard(mine, "look around")
+            child = await _hire(engine, ann, kid, "first")
+            await child.run("hello kid")
+            assert _heard(mine, "hello kid")
+            names = {ann.agent.llm_identifier(), child.agent.llm_identifier()}
+            assert names == {"my-model"}
+            assert theirs.chats == []
+            assert {chat["model"] for chat in mine.chats} == {"my-model"}
+
+            # A model picked from now on counts again, for new helpers too.
+            mine.requests.clear()
+            ann.agent.switch_model("shop/usual")
+            await _compact_after(ann, "and now")
+            await (await _hire(engine, ann, kid, "second")).run("hello second kid")
+            assert _heard(theirs, "You are summarizing a conversation")
+            assert _heard(theirs, "hello second kid")
+            assert mine.chats == []
+
+
+async def test_a_helper_inherits_a_model_that_only_the_config_describes(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("HOUSE_KEY", "house")
+    kid = tmp_path / "kid.yaml"
+    kid.write_text("name: kid\nsystem_prompt: You are kid.\n", encoding="utf-8")
+    with (
+        real_llm_providers(),
+        fake_model_server() as theirs,
+        fake_model_server() as mine,
+    ):
+        _default_model_at(theirs)
+        folder = tmp_path / "boss"
+        folder.mkdir()
+        (folder / "config.yaml").write_text(
+            "name: boss\nsystem_prompt: You are boss.\ncontroller:\n"
+            f"  model: house-model\n  base_url: {mine.base_url}\n"
+            "  api_key_env: HOUSE_KEY\n",
+            encoding="utf-8",
+        )
+        async with Terrarium() as engine:
+            boss = await engine.add_creature(folder, pwd=str(tmp_path))
+            child = await _hire(engine, boss, kid, "kid")
+            await child.run("hello kid")
+        assert _heard(mine, "hello kid")
+        assert theirs.chats == []
+
+
+class _HandWritten:
+    """A provider of the user's own that knows nothing of copies."""
+
+    def __init__(self):
+        self.closed = False
+        self.asked = ScriptedLLM(["fine"] * 9)
+
+    def __getattr__(self, name):
+        return getattr(self.asked, name)
+
+    async def chat(self, *args, **kwargs):
+        assert not self.closed
+        async for part in self.asked.chat(*args, **kwargs):
+            yield part
+
+    async def close(self):
+        self.closed = True
+
+
+async def test_a_hand_written_model_serves_its_creature_and_the_helpers(tmp_path):
+    kid = tmp_path / "kid.yaml"
+    kid.write_text("name: kid\nsystem_prompt: You are kid.\n", encoding="utf-8")
+    config = AgentConfig(
+        name="ann",
+        system_prompt="You are ann.",
+        compact={"keep_recent_turns": 1, "cooldown_seconds": 0},
+    )
+    model = _HandWritten()
+    async with Terrarium() as engine:
+        ann = await engine.add_creature(config, llm=model, pwd=str(tmp_path))
+        child = await _hire(engine, ann, kid, "kid")
+        await child.run("hello kid")
+        assert "hello kid" in str(model.asked.last_messages)
+        await engine.remove_creature(child.creature_id)
+        await ann.run("still there?")
+        await _compact_after(ann, "and now?")
+        asked = str(model.asked.call_log)
+        assert "You are summarizing a conversation" in asked
+    assert model.closed
+
+
+async def test_a_creature_that_waits_for_its_model_compacts_with_no_other(tmp_path):
+    config = AgentConfig(
+        name="ann",
+        system_prompt="You are ann.",
+        compact={"keep_recent_turns": 1, "cooldown_seconds": 0},
+    )
+    with (
+        real_llm_providers(),
+        fake_model_server() as theirs,
+        fake_model_server() as mine,
+    ):
+        _default_model_at(theirs)
+        save_backend(LLMBackend("house", "openai", base_url=mine.base_url))
+        api_keys.save_api_key("house", "house-key")
+        save_profile(LLMPreset("own", "house-model", "house"))
+        async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
+            ann = await engine.add_creature(config, pwd=str(tmp_path))
+            ann.agent.switch_model("house/own")
+            for n in range(3):
+                await ann.run(f"question {n}")
+        (path,) = (tmp_path / "sessions").glob("*.kohakutr")
+        delete_backend("house")
+        mine.requests.clear()
+        theirs.requests.clear()
+
+        engine = await Terrarium.resume(path)
+        async with engine:
+            (ann,) = engine.list_creatures()
+            seen = OutputRecorder()
+            ann.agent.output_router.add_secondary(seen)
+            assert ann.agent.compact_manager.trigger_compact()
+            await wait_until(
+                lambda: "processing_error" in seen.activity_types(), timeout=10
+            )
+            told = str(seen.activities_of_type("processing_error"))
+            assert "context preserved unchanged" in told
+        assert theirs.chats == mine.chats == []

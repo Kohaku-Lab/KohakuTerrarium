@@ -15,7 +15,6 @@ from kohakutui.ui import Card, Picker
 
 from kohakuterrarium.builtins.ktui.setup.lessons import Lessons
 from kohakuterrarium.builtins.ktui.setup.steps import DEMO, Steps
-from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.deferred_provider import (
     NO_MODEL_CHOSEN,
     DeferredLLMProvider,
@@ -24,6 +23,7 @@ from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.studio.setup.connect.choice import described
 from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.studio.setup.programs import not_installed
 from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.studio.setup.texts import system_language, text
 from kohakuterrarium.terrarium.creature.kept_inputs import (
@@ -92,13 +92,15 @@ class Setup:
             return
         self._offering = True
         try:
+            back = False
             while self.missing():
                 items = await self._items()
                 first = await asyncio.to_thread(self._flow.first_start)
                 free = not (self._shell.dialogs or self._shell.composing.has_draft)
-                choice = await self._offer(items, opened=first and free)
+                choice = await self._offer(items, opened=(first or back) and free)
                 if choice == LATER or (choice and await self._follow(items, choice)):
                     break
+                back = bool(choice)
         finally:
             self._offering = False
         if not self._shell.next_creature:
@@ -246,7 +248,8 @@ class Setup:
     async def _choose_start(self) -> None:
         """The first run asks how to begin: ready-made creatures or an own one.
 
-        Ready-made goes on here when this is that creature already.
+        Ready-made goes on here when this is that creature already. The lessons are
+        offered outside the practice session only.
         """
         view = await self._flow.view(self._lang)
         lessons = {
@@ -254,21 +257,48 @@ class Setup:
             "title": view["texts"]["tutorial_title"],
             "detail": view["texts"]["tutorial"],
         }
-        start = {**view["start"], "options": [*view["start"]["options"], lessons]}
-        match await self._pick(start):
-            case "ready" | "own" as choice:
-                try:
-                    creature = await self._flow.choose_start(choice)
-                except (KTError, OSError) as error:
-                    self._shell.app.notify(str(error), "error")
-                    return
-                first = view["texts"]["first_message"]["text"]
-                if not self._runs(creature):
-                    await self._start(creature, first)
-                elif not self._shell.composing.has_draft:
-                    self._shell.composing.set_text(first)
-            case "lessons":
+        start = view["start"]
+        if not self._lessons.practising:
+            start = {**start, "options": [*start["options"], lessons]}
+        creature = ""
+        while not creature:
+            choice = await self._pick(start)
+            if choice == LESSONS:
                 await self._start_lessons()
+            if choice in ("", LESSONS):
+                return
+            creature = await self._prepare(choice, start)
+        first = view["texts"]["first_message"]["text"]
+        if not self._runs(creature):
+            await self._start(creature, first)
+        elif not self._shell.composing.has_draft:
+            self._shell.composing.set_text(first)
+
+    async def _prepare(self, choice: str, start: dict[str, Any]) -> str:
+        """The creature of a way to begin, fetched if need be; empty leads back."""
+        while True:
+            fetching = choice == "ready" and not start["available"]
+            preparing = asyncio.create_task(self._flow.choose_start(choice))
+            if fetching:
+                await self._show_fetching(start["package"], preparing)
+            try:
+                return await preparing
+            except Exception as error:
+                if not fetching:
+                    self._shell.app.notify(str(error), "error")
+                    return ""
+                failed = not_installed(start["package"], error).problem
+            steps = Steps(self._shell, self._flow, self._lang)
+            if await steps.solve(failed.view(self._lang)) != "retry":
+                return ""
+
+    async def _show_fetching(self, package: str, fetching: asyncio.Task) -> None:
+        """Say that a package is on its way until it is there; esc only hides that."""
+        title = text("cli.installing", self._lang, package=package)
+        showing = asyncio.create_task(self._shell.panel(Card(title=title)))
+        await asyncio.wait({fetching})
+        showing.cancel()
+        await asyncio.gather(showing, return_exceptions=True)
 
     def _runs(self, creature: str) -> bool:
         """Whether the focused creature was built from the reference ``creature``."""
@@ -330,7 +360,7 @@ class Setup:
         """Take back a held message; False when it is not one."""
         held = self._held.pop(pending_id, None)
         if held is not None:
-            run_detached(KeptInput(held[0].creature, pending_id).settle())
+            run_detached(KeptInput(held[0].creature, pending_id).withdraw())
         return held is not None
 
     def _release_held(self) -> None:

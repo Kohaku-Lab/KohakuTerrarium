@@ -18,6 +18,7 @@
         <div v-if="lineageDescription" class="text-[12px] text-warm-600 dark:text-warm-400">
           <span class="text-warm-400 mr-1">{{ t("sessionViewer.overview.lineage") }}:</span> {{ lineageDescription }}
         </div>
+        <MergedSessions class="lg:hidden" />
       </div>
 
       <!-- Counts -->
@@ -97,6 +98,7 @@
 import { computed, h } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import MergedSessions from "@/features/history/viewer/MergedSessions.vue"
 import SessionIdentityCard from "@/features/history/viewer/tabs/SessionIdentityCard.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"

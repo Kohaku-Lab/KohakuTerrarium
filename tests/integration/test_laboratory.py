@@ -1018,6 +1018,8 @@ class TestLaboratoryMultiNodeService:
                 machine="w2",
                 task="count the files",
             )
+            # The model alpha got in this process stays here, which it is told.
+            assert json.loads(made.output)["note"]
             helper = w2_engine.get_creature(json.loads(made.output)["creature_id"])
             assert helper.parent_creature_id == alpha_info.creature_id
             await wait_until(

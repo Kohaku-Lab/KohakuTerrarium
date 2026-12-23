@@ -10,6 +10,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 FILES = "kohakuterrarium.session.files"
 current_file = deferred("kohakuterrarium.session.resume.target:current_file")
+listed_files = deferred("kohakuterrarium.session.resume.joined:listed_files")
 is_session_file_name = deferred(f"{FILES}:is_session_file_name")
 newest_sessions = deferred(f"{FILES}:newest_sessions")
 normalize_session_stem = deferred(f"{FILES}:normalize_session_stem")
@@ -52,7 +53,7 @@ def resolve_session(query: str | None, last: bool = False) -> Path | None:
 
     if not query:
         print("Recent sessions:")
-        shown = sessions[:10]
+        shown = list(listed_files(sessions, sessions, 10))
         for i, s in enumerate(shown, 1):
             meta = _session_preview(s)
             print(f"  {i}. {s.name}  {meta}")
@@ -71,21 +72,23 @@ def resolve_session(query: str | None, last: bool = False) -> Path | None:
     names = {s: normalize_session_stem(s) for s in sessions}
     matches = [s for s in sessions if names[s] == query]
     matches = matches or [s for s in sessions if query in names[s]]
+    if len(matches) > 1:
+        matches = list(listed_files(matches, sessions, 10))
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:
         print(f"Multiple matches for '{query}':")
-        for i, s in enumerate(matches[:10], 1):
+        for i, s in enumerate(matches, 1):
             meta = _session_preview(s)
             print(f"  {i}. {s.name}  {meta}")
         print()
         try:
-            choice = input(f"Pick [1-{len(matches[:10])}]: ").strip()
+            choice = input(f"Pick [1-{len(matches)}]: ").strip()
         except (EOFError, KeyboardInterrupt):
             return None
         if choice.isdigit():
             idx = int(choice) - 1
-            if 0 <= idx < len(matches[:10]):
+            if 0 <= idx < len(matches):
                 return matches[idx]
         return None
 

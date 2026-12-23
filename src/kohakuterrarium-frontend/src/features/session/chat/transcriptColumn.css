@@ -8,6 +8,12 @@
   margin-inline: auto;
   padding-inline: 1rem;
 }
+/* A narrow chat keeps its width for the words. */
+@container (max-width: 25rem) {
+  .kt-v2-transcript :deep(.kt-conversation-list) {
+    padding-inline: 0;
+  }
+}
 .kt-v2-transcript :deep(.kt-transcript-viewport) {
   padding-bottom: 1rem;
   scroll-padding-bottom: 1rem;

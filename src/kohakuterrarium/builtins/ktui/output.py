@@ -16,6 +16,7 @@ from kohakuterrarium.builtins.ktui.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
+    model_shown,
     one_line,
     parse_detail,
     page_line,
@@ -361,9 +362,7 @@ class KtuiOutput(BaseOutputModule):
             case "session_info":
                 if "waiting" in md:
                     self._waits(md["waiting"] or [])
-                view.usage.model = (
-                    md.get("llm_name") or md.get("model") or view.usage.model
-                )
+                view.usage.model = model_shown(md) or view.usage.model
                 view.usage.take_sizes(md)
             case "compact_start":
                 view.render("compact_start", int(md.get("round", 0) or 0))

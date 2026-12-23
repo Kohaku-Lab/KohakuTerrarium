@@ -779,7 +779,7 @@ export default {
     "touch.waiting.goTo": "セッションを開く",
     "touch.ask.wantsToRun": "が実行したい：",
     "touch.ask.asksYou": "から質問があります",
-    "touch.ask.waits": "があなたを待っています",
+    "touch.ask.waits": "あなたの返事待ち",
     "touch.ask.collapse": "いったんしまう",
     "touch.ask.deny": "拒否",
     "touch.ask.allow": "一度だけ許可",

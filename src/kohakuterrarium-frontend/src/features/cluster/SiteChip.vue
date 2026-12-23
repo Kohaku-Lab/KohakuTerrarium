@@ -1,7 +1,7 @@
 <template>
   <span v-if="!hidden" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-none shrink-0" :class="chipClasses" :title="title">
-    <span class="w-1.5 h-1.5 rounded-full" :class="dotColor" />
-    <span class="truncate">{{ label }}</span>
+    <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="dotColor" />
+    <span class="truncate py-0.5 -my-0.5">{{ label }}</span>
   </span>
 </template>
 
