@@ -103,6 +103,11 @@ class Screen(Protocol):
     @property
     def size(self) -> tuple[int, int]: ...
 
+    @property
+    def alive(self) -> bool:
+        """Whether the connection still stands."""
+        ...
+
     async def picture(
         self, region: Region | None = None, *, pointer: bool = True
     ) -> bytes:
