@@ -32,8 +32,8 @@ const status = computed(() => {
   const { status: now, reason, detail, size_mb: size, walled, shared } = props.place
   const gigabytes = ((size || 0) / 1000).toFixed(1)
   if (now === "ready") {
-    const newer = failed.value ? t("computer.failed", { detail }) : reason && t(`computer.reason.${reason}`, { size: gigabytes })
-    return [newer, shared && t("computer.shared"), !walled && t("computer.unwalled")].filter(Boolean).join(" ")
+    const newer = reason && t(`computer.reason.${reason}`, { size: gigabytes })
+    return [newer, failed.value && t("computer.failed", { detail }), shared && t("computer.shared"), !walled && t("computer.unwalled")].filter(Boolean).join(" ")
   }
   if (now === "setting_up") return [t("computer.settingUp"), stageText(detail, t)].filter(Boolean).join(" ")
   if (failed.value) return t("computer.failed", { detail })

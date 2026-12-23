@@ -48,6 +48,12 @@ files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
 network. Both count for desktops made afterwards.
 
+A place that is set up keeps working after an update of KohakuTerrarium. When something
+newer can be had for it, such as better reading of words, its row says so and has a
+button **Set up again**. The same button tries a download again that did not work. Your
+desktops stay; a Docker desktop that exists already keeps what it has, new ones get the
+newer parts. In WSL the desktops that run end first, and their files stay.
+
 On a desktop or phone of its own the creature may do everything, `sudo` on Linux included.
 Only what holds up the place itself stays closed: it is not root on the phone, and a
 Docker or WSL desktop cannot mount drives or create devices.

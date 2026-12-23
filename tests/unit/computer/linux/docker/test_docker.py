@@ -39,7 +39,7 @@ class FakeDocker:
         self.images = [image.DesktopImage().name]
         self.containers: dict[str, str] = {}
         self.build = asyncio.Event()
-        self.build_fails = False
+        self.build_fails = self.images_stay = False
         # the last stage of the image cannot be made
         self.reader_fails = False
 
@@ -52,6 +52,8 @@ class FakeDocker:
                 return self.kind
             case "image":
                 if args[1] == "rm":
+                    if self.images_stay:
+                        raise DockerError("docker image: it is being used")
                     self.images.remove(args[2])
                 return "\n".join(self.images)
             case "build":
@@ -293,3 +295,9 @@ class TestCommand:
         monkeypatch.setattr(command.shutil, "which", lambda name: None)
         with pytest.raises(DockerMissingError, match="not installed"):
             await docker("info")
+
+
+async def test_an_older_image_that_cannot_be_deleted_is_told(fake):
+    fake.images, fake.images_stay = [OLDER], True
+    with pytest.raises(PlaceUnavailableError, match="being used"):
+        await DockerPlace().clear()

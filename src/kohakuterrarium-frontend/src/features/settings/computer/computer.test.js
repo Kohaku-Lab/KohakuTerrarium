@@ -128,6 +128,7 @@ describe("ComputerSection", () => {
     const { row } = await open()
     expect(row("linux.docker").text()).toContain("about 2.1 GB")
     expect(row("linux.docker").find("input").exists()).toBe(true)
+    expect(row("windows.background").text()).toContain("It works")
     expect(row("windows.background").text()).toContain("no network")
     expect(row("linux.wsl").find("[data-action='set-up-again']").exists()).toBe(false)
     await row("windows.background").find("[data-action='set-up-again']").trigger("click")

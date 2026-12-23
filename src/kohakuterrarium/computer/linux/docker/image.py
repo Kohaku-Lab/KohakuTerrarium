@@ -39,12 +39,13 @@ class DesktopImage:
         await self.set_up.run(self._build, report)
 
     async def delete(self) -> None:
-        """Delete the image, and those of other versions that nothing uses."""
+        """Delete the image in use, and those of other versions that nothing uses."""
+        used = await self.usable()
         for name in await self._listed():
             try:
                 await docker("image", "rm", name, timeout=None)
             except DockerError:
-                if name == self.name:
+                if name == used:
                     raise
 
     async def _listed(self) -> list[str]:
