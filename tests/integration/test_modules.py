@@ -2763,7 +2763,10 @@ class TestModulesIntegration:
                 _cfg("drive_root"), is_privileged=True, start=False
             )
             worker = await engine.add_creature(
-                _cfg("drive_worker"), graph=root.graph_id, start=False
+                _cfg("drive_worker"),
+                graph=root.graph_id,
+                is_privileged=False,
+                start=False,
             )
             root_agent = engine.get_creature(root.creature_id).agent
             worker_agent = engine.get_creature(worker.creature_id).agent
