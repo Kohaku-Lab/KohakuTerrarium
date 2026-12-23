@@ -1284,7 +1284,6 @@ export default {
   "shell.rail.collapse": "Seitenleiste einklappen",
   "shell.rail.expand": "Seitenleiste ausklappen",
   "shell.rail.openInWindow": "In neuem Fenster öffnen",
-  "popout.returnToMain": "Zurück ins Hauptfenster",
 
   "shell.quick.studio": "Studio",
   "shell.quick.settings": "Einstellungen",

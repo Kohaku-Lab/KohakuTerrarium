@@ -41,6 +41,7 @@ RESERVED: tuple[Reserved, ...] = (
     _entry("keys", WRITES, r"/api/settings/mcp(/[^/]+)?"),
     _entry("keys", WRITES, r"/api/settings/codex-login(-stream)?"),
     _entry("keys", ANY, r"/api/settings/config-files(/.*)?"),
+    _entry("keys", WRITES, r"/api/setup/(connect|code|detect|withdraw)"),
     _entry("keys", WRITES, r"/api/app/secret-store"),
     # The program itself.
     _entry("updates", WRITES, r"/api/app/(check|feeds/probe|rollback|settings|update)"),

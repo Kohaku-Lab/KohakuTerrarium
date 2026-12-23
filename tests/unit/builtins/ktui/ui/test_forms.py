@@ -2,17 +2,18 @@
 
 import asyncio
 import re
+import threading
 import time
 from types import SimpleNamespace
 
 import pytest
 from kohakutui import App
-from kohakutui.ui import Cell, Composer
+from kohakutui.ui import Cell, Composer, Stack
 
 from kohakuterrarium.builtins.kt_ui.spec import validate_spec
 from kohakuterrarium.builtins.ktui.shell import KtuiShell
 from kohakuterrarium.builtins.ktui.transcript import Transcript
-from kohakuterrarium.builtins.ktui.ui import timer
+from kohakuterrarium.builtins.ktui.ui import block, timer
 from kohakuterrarium.builtins.ktui.ui.block import (
     BlockView,
     UiContext,
@@ -50,10 +51,37 @@ class Desk:
         self.reply.close()
         return self.reply
 
+    def by_keys(self) -> None:
+        """Full screen, with an input that has the keys: from here on real keys reach it."""
+        self.app.set_mode("fullscreen")
+        self.app.transcript.update(tab_order="newest")
+        composer = self.app.bottom.add(Composer())
+        composer.focus()
+        self.ctx.leave = composer.focus
+
+        def pump() -> None:
+            for ev in self.app.events():
+                if ev.kind == "keys":
+                    self.host.keys_at(ev.id)
+                elif not self.host.handle(ev) and ev.kind in ("submit", "action"):
+                    self.passed.append(ev)
+
+        self.passed: list = []
+        threading.Thread(target=pump, daemon=True).start()
+
+    def press(self, *keys: str) -> None:
+        self.app.inject(*({"key": key} for key in keys))
+
+    def until(self, test, what: str) -> None:
+        deadline = time.monotonic() + 5
+        while not test():
+            assert time.monotonic() < deadline, (what, self.screen())
+            time.sleep(0.02)
+
     @property
     def nodes(self) -> list[int]:
         """The controls, from top to bottom."""
-        return sorted(self.host._handlers)
+        return sorted(self.host.controls)
 
     def use(self, at: int, kind: str, value=None) -> None:
         event = SimpleNamespace(id=self.nodes[at], kind=kind, value=value)
@@ -71,7 +99,9 @@ class Desk:
 
 @pytest.fixture
 def app():
-    app = App(backend="test", size=(80, 40), interrupt="event").start()
+    app = App(
+        backend="test", size=(80, 40), interrupt="event", report_keys=True
+    ).start()
     yield app
     app.stop()
 
@@ -165,6 +195,102 @@ def test_tab_goes_to_the_newest_block_first(app):
         while not marked(name):
             assert time.monotonic() < deadline, name
             time.sleep(0.02)
+
+
+def _notes(desk: Desk) -> list[str]:
+    """What the frame of each block on screen says, from top to bottom."""
+    says = ("esc leaves", "ctrl+↑ to use", "tab or a click to use", "sent", "answered")
+    return [s for row in desk.rows() for s in says if row.endswith(f"─ {s}")]
+
+
+BLOCK = '<ui title="Pick">\n<button send="picked {0}">take {0}</button>\n</ui>\n'
+
+
+def test_one_tab_reaches_the_newest_of_many_blocks_and_ctrl_up_an_older_one(desk):
+    replies = [desk.write(BLOCK.format(n)) for n in range(21)]
+    for older in replies[:-1]:
+        older.refresh_hints(quiet=True)
+    desk.by_keys()
+    newest, before = "tab or a click to use", "ctrl+↑ to use"
+    desk.until(lambda: _notes(desk)[-2:] == [before, newest], "how each is reached")
+    desk.press("tab")
+    desk.until(lambda: _notes(desk)[-2:] == [before, "esc leaves"], "the newest one")
+    assert desk.host.inside == "button"
+    desk.press("esc")
+    desk.until(lambda: desk.host.inside == "", "esc leaves it")
+    assert _notes(desk)[-1] == newest and not desk.passed, "and did nothing else"
+    desk.press("ctrl+up", "up", "enter")
+    desk.until(lambda: _notes(desk)[-2:] == ["esc leaves", newest], "the one before")
+    desk.press("enter")
+    desk.until(lambda: desk.sent == ["picked 19"], "it is that one's button")
+    desk.until(lambda: desk.host.inside == "", "sending gives the keys back")
+
+
+FORM = """<ui title="Report">
+<state who="" what=""/>
+<form send="{who}: {what}" submit="Send">
+<text_input label="Who" bind="who"/><text_input label="What" bind="what"/>
+</form>
+</ui>"""
+
+
+def test_a_form_is_filled_in_with_enter_and_is_said_once(desk):
+    reply = desk.write(FORM)
+    desk.by_keys()
+    desk.press("tab")
+    desk.until(lambda: desk.host.inside == "text", "the first field")
+    who = desk.host._at
+    desk.app.inject({"text": "Ada"}, {"key": "enter"})
+    desk.until(lambda: desk.host._at != who, "the second field")
+    desk.app.inject({"text": "it broke"}, {"key": "enter"})
+    desk.until(lambda: desk.host.inside == "button", "enter goes on to the next one")
+    assert not desk.sent, "and sends nothing by itself"
+    desk.press("enter", "enter", "enter")
+    desk.until(lambda: "✓ sent" in desk.screen(), "it says so")
+    desk.until(lambda: desk.host.inside == "", "the keys are back in the input")
+    assert desk.sent == ["Ada: it broke"]
+    assert _notes(desk) == ["sent"] and not reply.interactive and not desk.nodes
+    assert "Ada" in desk.screen() and "[ Send ]" not in desk.screen()
+
+
+def test_a_button_pressed_twice_in_one_go_says_it_once(desk, monkeypatch):
+    desk.write(
+        '<ui title="T">\n<state n={0}/>\n<text>n is {n}</text>\n'
+        '<button set={{n: n + 1}} send="more">More</button>\n</ui>'
+    )
+    desk.use(0, "select", "x")
+    desk.use(0, "select", "x")
+    assert desk.sent == ["more"] and "n is 1" in desk.screen()
+    monkeypatch.setattr(block, "DOUBLED", 0.0)
+    desk.use(0, "select", "x")
+    assert desk.sent == ["more", "more"], "later it is a press of its own"
+
+
+def test_a_form_of_a_tool_is_the_tools_to_end_and_comes_before_the_blocks(desk):
+    posted = []
+
+    def submit(message) -> str:
+        posted.append((message.name, message.data))
+        return "accepted"
+
+    desk.write(BLOCK.format("this"))
+    fields = [{"type": "number", "label": "N", "bind": "n"}]
+    form = {"type": "form", "send": "go", "children": fields}
+    holder = desk.app.live.add(Stack())
+    service = SimpleNamespace(submit_message=submit)
+    widget = BlockView(holder, desk.ctx, None, WidgetLink("w1", service))
+    widget.show(validate_spec({"state": {"n": 2}, "root": form}), {})
+    desk.host.in_front(widget, True)
+    desk.by_keys()
+    desk.until(lambda: "ctrl+↑ to use" in _notes(desk), "the reply is behind it")
+    desk.press("tab")
+    desk.until(lambda: desk.host.has_keys(widget), "tab reaches the tool's first")
+    desk.use(-1, "select", "x")
+    desk.use(-1, "select", "x")
+    assert posted == [("go", {"n": 2})] and not desk.sent
+    assert widget.interactive and "✓ sent" not in desk.screen()
+    desk.host.in_front(widget, False)
+    assert "ctrl+↑ to use" not in _notes(desk)
 
 
 def test_a_quiz_is_answered_once_and_says_so(desk):

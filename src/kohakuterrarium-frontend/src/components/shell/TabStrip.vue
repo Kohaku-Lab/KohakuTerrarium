@@ -1,7 +1,7 @@
 <template>
-  <div class="relative h-8 flex items-center bg-[var(--kt-shell-strip)] dark:bg-warm-900 border-b border-warm-200 dark:border-warm-700 overflow-hidden">
-    <div class="flex items-center overflow-x-auto h-8 flex-1" @dragover.prevent="onStripDragOver" @drop.prevent="onStripDrop">
-      <TabItem v-for="t in stripTabs" :key="t.id" :tab="t" :active="t.id === activeId" :group-id="groupId" @activate="tabs.activateTab(t.id)" @close="tabs.closeTab(t.id)" @drop="onDrop(t.id, $event)" />
+  <div class="relative h-8 flex items-center bg-[var(--kt-shell-strip)] dark:bg-warm-900 border-b border-warm-200 dark:border-warm-700 overflow-hidden" :data-tab-strip="groupId">
+    <div ref="stripEl" class="relative flex items-center overflow-x-auto h-8 flex-1">
+      <TabItem v-for="t in stripTabs" :key="t.id" :tab="t" :active="t.id === activeId" :group-id="groupId" :shift="shiftOf(t.id)" :dragging="draggingId === t.id" @activate="tabs.activateTab(t.id)" @close="tabs.closeTab(t.id)" />
     </div>
     <button class="w-8 h-8 flex items-center justify-center text-warm-600 dark:text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/50 dark:hover:bg-warm-800/50 shrink-0" :title="i18n.t('newTab.menu')" @click="openMenu">
       <span class="i-carbon-add text-sm" />
@@ -11,12 +11,13 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import TabItem from "@/components/shell/TabItem.vue"
 import NewTabMenu from "@/components/shell/NewTabMenu.vue"
-import { useTabsStore } from "@/stores/tabs"
+import { stripCollapsedShifts, stripTabShifts } from "@/components/shell/tabStripLayout"
 import { useSplitDrag } from "@/composables/useSplitDrag"
+import { useTabsStore } from "@/stores/tabs"
 import { useI18n } from "@/utils/i18n"
 
 // Optional ``groupId``: when set, the strip shows only that group's
@@ -29,10 +30,53 @@ const props = defineProps({
 const i18n = useI18n()
 const tabs = useTabsStore()
 const menuOpen = ref(false)
+const stripEl = ref(null)
 const drag = useSplitDrag()
 
 const stripTabs = computed(() => (props.groupId ? tabs.tabsInGroup(props.groupId) : tabs.tabs))
 const activeId = computed(() => (props.groupId ? (tabs.tabGroups[props.groupId]?.activeId ?? null) : tabs.activeId))
+
+const layout = computed(() => {
+  const hover = drag.stripHover.value
+  if (hover && hover.groupId === props.groupId) {
+    return stripTabShifts(hover.items, hover.index, hover.draggedId, hover.width)
+  }
+  const active = drag.dragging.value
+  if (active && active.srcGroupId === props.groupId) {
+    const width = drag.avatar.value?.width ?? 0
+    const ids = stripTabs.value.map((t) => t.id)
+    return { shifts: stripCollapsedShifts(ids, active.tab, width), dragged: null }
+  }
+  return null
+})
+const draggingId = computed(() => (drag.dragging.value?.srcGroupId === props.groupId ? drag.dragging.value.tab : null))
+
+function shiftOf(id) {
+  const current = layout.value
+  if (!current) return 0
+  if (current.dragged && current.dragged.id === id) return current.dragged.translateX
+  return current.shifts[id] ?? 0
+}
+
+function measureStrip() {
+  return [...stripEl.value.querySelectorAll("[data-tab-id]")].map((el) => ({
+    id: el.dataset.tabId,
+    left: el.offsetLeft,
+    width: el.offsetWidth,
+  }))
+}
+
+function stripRow() {
+  const root = stripEl.value
+  const rect = root.getBoundingClientRect()
+  return {
+    left: rect.left,
+    right: rect.right,
+    top: rect.top,
+    height: rect.height,
+    scrollLeft: root.scrollLeft,
+  }
+}
 
 function openMenu() {
   // New tabs land in this group — focus it before the menu opens.
@@ -40,31 +84,12 @@ function openMenu() {
   menuOpen.value = !menuOpen.value
 }
 
-function onStripDragOver(ev) {
-  if (props.groupId) drag.onTabStripDragOver(ev, props.groupId)
+let unregisterStrip = null
+function syncStripRegistration(groupId) {
+  unregisterStrip?.()
+  unregisterStrip = groupId ? drag.registerStrip(groupId, measureStrip, stripRow) : null
 }
-
-function onStripDrop(ev) {
-  // Drop on empty strip area → append into this group.
-  if (props.groupId) drag.onTabStripDrop(ev, props.groupId, -1)
-}
-
-function onDrop(targetId, ev) {
-  // Cross-group tab drag (our typed payload) → move before the target.
-  if (props.groupId && drag.isOurDrag(ev)) {
-    const dstIndex = stripTabs.value.findIndex((t) => t.id === targetId)
-    drag.onTabStripDrop(ev, props.groupId, dstIndex < 0 ? -1 : dstIndex)
-    return
-  }
-  // Same-strip reorder via the legacy text/plain payload.
-  const draggedId = ev?.dataTransfer?.getData("text/plain")
-  if (!draggedId || draggedId === targetId) return
-  const ids = stripTabs.value.map((t) => t.id)
-  const fromIdx = ids.indexOf(draggedId)
-  const toIdx = ids.indexOf(targetId)
-  if (fromIdx < 0 || toIdx < 0) return
-  ids.splice(fromIdx, 1)
-  ids.splice(toIdx, 0, draggedId)
-  tabs.reorderTabs(ids, props.groupId)
-}
+onMounted(() => syncStripRegistration(props.groupId))
+watch(() => props.groupId, syncStripRegistration)
+onBeforeUnmount(() => unregisterStrip?.())
 </script>

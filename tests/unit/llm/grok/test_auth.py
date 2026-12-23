@@ -16,9 +16,15 @@ from kohakuterrarium.llm.grok.auth import (
     OPENCODE_SOURCE,
     GrokTokens,
 )
+from kohakuterrarium.llm.profiles import login_consent
 
 
 class TestGrokTokens:
+    @pytest.fixture(autouse=True)
+    def consented(self):
+        login_consent.allow(login_consent.GROK_CLI)
+        login_consent.allow(login_consent.OPENCODE)
+
     @staticmethod
     def _write_cli_auth(grok_home, token, expires_at):
         (grok_home / "auth.json").write_text(

@@ -41,13 +41,28 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 ---
 
+## 首次設定
+
+從畫面接上模型。沒有帳號時，打開伺服器的人就能設定；有帳號時需要管理員身分或管理權杖。`lang` 為 `en`、`zh-TW` 或 `zh-CN`。
+
+| 路由 | 作用 |
+|---|---|
+| `GET /api/setup` | 設定畫面要顯示的內容。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入即可讀取。 |
+| `POST /api/setup/detect` | 在主機上尋找登入、key 與模型伺服器，再回傳同樣的內容。 |
+| `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, consent?, same_computer?}`。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
+| `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
+| `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`。回傳 `{creature, folder, message}`。 |
+| `POST /api/setup/answered` | 第一個問題已得到回答。 |
+| `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
+| `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |
+
 ## Terrarium
 
 ### `POST /api/terrariums`
 
 從 config 路徑建一個生態瓶並啟動。
 
-- Body：`TerrariumCreate` (`config_path`、選用 `llm`、`pwd`)。
+- Body：`TerrariumCreate` (`config_path`、選用 `llm`、`pwd`、`watched`)。
 - Response：`{"terrarium_id": str, "status": "running"}`。
 - 狀態：`200`、`400`。
 - Side effect：生出生態瓶、初始化特權 `root:` 節點、啟動生物、設了就開 session store。
@@ -182,7 +197,7 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 在任何生態瓶之外建一個代理並啟動。
 
-- Body：`AgentCreate` (`config_path`、選用 `llm`、`pwd`)。
+- Body：`AgentCreate` (`config_path`、選用 `llm`、`pwd`、`watched`)。
 - Response：`{"agent_id", "status": "running"}`。
 
 ### `GET /api/agents`
@@ -1016,6 +1031,7 @@ Request / response 用到的 Pydantic 模型。
 | `config_path` | str | 是 | |
 | `llm` | str \| None | 否 | |
 | `pwd` | str \| None | 否 | |
+| `watched` | bool | 否 | 有人看著，可以詢問。 |
 
 ### `TerrariumStatus`
 
@@ -1035,6 +1051,7 @@ Request / response 用到的 Pydantic 模型。
 | `config_path` | str | 是 | |
 | `listen_channels` | list[str] | 否 | `[]` |
 | `send_channels` | list[str] | 否 | `[]` |
+| `watched` | bool | 否 | 有人看著，可以詢問。 |
 
 ### `ChannelAdd`
 
@@ -1065,6 +1082,7 @@ Request / response 用到的 Pydantic 模型。
 | `config_path` | str | 是 | |
 | `llm` | str \| None | 否 | |
 | `pwd` | str \| None | 否 | |
+| `watched` | bool | 否 | 有人看著，可以詢問。 |
 
 ### `AgentChat`
 

@@ -14,6 +14,7 @@ turn.
 """
 
 import asyncio
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -34,8 +35,12 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 SAVE_DELAY = 0.4
+# a second press this soon after the one that sent something is the same press
+DOUBLED = 1.0
 HINT_INLINE = "tab to use · ctrl+t full screen"
 HINT_FULL = "tab or a click to use"
+HINT_OLDER = "ctrl+↑ to use"
+HINT_INSIDE = "esc leaves"
 # a block of only these, without a title, stands in the text as it is, without a frame
 BARE = frozenset(
     {
@@ -64,25 +69,75 @@ def _places(node: Any, place: str = "0") -> dict[int, str]:
     return places
 
 
+@dataclass(frozen=True)
+class Control:
+    """Something in a block that takes keys. ``keys``: what kind it is to the key line (the
+    names in ``keys.table.BLOCK``); ``acts``: event kind → what it does."""
+
+    block: "BlockView"
+    node: Node
+    keys: str
+    acts: dict[str, Callable[[Any], None]]
+
+
 class UiHost:
-    """Routes the events of block controls (one per shell) to the block that drew them."""
+    """The controls of every block (one host per shell): their events, and which has the
+    keys."""
 
     def __init__(self) -> None:
-        self._handlers: dict[int, Callable[[Event], None]] = {}
+        self.controls: dict[int, Control] = {}
+        # the node that has the keys, whatever it is
+        self._at: int | None = None
+        # open widgets of tools: tab reaches them before the blocks of the transcript
+        self._front: list["BlockView"] = []
 
-    def register(self, node: Node, handler: Callable[[Event], None]) -> None:
-        self._handlers[node.id] = handler
+    def register(self, node: Node, control: Control) -> None:
+        self.controls[node.id] = control
 
     def drop(self, ids: list[int]) -> None:
         for node_id in ids:
-            self._handlers.pop(node_id, None)
+            self.controls.pop(node_id, None)
 
     def handle(self, ev: Event) -> bool:
-        handler = self._handlers.get(ev.id) if ev.id is not None else None
-        if handler is None or ev.kind not in ("change", "select", "submit"):
+        control = self.controls.get(ev.id) if ev.id is not None else None
+        if control is None or ev.kind not in ("change", "select", "submit"):
             return False
-        handler(ev)
+        act = control.acts.get(ev.kind)
+        if act is not None:
+            act(ev.value)
         return True
+
+    # -- the keys -----------------------------------------------------------------------
+
+    @property
+    def inside(self) -> str:
+        """The kind of the control that has the keys, empty when no block has them."""
+        control = self.controls.get(self._at)
+        return control.keys if control is not None else ""
+
+    def has_keys(self, block: "BlockView") -> bool:
+        control = self.controls.get(self._at)
+        return control is not None and control.block is block
+
+    def keys_at(self, node_id: int | None) -> None:
+        """Another node has the keys now."""
+        before = self.controls.get(self._at)
+        self._at = node_id
+        after = self.controls.get(node_id)
+        for block in {c.block for c in (before, after) if c is not None}:
+            block.refresh_hint()
+
+    def in_front(self, block: "BlockView", shown: bool) -> None:
+        """``block`` is a tool's widget that opens, or closes."""
+        self._front = [b for b in self._front if b is not block]
+        if shown:
+            self._front.append(block)
+        for other in {c.block for c in self.controls.values()}:
+            other.refresh_hint()
+
+    def is_behind(self, block: "BlockView") -> bool:
+        """Whether tab reaches a tool's widget before ``block``."""
+        return block not in self._front and any(b.interactive for b in self._front)
 
 
 @dataclass
@@ -99,6 +154,8 @@ class UiContext:
     open: Callable[[str], Any] | None = None
     # this session's page in a browser, None when no server runs it
     web: Callable[[], str | None] | None = None
+    # gives the keys back to the input box
+    leave: Callable[[], None] | None = None
 
 
 class BlockUi:
@@ -120,8 +177,8 @@ class BlockUi:
     def value(self, name: Any) -> Any:
         return self.block.state.get(name) if isinstance(name, str) else None
 
-    def bind(self, node: Node, name: str) -> None:
-        self.on_change(node, lambda value: self.block.set_state({name: value}))
+    def bind(self, node: Node, name: str, keys: str) -> None:
+        self.on_change(node, lambda value: self.block.set_state({name: value}), keys)
 
     def set_state(self, changes: dict[str, Any]) -> None:
         self.block.set_state(changes)
@@ -147,30 +204,30 @@ class BlockUi:
 
     # -- events -------------------------------------------------------------------------
 
-    def _on(self, kind: str, node: Node, act: Callable[[Any], None]) -> None:
-        def handler(ev: Event) -> None:
-            if ev.kind == kind:
-                act(ev.value)
+    def on_change(self, node: Node, act: Callable[[Any], None], keys: str) -> None:
+        """``submit`` is enter in a text field, which goes on to the next control."""
+        go_on = {"submit": lambda _: self.block.next_after(node)}
+        self.block.listen(node, keys, {"change": act, **go_on})
 
-        self.block.listen(node, handler)
+    def on_select(
+        self, node: Node, act: Callable[[Any], None], keys: str = "button"
+    ) -> None:
+        self.block.listen(node, keys, {"select": act})
 
-    def on_change(self, node: Node, act: Callable[[Any], None]) -> None:
-        self._on("change", node, act)
-
-    def on_select(self, node: Node, act: Callable[[Any], None]) -> None:
-        self._on("select", node, act)
-
-    def takes_keys(self, node: Node) -> None:
+    def takes_keys(self, node: Node, keys: str) -> None:
         """``node`` is used with the keys, with nothing to be told about it."""
-        self.block.listen(node, lambda ev: None)
+        self.block.listen(node, keys, {})
 
     # -- the world outside --------------------------------------------------------------
 
-    def send(self, text: str) -> None:
-        self.block.send(text)
+    def doubled(self) -> bool:
+        return self.block.doubled()
 
-    def message(self, name: str, data: dict[str, Any]) -> None:
-        self.block.message(name, data)
+    def send(self, text: str) -> bool:
+        return self.block.send(text)
+
+    def message(self, name: str, data: dict[str, Any]) -> bool:
+        return self.block.message(name, data)
 
     def copy(self, text: str) -> None:
         ctx = self.block.ctx
@@ -214,7 +271,7 @@ class BlockView:
     ):
         self.holder = holder
         self.ctx = ctx
-        # a newer block is the one hinted (full screen)
+        # tab reaches a newer block first (full screen)
         self.quiet = False
         self.turn = turn
         self.link = link
@@ -235,6 +292,8 @@ class BlockView:
         self.block_id: str | None = None
         self.frozen = False
         self.live = False
+        # when it last sent something
+        self.sent_at = float("-inf")
         self._listening: list[int] = []
         self._save: asyncio.TimerHandle | None = None
 
@@ -329,10 +388,14 @@ class BlockView:
         if not self.interactive:
             note = self.settled or None
             return {"tone": "border", "note": note, "note_tone": "muted"}
-        # full screen keeps older blocks usable (as the web does) but hints only the newest
-        inline = self.ctx.inline()
-        hint = HINT_INLINE if inline else HINT_FULL
-        note = None if self.quiet and not inline else hint
+        # full screen keeps older blocks usable, as the web does
+        if self.ctx.host.has_keys(self):
+            note = HINT_INSIDE
+        elif self.ctx.inline():
+            note = HINT_INLINE
+        else:
+            older = self.quiet or self.ctx.host.is_behind(self)
+            note = HINT_OLDER if older else HINT_FULL
         return {"tone": "accent", "note": note, "note_tone": "accent"}
 
     def refresh_hint(self) -> None:
@@ -353,11 +416,19 @@ class BlockView:
 
     # -- input ------------------------------------------------------------------------------
 
-    def listen(self, node: Node, handler: Callable[[Event], None]) -> None:
+    def listen(
+        self, node: Node, keys: str, acts: dict[str, Callable[[Any], None]]
+    ) -> None:
         if self.ctx is None:
             return
-        self.ctx.host.register(node, handler)
+        self.ctx.host.register(node, Control(self, node, keys, acts))
         self._listening.append(node.id)
+
+    def next_after(self, node: Node) -> None:
+        """Gives the keys to the control drawn after ``node``, when there is one."""
+        after = self._listening[self._listening.index(node.id) + 1 :]
+        if after:
+            self.ctx.host.controls[after[0]].node.focus()
 
     def _drop_listeners(self) -> None:
         if self.ctx is not None:
@@ -371,20 +442,32 @@ class BlockView:
         self.draw()
         self._schedule_save()
 
-    def send(self, text: str) -> None:
-        if self.live and text.strip() and self.ctx is not None:
-            self.ctx.send(text)
+    def doubled(self) -> bool:
+        """Whether a press now comes right after one that sent something."""
+        return time.monotonic() - self.sent_at < DOUBLED
 
-    def message(self, name: str, data: dict[str, Any]) -> None:
+    def send(self, text: str) -> bool:
+        """Says ``text`` as the user and gives the keys back to the input."""
+        if not (self.live and text.strip()):
+            return False
+        self.sent_at = time.monotonic()
+        self.ctx.send(text)
+        if self.ctx.leave is not None:
+            self.ctx.leave()
+        return True
+
+    def message(self, name: str, data: dict[str, Any]) -> bool:
         if not (self.live and self.link is not None):
-            return
+            return False
         msg = WidgetMessage(self.link.widget_id, name, data, origin="renderer")
         try:
             status = self.link.service.submit_message(msg)
         except RuntimeError as exc:
             logger.warning("kt.ui widget message not sent", error=str(exc))
-            return
+            return False
+        self.sent_at = time.monotonic()
         logger.debug("kt.ui widget message", widget=self.link.widget_id, status=status)
+        return True
 
     # -- persistence ------------------------------------------------------------------------
 
@@ -438,4 +521,4 @@ class BlockView:
             )
 
 
-__all__ = ["BlockUi", "BlockView", "UiContext", "UiHost", "WidgetLink"]
+__all__ = ["BlockUi", "BlockView", "Control", "UiContext", "UiHost", "WidgetLink"]

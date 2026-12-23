@@ -225,6 +225,7 @@ tools:
 | `tools` | list[str] | `[]` | 子代理被允许使用的工具。 |
 | `can_modify` | bool | `false` | 子代理能不能做会改东西的操作。 |
 | `interactive` | bool | `false` | 没有作用。旧配置中写 `true` 仍可加载，会记录一条警告，子代理按普通子代理运行。 |
+| `output_to`、`output_module` | str | — | 没有作用。设置了它们的旧配置仍可加载，会记录一条警告；结果交给父 Creature。 |
 | `options` | dict | `{}` | 子代理专属选项。 |
 
 简写：裸字符串会被视为内置子代理名称：

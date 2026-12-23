@@ -32,15 +32,11 @@ tags:
 - 它会跑完整的 Agent 生命周期（start → event-loop → stop）；
 - 它可以有自己的统一 `budget` 插件选项（`turn_budget`、`tool_call_budget`，以及可选的 `walltime_budget`）；
 - 它也可以继承父级旧式 iteration budget、拿到自己的 `budget_allocation`，或完全不共享预算；
-- 它的结果会以父层上的 `subagent_output` 事件送达，
-  或在 `output_to: external` 时直接串流给用户。
+- 它的结果会以父层上的 `subagent_output` 事件送达。
 
-有两种重要型态：
+子 Agent 执行到完成，只返回一次。用户读到的是父 Creature 的回答；子 Agent 自己的对话可在网页的子 Agent 面板中查看。
 
-- **One-shot**（预设）：派生后执行到完成，只返回一次。
-- **输出型子 Agent**（`output_to: external`）：它的文字会和控制器的文字并行（或取而代之）串流到父Creature的 `OutputRouter`。你可以把它想成：控制器在背后默默协调；真正让用户读到的是子 Agent。
-
-两种子 Agent 在运行期间都能接收消息：在网页的子 Agent 面板中发送，子 Agent 会在下一次模型调用之前读到。
+子 Agent 在运行期间能接收消息：在网页的子 Agent 面板中发送，子 Agent 会在下一次模型调用之前读到。
 
 ## 我们怎么实现它
 
@@ -50,12 +46,11 @@ tags:
 
 运行时预算由统一的 `budget` 插件执行，并通过 `plugins[].options` 配置 `turn_budget`、`tool_call_budget` 以及可选的 `walltime_budget`。自动压缩单独通过 `auto-compact` 插件包启用（它展开为 `compact.auto`）。旧式共享 iteration budget 在派生时解析：`budget_allocation` 优先，否则 `budget_inherit: true` 会在存在父级预算时复用同一个预算对象。
 
-内置的任务型子 Agent：`explore` 与 `critic`；`fork` 默认启用，从父 Agent 上下文的快照开始。服务型 preset：`response`、`summarize`、`memory_read`、`memory_write`。
+内置的任务型子 Agent：`explore` 与 `critic`；`fork` 默认启用，从父 Agent 上下文的快照开始。服务型 preset：`summarize`、`memory_read`、`memory_write`。
 
 ## 因此你可以做什么
 
 - **规划 / 实现 / 审查**。 一个父Creature配三个子 Agent。父Creature负责协调；每个子 Agent专注在单一阶段。
-- **静默控制器**。 父Creature对 `response` 子 Agent使用 `output_to: external`。控制器本身不输出文字；只有子 Agent的回复会到达用户。这就是多数 kt-biome 聊天型Creature的工作方式。
 - **嵌套 Terrarium**。 子 Agent 可以透过 `group_add_node`（若它是特权节点）把额外的 Creature 生成到图里。底层基础设施不在乎。
 - **纵向包在横向里**。 一个Terrarium中的 Creature本身还会使用子 Agent，混合两种多 Agent轴向。
 
@@ -67,6 +62,5 @@ tags:
 
 - [工具](tool.md)：「它也是一种工具」这个视角。
 - [多 Agent概览](../multi-agent/README.md)：纵向（子 Agent）与横向（Terrarium）的差异。
-- [模式 / 静默控制器](../patterns.md)：输出型子 Agent这个惯用法。
 - [子代理指南](../../guides/sub-agents.md)：配置内置/内联子代理、预算和运行时插件。
 - [reference/builtins.md 的 Sub-Agents 参考](../../reference/builtins.md)：内建子 Agent工具包。

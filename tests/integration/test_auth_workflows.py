@@ -472,6 +472,16 @@ class TestAuthIntegration:
             live = set(app.state.engine_pool.live_user_ids())
             assert None not in live
 
+            # ── 13a. Setup belongs to the host, not to its users ─────
+            setup = client2.get("/api/setup", headers=new_bearer).json()
+            assert setup["reason"] == "not_ready"
+            refused = client2.post("/api/setup/detect", headers=new_bearer)
+            assert refused.status_code == 401
+            operator_view = client2.get(
+                "/api/setup", headers={**new_bearer, "X-Admin-Token": "ADMIN-TOKEN"}
+            )
+            assert operator_view.json()["audience"] == "owner"
+
             # ── 13b. A non-admin user's engine gets no host resources ─
             alice_id = r.json()["id"]
             client2.get("/api/nodes", headers=new_bearer)
@@ -943,8 +953,9 @@ def _a_phone_uses_this_computer(app, folder):
             assert made.status_code == 200, made.text
             session = made.json()["session_id"]
             assert session in computer.get("/api/sessions/active").text
-            kept = phone.post("/api/settings/keys", json={"provider": "x", "key": "y"})
-            assert kept.json()["detail"]["error"] == "only_at_computer"
+            for path in ("/api/settings/keys", "/api/setup/connect"):
+                kept = phone.post(path, json={"kind": "key", "provider": "x"})
+                assert kept.json()["detail"]["error"] == "only_at_computer"
             assert phone.post(f"{base}/close").status_code == 403
 
             name, secret = next(iter(phone.cookies.items()))
@@ -995,6 +1006,10 @@ class TestAuthIntegrationOffMode:
                 r = client.get("/api/auth/me")
                 assert r.status_code == 401
                 assert r.json()["detail"]["error"] == "multi_user_disabled"
+                # Whoever opens a host without accounts may set it up.
+                assert client.get("/api/setup").json()["needed"] is True
+                assert client.post("/api/setup/dismiss").status_code == 200
+                assert client.get("/api/setup").json()["needed"] is False
 
                 # The internet is not the open host's network.
                 public = {"Host": "blue-cat-1.trycloudflare.com"}
