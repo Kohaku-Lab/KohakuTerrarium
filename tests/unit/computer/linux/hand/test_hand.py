@@ -53,6 +53,9 @@ def test_words_of_a_line_are_joined_with_the_box_around_them():
     # tesseract reads the picture at twice its size
     assert (line["x"], line["y"]) == (110, 220)
     assert (line["width"], line["height"]) == (40, 12)
+    save, rest = line["parts"]
+    assert save == {"text": "Save", "x": 110, "y": 220, "width": 20, "height": 10}
+    assert (rest["text"], rest["x"], rest["y"]) == ('"as', 135, 222)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the desktop is a Linux one")

@@ -709,6 +709,63 @@ class TestWorkerSessionResume:
     ):
         async with _worker_cluster(tmp_path, monkeypatch, "w1", "w2") as cluster:
             await self._resume_again(cluster, tmp_path, monkeypatch)
+            await self._part_and_join_beside_others(cluster)
+
+    async def _part_and_join_beside_others(self, cluster):
+        """Two creatures of w1, each with one on w2, are connected and disconnected."""
+        service = cluster.service
+        engines = {node: cluster.workers[node][1] for node in ("w1", "w2")}
+
+        async def start(name, node):
+            handle = await lifecycle.start_creature(
+                service, config=AgentConfig(name=name), on_node=node
+            )
+            return engines[node].get_creature(handle.creatures[0]["creature_id"])
+
+        async def connect(one, other, channel):
+            await service.connect(one.creature_id, other.creature_id, channel=channel)
+
+        def teams():
+            return {frozenset(ids) for ids in cluster_groups(service).values()}
+
+        async def hears(sender, listener, channel):
+            """What is said where ``sender`` is arrives where ``listener`` is, once."""
+            said = f"{sender.name} {len(heard)}"
+            heard.append(said)
+            await service.send_channel_message(sender.graph_id, channel, said)
+            env = engines["w2"]._environments[listener.graph_id]
+            there = env.shared_channels.get(channel)
+
+            def count():
+                return [message.content for message in there.history].count(said)
+
+            await wait_until(lambda: count() > 0, timeout=5, what=said)
+            assert count() == 1
+
+        heard = []
+        one, two = await start("one", "w1"), await start("two", "w1")
+        west, east = await start("west", "w2"), await start("east", "w2")
+        await connect(one, west, "to-west")
+        await connect(two, east, "to-east")
+        apart = {
+            frozenset({one.graph_id, west.graph_id}),
+            frozenset({two.graph_id, east.graph_id}),
+        }
+        assert teams() == apart
+        for _round in range(2):
+            await connect(one, two, "between")
+            assert one.graph_id == two.graph_id
+            assert teams() == {frozenset(c.graph_id for c in (one, west, east))}
+            await hears(one, west, "to-west")
+            await hears(two, east, "to-east")
+            await service.disconnect(one.creature_id, two.creature_id)
+            assert one.graph_id != two.graph_id
+            assert teams() == {
+                frozenset({one.graph_id, west.graph_id}),
+                frozenset({two.graph_id, east.graph_id}),
+            }
+            await hears(one, west, "to-west")
+            await hears(two, east, "to-east")
 
     async def _resume_again(self, cluster, tmp_path, monkeypatch):
         sessions, service, app = cluster.sessions, cluster.service, cluster.app
@@ -1100,9 +1157,9 @@ class TestWorkerSessionResume:
         async with _worker_cluster(
             tmp_path, monkeypatch, "w1", "w2", "w3", autosession=False
         ) as cluster:
-            await self._take_over(cluster, monkeypatch)
+            await self._take_over(cluster, monkeypatch, tmp_path)
 
-    async def _take_over(self, cluster, monkeypatch):
+    async def _take_over(self, cluster, monkeypatch, tmp_path):
         service, workers = cluster.service, cluster.workers
         mirror = cluster.service.mirror
         asked, prepare = [], cluster.sessions_of["w2"]
@@ -1432,10 +1489,12 @@ class TestWorkerSessionResume:
         ]
 
         await self._messages_outlive_workers(
-            cluster, monkeypatch, (alpha, graph_id), (bravo, stays.session_id)
+            cluster, monkeypatch, tmp_path, (alpha, graph_id), (bravo, stays.session_id)
         )
 
-    async def _messages_outlive_workers(self, cluster, monkeypatch, sender, receiver):
+    async def _messages_outlive_workers(
+        self, cluster, monkeypatch, tmp_path, sender, receiver
+    ):
         """What a creature sent to an absent one arrives over new processes of both,
         and they are one team again.
         """
@@ -1462,7 +1521,12 @@ class TestWorkerSessionResume:
             assert result.error is None, result.error
             return result.output
 
-        for number in ("one", "two"):
+        # A file that is named is on the machine of the one who writes.
+        plan = tmp_path / "plans" / "week.md"
+        plan.parent.mkdir()
+        plan.write_text("x", encoding="utf-8")
+        creature.agent.known_files.load([[str(plan), True]])
+        for number in ("one", "two about week.md"):
             sent = await use(GroupSendTool(), to=bravo, message=f"direct {number}")
             assert json.loads(sent)["held_for"] == "w3"
             sent = await use(SendChannelTool(), channel="team", message=f"all {number}")
@@ -1510,6 +1574,8 @@ class TestWorkerSessionResume:
         wanted = ("direct one", "direct two", "all one", "all two")
         await wait_until(lambda: all(text in read() for text in wanted), timeout=10)
         assert [read().count(text) for text in wanted] == [1, 1, 1, 1]
+        note = f"on another machine, w1. Files there: week.md = {plan.as_posix()}]"
+        assert note in read()
         assert read().index("direct one") < read().index("direct two")
         assert read().index("all one") < read().index("all two")
         await wait_until(

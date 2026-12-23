@@ -225,14 +225,18 @@ class LivingGem:
             self.save()
 
     def _take_back_letters(self) -> None:
-        """After its turn: what a failed one was handed will wake it again."""
+        """After its last turn: what that one read is known, what it failed with is not."""
         handed, self._just_handed = self._just_handed, []
         self.desk.wrote = set()
         creature, state = self.session.creature, self.gem.state
         turn = creature.turn_status() if handed and creature is not None else None
-        if (turn or {}).get("state") == "failed":
-            state.news_handed = [n for n in state.news_handed if n not in handed]
-            self.save()
+        ended = (turn or {}).get("state")
+        if ended not in ("failed", "completed"):
+            return
+        others = [n for n in state.news_handed if n not in handed]
+        read = [n for n in handed if n > state.news_seen and ended == "completed"]
+        state.news_handed = others + read
+        self.save()
 
     def _begin_wake(self, now: float, cause: Cause) -> None:
         """Use up every time until now, note the wake as open, and start its turn."""
@@ -319,8 +323,10 @@ class LivingGem:
         )
 
     def _failed(self, error: str, reasons: list[str]) -> None:
+        """Count a failed wake; the next one tells its news again, after the pause."""
         state = self.gem.state
         state.failures += 1
+        state.news_tried = max([state.news_tried, *state.news_handed])
         state.news_handed = []
         state.unfinished, state.error = reasons, error
         state.open_wake, state.last_end = None, self._clock.now()

@@ -519,10 +519,9 @@ onBeforeUnmount(() => {
   top: 50%;
   width: 0.28em;
   height: 0.55em;
-  translate: -50% -60%;
   border: solid var(--kg-ink-sage);
   border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
+  transform: translate(-50%, -60%) rotate(45deg);
 }
 .md-content hr {
   margin: 0.9em 0;

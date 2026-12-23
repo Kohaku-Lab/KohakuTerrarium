@@ -137,16 +137,16 @@ html.dark .kt-graph-action--primary {
 }
 .kt-graph-action--danger {
   border-color: rgb(212 107 107 / 0.5);
-  color: var(--kt-color-coral);
+  color: var(--kt-word-coral);
 }
 html.dark .kt-graph-action--danger {
   border-color: rgb(212 107 107 / 0.5);
-  color: var(--kt-color-coral);
+  color: var(--kt-word-coral);
 }
 .kt-graph-action--danger:hover:not(:disabled) {
   border-color: var(--kt-color-coral);
   background: rgb(212 107 107 / 0.1);
-  color: var(--kt-color-coral);
+  color: var(--kt-word-coral);
 }
 .kt-graph-toggle {
   padding: 0.05rem 0.45rem;
@@ -282,7 +282,7 @@ html.dark .kt-graph-chip {
 
 /* Channel: a filled aquamarine pill, never confused with a label. */
 .kt-graph-channel {
-  background: var(--kt-color-aquamarine);
+  background: var(--kt-color-aquamarine-shadow);
   color: white;
   box-shadow: 0 1px 2px rgb(27 107 90 / 0.35);
 }
@@ -415,8 +415,11 @@ html.dark .kt-graph-chiplet--listen {
   color: var(--kt-color-aquamarine-light);
 }
 .kt-graph-chiplet--send {
-  background: var(--kt-color-aquamarine);
+  background: var(--kt-color-aquamarine-shadow);
   color: white;
+}
+html.dark .kt-graph-chiplet--send {
+  background: var(--kt-color-aquamarine);
 }
 .kt-graph-chiplet--wire {
   border: 1px solid var(--kg-mark-sapphire);

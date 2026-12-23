@@ -10,7 +10,8 @@ and session directory; the only seam is the LLM (``KT_TEST_LLM_SCRIPT``).
 2. Server 2 boots and restores on its own: alpha and the terrarium come back
    running, delta stays stopped, beta is told the turn was cut off and keeps
    working, epsilon is told its background job was killed, the user-stopped
-   session stays stopped; alpha chats again.
+   session stays stopped; alpha chats again, and a message its client sends once
+   more, not knowing that server 1 had it, counts once.
 3. Server 3 boots with ``KT_AUTO_RESUME=0`` after a graceful stop of
    server 2: nothing is restored.
 """
@@ -26,6 +27,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from websockets.sync.client import connect
 
 pytestmark = pytest.mark.timeout(240)
 
@@ -162,6 +164,22 @@ def _wait(predicate, timeout=60.0, step=0.3):
     raise AssertionError("condition not met in time")
 
 
+def _type(server: "_Server", sid: str, cid: str, event_ids: list[str]) -> str:
+    """Type the quick question under each id; what the creature answers to the last."""
+    base = server.base.replace("http", "ws", 1)
+    with connect(f"{base}/ws/sessions/{sid}/creatures/{cid}/chat") as chat:
+        for event_id in event_ids:
+            frame = {"type": "input", "content": "quick question", "event_id": event_id}
+            chat.send(json.dumps(frame))
+        frame, said = {}, ""
+        while frame.get("event_id") != event_ids[-1]:
+            frame = json.loads(chat.recv(timeout=60))
+        while frame["type"] != "idle":
+            frame = json.loads(chat.recv(timeout=60))
+            said += frame["content"] if frame["type"] == "text" else ""
+        return said
+
+
 def _creatures(client: httpx.Client, sid: str) -> list[dict]:
     return client.get(f"/api/sessions/active/{sid}/creatures").json()
 
@@ -187,10 +205,8 @@ def test_crashed_server_restores_running_sessions(tmp_path):
             "/api/sessions/active/agents",
             json={"config_path": str(creature), "pwd": pwd, "name": "alpha"},
         ).json()
-        assert s1.client.post(
-            f"/api/sessions/{alpha['session_id']}/creatures/{alpha['agent_id']}/chat",
-            json={"message": "quick question"},
-        ).json() == {"response": "Quick answer."}
+        said = _type(s1, alpha["session_id"], alpha["agent_id"], ["first"])
+        assert said == "Quick answer."
 
         gone = s1.client.post(
             "/api/sessions/active/agents",
@@ -359,10 +375,9 @@ def test_crashed_server_restores_running_sessions(tmp_path):
             raise AssertionError(f"beta never continued; history: {seen}") from None
 
         alpha2 = _creatures(s2.client, sessions["alpha"]["session_id"])[0]
-        assert s2.client.post(
-            f"/api/sessions/{sessions['alpha']['session_id']}/creatures/{alpha2['creature_id']}/chat",
-            json={"message": "quick question"},
-        ).json() == {"response": "Quick answer."}
+        alpha_sid = sessions["alpha"]["session_id"]
+        said = _type(s2, alpha_sid, alpha2["creature_id"], ["first", "second"])
+        assert said == "Quick answer."
         alpha_users = [
             m["content"]
             for m in _history(

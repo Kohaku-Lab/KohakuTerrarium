@@ -48,8 +48,11 @@ Flow:
    background `asyncio.Task`.
 3. The task:
    - snapshots the compact zone,
-   - runs the summariser LLM (the main controller's LLM, or a
-     dedicated cheaper `compact_model` if configured),
+   - runs the summariser LLM: the `compact_model` of the creature, else
+     the model for compaction in Settings, else the creature's own model.
+     A chosen model that fails is replaced by the creature's own once,
+     and the end of the compaction names both. Text over the window of
+     the chosen model is summarised in parts,
    - produces a summary that preserves decisions, file paths, error
      strings, and other high-signal tokens verbatim.
 4. Meanwhile the controller keeps processing events: tools run,

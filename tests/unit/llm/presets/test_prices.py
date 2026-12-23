@@ -50,6 +50,10 @@ def rates(model, **request):
         ("qwen/qwen3.8-max-0902", "qwen3.8-max"),
         ("gemini-3.1-pro-preview", "gemini-3.1-pro"),
         ("Gemini-4-Carbon", "gemini-4-carbon"),
+        ("claude-code/sonnet", "claude-sonnet-5-6"),
+        ("opus[1m]", "claude-opus-5-6"),
+        ("haiku", "claude-haiku-5-5"),
+        ("fable", "claude-fable-5-2"),
     ],
 )
 def test_a_name_finds_the_price_of_its_model(name, listed):
@@ -57,7 +61,8 @@ def test_a_name_finds_the_price_of_its_model(name, listed):
 
 
 @pytest.mark.parametrize(
-    "name", ["", None, "gpt-5.5-pro", "claude-opus-5-9", "grok-4.7-build-fast", "gpt"]
+    "name",
+    ["", None, "gpt-5.5-pro", "claude-opus-5-9", "grok-4.7-build-fast", "gpt", "gemma"],
 )
 def test_a_sibling_with_another_name_does_not_get_the_price(name):
     assert price_of(name) is None

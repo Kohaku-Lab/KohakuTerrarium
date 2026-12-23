@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.config.types import AgentConfig
 
 from kohakuterrarium.llm.base import BaseLLMProvider
@@ -39,7 +38,7 @@ def _scripted_agent(profile: str) -> Agent:
 class TestLeakRepro:
     def test_compaction_model_of_a_scripted_agent_is_not_a_real_provider(self):
         agent = _scripted_agent("codex/gpt-6-sol")
-        compact_llm = agent._build_compact_llm(CompactConfig())
+        compact_llm = agent._build_own_llm()
         assert not isinstance(compact_llm, BaseLLMProvider)
 
     def test_model_switch_of_a_scripted_agent_is_not_a_real_provider(self):
@@ -81,14 +80,10 @@ class TestSeam:
             assert isinstance(
                 OpenAIProvider(api_key="sk-test", model="m"), BaseLLMProvider
             )
-            assert isinstance(
-                agent._build_compact_llm(CompactConfig()), BaseLLMProvider
-            )
+            assert isinstance(agent._build_own_llm(), BaseLLMProvider)
         with pytest.raises(RealProviderBlocked):
             OpenAIProvider(api_key="sk-test", model="m")
-        assert not isinstance(
-            agent._build_compact_llm(CompactConfig()), BaseLLMProvider
-        )
+        assert not isinstance(agent._build_own_llm(), BaseLLMProvider)
 
     def test_scripted_llm_is_unaffected(self):
         assert ScriptedLLM(["ok"]) is not None

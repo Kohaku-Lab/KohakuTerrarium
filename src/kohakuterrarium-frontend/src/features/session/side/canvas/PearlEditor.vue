@@ -11,7 +11,7 @@
       <button type="button" class="pearl-edit-btn" data-test="pearl-edit-theirs" @click="drop">{{ t("pearl.takeNewer") }}</button>
       <button type="button" class="pearl-edit-btn" data-test="pearl-edit-mine" @click="keepMine">{{ t("pearl.keepMine") }}</button>
     </div>
-    <DiffView v-if="comparing && behind" class="flex-1 min-h-0" :original="newest" :modified="draft.content" :language="language" wrap :overview="false" />
+    <DiffView v-if="comparing && behind" class="flex-1 min-h-0" :original="newest" :modified="draft.content" :language="language" wrap fold :overview="false" />
     <MonacoEditor v-show="!comparing || !behind" ref="editor" class="flex-1 min-h-0" :file-path="pearl.key" :content="draft.content" :language="language" @change="(content) => change({ content })" @save="save" />
   </div>
 </template>
@@ -49,7 +49,7 @@ const draft = computed(() => pearls.drafts[props.pearl.key] || last.value)
 const behind = computed(() => pearls.isBehind(props.pearl))
 const language = computed(() => pearlLanguage({ kind: props.pearl.kind, title: draft.value.title }))
 const ready = computed(() => !saving.value && !behind.value && !!draft.value.title.trim())
-registerUnsaved("files", () => Object.keys(pearls.drafts).length > 0)
+registerUnsaved("files", () => !pearls.draftsAreKept())
 
 function change(patch) {
   if (pearls.drafts[props.pearl.key]) pearls.setDraft(props.pearl.key, patch)

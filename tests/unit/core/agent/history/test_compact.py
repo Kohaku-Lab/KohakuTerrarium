@@ -100,7 +100,6 @@ async def _agent():
             compact={
                 "cooldown_seconds": 30,
                 "keep_recent_turns": 1,
-                "compact_model": "test-compact",
             },
         ),
         llm=ScriptedLLM(["continued"]),

@@ -276,7 +276,8 @@ See [impl-notes/session-persistence.md](../concepts/impl-notes/session-persisten
 80% of `max_context` (configurable via `compact.threshold` and
 `compact.max_tokens`). On trigger it emits a `compact_start` activity
 event, spawns a background task that runs the summarizer LLM
-(main LLM or the separate `compact_model` if configured), and
+(`core/compact/writing.py`: the model chosen for compaction, else or
+when it fails the creature's own), and
 atomically splices the summary into the conversation *between* turns.
 The live zone (the last `keep_recent_turns` turns) is never summarized.
 

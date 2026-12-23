@@ -1,4 +1,5 @@
 import { createGenerator } from "@unocss/core"
+import { presetWind } from "unocss"
 import { describe, expect, it } from "vitest"
 
 import unoConfig from "../../../../uno.config.js"
@@ -54,6 +55,30 @@ describe("gem tokens", () => {
     expect(css).toContain("background-color:var(--kg-mark-iolite)")
     expect(css).toContain("color:var(--kg-ink-sage)")
     expect(unoConfig.theme.colors.iolite.DEFAULT.toLowerCase()).toBe("#5a4fcf")
+  })
+
+  it("writes words in the ink of their gem on a light page, in the gem on a dark one and on icons", async () => {
+    const uno = await createGenerator({
+      rules: unoConfig.rules,
+      theme: unoConfig.theme,
+      preflights: unoConfig.preflights,
+      presets: [presetWind()],
+    })
+    const { css } = await uno.generate("text-amber text-amber-shadow text-coral/60 bg-amber")
+    const words = (selector) =>
+      css
+        .split("\n")
+        .find((line) => line.startsWith(selector) && line.includes("--kt-word-"))
+        .replace(/\s/g, "")
+    expect(words(":root")).toContain("--kt-word-amber:var(--kg-ink-amber);")
+    expect(words(":root")).toContain("--kt-word-amber-shadow:var(--kg-ink-amber);")
+    expect(words('html.dark, [class*="i-carbon-"]')).toContain(
+      "--kt-word-amber:var(--kt-color-amber);--kt-word-amber-shadow:var(--kt-color-amber-shadow);",
+    )
+    expect(css).toContain(".text-amber{color:var(--kt-word-amber);}")
+    expect(css).toContain(".text-amber-shadow{color:var(--kt-word-amber-shadow);}")
+    expect(css).toContain("color-mix(in srgb, var(--kt-word-coral) 60%, transparent)")
+    expect(css).toMatch(/\.bg-amber\{[^}]*rgb\(212 146 10/)
   })
 
   it.each([false, true])("draws Mermaid charts in the four series colours, dark: %s", (dark) => {

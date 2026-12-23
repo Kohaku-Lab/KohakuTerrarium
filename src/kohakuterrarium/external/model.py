@@ -107,8 +107,8 @@ class ExternalModelMixin:
     def _init_compact_manager(self) -> None:
         self.compact_manager = None
 
-    def _build_compact_llm(self, compact_cfg: Any) -> Any:
-        """No separate summarizer exists for a harness; callers fall back."""
+    def _build_own_llm(self) -> Any:
+        """No separate instance exists for a harness; callers fall back."""
         return self.llm
 
     def switch_model(self, profile_name: str) -> str:

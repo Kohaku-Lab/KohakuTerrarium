@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -21,27 +22,24 @@ from kohakuterrarium.core.compact.splice import (
     splice_conversation,
 )
 from kohakuterrarium.core.compact.text import (
-    EARLIER_SUMMARY_PREFIX,
     extract_message_text,
-    split_for_summary,
     summary_input,
-    summary_prompt,
     what_follows,
 )
 from kohakuterrarium.core.compact.window import mandatory_tokens, request_tokens
-from kohakuterrarium.core.conversation.slips import without_slip_text
+from kohakuterrarium.core.compact.writing import SummaryWriting
 from kohakuterrarium.core.compact.arguments import after_compact
 from kohakuterrarium.core.jobs.single_flight import (
     SingleFlightDispatch,
     SingleFlightLease,
 )
+from kohakuterrarium.core.known_files.record import keep_known_files
 from kohakuterrarium.core.memory.compaction import (
     NOTES_CHARS,
     notes_reserve,
     with_notes,
 )
-from kohakuterrarium.core.token_ledger import reset_context_tokens
-from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
+from kohakuterrarium.core.token_ledger import count_beside, reset_context_tokens
 from kohakuterrarium.utils.async_utils import let_loop_run
 from kohakuterrarium.utils.logging import get_logger
 
@@ -56,8 +54,6 @@ DEFAULT_MAX_TOKENS = 256_000
 DEFAULT_THRESHOLD = 0.80  # compact when prompt_tokens >= 80% of max_tokens
 DEFAULT_TARGET = 0.50  # aim for 50% of max_tokens after compact
 DEFAULT_KEEP_RECENT = 8  # keep last 8 turns raw (not summarized)
-# Halvings allowed when the model refuses a summarization input for length.
-MAX_SUMMARY_SPLITS = 4
 
 # Usage from an LLM round that STARTED before a splice can land long
 # after it (long rounds outlive the cooldown). Within this window after
@@ -75,7 +71,8 @@ class CompactConfig:
     keep_recent_turns: int = DEFAULT_KEEP_RECENT
     enabled: bool = True
     cooldown_seconds: float = 30.0
-    # If set, use a different model for summarization (cheaper/faster)
+    # The model that writes the summary: ``None`` follows the setting for all
+    # creatures, ``"inherit"`` is the creature's own.
     compact_model: str | None = None
 
 
@@ -95,6 +92,10 @@ class CompactManager:
         # Metadata of the running compaction; names events by id.
         self._pending_metadata: dict | None = None
         self._last_summary_error: str = ""
+        # Who wrote the summary of the running round, and what it took.
+        self._written: dict[str, Any] = {}
+        # Hears of the tokens of a summary, for a host without a session.
+        self.on_used: Callable[[dict[str, Any]], None] | None = None
         # Until then a context that compaction could not fit is sent as it is.
         self._next_fit_attempt: float = 0
         # Request size the running fit works from; None reads the last usage.
@@ -325,6 +326,7 @@ class CompactManager:
                 metadata={
                     "reason": reason,
                     "round": self._compact_count + 1,
+                    **self._written,
                 },
             )
 
@@ -358,6 +360,7 @@ class CompactManager:
         terminal_sent = False
         abort_reason = "aborted"
         self._splicing = False
+        self._written = {}
         try:
             await let_loop_run()
             conversation = self._controller.conversation
@@ -484,6 +487,8 @@ class CompactManager:
                 self._last_compact_time = time.time()
                 return
 
+            keep_known_files(self._agent or self._controller)
+
             # Atomic splice: replace compact zone with summary. Once it
             # begins the round can no longer be cancelled — it either
             # completes the swap or aborts on a shape change.
@@ -537,6 +542,7 @@ class CompactManager:
             if self._output_router:
                 metadata["summary"] = noted.text
                 metadata[NOTES_CHARS] = noted.added
+                metadata |= self._written
                 metadata["context_tokens"] = 0
                 self._output_router.notify_activity(
                     "compact_complete",
@@ -606,6 +612,7 @@ class CompactManager:
             self._dispatch.release(lease)
             self._splicing = False
             self._pending_metadata = None
+            self._written = {}
             if self._active_lease is lease:
                 self._active_lease = None
                 self._compact_task = None
@@ -663,19 +670,25 @@ class CompactManager:
         return self._summary_max_tokens() // 4
 
     async def _summarize(self, text: str) -> str:
-        """Call LLM to produce a structured summary."""
+        """Have the summary written; empty, with the error kept, when that fails."""
         if not self._llm:
             self._last_summary_error = (
                 "No LLM available for compaction. Context was NOT modified."
             )
             return ""
 
+        self._last_summary_error = ""
+        writing = SummaryWriting(
+            self._llm, self._summary_max_tokens(), self.config.max_tokens
+        )
         try:
-            self._last_summary_error = ""
-            return await self._summarize_fitting(text, MAX_SUMMARY_SPLITS)
+            return await writing.write(text, self.config.compact_model)
         except Exception as e:
+            also = ""
+            if writing.failed:
+                also = " ({model} before it: {error})".format(**writing.failed)
             self._last_summary_error = (
-                f"Summarization LLM call failed: {e}. Context was NOT modified."
+                f"Summarization LLM call failed: {e}{also}. Context was NOT modified."
             )
             logger.error(
                 "Summarization LLM call failed",
@@ -683,44 +696,12 @@ class CompactManager:
                 summary_max_tokens=self._summary_max_tokens(),
             )
             return ""
-
-    async def _summarize_fitting(self, text: str, splits_left: int) -> str:
-        """Summarize ``text``, in two parts when the model refuses it for length."""
-        try:
-            return await self._summarize_once(text)
-        except Exception as exc:
-            head, tail = split_for_summary(text)
-            if (
-                splits_left <= 0
-                or not tail
-                or classify_openai_error(exc) is not ErrorClass.OVERFLOW
-            ):
-                raise
-        logger.info(
-            "Summarization input exceeds the model window; summarizing in parts",
-            agent=self._agent_name,
-            chars=len(text),
-        )
-        earlier = await self._summarize_fitting(head, splits_left - 1)
-        return await self._summarize_fitting(
-            EARLIER_SUMMARY_PREFIX + earlier + "\n" + tail.lstrip("\n"),
-            splits_left - 1,
-        )
-
-    async def _summarize_once(self, text: str) -> str:
-        """One summarization request over ``text``."""
-        prompt_messages = [
-            {"role": "system", "content": summary_prompt(self._summary_max_tokens())},
-            {"role": "user", "content": f"Summarize this conversation:\n\n{text}"},
-        ]
-        result = ""
-        async for chunk in self._llm.chat(
-            prompt_messages,
-            stream=True,
-            max_tokens=self._summary_max_tokens(),
-        ):
-            result += chunk
-        return without_slip_text(result).strip()
+        finally:
+            self._written = writing.told()
+            if writing.used:
+                self._written |= count_beside(self._agent, writing.used)
+                if self.on_used is not None:
+                    self.on_used(writing.used)
 
     def _splice_conversation(
         self,

@@ -211,7 +211,9 @@ The host lends a login while it starts a creature, applies a recipe,
 resumes a session or switches a model on that worker: the logins of the models
 named there, those of sub-agents and of compaction included. If the host cannot
 read the config of a creature, because it lies on the worker, it lends the logins
-the worker asks for, at most eight.
+the worker asks for, at most eight. The login of the model for compaction serves
+every creature: a worker that has started one gets it, also when the model is
+chosen later.
 
 A worker gets a login it was lent again at any time, so a sub-agent with a model
 of its own can start hours later. A key you remove or change on the host is

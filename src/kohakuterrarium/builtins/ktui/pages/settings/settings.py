@@ -25,6 +25,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.rows import (
 )
 from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     BY_ID,
+    COMPACT_MODEL,
     DEFAULT_MODEL,
     GROUPS,
     MODEL,
@@ -35,6 +36,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     with_variation,
 )
 from kohakuterrarium.builtins.ktui.palette.entry import Entry as ListEntry
+from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.utils.logging import get_logger
@@ -43,6 +45,9 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
 
 logger = get_logger(__name__)
+
+# the sections that keep a model for every creature, and what reads it
+KEPT_MODELS = {DEFAULT_MODEL: get_default_model, COMPACT_MODEL: get_compact_model}
 
 SETTINGS = "settings"
 STEPS = {"up": -1, "down": 1, "pageup": -10, "pagedown": 10}
@@ -135,7 +140,7 @@ class SettingsPage:
 
     def models_changed(self) -> None:
         """More of the models was read."""
-        self._reread(MODEL, DEFAULT_MODEL)
+        self._reread(MODEL, *KEPT_MODELS)
 
     def _reread(self, *sections: str) -> None:
         for section in sections:
@@ -212,7 +217,7 @@ class SettingsPage:
 
     def _draw(self) -> None:
         self.frame.rows(self._groups(), self.at)
-        if self.at in (MODEL, DEFAULT_MODEL) and self.frame.reading:
+        if self.at in (MODEL, *KEPT_MODELS) and self.frame.reading:
             self.shell.models.look(self._whose_model())
         if not self.frame.reading:
             self._doc = self._tree = None
@@ -365,10 +370,11 @@ class SettingsPage:
             case "use" if self.at == MODEL:
                 self._start(settings.use_model(entry, which))
             case "use":
-                settings.use_default(which)
+                self._keep(which)
                 self.reload()
             case "offer":
-                self._start(self.shell.models.use(self._whose_model(), which))
+                whose = self._whose_model()
+                self._start(self.shell.models.use(whose, which, self._keep))
             case "again":
                 self.shell.models.look(self._whose_model(), again=which)
             case "pick":
@@ -391,6 +397,14 @@ class SettingsPage:
         self.reload()
         self.shell.refresh()
 
+    def _keep(self, selector: str) -> None:
+        """Makes a model the one that this section keeps for every creature."""
+        settings = self.shell.settings
+        if self.at == COMPACT_MODEL:
+            settings.use_for_compaction(selector)
+        else:
+            settings.use_default(selector)
+
     async def _choose(self, name: str, option: str) -> None:
         entry, settings = self.entry(), self.shell.settings
         if self.at == MODEL:
@@ -398,10 +412,10 @@ class SettingsPage:
             listed = self.shell.models.listed(entry)
             wanted = with_variation(listed, now, name, option)
             await settings.use_model(entry, wanted)
-        elif self.at == DEFAULT_MODEL:
+        elif self.at in KEPT_MODELS:
             listed = self.shell.models.listed(None)
-            wanted = with_variation(listed, get_default_model(), name, option)
-            settings.use_default(wanted)
+            now = KEPT_MODELS[self.at]()
+            self._keep(with_variation(listed, now, name, option))
         else:
             await settings.apply(name, option)
 

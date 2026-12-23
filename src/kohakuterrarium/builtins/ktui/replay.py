@@ -13,11 +13,15 @@ from kohakuterrarium.builtins.ktui.format import (
     one_line,
     trigger_line,
 )
-from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS
+from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, child_stats
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import RENDERER
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
-from kohakuterrarium.core.compact.shown import shown_summary
+from kohakuterrarium.core.compact.shown import (
+    COMPACTION_ENDS,
+    shown_summary,
+    writer_words,
+)
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.inbound import as_shown
@@ -26,7 +30,6 @@ from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
-from kohakuterrarium.utils.counted import counted
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -45,11 +48,13 @@ def replay(
     until: tuple[int, bool] | None = None,
     dividers: bool = True,
     last_turns: int | None = None,
+    running: bool = False,
 ) -> None:
     """Draws ``events`` (as stored by the session) into ``view``: the branches of
     ``branch_view`` (the latest of every turn without one). ``until`` = (turn, keep its
     messages) stops at that turn: an edit redraws up to the message it replaces, a retry up to
-    and with the message it answers again and those that joined it."""
+    and with the message it answers again and those that joined it. ``running``: the last turn
+    goes on, so its reply and its calls stay open."""
     if not events:
         return
     events = dedupe_adjacent_duplicate_events(events)
@@ -70,6 +75,8 @@ def replay(
         for event in events[:cut]:
             if (event.get("type") or "") in ("token_usage", "session_info"):
                 state.handle(event)
+            elif event.get("type") in COMPACTION_ENDS:
+                state.count_compaction(event)
             elif event.get("type") in CHILD_KINDS:
                 view.usage.report(event)
         view.render("older", len(starts) - last_turns)
@@ -82,8 +89,11 @@ def replay(
             if event.get("type") not in SPOKEN_KINDS:
                 continue
         state.handle(event)
-    state.finish()
-    if dividers:
+    if dividers and running:
+        # what the creature is writing now stands under it, and grows
+        view.render("divider", "resume complete")
+    state.finish(running)
+    if dividers and not running:
         view.render("divider", "resume complete")
 
 
@@ -125,22 +135,28 @@ class _Replay:
         self.view = view
         self.text: list[str] = []
         # Compactions that ended while that text was written.
-        self.compacted: list[tuple[int, str]] = []
+        self.compacted: list[tuple[int, str, str, str]] = []
         # the turn and branch of the text being collected: they key its <ui> blocks' state
         self.turn: tuple[int, int] | None = None
         self.calls: dict[str, tuple[str, str, Any]] = {}
         self.subagents: dict[str, str] = {}
 
-    def flush_text(self) -> None:
+    def flush_text(self, goes_on: bool = False) -> None:
         text = "".join(self.text).strip()
         self.text.clear()
         if text:
             self.view.render("reply_turn", self.turn)
             self.view.render("text", text)
-            self.view.render("assistant_end")
+            if not goes_on:
+                self.view.render("assistant_end")
         compacted, self.compacted = self.compacted, []
-        for round_num, summary in compacted:
-            self.view.render("compact_end", round_num, summary, "")
+        for ended in compacted:
+            self.view.render("compact_end", *ended)
+
+    def count_compaction(self, data: dict) -> None:
+        """Count the tokens that writing a summary took."""
+        if "prompt_tokens" in data:
+            self.view.usage.add_beside(data)
 
     def handle(self, event: dict) -> None:
         event = as_shown(event)
@@ -156,7 +172,8 @@ class _Replay:
                 turn = event.get("turn_index")
                 if content:
                     turn = turn if isinstance(turn, int) else None
-                    view.render("user_message", content, None, turn)
+                    pending_id = data.get("pending_id")
+                    view.render("user_message", content, pending_id, turn)
                 for url, name in images_of(data.get("content")):
                     view.render("image", url, name)
             case "text" | "text_chunk":
@@ -217,8 +234,6 @@ class _Replay:
                     self.subagents.pop(job_id, ""),
                     False,
                 )
-                turns = data.get("turns", 0)
-                stats = counted(turns, "turn") if turns else "done"
                 error = str(data.get("error") or "")
                 view.render(
                     "subagent_end",
@@ -226,7 +241,7 @@ class _Replay:
                     name,
                     str(data.get("output", "") or ""),
                     error,
-                    stats,
+                    child_stats(data),
                 )
             case "token_usage":
                 usage.add(data)
@@ -252,15 +267,21 @@ class _Replay:
                 view.render("error", f"{label}: {data.get('error', '')}")
             case "compact_complete":
                 round_num = int(data.get("round", 0) or 0)
-                self.compacted.append((round_num, shown_summary(data)))
+                by = writer_words(data)
+                self.compacted.append((round_num, shown_summary(data), "", by))
+                self.count_compaction(data)
                 if not self.text:
                     self.flush_text()
+            case "compact_skipped":
+                self.count_compaction(data)
 
-    def finish(self) -> None:
-        self.flush_text()
-        self.view.render("inbound_end")
+    def finish(self, running: bool = False) -> None:
+        self.flush_text(running)
+        if not running:
+            self.view.render("inbound_end")
         for call_id, (name, detail, _) in self.calls.items():
             view = self.view
             view.render("tool_start", call_id, name, detail, False)
-            view.render("tool_end", call_id, name, "", "no result recorded", 0.0)
+            if not running:
+                view.render("tool_end", call_id, name, "", "no result recorded", 0.0)
         self.calls.clear()

@@ -314,17 +314,7 @@ class SessionActivityMixin:
         prompt = metadata.get("prompt_tokens", 0)
         completion = metadata.get("completion_tokens", 0)
         cached = metadata.get("cached_tokens", 0)
-        totals = metadata.get("totals")
-        if getattr(self, "_derive_totals", False) and isinstance(totals, dict):
-            self._total_input_tokens = int(totals.get("prompt", 0) or 0)
-            self._total_output_tokens = int(totals.get("completion", 0) or 0)
-            self._total_cached_tokens = int(totals.get("cached", 0) or 0)
-            self._total_cost = cost_fields(totals)
-        else:
-            self._total_input_tokens += prompt
-            self._total_output_tokens += completion
-            self._total_cached_tokens += cached
-            add_cost(self._total_cost, metadata)
+        self._add_to_totals(metadata)
         self._record(
             "token_usage",
             _with_reasoning_tokens(
@@ -339,6 +329,20 @@ class SessionActivityMixin:
             ),
         )
         self._persist_token_totals(metadata.get("context_tokens", prompt))
+
+    def _add_to_totals(self, metadata: dict) -> None:
+        """Take over the running totals of a frame, or add its tokens to our own."""
+        totals = metadata.get("totals")
+        if getattr(self, "_derive_totals", False) and isinstance(totals, dict):
+            self._total_input_tokens = int(totals.get("prompt", 0) or 0)
+            self._total_output_tokens = int(totals.get("completion", 0) or 0)
+            self._total_cached_tokens = int(totals.get("cached", 0) or 0)
+            self._total_cost = cost_fields(totals)
+        else:
+            self._total_input_tokens += metadata.get("prompt_tokens", 0)
+            self._total_output_tokens += metadata.get("completion_tokens", 0)
+            self._total_cached_tokens += metadata.get("cached_tokens", 0)
+            add_cost(self._total_cost, metadata)
 
     def _persist_token_totals(self, last_prompt: int) -> None:
         """Write this namespace's cumulative token slot.
@@ -362,6 +366,8 @@ class SessionActivityMixin:
         if "context_tokens" not in metadata:
             return
         self._ensure_token_totals_restored()
+        if "prompt_tokens" in metadata:
+            self._add_to_totals(metadata)
         self._persist_token_totals(int(metadata.get("context_tokens") or 0))
 
     def _handle_compact_start(self, name: str, detail: str, metadata: dict) -> None:
@@ -388,6 +394,7 @@ class SessionActivityMixin:
                 "branch_id": metadata.get("branch_id"),
                 "parent_branch_path": metadata.get("parent_branch_path"),
                 NOTES_CHARS: metadata.get(NOTES_CHARS, 0),
+                **_written_by(metadata),
             },
         )
         self._persist_context_fill(metadata)
@@ -398,8 +405,10 @@ class SessionActivityMixin:
             {
                 "round": metadata.get("round", 0),
                 "reason": metadata.get("reason", ""),
+                **_written_by(metadata),
             },
         )
+        self._persist_context_fill(metadata)
 
     def _handle_background_result(self, name: str, detail: str, metadata: dict) -> None:
         self._record(
@@ -627,6 +636,13 @@ def _token_metadata(metadata: dict) -> dict[str, Any]:
         "cached_tokens": cached or 0,
         **cost_fields(metadata),
     }
+
+
+def _written_by(metadata: dict) -> dict[str, Any]:
+    """Which model wrote the summary of a compaction, and what it used."""
+    names = ("llm_name", "model", "failed_model")
+    said = {name: metadata[name] for name in names if metadata.get(name)}
+    return said | (_token_metadata(metadata) if "prompt_tokens" in metadata else {})
 
 
 def _tool_name(label: str, metadata: dict) -> str:

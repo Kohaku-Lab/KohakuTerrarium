@@ -4,6 +4,9 @@ A login is first lent while the host has a request open that makes the worker bu
 creature or change its model, and only a login that request uses. What a creature
 needs is named by the request, or by a config that lies on the worker; the host
 cannot read the latter, so such a request gives out few logins, whichever they are.
+
+The model for compactions serves every creature, so its login goes to each worker the
+host has run something, also when it is chosen later.
 """
 
 from collections import OrderedDict
@@ -12,6 +15,7 @@ from typing import Any, Protocol
 
 from kohakuterrarium.laboratory._internal.app.rights import OpenRequest
 from kohakuterrarium.laboratory.profile_record import profile_record
+from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.session.readonly.models import config_models
 from kohakuterrarium.terrarium.service.limited import unlimited_type
 from kohakuterrarium.utils.logging import get_logger
@@ -107,16 +111,31 @@ class LoginLending:
             raise LoginNotLentError(f"{node_id!r} is not connected")
         if provider in self._lent.get(instance, ()):
             return
-        if not self._used(node_id, provider):
+        summarizes = instance in self._lent and provider in (
+            _logins_of(get_compact_model()) or ()
+        )
+        if not summarizes and not self._used(node_id, provider):
             logger.warning("login not lent", node=node_id, provider=provider)
             raise LoginNotLentError(
                 f"nothing this host has {node_id!r} run uses the login of {provider!r}"
             )
         logger.info("login lent", node=node_id, provider=provider)
-        self._lent.setdefault(instance, set()).add(provider)
+        self._remember(instance).add(provider)
+
+    def note_work(self, node_id: str) -> None:
+        """Remember a worker that asks while the host has it run something."""
+        instance = self._host.client_instance(node_id)
+        requests = self._host.open_requests(node_id)
+        if instance and any(_kind(request) in LOGIN_REQUESTS for request in requests):
+            self._remember(instance)
+
+    def _remember(self, instance: str) -> set[str]:
+        """The logins lent to a worker process, which is known from now on."""
+        lent = self._lent.setdefault(instance, set())
         self._lent.move_to_end(instance)
         while len(self._lent) > MAX_REMEMBERED_WORKERS:
             self._lent.popitem(last=False)
+        return lent
 
     def _used(self, node_id: str, provider: str) -> bool:
         """Whether an open request of the host to ``node_id`` uses the login."""
