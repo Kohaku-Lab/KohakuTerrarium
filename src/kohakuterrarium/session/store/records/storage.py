@@ -43,6 +43,10 @@ class ConversationTable:
             return False
         return True if _has_rows(self.raw) else None
 
+    def has_rows(self) -> bool:
+        """Whether anything is saved of any conversation."""
+        return _has_rows(self.raw) or _has_rows(self._messages)
+
     def get(self, agent: Any, default: Any = None) -> Any:
         if (segments := self.segments) is None:
             return self.raw.get(agent, default)
