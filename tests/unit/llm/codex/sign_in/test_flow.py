@@ -4,7 +4,6 @@ import asyncio
 import base64
 import hashlib
 import json
-import socket
 
 import pytest
 
@@ -15,7 +14,7 @@ from kohakuterrarium.llm.codex.sign_in import browser, code, flow
 from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.utils.config_dir import config_dir
-from tests.helpers.fake_codex_issuer import fake_codex_issuer, query_of, visit
+from tests.helpers.fake_codex_issuer import fake_codex_issuer, occupied, query_of, visit
 
 
 @pytest.fixture
@@ -108,16 +107,13 @@ async def test_the_browser_opens_unless_the_caller_shows_the_page(issuer, monkey
 
 
 async def test_with_one_port_taken_the_other_is_used_and_with_both_the_code(issuer):
-    with socket.socket() as first, socket.socket() as second:
-        first.bind(("127.0.0.1", browser.PORTS[0]))
-        first.listen()
+    with occupied(browser.PORTS[0]):
         person = _Person()
         await person.sign_in()
         assert f":{browser.PORTS[1]}/" in query_of(person.url)["redirect_uri"]
-        second.bind(("127.0.0.1", browser.PORTS[1]))
-        second.listen()
-        person = _Person()
-        await person.sign_in(way="browser")
+        with occupied(browser.PORTS[1]):
+            person = _Person()
+            await person.sign_in(way="browser")
     assert person.url == ""
     assert person.codes == [(f"{issuer.url}/codex/device", "ABCD-1234", 900)]
 
@@ -174,8 +170,8 @@ async def test_a_cancelled_sign_in_frees_its_port_and_stays_cancelled(issuer):
     login.cancel()
     with pytest.raises(asyncio.CancelledError):
         await login
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", browser.PORTS[0]))
+    with occupied(browser.PORTS[0]):
+        pass
 
 
 async def test_an_unknown_way_is_refused():
