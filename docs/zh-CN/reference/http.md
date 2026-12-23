@@ -883,6 +883,11 @@ Response：`{"status": "deleted", "name"}`。
 的值，没有则为 `null`。`PUT` 的 body 是 `{"process"}`；`null` 恢复默认。下次启动服务器时生效。
 设有管理令牌时，`PUT` 需要它。
 
+#### `GET /api/settings/logs`、`PUT /api/settings/logs`
+
+KT 几天后删除[自己的日志文件](configuration.md#日志文件-logsjson)：`{"keep_days": 30}`，`0` 表示不删。
+`PUT` 的 body 里 `null` 恢复默认；不是 0 以上的整数则返回 `400`。设有管理令牌时，`PUT` 需要它。
+
 #### `GET /api/settings/module-defaults`
 
 返回 `{"modules": [...]}`。每项包含 `type`、`name`、`description`、`schema`、

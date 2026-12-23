@@ -606,6 +606,25 @@ spawn:
 
 ---
 
+## 記錄檔 (`logs.json`)
+
+KT 的每個程序有東西要記錄時，會在 `~/.kohakuterrarium/logs/` 裡建立一個檔案。會執行一段時間的
+程式（伺服器、worker、終端機裡的工作階段）在啟動半分鐘後、之後每天一次，在背景刪掉舊的檔案。
+在設定（網頁：軟體；`kt ui`：Log files）、用 [`kt config logs`](cli.md#kt-config-logs)
+或在 `~/.kohakuterrarium/logs.json` 裡改天數：
+
+```json
+{ "keep_days": 30 }
+```
+
+- `keep_days`（預設 30）：從檔案的最後一行算起的天數。`0` 表示全部保留。
+- 空的檔案一天後刪除。
+- 仍在執行的程序的檔案會留下；不是 KT 自己命名的檔案
+  （`2026-12-23_101500_pid4242_1a2b3c4d.log`）、子資料夾裡的東西和連結也會留下。`logs`
+  資料夾本身是連結時，什麼都不刪。
+
+---
+
 ## 生態瓶設定 (`terrarium.yaml`)
 
 由 `kohakuterrarium.terrarium.config.load_terrarium_config` 載入。

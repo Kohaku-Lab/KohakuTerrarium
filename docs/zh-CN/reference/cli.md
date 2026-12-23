@@ -495,6 +495,14 @@ kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|de
 kt config node {show | set process <same|separate|default>}
 ```
 
+### `kt config logs`
+
+显示或设置 KT 几天后删除自己的[日志文件](configuration.md#日志文件-logsjson)；`0` 表示全部保留。
+
+```
+kt config logs {show | set keep_days <天数|default>}
+```
+
 ### `kt config drive`
 
 经 Studio 设置门面管理 [Drive 运行时设置](configuration.md#drive-设置-drive-settingsyaml)

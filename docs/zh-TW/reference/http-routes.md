@@ -394,6 +394,8 @@ tags:
 | `GET /api/settings/module-defaults` | Return catalog schemas with the defaults for new sessions. |  |
 | `PUT /api/settings/module-defaults/{module_type}/{name}` | Save one module without applying anything to existing sessions. | `{values, enabled}` |
 | `GET /api/settings/native-tools` | Return metadata for every provider-native built-in tool. |  |
+| `GET /api/settings/logs` | After how many days KT deletes a log file; 0 is never. |  |
+| `PUT /api/settings/logs` | Store `keep_days`; null brings the default back. |  |
 | `GET /api/settings/node` | Whether creatures run in a process of their own, and what decides it. |  |
 | `PUT /api/settings/node` | Store `process`; null brings the default back. |  |
 | `GET /api/settings/profiles` | Return all configured model profiles in API form. |  |
