@@ -36,6 +36,11 @@ def test_a_code_may_be_typed_by_hand(keys):
     assert keys.accept(f"  {code.upper().replace('-', ' ')} ") is not None
 
 
+def test_a_code_starts_with_a_letter(keys, monkeypatch):
+    monkeypatch.setattr(keys_mod.secrets, "choice", lambda letters: letters[-1])
+    assert invite(keys)[0] == "z999-9999-9999-9999"
+
+
 def test_one_code_used_by_two_at_once_gives_one_key(keys):
     code, _ = invite(keys)
     found = []

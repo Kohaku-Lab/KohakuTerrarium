@@ -51,7 +51,10 @@ Codex 需要兩樣東西。它的沙盒不能連網，所以在 `~/.codex/rules/
 prefix_rule(pattern = ["kt-link"], decision = "allow")
 ```
 
-另外，只有帶 `codex queue` 的版本叫得醒；你的版本沒有時，`kt-link wait --wake codex` 會直接說。
+這條規則只對單純的 `kt-link` 指令有效。在 Windows 上，指令裡有管線、`$` 或 `Start-Process` 時，Codex 會擋下來。
+
+另外，只有帶 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本沒有時，`kt-link wait --wake codex` 會直接說。
+Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒。
 
 ## 一般與特權
 
