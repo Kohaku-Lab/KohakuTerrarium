@@ -26,6 +26,9 @@ pytestmark = pytest.mark.skipif(
     reason="release workflow steps are POSIX shell; runs on Linux and macOS only",
 )
 
+NIGHTLY = {"ref": "main", "version": "2.1.2.dev20260904", "channel": "nightly"}
+NIGHTLY_NO_DRY_RUN = {**NIGHTLY, "dry_run": "false"}
+
 
 def _meta_script() -> str:
     data = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
@@ -97,23 +100,35 @@ def _run(
 
 class TestReleaseMeta:
     @pytest.mark.parametrize(
-        "event, dry_run, publish",
+        "event, git_ref, inputs, publish",
         [
-            ("push", "", "true"),
-            ("workflow_dispatch", "false", "true"),
-            ("workflow_dispatch", "true", "false"),
-            ("workflow_dispatch", "", "false"),
+            ("push", "refs/tags/v2.1.2", {}, "true"),
+            ("workflow_dispatch", "refs/heads/main", {"dry_run": "true"}, "false"),
+            ("workflow_dispatch", "refs/heads/main", {}, "false"),
+            ("workflow_dispatch", "refs/tags/v2.1.2", {"dry_run": "false"}, "true"),
+            ("workflow_dispatch", "refs/tags/v2.1.2", {}, "false"),
+            ("workflow_dispatch", "refs/heads/main", NIGHTLY_NO_DRY_RUN, "true"),
+            ("workflow_dispatch", "refs/heads/main", NIGHTLY, "false"),
+        ],
+        ids=[
+            "tag-push",
+            "by-hand-dry-run",
+            "by-hand-input-missing",
+            "patch-release",
+            "patch-release-input-missing",
+            "nightly",
+            "nightly-input-missing",
         ],
     )
     def test_only_a_tag_push_or_an_explicit_no_to_a_dry_run_publishes(
-        self, tmp_path, event, dry_run, publish
+        self, tmp_path, event, git_ref, inputs, publish
     ):
         meta = _run(
             tmp_path,
             event=event,
-            dry_run=dry_run,
-            git_ref="refs/tags/v2.1.2",
-            git_ref_name="v2.1.2",
+            git_ref=git_ref,
+            git_ref_name=git_ref.rsplit("/", 1)[1],
+            **{"channel": "" if event == "push" else "stable", **inputs},
         )
         assert meta["publish"] == publish
 
