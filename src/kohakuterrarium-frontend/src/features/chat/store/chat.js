@@ -4507,7 +4507,8 @@ const _chatStoreOptions = {
       for (const row of queue) {
         if (row.waitsFor && list.some((item) => item.id === row.eventId)) delete row.waitsFor
       }
-      const synced = syncQueuedMessages(queue, list, (id) => rows.some((row) => row.eventId === id))
+      const said = (id) => !!id && rows.some((row) => row.eventId === id)
+      const synced = syncQueuedMessages(queue, list, said)
       if (synced.length !== queue.length || synced.some((row, i) => row !== queue[i])) {
         this.queuedMessagesByTab[source] = synced
       }
@@ -6585,6 +6586,11 @@ const _chatStoreOptions = {
       this.messagesByTab[tab] = next
       this._rebuildMessageIndexes(tab)
       this._touchPearls(tab)
+      const queue = this.queuedMessagesByTab[tab]
+      if (queue?.length) {
+        const said = new Set((next || []).map((row) => row.eventId).filter(Boolean))
+        this.queuedMessagesByTab[tab] = queue.filter((message) => !said.has(message.eventId))
+      }
     },
 
     _touchPearls(tab) {

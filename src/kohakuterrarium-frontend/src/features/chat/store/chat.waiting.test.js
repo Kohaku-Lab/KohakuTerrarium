@@ -181,6 +181,18 @@ describe("chat store: events that wait for a creature", () => {
     chat._onMessage(frame("event_queue", { waiting: [waiting("user", "c_1", "hi")] }))
     expect(shown()).toEqual([])
   })
+
+  it("ends the wait of a message that was taken while the page was away", () => {
+    const own = (id) => ({ id: `u_${id}`, role: "user", content: id, eventId: id, queued: true })
+    const said = (id) => ({ id: `h_${id}`, role: "user", content: id, eventId: id })
+    chat.queuedMessagesByTab = { bob: [own("c_1"), own("c_2"), own("c_3")] }
+    // The history that is read again holds one, and the next report finds another.
+    chat._setMessages("bob", [said("c_1")])
+    expect(shown().map((row) => row.eventId)).toEqual(["c_2", "c_3"])
+    chat.messagesByTab.bob.push(said("c_2"))
+    chat._onMessage(frame("session_info", { waiting: [] }))
+    expect(shown().map((row) => row.eventId)).toEqual(["c_3"])
+  })
 })
 
 describe("chat store: messages a restart left unsent", () => {
