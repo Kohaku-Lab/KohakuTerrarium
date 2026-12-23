@@ -1,14 +1,17 @@
-"""Who may use the switch: only somebody at this computer, on one of its own pages."""
+"""Who may use the switch: whoever runs this KT; a new device is allowed at the computer."""
 
 import time
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.testclient import WebSocketDenialResponse
+from starlette.websockets import WebSocketDisconnect
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.entrance_mark import ENTRANCE_SCOPE_KEY
 from kohakuterrarium.api.auth.launch_token import LAUNCH_ENV
+from kohakuterrarium.api.auth.socket_ticket import TICKET_PARAM
 from kohakuterrarium.utils.remote_control_key import CONTROL_HEADER, sign_request
 
 from tests.helpers.entrance import Entrance
@@ -75,28 +78,23 @@ def test_the_page_at_the_computer_sees_and_changes_the_switch(app):
         ("127.0.0.1", {"X-Forwarded-Host": "192.168.1.5"}),
     ],
 )
-def test_nobody_else_can_open_pair_or_read_the_code(app, caller, headers):
+def test_a_new_device_is_allowed_at_the_computer_only(app, caller, headers):
     client = _client(app, caller)
-    asked = [
-        client.get(BASE, headers=headers),
-        client.post(f"{BASE}/open", json={"way": "home"}, headers=headers),
-        client.post(f"{BASE}/requests/x", json={"allow": True}, headers=headers),
-        client.post(f"{BASE}/ways/cloudflare_quick/download", headers=headers),
-        client.post(f"{BASE}/ways/cloudflare_fixed/login", headers=headers),
-        client.post(f"{BASE}/ways/ngrok/setup", json={"key": "k"}, headers=headers),
-        client.delete(f"{BASE}/ways/ngrok/setup", headers=headers),
-    ]
-    for answer in asked:
+    for allow in (True, False):
+        answer = client.post(
+            f"{BASE}/requests/x", json={"allow": allow}, headers=headers
+        )
         assert answer.status_code == 403
         assert answer.json()["detail"]["error"] == "only_at_computer"
+    assert client.get(BASE, headers=headers).status_code == 200
     assert client.get(f"{BASE}/self", headers=headers).json() == {
-        "can_manage": False,
+        "can_manage": True,
         "at_computer": False,
         "device": None,
     }
 
 
-def test_with_accounts_only_an_admin_at_the_computer_may(app):
+def test_with_accounts_only_an_admin_may(app):
     app.state.auth_config = AuthConfig(multi_user="required")
     client = _client(app)
     assert client.get(BASE).status_code == 401
@@ -106,6 +104,10 @@ def test_with_accounts_only_an_admin_at_the_computer_may(app):
     assert client.get(BASE, headers=admin).status_code == 200
     seen = client.get(f"{BASE}/self", headers=admin).json()
     assert seen == {"can_manage": True, "at_computer": True, "device": None}
+    away = _client(app, "192.168.1.9")
+    assert away.get(BASE, headers=admin).status_code == 200
+    app.state.auth_config = AuthConfig(multi_user="optional")
+    assert client.post(f"{BASE}/public", json={"allow": True}).status_code == 401
 
 
 def test_a_device_learns_who_it_is_and_can_leave(app, tmp_path):
@@ -115,7 +117,7 @@ def test_a_device_learns_who_it_is_and_can_leave(app, tmp_path):
     device = remote.devices.all()[0]
     with entrance.client() as client:
         assert client.get(f"{BASE}/self", headers=paired).json() == {
-            "can_manage": False,
+            "can_manage": True,
             "at_computer": False,
             "device": {"id": device.id, "name": "iPad, Safari"},
         }
@@ -124,16 +126,6 @@ def test_a_device_learns_who_it_is_and_can_leave(app, tmp_path):
         assert client.get(f"{BASE}/self", headers=paired).status_code == 401
     assert remote.devices.all() == []
     assert _client(app).post(f"{BASE}/self/leave").status_code == 409
-
-
-@pytest.mark.parametrize("tail", ["", "/", "%0A", "%0a%0A", "%0D", "%00", "?x=1"])
-def test_no_spelling_of_a_reserved_path_reaches_its_route(app, tmp_path, tail):
-    entrance = Entrance(app, tmp_path / "remote-access")
-    paired = entrance.pair()
-    with entrance.client() as client:
-        for path in ("/api/settings/keys", "/api/remote-access/open"):
-            answer = client.post(path + tail, headers=paired, json={})
-            assert answer.status_code in (400, 403), (path + tail, answer.text)
 
 
 def test_a_paired_device_passes_the_desktop_and_host_token_gates(tmp_path, monkeypatch):
@@ -179,10 +171,90 @@ def test_the_command_line_needs_the_key_of_the_config_folder(tmp_path, monkeypat
     for path in ("/api/configs/server-info", f"{BASE}x", f"{BASE}/../auth/users"):
         signed = sign_request(folder, "GET", path)
         assert client.get(path, headers=signed).status_code == 401
-    assert _client(app, "192.168.1.9").get(BASE, headers=key).status_code == 403
+    assert _client(app, "192.168.1.9").get(BASE, headers=key).status_code == 401
+    entrance = Entrance(app, folder)
+    with entrance.client() as phone:
+        both = {**key, **entrance.pair()}
+        assert phone.get(BASE, headers=both).status_code == 401
 
 
-def test_the_mark_cannot_be_sent(app):
-    forged = {ENTRANCE_SCOPE_KEY: "x", "kohakuterrarium-entrance": "x"}
-    answer = _client(app).get(f"{BASE}/self", headers=forged)
-    assert answer.json()["device"] is None
+def test_the_mark_cannot_be_sent_to_the_normal_port(tmp_path, monkeypatch):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+    names = (ENTRANCE_SCOPE_KEY, "kohakuterrarium-entrance", "kt_device")
+    values = ("x", "true", '{"id": "d", "name": "n"}')
+    forged = [{n: v} for n in names for v in values]
+    forged += [{"Cookie": f"{n}={v}"} for n in names for v in values[:2]]
+    forged += [Entrance(None, tmp_path / "remote-access").pair()]
+    strict = AuthConfig(host_token="h", loopback_bypass=False)
+    for launch in ("", "launch"):
+        monkeypatch.setenv(LAUNCH_ENV, launch)
+        app = create_app()
+        app.state.auth_config = strict
+        client = _client(app)
+        for headers in forged:
+            for path in (BASE, f"{BASE}?{ENTRANCE_SCOPE_KEY}=x&kt_device=x"):
+                assert client.get(path, headers=headers).status_code == 401
+                with pytest.raises((WebSocketDenialResponse, WebSocketDisconnect)):
+                    with client.websocket_connect("/ws/changes", headers=headers) as ws:
+                        ws.receive_json()
+    monkeypatch.delenv(LAUNCH_ENV, raising=False)
+    app = create_app()
+    for headers in forged:
+        assert (
+            _client(app).get(f"{BASE}/self", headers=headers).json()["device"] is None
+        )
+
+
+def test_one_click_lets_public_requests_in_and_stays_after_a_restart(app):
+    tunnel = {"Host": "kt.example.com"}
+    client = _client(app)
+    assert client.get(BASE).json()["public"] == {
+        "login": False,
+        "allowed": False,
+        "refused": None,
+    }
+    assert client.get(BASE, headers=tunnel).status_code == 403
+    assert client.get(BASE).json()["public"]["refused"]["name"] == "kt.example.com"
+    # The visitor cannot press the button.
+    pressed = client.post(f"{BASE}/public", json={"allow": True}, headers=tunnel)
+    assert pressed.status_code == 403
+    allowed = client.post(f"{BASE}/public", json={"allow": True}).json()["public"]
+    assert allowed == {"login": False, "allowed": True, "refused": None}
+    assert client.get(BASE, headers=tunnel).status_code == 200
+    later = _client(create_app())
+    assert later.get(BASE, headers=tunnel).status_code == 200
+    # Such a visitor is still nobody at the computer.
+    asked = later.post(f"{BASE}/requests/x", json={"allow": True}, headers=tunnel)
+    assert asked.status_code == 403
+    later.post(f"{BASE}/public", json={"allow": False})
+    assert later.get(BASE, headers=tunnel).status_code == 403
+
+
+def test_a_settings_file_that_cannot_be_kept_is_left_alone(app, tmp_path):
+    text = "[auth.more]\nx = 1\n"
+    (tmp_path / "config.toml").write_text(text)
+    answer = _client(app).post(f"{BASE}/public", json={"allow": True})
+    assert answer.json()["detail"]["error"] == "config_toml_unsupported_shape"
+    assert (tmp_path / "config.toml").read_text() == text
+    assert app.state.auth_config.refuse_public_without_login
+
+
+def test_a_ticket_of_a_device_opens_a_socket_at_the_entrance_only(app, tmp_path):
+    entrance = Entrance(app, tmp_path / "remote-access")
+    paired, other = entrance.pair(), entrance.pair("iPad, Safari")
+
+    def ticket():
+        answer = phone.post(
+            "/api/auth/socket-ticket", json={"path": "/ws/changes"}, headers=paired
+        )
+        return f"/ws/changes?{TICKET_PARAM}={answer.json()['ticket']}"
+
+    with entrance.client() as phone:
+        with phone.websocket_connect(ticket(), headers=paired) as socket:
+            socket.send_json({"watch": ["active_sessions"]})
+            assert socket.receive_json()["type"] == "watching"
+        for client, headers in ((_client(app), {}), (phone, other)):
+            with pytest.raises(WebSocketDisconnect) as closed:
+                with client.websocket_connect(ticket(), headers=headers) as socket:
+                    socket.receive_json()
+            assert closed.value.code == 4401

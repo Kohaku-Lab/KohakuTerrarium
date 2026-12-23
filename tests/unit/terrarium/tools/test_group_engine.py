@@ -875,12 +875,12 @@ class TestTeamSpawning:
             t.get_creature("lead").spawn = SpawnConfig(limit=2)
             assert (await self._spawn(t, "lead", name="a"))[1] is None
             _, error = await self._spawn(t, "lead", name="b")
-            assert error.startswith("No room: 2 of 2 creatures below you.")
+            assert error.startswith("You have 2 of 2 creatures below you: remove")
             await t.remove_creature("a")
             graph = t.get_graph(root.graph_id)
             graph.max_creatures = len(graph.creature_ids)
             _, error = await self._spawn(t, "lead", name="b")
-            assert error.startswith("No room: 6 of 6 creatures in the group.")
+            assert error.startswith("The group has 6 of 6 creatures: remove")
             graph.max_creatures += 1
             assert (await self._spawn(t, "lead", name="b"))[1] is None
         finally:
@@ -897,7 +897,7 @@ class TestTeamSpawning:
             )
             errors = [error for _, error in results if error]
             assert len(errors) == 3
-            assert all("No room: 3 of 3" in error for error in errors)
+            assert all("3 of 3 creatures" in error for error in errors)
             line = [c for c in t.list_creatures() if c.name.startswith("n")]
             assert len(line) == 2
         finally:

@@ -1,13 +1,26 @@
 """Fetch web pages through progressively simpler Markdown extractors."""
 
 import time
-from contextvars import ContextVar
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import html2text
 import httpx
 
+from kohakuterrarium.browser.egress import blocked_hops
+from kohakuterrarium.browser.launch import NETWORK_ARGS
+from kohakuterrarium.browser.policy import NetworkPolicy as BrowserPolicy
+from kohakuterrarium.browser.proxy import FilteringProxy
+from kohakuterrarium.builtins.tools.network import (
+    HOP_HOOKS,
+    HopRefused,
+    active_policy,
+    policy_of,
+    refusal,
+)
 from kohakuterrarium.builtins.tools.web.deepseek import (
+    DEEPSEEK_HOST,
     DeepSeekWebClient,
     DeepSeekWebError,
     DeepSeekWebTransientError,
@@ -25,37 +38,21 @@ logger = get_logger(__name__)
 MAX_CONTENT_SIZE = 100_000  # Bound fetched pages before adding them to context.
 FETCH_TIMEOUT = 30.0
 USER_AGENT = "Mozilla/5.0 (compatible; KohakuTerrarium/1.0)"
-DEFAULT_PORTS = {"http": 80, "https": 443}
-
-# The sandbox's network policy for the fetch in progress, if one is active.
-_hop_policy: ContextVar[Any] = ContextVar("web_fetch_hop_policy", default=None)
-
-
-class _HopRefused(Exception):
-    """A request, or a redirect it followed, hit an address the sandbox refuses."""
-
-
-async def _check_hop(request: httpx.Request) -> None:
-    """Refuse ``request`` when the active network policy refuses its address."""
-    policy = _hop_policy.get()
-    if policy is None:
-        return
-    port = request.url.port or DEFAULT_PORTS.get(request.url.scheme, 0)
-    reason = policy.check(request.url.host, port)
-    if reason:
-        raise _HopRefused(f"{request.url.host}:{port}: {reason}")
-
-
-_HOP_HOOKS = {"request": [_check_hop]}
 
 
 @register_builtin("web_fetch")
 class WebFetchTool(BaseTool):
     """Return a web page as bounded Markdown using the best available backend."""
 
+    needs_context = True
     changes_nothing = True
     supports_background = True
     url_arguments = ("url",)
+
+    @property
+    def network_hosts(self) -> tuple[str, ...]:
+        """The service the chosen backend asks to read the page."""
+        return (DEEPSEEK_HOST,) if self.backend == "deepseek" else ()
 
     def __init__(self, config=None):
         super().__init__(config=config)
@@ -105,6 +102,10 @@ class WebFetchTool(BaseTool):
         return ExecutionMode.DIRECT
 
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
+        with policy_of(kwargs.get("context")):
+            return await self._fetch(args)
+
+    async def _fetch(self, args: dict[str, Any]) -> ToolResult:
         url = args.get("url", "")
         if not isinstance(url, str) or not url.strip():
             return ToolResult(
@@ -119,8 +120,6 @@ class WebFetchTool(BaseTool):
         if "://" not in url:
             url = "https://" + url
         started = time.monotonic()
-        services = getattr(kwargs.get("context"), "runtime_services", None) or {}
-        _hop_policy.set(services.get("network_policy"))
         selected, fallback = self.backend, self.fallback
         metadata = {"requested_backend": selected, "url": url}
         try:
@@ -175,7 +174,7 @@ class WebFetchTool(BaseTool):
                     )
             except _SkipBackend:
                 continue
-            except _HopRefused as exc:
+            except HopRefused as exc:
                 return ToolResult(error=f"SandboxViolation[network]: web_fetch: {exc}")
             except Exception as e:
                 logger.debug(
@@ -193,6 +192,38 @@ class _SkipBackend(Exception):
     """Signal that resolution should continue with the next backend."""
 
 
+@asynccontextmanager
+async def _policy_proxy() -> AsyncIterator[FilteringProxy | None]:
+    """The proxy a browser must use under a network policy; None without one."""
+    policy = active_policy()
+    if policy is None:
+        yield None
+        return
+    proxy = FilteringProxy(
+        BrowserPolicy(
+            allow_loopback=True, allow_private=True, external_check=policy.check
+        )
+    )
+    await proxy.start()
+    try:
+        yield proxy
+    finally:
+        await proxy.close()
+
+
+def _refuse_blocked_page(proxy: FilteringProxy, url: str, result: Any) -> None:
+    """Refuse a page the proxy did not let through, or that led to such a page."""
+    led_to = getattr(result, "redirected_url", None)
+    for hop in blocked_hops(proxy.recent(), [url, led_to or url]):
+        if reason := refusal(f"http://{_in_url(hop.host)}:{hop.port}/"):
+            raise HopRefused(reason)
+        raise _SkipBackend
+
+
+def _in_url(host: str) -> str:
+    return f"[{host}]" if ":" in host else host
+
+
 async def _fetch_crawl4ai(url: str) -> str:
     """Render with Crawl4AI and prefer trafilatura extraction."""
     try:
@@ -201,12 +232,22 @@ async def _fetch_crawl4ai(url: str) -> str:
     except ImportError:
         raise _SkipBackend from None
 
-    browser_cfg = BrowserConfig(headless=True, verbose=False)
     run_cfg = CrawlerRunConfig(verbose=False, log_console=False)
     crawl4ai_logger = AsyncFileLogger(str(DEFAULT_LOG_DIR / "crawl4ai.log"))
 
-    async with AsyncWebCrawler(config=browser_cfg, logger=crawl4ai_logger) as crawler:
-        result = await crawler.arun(url=url, config=run_cfg)
+    async with _policy_proxy() as proxy:
+        browser_cfg = BrowserConfig(
+            headless=True,
+            verbose=False,
+            proxy_config={"server": proxy.url} if proxy else None,
+            extra_args=list(NETWORK_ARGS) if proxy else None,
+        )
+        async with AsyncWebCrawler(
+            config=browser_cfg, logger=crawl4ai_logger
+        ) as crawler:
+            result = await crawler.arun(url=url, config=run_cfg)
+        if proxy:
+            _refuse_blocked_page(proxy, url, result)
         if not result.success:
             raise _SkipBackend
 
@@ -244,7 +285,7 @@ async def _fetch_trafilatura(url: str) -> str:
         timeout=FETCH_TIMEOUT,
         follow_redirects=True,
         headers={"User-Agent": USER_AGENT},
-        event_hooks=_HOP_HOOKS,
+        event_hooks=HOP_HOOKS,
     ) as client:
         resp = await client.get(url)
         resp.raise_for_status()
@@ -263,7 +304,7 @@ async def _fetch_trafilatura(url: str) -> str:
 
 
 async def _fetch_jina(url: str) -> str:
-    """Fetch server-rendered Markdown through the Jina Reader API."""
+    """Fetch Markdown through the Jina Reader API, where the policy allows it."""
     jina_url = f"https://r.jina.ai/{url}"
     async with httpx.AsyncClient(
         timeout=FETCH_TIMEOUT,
@@ -272,8 +313,13 @@ async def _fetch_jina(url: str) -> str:
             "User-Agent": USER_AGENT,
             "Accept": "text/markdown",
         },
+        event_hooks=HOP_HOOKS,
     ) as client:
-        resp = await client.get(jina_url)
+        try:
+            resp = await client.get(jina_url)
+        except HopRefused as exc:
+            logger.debug("Jina Reader refused by the network policy", reason=str(exc))
+            raise _SkipBackend from None
         resp.raise_for_status()
         content = resp.text
 
@@ -288,7 +334,7 @@ async def _fetch_naive(url: str) -> str:
         timeout=FETCH_TIMEOUT,
         follow_redirects=True,
         headers={"User-Agent": USER_AGENT},
-        event_hooks=_HOP_HOOKS,
+        event_hooks=HOP_HOOKS,
     ) as client:
         resp = await client.get(url)
         resp.raise_for_status()

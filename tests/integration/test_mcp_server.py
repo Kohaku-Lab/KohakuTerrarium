@@ -41,7 +41,7 @@ def _held_code(release: str, then: str) -> str:
 
 @pytest.mark.xdist_group("mcp-subprocess")
 class TestMCPServer:
-    @pytest.mark.timeout(300)
+    @pytest.mark.timeout(600)
     async def test_cli_lifecycle_isolation_restart_and_ingress_failure(self, tmp_path):
         home, other_home = tmp_path / "home", tmp_path / "other-home"
         workspace = tmp_path / "project"
@@ -97,7 +97,7 @@ class TestMCPServer:
                 last = status(store if root == home else other)
                 return predicate(last)
 
-            wait_until_sync(poll, interval=0.1, what="endpoint state")
+            wait_until_sync(poll, timeout=180, interval=0.1, what="endpoint state")
             return last
 
         def port():

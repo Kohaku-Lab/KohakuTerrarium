@@ -28,7 +28,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.deps import get_service
@@ -36,6 +36,7 @@ from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
+from kohakuterrarium.api.routes.persistence.worker_rows import judge_worker_rows
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
@@ -153,6 +154,7 @@ def _list_via_index(
 
 @router.get("")
 async def list_sessions(
+    request: Request,
     limit: int = 20,
     offset: int = 0,
     search: str = "",
@@ -166,6 +168,7 @@ async def list_sessions(
     project: str | None = None,
     folders: SessionFolders = Depends(get_session_folders),
     user: User | None = Depends(get_optional_user),
+    service: Any = Depends(get_service),
 ):
     """List indexed sessions with search, sorting, facets, and pagination.
 
@@ -176,7 +179,7 @@ async def list_sessions(
     ``full_rescan`` rereads every session file to account for external edits.
     ``project`` is a project id, or ``none`` for sessions without a folder.
     """
-    return await run_in_persistence_executor(
+    found = await run_in_persistence_executor(
         _list_via_index,
         search=search,
         sort=sort,
@@ -192,6 +195,9 @@ async def list_sessions(
         listed=folders.listed(),
         user_id=user.id if user is not None else None,
     )
+    mirror = getattr(request.app.state, "session_mirror", None)
+    judge_worker_rows(found.get("sessions", []), service, mirror)
+    return found
 
 
 async def _stop_live_session_holders(

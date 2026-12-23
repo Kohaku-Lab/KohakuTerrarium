@@ -8,12 +8,14 @@ The same picker as ``/model``, docked at the input with a section column:
     keys       API keys per provider: enter asks for the key (typed hidden; empty removes)
     providers  backends: enter signs in, edits or deletes; "+ add a provider"
     your models  presets: default, edit, delete; "+ add a model"
+    spawning   how many creatures may live below one: enter opens a form
     mcp        MCP servers: edit, delete; "+ add an MCP server"
 
 Everything persists through the same functions as ``kt config`` and the web settings page
 (``config_edit.py`` holds the editors, ``sign_in.py`` asks for credentials).
 """
 
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 from kohakutui import THEMES
@@ -29,7 +31,9 @@ from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.models.picker import ModelPicker
 from kohakuterrarium.builtins.ktui.models.sources import LocalModels, source_for
+from kohakuterrarium.builtins.ktui.pages.graph import growth
 from kohakuterrarium.builtins.ktui.sign_in import KEYLESS, signs_in_with_browser
+from kohakuterrarium.core.config.types import UNLIMITED
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
     get_api_key,
@@ -39,6 +43,11 @@ from kohakuterrarium.studio.identity.codex.oauth import get_status
 from kohakuterrarium.studio.identity.llm.default import resolve_and_set_default
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.terrarium.spawn.settings import (
+    SpawnSettings,
+    load_settings,
+    save_settings,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -67,6 +76,7 @@ class Settings:
                 "display",
                 "models",
                 "approvals",
+                "spawning",
                 "keys",
                 "providers",
                 "your models",
@@ -84,6 +94,8 @@ class Settings:
                 return self._model_items()
             case "approvals":
                 return [self._approvals_item()]
+            case "spawning":
+                return [_spawning_item()]
             case "keys":
                 return self._key_items()
         rows = {"providers": provider_rows, "your models": model_rows, "mcp": mcp_rows}
@@ -235,6 +247,8 @@ class Settings:
                 await shell.sign_in.provider(rest)
             case "approvals":
                 await self.set_approvals(rest)
+            case "spawning":
+                await self.set_spawning()
 
     async def set_approvals(self, choice: str) -> None:
         """Whether creatures ask before changes, in the KT that runs this session."""
@@ -248,6 +262,25 @@ class Settings:
             "ask": "creatures ask before they change something, in new sessions",
         }
         self.shell.app.notify(said[choice], "success")
+
+    async def set_spawning(self) -> None:
+        """How many creatures may live below one, in the KT that runs this session."""
+        engine = self.shell.engine
+        remote = engine.session if getattr(engine, "keeps_running", False) else None
+        path = "/api/settings/spawn"
+        told = await remote.get(path) if remote else asdict(load_settings())
+        first = None if told["first"] == UNLIMITED else told["first"]
+        fields = growth.line_fields(first, told["ratio"], "one a privileged one made")
+        values = await self.shell.forms.ask("Spawned creatures", fields)
+        limits = growth.changed(fields, values) if values else {}
+        if not limits:
+            return
+        if remote:
+            told = await remote.put(path, limits)
+        else:
+            told = asdict(save_settings(limits))
+        said = SpawnSettings(**told).in_words
+        self.shell.app.notify(f"below each, by generation: {said}", "success")
 
     async def apply(self, name: str, option: str) -> None:
         """Sets a display choice (``renderer``, ``theme``, ``verbosity``, ``links``)."""
@@ -352,6 +385,15 @@ class Settings:
         self.shell.config.save()
         self.shell.set_mode("fullscreen" if name == "fullscreen" else "inline")
         self.shell.app.notify(f"renderer: {name} (remembered)", "success")
+
+
+def _spawning_item() -> dict:
+    return {
+        "label": "By generation",
+        "detail": load_settings().in_words,
+        "value": "spawning:",
+        "group": "spawning",
+    }
 
 
 def _choice(label: str, name: str, options: Any, current: str, detail: str) -> dict:

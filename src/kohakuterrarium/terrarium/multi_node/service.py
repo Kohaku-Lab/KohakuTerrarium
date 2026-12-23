@@ -86,7 +86,7 @@ from kohakuterrarium.terrarium.service.service import (
     CreatureInfo,
     TerrariumService,
 )
-from kohakuterrarium.terrarium.service.dto import BranchMutationResult
+from kohakuterrarium.terrarium.service.dto import BranchMutationResult, SentToChannel
 from kohakuterrarium.terrarium.service.node.calls import MultiNodeCallsMixin
 from kohakuterrarium.terrarium.service.pearls import MultiNodePearlServiceMixin
 from kohakuterrarium.terrarium.service.subagent import MultiNodeSubagentServiceMixin
@@ -511,7 +511,7 @@ class MultiNodeTerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
-    ) -> str:
+    ) -> SentToChannel:
         node_id = await self._resolve_graph_home(graph_id)
         return await self.service_for(node_id).send_channel_message(
             graph_id, name, content, sender=sender

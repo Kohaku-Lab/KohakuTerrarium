@@ -29,6 +29,9 @@ class _Switch:
         self.is_open = is_open
         self.closed = False
 
+    async def reopen(self):
+        """Nothing was open before."""
+
     async def shut_down(self):
         self.closed = True
 
