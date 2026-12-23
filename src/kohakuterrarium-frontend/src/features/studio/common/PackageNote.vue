@@ -16,6 +16,8 @@ import "@/platform/i18n/studioTexts"
 const props = defineProps({
   // `{name, on_update, shared, writable}` of the server; null outside packages.
   pkg: { type: Object, default: null },
+  // Whether a copy of the open file works without the rest of the package.
+  copyLoads: { type: Boolean, default: true },
 })
 
 const { t } = useI18n()
@@ -26,6 +28,7 @@ const says = computed(() => {
   if (shared) lines.push(t("studioApp.package.shared"))
   if (!writable) lines.push(t("studioApp.package.readOnly"))
   else if (after) lines.push(t(`studioApp.package.${after}`))
+  if (!props.copyLoads) lines.push(t("studioApp.package.notAlone"))
   return lines
 })
 </script>
