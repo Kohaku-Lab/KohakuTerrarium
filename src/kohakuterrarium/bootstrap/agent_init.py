@@ -16,15 +16,12 @@ from kohakuterrarium.bootstrap.triggers import init_triggers
 from kohakuterrarium.builtins.kt_ui.inline_state import InlineUiStates
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
-from kohakuterrarium.builtins.user_commands import (
-    get_builtin_user_command,
-    list_builtin_user_commands,
-)
 from kohakuterrarium.core.agent.mcp import CALL_TOOLS, register_mcp_tools
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
 from kohakuterrarium.core.jobs.executor import Executor
+from kohakuterrarium.core.known_files.record import KnownFiles
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.session import Session, get_session
@@ -64,10 +61,18 @@ from kohakuterrarium.skills import (
     discover_skills,
 )
 from kohakuterrarium.skills.settings import resolve_skill_roots
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 from kohakuterrarium.utils.limits import limits_of, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.language import system_language
+
+get_builtin_user_command = deferred(
+    "kohakuterrarium.builtins.user_commands:get_builtin_user_command"
+)
+list_builtin_user_commands = deferred(
+    "kohakuterrarium.builtins.user_commands:list_builtin_user_commands"
+)
 
 logger = get_logger(__name__)
 
@@ -260,6 +265,10 @@ class AgentInitMixin:
 
         self._file_read_state = FileReadState()
         self.executor._file_read_state = self._file_read_state
+        self.known_files = KnownFiles(
+            lambda: self.controller.conversation.get_messages(),
+            lambda: self.executor._working_dir,
+        )
 
         pwd_guard_mode = getattr(self.config, "pwd_guard", "warn")
         self._path_guard = PathBoundaryGuard(
@@ -414,11 +423,13 @@ class AgentInitMixin:
                 model=getattr(self.llm, "model", ""),
                 _host_agent=self,
             )
+        # The folder the prompt tells of; a later one is told beside a message.
+        self._prompt_folder = str(self.executor._working_dir) if self.executor else ""
         # Supply standard runtime variables expected by prompt templates.
         prompt_extra_context: dict = {
             "agent_name": self.config.name,
             "creature_name": self.config.name,
-            "pwd": str(self.executor._working_dir) if self.executor else "",
+            "pwd": self._prompt_folder,
             "model": getattr(self.llm, "model", ""),
         }
         return aggregate_system_prompt(
@@ -440,6 +451,7 @@ class AgentInitMixin:
             plugin_context=plugin_context,
             visibility=visibility,
             renderers=router_renderers(getattr(self, "output_router", None)),
+            working_folder=self._prompt_folder,
         )
 
     def _ensure_skill_tool_registered(self) -> None:

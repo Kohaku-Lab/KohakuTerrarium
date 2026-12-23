@@ -38,6 +38,7 @@ import pytest
 from PIL import Image
 
 import kohakuterrarium.core.agent.history.message_history as branch_history
+import kohakuterrarium.core.compact.writing as compact_writing
 import kohakuterrarium.core.jobs.serial_lock as serial_lock
 from kohakuterrarium.errors import ConflictError, ShutdownIncompleteError
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
@@ -81,6 +82,8 @@ from kohakuterrarium.llm.message import (
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.codex.format import to_responses_input
+from kohakuterrarium.core.token_ledger import ledger_for
+from kohakuterrarium.llm.profiles.compact_model import set_compact_model
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round
 from kohakuterrarium.session.pearls.record import image_pearl_id
 from kohakuterrarium.session.resume import resume as resume_history
@@ -123,6 +126,7 @@ from kohakuterrarium.testing.output import OutputRecorder
 from tests.helpers.compact_protocol import exercise_compact_trace
 from tests.helpers.waiting import wait_until
 from tests.helpers.history_protocol import exercise_history_trace
+from tests.helpers.leaving import leave_while_a_subagent_works
 from tests.helpers.two_job_protocol import (
     exercise_mid_turn_fold,
     exercise_two_job_trace,
@@ -1980,7 +1984,9 @@ class TestCoreIntegration:
                     "truncated": False,
                     "pearl_id": image_pearl_id(str(image_path.resolve())),
                 }
-                assert completion["canvas_preview"] == expected
+                shown = completion["canvas_preview"]
+                expected["version_id"] = shown["version_id"]
+                assert shown == expected and expected not in expected_previews
                 expected_previews.append(expected)
                 artifact = (
                     agent.session_store.artifacts_dir / url.split("/artifacts/", 1)[1]
@@ -2040,7 +2046,7 @@ class TestCoreIntegration:
         assert eph_creature.is_running is False
 
     async def test_subagent_dispatch_and_result_routing(
-        self, make_creature, monkeypatch
+        self, make_creature, monkeypatch, tmp_path
     ):
         """Controller dispatches a registered sub-agent; the sub-agent
         runs its own LLM loop; its result routes back into the parent
@@ -2276,6 +2282,10 @@ class TestCoreIntegration:
             assert closed.pop(question) == "cancelled"
             assert set(closed.values()) == {"replied"}
 
+        # --- The creature leaves while its sub-agent works ---
+        for how in ("stop", "remove_creature", "shutdown"):
+            await leave_while_a_subagent_works(tmp_path / how, how)
+
     async def test_compaction_and_termination(self, make_creature, monkeypatch):
         """One workflow exercising context compaction AND a termination
         condition: a turn pushes token usage past the compact threshold,
@@ -2510,6 +2520,55 @@ class TestCoreIntegration:
             agent._maybe_trigger_compact(agent.controller)
             await asyncio.sleep(0.05)
             assert agent.compact_manager._compact_count == steady
+
+            # The setting for all creatures counts from the next compaction on:
+            # its model writes the summary, and the session keeps whose tokens
+            # they were. When it fails, the creature's own model writes.
+            cheap = ScriptedLLM(
+                [
+                    ScriptEntry(
+                        "CHEAP SUMMARY K12179",
+                        usage={"prompt_tokens": 700, "completion_tokens": 30},
+                    )
+                ]
+            )
+            cheap.model = "cheap-1"
+
+            def build_cheap(name):
+                assert name == "acme/cheap"
+                if not cheap.script:
+                    raise RuntimeError("no key for acme")
+                return cheap
+
+            monkeypatch.setattr(
+                compact_writing, "create_llm_from_profile_name", build_cheap
+            )
+            set_compact_model("acme/cheap")
+            for chosen_works in (True, False):
+                for word in ("six", "seven", "eight"):
+                    conversation.append("user", f"{word} " * 20)
+                    conversation.append("assistant", f"noted {word}")
+                before = agent.compact_manager._compact_count
+                spent = ledger_for(agent).totals()["prompt"]
+                assert manager.trigger_compact()
+                await manager.wait_for_current()
+                assert manager._compact_count == before + 1
+                ended = compact_events()[-1]
+                assert ended["summary"].startswith("CHEAP") is chosen_works
+                if chosen_works:
+                    assert ended["llm_name"] == "acme/cheap"
+                    assert (ended["model"], ended["prompt_tokens"]) == ("cheap-1", 700)
+                    assert "failed_model" not in ended
+                    assert ledger_for(agent).totals()["prompt"] == spent + 700
+                    cheap.script = []
+                else:
+                    assert ended.get("llm_name") != "acme/cheap"
+                    assert ended["failed_model"] == {
+                        "model": "acme/cheap",
+                        "error": "no key for acme",
+                    }
+            assert cheap.call_count == 1
+            set_compact_model("")
 
             # Final turn: assistant emits the termination keyword -> the
             # checker stops the agent inside the controller loop.
@@ -3136,14 +3195,14 @@ class TestCoreIntegration:
                 assert live_branch_path(cancelled_agent)[1] == 1
                 assert job_id not in str(cancelled_agent.llm.call_log[-1])
                 session_path = cancelled_agent.session_store.path
-                selected = selected_branch_view(cancelled_agent)
+                selected = dict(live_branch_path(cancelled_agent))
 
             resumed_llm = ScriptedLLM(["resumed original"])
             resumed, store = resume_agent(
                 session_path, io_mode="plain", llm=resumed_llm
             )
             try:
-                assert selected_branch_view(resumed) == selected
+                assert live_branch_path(resumed) == selected
                 await resumed.start()
                 await resumed.inject_input("after cancelled-branch resume")
                 assert job_id not in str(resumed_llm.call_log[-1])
@@ -4633,7 +4692,7 @@ class TestCoreIntegration:
                         ("user", "continue sibling"),
                         ("assistant", "sib cont"),
                     ]
-                    saved_view = selected_branch_view(agent)
+                    saved_view = dict(live_branch_path(agent))
                     full_selected = copy.deepcopy(
                         [
                             dict(m.to_dict(), metadata=m.metadata)
@@ -4654,7 +4713,7 @@ class TestCoreIntegration:
             ):
                 restored, store = resume_agent(path, io_mode="plain", llm=llm)
                 try:
-                    assert selected_branch_view(restored) == saved_view
+                    assert live_branch_path(restored) == saved_view
                     assert (
                         prefix(restored.controller.conversation.to_messages())
                         == selected
@@ -4689,7 +4748,7 @@ class TestCoreIntegration:
                         ]
                     )
                     saved_cutoff = restored._context_cutoff_event_id
-                    saved_view = selected_branch_view(restored)
+                    saved_view = dict(live_branch_path(restored))
                     path = store.path
                 finally:
                     await restored.stop()

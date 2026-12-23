@@ -8,8 +8,14 @@ from typing import Any
 
 from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
 from kohakuterrarium.computer.places.protocol import Region, Screen, Window
+from kohakuterrarium.computer.steps.beside import NOBODY, Doer, Tell
 from kohakuterrarium.computer.steps.conditions import Judge
-from kohakuterrarium.computer.steps.kinds import KINDS
+from kohakuterrarium.computer.steps.kinds import KINDS, READ, STOP
+from kohakuterrarium.computer.steps.reading import (
+    NotPlainError,
+    NotReadError,
+    find_text,
+)
 
 WAIT_S = 15.0
 CHECK_S = 2.0
@@ -18,7 +24,6 @@ WINDOW_MOMENT_S = 0.03
 SETTLE_STILL_MS = 250.0
 SETTLE_S = 1.5
 REPEAT_TIMES = 100
-GO, STOP = "go", "stop"
 
 # Called before each step; raises ``StepStopped`` when the list must not go on.
 Gate = Callable[[], None]
@@ -26,6 +31,10 @@ Gate = Callable[[], None]
 
 class StepStopped(Exception):
     """The list ends here; the text says why."""
+
+
+class NotThere(StepStopped):
+    """What a step needs did not come; the step did nothing."""
 
 
 @dataclass
@@ -49,8 +58,11 @@ class StepRun:
     the next step does not wait for, ends the list.
     """
 
-    def __init__(self, screen: Screen, *, on_new_window: str, gate: Gate) -> None:
+    def __init__(
+        self, screen: Screen, *, on_new_window: str, gate: Gate, tell: Tell = NOBODY
+    ) -> None:
         self._screen = screen
+        self._doer = Doer(screen, tell, gate)
         self._judge = Judge(screen)
         self._stops_at_windows = on_new_window == STOP
         self._gate = gate
@@ -87,6 +99,10 @@ class StepRun:
         last = await self._windows()
         report.opened = [title for key, title in last.items() if key not in first]
         report.closed = [title for key, title in first.items() if key not in last]
+        report.notes += [
+            f"waited {seconds:.0f} s, as the user was working in {title}"
+            for title, seconds in self._doer.waited.items()
+        ]
         report.seconds = time.monotonic() - started
         return report
 
@@ -122,44 +138,69 @@ class StepRun:
                     step["until"], seconds, self._gate
                 )
                 if not holds:
-                    raise StepStopped(f"waited {seconds:g} s in vain; {seen}")
+                    raise NotThere(f"waited {seconds:g} s in vain; {seen}")
             case "check":
                 seconds = step.get("timeout", CHECK_S)
                 holds, seen = await self._judge.wait_for(
                     step["that"], seconds, self._gate
                 )
                 if not holds:
-                    raise StepStopped(f"the check does not hold; {seen}")
+                    raise NotThere(f"the check does not hold; {seen}")
             case "hold":
-                await self._screen.perform({"do": "keys_down", "keys": step["keys"]})
+                await self._doer.perform({"do": "keys_down", "keys": step["keys"]})
                 await self._steps(step["steps"], f"{where}.")
-                await self._screen.perform({"do": "keys_up", "keys": step["keys"]})
+                await self._doer.perform({"do": "keys_up", "keys": step["keys"]})
             case "repeat":
                 await self._repeat(step, where)
             case "picture":
                 region = step.get("region")
                 png = await self._screen.picture(region)
                 self.report.pictures.append((where, png, region))
+            case "click" if "text" in step:
+                await self._screen.perform(await self._at_text(step))
             case "run":
-                self._note_script(await self._screen.perform(step) or {}, where)
+                self._note_script(await self._doer.perform(step) or {}, where)
             case _:
-                await self._screen.perform(step)
+                await self._doer.perform(step)
+
+    async def _at_text(self, step: dict[str, Any]) -> dict[str, Any]:
+        """The click with the point where its text stands."""
+        seconds = step.get("timeout") or CHECK_S
+        try:
+            x, y = await find_text(self._screen, step, seconds, self._gate)
+        except NotReadError as exc:
+            raise NotThere(str(exc)) from None
+        except NotPlainError as exc:
+            raise StepStopped(str(exc)) from None
+        plain = {field: value for field, value in step.items() if field not in READ}
+        return {**plain, "x": x, "y": y}
 
     async def _repeat(self, step: dict[str, Any], where: str) -> None:
         times, until = step.get("times", REPEAT_TIMES), step.get("until")
         rounds, seen = 0, ""
         for rounds in range(1, times + 1):
-            await self._steps(step["steps"], f"{where}.{rounds}.")
-            if until is not None:
-                holds, seen = await self._judge.holds(until)
-                if holds:
-                    self.report.notes.append(
-                        f"{where} repeat: held after round {rounds}"
-                    )
-                    return
+            ended = rounds
+            try:
+                await self._steps(step["steps"], f"{where}.{rounds}.")
+            except NotThere:
+                # a screen may reach the end only after the last look at it
+                first = self.report.stopped_at == f"{where}.{rounds}.1"
+                if until is None or rounds == 1 or not first:
+                    raise
+                if not (await self._judge.ends(until))[0]:
+                    raise
+                holds, ended = True, rounds - 1
+            else:
+                if until is None:
+                    continue
+                holds, seen = await self._judge.ends(until)
+            if holds:
+                self.report.notes.append(f"{where} repeat: held after round {ended}")
+                return
         self.report.stopped_at = where
         if until is not None:
             raise StepStopped(f"still not so after {rounds} rounds; {seen}")
+        self.report.notes.append(f"{where} repeat: {rounds} rounds")
 
     def _note_script(self, result: dict[str, Any], where: str) -> None:
         text = result.get("text", "")

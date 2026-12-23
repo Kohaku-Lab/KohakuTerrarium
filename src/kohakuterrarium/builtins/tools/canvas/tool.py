@@ -302,28 +302,32 @@ class CanvasTool(BaseTool):
         file = self._file(call.path, context)
         picture = await asyncio.to_thread(load_picture, file)
         agent = getattr(context, "agent", None)
+        book = pearl_book(agent) if agent is not None else None
         store = getattr(agent, "session_store", None)
         url, artifact = keep_picture(store, picture)
         resolved = str(file.resolve())
         size = f"{len(picture.data) // 1024}KB, {picture.suffix}"
         said = f"Canvas: {call.path} ({size})"
         pearl_id = pearl_id or image_pearl_id(resolved)
-        if artifact:
-            version = new_version(
-                pearl_id,
-                "image",
-                call.title or file.name,
-                artifact,
-                media_type=picture.media_type,
-                size=len(picture.data),
-            )
-            kept = await pearl_book(agent).add(version, picture.data)
-            self._saw(kept)
-            said = f"{_made(kept, context)}: {call.path} ({size})"
         preview = build_image_canvas_preview(
             resolved, url, lang=picture.suffix, nbytes=len(picture.data)
         )
         preview["pearl_id"] = pearl_id
+        if artifact:
+            earlier = None if call.title else await book.version(pearl_id)
+            version = new_version(
+                pearl_id,
+                "image",
+                call.title or (earlier.title if earlier else file.name),
+                artifact,
+                media_type=picture.media_type,
+                size=len(picture.data),
+            )
+            kept = await book.add(version, picture.data)
+            self._saw(kept)
+            said = f"{_made(kept, context)}: {call.path} ({size})"
+            # A layout with cards shows the picture there and not with the call.
+            preview["version_id"] = version["version_id"]
         return ToolResult(
             output=[TextPart(text=said), _image_part(url, file.name)],
             exit_code=0,

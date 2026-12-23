@@ -307,7 +307,6 @@ export default {
   "settings.models.storageHint":
     "カスタムモデルの設定は ~/.kohakuterrarium/llm_profiles.yaml に保存されます",
   "settings.models.deleteConfirm": "このプロファイルを削除しますか？",
-  "settings.models.backToList": "一覧に戻る",
 
   "settings.models.update": "更新",
   "settings.models.saved": "プロファイル「{name}」を保存しました",
@@ -378,8 +377,7 @@ export default {
   "settings.account.balance": "残高: {value}",
   "settings.account.noCredits": "クレジットなし",
   "settings.account.overageLimitReached": "超過上限に達しました",
-  "settings.account.notLoggedIn":
-    "Codex にログインしていません。`kt login codex` を実行してください。",
+  "settings.account.notLoggedIn": "Codex にログインしていません。",
   "settings.account.noDataYet":
     "使用量データはまだありません。Codex プロバイダーでチャットターンを1回送信してください — データは応答ヘッダーに乗って届きます（専用エンドポイントはありません）。",
   "settings.account.defaultLimit": "デフォルト制限",
@@ -601,6 +599,7 @@ export default {
   "graph.status.paused": "一時停止中",
   "graph.status.stopped": "停止",
   "graph.status.error": "エラー",
+  "graph.status.away": "未接続",
   "graph.node.privileged": "特権ノード",
   "graph.node.tools": "登録済みのツール",
   "graph.node.toolCount": "ツール {count}",
@@ -1189,11 +1188,11 @@ export default {
     "フォーム駆動のエディターです。ほとんどのツールで安全に使えます。",
   "studio.module.mode.raw": "Raw",
   "studio.module.mode.rawHint": "Python ソース全体を直接編集します。",
-  "studio.module.raw.title": "Raw mode",
   "studio.module.raw.auto": "auto-raw",
-  "studio.module.raw.roundtripFailed":
-    "ラウンドトリップに失敗しました — Raw モードに切り替えました",
-  "studio.module.raw.retry": "Simple を再試行",
+  "studio.module.refused.body": "{part} の {line} 行目が正しい Python ではありません: {reason}",
+  "studio.module.refused.source": "{line} 行目が正しい Python ではありません: {reason}",
+  "studio.module.refused.toForm": "このソースはフォームで表示できません: {reason}",
+  "studio.module.refused.toSource": "フォームの内容をソースに書き込めません: {reason}",
   "studio.module.warnings": ({ n }) => `警告 ${n} 件`,
 
   "studio.module.simpleNotAvailable": ({ kind }) =>
@@ -1909,10 +1908,8 @@ export default {
   "lab.hero.hint":
     "1 体のクリーチャーでも、チャンネルで話し合うチームでも始められます。クリーチャーはあとから自分のチームを増やせます。",
   "lab.stats.open": "統計を開く",
-  "lab.stats.saved": "保存済み",
-  "lab.stats.disk": "ディスク使用",
-  "lab.stats.p95": "モデル p95",
-  "lab.stats.errors": "エラー / 5 分",
+  "lab.stats.saved": "保存済み {n} 件",
+  "lab.stats.disk": "ディスク {n}",
   "studioApp.nav.overview": "概要",
   "studioApp.nav.new": "新規",
   "studioApp.nav.creatures": "クリーチャー",

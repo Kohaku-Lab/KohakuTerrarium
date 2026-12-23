@@ -26,15 +26,16 @@ from kohakutui.ui import (
 )
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
+from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.format import (
     duration,
     one_line,
-    result_summary,
     tokens,
 )
 from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
 from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext
+from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.builtins.ktui.view_inbound import InboundCells
 from kohakuterrarium.builtins.ktui.view_notices import NoticeCells
 from kohakuterrarium.builtins.ktui.view_subagents import SubagentCells
@@ -44,12 +45,15 @@ from kohakuterrarium.builtins.ktui.view_state import (
     VERSION_ACTIONS,
     Job,
     Message,
-    Usage,
 )
 from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE, ToolRuns, output_box
 from kohakuterrarium.builtins.ktui.trace import Traces
 from kohakuterrarium.builtins.ktui.transcript import Transcript
-from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, tool_body
+from kohakuterrarium.builtins.ktui.tool_bodies import (
+    MediaPlace,
+    tool_body,
+    tool_summary,
+)
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.utils.logging import get_logger
 
@@ -106,6 +110,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self.unread = 0
 
         self.ui = ui
+        # the first drawing begins with its name (inline): another session stands above
+        self.headed = False
         # its history can be read again (it has a session): old cells may leave the document
         self.saved = False
         # this creature's transcript; shown while it has the focus
@@ -144,6 +150,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._turn: int | None = None
         # turn → (version shown, versions) when a turn has several (edits, retries)
         self.versions: dict[int, tuple[int, int]] = {}
+        # what stands in the document, to be compared with the history
+        self.drawn = Drawn()
 
     # -- jobs -----------------------------------------------------------
 
@@ -178,6 +186,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
                 self.on_change()
         if method in FREEZE_ON and self._lingering and self._inline():
             self.freeze_blocks()
+        self.drawn.note(method, args)
         getattr(self, "_" + method)(*args)
 
     def set_focused(self, focused: bool, note: str | None = None) -> None:
@@ -286,7 +295,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._runs = ToolRuns(self.doc, self.batch_size)
         self.messages.clear()
         self.artifacts.clear()
+        self.drawn = Drawn()
         self._turn = None
+        headed, self.headed = self.headed, False
+        if headed and self._inline():
+            self.render("divider", self.name)
 
     def _leave(self) -> None:
         # the document keeps everything, open cells included; only the live rows go
@@ -423,6 +436,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
     # -- queued input ---------------------------------------------------
 
     def queue(self, pending_id: str, text: str) -> None:
+        self._queue_remove(pending_id)
         self._queued[pending_id] = (text, None)
         if self.focused:
             self._queue_add(pending_id, text)
@@ -438,6 +452,9 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         _, node = self._queued.pop(pending_id, ("", None))
         if node is not None:
             node.remove()
+
+    def is_queued(self, pending_id: str) -> bool:
+        return pending_id in self._queued
 
     def unqueue(self, pending_id: str) -> None:
         """Forgets a queued message that is sent again or was taken back."""
@@ -508,7 +525,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         if ended == "not_started":
             status = "interrupted"
             self._runs.not_started(job_id)
-        summary = one_line(error, 70) if error else result_summary(output)
+        summary = one_line(error, 70) if error else tool_summary(name, args, output)
         if cell is None:
             self._runs.done(job_id)
         if cell is None:

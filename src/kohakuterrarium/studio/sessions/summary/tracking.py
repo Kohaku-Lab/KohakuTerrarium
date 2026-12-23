@@ -10,13 +10,14 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.bootstrap.llm import create_llm_from_profile_name
-from kohakuterrarium.core.compact.manager import CompactConfig
-from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.studio.identity.session_summary import SummarySettings
 from kohakuterrarium.studio.sessions.summary.hook import SummaryHook
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+demo = deferred_module("kohakuterrarium.llm.demo.provider")
 
 logger = get_logger(__name__)
 
@@ -52,11 +53,11 @@ def summary_llm(agent: Any, settings: SummarySettings) -> Any:
     """
     if settings.model:
         return create_llm_from_profile_name(settings.model)
-    build = getattr(agent, "_build_compact_llm", None)
+    build = getattr(agent, "_build_own_llm", None)
     if not callable(build):
         return None
-    built = build(CompactConfig())
-    if built is getattr(agent, "llm", None) or isinstance(built, DemoProvider):
+    built = build()
+    if built is getattr(agent, "llm", None) or isinstance(built, demo.DemoProvider):
         return None
     return built
 

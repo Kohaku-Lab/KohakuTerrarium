@@ -11,7 +11,13 @@ from kohakuterrarium.api.routes.identity.computer import router
 from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places import known
-from kohakuterrarium.computer.places.protocol import CAN_SET_UP, READY, Desk, PlaceState
+from kohakuterrarium.computer.places.protocol import (
+    CAN_SET_UP,
+    READY,
+    Desk,
+    Licence,
+    PlaceState,
+)
 from kohakuterrarium.computer.settings import load_settings
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
@@ -49,7 +55,9 @@ async def test_choosing_a_place_is_all_there_is_to_it(place, http):
         "id": place.id,
         "chosen": True,
         "walled": True,
+        "installs": True,
         "shared": False,
+        "licensed": False,
         "status": READY,
         "reason": "",
         "detail": "",
@@ -80,6 +88,34 @@ async def test_setting_up_goes_on_after_the_answer(place, http, monkeypatch):
     cleared = await http.delete(f"{URL}/places/{place.id}")
     assert cleared.json()["known"][0]["status"] == CAN_SET_UP
     assert (await http.post(f"{URL}/places/nowhere/set-up")).status_code == 404
+
+
+async def test_licences_are_shown_first_and_accepted_with_the_set_up(place, http):
+    url = f"{URL}/places/{place.id}"
+    assert (await http.get(f"{url}/licences")).json() == []
+    open_ones, accepted = [Licence("sdk", "1. One", "f1")], []
+
+    async def open_licences():
+        return open_ones
+
+    async def accept(fingerprints):
+        accepted.extend(fingerprints)
+
+    place.open_licences, place.accept = open_licences, accept
+    assert (await http.get(URL)).json()["known"][0]["licensed"] is True
+    assert (await http.get(f"{url}/licences")).json() == [
+        {"id": "sdk", "text": "1. One", "fingerprint": "f1"}
+    ]
+    assert (await http.post(f"{url}/set-up")).status_code == 200 and accepted == []
+    await http.post(f"{url}/set-up", json={"accepted": ["f1"]})
+    assert accepted == ["f1"]
+
+    async def refuse():
+        raise PlaceUnavailableError("could not get the list")
+
+    place.open_licences = refuse
+    failed = await http.get(f"{url}/licences")
+    assert failed.status_code == 409 and "the list" in failed.json()["detail"]
 
 
 async def test_kept_desks_are_listed_and_deleted(place, http, monkeypatch):

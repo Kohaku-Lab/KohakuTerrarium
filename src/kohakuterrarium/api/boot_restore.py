@@ -89,6 +89,7 @@ async def restore_on_boot(app: Any) -> list[dict]:
     """Restore every live-session row an earlier boot left; outcomes go on ``app.state``."""
     try:
         if runs_separate():
+            await app.state.first_list.wait()
             outcomes = await _brought_back(app)
         else:
             outcomes = await restore_live_sessions(

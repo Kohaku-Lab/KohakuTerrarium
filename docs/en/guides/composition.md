@@ -40,13 +40,26 @@ Combinators and methods:
 - `.contramap(fn)`: pre-transform input (`pure(fn) >> self`).
 - `.fails_when(pred)`: raise `ValueError` when the predicate matches
   the output (composes with `|`).
+- `.each(limit=None)`: run once for every item of a list, at most
+  `limit` at a time; returns a list in the same order.
+- `.until(done, limit=None)`: repeat, each output being the next input,
+  until `done(output)` is true. After `limit` rounds it raises
+  `NotDoneError`, whose `last` is the last output.
+- `first(a, b, ...)`: ask all at the same time, take the first answer
+  and stop the others.
+- `.within(seconds)`: raise `TurnTimeoutError` and stop the work when it
+  takes longer. The time a person takes to answer a question does not count.
+- `.returns(type)`: read a creature's answer as a pydantic model or another
+  type instead of text.
+- `.trace(x)` / `.stream(x)`: run and also get the record of every step, at
+  the end or while it happens.
 - `pipeline.iterate(initial_input)`: async iterator that feeds each
   output back in as the next input; `it.feed(value)` overrides the
   next input.
 
-## `agent` vs `factory`
+## `agent`, `factory` and `step`
 
-Two agent wrappers, both taking the same keywords:
+Two of them make a creature for the pipeline, with the same keywords:
 
 ```python
 await agent(config, *, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
@@ -88,9 +101,30 @@ uninstalled package raises `PackageNotInstalledError`, and a bad `llm`
 selector raises `LLMNotConfiguredError`, at `agent()` / first
 `factory` call time, not as an empty reply later.
 
+The third, `step(creature)`, takes a creature that already lives in a
+terrarium. It keeps its conversation, its session and its place there; the
+pipeline only decides when it is asked:
+
+```python
+from kohakuterrarium import Terrarium
+from kohakuterrarium.compose import step
+
+async with Terrarium(session_dir="sessions") as engine:
+    await engine.apply_recipe("my-team")
+    draft = step(engine["writer"]) >> step(engine["reviewer"])
+    print(await draft("Write a label for the fern."))
+```
+
+Both creatures of this team are in one session, which you can open again in
+the web page, in ktui or with `kt resume`. The pipeline itself is not saved:
+run again, it starts from its first step.
+
+A step is one turn of its creature. The next step does not wait for work the
+creature left running in the background.
+
 ## Writer ↔ reviewer loop
 
-Iterate a two-agent pipeline until the reviewer approves:
+Repeat a two-agent pipeline until the reviewer approves:
 
 ```python
 import asyncio
@@ -108,16 +142,52 @@ async def main():
                await agent(make("reviewer", "Strict reviewer. Say APPROVED when good.")) as reviewer:
 
         pipeline = writer >> (lambda text: f"Review this:\n{text}") >> reviewer
-
-        async for feedback in pipeline.iterate("Write a haiku about coding."):
-            print(f"Reviewer: {feedback[:120]}")
-            if "APPROVED" in feedback:
-                break
+        done = pipeline.until(lambda feedback: "APPROVED" in feedback, limit=5)
+        print(await done("Write a haiku about coding."))
 
 asyncio.run(main())
 ```
 
-`.iterate()` feeds the pipeline's output back in as the next input, producing an async stream you loop with native `async for`.
+`.until()` feeds the output back in as the next input. When you want to do more in each round, `.iterate()` gives the same rounds to an `async for`:
+
+```python
+async for feedback in pipeline.iterate("Write a haiku about coding."):
+    print(f"Reviewer: {feedback[:120]}")
+    if "APPROVED" in feedback:
+        break
+```
+
+## Every item of a list
+
+```python
+from pydantic import BaseModel
+from kohakuterrarium.compose import factory
+
+class Files(BaseModel):
+    names: list[str]
+
+def ask(what):
+    return lambda text: f"{what}\n\n{text}"
+
+creature = factory("@kt-biome/creatures/general", io="headless")
+
+find = ask("Which files should be checked?") >> creature.returns(Files) >> (lambda found: found.names)
+check = ask("Find the mistakes in this file.") >> creature
+short = ask("Sum this up in three points.") >> creature
+
+audit = find >> check.within(300).each(limit=8) >> "\n\n".join >> short
+print(await audit("src/"))
+```
+
+The first creature answers with a list, eight at a time look at one file each,
+and the last one reads all their answers. When one item fails, the others are
+stopped and the whole step fails; `(check | (lambda name: "not checked")).each()`
+goes on without it. `(check * 2).each()` tries again only what failed.
+
+`.returns()` tells the creature which form its answer needs. An answer that does
+not fit goes back to the same creature with the reason, three answers at most
+(`tries=`). Besides models it takes types such as `list[str]` or
+`Literal["bug", "wish"]`, which suits a router.
 
 ## Parallel ensemble with pick-best
 
@@ -138,6 +208,15 @@ All three run concurrently, so you pay the max latency, not the sum.
 The product result is a tuple, in branch order. If one branch raises,
 the others are cancelled (and awaited) before the exception propagates,
 so no detached agents keep burning LLM turns.
+
+When any good answer will do, take the first one:
+
+```python
+from kohakuterrarium.compose import first
+
+quick = first(factory(config, llm="fast"), factory(config, llm="other"))
+answer = await quick("What is recursion?")
+```
 
 ## Retry + fallback chain
 
@@ -182,6 +261,54 @@ routes `payload` to the branch named `key`; any other value is used as
 both the key and the payload. With no matching branch and no
 `_default`, it raises `KeyError`.
 
+## See what happened
+
+```python
+trace = await audit.trace("src/")
+print(trace.value, trace.tokens)
+print(trace)                       # one line for each step
+
+for at in trace.steps:             # functions and creatures, in the order they began
+    print(at.name, at.input, at.output, at.error, at.turns)
+```
+
+`trace` does not raise when the pipeline fails: `trace.ok` is false,
+`trace.error` says why, `trace.value` raises it, and every step up to there is in
+the record. `at.turns` holds the `TurnResult` of each turn, with its tools,
+pictures and tokens.
+
+`stream` yields the same while it runs, in the events of `run_stream`:
+
+```python
+from kohakuterrarium import TextChunk
+from kohakuterrarium.compose import FlowEnded, StepEvent
+
+async for event in audit.stream("src/"):
+    match event:
+        case StepEvent(at, TextChunk(text)):
+            print(at.name, text)
+        case FlowEnded(trace):
+            print(trace.value)
+```
+
+Wrap it in `contextlib.aclosing` when you leave the loop early, so that the
+creatures stop at once.
+
+## What the next creature reads
+
+- **Text** stays as it is. **Several answers** (a tuple of `&`, a list of
+  `.each()`) become paragraphs. **Models, dataclasses and dicts** become JSON.
+  Your own functions get the value itself, so one that builds text from a list
+  joins it first, as `"\n\n".join` does above.
+- **Slash commands** work only in what you hand in yourself: `await swe("/clear")`
+  clears the conversation. The same letters written by an earlier step are text.
+
+## When a person stops a creature
+
+`creature.agent.interrupt()`, which is what a stop button calls, stops the whole
+pipeline with `FlowStoppedError`. No `|` takes over and no `*` tries again, and creatures
+working beside it stop too.
+
 ## Mixing agents and functions
 
 Plain callables auto-wrap with `Pure`:
@@ -192,7 +319,7 @@ pipeline = (
     >> str.strip                      # plain callable on the output
     >> (lambda t: f"Review:\n{t}")    # lambda
     >> reviewer
-    >> json.loads                     # parse reviewer's JSON response
+    >> save_review                    # your own async function
 )
 ```
 
@@ -212,9 +339,8 @@ Pick composition when:
 - The pipeline is short-lived (request-scoped, not long-running).
 - You want native Python control flow (`for`, `if`, `try`, `gather`).
 
-The two mix well: pass `engine=` to `agent()` / `factory()` and your
-compose pipeline spawns its creatures into the same engine your
-long-running terrarium uses.
+The two mix well: `step()` uses creatures of a running terrarium, and
+`engine=` lets `agent()` / `factory()` add theirs to the same engine.
 
 ## Troubleshooting
 
@@ -222,7 +348,10 @@ long-running terrarium uses.
   context manager; keep all calls inside `async with`.
 - **Pipeline returns a tuple unexpectedly.** You used `&` somewhere;
   the result is a tuple. Add `>> (lambda results: ...)` to collapse.
-- **Retry doesn't retry.** `* N` triggers on exceptions. Use
+- **`each() needs a list of items`.** The step before it returned text or a
+  model. Use `.returns(list[str])`, or pick the list out with a function.
+- **Retry doesn't retry.** `* N` triggers on exceptions, and an agent
+  step raises `TurnError` when its turn fails. Use
   `.fails_when(pred)` to convert a bad-looking success into an
   exception.
 - **Type mismatch between steps.** Each step's output is the next
@@ -233,4 +362,4 @@ long-running terrarium uses.
 - [Programmatic Usage](programmatic-usage.md): the underlying `Agent` / `Terrarium` / `Creature` API.
 - [Concepts / composition algebra](../concepts/python-native/composition-algebra.md): design rationale.
 - [Reference / Python API](../reference/python.md#compose): exports and operator signatures.
-- [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code): `review_loop.py`, `ensemble_voting.py`, `debate_arena.py`, `smart_router.py`, `pipeline_transforms.py`.
+- [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code): `review_loop.py`, `ensemble_voting.py`, `debate_arena.py`, `smart_router.py`, `pipeline_transforms.py`, `terrarium_flow.py`.

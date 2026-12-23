@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tools.files.edit import build_result_diff
+from kohakuterrarium.builtins.tools.files.missing import file_not_found
 from kohakuterrarium.builtins.tools.notebook.utils import (
     NotebookEditFailure,
     NotebookError,
@@ -29,6 +30,7 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.file.guard import check_read_before_write
+from kohakuterrarium.utils.file.change import text_change
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -297,7 +299,7 @@ class NotebookEditTool(BaseTool):
         if guard:
             return guard
         if not file_path.exists():
-            return ToolResult(error=f"File not found: {path}")
+            return ToolResult(error=await file_not_found(path, file_path, context))
         if not file_path.is_file():
             return ToolResult(error=f"Not a file: {path}")
 
@@ -374,9 +376,19 @@ class NotebookEditTool(BaseTool):
                 final_content,
                 file_changed=file_changed,
             )
+            metadata = (
+                {
+                    "change": await asyncio.to_thread(
+                        text_change, file_path, original, final_content
+                    )
+                }
+                if file_changed
+                else {}
+            )
             if stats.failed:
                 return ToolResult(
                     output=output,
+                    metadata=metadata,
                     error=f"notebook_edit completed with {stats.failed} failed edit(s)",
                 )
             logger.debug(
@@ -386,7 +398,7 @@ class NotebookEditTool(BaseTool):
                 edits=len(edits),
                 changed=file_changed,
             )
-            return ToolResult(output=output, exit_code=0)
+            return ToolResult(output=output, exit_code=0, metadata=metadata)
         except NotebookError as e:
             return ToolResult(error=str(e))
         except PermissionError:

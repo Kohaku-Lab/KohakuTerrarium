@@ -100,24 +100,66 @@ async def open_file(
     return await file_in_parts(ask, pace_from(service, found))
 
 
-async def save_attachment(
+async def save_new_file(
     service: "TerrariumService",
     session_id: str,
     creature_id: str,
     name: str,
     chunks: AsyncIterator[bytes],
     *,
+    folder: str,
     private_closed: bool = True,
     here: "CallerPlaces | None" = None,
 ) -> dict[str, Any]:
-    """Save a file attached to a message in the creature's working directory.
+    """Save a file under a new name in ``folder`` of the creature's working directory.
 
     The answer carries the ``path`` on the machine that runs the creature.
     """
     service, found, is_here = await _addressed(service, session_id, creature_id)
-    args = {"creature_id": found, "name": name, "private_closed": private_closed}
+    args = {
+        "creature_id": found,
+        "name": name,
+        "folder": folder,
+        "private_closed": private_closed,
+    }
     if is_here:
         args["here"] = here
     return await send_upload(
-        service, "files.creature_attachment", args, chunks, creature=found
+        service, "files.creature_save", args, chunks, creature=found
     )
+
+
+async def undo_changes(
+    service: "TerrariumService",
+    session_id: str,
+    creature_id: str,
+    changes: list[dict[str, Any]],
+    *,
+    again: bool,
+    texts: dict[str, str],
+    private_closed: bool = True,
+    here: "CallerPlaces | None" = None,
+) -> dict[str, Any]:
+    """Take back ``changes`` of a creature on its machine, or make them ``again``."""
+    service, found, is_here = await _addressed(service, session_id, creature_id)
+    args = {
+        "creature_id": found,
+        "changes": changes,
+        "again": again,
+        "texts": texts,
+        "private_closed": private_closed,
+    }
+    if is_here:
+        args["here"] = here
+    with readable_refusals("that machine"):
+        return await service.node_call("files.undo", args, creature=found)
+
+
+async def undone_places(
+    service: "TerrariumService", session_id: str, creature_id: str
+) -> list[str]:
+    """The places of a creature's changes that are taken back now."""
+    service, found, _ = await _addressed(service, session_id, creature_id)
+    with readable_refusals("that machine"):
+        args = {"creature_id": found}
+        return await service.node_call("files.undone", args, creature=found)

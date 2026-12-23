@@ -11,6 +11,7 @@ from typing import Any
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
+from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
 from kohakuterrarium.utils.logging import get_logger
 
@@ -50,6 +51,7 @@ class SessionActivityMixin:
         CHANGED_EVENT: "_handle_already_recorded",
         # Shown while it lasts; ``tool_wait`` keeps how long it took.
         "tool_waiting": "_skip_activity",
+        "tool_window": "_skip_activity",
         "event_queue": "_skip_activity",
     }
 
@@ -120,6 +122,7 @@ class SessionActivityMixin:
         canvas_preview = metadata.get("canvas_preview")
         if canvas_preview:
             event_data["canvas_preview"] = canvas_preview
+        event_data.update(_change_of(metadata))
         tool_metadata = metadata.get("tool_metadata")
         if isinstance(tool_metadata, dict):
             event_data["tool_metadata"] = dict(tool_metadata)
@@ -137,6 +140,7 @@ class SessionActivityMixin:
                 "interrupted": bool(metadata.get("interrupted", False)),
                 "cancelled": bool(metadata.get("cancelled", False)),
                 "final_state": metadata.get("final_state", "error"),
+                **_change_of(metadata),
             },
         )
 
@@ -312,15 +316,7 @@ class SessionActivityMixin:
         prompt = metadata.get("prompt_tokens", 0)
         completion = metadata.get("completion_tokens", 0)
         cached = metadata.get("cached_tokens", 0)
-        totals = metadata.get("totals")
-        if getattr(self, "_derive_totals", False) and isinstance(totals, dict):
-            self._total_input_tokens = int(totals.get("prompt", 0) or 0)
-            self._total_output_tokens = int(totals.get("completion", 0) or 0)
-            self._total_cached_tokens = int(totals.get("cached", 0) or 0)
-        else:
-            self._total_input_tokens += prompt
-            self._total_output_tokens += completion
-            self._total_cached_tokens += cached
+        self._add_to_totals(metadata)
         self._record(
             "token_usage",
             _with_reasoning_tokens(
@@ -329,11 +325,26 @@ class SessionActivityMixin:
                     "completion_tokens": completion,
                     "total_tokens": metadata.get("total_tokens", 0),
                     "cached_tokens": cached,
+                    **cost_fields(metadata),
                 },
                 metadata,
             ),
         )
         self._persist_token_totals(metadata.get("context_tokens", prompt))
+
+    def _add_to_totals(self, metadata: dict) -> None:
+        """Take over the running totals of a frame, or add its tokens to our own."""
+        totals = metadata.get("totals")
+        if getattr(self, "_derive_totals", False) and isinstance(totals, dict):
+            self._total_input_tokens = int(totals.get("prompt", 0) or 0)
+            self._total_output_tokens = int(totals.get("completion", 0) or 0)
+            self._total_cached_tokens = int(totals.get("cached", 0) or 0)
+            self._total_cost = cost_fields(totals)
+        else:
+            self._total_input_tokens += metadata.get("prompt_tokens", 0)
+            self._total_output_tokens += metadata.get("completion_tokens", 0)
+            self._total_cached_tokens += metadata.get("cached_tokens", 0)
+            add_cost(self._total_cost, metadata)
 
     def _persist_token_totals(self, last_prompt: int) -> None:
         """Write this namespace's cumulative token slot.
@@ -348,6 +359,7 @@ class SessionActivityMixin:
                 "total_output_tokens": self._total_output_tokens,
                 "total_cached_tokens": self._total_cached_tokens,
                 "last_prompt_tokens": last_prompt,
+                **self._total_cost,
             },
         )
 
@@ -356,6 +368,8 @@ class SessionActivityMixin:
         if "context_tokens" not in metadata:
             return
         self._ensure_token_totals_restored()
+        if "prompt_tokens" in metadata:
+            self._add_to_totals(metadata)
         self._persist_token_totals(int(metadata.get("context_tokens") or 0))
 
     def _handle_compact_start(self, name: str, detail: str, metadata: dict) -> None:
@@ -382,6 +396,7 @@ class SessionActivityMixin:
                 "branch_id": metadata.get("branch_id"),
                 "parent_branch_path": metadata.get("parent_branch_path"),
                 NOTES_CHARS: metadata.get(NOTES_CHARS, 0),
+                **_written_by(metadata),
             },
         )
         self._persist_context_fill(metadata)
@@ -392,8 +407,10 @@ class SessionActivityMixin:
             {
                 "round": metadata.get("round", 0),
                 "reason": metadata.get("reason", ""),
+                **_written_by(metadata),
             },
         )
+        self._persist_context_fill(metadata)
 
     def _handle_background_result(self, name: str, detail: str, metadata: dict) -> None:
         self._record(
@@ -417,6 +434,7 @@ class SessionActivityMixin:
                 "activity": activity_type.replace("subagent_", ""),
                 "detail": metadata.get("detail", detail),
                 "job_id": metadata.get("job_id", ""),
+                **_change_of(metadata),
             },
         )
 
@@ -490,6 +508,7 @@ class SessionActivityMixin:
                     "completion_tokens": metadata.get("completion_tokens", 0),
                     "cached_tokens": metadata.get("cached_tokens", 0),
                     "total_tokens": metadata.get("total_tokens", 0),
+                    **cost_fields(metadata),
                 },
                 metadata,
             ),
@@ -507,7 +526,7 @@ class SessionActivityMixin:
                     "tokens_in": int(metadata.get("prompt_tokens") or 0),
                     "tokens_out": int(metadata.get("completion_tokens") or 0),
                     "tokens_cached": int(metadata.get("cached_tokens") or 0),
-                    "cost_usd": metadata.get("cost_usd"),
+                    **cost_fields(metadata),
                 },
             )
 
@@ -586,15 +605,26 @@ def _token_metadata(metadata: dict) -> dict[str, Any]:
             total = int(prompt or 0) + int(completion or 0)
         except (TypeError, ValueError):
             total = 0
-    data = {
+    return {
         "total_tokens": total or 0,
         "prompt_tokens": prompt or 0,
         "completion_tokens": completion or 0,
         "cached_tokens": cached or 0,
+        **cost_fields(metadata),
     }
-    if "cost_usd" in metadata:
-        data["cost_usd"] = metadata.get("cost_usd")
-    return data
+
+
+def _change_of(metadata: dict) -> dict[str, Any]:
+    """The lines a tool changed in a file, when it changed some."""
+    change = metadata.get("change")
+    return {"change": change} if isinstance(change, dict) else {}
+
+
+def _written_by(metadata: dict) -> dict[str, Any]:
+    """Which model wrote the summary of a compaction, and what it used."""
+    names = ("llm_name", "model", "failed_model")
+    said = {name: metadata[name] for name in names if metadata.get(name)}
+    return said | (_token_metadata(metadata) if "prompt_tokens" in metadata else {})
 
 
 def _tool_name(label: str, metadata: dict) -> str:

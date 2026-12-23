@@ -7,8 +7,10 @@ real ``Agent`` on a ``ScriptedLLM`` inside a real ``Terrarium``.
 
 import asyncio
 import json
+import logging
 import re
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -30,6 +32,7 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
+from kohakuterrarium.builtins.ktui.everywhere import LOOKS_EVERY
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
@@ -51,13 +54,15 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
-from kohakuterrarium.terrarium.engine.cli.ktui_remote import redraw
+from kohakuterrarium.terrarium.engine.cli.ktui_remote import draw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup import state as setup_state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
 from kohakuterrarium.studio.setup.start import practice_folder
+from kohakuterrarium.studio.sessions.live.run_classes import read_waiting_inputs
 from kohakuterrarium.studio.setup.tutorial import run as tutorial
 from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -129,6 +134,42 @@ def _printer(folder: Path) -> str:
     path.write_text(PRINTER, encoding="utf-8")
     python = Path(sys.executable).as_posix()
     return f'[/bash]\n@@command="{python}" "{path.as_posix()}"\n[bash/]'
+
+
+async def _go_on_there(url: str, session_id: str) -> None:
+    """Inline, a session shown after another one begins with the creature's name. Nothing
+    was said in it yet: the name is all of it, also when the link comes back."""
+    app = App(backend="test", size=(100, 30), interrupt="event", mode="inline")
+    session = RemoteSession(url, session_id)
+    await session.open()
+    (creature,) = session.creatures.values()
+    config = KtuiConfig(renderer="inline")
+    shell = KtuiShell(session.engine, creature.creature_id, config, app=app)
+    shell.follows_another = True
+    shell.attach(creature)
+    drawn = []
+
+    async def connected() -> None:
+        await draw(session, shell)
+        drawn.append(True)
+
+    session.on_connect = connected
+    link = asyncio.create_task(session.run())
+    run = asyncio.create_task(shell.run())
+    try:
+        await _until(lambda: len(drawn) == 1, "the link")
+        await session.drop()
+        await _until(lambda: len(drawn) == 2, "the link again")
+        app.sync()
+        shown = [line for line in app.history() if line.strip()]
+        name = f"── {creature.name} ──"
+        dividers = [line for line in shown if line.rstrip().endswith(" ──")]
+        assert len(dividers) == 1 and name in dividers[0] == shown[0], shown
+    finally:
+        shell.exit()
+        await asyncio.wait_for(run, 10)
+        link.cancel()
+        await session.close()
 
 
 async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
@@ -312,10 +353,13 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     assert "small record" not in "\n".join(app.screen()), "the calls only"
     app.inject({"key": "right"})
     await says("this terminal")
+    # a server is another process, whose lines are not among those of this terminal
+    logging.getLogger("kohakuterrarium").removeHandler(shell.chrome.logs)
+    shell.chrome.logs.add("12:00:00 W earlier: a line before it")
     shell.chrome.logs.add("12:00:00 W probe: one more line")
     await says("from   probe", "one more line")
     app.inject({"key": "up"})
-    await _until(lambda: "from   probe" not in "\n".join(app.screen()), "the one above")
+    await says("from   earlier")
     held = shell.chrome.pages.debug.record()
     shell.chrome.logs.add("12:00:01 W probe: and another")
     await says("warning probe: and")
@@ -369,6 +413,12 @@ def _words(app: App, words: tuple[str, ...]) -> list[str]:
     return [word for word in words if word in screen]
 
 
+def _key_line(app: App) -> str:
+    """The lowest row with text. Inline, rows below it stay empty after the row that says a
+    turn runs is gone."""
+    return next((row for row in reversed(app.screen()) if row.strip()), "")
+
+
 def _page(app: App) -> list:
     """The rows above the notices, which come and go by themselves."""
     return app.screen_cells()[:20]
@@ -403,7 +453,7 @@ async def _type(app: App, text: str, key: str = "enter") -> None:
 
 
 async def _first_run(monkeypatch, tmp_path) -> None:
-    """No model yet: the offer waits, so does the first message; a wrong address is put right
+    """No model yet: the offer opens once and then waits, as does the first message; a wrong address is put right
     and the creature answers the message."""
     creature = _creature(monkeypatch, tmp_path, [], "newcomer")
     creature.agent._adopt_llm(DeferredLLMProvider("No key. Run something."), "")
@@ -426,6 +476,9 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             server.reply = "hello from the server"
             run = asyncio.create_task(shell.run())
             await _until(lambda: "Connect a model · No key" in screen(), "the offer")
+            await _until(lambda: "My own server or" in screen(), "the open list")
+            app.inject({"key": "esc"})
+            await _until(lambda: "F2 to answer" in screen(), "the waiting line")
             await _type(app, "who are you")
             await _until(lambda: "queued · who are you" in screen(), "the held message")
             assert "waits here" in _seen(app) or "waits here" in screen()
@@ -433,8 +486,8 @@ async def _first_run(monkeypatch, tmp_path) -> None:
 
             await asyncio.sleep(0.6)
             app.inject({"key": "f2"})
-            await _until(lambda: "My own model server" in screen(), "the sources")
-            await _type(app, "own model server")
+            await _until(lambda: "My own server or" in screen(), "the sources")
+            await _type(app, "own server")
             await _until(lambda: "Address of the server" in screen(), "the address")
             app.inject({"key": "esc"})
             await _until(lambda: "F2 to answer" in screen(), "the offer again")
@@ -442,8 +495,8 @@ async def _first_run(monkeypatch, tmp_path) -> None:
 
             await asyncio.sleep(0.6)
             app.inject({"key": "f2"})
-            await _until(lambda: "My own model server" in screen(), "the sources")
-            await _type(app, "own model server")
+            await _until(lambda: "My own server or" in screen(), "the sources")
+            await _type(app, "own server")
             await _until(lambda: "Address of the server" in screen(), "the address")
             await _type(app, "http://127.0.0.1:9/v1")
             await _until(lambda: "Change the address" in screen(), "the problem")
@@ -744,8 +797,8 @@ class TestKtuiWorkflow:
             )
             # the block has the keys: the key line names them, and how to leave
             await _until(
-                lambda: "esc leave " in app.screen()[-1]
-                and "←→ change" in app.screen()[-1],
+                lambda: "esc leave " in _key_line(app)
+                and "←→ change" in _key_line(app),
                 "the block's keys",
             )
             app.inject({"key": "down"}, {"key": "enter"})
@@ -1074,6 +1127,19 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: KtuiConfig.load().theme == "tokyo-night", "the saved theme"
             )
+            # what a Gem or an outside agent set for every screen is taken, once
+            save_prefs(
+                {"theme": "light", "kt.attention.attentionSound": True}, everywhere=True
+            )
+            await _until(
+                lambda: (KtuiConfig.load().theme, KtuiConfig.load().attention["bell"])
+                == ("kohaku-light", True),
+                "the light theme and the bell",
+            )
+            await _type(app, "/theme tokyo-night")
+            save_prefs({"theme": "light"})
+            await asyncio.sleep(LOOKS_EVERY + 0.5)
+            assert KtuiConfig.load().theme == "tokyo-night", "chosen here, it stays"
             await _type(app, "/definitely-not-a-command")
             await _until(
                 lambda: "unknown command" in _seen(app), "the unknown-command error"
@@ -1713,10 +1779,15 @@ class TestKtuiWorkflow:
                 view.render("user_message", f"question {i}.")
                 view.render("text", f"answer {i}.")
                 view.render("assistant_end")
+            await _until(
+                lambda: "answer 99." in "\n".join(app.screen()), "the last turn"
+            )
             app.inject({"key": "ctrl+t"})
-            await _until(lambda: "answer 99." in _seen(app), "the recent part inline")
+            await _until(
+                lambda: "older turns not shown" in _seen(app), "the recent part inline"
+            )
             written = _seen(app)
-            assert "older turns not shown" in written and "/older" in written
+            assert "/older" in written and "answer 99." in written
             assert "question 98." in written and "question 50." not in written
             app.inject({"key": "ctrl+t"})
             await _until(lambda: shell.mode == "fullscreen", "full screen again")
@@ -1769,7 +1840,7 @@ class TestKtuiWorkflow:
     def test_attached_to_a_session_in_a_server(self, monkeypatch, tmp_path):
         """``kt attach``: a session running in a KT server, over its REST routes and chat
         socket. A reply, a tool, a remote command, a question answered here, then a dropped
-        connection: reconnected, the transcript is drawn again from history and talk goes on.
+        connection: reconnected, what was said meanwhile is drawn and talk goes on.
         """
         script = [
             ScriptEntry("served answer", match="hello"),
@@ -1777,7 +1848,10 @@ class TestKtuiWorkflow:
             ScriptEntry(
                 "[/ask_user]\n@@question=Favourite colour?\n[ask_user/]", match="ask"
             ),
+            ScriptEntry("one moment " * 12, delay_per_chunk=0.3),
+            ScriptEntry("all of it"),
             ScriptEntry("you said blue"),
+            ScriptEntry("said while away", match="meanwhile"),
             ScriptEntry("back again", match="again"),
             ScriptEntry(_printer(tmp_path), match="print please"),
             ScriptEntry("it was stopped"),
@@ -1866,19 +1940,23 @@ class TestKtuiWorkflow:
         redrawn = []
 
         async def reconnected() -> None:
-            await redraw(session, shell)
+            await draw(session, shell)
             redrawn.append(True)
 
-        session.on_reconnect = reconnected
+        session.on_connect = reconnected
+        session.on_refused = shell.give_back
         link = asyncio.create_task(session.run())
         run = asyncio.create_task(shell.run())
         screen = lambda: "\n".join(app.screen())  # noqa: E731
-        await _until(
-            lambda: shell.composer is not None and session.connected, "the link"
-        )
+        await _until(lambda: shell.composer is not None and bool(redrawn), "the link")
+        redrawn.clear()
 
         await _type(app, "hello")
         await _until(lambda: "served answer" in screen(), "the served reply")
+
+        def said() -> list[str]:
+            shown = shell.focused.view.messages.values()
+            return [m.text for m in shown if m.kind == "user"]
 
         # a re-run made in the server: the transcript shows the new version
         def replies() -> list[int]:
@@ -1897,6 +1975,16 @@ class TestKtuiWorkflow:
         await _type(app, "ask me")
         # the question is only announced; F2 opens it and the draft waits meanwhile
         await _until(lambda: "F2 to answer" in screen(), "the question")
+        # what is sent while the question waits joins at once, what is sent into a reply
+        # waits for its end; the same words three times stand there three times
+        await _type(app, "hurry please")
+        await _until(lambda: "hurry please" in screen(), "the first taken")
+        await _type(app, "hurry please")
+        await _type(app, "hurry please")
+        assert screen().count("queued · hurry please") == 2
+        await _until(lambda: "all of it" in screen(), "the reply to the others")
+        assert said().count("hurry please") == screen().count("hurry please") == 3
+        assert "queued" not in screen()
         app.inject({"text": "red then"})
         await _until(lambda: "red then" in screen(), "the draft")
         await asyncio.sleep(0.5)
@@ -1921,12 +2009,40 @@ class TestKtuiWorkflow:
         assert "served answer" in body and "you said blue" in body
         assert "served again" not in body
 
+        # what another client says while the connection is gone is all that is drawn after it
+        shown = shell.focused.view.doc
         await session.drop()
+        chat = f"/api/sessions/{session_id}/creatures/{focus.creature_id}/chat"
+        await session.post(chat, {"message": "meanwhile"}, timeout=30)
         await _until(lambda: bool(redrawn) and session.connected, "the reconnect")
-        await _until(
-            lambda: "served answer" in screen() or "ask me" in screen(), "history"
+        await _until(lambda: "said while away" in screen(), "what it missed")
+        once = [said().count(w) for w in ("ask me", "meanwhile", "hurry please")]
+        assert once == [1, 1, 3]
+        assert shell.focused.view.doc is shown and "served again" not in screen()
+
+        # nor is anything drawn twice when a creature joins; one that is gone cannot be
+        # written to, and what was typed stands in the input box again
+        bob = tmp_path / "bob"
+        bob.mkdir()
+        alone = (tmp_path / "alice" / "config.yaml").read_text(encoding="utf-8")
+        (bob / "config.yaml").write_text(
+            alone.replace("alice", "bob"), encoding="utf-8"
         )
-        assert "served again" not in screen(), "the chosen version is kept"
+        redrawn.clear()
+        members = f"/api/sessions/active/{session_id}/creatures"
+        await session.post(members, {"name": "bob", "config_path": str(bob)})
+        await _until(lambda: "bob" in _left(app), "bob")
+        await _until(lambda: bool(redrawn) and session.connected, "the new members")
+        assert shell.focused.view.doc is shown
+        (gone,) = [cid for cid in shell.entries if cid != focus.creature_id]
+        await session.delete(f"{members}/{gone}")
+        await _type(app, "@bob are you there")
+        await _until(lambda: "not found in this session" in screen(), "the refusal")
+        await _until(lambda: "> @bob are you there" in screen(), "it in the input box")
+        await _until(lambda: len(shell.entries) == 1, "bob left")
+        app.inject({"key": "ctrl+u"})
+        # the server logs into this process too: its lines would fill the log page
+        shell.chrome.logs.lines.clear()
         await _type(app, "here again")
         await _until(lambda: "back again" in screen(), "talk after the reconnect")
 
@@ -2036,6 +2152,7 @@ class TestKtuiWorkflow:
         assert len(shell.entries) == 1
         ((_, there),) = session.moved.items()
         assert there.session_id not in ("", session_id)
+        await _go_on_there(url, there.session_id)
 
         # /stop: confirmed, the session stops in the server (it stays saved), ktui leaves;
         # /exit would have left it running
@@ -2048,3 +2165,23 @@ class TestKtuiWorkflow:
         ]
         link.cancel()
         await session.close()
+
+
+async def test_a_message_typed_during_a_turn_outlives_a_killed_ktui(tmp_path):
+    root = Path(__file__).resolve().parents[2]
+    child = subprocess.Popen(
+        [sys.executable, "-m", "tests.helpers.ktui_child", str(tmp_path)],
+        cwd=root,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        said = await asyncio.wait_for(asyncio.to_thread(child.stdout.readline), 60)
+        assert said == "typed\n"
+    finally:
+        child.kill()
+        child.wait()
+        child.stdout.close()
+    session = tmp_path / "alone.kohakutr"
+    left = await asyncio.to_thread(read_waiting_inputs, session)
+    assert "And the pears?" in [one["content"] for one in left.get("alone", [])]

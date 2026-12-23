@@ -319,7 +319,7 @@ describe("NewSessionDialog: creature", () => {
   })
 })
 
-describe("NewSessionDialog: last working directory", () => {
+describe("NewSessionDialog: what was started last", () => {
   const open = async (props = {}) => {
     const w = mount(NewSessionDialog, { props, attachTo: document.body })
     await flushPromises()
@@ -331,6 +331,30 @@ describe("NewSessionDialog: last working directory", () => {
     await submit(w).trigger("click")
     await flushPromises()
   }
+
+  it("has the creature of the last session chosen, on its machine and for its kind", async () => {
+    let w = await open()
+    expect(submit(w).element.disabled).toBe(true)
+    await start(w, "/work/app")
+    w.unmount()
+
+    w = await open()
+    await submit(w).trigger("click")
+    await flushPromises()
+    const again = { configPath: "@pkg/creatures/general", pwd: "/work/app" }
+    expect(createSession).toHaveBeenCalledTimes(2)
+    expect(createSession).toHaveBeenLastCalledWith(expect.objectContaining(again))
+    w.unmount()
+
+    w = await open()
+    await w.find('[data-testid="site"]').setValue("worker-1")
+    await flushPromises()
+    expect(submit(w).element.disabled).toBe(true)
+    w.unmount()
+    w = await open({ mode: "terrarium" })
+    expect(submit(w).element.disabled).toBe(true)
+    w.unmount()
+  })
 
   it("offers the folder of the last started session, and a given folder still wins", async () => {
     let w = await open()

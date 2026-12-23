@@ -10,6 +10,7 @@ from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.core.asyncio_compat import request_cancellation
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.parsing import (
     CommandResultEvent,
@@ -22,6 +23,12 @@ logger = get_logger(__name__)
 
 
 _make_job_label = make_job_label
+
+
+def _kept_change(result_metadata: Any) -> dict[str, Any]:
+    """The lines a tool changed in a file, also when it failed in part."""
+    change = isinstance(result_metadata, dict) and result_metadata.get("change")
+    return {"change": change} if change else {}
 
 
 class AgentRuntimeToolsMixin:
@@ -77,7 +84,7 @@ class AgentRuntimeToolsMixin:
     def _emit_token_usage(self, controller: Controller) -> None:
         """Emit and accumulate usage from the last LLM turn.
 
-        The frame carries the per-call usage plus the agent's running
+        The frame carries the per-call usage and cost plus the agent's running
         ``totals`` and ``context_tokens``. The accumulated usage supports one
         turn-level event; provider cache counts are emitted separately.
         """
@@ -85,13 +92,14 @@ class AgentRuntimeToolsMixin:
         if not usage:
             return
         ledger = ledger_for(self)
-        ledger.add(usage)
+        cost = ledger.add(usage, getattr(self, "llm", None))
         self.output_router.notify_activity(
             "token_usage",
             f"tokens: {usage.get('prompt_tokens', 0)} in, "
             f"{usage.get('completion_tokens', 0)} out",
             metadata={
                 **usage,
+                **cost,
                 "totals": ledger.totals(),
                 "context_tokens": ledger.context_tokens,
             },
@@ -109,6 +117,7 @@ class AgentRuntimeToolsMixin:
                 accum["reasoning_tokens"] = accum.get("reasoning_tokens", 0) + int(
                     usage["reasoning_tokens"]
                 )
+            add_cost(accum, cost)
 
         cache_write = int(usage.get("cache_creation_input_tokens", 0) or 0)
         cache_read = int(
@@ -199,7 +208,8 @@ class AgentRuntimeToolsMixin:
     def _on_bg_complete(self, event: TriggerEvent) -> None:
         """Handle background tool/sub-agent completion."""
         job_id = getattr(event, "job_id", "")
-        if not self._running:
+        cleared = job_id in getattr(self, "_cleared_job_ids", set())
+        if not self._running and not cleared:
             return
         self._end_call(job_id, event)
         is_subagent = job_id.startswith("agent_")
@@ -249,6 +259,7 @@ class AgentRuntimeToolsMixin:
                     "cancelled": cancelled,
                     "final_state": final_state,
                     "result": content if is_subagent else structured_result,
+                    **_kept_change(context.get("result_metadata")),
                     "tools_used": tools_used,
                     "turns": sa_meta.get("turns", 0),
                     "duration": sa_meta.get("duration", 0),
@@ -256,6 +267,7 @@ class AgentRuntimeToolsMixin:
                     "prompt_tokens": sa_meta.get("prompt_tokens", 0),
                     "completion_tokens": sa_meta.get("completion_tokens", 0),
                     "cached_tokens": sa_meta.get("cached_tokens", 0),
+                    **cost_fields(sa_meta),
                 },
             )
         elif is_subagent:
@@ -276,6 +288,7 @@ class AgentRuntimeToolsMixin:
                     "prompt_tokens": sa_meta.get("prompt_tokens", 0),
                     "completion_tokens": sa_meta.get("completion_tokens", 0),
                     "cached_tokens": sa_meta.get("cached_tokens", 0),
+                    **cost_fields(sa_meta),
                 },
             )
         else:
@@ -286,6 +299,7 @@ class AgentRuntimeToolsMixin:
                 "output": event.content,
                 "output_preview": content[:5000],
                 "exit_code": exit_code,
+                **_kept_change(result_metadata),
             }
             if isinstance(result_metadata, dict):
                 canvas_preview = result_metadata.get("canvas_preview")
@@ -317,7 +331,7 @@ class AgentRuntimeToolsMixin:
             if event.context is None:
                 event.context = {}
             event.context["spawned_in_turn"] = spawn_turn
-        if job_id in getattr(self, "_cleared_job_ids", set()):
+        if cleared:
             # A clear flow discarded this job's turn: its output must not
             # re-enter the conversation that is being rerun.
             self._clear_direct_job_tracking(job_id)

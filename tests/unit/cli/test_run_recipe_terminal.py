@@ -109,6 +109,26 @@ async def test_a_creature_run_ends_when_the_person_leaves(
     assert "OK" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("team", [False, True])
+async def test_stop_at_its_own_input_stops_the_creature(
+    tmp_path, keyboard, terminal, capsys, team
+):
+    terminal()
+    keyboard.lines += ["/stop", "say more"]
+    folder = tmp_path / "it"
+    if team:
+        path = _recipe(folder, root={})
+    else:
+        folder.mkdir()
+        (folder / "config.yaml").write_text(
+            yaml.safe_dump(_creature("solo")), encoding="utf-8"
+        )
+        path = str(folder)
+    # A stop that waits for the input it was typed at would take five seconds.
+    assert await _run(path, seconds=4.5) == 0
+    assert capsys.readouterr().out.count("OK") == 1
+
+
 async def test_a_creature_goes_on_after_the_end_of_input_without_a_terminal(
     tmp_path, keyboard, terminal
 ):
@@ -142,9 +162,9 @@ async def test_a_recipe_something_wakes_runs_as_it_is(
 
 @pytest.mark.parametrize(
     ("io_mode", "attached", "foreground"),
-    [("none", True, True), (None, False, True), (None, True, False)],
+    [("none", True, True), ("none", False, True), (None, True, False)],
 )
-async def test_nothing_reads_without_a_person_or_when_told_not_to(
+async def test_nothing_reads_in_the_background_or_when_told_not_to(
     tmp_path, keyboard, terminal, capsys, io_mode, attached, foreground
 ):
     terminal(attached, foreground)
@@ -172,21 +192,29 @@ async def test_a_recipe_with_an_input_of_its_own_runs_as_it_is(
     declared = {"type": "custom", "module": "./hook.py", "class": "Hook"}
     path = _recipe(tmp_path / "r", root={}, worker={"input": declared})
     (tmp_path / "r" / "hook.py").write_text(
+        "import asyncio\n\n"
         "from kohakuterrarium.core.events import create_user_input_event\n"
         "from kohakuterrarium.modules.input.base import BaseInputModule\n\n\n"
         "class Hook(BaseInputModule):\n"
         "    sent = False\n\n"
         "    async def get_input(self):\n"
         "        if self.sent:\n"
-        "            await self._stopped.wait()\n"
+        "            await asyncio.sleep(3600)\n"
         "        self.sent = True\n"
         "        return create_user_input_event('ping')\n",
         encoding="utf-8",
     )
-    assert await _run(path, seconds=5) is None
-    out = capsys.readouterr()
-    assert "OK" in out.out and keyboard.readers == []
-    assert "--mode" not in out.err
+    running = asyncio.create_task(_run(path))
+    out = err = ""
+    while "OK" not in out and not running.done():
+        await asyncio.sleep(0.02)
+        printed = capsys.readouterr()
+        out, err = out + printed.out, err + printed.err
+    assert not running.done()
+    running.cancel()
+    await asyncio.gather(running, return_exceptions=True)
+    assert "OK" in out and keyboard.readers == []
+    assert "--mode" not in err
 
 
 async def test_a_screen_that_shows_questions_asks_and_a_task_does_not(

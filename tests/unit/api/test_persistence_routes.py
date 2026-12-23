@@ -13,6 +13,7 @@ from kohakuterrarium.studio.persistence.session_index import refresh as refresh_
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     ReconcileReport,
 )
+from kohakuterrarium.utils.file.look import file_key
 
 
 def _app(*routers) -> FastAPI:
@@ -223,7 +224,7 @@ class TestReconcileSingleFlight:
             lambda d: TestReconcileSingleFlight._FakeIndex(),
         )
 
-        def fake_reconcile(index, session_dir, full=False):
+        def fake_reconcile(index, session_dir, full=False, running=()):
             calls.append({"full": full})
             if block is not None:
                 block.wait(timeout=5)
@@ -319,9 +320,15 @@ class TestReconcileSingleFlight:
 
         # Explicit reread-everything intent never dedupes, even though a
         # scan for the same directory is in flight right now.
-        self._call(refresh=True, full_rescan=True)
+        full = threading.Thread(
+            target=lambda: self._call(refresh=True, full_rescan=True)
+        )
+        full.start()
+        time.sleep(0.2)
+        assert len(calls) == 1, "the rescan did not wait for the running scan"
         release.set()
         first.join(timeout=5)
+        full.join(timeout=5)
 
         assert len(calls) == 2
         assert calls[1]["full"] is True
@@ -342,7 +349,7 @@ class TestReconcileSingleFlight:
         # failure); any later scan succeeds.
         gates = [threading.Event(), threading.Event()]
 
-        def aborting_twice(index, session_dir, full=False):
+        def aborting_twice(index, session_dir, full=False, running=()):
             calls.append({"full": full})
             n = len(calls)
             if n <= 2:
@@ -394,7 +401,7 @@ class TestReconcileSingleFlight:
         calls = []
         self._install(monkeypatch, tmp_path, calls)
 
-        def raising_once(index, session_dir, full=False):
+        def raising_once(index, session_dir, full=False, running=()):
             calls.append({"full": full})
             if len(calls) == 1:
                 raise RuntimeError("sqlite exploded")
@@ -405,7 +412,7 @@ class TestReconcileSingleFlight:
         with pytest.raises(RuntimeError):
             self._call(refresh=True)
 
-        key = refresh_mod.os.path.normcase(str(tmp_path))
+        key = file_key(tmp_path)
         assert (
             refresh_mod._RECONCILE_STARTED.get(key, 0) == 0
         ), "a scan that raised must roll back its start count"

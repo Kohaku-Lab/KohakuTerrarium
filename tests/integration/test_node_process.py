@@ -4,6 +4,7 @@ A server whose creatures run in a process of their own, which is a real one here
 model is scripted in both processes: in the other one by ``KT_TEST_LLM_SCRIPT``.
 """
 
+import asyncio
 import json
 import time
 from functools import partial
@@ -13,10 +14,17 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from kohakuterrarium.api import deps
+from kohakuterrarium.api import deps, first_list
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.at_work import sessions_at_work
 from kohakuterrarium.api.node import make_node
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.db import (
+    _reset_migration_state_for_tests,
+    connection,
+    ensure_migrated,
+)
+from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -24,6 +32,7 @@ from kohakuterrarium.laboratory.node.parts import NodeParts
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.utils.logging import LOG_NAME
 from tests.helpers.lab_sockets import join
 from tests.helpers.waiting import wait_until
 
@@ -35,6 +44,88 @@ system_prompt: You help.
 input: {{type: none}}
 output: {{type: none}}
 """
+
+PACKAGE = """name: {name}
+version: 1.0.0
+ui: {{api: "{name}_page:router"{more}}}
+"""
+NODE_CODE = """import os
+
+def look(engine):
+    return {"pid": os.getpid(), "names": [c.name for c in engine.list_creatures()]}
+"""
+PAGE = """from fastapi import APIRouter, Depends
+from kohakuterrarium.api.ext import package_node
+
+router = APIRouter()
+
+@router.get("/look")
+async def look(node=Depends(package_node)):
+    return await node.call("look")
+"""
+ENGINE_PAGE = """import asyncio
+import os
+
+from fastapi import APIRouter, Depends, File, Request, UploadFile, WebSocket
+from fastapi.responses import StreamingResponse
+from kohakuterrarium.api.ext import current_engine, current_user, package_name
+from kohakuterrarium.api.ext import package_node, require_admin
+from kohakuterrarium.errors import NotFoundError
+
+router = APIRouter()
+
+@router.get("/look")
+async def look(engine=Depends(current_engine), user=Depends(current_user)):
+    names = [c.name for c in engine.list_creatures()]
+    return {"pid": os.getpid(), "names": names, "user": user and user.username}
+
+@router.post("/send/{to}", status_code=201)
+async def send(to: str, more: str, request: Request, file: UploadFile = File(...),
+               package=Depends(package_name)):
+    size = len(await file.read())
+    return [os.getpid(), to, more, request.headers["x-own"], size, package]
+
+@router.get("/large")
+async def large():
+    return "x" * 300_000
+
+@router.get("/missing")
+async def missing():
+    raise NotFoundError("no such bot")
+
+@router.get("/endless")
+async def endless():
+    async def lines():
+        while True:
+            yield b"still here"
+            await asyncio.sleep(0.01)
+    return StreamingResponse(lines(), headers={"x-kind": "endless"})
+
+@router.get("/settings", dependencies=[Depends(require_admin)])
+async def settings():
+    return "open"
+
+@router.get("/everyone")
+async def everyone(node=Depends(package_node)):
+    return await node.call_all("look")
+
+@router.websocket("/talk")
+async def talk(ws: WebSocket, engine=Depends(current_engine)):
+    await ws.accept(subprotocol=ws.scope["subprotocols"][0])
+    text = await ws.receive_text()
+    await ws.send_json([text, len(engine.list_creatures())])
+    await ws.send_bytes(text.encode())
+    await ws.close(4001)
+"""
+
+
+def _install(root, name, page, more="", **modules):
+    folder = root / "packages" / name
+    (folder / "ui").mkdir(parents=True)
+    text = PACKAGE.format(name=name, more=more)
+    (folder / "kohaku.yaml").write_text(text, encoding="utf-8")
+    for module, source in {f"{name}_page": page, **modules}.items():
+        (folder / f"{module}.py").write_text(source, encoding="utf-8")
 
 
 @pytest.fixture
@@ -54,6 +145,9 @@ def world(tmp_path, monkeypatch):
     def replies(*script_entries):
         script.write_text(json.dumps({"script": script_entries}), encoding="utf-8")
 
+    more = ", node: look_node"
+    _install(tmp_path / "config", "look", PAGE, more, look_node=NODE_CODE)
+    _install(tmp_path / "config", "old", ENGINE_PAGE)
     replies("fine")
     deps.set_service(None)
     yield replies
@@ -76,6 +170,40 @@ def _read_until(ws, kind):
     return frames
 
 
+async def _leaves_after_a_piece(app, path):
+    """What a caller got from ``path`` who leaves as soon as something is there."""
+    got, seen = [], asyncio.Event()
+    asked = [{"type": "http.request", "body": b"", "more_body": False}]
+
+    async def receive():
+        if asked:
+            return asked.pop()
+        await seen.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        got.append(message)
+        if message.get("body"):
+            seen.set()
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "scheme": "http",
+        "method": "GET",
+        "path": path,
+        "raw_path": path.encode(),
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(b"host", b"testserver")],
+        "client": ("testclient", 50000),
+        "server": ("testserver", 80),
+    }
+    await asyncio.wait_for(app(scope, receive, send), 20)
+    return got
+
+
 def _keepers(client):
     """Who keeps each of the open conversations for itself."""
     rows = client.get("/api/sessions/open").json()
@@ -83,7 +211,8 @@ def _keepers(client):
 
 
 class TestNodeProcessIntegration:
-    def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path):
+    def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path, monkeypatch):
+        monkeypatch.setattr(first_list, "WAITS_SECONDS", 60)
         with TestClient(create_app()) as client:
 
             def get(url):
@@ -99,6 +228,10 @@ class TestNodeProcessIntegration:
             def turn_of(name):
                 return row_of(name).get("turn") or {}
 
+            # The page gets its list first, then the process starts for whoever comes.
+            time.sleep(0.5)
+            assert get("/api/node")["state"] == "asleep"
+            assert get("/api/sessions/open") == []
             _until(lambda: get("/api/node")["state"] == "ready")
             assert get("/api/node")["separate"] is True
             keeper = deps._node.keeper
@@ -133,6 +266,43 @@ class TestNodeProcessIntegration:
             # The list of saved sessions does not take it for one that was cut off.
             (saved_row,) = get("/api/sessions")["sessions"]
             assert saved_row["stop_reason"] is None
+
+            # A package finds the creatures there; a page that uses the engine runs there.
+            seen = get("/api/ext/look/look")
+            assert seen == {"pid": first_pid, "names": ["Walk"]}
+            old = "/api/ext/old"
+            assert get(f"{old}/look") == {**seen, "user": None}
+            sent = client.post(
+                f"{old}/send/a b?more=%C3%A9",
+                headers={"X-Own": "mine"},
+                files={"file": b"y" * 200_000},
+            )
+            assert sent.status_code == 201
+            assert sent.json() == [first_pid, "a b", "\xe9", "mine", 200_000, "old"]
+            assert get(f"{old}/large") == "x" * 300_000
+            missing = client.get(f"{old}/missing")
+            assert missing.status_code == 404
+            assert missing.json() == {"detail": "no such bot"}
+            with client.websocket_connect(f"{old}/talk", subprotocols=["a"]) as ws:
+                assert ws.accepted_subprotocol == "a"
+                ws.send_text("hi")
+                assert ws.receive_json() == ["hi", 1]
+                assert ws.receive_bytes() == b"hi"
+                with pytest.raises(WebSocketDisconnect) as closed:
+                    ws.receive_text()
+                assert closed.value.code == 4001
+            # A stream without an end goes on until its caller leaves.
+            first, *pieces = client.portal.call(
+                _leaves_after_a_piece, client.app, f"{old}/endless"
+            )
+            assert (b"x-kind", b"endless") in first["headers"]
+            assert pieces[0]["body"].startswith(b"still here")
+            before = client.app.state.auth_config
+            client.app.state.auth_config = AuthConfig(admin_token="ADMIN")
+            for token, status in (("ADMIN", 200), ("given", 401), ("", 401)):
+                answer = client.get(f"{old}/settings", headers={"X-Admin-Token": token})
+                assert answer.status_code == status, answer.text
+            client.app.state.auth_config = before
 
             # A Gem lives there too.
             made = client.post("/api/gems", json={"name": "Ruby"})
@@ -177,6 +347,11 @@ class TestNodeProcessIntegration:
             assert keeper.status.pid != first_pid and not psutil.pid_exists(first_pid)
             assert get("/api/node")["crashes"] == 0
             _until(lambda: turn_of(sid).get("state") is not None)
+            # What came back is no longer listed as stopped with the server.
+            _until(
+                lambda: {r["stop_reason"] for r in get("/api/sessions")["sessions"]}
+                == {None}
+            )
             at_work = partial(client.portal.call, sessions_at_work, client.app.state)
             _until(lambda: not at_work())
             with client.websocket_connect(chat) as ws:
@@ -197,6 +372,25 @@ class TestNodeProcessIntegration:
             _until(lambda: turn_of(sid).get("cut_off"))
             time.sleep(1)
             assert turn_of(sid)["cut_off"] and get("/api/node")["crashes"] == 1
+            # One log shows the server and what the processes wrote, the ended ones too.
+            with client.websocket_connect("/ws/logs") as ws:
+                frames = []
+                while sum("node process starts" in one["text"] for one in frames) < 3:
+                    frame = ws.receive_json()
+                    if frame["type"] == "line":
+                        frames.append(frame)
+            pids = {
+                int(LOG_NAME.fullmatch(path.name)["pid"]) for path in keeper.log_paths
+            }
+            assert {first_pid, keeper.status.pid} < pids and len(pids) == 3
+            ended = [
+                i for i, one in enumerate(frames) if "process ended" in one["text"]
+            ]
+            starts = [i for i, one in enumerate(frames) if "starts" in one["text"]]
+            assert frames[ended[-1]]["source"] == "server"
+            assert (
+                ended[-1] < starts[-1] and frames[starts[-1]]["source"] == "creatures"
+            )
             # It goes on when the user says so, and not before.
             assert client.post(f"{creature}/go-on").json() == {"going": True}
             _until(lambda: "back again" in json.dumps(get(f"{creature}/history")))
@@ -239,6 +433,8 @@ class TestNodeProcessIntegration:
         file = tmp_path / "sessions" / f"{saved}.kohakutr"
         assert live_sessions().remove(file)
         deps.set_service(None)
+        # Without a page it starts after a moment.
+        monkeypatch.setattr(first_list, "WAITS_SECONDS", 0.1)
         with TestClient(create_app()) as client:
             _until(lambda: client.get("/api/node").json()["state"] == "ready")
             opened = client.post(f"/api/sessions/{saved}/resume", json={})
@@ -267,6 +463,92 @@ class TestNodeProcessIntegration:
             gone = client.delete(f"/api/sessions/{saved}")
             assert gone.status_code == 200, gone.text
             assert not file.exists() and not client.get("/api/sessions/active").json()
+
+    def test_an_accounts_process_ends_while_nobody_needs_it(
+        self, world, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("KT_AUTH_DB", str(tmp_path / "auth.db"))
+        settings = {"process": "separate", "idle_minutes": 0.03}
+        (tmp_path / "config" / "node.json").write_text(json.dumps(settings), "utf-8")
+        timed = tmp_path / "timed"
+        timed.mkdir()
+        text = CREATURE.format(name="timed")
+        text += "triggers:\n  - {type: timer, options: {interval: 9999, prompt: hm}}\n"
+        (timed / "config.yaml").write_text(text, encoding="utf-8")
+        _reset_migration_state_for_tests()
+        ensure_migrated()
+        with connection() as conn:
+            for name in ("ann", "ben"):
+                create_user(conn, name, "secret", role="admin", bcrypt_rounds=4)
+        app = create_app()
+        app.state.auth_config = AuthConfig(multi_user="required", bcrypt_rounds=4)
+
+        def node_of(client):
+            return app.state.scopes.peek(client.get("/api/auth/me").json()["id"])
+
+        def begin(client, name, folder):
+            login = {"username": name, "password": "secret"}
+            assert client.post("/api/auth/login", json=login).status_code == 200
+            made = client.post(
+                "/api/sessions/active/creature",
+                json={"config_path": str(folder), "pwd": str(tmp_path)},
+            )
+            assert made.status_code == 200, made.text
+            sid = made.json()["session_id"]
+            return sid, made.json()["creatures"][0]["creature_id"]
+
+        with TestClient(app) as ann:
+            ben = TestClient(app)
+            # Both ask the server that runs in the loop of the first.
+            ben.portal = ann.portal
+            sid, cid = begin(ann, "ann", tmp_path / "alice")
+            begin(ben, "ben", timed)
+            hers, his = node_of(ann), node_of(ben)
+            # A page that runs beside the creatures of one account sees only those.
+            seen = [one.get("/api/ext/old/look").json() for one in (ann, ben)]
+            assert [one["user"] for one in seen] == ["ann", "ben"]
+            assert [one["names"] for one in seen] == [["alice"], ["timed"]]
+            assert ann.get("/api/ext/old/settings").json() == "open"
+            assert TestClient(app).get("/api/ext/old/look").status_code == 401
+            everyone = ann.get("/api/ext/old/everyone")
+            assert everyone.status_code == 501
+            assert "ui.node" in everyone.json()["detail"]["message"]
+            chat = f"/ws/sessions/{sid}/creatures/{cid}/chat"
+            with ann.websocket_connect(chat) as ws:
+                ws.send_json({"type": "input", "content": "hello"})
+                _read_until(ws, "idle")
+                # A page that is open and says nothing keeps it.
+                time.sleep(5)
+                pid = hers.keeper.status.pid
+                assert hers.keeper.status.state == "ready"
+            _until(lambda: hers.keeper.status.state == "asleep")
+            _until(lambda: not psutil.pid_exists(pid))
+            # It is no work, and nobody else wakes it.
+            assert not ann.portal.call(sessions_at_work, app.state)
+            assert hers.keeper.status.state == "asleep"
+            # A creature that is to wake up by itself keeps the other one.
+            assert his.keeper.status.state == "ready"
+
+            # The next page finds everything, and the creature goes on.
+            rows = ann.get("/api/sessions/active").json()
+            assert [row["session_id"] for row in rows] == [sid]
+            world("welcome back")
+            with ann.websocket_connect(chat) as ws:
+                ws.send_json({"type": "input", "content": "again"})
+                _read_until(ws, "idle")
+            history = ann.get(f"/api/sessions/{sid}/creatures/{cid}/history").text
+            assert "hello" in history and "welcome back" in history
+            assert hers.keeper.status.pid not in (None, pid)
+            assert his.keeper.status.state == "ready"
+
+            # With a Gem it stays, whether the Gem works or not.
+            assert ann.post("/api/gems", json={"name": "Ruby"}).status_code == 200
+            gem = hers.keeper.status.pid
+            time.sleep(6)
+            assert hers.keeper.status.pid == gem
+            assert hers.keeper.status.state == "ready"
+            ben.close()
+        _reset_migration_state_for_tests()
 
     async def test_its_creatures_work_with_other_machines(self, world, tmp_path):
         body = f"@@config_path={tmp_path / 'bob'}\n@@machine=w1\n@@task=find the logs\n"

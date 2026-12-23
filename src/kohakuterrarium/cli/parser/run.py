@@ -76,7 +76,9 @@ def add_run(subparsers: Any) -> None:
             "bot, webhook listener, etc.). When omitted, the choice "
             "is auto-derived from the creature config's ``input.type`` "
             "— ``cli`` / ``tui`` get the matching shell, anything "
-            "else (custom / package / none) runs headless."
+            "else (custom / package / none) runs headless. Without a "
+            "terminal, the lines of standard input are the input and "
+            "their end ends the run."
         ),
     )
     task_group = run_parser.add_mutually_exclusive_group()
@@ -185,7 +187,8 @@ def add_resume(subparsers: Any) -> None:
         help=(
             "Input/output surface. cli/plain=rich inline CLI, "
             "tui=full-screen Textual app, ktui=kohakutui front end. Omit for the default "
-            "full-screen TUI."
+            "full-screen TUI. Without a terminal, plain or no mode reads the lines of "
+            "standard input and ends after them."
         ),
     )
     parser.add_argument(

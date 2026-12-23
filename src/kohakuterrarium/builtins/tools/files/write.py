@@ -1,5 +1,6 @@
 """Guarded file creation and replacement."""
 
+import asyncio
 import os
 import secrets
 import stat
@@ -7,9 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-import aiofiles
-
-from kohakuterrarium.builtins.tools.media.canvas_preview import build_canvas_preview
+from kohakuterrarium.builtins.tools.files.missing import other_files
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -17,10 +16,30 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.change import lost_change, text_change
 from kohakuterrarium.utils.file.guard import check_read_before_write
 from kohakuterrarium.utils.logging import get_logger
 
+aiofiles = deferred_module("aiofiles")
+
 logger = get_logger(__name__)
+
+# An older text larger than this is not compared with the new one.
+_MAX_COMPARED_BYTES = 4 * 1024 * 1024
+
+
+def _change_to(path: Path, content: str) -> dict[str, Any]:
+    """What writing ``content`` changes in the file at ``path`` (blocking)."""
+    try:
+        if path.stat().st_size > _MAX_COMPARED_BYTES:
+            return lost_change(path, "size")
+        before = path.read_bytes().decode("utf-8")
+    except FileNotFoundError:
+        before = None
+    except (OSError, UnicodeDecodeError):
+        return lost_change(path, "text")
+    return text_change(path, before, content)
 
 
 @register_builtin("write")
@@ -85,6 +104,7 @@ class WriteTool(BaseTool):
 
             if existing_mode is not None:
                 os.chmod(temp_path, existing_mode)
+            change = await asyncio.to_thread(_change_to, file_path, content)
             os.replace(temp_path, file_path)
             temp_path = None
 
@@ -105,18 +125,11 @@ class WriteTool(BaseTool):
                     str(file_path), mtime_ns, False, time.time()
                 )
 
+            said = f"{action} {file_path} ({lines} lines, {bytes_written} bytes)"
             return ToolResult(
-                output=f"{action} {file_path} ({lines} lines, {bytes_written} bytes)",
+                output=said + ("" if exists else other_files(path, file_path, context)),
                 exit_code=0,
-                metadata={
-                    # Inline content lets the canvas reflect the write without a
-                    # second file fetch that could observe a later filesystem state.
-                    "canvas_preview": build_canvas_preview(
-                        kind="write",
-                        file_path=str(file_path),
-                        content=content,
-                    ),
-                },
+                metadata={"change": change},
             )
 
         except PermissionError:

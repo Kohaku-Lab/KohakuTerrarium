@@ -5,11 +5,10 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 from kohakuterrarium.studio.manage.record.work import WorkList
+from kohakuterrarium.studio.symbionts.saved import SYMBIONT_FILE, saved_symbionts
 from kohakuterrarium.utils.file.atomic import read_json, write_json
 from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.utils.file.lock import FileLock
-
-FILE = "symbiont.json"
 
 
 @dataclass
@@ -48,18 +47,6 @@ class Symbiont:
     settings: SymbiontHearing = SymbiontHearing()
 
 
-def symbionts_folder(session_dir: Path) -> Path:
-    """Where those of the account are kept whose sessions are in ``session_dir``."""
-    return Path(session_dir).parent / "symbionts"
-
-
-def saved_symbionts(root: Path) -> list[Path]:
-    """The folder of every Symbiont below ``root``."""
-    if not root.is_dir():
-        return []
-    return sorted(path.parent for path in root.glob(f"*/{FILE}"))
-
-
 class SymbiontFolder:
     """Everything stored of one Symbiont (requires blocking)."""
 
@@ -71,7 +58,7 @@ class SymbiontFolder:
 
     def load(self) -> Symbiont | None:
         """The stored one; ``None`` when its file cannot be read."""
-        saved = read_json(self.path / FILE)
+        saved = read_json(self.path / SYMBIONT_FILE)
         if not isinstance(saved, dict) or not saved.get("id"):
             return None
         state = saved.get("state") if isinstance(saved.get("state"), dict) else {}
@@ -88,16 +75,24 @@ class SymbiontFolder:
             "name": symbiont.name,
             "state": asdict(symbiont.state),
         }
-        write_json(self.path / FILE, about)
+        write_json(self.path / SYMBIONT_FILE, about)
 
     def delete(self) -> None:
         """Remove every file; the lock must have been released."""
         shutil.rmtree(self.path, ignore_errors=True)
 
 
+def present_symbionts(root: Path) -> list[Path]:
+    """Those of ``saved_symbionts`` that have a key, or whose file is unreadable."""
+    return [
+        path
+        for path in saved_symbionts(root)
+        if (one := SymbiontFolder(path).load()) is None or not one.state.left
+    ]
+
+
 __all__ = [
     "Symbiont",
     "SymbiontFolder",
-    "saved_symbionts",
-    "symbionts_folder",
+    "present_symbionts",
 ]

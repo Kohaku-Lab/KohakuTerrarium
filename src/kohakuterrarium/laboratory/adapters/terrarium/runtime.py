@@ -239,6 +239,7 @@ class TerrariumRuntimeAdapter:
         if isinstance(config, AgentConfig):
             for selector in config_models(pack_agent_config(config)):
                 await self.prepare_model(selector)
+        await self.prepare_compactions()
 
     async def _prepare_recipe(self, recipe_path: str, llm: str | None) -> None:
         """Get what the models of a recipe need from the controller, if it has it."""
@@ -251,6 +252,7 @@ class TerrariumRuntimeAdapter:
         models = await asyncio.to_thread(recipe_models, recipe) or ()
         for selector in dict.fromkeys([*models, llm or ""]):
             await self.prepare_model(selector)
+        await self.prepare_compactions()
 
     async def prepare_model(self, selector: str) -> None:
         """Get what building a model needs from the controller, if it has it."""
@@ -260,6 +262,22 @@ class TerrariumRuntimeAdapter:
         provider, sep, _name = selector.partition("/")
         if sep:
             await self._identity_cache.prefetch_for_provider(provider)
+
+    async def host_compact_model(self) -> str:
+        """The host's model for compactions, with what building it needs."""
+        if self._identity_cache is None:
+            return ""
+        model = await self._identity_cache.get_compact_model()
+        if model:
+            await self.prepare_model(model)
+        return model
+
+    async def prepare_compactions(self) -> None:
+        """Get what the compactions of a creature need, while the host has it built."""
+        try:
+            await self.host_compact_model()
+        except Exception as exc:
+            logger.debug("model for compactions not prepared", error=str(exc))
 
     async def _prewarm_profile_by_selector(self, selector: str) -> None:
         """Preload a selected host profile before switching a worker model."""

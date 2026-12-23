@@ -24,6 +24,8 @@ from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.service.node.registry import operation_names
+from kohakuterrarium.utils.file.change import text_change
+from kohakuterrarium.utils.file.look import file_key
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.node_link import node_under_test
 
@@ -104,8 +106,9 @@ class _Script:
     def _plain(self, answer) -> str:
         """The answer without what differs between any two runs: ids, times, folders."""
         text = json.dumps(answer, sort_keys=True, default=str, ensure_ascii=False)
-        for spelling in (json.dumps(str(self.root))[1:-1], self.root.as_posix()):
-            text = text.replace(spelling, "<root>")
+        spellings = (str(self.root), file_key(self.root), self.root.as_posix())
+        for spelling in spellings:
+            text = text.replace(json.dumps(spelling)[1:-1], "<root>")
         text = re.sub(r'"(free|modified)": \d+', r'"\1": <number>', text)
         text = re.sub(r"\d{4}-\d\d-\d\d[T ][\d:.]+(\+00:00|Z)?", "<time>", text)
         text = re.sub(r"\b\d{9,}\.\d+\b|\b\d+\.\d+(e-\d+)?\b", "<number>", text)
@@ -134,7 +137,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.get", session_id=sid)
     await ask("sessions.list")
     await ask("sessions.live_facts")
-    assert await ask("sessions.at_work") is False
+    assert await ask("sessions.at_work") == []
     await ask("sessions.records_sent", session_id=sid)
     assert await ask("sessions.bridges") == []
     await ask("sessions.path", name=sid)
@@ -143,6 +146,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.note_team", name=sid, members=[])
     await ask("creatures.require_input", creature_id=alice)
     await ask("creatures.mcp_connections")
+    assert await ask("creatures.running_jobs") == 0
     await ask("creatures.reload_credentials")
 
     # What it has said.
@@ -206,9 +210,17 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("files.read", path=note, **closed)
     await ask("files.part", path=note, offset=1, size=9000, **closed)
     await ask("files.rename", old_path=note, new_path=note + "2", **closed)
+    found = await ask("files.find", root=folder, query="a.t", **closed)
+    assert [one["name"] for one in found["children"]] == ["a.txt2"]
     tree = await ask("files.tree", root=folder, depth=1, **closed)
     assert [entry["name"] for entry in tree["children"]] == ["a.txt2"]
     assert (await ask("files.space", path=folder, **closed))["free"] > 0
+    change = text_change(note + "2", "hi", "hello")
+    taken = {"creature_id": alice, "changes": [change], "texts": {}, **closed}
+    done = await ask("files.undo", **taken, again=False)
+    assert done["done"] == [f"{change['id']}:0"]
+    assert Path(note + "2").read_text(encoding="utf-8") == "hi"
+    assert await ask("files.undone", creature_id=alice) == done["done"]
     await ask("files.delete", path=folder, **closed)
     assert not Path(folder).exists()
     await ask("files.read", path=note, **closed)
@@ -279,6 +291,10 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     )
     await ask("sessions.move", **move, pwd=str(root / "not there"))
     await ask("sessions.clear_move_error", name=sid)
+    chosen = {"creature_id": alice, "pwd": str(root / "elsewhere")}
+    set_to = await ask("sessions.set_folder", **chosen, with_unused=True)
+    assert Path(set_to["pwd"]) == root / "elsewhere"
+    assert set_to["creatures"] == ["Greeting"]
     copy = await ask(
         "sessions.fork", name=sid, at_event_id=asked["event_id"], fork_name="copy"
     )
@@ -365,6 +381,7 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
     await ask("computer.set_up", place=place.id)
     assert (await ask("computer.settings"))["known"][0]["status"] == READY
     await ask("computer.set_up", place="nowhere")
+    assert await ask("computer.licences", place=place.id) == []
     for creature in ("alice", "bob"):
         await ComputerSession(place, Desk(sid, creature)).look()
     desks = await ask("computer.desks")
@@ -379,6 +396,7 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
 def _own(name: str) -> bool:
     """Whether only the host asks this, of its own process (test_node_process.py)."""
     return name.startswith(("gems.", "node.", "symbionts.", "tutorial.")) or name in {
+        "package.call",
         "sessions.bring_one_back",
         "sessions.brought_back",
         "sessions.resume",

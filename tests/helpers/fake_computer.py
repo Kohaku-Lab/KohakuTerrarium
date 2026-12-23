@@ -6,6 +6,7 @@ with the desktop and the step whenever a step of that kind is done; it may chang
 the desktop, answer a script, or raise.
 """
 
+import asyncio
 import io
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -13,11 +14,12 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
-from kohakuterrarium.computer.errors import ScreenLostError
+from kohakuterrarium.computer.errors import ScreenLostError, UserWorksHereError
 from kohakuterrarium.computer.linux.names import desk_name
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
     READY,
+    AtWork,
     Desk,
     DeskInfo,
     Features,
@@ -40,6 +42,11 @@ class FakeDesktop:
     on: dict[str, Callable[["FakeDesktop", dict], Any]] = field(default_factory=dict)
     let_go: int = 0
     lost: bool = False
+    # titles of the user's windows, and the one they type or click in now
+    others: list[str] = field(default_factory=list)
+    user_in: str = ""
+    # set while the connection is made again; steps wait for its end
+    away: asyncio.Event = field(default_factory=asyncio.Event)
 
     def paint(self, box: tuple[int, int, int, int], colour: str) -> None:
         ImageDraw.Draw(self.image).rectangle(box, fill=colour)
@@ -52,14 +59,18 @@ class FakeDesktop:
 
 
 class FakeScreen:
+    note = ""
+
+    @property
+    def away(self) -> bool:
+        return self.desktop.away.is_set()
+
     def __init__(self, desktop: FakeDesktop) -> None:
         self.desktop = desktop
         self.closed = False
         self._seen: bytes | None = None
-
-    @property
-    def size(self) -> tuple[int, int]:
-        return self.desktop.image.size
+        # as with a real one, a connection learns of a new size by its own pictures
+        self.size = desktop.image.size
 
     @property
     def alive(self) -> bool:
@@ -72,6 +83,7 @@ class FakeScreen:
 
     async def picture(self, region=None, *, pointer: bool = True) -> bytes:
         image = self._alive().image
+        self.size = image.size
         if region:
             x, y, width, height = region
             image = image.crop((x, y, x + width, y + height))
@@ -79,6 +91,7 @@ class FakeScreen:
 
     async def view(self, *, fresh: bool = False) -> bytes | None:
         picture = _saved(self._alive().image, "JPEG")
+        self.size = self.desktop.image.size
         if picture == self._seen and not fresh:
             return None
         self._seen = picture
@@ -88,13 +101,24 @@ class FakeScreen:
         return list(self._alive().windows)
 
     async def words(self, region=None) -> list[Words]:
-        return list(self._alive().words)
+        words = self._alive().words
+        if not region:
+            return list(words)
+        left, top, width, height = region
+        return [
+            line
+            for line in words
+            if left <= line.center[0] < left + width
+            and top <= line.center[1] < top + height
+        ]
 
     async def exists(self, path: str) -> bool:
         return path in self._alive().files
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         desktop = self._alive()
+        while self.away:
+            await asyncio.sleep(0.005)
         desktop.steps.append(step)
         act = desktop.on.get(step["do"])
         answer = act(desktop, step) if act is not None else None
@@ -111,11 +135,44 @@ class FakeScreen:
         self.closed = True
 
 
+class FakeSharedScreen(FakeScreen):
+    """The screen on a desktop that has windows of the user too."""
+
+    def __init__(self, desktop: FakeDesktop) -> None:
+        super().__init__(desktop)
+        self.at_work: AtWork | None = None
+
+    async def others(self) -> list[str]:
+        return list(self.desktop.others)
+
+    async def show(self, title: str) -> bool:
+        for name in self.desktop.others:
+            if title.lower() in name.lower():
+                self.desktop.others.remove(name)
+                window = Window(name, name, 0, 0, *self.size, users=True)
+                self.desktop.windows.append(window)
+        for window in self.desktop.windows:
+            if title.lower() in window.title.lower():
+                self.at_work = AtWork(window.title, window.users)
+                return True
+        return False
+
+    async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
+        if self.desktop.user_in:
+            raise UserWorksHereError(self.desktop.user_in)
+        return await super().perform(step)
+
+
 class FakePlace:
-    def __init__(self, id: str = "fake.desk", shared: bool = False) -> None:
+    def __init__(
+        self, id: str = "fake.desk", shared: bool = False, with_user: bool = False
+    ) -> None:
         self.id = id
         self.features = Features(
-            steps=frozenset(KINDS), shared=shared, about="a desktop made of values"
+            steps=frozenset(KINDS),
+            shared=shared,
+            about="a desktop made of values",
+            with_user=with_user,
         )
         self.status = PlaceState(READY)
         self.desktops: dict[str, FakeDesktop] = {}
@@ -136,7 +193,8 @@ class FakePlace:
         if desktop.lost:
             desktop = self.desktops[name] = FakeDesktop()
         self.running.add(name)
-        self.screens.append(FakeScreen(desktop))
+        kind = FakeSharedScreen if self.features.with_user else FakeScreen
+        self.screens.append(kind(desktop))
         return self.screens[-1]
 
     async def stop(self, desk: Desk) -> None:

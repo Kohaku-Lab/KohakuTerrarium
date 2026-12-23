@@ -2,6 +2,8 @@
 
 from itertools import permutations
 
+import pytest
+
 from kohakuterrarium.core.memory.ids import gone_id, new_id, split_id
 from kohakuterrarium.core.memory.model import (
     MAX_NAME_CHARS,
@@ -60,9 +62,10 @@ def test_a_later_text_replaces_the_one_it_was_written_after():
     )
 
 
-def test_a_new_name_is_one_a_creature_can_use():
+@pytest.mark.parametrize("later", [2.0, 1.0], ids=["later", "same time"])
+def test_a_new_name_is_one_a_creature_can_use(later):
     name = "n" * MAX_NAME_CHARS
-    boards = [[_record(name, text, at)] for at, text in ((1.0, "A"), (2.0, "B"))]
+    boards = [[_record(name, text, at)] for at, text in ((1.0, "A"), (later, "B"))]
     joined = _join(*boards)
     assert joined == _join(*reversed(boards)) == _join(joined.values(), *boards)
     assert sorted(_texts(joined).values()) == ["A", "B"]

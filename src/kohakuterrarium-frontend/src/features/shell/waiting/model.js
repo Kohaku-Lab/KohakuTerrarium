@@ -14,6 +14,9 @@ export function isOpenPrompt(message) {
   return !!message && PROMPTS.has(message.uiEventType) && isOpenQuestion(message)
 }
 
+/** Whether the turn stands still until `message` is answered; a card only offers something. */
+export const holdsTurn = (message) => isOpenPrompt(message) && message.uiEventType !== "card"
+
 export const waiterKey = (sessionId, who) => `${sessionId}\0${who}`
 
 /** The open questions of one conversation: `[{ key, sessionId, scope, tab, who, message }]`. */

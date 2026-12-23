@@ -1,31 +1,38 @@
 <template>
   <div class="settings-pane flex flex-col gap-3 max-w-3xl">
-    <div class="flex items-center gap-2">
-      <p class="text-xs text-warm-400 mb-0 flex-1">
+    <div v-if="isCompact" class="flex flex-wrap gap-2">
+      <KButton icon="i-carbon-add" @click="spawnWizardOpen = true">{{ t("cluster.settings.spawnClient") }}</KButton>
+      <KButton icon="i-carbon-renew" :disabled="rotating" @click="onRotateToken">{{ t("cluster.settings.rotateToken") }}</KButton>
+      <KButton icon="i-carbon-renew" :disabled="refreshing" @click="refresh">{{ t("cluster.settings.refresh") }}</KButton>
+    </div>
+    <div v-else class="flex items-center gap-2">
+      <p class="kt-text-caption text-warm-400 mb-0 flex-1">
         {{ t("cluster.popover.title") }}
       </p>
-      <button class="text-[11px] flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" @click="spawnWizardOpen = true">
-        <span class="i-carbon-add text-[11px]" />
+      <button class="kt-text-caption flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" @click="spawnWizardOpen = true">
+        <span class="i-carbon-add kt-text-caption" />
         {{ t("cluster.settings.spawnClient") }}
       </button>
-      <button class="text-[11px] flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :disabled="rotating" @click="onRotateToken">
-        <span class="i-carbon-renew text-[11px]" :class="rotating ? 'animate-spin' : ''" />
+      <button class="kt-text-caption flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :disabled="rotating" @click="onRotateToken">
+        <span class="i-carbon-renew kt-text-caption" :class="rotating ? 'animate-spin' : ''" />
         {{ t("cluster.settings.rotateToken") }}
       </button>
-      <button class="text-[11px] flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :disabled="refreshing" @click="refresh">
-        <span class="i-carbon-renew text-[11px]" :class="refreshing ? 'animate-spin' : ''" />
+      <button class="kt-text-caption flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :disabled="refreshing" @click="refresh">
+        <span class="i-carbon-renew kt-text-caption" :class="refreshing ? 'animate-spin' : ''" />
         {{ t("cluster.settings.refresh") }}
       </button>
     </div>
 
-    <div v-if="!cluster.sites.length && !absent.length" class="card p-4 text-center text-warm-400 italic">
+    <div v-if="!cluster.sites.length && !absent.length" class="kt-v2-card p-4 text-center text-warm-400 italic">
       {{ t("cluster.settings.empty") }}
     </div>
+
+    <MachineCards v-else-if="isCompact" :sites="cluster.sites" :absent="absent" :blocked="blocked" :logins="logins" @command="onRowCommand" @unblock="onUnblock" @changed="(nodeId, state) => (logins[nodeId] = state)" />
 
     <div v-else class="overflow-x-auto">
       <table class="w-full text-sm border-collapse min-w-[600px]">
         <thead>
-          <tr class="text-[11px] uppercase tracking-wider text-warm-500 border-b border-warm-200 dark:border-warm-700">
+          <tr class="kt-text-caption uppercase tracking-wider text-warm-500 border-b border-warm-200 dark:border-warm-700">
             <th class="text-left py-2 px-3">{{ t("cluster.settings.headers.site") }}</th>
             <th class="text-left py-2 px-3">{{ t("cluster.settings.headers.status") }}</th>
             <th class="text-right py-2 px-3">{{ t("cluster.settings.headers.creatures") }}</th>
@@ -37,7 +44,7 @@
           <tr v-for="site in cluster.sites" :key="site.nodeId" class="border-b border-warm-100 dark:border-warm-800 hover:bg-warm-100/50 dark:hover:bg-warm-800/30">
             <td class="py-2 px-3 flex items-center gap-2">
               <SiteChip :node-id="site.nodeId" always-show />
-              <span class="text-warm-700 dark:text-warm-200 font-mono text-xs">{{ site.nodeId }}</span>
+              <span class="text-warm-700 dark:text-warm-200 font-mono kt-text-caption">{{ site.nodeId }}</span>
             </td>
             <td class="py-2 px-3">
               <span class="inline-flex items-center gap-1">
@@ -50,34 +57,18 @@
             </td>
             <td class="py-2 px-3"><LoginSwitch v-if="!site.isHost" :node-id="site.nodeId" :state="logins[site.nodeId]" @changed="(state) => (logins[site.nodeId] = state)" /></td>
             <td class="py-2 px-3 text-right">
-              <el-dropdown v-if="site.nodeId !== '_host'" trigger="click" @command="(c) => onRowCommand(c, site)">
-                <button class="text-[11px] px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite">
-                  <span class="i-carbon-overflow-menu-horizontal" />
-                </button>
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item command="disconnect">
-                      <span class="i-carbon-logout mr-1" />
-                      {{ t("cluster.settings.disconnect") }}
-                    </el-dropdown-item>
-                    <el-dropdown-item command="block" :class="'text-coral'">
-                      <span class="i-carbon-block-storage mr-1" />
-                      {{ t("cluster.settings.block") }}
-                    </el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
+              <MachineMenu v-if="!site.isHost" :node-id="site.nodeId" @command="(command) => onRowCommand(command, site)" />
             </td>
           </tr>
           <tr v-for="machine in absent" :key="`away:${machine.nodeId}`" class="border-b border-warm-100 dark:border-warm-800" :data-test="`site-away-${machine.nodeId}`">
-            <td class="py-2 px-3 text-warm-600 dark:text-warm-300 font-mono text-xs">
+            <td class="py-2 px-3 text-warm-600 dark:text-warm-300 font-mono kt-text-caption">
               <span class="flex items-center gap-2"><span class="i-carbon-cloud-offline shrink-0 text-sm text-warm-500" />{{ machine.nodeId }}</span>
             </td>
             <td class="py-2 px-3 text-warm-500" data-test="site-absent-status">{{ blocked.includes(machine.nodeId) ? t("cluster.settings.isBlocked") : awayShort(machine) }}</td>
             <td class="py-2 px-3 text-right text-warm-500 whitespace-nowrap">{{ machine.sessions.length ? t("machine.sessions", { n: machine.sessions.length }) : "—" }}</td>
             <td class="py-2 px-3"><LoginSwitch :node-id="machine.nodeId" :state="logins[machine.nodeId]" away /></td>
             <td class="py-2 px-3 text-right">
-              <button v-if="blocked.includes(machine.nodeId)" class="text-[11px] px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
+              <button v-if="blocked.includes(machine.nodeId)" class="kt-text-caption px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
                 {{ t("cluster.settings.unblock") }}
               </button>
             </td>
@@ -86,7 +77,7 @@
       </table>
     </div>
 
-    <div v-if="cluster.error" class="text-coral text-xs">{{ cluster.error }}</div>
+    <div v-if="cluster.error" class="text-coral kt-text-caption">{{ cluster.error }}</div>
 
     <SpawnClientWizard v-model="spawnWizardOpen" />
   </div>
@@ -96,17 +87,22 @@
 import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import KButton from "@/design/ActionButton.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { machineStatus } from "@/features/cluster/machineStatus"
 import LoginSwitch from "@/features/settings/lab/LoginSwitch.vue"
 import SpawnClientWizard from "@/features/settings/lab/SpawnClientWizard.vue"
+import MachineCards from "@/features/settings/lab/machines/MachineCards.vue"
+import MachineMenu from "@/features/settings/lab/machines/MachineMenu.vue"
+import { useDensity } from "@/platform/device/useDensity"
 import { labAPI } from "@/platform/api/api"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const cluster = useClusterStore()
 const { t } = useI18n()
+const { isCompact } = useDensity()
 const { awayShort } = useMachineTexts()
 const refreshing = ref(false)
 const rotating = ref(false)

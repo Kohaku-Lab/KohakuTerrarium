@@ -373,10 +373,41 @@ describe("the list", () => {
 
   it("keeps its rows when a refresh fails, and says why", async () => {
     await mountPage()
-    api.list.mockRejectedValueOnce(new Error("index locked"))
+    api.list.mockRejectedValue(new Error("index locked"))
     await w.get('[data-test="history-filter"]').trigger("click")
     await press("history-refresh")
     expect(w.get('[data-test="history-error"]').text()).toContain("index locked")
     expect(row("one").exists()).toBe(true)
+  })
+
+  it("does the refresh that was asked for although a session starts meanwhile", async () => {
+    await mountPage()
+    let answer
+    api.list.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    await w.get('[data-test="history-filter"]').trigger("click")
+    await press("history-refresh")
+    const start = async (names) => {
+      useConversationsStore().rows = names.map((name) => ({
+        saved_name: name,
+        runtime_id: name,
+        is_live: true,
+        creatures: [],
+      }))
+      await flushPromises()
+    }
+    const asked = () => api.list.mock.calls.at(-1)[0].refresh
+    api.list.mockRejectedValueOnce(new Error("index locked"))
+    await start(["one"])
+    expect(asked()).toBe(true)
+    answer({ sessions: [], total: 0 })
+    await flushPromises()
+    expect(w.get('[data-test="history-error"]').text()).toContain("index locked")
+    expect(row("one").exists()).toBe(true)
+
+    await start([])
+    expect(asked()).toBe(true)
+    expect(w.find('[data-test="history-error"]').exists()).toBe(false)
+    await start(["one"])
+    expect(asked()).toBe(false)
   })
 })

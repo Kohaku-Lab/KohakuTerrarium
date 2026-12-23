@@ -36,6 +36,7 @@ from kohakuterrarium.core.events import (
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.pending_input import stamp_pending_id
 from kohakuterrarium.core.turn import ReplyCapture
+from kohakuterrarium.llm.cost import cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.plugin.base import PluginBlockError
@@ -567,6 +568,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         _, label = _make_job_label(job_id)
         subagent = self.subagent_manager.get_live_subagent(job_id)
         provider = getattr(subagent, "llm", None)
+        # With the line about its files, which the card then shows too.
+        full_task = getattr(subagent, "task_text", "") or full_task
         self.output_router.notify_activity(
             "subagent_start",
             f"[{label}] {full_task[:60]}",
@@ -807,6 +810,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             }
             if "reasoning_tokens" in accum:
                 turn_usage["reasoning_tokens"] = accum["reasoning_tokens"]
+            turn_usage.update(cost_fields(accum))
             self.output_router.notify_activity(
                 "turn_token_usage",
                 (

@@ -55,7 +55,7 @@ tags:
 | `creature` | `CreatureInfo`：`name`（建立時的名字，改名不會變）、`config_ref`（建立時用的引用，沒有就是設定的名字）、`project_key`、`working_dir`、`called`（現在的名字）。 |
 | `data_dir()` | 外掛放檔案的資料夾，比 session 活得久：`<帳號資料>/plugins/<外掛名>`，不存在就建立。沒有帳號時在設定目錄裡。UI owner 用 `context.data_dir` 拿到同一個資料夾。 |
 | `background_model(selector="")` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物沒有可用的模型時為 `None`。由呼叫者關閉 `llm`。 |
-| `record_usage(role, usage)` | 把一次請求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名義算進 session 總量，不算作生物的上下文。 |
+| `record_usage(role, usage, llm=None)` | 把一次請求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名義算進 session 總量，不算作生物的上下文。`llm` 是所問的模型：給了它，這些 token 才有費用。 |
 
 `ConversationRecord` 的欄位：
 
@@ -138,7 +138,7 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 | Hook | 簽章 | 觸發時機 | 回傳語意 |
 |---|---|---|---|
 | `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | 子代理被建立並啟動前。 | `None` 保留任務；回傳字串則取代。可丟出 `PluginBlockError`。`kwargs` 包含 `name`、`job_id`、`is_background`。 |
-| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | 子代理完成後（其輸出即將以 `subagent_output` 事件送回）。 | `None` 保留結果；回傳值則取代。`kwargs` 包含 `name`、`job_id`。 |
+| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | 子代理完成後（其輸出即將以 `subagent_output` 事件送回），或被取消後：使用者取消時 `result.cancelled` 為真，agent 停止時 `result.interrupted` 為真。 | `None` 保留結果；回傳值則取代，但已取消的結果不會被取代。`kwargs` 包含 `name`、`job_id`。 |
 
 ---
 
@@ -165,7 +165,7 @@ false）、`success` 與 `error`。被取消的呼叫不會通知。有外部新
 | Hook | 簽章 | 觸發時機 |
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` 完成。 |
-| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 開始。 |
+| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` 開始；背景子代理已經結束。 |
 | `on_event` | `async on_event(event: TriggerEvent) -> None` | 任何事件被注入 controller。 |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | `event` 開始的回合已結束，在送出 `processing_end` 之前。使用者提前中斷時 `interrupted` 為 true。 |
 | `on_interrupt` | `async on_interrupt() -> None` | 使用者中斷 agent。 |

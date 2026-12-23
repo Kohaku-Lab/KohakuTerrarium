@@ -39,7 +39,7 @@ def _find(service: LocalTerrariumService, context: UICallContext) -> tuple[Any, 
     return instance, key
 
 
-def _as_plain_data(value: Any) -> Any:
+def as_plain_data(value: Any) -> Any:
     """What a plugin gives, as a route would answer it."""
     # Loaded late: a node process starts without the web framework.
     from fastapi.encoders import jsonable_encoder
@@ -52,7 +52,7 @@ async def read_state(service: LocalTerrariumService, *, context: dict[str, Any])
     """The ``ui_state()`` of an owner."""
     caller = _caller(service, context)
     instance, _ = _find(service, caller)
-    return _as_plain_data(await owner_state(instance, caller))
+    return as_plain_data(await owner_state(instance, caller))
 
 
 @node_op("owners.call")
@@ -66,7 +66,7 @@ async def call(
     """Run the ``ui_call(action, args)`` of an owner."""
     caller = _caller(service, context)
     instance, _ = _find(service, caller)
-    return _as_plain_data(await owner_call(instance, action, args, caller))
+    return as_plain_data(await owner_call(instance, action, args, caller))
 
 
 @node_stream("owners.events")
@@ -92,4 +92,4 @@ async def follow(
         BUS.unsubscribe(key, token)
 
 
-__all__ = ["BUS", "call", "follow", "read_state"]
+__all__ = ["BUS", "as_plain_data", "call", "follow", "read_state"]

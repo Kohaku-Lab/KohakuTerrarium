@@ -135,6 +135,12 @@ class AgentExtensionsMixin:
         if sys_msg is not None:
             sys_msg.content = system_prompt
 
+    def follow_working_folder(self) -> None:
+        """Rebuild a system prompt that tells of another folder than the present one."""
+        told = getattr(self, "_prompt_folder", None)
+        if told is not None and told != str(self.executor._working_dir):
+            self.refresh_system_prompt()
+
     async def add_trigger(
         self, trigger: BaseTrigger, trigger_id: str | None = None
     ) -> str:

@@ -1,6 +1,7 @@
 """Parse structured LLM output incrementally across arbitrary chunk boundaries."""
 
 from enum import Enum, auto
+from itertools import chain
 
 from kohakuterrarium.parsing.events import (
     BlockEndEvent,
@@ -50,11 +51,23 @@ _INSIDE = frozenset(
     }
 )
 
+# HTML tags without an end tag; one of these opens no block unless it is a call.
+_NEVER_ENDS = frozenset(
+    "area base br col embed hr img input link meta source track wbr".split()
+)
+
+
+def _in_name(char: str) -> bool:
+    return char.isalnum() or char == "_"
+
 
 class StreamParser:
     """Convert streamed bracket, XML, or custom blocks into parse events.
 
-    Call :meth:`flush` after the final chunk so incomplete markers become text.
+    Plain text leaves with the chunk it came in; only what can still become a marker
+    or a call is held. A name that nothing answers to is plain text. Only where its tag
+    stands first in a line it opens a block, and what is written inside that is not a
+    call. Call :meth:`flush` after the final chunk so incomplete markers become text.
     """
 
     def __init__(self, config: ParserConfig | None = None):
@@ -64,346 +77,294 @@ class StreamParser:
 
     def _reset(self) -> None:
         """Restore the parser to its initial stream state."""
-        self.state = ParserState.NORMAL
+        # plain text that no event carries yet
         self.text_buffer = ""
+        # nothing but blanks stands before the next character in its line, or before
+        # the marker being read
+        self._line_begins = True
+        self._first_in_line = True
+        self._leave_block()
+
+    def _leave_block(self) -> None:
+        self.state = ParserState.NORMAL
         self.name_buffer = ""
         self.block_buffer = ""
         self.current_name = ""
         self.attrs_buffer = ""
         self.inline_args: dict[str, str] = {}
-        self._last_progress_log = 0
+        # the marker being read, and the opening one of the current block, as written
+        self._held = ""
+        self._opening = ""
+        # the marker or block has a name that nothing answers to: it is text already
+        self._plain = False
 
     def feed(self, chunk: str) -> list[ParseEvent]:
-        """Consume one stream chunk and return events completed by it."""
+        """Consume one stream chunk and return its events and its plain text."""
         events: list[ParseEvent] = []
 
         for char in chunk:
-            new_events = self._process_char(char)
-            events.extend(new_events)
+            events.extend(self._process_char(char))
+            if char == "\n":
+                self._line_begins = True
+            elif not char.isspace():
+                self._line_begins = False
 
-        return events
+        return events + self._take_text()
 
     def flush(self) -> list[ParseEvent]:
-        """Emit buffered or incomplete content as text and reset the parser."""
-        events: list[ParseEvent] = []
-        sc = self._fmt.start_char
-
-        if self.text_buffer:
-            events.append(TextEvent(self.text_buffer))
-            self.text_buffer = ""
-
-        # Incomplete structured syntax remains user-visible text.
-        if self.state == ParserState.MAYBE_OPEN:
-            events.append(TextEvent(sc))
-        elif self.state == ParserState.OPEN_SLASH:
-            events.append(TextEvent(sc + "/"))
-        elif self.state == ParserState.IN_OPEN_NAME:
-            if self._fmt.slash_means_open:
-                events.append(TextEvent(sc + "/" + self.name_buffer))
-            else:
-                events.append(TextEvent(sc + self.name_buffer))
-        elif self.state == ParserState.IN_OPEN_ATTRS:
-            events.append(TextEvent(sc + self.name_buffer + " " + self.attrs_buffer))
-        elif self.state == ParserState.IN_SELF_CLOSING:
-            events.append(
-                TextEvent(sc + self.name_buffer + " " + self.attrs_buffer + "/")
-            )
-        elif self.state == ParserState.IN_BLOCK:
+        """Emit incomplete content as text and reset the parser."""
+        if self.state in _INSIDE and not self._plain:
             logger.warning(
                 "Unclosed block at end of stream", block_name=self.current_name
             )
-            raw = self._build_raw_open() + self.block_buffer
-            events.append(TextEvent(raw))
-        elif self.state == ParserState.MAYBE_CLOSE:
-            self.block_buffer += sc
-            raw = self._build_raw_open() + self.block_buffer
-            events.append(TextEvent(raw))
-        elif self.state == ParserState.IN_CLOSE_NAME:
-            if self._fmt.slash_means_open:
-                self.block_buffer += sc + self.name_buffer
-            else:
-                self.block_buffer += sc + "/" + self.name_buffer
-            raw = self._build_raw_open() + self.block_buffer
-            events.append(TextEvent(raw))
-        elif self.state == ParserState.EXPECT_CLOSE_SLASH:
-            self.block_buffer += sc + self.name_buffer
-            raw = self._build_raw_open() + self.block_buffer
-            events.append(TextEvent(raw))
-
+            self.text_buffer += self._opening + self.block_buffer
+        self.text_buffer += self._held
+        events = self._take_text()
         self._reset()
         return events
 
+    def _take_text(self) -> list[ParseEvent]:
+        text, self.text_buffer = self.text_buffer, ""
+        return [TextEvent(text)] if text else []
+
     def _process_char(self, char: str) -> list[ParseEvent]:
         """Advance the state machine by one character."""
-        events: list[ParseEvent] = []
-
         match self.state:
             case ParserState.NORMAL:
-                events.extend(self._handle_normal(char))
+                return self._handle_normal(char)
             case ParserState.MAYBE_OPEN:
-                events.extend(self._handle_maybe_open(char))
+                return self._handle_maybe_open(char)
             case ParserState.OPEN_SLASH:
-                events.extend(self._handle_open_slash(char))
+                return self._handle_open_slash(char)
             case ParserState.IN_OPEN_NAME:
-                events.extend(self._handle_in_open_name(char))
+                return self._handle_in_open_name(char)
             case ParserState.IN_OPEN_ATTRS:
-                events.extend(self._handle_in_open_attrs(char))
+                return self._handle_in_open_attrs(char)
             case ParserState.IN_SELF_CLOSING:
-                events.extend(self._handle_in_self_closing(char))
+                return self._handle_in_self_closing(char)
             case ParserState.IN_BLOCK:
-                events.extend(self._handle_in_block(char))
+                return self._handle_in_block(char)
             case ParserState.MAYBE_CLOSE:
-                events.extend(self._handle_maybe_close(char))
+                return self._handle_maybe_close(char)
             case ParserState.IN_CLOSE_NAME:
-                events.extend(self._handle_in_close_name(char))
+                return self._handle_in_close_name(char)
             case ParserState.EXPECT_CLOSE_SLASH:
-                events.extend(self._handle_expect_close_slash(char))
+                return self._handle_expect_close_slash(char)
 
-        return events
+    def _hold(self, char: str) -> None:
+        """Take one character of a marker."""
+        if self._plain:
+            self.text_buffer += char
+        else:
+            self._held += char
+
+    def _hold_name(self, char: str) -> None:
+        """Take one character of an opening name."""
+        self._hold(char)
+        self.name_buffer += char
+        if not self._plain and not self._may_begin(self.name_buffer):
+            self._become_plain()
+
+    def _become_plain(self) -> None:
+        """Nothing answers to the name: a block of text, or within a line no block."""
+        self.text_buffer += self._held
+        if self._first_in_line:
+            self._plain = True
+            self._held = ""
+        else:
+            self._leave_block()
+
+    def _not_opening(self, char: str) -> list[ParseEvent]:
+        """What was held is text; ``char`` may begin the next marker."""
+        self.text_buffer += self._held
+        self._leave_block()
+        return self._handle_normal(char)
+
+    def _not_closing(self, char: str) -> list[ParseEvent]:
+        """What was held belongs to the block; ``char`` may begin the next marker."""
+        self.block_buffer += self._held
+        self._held = self.name_buffer = ""
+        self.state = ParserState.IN_BLOCK
+        return self._handle_in_block(char)
+
+    def _answers(self, name: str) -> bool:
+        """Whether a block of this name is a call, a command or an output."""
+        config = self.config
+        return (
+            is_output_tag(name, config.known_outputs)[0]
+            or is_tool_tag(name, config.known_tools)
+            or is_subagent_tag(name, config.known_subagents)
+            or is_command_tag(name, config.known_commands)
+        )
+
+    def _may_begin(self, beginning: str) -> bool:
+        """Whether a name that something answers to begins like this."""
+        config = self.config
+        names = chain(
+            config.known_tools,
+            config.known_subagents,
+            config.known_commands,
+            (f"output_{target}" for target in config.known_outputs),
+        )
+        return any(name.startswith(beginning) for name in names)
 
     def _handle_normal(self, char: str) -> list[ParseEvent]:
-        """Buffer plain text or begin a possible opening tag."""
-        events: list[ParseEvent] = []
-
+        """Take plain text or begin a possible opening tag."""
         if char == self._fmt.start_char:
-            if self.text_buffer:
-                events.append(TextEvent(self.text_buffer))
-                self.text_buffer = ""
+            self._held = char
+            self._first_in_line = self._line_begins
             self.state = ParserState.MAYBE_OPEN
         else:
             self.text_buffer += char
-
-        return events
+        return []
 
     def _handle_maybe_open(self, char: str) -> list[ParseEvent]:
         """Classify text following a possible opening delimiter."""
-        events: list[ParseEvent] = []
-        sc = self._fmt.start_char
-
-        if char == "/":
-            if self._fmt.slash_means_open:
-                self.state = ParserState.OPEN_SLASH
-            else:
-                # A closing XML tag cannot begin outside an open block.
-                self.text_buffer += sc + char
-                self.state = ParserState.NORMAL
-        elif char.isalpha() or char == "_":
-            if self._fmt.slash_means_open:
-                self.text_buffer += sc + char
-                self.state = ParserState.NORMAL
-            else:
-                self.name_buffer = char
-                self.state = ParserState.IN_OPEN_NAME
-        else:
-            self.text_buffer += sc + char
-            self.state = ParserState.NORMAL
-
-        return events
+        if self._fmt.slash_means_open and char == "/":
+            self._hold(char)
+            self.state = ParserState.OPEN_SLASH
+            return []
+        if not self._fmt.slash_means_open and (char.isalpha() or char == "_"):
+            self.state = ParserState.IN_OPEN_NAME
+            self._hold_name(char)
+            return []
+        return self._not_opening(char)
 
     def _handle_open_slash(self, char: str) -> list[ParseEvent]:
         """Read the first bracket-format opening-tag name character."""
-        events: list[ParseEvent] = []
-
-        if char.isalnum() or char == "_":
-            self.name_buffer = char
+        if _in_name(char):
             self.state = ParserState.IN_OPEN_NAME
-        else:
-            self.text_buffer += self._fmt.start_char + "/" + char
-            self.state = ParserState.NORMAL
-
-        return events
+            self._hold_name(char)
+            return []
+        return self._not_opening(char)
 
     def _handle_in_open_name(self, char: str) -> list[ParseEvent]:
         """Read an opening tag name and transition into its block."""
-        events: list[ParseEvent] = []
-        ec = self._fmt.end_char
-        sc = self._fmt.start_char
-
-        if char == ec:
-            self.current_name = self.name_buffer
-            self.name_buffer = ""
-            self.block_buffer = ""
-            self.inline_args = {}
-            self.state = ParserState.IN_BLOCK
-
-            if self.config.emit_block_events:
-                events.append(BlockStartEvent(self.current_name))
-            logger.debug("Block started", block_name=self.current_name)
-        elif char == " " and self._fmt.arg_style == "inline":
+        if char == self._fmt.end_char:
+            return self._open_block(char)
+        if char == " " and self._fmt.arg_style == "inline":
+            self._hold(char)
             self.state = ParserState.IN_OPEN_ATTRS
-            self.attrs_buffer = ""
-        elif char.isalnum() or char == "_":
-            self.name_buffer += char
-        else:
-            if self._fmt.slash_means_open:
-                self.text_buffer += sc + "/" + self.name_buffer + char
-            else:
-                self.text_buffer += sc + self.name_buffer + char
-            self.name_buffer = ""
-            self.state = ParserState.NORMAL
-
-        return events
+            if not self._plain and not self._answers(self.name_buffer):
+                self._become_plain()
+            return []
+        if _in_name(char):
+            self._hold_name(char)
+            return []
+        return self._not_opening(char)
 
     def _handle_in_open_attrs(self, char: str) -> list[ParseEvent]:
         """Read inline attributes until the XML opening tag closes."""
-        events: list[ParseEvent] = []
-        ec = self._fmt.end_char
-
+        if char == self._fmt.end_char:
+            return self._open_block(char)
+        self._hold(char)
         if char == "/":
             self.state = ParserState.IN_SELF_CLOSING
-        elif char == ec:
-            self.inline_args = parse_attributes(self.attrs_buffer)
-            self.current_name = self.name_buffer
-            self.name_buffer = ""
-            self.block_buffer = ""
-            self.state = ParserState.IN_BLOCK
-
-            if self.config.emit_block_events:
-                events.append(BlockStartEvent(self.current_name))
-            logger.debug(
-                "Block started with attrs",
-                block_name=self.current_name,
-            )
         else:
             self.attrs_buffer += char
-
-        return events
+        return []
 
     def _handle_in_self_closing(self, char: str) -> list[ParseEvent]:
         """Complete an XML self-closing tag or return its slash to attributes."""
-        events: list[ParseEvent] = []
-        ec = self._fmt.end_char
+        if char == self._fmt.end_char:
+            events = self._open_block(char)
+            if self.state is ParserState.IN_BLOCK:
+                events += self._complete_block()
+            return events
+        # A slash only closes the tag when immediately followed by the delimiter.
+        self._hold(char)
+        self.attrs_buffer += "/" + char
+        self.state = ParserState.IN_OPEN_ATTRS
+        return []
 
-        if char == ec:
-            self.inline_args = parse_attributes(self.attrs_buffer)
-            self.current_name = self.name_buffer
-            self.name_buffer = ""
-            self.block_buffer = ""
-            self.attrs_buffer = ""
-
-            if self.config.emit_block_events:
-                events.append(BlockStartEvent(self.current_name))
-
-            events.extend(self._complete_block())
-        else:
-            # A slash only closes the tag when immediately followed by the delimiter.
-            self.attrs_buffer += "/" + char
-            self.state = ParserState.IN_OPEN_ATTRS
-
-        return events
+    def _open_block(self, char: str) -> list[ParseEvent]:
+        """The opening tag is complete with ``char``."""
+        self._hold(char)
+        if not self._plain and not self._answers(self.name_buffer):
+            self._become_plain()
+            if not self._plain:
+                return []
+        if self._plain and self.name_buffer.lower() in _NEVER_ENDS:
+            self._leave_block()
+            return []
+        self.current_name, self.name_buffer = self.name_buffer, ""
+        self.inline_args = parse_attributes(self.attrs_buffer)
+        self.state = ParserState.IN_BLOCK
+        self._opening, self._held = self._held, ""
+        if self._plain:
+            return []
+        logger.debug("Block started", block_name=self.current_name)
+        if self.config.emit_block_events:
+            return [*self._take_text(), BlockStartEvent(self.current_name)]
+        return []
 
     def _handle_in_block(self, char: str) -> list[ParseEvent]:
-        """Buffer block content or begin a possible closing tag."""
-        events: list[ParseEvent] = []
-
+        """Take block content or begin a possible closing tag."""
         if char == self._fmt.start_char:
+            self._hold(char)
             self.state = ParserState.MAYBE_CLOSE
+        elif self._plain:
+            self.text_buffer += char
         else:
             self.block_buffer += char
-
-        return events
+        return []
 
     def _handle_maybe_close(self, char: str) -> list[ParseEvent]:
-        """Classify a possible closing delimiter inside block content."""
-        events: list[ParseEvent] = []
-        sc = self._fmt.start_char
+        """Classify a possible closing delimiter inside block content.
 
-        if self._fmt.slash_means_open:
-            if char.isalnum() or char == "_":
-                self.name_buffer = char
-                self.state = ParserState.IN_CLOSE_NAME
-            elif char == "/":
-                # Nested blocks are unsupported, so an opening marker remains content.
-                self.block_buffer += sc + char
-                self.state = ParserState.IN_BLOCK
-            else:
-                self.block_buffer += sc + char
-                self.state = ParserState.IN_BLOCK
-        else:
-            if char == "/":
-                self.name_buffer = ""
-                self.state = ParserState.IN_CLOSE_NAME
-            elif char.isalpha() or char == "_":
-                # Non-closing XML-like tags inside a block remain body content.
-                self.block_buffer += sc + char
-                self.state = ParserState.IN_BLOCK
-            else:
-                self.block_buffer += sc + char
-                self.state = ParserState.IN_BLOCK
-
-        return events
+        Nested blocks are unsupported, so an opening marker remains content.
+        """
+        if self._fmt.slash_means_open and _in_name(char):
+            self.name_buffer = char
+        elif self._fmt.slash_means_open or char != "/":
+            return self._not_closing(char)
+        self._hold(char)
+        self.state = ParserState.IN_CLOSE_NAME
+        return []
 
     def _handle_in_close_name(self, char: str) -> list[ParseEvent]:
         """Read and validate a closing tag name."""
-        events: list[ParseEvent] = []
-        sc = self._fmt.start_char
-        ec = self._fmt.end_char
-
-        if char.isalnum() or char == "_":
+        if _in_name(char):
+            self._hold(char)
             self.name_buffer += char
-        elif self._fmt.slash_means_open and char == "/":
+            return []
+        if self._fmt.slash_means_open and char == "/":
+            self._hold(char)
             self.state = ParserState.EXPECT_CLOSE_SLASH
-        elif char == ec:
-            if self._fmt.slash_means_open:
-                self.block_buffer += sc + self.name_buffer + char
-                self.name_buffer = ""
-                self.state = ParserState.IN_BLOCK
-            else:
-                if self.name_buffer == self.current_name:
-                    events.extend(self._complete_block())
-                else:
-                    # Mismatched closing tags remain block content.
-                    logger.warning(
-                        "Mismatched close marker",
-                        expected=self.current_name,
-                        got=self.name_buffer,
-                    )
-                    self.block_buffer += sc + "/" + self.name_buffer + ec
-                    self.name_buffer = ""
-                    self.state = ParserState.IN_BLOCK
-        else:
-            if self._fmt.slash_means_open:
-                self.block_buffer += sc + self.name_buffer + char
-            else:
-                self.block_buffer += sc + "/" + self.name_buffer + char
-            self.name_buffer = ""
-            self.state = ParserState.IN_BLOCK
-
-        return events
+            return []
+        if self._fmt.slash_means_open or char != self._fmt.end_char:
+            return self._not_closing(char)
+        return self._close_block(char)
 
     def _handle_expect_close_slash(self, char: str) -> list[ParseEvent]:
         """Finish or reject a bracket-format closing tag."""
-        events: list[ParseEvent] = []
-        sc = self._fmt.start_char
-        ec = self._fmt.end_char
+        if char == self._fmt.end_char:
+            return self._close_block(char)
+        return self._not_closing(char)
 
-        if char == ec:
-            if self.name_buffer == self.current_name:
-                events.extend(self._complete_block())
-            else:
-                # Mismatched closing tags remain block content.
-                logger.warning(
-                    "Mismatched close marker",
-                    expected=self.current_name,
-                    got=self.name_buffer,
-                )
-                self.block_buffer += sc + self.name_buffer + "/" + ec
-                self.name_buffer = ""
-                self.state = ParserState.IN_BLOCK
-        else:
-            self.block_buffer += sc + self.name_buffer + "/" + char
-            self.name_buffer = ""
-            self.state = ParserState.IN_BLOCK
-
-        return events
+    def _close_block(self, char: str) -> list[ParseEvent]:
+        """A closing tag is complete with ``char``; one of another name is content."""
+        if self.name_buffer == self.current_name:
+            self._hold(char)
+            return self._complete_block()
+        if not self._plain:
+            logger.warning(
+                "Mismatched close marker",
+                expected=self.current_name,
+                got=self.name_buffer,
+            )
+        return self._not_closing(char)
 
     def _complete_block(self) -> list[ParseEvent]:
         """Classify a completed block, emit events, and reset block state."""
-        events: list[ParseEvent] = []
         name = self.current_name
-        content = self.block_buffer
+        if self._plain:
+            logger.warning("Unknown block type", block_name=name)
+            self._leave_block()
+            return []
 
-        args, body = self._split_block(content)
+        events = self._take_text()
+        args, body = self._split_block(self.block_buffer)
         raw = self._build_raw(name, args, body)
 
         # Output tags take precedence over registries with overlapping names.
@@ -422,26 +383,14 @@ class StreamParser:
             events.append(SubAgentCallEvent(name=name, args=subagent_args, raw=raw))
             logger.debug("Parsed sub-agent call", subagent_type=name)
 
-        elif is_command_tag(name, self.config.known_commands):
-            cmd_args = body.strip()
-            events.append(CommandEvent(command=name, args=cmd_args, raw=raw))
-            logger.debug("Parsed command", command=name)
-
         else:
-            # Unknown blocks are preserved verbatim instead of being discarded.
-            logger.warning("Unknown block type", block_name=name)
-            events.append(TextEvent(raw))
+            events.append(CommandEvent(command=name, args=body.strip(), raw=raw))
+            logger.debug("Parsed command", command=name)
 
         if self.config.emit_block_events:
             events.append(BlockEndEvent(name))
 
-        self.current_name = ""
-        self.name_buffer = ""
-        self.block_buffer = ""
-        self.attrs_buffer = ""
-        self.inline_args = {}
-        self.state = ParserState.NORMAL
-
+        self._leave_block()
         return events
 
     def open_tool(self) -> tuple[str, int]:
@@ -499,19 +448,6 @@ class StreamParser:
 
         body = "\n".join(body_lines).strip()
         return args, body
-
-    def _build_raw_open(self) -> str:
-        """Reconstruct the current opening tag for incomplete-block fallback."""
-        sc = self._fmt.start_char
-        ec = self._fmt.end_char
-        if self._fmt.slash_means_open:
-            return f"{sc}/{self.current_name}{ec}\n"
-        else:
-            if self.inline_args:
-                attr_parts = [f'{k}="{v}"' for k, v in self.inline_args.items()]
-                attrs_str = " " + " ".join(attr_parts) if attr_parts else ""
-                return f"{sc}{self.current_name}{attrs_str}{ec}\n"
-            return f"{sc}{self.current_name}{ec}\n"
 
     def _build_raw(self, name: str, args: dict[str, str], body: str) -> str:
         """Reconstruct a completed block in its configured syntax."""

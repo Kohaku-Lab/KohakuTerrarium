@@ -46,7 +46,13 @@ class _Host:
     def unanswered_nodes(self):
         return {"desk": "no answer"} if self.silent > 0 else {}
 
-    async def list_creatures(self):
+    def service_for(self, _node):
+        return self
+
+    async def get_graph(self, graph_id):
+        return next((c for c in self.creatures if c.graph_id == graph_id), None)
+
+    async def list_creatures(self, *, nodes=None):
         self.silent -= 1
         return tuple(self.creatures) if self.silent <= 0 else ()
 
@@ -106,29 +112,32 @@ def _bridge(peer, peer_graph, channel, *, hears):
     }
 
 
-async def test_one_worker_is_enough_to_know_a_team_and_is_asked_once():
-    ends = [("desk", _creature("a_1", "g1")), ("lab-pc", _creature("b_2", "g2"))]
-    host = _Host(ends, {})
-    both = frozenset({("desk", "g1"), ("lab-pc", "g2")})
-    host.bridges = [
-        _bridge("lab-pc", "g2", "news", hears=True),
-        _bridge("lab-pc", "g2", "news", hears=False),
-        _bridge("lab-pc", "g2", "more", hears=True),
-    ]
-    await rejoined.learn_sessions(host, "desk")
-    record = host._record
-    assert record.links == {both: 2}
-    assert set(record.subscriptions) == {
-        ("desk", "lab-pc", "g2", "news"),
-        ("lab-pc", "desk", "g1", "news"),
-        ("desk", "lab-pc", "g2", "more"),
-    }
+async def test_a_session_follows_the_creatures_that_stay_in_it():
+    team = [_creature("lead_1", "g1"), _creature("scout_2", "g1", privileged=False)]
+    host = _Host([("desk", c) for c in team], {"g1": {"meta": {"name": "crew"}}})
+    known = meta_for(host)
+    known["g1"] = {"on_node": "desk", "creature_id": "lead_1", "name": "crew"}
+    known["g1"] |= {"creature_ids": ["lead_1", "scout_2"], "model": "of the lead"}
+    known["old"] = {"on_node": "desk", "creature_id": "gone_0"}
+    await rejoined.follow_sessions(host)
+    assert set(known) == {"g1"} and host.asked == []
 
-    # A link that was cut while its worker was away stays cut.
-    record.links.clear()
-    record.subscriptions.clear()
-    await rejoined.learn_sessions(host, "desk")
-    assert (record.links, record.subscriptions) == ({}, {})
+    # The leader goes on elsewhere: a machine that is still greeted, or does not
+    # answer, changes nothing yet.
+    now = [("desk", _creature("lead_1", "g2")), ("desk", team[1])]
+    host = _Host(now, {"g1": {}, "g2": {"meta": {"name": "crew · lead"}}})
+    meta_for(host).update(known)
+    host.silent = 2
+    await rejoined.follow_sessions(host)
+    assert set(meta_for(host)) == {"g1"}
+    host._record.joining = {"desk"}
+    await rejoined.follow_sessions(host)
+    assert set(meta_for(host)) == {"g1"}
+    host._record.joining = set()
+    await rejoined.follow_sessions(host, nodes={"desk"})
+    left, began = meta_for(host)["g1"], meta_for(host)["g2"]
+    assert (left["name"], left["creature_id"], left["model"]) == ("crew", "scout_2", "")
+    assert (began["name"], began["creature_ids"]) == ("crew · lead", ["lead_1"])
 
 
 async def test_a_team_whose_session_moved_is_not_joined_again():

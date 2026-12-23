@@ -14,9 +14,13 @@
       <div class="px-4 py-2 text-sm">
         <div class="kt-v2-line flex items-center justify-between gap-3 py-2.5 border-b">
           <span class="text-warm-500">{{ t("phone.status") }}</span>
-          <span class="px-2 py-0.5 rounded text-xs" :class="STATE_TONE[row?.state || 'stopped']" data-test="phone-agent-state">{{ t(`status.state.${row?.state || "stopped"}`) }}</span>
+          <span class="px-2 py-0.5 rounded text-xs" :class="STATE_TONE[row?.state || 'stopped']" data-test="phone-agent-state">{{ row?.state === "away" ? absentLine(row.absence) : t(`status.state.${row?.state || "stopped"}`) }}</span>
         </div>
         <div v-if="row.guest" class="kt-v2-line flex items-center justify-between gap-3 py-2.5 border-b text-warm-500">{{ it("guests.markHint") }}</div>
+        <div v-else-if="row.status === 'away'" class="kt-v2-line flex items-center justify-between gap-3 py-2.5 border-b">
+          <span class="text-warm-500 shrink-0">{{ t("phone.model") }}</span>
+          <span class="truncate font-mono text-xs text-warm-500">{{ row.model || "—" }}</span>
+        </div>
         <button v-else type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left" data-test="phone-agent-model" @click="ctx.openSheet('model', { agent: name })">
           <span class="text-warm-500 shrink-0">{{ t("phone.model") }}</span>
           <span class="flex items-center gap-1 min-w-0 font-mono text-xs text-iolite dark:text-iolite-light"
@@ -28,6 +32,7 @@
           <span class="text-warm-500">{{ t("phone.tokens") }}</span>
           <span class="font-mono text-warm-700 dark:text-warm-200">{{ formatTokens(row.tokens) }}</span>
         </div>
+        <button type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-12 flex items-center justify-between gap-3 py-2.5 border-b text-left text-warm-500" data-test="phone-agent-links" @click="ctx.openSheet('links', { kind: 'creature', id: row.id })">{{ it("touch.graph.links") }}<span class="i-carbon-chevron-right text-warm-400 shrink-0" /></button>
         <div class="flex items-center justify-between gap-3 py-2.5">
           <span class="text-warm-500">{{ t("phone.job") }}</span>
           <span class="min-w-0 truncate text-warm-700 dark:text-warm-200">
@@ -39,9 +44,8 @@
     </template>
     <template v-if="row" #footer>
       <div class="flex gap-3">
-        <template v-if="row.guest || row.status === 'away'" />
-        <button v-else-if="row.status === 'running'" type="button" class="kt-v2-b flex-1 h-11 rounded-xl border border-coral/40 text-coral text-[15px] disabled:opacity-40" :disabled="busy" data-test="phone-agent-stop" @click="lifecycle('stop')">{{ t("status.stop") }}</button>
-        <button v-else type="button" class="kt-v2-b flex-1 h-11 rounded-xl border border-aquamarine/50 text-aquamarine-shadow dark:text-aquamarine-light text-[15px] disabled:opacity-40" :disabled="busy" data-test="phone-agent-start" @click="lifecycle('start')">{{ t("status.start") }}</button>
+        <button v-if="row.action === 'stop'" type="button" class="kt-v2-b flex-1 h-11 rounded-xl border border-coral/40 text-coral text-[15px] disabled:opacity-40" :disabled="busy" data-test="phone-agent-stop" @click="lifecycle('stop')">{{ t("status.stop") }}</button>
+        <button v-else-if="row.action === 'start'" type="button" class="kt-v2-b flex-1 h-11 rounded-xl border border-aquamarine/50 text-aquamarine-shadow dark:text-aquamarine-light text-[15px] disabled:opacity-40" :disabled="busy" data-test="phone-agent-start" @click="lifecycle('start')">{{ t("status.start") }}</button>
         <button type="button" class="flex-1 h-11 rounded-xl bg-iolite text-white text-[15px]" data-test="phone-agent-chat" @click="openChat">{{ t("status.openChat") }}</button>
       </div>
     </template>
@@ -54,6 +58,8 @@ import { computed, ref } from "vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
+import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { agentRows, formatTokens, STATE_TONE } from "@/features/session/model/status/statusModel"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -66,6 +72,8 @@ const props = defineProps({ name: { type: String, required: true } })
 const ctx = useSessionV2()
 const t = useV2T()
 const { t: it } = useI18n()
+const sayWhatWaits = useWaitingToast()
+const { absentLine } = useMachineTexts()
 const chat = ctx.chat
 const busy = ref(false)
 const error = ref("")
@@ -87,7 +95,7 @@ async function lifecycle(verb) {
   error.value = ""
   try {
     if (verb === "start") await terrariumAPI.startCreature(ctx.sessionId.value, props.name)
-    else await terrariumAPI.stopCreature(ctx.sessionId.value, props.name)
+    else sayWhatWaits((await terrariumAPI.stopCreature(ctx.sessionId.value, props.name))?.waiting, "machine.stoppedLater")
     await ctx.refresh()
   } catch (err) {
     error.value = err?.response?.data?.detail || err?.message || String(err)

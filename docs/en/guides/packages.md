@@ -176,6 +176,7 @@ llm_backends:
     display_name: My transport      # optional, shown in Settings
     description: One line for the settings page.
     credentials: api_key            # api_key (default) | external | none
+    subscription: false             # optional: a flat plan pays (default: only with external)
     model_discovery: true           # optional, exposes the catalog hook below
 
 llm_presets:
@@ -437,7 +438,7 @@ kt marketplace info @kt-biome   # detail view for a marketplace entry
 kt edit @my-pack/creatures/researcher
 ```
 
-Opens `config.yaml` in `$EDITOR` (falls back to `$VISUAL`, then `nano`). For editable installs this edits the source; for regular installs it edits the copy under `~/.kohakuterrarium/packages/`.
+Opens `config.yaml` in `$EDITOR` (falls back to `$VISUAL`, then `nano`; Notepad on Windows). For editable installs this edits the source; for regular installs it edits the copy under `~/.kohakuterrarium/packages/`.
 
 ## Publishing
 

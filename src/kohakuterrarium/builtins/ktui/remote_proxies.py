@@ -12,7 +12,9 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlsplit
+from uuid import uuid4
 
+from kohakuterrarium.builtins.ktui.absence import absence_in, absence_of
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_parts import (
@@ -131,6 +133,11 @@ class RemoteWorkspace:
         return self.agent.pwd or path
 
 
+def in_turn(info: dict) -> bool:
+    """Whether a creature of the server's list is in a turn."""
+    return (info.get("turn") or {}).get("state") in ("running", "waiting")
+
+
 class RemoteAgent:
     def __init__(self, session: "RemoteSession", info: dict):
         self.session = session
@@ -142,7 +149,7 @@ class RemoteAgent:
         self.access: dict[str, Any] = _access(info)
         self.pwd = str(info.get("pwd", "") or "")
         self._running = bool(info.get("running", True))
-        self.processing = bool(info.get("is_processing", False))
+        self.processing = in_turn(info)
         self.output_router = RemoteRouter(self)
         self.workspace = RemoteWorkspace(self)
         self.executor = SimpleNamespace(_working_dir=self.pwd)
@@ -189,13 +196,27 @@ class RemoteAgent:
         frame = {"type": "input", "content": content, "target": self.config.name}
         if pending_id:
             frame["event_id"] = pending_id
-        self.session.send_frame(frame)
+        away = absence_of(self.session.creatures.get(self.creature_id))
+        if away is None:
+            self.session.send_frame(frame)
+            return
+        # the socket reaches only who is there; the server keeps this one
+        body = {"content": content, "event_id": pending_id or uuid4().hex}
+        self.session.spawn(self._send_later(body, away.machine))
+
+    async def _send_later(self, body: dict[str, Any], machine: str) -> None:
+        if (await self.session.post(self._path("input"), body)).get("waiting"):
+            self.session.input_waits(machine)
 
     def interrupt(self, *, send_now: bool = False) -> None:
         body = {"send_now": True} if send_now else None
         self.session.spawn(self.session.post(self._path("interrupt"), body))
 
     def cancel_pending(self, pending_id: str) -> bool:
+        if absence_of(self.session.creatures.get(self.creature_id)) is not None:
+            path = self._path(f"input/{pending_id}")
+            self.session.spawn(self.session.delete(path))
+            return True
         self.session.send_frame({"type": "input_cancel", "event_id": pending_id})
         return True
 
@@ -375,7 +396,6 @@ class RemoteCreature:
     def __init__(self, session: "RemoteSession", info: dict):
         self.creature_id = str(info.get("creature_id") or info.get("agent_id") or "")
         self.name = str(info.get("name", ""))
-        self.graph_id = str(info.get("graph_id") or session.session_id)
         self._session = session
         self._home = str(info.get("home_node") or HOST_NODE)
         self.agent = RemoteAgent(session, info)
@@ -397,12 +417,15 @@ class RemoteCreature:
         )
 
     def _wiring(self, info: dict) -> None:
+        self.graph_id = str(info.get("graph_id") or self._session.session_id)
         self.listen_channels = list(info.get("listen_channels") or [])
         self.send_channels = list(info.get("send_channels") or [])
         self.is_privileged = bool(info.get("is_privileged"))
         self.parent_creature_id = info.get("parent_creature_id")
         # last contact and whether it waits, for one whose agent runs outside KT
         self.guest = info.get("guest")
+        # set while its machine is away
+        self.absence = absence_in(info)
         # how many may live below it; None from a server that does not say
         self.growth = info.get("spawn")
 
@@ -483,11 +506,13 @@ class RemoteEngine:
     def subscribe(self, event_filter: Any = None) -> Any:
         return self.session.events(event_filter)
 
-    async def stop(self, cid: str) -> None:
-        await self.session.post(
+    async def stop(self, cid: str) -> list[dict[str, str]]:
+        """Stop a creature; returns it when it stops once its machine is back."""
+        body = await self.session.post(
             f"/api/sessions/{self.session.session_id}/creatures/{cid}/stop"
         )
         await self.session.refresh_creatures()
+        return (body or {}).get("waiting") or []
 
     async def start(self, cid: str) -> None:
         await self.session.post(
@@ -510,10 +535,12 @@ class RemoteEngine:
 
     async def remove_creature(
         self, cid: str, *, subtree: bool = False, **_: Any
-    ) -> None:
+    ) -> list[dict[str, str]]:
+        """Remove a creature; returns those that go when their machine is back."""
         path = f"/api/sessions/active/{self.session.session_id}/creatures/{cid}"
-        await self.session.delete(f"{path}?subtree=true" if subtree else path)
+        body = await self.session.delete(f"{path}?subtree=true" if subtree else path)
         await self.session.refresh_creatures()
+        return (body or {}).get("waiting") or []
 
     async def guests(self) -> dict[str, Any]:
         """The agents outside KT that were invited (``guests``) and the invitations nobody

@@ -64,6 +64,8 @@ class AgentEventLoopMixin:
         # configured). The Terrarium restoration barrier waits on this so
         # Drive reconciliation never runs against an un-settled creature.
         self._startup_settled = asyncio.Event()
+        # The input's ``get_input()`` call that is being waited for.
+        self._input_read: Any = None
         # Turn mutex — now held ONLY by the single event consumer for the
         # span of a turn so ``stop()`` can join an in-flight turn.
         self._processing_lock = asyncio.Lock()
@@ -100,7 +102,9 @@ class AgentEventLoopMixin:
         self._settle_wake = asyncio.Event()
         self._bg_dispatch_acks: list[str] = []
         self.trigger_manager = TriggerManager(
-            self._process_event, post_event=self.post_event
+            self._process_event,
+            post_event=self.post_event,
+            running_turn=lambda: getattr(self, "_turn_completion", None),
         )
         self.trigger_manager.set_host_agent(self)
         self._init_waiting_state()

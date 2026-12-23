@@ -3,7 +3,9 @@
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from kohakuterrarium.builtins.command_words import translations
+from kohakuterrarium.utils.deferred import deferred
+
+translations = deferred("kohakuterrarium.builtins.command_words:translations")
 
 
 @dataclass(frozen=True)

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.studio.gems.host.host import GemHost
+from kohakuterrarium.studio.gems.talk.reasons import TALKED
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle
@@ -21,6 +22,8 @@ MONDAY = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()
 HOUR, DAY = 3600, 86400
 # Nobody has moved for so many real seconds.
 QUIET_S = 0.03
+# What every model call of the test reports.
+CALL_USAGE = {"prompt_tokens": 1000, "completion_tokens": 10, "total_tokens": 1010}
 CREATURE = """\
 name: {name}
 system_prompt: You are {name}.
@@ -50,6 +53,10 @@ class Minds:
         self.read: list[str] = []
         self.prompts: list[str] = []
         self.down = False
+        # So many calls of the Gem's model fail from now on.
+        self.fails = 0
+        # Whether a call waits for ``hold``.
+        self.held = False
         self.hold: asyncio.Event | None = None
 
     def release(self) -> None:
@@ -63,7 +70,9 @@ class Minds:
             return self._worker(last)
         self.prompts.append(system)
         self.read.append(last)
-        if self.down:
+        failing = self.fails > 0
+        self.fails -= self.fails > 0
+        if self.down or failing:
             raise ConnectionError("the model is not reachable")
         said = self.gem.pop(0) if self.gem else "Nothing to do."
         return said(last) if callable(said) else said
@@ -85,12 +94,14 @@ class Mind(ScriptedLLM):
         self._minds = minds
 
     def _find_entry(self, messages: list[dict]) -> ScriptEntry:
-        return ScriptEntry(self._minds.answer(messages))
+        return ScriptEntry(self._minds.answer(messages), usage=dict(CALL_USAGE))
 
     async def chat(self, messages, **kwargs):
         hold = self._minds.hold
         if hold is not None and "Your life as a Gem" in str(messages[0]):
+            self._minds.held = True
             await hold.wait()
+            self._minds.held = False
         async for chunk in super().chat(messages, **kwargs):
             yield chunk
 
@@ -100,6 +111,10 @@ def _last_user(messages: list[dict]) -> str:
     if isinstance(content, str):
         return content
     return " ".join(part.get("text", "") for part in content)
+
+
+def _of_talk(entry: dict) -> bool:
+    return entry["reasons"] == [TALKED]
 
 
 class Life:
@@ -163,8 +178,13 @@ class Life:
         await self.clock.advance(seconds, self.settled)
 
     def wakes(self, since: float = 0) -> list[dict]:
-        entries = self.ruby.folder.diary.page(500)
-        return [e for e in entries[::-1] if e["started"] >= since]
+        """The entries of its diary that are of a wake, oldest first."""
+        entries = self.ruby.folder.diary.page(500)[::-1]
+        return [e for e in entries if e["started"] >= since and not _of_talk(e)]
+
+    def talks(self) -> list[dict]:
+        """The entries of its diary for what it did in a conversation."""
+        return [e for e in self.ruby.folder.diary.page(500)[::-1] if _of_talk(e)]
 
     async def creature(self, name: str, title: str = "") -> Any:
         """A session of the user with one creature of that config."""

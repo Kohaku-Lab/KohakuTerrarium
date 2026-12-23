@@ -22,7 +22,8 @@ node owns the creature (chat) or fan out across all nodes
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
+from functools import partial
 from typing import Any
 
 from kohakuterrarium.core.channel import generate_message_id
@@ -66,6 +67,7 @@ from kohakuterrarium.terrarium.multi_node.replication import (
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
+from kohakuterrarium.terrarium.multi_node.group.settle import change_one_machine
 from kohakuterrarium.terrarium.multi_node.names import NodeNames
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, HostRecord
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
@@ -322,12 +324,14 @@ class MultiNodeTerrariumService(
     # Global reads — fan out across workers, then union.
     # ------------------------------------------------------------------
 
-    async def list_creatures(self) -> tuple[CreatureInfo, ...]:
-        """Fan out across workers in parallel; merge prior cache on failure.
+    async def list_creatures(
+        self, *, nodes: Collection[str] | None = None
+    ) -> tuple[CreatureInfo, ...]:
+        """The creatures of every node, or of ``nodes`` alone.
 
         Thin delegator to :func:`multi_node_routing.list_creatures_fanout`.
         """
-        return await list_creatures_fanout(self)
+        return await list_creatures_fanout(self, nodes)
 
     async def list_graphs(self) -> tuple[GraphTopology, ...]:
         results: list[GraphTopology] = []
@@ -441,13 +445,17 @@ class MultiNodeTerrariumService(
             self._creature_name_cache.setdefault(config_name, set()).add(identity)
         self._record.add_creature(on_node, info)
 
-    async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
-        if await self.group.remove(creature_id, subtree=subtree):
-            return
+    async def remove_creature(
+        self, creature_id: str, *, subtree: bool = False
+    ) -> list[dict[str, str]]:
+        waiting = await self.group.remove(creature_id, subtree=subtree)
+        if waiting is not None:
+            return waiting
         await self._route_per_creature(
             creature_id, lambda svc: svc.remove_creature(creature_id, subtree=subtree)
         )
         self.forget_creature(creature_id)
+        return []
 
     def forget_creature(self, creature_id: str) -> None:
         """Drop what is known of a creature that was removed."""
@@ -473,14 +481,21 @@ class MultiNodeTerrariumService(
         )
 
     async def start_creature(self, creature_id: str) -> None:
+        if await self.group.start(creature_id):
+            return
         await self._route_per_creature(
             creature_id, lambda svc: svc.start_creature(creature_id)
         )
+        self._record.removed_creatures.withdraw(creature_id)
 
-    async def stop_creature(self, creature_id: str) -> None:
+    async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
+        waiting = await self.group.stop(creature_id)
+        if waiting is not None:
+            return waiting
         await self._route_per_creature(
             creature_id, lambda svc: svc.stop_creature(creature_id)
         )
+        return []
 
     async def shutdown(self) -> None:
         """Stop sending, then stop the engine of this computer.
@@ -615,8 +630,11 @@ class MultiNodeTerrariumService(
             if receiver_home is None:
                 raise KeyError(receiver_id)
             if sender_home == receiver_home:
-                return await self.service_for(sender_home).connect(
-                    sender_id, receiver_id, channel=channel
+                here = self.service_for(sender_home)
+                return await change_one_machine(
+                    self,
+                    (sender_id, receiver_id),
+                    partial(here.connect, sender_id, receiver_id, channel=channel),
                 )
             return await cross_node_connect(
                 self,
@@ -642,8 +660,11 @@ class MultiNodeTerrariumService(
             if receiver_home is None:
                 raise KeyError(receiver_id)
             if sender_home == receiver_home:
-                return await self.service_for(sender_home).disconnect(
-                    sender_id, receiver_id, channel=channel
+                here = self.service_for(sender_home)
+                return await change_one_machine(
+                    self,
+                    (sender_id, receiver_id),
+                    partial(here.disconnect, sender_id, receiver_id, channel=channel),
                 )
             return await cross_node_disconnect(
                 self,
@@ -1008,7 +1029,8 @@ class MultiNodeTerrariumService(
         self, engine_graphs: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
         """Thin delegator to :func:`multi_node_cluster.fold_clusters`."""
-        return fold_clusters(engine_graphs, self._cluster_links)
+        links = {*self._cluster_links, *self._record.links}
+        return fold_clusters(engine_graphs, links)
 
     async def default_workdir(self, node_id: str) -> dict[str, str]:
         """Return a worker's default working-directory hints.

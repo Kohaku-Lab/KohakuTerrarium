@@ -352,11 +352,14 @@ class RemoteTerrariumService(
         body = await self._making_req("spawn_creature", order, SPAWN_TIMEOUT)
         return unpack_creature_info(body["creature_info"])
 
-    async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
+    async def remove_creature(
+        self, creature_id: str, *, subtree: bool = False
+    ) -> list[dict[str, str]]:
         payload: dict[str, Any] = {"creature_id": creature_id}
         if subtree:
             payload["subtree"] = True
         _maybe_raise(await self._req("remove_creature", payload))
+        return []
 
     async def set_spawn_budget(
         self, creature_id: str, **limits: int | float | str
@@ -367,8 +370,9 @@ class RemoteTerrariumService(
     async def start_creature(self, creature_id: str) -> None:
         _maybe_raise(await self._req("start_creature", {"creature_id": creature_id}))
 
-    async def stop_creature(self, creature_id: str) -> None:
+    async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
         _maybe_raise(await self._req("stop_creature", {"creature_id": creature_id}))
+        return []
 
     async def shutdown(self) -> None:
         """Local no-op — does not tear down the remote engine.

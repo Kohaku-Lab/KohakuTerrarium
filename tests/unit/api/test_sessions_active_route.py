@@ -2,7 +2,7 @@
 
 import asyncio
 from pathlib import Path
-
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -60,6 +60,9 @@ def _aget(get):
 
 class _FakeService:
     async def get_creature_info(self, creature_id):
+        return None
+
+    def successor_of(self, session_id):
         return None
 
 
@@ -690,20 +693,19 @@ class TestSessionCreatureCrud:
     def test_list_creatures(self, monkeypatch):
         monkeypatch.setattr(
             active_mod.lifecycle,
-            "list_creatures",
-            lambda svc, sid: [{"creature_id": "c1"}],
+            "get_session_async",
+            _aget(lambda svc, sid: SimpleNamespace(creatures=[{"creature_id": "c1"}])),
         )
         client = TestClient(self._app())
         resp = client.get("/active/g1/creatures")
         assert resp.status_code == 200
-        # Route returns the lifecycle creature list verbatim.
         assert resp.json() == [{"creature_id": "c1"}]
 
     def test_list_creatures_missing(self, monkeypatch):
         def boom(svc, sid):
             raise KeyError("no")
 
-        monkeypatch.setattr(active_mod.lifecycle, "list_creatures", boom)
+        monkeypatch.setattr(active_mod.lifecycle, "get_session_async", _aget(boom))
         client = TestClient(self._app())
         resp = client.get("/active/ghost/creatures")
         assert resp.status_code == 404
@@ -803,26 +805,27 @@ class TestSessionCreatureCrud:
 
         async def fake_remove(svc, sid, cid, *, subtree):
             removed.append((sid, cid, subtree))
-            return True
+            return [{"name": "kid", "machine": "w1"}] if subtree else []
 
-        async def resolve(svc, name_or_id, session_id=None, *, by_id=False):
+        async def resolve(svc, name_or_id, session_id=None, **_how):
             return {"alice": "cid-1"}.get(name_or_id, name_or_id)
 
         monkeypatch.setattr(active_mod.lifecycle, "remove_creature", fake_remove)
         monkeypatch.setattr(active_mod, "resolve_creature_id", resolve)
         client = TestClient(self._app())
-        assert client.delete("/active/g1/creatures/cid-1").status_code == 200
+        resp = client.delete("/active/g1/creatures/cid-1")
+        assert resp.json() == {"status": "removed", "waiting": []}
         resp = client.delete("/active/g1/creatures/alice?subtree=true")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "removed"}
+        assert resp.json()["waiting"] == [{"name": "kid", "machine": "w1"}]
         # A display name reaches the lifecycle op as the canonical id.
         assert removed == [("g1", "cid-1", False), ("g1", "cid-1", True)]
 
     def test_remove_creature_not_removed(self, monkeypatch):
         async def fake_remove(svc, sid, cid, *, subtree):
-            return False
+            return None
 
-        async def resolve(svc, name_or_id, session_id=None, *, by_id=False):
+        async def resolve(svc, name_or_id, session_id=None, **_how):
             return name_or_id
 
         monkeypatch.setattr(active_mod.lifecycle, "remove_creature", fake_remove)
@@ -835,7 +838,7 @@ class TestSessionCreatureCrud:
         async def boom(svc, sid, cid, *, subtree):
             raise KeyError("no")
 
-        async def resolve(svc, name_or_id, session_id=None, *, by_id=False):
+        async def resolve(svc, name_or_id, session_id=None, **_how):
             return name_or_id
 
         monkeypatch.setattr(active_mod.lifecycle, "remove_creature", boom)

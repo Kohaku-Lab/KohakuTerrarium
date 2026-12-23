@@ -28,7 +28,9 @@ async def lab_status(
     others on the network between can read what is sent.
 
     ``away`` lists the workers that were connected since the host started and are
-    not now, each with ``last_seen`` (seconds since the epoch) and its sessions.
+    not now, each with ``last_seen`` (seconds since the epoch), its sessions, as
+    ``removed`` those whose creatures it removes once it is back, and its other
+    ``creatures`` with what it does to each then (``stop``, ``kill``, ``pause`` or "").
 
     The route performs no worker round trips, so it is safe for frequent
     deployment-dashboard polling.

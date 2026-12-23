@@ -27,5 +27,17 @@ class ScreenError(ComputerError, RuntimeError):
     """The screen refused one operation; the text says why."""
 
 
+class StepUnsureError(ScreenError):
+    """The connection broke off during a step; nobody knows whether it was done."""
+
+
+class UserWorksHereError(ScreenError):
+    """Nothing was done, as the user types or clicks in that window now."""
+
+    def __init__(self, title: str) -> None:
+        super().__init__(f"the user is working in {title!r}")
+        self.title = title
+
+
 class ScreenLostError(ScreenError):
     """The connection to the screen ended."""

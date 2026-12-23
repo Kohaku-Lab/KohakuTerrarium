@@ -66,12 +66,14 @@ The line at the top of the canvas holds:
 | **Version 2** | Lists the versions, who made each one and when. |
 | The pencil, **Edit** | Lets you change the title and the text. |
 | **Show source**, **Show result** | Switches a page or a document between its text and what it looks like. |
-| **More** → **Download**, **Copy** | Takes the version you see with you. |
+| **More** → **Download**, **Copy** | Takes the version you see with you. A page is one HTML file with its data in it, which opens without KohakuTerrarium. |
+| **More** → **Save to the working folder** | Puts that file into the creature's working folder, on the machine it runs on. A file of the same name stays: the new one gets a number. |
 | **More** → **Reload**, **Full screen**, **Open in a new tab** | For a page. |
 
 A page cannot reach the internet on its own, your files or the rest of KT. It loads scripts, styles and
 fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). What you do in it can reach the
-creature as a message, only after you click in the page.
+creature as a message, only after you click in the page. The chat then has a line with the name of the page
+and of the message; click it to see what was sent.
 
 When a page does not work, a line above it says so; click it for the errors. You need not copy them: the
 creature reads them with your next message.
@@ -80,7 +82,9 @@ creature reads them with your next message.
 
 An earlier version shows **Viewing version 1** above it, with three choices:
 
-- **Compare with the latest version** shows the differences; two pictures appear side by side.
+- **Compare with the latest version** shows two pages or pictures side by side, or one above the other
+  where there is little room, and the differences of documents and code. **Show source** changes from two pages to
+  the differences of their source. Neither page is connected to the creature.
 - **Back to the latest version**.
 - **Restore** adds the earlier version again as the newest one. Nothing in between is lost.
 
@@ -90,7 +94,9 @@ Restoring needs a running session. An earlier page runs on its own: using it cha
 
 The pencil opens the title and the text of a page, a document or code while the session runs. Saving adds
 a version of yours. If the creature made one meanwhile, nothing is overwritten: **Compare** shows both, and
-you take **Use the new one** or **Keep mine**. An image has no text to change.
+you take **Use the new one** or **Keep mine**. When the two changes touch different places, **Keep both** puts
+them together in the editor, for you to read and save. What you have not saved yet stays in this browser, also after
+a reload. An image has no text to change.
 
 The creature learns of your change with your next message; the change alone does not wake it. Its own
 next change is made on your version. Where the two touch the same place, it gets your version and repeats
@@ -125,7 +131,7 @@ or creature. Opening one opens its session with the pearl on the canvas.
 ## On a phone
 
 A card opens the pearl on the whole screen. The session's name at the top opens a sheet with **Canvas**
-in it, which lists all of them. Pearls cannot be edited there.
+in it, which lists all of them. A reload opens the pearl you were looking at again. Pearls cannot be edited there.
 
 ## See also
 

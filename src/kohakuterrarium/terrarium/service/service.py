@@ -208,7 +208,13 @@ class TerrariumService(
 
     async def remove_creature(
         self, creature_id: str, *, subtree: bool = False
-    ) -> None: ...
+    ) -> list[dict[str, str]]:
+        """Remove a creature, with ``subtree`` also everything below it.
+
+        Returns the ``name`` and ``machine`` of each one that goes only when its
+        machine, which cannot be reached now, is back.
+        """
+        ...
 
     async def set_spawn_budget(
         self, creature_id: str, **limits: int | float | str
@@ -216,7 +222,10 @@ class TerrariumService(
 
     async def start_creature(self, creature_id: str) -> None: ...
 
-    async def stop_creature(self, creature_id: str) -> None: ...
+    async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
+        """Stop a creature in place; returns it as :meth:`remove_creature` does when
+        its machine stops it later."""
+        ...
 
     async def shutdown(self) -> None: ...
 
@@ -690,8 +699,11 @@ class LocalTerrariumService(
         async with model_names_read([creature]):
             return creature_to_info(creature)
 
-    async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
+    async def remove_creature(
+        self, creature_id: str, *, subtree: bool = False
+    ) -> list[dict[str, str]]:
         await self._engine.remove_creature(creature_id, subtree=subtree)
+        return []
 
     async def set_spawn_budget(
         self, creature_id: str, **limits: int | float | str
@@ -701,8 +713,9 @@ class LocalTerrariumService(
     async def start_creature(self, creature_id: str) -> None:
         await self._engine.start(creature_id)
 
-    async def stop_creature(self, creature_id: str) -> None:
+    async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
         await self._engine.stop(creature_id)
+        return []
 
     async def shutdown(self) -> None:
         await self._engine.shutdown()

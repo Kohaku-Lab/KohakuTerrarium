@@ -13,8 +13,8 @@
   <div v-else-if="message.role === 'bg_result'" class="py-0.5 min-w-0">
     <div class="flex items-center gap-2 min-w-0">
       <div class="flex-1 min-w-3 border-t border-iolite/20 dark:border-iolite/25 border-dashed" />
-      <span v-if="bgResultLabels.length <= 1" class="text-xs text-iolite/80 dark:text-iolite-light/80 min-w-0 break-words text-center"> <span class="i-carbon-arrow-down-left text-[10px] mr-0.5" />{{ message.kind === "subagent" ? t("chat.bgResultSubagent", { label: message.label }) : t("chat.bgResultTool", { label: message.label }) }} </span>
-      <button v-else type="button" data-test="bg-result-toggle" :aria-expanded="!!expandedTools['bgres_' + message.id]" class="text-xs text-iolite/80 dark:text-iolite-light/80 min-w-0 text-center bg-transparent border-none p-0 cursor-pointer select-none" @click="toggleTool('bgres_' + message.id)">
+      <span v-if="bgResultLabels.length <= 1" class="text-xs text-iolite dark:text-iolite-light/80 min-w-0 break-words text-center"> <span class="i-carbon-arrow-down-left text-[10px] mr-0.5" />{{ message.kind === "subagent" ? t("chat.bgResultSubagent", { label: message.label }) : t("chat.bgResultTool", { label: message.label }) }} </span>
+      <button v-else type="button" data-test="bg-result-toggle" :aria-expanded="!!expandedTools['bgres_' + message.id]" class="text-xs text-iolite dark:text-iolite-light/80 min-w-0 text-center bg-transparent border-none p-0 cursor-pointer select-none" @click="toggleTool('bgres_' + message.id)">
         <span class="i-carbon-arrow-down-left text-[10px] mr-0.5" />{{ t("chat.bgResultMany", { count: bgResultLabels.length }) }}
         <span v-for="group in bgResultGroups.shown" :key="group.name" class="ml-1.5 whitespace-nowrap">{{ group.name }} ×{{ group.count }}</span>
         <span v-if="bgResultGroups.more" class="ml-1.5 whitespace-nowrap">+{{ bgResultGroups.more }}</span>
@@ -33,9 +33,11 @@
   <!-- Trigger fired (expandable if has message content) -->
   <div v-else-if="message.role === 'trigger'" class="rounded-lg bg-amber/6 dark:bg-amber/8 border border-amber/15 dark:border-amber/20 overflow-hidden">
     <div :role="message.triggerContent ? 'button' : undefined" :tabindex="message.triggerContent ? 0 : undefined" :aria-expanded="message.triggerContent ? !!expandedTools['trig_' + message.id] : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="message.triggerContent ? 'cursor-pointer select-none' : ''" @click="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.enter="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.space.prevent="message.triggerContent && toggleTool('trig_' + message.id)">
-      <span class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
-      <span class="text-xs text-amber-shadow dark:text-amber-light flex-1">
-        <template v-if="message.triggerName === RESTARTED">{{ t("chat.row.serverRestarted") }}</template>
+      <span v-if="message.fromPage" class="i-carbon-application-web text-xs text-amber-shadow dark:text-amber-light shrink-0" />
+      <span v-else class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
+      <span class="text-xs text-amber-shadow dark:text-amber-light flex-1 min-w-0">
+        <span v-if="message.fromPage" class="font-semibold">{{ message.content }}</span>
+        <template v-else-if="message.triggerName === RESTARTED">{{ t("chat.row.serverRestarted") }}</template>
         <WakeWords v-else-if="message.why" :why="message.why" />
         <template v-else-if="message.content"
           >{{ triggerText.before }}<span class="font-semibold">{{ message.content }}</span
@@ -46,7 +48,8 @@
       <span v-if="message.triggerContent" class="i-carbon-chevron-down text-amber/50 text-[10px] transition-transform" :class="{ 'rotate-180': expandedTools['trig_' + message.id] }" />
     </div>
     <div v-if="expandedTools['trig_' + message.id] && message.triggerContent" class="px-3 py-2 border-t border-amber/10 dark:border-amber/15 text-xs max-h-32 overflow-y-auto">
-      <MarkdownRenderer :content="message.triggerContent" :origin="markdownOrigin" />
+      <div v-if="message.fromPage" class="whitespace-pre-wrap break-words">{{ message.triggerContent }}</div>
+      <MarkdownRenderer v-else :content="message.triggerContent" :origin="markdownOrigin" />
     </div>
   </div>
 
@@ -54,7 +57,7 @@
   <div v-else-if="message.role === 'user'" class="ml-auto group relative" :class="editing ? 'w-[min(760px,92%)] max-w-[92%]' : 'max-w-[80%]'">
     <MessageDecorators position="header" :message="messageInfo" />
     <div class="kt-conversation-user-bubble chat-cv" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing }" @click="onBubbleTap">
-      <div class="text-xs text-warm-400 mb-1 flex items-center gap-1.5">
+      <div class="text-xs text-warm-500 mb-1 flex items-center gap-1.5">
         <span>{{ t("chat.you") }}</span>
         <span v-if="message.queued" class="px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber/15 text-amber-shadow dark:text-amber-light leading-none">{{ t("chat.row.queued") }}</span>
       </div>

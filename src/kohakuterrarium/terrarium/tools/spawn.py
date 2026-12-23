@@ -30,7 +30,11 @@ from kohakuterrarium.terrarium.tools.context import (
     GroupToolError,
     engine_is_in_cluster,
 )
-from kohakuterrarium.terrarium.tools.deliver import SPAWN_KIND, deliver_direct
+from kohakuterrarium.terrarium.tools.deliver import (
+    SPAWN_KIND,
+    deliver_direct,
+    explained,
+)
 from kohakuterrarium.terrarium.tools.inherit import (
     child_working_dir,
     child_workspace_refusal,
@@ -251,7 +255,8 @@ async def _start_here(
                 f"it to {channel!r}; no task was delivered: {failure}"
             )
     if asked.task:
-        deliver_direct(caller, child, asked.task, SPAWN_KIND)
+        task = explained(caller, asked.task, to=child)
+        deliver_direct(caller, child, task, SPAWN_KIND)
     await gctx.engine.checkpoint_graph(child.graph_id)
     limit = spawn_limit(child)
     return ok(

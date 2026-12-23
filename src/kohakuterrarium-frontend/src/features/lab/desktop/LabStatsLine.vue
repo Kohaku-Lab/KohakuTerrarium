@@ -1,49 +1,37 @@
 <template>
   <button type="button" class="w-full flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-warm-500 text-left hover:text-warm-700 dark:hover:text-warm-300" :title="t('lab.stats.open')" data-test="lab-stats" @click="tabs.openTab({ kind: 'stats', id: 'stats' })">
     <span v-for="s in items" :key="s.id" class="flex items-center gap-1" :data-test="`lab-stat-${s.id}`">
-      <span class="font-mono" :class="s.tone || 'text-warm-700 dark:text-warm-200'">{{ s.value }}</span>
-      <span>{{ s.label }}</span>
+      <span v-if="s.before">{{ s.before }}</span>
+      <span class="font-mono text-warm-700 dark:text-warm-200">{{ s.value }}</span>
+      <span v-if="s.after">{{ s.after }}</span>
     </span>
   </button>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, onMounted, ref, watch } from "vue"
 
 import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { statsAPI } from "@/platform/api/api"
+import { around } from "@/platform/i18n/around"
 import { useI18n } from "@/platform/i18n/i18n"
-import { createChangePoller } from "@/platform/ws/serverChanges/poller"
 
 /**
- * The lab's numbers in one quiet line: saved sessions, disk, model p95 and
- * recent errors; opens the Stats page. The saved count and disk size are
- * read once, and again when a session is deleted in this window.
+ * The saved sessions and their disk size in one quiet line, read once and again
+ * when a session is deleted in this window; opens the Stats page, which has all
+ * other numbers.
  */
-const METRICS_MS = 10000
 const { t } = useI18n()
 const tabs = useTabsStore()
 const deletes = useSessionDeleteStore()
 const disk = ref({})
-const metrics = ref({})
-let timer = null
 
 function loadDisk() {
   statsAPI
     .diskUsage()
     .then((r) => (disk.value = r || {}))
     .catch(() => {})
-}
-
-async function loadMetrics() {
-  try {
-    metrics.value = await statsAPI.metrics()
-    return true
-  } catch {
-    // Keep the last numbers and ask again.
-    return false
-  }
 }
 
 function formatBytes(b) {
@@ -53,18 +41,12 @@ function formatBytes(b) {
   return `${(b / 1024 ** 3).toFixed(2)} GB`
 }
 
-const p95 = computed(() => {
-  let max = 0
-  for (const win of Object.values(metrics.value?.histograms?.llm_response_ms || {})) max = Math.max(max, win?.["5m"]?.p95_ms || 0)
-  return max
-})
-const errors = computed(() => (metrics.value?.rates?.error || []).reduce((a, b) => a + (Number(b) || 0), 0))
-const items = computed(() => [
-  { id: "saved", value: disk.value.count ?? "—", label: t("lab.stats.saved") },
-  { id: "disk", value: formatBytes(disk.value.total_bytes), label: t("lab.stats.disk") },
-  { id: "p95", value: p95.value ? `${(p95.value / 1000).toFixed(1)}s` : "—", label: t("lab.stats.p95"), tone: p95.value > 5000 ? "text-coral" : p95.value > 1500 ? "text-amber" : "" },
-  { id: "errors", value: errors.value, label: t("lab.stats.errors"), tone: errors.value ? "text-coral" : "" },
-])
+const items = computed(() =>
+  [
+    { id: "saved", value: disk.value.count ?? "—" },
+    { id: "disk", value: formatBytes(disk.value.total_bytes) },
+  ].map((item) => ({ ...item, ...around(t, `lab.stats.${item.id}`, "n") })),
+)
 
 watch(
   () => deletes.completed,
@@ -73,11 +55,5 @@ watch(
   },
 )
 
-onMounted(() => {
-  loadDisk()
-  loadMetrics()
-  timer = createChangePoller("metrics", () => loadMetrics(), METRICS_MS)
-  timer.start()
-})
-onBeforeUnmount(() => timer?.stop())
+onMounted(loadDisk)
 </script>

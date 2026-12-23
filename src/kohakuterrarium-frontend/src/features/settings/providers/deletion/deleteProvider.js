@@ -7,7 +7,7 @@ import DeleteProviderQuestion from "@/features/settings/providers/deletion/Delet
 import { settingsAPI } from "@/platform/api/api"
 
 // The settings that go away with a deleted preset; the others still name it.
-const CLEARED = ["subagent", "child"]
+const CLEARED = ["subagent", "child", "compact"]
 
 /**
  * Resolves to whether the provider called `name` was deleted; says itself how it went.

@@ -9,11 +9,15 @@ from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace,
     get_workspace_to_read,
 )
-from kohakuterrarium.studio.editors.codegen.init import RoundTripError
-from kohakuterrarium.studio.editors.module_check import check_module
+from kohakuterrarium.studio.editors.codegen.contract import (
+    NotPythonError,
+    RoundTripError,
+)
 from kohakuterrarium.studio.editors.starters import UnknownStarterError
-from kohakuterrarium.studio.editors.workspace.fs import KNOWN_KINDS
-from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.studio.editors.workspace.manifest import KNOWN_KINDS, Workspace
+from kohakuterrarium.utils.deferred import deferred
+
+check_module = deferred("kohakuterrarium.studio.editors.module_check:check_module")
 
 router = APIRouter()
 
@@ -29,9 +33,13 @@ class PlugBody(BaseModel):
 
 
 class SaveBody(BaseModel):
+    """What the editor holds. In simple mode the form is written into ``raw_source``,
+    or into the file when that is empty; no ``execute_body`` leaves the code as it is.
+    """
+
     mode: str = "simple"
     form: dict = Field(default_factory=dict)
-    execute_body: str = ""
+    execute_body: str | None = None
     raw_source: str = ""
 
 
@@ -166,6 +174,33 @@ async def unplug_module(
     return await _edit_wiring(kind, name, body, ws, plug=False)
 
 
+def _refused(e: ValueError) -> HTTPException:
+    """Why a form and its source cannot be brought together."""
+    if isinstance(e, NotPythonError):
+        detail = {"code": "not_python", "message": str(e)}
+        return HTTPException(
+            422, {**detail, "line": e.line, "part": e.part, "reason": e.reason}
+        )
+    if isinstance(e, RoundTripError):
+        return HTTPException(422, {"code": "roundtrip_failed", "message": str(e)})
+    return HTTPException(400, {"code": "invalid_input", "message": str(e)})
+
+
+@router.post("/{kind}/{name}/view")
+async def view_module(
+    kind: str,
+    name: str,
+    body: SaveBody,
+    ws: Workspace = Depends(get_workspace_to_read),
+) -> dict:
+    """Unsaved edits as source and as form: what a save would write, not written."""
+    _check_kind(kind)
+    try:
+        return ws.view_module(kind, name, body.model_dump())  # type: ignore[attr-defined]
+    except ValueError as e:
+        raise _refused(e)
+
+
 @router.put("/{kind}/{name}")
 async def save_module(
     kind: str,
@@ -176,16 +211,8 @@ async def save_module(
     _check_kind(kind)
     try:
         return ws.save_module(kind, name, body.model_dump())
-    except RoundTripError as e:
-        raise HTTPException(
-            422,
-            detail={
-                "code": "roundtrip_failed",
-                "message": str(e),
-            },
-        )
     except ValueError as e:
-        raise HTTPException(400, detail={"code": "invalid_input", "message": str(e)})
+        raise _refused(e)
 
 
 @router.get("/{kind}/{name}/doc")

@@ -10,11 +10,14 @@ from kohakuterrarium.launcher import settings as launcher
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.studio.identity.llm.default import get_default
 from kohakuterrarium.studio.manage.know.settings.entry import (
+    ACCESS,
+    NOTHING,
     NOT_KNOWN,
     Here,
     counted,
     setting,
 )
+from kohakuterrarium.studio.manage.know.settings.write import running, system
 from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_path
@@ -155,15 +158,17 @@ ENTRIES = (
         "authentication",
         host=False,
         words=("password", "log out"),
+        by_user=ACCESS,
     ),
     setting(
         "account",
         "usage",
         "What is left of a Codex or Grok subscription.",
-        lambda here: "the page asks the provider",
+        lambda here: "kt_look at='usage' asks the provider",
         "cost",
         host=False,
         words=("quota", "limit", "cost"),
+        by_user=NOTHING,
     ),
     setting(
         "sites",
@@ -183,6 +188,7 @@ ENTRIES = (
             "laboratory",
         ),
         matters_in=("use-from-outside", "concepts/laboratory"),
+        by_user=ACCESS,
     ),
     setting(
         "software",
@@ -192,6 +198,7 @@ ENTRIES = (
         "app-update",
         host=False,
         words=("update", "rollback"),
+        by_user=NOTHING,
     ),
     setting(
         "software",
@@ -201,6 +208,7 @@ ENTRIES = (
         "app-update",
         words=("automatic", "beta", "mirror"),
         cards=("update-source",),
+        write=system.UPDATES,
     ),
     setting(
         "software",
@@ -209,6 +217,7 @@ ENTRIES = (
         _logs,
         "settings",
         words=("log", "disk"),
+        write=running.LOGS,
     ),
     setting(
         "software",
@@ -217,6 +226,7 @@ ENTRIES = (
         _folders,
         "settings",
         words=("folder", "path", "where are my sessions"),
+        by_user=NOTHING,
     ),
     setting(
         "setup",
@@ -226,6 +236,7 @@ ENTRIES = (
         "models-and-keys",
         words=("begin", "start", "first run"),
         matters_in=("getting-started",),
+        by_user=ACCESS,
     ),
     setting(
         "setup",
@@ -234,6 +245,7 @@ ENTRIES = (
         _asks,
         "asking-before-changes",
         words=("ask", "approval", "permission", "allow", "permgate", "every change"),
+        write=running.APPROVALS,
     ),
     setting(
         "setup",
@@ -243,6 +255,7 @@ ENTRIES = (
         "settings",
         host=False,
         words=("lesson", "demo"),
+        by_user=NOTHING,
     ),
     setting(
         "storage",
@@ -252,6 +265,7 @@ ENTRIES = (
         "settings",
         more=_config_files,
         words=("yaml", "json"),
+        by_user=ACCESS,
     ),
     setting(
         "audit",
@@ -261,6 +275,7 @@ ENTRIES = (
         "settings",
         more=_audit_lines,
         words=("security", "safe"),
+        by_user=ACCESS,
     ),
 )
 

@@ -8,13 +8,14 @@
     <div v-else-if="!rows.length" class="px-3 py-4 text-warm-400 text-center">{{ t("ws.empty") }}</div>
     <div v-else :style="{ height: `${rows.length * ROW}px`, position: 'relative' }">
       <div :style="{ transform: `translateY(${range[0] * ROW}px)` }">
-        <button v-for="row in slice" :key="row.node.path" class="w-full flex items-center gap-1 pr-2 text-left select-none transition-colors" :class="row.node.path === editor.activeFilePath ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :style="{ height: `${ROW}px`, paddingLeft: `${row.depth * 14 + 8}px` }" :title="row.node.path" :draggable="dragsOut && row.node.type !== 'directory'" @click="onRow(row.node)" @contextmenu.stop="onRowMenu($event, row.node)" @dragstart="onRowDrag($event, row.node)">
+        <button v-for="row in slice" :key="row.node.path" class="w-full flex items-center gap-1 pr-2 text-left select-none transition-colors" :class="row.node.path === editor.activeFilePath ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :style="{ height: `${ROW}px`, paddingLeft: `${row.depth * 14 + 8}px` }" :title="row.node.path" :draggable="row.node.type !== 'directory'" @click="onRow(row.node)" @contextmenu.stop="onRowMenu($event, row.node)" @dragstart="onRowDrag($event, row.node)">
           <template v-if="row.node.type === 'directory'">
             <span class="w-3 shrink-0 text-[10px] text-warm-400" :class="loading.has(row.node.path) ? 'i-carbon-circle-dash animate-spin' : canExpand(row.node) ? (expanded.has(row.node.path) ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right') : ''" />
             <span class="shrink-0" :class="expanded.has(row.node.path) ? 'i-carbon-folder-open text-amber' : 'i-carbon-folder text-amber/70'" />
           </template>
           <span v-else class="i-carbon-document shrink-0 ml-4 text-warm-400" />
           <span class="truncate">{{ row.node.name }}</span>
+          <span v-if="row.node.type !== 'directory' && changed(row.node.path)" class="shrink-0 ml-auto px-1 rounded text-[10px] bg-sage/12 text-sage-ink" :title="t('ws.changedHint')" data-test="tree-changed">{{ t("ws.changed") }}</span>
         </button>
       </div>
     </div>
@@ -42,6 +43,7 @@ import { useV2T } from "@/features/session/model/v2Strings"
 import { useEditorStore } from "@/features/editor/store/editor"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { THIS_SERVER } from "@/features/session/model/files/filesAt"
+import { dragFile, handOverFile } from "@/features/session/model/files/reference/fileDrag"
 import { fileDragOutSupported, startFileDrag } from "@/platform/desktop/hostBridge"
 
 /** The workspace file tree: lazy-expanding directories, only the rows in view rendered; expanded folders persist per root for the page's life. */
@@ -51,6 +53,8 @@ const props = defineProps({
   node: { type: String, default: THIS_SERVER },
   // Whether the files can be changed from here.
   editable: { type: Boolean, default: false },
+  // Whether the file at a path has lines of a creature that are not committed.
+  changed: { type: Function, default: () => false },
 })
 const emit = defineEmits(["select"])
 
@@ -147,8 +151,11 @@ function onMenuPick(id) {
 const dragsOut = computed(() => fileDragOutSupported() && !hosts.activeHost && props.node === THIS_SERVER)
 
 function onRowDrag(event, node) {
-  if (!dragsOut.value || node.type === "directory") return
+  if (node.type === "directory") return
+  const file = { path: node.path, machine: props.node }
+  if (!dragsOut.value) return dragFile(event, file)
   event.preventDefault()
+  handOverFile(file)
   void startFileDrag([node.path])
 }
 

@@ -9,8 +9,6 @@ from functools import partial
 from typing import Any, AsyncIterator
 from uuid import uuid4
 
-from openai import AsyncOpenAI
-
 from kohakuterrarium import __version__
 from kohakuterrarium.llm.dialect import resolve_api_dialect
 from kohakuterrarium.llm.responses import ws_options
@@ -23,6 +21,7 @@ from kohakuterrarium.llm.base import (
     OverflowRecoveryState,
     ToolSchema,
 )
+from kohakuterrarium.llm.client_slot import ClientSlot, SdkClientMixin
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
 from kohakuterrarium.llm.openai.helpers import (
     TOOL_CALL_EXTRA_KEY,
@@ -66,7 +65,10 @@ from kohakuterrarium.llm.responses.ws_recovery import (
 )
 from kohakuterrarium.llm.responses.tools import prepare_request_tools
 from kohakuterrarium.llm.stream.closing import closed_after
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+AsyncOpenAI = deferred("openai:AsyncOpenAI")
 
 logger = get_logger(__name__)
 
@@ -75,7 +77,7 @@ OPENAI_BASE_URL = "https://api.openai.com/v1"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 
-class OpenAIProvider(BaseLLMProvider):
+class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
     """OpenAI-compatible provider with retries, tools, caching, and reasoning echo."""
 
     def __init__(
@@ -137,7 +139,7 @@ class OpenAIProvider(BaseLLMProvider):
             )
 
         self._go_session = uuid4().hex if self.api_dialect == "opencode-go" else None
-        self._client = self._new_client()
+        self._client_slot = ClientSlot(self._new_client)
 
         # Report caching once at construction rather than on every request.
         anthropic = self.api_dialect == "anthropic"
@@ -156,7 +158,7 @@ class OpenAIProvider(BaseLLMProvider):
             base_url=base_url,
         )
 
-    def _new_client(self) -> AsyncOpenAI:
+    def _new_client(self) -> Any:
         """Build an SDK client for the current key and endpoint."""
         return AsyncOpenAI(
             api_key=self._api_key,
@@ -166,13 +168,10 @@ class OpenAIProvider(BaseLLMProvider):
             default_headers=self._extra_headers,
         )
 
-    def _open_client(self) -> AsyncOpenAI:
-        """The SDK client, rebuilt if a previous ``close`` shut it."""
-        is_closed = getattr(self._client, "is_closed", None)
-        if callable(is_closed) and is_closed():
-            self._client = self._new_client()
-            self._borrowed_client = False
-        return self._client
+    def prepare_client(self) -> None:
+        """Also import the part of the SDK that the first request goes through."""
+        client = self._open_client()
+        _ = client.responses if self._websocket_mode else client.chat.completions
 
     async def close(self) -> None:
         """Close the WebSocket session and the HTTP client unless a fork borrows it."""
@@ -180,7 +179,7 @@ class OpenAIProvider(BaseLLMProvider):
             await self._ws_session.close()
             self._ws_session = None
         if not self._borrowed_client:
-            await self._client.close()
+            await self._client_slot.close()
 
     def bind_ephemeral_session(self, session_id: str) -> None:
         """Use the owning chat's ID when Go needs routing without a saved session."""
@@ -229,7 +228,7 @@ class OpenAIProvider(BaseLLMProvider):
         clone.prompt_cache_key = self.prompt_cache_key
         clone.base_url = self.base_url
         clone.api_dialect = self.api_dialect
-        clone._client = self._client
+        clone._client_slot = self._client_slot
         clone.provider_name = getattr(self, "provider_name", clone.provider_name)
         clone.provider_native_tools = getattr(
             self, "provider_native_tools", clone.provider_native_tools
@@ -256,17 +255,15 @@ class OpenAIProvider(BaseLLMProvider):
         )
         if not new_key or new_key == self._api_key:
             return False
-        old = self._client
         old_session = self._ws_session
         self._ws_session = None
         self._api_key = new_key
-        self._client = self._new_client()
-        borrowed, self._borrowed_client = self._borrowed_client, False
+        old = self._replace_client()
         try:
             loop = asyncio.get_running_loop()
             if old_session is not None:
                 loop.create_task(old_session.close())
-            if not borrowed:
+            if old is not None:
                 loop.create_task(old.close())
         except RuntimeError:
             # A temporary loop can corrupt anyio state, so defer cleanup to GC.
@@ -301,13 +298,22 @@ class OpenAIProvider(BaseLLMProvider):
             messages = restore_tool_call_extra(messages)
             messages = move_tool_result_images(messages)
         messages = strip_internal_message_fields(messages)
-        messages = strip_kt_extras(messages)
+        messages = strip_kt_extras(messages, cache_marks=self._takes_cache_marks())
         messages = normalize_stateful_assistant_fields(messages)
         if self.api_dialect != "anthropic":
             return messages
         if self.extra_body.get("disable_prompt_caching"):
             return messages
         return apply_anthropic_cache_markers(messages)
+
+    def _takes_cache_marks(self) -> bool:
+        """Whether the caller's own cache marks may be sent: the model is set to cache
+        by marks, and this provider does not place them itself."""
+        return (
+            self.api_dialect != "anthropic"
+            and bool(self.extra_body.get("cache_control"))
+            and not self.extra_body.get("disable_prompt_caching")
+        )
 
     def _request_messages(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Wire messages with inline images held to the request byte target; blocking."""
@@ -420,6 +426,7 @@ class OpenAIProvider(BaseLLMProvider):
         **kwargs: Any,
     ) -> AsyncIterator[str]:
         """Stream chat completion via the OpenAI SDK."""
+        await self._client_ready()
         self._last_tool_calls = []
         self._last_assistant_extra_fields = {}
 
@@ -659,6 +666,7 @@ class OpenAIProvider(BaseLLMProvider):
         **kwargs: Any,
     ) -> ChatResponse:
         """Non-streaming chat completion via the OpenAI SDK."""
+        await self._client_ready()
         self._last_tool_calls = []
         self._last_assistant_extra_fields = {}
         # A Chat Completions turn advances past the WS-side cache.

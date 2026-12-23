@@ -14,6 +14,7 @@ from kohakuterrarium.core.agent.tools.runtime_tools import (
 )
 from kohakuterrarium.core.event_inbox import EventInbox
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
@@ -233,10 +234,22 @@ class TestEmitTokenUsage:
             "completion": 8,
             "cached": 2,
             "total": 58,
+            **no_cost(),
+            "unpriced_tokens": 58,
         }
         assert frames[1]["context_tokens"] == 40
         # The controller's usage dict is not mutated by the frame build.
         assert "totals" not in second
+
+    def test_a_call_and_its_turn_carry_what_they_cost(self):
+        a = _make_mixin()
+        a.llm = types.SimpleNamespace(provider_name="codex", model="gpt-6-sol")
+        usage = {"prompt_tokens": 100_000, "completion_tokens": 0}
+        for _ in range(2):
+            a._emit_token_usage(types.SimpleNamespace(_last_usage=usage))
+        frame = a.output_router.activity_calls[-1][2]
+        assert (frame["cost_usd"], frame["covered_usd"]) == (0.2, 0.2)
+        assert frame["totals"]["cost_usd"] == a._turn_usage_accum["cost_usd"] == 0.4
 
     def test_totals_extend_the_persisted_slot(self):
         a = _make_mixin()

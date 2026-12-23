@@ -7,19 +7,21 @@ else is pure async combinators.
 
 ## Files
 
-| File          | Responsibility                                                                                                                                         |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `__init__.py` | Public API re-exports (`agent`, `factory`, `pure`, `Runnable`, `Sequence`, `Product`, `Fallback`, `Retry`, `Router`, `Pure`, `FailsWhen`, `PipelineIterator`) |
-| `core.py`     | `BaseRunnable` (operator overloads) + every combinator in one file to avoid circular imports                                                           |
-| `agent.py`    | `AgentRunnable` (persistent session) + `AgentFactory` (ephemeral), and the `agent()` / `factory()` convenience constructors                            |
+| File          | Responsibility |
+| ------------- | -------------- |
+| `__init__.py` | Public API re-exports |
+| `core.py`     | `BaseRunnable` (operators and named combinators) + every combinator in one file to avoid circular imports; whether a value came from the caller |
+| `agent.py`    | `CreatureStep` and its three kinds: `AgentRunnable` (`agent()`), `AgentFactory` (`factory()`), `ResidentStep` (`step()`); what a creature reads of a value |
+| `form.py`     | `AnswerForm`: the form asked of an answer, and reading it with pydantic |
+| `record.py`   | `Trace`, `StepRecord`, `StepEvent`, `FlowEnded`: the record of a run, at its end or live |
 
 ## Dependency direction
 
 Imported by: user code only (examples, notebooks, application scripts).
 Nothing inside the framework imports `compose/`.
 
-Imports: `terrarium` (`Terrarium`), `core/config/types` (`AgentConfig`),
-`utils/logging`, and stdlib `asyncio` / `inspect`.
+Imports: `terrarium` (`Terrarium`, `Creature`), `core/config/types`,
+`core/turn`, `llm/cost`, `utils`, `errors` and pydantic.
 
 ## Key entry points
 
@@ -30,6 +32,8 @@ Imports: `terrarium` (`Terrarium`), `core/config/types` (`AgentConfig`),
   provider instance). Pass `engine=` to share one engine across agents.
 - `factory(spec, *, engine=, pwd=, llm=)`: sync; returns a lazy
   `AgentFactory` (fresh agent per call); same keywords.
+- `step(creature)`: sync; a creature that already lives in an engine. Never
+  closed by the pipeline.
 - `BaseRunnable`: base class for custom combinators; provides operator overloads
 - `pure(fn)` / `Pure(fn)`: wrap any sync/async callable as a `Runnable`
 - `BaseRunnable.retry(n, backoff=…)`: retry with exponential backoff
@@ -46,6 +50,13 @@ Imports: `terrarium` (`Terrarium`), `core/config/types` (`AgentConfig`),
 | `p.map(fn)`          | (none) | Post-process output.                                                                                |
 | `p.contramap(fn)`    | (none) | Pre-process input.                                                                                  |
 | `p.fails_when(pred)` | `FailsWhen`        | Treat matching outputs as failure (triggers `\|` fallback).                                         |
+| `p.each(limit=)`     | `Each`             | Run once for every item of a list, in order, `limit` at a time. |
+| `p.until(done, limit=)` | `Until`         | Feed the output back in until `done(output)`; `NotDoneError` after `limit` rounds. |
+| `first(a, b)`        | `First`            | First result wins; the others are cancelled and awaited. |
+| `p.within(seconds)`  | `Within`           | `TurnTimeoutError` after `seconds`, not counting waits for a person. |
+| `c.returns(kind)`    | (none) | The creature's answer as a type; what does not fit is asked for again. |
+| `await p.trace(x)`   | (none) | `Trace`: the value or the failure, and every step. |
+| `p.stream(x)`        | (none) | `StepEvent`s while it runs, then `FlowEnded(trace)`. |
 | `await p(x)`         | (none) | Run the pipeline.                                                                                   |
 | `p.iterate(x)`       | `PipelineIterator` | Async iterate (supports `.feed(override)`).                                                         |
 
@@ -63,8 +74,15 @@ Imports: `terrarium` (`Terrarium`), `core/config/types` (`AgentConfig`),
   shuts it down on close; with `engine=`, close only removes the
   creature; the caller's engine is never shut down.
 
+- `FlowStoppedError` (a person stopped a creature) passes through `|`, `*` and
+  `first`.
+- A value is a slash command only when the caller handed it in; `Sequence`,
+  `Until` and `PipelineIterator` mark what they pass on.
+- A question and its corrections hold a lock on their creature, so that
+  concurrent steps on one creature do not mix.
+
 ## See also
 
-- `../terrarium/creature_host.py`: the `Creature.chat` adapter the runnables drive
+- `../terrarium/creature/host.py`: `Creature.run`, the turn every agent step drives
 - `docs/concepts/python-native/`: philosophy + examples of the algebra
-- `examples/compose/`: runnable pipeline demos
+- `examples/code/`: runnable pipeline demos

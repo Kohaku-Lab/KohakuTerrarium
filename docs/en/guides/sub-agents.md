@@ -23,6 +23,21 @@ own substantial delegated work. The parent retains planning and decisions.
 | Choose their model, prompt and limits | | | The entry under `subagents:` |
 | Watch or stop a running one | Its block in the chat | Work (`alt+3`) | |
 
+## Files named in a task
+
+A sub-agent is told the working folder of its parent, once, below its task. When
+the task names a file that is not there as written, such as `bar.py`, but fits a
+file the parent read, edited or was shown, KT adds one line with the full path:
+
+```
+[Known files with these names: bar.py = src/deep/bar.py]
+```
+
+The sub-agent's block in the chat shows the line too, and a message you type to
+a running sub-agent gets one the same way. `group_send` and
+`group_add_node` do the same; a creature in another folder or on another machine
+is told whose folder the files are in, with absolute paths.
+
 ## Builtin task helpers
 
 ```yaml

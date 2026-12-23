@@ -170,6 +170,7 @@ class Studio:
         """
         studio = cls()
         await studio.sessions.start_terrarium(recipe, pwd=pwd, llm=llm, name=name)
+        studio.engine._runtime_prompt.attach()
         return studio
 
     @classmethod
@@ -212,6 +213,7 @@ class Studio:
                 missing_images=missing_images,
                 image_repair_confirmation=image_repair_confirmation,
             )
+            studio.engine._runtime_prompt.attach()
         except BaseException:
             await studio.shutdown()
             raise
@@ -505,13 +507,16 @@ class _EditorCreatures:
 
 
 class _EditorModules:
-    """Workspace module scaffold / save / delete / doc."""
+    """Workspace module scaffold / view / save / delete / doc."""
 
     def scaffold(self, *args, **kwargs) -> Any:
         return _editor_modules.scaffold_module(*args, **kwargs)
 
     def save(self, *args, **kwargs) -> Any:
         return _editor_modules.save_module(*args, **kwargs)
+
+    def view(self, *args, **kwargs) -> Any:
+        return _editor_modules.view_module(*args, **kwargs)
 
     def delete(self, *args, **kwargs) -> Any:
         return _editor_modules.delete_module(*args, **kwargs)

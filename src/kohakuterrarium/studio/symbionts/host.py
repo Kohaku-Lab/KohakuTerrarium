@@ -13,9 +13,8 @@ from kohakuterrarium.studio.symbionts.record import (
     Symbiont,
     SymbiontFolder,
     SymbiontState,
-    saved_symbionts,
-    symbionts_folder,
 )
+from kohakuterrarium.studio.symbionts.saved import saved_symbionts, symbionts_folder
 from kohakuterrarium.studio.symbionts.symbiont import LivingSymbiont
 from kohakuterrarium.terrarium.guest.seat import guest_name
 from kohakuterrarium.utils.file.lock import FileLockBusy
@@ -28,6 +27,8 @@ ELSEWHERE = "Another KT that is running now serves you. It must be closed first.
 
 class SymbiontHost:
     """Those of one account, in the engine of that account."""
+
+    kind = "symbionts"
 
     def __init__(self, service: Any, reach: Reach, clock: Clock | None = None) -> None:
         self.engine = as_engine(service)

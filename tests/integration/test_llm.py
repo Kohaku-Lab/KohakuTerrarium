@@ -20,9 +20,8 @@ resolved value, an exact schema, or an exact round-trip.
 
 Why these collaborators are real:
   * ``LLMBackend`` / ``LLMPreset`` / ``LLMProfile`` — plain dataclasses.
-  * The YAML preset store — redirected to ``tmp_path`` via the
-    ``PROFILES_PATH`` / ``KEYS_PATH`` module constants, exactly how the
-    existing unit suite and ``studio`` tests redirect it.
+  * The YAML preset store — redirected to ``tmp_path`` via
+    ``KT_CONFIG_DIR``.
   * ``api_keys`` storage — same redirect, real file I/O.
   * The builtin preset catalogue — its package-scan + cache globals are
     reset so resolution is deterministic with no installed packages.

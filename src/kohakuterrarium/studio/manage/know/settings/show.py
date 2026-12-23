@@ -23,15 +23,22 @@ ENTRIES: tuple[Entry, ...] = (
 )
 _HEAD = (
     "All settings with their value now. settings/NAME says more about one, and where a "
-    "person sets it: page, ktui, command. The address behind each opens it in the page."
+    "person sets it: page, ktui, command. The address behind each opens it in the page. "
+    "[kt_set] marks what you change yourself when the user asks for it."
 )
 _SET_NOW = (
-    "## In this KT now\n\nThe user sets these. Tell what of them answers the question, "
-    "with its link and the name the page has for it, in the user's language. A place "
-    "that has no link here is told in words."
+    "## In this KT now\n\nTell what of these answers the question, with its link and the "
+    "name the page has for it, in the user's language. A place that has no link here is "
+    "told in words. The user sets them; [kt_set] marks what you change yourself when "
+    "the user asks for it."
 )
 # Words that fit more settings than this say nothing about which one is meant.
 FEW = 4
+_WRITES = " [kt_set]"
+NOT_YOURS = (
+    "Only whoever runs this KT changes it, and the page asks for the admin token where "
+    "there is one."
+)
 _OTHERS = "The other settings of this KT belong to whoever runs it."
 
 
@@ -56,6 +63,7 @@ async def show(here: Here, name: str = "", search: str = "") -> str:
         lines.append(
             f"{entry.id}: {entry.about} Now: {value}"
             + (f" ({address})" if address else "")
+            + (_WRITES if entry.may_write(here) else "")
         )
     if not here.runs_host:
         lines.append(_OTHERS)
@@ -76,11 +84,13 @@ async def set_now(here: Here, page: str, search: str = "") -> str:
     for entry, value in zip(entries, values):
         address = entry.address(here)
         link = f" [{entry.id}]({address})" if address else ""
-        lines.append(f"- {entry.about} Now: {value}.{link}")
+        may = f"{_WRITES} setting={entry.id}" if entry.may_write(here) else ""
+        lines.append(f"- {entry.about} Now: {value}.{link}{may}")
     return "\n".join(lines)
 
 
-async def _one(here: Here, name: str) -> str:
+def find(here: Here, name: str) -> list[Entry]:
+    """The group called ``name``, or those of the section of this name."""
     entries = visible(here)
     fitting = [entry for entry in entries if entry.id == name]
     fitting = fitting or [e for e in entries if e.page == f"settings/{name}"]
@@ -88,17 +98,41 @@ async def _one(here: Here, name: str) -> str:
     if not fitting:
         names = ", ".join(entry.id for entry in entries)
         raise NotFoundError(f"No setting is called {name!r}; there are: {names}")
+    return fitting
+
+
+async def _one(here: Here, name: str) -> str:
+    group, _, part = name.partition("/")
+    for entry in visible(here):
+        if part and entry.id == group and entry.part is not None:
+            return "\n".join(await asyncio.to_thread(entry.part, here, part))
+    fitting = find(here, name)
     parts = []
     for entry in fitting:
         value, more = await asyncio.gather(entry.value(here), entry.details(here))
         lines = [f"{entry.id}: {entry.about}", f"Now: {value}", *more]
         if address := entry.address(here):
             lines.append(f"Link for the user: [words]({address})")
+        lines += await asyncio.to_thread(_to_write, here, entry)
         parts.append("\n".join(lines))
     language = guide.language_of_user(here.reach.user_id)
     for page in dict.fromkeys(entry.guide for entry in fitting):
         parts.append(await asyncio.to_thread(where, language, page))
     return "\n\n".join(parts)
+
+
+def _to_write(here: Here, entry: Entry) -> list[str]:
+    """How a manager changes the group, or that the user does it."""
+    if entry.write is None:
+        return [entry.by_user]
+    if not entry.may_write(here):
+        return [NOT_YOURS]
+    takes = entry.write.takes(here).items()
+    return [
+        f"When the user asks for it: kt_set(setting={entry.id!r}, values={{...}}) with",
+        *(f"- {name}: {what}" for name, what in takes),
+        entry.write.holds,
+    ]
 
 
 def where(language: str, page: str) -> str:
@@ -121,4 +155,4 @@ def _fitting(entries: Iterable[Entry], search: str) -> list[Entry]:
     return [entry for score, entry in scored if score == best]
 
 
-__all__ = ["ENTRIES", "set_now", "show", "visible", "where"]
+__all__ = ["ENTRIES", "NOT_YOURS", "find", "set_now", "show", "visible", "where"]

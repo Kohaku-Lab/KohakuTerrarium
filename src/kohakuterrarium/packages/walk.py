@@ -11,6 +11,7 @@ from kohakuterrarium.packages.locations import _packages_dir
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.manifest import _load_manifest
+from kohakuterrarium.utils.file.look import once
 
 _PACKAGE_SNAPSHOT = local()
 
@@ -128,6 +129,10 @@ def packages_fingerprint() -> tuple:
     Changes when a package is installed, removed, or its manifest is edited.
     Uses ``stat`` only; no manifest is parsed.
     """
+    return once("installed packages", _fingerprint)
+
+
+def _fingerprint() -> tuple:
     root = _packages_dir()
     entries: list[tuple] = [(str(root),)]
     if root.is_dir():

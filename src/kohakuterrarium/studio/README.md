@@ -50,7 +50,8 @@ studio/
 │   ├── yaml/                  creature, manifest
 │   └── creatures_crud.py  modules_crud.py  templates.py  validators.py  ...
 ├── setup/                     setup and tutorial for every screen (see setup/README.md)
-├── manage/                    operations on the whole KT for a manager: look, start, send, change/; its
+├── manage/                    operations on the whole KT for a manager: look, start, send, change/,
+│                              adjust (settings; know/settings/write says how each is changed); its
 │                              list (record/), what it hears (watch/), letters
 ├── gems/                      creatures that look after the whole KT (see gems/README.md)
 ├── symbionts/                 agents outside KT that manage it (see symbionts/README.md)
@@ -76,6 +77,11 @@ It is offered by name with `@node_op` / `@node_stream`
 `service.node_call(name, args, creature=...)`, `node_stream(...)`, `start_job(...)`.
 For the local engine that is a plain function call; for another node the call
 travels as `terrarium.node`. Arguments and answers are plain data either way.
+
+What a start does not need (Gems, Symbionts, desktops, the tutorial, the search) is
+named in `LATER` of `node/operations.py`, and its module is imported when one of its
+names is first asked. A new operation of such a module is added there too;
+`tests/unit/studio/node/test_operations.py` compares the two.
 
 A running session is asked of the node that writes this machine's session folder:
 `ask_live(service, "sessions.<name>", session, ...)` (`persistence/live.py`). It

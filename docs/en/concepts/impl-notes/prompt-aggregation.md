@@ -87,6 +87,7 @@ provider-side prompt caching sees a stable prefix:
 | 11 | `## Calling functions` | `tool_format != "native"` |
 | 12 | `## Output format` | `include_hints_in_prompt` and `tool_format != "native"` |
 | 13 | `## Execution model` | `include_hints_in_prompt` and a visible tool or sub-agent; see below |
+| 14 | The working folder, one line | `include_hints_in_prompt`, a visible tool that works in it, and a base prompt that does not name it |
 
 Sections 8 and 9 are rendered by `terrarium/runtime_prompt.py` into a
 sentinel-bounded block and refreshed on every topology change, so they cannot go

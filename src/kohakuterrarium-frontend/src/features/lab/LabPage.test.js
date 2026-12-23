@@ -48,6 +48,7 @@ vi.mock("@/features/shell/newSession/NewSession.vue", () => ({
 }))
 
 import LabPage from "./LabPage.vue"
+import { useRailWidth } from "@/features/shell/rail/useRailWidth"
 import { GraphSurface } from "@/features/graph/lazyGraphSurface"
 import { TILE } from "@/features/lab/model/labSessions"
 import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
@@ -105,11 +106,18 @@ const SAVED = [
   { name: "saved_cd34", config_path: "@kt-biome/creatures/general", agents: ["a"] },
 ]
 
+/** The rail beside the page, as an icon strip or open. */
+function foldRail(folded) {
+  localStorage.setItem("kt.rail.collapsed", folded ? "1" : "0")
+  mount({ setup: () => (useRailWidth(), () => null) }).unmount()
+}
+
 let wrapper
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
   localStorage.clear()
+  foldRail(false)
   observed.size = { width: 1000, height: 700 }
   statsAPI.diskUsage.mockResolvedValue({ count: 7, total_bytes: 2 * 1024 * 1024 })
   statsAPI.metrics.mockResolvedValue({})
@@ -161,6 +169,10 @@ describe("LabPage on a desktop", () => {
     expect(w.find("[data-test='lab-recent']").text()).toContain("21")
     expect(w.find("[data-test='lab-stat-saved']").text()).toContain("7")
     expect(w.find("[data-test='lab-empty']").exists()).toBe(false)
+    // The rail beside it has the button; collapsed to icons it has not.
+    expect(w.find("[data-test='lab-new']").exists()).toBe(false)
+    foldRail(true)
+    await w.vm.$nextTick()
     expect(w.findAll("[data-test='lab-new']")).toHaveLength(1)
   })
 
@@ -272,6 +284,8 @@ describe("LabPage on a desktop", () => {
     expect(openSurface).toHaveBeenCalledWith("g1", "chat", { config_name: "alpha" })
     await w.find("[data-test='lab-focus-inspector']").trigger("click")
     expect(openSurface).toHaveBeenCalledWith("g1", "inspector", { config_name: "alpha" })
+    foldRail(true)
+    await w.vm.$nextTick()
     await w.find("[data-test='lab-new']").trigger("click")
     expect(w.find("[data-test='new-dialog']").attributes("data-mode")).toBe("creature")
     expect(w.find("[data-test='new-dialog']").attributes("data-config")).toBe("")

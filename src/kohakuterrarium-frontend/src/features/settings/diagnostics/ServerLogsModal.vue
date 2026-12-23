@@ -1,7 +1,7 @@
 <template>
   <el-dialog v-model="visible" :title="t('serverLogs.title')" width="820px" :close-on-click-modal="false" @close="onClose">
     <div class="flex flex-col gap-2 h-[60vh]">
-      <div class="flex items-center gap-3 text-[12px]">
+      <div class="flex items-center gap-3 kt-text-caption">
         <el-checkbox v-model="follow" @change="reconnect">{{ t("serverLogs.follow") }}</el-checkbox>
         <span>{{ t("serverLogs.level") }}</span>
         <el-select v-model="level" size="small" style="width: 110px" @change="reconnect">
@@ -12,12 +12,12 @@
         </el-select>
         <span>{{ t("serverLogs.lines") }}</span>
         <el-input-number v-model="lines" :min="50" :max="5000" size="small" :controls="false" style="width: 100px" @change="reconnect" />
-        <span class="ml-auto text-warm-400 text-[11px]" :class="connected ? 'text-iolite' : 'text-amber-shadow dark:text-amber-light'">
+        <span class="ml-auto text-warm-400 kt-text-caption" :class="connected ? 'text-iolite' : 'text-amber-shadow dark:text-amber-light'">
           {{ connected ? t("serverLogs.connected") : t("serverLogs.disconnected") }}
         </span>
       </div>
 
-      <div ref="scrollEl" class="flex-1 min-h-0 overflow-y-auto rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 p-2 font-mono text-[11px] leading-tight whitespace-pre-wrap">
+      <div ref="scrollEl" class="flex-1 min-h-0 overflow-y-auto rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 p-2 font-mono kt-text-caption leading-tight whitespace-pre-wrap">
         <div v-for="(line, idx) in entries" :key="idx" :class="lineClass(line)">{{ line }}</div>
         <div v-if="!entries.length" class="text-warm-400">{{ t("serverLogs.empty") }}</div>
       </div>

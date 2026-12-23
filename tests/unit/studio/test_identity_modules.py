@@ -4,6 +4,7 @@ Focuses on the wrapper logic + validation; the underlying
 ``kohakuterrarium.llm.profiles.resolve`` operations are mocked.
 """
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -445,12 +446,13 @@ class TestSettings:
         assert rc == 1
 
     def test_edit_config_no_editor(self, monkeypatch, capsys):
-        monkeypatch.delenv("EDITOR", raising=False)
+        for name in ("EDITOR", "VISUAL", "PATH"):
+            monkeypatch.delenv(name, raising=False)
         rc = settings_mod.edit_config("llm_profiles")
         assert rc == 1
 
     def test_edit_config_with_editor(self, monkeypatch, tmp_path):
-        monkeypatch.setenv("EDITOR", "echo")
+        monkeypatch.setenv("EDITOR", f'"{sys.executable}" -c pass')
         # Override the config path to a temp location.
         target = tmp_path / "x.yaml"
         monkeypatch.setattr(

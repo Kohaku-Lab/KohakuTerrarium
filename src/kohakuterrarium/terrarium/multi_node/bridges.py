@@ -8,7 +8,8 @@ the record joins the team when all its members run.
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.terrarium.multi_node.channel_edits import drop_deleted_channels
+from kohakuterrarium.terrarium.multi_node.group.returned import settle_told
+from kohakuterrarium.terrarium.multi_node.left_behind import carry_out
 from kohakuterrarium.terrarium.multi_node.names import is_here
 from kohakuterrarium.terrarium.multi_node.record import (
     HOST_NODE,
@@ -16,7 +17,10 @@ from kohakuterrarium.terrarium.multi_node.record import (
     Link,
     record_of,
 )
-from kohakuterrarium.terrarium.multi_node.replication import local_broadcast_adapter
+from kohakuterrarium.terrarium.multi_node.replication import (
+    local_broadcast_adapter,
+    unsubscribe,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -60,15 +64,19 @@ async def learn_bridges(
     if channels:
         await hear_again(service)
         await service.list_creatures()
+    own = {one.graph_id for one in record.creatures.get(node_id, ())}
+    linked = {graph for link in channels for _node, graph in link}
+    await settle_told(service, own | linked)
 
 
 async def hear_again(service: "MultiNodeTerrariumService") -> None:
     """Pass channels on again between graphs that run again and the others.
 
-    What a graph heard, and who heard it, ends with the process it ran in. Channels
-    that were deleted meanwhile go first.
+    What a graph heard, and who heard it, ends with the process it ran in; and one
+    that was away knows nothing of a team that changed. Channels and creatures that
+    were removed meanwhile go first.
     """
-    await drop_deleted_channels(service)
+    await carry_out(service)
     record = record_of(service)
     waiting = record.unheard
     adapter = await local_broadcast_adapter(service) if waiting else None
@@ -101,4 +109,15 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
             waiting.discard(bridge)
 
 
-__all__ = ["Bridge", "hear_again", "learn_bridges"]
+async def end_subscriptions(service: "MultiNodeTerrariumService") -> None:
+    """End what machines that were away still hear of graphs of another team now."""
+    record = record_of(service)
+    for key, target_graph in list(record.unended.items()):
+        if not set(key[:2]) <= set(service.connected_nodes()):
+            continue
+        del record.unended[key]
+        if key not in service._cross_subs and key not in record.subscriptions:
+            await unsubscribe(service, key, target_graph)
+
+
+__all__ = ["Bridge", "end_subscriptions", "hear_again", "learn_bridges"]

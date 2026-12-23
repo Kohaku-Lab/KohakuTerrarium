@@ -8,7 +8,7 @@ from typing import Any
 from kohakuterrarium.computer.desks import kept_desks, remove_desk, used_places
 from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.places.known import known_places
-from kohakuterrarium.computer.places.protocol import DeskInfo, Place
+from kohakuterrarium.computer.places.protocol import DeskInfo, Licensed, Place
 from kohakuterrarium.computer.settings import load_settings, save_settings
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.node.sessions.deleting import files_of
@@ -38,7 +38,9 @@ async def read(service: Any) -> dict[str, Any]:
                 "id": place.id,
                 "chosen": place.id in settings.places,
                 "walled": place.features.walled,
+                "installs": place.features.installs,
                 "shared": place.features.shared,
+                "licensed": isinstance(place, Licensed),
                 **asdict(state),
             }
             for place, state in zip(places.values(), states)
@@ -53,10 +55,27 @@ async def save(service: Any, *, values: dict[str, Any]) -> dict[str, Any]:
     return await read(service)
 
 
+@node_op("computer.licences")
+async def licences(service: Any, *, place: str) -> list[dict[str, Any]]:
+    """The terms the user has to accept before ``place`` can be set up."""
+    found = _known(place)
+    if not isinstance(found, Licensed):
+        return []
+    return [asdict(licence) for licence in await found.open_licences()]
+
+
 @node_op("computer.set_up")
-async def set_up(service: Any, *, place: str) -> dict[str, Any]:
-    """Begin to make ``place`` ready and return at once."""
-    _go_on(_known(place).set_up(lambda stage: None))
+async def set_up(
+    service: Any, *, place: str, accepted: list[str] | None = None
+) -> dict[str, Any]:
+    """Begin to make ``place`` ready and return at once.
+
+    ``accepted`` are the fingerprints of the licences the user accepted just now.
+    """
+    found = _known(place)
+    if accepted and isinstance(found, Licensed):
+        await found.accept(accepted)
+    _go_on(found.set_up(lambda stage: None))
     # one turn, so that the answer already says that it is being set up
     await asyncio.sleep(0.05)
     return await read(service)
@@ -102,6 +121,11 @@ def _known(place: str) -> Place:
     return found
 
 
+def is_setting_up() -> bool:
+    """Whether a place is being set up now."""
+    return bool(_going_on)
+
+
 def _go_on(work: Awaitable[None]) -> None:
     async def run() -> None:
         try:
@@ -114,4 +138,13 @@ def _go_on(work: Awaitable[None]) -> None:
     task.add_done_callback(_going_on.discard)
 
 
-__all__ = ["clear", "delete_desk", "desks", "read", "save", "set_up"]
+__all__ = [
+    "clear",
+    "delete_desk",
+    "desks",
+    "is_setting_up",
+    "licences",
+    "read",
+    "save",
+    "set_up",
+]

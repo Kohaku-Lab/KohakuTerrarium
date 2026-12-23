@@ -1,16 +1,15 @@
 """Atomic or policy-driven multi-edit tool for ordered search/replace edits."""
 
+import asyncio
 from pathlib import Path
 from typing import Any
-
-import aiofiles
 
 from kohakuterrarium.builtins.tools.files.edit import (
     build_result_diff,
     check_edit_guards,
     update_edit_read_state,
 )
-from kohakuterrarium.builtins.tools.media.canvas_preview import build_canvas_preview
+from kohakuterrarium.builtins.tools.files.missing import file_not_found
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -18,8 +17,12 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.change import text_change
 from kohakuterrarium.utils.file.newline import CRLF, LF, detect_newline
 from kohakuterrarium.utils.logging import get_logger
+
+aiofiles = deferred_module("aiofiles")
 
 logger = get_logger(__name__)
 
@@ -175,7 +178,7 @@ class MultiEditTool(BaseTool):
             return guard
 
         if not file_path.exists():
-            return ToolResult(error=f"File not found: {path}")
+            return ToolResult(error=await file_not_found(path, file_path, context))
         if not file_path.is_file():
             return ToolResult(error=f"Not a file: {path}")
 
@@ -258,13 +261,11 @@ class MultiEditTool(BaseTool):
                 file_changed=file_changed,
             )
 
-            preview_meta = (
+            metadata = (
                 {
-                    "canvas_preview": build_canvas_preview(
-                        kind="multi_edit",
-                        file_path=str(file_path),
-                        content=current,
-                    ),
+                    "change": await asyncio.to_thread(
+                        text_change, file_path, original, current
+                    )
                 }
                 if file_changed
                 else {}
@@ -274,7 +275,7 @@ class MultiEditTool(BaseTool):
                 return ToolResult(
                     output=output,
                     error=f"multi_edit completed with {failed} failed edit(s)",
-                    metadata=preview_meta,
+                    metadata=metadata,
                 )
 
             logger.debug(
@@ -284,7 +285,7 @@ class MultiEditTool(BaseTool):
                 edits=len(edits),
                 changed=file_changed,
             )
-            return ToolResult(output=output, exit_code=0, metadata=preview_meta)
+            return ToolResult(output=output, exit_code=0, metadata=metadata)
 
         except PermissionError:
             return ToolResult(error=f"Permission denied: {path}")

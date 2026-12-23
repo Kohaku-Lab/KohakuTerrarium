@@ -2,7 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass, replace
-
+from urllib.parse import urlsplit
 
 from kohakuterrarium.llm.discovery import (
     DiscoveredModel,
@@ -17,9 +17,16 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.profiles.types import LLMPreset
 from kohakuterrarium.studio.setup import providers
+from kohakuterrarium.studio.setup.connect.address import NO_KEY
 from kohakuterrarium.studio.setup.connect.request import Target
 from kohakuterrarium.studio.setup.memory import suggested_model
-from kohakuterrarium.studio.setup.problems import SetupProblem, action, explain, problem
+from kohakuterrarium.studio.setup.problems import (
+    Problem,
+    SetupProblem,
+    action,
+    explain,
+    problem,
+)
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 
 httpx = deferred_module("httpx")
@@ -33,6 +40,7 @@ LOADING_SECONDS = 180
 SMALL_CONTEXT = 32_000
 
 # Failures of the model list that say nothing about whether a model answers.
+_TYPE_MODEL = action("choose_model", says="type_model")
 _LIST_ONLY = ("unknown", "service_down", "model_unavailable", "rate_limited")
 
 
@@ -49,8 +57,8 @@ class Choice:
         return f"{self.preset.provider}/{self.preset.name}"
 
 
-async def reach(target: Target) -> list[DiscoveredModel]:
-    """Read the model list of ``target``; empty when it offers none.
+async def reach(target: Target) -> list[DiscoveredModel] | None:
+    """Read the model list of ``target``; None when it has no such list.
 
     Raises:
         SetupProblem: The service was not reached or refuses the login.
@@ -58,28 +66,22 @@ async def reach(target: Target) -> list[DiscoveredModel]:
     try:
         return await asyncio.wait_for(discover_models(target.provider), SERVICE_SECONDS)
     except (ModelDiscoveryError, asyncio.TimeoutError) as error:
-        found = explain(
-            error,
-            provider=target.provider,
-            base_url=target.base_url,
-            secrets=(target.key,),
-            signed_in=target.signed_in,
-        )
+        found = _explained(target, error)
         if found.id in _LIST_ONLY:
-            return []
+            return None
         raise SetupProblem(found) from error
 
 
 def choose(
-    target: Target, wanted: str, models: list[DiscoveredModel]
+    target: Target, wanted: str, models: list[DiscoveredModel] | None
 ) -> Choice | list[str]:
     """The model to try, or the models the user has to choose from.
 
     Raises:
-        SetupProblem: The server is there but has no model.
+        SetupProblem: The server is there but has no model, or does not list them.
     """
     provider = target.provider
-    listed = {model.id: model for model in models}
+    listed = {model.id: model for model in models or ()}
     if wanted:
         if wanted in listed:
             return Choice(*preset_for_model(provider, listed[wanted]))
@@ -90,6 +92,9 @@ def choose(
     preset = find_preset(provider_default(provider), provider)
     if preset is not None:
         return Choice(preset)
+    if models is None:
+        ways = (_TYPE_MODEL, *_own_address(target), "other_way")
+        raise problem("no_list", *ways, provider=named(target))
     if len(models) == 1:
         return Choice(*preset_for_model(provider, models[0]))
     if models:
@@ -109,16 +114,49 @@ async def answer(target: Target, choice: Choice) -> None:
     except asyncio.CancelledError:
         raise
     except Exception as error:
-        found = explain(
-            error,
-            provider=target.provider,
-            base_url=target.base_url,
-            model=choice.preset.model,
-            secrets=(target.key,),
-            seconds=seconds,
-            signed_in=target.signed_in,
-        )
-        raise SetupProblem(found) from error
+        model = choice.preset.model
+        raise SetupProblem(_explained(target, error, model, seconds)) from error
+
+
+def _explained(
+    target: Target, error: BaseException, model: str = "", seconds: int = 20
+) -> Problem:
+    """The problem behind ``error``; one with an own address can be changed."""
+    found = explain(
+        error,
+        provider=target.provider,
+        base_url=target.base_url,
+        model=model,
+        secrets=(target.key,),
+        seconds=seconds,
+        signed_in=target.signed_in,
+    )
+    if not target.base_url:
+        return found
+    if "provider" in found.values:
+        found = replace(found, values=found.values | {"provider": named(target)})
+    if found.id == "key_rejected" and target.key == NO_KEY:
+        enter = action("edit_key", says="add_key")
+        found = replace(found, id="key_needed", actions=(enter, *found.actions[1:]))
+    known = [entry["id"] for entry in found.actions]
+    if "edit_address" in known:
+        return found
+    before = known.index("other_way") if "other_way" in known else len(known)
+    change = action("edit_address")
+    actions = (*found.actions[:before], change, *found.actions[before:])
+    return replace(found, actions=actions)
+
+
+def _own_address(target: Target) -> tuple[str, ...]:
+    return ("edit_address",) if target.base_url else ()
+
+
+def named(target: Target) -> str:
+    """The name of a known provider, else the host of its address."""
+    known = providers.info(target.provider).name
+    if known != target.provider or not target.base_url:
+        return known
+    return urlsplit(target.base_url).netloc
 
 
 def wait_seconds(target: Target) -> int:
@@ -180,8 +218,7 @@ def _no_models(target: Target) -> SetupProblem:
             values={"memory": memory},
         )
         actions.insert(0, pull)
-    name = providers.info(target.provider).name
-    return problem("no_models", *actions, provider=name)
+    return problem("no_models", *actions, provider=named(target))
 
 
 __all__ = [
@@ -190,6 +227,7 @@ __all__ = [
     "answer",
     "choose",
     "fitted",
+    "named",
     "reach",
     "wait_seconds",
 ]

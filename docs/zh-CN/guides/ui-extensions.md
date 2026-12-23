@@ -69,6 +69,7 @@ ui:
     en: ui/i18n/en.json
   handler: my_pkg.ui:PackageUI  # optional package owner class
   api: my_pkg.api:router        # optional raw-route fallback (APIRouter / FastAPI)
+  node: my_pkg.node             # optional module whose functions run beside the creatures
   contributes:
     - kind: settings            # settings | tab | rail | panel | tool-renderer | trigger-renderer | widget | overlay | command | status-item | action | message-renderer | message-decorator | file-view | graph-badge | graph-panel | tray-item | notification-channel
       id: login                 # [a-z0-9][a-z0-9._-]*, unique in the package
@@ -640,6 +641,46 @@ class PackageUI(UIOwnerMixin):                     # referenced by ui.handler
 
 运行时的所有者（插件／工具／触发器）活在某一个用户的引擎里，所以它们的推送会到达那只生物的每个订阅者。
 
+### 在生物身边运行的代码（`ui.node`）
+
+生物运行在服务器里，或在[自己的进程](../reference/configuration.md#节点进程-nodejson)里。`ui.handler` 一定在服务器里运行，`ui.api` 只要不使用 `current_engine` 也是，所以要查看运行中的生物，或查看插件、工具留在内存里的东西，请把代码放进 `ui.node` 指定的模块。两种情况下写法相同：
+
+```python
+# my_pkg/node.py                       (ui.node: my_pkg.node)
+from kohakuterrarium.errors import NotFoundError
+
+def bots(engine):
+    return [c.name for c in engine.list_creatures()]
+
+async def status(engine, *, creature):         # sync or async
+    if creature not in engine:
+        raise NotFoundError("That creature does not run")
+    return engine.get_creature(creature).get_status()
+```
+
+```python
+# my_pkg/api.py                        (ui.api: my_pkg.api:router)
+from fastapi import APIRouter, Depends
+from kohakuterrarium.api.ext import package_node
+
+router = APIRouter()
+
+@router.get("/bots")
+async def bots(node=Depends(package_node)):
+    return await node.call("bots")
+
+# my_pkg/ui.py                         (ui.handler: my_pkg.ui:PackageUI)
+class PackageUI:
+    async def ui_state(self, context):
+        return {"bots": await context.node.call("bots")}
+```
+
+- 函数的第一个参数是引擎，其余是关键字参数。参数与返回值都是 JSON 数据。只能调用这个模块自己定义的公开函数；没有的名字是 `NotFoundError`。
+- 30 秒没有回答就会抛出错误。`kohakuterrarium.errors` 的错误会原样到达（在路由里 `NotFoundError` 是 404、`InvalidRequestError` 是 400、`ConflictError` 是 409）。
+- `node.call(...)` 问的是调用者的生物。在有用户账户的主机上，`node.call_all(...)` 问每个账户的生物并返回列表，有一个没有回答就抛出错误。请放在 `require_admin` 之后。
+- 删除生物可能在用的文件之前先问，得到回答而且回答说没有生物在用时才删除。
+- `examples/packages/live2d_pet` 是完整的包。
+
 ### 整个主机的资源
 
 有些包资源属于整个主机，不属于某个用户（绑在主机上的聊天机器人、硬体设备）。生物里的代码这样询问能不能使用：
@@ -709,7 +750,8 @@ server → {"type": "overflow", "dropped": 12}
 - 扩展的 JS 在 dashboard 的来源里运行，有完整的访问权，信任程度和包的 Python 代码相同。
 - **启用／停用**：Catalog → Installed 会显示包有界面，并附开关（`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`，需要管理权限）。已安装的包在关掉之前都是启用的，有没有用户账户都一样。
 - 切换到另一个主机（或用户）会放下那个主机的扩展，加载新主机的。
-- 原始的 `ui.api` router 是所有者 RPC 表达不了时的**备用**（文件下载、流式传输）。它在 `/api/ext/<pkg>/` 下提供，使用主机的认证与状态；主机要求用户账户时，匿名请求在到达包之前就得到 401。请用 `kohakuterrarium.api.ext` 的辅助函数（`current_service`、`current_engine`、`studio`、`current_user`、`require_user`、`require_admin`、`caller_is_admin`、`package_name`），不要导入 `api.auth`。
+- 原始的 `ui.api` router 是所有者 RPC 表达不了时的**备用**（文件下载、流式传输）。它在 `/api/ext/<pkg>/` 下提供，使用主机的认证与状态；主机要求用户账户时，匿名请求在到达包之前就得到 401。请用 `kohakuterrarium.api.ext` 的辅助函数（`current_service`、`package_node`、`current_engine`、`studio`、`current_user`、`require_user`、`require_admin`、`caller_is_admin`、`package_name`），不要导入 `api.auth`。
+- 请通过 `current_service` 或 [`ui.node`](#在生物身边运行的代码uinode) 接触生物。router 里有路由使用 `current_engine` 也可以：生物有自己的进程时，整个 router 都在那个进程里运行，WebSocket 与流式传输也一样。这时它与 `ui.handler` 和服务器（`request.app.state`）不共享内存，也看不到已连接机器上的生物和其他账户的生物（主机有账户时，`call_all` 在那里回答 501）。
 - 给扩展的 Element Plus 在构建时去掉了 `:root`／深色模式的主题变量，所以以 dashboard 的主题为准。
 
 ## 开发流程

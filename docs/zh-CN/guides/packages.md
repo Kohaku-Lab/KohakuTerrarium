@@ -179,6 +179,7 @@ llm_backends:
     display_name: My transport      # 可选，在设置页显示
     description: 设置页上的一行说明。
     credentials: api_key            # api_key（默认）| external | none
+    subscription: false             # 可选：由固定方案支付（默认：只有 external）
 
 llm_presets:
   - name: my-model
@@ -411,7 +412,7 @@ kt marketplace info @kt-biome   # detail view for a marketplace entry
 kt edit @my-pack/creatures/researcher
 ```
 
-用 `$EDITOR` 打开 `config.yaml`（回退到 `$VISUAL`，再到 `nano`）。
+用 `$EDITOR` 打开 `config.yaml`（回退到 `$VISUAL`，再到 `nano`；Windows 上是记事本）。
 可编辑安装改的是源；普通安装改的是
 `~/.kohakuterrarium/packages/` 下的副本。
 

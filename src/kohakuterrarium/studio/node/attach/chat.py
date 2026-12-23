@@ -28,11 +28,6 @@ from kohakuterrarium.studio.node.attach.input_ops import (
     _resolve_target,
     addressed_name,
 )
-from kohakuterrarium.studio.node.attach.kept_inputs import (
-    KeptInput,
-    NoClient,
-    run_detached,
-)
 from kohakuterrarium.studio.node.attach.widget_frames import (
     WIDGET_CLIENT_FRAMES,
     apply_client_hello,
@@ -40,6 +35,11 @@ from kohakuterrarium.studio.node.attach.widget_frames import (
 )
 from kohakuterrarium.studio.node.find import find_addressed
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.creature.kept_inputs import (
+    KeptInput,
+    NoClient,
+    run_detached,
+)
 from kohakuterrarium.terrarium.creature.typed_input import (
     is_typed_command,
     run_typed_command,
@@ -435,6 +435,7 @@ class ChatConnection:
                 self._refuse(
                     called,
                     f"Cannot route to creature {called!r}: not found in this session.",
+                    event_id=data.get("event_id"),
                 )
                 return False
         module = (
@@ -452,7 +453,13 @@ class ChatConnection:
             try:
                 workspace.require_input_available()
             except WorkspaceMoveError as exc:
-                self._refuse(source, str(exc), code=exc.code, status=409)
+                self._refuse(
+                    source,
+                    str(exc),
+                    code=exc.code,
+                    status=409,
+                    event_id=data.get("event_id"),
+                )
                 return False
         self._start_input(target, content, source, data)
         return True
@@ -475,6 +482,8 @@ class ChatConnection:
         self._own_inputs.add(pending_id)
         self._log.append(shown)
         self._sink.put_nowait(shown)
+        viewing = data.get("viewing")
+        viewing = viewing if isinstance(viewing, dict) else None
         command = None
         if is_typed_command(target.agent, content):
             command = partial(
@@ -495,12 +504,15 @@ class ChatConnection:
             source,
             pending_id,
             branch_view=data.get("branch_view"),
+            viewing=viewing,
             wake=partial(self._engine.wake, target),
             command=command,
         )
         kept = KeptInput(target, pending_id, sent_as=data.get(CONFIRMS_INPUT) or "")
         if command is None:
             kept.entry = {"content": content, "branch_view": data.get("branch_view")}
+            if viewing is not None:
+                kept.entry["viewing"] = viewing
         run_detached(self._run_input(kept, run))
 
     async def _run_input(

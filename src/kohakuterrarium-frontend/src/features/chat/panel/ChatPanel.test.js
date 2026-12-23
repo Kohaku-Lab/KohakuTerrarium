@@ -180,7 +180,7 @@ describe("ChatPanel disconnected sends", () => {
     chat._onMessage(status)
     await flushPromises()
     expect(wrapper.find(".kt-transcript-processing").text()).toContain("waiting to retry")
-    expect(wrapper.find(".kt-transcript-processing").text()).toContain("1 background")
+    expect(wrapper.find(".kt-transcript-processing").text()).toContain("background jobs: 1")
     expect(chat.wsStatus).toBe("open")
     chat._onMessage({ ...status, phase: "reconnecting", sequence: 2 })
     await flushPromises()
@@ -189,7 +189,9 @@ describe("ChatPanel disconnected sends", () => {
     )
     chat._onMessage({ ...status, phase: null, sequence: 3 })
     await flushPromises()
-    expect(wrapper.find(".kt-transcript-processing").text()).toContain("streaming + 1 background")
+    expect(wrapper.find(".kt-transcript-processing").text()).toContain(
+      "streaming + background jobs: 1",
+    )
     expect(chat.messagesByTab.kohaku).toEqual([])
     wrapper.unmount()
   })
@@ -831,9 +833,7 @@ describe("ChatPanel theme", () => {
         expect(computed.getPropertyValue("--kt-conversation-text")).toBe(
           dark ? "var(--kt-color-warm-200,#e0dbd4)" : "var(--kt-color-warm-700,#4a4540)",
         )
-        expect(computed.getPropertyValue("--kt-conversation-muted")).toBe(
-          "var(--kt-color-warm-500,#8a8480)",
-        )
+        expect(computed.getPropertyValue("--kt-conversation-muted")).toBe("var(--kg-muted,#655e57)")
         expect(computed.getPropertyValue("--kt-conversation-surface")).toBe(
           dark ? "var(--kt-color-warm-800,#3a3632)" : "var(--kt-color-warm-50,#f7f5f2)",
         )

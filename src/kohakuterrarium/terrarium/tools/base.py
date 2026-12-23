@@ -74,9 +74,6 @@ class MemberTool(GroupTool):
         refusal = lifecycle_refusal(gctx, target, self.verb_of(args))
         if refusal:
             return err(refusal)
-        away = gctx.changes.out_of_reach([target])
-        if away:
-            return err(away)
         try:
             return await self._act(gctx, target, args)
         except ChangeRefused as exc:

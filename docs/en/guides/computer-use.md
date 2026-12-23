@@ -38,13 +38,59 @@ creature has them.
 | --- | --- | --- |
 | Linux desktop in Docker | a container for each creature | Docker; about 2 GB |
 | Linux desktop in WSL | the same in one small WSL system that belongs to KohakuTerrarium | Windows with WSL; about 2.5 GB |
+| Android phone | a phone for each creature in Google's emulator, without a window | a processor with virtualization; about 7 GB, and 3 to 4 GB for each phone |
+| Windows programs in the background | programs of your Windows, in windows behind yours | Windows; about 0.1 GB |
 | Second screen on this Linux | an invisible screen with the programs of this computer | Linux, and the packages the page names |
 
-The first two are set up by a button on the page. On their desktops the creature
+All but the last are set up by a button on the page. On the Linux desktops the creature
 can install programs with `sudo apt-get install`, and it reaches none of your
 files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
 network. Both count for desktops made afterwards.
+
+On a desktop or phone of its own the creature may do everything, `sudo` on Linux included.
+Only what holds up the place itself stays closed: it is not root on the phone, and a
+Docker or WSL desktop cannot mount drives or create devices.
+
+### Android phones
+
+An installed Android SDK is used if it has the emulator, `adb` and the Android 16
+system image; it is not changed. Otherwise the button first shows Google's licence, and
+the programs are downloaded after you accept it.
+
+- **Speed:** the emulator needs the virtualization of the processor. On Windows that is
+  the feature *Windows Hypervisor Platform*, which works beside Hyper-V, WSL and Docker;
+  on Linux it is `/dev/kvm`. The page says what is missing.
+- **Your own phone** is not used, also when it is connected to the computer. The phones
+  have an ADB server of their own.
+- **Files:** the project folder is not in the phone. A creature that has a terminal gets
+  the `adb` command for its phone, to install an app or copy files.
+- **Network:** with **Internet** off a phone reaches nothing. With it on, it also reaches
+  the services of this computer and the devices of your network, as a container does.
+- **Memory:** a running phone takes 1.5 to 3 GB.
+
+### Windows programs in the background
+
+The creature opens programs of your Windows with a script. Their windows open behind
+yours, and the driver [cua-driver](https://github.com/trycua/cua) sends them clicks and
+keys directly. Your mouse, your keyboard and the window you are in stay yours.
+
+| Works | Mostly does not work |
+| --- | --- |
+| Clicks, straight drags, typing, single keys | Shortcuts with Ctrl or Alt, the mouse wheel, menus |
+| Dialogs, buttons, tool bars | Curved drags in one stroke, reading words out of the picture |
+
+When something does not get through, the creature is told so and what to use instead.
+
+- **Its own programs first.** It works in the programs it opened. It also sees which
+  windows you have open, and when you ask for one, as in "change this picture in my
+  Krita", it uses that one. Your window stays where it is.
+- **It waits for you.** While you type or click in the window it works in, it waits, and
+  goes on two seconds after you have stopped. The chat says so.
+- **Your files.** Programs there reach your files and your network, as in a terminal.
+- **At the end.** When the session stops, its own programs close, never a window of
+  yours. One with unsaved work stays open and asks you whether to save.
+- **Your windows.** You see its windows on the task bar and can use them yourself.
 
 The second screen on Linux is not apart: programs there reach your files, as in a
 terminal, and it cannot be kept from the network.
@@ -61,7 +107,7 @@ the settings:
 plugins:
   - name: computer
     options:
-      places: [linux.docker]     # or linux.wsl, linux.direct
+      places: [linux.docker]     # or linux.wsl, linux.direct, android, windows.background
 ```
 
 ## Watch and take over
@@ -83,6 +129,9 @@ When Docker, WSL or the machine is shut down, the desktop stops with it. The cre
 is told, and its next call starts the desktop again: files and installed programs are
 still there, programs that were open are not. An open screen panel starts nothing by
 itself.
+
+A phone that is stopped falls asleep and wakes with its programs open. When the computer
+is shut down while it runs, it starts anew, with its files and apps.
 
 The desktop belongs to its creature: it stays with it when the creature is renamed and
 when its session is joined with another or split. A fork of the session begins with a

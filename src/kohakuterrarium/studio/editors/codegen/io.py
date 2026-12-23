@@ -6,14 +6,19 @@ other source; unsupported shapes fall back to raw mode.
 """
 
 from kohakuterrarium.studio.editors.codegen.common import (
-    find_class,
     first_class,
     parse,
     read_method_body,
-    replace_class_in_module,
-    replace_method_body,
 )
-from kohakuterrarium.studio.editors.codegen.contract import RoundTripError
+from kohakuterrarium.studio.editors.codegen.edits import (
+    close_class,
+    form_edits,
+    open_class,
+    read_description,
+    same_body,
+    set_method_body,
+    write_description,
+)
 from kohakuterrarium.studio.editors.templates import import_block, render
 
 _BASE_IMPORTS = {
@@ -27,6 +32,10 @@ _BASE_IMPORTS = {
         "from kohakuterrarium.modules.output.base import BaseOutputModule",
     ],
 }
+
+
+# The protocol methods, then the names older scaffolds gave them.
+_METHODS = ("get_input", "write", "read_input", "write_output")
 
 
 def render_new(form: dict) -> str:
@@ -43,30 +52,22 @@ def render_new(form: dict) -> str:
     )
 
 
-def update_existing(source: str, form: dict, execute_body: str) -> str:
-    """Replace the first recognized input or output protocol method body.
+def update_existing(source: str, form: dict, execute_body: str | None) -> str:
+    """Write what the form changed into the source, leaving the rest of it.
 
-    Canonical methods take precedence over legacy scaffold names.
+    ``body`` of the form stands in for a missing ``execute_body``.
     """
-    body = execute_body or form.get("body") or ""
-    if not body:
-        return source
+    read = parse_back(source)
+    tree, klass = open_class(source, read)
+    edits = form_edits(read["form"], form)
 
-    tree = parse(source)
-    class_name = form.get("class_name")
-    klass = find_class(tree, class_name) if class_name else first_class(tree)
-    if klass is None:
-        raise RoundTripError("no class found in source")
-
-    # Legacy method names remain readable after the canonical protocol names.
-    for method in ("get_input", "write", "read_input", "write_output"):
-        if read_method_body(klass, method) is not None:
-            klass = replace_method_body(klass, method, body)
-            return replace_class_in_module(tree, klass.name.value, klass).code
-
-    raise RoundTripError(
-        "no get_input / write method found — use raw mode",
-    )
+    body = execute_body or form.get("body", execute_body)
+    if body is not None and not same_body(body, read["execute_body"]):
+        klass = set_method_body(klass, read["form"]["method_name"], body)
+    tree = close_class(tree, klass, form.get("class_name"))
+    if "description" in edits:
+        tree = write_description(tree, str(edits["description"] or ""))
+    return tree.code
 
 
 def parse_back(source: str) -> dict:
@@ -81,7 +82,7 @@ def parse_back(source: str) -> dict:
 
     body = None
     method_name = ""
-    for candidate in ("get_input", "write", "read_input", "write_output"):
+    for candidate in _METHODS:
         b = read_method_body(klass, candidate)
         if b is not None:
             body = b
@@ -89,13 +90,13 @@ def parse_back(source: str) -> dict:
             break
 
     if body is None:
-        return _raw_envelope("no protocol method found")
+        return _raw_envelope("no get_input or write method found")
 
     return {
         "mode": "simple",
         "form": {
             "class_name": klass.name.value,
-            "description": "",
+            "description": read_description(tree),
             "method_name": method_name,
         },
         "execute_body": body,

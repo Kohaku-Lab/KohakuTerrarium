@@ -47,23 +47,21 @@
 import { computed, onMounted, ref, watch } from "vue"
 
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
+import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import FileRow from "@/features/session/touch/files/FileRow.vue"
 import FolderBrowser from "@/features/session/touch/files/FolderBrowser.vue"
 import { folderRows, fullPath, pathBelow, pathKey, workFolders, writtenFiles } from "@/features/session/touch/files/changes"
 import { ACTION, CAP, NOTE, ROW } from "@/features/session/touch/files/look"
 import { useChanges } from "@/features/session/touch/files/useChanges"
-import { useWriteInChat } from "@/features/session/touch/files/useWriteInChat"
 import { pathEnd } from "@/features/shell/waiting/approval"
 import TouchPage from "@/features/shell/touch/TouchPage.vue"
-import { formatDroppedPaths } from "@/platform/desktop/useDesktopFileDrop"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * The files of a session: what changed since the last commit, first what its
  * creatures wrote, and all files of the folders they work in. With
- * `payload.pick` a file is chosen and its path goes into the shown chat's
- * message; `payload.repo` (`{creature, root}`) shows one other repository.
+ * `payload.pick` a file is chosen for the shown chat's message to point at; `payload.repo` (`{creature, root}`) shows one other repository.
  */
 const props = defineProps({ payload: { type: Object, default: () => ({}) } })
 defineEmits(["back"])
@@ -74,7 +72,7 @@ const ctx = useSessionV2()
 const chat = ctx.chat
 const { t } = useI18n()
 const changes = useChanges(ctx)
-const writeInChat = useWriteInChat(ctx)
+const about = useAskAbout(ctx)
 
 const view = ref("changes")
 const who = ref("")
@@ -137,7 +135,7 @@ function openRow(row) {
 
 function openFile({ path, folder }) {
   if (!pick.value) return ctx.openSide("file", { path, scope: { session: ctx.sessionId.value, creature: folder.creature } })
-  void writeInChat(`${formatDroppedPaths([pathBelow(folder.pwd, path)])} `)
+  void about.ask({ path, machine: folder.node })
 }
 
 function showRepo(part, { root }) {

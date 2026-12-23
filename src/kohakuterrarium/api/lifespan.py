@@ -10,20 +10,27 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.auth.account_changes import account_changes, watch_accounts
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
+from kohakuterrarium.api.auth.idle import end_idle_nodes
 from kohakuterrarium.api.auth.worker_tokens import UnknownTokenError, WorkerTokens
 from kohakuterrarium.api.boot_restore import restore_on_boot
-from kohakuterrarium.api.deps import node_of, open_shared, stop_shared
+from kohakuterrarium.api.deps import node_of, open_shared, stop_shared, wake_shared
+from kohakuterrarium.api.first_list import FirstList
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.host import HostEngine
-from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.laboratory.node.settings import load_settings, runs_separate
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.utils import host_api
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
+
+WebSocketTransport = deferred(
+    "kohakuterrarium.laboratory._internal.transport.ws:WebSocketTransport"
+)
 
 logger = get_logger(__name__)
 
@@ -81,11 +88,13 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
         logger.exception("auth: schema migration failed at startup")
         raise
 
+    app.state.first_list = first_list = FirstList()
     has_accounts = app.state.auth_config.multi_user_enabled
     app.state.scopes.loop = asyncio.get_running_loop()
     parts.stops_with("nodes of the accounts", app.state.scopes.evict_all_async)
     if not has_accounts:
-        await open_shared()
+        # Nothing is left to wait for once somebody needs the creatures.
+        await open_shared(on_start=first_list.answered)
         parts.stops_with("node", stop_shared)
     if app.state.lab_mode == "lab-host":
         await _open_door(app, parts)
@@ -94,6 +103,9 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
         surface=os.environ.get("KT_STARTUP_SURFACE", "web"),
     )
 
+    begun = asyncio.create_task(_begin_after(first_list)) if runs_separate() else None
+    if begun is not None:
+        parts.ends("start of the creatures", begun)
     restore_task = None
     app.state.restore_outcomes = []
     keepers = {"gems": app.state.gem_keeper, "symbionts": app.state.symbiont_keeper}
@@ -106,9 +118,18 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     parts.stops_with("remote access", app.state.remote_access.shut_down)
     if has_accounts:
         parts.ends("accounts", await watch_accounts(account_changes(app)))
+        if runs_separate() and (minutes := load_settings().idle_minutes):
+            idle = end_idle_nodes(app.state.scopes, minutes * 60)
+            parts.ends("idle nodes", asyncio.create_task(idle))
     await app.state.remote_access.reopen()
     for keeper in keepers.values():
-        keeper.start(after=restore_task)
+        keeper.start(after=restore_task or begun)
+
+
+async def _begin_after(first_list: FirstList) -> None:
+    """Start the node process once it does not hold up the first page any more."""
+    await first_list.wait()
+    wake_shared()
 
 
 async def _open_door(app: FastAPI, parts: _Parts) -> None:

@@ -103,7 +103,8 @@ We do not review PRs with red CI. Before opening a PR:
 The CI matrix that must pass is defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
 - **Lint**: `ruff check` + `black --check` (Python 3.13)
-- **Tests**: `pytest tests/unit/` then `pytest tests/integration/`. CI runs the unit + integration tiers only: Linux on Python 3.12, 3.13 and 3.14, Windows on 3.12 and 3.13 (pythonnet has no 3.14 wheel). macOS runners are scarce: pull requests and pushes to `main` test macOS on Python 3.13 only, and the daily scheduled run and runs started by hand cover all three versions ([`scripts/ci_matrix.py`](scripts/ci_matrix.py)). **The e2e tier is intentionally NOT run in CI**: those tests spin up real WebSocket-backed lab clusters, subprocess workers, and Vue-frontend journey simulations whose timing depends on hosted-runner network + scheduler behavior that's too volatile to gate every PR on. Run e2e locally before shipping anything that touches the multi-node / Studio / serving stack (`pytest tests/e2e/ -q`). Bug anchoring + regression protection on `main` come from unit + integration. Python 3.10 / 3.11 still install via `requires-python = ">=3.10"` but are supported best-effort; CI does not validate them.
+- **Tests**: `pytest tests/unit/` then `pytest tests/integration/`. Linux on Python 3.12, 3.13 and 3.14, Windows on 3.12 and 3.13 (pythonnet has no 3.14 wheel). macOS runners are scarce: pull requests and pushes to `main` test macOS on Python 3.13 only, and the daily scheduled run and runs started by hand cover all three versions ([`scripts/ci_matrix.py`](scripts/ci_matrix.py)). Python 3.10 / 3.11 still install via `requires-python = ">=3.10"` but are supported best-effort; CI does not validate them.
+- **End to end**: `pytest tests/e2e/` in two Linux jobs (Python 3.13), one machine (with the built frontend and Chromium, `KT_TEST_REQUIRE_BROWSER=1`) and several machines (the files with `multinode` or `cross_node` in their name).
 - **Browser**: `pytest tests/unit/browser/ tests/integration/test_browser.py` with Chromium installed (Linux, Python 3.13)
 - **File-size guards**: `pytest tests/unit/test_file_sizes.py`
 - **Dependency-graph guard**: `pytest tests/unit/test_dep_graph_lint.py`
@@ -126,8 +127,8 @@ black --check src/ tests/
 pytest tests/unit/ -q --ignore=tests/unit/test_file_sizes.py
 pytest tests/unit/test_file_sizes.py -q
 pytest tests/integration/ -q
-# E2E runs locally only; required before shipping multi-node /
-# Studio / serving changes (not gated in CI; see tests/README.md).
+# The e2e files of what you changed; the whole tier before shipping
+# multi-node / Studio / serving changes (see tests/README.md).
 pytest tests/e2e/ -q
 
 # Frontend
@@ -200,7 +201,7 @@ Before opening the PR:
 
 1. Re-read your diff against CLAUDE.md rules. Especially in-function imports, `print()` calls, and the import order.
 2. Run `black src/ tests/` and `ruff check src/ tests/`.
-3. Add tests in the right tier. New behaviour gets a `tests/unit/` test that pins it; if you touched a core-lib folder or a user journey, extend that folder's `tests/integration/` workflow or the relevant `tests/e2e/` journey rather than adding a new test function. See [`tests/README.md`](tests/README.md) for the tier conventions. Test suites can use simpler output than library code.
+3. Add tests in the right tier. Extend the `tests/e2e/` journey or the `tests/integration/` workflow that uses what you changed; add a `tests/unit/` test only for cases they cannot reach, and name the fault it catches. See [`tests/README.md`](tests/README.md) for the tier conventions. Test suites can use simpler output than library code.
 4. Split commits along logical boundaries: one concept per commit, working on each commit.
 5. Fill out the PR template completely.
 6. If this is a feature PR, verify that the linked issue/discussion existed before the PR and that the approval is explicit.

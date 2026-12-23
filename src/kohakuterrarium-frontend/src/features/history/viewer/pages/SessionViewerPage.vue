@@ -41,7 +41,7 @@
         </div>
       </div>
     </div>
-    <ResumeBar v-if="touch" :name="sessionName" :label="displayName" :meta="detail.meta" />
+    <ResumeBar v-if="touch" :name="sessionName" :label="displayName" :meta="detail.meta" :line="detail.activeTab !== 'conv'" />
   </div>
 </template>
 

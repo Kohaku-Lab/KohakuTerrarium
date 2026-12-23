@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from kohakutui import Event
 from kohakutui.ui import Cell, Divider, Field, Matrix, Node, Pane, Stack, Text
 
+from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.frame.widths import about_columns, is_narrow
 from kohakuterrarium.builtins.ktui.guests import guest_of
@@ -199,8 +200,14 @@ class GraphPage:
             can |= {"send", "listen"}
         if at.row is None and at.column is not None:
             entry = self.shell.entries[at.column]
+            if (away := absence_of(entry.creature)) is not None:
+                # what its machine is told once it is back
+                if away.stop_waits:
+                    can.add("start")
+                elif runs(entry):
+                    can.add("stop")
             # an agent outside KT has a model and a life of its own
-            if guest_of(entry.creature) is None:
+            elif guest_of(entry.creature) is None:
                 can |= {"model", "stop" if runs(entry) else "start"}
             if growth(entry.creature) is not None:
                 can.add("limits")

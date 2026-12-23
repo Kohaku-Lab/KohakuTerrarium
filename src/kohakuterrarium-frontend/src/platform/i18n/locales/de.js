@@ -321,7 +321,6 @@ export default {
   "settings.models.storageHint":
     "Benutzerdefinierte Modellprofile werden in ~/.kohakuterrarium/llm_profiles.yaml gespeichert",
   "settings.models.deleteConfirm": "Diese Vorgabe löschen?",
-  "settings.models.backToList": "Zurück zur Liste",
 
   "settings.models.update": "Aktualisieren",
   "settings.models.saved": "Vorgabe „{name}“ gespeichert",
@@ -392,7 +391,7 @@ export default {
   "settings.account.balance": "Kontostand: {value}",
   "settings.account.noCredits": "Kein Guthaben",
   "settings.account.overageLimitReached": "Überziehungsgrenze erreicht",
-  "settings.account.notLoggedIn": "Nicht bei Codex angemeldet. Führe `kt login codex` aus.",
+  "settings.account.notLoggedIn": "Nicht bei Codex angemeldet.",
   "settings.account.noDataYet":
     "Noch keine Nutzungsdaten. Sende eine Codex-Anfrage — die Daten kommen aus Response-Headern, nicht aus einem separaten Endpunkt.",
   "settings.account.defaultLimit": "Standard-Limit",
@@ -722,11 +721,12 @@ export default {
   "studio.module.mode.simpleHint": "Formularbasierter Editor. Sicher für die meisten Werkzeuge.",
   "studio.module.mode.raw": "Rohtext",
   "studio.module.mode.rawHint": "Den vollständigen Python-Quelltext direkt bearbeiten.",
-  "studio.module.raw.title": "Rohmodus",
   "studio.module.raw.auto": "Rohmodus",
-  "studio.module.raw.roundtripFailed":
-    "Das Formular passt nicht zum Quelltext – in den Rohmodus gewechselt",
-  "studio.module.raw.retry": "Formular erneut versuchen",
+  "studio.module.refused.body": "{part}, Zeile {line} ist kein gültiges Python: {reason}",
+  "studio.module.refused.source": "Zeile {line} ist kein gültiges Python: {reason}",
+  "studio.module.refused.toForm": "Das Formular kann diesen Quelltext nicht anzeigen: {reason}",
+  "studio.module.refused.toSource":
+    "Das Formular lässt sich nicht in den Quelltext schreiben: {reason}",
   "studio.module.warnings": ({ n }) => `${n} Warnung${n === 1 ? "" : "en"}`,
 
   "studio.module.simpleNotAvailable": ({ kind }) =>
@@ -1462,6 +1462,7 @@ export default {
   "graph.status.paused": "pausiert",
   "graph.status.stopped": "gestoppt",
   "graph.status.error": "Fehler",
+  "graph.status.away": "fort",
   "graph.node.privileged": "Privilegierter Knoten",
   "graph.node.tools": "Registrierte Werkzeuge",
   "graph.node.toolCount": ({ count }) => (count === 1 ? "1 Werkzeug" : `${count} Werkzeuge`),
@@ -1960,10 +1961,8 @@ export default {
   "lab.hero.hint":
     "Eine Kreatur oder ein Team, das über Kanäle miteinander spricht. Eine Kreatur kann später ihr eigenes Team aufbauen.",
   "lab.stats.open": "Statistik öffnen",
-  "lab.stats.saved": "gespeichert",
-  "lab.stats.disk": "auf der Platte",
-  "lab.stats.p95": "Modell p95",
-  "lab.stats.errors": "Fehler / 5 Min.",
+  "lab.stats.saved": "{n} gespeichert",
+  "lab.stats.disk": "{n} auf der Platte",
   "studioApp.nav.overview": "Übersicht",
   "studioApp.nav.new": "Neu",
   "studioApp.nav.creatures": "Kreaturen",

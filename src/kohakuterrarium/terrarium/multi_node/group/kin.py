@@ -11,7 +11,10 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
+from kohakuterrarium.terrarium.multi_node.bridges import end_subscriptions, hear_again
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE, KIN
+from kohakuterrarium.terrarium.multi_node.group.returned import ReturnedMachines
+from kohakuterrarium.terrarium.multi_node.left_behind import is_due
 from kohakuterrarium.terrarium.multi_node.record import Link
 from kohakuterrarium.terrarium.multi_node.replication import (
     drop_cluster_link,
@@ -47,15 +50,22 @@ class KinAcrossMachines:
         # The creatures that were counted last, by machine.
         self._counted: dict[str, list["CreatureInfo"]] = {}
         self._orphans: list[Orphan] = []
+        self._returned = ReturnedMachines(service)
+
+    def returns(self, node: str) -> None:
+        """A machine that was away listed its creatures; call before they are taken in."""
+        self._returned.note(node)
 
     def forget(self, node: str) -> None:
-        """A machine that left is told anew when it is back."""
+        """Tell a machine anew, also when it is being told at this moment."""
         self._told.pop(node, None)
 
     def follow(self) -> None:
         """Take in the last lists; machines are told of a change in the background."""
         there, away = self._there(), self._away()
-        if len(there) + len(away) < 2 and not self._told:
+        self._returned.compare()
+        due = is_due(self._service) or self._returned.is_due()
+        if len(there) + len(away) < 2 and not self._told and not due:
             return
         self._counted = self._with_awaited(there | away)
         links, self._now = find_kin(self._counted)
@@ -68,7 +78,7 @@ class KinAcrossMachines:
             {one.graph_id for one in listed}
             - {one.graph_id for one in listed if one.creature_id in late}
         )
-        behind = self._untold() or self._orphans
+        behind = self._untold() or self._orphans or due
         if behind and (self._telling is None or self._telling.done()):
             self._telling = asyncio.create_task(self._tell())
 
@@ -90,6 +100,7 @@ class KinAcrossMachines:
                         else one
                     )
                     for one in listed
+                    if one.creature_id not in ids
                 )
 
     async def settled(self) -> None:
@@ -178,13 +189,21 @@ class KinAcrossMachines:
         ]
 
     async def _tell(self) -> None:
-        """Hand over orphans and tell every machine what changed.
+        """Do what was left behind, settle the teams of machines that are back, hand
+        over orphans, tell machines what changed.
 
         What fails is done after the next list.
         """
+        if is_due(self._service):
+            await hear_again(self._service)
+        if self._returned.is_due():
+            await self._returned.settle()
+        await end_subscriptions(self._service)
         failed: set[str] = set()
         tried: set[str] = set()
         while True:
+            if self._returned.is_due():
+                await self._returned.settle()
             if orphans := [one for one in self._orphans if one.child not in tried]:
                 tried |= {one.child for one in orphans}
                 for one in orphans:
@@ -195,7 +214,7 @@ class KinAcrossMachines:
             if not waiting:
                 return
             node, service = waiting[0], self._service
-            kin = self._now[node]
+            kin = self._told[node] = self._now[node]
             call = service.node_call(KIN, {"kin": kin}, node=node, timeout=TELL_SECONDS)
             try:
                 await while_heard(service._host, node, call)
@@ -204,8 +223,7 @@ class KinAcrossMachines:
             except Exception as exc:  # noqa: BLE001 - it is told after the next list
                 logger.info("machine not told of its kin", node=node, error=str(exc))
                 failed.add(node)
-                continue
-            self._told[node] = kin
+                self.forget(node)
 
     async def _hand_over(self, orphan: "Orphan") -> None:
         """Have the machine of a child give it to the heir of its creator."""

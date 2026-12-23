@@ -60,6 +60,7 @@ class AgentTurnMixin:
         timeout: float | None = None,
         source: str = "programmatic",
         raise_on_error: bool = True,
+        commands: bool = False,
     ) -> TurnResult:
         """Drive one full turn and return its :class:`TurnResult`.
 
@@ -74,10 +75,11 @@ class AgentTurnMixin:
                 :class:`TurnTimeoutError` on failure (default).  Pass
                 ``False`` to always get the result back and branch on
                 ``result.status`` yourself.
+            commands: Read text that starts with ``/`` as a slash command, as a
+                chat does. One that needs no turn gives an empty result.
         """
-        capture = TurnCapture()
-        result = await self._drive_turn(
-            content, capture, timeout=timeout, source=source
+        result = await self._take_input(
+            content, TurnCapture(), timeout, source, commands
         )
         if raise_on_error:
             if result.status == "timeout":
@@ -90,14 +92,46 @@ class AgentTurnMixin:
                 raise TurnError(result.error or "turn failed")
         return result
 
+    async def _take_input(
+        self,
+        content: Any,
+        capture: TurnCapture,
+        timeout: float | None,
+        source: str,
+        commands: bool,
+    ) -> TurnResult:
+        """Drive the turn ``content`` asks for, or run it as a slash command."""
+        if commands:
+            content, result = await self._run_command(content, capture, source)
+            if result is not None:
+                return result
+        return await self._drive_turn(content, capture, timeout=timeout, source=source)
+
+    async def _run_command(
+        self, content: Any, capture: TurnCapture, source: str
+    ) -> tuple[Any, TurnResult | None]:
+        """Run a slash command; return what the turn reads, or the result without one."""
+        self.output_router.add_secondary(capture)
+        try:
+            content = await self._prepare_injected_input(content, source)
+        finally:
+            self.output_router.remove_secondary(capture)
+        if content is not None:
+            return content, None
+        errors = [a.detail for a in capture.activities if a.kind == "command_error"]
+        result = capture.build_result("error" if errors else "ok")
+        result.error = errors[0] if errors else None
+        return None, result
+
     async def run_stream(
         self,
         content: Any,
         *,
         timeout: float | None = None,
         source: str = "programmatic",
+        commands: bool = False,
     ) -> AsyncIterator[TurnEvent]:
-        """Drive one turn, yielding typed events live.
+        """Drive one turn, yielding typed events live; ``commands`` as for :meth:`run`.
 
         Yields :class:`TextChunk` / :class:`Activity` events as they
         happen and a final ``TurnEnded(result)``.  Errors surface as
@@ -109,12 +143,9 @@ class AgentTurnMixin:
         queue: "asyncio.Queue[TurnEvent]" = asyncio.Queue()
         capture = TurnCapture(queue=queue)
 
-        async def _runner() -> TurnResult:
-            return await self._drive_turn(
-                content, capture, timeout=timeout, source=source
-            )
-
-        task = asyncio.create_task(_runner())
+        task = asyncio.create_task(
+            self._take_input(content, capture, timeout, source, commands)
+        )
         getter = None
         try:
             while True:
@@ -231,6 +262,35 @@ class AgentTurnMixin:
                 raise TurnError(result.error or "turn failed")
         return result
 
+    @property
+    def settled(self) -> bool:
+        """Whether no turn runs, none is queued and no background job reports back."""
+        if not self._running:
+            return True
+        parked = self._consumer_quiescent.is_set()
+        return parked and not self._event_inbox and not self._awaited_background
+
+    async def wait_until_settled(
+        self,
+        *,
+        on_wait: Callable[[list[str]], None] | None = None,
+        wait_notice_every: float | None = None,
+    ) -> None:
+        """Wait out the running turn, what is queued and the background jobs.
+
+        ``on_wait`` and ``wait_notice_every`` are those of :meth:`run_until_settled`.
+        """
+        over = TurnCapture()
+        over.ended = True
+        follow_up = FollowUpCapture(over)
+        self.output_router.add_secondary(follow_up)
+        try:
+            await self._wait_until_settled(
+                follow_up, WorkClock(), None, None, on_wait, wait_notice_every
+            )
+        finally:
+            self.output_router.remove_secondary(follow_up)
+
     async def _wait_until_settled(
         self,
         follow_up: FollowUpCapture,
@@ -252,10 +312,10 @@ class AgentTurnMixin:
         with clock.on_change(self._settle_wake.set):
             while self._running:
                 self._settle_wake.clear()
+                if self.settled:
+                    return None
                 queued = bool(self._event_inbox)
                 parked = self._consumer_quiescent.is_set()
-                if parked and not queued and not self._awaited_background:
-                    return None
                 if not parked or queued:
                     idle_since = None
                 elif idle_since is None or follow_up.turns != seen_turns:

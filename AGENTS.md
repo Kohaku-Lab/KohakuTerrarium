@@ -425,9 +425,12 @@ result = await (pipeline | fallback).retry(3, backoff=2.0)(task)
 
 `>>` sequence · `&` parallel (first failure cancels siblings) · `|` fallback
 (double failure chains the original as `__cause__`) · `* N` retry ·
-`.retry(n, backoff=)` · `.iterate(x)`. `factory(...)` builds a fresh
-creature per call; `agent(...)` is persistent. Pass `engine=` to share one
-engine; closing a runnable then removes only its creature.
+`.retry(n, backoff=)` · `.iterate(x)` · `.each(limit=)` for every item of a list ·
+`.until(done, limit=)` · `first(a, b)` · `.within(seconds)` · `.returns(Model)` for
+a typed answer · `.trace(x)` / `.stream(x)` for the record of every step.
+`factory(...)` builds a fresh creature per call; `agent(...)` is persistent;
+`step(creature)` uses one that already lives in a terrarium. Pass `engine=` to
+share one engine; closing a runnable then removes only its creature.
 
 ### 2.6 Validation and testing
 
@@ -522,16 +525,16 @@ pre-flight) are authoritative. The compressed version:
 - **Size**: max 600 lines/file (hard 1000; `tests/unit/test_file_sizes.py`).
 - **Frontend**: Vue 3 + Vite, JavaScript only. `npm run format:check` +
   `npm run build` before committing.
-- **Tests, three tiers** (`tests/README.md` is the spec): unit = one source
-  file → one test file; integration = one core-lib folder → one test-class
-  whose methods are *complete single-function workflows*; e2e = a handful of
-  fat user-journey tests (NOT run in CI; run locally for multi-node /
-  Studio / serving changes). Behavior asserts, real collaborators; the only
-  seam is the LLM (`ScriptedLLM`, preferably via direct `llm=` injection).
-  To raise integration/e2e coverage, fatten existing workflow functions
-  instead of adding new test functions.
+- **Tests, three tiers** (`tests/README.md` is the spec): e2e = a user's whole
+  session from the outside (HTTP, WebSocket, the `kt` command, a real page);
+  integration = one workflow of one folder, driven as its real consumer does;
+  unit = only where a journey cannot reach well (many cases, data that could be
+  lost, security, wire formats, races). All three run in CI. Extend the journey
+  first; before writing a unit test, name the fault it would catch. No coverage
+  target. Behavior asserts, real collaborators; the only seam is the LLM
+  (`ScriptedLLM`, preferably via direct `llm=` injection).
 - **The audit loop is required** for any multi-file change: implement →
-  write negative-case tests → run the affected tiers + lint (`black src/
+  extend the journey that uses it → run the affected tiers + lint (`black src/
   tests/`, `ruff check src/ tests/`) → audit the diff (clear bugs, integrity
   bugs, behavior bugs) → if a bug slipped past the tests, FIX THE TEST FIRST
   (prove it catches the bug), then the bug → loop until clean.

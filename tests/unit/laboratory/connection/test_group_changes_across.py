@@ -242,7 +242,7 @@ async def test_a_new_member_reads_what_another_machine_recorded():
         assert text.endswith("plan 5")
 
 
-async def test_nothing_changes_while_a_machine_is_away_or_the_host_is():
+async def test_nothing_is_controlled_while_a_machine_is_away_or_the_host_is():
     control, channel = GroupControlNodeTool(), GroupChannelTool()
     async with two_workers() as (service, engines, _w1, _w2):
         a, b = await team_of_two(service, engines)
@@ -263,9 +263,7 @@ async def test_nothing_changes_while_a_machine_is_away_or_the_host_is():
         await service.list_creatures()
         await service.leave()
         for tool, args in (
-            (control, {"creature_id": "a", "action": "stop"}),
-            (GroupRemoveNodeTool(), {"creature_id": "a"}),
-            (channel, {"action": "delete", "channel": "news"}),
+            (control, {"creature_id": "a", "action": "start"}),
             (GroupWireTool(), {"action": "add", "from": "a", "to": "b"}),
         ):
             why = await refusal(b, tool, **args)

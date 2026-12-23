@@ -210,6 +210,8 @@ class TestFromTheGuest:
         await channel.send(said)
         [heard] = (await wait(engine, guest, cursor))["messages"]
         assert heard["id"] == said.message_id and heard["quote"] is None
+        # Its own time, not that of its arrival, puts it before the answer to it.
+        assert heard["ts"] == said.timestamp.timestamp()
         assert said.message_id.startswith(f"msg_{heard['ref']}")
 
         body = {"to": "#plans", "text": "I do", "reply_to": f"#{heard['ref']}"}
@@ -235,6 +237,19 @@ class TestFromTheGuest:
         )
         own = (await handle(engine, guest, "read", {}))["messages"][1]
         assert (own["id"], own["reply_to"]) == (mine["id"], said.message_id)
+
+    async def test_one_channel_is_read_in_the_order_it_was_said(self, graph):
+        """Also with a clock that stands still or is set back, over many messages."""
+        engine, ada, _bob = graph
+        guest, _cursor = await seated(engine, ada)
+        store = engine._session_stores[ada.graph_id]
+        for n in range(450):
+            row = {"sender": "ada", "content": str(n), "message_id": f"msg_{n:06}"}
+            store.save_channel_message("plans", {**row, "ts": 5000.0 - (n > 300) * 60})
+        said = [m["text"] for m in await record_of(guest).history()]
+        assert said == [str(n) for n in range(450)]
+        said = [m["text"] for m in await record_of(guest).history(last=250)]
+        assert said == [str(n) for n in range(200, 450)]
 
     async def test_an_unknown_id_is_sent_and_said_to_quote_nothing(self, graph):
         engine, ada, _bob = graph

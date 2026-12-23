@@ -30,6 +30,7 @@ from kohakuterrarium.laboratory._internal.client import (
     ServiceNotAvailableError,
 )
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
+from kohakuterrarium.terrarium.multi_node.absent import absent_graphs
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.names import is_here, places
@@ -164,9 +165,11 @@ def _keep_out(
 
 
 async def list_creatures_fanout(
-    service: "MultiNodeTerrariumService",
+    service: "MultiNodeTerrariumService", nodes: Collection[str] | None = None
 ) -> tuple[CreatureInfo, ...]:
     """Fan out across workers in parallel; merge prior cache on failure.
+
+    ``nodes`` names the ones to ask; without it everybody is.
 
     Two properties this method must hold (both were broken before):
 
@@ -184,20 +187,24 @@ async def list_creatures_fanout(
       nodes that **did** report (so their state is authoritative), and
       then merging in the fresh results.
     """
-    nodes = list(service._remotes.items())
-    if not nodes:
+    asked = [
+        (node_id, svc)
+        for node_id, svc in service._remotes.items()
+        if nodes is None or node_id in nodes
+    ]
+    if not asked:
         return ()
     known = {
         one for entries in service._creature_name_cache.values() for one in entries
     }
     answers = await asyncio.gather(
-        *(svc.list_creatures() for _, svc in nodes),
+        *(svc.list_creatures() for _, svc in asked),
         return_exceptions=True,
     )
     # A worker that left while it was asked is known to the record alone.
     answered = [
         (node_id, resp)
-        for (node_id, svc), resp in zip(nodes, answers)
+        for (node_id, svc), resp in zip(asked, answers)
         if service._remotes.get(node_id) is svc
     ]
 
@@ -216,6 +223,9 @@ async def list_creatures_fanout(
     }
     record = service._record
     linked = set(service._cluster_links)
+    group = getattr(service, "group", None)
+    for node_id in reported.keys() & record.left.keys() if group else ():
+        group.kin.returns(node_id)
     back = record.reported(service, reported)
     joined = {g for link in service._cluster_links - linked for _node, g in link}
     for graph_id in joined | set(back):
@@ -240,7 +250,7 @@ async def list_creatures_fanout(
                 merged_cache[key] = retained
             else:
                 merged_cache.pop(key, None)
-        record.creatures[node_id] = tuple(resp)
+        record.listed_by(node_id, resp)
         for c in resp:
             unsettled = is_being_resumed(service, c.graph_id)
             if record.is_elsewhere(c.graph_id, node_id):
@@ -269,7 +279,6 @@ async def list_creatures_fanout(
     # Preserve the live cache object held by adapters while replacing contents.
     service._creature_name_cache.clear()
     service._creature_name_cache.update(merged_cache)
-    group = getattr(service, "group", None)
     if group is not None:
         group.kin.follow()
     messages = getattr(service, "messages", None)
@@ -605,10 +614,11 @@ async def runtime_graph_snapshot_fanout(
 
     Returns ``(engine_graphs, version)`` where ``engine_graphs`` is the
     union of every worker's ``graphs`` list and ``version`` is the max
-    reported version.  Errors on individual workers are logged and
-    skipped.
+    reported version. Workers that are away or do not answer have their
+    graphs in it as they were known last, see :func:`absent_graphs`.
     """
     snaps: list[dict[str, Any]] = []
+    silent: list[str] = []
     for node_id, answer in await ask_each(
         (node_id, svc.runtime_graph_snapshot())
         for node_id, svc in service._remotes.items()
@@ -617,6 +627,8 @@ async def runtime_graph_snapshot_fanout(
             logger.warning(
                 "runtime_graph_snapshot failed on %s", node_id, exc_info=answer
             )
+            if node_id in service._remotes:
+                silent.append(node_id)
         else:
             snaps.append(answer)
     engine_graphs: list[dict[str, Any]] = []
@@ -624,7 +636,7 @@ async def runtime_graph_snapshot_fanout(
     for snap in snaps:
         engine_graphs.extend(snap.get("graphs", []))
         version = max(version, int(snap.get("version", 0)))
-    return engine_graphs, version
+    return [*engine_graphs, *absent_graphs(service, silent)], version
 
 
 __all__ = [

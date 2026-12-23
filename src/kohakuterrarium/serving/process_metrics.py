@@ -9,6 +9,7 @@ snapshots remain consistent while writers continue recording samples.
 import threading
 import time
 from collections import defaultdict, deque
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -123,7 +124,7 @@ class ProcessMetrics:
 
     def __init__(self) -> None:
         self.started_at = time.time()
-        self._counters: dict[str, dict[tuple[str, ...], int]] = defaultdict(
+        self._counters: dict[str, dict[tuple[str, ...], float]] = defaultdict(
             lambda: defaultdict(int)
         )
         self._histograms: dict[str, dict[tuple[str, ...], _Histogram]] = defaultdict(
@@ -163,8 +164,9 @@ class ProcessMetrics:
         cache_read: int = 0,
         cache_write: int = 0,
         agent: str | None = None,
+        cost: Mapping[str, float] | None = None,
     ) -> None:
-        """Add nonzero token usage totals by provider, model, and token kind."""
+        """Add nonzero token usage and its cost by provider, model, and kind."""
         provider = provider or "unknown"
         model = model or "unknown"
         if prompt:
@@ -177,6 +179,9 @@ class ProcessMetrics:
             self._add(
                 "tokens_total", (provider, model, "cache_write"), int(cache_write)
             )
+        for name, value in (cost or {}).items():
+            if value:
+                self._add("cost_total", (provider, model, name), value)
 
     def observe_tool(
         self,
@@ -231,8 +236,8 @@ class ProcessMetrics:
             "rates": self._snapshot_rates(),
         }
 
-    def _snapshot_counters(self) -> dict[str, dict[str, int]]:
-        out: dict[str, dict[str, int]] = {}
+    def _snapshot_counters(self) -> dict[str, dict[str, float]]:
+        out: dict[str, dict[str, float]] = {}
         for name, label_map in self._counters.items():
             out[name] = {"|".join(labels): count for labels, count in label_map.items()}
         return out
@@ -257,7 +262,7 @@ class ProcessMetrics:
     def _inc(self, name: str, labels: tuple[str, ...]) -> None:
         self._counters[name][labels] = self._counters[name].get(labels, 0) + 1
 
-    def _add(self, name: str, labels: tuple[str, ...], value: int) -> None:
+    def _add(self, name: str, labels: tuple[str, ...], value: float) -> None:
         self._counters[name][labels] = self._counters[name].get(labels, 0) + value
 
     def _observe(self, name: str, labels: tuple[str, ...], duration_ms: float) -> None:

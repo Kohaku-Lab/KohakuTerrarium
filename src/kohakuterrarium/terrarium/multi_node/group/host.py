@@ -1,10 +1,9 @@
 """The host's side of the group tools: it alone sees a graph on several machines."""
 
 from collections.abc import Awaitable, Callable
-from contextlib import nullcontext
+from contextlib import nullcontext, suppress
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
@@ -12,7 +11,6 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
-from kohakuterrarium.terrarium.graph.ownership import descendants
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.group.changes import (
     ClusterChanges,
@@ -29,9 +27,15 @@ from kohakuterrarium.terrarium.multi_node.group.parts import (
     part_of,
 )
 from kohakuterrarium.terrarium.multi_node.group.spawns import HostSpawns
-from kohakuterrarium.terrarium.multi_node.routing import is_starting, may_return
+from kohakuterrarium.terrarium.multi_node.routing import (
+    Unheard,
+    is_starting,
+    may_return,
+    unheard_creature,
+)
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from kohakuterrarium.terrarium.tools.changes import ChangeRefused
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.context import (
     GroupContext,
@@ -118,11 +122,15 @@ class GroupHost:
             target = resolve_group_target(gctx, to)
         except GroupToolError as exc:
             back = may_return(self.service, gctx.caller.graph_id)
+            back = back and to not in self.service._record.removed_creatures.names()
             return {"unknown": str(exc), "may_return": back}
         refusal = message_refusal(gctx, target)
         if refusal:
             return {"refused": refusal}
-        if any("away_since" in p for p in parts if p["machine"] == target.machine):
+        there = next(p for p in parts if p["graph_id"] == target.graph_id)
+        if absence(there) and target.status == "stopped":
+            return {"refused": f"target {target.name!r} is not running"}
+        if "away_since" in there:
             return {"away": target.machine}
         args = {
             "creature_id": target.creature_id,
@@ -171,29 +179,65 @@ class GroupHost:
             result = await runs._run(gctx, args)
         return {"output": result.output, "error": result.error}
 
-    async def remove(self, creature_id: str, *, subtree: bool = False) -> bool:
-        """Remove a creature for the user; False when its graph is on one machine.
+    async def remove(
+        self, creature_id: str, *, subtree: bool = False
+    ) -> list[dict[str, str]] | None:
+        """Remove a creature for the user; None when its graph is on one machine.
 
-        Its children and links on other machines follow. Raises
-        :class:`~kohakuterrarium.errors.ConflictError` when a creature that has to
-        go is on a machine that is away.
+        Its children and links on other machines follow. Returns the ``name`` and
+        ``machine`` of each creature that goes when its machine is back.
         """
         service, home = self.service, self.service.home_of(creature_id)
         known = service.names.get(creature_id)
         graph_id = next((g for g, node, _id in known if node == home), "")
-        if not graph_id or len(service._record.team_of(service, graph_id)) < 2:
-            return False
+        absent = unheard_creature(service, creature_id, None)
+        alone = len(service._record.team_of(service, graph_id)) < 2
+        if absent is None and (not graph_id or alone):
+            return None
         async with service._cluster_lock():
             try:
-                parts, gctx = await self._joined(home, creature_id)
+                parts, gctx = (
+                    await self._joined_absent(absent)
+                    if absent is not None
+                    else await self._joined(home, creature_id)
+                )
             except (NodeOperationError, ServiceNotAvailableError):
-                return False
+                return None
             changes = ClusterChanges(self, parts, gctx)
-            going = descendants(gctx.graph, creature_id) if subtree else []
-            members = [gctx.engine.get_creature(c) for c in (creature_id, *going)]
-            if away := changes.out_of_reach(members):
-                raise ConflictError(away)
-            await changes.remove(creature_id, subtree=subtree)
+            done = await changes.remove(creature_id, subtree=subtree, by_user=True)
+        return done["waiting"]
+
+    async def stop(self, creature_id: str) -> list[dict[str, str]] | None:
+        """Stop a creature for the user once its machine is back; None when it is there.
+
+        Returns its ``name`` and ``machine``.
+        """
+        absent = unheard_creature(self.service, creature_id, None)
+        if absent is None:
+            return None
+        async with self.service._cluster_lock():
+            parts, gctx = await self._joined_absent(absent)
+            changes = ClusterChanges(self, parts, gctx)
+            with suppress(ChangeRefused):  # noted before
+                await changes.control(creature_id, "stop", by_user=True)
+        member = gctx.caller
+        return [{"name": member.name, "machine": member.machine}]
+
+    async def start(self, creature_id: str) -> bool:
+        """Take back that a creature is stopped once its machine is back.
+
+        False when nothing is noted for it or its machine is there.
+        """
+        absent = unheard_creature(self.service, creature_id, None)
+        if absent is None:
+            return False
+        async with self.service._cluster_lock():
+            parts, gctx = await self._joined_absent(absent)
+            changes = ClusterChanges(self, parts, gctx)
+            try:
+                await changes.control(creature_id, "start", by_user=True)
+            except ChangeRefused:
+                return False
         return True
 
     async def drives(
@@ -250,6 +294,17 @@ class GroupHost:
         gctx = joined_context(parts, creature_id)
         if gctx is None:
             raise UnknownAskerError(f"{creature_id!r} is in no graph")
+        return parts, gctx
+
+    async def _joined_absent(
+        self, absent: Unheard
+    ) -> tuple[list[dict[str, Any]], GroupContext]:
+        """As :meth:`_joined`, for a creature whose machine does not answer."""
+        team = self.service._record.team_of(self.service, absent.graph_id)
+        parts = await gather_parts(self.service, team)
+        gctx = joined_context(parts, absent.creature_id)
+        if gctx is None:
+            raise UnknownAskerError(f"{absent.creature_id!r} is in no graph")
         return parts, gctx
 
 

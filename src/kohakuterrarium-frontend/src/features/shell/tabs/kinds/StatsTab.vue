@@ -82,15 +82,8 @@
           <Metric :label="t('shell.stats.running')" :value="String(running)" />
           <Metric :label="t('shell.stats.creatures')" :value="String(creatureCount)" />
           <Metric :label="t('shell.stats.terrariums')" :value="String(terrariumCount)" />
-          <Metric :label="t('shell.stats.inFlight')" :value="String(jobsInFlight)" />
+          <Metric :label="t('shell.stats.inFlight')" :value="String(metrics.gauges?.jobs_running ?? '?')" data-test="stats-jobs" />
         </div>
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
-          <Metric :label="t('shell.stats.tokensPrompt')" :value="formatNum(tokens.prompt)" />
-          <Metric :label="t('shell.stats.tokensCompletion')" :value="formatNum(tokens.completion)" />
-          <Metric :label="t('shell.stats.tokensCached')" :value="formatNum(tokens.cached)" />
-          <Metric :label="t('shell.stats.contextPercent')" :value="contextPercent + '%'" />
-        </div>
-        <div class="text-[10px] text-warm-400 mt-3 italic">{{ t("shell.stats.tokenNote") }}</div>
       </section>
 
       <!-- ── Workspace ─────────────────────────────── -->
@@ -219,7 +212,8 @@
                 <th class="text-left font-medium pb-1.5 pl-1">{{ t("shell.stats.providerModel") }}</th>
                 <th class="text-right font-medium pb-1.5 w-24">{{ t("shell.stats.prompt") }}</th>
                 <th class="text-right font-medium pb-1.5 w-24">{{ t("shell.stats.completion") }}</th>
-                <th class="text-right font-medium pb-1.5 w-24 pr-1">{{ t("shell.stats.cacheRw") }}</th>
+                <th class="text-right font-medium pb-1.5 w-24">{{ t("shell.stats.cacheRw") }}</th>
+                <th class="text-right font-medium pb-1.5 w-24 pr-1">{{ t("shell.stats.cost") }}</th>
               </tr>
             </thead>
             <tbody>
@@ -227,10 +221,15 @@
                 <td class="pl-1 py-1 font-mono text-warm-700 dark:text-warm-300 truncate">{{ row.label }}</td>
                 <td class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatNum(row.prompt) }}</td>
                 <td class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatNum(row.completion) }}</td>
-                <td class="text-right font-mono text-warm-500 pr-1">{{ formatNum(row.cache_read) }} / {{ formatNum(row.cache_write) }}</td>
+                <td class="text-right font-mono text-warm-500">{{ formatNum(row.cache_read) }} / {{ formatNum(row.cache_write) }}</td>
+                <td class="text-right font-mono text-warm-700 dark:text-warm-300 pr-1"><CostShort :record="row.cost" /></td>
               </tr>
             </tbody>
           </table>
+          <div class="mt-3 flex justify-end gap-3 text-sm" data-test="stats-cost">
+            <span class="text-warm-500">{{ t("shell.stats.cost") }}</span>
+            <CostAmount class="text-right pr-1" :cost="totalCost" />
+          </div>
         </div>
       </section>
 
@@ -256,11 +255,11 @@ import { computed, h, onMounted, onUnmounted, ref } from "vue"
 
 import Metric from "@/design/Metric.vue"
 import Sparkline from "@/design/Sparkline.vue"
-import { percentOf } from "@/features/session/model/status/statusModel"
-import { useChatStore } from "@/features/chat/store/chat"
 import { useInstancesStore } from "@/features/shell/store/instances"
-import { useStatusStore } from "@/features/session/store/status"
 import { configAPI, settingsAPI, statsAPI } from "@/platform/api/api"
+import { costIn, sumCosts } from "@/platform/cost/cost"
+import CostAmount from "@/platform/cost/CostAmount.vue"
+import CostShort from "@/platform/cost/CostShort.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
@@ -287,8 +286,6 @@ ThroughputRow.props = ["label", "rate", "series", "strokeColor"]
 defineProps({ tab: { type: Object, required: true } })
 
 const instances = useInstancesStore()
-const status = useStatusStore()
-const chat = useChatStore()
 
 // ── Storage ─────────────────────────────────────────────────────
 const disk = ref({})
@@ -421,9 +418,6 @@ async function loadServerInfo() {
 const running = computed(() => instances.list.filter((i) => i.status === "running").length)
 const creatureCount = computed(() => instances.list.filter((i) => i.type === "creature").length)
 const terrariumCount = computed(() => instances.list.filter((i) => i.type === "terrarium").length)
-const jobsInFlight = computed(() => status.runningJobs.length)
-const tokens = computed(() => chat.sessionTokenTotals)
-const contextPercent = computed(() => percentOf(chat.tokenUsage[chat.activeTab]?.lastPrompt || 0, chat.activeCreatureInfo.maxContext))
 
 // ── Process metrics ─────────────────────────────────────────────
 const metrics = ref({})
@@ -488,8 +482,21 @@ const tokenRows = computed(() => {
     }
     if (kind in grouped[key]) grouped[key][kind] = count
   }
+  const costs = {}
+  for (const [labels, value] of Object.entries(metrics.value?.counters?.cost_total || {})) {
+    const [provider, model, field] = labels.split("|")
+    const key = `${provider}/${model}`
+    costs[key] = { ...costs[key], [field]: value }
+  }
+  for (const row of Object.values(grouped)) {
+    row.cost = costIn(costs[row.label], row.prompt + row.completion)
+    // Without any known price there is no amount to show.
+    if (row.cost.unpriced_tokens && !row.cost.cost_usd) row.cost.cost_usd = null
+  }
   return Object.values(grouped).sort((a, b) => b.prompt + b.completion - (a.prompt + a.completion))
 })
+
+const totalCost = computed(() => sumCosts(tokenRows.value.map((row) => row.cost)))
 
 const errorRows = computed(() => {
   const errors = metrics.value?.counters?.errors_total || {}

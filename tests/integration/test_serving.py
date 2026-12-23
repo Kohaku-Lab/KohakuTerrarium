@@ -43,6 +43,7 @@ import time
 
 import httpx
 import pytest
+from websockets.sync.client import connect
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
@@ -386,6 +387,10 @@ class TestServingIntegration:
         fresh_metrics.observe_tokens(
             "openai", "gpt-4", prompt=100, completion=40, cache_read=10, cache_write=5
         )
+        for dollars in (0.25, 0.5):
+            fresh_metrics.observe_tokens(
+                "openai", "gpt-4", cost={"cost_usd": dollars, "covered_usd": 0}
+            )
         fresh_metrics.observe_tokens("", "", prompt=7)  # blank -> "unknown" labels
         fresh_metrics.observe_subagent("researcher", "ok", 123.0)
         fresh_metrics.observe_subagent("researcher", "ok", 456.0)
@@ -402,6 +407,7 @@ class TestServingIntegration:
             "openai|gpt-4|cache_write": 5,
             "unknown|unknown|prompt": 7,
         }
+        assert c2["cost_total"] == {"openai|gpt-4|cost_usd": 0.75}
         # observe_subagent -> subagent_runs_total + a 2-sample histogram.
         assert c2["subagent_runs_total"] == {"researcher|ok": 2}
         assert snap2["histograms"]["subagent_duration_ms"]["researcher"]["5m"]["n"] == 2
@@ -748,12 +754,22 @@ class TestServingIntegration:
     ):
         """``kt serve`` start, status, restart and stop with real servers.
 
-        One server is stopped from the state file of a release that recorded no
+        The first one is restarted while a creature writes an answer. The other is stopped from the state file of a release that recorded no
         process identity. At the end a leftover file names a running stranger.
         """
         monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+        replies = tmp_path / "script.json"
+        monkeypatch.setenv("KT_TEST_LLM_SCRIPT", str(replies))
+        slow = {"response": "word " * 3000, "delay_per_chunk": 0.05, "chunk_size": 5}
+        replies.write_text(json.dumps({"script": [slow]}), encoding="utf-8")
+        (tmp_path / "alice").mkdir()
+        (tmp_path / "alice" / "config.yaml").write_text(
+            "name: alice\nsystem_prompt: You help.\n"
+            "input: {type: none}\noutput: {type: none}\n",
+            encoding="utf-8",
+        )
         parser = argparse.ArgumentParser()
         add_serve_subparser(parser.add_subparsers(dest="command"))
         # A port of its own: a second run on this machine counts up from the same start.
@@ -777,14 +793,38 @@ class TestServingIntegration:
             assert answers(first["url"])
             assert "daemon: running" in kt_serve("status")[1]
 
-            assert kt_serve("restart", "--dev", "--port", port)[0] == 0
+            made = httpx.post(
+                f"{first['url']}/api/sessions/active/creature",
+                json={"config_path": str(tmp_path / "alice"), "pwd": str(tmp_path)},
+                timeout=30,
+            ).json()
+            alice = (
+                f"{made['session_id']}/creatures/{made['creatures'][0]['creature_id']}"
+            )
+            chat = f"ws{first['url'][4:]}/ws/sessions/{alice}/chat"
+            with connect(chat, proxy=None) as page:
+                page.send(json.dumps({"type": "input", "content": "a long story"}))
+                while "word" not in page.recv(timeout=30):
+                    pass
+                replies.write_text('{"script": ["I go on."]}', encoding="utf-8")
+                code, out = kt_serve("restart", "--dev", "--port", port)
+            assert code == 0 and "Waiting for alice" in out, out
+            log = serve.log_path().read_text(encoding="utf-8")
+            assert log.count("Application shutdown complete") == 1
             second = serve._load_state()
             assert second["process"] != first["process"]
             assert match(first["pid"], first["process"], None).ended
             assert answers(second["url"])
+            history = f"{second['url']}/api/sessions/{alice}/history"
+            deadline = time.monotonic() + 30
+            while "I go on." not in (said := httpx.get(history, timeout=10).text):
+                assert time.monotonic() < deadline, said
+                time.sleep(0.1)
+            assert "a long story" in said and "word word" in said
 
             serve._save_state({k: v for k, v in second.items() if k != "process"})
-            code, out = kt_serve("stop")
+            code, out = kt_serve("stop", "--timeout", "0")
+            assert "did not end within 0 seconds" in out
             assert code == 0 and f"Stopped daemon pid {second['pid']}" in out
             assert match(second["pid"], second["process"], None).ended
             assert not answers(second["url"])

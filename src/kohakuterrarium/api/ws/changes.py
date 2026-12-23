@@ -38,7 +38,11 @@ from kohakuterrarium.api.routes.sessions_v2.active import (
     active_session_rows,
 )
 from kohakuterrarium.api.routes.sessions_v2.drives import drive_principal, drive_rows
+from kohakuterrarium.packages.walk import packages_fingerprint
+from kohakuterrarium.studio.identity.changed import settings_stamp
+from kohakuterrarium.studio.identity.ui_prefs import load_prefs, set_everywhere
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.file.look import Look, one_look
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -119,6 +123,20 @@ async def _remote_access(caller: Caller, _: str) -> Any:
     return caller.websocket.app.state.remote_access.version
 
 
+async def _prefs(caller: Caller, _: str) -> Any:
+    """What was set for every browser of the user; not what one of them chose."""
+    prefs = await run_in_io_executor(load_prefs, caller.user_id)
+    return set_everywhere(prefs)
+
+
+async def _settings(caller: Caller, _: str) -> Any:
+    return await run_in_io_executor(settings_stamp)
+
+
+async def _packages(caller: Caller, _: str) -> Any:
+    return await run_in_io_executor(packages_fingerprint)
+
+
 @dataclass(frozen=True)
 class Kind:
     """How to read one kind of list, every how many beats, and whether it names a session."""
@@ -138,6 +156,9 @@ KINDS: dict[str, Kind] = {
     "projects": Kind(_projects, beats=7),
     "remote_access": Kind(_remote_access),
     "node": Kind(_node),
+    "prefs": Kind(_prefs),
+    "settings": Kind(_settings),
+    "packages": Kind(_packages),
 }
 
 
@@ -169,7 +190,7 @@ def _digest(value: Any) -> str:
     return hashlib.blake2b(text.encode("utf-8", "replace"), digest_size=16).hexdigest()
 
 
-async def _fingerprint(caller: Caller, name: str) -> str:
+async def _fingerprint(caller: Caller, name: str, look: Look) -> str:
     """A short stand-in for what the kind's route answers now, refusals included.
 
     A list that cannot be read never equals its last reading, so the page goes
@@ -177,7 +198,9 @@ async def _fingerprint(caller: Caller, name: str) -> str:
     """
     kind, session_id = _split(name)
     try:
-        return await run_in_io_executor(_digest, await kind.read(caller, session_id))
+        with one_look(look):
+            content = await kind.read(caller, session_id)
+        return await run_in_io_executor(_digest, content)
     except HTTPException as exc:
         return f"status:{exc.status_code}"
     except Exception as exc:
@@ -212,10 +235,12 @@ class Watch:
         self._read(name for name in self._names if not count % _split(name)[0].beats)
 
     def _read(self, names: Iterable[str]) -> None:
+        # The readings of one beat share one look at the settings files.
+        look = Look()
         for name in names:
             if name not in self._reading:
                 self._reading[name] = asyncio.create_task(
-                    _fingerprint(self._caller, name)
+                    _fingerprint(self._caller, name, look)
                 )
 
     async def settle(self) -> tuple[bool, list[str]]:

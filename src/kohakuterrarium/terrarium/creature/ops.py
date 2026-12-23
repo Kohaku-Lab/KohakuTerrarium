@@ -26,9 +26,7 @@ from typing import Any
 import kohakuterrarium.terrarium.channels.channels as _terrarium_channels
 import kohakuterrarium.terrarium.graph.topology as _terrarium_topology
 import kohakuterrarium.terrarium.graph.snapshot as _terrarium_topology_snap
-from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
-from kohakuterrarium.builtins.user_commands import get_builtin_user_command
 from kohakuterrarium.core.agent.history.selection import persist_plugin_selection
 from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
 from kohakuterrarium.core.agent.tools.options import (
@@ -55,8 +53,14 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
 from kohakuterrarium.terrarium.multi_node.cluster import leading_name
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.language import DEFAULT
 from kohakuterrarium.utils.logging import get_logger
+
+command_words = deferred_module("kohakuterrarium.builtins.command_words")
+get_builtin_user_command = deferred(
+    "kohakuterrarium.builtins.user_commands:get_builtin_user_command"
+)
 
 logger = get_logger(__name__)
 
@@ -589,7 +593,7 @@ async def agent_execute_command(
     A caller limited to ``folders`` cannot run ``closed_to_limited`` commands.
     The answer is in ``language``. Raises ``ValueError`` for an unknown command name.
     """
-    say = Say(language)
+    say = command_words.Say(language)
     cmd = find_user_command(agent, command)
     if cmd is None:
         raise ValueError(say("Unknown command: /{name}", name=command))

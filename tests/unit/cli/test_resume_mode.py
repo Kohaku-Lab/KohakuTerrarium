@@ -29,7 +29,7 @@ from kohakuterrarium.cli import resume as resume_mod
 from kohakuterrarium.terrarium.engine import engine as engine_mod
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.identity.drive_settings.settings import save_settings
-from kohakuterrarium.studio.node.attach.kept_inputs import KeptInput
+from kohakuterrarium.terrarium.creature.kept_inputs import KeptInput
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -70,6 +70,7 @@ def _install_run_fakes(monkeypatch) -> list:
     calls: list = []
     monkeypatch.setattr(engine_mod, "Terrarium", _FakeTerrarium)
     monkeypatch.setattr(resume_mod, "_pick_focus", lambda engine, gid: "focus-1")
+    monkeypatch.setattr(resume_mod, "stdin_is_piped", lambda: False)
 
     async def fake_rich(engine, focus, store):
         calls.append(("rich", focus, store))

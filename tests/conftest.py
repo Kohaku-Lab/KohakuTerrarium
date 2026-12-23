@@ -99,6 +99,7 @@ from kohakuterrarium.testing.llm_seam import (  # noqa: E402
 )
 from kohakuterrarium.serving.at_login import entries as login_entries  # noqa: E402
 from kohakuterrarium.utils import user_path  # noqa: E402
+from kohakuterrarium.utils.logging import disable_stderr_logging
 from kohakuterrarium.utils.process_job import join_own_job  # noqa: E402
 from tests.helpers import resume_shadow, windows_runs  # noqa: E402
 from tests.helpers.browser_site import enforce_browser  # noqa: E402
@@ -357,6 +358,20 @@ def pytest_configure(config):
 
 
 @pytest.fixture(autouse=True)
+def _logging_as_before():
+    """Undo the logging that a test which ran a command left on.
+
+    Its handler holds the error stream of that test, which is closed for the next one;
+    its level would hide the records of the next one.
+    """
+    kt = logging.getLogger("kohakuterrarium")
+    level = kt.level
+    yield
+    disable_stderr_logging()
+    kt.setLevel(level)
+
+
+@pytest.fixture(autouse=True)
 def _fresh_model_registry():
     """Isolate the models.dev registry cache around every test.
 
@@ -382,12 +397,7 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     overridden), but a test that *forgets* still writes into tmp
     instead of polluting the operator's real ``~/.kohakuterrarium/``.
 
-    Previously several test files used the deprecated
-    ``monkeypatch.setattr(mod, "PROFILES_PATH"/"KEYS_PATH", …)`` seam.
-    That seam stopped working after the live read/write path moved to
-    ``_profiles_path()`` / ``_keys_path()`` and silently leaked saves
-    to the real user config.  This fixture is the last line of
-    defence.
+    This fixture is the last line of defence.
     """
     # ``setenv`` (not ``setdefault``) so we deterministically override
     # any inherited value from the operator's shell — the inherited
@@ -395,6 +405,9 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     # bypass the autouse intent.
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt-config-isolated"))
     monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
+    # ``setenv`` first: what a test starts through the launcher ends with the test.
+    monkeypatch.setenv("KT_LAUNCHER_EXEC", "")
+    monkeypatch.delenv("KT_LAUNCHER_EXEC")
     # Summaries default to the llm source, which would consume ScriptedLLM entries.
     monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "heuristic")
     yield

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from kohakutui.ui import Node, Pane, TabStrip, Tree
 
+from kohakuterrarium.builtins.ktui.absence import MARK as AWAY
 from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.frame.widths import MIN_WIDTH, RAIL, clamped
@@ -105,6 +106,8 @@ class Rail:
                 if title == "creatures":
                     # the mark says how it is; its name is a name
                     item["icon_tone"] = item.pop("tone")
+                    if e.icon == AWAY:
+                        item["tone"] = "faint"
                 items.append(item)
         tabs = [_tab(e) for e in creatures] + [_tab(e, "#") for e in channels]
         drawn = (items, tabs, at)

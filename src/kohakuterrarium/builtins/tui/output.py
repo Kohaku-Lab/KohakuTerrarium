@@ -26,7 +26,7 @@ from kohakuterrarium.builtins.tui.widgets.ui_event_modals import (
     BusConfirmModal,
     BusSelectionModal,
 )
-from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
+from kohakuterrarium.core.compact.shown import signed_summary, skipped_words
 from kohakuterrarium.core.jobs.label import delivery_labels, delivery_summary
 from kohakuterrarium.core.session import get_session
 from kohakuterrarium.modules.output.base import BaseOutputModule
@@ -495,6 +495,8 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                 self._handle_subagent_tool(s, name, rest, t, metadata)
             case "trigger_fired":
                 self._handle_trigger_fired(name, t, metadata)
+            case "page_message":
+                self._handle_page_message(t, metadata)
             case "drive_turn":
                 self._handle_drive_turn(t, metadata)
             case "token_usage":
@@ -662,6 +664,12 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
         label = f"[{channel}] {sender}" if channel else name
         self._tui.add_trigger_message(label, content, target=t)
 
+    def _handle_page_message(self, t: str, metadata: dict) -> None:
+        self._tui.end_streaming(target=self._target)
+        self._turn_started = False
+        page, content = metadata.get("page", ""), metadata.get("content", "")
+        self._tui.add_trigger_message(page, content, target=t)
+
     def _handle_drive_turn(self, t: str, metadata: dict) -> None:
         kind = metadata.get("drive_kind") or "drive"
         label = (
@@ -691,7 +699,7 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
             if activity_type == "compact_skipped":
                 summary = f"(skipped: {skipped_words(metadata.get('reason', ''))})"
             else:
-                summary = shown_summary(metadata)
+                summary = signed_summary(metadata)
             self._tui.update_compact_summary(round_num, summary, target=t)
             self._tui.update_running("compact", "", remove=True)
 

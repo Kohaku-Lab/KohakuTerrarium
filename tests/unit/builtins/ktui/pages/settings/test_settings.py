@@ -19,6 +19,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.rows import (
 from kohakuterrarium.builtins.ktui.pages.settings.sections import SECTIONS
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.removal import delete_backend
+from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     load_presets,
@@ -202,6 +203,25 @@ async def test_the_default_model_and_its_variations_are_saved(tmp_path):
         await engine.shutdown()
 
 
+async def test_a_model_for_compaction_and_the_creatures_own_again(tmp_path):
+    save_api_key("openai", SECRET)
+    engine, shell, page = await _shown(tmp_path, inside("compaction"))
+    try:
+        assert page.frame.values["compaction"] == "its own"
+        default = get_default_model()
+        own, other = [r for r in page._rows() if r.enter == "use it"][:2]
+        assert own.current
+        for row in (other, own):
+            page.picked(page._tree.id, row.key)
+            page.picked(page._tree.id, row.key)
+            await shell.settle()
+            assert get_compact_model().split("@")[0] == row.action.partition(":")[2]
+            assert page.row().current
+        assert get_default_model() == default
+    finally:
+        await engine.shutdown()
+
+
 async def test_never_ask_again_and_back(tmp_path):
     engine, shell, page = await _shown(tmp_path, inside("approvals"))
     try:
@@ -313,13 +333,17 @@ async def test_what_changes_elsewhere_is_followed_and_a_form_is_not_drawn_over(
     engine, shell, page = await _shown(tmp_path, Place(page="settings", item="cost"))
     try:
         usage = shell.focused.view.usage
-        usage.model, usage.tokens_in, usage.cached = "gpt-4o", 1_000_000, 0
+        usage.model = "gpt-4o"
+        usage.add({"prompt_tokens": 1_000_000})
         shell.forms.is_open = True
         page.refresh()
         assert page.frame.values["cost"] == "nothing yet"
         shell.forms.is_open = False
         page.refresh()
-        assert page.frame.values["cost"] == "$2.5000"
+        assert page.frame.values["cost"] == "$2.50"
+        usage.report({"job_id": "j", "prompt_tokens": 10, "covered_tokens": 10})
+        page.refresh()
+        assert page.frame.values["cost"] == "$2.50 · subscription"
     finally:
         await engine.shutdown()
 

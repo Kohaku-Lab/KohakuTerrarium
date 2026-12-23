@@ -114,6 +114,7 @@ class Terrarium:
         host_resources: bool = True,
         data_dir: str | None = None,
         limits: Limits | None = None,
+        served: bool = False,
     ) -> None:
         """Create an engine.
 
@@ -130,7 +131,8 @@ class Terrarium:
         ``data_dir`` is where plugins of its creatures keep files that outlive a
         session; without it they use the config directory. The engine
         never reads Studio settings or ``~/.kohakuterrarium``. ``limits`` apply to
-        every creature it builds.
+        every creature it builds. ``served`` says that a server shows what its
+        creatures ask, so a question waits there while nobody looks.
         """
         self._pwd = pwd
         self._session_dir = session_dir
@@ -180,7 +182,9 @@ class Terrarium:
         self._owned_sessions: set[str] = set()
         self._subscribers: list[_observability.Subscriber] = []
         # Each says whether it takes the questions of a creature that nobody sees.
-        self._answerers: list[Callable[[Creature], bool]] = []
+        self._answerers: list[Callable[[Creature], bool]] = (
+            [lambda _creature: True] if served else []
+        )
         self._running = True
         self._shutting_down = False
         # Live runtime-graph prompt block — refreshed reactively when the
@@ -212,6 +216,7 @@ class Terrarium:
             drive_store=drive_store,
         )
         await engine.apply_recipe(recipe, pwd=pwd)
+        engine._runtime_prompt.attach()
         return engine
 
     @classmethod
@@ -892,6 +897,10 @@ class Terrarium:
         graph = _topo.create_graph(self._topology, graph_id)
         self._environments[graph_id] = Environment(env_id=f"env_{graph_id}")
         return graph
+
+    def successor_of(self, graph_id: str) -> str | None:
+        """The running graph that one which a merge ended is part of now."""
+        return _topo.successor(self._topology.went_on, graph_id)
 
     def list_graphs(self) -> list[GraphTopology]:
         """All currently-active graphs."""

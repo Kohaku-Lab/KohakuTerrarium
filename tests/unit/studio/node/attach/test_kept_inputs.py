@@ -1,4 +1,4 @@
-"""Unit tests for ``studio/node/attach/kept_inputs.py`` and what uses it."""
+"""Unit tests for ``terrarium/creature/kept_inputs.py`` and what uses it."""
 
 import asyncio
 
@@ -55,7 +55,10 @@ async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypa
         # While no turn may begin, what is typed waits on disk too.
         creature.agent._consumer_resume.clear()
         for number, text in enumerate(("first", "second", "third"), 2):
-            await _type(service, creature, text, f"p{number}", confirm=f"s{number}")
+            frame = {"viewing": {"path": "cart.py"}} if text == "first" else {}
+            await _type(
+                service, creature, text, f"p{number}", confirm=f"s{number}", **frame
+            )
         await wait_until(lambda: len(creature.agent._event_inbox) == 3)
         connection = chat.ChatConnection(
             service,
@@ -80,6 +83,7 @@ async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypa
         await wait_until(lambda: "changed" in str(_said(creature)))
         said = str(_said(creature)[1:])
         assert said.index("first") < said.index("changed") and "third" not in said
+        await wait_until(lambda: "cart.py" in str(llm.last_messages))
     finally:
         await engine.shutdown()
 

@@ -83,6 +83,9 @@ Direct.
 
 - Args: `pattern` (required), `path`, `limit` (default 100),
   `gitignore` (default true).
+- Output: paths from the working directory, absolute outside it. `grep` prints
+  them the same way. A long list from one deep folder names the folder once
+  (`.../ = src/deep/`) and starts each path with `.../`.
 
 **`grep`**: Regex search across files. Supports `ignore_case`. Skips
 binaries. Direct.
@@ -330,7 +333,10 @@ on its own team: itself, the creatures it spawned, and the ones they spawned. A
 [privileged node](../concepts/glossary.md#privileged-node) uses them on the
 whole graph, except on other privileged nodes. The full rules are in
 [privileged node](../concepts/multi-agent/privileged-node.md#who-may-do-what).
-They reach members on other machines too; one that is away is not changed.
+They reach members on other machines too. While a machine is away its members can
+be removed, stopped, paused and killed and its channels removed, which it does when it
+is back; until then starting or resuming a member takes that back. Nothing else is
+changed there.
 
 - **`send_channel`**: Broadcast a message to a channel the caller is
   wired to send on. A privileged creature sends on every channel of its group,
@@ -477,6 +483,7 @@ Japanese, German or Korean. `LC_ALL=en_US.UTF-8` gives English answers.
 | `/clear` | | Clear the conversation. The session log keeps the history. |
 | `/compact` | | Compact the context now. |
 | `/regen` | `/regenerate`, `/retry` | Answer the last turn again, as a new branch. |
+| `/unsent [send\|drop] [number]` | | List the messages that were not sent, send them or drop them. Without a number it is all of them. |
 | `/edit <message_index> <new content>` | | Edit a past user message and run again from there, as a new branch. |
 | `/branch [<turn> <branch_id>\|latest]` | `/br` | List the branches of a turn or choose one. New messages and a resumed session go on from the chosen branch. |
 | `/fork [event_id] [--name name]` | | Copy the session into a new `.kohakutr` file. The current one does not change. |

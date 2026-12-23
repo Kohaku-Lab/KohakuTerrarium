@@ -4,14 +4,15 @@ A machine splits or drops its own part by itself. The links between the parts an
 the channel subscriptions of the machines follow here.
 """
 
-from collections.abc import Collection, Iterable
+from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from itertools import combinations, permutations
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from kohakuterrarium.terrarium.graph.topology import find_components
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_graph
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts, is_there
+from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, Bridge
 from kohakuterrarium.terrarium.multi_node.replication import (
     forget_graphs,
     record_cluster_link,
@@ -28,6 +29,9 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 Part = dict[str, Any]
+# Stands for the creatures of a graph whose machine never listed them.
+_SOMEBODY = {"parent_id": None, "is_guest": False, "former_ids": ()}
+T = TypeVar("T")
 
 
 @dataclass
@@ -43,22 +47,75 @@ class Settled:
 
 
 async def settle(
-    service: "MultiNodeTerrariumService", old: Collection[Part], changed: Iterable[str]
+    service: "MultiNodeTerrariumService",
+    old: Collection[Part],
+    changed: Iterable[str],
+    held: dict[str, str] | None = None,
 ) -> Settled:
     """Adjust links and subscriptions after a change.
 
     ``old`` are the parts before it, ``changed`` the graph ids it left on the
-    machines where it happened.
+    machines where it happened. ``held`` are the member groups from before it, when
+    ``old`` was not one team.
     """
-    known = {part["graph_id"] for part in old}
-    parts = await gather_parts(service, known | set(changed))
-    settled = Settled(_groups(parts, joined_graph(old).member_groups))
-    await _drop_subscriptions(service, old, settled)
+    old = as_known(service, old)
+    held = joined_graph(old).member_groups if held is None else held
+    before = {part["graph_id"]: part for part in old}
+    known = before.keys()
+    parts = [
+        part if is_there(part) else _as_before(part, before.get(part["graph_id"]))
+        for part in await gather_parts(service, known | set(changed))
+    ]
+    found = {part["graph_id"] for part in parts}
+    parts += [
+        part
+        for part in old
+        if part["graph_id"] not in found and _may_run_again(service, part)
+    ]
+    settled = Settled(_groups(parts, held))
     _cut_links(service, settled)
-    forget_graphs(service, known - {part["graph_id"] for part in parts})
+    # First, so that what waits for a machine goes on by the new graph ids.
     for group in settled.groups:
         settled.failures += await _join(service, group)
+    await _drop_subscriptions(service, old, settled)
+    gone = known - {part["graph_id"] for part in parts}
+    forget_graphs(service, gone - service._record.removed_creatures.graphs())
     return settled
+
+
+async def change_one_machine(
+    service: "MultiNodeTerrariumService",
+    creature_ids: Collection[str],
+    change: Callable[[], Awaitable[T]],
+) -> T:
+    """Carry out a change between creatures of one machine.
+
+    Links to parts on other machines follow when it splits or merges their graphs.
+    """
+    if not (service._cluster_links or service._record.links):
+        return await change()
+    old = await _teams_of(service, creature_ids)
+    if len({part["machine"] for part in old}) < 2:
+        return await change()
+    done = await change()
+    members = {c["creature_id"] for part in old for c in part["creatures"]}
+    listed = await service.list_creatures()
+    changed = {one.graph_id for one in listed if one.creature_id in members}
+    for failure in (await settle(service, old, changed)).failures:
+        logger.warning("a channel between machines is not heard", reason=failure)
+    return done
+
+
+async def _teams_of(
+    service: "MultiNodeTerrariumService", creature_ids: Collection[str]
+) -> list[Part]:
+    """The parts of every graph that these creatures are in."""
+    graphs: set[str] = set()
+    for creature_id in creature_ids:
+        info = await service.get_creature_info(creature_id)
+        if info is not None:
+            graphs |= service._record.team_of(service, info.graph_id)
+    return as_known(service, await gather_parts(service, graphs))
 
 
 async def join_channels(
@@ -70,13 +127,76 @@ async def join_channels(
 
 
 async def _join(service: "MultiNodeTerrariumService", group: list[Part]) -> list[str]:
-    """Link the parts of a team by the channels they share; what could not be done."""
-    there, failures = [part for part in group if is_there(part)], []
-    for one, other in combinations(there, 2):
+    """Link the parts of a team by the channels they share; what could not be done.
+
+    A part that does not answer now hears the others, and they it, once it is back.
+    """
+    failures = []
+    for one, other in combinations(group, 2):
         _link(service, one, other)
-    for hearer, sender in permutations(there, 2):
-        failures += await _hear(service, hearer, sender)
+    for hearer, sender in permutations(group, 2):
+        if is_there(hearer) and is_there(sender):
+            failures += await _hear(service, hearer, sender)
+        else:
+            _hear_later(service, hearer, sender)
     return failures
+
+
+def as_known(
+    service: "MultiNodeTerrariumService", parts: Collection[Part]
+) -> list[Part]:
+    """The parts, those that do not answer with the channels they are known to share.
+
+    Their machine may have listed its creatures before they used them, or never. Ask
+    before a change: the subscriptions of a graph go with it.
+    """
+    record, silent = service._record, [part for part in parts if not is_there(part)]
+    links = {*service._cluster_links, *record.links}
+    used = {_place(part): _used(part) for part in silent}
+    keys = {**record.subscriptions, **service._cross_subs}
+    for _hearer, node, graph_id, channel in keys:
+        used.get((node, graph_id), set()).add(channel)
+    # A subscription does not say which graph of a machine hears: the one that is
+    # known to use the channel, else each that is linked with the sender.
+    known = {(node, channel) for (node, _graph), on in used.items() for channel in on}
+    for hearer, node, graph_id, channel in keys:
+        for place in used if (hearer, channel) not in known else ():
+            if place[0] == hearer and frozenset({place, (node, graph_id)}) in links:
+                used[place].add(channel)
+    return [_with_channels(p, used.get(_place(p), ())) for p in parts]
+
+
+def _may_run_again(service: "MultiNodeTerrariumService", part: Part) -> bool:
+    """Whether a part that did not run before a change is only waited for."""
+    if is_there(part):
+        return False
+    machine = part["machine"]
+    away = machine == HOST_NODE or machine not in service._remotes
+    return away or _place(part) in service._record.awaited
+
+
+def _as_before(part: Part, before: Part | None) -> Part:
+    """A part that does not answer, with the channels that who is left in it used."""
+    if before is None:
+        return part
+    # Without creatures the graph's own id stands for them (_with_channels).
+    left = {one["creature_id"] for one in part["creatures"]} or {part["graph_id"]}
+    names = {
+        channel["name"]
+        for channel in before["channels"]
+        if left & {*channel["listeners"], *channel["senders"]}
+    }
+    return _with_channels(part, names)
+
+
+def _with_channels(part: Part, names: Collection[str]) -> Part:
+    more = sorted(set(names) - _used(part))
+    if not more:
+        return part
+    creatures = part["creatures"] or [{**_SOMEBODY, "creature_id": part["graph_id"]}]
+    one = [creatures[0]["creature_id"]]
+    channels = [{"name": name, "listeners": one, "senders": one} for name in more]
+    return {**part, "creatures": creatures, "channels": [*part["channels"], *channels]}
 
 
 def _groups(parts: list[Part], held: dict[str, str]) -> list[list[Part]]:
@@ -98,7 +218,7 @@ async def _drop_subscriptions(
 ) -> None:
     """Drop what a machine hears of a graph that is no longer with its own."""
     before = {part["graph_id"]: part for part in old}
-    for key in list(service._cross_subs):
+    for key in {**service._record.subscriptions, **service._cross_subs}:
         hearer, _sender, graph_id, channel = key
         if graph_id not in before:
             continue
@@ -113,12 +233,18 @@ async def _drop_subscriptions(
 
 
 def _cut_links(service: "MultiNodeTerrariumService", settled: Settled) -> None:
-    """Forget the links between parts that are apart now."""
+    """Forget the links between parts that are apart now.
+
+    One of a part that still has to remove a creature is cut once that is done.
+    """
+    waiting = service._record.removed_creatures.graphs()
     for one, other in combinations(settled.groups, 2):
         apart = {part["graph_id"] for part in one}, {part["graph_id"] for part in other}
         links = {*service._cluster_links, *service._record.links}
         for link in links:
             graphs = {graph_id for _node, graph_id in link}
+            if graphs & waiting:
+                continue
             if graphs & apart[0] and graphs & apart[1]:
                 service._cluster_links.discard(link)
                 service._cluster_link_refs.pop(link, None)
@@ -127,11 +253,14 @@ def _cut_links(service: "MultiNodeTerrariumService", settled: Settled) -> None:
 
 def _link(service: "MultiNodeTerrariumService", one: Part, other: Part) -> None:
     """Record that two parts on different machines share a channel."""
-    link = frozenset({_place(one), _place(other)})
-    if one["machine"] == other["machine"] or link in service._cluster_links:
+    link, record = frozenset({_place(one), _place(other)}), service._record
+    known = link in service._cluster_links or link in record.links
+    if one["machine"] == other["machine"] or known or not _used(one) & _used(other):
         return
-    if _used(one) & _used(other):
+    if {one["machine"], other["machine"]} <= set(service._remotes):
         record_cluster_link(service, link)
+    else:
+        record.links[link] = 1
 
 
 async def _hear(
@@ -148,6 +277,21 @@ async def _hear(
         failed = await subscribe(service, _place(hearer), _place(sender), name)
         failures += [failed] if failed else []
     return failures
+
+
+def _hear_later(
+    service: "MultiNodeTerrariumService", hearer: Part, sender: Part
+) -> None:
+    """Note each channel both use, unless the machines pass it on already."""
+    if hearer["machine"] == sender["machine"]:
+        return
+    record = service._record
+    for name in _used(hearer) & _used(sender):
+        bridge = Bridge(_place(hearer), _place(sender), name)
+        key = bridge.subscription
+        if key not in service._cross_subs and key not in record.subscriptions:
+            record.subscriptions[key] = 1
+            record.unheard.add(bridge)
 
 
 def _group_with(settled: Settled, graph_id: str) -> list[Part]:
@@ -170,4 +314,4 @@ def _having(parts: Iterable[Part], channel: str) -> list[Part]:
     return [part for part in parts if channel in _used(part)]
 
 
-__all__ = ["Settled", "join_channels", "settle"]
+__all__ = ["Settled", "as_known", "change_one_machine", "join_channels", "settle"]

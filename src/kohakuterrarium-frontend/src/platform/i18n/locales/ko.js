@@ -304,7 +304,6 @@ export default {
   "settings.models.storageHint":
     "사용자 지정 모델 프로필은 ~/.kohakuterrarium/llm_profiles.yaml에 저장됩니다",
   "settings.models.deleteConfirm": "이 프로필을 삭제할까요?",
-  "settings.models.backToList": "목록으로",
 
   "settings.models.update": "업데이트",
   "settings.models.saved": '프로필 "{name}"이 저장되었습니다',
@@ -373,7 +372,7 @@ export default {
   "settings.account.balance": "잔액: {value}",
   "settings.account.noCredits": "크레딧 없음",
   "settings.account.overageLimitReached": "초과 한도에 도달했습니다",
-  "settings.account.notLoggedIn": "Codex에 로그인되지 않았습니다. `kt login codex`를 실행하세요.",
+  "settings.account.notLoggedIn": "Codex에 로그인되지 않았습니다.",
   "settings.account.noDataYet":
     "아직 사용량 데이터가 없습니다. Codex 제공자로 채팅 한 번을 보내세요 — 데이터는 응답 헤더를 통해 전달됩니다(전용 엔드포인트 없음).",
   "settings.account.defaultLimit": "기본 제한",
@@ -589,6 +588,7 @@ export default {
   "graph.status.paused": "일시 중지됨",
   "graph.status.stopped": "중지됨",
   "graph.status.error": "오류",
+  "graph.status.away": "연결 끊김",
   "graph.node.privileged": "특권 노드",
   "graph.node.tools": "등록된 도구",
   "graph.node.toolCount": "도구 {count}개",
@@ -1166,10 +1166,11 @@ export default {
   "studio.module.mode.simpleHint": "폼 기반 편집기입니다. 대부분의 도구에 안전합니다.",
   "studio.module.mode.raw": "Raw",
   "studio.module.mode.rawHint": "전체 Python 소스를 직접 편집합니다.",
-  "studio.module.raw.title": "Raw mode",
   "studio.module.raw.auto": "auto-raw",
-  "studio.module.raw.roundtripFailed": "왕복 변환 실패 — Raw 모드로 전환했습니다",
-  "studio.module.raw.retry": "Simple 다시 시도",
+  "studio.module.refused.body": "{part} {line}번째 줄이 올바른 Python이 아닙니다: {reason}",
+  "studio.module.refused.source": "{line}번째 줄이 올바른 Python이 아닙니다: {reason}",
+  "studio.module.refused.toForm": "이 소스는 양식으로 표시할 수 없습니다: {reason}",
+  "studio.module.refused.toSource": "양식 내용을 소스에 쓸 수 없습니다: {reason}",
   "studio.module.warnings": ({ n }) => `경고 ${n}개`,
 
   "studio.module.simpleNotAvailable": ({ kind }) =>
@@ -1880,10 +1881,8 @@ export default {
   "lab.hero.hint":
     "크리처 하나로도, 채널에서 대화하는 팀으로도 시작할 수 있습니다. 크리처는 나중에 자기 팀을 늘릴 수 있습니다.",
   "lab.stats.open": "통계 열기",
-  "lab.stats.saved": "저장됨",
-  "lab.stats.disk": "디스크 사용",
-  "lab.stats.p95": "모델 p95",
-  "lab.stats.errors": "오류 / 5분",
+  "lab.stats.saved": "저장 {n}개",
+  "lab.stats.disk": "디스크 {n}",
   "studioApp.nav.overview": "개요",
   "studioApp.nav.new": "새로 만들기",
   "studioApp.nav.creatures": "크리처",

@@ -1,7 +1,9 @@
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h } from "vue"
+
+import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 
 import PearlCard from "./PearlCard.vue"
 import { providePearlHost } from "./pearlHost.js"
@@ -15,6 +17,14 @@ const versions = [
     number: 2,
     title: "Plan B",
     change: { kind: "edited", edits: 3 },
+  },
+  {
+    version_id: "v3",
+    ids: ["v3"],
+    number: 3,
+    title: "Plan B",
+    made_by: "user",
+    change: { kind: "edited" },
   },
 ]
 const pearl = { pearl_id: "w1", versions, latest: versions[1] }
@@ -52,6 +62,7 @@ describe("PearlCard", () => {
     const latest = card({}).wrapper
     expect(latest.text()).toContain("3 changes · Version 2")
     expect(latest.find(".pearl-card-old").exists()).toBe(false)
+    expect(card({ versionId: "v3" }).wrapper.text()).toContain("Changed · you · Version 3")
     const early = card({ pearlId: "w7", versionId: "v9", title: "New", change: { kind: "data" } })
     expect(early.wrapper.text()).toContain("New data")
     expect(early.wrapper.text()).not.toContain("Version")
@@ -62,6 +73,32 @@ describe("PearlCard", () => {
     expect(shown({ versionId: "v1", surface: "chat" })).toBe(false)
     expect(shown({ versionId: "v2", surface: "chat" })).toBe(true)
     expect(shown({ versionId: "v1" }, null)).toBe(false)
+  })
+})
+
+describe("PearlCard of an image", () => {
+  const image = { kind: "image", versionId: "v2" }
+  const pictureOf = async (props, host) => {
+    const { wrapper } = card({ ...image, ...props }, host)
+    await flushPromises()
+    return wrapper.find("img")
+  }
+  beforeEach(() => {
+    vi.spyOn(pearlsAPI, "image").mockImplementation(
+      async (_scope, id, version) => `data:${id}/${version}`,
+    )
+  })
+
+  it("shows the picture of its own version", async () => {
+    expect((await pictureOf()).attributes("src")).toBe("data:w1/v2")
+    expect((await pictureOf({ versionId: "e_1" })).attributes("src")).toBe("data:w1/v1")
+  })
+
+  it("leaves it out where the chat drew it already, or only the name changed", async () => {
+    expect((await pictureOf({ surface: "chat" })).exists()).toBe(false)
+    const renamed = { ...versions[1], change: { kind: "renamed" } }
+    const store = { find: () => ({ ...pearl, versions: [renamed], latest: renamed }) }
+    expect((await pictureOf({}, { store })).exists()).toBe(false)
   })
 })
 

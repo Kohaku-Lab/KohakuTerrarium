@@ -25,6 +25,7 @@ from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
 from kohakuterrarium.studio.attach.workspace import scoped as scoped_files
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
+from kohakuterrarium.studio.attach.workspace.names import find_files
 from kohakuterrarium.studio.attach.workspace.source import FileSource, file_here
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -45,6 +46,11 @@ class _FilesHere:
         await self._check(root)
         tree = await workspace_files.get_file_tree(root, depth)
         return await asyncio.to_thread(self._paths.prune, tree)
+
+    async def find(self, root: str, query: str) -> dict[str, Any]:
+        await self._check(root)
+        found = await find_files(root, query)
+        return await asyncio.to_thread(self._paths.prune, found)
 
     async def read(self, path: str) -> dict[str, Any]:
         await self._check(path)
@@ -111,6 +117,14 @@ async def get_file_tree(
     user expands them.
     """
     return await files.tree(root, depth)
+
+
+@router.get("/find")
+async def find_file(
+    root: str, query: str = "", files: _FilesHere | NodeFiles = Depends(get_files)
+):
+    """Find files below a folder by a part of their name, the best match first."""
+    return await files.find(root, query)
 
 
 def _open_listing(listing: dict, paths: HostPaths) -> dict:
@@ -231,24 +245,27 @@ async def upload_file(
     replace: bool = False,
     session: str | None = None,
     creature: str | None = None,
+    folder: str = "attachments",
     service: Callable[[], TerrariumService] = Depends(get_service_factory),
     paths: HostPaths = Depends(get_host_paths),
     files: _FilesHere | NodeFiles = Depends(get_files),
 ):
     """Save the request body, the bytes of one file, as ``path``.
 
-    With ``session`` and ``creature`` the file is an attachment of a message:
-    ``path`` is its name, and the answer says where it was saved, on the machine
-    that runs the creature.
+    With ``session`` and ``creature`` ``path`` is a name: the file goes into
+    ``folder`` of that creature's working directory (``.`` is the directory itself)
+    under a name not taken yet, and the answer says where, on the machine that runs
+    the creature.
     """
     if not _is_scoped(session, creature):
         return await files.upload(path, request.stream(), replace=replace)
-    return await scoped_files.save_attachment(
+    return await scoped_files.save_new_file(
         service(),
         session,
         creature,
         path,
         request.stream(),
+        folder=folder,
         private_closed=not paths.everything,
         here=paths.places(),
     )

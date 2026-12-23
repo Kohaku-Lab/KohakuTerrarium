@@ -5,7 +5,6 @@ import os
 from collections.abc import AsyncIterator
 from contextlib import ExitStack
 from typing import Any
-from urllib.parse import urlsplit
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.catalog_cache import invalidate_discovery
@@ -30,6 +29,7 @@ from kohakuterrarium.studio.setup.programs import (
     runs_itself,
 )
 from kohakuterrarium.studio.setup.connect.request import (
+    APIS,
     KINDS,
     ConnectRequest,
     Target,
@@ -54,6 +54,8 @@ class Attempt:
     def __init__(self, request: ConnectRequest, lang: str = "en") -> None:
         if request.kind not in KINDS:
             raise InvalidRequestError(f"Unknown way to connect: {request.kind}")
+        if request.api and request.api not in APIS:
+            raise InvalidRequestError(f"Unknown kind of API: {request.api}")
         self._request = request
         self._lang = lang
         self._events: asyncio.Queue[Event | None] = asyncio.Queue()
@@ -149,7 +151,7 @@ class Attempt:
 
     async def _connect_model(self, target: Target, wanted: str = "") -> None:
         wanted = self._request.model or wanted
-        name = _shown_name(target)
+        name = check.named(target)
         with ExitStack() as trials:
             if target.login:
                 trials.enter_context(login_consent.trial(target.login))
@@ -179,7 +181,7 @@ class Attempt:
                 try:
                     await check.answer(target, choice)
                 except SetupProblem as failed:
-                    self._offer_models(failed, models)
+                    self._offer_models(failed, models or [])
                     raise
             self._check("answer", "ok", model=model)
             choice, room = await check.fitted(target, choice)
@@ -286,13 +288,6 @@ class Attempt:
         )
 
 
-def _shown_name(target: Target) -> str:
-    name = providers.info(target.provider).name
-    if name == target.provider and target.base_url:
-        return urlsplit(target.base_url).netloc
-    return name
-
-
 def _from_environment(provider: str) -> Target:
     variable = key_variables().get(provider)
     if variable is None:
@@ -319,8 +314,9 @@ def _from_key(request: ConnectRequest) -> Target:
 
 
 def _from_address(request: ConnectRequest) -> Target:
-    base_url = address.normalize(request.base_url)
-    backend = address.backend_for(base_url, request.provider)
+    api = request.api or address.api_of(request.base_url)
+    base_url = address.normalize(request.base_url, api)
+    backend = address.backend_for(base_url, request.provider, APIS[api])
     key = request.key.strip() or stored_key(backend.name) or address.NO_KEY
     return Target(backend.name, base_url, backend, key)
 

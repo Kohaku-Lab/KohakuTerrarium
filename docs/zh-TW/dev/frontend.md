@@ -87,7 +87,7 @@ src/kohakuterrarium-frontend/src/
 上游模型的恢復以暫時的 `type: "model_recovery"` frame 表示，帶有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 與 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本機與遠端接上時，`session_info.model_recovery` 欄位帶有目前的快照。`chatRecovery.js` 拒絕過時的 request / sequence 標記，並在回合結束時清除；chat store 只在所看的分支上顯示。這些 frame 不進入事件重播環，也不進入工作階段的對話記錄。它們描述的是與模型的連線，與瀏覽器的 `wsStatus` 無關。
 
 ### Logs (`/ws/logs`)
-Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line 會解析成 `{ts, level, module, text}`。
+Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line 會解析成 `{source, ts, level, module, text}`。
 
 ### Terminal (`/ws/sessions/{session_id}/creatures/{creature_id}/pty`)
 代理工作目錄下的 PTY shell。訊息：
@@ -108,7 +108,7 @@ Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line
 
 ## 畫布的發布
 
-畫布偵測器既看對話記錄的增長，也看工具結果的替換，所以 controller 閒置時，背景完成的工作仍能更新較早的訊息。工具 job 在即時事件與保存的歷史中都保留 `canvas_preview` metadata。較早的記錄沒有這個 metadata 時，成功的 `canvas` 圖片結果會直接提供圖片與路徑。
+畫布偵測器既看對話記錄的增長，也看工具結果的替換，所以 controller 閒置時，背景完成的工作仍能更新較早的訊息。做出圖片的 job 在即時事件與保存的歷史中都保留 `canvas_preview` metadata；改了檔案的 job 在 `change` 裡帶著改動的行 (`utils/file/change.py`)。較早的記錄沒有這個 metadata 時，成功的 `canvas` 圖片結果會直接提供圖片與路徑。
 
 關閉畫布的記錄存在瀏覽器裡，依接上的對象區分。工具 job 的 ID 用來辨認同一份發布，不論訊息是即時還是重播、路徑是相對還是解析後的。由訊息得來的圖片與文字區塊仍使用訊息 ID，因此從即時轉為歷史、重新編號之後，關閉狀態只能盡力保留。
 

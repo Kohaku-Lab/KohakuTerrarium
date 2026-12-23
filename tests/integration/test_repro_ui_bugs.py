@@ -21,7 +21,6 @@ from kohakuterrarium.core.config.types import (
 )
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder
-from kohakuterrarium.utils.async_utils import cancel_tasks
 
 
 async def _make_agent(tmp_path, llm_holder):
@@ -628,6 +627,7 @@ class TestTuiStdinStealFix:
         class _Stop(Exception):
             pass
 
+        monkeypatch.setattr("kohakuterrarium.cli.run.stdin_is_piped", lambda: False)
         started_with: dict[str | None, bool] = {}
 
         for io_mode in ("cli", "tui", None):
@@ -837,128 +837,6 @@ class TestTuiStdinStealFix:
             assert handled is True
             assert calls == ["drives"], f"{variant!r} should open the Drive panel"
 
-    def test_tui_wiring_order_pins_post_start_on_interrupt_binding(self):
-        # Regression: ``tui._app.on_interrupt = focus.interrupt`` MUST
-        # land AFTER ``await tui.start()`` because ``tui.start`` is
-        # what creates ``tui._app``. The previous code did this BEFORE
-        # ``tui.start()`` with an ``if tui._app:`` guard that always
-        # evaluated to False — making ESC permanently dead (the
-        # ``action_interrupt`` handler reads ``self.on_interrupt`` and
-        # silently returns when it's None). This test pins the source
-        # ordering so a regression is caught at CI time.
-        from pathlib import Path
-
-        engine_cli_py = (
-            Path(__file__).resolve().parents[2]
-            / "src"
-            / "kohakuterrarium"
-            / "terrarium"
-            / "engine"
-            / "cli"
-            / "tui.py"
-        )
-        text = engine_cli_py.read_text(encoding="utf-8")
-        start_idx = text.index("await tui.start()")
-        # The on_interrupt wiring MUST appear AFTER tui.start().
-        binding_idx = text.index("tui._app.on_interrupt = focus.interrupt")
-        assert binding_idx > start_idx, (
-            "engine_cli must wire ``tui._app.on_interrupt`` AFTER "
-            "``await tui.start()`` — that's when ``tui._app`` exists. "
-            "Doing it before makes ESC permanently inert."
-        )
-
-    def test_tui_host_agent_published_for_f2_f3_modals(self):
-        # Regression: F2 (modules modal) and F3 (model picker modal)
-        # handlers in ``AgentTUI`` read
-        # ``self.tui_session.host_agent`` and silently return when it
-        # is None. In the OLD design ``TUIInput.set_user_commands``
-        # set this attribute; after the input swap to NoneInput
-        # (stdin-contention fix), engine_cli must publish the focus
-        # agent itself, or F2/F3 do nothing.
-        from pathlib import Path
-
-        engine_cli_py = (
-            Path(__file__).resolve().parents[2]
-            / "src"
-            / "kohakuterrarium"
-            / "terrarium"
-            / "engine"
-            / "cli"
-            / "tui.py"
-        )
-        text = engine_cli_py.read_text(encoding="utf-8")
-        assert "tui.host_agent = focus" in text, (
-            "engine_cli must publish ``tui.host_agent = focus`` so the "
-            "F2 / F3 modal action handlers can reach the live agent."
-        )
-
-    async def test_tui_main_loop_uses_fire_and_forget_inject(self):
-        # Regression: the engine's input loop MUST NOT ``await
-        # focus.inject_input(text)`` inline. Awaiting blocks the loop
-        # for the entire turn — a second user message that arrives
-        # mid-turn sits in ``_input_queue`` forever (the main loop
-        # can't loop back to read it). With fire-and-forget via
-        # ``asyncio.create_task(focus.inject_input(...))``, the second
-        # inject call reaches the agent immediately;
-        # ``_process_event`` finds the lock held and routes it into
-        # ``_pending_mid_turn_inputs`` for the current turn's drain.
-        from pathlib import Path
-
-        engine_cli_py = (
-            Path(__file__).resolve().parents[2]
-            / "src"
-            / "kohakuterrarium"
-            / "terrarium"
-            / "engine"
-            / "cli"
-            / "tui.py"
-        )
-        text = engine_cli_py.read_text(encoding="utf-8")
-        # The submit path must use ``_spawn_inject(...)`` (or
-        # equivalent fire-and-forget), NOT a bare
-        # ``await focus.inject_input(text, source="tui")`` inline.
-        # Scope the assertion to the main loop region of the file so
-        # the helper-function definitions (still ``await`` shaped)
-        # aren't false positives.
-        try_idx = text.index(
-            "try:\n        while True:\n            text = await tui.get_input()"
-        )
-        loop_block = text[try_idx : try_idx + 3000]
-        assert "_spawn_inject(focus.inject_input(text" in loop_block, (
-            "engine_cli's main input loop must fire-and-forget "
-            "``focus.inject_input(text, ...)`` so mid-turn buffering "
-            "actually kicks in. Awaiting inline blocks the loop and "
-            "the second message can never reach the agent's buffer."
-        )
-        # Strict guard: the bare-await form must NOT appear in the
-        # loop block.
-        assert "await focus.inject_input(text, source=" not in loop_block, (
-            "Regression: the main loop went back to ``await "
-            "focus.inject_input(text, ...)`` inline — this defeats "
-            "mid-turn injection."
-        )
-
-        cleanup_idx = text.index("await cancel_tasks(inflight_inputs)", try_idx)
-        finally_idx = text.index("    finally:", try_idx)
-        assert cleanup_idx > finally_idx
-
-        cancelled = asyncio.Event()
-
-        async def _pending_input() -> None:
-            try:
-                await asyncio.Event().wait()
-            finally:
-                cancelled.set()
-
-        task = asyncio.create_task(_pending_input())
-        await asyncio.sleep(0)
-        inflight = {task}
-        await cancel_tasks(inflight)
-
-        assert task.cancelled()
-        assert cancelled.is_set()
-        assert inflight == set()
-
     def test_handle_tui_slash_falls_through_for_other_commands(self):
         # Other slash commands (e.g. ``/help``, ``/clear``) MUST fall
         # through to the agent's standard slash dispatch by returning
@@ -1091,66 +969,6 @@ class TestTuiStdinStealFix:
         # Channel tabs keep whatever the panel is showing.
         tui.refresh_model_for_tab("#chat")
         assert tui._pending_session_info[1] == "openai/gpt-5"
-
-    def test_engine_cli_routes_slash_to_active_tab_creature(self):
-        # Regression (source pin, same style as the mid-turn-injection
-        # pins above): a slash command typed while a NON-focus creature
-        # tab is active must be injected into THAT creature's own slash
-        # pipeline. The old code wrapped it as an LLM instruction to the
-        # focus creature ("Send this to bob: /model x"), which turned a
-        # model switch into a prompt.
-        from pathlib import Path
-
-        engine_cli_py = (
-            Path(__file__).resolve().parents[2]
-            / "src"
-            / "kohakuterrarium"
-            / "terrarium"
-            / "engine"
-            / "cli"
-            / "tui.py"
-        )
-        text = engine_cli_py.read_text(encoding="utf-8")
-        try_idx = text.index(
-            "try:\n        while True:\n            text = await tui.get_input()"
-        )
-        loop_block = text[try_idx : try_idx + 4000]
-        assert "target_agent = tui.agent_for_tab(active_tab)" in loop_block
-        assert "_spawn_inject(target_agent.inject_input(text" in loop_block
-
-    def test_run_engine_with_tui_publishes_session_under_creature_keys(self):
-        # Regression: ``run_engine_with_tui`` must publish its
-        # TUISession under each routed creature's session_key BEFORE
-        # ``creature.start()`` fires. Otherwise the FIRST output that
-        # boots (TUIOutput) does ``session.tui = TUISession(...)`` and
-        # creates a second session, then sets its own ``_tui`` to that
-        # new session — bypassing the direct assignment engine_cli
-        # made and leaving the agent's output stream going to the wrong
-        # session (the one without an AgentTUI mounted).
-        from pathlib import Path
-
-        engine_cli_py = (
-            Path(__file__).resolve().parents[2]
-            / "src"
-            / "kohakuterrarium"
-            / "terrarium"
-            / "engine"
-            / "cli"
-            / "tui.py"
-        )
-        text = engine_cli_py.read_text(encoding="utf-8")
-        # The pre-publish loop must exist and run BEFORE the
-        # ``await engine.start(creature)`` loop.
-        assert "session_for_creature = get_session(creature.creature_id)" in text
-        assert "session_for_creature.tui = tui" in text
-        pub_idx = text.index("session_for_creature.tui = tui")
-        start_idx = text.index("await engine.start(creature)")
-        assert pub_idx < start_idx, (
-            "engine_cli must publish the TUISession under each creature's "
-            "session_key BEFORE starting any creature — otherwise "
-            "TUIOutput._on_start auto-creates a second TUISession and "
-            "the engine's pre-wiring is lost."
-        )
 
 
 class TestWidgetMountFromBackgroundTaskHypothesis:

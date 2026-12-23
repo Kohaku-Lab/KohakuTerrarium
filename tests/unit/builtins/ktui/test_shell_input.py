@@ -10,7 +10,7 @@ from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import leave_unsent, left_waiting
-from kohakuterrarium.studio.node.attach import kept_inputs
+from kohakuterrarium.terrarium.creature import kept_inputs
 
 
 @pytest.mark.parametrize("now, told", [(True, [{"send_now": True}]), (False, [])])
@@ -20,13 +20,14 @@ async def test_only_send_now_interrupts_and_says_so(now, told):
     async def inject_input(content, source, pending_id):
         sent.append((content, pending_id))
 
+    agent = SimpleNamespace(
+        interrupt=lambda **kwargs: interrupts.append(kwargs),
+        inject_input=inject_input,
+    )
     target = SimpleNamespace(
-        agent=SimpleNamespace(
-            interrupt=lambda **kwargs: interrupts.append(kwargs),
-            inject_input=inject_input,
-        ),
+        agent=agent,
         view=SimpleNamespace(queue=lambda pid, text: queued.append((text, pid))),
-        creature=SimpleNamespace(creature_id="c"),
+        creature=SimpleNamespace(creature_id="c", agent=agent),
     )
     turns = []
 
@@ -38,7 +39,9 @@ async def test_only_send_now_interrupts_and_says_so(now, told):
         is_busy=lambda entry: True,
         spawn=spawn,
         refresh=lambda: None,
+        engine=None,
         _sending={},
+        _typed={},
         _turns=set(),
     )
     ShellInput.deliver(shell, target, "B", "B", now)
@@ -89,35 +92,38 @@ def test_ctrl_x_puts_a_message_that_was_not_sent_back_into_the_input():
 @pytest.mark.parametrize(
     "outcome, stays", [(True, False), (False, True), (RuntimeError("no"), True)]
 )
-async def test_a_kept_message_leaves_the_file_once_a_turn_had_it(outcome, stays):
-    settled, sent = [], []
+async def test_a_kept_message_leaves_the_file_once_a_turn_had_it(
+    outcome, stays, tmp_path
+):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    on_disk = []
 
     async def inject_input(content, **options):
-        sent.append((content, options["pending_id"]))
+        on_disk.extend(one["content"] for one in left_waiting(store, "c"))
         if isinstance(outcome, Exception):
             raise outcome
         return outcome
 
-    async def settle():
-        settled.append("p1")
-
-    target = SimpleNamespace(
-        creature=SimpleNamespace(creature_id="c"),
-        agent=SimpleNamespace(inject_input=inject_input),
-    )
+    agent = SimpleNamespace(session_store=store, inject_input=inject_input)
+    creature = SimpleNamespace(creature_id="c", name="c", agent=agent)
     shell = SimpleNamespace(
         is_busy=lambda entry: False,
+        engine=None,
         _sending={},
+        _typed={},
         _turns=set(),
         spawn=asyncio.create_task,
         refresh=lambda: None,
     )
-    kept = SimpleNamespace(input_id="p1", settle=settle)
-    ShellInput.deliver(shell, target, "hi", "hi", kept=kept)
-    await asyncio.wait(shell._turns)
-    await asyncio.sleep(0.01)
-    assert sent == [("hi", "p1")]
-    assert settled == ([] if stays else ["p1"])
+    try:
+        target = SimpleNamespace(creature=creature, agent=agent)
+        ShellInput.deliver(shell, target, "hi", "hi")
+        await asyncio.wait(shell._turns)
+        assert on_disk == ["hi"]
+        left = [one["content"] for one in left_waiting(store, "c")]
+        assert left == (["hi"] if stays else [])
+    finally:
+        store.close(update_status=False)
 
 
 async def test_ctrl_x_takes_an_unsent_message_of_this_process_out_of_the_file(tmp_path):

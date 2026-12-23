@@ -1,6 +1,7 @@
 """Setup inside ktui: what waits, what is asked, and what leaving means."""
 
 import asyncio
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -22,8 +23,9 @@ from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.llm.message import TextPart
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import left_waiting
-from kohakuterrarium.studio.node.attach import kept_inputs
+from kohakuterrarium.terrarium.creature import kept_inputs
 from kohakuterrarium.studio.setup import approvals, state
+from kohakuterrarium.studio.setup.detect.source import Source
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import practice_folder
 
@@ -54,9 +56,11 @@ class _Shell:
         self.next_creature = None
         self.draft = ""
         self.left = False
+        self.opened, self.dialogs, self.has_draft = [], 0, False
 
-    async def ask(self, title, options, *, about, question_id):
+    async def ask(self, title, options, *, about, question_id, opened=False):
         self.notices.append(title)
+        self.opened.append(opened)
         return await self.asked.get()
 
     async def panel(self, spec, on_open=None):
@@ -74,9 +78,9 @@ class _Shell:
     def unqueue(self, pending_id):
         self.queued.remove(pending_id)
 
-    def deliver(self, entry, text, content, *, kept):
+    def deliver(self, entry, text, content, *, pending_id):
         self.sent.append(content)
-        self.kept.append(kept.input_id)
+        self.kept.append(pending_id)
 
     def notify(self, text, level):
         self.notices.append(text)
@@ -174,6 +178,31 @@ async def test_the_offer_names_a_reason_only_when_a_model_was_chosen(view):
     _, task = await _offered(shell)
     assert shell.notices == ["Connect a model"]
     task.cancel()
+
+
+@pytest.mark.parametrize("begun_to_type", [False, True])
+async def test_the_offer_opens_by_itself_only_at_the_very_first_start(
+    view, begun_to_type
+):
+    state.update(begun=True)
+    for first in (True, False):
+        shell = _Shell()
+        shell.has_draft = begun_to_type
+        _, task = await _offered(shell)
+        assert shell.opened == [first and not begun_to_type]
+        task.cancel()
+
+
+async def test_the_model_of_setup_is_taken_without_a_command_in_the_chat():
+    shell = _Shell()
+    used = []
+
+    async def use_model(entry, model, *, quiet=False):
+        used.append((entry, model, quiet))
+
+    shell.use_model = use_model
+    await mod.Setup(shell)._use("server/m")
+    assert used == [(shell, "server/m", True)]
 
 
 @pytest.mark.parametrize("draft", ["", "mine"])
@@ -425,6 +454,51 @@ class _Attempt:
             yield {"type": "done", "code": await self.code}
         finally:
             self.stopped = True
+
+
+@pytest.mark.parametrize(
+    ("answers", "sent"),
+    [
+        (["localhost:11434"], ("localhost:11434", "", "")),
+        (["x.example/v1", "auto", ""], ("x.example/v1", "", "")),
+        (["x.example/v1", "anthropic", " k "], ("x.example/v1", "anthropic", "k")),
+        (["x.example/v1", "anthropic", None], None),
+        (["x.example/v1", None], None),
+    ],
+)
+async def test_an_address_elsewhere_is_asked_for_its_api_and_key(
+    monkeypatch, answers, sent
+):
+    asked = []
+
+    class Flow:
+        def connect(self, request, lang):
+            asked.append((request.base_url, request.api, request.key))
+
+    class Card:
+        def __init__(self, *_):
+            pass
+
+        async def run(self):
+            return None
+
+    monkeypatch.setattr(steps_mod, "AttemptCard", Card)
+    shell = _Shell(*answers)
+    source = Source("address").view("en")
+    assert await Steps(shell, Flow(), "en").connect(source) is None
+    assert asked == ([sent] if sent else []) and shell.answers == []
+
+
+async def test_an_absent_program_says_what_comes_first_and_copies_the_command():
+    shell = _Shell("copy")
+    source = Source(
+        "program", "p", detail="absent", page="https://x", command="p login"
+    )
+    values = {"program": "P", "command": "p login"}
+    shown = replace(source, values=values).view("en")
+    assert await Steps(shell, SetupFlow(), "en").connect(shown) is None
+    assert shell.panels[0].body == shown["how"] and "https://x" in shown["how"]
+    assert shell.copied == "p login"
 
 
 async def test_a_page_that_comes_back_by_itself_can_give_way_to_a_code(monkeypatch):

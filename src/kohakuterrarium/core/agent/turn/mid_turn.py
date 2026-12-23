@@ -36,6 +36,7 @@ from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
+from kohakuterrarium.core.viewing import note_viewing
 from kohakuterrarium.llm.message import content_parts_to_dicts, join_user_contents
 from kohakuterrarium.utils.logging import get_logger
 
@@ -217,6 +218,7 @@ class AgentMidTurnMixin:
         )
         for slip in slips:
             self._record_slip(slip)
+        note_viewing(self, joining)
         logger.info(
             "Drained %d mid-turn folded event(s)",
             len(drained),

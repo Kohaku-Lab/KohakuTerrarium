@@ -25,12 +25,13 @@ from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.identity.drive_settings import settings as drive_settings
 from kohakuterrarium.studio.manage.hosts import Hosts
 from kohakuterrarium.studio.node import operations
-from kohakuterrarium.studio.node.process import know_peers
+from kohakuterrarium.studio.node.process import follow_settings, know_peers
 from kohakuterrarium.studio.node.rights import limits_from
 from kohakuterrarium.studio.node.sessions.known import about, describe
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.live.after_start import bring_back
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.service.node.registry import offer_later
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -49,6 +50,7 @@ def _engine(order: NodeOrder) -> Terrarium:
         data_dir=order.data_dir,
         host_resources=rights.host_resources,
         limits=limits_from(rights.folders),
+        served=True,
         **drive_settings.resolve_drive_kwargs(),
     )
 
@@ -58,6 +60,7 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
     get_aggregator()
     register_group_hooks()
     operations.load()
+    offer_later("kohakuterrarium.api.ext.beside", streams=["package.page"])
     watchdog = LoopWatchdog()
     watchdog.start()
     engine = _engine(order)
@@ -79,6 +82,7 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
     know_peers(engine, order.has_peers)
     shelf = MessageShelf(Path(order.session_dir) / HOST_SHELF)
     coming: asyncio.Task | None = None
+    following = asyncio.create_task(follow_settings(engine))
     try:
         if order.brings_back:
             # After a crash nobody knows whether the same turn would end it again.
@@ -97,6 +101,7 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
         await ends.wait()
     finally:
         logger.info("node process ends")
+        following.cancel()
         await Hosts.stop_all(engine)
         await link.reporter.stop()
         if coming is not None:

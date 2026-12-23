@@ -27,6 +27,13 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 
+#: What may also be done to a member later, when its machine is back.
+HOLDS = {"pause": "paused", "stop": "stopped", "kill": "killed"}
+
+#: What takes back which of those, as long as the machine is not back.
+TAKES_BACK = {"start": ("stop", "kill"), "resume": ("pause",)}
+
+
 class ChangeRefused(KTError):
     """The graph or a member is not in a state for the change; nothing changed."""
 

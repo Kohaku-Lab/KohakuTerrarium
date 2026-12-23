@@ -81,6 +81,9 @@ WORDS = {
         "このセッションのプロバイダー標準ツールの設定を確認・上書き（例：/tool_options <tool> <option>=<value>）"
     ),
     "List active triggers (read-only).": "有効なトリガーを一覧（読み取り専用）。",
+    "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
+        "未送信のメッセージ：一覧、send [NUMBER] で送信、drop [NUMBER] で破棄"
+    ),
     "Show or switch the creature's working directory: /workspace [<path>]": (
         "クリーチャーの作業ディレクトリを表示・切り替え：/workspace [<path>]"
     ),
@@ -408,6 +411,18 @@ WORDS = {
     "Failed to list triggers: {error}": "トリガーを一覧できません：{error}",
     "No active triggers.": "有効なトリガーはありません。",
     "Active triggers ({n}):": "有効なトリガー（{n}）：",
+    # /unsent
+    "{n} message was not sent: {first}": "未送信のメッセージが {n} 件あります：{first}",
+    "{n} messages were not sent: {first}, …": "未送信のメッセージが {n} 件あります：{first}、…",
+    "(/unsent send sends, /unsent drop discards)": "（/unsent send で送信、/unsent drop で破棄）",
+    "Not sent:": "未送信：",
+    "Every message was sent": "すべて送信済みです",
+    "No unsent message {number}": "未送信のメッセージ {number} はありません",
+    "Nothing left to do": "残っているものはありません",
+    "Sent: {text}": "送信しました：{text}",
+    "Dropped: {text}": "破棄しました：{text}",
+    "Sent {messages}": "{messages}を送信しました",
+    "Dropped {messages}": "{messages}を破棄しました",
     # /repair-images
     "Replaced {n} missing historical image with a text note. Retry your message.": (
         "履歴で欠けていた画像 {n} 枚をテキストに差し替えました。メッセージを送り直してください。"

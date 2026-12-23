@@ -1,6 +1,6 @@
 <template>
   <SettingsRow :title="t(`computer.place.${place.id}`)" :hint="t(`computer.place.${place.id}.hint`)" :status="status" :tone="tone" :data-place="place.id">
-    <el-popconfirm v-if="place.status === 'ready' && place.walled" :title="t('computer.clear.confirm')" width="280" @confirm="$emit('clear')">
+    <el-popconfirm v-if="place.status === 'ready' && place.installs" :title="t(place.walled ? 'computer.clear.confirm' : 'computer.clear.confirm.open')" width="280" @confirm="$emit('clear')">
       <template #reference>
         <KButton size="sm" variant="ghost" :disabled="busy" data-action="clear">{{ t("computer.clear") }}</KButton>
       </template>
@@ -15,6 +15,7 @@ import { computed } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
+import { stageText } from "@/features/settings/computer/stageText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One place: what kind of computer it is, what it still needs, and its switch. */
@@ -29,7 +30,7 @@ const failed = computed(() => props.place.status === "can_set_up" && Boolean(pro
 const status = computed(() => {
   const { status: now, reason, detail, size_mb: size, walled, shared } = props.place
   if (now === "ready") return [shared && t("computer.shared"), !walled && t("computer.unwalled")].filter(Boolean).join(" ")
-  if (now === "setting_up") return [t("computer.settingUp"), detail].filter(Boolean).join(" ")
+  if (now === "setting_up") return [t("computer.settingUp"), stageText(detail, t)].filter(Boolean).join(" ")
   if (failed.value) return t("computer.failed", { detail })
   const said = t(`computer.reason.${reason}`, { size: ((size || 0) / 1000).toFixed(1) })
   return TELLS_HOW.has(reason) ? `${said} ${detail}` : said

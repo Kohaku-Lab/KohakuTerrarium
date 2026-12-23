@@ -10,8 +10,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ruamel.yaml.comments import CommentedMap, CommentedSeq
-
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.studio.catalog.catalog_sources import load_workspace_manifest
@@ -21,9 +19,9 @@ from kohakuterrarium.studio.catalog.packages.scan import (
 )
 from kohakuterrarium.studio.editors import creatures_crud, modules_crud
 from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
-from kohakuterrarium.studio.editors.codegen.init import get_codegen
 from kohakuterrarium.studio.editors.utils_paths import ensure_in_root, sanitize_name
 from kohakuterrarium.studio.editors.workspace.manifest import (
+    KNOWN_KINDS,
     compute_effective,
     find_module_file,
     load_sidecar_doc,
@@ -35,9 +33,6 @@ from kohakuterrarium.studio.editors.yaml.creature import load_creature_file
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-
-KNOWN_KINDS = ("tools", "subagents", "triggers", "plugins", "inputs", "outputs")
 
 
 @dataclass
@@ -289,22 +284,19 @@ class LocalWorkspace:
         if path is None:
             raise FileNotFoundError(f"{kind}/{name}")
 
-        raw = path.read_text(encoding="utf-8")
-        cg = get_codegen(kind)
-        if kind == "plugins":
-            sidecar_schema = read_sidecar_schema(path)
-            envelope = cg.parse_back(raw, sidecar_schema=sidecar_schema)
-        else:
-            envelope = cg.parse_back(raw)
-        envelope.update(
-            {
-                "kind": kind,
-                "name": name,
-                "path": str(path.relative_to(self.root_path)).replace("\\", "/"),
-                "raw_source": raw,
-            }
-        )
-        return envelope
+        schema = read_sidecar_schema(path) if kind == "plugins" else None
+        source = path.read_text(encoding="utf-8")
+        return {
+            **modules_crud.read_module(kind, source, schema),
+            "kind": kind,
+            "name": name,
+            "path": str(path.relative_to(self.root_path)).replace("\\", "/"),
+        }
+
+    def view_module(self, kind: str, name: str, data: dict) -> dict:
+        """Unsaved ``data`` as source and as form; see ``modules_crud``."""
+        path = self._find_module_file(kind, sanitize_name(name))
+        return modules_crud.view_module(kind, name, data, path)
 
     def scaffold_module(
         self,
@@ -402,8 +394,8 @@ def _collect_prompts(creature_dir: Path) -> dict[str, str]:
 
 
 def _coerce_plain(obj: Any) -> Any:
-    if isinstance(obj, CommentedMap) or isinstance(obj, dict):
+    if isinstance(obj, dict):
         return {k: _coerce_plain(v) for k, v in obj.items()}
-    if isinstance(obj, CommentedSeq) or isinstance(obj, list):
+    if isinstance(obj, list):
         return [_coerce_plain(v) for v in obj]
     return obj

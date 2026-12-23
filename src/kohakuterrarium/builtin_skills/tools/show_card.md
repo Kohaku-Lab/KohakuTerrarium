@@ -29,7 +29,7 @@ Renders a structured panel and, when it has buttons, waits for the click.
 - With non-`link` actions it blocks and returns the chosen action id; with no
   actions it displays and returns at once.
 - `link` actions only open a URL, so a link-only card never waits.
-- With no UI attached it returns a plain-text rendering instead of blocking.
+- Where no user can answer it returns a plain-text rendering at once.
 
 ## Limits
 

@@ -17,6 +17,7 @@ from kohakuterrarium.core.agent.mcp import (
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
 from kohakuterrarium.core.events import EventNotice
+from kohakuterrarium.llm.client_slot import prepare_in_background
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.plugins_context import spawn_child_agent
@@ -24,6 +25,9 @@ from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
 
 logger = get_logger(__name__)
+
+# Whoever started the creature gets a prompt drawn first.
+PREPARE_MODEL_AFTER_S = 0.5
 
 
 class AgentStartupMixin:
@@ -89,6 +93,13 @@ class AgentStartupMixin:
         if self._termination_checker:
             self._termination_checker.attach_waits(self._turn_waits)
             self._termination_checker.start()
+
+        self._loop.call_later(PREPARE_MODEL_AFTER_S, self._prepare_model)
+
+    def _prepare_model(self) -> None:
+        """Get the model's client ready while nobody has asked anything yet."""
+        if self._running:
+            prepare_in_background(self.llm)
 
     def _configure_tui_tabs(self) -> None:
         """Configure TUI with terrarium tabs if available (set by the
@@ -198,7 +209,7 @@ class AgentStartupMixin:
         self.compact_manager = CompactManager(compact_cfg)
         self.compact_manager._controller = self.controller
         self.compact_manager._agent = self
-        self.compact_manager._llm = self._build_compact_llm(compact_cfg)
+        self.compact_manager._llm = self._build_own_llm()
         self.compact_manager._output_router = self.output_router
         self.compact_manager._agent_name = self.config.name
         self._wire_overflow_rescue()

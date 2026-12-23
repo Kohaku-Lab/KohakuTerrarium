@@ -35,9 +35,10 @@ from kohakuterrarium.api.session_folders import get_session_owner
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
-from kohakuterrarium.studio.sessions import lifecycle, remote_meta
+from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.registry import session_pwd
+from kohakuterrarium.studio.sessions.rejoined import follow_sessions
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.multi_node.service import (
     HOST_NODE,
@@ -266,7 +267,9 @@ async def rename_session_creature(
 
 
 async def _resolve_session(service: TerrariumService, identifier: str):
-    """Resolve a live session from either a graph or creature identifier.
+    """Resolve a live session from a graph or creature identifier.
+
+    A session that a merge ended leads to the one it is part of now.
 
     Creature lookup is service-routed for worker-hosted sessions. Async session
     reads refresh cached remote model metadata before returning, preserving
@@ -276,6 +279,7 @@ async def _resolve_session(service: TerrariumService, identifier: str):
         return await lifecycle.get_session_async(service, identifier)
     except KeyError:
         gid = await lifecycle.find_session_for_creature(service, identifier)
+        gid = gid or lifecycle.successor_of(service, identifier)
         if gid is not None:
             return await lifecycle.get_session_async(service, gid)
         raise
@@ -329,9 +333,7 @@ async def list_active_agents(service: TerrariumService = Depends(get_service)):
     Refresh remote metadata first so worker-side model switches appear in the
     listing. Sessions leave this view after gaining additional creatures.
     """
-    await remote_meta.refresh_all_remote_creature_meta(
-        lifecycle.meta_for(service), service
-    )
+    await follow_sessions(service)
     return await asyncio.to_thread(_list_solo_legacy_sync, service)
 
 
@@ -342,9 +344,7 @@ async def list_active_terrariums(service: TerrariumService = Depends(get_service
     Refresh remote metadata first so worker-side model switches appear in the
     listing.
     """
-    await remote_meta.refresh_all_remote_creature_meta(
-        lifecycle.meta_for(service), service
-    )
+    await follow_sessions(service)
     return await asyncio.to_thread(_list_multi_legacy_sync, service)
 
 
@@ -378,9 +378,7 @@ async def active_session_rows(service: TerrariumService) -> list[dict]:
     Refresh remote metadata first so model changes made directly on workers are
     visible on the next read.
     """
-    await remote_meta.refresh_all_remote_creature_meta(
-        lifecycle.meta_for(service), service
-    )
+    await follow_sessions(service)
     sessions = await asyncio.to_thread(lifecycle.list_sessions, service)
     return [s.to_dict() for s in sessions]
 
@@ -460,10 +458,9 @@ async def stop_active_session(
 async def list_session_creatures(
     session_id: str, service: TerrariumService = Depends(get_service)
 ):
-    # Refresh worker metadata so out-of-band model switches are visible.
+    """The creatures of a session, those of its team on other machines included."""
     try:
-        await lifecycle.refresh_remote_creature_meta(service, session_id)
-        return await asyncio.to_thread(lifecycle.list_creatures, service, session_id)
+        return (await lifecycle.get_session_async(service, session_id)).creatures
     except KeyError as e:
         raise HTTPException(404, error_text(e))
 
@@ -557,20 +554,25 @@ async def remove_session_creature(
     subtree: bool = False,
     service: TerrariumService = Depends(get_service),
 ):
-    """Remove a creature, with ``subtree`` also everything spawned below it."""
-    cid = await resolve_creature_id(service, creature_id, session_id, by_id=True)
+    """Remove a creature, with ``subtree`` also everything spawned below it.
+
+    ``waiting`` names those on a machine that is away: they go when it is back.
+    """
+    cid = await resolve_creature_id(
+        service, creature_id, session_id, by_id=True, or_absent=True
+    )
     info = await service.get_creature_info(cid)
     if info is not None and info.guest is not None:
         await asyncio.to_thread(LinkKeys().forget, cid)
     try:
-        removed = await lifecycle.remove_creature(
+        waiting = await lifecycle.remove_creature(
             service, session_id, cid, subtree=subtree
         )
     except KeyError as e:
         raise HTTPException(404, error_text(e))
-    if not removed:
+    if waiting is None:
         raise HTTPException(404, f"creature {creature_id!r} not found in session")
-    return {"status": "removed"}
+    return {"status": "removed", "waiting": waiting}
 
 
 @router.put("/{session_id}/creatures/{creature_id}/spawn")

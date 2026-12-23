@@ -5,10 +5,11 @@ import os
 import subprocess
 import sys
 import threading
+from dataclasses import replace
 
 from kohakuterrarium.laboratory.node.apart.order import NodeOrder
 from kohakuterrarium.utils.interpreter import python_command
-from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.logging import get_logger, log_dir, log_file_name
 
 logger = get_logger(__name__)
 
@@ -49,13 +50,15 @@ class NodeProcess:
             ),
         )
         self.pid = self._process.pid
+        name = log_file_name(self.pid)
+        self.log_path = log_dir() / name
         loop = asyncio.get_running_loop()
         self.ended: asyncio.Future[int] = loop.create_future()
         threading.Thread(
             target=self._wait, args=(loop,), name=f"node-{self.pid}", daemon=True
         ).start()
         try:
-            self._process.stdin.write(order.to_line())
+            self._process.stdin.write(replace(order, log_name=name).to_line())
             self._process.stdin.flush()
         except OSError as exc:
             logger.warning("the node process ended at once", error=str(exc))

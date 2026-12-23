@@ -74,6 +74,8 @@ same failure historically raised (`FileNotFoundError` / `ValueError` /
 - Turn execution:
   - `TurnError(KTError)`: a turn failed (provider error, unrecoverable tool crash).
   - `TurnTimeoutError(TurnError, TimeoutError)`: turn exceeded its `timeout=` budget and was cancelled.
+  - `FlowStoppedError(TurnError)`: a person stopped a creature that was a step of a [pipeline](#compose), and with it the pipeline.
+  - `NotDoneError(TurnError)`: `.until()` used up its rounds; `last` is the last output.
   - `AgentNotRunningError(KTError, RuntimeError)`: operation needed a started agent.
 - MCP:
   - `MCPError(KTError)`: base for MCP server entry and connection failures.
@@ -148,8 +150,9 @@ Lifecycle:
 
 Turn drivers (see [Turn results & events](#turn-results--events)):
 
-- `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True) -> TurnResult`
-- `agent.run_stream(content, *, timeout=None, source="programmatic") -> AsyncIterator[TurnEvent]`
+- `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`:
+  `commands=True` reads text that starts with `/` as a slash command.
+- `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
 
 Runtime extension (each refreshes the live system prompt):
 
@@ -266,7 +269,8 @@ the package root). The typed observation surface returned / yielded by
 - `Activity`: `kind: str`, `detail: str`, `metadata: dict`; a
   non-text event (`tool_start`, `tool_done`, `tool_error`,
   `subagent_start`, `subagent_done`, `processing_start`,
-  `processing_end`, `processing_error`, `session_info`, `ask_user`, ...).
+  `processing_end`, `processing_error`, `session_info`, `ask_user`,
+  `assistant_image` with its `url`, ...).
 - `TurnEnded`: `result: TurnResult`; terminal event of a `run_stream`.
 - `TurnEvent = TextChunk | Activity | TurnEnded`: the union the
   streams yield.
@@ -693,10 +697,11 @@ print(page.status, page.title, len(page.html))
 ## Compose
 
 Module: `kohakuterrarium.compose`. Pipeline algebra over agents and
-plain callables. Exports: `agent`, `factory`, `AgentRunnable`,
-`AgentFactory`, `BaseRunnable`, `Runnable`, `Pure`, `pure`, `Sequence`,
-`Product`, `Fallback`, `FailsWhen`, `Retry`, `Router`,
-`PipelineIterator`.
+plain callables. Exports: `agent`, `factory`, `step`, `AgentRunnable`,
+`AgentFactory`, `ResidentStep`, `CreatureStep`, `BaseRunnable`, `Runnable`,
+`Pure`, `pure`, `Sequence`, `Product`, `Fallback`, `FailsWhen`, `Retry`,
+`Router`, `Each`, `Until`, `First`, `first`, `Within`, `PipelineIterator`,
+`Trace`, `StepRecord`, `StepEvent`, `FlowEnded`.
 
 Agent wrappers:
 
@@ -711,6 +716,16 @@ Agent wrappers:
   removes the creature).
 - `factory(config, *, engine=None, pwd=None, llm=None, io="none") -> AgentFactory`:
   ephemeral. A fresh agent per call, destroyed after.
+- `step(creature) -> ResidentStep`: a creature of a terrarium. It is not
+  closed, and keeps its conversation and session.
+- `.returns(kind, *, tries=3)`, on these three and on a sequence that ends with
+  one: the answer as `kind`, a pydantic model or a type pydantic can check. An
+  answer that does not fit goes back to the creature; after `tries` answers it
+  raises `TurnError`.
+
+A creature reads text as it is, tuples and lists as paragraphs, and models,
+dataclasses and dicts as JSON. Text that starts with `/` is a command only when
+the caller of the pipeline handed it in.
 
 Operators (all return a `BaseRunnable`):
 
@@ -730,6 +745,22 @@ Operators (all return a `BaseRunnable`):
 - `.map(fn)` / `.contramap(fn)`: post- / pre-transform.
 - `.fails_when(predicate)`: raise `ValueError` when the predicate
   matches the output (turns a bad success into a fallback trigger).
+- `.each(limit=None)`: takes a list or an async iterable and returns a list;
+  the first failure stops the others.
+- `.until(done, limit=None)`: at least one round; `done` may be async.
+- `first(*steps)`: the first result; raises the last failure when all fail.
+- `.within(seconds)`: raises `TurnTimeoutError`; waiting for a person does not
+  count.
+
+Runs with a record:
+
+- `await flow.trace(x) -> Trace`: `value` (raises the failure), `ok`, `error`,
+  `steps`, `tokens`, `usage` (tokens and cost, sub-agents included),
+  `duration_s`; `str(trace)` has one line for each step.
+- `flow.stream(x)`: yields `StepEvent(step, event)`, where `event` is a
+  `TurnEvent`, and at the end `FlowEnded(trace)`.
+- `StepRecord`: `name`, `input`, `output`, `error`, `turns` (a `TurnResult` for
+  each turn; empty for a function), `usage`, `duration_s`.
 
 ```python
 from kohakuterrarium.compose import agent, factory, pure

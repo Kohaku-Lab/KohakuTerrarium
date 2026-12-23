@@ -8,7 +8,7 @@ import { computed, onScopeDispose, ref, watch } from "vue"
 import { openFirstSession, openTutorial, errorOf } from "@/features/setup/sessions"
 import { changed, requestFor } from "@/features/setup/screen/requests"
 import { useAttempt } from "@/features/setup/screen/useAttempt"
-import { keepView, setup } from "@/features/setup/state"
+import { keepView, ownFolder, setup } from "@/features/setup/state"
 import { useAuditStore } from "@/features/settings/audit/audit"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -88,7 +88,10 @@ export function useSetupFlow({ again = false } = {}) {
   /** A creature that came with the connection is the one to begin with. */
   const asksHowToBegin = () => view.value.fresh && view.value.model && !creature
 
-  const pick = (source, value) => attempt.run(requestFor(source, { value, same }))
+  const pick = (source, typed) => attempt.run(requestFor(source, { ...typed, same }))
+
+  /** The kinds of API an own address can have. */
+  const apis = computed(() => view.value.other.find((way) => way.kind === "address")?.apis)
 
   function act(action, value) {
     if (action === "other_way") return attemptOver()
@@ -115,11 +118,21 @@ export function useSetupFlow({ again = false } = {}) {
       if (choice === "free") void useAuditStore().accept("approvals.off")
     })
 
-  const start = (choice) =>
-    choice === "tutorial" ? tutorial() : guarded(choice || "start", () => begin(choice))
+  // Whether the user chooses the folder now, and how the session begins after it.
+  const choosing = ref(false)
+  let chosen = ""
 
-  async function begin(choice) {
-    await openFirstSession(choice)
+  function start(choice) {
+    if (choice === "tutorial") return tutorial()
+    chosen = choice
+    if (ownFolder.value) choosing.value = true
+    else return inFolder("")
+  }
+
+  const inFolder = (folder) => guarded(chosen || "start", () => begin(chosen, folder))
+
+  async function begin(choice, folder) {
+    await openFirstSession(choice, folder)
     // The package it brings is the one KT recommends.
     if (choice === "ready") void useAuditStore().accept("packages.full_access")
   }
@@ -159,12 +172,15 @@ export function useSetupFlow({ again = false } = {}) {
     open,
     search,
     pick,
+    apis,
     act,
     attemptOver,
     byCode,
     sendCode,
     answer,
     start,
+    choosing,
+    inFolder,
     tutorial,
     later,
   }

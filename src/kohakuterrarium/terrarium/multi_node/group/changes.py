@@ -12,12 +12,19 @@ from kohakuterrarium.laboratory._internal.client import (
     ServiceNotAvailableError,
 )
 from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
+from kohakuterrarium.terrarium.multi_node.channel_edits import note_deleted
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
-from kohakuterrarium.terrarium.multi_node.group.settle import Settled, settle
+from kohakuterrarium.terrarium.multi_node.group.settle import Settled, as_known, settle
+from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreature
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
-from kohakuterrarium.terrarium.tools.changes import ChangeRefused, pick_messages
+from kohakuterrarium.terrarium.tools.changes import (
+    HOLDS,
+    TAKES_BACK,
+    ChangeRefused,
+    pick_messages,
+)
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.status_text import away_since
 
@@ -39,7 +46,7 @@ class ClusterChanges:
     ) -> None:
         self._group = group
         self._service = group.service
-        self._parts = parts
+        self._parts = as_known(self._service, parts)
         self._gctx = gctx
 
     def out_of_reach(self, creatures: Iterable[Any] = (), channel: str = "") -> str:
@@ -51,31 +58,96 @@ class ClusterChanges:
                     return f"{why}. Nothing was changed; try again when it is back."
         return ""
 
-    async def control(self, creature_id: str, action: str) -> dict[str, Any]:
-        return await self._on(creature_id, "control", action=action)
+    async def control(
+        self, creature_id: str, action: str, *, by_user: bool = False
+    ) -> dict[str, Any]:
+        """Start, stop, pause, resume or kill a creature.
 
-    async def remove(self, creature_id: str, *, subtree: bool = False) -> None:
+        A machine that is away does what :data:`HOLDS` names once it is back; the
+        creature is then ``waiting``. Until then start and resume take that back
+        (``taken_back``); otherwise they need the machine.
+        """
+        member = self._gctx.engine._creatures[creature_id]
+        notes = self._service._record.removed_creatures
+        if not absence(self._part_of(creature_id)):
+            try:
+                done = await self._on(creature_id, "control", action=action)
+            except MachineLostError:
+                if action not in HOLDS:
+                    raise
+            else:
+                notes.withdraw(creature_id)
+                return done
+        noted = notes.held_back(member.graph_id).get(creature_id)
+        if noted in TAKES_BACK.get(action, ()):
+            notes.withdraw(creature_id)
+            return {"taken_back": noted, "creature_id": creature_id}
+        if action not in HOLDS:
+            raise ChangeRefused(self.out_of_reach([member]))
+        if noted in ("stop", "kill"):
+            raise ChangeRefused(f"creature {member.name!r} is not running")
+        if noted == action:
+            raise ChangeRefused(f"creature {member.name!r} is already paused")
+        self._note(member, action=action, by_user=by_user)
+        waiting = [{"name": member.name, "machine": member.machine}]
+        return {HOLDS[action]: creature_id, "waiting": waiting}
+
+    async def remove(
+        self, creature_id: str, *, subtree: bool = False, by_user: bool = False
+    ) -> dict[str, Any]:
+        """Remove a creature; ``waiting`` are those that go when their machine is back."""
         going = [creature_id]
         if subtree:
             graph = self._gctx.graph
             going = [*reversed(descendants(graph, creature_id)), creature_id]
             # So that it starts nothing new while its team goes.
-            with suppress(ChangeRefused):
-                await self.control(creature_id, "stop")
+            if not absence(self._part_of(creature_id)):
+                with suppress(ChangeRefused):
+                    await self.control(creature_id, "stop")
         changed: list[str] = []
+        waiting: list[dict[str, str]] = []
         absent = self._absent_graphs(creature_id)
         try:
             if not subtree:
                 await self._hand_over_elsewhere(creature_id)
             for one in going:
                 member, heir = self._gctx.engine._creatures[one], self._heir_of(one)
-                changed += (await self._on(one, "remove"))["graph_ids"]
+                left = await self._remove_there(one)
+                if left is None:
+                    self._note(member, subtree=subtree, by_user=by_user)
+                    waiting.append({"name": member.name, "machine": member.machine})
+                    absent |= {member.graph_id}
+                changed += left or []
                 self._service.forget_creature(one)
                 ids = (one, *member.former_ids)
                 self._group.kin.removed(ids, heir, absent)
         finally:
             await self._service.list_creatures()
             await self._settle(changed)
+        return {"waiting": waiting}
+
+    async def _remove_there(self, creature_id: str) -> list[str] | None:
+        """Have its machine remove a creature: the graphs left, None when it is away."""
+        if absence(self._part_of(creature_id)):
+            return None
+        try:
+            return (await self._on(creature_id, "remove"))["graph_ids"]
+        except MachineLostError:
+            return None
+
+    def _note(self, member: Any, **how: Any) -> None:
+        """Have the machine of a creature do something to it once it is back."""
+        record = self._service._record
+        note = RemovedCreature(
+            creature_id=member.creature_id,
+            former_ids=frozenset(member.former_ids),
+            name=member.name,
+            machine=member.machine,
+            process=record.processes.get(member.machine, ""),
+            graph_id=self._part_of(member.creature_id)["graph_id"],
+            **how,
+        )
+        record.removed_creatures.add(note)
 
     async def _hand_over_elsewhere(self, creature_id: str) -> None:
         """Give the children on other machines to the creator of a leaving creature.
@@ -92,10 +164,13 @@ class ClusterChanges:
 
     def _absent_graphs(self, creature_id: str) -> set[str]:
         """The graphs of a creature's team that do not run or do not answer now."""
-        service, own = self._service, self._part_of(creature_id)["graph_id"]
-        team = service._record.team_of(service, own)
         silent = {part["graph_id"] for part in self._parts if absence(part)}
-        return (team - graph_homes(service).keys() - {own}) | silent
+        return self._not_running(self._part_of(creature_id)["graph_id"]) | silent
+
+    def _not_running(self, graph_id: str) -> set[str]:
+        """The other graphs of a team that no connected machine runs."""
+        team = self._service._record.team_of(self._service, graph_id)
+        return team - graph_homes(self._service).keys() - {graph_id}
 
     def _heir_of(self, creature_id: str) -> str | None:
         """The creator of a creature, also one whose session does not run now."""
@@ -121,17 +196,33 @@ class ClusterChanges:
             )
         return done
 
-    async def delete_channel(self, _graph_id: str, name: str) -> dict[str, Any]:
+    async def delete_channel(self, graph_id: str, name: str) -> dict[str, Any]:
+        """Delete a channel; ``waiting`` are the machines that do so when back."""
         changed: list[str] = []
+        having = self._having(name)
+        waiting = {p["graph_id"]: p["machine"] for p in having if absence(p)}
+        absent = waiting.keys() | self._not_running(graph_id)
+        note_deleted(self._service, graph_id, name, self._parts, absent)
         try:
-            for part in self._having(name):
-                done = await self._ask(
-                    part, "delete_channel", graph_id=part["graph_id"], name=name
-                )
-                changed += done["graph_ids"]
+            for part in having:
+                here = part["graph_id"]
+                if here in waiting:
+                    continue
+                try:
+                    done = await self._ask(
+                        part, "delete_channel", graph_id=here, name=name
+                    )
+                except MachineLostError:
+                    note_deleted(self._service, graph_id, name, self._parts, {here})
+                    waiting[here] = part["machine"]
+                else:
+                    changed += done["graph_ids"]
         finally:
             settled = await self._settle(changed)
-        return {"delta_kind": _kind(settled)}
+        return {
+            "delta_kind": _kind(settled),
+            "waiting": sorted(set(waiting.values())),
+        }
 
     async def wire(
         self,

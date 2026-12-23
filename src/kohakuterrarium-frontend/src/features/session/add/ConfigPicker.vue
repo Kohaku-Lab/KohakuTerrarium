@@ -2,7 +2,7 @@
   <div class="kt-v2-edge flex flex-col min-h-0 rounded-xl border overflow-hidden" :data-test="`add-picker-${kind}`">
     <div class="kt-v2-line shrink-0 flex items-center gap-2 px-3 h-9 border-b">
       <span class="i-carbon-search text-warm-400" />
-      <input v-model="query" class="flex-1 min-w-0 bg-transparent border-none text-sm outline-none text-warm-800 dark:text-warm-100 placeholder-warm-400" :placeholder="t('add.filter')" />
+      <input v-model="query" class="flex-1 min-w-0 bg-transparent border-none text-sm outline-none text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="t('add.filter')" />
       <span v-if="rows.length" class="text-[11px] font-mono text-warm-400">{{ filtered.length }}</span>
     </div>
     <div class="flex-1 min-h-0 overflow-y-auto py-1">
@@ -61,7 +61,7 @@ const filtered = computed(() => {
 })
 
 function openLibrary() {
-  useTabsStore().openTab({ kind: "catalog", id: "catalog" })
+  useTabsStore().openTab({ kind: "catalog", id: "catalog", view: "browse" })
   emit("left")
 }
 

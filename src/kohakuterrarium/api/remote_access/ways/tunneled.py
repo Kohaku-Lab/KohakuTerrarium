@@ -6,12 +6,13 @@ from contextlib import suppress
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import httpx
-
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.serving.tunnel.running import Reader, Tunnel, TunnelError
+from kohakuterrarium.utils.deferred import deferred_module
+
+httpx = deferred_module("httpx")
 
 _NAME_SERVICE = "https://1.1.1.1/dns-query"
 _NAME_SECONDS = 20

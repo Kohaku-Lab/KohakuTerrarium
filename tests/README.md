@@ -1,7 +1,6 @@
 # Test suite
 
-`tests/` has three tiers (`unit/`, `integration/`, `e2e/`), each a
-*different shape of test*, not just a different size. This file is the
+`tests/` has three tiers (`unit/`, `integration/`, `e2e/`). This file is the
 source of truth for what each tier is and how to write them. Read it
 before adding or reviewing any test.
 
@@ -103,17 +102,27 @@ Chromium with its system libraries and runs `tests/unit/browser/` and
 `tests/integration/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`. Every other browser test drives the session through the scripted
 driver in `tests/helpers/browser_driver.py` and needs no browser.
 
+The terminal is driven without a terminal: `tests/helpers/screens.py` types into
+and reads the full-screen TUI and the inline CLI of `kt run` and `kt resume`
+(`tests/integration/test_terminal_run.py`), and `tests/helpers/kt_here.py` runs
+the other `kt` commands in the test process and returns what they print
+(`tests/integration/test_settings.py`).
+
 **CI policy (`.github/workflows/ci.yml`).** Unit and integration tiers
 run on the full OS × Python matrix (3.12+ on Linux / Windows; macOS on
 3.13 for pull requests and `main`, on every version in the daily run).
-**The e2e tier is NOT run in CI.** It spins up real WebSocket-backed
-lab clusters, subprocess workers, multi-node session mirrors, and
-Vue-frontend-style HTTP/WS journeys; the resulting timing depends on
-hosted-runner network + scheduler behavior that is too volatile to
-gate every PR on. E2E is the developer surface for reproducing real
-user behavior locally; run it before shipping anything that touches
-the multi-node / Studio / serving stack. Bug anchoring and regression
-protection on `main` come from the unit + integration tiers.
+The e2e tier runs in two Linux jobs (`test-e2e`, Python 3.13): `one machine`
+with the built frontend, Chromium and `KT_TEST_REQUIRE_BROWSER=1`, and `several
+machines` for the files with `multinode` or `cross_node` in their name.
+Every test job keeps the seconds of each test as an artifact (`test-times-…`, JUnit XML, 30 days). Locally:
+
+```bash
+pytest tests/e2e/ --ignore-glob="*multinode*" --ignore-glob="*cross_node*" -q
+pytest tests/e2e/*multinode* tests/e2e/*cross_node* -q
+```
+
+`tests/e2e/test_page.py` opens the built page (`npm run build` in
+`src/kohakuterrarium-frontend/`); without it, it skips.
 
 ### Commands in the documentation
 
@@ -152,38 +161,30 @@ same places as the marker above:
 
 ## The three tiers: what each one actually is
 
-- **unit = one source file → one test (or test-class).** Test an
-  individual class / method against its real dependencies (deterministic
-  stubs only for genuine I/O). Shape checks (`isinstance`, `key in
-  dict`, `is not None`) are legitimate **here and only here**. Goal:
-  95–100% line coverage per core-lib file; any sub-95% file needs a
-  written justification in `temp/BUGS.md`.
+- **`tests/e2e/`: a user's whole session, from the outside** (HTTP, WebSocket,
+  the `kt` command, a real page). Runs in CI on Linux. A new feature a user can
+  see is added to a journey here or in integration first.
+- **`tests/integration/`: one workflow of one folder**, driven the way its real
+  consumer drives it, from start to end in one function.
+- **`tests/unit/`: only where a journey cannot reach well**: logic with many
+  cases, data that could be lost, security, wire formats, races. There is no
+  coverage target and no rule of one test file per source file.
 
-- **integration = one core-lib folder → one test-class.** Each test
-  method runs a **complete feature workflow end-to-end in a single
-  function**. For example, for `session/`: *initialize a session → run a
-  creature that writes stuff → record turns → read it back → resume from
-  it → verify*, all in ONE test. Splitting that into "init" / "write" /
-  "read" / "resume" as separate tests is unit-tier thinking and
-  structurally cannot catch a bug that only manifests across the
-  sequence. The integration test for a folder **is the most
-  comprehensive usage example of that folder**.
+Before writing a test, name the fault in KT it would catch. If you cannot, do
+not write it. Cases that differ in one value are one parametrized table. Test a
+behaviour once, at the layer where it can break.
 
-- **e2e = whole project → a handful of fat journey tests.** Each test is
-  a single function simulating an entire user session: chat, change
-  model, toggle plugins, adjust settings, interrupt, resume, branch,
-  search, *all in one test*. There are deliberately few: roughly
-  `{programmatic, HTTP+WS} × {creature, terrarium, studio}` + multi-node
-  variants ≈ 10 tests covering the whole framework. e2e answers one
-  question: *is the system runnable, end to end?*
+Not allowed in a new test: asserting private names (`obj._x`), asserting that a
+stand-in was called, shape checks alone, the words of a text, real waiting time.
+A refactor that forces a test to change shows that the test checked the code and
+not the behaviour: rewrite it against the behaviour, or delete it.
 
 ## The discipline rules (every tier)
 
 1. **Behavior asserts, not shape asserts.** A test that calls a mutation
    MUST observe the side effect: exact state change, event fired, file
    written, message delivered, exact return value. `assert status in
-   {200, 400}` is forbidden. (Shape checks are the *exception* allowed at
-   the unit tier only; see above.)
+   {200, 400}` is forbidden.
 
 2. **Use real collaborators, not mocks.** The only legitimate seam is a
    genuine external dependency: the LLM (use
@@ -236,11 +237,9 @@ same places as the marker above:
    in `studio/sessions/registry.py`; reach it via
    `lifecycle.meta_for(service)` / `lifecycle.stores_for(service)`.)
 
-5. **To raise integration/e2e coverage, fatten, don't multiply.** When
-   a workflow/journey test doesn't reach far enough, add more operations
-   to the *existing* test function. Do NOT add more test functions;
-   that drifts back toward granular per-method tests, which is the
-   unit tier's job.
+5. **A further step of the same story goes into its journey.** A
+   different story is a test of its own, so that one failure does not
+   hide the rest.
 
 6. **Bugs surface as a failing assertion, then a regression guard.** A
    test that reveals a bug pins it: `xfail(strict=True, reason="BUG:
@@ -249,6 +248,9 @@ same places as the marker above:
    Fixing the bug must flip the pin to assert the *correct* behavior;
    that's the regression guard. A test that *can't* surface bugs
    (because it only re-asserts current behavior) is worthless.
+
+7. **A journey compares the fields it is about**, never a whole list or
+   record that new features add to.
 
 ## Integration tier: one test-class per folder
 
@@ -280,10 +282,11 @@ Each mirrors how the **real consumer** drives that folder.
 exercised *through their consumers* (`file_guard` / `file_walk` via real
 tool calls in `test_core.py` / `test_modules.py`).
 
-## E2E tier: a handful of fat journey tests
+## E2E tier: whole sessions of a user
 
-`tests/e2e/test_<journey>.py`, each a single test function simulating an
-entire user session. One per natively-different usage variation.
+`tests/e2e/test_<journey>.py`, each a user's session from start to end.
+`tests/e2e/_kt.py` starts the `kt` command, a server or a worker as a process
+with a home of its own.
 
 | File | Journey (one fat test) |
 |---|---|
@@ -294,32 +297,19 @@ entire user session. One per natively-different usage variation.
 | `test_api_terrarium.py` | HTTP+WS: create terrarium → runtime-graph WS → channel send → hot-plug via API → topology endpoints |
 | `test_api_studio.py` | HTTP+WS: workspace CRUD → catalog → saved-session list/viewer/diff/resume/fork → attach |
 | `test_api_settings.py` | HTTP+WS: the configuration surface: identity/profiles/keys, MCP registry, default-model, UI prefs, native-tool & plugin options |
+| `test_page.py` | the real page in Chromium on a real server: new session → chat → Allow and Deny → reload → connection ends with a message under way → server killed and started again under the open page |
+| `test_kt_command.py` | the `kt` command, each step a process: doctor → marketplace → install → run a task → search the history → go on in a background server → uninstall |
+| `test_multinode_host_killed.py` | multi-node, real processes: messages between two workers and from the user while the host is killed twice; each arrives once |
 | `test_multinode_journey.py` | multi-node: lab-host + subprocess lab-client → spawn-on-worker → cross-node chat streaming → remote ops → session sync → resume on a different node |
 | `test_multinode_real.py` | multi-node: real uvicorn + WebSocket Lab transport API journeys, including worker spawn/chat/control, identity sync, resume, and topology |
 | `test_multinode_*audit*.py` / probe files | multi-node regression probes for cross-node forwarding, orphan tool calls, and API/local-vs-remote parity |
 
-E2E "done" = feature-completeness: every core-lib feature is exercised
-end-to-end by at least one journey. Coverage % is reported as a side
-effect, not chased with granular tests.
+## Coverage
 
-## Coverage targets
+Coverage is a map for finding code that no journey runs, never a goal.
 
-"Core-lib" = everything under `api/`, `studio/`, `laboratory/`,
-`terrarium/`, `core/`, `bootstrap/`, `prompt/`, `parsing/`, `modules/`,
-`mcp/`, `commands/`, `compose/`, `session/`, `llm/`, `serving/`,
-`packages/`, `utils/`.
-
-- **Unit**: 95–100% line coverage per core-lib file. Any file below 95%
-  needs a standalone written justification in `temp/BUGS.md`.
-- **Integration + e2e**: high workflow coverage of core-lib; the gate is
-  feature-completeness, not a single coverage number.
-- **`builtins/` and `builtin_skills/`** are out of the hard target but
-  welcome to test where deterministic.
-
-`temp/BUGS.md` is the internal bug + coverage tracker (not part of the
-public tree; `temp/` is gitignored). It records every bug the suite
-surfaced, its fix, the regression guard, and the per-tier coverage
-audit with each sub-95% file's justification.
+`temp/BUGS.md` is the internal bug tracker (not part of the public tree;
+`temp/` is gitignored).
 
 ## Bounded async-history conformance model
 
@@ -568,15 +558,14 @@ python -m pytest tests/integration/test_core.py -k history_ops -n 0
 
 ## Out-of-scope (deterministic test is impractical)
 
-Excluded from coverage targets; covered by e2e where possible, manual
-testing otherwise.
+Covered by e2e where possible, manual testing otherwise.
 
 | Path | Reason |
 |---|---|
 | `cli/` | argparse + interactive prompts; covered by e2e for the resumable paths |
 | `builtins/cli_rich/`, `builtins/tui/` | Rich / Textual terminal UI; visual |
 | `llm/openai/provider.py`, `llm/codex/`, `llm/litellm_provider.py` | Need a live provider |
-| `terrarium/engine/cli/tui.py`, `terrarium/engine/cli/rich.py`, `terrarium/engine/cli/output.py` | CLI / TTY UI |
+| `terrarium/engine/cli/tui.py`, `terrarium/engine/cli/rich.py` | How it looks; what it does is in `tests/integration/test_terminal_run.py` |
 | `studio/node/attach/pty/posix.py`, `studio/node/attach/pty/windows.py`, `studio/node/attach/pty/router.py` | Platform-specific PTY backends, gated at import |
 | `studio/identity/codex/oauth.py` | 3rd-party OAuth flow |
 | `session/search/embedding.py` (non-deterministic embedders) | 3rd-party model dependency |

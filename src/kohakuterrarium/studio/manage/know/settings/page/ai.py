@@ -2,19 +2,22 @@
 
 from collections import defaultdict
 from typing import Any
-from urllib.parse import urlsplit
 
+from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import list_all
 from kohakuterrarium.studio.identity.api_keys import key_provider_names
 from kohakuterrarium.studio.identity.llm.backends import list_backends
 from kohakuterrarium.studio.identity.llm.default import get_default
 from kohakuterrarium.studio.identity.mcp.servers import load_servers
 from kohakuterrarium.studio.manage.know.settings.entry import (
+    ACCESS,
     Here,
     counted,
     is_set,
     setting,
 )
+from kohakuterrarium.studio.manage.know.settings.write import brought, running
+from kohakuterrarium.studio.manage.know.settings.write.kinds import address_of
 
 
 def _signs_in(provider: dict[str, Any]) -> bool:
@@ -58,14 +61,7 @@ def _own_providers(here: Here) -> str:
 
 def _provider(row: dict[str, Any]) -> str:
     key = is_set(row["has_token"])
-    return f"{row['name']} at {host_of(row['base_url'])}, key {key}"
-
-
-def host_of(url: str) -> str:
-    """Where an address leads, without anything it may carry."""
-    parts = urlsplit(url or "")
-    host = parts.hostname or "its usual address"
-    return f"{host}:{parts.port}" if parts.port else host
+    return f"{row['name']} at {address_of(row['base_url'])}, key {key}"
 
 
 def _models(here: Here) -> str:
@@ -83,6 +79,17 @@ def _models(here: Here) -> str:
     )
     default += f" ({state})" if state else ""
     return f"default {default}; {works} of {len(rows)} usable, {own} saved by the user"
+
+
+def _compactions(here: Here) -> str:
+    model = get_compact_model()
+    if not model:
+        return "the creature's own model"
+    rows = {f"{row['provider']}/{row['name']}": row for row in list_all()}
+    row = rows.get(model.partition("@")[0])
+    if row is None:
+        return f"{model} (no preset has this name)"
+    return f"{model} ({'usable' if row['available'] else _why_not(row)})"
 
 
 def _why_not(row: dict[str, Any]) -> str:
@@ -111,7 +118,7 @@ def _mcp_servers(here: Here) -> list[str]:
     lines = []
     for server in load_servers():
         by = server.get("transport") or "stdio"
-        where = f" at {host_of(server['url'])}" if server.get("url") else ""
+        where = f" at {address_of(server['url'])}" if server.get("url") else ""
         secrets = len(server.get("env") or {}) + len(server.get("headers") or {})
         more = f", {secrets} variables or headers set" if secrets else ""
         lines.append(f"{server['name']}: {by}{where}{more}")
@@ -126,6 +133,7 @@ ENTRIES = (
         _subscriptions,
         "models-and-keys",
         words=("login", "chatgpt", "oauth"),
+        by_user=ACCESS,
     ),
     setting(
         "providers",
@@ -134,6 +142,7 @@ ENTRIES = (
         _keys,
         "models-and-keys",
         words=("api key", "openai", "anthropic", "gemini"),
+        by_user=ACCESS,
     ),
     setting(
         "providers",
@@ -141,6 +150,7 @@ ENTRIES = (
         "Providers that came with an installed package.",
         _of_packages,
         "models-and-keys",
+        by_user=ACCESS,
     ),
     setting(
         "providers",
@@ -149,6 +159,7 @@ ENTRIES = (
         _own_providers,
         "models-and-keys",
         words=("ollama", "vllm", "custom", "local model"),
+        by_user=ACCESS,
     ),
     setting(
         "models",
@@ -159,6 +170,18 @@ ENTRIES = (
         more=_models_by_provider,
         words=("default model", "preset", "add a model"),
         matters_in=("cost", "creatures"),
+        write=running.MODELS,
+    ),
+    setting(
+        "models",
+        "compaction-model",
+        "The model that summarizes older messages when a conversation gets long. A "
+        "creature may name another one.",
+        _compactions,
+        "cost",
+        words=("compact", "summary", "cheap", "context"),
+        matters_in=("cost",),
+        write=running.COMPACTIONS,
     ),
     setting(
         "mcp",
@@ -168,7 +191,8 @@ ENTRIES = (
         "mcp",
         more=_mcp_servers,
         words=("tools", "connect"),
+        write=brought.MCP,
     ),
 )
 
-__all__ = ["ENTRIES", "host_of"]
+__all__ = ["ENTRIES"]

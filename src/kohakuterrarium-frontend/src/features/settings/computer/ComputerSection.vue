@@ -1,8 +1,8 @@
 <template>
   <div class="flex flex-col gap-6" data-test="computer-settings">
-    <div class="flex items-center justify-between gap-2">
+    <div class="flex items-center max-md:flex-wrap">
       <NodeScope v-model="node" />
-      <KButton class="ml-auto" size="sm" icon="i-carbon-renew" data-test="computer-reload" @click="look">{{ t("common.refresh") }}</KButton>
+      <KButton class="ml-auto max-md:ml-0" size="sm" icon="i-carbon-renew" data-test="computer-reload" @click="look">{{ t("common.refresh") }}</KButton>
     </div>
     <div v-if="error" class="kt-v2-b rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</div>
     <template v-if="settings">
@@ -27,6 +27,7 @@
         </SettingsRow>
       </SettingsGroup>
     </template>
+    <LicenceDialog v-if="asking" :licences="asking.licences" @accept="acceptLicences" @close="asking = null" />
   </div>
 </template>
 
@@ -38,10 +39,12 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import NodeScope from "@/features/cluster/NodeScope.vue"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
+import LicenceDialog from "@/features/settings/computer/LicenceDialog.vue"
 import PlaceRow from "@/features/settings/computer/PlaceRow.vue"
 import { computerAPI } from "@/features/settings/computer/computerApi"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Settings: the places where creatures work at a screen, what a new desktop reaches, and the desktops that are kept. */
 const POLL_MS = 2000
@@ -54,6 +57,8 @@ const settings = ref(null)
 const desks = ref([])
 const error = ref("")
 const busy = ref(false)
+/** The place whose licences the user is reading, and these. */
+const asking = ref(null)
 let timer = 0
 let asked = 0
 
@@ -107,10 +112,38 @@ function choose(place, on) {
   return save({ places: on ? [...others, place.id] : others })
 }
 
-/** Setting a place up means that creatures shall use it. */
+/** Set a place up, after the user has read the licences it still needs. */
 async function setUp(place) {
+  const from = node.value
+  busy.value = true
+  let licences
+  try {
+    licences = place.licensed ? await computerAPI.licences(from, place.id) : []
+  } catch (err) {
+    error.value = apiErrorDetail(err)
+    return
+  } finally {
+    busy.value = false
+  }
+  if (from !== node.value) return
+  if (licences.length) asking.value = { place, licences }
+  else await begin(place, [])
+}
+
+async function acceptLicences() {
+  const { place, licences } = asking.value
+  asking.value = null
+  await begin(
+    place,
+    licences.map((licence) => licence.fingerprint),
+  )
+}
+
+/** Setting a place up means that creatures shall use it. */
+async function begin(place, accepted) {
+  error.value = ""
   if (!place.chosen) await choose(place, true)
-  if (!error.value) await run(() => computerAPI.setUp(node.value, place.id))
+  if (!error.value) await run(() => computerAPI.setUp(node.value, place.id, accepted))
 }
 
 async function removeDesk(desk) {
@@ -129,9 +162,11 @@ async function removeDesk(desk) {
 watch(node, () => {
   settings.value = null
   desks.value = []
+  asking.value = null
   look()
 })
 onMounted(look)
+useServerChanged(["settings"], () => busy.value || take(() => computerAPI.read(node.value)))
 onBeforeUnmount(() => {
   asked++
   clearTimeout(timer)

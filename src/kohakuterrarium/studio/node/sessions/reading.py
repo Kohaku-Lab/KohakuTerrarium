@@ -18,9 +18,12 @@ from kohakuterrarium.studio.persistence.history import (
     history_page_from_store,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.studio.persistence.viewer.views import read_view, view_named
 from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.utils.deferred import deferred
+
+read_view = deferred("kohakuterrarium.studio.persistence.viewer.views:read_view")
+view_named = deferred("kohakuterrarium.studio.persistence.viewer.views:view_named")
 
 
 @node_op("sessions.path")
@@ -30,20 +33,14 @@ async def session_path(service: Any, *, name: str) -> str:
 
 
 @node_op("sessions.at_work")
-async def sessions_at_work(service: Any) -> bool:
-    """Whether any creature is in a turn or has a job that runs."""
-    engine = service.engine
-    agents = [
-        engine.get_creature(creature_id).agent
-        for graph in engine.list_graphs()
-        for creature_id in graph.creature_ids
-        if creature_id in engine
+async def sessions_at_work(service: Any) -> list[str]:
+    """The names of the creatures that are in a turn or have a job that runs."""
+    return [
+        creature.name
+        for creature in service.engine.list_creatures()
+        if getattr(creature.agent, "is_processing", False)
+        or agent_live_job_ids(creature.agent)
     ]
-    return any(
-        getattr(agent, "is_processing", False) or agent_live_job_ids(agent)
-        for agent in agents
-        if agent is not None
-    )
 
 
 @node_op("sessions.conversation_id")

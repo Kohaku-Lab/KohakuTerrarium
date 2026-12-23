@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.core.jobs.job import running_jobs
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.logging import get_logger
 
@@ -56,6 +57,13 @@ async def mcp_connections(service: Any) -> int:
         for creature in service.engine.list_creatures()
     )
     return sum(len(getattr(manager, "_sessions", None) or ()) for manager in managers)
+
+
+@node_op("creatures.running_jobs")
+async def count_running_jobs(service: Any) -> int:
+    """How many tools and sub-agents the creatures of this node run now."""
+    creatures = service.engine.list_creatures()
+    return sum(len(running_jobs(creature.agent)) for creature in creatures)
 
 
 @node_op("creatures.reload_credentials")

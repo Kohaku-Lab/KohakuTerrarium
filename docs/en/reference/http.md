@@ -129,7 +129,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 | `DELETE /api/sessions/active/{session_id}` | Stop the session. It stays saved and can be resumed. |
 | `POST /api/sessions/active/{session_id}/end` | End the conversation: stop it and take it off the list of open ones. |
 | `POST /api/sessions/open/{conversation_id}/end` | The same for a conversation that may not be running; it is not resumed for that. |
-| `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session. |
+| `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, on every machine. One whose machine is away has `away_since` (seconds since the epoch, 0 when not known) and `held`: what the machine does to it once it is back (`stop`, `kill`, `pause` or empty). |
 | `POST /api/sessions/active/{session_id}/creatures` | Add a creature. Body: [`CreatureAdd`](#creatureadd). |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | Rename a creature: `{name}`. |
 | `POST /api/sessions/active/{session_id}/recipes` | Apply a recipe to the running session: `{config_path}`. |
@@ -227,7 +227,7 @@ Cut the conversation off at a message without answering. Returns
 | Method + path | Purpose |
 |---|---|
 | `POST {creature}/model` | Switch the model: `{model}`. |
-| `GET \| PUT {creature}/working-dir` | The working directory: `{path}`. |
+| `GET \| PUT {creature}/working-dir` | The working directory: `{path, with_unused}`. `with_unused` takes along the creatures beside it in the same folder that have not worked yet. |
 | `GET {creature}/plugins`, `POST {creature}/plugins/{plugin_name}/toggle` | The plugins, and turning one on or off: `{enabled}`. [Modules](#live-creature-modules) cover plugins and tools together. |
 | `GET \| PUT {creature}/native-tool-options` | Options of the tools the provider runs: `{tool, values}`. |
 | `GET {creature}/triggers` | The active triggers: `trigger_id`, `trigger_type`, `running`, `created_at`. |
@@ -247,7 +247,7 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 |---|---|
 | `GET /api/setup` | What the setup screen shows; `fresh` until a first session has answered or setup was put off, `logins` lists the logins of other applications that KT reads, `practice` is the practice folder. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
 | `POST /api/setup/detect` | Look for logins, keys and model servers on the host, then the same view. |
-| `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, same_computer?}`. Naming a login of another application allows KT to read it. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
+| `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, api?, same_computer?}`. Naming a login of another application allows KT to read it. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
 | `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
 | `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
 | `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`; without it, the creature that setup connected. Returns `{creature, folder, message}`. |
@@ -503,7 +503,7 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 
 | Method + path | Purpose |
 |---|---|
-| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. |
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. `waiting` in the answer lists each one (`name`, `machine`) that goes only when its machine is back. |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `limit` (this creature; 400 for a privileged one), `first` and/or `ratio` (its whole line). Counts are a number from 0 or `"unlimited"`, `ratio` is from 0 to 1, and `"default"` clears one. Returns `{"spawn"}`. |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
@@ -772,6 +772,16 @@ Query params: `root` (required), `depth` (default `3`, clamped `1..10`).
 Response: recursive object
 `{"name", "path", "type": "directory"|"file", "children": [...], "size"}`.
 
+### `GET /api/files/find`
+
+Files below a folder by a part of their name or path, at most 30, the best match
+first. Hidden and git-ignored files are left out. The names of a folder are kept for
+half a minute.
+
+Query params: `root` (required), `query`.
+
+Response: `{"children": [{"path", "name"}]}`; `name` is the path below `root`.
+
 ### `GET /api/files/browse`
 
 Directory-browse view for filesystem UI. With accounts on, the caller's own work
@@ -835,10 +845,11 @@ complete.
 
 - Query params: `path` (required), `replace` (default `false`).
 - Response: `{"success": true, "size"}`.
-- With `session` and `creature` the file is an attachment of a message, of any size:
-  `path` is its name, it is saved in `attachments/` of that creature's working
-  directory under a name not taken yet, on the machine that runs the creature, and the
-  response carries the full `path` there.
+- With `session` and `creature` the file, of any size, goes into that creature's working
+  directory on the machine that runs it: `path` is its name, `folder` the folder inside
+  the directory (default `attachments`, `.` for the directory itself). It gets a name not
+  taken yet, and the response carries the full `path` there. A `folder` outside the
+  directory is refused.
 - Errors: `path` exists and `replace` is not set → `409`. There is no size limit; a
   disk that fills up answers `507` and keeps nothing of the file.
 
@@ -909,6 +920,24 @@ Response: `{"path", "root", "reason", "status", "kind", "added", "removed",
 `no_newline` (the file ends without one) or `cut` (over 2000 characters). At most
 5000 lines are sent; `truncated` says more were left out. `status` is `null` for
 a file without changes. `reason` can also be `too_large`.
+
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/undo`
+
+Take back lines that file tools of the creature changed, or make them again. Works while the creature runs, on
+its machine; the creature learns of it with its next input.
+
+Body: `{"changes": [...], "again": false, "texts": {}}`. `changes` are the `change` fields of tool results, oldest
+first; each may have `only`, the numbers of the places meant (a new file is place `0`; to make it again,
+`made` needs its `text`). `texts` maps paths to unsaved texts of open files.
+
+Response: `{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`.
+`texts` holds the unsaved texts after the undo. A `reason` is `changed` (the lines are different by now),
+`unclear` (they stand there more than once), `unsaved`, `missing`, `exists`, `denied` or `lost` (the change
+was not kept).
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/undone`
+
+Response: `{"undone": ["<change id>:<number>"]}`, the places that are taken back now.
 
 ---
 
@@ -1020,9 +1049,27 @@ Response: `{"status": "deleted", "name"}`.
 - Body: `DefaultModelRequest` (`name`).
 - Response: `{"status": "set", "default_model"}`.
 
+#### `GET /api/settings/compact-model`
+
+`{"compact_model"}`. Empty: every creature's own model.
+
+#### `POST /api/settings/compact-model`
+
+- Body: `DefaultModelRequest` (`name`; empty for the creature's own model).
+- Response: `{"status": "set", "compact_model"}`.
+
 #### `GET /api/settings/models`
 
 Same as `GET /api/catalog/models`.
+
+#### `GET /api/settings/prices`
+
+- Query: `model`, a selector (`provider/preset@variation`) or a model id.
+- Response: `{model, provider, subscription, price, long, long_above, source, read_on}`.
+  `price` is `{input, cached, cache_write, output}` in US dollars per million
+  tokens, or `null` when the price is not known. `long` holds the rates of a
+  request with more input than `long_above` tokens. `subscription` says that a
+  flat plan pays. `source` is the price page and `read_on` the day it was read.
 
 ### Tool and plugin defaults
 
@@ -1036,9 +1083,10 @@ admin token when one is set.
 #### `GET /api/settings/node`, `PUT /api/settings/node`
 
 [Where creatures run](configuration.md#node-process-nodejson): `{"process":
-"same" | "separate", "can_separate", "from_environment"}`. `from_environment` is the
+"same" | "separate", "idle_minutes", "can_separate", "from_environment"}`. `from_environment` is the
 value of `KT_NODE_PROCESS`, which goes before the setting, or `null`. The body of `PUT`
-is `{"process"}`; `null` brings the default back. The next server start reads it. `PUT`
+holds the values to change, `process` or `idle_minutes`; `null` brings a default back. The
+next server start reads them. `PUT`
 needs the admin token when one is set.
 
 #### `GET /api/settings/logs`, `PUT /api/settings/logs`
@@ -1078,7 +1126,8 @@ enablement, `401` missing/invalid admin token, `404` unknown component,
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`.
+`{"values": {...}}`. `kt.everywhere` holds the values a Gem or an outside agent set for
+every browser of the user: the key, and when it was set in milliseconds.
 
 #### `POST /api/settings/ui-prefs`
 
@@ -1185,7 +1234,9 @@ another one.
 From the client:
 
 - `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`:
-  a message or a slash command. `event_id` is your own id for it. A slash command
+  a message or a slash command. `event_id` is your own id for it, a new one for
+  every message. When the connection ends before you saw it as `user_input`, send
+  it again with the same id: a creature takes each id once. A slash command
   answers in `language`, as [`SlashCommand`](#slashcommand) does.
 - `{"type": "input_edit", "event_id", "content"}` and
   `{"type": "input_cancel", "event_id"}`: change or withdraw a message that
@@ -1268,7 +1319,8 @@ route again instead of polling it. No content is sent.
 
 - Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
   `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
-  `session:<id>`, `drives:<id>`. Unknown kinds are left out of the answer.
+  `session:<id>`, `drives:<id>`, `prefs` (values set for every browser of the user),
+  `settings` (those of the whole KT), `packages` (the installed ones). Unknown kinds are left out of the answer.
 - Outbound: `{type: "watching", kinds}` once the kinds are watched, and
   again when a list that was slow to read joins them,
   `{type: "changed", kinds}` at most once every 4 seconds, `{type: "alive"}`
@@ -1277,16 +1329,19 @@ route again instead of polling it. No content is sent.
 
 ### `WS /ws/logs`
 
-Live tail of the server process's log file.
+Log lines of the server and, with creatures [in a process of their
+own](configuration.md#node-process-nodejson), of the caller's node process, in order of time.
 
 Outbound:
 
-- `{"type": "meta", "path", "pid"}`: sent on connect.
-- `{"type": "line", "ts", "level", "module", "text"}`: streamed.
+- `{"type": "meta", "source", "path"}`: once for each file; `source` is `server` or
+  `creatures`.
+- `{"type": "line", "source", "ts", "level", "module", "text"}`: streamed.
 - `{"type": "error", "text"}`.
 
-The server first replays the last ~200 lines, then streams new ones. The file is made
-with the first line; until then only `meta` is sent.
+The server first replays the last ~200 lines of each file, then streams new ones. The files
+of the last three node processes are followed, so the end of one that crashed is there. A
+file is made with its first line; until then only `meta` is sent.
 
 ### `WS /ws/daemon/logs`
 

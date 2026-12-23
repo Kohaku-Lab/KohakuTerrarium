@@ -3,12 +3,18 @@
     <div v-if="error" class="flex-1 flex items-center justify-center px-6 text-center text-xs text-coral" role="alert" data-test="pearl-error">{{ t("pearl.loadFailed", { error }) }}</div>
     <div v-else-if="!shown" class="flex-1 flex items-center justify-center text-xs text-warm-400">{{ t("pearl.loading") }}</div>
     <div v-else-if="pearl.kind === 'image'" class="flex-1 min-h-0 overflow-auto p-4 bg-warm-100 dark:bg-warm-950" :class="shown.other ? 'grid gap-4 content-start grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]' : 'flex'">
-      <figure v-for="side in imageSides" :key="side.number" class="min-w-0" :class="shown.other ? '' : 'm-auto max-w-full max-h-full flex'">
+      <figure v-for="side in sides" :key="side.number" class="min-w-0" :class="shown.other ? '' : 'm-auto max-w-full max-h-full flex'">
         <figcaption v-if="shown.other" class="pb-1 text-xs text-warm-500">{{ t("pearl.version", { n: side.number }) }}</figcaption>
-        <img :src="side.url" :alt="pearl.title" class="max-w-full rounded shadow-sm object-contain" :class="shown.other ? '' : 'max-h-full'" data-test="pearl-image" />
+        <img :src="side.detail.url" :alt="pearl.title" class="max-w-full rounded shadow-sm object-contain" :class="shown.other ? '' : 'max-h-full'" data-test="pearl-image" />
       </figure>
     </div>
-    <DiffView v-else-if="shown.other" class="flex-1 min-h-0" :original="diff.original" :modified="diff.modified" :language="diff.language" wrap :overview="false" />
+    <div v-else-if="shown.other && pearl.kind === 'page' && !source" class="pearl-sides" data-test="pearl-sides">
+      <figure v-for="side in sides" :key="side.id">
+        <figcaption>{{ t("pearl.version", { n: side.number }) }}</figcaption>
+        <AppFrame class="flex-1 min-h-0" :widget="widgetOf(side.detail)" :html="side.detail.html" :allowed-hosts="side.detail.allowed_hosts" bridge :bar="false" fill />
+      </figure>
+    </div>
+    <DiffView v-else-if="shown.other" class="flex-1 min-h-0" :original="diff.original" :modified="diff.modified" :language="diff.language" wrap fold :overview="false" />
     <div v-else-if="source || pearl.kind === 'code'" class="flex-1 min-h-0"><CodeFileView :text="textOf(shown.detail)" :language="pearlLanguage(pearl)" :wrap="pearl.kind === 'doc'" :picking="pointing" @pick="$emit('pointed', linesPlace(textOf(shown.detail), $event))" /></div>
     <div v-else-if="pearl.kind === 'doc'" class="flex-1 min-h-0 overflow-auto" data-test="pearl-doc">
       <div class="pearl-doc max-w-3xl mx-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200"><MarkdownRenderer :content="shown.detail.text" :can-pin="false" /></div>
@@ -38,7 +44,8 @@ import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
  * One version of a pearl at full size. The latest page is connected to its
  * creature, which is told what fails in it; an earlier one runs on its own, so
  * using it changes nothing.
- * `compare` shows the version beside the latest one. While `pointing`, the user
+ * `compare` shows the version beside the latest one: pictures and pages side by
+ * side, each page on its own, and the differences of a text or `source`. While `pointing`, the user
  * chooses a place in it, and `pointed` brings it, or null when they gave up.
  */
 const props = defineProps({
@@ -67,17 +74,11 @@ let request = 0
 const live = computed(() => shown.value.version.version_id === props.pearl.latest.version_id)
 const pageErrors = canvas.errorsOf(props.pearl, () => (live.value ? shown.value.version.version_id : ""))
 const host = makeWidgetHost({ store: ctx.chat, tab: () => props.tab, eventId: props.pearl.pearl_id, extra: { pageErrors } })
+const widgetOf = ({ title, data, allowed_hosts, state }) => ({ id: props.pearl.pearl_id, title, surface: "canvas", spec: { data, allowed_hosts }, state: state || {}, awaiting: false })
 const widget = computed(() => {
   const message = live.value ? findWidgetMessage(ctx.chat, props.pearl.pearl_id, props.tab)?.message : null
-  const { title, data, allowed_hosts, state } = shown.value.detail
-  return {
-    id: props.pearl.pearl_id,
-    title,
-    surface: "canvas",
-    spec: { data, allowed_hosts },
-    state: message?.state || state || {},
-    awaiting: message?.awaiting === true && !message.closed,
-  }
+  const own = widgetOf(shown.value.detail)
+  return { ...own, state: message?.state || own.state, awaiting: message?.awaiting === true && !message.closed }
 })
 function load(version) {
   const { scope, pearl_id, kind } = props.pearl
@@ -111,11 +112,10 @@ onBeforeUnmount(() => {
   release(shown.value)
 })
 
-const imageSides = computed(() => {
+const sides = computed(() => {
   const { version, detail, other } = shown.value
-  const sides = [{ number: version.number, url: detail.url }]
-  if (other) sides.push({ number: props.pearl.latest.number, url: other.url })
-  return sides
+  const { version_id: id, number } = props.pearl.latest
+  return [{ id: version.version_id, number: version.number, detail }, ...(other ? [{ id, number, detail: other }] : [])]
 })
 // Two versions of one page can differ in their data alone.
 const diff = computed(() => {
@@ -149,6 +149,30 @@ defineExpose({
 </script>
 
 <style scoped>
+/* Two columns, or one above the other where a page would get too narrow. */
+.pearl-sides {
+  display: grid;
+  flex: 1;
+  grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: 1px;
+  min-height: 0;
+  background: var(--color-border);
+}
+.pearl-sides > figure {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  background: var(--color-bg);
+}
+.pearl-sides figcaption {
+  flex: none;
+  padding: 0.25rem 0.75rem;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
 .pearl-doc :deep(.md-content > :first-child) {
   margin-top: 0;
 }

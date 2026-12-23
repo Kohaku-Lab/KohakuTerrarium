@@ -1,11 +1,12 @@
-"""The sessions a worker already runs when it connects.
+"""The sessions of workers that this host did not start itself.
 
-A host that was restarted knows nothing of them, and its workers kept them
-running. What it needs to list, open and route them is read from the worker.
+A worker runs some already when it connects, and a merge or a split there ends one
+and begins another. What the host needs to list, open and route them is read from the
+worker.
 """
 
 import asyncio
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.access import normalize_capabilities
@@ -14,10 +15,10 @@ from kohakuterrarium.studio.sessions.registry import (
     meta_for,
     register_session_meta,
 )
-from kohakuterrarium.studio.sessions.remote_meta import copy_usage_meta
+from kohakuterrarium.studio.sessions.remote_meta import copy_usage_meta, take_status
 from kohakuterrarium.terrarium.multi_node.bridges import learn_bridges
-from kohakuterrarium.terrarium.multi_node.channel_edits import drop_deleted_channels
-from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.left_behind import carry_out
+from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
 from kohakuterrarium.terrarium.multi_node.retire import retire_taken
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
@@ -26,7 +27,10 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
         MultiNodeTerrariumService,
     )
-    from kohakuterrarium.terrarium.service.service import CreatureInfo
+    from kohakuterrarium.terrarium.service.service import (
+        CreatureInfo,
+        TerrariumService,
+    )
 
 logger = get_logger(__name__)
 
@@ -44,12 +48,100 @@ async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> 
     while node_id in service.connected_nodes():
         creatures = await service.list_creatures()
         if node_id not in service.unanswered_nodes():
-            if await drop_deleted_channels(service):
+            if await carry_out(service):
                 creatures = await service.list_creatures()
             await _enter(service, node_id, creatures)
             await _join_teams(service, node_id)
             return
         await asyncio.sleep(ASK_AGAIN_SECONDS)
+
+
+async def follow_sessions(
+    service: "TerrariumService", *, nodes: Collection[str] | None = None
+) -> None:
+    """Take in what the workers run now, or those of ``nodes`` alone.
+
+    Sessions that ended leave the registry, those that a merge or a split began come
+    in, and the others get their present creatures and status. What a worker that
+    does not answer ran last stays.
+    """
+    asked = {} if nodes is None else {"nodes": nodes}
+    try:
+        creatures = await service.list_creatures(**asked)
+    except Exception as exc:  # noqa: BLE001 - what is known stays
+        logger.debug("creatures of the workers not read", error=str(exc))
+        return
+    answered = set(getattr(service, "connected_nodes", tuple)())
+    answered -= set(getattr(service, "unanswered_nodes", dict)())
+    if nodes is not None:
+        answered &= set(nodes)
+    sessions: dict[str, dict[str, Any]] = {}
+    for creature in creatures:
+        sessions.setdefault(creature.graph_id, {})[creature.creature_id] = creature
+    changed: dict[str, list[str]] = {}
+    for session_id, meta in list(meta_for(service).items()):
+        node = meta.get("on_node")
+        if node not in answered or is_being_resumed(service, session_id):
+            continue
+        members = sessions.get(session_id)
+        if members is None:
+            await _drop_ended(service, session_id, meta)
+        elif _take_members(meta, members):
+            changed.setdefault(node, []).append(session_id)
+    for node, session_ids in changed.items():
+        await _read_names(service, node, session_ids)
+    for node in answered - record_of(service).joining:
+        await _enter(service, node, creatures)
+
+
+async def _drop_ended(
+    service: "MultiNodeTerrariumService", session_id: str, meta: dict[str, Any]
+) -> None:
+    """Forget a session if its worker says that it does not run it."""
+    try:
+        graph = await service.service_for(meta["on_node"]).get_graph(session_id)
+    except Exception:  # noqa: BLE001 - no answer is no end
+        return
+    known = meta_for(service)
+    if graph is None and known.get(session_id) is meta:
+        del known[session_id]
+
+
+def _take_members(meta: dict[str, Any], members: Mapping[str, "CreatureInfo"]) -> bool:
+    """Update a session with the creatures it has now; whether they are others."""
+    before = set(meta.get("creature_ids") or [meta.get("creature_id")])
+    lead = members.get(meta.get("creature_id") or "")
+    if lead is None:
+        lead = _lead(members.values())
+        meta["creature_id"] = lead.creature_id
+        # The model that is known is that of the one before.
+        meta["model"] = meta["llm_name"] = ""
+        meta.pop("token_usage", None)
+    meta["creature_ids"] = list(members)
+    take_status(meta, lead)
+    return before != set(members)
+
+
+async def _read_names(
+    service: "MultiNodeTerrariumService", node_id: str, session_ids: Sequence[str]
+) -> None:
+    """Call sessions that a merge or a split changed as their worker does."""
+    facts = await _facts_of(service, node_id, session_ids)
+    for session_id in session_ids:
+        name = ((facts.get(session_id) or {}).get("meta") or {}).get("name")
+        if name and (meta := meta_for(service).get(session_id)) is not None:
+            meta["name"] = name
+
+
+async def _facts_of(
+    service: "MultiNodeTerrariumService", node_id: str, session_ids: Collection[str]
+) -> dict[str, dict[str, Any]]:
+    """What a worker tells of its sessions; empty facts from one that cannot."""
+    try:
+        return await service.node_call("sessions.live_facts", node=node_id)
+    except Exception as exc:  # noqa: BLE001 - a worker without the operation
+        logger.info("worker does not describe its sessions", error=str(exc))
+        return {session_id: {} for session_id in session_ids}
 
 
 async def _enter(
@@ -62,15 +154,13 @@ async def _enter(
     graphs: dict[str, list["CreatureInfo"]] = {}
     for creature in creatures:
         graph_id = creature.graph_id
-        if homes.get(graph_id) == node_id and graph_id not in known:
+        if homes.get(graph_id) != node_id or graph_id in known:
+            continue
+        if not is_being_resumed(service, graph_id):
             graphs.setdefault(graph_id, []).append(creature)
     if not graphs:
         return
-    try:
-        facts = await service.node_call("sessions.live_facts", node=node_id)
-    except Exception as exc:  # noqa: BLE001 - a worker without the operation
-        logger.info("worker does not describe its sessions", error=str(exc))
-        facts = {graph_id: {} for graph_id in graphs}
+    facts = await _facts_of(service, node_id, graphs)
     for graph_id, members in graphs.items():
         # One that was started, resumed or stopped since is settled by that.
         if graph_id in known or graph_id not in facts:
@@ -97,6 +187,12 @@ async def _join_teams(service: "MultiNodeTerrariumService", node_id: str) -> Non
     await learn_bridges(service, node_id, bridges)
 
 
+def _lead(creatures: Collection["CreatureInfo"]) -> "CreatureInfo":
+    """The creature a session is shown with first."""
+    first, *_others = creatures
+    return next((one for one in creatures if one.is_privileged), first)
+
+
 def _entry(
     node_id: str,
     creatures: Sequence["CreatureInfo"],
@@ -104,7 +200,7 @@ def _entry(
     title: str,
 ) -> dict[str, Any]:
     """The metadata of a session, as the host keeps it of one it started."""
-    lead = next((c for c in creatures if c.is_privileged), creatures[0])
+    lead = _lead(creatures)
     meta = fact.get("meta") or {}
     entry = {
         "name": title or meta.get("name") or meta.get("terrarium_name") or lead.name,
@@ -130,4 +226,4 @@ def _entry(
     return entry
 
 
-__all__ = ["learn_sessions"]
+__all__ = ["follow_sessions", "learn_sessions"]

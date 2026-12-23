@@ -57,8 +57,8 @@ Agent 框架里，这等于「控制器卡住，等待 50k token 被浓缩成 2k
 - `state`：记忆的笔记、计数器、每个 Agent 的状态
 - `channels`：消息历史
 - `conversation`：供快速 resume 使用的最新快照
-- `sub-agents`：子 Agent 的对话快照
-- `jobs`：工具 / 子 Agent 执行纪录
+- `sub-agents`：子代理的对话快照
+- `jobs`：工具 / 子代理执行纪录
 - `fts`：事件的全文索引
 - （向量索引，可选，只有建立 embeddings 时才有）
 
@@ -68,7 +68,7 @@ Agent 框架里，这等于「控制器卡住，等待 50k token 被浓缩成 2k
 （或自动推导）、`threshold`（到达多少预算百分比时开始压缩）、
 `target`（压缩后降到多少百分比）、`keep_recent_turns`
 （永不摘要的活跃区），以及可选的 `compact_model`
-（更便宜的摘要模型）。
+（由谁摘要；没有写时用设置里的压缩模型，再没有就用生物自己的模型）。
 
 每回合结束时，如果 `prompt_tokens >= threshold * max_tokens`，
 compact manager 就会启动一个背景 task。

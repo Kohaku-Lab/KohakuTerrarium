@@ -20,6 +20,12 @@ from uuid import uuid4
 
 from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
 from kohakuterrarium.cli.picker import pick_runnable
+from kohakuterrarium.cli.piped_input import (
+    PipedRun,
+    open_engine_commands,
+    read_lines,
+    stdin_is_piped,
+)
 from kohakuterrarium.cli.recipe_terminal import let_person_talk, person_at_terminal
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
@@ -96,7 +102,9 @@ def run_agent_cli(
     input, etc.) depend on — overriding their IO with a TUI breaks
     them. Don't pass ``--mode`` and the engine just lets them run.
     A recipe nothing wakes by itself lets a person at the terminal
-    talk to its root (see ``recipe_terminal``).
+    talk to its root (see ``recipe_terminal``). Without a terminal the lines
+    of standard input are what a person would type, and their end ends the
+    run (see ``piped_input``): 0, or ``TASK_FAILED`` when a turn failed.
 
     ``task_foreground`` runs every tool and sub-agent call of the task in
     the foreground.
@@ -302,7 +310,10 @@ async def _run(
     drive_kwargs = drive_settings.resolve_drive_kwargs()
     surface = io_mode or "configured"
     mark_startup("engine_create_begin", surface=surface)
-    notes = sys.stderr if task is not None else sys.stdout
+    piped = task is None and io_mode in (None, "none") and stdin_is_piped()
+    waiting_members: list[str] = []
+    piped_run: PipedRun | None = None
+    notes = sys.stderr if task is not None or piped else sys.stdout
     async with (
         RunEnd(io_mode, notes) as run_end,
         Terrarium(pwd=pwd, **drive_kwargs) as engine,
@@ -315,7 +326,7 @@ async def _run(
             cfg = load_terrarium_config(agent_path)
             # Interactive runs defer missing model credentials so the user can
             # rebind the model from the active surface.
-            talk = io_mode is None and person_at_terminal()
+            talk = io_mode is None and (piped or person_at_terminal())
             member_ids: list[str] = []
             graph = await engine.apply_recipe(
                 cfg,
@@ -330,7 +341,8 @@ async def _run(
             if talk:
                 members = [engine.get_creature(member) for member in member_ids]
                 focus = engine.get_creature(focus_creature_id)
-                let_person_talk(members, focus)
+                let_person_talk(members, focus, piped=piped)
+                open_engine_commands(engine, focus)
             if session is not None:
                 store = await _attach_session_store(
                     engine,
@@ -355,13 +367,18 @@ async def _run(
                 # Terminal-owning surfaces must replace CLIInput before startup;
                 # otherwise both consumers race for stdin. Configured I/O modes
                 # require the creature to start immediately.
-                start=not on_screen,
+                # Piped lines are all there at once: read them when the team is complete.
+                start=not (on_screen or piped),
                 # A task is the only input and its reply is printed once at the
                 # end: the configured input and default output stay unmounted.
                 io="headless" if task is not None else "config",
             )
             focus_creature_id = creature.creature_id
             graph_id = creature.graph_id
+            if piped:
+                waiting_members = [focus_creature_id]
+            elif task is None and not on_screen:
+                open_engine_commands(engine, creature)
             mark_startup(
                 "creature_added",
                 surface=surface,
@@ -379,8 +396,11 @@ async def _run(
 
         await approvals.apply_to_graph(engine, graph_id)
         if is_recipe and (talk or on_screen):
-            for member in member_ids:
-                await engine.start(member)
+            if piped:
+                waiting_members = member_ids
+            else:
+                for member in member_ids:
+                    await engine.start(member)
 
         await _apply_cli_topology(
             engine,
@@ -393,11 +413,21 @@ async def _run(
         )
         if store is not None:
             run_end.ready(engine, graph_id)
+        if waiting_members:
+            focus = engine.get_creature(focus_creature_id)
+            if reads_terminal(focus.agent.input):
+                read_lines(focus.agent)
+                open_engine_commands(engine, focus)
+                piped_run = PipedRun(engine, focus)
+            for member in waiting_members:
+                await engine.start(member)
 
         try:
             if task is not None:
                 agent = engine.get_creature(focus_creature_id).agent
                 return await _run_task(agent, task, task_timeout, task_background_wait)
+            if piped_run is not None:
+                return await piped_run.wait()
             if io_mode == "cli":
                 from kohakuterrarium.terrarium.engine.cli.rich import (
                     run_engine_with_rich_cli,

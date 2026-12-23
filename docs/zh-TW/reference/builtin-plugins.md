@@ -136,10 +136,10 @@ plugins:
   `kohakuterrarium.modules.sandbox` 的 `NetworkPolicy` 與 `WritePolicy`
   介面標注型別。
 - **哪些工具呼叫看得到**：工具呼叫拿到的是建立其工具 context 的外掛管理器
-  的服務。context-fork 子 agent 的呼叫拿到父 agent 的物件，並且也會經過
-  父 agent 的 sandbox 檢查。一般子 agent 的工具 context 由父 agent 建立，
+  的服務。context-fork 子代理的呼叫拿到父 agent 的物件，並且也會經過
+  父 agent 的 sandbox 檢查。一般子代理的工具 context 由父 agent 建立，
   所以它的呼叫帶著父 agent 的服務，而它的 hook 只經過它自己的外掛；設定
-  在子 agent 本身的 sandbox 會管制這些 hook，但不會把服務發布給它的工具。
+  在子代理本身的 sandbox 會管制這些 hook，但不會把服務發布給它的工具。
 - **子程序閘門**：外掛透過 `runtime_services()` 發布 `subprocess_runner` 服務。需要啟動子程序的工具（`bash` 等）從 `ToolContext.runtime_services` 取用。交給 `asyncio.create_subprocess_exec` 之前，runner 會拒絕：`syscall=pure` 時的一切啟動、`syscall=fs` 且 `fs_write=deny` 時的一切啟動，以及 `network=deny` 時含有網址或啟動已知網路程式（`curl`、`git`、`pip`、`python`……）的指令。
 - **核心層的寫入限制**（macOS 與 Linux）：runner 啟動每個指令時，讓系統核心限制它與它啟動的所有程序，不論它們做什麼。呼叫 `shutil.rmtree(os.environ["HOME"])` 的腳本會得到 `Operation not permitted`（macOS）或 `Permission denied`（Linux）。`workspace` 允許寫入工作目錄、系統暫存目錄、使用者快取（`~/.cache`、`~/Library/Caches`、`~/.npm`）與 `/dev`；`deny` 只允許 `/dev`；`broad` 全部允許。之後 `fs_deny` 的路徑變成不可寫，它們上層的目錄條目也一樣，所以無法靠改名上層目錄把被拒絕的路徑移走。`fs_write_allow` 的條目重新可寫，所以 `~/.ssh/sockets`（ssh 連線共用）或 `~/.config/gcloud` 這種小範圍的例外，在上層被拒絕時仍然有效。`fs_write=workspace` 時，`write` / `edit` 的檢查接受相同的目錄。
   - **macOS** 在 `sandbox-exec` 下以 Seatbelt 設定檔執行指令。會在沙箱外執行工作的啟動器（`open`、`osascript`、`launchctl` 與 LaunchServices / Apple Events 服務）會被拒絕；連到 Docker（Desktop、Colima、OrbStack）、Podman、GNU screen、tmux（包括 `TMUX_TMPDIR`）與 iTerm2 控制 socket 的連線也一樣，因為它們會執行不受限制的指令。這是一份拒絕清單：其他本機 unix socket 仍連得到，因為預設全部拒絕也會切斷 DNS（`mDNSResponder`）與 `ssh-agent`。
@@ -194,7 +194,7 @@ plugins:
 | `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 回合數上限。soft = 警告；hard = 阻擋。hard 為 `0` 時不阻擋，每 `soft` 個回合再警告一次；其他軸也一樣。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 總工具呼叫數上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型呼叫所花秒數的上限；不含工具與等待審批的時間。 |
-| `subagent_turn_budget` | `[soft, hard]` ints 或 null | null | 單一子 agent 執行的回合數上限。 |
+| `subagent_turn_budget` | `[soft, hard]` ints 或 null | null | 單一子代理執行的回合數上限。 |
 | `inject_alert` | bool | true | 越過 soft 閾值時把警告注入下一則 system / user 訊息。 |
 
 任何軸跨越 hard 閾值時，下一個 `pre_tool_execute` /
@@ -239,7 +239,7 @@ plugins:
   失敗相同時才累加；不同的失敗會把計數重設為 1。輸出每次都不同的指令
   （例如會印出耗時的測試）因此不會達到上限。
 - **重設**：同一呼叫成功會結束它的計數，其他呼叫不影響它。新回合開始時清空
-  全部計數：使用者訊息、頻道訊息、計時器，或任何不是背景工具 / 子 agent
+  全部計數：使用者訊息、頻道訊息、計時器，或任何不是背景工具 / 子代理
   結果的事件。不會跨使用者回合阻擋。
 - **阻擋**：達到 `repeat_failures` 次相同失敗後，下一次相同呼叫不會執行，
   模型收到以下工具結果：
@@ -250,18 +250,18 @@ plugins:
 
   同一回合內之後的相同呼叫都得到同樣的結果；被阻擋的呼叫不增加計數。
   改變任何一個參數的呼叫照常執行。
-- **範圍**：計數屬於外掛實例。每個 agent、每次子 agent 執行都有自己的實例，
+- **範圍**：計數屬於外掛實例。每個 agent、每次子代理執行都有自己的實例，
   共用同一個工具也不會互相影響。被其他外掛（`sandbox`、`budget`、`permgate`）
   阻擋的呼叫沒有執行，不算失敗，而算拒絕；`sandbox`
   在 `bash` 內部拒絕啟動的指令則兩者都算。計數不隨 session 保存。
-- **拒絕**：沒有執行的工具或子 agent 呼叫：被外掛阻擋（包含本外掛）、工具不存在或已
-  關閉，或子 agent 無法啟動。拒絕按呼叫分別計數：兩個被拒絕的呼叫交替出現時，各自都會
+- **拒絕**：沒有執行的工具或子代理呼叫：被外掛阻擋（包含本外掛）、工具不存在或已
+  關閉，或子代理無法啟動。拒絕按呼叫分別計數：兩個被拒絕的呼叫交替出現時，各自都會
   達到上限；使用者拒絕多個不同的請求則不會結束回合。任何成功的呼叫、每個新回合都會把
   全部計數歸零；執行了但失敗的呼叫不會。
 - **結束回合**：達到 `repeat_refusals` 時不再請求模型。使用者會看到
   `Stopped: the same call was refused 10 times (bash)`，`agent.run()` 回傳
   `status == "stopped"` 的結果，agent 等待下一個輸入。模型會連同該輸入一起讀到被拒絕的
-  結果。子 agent 會結束該次執行，父 agent 會讀到原因。`/persistent` 會暫停到使用者的
+  結果。子代理會結束該次執行，父 agent 會讀到原因。`/persistent` 會暫停到使用者的
   下一則訊息。
 - **不涵蓋**：每次都改變參數的模型（請設定 `max_iterations`），以及迴圈在
   外部程式中執行的 agent。
@@ -503,7 +503,7 @@ plugins:
 
 | 選項 | 預設 | 說明 |
 | --- | --- | --- |
-| `places` | `[]` | 只給這隻生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`。空的就用設定裡的。 |
+| `places` | `[]` | 只給這隻生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`。空的就用設定裡的。 |
 
 slash 指令 `/computer` 列出保留的桌面，`/computer reset` 讓這隻生物的桌面重新開始，
 `/computer delete <id>` 刪除一個。請見[指南](../guides/computer-use.md)。

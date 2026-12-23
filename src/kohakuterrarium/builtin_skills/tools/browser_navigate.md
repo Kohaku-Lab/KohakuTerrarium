@@ -45,7 +45,7 @@ text with element refs.
 - **Timed out**: loading took longer than `nav_timeout_s`. The page may still
   be usable; take a snapshot to see how far it got.
 - **No content yet**: the page may still be loading. Wait with the `wait`
-  action of `browser_act` (`text` or `seconds`), then take a snapshot.
+  action of `browser_act` (`until` or `seconds`), then take a snapshot.
 - **Dialog pending**: an `alert`, `confirm` or `prompt` is open. Answer it with
   the `dialog` action of `browser_act` before anything else.
 - **State lost**: the browser crashed or was closed; the next call starts a

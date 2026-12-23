@@ -6,15 +6,18 @@ from a queue, any other creature by what it is told.
 """
 
 import asyncio
+import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -158,6 +161,7 @@ class TestGemsIntegration:
         await self._others(life, minds)
         await self._asked_about_kt(life, minds)
         await self._asked_to_change_kt(life, minds)
+        await self._asked_what_it_costs(life, minds)
         await self._chat_apps(life, minds, install_fake_chat(monkeypatch))
 
         # Rest: nothing until the next morning; then removed, its session stays.
@@ -302,7 +306,7 @@ class TestGemsIntegration:
         assert not any("not-for-anyone" in text for text in minds.read[before:])
 
     async def _asked_to_change_kt(self, life: Life, minds: Minds) -> None:
-        """The user wants a setting changed: it shows where, and changes nothing."""
+        """The user wants a setting changed: it looks, changes it, and says the way back."""
         save_prefs({"kt-locale": "zh-TW"})
         approvals.choose(True)
 
@@ -311,13 +315,18 @@ class TestGemsIntegration:
                 "kt_look", at="guide/" + re.search(r"^- (.+?): ", found, re.M)[1]
             )
 
-        def explain(page: str) -> str:
-            link = re.search(r"\[approvals\]\((\S+)\)", page)[1]
-            return f"現在會先問你。到[改東西前先詢問]({link})關掉。"
+        def change(page: str) -> str:
+            name = re.search(r"\[kt_set\] setting=(approvals)", page)[1]
+            return call("kt_set", setting=name, values='{"ask": false}')
+
+        def explain(done: str) -> str:
+            link = re.search(r"\((/\?open=\S+)\)", done)[1]
+            return f"關掉了，原本會先問。到[改東西前先詢問]({link})改回來。"
 
         minds.gem = [
             call("kt_look", at="guide", search="ask before change permission"),
             open_first,
+            change,
             explain,
         ]
         kept = {p: p.read_bytes() for p in config_dir().glob("*.*") if p.is_file()}
@@ -326,7 +335,7 @@ class TestGemsIntegration:
             "為什麼每次改檔案都先問我？可以不要嗎？"
         )
         await life.settled()
-        question, found, page = minds.read[read:]
+        question, found, page, done = minds.read[read:]
         assert question == "為什麼每次改檔案都先問我？可以不要嗎？"
         # The words were English, the page is in the language of the user.
         assert "- asking-before-changes#Where to set it: " in found
@@ -336,10 +345,77 @@ class TestGemsIntegration:
         assert "](/?open=settings/setup/approvals)" in str(
             history.snapshot_messages()[-1]["content"]
         )
-        # It told where to change it and changed nothing itself.
+        # That one is changed, nothing else, and it knows the way back.
+        assert "ask: on → off" in done and 'values={"ask": true}' in done
         now = {p: p.read_bytes() for p in kept}
-        assert now == kept and approvals.asks()
+        changed = {p.name for p in kept if now[p] != kept[p]}
+        assert asking.host_file().name in changed
+        assert changed <= {
+            asking.host_file().name,
+            "module-defaults.json",
+            "module-defaults.lock",
+        }
+        assert not approvals.asks()
+        approvals.choose(True)
+        # No wake, and yet the diary keeps what was and what is now.
+        await life.pass_time(BUSY_LOOK_S)
+        (did,) = life.talks()[-1]["did"]
+        assert (did["do"], did["text"]) == ("set", "ask: on → off")
+        talks = len(life.talks())
+        await self._asked_for_what_the_user_does(life, minds)
+        await life.pass_time(BUSY_LOOK_S)
+        assert (len(life.wakes()), len(life.talks())) == (wakes, talks)
+        # What the user has set for the Gem itself is a setting like the others.
+        quiet = {"gem": "Ruby", "settings": {"quiet_from": "23:30"}, "name": "Rubin"}
+        minds.gem = [
+            call("kt_look", at="settings/gems/Ruby"),
+            call("kt_set", setting="gems", values=json.dumps(quiet)),
+            lambda done: call(
+                "kt_set",
+                setting="gems",
+                values=re.findall(r"^Back: .* values=(.*)\)$", done, re.M)[-1],
+            ),
+            "Done.",
+        ]
+        read = len(minds.read)
+        await life.ruby.session.creature.agent.run("sleep later, and be Rubin")
+        await life.settled()
+        _, about, done, back = minds.read[read:]
+        assert "- settings.quiet_from: 22:00" in about
+        assert "quiet_from: 22:00 → 23:30" in done and "name: Ruby → Rubin" in done
+        # One call brings all of it back.
+        assert "quiet_from: 23:30 → 22:00" in back and life.ruby.name == "Ruby"
+        assert life.ruby.gem.settings.quiet_from == "22:00"
         assert len(life.wakes()) == wakes
+        save_prefs({"kt-locale": None})
+
+    async def _asked_for_what_the_user_does(self, life: Life, minds: Minds) -> None:
+        """A key is typed by the user: it changes nothing and gets the place to show."""
+        minds.gem = [
+            call("kt_set", setting="keys", values='{"anthropic": "sk-new"}'),
+            lambda refused: re.search(r"\(/\?open=\S+?\)", refused)[0],
+        ]
+        kept = {p: p.read_bytes() for p in config_dir().glob("*.*") if p.is_file()}
+        creature = life.ruby.session.creature
+        await creature.agent.run("換掉我的 Anthropic key：sk-new")
+        await life.settled()
+        answer = creature.agent.controller.conversation.snapshot_messages()[-1]
+        assert "/?open=settings/providers/keys" in str(answer["content"])
+        assert {p: p.read_bytes() for p in kept} == kept
+
+    async def _asked_what_it_costs(self, life: Life, minds: Minds) -> None:
+        """One look says what all sessions used, also the ones at work, and who used it."""
+        save_prefs({"kt-locale": "en"})
+        minds.gem = [call("kt_look", at="usage"), "Not much."]
+        before = len(minds.read)
+        await life.ruby.session.creature.agent.inject_input("cost?", source="chat")
+        await until(lambda: not minds.gem)
+        await life.settled()
+        _, page = minds.read[before:]
+        today = re.search(r"^Today: (\S+) in.*, (\S+) out: .+$", page, re.M)
+        assert today and today[1] != "0", page
+        assert re.search(r"^- Ruby: \S+ in", page, re.M)
+        assert "By session:" in page and "guide/cost" in page
         save_prefs({"kt-locale": None})
 
     async def _chat_apps(self, life: Life, minds: Minds, chat: FakeChat) -> None:

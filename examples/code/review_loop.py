@@ -2,13 +2,14 @@
 Review Loop — writer and reviewer iterate until approval.
 
 Demonstrates:
-  - ``async for`` with ``.iterate()``: native loop with break condition
+  - ``.until(done, limit=)``: repeat, each result being the next input
+  - ``.returns(Model)``: the reviewer's answer as an object, not as text
   - ``>>`` chaining agents with transforms between them
   - ``agent()`` persistent agents: both remember the full conversation,
     so the reviewer sees the evolution and the writer sees all feedback
 
-This write → review → revise protocol uses native control flow because it
-requires strict turn ordering and an application-owned convergence check.
+For a loop with more to it than an end, ``.iterate()`` gives the same rounds to
+an ``async for``; see debate_arena.py.
 
 Usage:
     python review_loop.py "Write a haiku about programming"
@@ -17,8 +18,20 @@ Usage:
 import asyncio
 import sys
 
+from pydantic import BaseModel
+
 from kohakuterrarium.compose import agent
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.errors import NotDoneError
+
+ROUNDS = 5
+
+
+class Review(BaseModel):
+    """What the reviewer answers."""
+
+    approved: bool
+    remarks: str
 
 
 def make_writer_config():
@@ -36,16 +49,15 @@ def make_writer_config():
 
 
 def make_reviewer_config():
-    """Build a persistent reviewer with an explicit approval sentinel."""
+    """Build a persistent reviewer that approves or says what to change."""
     config = load_agent_config("@kt-biome/creatures/general")
     config.name = "reviewer"
     config.tools = []
     config.subagents = []
     config.system_prompt = (
         "You are a strict reviewer. Evaluate the text you receive.\n\n"
-        "If it needs improvement: explain what's wrong and how to fix it.\n"
-        "If it's good enough: respond with EXACTLY 'APPROVED' on the first line, "
-        "followed by a brief compliment.\n\n"
+        "Say whether you approve it. In the remarks, explain what's wrong and how "
+        "to fix it, or give a brief compliment.\n\n"
         "Be demanding — only approve truly good work."
     )
     return config
@@ -60,30 +72,27 @@ async def main(task: str) -> None:
         await agent(make_reviewer_config(), io="headless") as reviewer,
     ):
 
+        drafts = []
+
         def hand_over(text: str) -> str:
-            """Print the draft and make it the reviewer's next task."""
-            print(f"Writer: {text}\n")
+            """Keep the draft and make it the reviewer's next task."""
+            drafts.append(text)
+            print(f"--- Round {len(drafts)} ---\nWriter: {text}\n")
             return f"Review this text:\n\n{text}\n\nIs it good enough?"
 
-        write_and_review = writer >> hand_over >> reviewer
+        def show(review: Review) -> Review:
+            """Print the review on its way back to the writer."""
+            print(f"Reviewer: {review.remarks[:200]}\n")
+            return review
 
-        round_num = 0
-        async for feedback in write_and_review.iterate(task):
-            round_num += 1
-            print(f"--- Round {round_num} ---")
-            print(f"Reviewer: {feedback[:200]}")
-            print()
+        write_and_review = writer >> hand_over >> reviewer.returns(Review) >> show
 
-            if feedback.strip().startswith("APPROVED"):
-                print(f"Approved after {round_num} round(s)!")
-                break
-
-            if round_num >= 5:
-                print("Max rounds reached — accepting last version.")
-                break
-
-            # This constructor call is a no-op; the active iterator already advances.
-            write_and_review.iterate(task)
+        try:
+            await write_and_review.until(lambda r: r.approved, limit=ROUNDS)(task)
+            print(f"Approved after {len(drafts)} round(s)!")
+        except NotDoneError:
+            print(f"Not approved in {ROUNDS} rounds, taking the last version.")
+        print(drafts[-1])
 
 
 if __name__ == "__main__":

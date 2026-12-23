@@ -5,16 +5,17 @@ Its routes use these dependencies instead of importing ``api.auth`` or
 ``api.deps`` directly, so the auth boundary stays inside ``api/``::
 
     from fastapi import APIRouter, Depends
-    from kohakuterrarium.api.ext import current_engine, require_admin
+    from kohakuterrarium.api.ext import package_node
 
     router = APIRouter()
 
     @router.get("/status")
-    async def status(engine=Depends(current_engine)):
-        ...
+    async def status(node=Depends(package_node)):
+        return await node.call("status")
 """
 
-from typing import Any
+from functools import partial
+from typing import TYPE_CHECKING, Any
 
 from fastapi import Depends, HTTPException, Request
 from starlette.requests import HTTPConnection
@@ -27,22 +28,23 @@ from kohakuterrarium.api.auth.dependencies import (
     verify_admin_token,
 )
 from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.deps import get_service, live_services
+from kohakuterrarium.api.ext.package_node import PackageNode
 from kohakuterrarium.modules.ui_owner import (
     OwnerArgumentError,
     OwnerForbiddenError,
     UICallContext,
 )
 from kohakuterrarium.studio.node.sessions.here import directory_of
-from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.terrarium import LocalTerrariumService, TerrariumService
-from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.deferred import deferred
 
-logger = get_logger(__name__)
+if TYPE_CHECKING:
+    from kohakuterrarium.studio.studio import Studio
+
+_studio = deferred("kohakuterrarium.studio.studio:Studio")
 
 EXT_PACKAGE_SCOPE_KEY = "kt.ext.package"
-# The packages that were told about ``current_service``.
-_warned: set[str] = set()
 
 
 def caller_is_admin(conn: HTTPConnection, user: User | None) -> bool:
@@ -101,48 +103,52 @@ def current_engine(
 ) -> Any:
     """The engine of this computer behind :func:`current_service`.
 
-    It knows neither the creatures of connected machines nor, when the creatures run
-    in a process of their own, those of this computer; :func:`current_service` reaches
-    them all.
+    A router with a route that depends on it runs in the process of the creatures. It
+    does not know the creatures of connected machines.
     """
-    package = package_name(conn) or "an extension"
     if directory_of(service) is not None:
+        package = package_name(conn) or "an extension"
         raise HTTPException(
             status_code=501,
             detail={
                 "error": "engine_elsewhere",
                 "message": (
-                    f"The page of {package} uses current_engine, but the creatures "
-                    "run in a process of their own here. It has to use "
-                    "current_service instead."
+                    f"This version of {package} cannot reach the creatures, because "
+                    "they run in a process of their own. Update it, or choose 'In the "
+                    "server' in Settings, Creature runtime. For its author: move what "
+                    "uses the engine to the module that ui.node names."
                 ),
             },
-        )
-    if package not in _warned:
-        _warned.add(package)
-        logger.warning(
-            "A page uses current_engine; current_service also reaches creatures "
-            "in other processes and on other machines",
-            package=package,
         )
     return service.engine
 
 
-def studio(service: TerrariumService = Depends(get_service)) -> Studio:
+def package_node(
+    conn: HTTPConnection, service: TerrariumService = Depends(current_service)
+) -> PackageNode:
+    """The caller's way to the functions of this package's ``ui.node`` module."""
+    return PackageNode(
+        package_name(conn), service, partial(live_services, conn.app.state)
+    )
+
+
+def studio(service: TerrariumService = Depends(get_service)) -> "Studio":
     """A :class:`Studio` facade bound to this request's service."""
-    return Studio(service=service)
+    return _studio(service=service)
 
 
 __all__ = [
     "EXT_PACKAGE_SCOPE_KEY",
     "OwnerArgumentError",
     "OwnerForbiddenError",
+    "PackageNode",
     "UICallContext",
     "caller_is_admin",
     "current_engine",
     "current_service",
     "current_user",
     "package_name",
+    "package_node",
     "require_admin",
     "require_user",
     "studio",

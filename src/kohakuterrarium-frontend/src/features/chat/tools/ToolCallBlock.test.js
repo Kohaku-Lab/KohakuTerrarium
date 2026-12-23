@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
+import { ref } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { dragState, startFileDrag } = vi.hoisted(() => ({
@@ -14,7 +15,7 @@ vi.mock("@/platform/desktop/hostBridge", async (importOriginal) => ({
 }))
 
 import ToolCallBlock from "./ToolCallBlock.vue"
-import { useChatStore } from "@/features/chat/store/chat"
+import { _replayEvents, useChatStore } from "@/features/chat/store/chat"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { sessionAPI, terrariumAPI } from "@/platform/api/api"
 
@@ -35,13 +36,13 @@ const MarkdownStub = {
   template: `<div class="md" :data-origin="origin">{{ content }}</div>`,
 }
 
-function mountBlock(tc, expanded = true) {
+function mountBlock(tc, expanded = true, provide = {}) {
   const chat = useChatStore()
   chat._instanceGraphId = "g1"
   chat.activeTab = "root"
   const wrapper = mount(ToolCallBlock, {
     props: { tc, expanded },
-    global: { stubs: { MarkdownRenderer: MarkdownStub } },
+    global: { stubs: { MarkdownRenderer: MarkdownStub }, provide },
   })
   return wrapper
 }
@@ -330,12 +331,7 @@ describe("ToolCallBlock — sub-agent conversation (UXI-05)", () => {
     const textarea = wrapper.find("textarea")
     expect(textarea.exists()).toBe(true)
     expect(textarea.classes()).toEqual(
-      expect.arrayContaining([
-        "text-warm-800",
-        "dark:text-warm-200",
-        "placeholder-warm-400",
-        "dark:placeholder:text-warm-500",
-      ]),
+      expect.arrayContaining(["text-warm-800", "dark:text-warm-200", "placeholder:text-warm-500"]),
     )
 
     await textarea.setValue("keep going")
@@ -637,6 +633,7 @@ it("takes the waits of a history read, unless the stream has said something newe
     id: "bash_9",
     name: "bash",
     about: "npm run dev",
+    window: "",
   })
   expect(["over", "newer", "elsewhere"].map(waitOf)).toEqual([undefined, undefined, "gone_1"])
 })
@@ -656,3 +653,117 @@ it("does not claim that a call runs while its machine is away", async () => {
   expect(wrapper.text()).toContain("desk is away. How this went shows once it is back.")
   expect(wrapper.findAll("button").some((b) => b.text().includes("bg"))).toBe(false)
 })
+
+it("shows in which window of the user's desktop a call works, with a stop beside it", async () => {
+  const chat = useChatStore()
+  chat.messagesByTab = { root: [] }
+  chat._instanceGraphId = "g1"
+  const send = (activity_type, extra) =>
+    chat._handleActivity("root", {
+      activity_type,
+      name: "computer_do[a1b2c3]",
+      job_id: "do_1",
+      ...extra,
+    })
+  send("tool_start", { args: {} })
+  const [tc] = chat.messagesByTab.root.flatMap((m) => m.parts).filter((p) => p.type === "tool")
+  const wrapper = mountBlock(tc)
+  const line = () => wrapper.find("[data-testid='work-window']")
+  expect(line().exists()).toBe(false)
+
+  const waits = { waiting_for: "user", waiting_for_tool: "you", waiting_for_about: "x" }
+  send("tool_waiting", waits)
+  await flushPromises()
+  const waiting = wrapper.get("[data-testid='tool-waiting']")
+  expect(waiting.text()).toContain("waits until you give the screen back")
+  send("tool_waiting", { ...waits, waiting_for_window: "Notes" })
+  await flushPromises()
+  expect(waiting.text()).toContain("waits while you work in Notes")
+  expect(line().exists()).toBe(false)
+  const stop = vi.spyOn(terrariumAPI, "stopCreatureTask").mockResolvedValue({})
+  await wrapper.get("[data-testid='tool-waiting-stop']").trigger("click")
+  await vi.waitFor(() => expect(stop).toHaveBeenCalledWith("g1", "root", "do_1"))
+  stop.mockClear()
+  chat.runningJobs.do_1.cancelling = false
+  send("tool_waiting", { waiting_for: "" })
+  send("tool_window", { works_in: "Notes", works_in_users: false })
+  await flushPromises()
+  expect(line().text()).toContain("Works in Notes")
+  expect(wrapper.find("[data-testid='work-window-yours']").exists()).toBe(false)
+  send("tool_window", { works_in: "Heart - Krita", works_in_users: true })
+  await flushPromises()
+  expect(line().text()).toContain("Works in Heart - Krita")
+  expect(wrapper.get("[data-testid='work-window-yours']").text()).toBe("your window")
+
+  await wrapper.get("[data-testid='work-window-stop']").trigger("click")
+  await vi.waitFor(() => expect(stop).toHaveBeenCalledWith("g1", "root", "do_1"))
+  send("tool_done", { result: "ok" })
+  await flushPromises()
+  expect(line().exists()).toBe(false)
+})
+
+describe("the tokens of a sub-agent on its card", () => {
+  const used = (prompt, completion, cached) => ({
+    total_tokens: prompt + completion,
+    prompt_tokens: prompt,
+    completion_tokens: completion,
+    cached_tokens: cached,
+  })
+  const line = (part) => {
+    const usage = mountBlock(part).find('[data-testid="subagent-usage"]')
+    return usage.exists() ? usage.text().replace(/\s+/g, " ") : ""
+  }
+  const run = { name: "explore", job_id: "agent_1" }
+
+  it("show the cached part of the input, live and replayed, running and finished", () => {
+    const chat = useChatStore()
+    chat.messagesByTab = { root: [] }
+    const live = (activity_type, extra) =>
+      chat._handleActivity("root", { activity_type, subagent: "explore", ...run, ...extra })
+    const part = () => chat.messagesByTab.root.at(-1).parts[0]
+
+    live("subagent_start", { args: { task: "scan" } })
+    live("subagent_token_update", used(500, 20, 0))
+    expect(line(part())).toBe("In: 500 Out: 20")
+    live("subagent_token_update", used(1500, 40, 1200))
+    expect(line(part())).toBe("In: 1,500 (cache 1,200) Out: 40")
+    live("subagent_done", { result: "found", turns: 2, ...used(2500, 60, 2200) })
+    expect(line(part())).toBe("In: 2,500 (cache 2,200) Out: 60")
+
+    const event = (type, extra) => ({ type, ...run, ...extra })
+    const replayed = (...events) => _replayEvents([], events).messages.at(-1).parts[0]
+    const running = [
+      event("subagent_call", { task: "scan" }),
+      event("subagent_token_usage", used(1500, 40, 1200)),
+    ]
+    expect(line(replayed(...running))).toBe("In: 1,500 (cache 1,200) Out: 40")
+    const result = event("subagent_result", { output: "found", ...used(2500, 60, 2200) })
+    // A late report of the running sub-agent leaves the final figures alone.
+    expect(line(replayed(...running, result, running[1]))).toBe("In: 2,500 (cache 2,200) Out: 60")
+  })
+})
+
+it.each([
+  ["bash", true, false],
+  ["bash", false, true],
+  ["read", true, true],
+])(
+  "offers the background while %s runs and an approval of bash waits (%s): %s",
+  (name, open, offered) => {
+    const chat = useChatStore()
+    chat.runningJobs = { j1: { promotable: true } }
+    const payload = { tool: "bash", options: [{ id: "allow_once" }, { id: "deny" }] }
+    const ask = {
+      role: "ui_event",
+      eventId: "w1",
+      uiEventType: "confirm",
+      interactive: true,
+      replied: !open,
+      payload,
+    }
+    chat.messagesByTab = { ada: [ask], root: [] }
+    const tc = { type: "tool", id: "j1", jobId: "j1", name, kind: "tool", status: "running" }
+    const w = mountBlock({ ...tc, startedAt: Date.now() - 5000 }, true, { messageTab: ref("ada") })
+    expect(w.find('[data-testid="tool-promote"]').exists()).toBe(offered)
+  },
+)

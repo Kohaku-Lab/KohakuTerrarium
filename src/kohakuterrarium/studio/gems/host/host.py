@@ -14,11 +14,10 @@ from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.record.folder import (
     GemFolder,
-    gems_folder,
-    saved_gems,
 )
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
+from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.watch.clock import Clock
@@ -34,6 +33,8 @@ ELSEWHERE = "This Gem lives in another KT that is running now"
 
 class GemHost:
     """Lets the Gems of one account live in its engine."""
+
+    kind = "gems"
 
     def __init__(self, service: Any, reach: Reach, clock: Clock | None = None) -> None:
         self.engine = as_engine(service)

@@ -46,11 +46,14 @@ import asyncio
 from kohakuterrarium.builtins.cli_rich.app.app import RichCLIApp
 from kohakuterrarium.builtins.cli_rich.input import RichCLIInput
 from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.inputs.cli import CLIInput, NonBlockingCLIInput
+from kohakuterrarium.builtins.user_commands.unsent import unsent_note
 from kohakuterrarium.core.conversation.continuation import selected_history
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.utils.language import system_language
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
@@ -163,6 +166,12 @@ async def run_engine_with_rich_cli(
                 "Rich CLI session replay failed", error=str(exc), exc_info=True
             )
         agent._pending_resume_events = None
+    say = Say(system_language())
+    for creature in engine.list_creatures():
+        sibling = creature.creature_id != focus_creature_id
+        note = unsent_note(say, creature.agent, creature.name if sibling else "")
+        if note:
+            app.on_notification_event({"text": note, "level": "warning"})
 
     try:
         mark_startup("rich_cli_run_enter", surface="cli", creature_id=focus_creature_id)

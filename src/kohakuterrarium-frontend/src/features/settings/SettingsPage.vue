@@ -11,16 +11,20 @@
         <SectionShell v-if="section.id === 'providers'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
           <template #aside><NodeScope v-model="providerNode" /></template>
           <div class="flex flex-col gap-4">
-            <section v-if="oauthBackends.length" data-place="subscriptions" class="card p-4 provider-section" data-provider-section="oauth">
+            <div v-if="providerNode === '_host'" class="flex flex-wrap items-center gap-x-4 gap-y-2" data-test="providers-show">
+              <p class="provider-section-hint flex-1 min-w-60">{{ t("connect.providers") }}</p>
+              <KButton @click="connectModel({ show: true })">{{ t("connect.show") }}</KButton>
+            </div>
+            <section v-if="oauthBackends.length" class="kt-v2-card p-4 provider-section" data-place="subscriptions" data-provider-section="oauth">
               <h3 class="provider-section-title">{{ t("settings.providers.oauthTitle") }}</h3>
               <p class="provider-section-hint">{{ t("settings.providers.oauthHint") }}</p>
               <OAuthProviderRow v-for="backend in oauthBackends" :key="backend.name" :backend="backend" :node="providerNode" @login="runCodexLogin" />
             </section>
-            <section class="card p-4 provider-section" data-place="keys" data-provider-section="keys">
+            <section class="kt-v2-card p-4 provider-section" data-place="keys" data-provider-section="keys">
               <h3 class="provider-section-title">{{ t("settings.providers.keysTitle") }}</h3>
               <div class="provider-section-hint flex items-start justify-between gap-3">
                 <p class="min-w-0 break-words">{{ t("settings.keys.storageHint") }}</p>
-                <button v-if="foldableKeyCount" type="button" class="provider-fold-toggle" :aria-expanded="showUnconfiguredKeys" :aria-label="foldToggleLabel" :title="foldToggleLabel" data-test="keys-fold-toggle" @click="showUnconfiguredKeys = !showUnconfiguredKeys">
+                <button v-if="foldableKeyCount" type="button" class="provider-fold-toggle" :aria-expanded="showUnconfiguredKeys" :aria-label="foldToggleLabel" :title="foldToggleLabel" data-control="keys.unfold" data-test="keys-fold-toggle" @click="showUnconfiguredKeys = !showUnconfiguredKeys">
                   <span class="w-4 h-4" :class="showUnconfiguredKeys ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" />
                 </button>
               </div>
@@ -29,18 +33,18 @@
                 <QwenEndpoint v-if="backend.built_in && backend.name === 'qwen' && providerNode === '_host'" :backend="backend" @saved="loadBackends" />
               </template>
             </section>
-            <section v-if="packageBackends.length" data-place="package-providers" class="card p-4 provider-section" data-provider-section="package">
+            <section v-if="packageBackends.length" class="kt-v2-card p-4 provider-section" data-place="package-providers" data-provider-section="package">
               <h3 class="provider-section-title">{{ t("settings.providers.packageTitle") }}</h3>
               <p class="provider-section-hint">{{ t("settings.providers.packageHint") }}</p>
               <PackageProviderRow v-for="backend in packageBackends" :key="backend.name" :backend="backend" />
             </section>
-            <section class="card p-4 provider-section" data-place="own-providers" data-provider-section="custom">
+            <section class="kt-v2-card p-4 provider-section" data-place="own-providers" data-provider-section="custom">
               <div class="flex items-center justify-between gap-3">
                 <h3 class="provider-section-title">{{ t("settings.providers.customTitle") }}</h3>
                 <el-button size="small" @click="toggleBackendForm">{{ showBackendForm ? t("common.cancel") : t("settings.providers.addCustom") }}</el-button>
               </div>
               <p class="provider-section-hint">{{ t("settings.providers.customHint") }}</p>
-              <p v-if="!customBackends.length && !showBackendForm" class="text-xs text-warm-400 py-4">{{ t("settings.providers.noCustom") }}</p>
+              <p v-if="!customBackends.length && !showBackendForm" class="kt-text-caption text-warm-400 py-4">{{ t("settings.providers.noCustom") }}</p>
               <div v-for="backend in customBackends" :key="backend.name" class="custom-provider-entry">
                 <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
                   <template #actions>
@@ -69,22 +73,23 @@
         <!-- ════════════════════════ MCP Servers ════════════════════════ -->
         <SectionShell v-if="section.id === 'mcp'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
           <div class="flex flex-col gap-3" data-place="mcp">
-            <div v-for="server in mcpServers" :key="server.name" class="card p-4">
-              <div class="flex items-center gap-2 mb-2">
-                <span class="font-medium text-warm-700 dark:text-warm-300">{{ server.name }}</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-sapphire/15 text-sapphire dark:text-sapphire-light font-mono">{{ server.transport }}</span>
-                <div class="flex-1" />
-                <el-button size="small" plain @click="openMCPEdit(server)">
-                  <span class="i-carbon-edit mr-1" />
-                  {{ t("common.edit") }}
-                </el-button>
-                <el-popconfirm :title="t('settings.mcp.deleteConfirm')" @confirm="removeMCPServer(server.name)">
-                  <template #reference>
-                    <el-button size="small" type="danger" plain>{{ t("common.remove") }}</el-button>
-                  </template>
-                </el-popconfirm>
+            <div v-for="server in mcpServers" :key="server.name" class="kt-v2-card p-4">
+              <div class="flex flex-wrap items-center gap-2 mb-2">
+                <span class="font-medium text-warm-700 dark:text-warm-300 break-all">{{ server.name }}</span>
+                <span class="kt-text-caption px-1.5 py-0.5 rounded bg-sapphire/15 text-sapphire dark:text-sapphire-light font-mono">{{ server.transport }}</span>
+                <div class="ml-auto max-md:ml-0 max-md:basis-full flex gap-2 [&>.el-button]:!ml-0">
+                  <el-button size="small" plain @click="openMCPEdit(server)">
+                    <span class="i-carbon-edit mr-1" />
+                    {{ t("common.edit") }}
+                  </el-button>
+                  <el-popconfirm :title="t('settings.mcp.deleteConfirm')" @confirm="removeMCPServer(server.name)">
+                    <template #reference>
+                      <el-button size="small" type="danger" plain>{{ t("common.remove") }}</el-button>
+                    </template>
+                  </el-popconfirm>
+                </div>
               </div>
-              <div class="text-[11px] text-warm-400 font-mono">
+              <div class="kt-text-caption text-warm-500 font-mono">
                 <span v-if="server.command">{{ server.command }} {{ (server.args || []).join(" ") }}</span>
                 <span v-if="server.url">{{ server.url }}</span>
               </div>
@@ -92,30 +97,30 @@
 
             <div v-if="mcpServers.length === 0" class="text-warm-400 text-sm py-4 text-center">{{ t("settings.mcp.none") }}</div>
 
-            <div class="card p-4 border-l-3 border-l-sapphire dark:border-l-sapphire-light">
+            <div class="kt-v2-card p-4">
               <div class="font-medium text-warm-700 dark:text-warm-300 mb-3">{{ t("settings.mcp.addServer") }}</div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label class="text-[11px] text-warm-400 mb-1 block">{{ t("settings.mcp.name") }}</label>
+                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.name") }}</label>
                   <el-input v-model="mcpForm.name" size="small" placeholder="my-server" />
                 </div>
                 <div>
-                  <label class="text-[11px] text-warm-400 mb-1 block">{{ t("settings.mcp.transport") }}</label>
+                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.transport") }}</label>
                   <el-select v-model="mcpForm.transport" size="small" class="w-full">
                     <el-option v-for="option in MCP_TRANSPORT_OPTIONS" :key="option.value" :value="option.value" :label="t(option.labelKey)" />
                   </el-select>
-                  <p class="text-[11px] text-warm-400 mt-1" data-test="mcp-add-transport-hint">{{ t(transportOption(mcpForm.transport).hintKey) }}</p>
+                  <p class="kt-text-caption text-warm-500 mt-1" data-test="mcp-add-transport-hint">{{ t(transportOption(mcpForm.transport).hintKey) }}</p>
                 </div>
                 <div v-if="mcpForm.transport === 'stdio'">
-                  <label class="text-[11px] text-warm-400 mb-1 block">{{ t("settings.mcp.command") }}</label>
+                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.command") }}</label>
                   <el-input v-model="mcpForm.command" size="small" placeholder="npx" />
                 </div>
                 <div v-if="mcpForm.transport === 'stdio'">
-                  <label class="text-[11px] text-warm-400 mb-1 block">{{ t("settings.mcp.args") }}</label>
+                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.args") }}</label>
                   <el-input v-model="mcpForm.argsStr" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
                 </div>
-                <div v-if="mcpForm.transport !== 'stdio'" class="col-span-2" data-test="mcp-add-url">
-                  <label class="text-[11px] text-warm-400 mb-1 block">{{ t("settings.mcp.url") }}</label>
+                <div v-if="mcpForm.transport !== 'stdio'" class="sm:col-span-2" data-test="mcp-add-url">
+                  <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.url") }}</label>
                   <el-input v-model="mcpForm.url" size="small" placeholder="https://mcp.example.com/mcp" />
                 </div>
               </div>
@@ -135,7 +140,7 @@
             <!-- KohakuTerrarium account (L4) — only when logged into a
                multi-user host. Provider usage follows below. -->
             <AccountSection v-if="auth.currentUser" data-place="account" />
-            <AccountUsagePanel data-place="usage" :node="providerNode" :active="true" />
+            <AccountUsagePanel :key="logins" data-place="usage" :node="providerNode" :active="true" @login="runCodexLogin" />
           </div>
         </SectionShell>
 
@@ -146,21 +151,17 @@
 
         <!-- ════════════════════════ Agent runtime: sessions + drives ════════════════════════ -->
         <SectionShell v-if="section.id === 'runtime'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <div class="flex flex-col gap-4">
-            <div class="kt-v2-card p-5 max-md:p-3">
-              <SessionSummaryPanel data-place="session-summary" />
-              <SettingsRow class="mt-4" data-place="image-context" :title="t('settings.imageContext.title')">
+          <div class="flex flex-col gap-6">
+            <SessionSummaryPanel />
+            <SettingsGroup data-place="image-context">
+              <SettingsRow :title="t('settings.imageContext.title')">
                 <el-input-number v-model="imageContext.count" :min="1" :max="Number.MAX_SAFE_INTEGER" :precision="0" :disabled="imageContext.busy" data-test="image-context-count" />
-                <el-button type="primary" :disabled="imageContext.busy || !imageContext.ready || !Number.isSafeInteger(imageContext.count) || imageContext.count < 1" data-test="image-context-save" @click="updateImageContext({ write: true })">{{ t("common.save") }}</el-button>
+                <KButton variant="primary" :disabled="imageContext.busy || !imageContext.ready || !Number.isSafeInteger(imageContext.count) || imageContext.count < 1" data-test="image-context-save" @click="updateImageContext({ write: true })">{{ t("common.save") }}</KButton>
               </SettingsRow>
-            </div>
-            <div class="kt-v2-card p-5 max-md:p-3" data-place="spawn">
-              <SpawnSettingsPanel />
-            </div>
-            <div class="kt-v2-card p-5 max-md:p-3 empty:hidden" data-place="node"><NodeSettingsPanel /></div>
-            <div class="kt-v2-card p-5 max-md:p-3" data-place="drives">
-              <DriveSettingsPanel @open-drives="onOpenDrives" />
-            </div>
+            </SettingsGroup>
+            <SpawnSettingsPanel />
+            <NodeSettingsPanel />
+            <DriveSettingsPanel data-place="drives" @open-drives="onOpenDrives" />
           </div>
         </SectionShell>
 
@@ -198,6 +199,8 @@ import AuditSection from "@/features/settings/audit/AuditSection.vue"
 import BackendForm from "@/features/settings/providers/BackendForm.vue"
 import CodexLoginModal from "@/features/settings/providers/CodexLoginModal.vue"
 import DesktopAppSettings from "@/features/settings/sections/DesktopAppSettings.vue"
+import KButton from "@/design/ActionButton.vue"
+import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { onShownAgain } from "@/features/session/settings/useSectionTarget"
 import { useHostsStore } from "@/platform/hosts/hosts"
@@ -206,6 +209,7 @@ import OAuthProviderRow from "@/features/settings/providers/OAuthProviderRow.vue
 import PackageProviderRow from "@/features/settings/providers/PackageProviderRow.vue"
 import QwenEndpoint from "@/features/settings/providers/QwenEndpoint.vue"
 import ProviderKeyRow from "@/features/settings/providers/ProviderKeyRow.vue"
+import { connectModel } from "@/features/setup/state"
 import { deleteProvider } from "@/features/settings/providers/deletion/deleteProvider"
 import MCPServerEditModal from "@/features/settings/modals/MCPServerEditModal.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
@@ -226,6 +230,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { activeSection, selectSection } from "@/features/settings/store/settingsNav"
 import { visibleSettingsGroups } from "@/features/settings/store/settingsSectionRegistry"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import "@/platform/i18n/settingsTexts"
 import { invalidateProviderModels } from "@/platform/api/providerModels"
 
@@ -265,6 +270,7 @@ watch(
 
 const hosts = useHostsStore()
 const imageContext = ref({})
+const imageCount = (file) => (file.content.trim() ? JSON.parse(file.content).count : 50)
 async function updateImageContext({ write = false } = {}) {
   if (write && !imageContext.value.ready) return
   const form = reactive({ count: write ? imageContext.value.count : undefined, ready: write, busy: true })
@@ -272,7 +278,8 @@ async function updateImageContext({ write = false } = {}) {
   if (activeTab.value !== "runtime") return
   try {
     const result = await (write ? settingsAPI.writeConfigFile("image-context", JSON.stringify({ count: form.count })) : settingsAPI.readConfigFile("image-context"))
-    if (!write) form.count = result.content.trim() ? JSON.parse(result.content).count : 50
+    if (!write) form.count = imageCount(result)
+    form.stored = form.count
     form.ready = true
     if (write && form === imageContext.value) ElMessage.success(t("common.status.done"))
   } catch (error) {
@@ -283,6 +290,13 @@ async function updateImageContext({ write = false } = {}) {
 }
 watch(() => [activeTab.value, hosts.activeHostId, hosts.activeBaseURL, hosts.activeUserToken], updateImageContext, { immediate: true, flush: "sync" })
 onShownAgain(updateImageContext)
+/** Take a number somebody else set, unless one is being typed here. */
+async function followImageContext() {
+  const form = imageContext.value
+  if (!form.ready || form.busy || form.count !== form.stored) return
+  const file = await settingsAPI.readConfigFile("image-context").catch(() => null)
+  if (file && form === imageContext.value && form.count === form.stored) form.count = form.stored = imageCount(file)
+}
 onDeactivated(() => (imageContext.value = {}))
 onBeforeUnmount(() => (imageContext.value = {}))
 
@@ -371,7 +385,11 @@ function runCodexLogin() {
   codexModalOpen.value = true
 }
 
+// How often a Codex login ended well here: the usage is asked for again.
+const logins = ref(0)
+
 async function onCodexLoginDone() {
+  logins.value++
   invalidateProviderModels()
   ElMessage.success(t("settings.codex.done"))
   await loadKeys()
@@ -620,6 +638,11 @@ onMounted(async () => {
   await loadNativeTools()
   await loadMCP()
 })
+useServerChanged(["settings", "packages"], () => {
+  loadBackends()
+  loadMCP()
+  followImageContext()
+})
 
 // The Drives *record* panel lives in a workspace, not in global Settings.
 // Point the operator there rather than force a cross-context navigation.
@@ -641,12 +664,12 @@ function onOpenDrives() {
 
 <style scoped>
 .provider-section-title {
-  font-size: 14px;
+  font-size: var(--kt-fs-body);
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
 .provider-section-hint {
-  font-size: 12px;
+  font-size: var(--kt-fs-caption);
   line-height: 1.5;
   margin-top: 0.4rem;
   color: var(--el-text-color-secondary);

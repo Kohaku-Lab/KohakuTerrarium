@@ -39,8 +39,9 @@ function mountTree() {
 }
 
 const rows = (wrapper) => wrapper.findAll("button")
-const dragStart = (row) => {
+const dragStart = (row, dataTransfer = null) => {
   const event = new Event("dragstart", { cancelable: true, bubbles: true })
+  event.dataTransfer = dataTransfer
   row.element.dispatchEvent(event)
   return event
 }
@@ -90,18 +91,22 @@ describe("FileTreeView drag out", () => {
     wrapper.unmount()
   })
 
-  it("does nothing without a shell that can drag, or for another machine's files", () => {
+  it("is dragged into a chat without a shell that can drag, or for another machine's files", () => {
     dragState.supported = false
     let wrapper = mountTree()
-    expect(rows(wrapper)[1].attributes("draggable")).toBe("false")
-    expect(dragStart(rows(wrapper)[1]).defaultPrevented).toBe(false)
+    const dragged = () => {
+      const setData = vi.fn()
+      expect(dragStart(rows(wrapper)[1], { setData }).defaultPrevented).toBe(false)
+      return JSON.parse(setData.mock.calls[0][1])
+    }
+    const file = dragged()
+    expect(file).toEqual({ path: expect.stringMatching(/./), machine: "_host" })
     wrapper.unmount()
 
     dragState.supported = true
     hostsState.activeHost = { id: "remote" }
     wrapper = mountTree()
-    expect(rows(wrapper)[1].attributes("draggable")).toBe("false")
-    expect(dragStart(rows(wrapper)[1]).defaultPrevented).toBe(false)
+    expect(dragged()).toEqual(file)
     expect(startFileDrag).not.toHaveBeenCalled()
     wrapper.unmount()
   })

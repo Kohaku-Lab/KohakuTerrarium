@@ -2,11 +2,14 @@
 
 import asyncio
 from typing import Any
+from weakref import WeakKeyDictionary
 
-from kohakuterrarium.session.readonly.view import SessionReadView
+from kohakuterrarium.session.vault.io import read_values
 from kohakuterrarium.studio.persistence import workspace_move as _move
 from kohakuterrarium.studio.sessions.registry import stores_for
+from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.utils.file.look import file_key
 
 # What the lists show of a session's metadata, and what a host keeps of one.
 _META = (
@@ -22,6 +25,8 @@ _META = (
     "started_by",
 )
 
+_keys: WeakKeyDictionary[Any, str] = WeakKeyDictionary()
+
 
 def _open_stores(engine: Any) -> dict[str, Any]:
     """The open store of every running session; Studio's own registry goes first."""
@@ -33,13 +38,25 @@ def _open_stores(engine: Any) -> dict[str, Any]:
     }
 
 
+def _key_of(store: Any) -> str:
+    """The ``file_key`` of the file ``store`` holds open; it stays the same while it does."""
+    key = _keys.get(store)
+    if key is None:
+        key = _keys[store] = file_key(store.path)
+    return key
+
+
 def _fact(engine: Any, graph_id: str, store: Any) -> dict[str, Any]:
-    fact: dict[str, Any] = {"path": None, "meta": {}, "move": None}
-    if store is not None:
+    fact: dict[str, Any] = {"path": None, "key": None, "meta": {}, "move": None}
+    if store is None:
+        members = graph_members(engine, graph_id)
+        fact["comes_back"] = not any(creature.is_running for creature in members)
+    else:
         fact["path"] = str(store.path)
+        fact["key"] = _key_of(store)
         try:
-            with SessionReadView(store.path) as reader:
-                fact["meta"] = {key: reader.get("meta", key) for key in _META}
+            known = dict(read_values(store.meta, _META, what="meta key"))
+            fact["meta"] = {key: known.get(key) for key in _META}
         except Exception:  # noqa: BLE001 - the row is shown without its metadata
             fact["meta"] = {}
     move = _move.live_move_state(engine, graph_id)
@@ -65,7 +82,10 @@ async def bridges(service: Any) -> list[dict[str, Any]]:
 
 @node_op("sessions.live_facts")
 async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
-    """Per graph: the session file, its metadata and a workspace move under way."""
+    """Per graph: the session file, its metadata and a workspace move under way.
+
+    ``comes_back`` says that a session without a file is still being resumed.
+    """
     engine = service.engine
     graph_ids = [graph.graph_id for graph in engine.list_graphs()]
     return await asyncio.to_thread(_facts, engine, graph_ids)

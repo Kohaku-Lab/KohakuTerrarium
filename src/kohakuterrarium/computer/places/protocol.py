@@ -35,6 +35,8 @@ class Features:
     ``shared`` marks a place that exists once for the whole computer, such as a
     phone: one creature uses it at a time. ``about`` tells the creature what kind of
     computer it is. ``walled`` is false where programs reach the user's own files.
+    ``installs`` is false where nothing is set up that could be deleted. ``with_user``
+    marks a desktop the user works at too; its screens are a :class:`SharedScreen`.
     """
 
     steps: frozenset[str]
@@ -44,6 +46,8 @@ class Features:
     shared: bool = False
     about: str = ""
     walled: bool = True
+    installs: bool = True
+    with_user: bool = False
 
 
 def usual_key(session: str, creature: str) -> str:
@@ -93,17 +97,23 @@ class Window:
     width: int
     height: int
     active: bool = False
+    # one of the user's own, on a desktop the user works at too
+    users: bool = False
 
 
 @dataclass(frozen=True)
 class Words:
-    """Text read from the screen and the box it stands in."""
+    """Text read from the screen and the box it stands in.
+
+    ``parts`` are its single words with their own boxes, when the place knows them.
+    """
 
     text: str
     x: int
     y: int
     width: int
     height: int
+    parts: tuple["Words", ...] = ()
 
     @property
     def center(self) -> tuple[int, int]:
@@ -120,6 +130,16 @@ class Screen(Protocol):
     @property
     def alive(self) -> bool:
         """Whether the connection still stands."""
+        ...
+
+    @property
+    def away(self) -> bool:
+        """Whether the connection is being made again; steps wait for it."""
+        ...
+
+    @property
+    def note(self) -> str:
+        """What the creature should know of this very desk, shown with a look."""
         ...
 
     async def picture(
@@ -149,6 +169,54 @@ class Screen(Protocol):
     async def close(self) -> None:
         """End this connection; the desk goes on."""
         ...
+
+
+@dataclass(frozen=True)
+class AtWork:
+    """The window a creature worked in last; ``users`` when it is one of the user's."""
+
+    title: str
+    users: bool = False
+
+
+@runtime_checkable
+class SharedScreen(Screen, Protocol):
+    """A screen on the desktop of the user, with the creature's own programs.
+
+    ``perform`` raises ``UserWorksHereError`` and does nothing while the user types or
+    clicks in the window the step is for.
+    """
+
+    at_work: AtWork | None
+
+    async def others(self) -> list[str]:
+        """The titles of the windows the user has open that are not on this screen."""
+        ...
+
+    async def show(self, title: str) -> bool:
+        """Lay a window on top, also one of the user's; false when none has the title."""
+        ...
+
+
+@dataclass(frozen=True)
+class Licence:
+    """Terms the user has to accept before a place fetches programs of others."""
+
+    id: str
+    text: str
+    # names this very text; an acceptance holds for it alone
+    fingerprint: str
+
+
+@runtime_checkable
+class Licensed(Protocol):
+    """A :class:`Place` whose ``set_up`` first needs an acceptance by the user."""
+
+    async def open_licences(self) -> list[Licence]:
+        """The terms that are not accepted yet."""
+        ...
+
+    async def accept(self, fingerprints: list[str]) -> None: ...
 
 
 @runtime_checkable

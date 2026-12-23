@@ -7,27 +7,29 @@ from urllib.parse import urlsplit
 from kohakuterrarium.packages.marketplace.marketplace import list_sources
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.chat.record import ChatRecord
-from kohakuterrarium.studio.gems.record.folder import (
-    GemFolder,
-    gems_folder,
-    saved_gems,
-)
+from kohakuterrarium.studio.gems.record.folder import GemFolder
+from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.manage.know.settings.entry import (
+    ACCESS,
+    NOTHING,
     NOT_KNOWN,
     Entry,
     Here,
     counted,
     is_set,
 )
+from kohakuterrarium.studio.manage.know.settings.write import brought, creatures
+from kohakuterrarium.studio.manage.know.usage import in_short
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
-from kohakuterrarium.studio.symbionts.record import (
-    SymbiontFolder,
-    saved_symbionts,
-    symbionts_folder,
-)
+from kohakuterrarium.studio.symbionts.record import SymbiontFolder
+from kohakuterrarium.studio.symbionts.saved import saved_symbionts, symbionts_folder
 
 LINE = 200
+SESSIONS = (
+    f"{NOTHING} kt_change renames a session, stops it or ends it; deleting one is done on "
+    "the page."
+)
 KINDS = {
     "creatures": "creatures",
     "terrariums": "teams",
@@ -106,6 +108,13 @@ def _sessions(here: Here) -> str:
     return f"{index.list(limit=1).total} there, in {folder}"
 
 
+async def _spent(here: Here) -> str:
+    return (
+        f"{await in_short(here.reach)} (kt_look at='usage' has it by day, "
+        "session, creature and model, and what is left of subscriptions)"
+    )
+
+
 def _logins(here: Here) -> str:
     accounts = here.server.get("accounts")
     if accounts is None:
@@ -133,6 +142,7 @@ ENTRIES = (
         more=_what_packages_bring,
         host=False,
         words=("install", "extension", "plugin", "marketplace"),
+        write=brought.PACKAGES,
     ),
     Entry(
         "marketplaces",
@@ -142,6 +152,7 @@ ENTRIES = (
         "packages",
         host=False,
         words=("install", "library"),
+        write=brought.MARKETPLACES,
     ),
     Entry(
         "gems",
@@ -150,6 +161,9 @@ ENTRIES = (
         _gems,
         "gems",
         host=False,
+        write=creatures.GEMS,
+        own=True,
+        part=creatures.gem_lines,
     ),
     Entry(
         "chat-apps",
@@ -160,6 +174,7 @@ ENTRIES = (
         more=_links,
         host=False,
         words=("discord", "telegram", "bot"),
+        by_user=ACCESS,
     ),
     Entry(
         "outside-agents",
@@ -169,6 +184,7 @@ ENTRIES = (
         "symbionts",
         host=False,
         words=("claude code", "codex", "invite"),
+        by_user=ACCESS,
     ),
     Entry(
         "sessions",
@@ -178,6 +194,17 @@ ENTRIES = (
         "sessions",
         host=False,
         words=("history", "old", "resume", "export"),
+        by_user=SESSIONS,
+    ),
+    Entry(
+        "spent",
+        "",
+        "Tokens used and what they cost.",
+        _spent,
+        "cost",
+        host=False,
+        words=("price", "money", "usage", "spend", "bill", "dollar"),
+        by_user=NOTHING,
     ),
     Entry(
         "creatures",
@@ -187,6 +214,9 @@ ENTRIES = (
         "creatures",
         host=False,
         words=("prompt", "own creature", "new creature"),
+        write=creatures.CREATURES,
+        own=True,
+        part=creatures.creature_lines,
     ),
     Entry(
         "logins",
@@ -196,6 +226,7 @@ ENTRIES = (
         "authentication",
         words=("password", "user", "multi-user", "token"),
         there=lambda here: here.server.get("accounts", {}).get("on", False),
+        by_user=ACCESS,
     ),
     Entry(
         "server",
@@ -204,6 +235,7 @@ ENTRIES = (
         _server,
         "serving",
         words=("port", "bind", "network"),
+        by_user=NOTHING,
     ),
 )
 

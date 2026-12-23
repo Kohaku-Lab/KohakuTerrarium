@@ -8,12 +8,11 @@ when the agent stops, the plugin unloads, or the plugin is disabled at runtime.
 """
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.browser.access import BROWSER_SERVICE
 from kohakuterrarium.browser.errors import BrowserClosedError, BrowserUnavailableError
 from kohakuterrarium.browser.options import BrowserOptions
-from kohakuterrarium.browser.session import BrowserSession
 from kohakuterrarium.builtins.plugins.browser.gates import (
     CONFINEMENT_REFUSAL,
     SandboxLink,
@@ -35,11 +34,18 @@ from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
 from kohakuterrarium.modules.plugin.option_validation import validate_plugin_options
 from kohakuterrarium.modules.tool.base import BaseTool
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.browser.session import BrowserSession
+
+open_session = deferred("kohakuterrarium.browser.session.assembly:BrowserSession")
 
 logger = get_logger(__name__)
 
 CLOSED = "closed"
+OPEN = ("launching", "ready")
 DOWNLOADS_DIR = "browser-downloads"
 ACT_TOOL = "browser_act"
 SCREENSHOT_TOOL = "browser_screenshot"
@@ -153,10 +159,10 @@ class BrowserService:
         self._plugin = plugin
 
     @property
-    def session(self) -> BrowserSession | None:
+    def session(self) -> "BrowserSession | None":
         return self._plugin.session
 
-    async def prepare(self, context: Any) -> BrowserSession:
+    async def prepare(self, context: Any) -> "BrowserSession":
         """The session for one tool call; raises when this call may not use it."""
         return await self._plugin.prepare(context)
 
@@ -168,7 +174,7 @@ class BrowserPlugin(BasePlugin):
     description = "Browser use: an interactive Chromium driven by browser_* tools."
     # Runs before the sandbox, which then checks the rewritten file arguments.
     priority = 0
-    session_factory = BrowserSession
+    session_factory = open_session
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:
@@ -189,7 +195,7 @@ class BrowserPlugin(BasePlugin):
         self._retired = RetiredSessions()
 
     @property
-    def session(self) -> BrowserSession | None:
+    def session(self) -> "BrowserSession | None":
         """The current session; ``None`` before the first load."""
         return self._session
 
@@ -284,7 +290,7 @@ class BrowserPlugin(BasePlugin):
             return {k: v for k, v in args.items() if k != PATH_ARG}
         return None
 
-    async def prepare(self, context: Any) -> BrowserSession:
+    async def prepare(self, context: Any) -> "BrowserSession":
         """Gate one tool call: closed session, host resources, sandbox; then the session.
 
         Sessions this plugin let go of finish closing first; open connections
@@ -305,7 +311,7 @@ class BrowserPlugin(BasePlugin):
         await session.rejudge_connections()
         return session
 
-    def _live_session(self) -> BrowserSession:
+    def _live_session(self) -> "BrowserSession":
         """The open session, made anew after a close; refused while not enabled."""
         enabled = self._enabled()
         session = self._session
@@ -318,7 +324,7 @@ class BrowserPlugin(BasePlugin):
             )
         return session
 
-    def _new_session(self) -> BrowserSession:
+    def _new_session(self) -> "BrowserSession":
         return self.session_factory(
             self._browser_options,
             downloads_dir=self._downloads_dir,
@@ -351,6 +357,10 @@ class BrowserPlugin(BasePlugin):
         if session is not None:
             await session.close()
         await self._retired.settle()
+
+    def keeps_awake(self) -> bool:
+        """A browser that is open has pages and logins that no restart brings back."""
+        return self._session is not None and self._session.state in OPEN
 
     def _retire_session(self) -> None:
         """Hand the current session to the background close; a later call gets a new one."""

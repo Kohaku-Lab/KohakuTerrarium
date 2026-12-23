@@ -1,9 +1,12 @@
 """Browser sessions the ``browser`` plugin let go of, kept until they have closed."""
 
 import asyncio
+from typing import TYPE_CHECKING
 
-from kohakuterrarium.browser.session import BrowserSession
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.browser.session import BrowserSession
 
 logger = get_logger(__name__)
 
@@ -23,7 +26,7 @@ class RetiredSessions:
         self._closing: dict[asyncio.Task, BrowserSession] = {}
         self._deferred: list[BrowserSession] = []
 
-    def retire(self, session: BrowserSession) -> None:
+    def retire(self, session: "BrowserSession") -> None:
         """Start closing ``session`` in the background."""
         try:
             loop = asyncio.get_running_loop()

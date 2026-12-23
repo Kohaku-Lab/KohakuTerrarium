@@ -13,6 +13,7 @@ class Program:
     package: str
     repo: str
     sign_in: str
+    page: str
     model: str = ""
     creature: str = ""
     status: tuple[str, ...] = ()
@@ -25,6 +26,7 @@ CLAUDE_CODE = Program(
     package="kt-claude-code",
     repo="https://github.com/Kohaku-Lab/kt-claude-code",
     sign_in="claude auth login",
+    page="https://code.claude.com/docs/en/setup",
     model="claude-code-sonnet",
     status=("auth", "status", "--json"),
 )
@@ -35,6 +37,7 @@ ANTIGRAVITY = Program(
     package="kt-agy",
     repo="https://github.com/Kohaku-Lab/kt-agy",
     sign_in="agy acp --login",
+    page="https://antigravity.google/docs/getting-started/?tab=cli",
     creature="@kt-agy/creatures/agy",
 )
 PROGRAMS: dict[str, Program] = {p.provider: p for p in (CLAUDE_CODE, ANTIGRAVITY)}

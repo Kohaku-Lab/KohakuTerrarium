@@ -6,7 +6,6 @@ can therefore call the ordinary ``web_search`` function while this helper
 uses cached ``kt login codex`` credentials for the hosted search request.
 """
 
-import asyncio
 import hashlib
 import importlib
 import importlib.util
@@ -15,14 +14,16 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlparse
 
-import httpx
-
+from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.codex.auth import (
-    BorrowedLoginError,
     CodexTokens,
-    refresh_tokens,
+    refresh_subscription_tokens,
+    valid_subscription_tokens,
 )
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
+from kohakuterrarium.utils.deferred import deferred_module
+
+httpx = deferred_module("httpx")
 
 AsyncOpenAI = None
 HAS_OPENAI = importlib.util.find_spec("openai") is not None
@@ -38,7 +39,6 @@ CODEX_SEARCH_MODELS = (
     "gpt-5.6-terra",
     "gpt-5.6-sol",
 )
-_TOKEN_REFRESH_LOCK = asyncio.Lock()
 _TRACKING_QUERY_KEYS = frozenset({"fbclid", "gclid", "mc_cid", "mc_eid", "msclkid"})
 _TEXT_URL_PATTERN = re.compile(r"https?://[^\s<>\[\]{}]+")
 
@@ -78,8 +78,33 @@ class CodexSubscriptionSearchBackend:
     async def search(
         self, query: str, max_results: int, region: str
     ) -> CodexSearchResult:
-        tokens = await _load_valid_tokens()
+        if not HAS_OPENAI:
+            raise CodexSearchUnavailable(
+                "Codex search requires the OpenAI SDK; install the standard KT "
+                "dependencies"
+            )
         prompt = _search_prompt(query, max_results, region)
+        try:
+            tokens = await valid_subscription_tokens()
+            try:
+                collector = await self._ask(tokens, query, prompt)
+            except Exception as exc:
+                if _status(exc) != 401:
+                    raise
+                tokens = await refresh_subscription_tokens(tokens)
+                collector = await self._ask(tokens, query, prompt)
+        except CodexSearchError:
+            raise
+        except LLMNotConfiguredError as exc:
+            raise CodexSearchUnavailable(str(exc)) from exc
+        except Exception as exc:
+            raise _map_request_error(exc) from exc
+        return collector.result(max_results)
+
+    async def _ask(
+        self, tokens: CodexTokens, query: str, prompt: str
+    ) -> "_SearchCollector":
+        """One request; what the server refuses reaches the caller as it is."""
         cache_key = hashlib.sha256(
             f"kt-codex-search:{self.model}".encode()
         ).hexdigest()[:32]
@@ -120,45 +145,9 @@ class CodexSubscriptionSearchBackend:
             )
             async for event in stream:
                 collector.observe(event)
-        except CodexSearchError:
-            raise
-        except Exception as exc:
-            raise _map_request_error(exc) from exc
         finally:
             await client.close()
-        return collector.result(max_results)
-
-
-async def _load_valid_tokens() -> CodexTokens:
-    if not HAS_OPENAI:
-        raise CodexSearchUnavailable(
-            "Codex search requires the OpenAI SDK; install the standard KT dependencies"
-        )
-    tokens = CodexTokens.load()
-    if tokens is None:
-        raise CodexSearchUnavailable(
-            "Codex subscription is not connected. Run: kt login codex"
-        )
-    if tokens.is_expired():
-        async with _TOKEN_REFRESH_LOCK:
-            tokens = CodexTokens.load()
-            if tokens is None:
-                raise CodexSearchUnavailable(
-                    "Codex subscription is not connected. Run: kt login codex"
-                )
-            if tokens.is_expired():
-                try:
-                    tokens = await refresh_tokens(tokens)
-                except Exception as exc:
-                    recovered = CodexTokens.load()
-                    if recovered is not None and not recovered.is_expired():
-                        return recovered
-                    if isinstance(exc, BorrowedLoginError):
-                        raise CodexSearchUnavailable(str(exc)) from exc
-                    raise CodexSearchUnavailable(
-                        "Codex subscription login expired. Run: kt login codex"
-                    ) from exc
-    return tokens
+        return collector
 
 
 def _search_prompt(query: str, max_results: int, region: str) -> str:
@@ -169,10 +158,14 @@ def _search_prompt(query: str, max_results: int, region: str) -> str:
     )
 
 
-def _map_request_error(exc: Exception) -> CodexSearchError:
-    status = getattr(exc, "status_code", None)
+def _status(exc: Exception) -> Any:
+    """The HTTP status of a refused request, or None."""
     response = getattr(exc, "response", None)
-    status = status or getattr(response, "status_code", None)
+    return getattr(exc, "status_code", None) or getattr(response, "status_code", None)
+
+
+def _map_request_error(exc: Exception) -> CodexSearchError:
+    status = _status(exc)
     if status in {401, 403}:
         return CodexSearchUnavailable(
             "Codex subscription authentication failed. Run: kt login codex"

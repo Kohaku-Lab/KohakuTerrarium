@@ -71,8 +71,11 @@ class RuntimeGraphPrompt:
         self._attached = False
 
     def attach(self) -> None:
-        """Listen to every engine event from now on. Idempotent."""
-        if self._attached:
+        """Write the section of every creature there is, and keep it up to date from now on.
+
+        Idempotent.
+        """
+        if self._attached and self._task is not None and not self._task.done():
             return
         try:
             loop = asyncio.get_running_loop()
@@ -80,6 +83,8 @@ class RuntimeGraphPrompt:
             return
         self._attached = True
         self._task = loop.create_task(self._run(self._engine.subscribe()))
+        for creature_id in list(self._engine._creatures):
+            self._do_refresh(creature_id)
 
     def detach(self) -> None:
         """Stop the listener and cancel pending refreshes."""
@@ -308,7 +313,7 @@ def apply_managed_section(agent: Any, content: str) -> None:
     sys_msg = get_system()
     if sys_msg is None or not isinstance(sys_msg.content, str):
         return
-    current = _strip_existing_block(sys_msg.content)
+    current = strip_group_section(sys_msg.content)
     if not content:
         sys_msg.content = current.rstrip()
         return
@@ -316,7 +321,8 @@ def apply_managed_section(agent: Any, content: str) -> None:
     sys_msg.content = current.rstrip() + block
 
 
-def _strip_existing_block(text: str) -> str:
+def strip_group_section(text: str) -> str:
+    """``text`` without the section on the group of a creature."""
     start = text.find(_BEGIN)
     if start < 0:
         return text

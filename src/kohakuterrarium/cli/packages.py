@@ -13,7 +13,6 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     list_installed_packages,
     load_agent_info,
     normalize_package_name,
-    open_in_editor,
     packages_dir,
     resolve_edit_target,
     uninstall_package_op,
@@ -21,6 +20,7 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     update_package_op,
 )
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.editor import edit_file
 
 untried_note = deferred("kohakuterrarium.packages.install:untried_note")
 
@@ -170,5 +170,4 @@ def edit_cli(target: str) -> int:
         return rc
     config_file: Path = payload  # type: ignore[assignment]
     print(f"Opening: {config_file}")
-    open_in_editor(config_file)
-    return 0
+    return edit_file(config_file)

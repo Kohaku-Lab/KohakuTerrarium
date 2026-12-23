@@ -19,12 +19,9 @@ import json
 import os
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import httpx
 import yaml
-from packaging.specifiers import InvalidSpecifier, SpecifierSet
-from packaging.version import InvalidVersion, Version
 
 from kohakuterrarium.packages.marketplace.types import (
     IncompatibleFrameworkError,
@@ -37,7 +34,16 @@ from kohakuterrarium.packages.marketplace.types import (
     MarketplaceVersion,
 )
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from packaging.version import Version
+
+specifiers = deferred_module("packaging.specifiers")
+version_numbers = deferred_module("packaging.version")
+
+httpx = deferred_module("httpx")
 
 logger = get_logger(__name__)
 
@@ -96,7 +102,7 @@ _cache_generation: int = 0
 # ──────────────────────────────────────────────────────────────────
 
 
-def _sources_path() -> "os.PathLike[str]":
+def sources_path() -> "os.PathLike[str]":
     return config_dir() / _SOURCES_FILENAME
 
 
@@ -135,7 +141,7 @@ def list_sources() -> list[MarketplaceSource]:
         urls = [u.strip() for u in env_override.split(",") if u.strip()]
         return [MarketplaceSource(alias=f"env_{i}", url=u) for i, u in enumerate(urls)]
 
-    path = _sources_path()
+    path = sources_path()
     if not path.exists():
         return [_builtin_default_source()]
     try:
@@ -165,7 +171,7 @@ def list_sources() -> list[MarketplaceSource]:
 
 
 def _save_sources(sources: list[MarketplaceSource]) -> None:
-    path = _sources_path()
+    path = sources_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"sources": [s.to_dict() for s in sources]}
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -183,9 +189,7 @@ def add_source(url: str, *, alias: str | None = None) -> MarketplaceSource:
         raise ValueError("URL is required")
     # Materialise the default if no settings file exists yet so the
     # write preserves the default + the user's addition both.
-    sources = (
-        list_sources() if _sources_path().exists() else [_builtin_default_source()]
-    )
+    sources = list_sources() if sources_path().exists() else [_builtin_default_source()]
     requested_alias = (alias or url).strip()
     for existing in sources:
         if existing.url == url:
@@ -220,7 +224,7 @@ def remove_source(url_or_alias: str) -> bool:
 
 def reset_sources() -> None:
     """Drop the persisted list — next read returns the built-in default."""
-    path = _sources_path()
+    path = sources_path()
     if path.exists():
         path.unlink()
     invalidate_cache()
@@ -297,7 +301,7 @@ def invalidate_cache() -> None:
 
 
 async def _fetch_one(
-    client: httpx.AsyncClient, source: MarketplaceSource, etag: str
+    client: "httpx.AsyncClient", source: MarketplaceSource, etag: str
 ) -> tuple[str, dict[str, Any] | None]:
     """Fetch one source.  Returns ``(new_etag, parsed_or_None)``.
 
@@ -577,7 +581,7 @@ def is_spec(value: str) -> bool:
     return isinstance(value, str) and value.startswith("@")
 
 
-def _current_framework_version() -> Version | None:
+def _current_framework_version() -> "Version | None":
     """Best-effort lookup of the running KohakuTerrarium version.
 
     Returns ``None`` when the package metadata isn't readable (e.g.
@@ -591,12 +595,12 @@ def _current_framework_version() -> Version | None:
     except importlib.metadata.PackageNotFoundError:
         return None
     try:
-        return Version(raw)
-    except InvalidVersion:
+        return version_numbers.Version(raw)
+    except version_numbers.InvalidVersion:
         return None
 
 
-def _framework_compatible(constraint: str, current: Version | None) -> bool:
+def _framework_compatible(constraint: str, current: "Version | None") -> bool:
     """True if ``constraint`` is satisfied by the running framework.
 
     Empty constraint / unknown current framework / malformed
@@ -614,8 +618,8 @@ def _framework_compatible(constraint: str, current: Version | None) -> bool:
     if not constraint or current is None:
         return True
     try:
-        spec = SpecifierSet(constraint)
-    except InvalidSpecifier:
+        spec = specifiers.SpecifierSet(constraint)
+    except specifiers.InvalidSpecifier:
         logger.warning(
             "Malformed framework constraint; allowing install",
             constraint=constraint,

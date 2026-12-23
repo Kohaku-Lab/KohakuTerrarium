@@ -49,7 +49,7 @@ tags:
 注册成广播（`terrarium/channels/channels.py`），所以监听某条频道的生物会
 按到达顺序看见每一次送出。`modules/trigger/channel.py` 实现了把频道
 桥接进生物事件队列的触发器。在单一生物内部还有一个 queue
-原语（`SubAgentChannel`）用于子 agent stdout / 父控制器接线；那是
+原语（`SubAgentChannel`）用于子代理 stdout / 父控制器接线；那是
 私有实作细节，不是图频道。
 
 自动建立的频道（引擎在你不宣告的情况下会帮你加好）：

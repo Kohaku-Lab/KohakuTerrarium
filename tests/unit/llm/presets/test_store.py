@@ -2,7 +2,7 @@
 
 Behavior-first: assert the exact ``(provider, name)``-keyed presets read
 from both the nested and legacy-flat YAML layouts, migration, provider-priority resolution, and the serialised payload
-shape. ``PROFILES_PATH`` is redirected to a per-test tmp file.
+shape. ``KT_CONFIG_DIR`` is a per-test tmp folder.
 """
 
 import sys
@@ -28,10 +28,6 @@ from tests.unit._fakes.package_backend import echo_backend, install_backend_pack
 
 @pytest.fixture(autouse=True)
 def isolated_store(tmp_path, monkeypatch):
-    # ``PROFILES_PATH`` is a back-compat display constant; the live read
-    # / write path goes through ``_profiles_path()`` which resolves
-    # ``KT_CONFIG_DIR`` fresh every call.  Patching the constant alone
-    # leaks every save to the operator's real ``~/.kohakuterrarium/``.
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
 
 

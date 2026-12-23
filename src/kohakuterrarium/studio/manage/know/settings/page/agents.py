@@ -15,6 +15,7 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     on_off,
     setting,
 )
+from kohakuterrarium.studio.manage.know.settings.write import modules, running, system
 from kohakuterrarium.terrarium.spawn import settings as spawn
 
 LINE = 160
@@ -106,6 +107,7 @@ ENTRIES = (
         "sessions",
         words=("cost", "title"),
         matters_in=("cost",),
+        write=running.SUMMARIES,
     ),
     setting(
         "runtime",
@@ -113,6 +115,7 @@ ENTRIES = (
         "How many pictures of a conversation a Codex model gets again.",
         _images,
         "settings",
+        write=running.IMAGES,
     ),
     setting(
         "runtime",
@@ -122,6 +125,7 @@ ENTRIES = (
         _spawn,
         "terrariums",
         words=("team", "limit"),
+        write=running.SPAWN,
     ),
     setting(
         "runtime",
@@ -130,6 +134,7 @@ ENTRIES = (
         _process,
         "serving",
         words=("crash", "restart", "process"),
+        write=system.NODE,
     ),
     setting(
         "runtime",
@@ -137,7 +142,9 @@ ENTRIES = (
         "What keeps a creature at a task over many turns, such as goals.",
         _drives,
         "goal",
+        more=system.drive_lines,
         words=("goal", "drive"),
+        write=system.DRIVES,
     ),
     setting(
         "modules",
@@ -147,6 +154,8 @@ ENTRIES = (
         "plugins",
         more=_all_modules,
         words=("tool off", "plugin", "permgate", "budget", "search"),
+        write=modules.MODULES,
+        part=modules.options_of,
     ),
     setting(
         "computer",
@@ -158,6 +167,7 @@ ENTRIES = (
         more=_places,
         words=("desktop", "mouse", "docker", "wsl", "computer use"),
         cards=("computer-new", "computer-desks"),
+        write=system.COMPUTER,
     ),
 )
 

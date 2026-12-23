@@ -13,8 +13,9 @@ import json
 
 from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.computer.places import known
+from kohakuterrarium.computer.places.protocol import READY, Words
 from kohakuterrarium.computer.settings import save_settings
-from kohakuterrarium.computer.steps import run
+from kohakuterrarium.computer.steps import beside, run
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
@@ -22,6 +23,7 @@ from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import LLMSeam, patch_factories
+from tests.helpers.fake_android import fake_android_place, use_fake_android
 from tests.helpers.fake_computer import FakePlace
 
 LIMIT_S = 30.0
@@ -79,7 +81,8 @@ class TestComputerIntegration:
         self, tmp_path, monkeypatch
     ):
         """no place, no tools → the user chooses one → look → a list with a dialog →
-        a stop, and the second list of that answer not done → the user takes over,
+        a stop, and the second list of that answer not done → clicks on read words, one
+        that stands there twice, a repeat, an interrupt in the middle of one → the user takes over,
         the call waits and says so, the user draws and gives back → an old point is
         refused → the engine stops and the desk stays → a resumed session finds it."""
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
@@ -174,6 +177,50 @@ class TestComputerIntegration:
         assert "nothing was done" in second[0]
         assert place.desktop.steps == []
 
+        # Words are clicked where they are read; twice the same word clicks nothing.
+        def close(desktop, step):
+            desktop.words = [
+                w for w in desktop.words if w.center != (step["x"], step["y"])
+            ]
+
+        place.desktop.on["click"] = close
+        place.desktop.words = [
+            Words("Close", 300, 10, 40, 10),
+            Words("Close", 100, 200, 40, 10),
+            Words("Tip 1 of 3", 10, 60, 80, 10),
+        ]
+        on_close = {"do": "click", "text": "close"}
+        ((text, pictures),) = await turn([("computer_do", {"steps": [on_close]})])
+        assert "2 times: 1. (320, 15); 2. (120, 205)" in text and pictures == 1
+        assert place.desktop.steps == []
+        until = {"text_gone": "Close"}
+        every = {"do": "repeat", "steps": [{**on_close, "nth": 1}], "until": until}
+        ((text, _),) = await turn([("computer_do", {"steps": [every]})])
+        assert "1 repeat: held after round 2" in text
+        assert [step["x"] for step in place.desktop.steps] == [320, 120]
+
+        # A repeat ends after its rounds and says so; an interrupt ends it before.
+        again = {"do": "repeat", "steps": [{"do": "key", "keys": "down"}]}
+        vain = {**again, "times": 3, "until": {"text": "Tip 9"}}
+        ((text, _),) = await turn([("computer_do", {"steps": [vain]})])
+        assert "still not so after 3 rounds; text read: Tip 1 of 3" in text
+        place.desktop.steps.clear()
+        llm.queue = [[("computer_do", {"steps": [{**again, "times": 5000}]})]]
+        running = asyncio.create_task(agent.run("go on"))
+        async with asyncio.timeout(LIMIT_S):
+            while len(place.desktop.steps) < 3:
+                await asyncio.sleep(0.01)
+        released = place.desktop.let_go
+        agent.interrupt()
+        result = await asyncio.wait_for(running, LIMIT_S)
+        assert result.status == "interrupted" and place.desktop.let_go > released
+        done = len(place.desktop.steps)
+        await asyncio.sleep(0.2)
+        assert len(place.desktop.steps) == done < 5000
+        place.desktop.steps.clear()
+        place.desktop.on.pop("click")
+        await turn()
+
         # The user looks on, takes over in the middle of a call, and gives back.
         service = LocalTerrariumService(engine)
         stream = await service.node_stream(
@@ -234,6 +281,209 @@ class TestComputerIntegration:
             assert pictures == 1 and place.desktop is before
         finally:
             await later.shutdown()
+
+    async def test_a_creature_works_beside_the_user(self, tmp_path, monkeypatch):
+        """the desktop is the user's too → a look names their windows → their Krita is
+        asked for and shown → a list waits while they work in it and tells how long →
+        the panel names the window → a waiting call is stopped and does nothing."""
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
+        monkeypatch.setattr(run, "SETTLE_STILL_MS", 1.0)
+        monkeypatch.setattr(beside, "ASK_EVERY_S", 0.01)
+        place = FakePlace("desk.shared", with_user=True)
+        monkeypatch.setitem(known._PLACES, place.id, place)
+        patch_factories(monkeypatch.setattr, LLMSeam(Painter).build)
+        operations.load()
+        save_settings({"places": [place.id]})
+        folder = tmp_path / "creature"
+        folder.mkdir()
+        (folder / "config.yaml").write_text(CONFIG)
+        (folder / "system.md").write_text("You paint.\n")
+        engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+        creature = await engine.add_creature(str(folder), pwd=str(tmp_path))
+        agent, told = creature.agent, asyncio.Queue()
+        notify = agent.output_router.notify_activity
+
+        def watch(kind, detail, metadata=None, **kwargs):
+            if kind in ("tool_waiting", "tool_window"):
+                told.put_nowait((kind, metadata))
+            return notify(kind, detail, metadata=metadata, **kwargs)
+
+        monkeypatch.setattr(agent.output_router, "notify_activity", watch)
+
+        async def turn(name, **values) -> str:
+            agent.llm.queue = [[(name, values)]]
+            result = await asyncio.wait_for(agent.run("go on"), LIMIT_S)
+            assert result.ok, result.error
+            return agent.llm.results()[-1][0]
+
+        async def heard() -> tuple[str, dict]:
+            return await asyncio.wait_for(told.get(), LIMIT_S)
+
+        await turn("computer_look")
+        desktop = place.desktop
+        desktop.others = ["Heart - Krita", "Mail"]
+        text = await turn("computer_look")
+        assert "The user has these open too" in text and "- Mail" in text
+        text = await turn("computer_look", window="krita")
+        on_screen, _, beside_it = text.partition("The user has these open too")
+        assert "- Heart - Krita [0, 0, 400, 300], the user's own" in on_screen
+        assert "- Mail" in beside_it and "Krita" not in beside_it
+
+        click = [{"do": "click", "x": 50, "y": 50}]
+        desktop.user_in = "Heart - Krita"
+        working = asyncio.create_task(turn("computer_do", steps=click))
+        kind, waits = await heard()
+        assert (kind, waits["waiting_for"]) == ("tool_waiting", "user")
+        assert waits["waiting_for_window"] == "Heart - Krita"
+        assert desktop.steps == [] and not working.done()
+        desktop.user_in = ""
+        text = await working
+        assert text.startswith("1 step done")
+        assert "as the user was working in Heart - Krita" in text
+        assert desktop.kinds() == ["click"]
+        assert (await heard())[1]["waiting_for"] == ""
+        kind, works = await heard()
+        assert (kind, works["works_in"]) == ("tool_window", "Heart - Krita")
+        assert works["works_in_users"] is True
+
+        stream = await LocalTerrariumService(engine).node_stream(
+            "attach.screen",
+            {"creature_id": creature.creature_id},
+            creature=creature.creature_id,
+        )
+        async with asyncio.timeout(LIMIT_S):
+            async for frame in stream:
+                if frame["type"] == "state":
+                    assert frame["window"] == {"title": "Heart - Krita", "users": True}
+                    break
+        await stream.aclose()
+
+        desktop.user_in = "Heart - Krita"
+        working = asyncio.create_task(turn("computer_do", steps=click))
+        job = (await heard())[1]["job_id"]
+        assert agent._interrupt_direct_job(job)
+        await working
+        assert (await heard())[1]["waiting_for"] == ""
+        desktop.user_in = ""
+        assert desktop.kinds() == ["click"]
+        await engine.shutdown()
+        assert place.running == set()
+
+    async def test_a_creature_uses_a_phone(self, tmp_path, monkeypatch):
+        """a phone is set up and chosen → look → open an app, tap, write → the
+        connection drops and the next list works → the user takes over and taps
+        while it is away: the tap arrives once → cut off with the finger down: the
+        user is told → the engine stops, the phone sleeps → a resumed session wakes
+        the same phone."""
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
+        monkeypatch.setattr(run, "SETTLE_STILL_MS", 1.0)
+        fake = use_fake_android(monkeypatch, tmp_path)
+        place = fake_android_place(tmp_path)
+        monkeypatch.setitem(known._PLACES, place.id, place)
+        patch_factories(monkeypatch.setattr, LLMSeam(Painter).build)
+        operations.load()
+        folder = tmp_path / "creature"
+        folder.mkdir()
+        (folder / "config.yaml").write_text(CONFIG)
+        (folder / "system.md").write_text("You try apps.\n")
+
+        stages = []
+        await place.set_up(stages.append)
+        assert (await place.state()).status == READY and stages
+        save_settings({"places": [place.id]})
+        engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+        creature = await engine.add_creature(str(folder), pwd=str(tmp_path))
+
+        async def turn(creature, name, **values) -> tuple[str, int]:
+            llm = creature.agent.llm
+            llm.queue = [[(name, values)]]
+            result = await asyncio.wait_for(creature.agent.run("go on"), LIMIT_S)
+            assert result.ok, result.error
+            return llm.results()[-1]
+
+        def taps() -> list[tuple[int, int, int]]:
+            return [said[1:4] for said in phone.told if said[0] == "touch"]
+
+        text, pictures = await turn(creature, "computer_look")
+        assert "Screen 72x160." in text and pictures == 1
+        phone = fake.phone
+        phone.told.clear()
+        phone.scripts["am start"] = (0, "Starting")
+        text, _ = await turn(
+            creature,
+            "computer_do",
+            steps=[
+                {"do": "run", "code": "am start -n notes/.Main"},
+                {"do": "click", "x": 30, "y": 40},
+                {"do": "type", "text": "hello"},
+            ],
+        )
+        assert text.startswith("3 steps done") and "Starting" in text
+        assert taps() == [(0, 30, 40), (1, 30, 40)]
+        assert ("text", "hello") in phone.told
+
+        phone.drop(away=2)
+        text, _ = await turn(creature, "computer_look")
+        assert "Screen 72x160." in text
+
+        stream = await LocalTerrariumService(engine).node_stream(
+            "attach.screen",
+            {"creature_id": creature.creature_id},
+            creature=creature.creature_id,
+        )
+        frames = []
+
+        async def until(test) -> None:
+            async with asyncio.timeout(LIMIT_S):
+                while not any(test(frame) for frame in frames):
+                    frames.append(await anext(stream))
+
+        async def drop(away: int) -> None:
+            phone.drop(away)
+            # the end of a connection reaches the other side a moment later
+            await asyncio.sleep(0.05)
+
+        await stream.send({"type": "take"})
+        await until(lambda frame: frame.get("holder") == "user")
+        phone.told.clear()
+        await drop(away=3)
+        tap = {"do": "click", "x": 11, "y": 12}
+        await stream.send({"type": "input", "step": tap})
+        async with asyncio.timeout(LIMIT_S):
+            while len(taps()) < 2:
+                await asyncio.sleep(0.01)
+        assert taps() == [(0, 11, 12), (1, 11, 12)]
+        assert not any(frame["type"] == "missed" for frame in frames)
+
+        down = {"do": "down", "x": 11, "y": 12}
+        await stream.send({"type": "input", "step": down})
+        async with asyncio.timeout(LIMIT_S):
+            while len(taps()) < 3:
+                await asyncio.sleep(0.01)
+        await drop(away=0)
+        lift = {"do": "up", "x": 50, "y": 90}
+        await stream.send({"type": "input", "step": lift})
+        await until(lambda frame: frame["type"] == "missed" and frame["sent"])
+        await stream.send({"type": "give_back"})
+        await stream.aclose()
+
+        phone.files["/sdcard/note.txt"] = b"kept"
+        await engine.shutdown()
+        assert fake.phones == {}
+        assert any(asleep is phone for asleep in fake.asleep.values())
+        (saved,) = (tmp_path / "sessions").glob("*.kohakutr")
+        later = await Terrarium.resume(str(saved), pwd=str(tmp_path))
+        try:
+            (creature,) = later.list_creatures()
+            text, _ = await turn(
+                creature,
+                "computer_do",
+                steps=[{"do": "wait", "until": {"file": "/sdcard/note.txt"}}],
+            )
+            assert text.startswith("1 step done") and fake.phone is phone
+        finally:
+            await later.shutdown()
+            fake.end()
 
     async def test_a_desk_follows_its_creature(self, tmp_path, monkeypatch):
         """two sessions with a creature of the same name each → one is renamed → the

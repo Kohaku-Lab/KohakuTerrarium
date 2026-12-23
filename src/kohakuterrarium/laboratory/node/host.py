@@ -114,8 +114,12 @@ class HostNode:
         """Whether creatures run on this computer."""
         return bool(self.engine.list_creatures())
 
-    async def begin(self) -> None:
-        """Have the creatures run, and their group prompts be up to date, from now on."""
+    async def begin(self, *, on_start: Callable[[], None] | None = None) -> None:
+        """Have the creatures run, and their group prompts be up to date, from now on.
+
+        With ``on_start``, a process of their own starts when something needs it, and
+        this is called then.
+        """
         self.engine._runtime_prompt.attach()
 
     @property
@@ -128,6 +132,13 @@ class HostNode:
         self.engine.set_host_resources(host_resources)
         if limits is not None or self.engine.limits is not None:
             self.engine.set_limits(limits)
+
+    def wake(self) -> None:
+        """Have what runs the creatures ready soon; somebody needs it (any thread)."""
+
+    def log_paths(self) -> list[Path]:
+        """The log files of its own processes, the newest last; the server's is none."""
+        return []
 
     async def open(self) -> HostEngine:
         """Let workers join from now on, and return what they join."""
@@ -142,6 +153,7 @@ class HostNode:
             await self.laboratory.start(listen=False)
             self.service.messages.restore()
             self.record.deleted_channels.keep_on(self._shelf.line("channels"))
+            self.record.removed_creatures.keep_on(self._shelf.line("creatures"))
             self.record.heirs.keep_on(self._shelf.line("heirs"))
             for sender in self._senders:
                 sender.keep_on(self._shelf)

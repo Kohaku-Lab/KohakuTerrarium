@@ -16,7 +16,7 @@ async def test_a_turn_and_a_job_count_as_work_and_waiting_does_not(
     config.write_text(CREATURE.format(name="busy"), encoding="utf-8")
     async with Terrarium(pwd=str(tmp_path)) as engine:
         services = [LocalTerrariumService(engine)]
-        monkeypatch.setattr(at_work, "live_services", lambda _state: services)
+        monkeypatch.setattr(at_work, "awake_services", lambda _state: services)
 
         def works():
             return at_work.sessions_at_work(SimpleNamespace())

@@ -33,6 +33,13 @@ class GrokMediaError(RuntimeError):
             detail += f", request_id={safe_request_id}"
         super().__init__(f"xAI {operation} failed with {detail}")
 
+    @property
+    def may_pass(self) -> bool:
+        """Whether the same request can succeed a little later."""
+        if self.status_code is None:
+            return isinstance(self.__cause__, httpx.TransportError)
+        return self.status_code in (408, 429) or self.status_code >= 500
+
 
 @dataclass(frozen=True)
 class GrokMediaResponse:
@@ -209,7 +216,7 @@ def _response_error(response: httpx.Response, operation: str) -> GrokMediaError:
     code = None
     try:
         data = response.json()
-    except ValueError:
+    except (ValueError, httpx.ResponseNotRead):
         data = None
     if isinstance(data, dict):
         error = data.get("error")

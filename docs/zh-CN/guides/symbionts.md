@@ -60,7 +60,7 @@ Agent 用的是下载的程序时，pattern 写成 `["python", "kt-link.py"]`。
 
 这条规则只对单纯的 `kt-link` 命令有效。在 Windows 上，命令里有管道、`$` 或 `Start-Process`，或文字里有弯引号、长破折号（`’`、`“`、`—`）时，Codex 会挡下来。
 
-另外，只有带 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本没有时，`kt-link wait --wake codex` 会直接说。
+另外，只有带 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本没有时，`kt-link wait --wake codex` 会直接说；缺了上面那一行时也会说。
 Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 
 在共生者的聊天里，输入框下面那一行会写它现在听不听得到（“正在等消息”），或上次在是什么时候。它没有在等时，你的消息要等它来看才会读到。
@@ -89,7 +89,8 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 - 它用自己的名字写给每只生物，也回答它们的问题。
 - 生物请求许可时，它可以允许或拒绝，你自己的会话也包括在内。
 - 它有一份自己接下的工作清单，你看得到。
-- [问它 KT 怎么用](gems.md#问它-kt-怎么用)、东西在哪里设置：它会读你这个版本的文档，以及目前的设置。
+- [问它 KT 怎么用](gems.md#问它-kt-怎么用)、东西在哪里设置：它会读你这个版本的文档，以及目前的设置。你叫它改设置，它也会改，
+  时间线上看得到原本的值和新的值。
 - 它开过或写过的会话结束一轮、失败或提问时，它会收到消息。你自己的会话里发生的事，以及正在等的许可请求，
   都不会叫醒它；它去看的时候才会知道。
 
@@ -119,6 +120,7 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 |---|---|
 | `kt-link who` | 每个运行中的会话和里面的生物 |
 | `kt-link read SESSION --last 3` | 读某个会话说过的话，已保存的也可以 |
+| `kt-link read 'SESSION/#channel'` | 读某个频道说过的话；每条的编号可以用 `send 'SESSION/#channel' "text" --reply '#1a2b3c'` 回复 |
 | `kt-link listen SESSION`、`mute SESSION` | 听或不听某个会话 |
 | `kt-link wait --only SESSION` | 只等那里的消息 |
 | `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | 开一个会话 |

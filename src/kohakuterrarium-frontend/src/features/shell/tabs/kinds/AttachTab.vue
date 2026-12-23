@@ -11,9 +11,10 @@
     <MachineNotice v-if="machine && !machine.silent" class="flex-1 min-h-0" :machine="machine" :session-id="target" :session-name="sessionName" :title="tab.config_name || ''" />
     <div v-else class="flex-1 flex flex-col items-center justify-center text-secondary text-sm gap-2">
       <span :class="waits ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
-      <div>{{ t(waits ? "touch.session.loading" : "touch.session.gone") }}</div>
-      <button v-if="!waits && savedRow" class="kt-tap-around text-sm text-iolite hover:underline" data-test="attach-resume" @click="resumeSaved">{{ t("common.resume") }}</button>
-      <button v-else-if="!waits" class="kt-tap-around text-sm text-iolite hover:underline" @click="loadInstance">{{ t("common.retry") }}</button>
+      <div>{{ t(waits ? "touch.session.loading" : removed ? "machine.removed" : "touch.session.gone") }}</div>
+      <template v-if="waits || removed" />
+      <button v-else-if="savedRow" class="kt-tap-around text-sm text-iolite hover:underline" data-test="attach-resume" @click="resumeSaved">{{ t("common.resume") }}</button>
+      <button v-else class="kt-tap-around text-sm text-iolite hover:underline" @click="loadInstance">{{ t("common.retry") }}</button>
     </div>
   </div>
 </template>
@@ -107,7 +108,7 @@ function _matchesInstance(inst, id) {
   return (inst.creatures || []).some((c) => c.creature_id === id || c.agent_id === id || c.name === id)
 }
 
-const { machine, sessionName, savedRow } = useSessionMachine(
+const { machine, removed, sessionName, savedRow } = useSessionMachine(
   () => target.value,
   () => loadedInstance.value,
   () => gone.value,
@@ -141,6 +142,14 @@ async function loadInstance() {
       if (cluster.isCluster) await cluster.refreshAway()
       // What was shown stays readable while the session's machine is away.
       if (!machine.value) loadedInstance.value = null
+      return
+    }
+    if (loaded.id !== id && !_matchesInstance(loaded, id)) {
+      // A merge ended it: the tab shows the session it is part of now, at its creature.
+      const [only, ...others] = loadedInstance.value?.creatures || []
+      const { config_name, type } = loaded
+      const meta = { config_name, type, initialTab: only && !others.length ? only.name : null }
+      tabsStore.followSession(id, loaded.id, meta)
       return
     }
     loadedInstance.value = loaded
@@ -198,7 +207,7 @@ function markVisibleConversationRead() {
 
 /** Messages may have been typed or taken back on another device meanwhile. */
 function reviewWaiting() {
-  if (chat.awayMachine && document.visibilityState !== "hidden") void chat._reviewWaiting()
+  if ((chat.awayMachine || Object.keys(chat.awayByTab).length) && document.visibilityState !== "hidden") void chat._reviewWaiting()
 }
 
 watch([isActiveAttachTab, () => chat.activeTab, () => chat.secondTab, () => chat.secondTabShown], markVisibleConversationRead, { immediate: true })

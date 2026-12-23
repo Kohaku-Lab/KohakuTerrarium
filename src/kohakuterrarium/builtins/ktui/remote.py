@@ -23,11 +23,13 @@ import httpx
 from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake
 
+from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
 from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteCreature,
     RemoteEngine,
+    in_turn,
 )
 from kohakuterrarium.builtins.ktui.servers import server_token
 from kohakuterrarium.builtins.ktui.splits import Moved
@@ -76,10 +78,12 @@ class RemoteSession(FrameDispatch):
         # a drop asked for (new members): no "connection lost" for it
         self._rejoining = False
         self._rejoin_wanted = False
-        # set by the launcher: told about connection changes and errors; redraws after a
-        # reconnect
+        # set by the launcher: told about connection changes and errors; draws the
+        # conversations before the first frame of a connection
         self.on_state: Callable[[str, str], None] = lambda level, text: None
-        self.on_reconnect: Callable[[], Any] | None = None
+        self.on_connect: Callable[[], Any] | None = None
+        # told the id of a message that the server did not take
+        self.on_refused: Callable[[str], Any] = lambda pending_id: None
 
     # -- REST -----------------------------------------------------------
 
@@ -172,25 +176,51 @@ class RemoteSession(FrameDispatch):
         await self.refresh_creatures(announce=False)
         if not self.creatures:
             raise RemoteError(f"session {self.session_id} has no creatures")
-        await asyncio.gather(
-            *(c.agent.load_commands() for c in self.creatures.values()),
-            *(c.agent.load_state() for c in self.creatures.values()),
-        )
+        await asyncio.gather(*map(self._read, self._present()))
+
+    def _present(self) -> list[RemoteCreature]:
+        """The creatures whose machine is there."""
+        return [c for c in self.creatures.values() if absence_of(c) is None]
+
+    async def _read(self, creature: RemoteCreature) -> None:
+        agent = creature.agent
+        await asyncio.gather(agent.load_commands(), agent.load_state())
+
+    async def _members(self) -> list[dict]:
+        """The creatures of the session; of the one it is part of once a merge ended it."""
+        path = "/api/sessions/active"
+        try:
+            return await self.get(f"{path}/{self.session_id}/creatures") or []
+        except RemoteError as exc:
+            if exc.status != 404:
+                raise
+            there = await self.get(f"{path}/{self.session_id}") or {}
+            self.session_id = str(there.get("session_id") or self.session_id)
+            return await self.get(f"{path}/{self.session_id}/creatures") or []
 
     async def refresh_creatures(self, announce: bool = True) -> None:
-        listed = (
-            await self.get(f"/api/sessions/active/{self.session_id}/creatures") or []
-        )
+        before = self.session_id
+        listed = await self._members()
         seen = set()
-        changed = False
+        changed = self.session_id != before
         for info in listed:
             cid = str(info.get("creature_id") or info.get("agent_id") or "")
             if not cid:
                 continue
             seen.add(cid)
             self.moved.pop(cid, None)
-            if cid in self.creatures:
-                self.creatures[cid].update(info)
+            if (creature := self.creatures.get(cid)) is not None:
+                was_away = absence_of(creature) is not None
+                creature.update(info)
+                away = absence_of(creature) is not None
+                if away:
+                    creature.agent.processing = False
+                elif not self.connected:
+                    # while it is, the frames say so
+                    creature.agent.processing = in_turn(info)
+                if was_away and not away:
+                    self.spawn(self._read(creature))
+                changed = changed or away != was_away
             else:
                 self.creatures[cid] = RemoteCreature(self, info)
                 changed = True
@@ -244,7 +274,10 @@ class RemoteSession(FrameDispatch):
 
     async def history(self, creature: RemoteCreature) -> list[dict]:
         """The creature's recorded events, page by page from the newest (up to
-        ``HISTORY_PAGES`` pages), for drawing its transcript and its versions."""
+        ``HISTORY_PAGES`` pages), for drawing its transcript and its versions. While its
+        machine is away: those read before."""
+        if absence_of(creature) is not None:
+            return list(creature.agent.session_store.events)
         path = (
             f"/api/sessions/{self.session_id}/creatures/{creature.creature_id}/history"
         )
@@ -328,7 +361,7 @@ class RemoteSession(FrameDispatch):
     # -- the socket -----------------------------------------------------
 
     def _ws_url(self) -> str:
-        first = next(iter(self.creatures))
+        first = next(iter(self._present() or self.creatures.values())).creature_id
         scheme = "wss" if self.base_url.startswith("https") else "ws"
         host = self.base_url.split("://", 1)[-1]
         return f"{scheme}://{host}/ws/sessions/{self.session_id}/creatures/{first}/chat"
@@ -359,21 +392,18 @@ class RemoteSession(FrameDispatch):
                                 {"type": "client_hello", "renderers": {"kt.ui": 1}}
                             )
                         )
-                        if not first:
-                            if not self._rejoining:
-                                self.on_state(
-                                    "success", "reconnected · history redrawn"
+                        if not first and not self._rejoining:
+                            self.on_state("success", "reconnected")
+                        self._rejoining = False
+                        if self.on_connect is not None:
+                            try:
+                                await self.on_connect()
+                            except Exception as exc:  # the link stays up regardless
+                                logger.warning(
+                                    "remote redraw failed",
+                                    error=str(exc),
+                                    exc_info=True,
                                 )
-                            self._rejoining = False
-                            if self.on_reconnect is not None:
-                                try:
-                                    await self.on_reconnect()
-                                except Exception as exc:  # the link stays up regardless
-                                    logger.warning(
-                                        "remote redraw failed",
-                                        error=str(exc),
-                                        exc_info=True,
-                                    )
                         first = False
                         await self._serve(ws)
                 except (
@@ -439,7 +469,7 @@ class RemoteSession(FrameDispatch):
             if self.connected:
                 await self._quiet(self.refresh_creatures())
                 await asyncio.gather(
-                    *(c.agent.load_state() for c in list(self.creatures.values())),
+                    *(c.agent.load_state() for c in self._present()),
                     return_exceptions=True,
                 )
 

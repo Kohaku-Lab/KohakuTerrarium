@@ -86,7 +86,7 @@ The types are exported from `kohakuterrarium.modules.plugin`.
 | `creature` | `CreatureInfo` with `name` (the name it was created with; a rename does not change it), `config_ref` (the reference it was built from, else the name of its config), `project_key`, `working_dir` and `called` (the name it has now). |
 | `data_dir()` | A folder for the plugin's files that outlives sessions: `<account data>/plugins/<plugin name>`, created when missing. Without accounts it is in the config directory. A UI owner finds the same folder at `context.data_dir`. |
 | `background_model(selector="")` | `BackgroundModel` with `llm`, `name`, `is_own` and `parallel`, or `None` when the creature has no usable model. The caller closes `llm`. |
-| `record_usage(role, usage)` | Adds `prompt_tokens`, `completion_tokens`, `cached_tokens` and `total_tokens` of one request to the session totals under `role`. They do not count as the creature's context. |
+| `record_usage(role, usage, llm=None)` | Adds `prompt_tokens`, `completion_tokens`, `cached_tokens` and `total_tokens` of one request to the session totals under `role`. They do not count as the creature's context. `llm` is the model that was asked: with it the tokens get their cost. |
 
 A `ConversationRecord` has these fields:
 
@@ -230,7 +230,7 @@ OS-level sandbox or automatic containment of arbitrary custom tool code.
 | Hook | Signature | Fired when | Return semantics |
 |---|---|---|---|
 | `pre_subagent_run` | `async pre_subagent_run(task: str, **kwargs) -> str \| None` | Before a sub-agent is spawned and started. | `None` keeps the task; a returned string replaces it. May raise `PluginBlockError`. `kwargs` include `name`, `job_id`, `is_background`. |
-| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | After a sub-agent completes (its output is about to be delivered as a `subagent_output` event). | `None` keeps the result; a returned value replaces it. `kwargs` include `name`, `job_id`. |
+| `post_subagent_run` | `async post_subagent_run(result: Any, **kwargs) -> Any \| None` | After a sub-agent completes (its output is about to be delivered as a `subagent_output` event), or was cancelled: `result.cancelled` when the user did it, `result.interrupted` when the agent stopped. | `None` keeps the result; a returned value replaces it, except that of a cancelled one. `kwargs` include `name`, `job_id`. |
 
 ---
 
@@ -241,7 +241,7 @@ All callbacks are fire-and-forget. Their return value is ignored.
 | Hook | Signature | Fired when |
 |---|---|---|
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` completed. |
-| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` begins. |
+| `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` begins; its background sub-agents have ended. |
 | `on_event` | `async on_event(event: TriggerEvent) -> None` | Any event is injected into the controller. |
 | `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | The turn `event` opened has finished, before `processing_end` is emitted. `interrupted` is true when the user cut it short. |
 | `on_interrupt` | `async on_interrupt() -> None` | The user interrupts the agent. |

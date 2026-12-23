@@ -6,7 +6,7 @@ import TextPart from "./ConversationTextPart"
 import { triggerRenderers } from "@/ext/kinds/renderers.js"
 import { RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { widgetHidden } from "@/ext/kinds/widgets.js"
-import { skippedReason } from "@/features/chat/message/compaction"
+import { skippedReason, writerWords } from "@/features/chat/message/compaction"
 import { deliverySummary } from "@/features/chat/message/backgroundResult.js"
 
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
@@ -285,6 +285,7 @@ export default defineComponent({
           message.messagesCompacted &&
             t("chat.row.messagesCompacted", { count: message.messagesCompacted }),
           message.withMemory && t("chat.row.memoryKept"),
+          !message.failedModel && writerWords(t, message),
         ]
           .filter(Boolean)
           .join(" · ")
@@ -308,6 +309,13 @@ export default defineComponent({
               h("span", { class: "kt-conversation-compact__said" }, [
                 h("strong", { class: "kt-conversation-compact__label" }, compactLabel(t, message)),
                 facts ? h("span", { class: "kt-conversation-compact__metadata" }, facts) : null,
+                message.failedModel
+                  ? h(
+                      "span",
+                      { class: "kt-conversation-compact__metadata", "data-test": "compact-failed" },
+                      writerWords(t, message),
+                    )
+                  : null,
               ]),
               hasSummary
                 ? h("span", {
@@ -360,16 +368,20 @@ export default defineComponent({
         content = h("section", { class: "kt-conversation-banner is-compact" }, [
           h(
             "strong",
-            message.triggerName === RESTARTED
-              ? t("chat.row.serverRestarted")
-              : message.content
-                ? t("chat.row.triggeredBy", { name: message.content })
-                : t("chat.row.triggered"),
+            message.fromPage
+              ? message.content
+              : message.triggerName === RESTARTED
+                ? t("chat.row.serverRestarted")
+                : message.content
+                  ? t("chat.row.triggeredBy", { name: message.content })
+                  : t("chat.row.triggered"),
           ),
           renderer
             ? h(renderer.component, { event: message })
             : message.triggerContent
-              ? renderedText(props.renderText, message.triggerContent)
+              ? message.fromPage
+                ? h("div", message.triggerContent)
+                : renderedText(props.renderText, message.triggerContent)
               : null,
         ])
       } else if (role === "bg_result") {

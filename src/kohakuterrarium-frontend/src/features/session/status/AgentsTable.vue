@@ -6,10 +6,10 @@
         <CreatureMark :state="row.state" />
         <span class="flex-1 min-w-0">
           <span class="flex items-center gap-1.5 min-w-0">
-            <span class="truncate text-sm font-medium text-warm-800 dark:text-warm-100">{{ row.name }}</span>
+            <span class="truncate text-sm font-medium" :class="row.status === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ row.name }}</span>
             <span v-if="row.privileged" class="i-carbon-security text-iolite shrink-0" />
             <GuestMark v-if="row.guest" />
-            <span v-if="row.status !== 'running'" class="shrink-0 px-1.5 rounded bg-warm-100 dark:bg-warm-800 text-[10px] text-warm-500">{{ t(`status.state.${row.status}`) }}</span>
+            <span v-if="row.status !== 'running'" class="px-1.5 rounded bg-warm-100 dark:bg-warm-800 text-[10px] text-warm-500" :class="row.status === 'away' ? 'min-w-0 truncate' : 'shrink-0'">{{ stateText(row, row.status) }}</span>
           </span>
           <span class="flex items-center gap-2 min-w-0 text-xs text-warm-500">
             <span class="truncate font-mono">{{ row.guest ? it("guests.mark") : row.model || "—" }}</span>
@@ -31,40 +31,45 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="row in rows" :key="row.name" class="border-b last:border-b-0 kt-v2-line hover:bg-warm-50 dark:hover:bg-warm-800/40" :data-test="`status-agent-${row.name}`">
-          <td class="px-4 py-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="row.state" /></span>
-              <span class="font-medium text-warm-800 dark:text-warm-100 truncate">{{ row.name }}</span>
-              <span v-if="row.privileged" class="i-carbon-security text-iolite shrink-0" />
-              <GuestMark v-if="row.guest" />
-              <SiteChip :node-id="row.homeNode" />
-            </div>
-          </td>
-          <td class="px-2 py-2">
-            <span class="px-1.5 py-0.5 rounded" :class="STATE_TONE[row.state]">{{ t(`status.state.${row.state}`) }}</span>
-          </td>
-          <td class="px-2 py-2">
-            <span v-if="row.guest" class="text-warm-500">{{ it("guests.mark") }}</span>
-            <el-select v-else-if="models.length" :model-value="row.model" size="small" filterable class="w-full" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
-              <el-option v-for="m in models" :key="m" :label="m" :value="m" />
-            </el-select>
-            <span v-else class="font-mono text-warm-500 truncate">{{ row.model || "—" }}</span>
-          </td>
-          <td class="px-2 py-2 text-right font-mono text-warm-600 dark:text-warm-300">{{ formatTokens(row.tokens) }}</td>
-          <td class="px-2 py-2">
-            <span v-if="row.job" class="inline-flex items-center gap-1 text-warm-600 dark:text-warm-300"><span class="i-carbon-circle-dash animate-spin text-aquamarine" />{{ row.job.name }}</span>
-            <span v-else class="text-warm-300 dark:text-warm-600">—</span>
-          </td>
-          <td class="px-4 py-2">
-            <div class="flex items-center justify-end gap-1.5">
-              <template v-if="row.guest || row.status === 'away'" />
-              <button v-else-if="row.status === 'running'" class="kt-v2-b px-2 py-0.5 rounded border border-coral/30 text-coral hover:bg-coral/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'stop')">{{ t("status.stop") }}</button>
-              <button v-else class="kt-v2-b px-2 py-0.5 rounded border border-aquamarine/40 text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'start')">{{ t("status.start") }}</button>
-              <button class="px-2 py-0.5 rounded border kt-v2-edge text-warm-700 dark:text-warm-200 hover:text-iolite hover:border-iolite/40" @click="openChat(row.key)">{{ t("status.openChat") }}</button>
-            </div>
-          </td>
-        </tr>
+        <template v-for="row in rows" :key="row.name">
+          <tr class="border-b last:border-b-0 kt-v2-line hover:bg-warm-50 dark:hover:bg-warm-800/40" :data-test="`status-agent-${row.name}`">
+            <td class="px-4 py-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="row.state" /></span>
+                <span class="font-medium truncate" :class="row.status === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ row.name }}</span>
+                <span v-if="row.privileged" class="i-carbon-security text-iolite shrink-0" />
+                <GuestMark v-if="row.guest" />
+                <SiteChip :node-id="row.homeNode" />
+              </div>
+            </td>
+            <td class="px-2 py-2">
+              <span class="px-1.5 py-0.5 rounded inline-block" :class="STATE_TONE[row.state]">{{ stateText(row, row.state) }}</span>
+            </td>
+            <td class="px-2 py-2">
+              <span v-if="row.guest" class="text-warm-500">{{ it("guests.mark") }}</span>
+              <el-select v-else-if="models.length && row.status !== 'away'" :model-value="row.model" size="small" filterable class="w-full" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
+                <el-option v-for="m in models" :key="m" :label="m" :value="m" />
+              </el-select>
+              <span v-else class="font-mono text-warm-500 truncate">{{ row.model || "—" }}</span>
+            </td>
+            <td class="px-2 py-2 text-right font-mono text-warm-600 dark:text-warm-300">{{ formatTokens(row.tokens) }}</td>
+            <td class="px-2 py-2">
+              <span v-if="row.job" class="inline-flex items-center gap-1 text-warm-600 dark:text-warm-300"><span class="i-carbon-circle-dash animate-spin text-aquamarine" />{{ row.job.name }}</span>
+              <span v-else class="text-warm-300 dark:text-warm-600">—</span>
+            </td>
+            <td class="px-4 py-2">
+              <div class="flex items-center justify-end gap-1.5">
+                <button v-if="row.action === 'stop'" class="kt-v2-b px-2 py-0.5 rounded border border-coral/30 text-coral hover:bg-coral/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'stop')">{{ t("status.stop") }}</button>
+                <button v-else-if="row.action === 'start'" class="kt-v2-b px-2 py-0.5 rounded border border-aquamarine/40 text-aquamarine-shadow dark:text-aquamarine-light hover:bg-aquamarine/10 disabled:opacity-50" :disabled="!!busy[row.name]" @click="lifecycle(row, 'start')">{{ t("status.start") }}</button>
+                <button class="px-2 py-0.5 rounded border kt-v2-edge text-warm-700 dark:text-warm-200 hover:text-iolite hover:border-iolite/40" @click="openChat(row.key)">{{ t("status.openChat") }}</button>
+                <button v-if="rows.length > 1" class="px-1.5 py-1 rounded text-warm-400 hover:text-coral" :title="it('graph.action.removeCreature')" :aria-label="it('graph.confirm.removeCreature', { name: row.name })" :data-test="`status-remove-${row.name}`" @click="removing = removing === row.id ? '' : row.id"><span class="i-carbon-trash-can block" /></button>
+              </div>
+            </td>
+          </tr>
+          <tr v-if="removing === row.id" class="border-b last:border-b-0 kt-v2-line">
+            <td colspan="6" class="px-4 py-2"><RemoveCreature class="max-w-lg ml-auto" :creature-id="row.id" @close="closeRemoval" /></td>
+          </tr>
+        </template>
       </tbody>
     </table>
   </StatusSection>
@@ -74,12 +79,15 @@
 import { computed, onActivated, reactive, ref } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
+import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { rosterPending } from "@/features/session/model/sessionModel"
 import { agentRows, formatTokens, STATE_TONE } from "@/features/session/model/status/statusModel"
 import { useV2T } from "@/features/session/model/v2Strings"
+import RemoveCreature from "@/features/session/status/RemoveCreature.vue"
 import StatusSection from "@/features/session/status/StatusSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { configAPI, terrariumAPI } from "@/platform/api/api"
@@ -87,18 +95,23 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * Every creature of the session: status, model (switchable), tokens,
- * current job, start/stop and a jump to its chat. On phones each creature
+ * current job, start/stop, removal and a jump to its chat. On phones each creature
  * is a row that opens its agent sheet.
  */
 const ctx = useSessionV2()
 const t = useV2T()
 const { t: it } = useI18n()
+const sayWhatWaits = useWaitingToast()
+const { absentLine } = useMachineTexts()
+const stateText = (row, state) => (state === "away" ? absentLine(row.absence) : t(`status.state.${state}`))
 const { isCompact } = useDensity()
 const chat = ctx.chat
 
 const busy = reactive({})
 const error = ref("")
 const models = ref([])
+// The creature whose removal is asked about, by id.
+const removing = ref("")
 
 const rows = computed(() =>
   agentRows(ctx.instance.value, {
@@ -122,13 +135,18 @@ onActivated(loadModels)
 
 const refresh = () => ctx.refresh()
 
+function closeRemoval() {
+  removing.value = ""
+  void refresh()
+}
+
 async function lifecycle(row, verb) {
   if (busy[row.name]) return
   busy[row.name] = true
   error.value = ""
   try {
     if (verb === "start") await terrariumAPI.startCreature(ctx.sessionId.value, row.name)
-    else await terrariumAPI.stopCreature(ctx.sessionId.value, row.name)
+    else sayWhatWaits((await terrariumAPI.stopCreature(ctx.sessionId.value, row.name))?.waiting, "machine.stoppedLater")
     await refresh()
   } catch (err) {
     error.value = err?.response?.data?.detail || err?.message || String(err)

@@ -46,6 +46,8 @@ def _program(program: Program) -> Source:
         package=program.package,
         detail=detail,
         installs=not installed(program),
+        page=program.page,
+        command=program.sign_in,
         values={"program": program.name, "command": program.sign_in},
     )
 

@@ -1,6 +1,7 @@
 """Run nested agents with isolated conversations and limited tool access."""
 
 import asyncio
+from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Any
@@ -22,6 +23,7 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.llm.media.reference import session_media_scope, store_media_scope
 from kohakuterrarium.core.jobs.executor import Executor
+from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.output import (
     discard_raw_output_file,
@@ -30,6 +32,7 @@ from kohakuterrarium.core.tools.output import (
 )
 from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_tool_call
 from kohakuterrarium.llm.base import LLMProvider
+from kohakuterrarium.llm.cost import add_cost, call_cost, no_cost
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.tools.build import build_tool_schemas
@@ -51,7 +54,11 @@ from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.modules.tool.media_policy import resolve_media_policy
 from kohakuterrarium.parsing import ParserConfig, StreamParser, TextEvent, ToolCallEvent
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT, ToolCallFormat
-from kohakuterrarium.prompt.aggregator import aggregate_system_prompt
+from kohakuterrarium.prompt.aggregator import (
+    aggregate_system_prompt,
+    works_in_folder,
+)
+from kohakuterrarium.prompt.framework_hints import working_folder_line
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import within
@@ -90,7 +97,8 @@ class SubAgent:
         self.compact_manager = compact_manager
         if self.compact_manager is not None:
             self.compact_manager._controller = self
-            self.compact_manager._llm = self.llm
+            self.compact_manager.on_used = self._count_tokens
+            self.compact_manager._llm = self.compact_manager._llm or self.llm
             self.compact_manager._agent_name = config.name
 
         self.on_tool_activity: Any = None
@@ -99,6 +107,11 @@ class SubAgent:
         self._usage_offset: dict[str, int] = {}
 
         self._build_tool_context: Any = None
+        # Where its tools work now; the parent may move while it runs.
+        self.working_folder: Callable[[], Any] = lambda: None
+        self._told_folder: str = ""
+        # Everything its own conversation and its parent's named.
+        self.known_files: Any = None
 
         self._session_store: Any = None
         self._parent_name: str = ""
@@ -134,6 +147,7 @@ class SubAgent:
         self._prompt_tokens = 0
         self._completion_tokens = 0
         self._cached_tokens = 0
+        self._cost = no_cost()
 
         self._is_native = tool_format == "native"
         parser_tool_format = self._resolve_parser_format(tool_format)
@@ -147,7 +161,12 @@ class SubAgent:
 
         self._running = False
         self._ended_calls: list[CallEnd] = []
+        # What the calls of this round changed in files, by position.
+        self._changes: dict[int, dict[str, Any]] = {}
         self._cancelled = False
+        self.cancel_reason = ""
+        self._tools_used: list[str] = []
+        self._saved = False
         self._start_time: datetime | None = None
         self._turns = 0
 
@@ -250,16 +269,24 @@ class SubAgent:
         )
         return result
 
+    @property
+    def task_text(self) -> str:
+        """The task as the sub-agent reads it."""
+        return self._task_text
+
     async def run(self, task: str) -> SubAgentResult:
         """Execute the sub-agent with a task."""
         self._running = True
         self._cancelled = False
+        self.cancel_reason = ""
+        self._saved = False
         self._start_time = datetime.now()
         self._turns = 0
         self._total_tokens = 0
         self._prompt_tokens = 0
         self._completion_tokens = 0
         self._cached_tokens = 0
+        self._cost = no_cost()
 
         try:
             if self.config.timeout > 0:
@@ -281,6 +308,7 @@ class SubAgent:
                 prompt_tokens=self._prompt_tokens,
                 completion_tokens=self._completion_tokens,
                 cached_tokens=self._cached_tokens,
+                cost=dict(self._cost),
             )
         except Exception as e:
             logger.error(
@@ -297,6 +325,7 @@ class SubAgent:
                 prompt_tokens=self._prompt_tokens,
                 completion_tokens=self._completion_tokens,
                 cached_tokens=self._cached_tokens,
+                cost=dict(self._cost),
             )
         finally:
             self._running = False
@@ -315,24 +344,18 @@ class SubAgent:
             )
 
         output_parts: list[str] = []
-        tools_used: list[str] = []
+        tools_used = self._tools_used = []
 
         while self.config.max_turns == 0 or self._turns < self.config.max_turns:
             if self._cancelled:
-                return SubAgentResult(
-                    success=False,
-                    error="User manually interrupted this job.",
+                return self._build_partial_result(
+                    self.cancel_reason or "User manually interrupted this job.",
                     interrupted=True,
-                    turns=self._turns,
-                    duration=self._calculate_duration(),
-                    total_tokens=self._total_tokens,
-                    prompt_tokens=self._prompt_tokens,
-                    completion_tokens=self._completion_tokens,
-                    cached_tokens=self._cached_tokens,
-                    metadata={"tools_used": tools_used},
                 )
             # Admit live messages before spending the next model call.
             self._drain_inbox_into_conversation()
+            if folder := self._new_folder():
+                self.conversation.append("user", f"[{folder}]")
             # Budget exhaustion must be visible to the parent as a failed result.
             if self.iteration_budget is not None:
                 exhausted = self._charge_budget_or_fail(tools_used)
@@ -355,17 +378,9 @@ class SubAgent:
                 self.on_checkpoint()
 
             if self._cancelled:
-                return SubAgentResult(
-                    success=False,
-                    error="User manually interrupted this job.",
+                return self._build_partial_result(
+                    self.cancel_reason or "User manually interrupted this job.",
                     interrupted=True,
-                    turns=self._turns,
-                    duration=self._calculate_duration(),
-                    total_tokens=self._total_tokens,
-                    prompt_tokens=self._prompt_tokens,
-                    completion_tokens=self._completion_tokens,
-                    cached_tokens=self._cached_tokens,
-                    metadata={"tools_used": tools_used},
                 )
 
             if tool_calls:
@@ -414,7 +429,20 @@ class SubAgent:
                 )
         else:
             self.conversation.append("system", system_prompt)
-        self.conversation.append("user", task)
+        folder = "" if self._snapshot else self._new_folder()
+        self.conversation.append("user", with_note(task, folder and f"[{folder}]"))
+
+    def _new_folder(self) -> str:
+        """The line about the working folder when the model has not heard of it."""
+        folder = str(self.working_folder() or "")
+        if not folder or folder == self._told_folder:
+            return ""
+        first, self._told_folder = not self._told_folder, folder
+        if first and self._snapshot is not None:
+            return ""
+        if not works_in_folder(self.registry, self.registry.list_tools()):
+            return ""
+        return working_folder_line(folder)
 
     async def _run_single_turn(
         self, native_tool_schemas: Any
@@ -586,10 +614,7 @@ class SubAgent:
         """Accumulate token usage from the last LLM call."""
         usage = getattr(self.llm, "last_usage", None)
         if usage and isinstance(usage, dict):
-            self._prompt_tokens += usage.get("prompt_tokens", 0)
-            self._completion_tokens += usage.get("completion_tokens", 0)
-            self._total_tokens += usage.get("total_tokens", 0)
-            self._cached_tokens += usage.get("cached_tokens", 0)
+            self._count_tokens({**usage, **call_cost(self.llm, usage)})
         # Compaction remains opt-in; token totals are still reported to the parent.
         if self.on_tool_activity and self._total_tokens > 0:
             self.on_tool_activity(
@@ -601,8 +626,17 @@ class SubAgent:
                     "completion_tokens": self._completion_tokens,
                     "total_tokens": self._total_tokens,
                     "cached_tokens": self._cached_tokens,
+                    **self._cost,
                 },
             )
+
+    def _count_tokens(self, used: dict[str, Any]) -> None:
+        """Add tokens, with the cost they carry, to those of this run."""
+        self._prompt_tokens += used.get("prompt_tokens", 0)
+        self._completion_tokens += used.get("completion_tokens", 0)
+        self._total_tokens += used.get("total_tokens", 0)
+        self._cached_tokens += used.get("cached_tokens", 0)
+        add_cost(self._cost, used)
 
     def _log_turn_preview(self, assistant_content: str) -> None:
         """Log a preview of the LLM response for debugging."""
@@ -639,16 +673,18 @@ class SubAgent:
         if self.on_tool_activity:
             # Results are positional: attribute each preview to its own call so
             # several calls to the same tool don't all report the first block.
-            for tc, content in zip(tool_calls, tool_results):
+            for index, (tc, content) in enumerate(zip(tool_calls, tool_results)):
                 result = render_content_text(content)
                 prefix = f"[{tc.name}]"
+                change = self._changes.get(index)
+                extra = [{"change": change}] if change else []
                 if result.startswith(prefix):
                     if result.startswith(f"{prefix} Error:"):
                         error_msg = result.split("Error:", 1)[-1].strip()[:100]
-                        self.on_tool_activity("tool_error", tc.name, error_msg)
+                        self.on_tool_activity("tool_error", tc.name, error_msg, *extra)
                     else:
                         preview = result[len(prefix) :].strip()[:100]
-                        self.on_tool_activity("tool_done", tc.name, preview)
+                        self.on_tool_activity("tool_done", tc.name, preview, *extra)
                 else:
                     self.on_tool_activity("tool_done", tc.name, "")
 
@@ -702,20 +738,19 @@ class SubAgent:
                     )
                 self.conversation.append("user", parts)
 
-    def _build_result(
-        self,
-        output_parts: list[str],
-        tools_used: list[str],
-        *,
-        error: str | None = None,
-        limit_reached: str | None = None,
-    ) -> SubAgentResult:
-        """Build the final SubAgentResult, saving conversation if possible."""
-        final_output = "".join(output_parts).strip()
-        metadata = {"tools_used": tools_used}
-        if limit_reached:
-            metadata["limit_reached"] = limit_reached
+    def keep(self, result: SubAgentResult) -> None:
+        """Save a run that ended early, with the conversation it has so far."""
+        if not self._saved and self.conversation.get_messages():
+            self._save_run(result.output, self._tools_used, result.error, None)
 
+    def _save_run(
+        self,
+        final_output: str,
+        tools_used: list[str],
+        error: str | None,
+        limit_reached: str | None,
+    ) -> None:
+        """Write the conversation and what is known of the run to the session."""
         if self._session_store:
             try:
                 self._session_store.save_subagent(
@@ -738,6 +773,7 @@ class SubAgent:
                     },
                     conv_json=self.conversation.to_json(),
                 )
+                self._saved = True
             except Exception as e:
                 logger.warning(
                     "Failed to save sub-agent conversation",
@@ -746,6 +782,21 @@ class SubAgent:
                     exc_info=True,
                 )
 
+    def _build_result(
+        self,
+        output_parts: list[str],
+        tools_used: list[str],
+        *,
+        error: str | None = None,
+        limit_reached: str | None = None,
+    ) -> SubAgentResult:
+        """Build the final SubAgentResult, saving conversation if possible."""
+        final_output = "".join(output_parts).strip()
+        metadata = {"tools_used": tools_used}
+        if limit_reached:
+            metadata["limit_reached"] = limit_reached
+
+        self._save_run(final_output, tools_used, error, limit_reached)
         return SubAgentResult(
             output=final_output,
             success=error is None,
@@ -756,6 +807,7 @@ class SubAgent:
             prompt_tokens=self._prompt_tokens,
             completion_tokens=self._completion_tokens,
             cached_tokens=self._cached_tokens,
+            cost=dict(self._cost),
             metadata=metadata,
         )
 
@@ -782,6 +834,7 @@ class SubAgent:
     ) -> list[str | list[ContentPart]]:
         """Execute tool calls and return one formatted result per call."""
         results: list[str | list[ContentPart]] = []
+        self._changes = {}
 
         for tool_call in tool_calls:
             tool = self.registry.get_tool(tool_call.name)
@@ -809,6 +862,7 @@ class SubAgent:
                 )
                 if context is not None:
                     context.subagent = self.config.name
+                    context.known_files = self.known_files
                     if context.session is not None:
                         context.session.scratchpad.notes.tool_used(tool_call.name)
                 # Per-call wrapping prevents child hooks from leaking onto shared tools.
@@ -855,6 +909,8 @@ class SubAgent:
                 result_metadata = (
                     result.metadata if isinstance(result.metadata, dict) else {}
                 )
+                if change := result_metadata.get("change"):
+                    self._changes[len(results)] = change
                 normalized = normalize_tool_output(
                     result.output,
                     max_output=max_output,
@@ -928,7 +984,6 @@ class SubAgent:
         *,
         interrupted: bool = False,
         cancelled: bool = False,
-        tools_used: list[str] | None = None,
     ) -> SubAgentResult:
         """Build a failed result without dropping tokens spent so far."""
         return SubAgentResult(
@@ -942,7 +997,8 @@ class SubAgent:
             prompt_tokens=self._prompt_tokens,
             completion_tokens=self._completion_tokens,
             cached_tokens=self._cached_tokens,
-            metadata={"tools_used": tools_used or []},
+            cost=dict(self._cost),
+            metadata={"tools_used": list(self._tools_used)},
         )
 
     def _charge_budget_or_fail(self, tools_used: list[str]) -> SubAgentResult | None:
@@ -970,6 +1026,7 @@ class SubAgent:
                 prompt_tokens=self._prompt_tokens,
                 completion_tokens=self._completion_tokens,
                 cached_tokens=self._cached_tokens,
+                cost=dict(self._cost),
                 metadata={
                     "tools_used": tools_used,
                     "budget_exhausted": True,
@@ -978,8 +1035,9 @@ class SubAgent:
             )
 
     def push_message(self, content: str) -> None:
-        """Queue a live user message without changing task completion semantics."""
+        """Queue a live user message, with a line about known files it names."""
         if content:
+            content = with_note(content, task_note(content, self.known_files))
             self._inbox.put_nowait({"role": "user", "content": content})
 
     def _drain_inbox_into_conversation(self) -> int:
@@ -1003,8 +1061,13 @@ class SubAgent:
     def _inbox_has_pending(self) -> bool:
         return not self._inbox.empty()
 
-    def cancel(self) -> None:
-        """Request cancellation. Checked during LLM streaming and between turns."""
+    def cancel(self, reason: str = "") -> None:
+        """Request cancellation. Checked during LLM streaming and between turns.
+
+        ``reason`` is what its result says when the user did not ask for it.
+        """
+        if not self._cancelled:
+            self.cancel_reason = reason
         self._cancelled = True
         self._running = False
         logger.info("Sub-agent cancel requested", subagent_name=self.config.name)

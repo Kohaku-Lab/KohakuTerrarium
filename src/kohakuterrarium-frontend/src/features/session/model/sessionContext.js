@@ -24,6 +24,11 @@
  *   Chat tab clears them all. Nothing of it is remembered.
  * - `refresh()`: reloads the shown instance after a mutation.
  * - `focused`: whether the shell takes keyboard shortcuts such as Esc.
+ * - `viewing`: the file open beside the chat, which messages tell of (see
+ *   `files/reference/viewing.js`).
+ * - `undo`: which file changes are taken back, and taking them back (`changes/undo.js`).
+ * - `openHere(payload)`: a shown Workspace opens a file named in its chat itself;
+ *   null elsewhere. It answers whether it did; `payload` as for `openSide("file")`.
  * - `column`: chat-column state that outlives one mounted column (Chat and
  *   Workspace each mount their own): composer attachments, per-conversation
  *   scroll offsets (kept with the chat store, so they also survive the shell
@@ -42,6 +47,8 @@ import { chatViewState } from "@/features/chat/transcript/chatRenderWindow"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
+import { createUndo } from "./changes/undo"
+import { createViewing } from "./files/reference/viewing"
 import { visibleChannels } from "./sessionChannels"
 import { SESSION_TABS, sessionTabs } from "./sessionModel"
 import { createLayers } from "@/features/session/touch/model/layers"
@@ -82,6 +89,12 @@ export function createSessionV2({
     actions: shallowRef(null),
   }
   const secondFocused = ref(false)
+  const viewing = createViewing({ instance, chat })
+  const sessionId = computed(
+    () => instance.value?.graph_id || instance.value?.id || instanceId.value,
+  )
+  const undo = createUndo({ instance, chat, sessionId })
+  const openHere = shallowRef(null)
   registerUnsaved(
     "attachments",
     () => column.attachments.value.length + secondColumn.attachments.value.length > 0,
@@ -120,7 +133,7 @@ export function createSessionV2({
     focused,
     phone,
     layers: over.layers,
-    sessionId: computed(() => instance.value?.graph_id || instance.value?.id || instanceId.value),
+    sessionId,
     canRenameChannel(channel) {
       const current = instance.value
       const local = !current?.home_node || current.home_node === "_host"
@@ -216,6 +229,9 @@ export function createSessionV2({
     column,
     secondColumn,
     secondFocused,
+    viewing,
+    undo,
+    openHere,
     debugView,
     settingsSection,
     settingsRequest,

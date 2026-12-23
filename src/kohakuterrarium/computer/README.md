@@ -16,6 +16,9 @@ chosen places, for every creature. Without a place no creature has the tools.
 | `session/panel.py` | the user's side: live picture, take-over, input |
 | `desks.py` | the desks that are kept, whose they are now, and deleting those of a session |
 | `linux/` | the Linux screen; `hand/` runs beside it, `system/` is the recipe of the desktop; the places are `docker/`, `wsl/` and `direct/` |
+| `android/` | virtual phones; `sdk/` gets Google's programs, `phone/` starts, copies and reaches the phones, `hand/` has mouse and keyboard |
+| `windows/` | programs of the user's Windows behind their own windows; `hand/` holds them, `package.py` gets the driver |
+| `shared/` | getting files, and talking to a program beside a screen |
 | `settings.py`, `access.py` | the user's choice; how a tool finds the session |
 
 The package imports only `errors` and `utils` (`scripts/dep_graph.py`). The
@@ -29,6 +32,8 @@ machine, and the route takes `node` for a connected one.
 
 Write a `Place` and a `Screen`, and add the place to `places/known.py`. Lists of
 steps, waiting, checks, the live view and take-over need nothing further.
+A place whose programs come under terms of someone else is also `Licensed`: the
+settings show the text and set the place up only after the user has accepted it.
 `Features.steps` names the kinds of steps the screen can do; `Features.shared`
 marks a place that only one creature can use at a time.
 
@@ -51,6 +56,63 @@ program that attacks the Linux kernel.
 `linux.direct` gives programs only a few variables of KohakuTerrarium's environment, so
 that they see no keys. It cannot keep a desk from the network and refuses instead.
 
+## The Android phones
+
+A desk is a virtual phone in Google's emulator, without a window and without sound.
+
+- **Programs.** `sdk/` uses the user's SDK when it is complete and never writes to it.
+  Otherwise it fetches the emulator, `adb` and one Android system from Google into
+  `computer/android/sdk` of the config folder, after the licence. KohakuTerrarium
+  ships none of them.
+- **Files.** Setting up starts one phone, prepares it and puts it to sleep
+  (`computer/android/phones/kt-base.avd`). Every desk is a copy of it and wakes where
+  it fell asleep. `clear` removes the phones and the fetched SDK, never the user's.
+- **The user's phones stay out.** The ADB server is our own, on a free port, and takes
+  no USB device. Every request names the serial. An emulator belongs to us only when its
+  console names a phone in our folder. The emulator uses folders of ours in place of
+  `~/.android`; only `~/.emulator_console_auth_token` it always writes in the home folder.
+- **Mouse and keyboard** go through the server of scrcpy (Apache 2.0), which is fetched
+  with a fixed checksum. Pictures come from `screencap`, words from `uiautomator`.
+- **Connections break.** The emulator drops the ADB connection of a running phone now and
+  then, mostly in its first seconds. `PhoneScreen` connects again: reading is repeated,
+  a step that was under way is reported as cut off and never repeated.
+- **Network off** is a rule in the phone's own firewall, with `su` covered by an empty file
+  so that nothing in the phone takes it away. It is set at every start.
+- **Acceleration** is looked for before anything is fetched: Windows Hypervisor Platform,
+  or `/dev/kvm`. Tried on Windows x64 only; Linux and macOS are written after Google's
+  lists and not tried.
+
+## Windows programs in the background
+
+`windows.background` has one process for each desk, `windows/hand/`. It speaks the same
+lines as the hand of a Linux screen. The screen is a part of the first monitor, and the
+picture is put together from the windows of the desk alone.
+
+- **Whose windows.** The hand is in a Windows job with everything it starts. A window
+  belongs to the desk when its process is in the job, or when it is one of the user's
+  that `computer_look` was asked for by title. The user's are never moved; they are drawn
+  on the desk, smaller when they do not fit.
+- **Beside the user.** `hand/user.py` tells typing and clicks from the time of the last
+  input, the pointer, the mouse button and the front window, without hooks and without
+  reading a key. A step for the window the user works in is not done; `steps/beside.py`
+  asks again until they have stopped for two seconds.
+- **The end.** `hand/leaving.py` asks its own windows to close. One that stays open, as
+  it asks about unsaved work, is let go of the job and its task bar button flashes; the
+  other programs end with the hand. It runs also when KT itself ends.
+- **Which is on top** for the creature is kept in `hand/desk.py`; on the monitor all of
+  them lie behind the user's.
+- **The front.** `FrontGuard` looks 60 times a second and gives the front back when a
+  program of the desk took it without an input of the user.
+- **The driver** is cua-driver (MIT) in one fixed version, fetched with its checksum. It
+  is only told to work in the background, its telemetry and update check are off, and its
+  settings are never saved, as they lie in the home folder.
+- **Honest results.** An action the driver refused is told with what to use instead. One
+  it lost, such as a click that opens a dialog, counts as done when the windows or the
+  picture changed; otherwise the creature is told that nobody knows.
+- **Not tried with real windows** through this code. The driver was tried with Krita and
+  Notepad on Windows 11; the hand, the job and the driver together were run without any
+  program that opens a window.
+
 ## The program beside a Linux screen
 
 `linux/hand/` is copied into the desktop and started there with
@@ -63,6 +125,11 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
 - A list is checked as a whole before its first step.
 - A list ends at a failed step, wait or check, at an unexpected window, and when
   the user takes over. Lists written in the same answer after it are not done.
+- A click on a text is resolved to a point in `steps/reading.py`, so a screen gets
+  a click with `x` and `y`. It is done only where the words were read exactly, in
+  one place or in the one `nth` names. `Words.parts` lets a word inside a longer
+  line be found.
+- A repeat always ends: after 100 rounds when `times` is not given.
 - The first point of a list is compared with the creature's last picture; the
   list is refused only where the screen changed there.
 - The user's take-over ends by itself: offered after three minutes without

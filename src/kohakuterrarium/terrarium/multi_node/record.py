@@ -10,12 +10,17 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.terrarium.graph.topology import note_ended
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
 from kohakuterrarium.terrarium.multi_node.deleted_channels import (
     DeletedChannel,
     DeletedChannels,
 )
 from kohakuterrarium.terrarium.multi_node.heirs import Heirs
+from kohakuterrarium.terrarium.multi_node.removed_creatures import (
+    RemovedCreature,
+    RemovedCreatures,
+)
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
@@ -71,17 +76,25 @@ class HostRecord:
     names: dict[str, set[tuple[str, str, str]]] = field(default_factory=dict)
     # Worker -> its creatures as far as is known: listed last, or added since.
     creatures: dict[str, tuple["CreatureInfo", ...]] = field(default_factory=dict)
+    # A graph that ended -> the one its creatures were in after that.
+    went_on: dict[str, str] = field(default_factory=dict)
     # Connected workers that said what they run since they joined.
     listed: set[str] = field(default_factory=set)
     resumed: dict[str, Resumed] = field(default_factory=dict)
     links: dict[Link, int] = field(default_factory=dict)
     subscriptions: dict[Subscription, int] = field(default_factory=dict)
-    # Channels to pass on again once both graphs run: the process of one has ended.
+    # Channels to pass on once both graphs run: the process of one had ended, or it
+    # was away when they became a team.
     unheard: set[Bridge] = field(default_factory=set)
+    # What a machine may still hear of a graph it is no team with any more, and the
+    # graph that heard it (None: any), ended when both machines are there.
+    unended: dict[Subscription, str | None] = field(default_factory=dict)
     # Graphs in a team that their workers, started again, do not run yet.
     awaited: set[tuple[str, str]] = field(default_factory=set)
     # What graphs that did not run have to delete when they are back.
     deleted_channels: DeletedChannels = field(default_factory=DeletedChannels)
+    # What machines that could not be reached have to remove when they are back.
+    removed_creatures: RemovedCreatures = field(default_factory=RemovedCreatures)
     # Who has the children of removed creatures.
     heirs: Heirs = field(default_factory=Heirs)
     # Worker -> the key of its process when it listed its creatures last.
@@ -123,12 +136,22 @@ class HostRecord:
         self.drop_creature(info.creature_id)
         self.creatures[node_id] = (*self.creatures.get(node_id, ()), info)
 
+    def listed_by(self, node_id: str, infos: Collection["CreatureInfo"]) -> None:
+        """Take in the creatures of a node, and where those of ended graphs are now."""
+        before = {o.creature_id: o.graph_id for o in self.creatures.get(node_id, ())}
+        note_ended(self.went_on, before, {o.creature_id: o.graph_id for o in infos})
+        self.creatures[node_id] = tuple(infos)
+
     def drop_creature(self, creature_id: str) -> None:
         """Forget a creature that was removed."""
         for node_id, listed in self.creatures.items():
             if any(one.creature_id == creature_id for one in listed):
                 kept = (one for one in listed if one.creature_id != creature_id)
                 self.creatures[node_id] = tuple(kept)
+        for name, entries in list(self.names.items()):
+            self.names[name] = {one for one in entries if one[2] != creature_id}
+            if not self.names[name]:
+                del self.names[name]
 
     def reported(
         self,
@@ -166,6 +189,7 @@ class HostRecord:
             hearer, sender, graph, _channel = key
             if self._is_gone(sender, graph, reports):
                 del self.subscriptions[key]
+                self.unended[key] = None
             elif hearer in reports and graph in reports.get(sender, ()):
                 service._cross_subs[key] = self.subscriptions.pop(key)
         return back
@@ -232,15 +256,32 @@ class HostRecord:
         )
 
     def absent_workers(self) -> list[dict[str, Any]]:
-        """The workers that are away: when each was last seen, and its sessions."""
-        return [
-            {
-                "node_id": node,
-                "last_seen": at,
-                "sessions": sorted({g for n, g in self.away.values() if n == node}),
-            }
-            for node, at in sorted(self.left.items())
-        ]
+        """The workers that are away: when each was last seen, and its sessions.
+
+        ``creatures`` maps each of its creatures to what it does to that one once it is
+        back (``stop``, ``kill``, ``pause`` or nothing). ``removed`` are the sessions it
+        still has whose creatures were all removed.
+        """
+        found = []
+        for node, at in sorted(self.left.items()):
+            graphs = {g for n, g in self.away.values() if n == node}
+            there = [o for o in self.creatures.get(node, ()) if o.graph_id in graphs]
+            left = {one.graph_id for one in there}
+            held = self.removed_creatures.held_back
+            removed = (graphs - left) & self.removed_creatures.graphs()
+            found.append(
+                {
+                    "node_id": node,
+                    "last_seen": at,
+                    "sessions": sorted(graphs - removed),
+                    "creatures": {
+                        one.creature_id: held(one.graph_id).get(one.creature_id, "")
+                        for one in there
+                    },
+                    "removed": sorted(removed),
+                }
+            )
+        return found
 
     def is_away(self, name: str, graph_ids: Collection[str]) -> bool:
         """Whether an absent worker runs a creature called ``name`` in those graphs."""
@@ -297,6 +338,7 @@ class HostRecord:
         }
         self.awaited = {end for end in self.awaited if end[1] not in gone}
         self.deleted_channels.forget(gone)
+        self.removed_creatures.forget(gone)
         self.unheard = {
             one
             for one in self.unheard
@@ -328,6 +370,7 @@ class GraphHeld:
     away: dict[str, tuple[str, str]]
     resumed: Resumed | None
     deleted_channels: tuple[DeletedChannel, ...] = ()
+    removed_creatures: tuple[RemovedCreature, ...] = ()
 
 
 def held_before(service: object, graph_id: str) -> GraphHeld:
@@ -335,7 +378,8 @@ def held_before(service: object, graph_id: str) -> GraphHeld:
     record = record_of(service)
     away = {one: held for one, held in record.away.items() if held[1] == graph_id}
     deleted = tuple(record.deleted_channels.of([graph_id]))
-    return GraphHeld(graph_id, away, record.resumed.get(graph_id), deleted)
+    removed = tuple(record.removed_creatures.of([graph_id]))
+    return GraphHeld(graph_id, away, record.resumed.get(graph_id), deleted, removed)
 
 
 def put_back(service: object, held: GraphHeld) -> None:
@@ -344,6 +388,8 @@ def put_back(service: object, held: GraphHeld) -> None:
     record.away |= held.away
     for note in held.deleted_channels:
         record.deleted_channels.add(note)
+    for note in held.removed_creatures:
+        record.removed_creatures.add(note)
     if held.resumed is None:
         record.resumed.pop(held.graph_id, None)
     else:

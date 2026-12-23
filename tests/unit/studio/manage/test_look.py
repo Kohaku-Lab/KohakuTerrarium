@@ -1,6 +1,7 @@
 """``studio/manage/look.py``."""
 
 import asyncio
+import re
 
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.terrarium.service.direct import question_of
@@ -78,3 +79,38 @@ async def test_a_user_who_asks_about_kt_gets_the_page_and_the_value(desk):
     ghost = await desk("kt_look", at="guide/ghost")
     assert ghost.failed and "No page is called 'ghost'" in ghost.text
     assert (await desk("kt_look", at="settings/ghost")).failed
+
+
+async def test_a_channel_is_read_and_one_of_its_messages_answered(desk):
+    ada = await desk.life.creature("helper", "Ada")
+    bob = await desk.life.creature("helper", "Bob")
+    await desk.life.engine.connect(ada.creature_id, bob.creature_id, channel="plans")
+    session = desk.life.file_of(ada)
+    place = f"{session}/#plans"
+    assert "#plans" in (await desk("kt_look", at=session)).text
+    assert (await desk("kt_look", at=place)).text == "Nothing was said in #plans yet."
+    for word in ("who takes part 1?", "who takes part 2?"):
+        await desk("kt_send", to=place, text=word)
+    first, second = (await desk("kt_look", at=place)).text.splitlines()
+    found = re.fullmatch(r"\[.{16}\] Ruby #(\w{6}): who takes part 1\?", first)
+    assert found and second.endswith("part 2?")
+    assert (await desk("kt_look", at=place, last=1)).text == second
+
+    sent = await desk("kt_send", to=place, text="I do", reply_to=f"#{found[1]}")
+    assert sent.text == f"Sent to #plans in {session}."
+    last = (await desk("kt_look", at=place, last=1)).text
+    assert last.endswith('(answers Ruby: "who takes part 1?"): I do')
+    lost = await desk("kt_send", to=place, text="hm", reply_to="ffffff")
+    assert "there is no message #ffffff" in lost.text and not lost.failed
+    wrong = await desk("kt_send", to=session, text="x", reply_to=found[1])
+    assert wrong.failed and "message of a channel" in wrong.text
+    ghost = await desk("kt_look", at=f"{session}/#ghost")
+    assert ghost.failed and "there are: #plans" in ghost.text
+
+    # The same of a session that is only saved.
+    await desk("kt_change", action="stop", at=session)
+    saved = (await desk("kt_look", at=place)).text.splitlines()
+    assert saved[:2] == [first, second] and saved[2] == last
+    ghost = await desk("kt_look", at=f"{session}/#ghost")
+    assert ghost.failed and "there are: #plans" in ghost.text
+    assert (await desk("kt_look", at="nowhere/#plans")).failed

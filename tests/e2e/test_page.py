@@ -1,0 +1,245 @@
+"""E2E journey: a person uses KT in the browser, against a real server.
+
+``kt serve`` runs as its own process on a new home; the only seam is the model
+(``KT_TEST_LLM_SCRIPT``). In a real Chromium the person starts a session, gets
+an answer, allows one change to a file and denies another, loads the page
+again, types while the connection ends, and goes on after the server was killed
+and started once more. Every message arrives, and once.
+
+Needs the built page (``npm run build``), Playwright and a Chromium; skips
+without them, and fails instead under ``KT_TEST_REQUIRE_BROWSER=1``.
+"""
+
+import json
+import os
+import re
+
+import pytest
+
+from kohakuterrarium.serving.web import WEB_DIST_DIR
+from tests.e2e._kt import Kt
+from tests.helpers.browser_site import PAGE_NOT_BUILT, browsers_env
+from tests.helpers.waiting import wait_until_sync
+
+pytestmark = pytest.mark.timeout(240)
+
+SHOWN = 30_000
+
+
+def _writes(name: str) -> str:
+    return f"[/write]\n@@path={name}\nwritten by the creature\n[write/]"
+
+
+SCRIPT = [
+    {"match": "Which room", "response": "The meeting is in room 4."},
+    {"match": "Save the agenda", "response": _writes("agenda.txt")},
+    {"match": "Save the budget", "response": _writes("budget.txt")},
+    {"match": "Did you get this", "response": "Yes, I got it."},
+    {
+        "match": "Take your time",
+        "response": "I looked at every page of it.",
+        "chunk_size": 2,
+        "delay_per_chunk": 0.2,
+    },
+    {"match": "And this one", "response": "That one too."},
+    {"match": "Are you there", "response": "Yes, still here."},
+    {"response": "That step is over."},
+]
+
+# What the person and the creature said and answered, as the page shows it.
+WORDS = [
+    "Which room is it?",
+    "The meeting is in room 4.",
+    "Save the agenda",
+    "→ Allow once",
+    "That step is over.",
+    "Save the budget",
+    "→ Deny",
+    "That step is over.",
+]
+CUT = ["Did you get this?", "Yes, I got it."]
+CUT_AT_WORK = [
+    "Take your time.",
+    "I looked at every page of it.",
+    "And this one?",
+    "That one too.",
+]
+LATER = ["Are you there?", "Yes, still here."]
+
+
+class Line:
+    """The chat connection of the page; it can end while a message is under way."""
+
+    def __init__(self, page) -> None:
+        self._cut = ""
+        page.route_web_socket(re.compile(r"/ws/sessions/.*/chat"), self._opened)
+
+    def cut(self, when: str) -> None:
+        """End it at the next message, ``before`` or ``after`` the server has it."""
+        self._cut = when
+
+    def _opened(self, ws) -> None:
+        server = ws.connect_to_server()
+
+        def end() -> None:
+            ws.close(code=1012)
+            server.close()
+
+        def answered(frame) -> None:
+            if json.loads(frame)["type"] == "user_input":
+                end()
+
+        def typed(frame) -> None:
+            if not self._cut or json.loads(frame)["type"] != "input":
+                server.send(frame)
+                return
+            if self._cut == "after":
+                # What the server says from here on does not reach the page.
+                server.on_message(answered)
+                server.send(frame)
+            else:
+                end()
+            self._cut = ""
+
+        ws.on_message(typed)
+
+
+@pytest.fixture
+def browser(monkeypatch):
+    sync_api = pytest.importorskip("playwright.sync_api")
+    if not (WEB_DIST_DIR / "index.html").is_file():
+        pytest.skip(PAGE_NOT_BUILT)
+    for name, value in browsers_env().items():
+        monkeypatch.setenv(name, value)
+    with sync_api.sync_playwright() as playwright:
+        try:
+            chromium = playwright.chromium.launch(
+                executable_path=os.environ.get("KT_CHROMIUM_PATH") or None
+            )
+        except sync_api.Error as e:
+            pytest.skip(f"no Chromium for Playwright: {e}")
+        yield chromium
+        chromium.close()
+
+
+def test_a_person_works_in_the_page(tmp_path, browser):
+    creature = tmp_path / "secretary"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(
+        "name: secretary\nsystem_prompt: You help.\ntool_format: bracket\n"
+        "tools:\n  - { name: write, type: builtin }\n",
+        encoding="utf-8",
+    )
+    kt = Kt(tmp_path / "home", SCRIPT)
+    errors = []
+
+    def say(text):
+        """Type and send; while there is no connection the page keeps the text."""
+        box = page.locator("textarea:visible").last
+        box.fill(text)
+
+        def sent() -> bool:
+            if box.input_value() == text:
+                page.get_by_role("button", name="Send message", exact=True).click()
+                page.wait_for_timeout(250)
+            return box.input_value() == ""
+
+        wait_until_sync(sent, what=f"{text!r} to leave the input")
+
+    def shows(text, times=1):
+        try:
+            page.get_by_text(text, exact=True).nth(times - 1).wait_for(timeout=SHOWN)
+        except Exception as e:
+            seen = page.evaluate("() => document.body.innerText")
+            raise AssertionError(f"{text!r} not shown; the page:\n{seen}") from e
+
+    def answer(choice):
+        page.get_by_role("button", name=choice, exact=True).click(timeout=SHOWN)
+
+    def talk():
+        """What the conversation shows of the words that matter, in order."""
+        found = page.evaluate("() => document.body.innerText")
+        words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER]
+        return re.findall("|".join(map(re.escape, words)), found)
+
+    with kt.serve() as server:
+        page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        line = Line(page)
+
+        # A new session, started the way a person does it.
+        page.goto(server.url)
+        page.locator("[data-test=rail-new-session]").click()
+        page.locator("[data-test=new-config-path-input]").fill(str(creature))
+        page.locator("[data-test=new-submit]").click()
+        say("Which room is it?")
+        shows("The meeting is in room 4.")
+
+        # A new install asks before a change: Allow writes the file, Deny does not.
+        say("Save the agenda")
+        page.get_by_role("button", name="Allow once").wait_for(timeout=SHOWN)
+        assert not (kt.work / "agenda.txt").exists(), "written before the answer"
+        answer("Allow once")
+        shows("That step is over.")
+        assert (kt.work / "agenda.txt").read_text() == "written by the creature"
+        say("Save the budget")
+        answer("Deny")
+        shows("That step is over.", times=2)
+        assert not (kt.work / "budget.txt").exists(), "written although denied"
+
+        # Loading the page again shows the same conversation, nothing asked twice.
+        assert talk() == WORDS
+        page.reload()
+        shows("That step is over.", times=2)
+        assert talk() == WORDS
+
+        # The connection ends with a message under way: the page sends it again.
+        line.cut("before")
+        say(CUT[0])
+        shows(CUT[1])
+        # The server had this one, and it waits for the turn: it still counts once.
+        say(CUT_AT_WORK[0])
+        page.get_by_text("I looked").wait_for(timeout=SHOWN)
+        line.cut("after")
+        say(CUT_AT_WORK[2])
+        shows(CUT_AT_WORK[3])
+        assert talk() == [*WORDS, *CUT, *CUT_AT_WORK]
+
+    # The server was ended at once. A new one on the same port brings the session
+    # back, and the page that stayed open goes on with it.
+    with kt.serve(port=server.port):
+        say(LATER[0])
+        shows(LATER[1])
+        assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER]
+        page.close()
+    assert errors == []
+
+
+def test_each_lesson_to_a_model_finds_where_it_begins(tmp_path, browser):
+    """The names in the page's lessons are those of the ways the server offers."""
+    ways = {
+        "codex": "codex",
+        "claude": "program:claude-code",
+        "agy": "program:agy",
+        "openrouter": "key",
+        "own": "address",
+    }
+    show = "[data-test=setup-show]"
+    begins = {}
+    with Kt(tmp_path / "home", SCRIPT).serve() as server:
+        page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
+        page.goto(f"{server.url}/?place=settings/providers")
+        page.get_by_text("Settings", exact=True).last.click()
+        page.locator("[data-test=providers-show] button").click()
+        for lesson in ways:
+            if page.locator(show).get_attribute("aria-expanded") != "true":
+                page.locator(show).click()
+            page.locator(f"[data-test=setup-pick-{lesson}]").click()
+            page.locator("[data-test=point-note], [data-test=point-wait]").locator(
+                "visible=true"
+            ).first.wait_for(timeout=SHOWN)
+            framed = page.locator("[data-pointed]")
+            begins[lesson] = framed.count() and framed.get_attribute("data-control")
+            page.keyboard.press("Escape")
+        page.close()
+    assert begins == {lesson: f"setup.way:{way}" for lesson, way in ways.items()}

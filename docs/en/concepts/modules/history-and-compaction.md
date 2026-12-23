@@ -75,7 +75,8 @@ in the live tail; summarisation does not pause the controller.
 A creature has a `compact` config block with: `enabled`, `max_tokens`
 (or auto-derived), `threshold` (start compaction at N% of budget),
 `target` (compact down to N%), `keep_recent_turns` (live zone that is
-never summarised), optional `compact_model` (cheaper summariser).
+never summarised), optional `compact_model` (who summarises; without it
+the model for compaction in Settings, else the creature's own).
 
 At the end of every turn, if `prompt_tokens >= threshold * max_tokens`,
 the compact manager kicks off a background task.

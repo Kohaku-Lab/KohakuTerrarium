@@ -61,6 +61,8 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 - 参数：`pattern`（必填）、`path`、`limit`（默认 100）、
   `gitignore`（默认 true）。
+- 输出：从工作目录开始的路径，在它之外则是绝对路径；`grep` 也一样。来自同一个
+  很深的文件夹的长列表只写一次该文件夹（`.../ = src/deep/`），每条路径以 `.../` 开头。
 
  **`grep`**：跨文件进行正则表达式搜索。支持 `ignore_case`。会跳过二进制文件。直接执行。
 
@@ -243,7 +245,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 [特权节点](../concepts/glossary.md#privileged-node--特权节点)则用在整张图上，其他特权
 节点除外。完整规则见
 [特权节点](../concepts/multi-agent/privileged-node.md#谁可以做什么)。其他机器上的成员
-也适用；离线的机器不会被变更。
+也适用。机器离线时，仍可移除它的成员和频道，也可停止、暂停或强制停止成员，等它回来就会执行；在那之前，启动或继续可以取消。其他变更不会做。
 
 - **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。特权生物能在组的每一条
   频道上发送，包括只有其他机器上的生物在用的频道。
@@ -363,6 +365,7 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 | `/clear` | | 清除对话。会话的记录仍保留历史。 |
 | `/compact` | | 立刻压缩上下文。 |
 | `/regen` | `/regenerate`, `/retry` | 重新回答上一轮，成为新的分支。 |
+| `/unsent [send\|drop] [编号]` | | 列出未发送的消息，发送或丢弃它们。没有编号就是全部。 |
 | `/edit <message_index> <new content>` | | 修改过去的用户消息，并从那里重新运行，成为新的分支。 |
 | `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出一轮的分支或选择其中一个。新消息与恢复的会话都从所选的分支继续。 |
 | `/fork [event_id] [--name name]` | | 把会话复制成新的 `.kohakutr` 文件，当前这个不变。 |

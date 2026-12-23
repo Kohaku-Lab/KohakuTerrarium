@@ -4,7 +4,7 @@
       <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.2" stroke-width="2.5" />
       <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" :stroke-dasharray="`${(row.pct / 100) * CIRC} ${CIRC}`" />
     </svg>
-    <span class="kt-v2-ctx__figures">{{ formatTokens(row.lastPrompt) }}/{{ formatTokens(row.maxContext) }}</span>
+    <span v-if="row.lastPrompt" class="kt-v2-ctx__figures">{{ formatTokens(row.lastPrompt) }}/{{ formatTokens(row.maxContext) }}</span>
   </button>
 </template>
 
@@ -13,12 +13,12 @@ import { computed } from "vue"
 
 import { formatTokens } from "@/features/session/model/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { useUsage } from "@/features/session/model/status/useUsage"
+import { useContextFill } from "@/features/session/model/status/useUsage"
 import { useV2T } from "@/features/session/model/v2Strings"
 
 /**
  * How full the open conversation's context window is, as a ring and
- * figures; it turns amber, then coral, as it nears compaction. Opens the
+ * figures once something was sent; it turns amber, then coral, as it nears compaction. Opens the
  * Usage widget.
  */
 const CIRC = 2 * Math.PI * 6
@@ -31,7 +31,7 @@ const TONE = {
 const props = defineProps({ tabKey: { type: String, default: null } })
 const t = useV2T()
 const session = useSessionV2()
-const { activeContext: row } = useUsage(session, () => props.tabKey)
+const { activeContext: row } = useContextFill(session, () => props.tabKey)
 
 const title = computed(() => {
   const r = row.value

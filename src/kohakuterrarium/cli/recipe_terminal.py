@@ -5,6 +5,7 @@ import sys
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.bootstrap.io import create_input
+from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
 from kohakuterrarium.terrarium.engine.cli.terminal_input import replace_input
@@ -33,12 +34,21 @@ def _wakes_by_itself(agent: "Agent") -> bool:
     """Whether the agent gets a turn that no other member of its team started."""
     if agent.config.startup_trigger or not isinstance(agent.input, NoneInput):
         return True
+    return wakes_itself_later(agent)
+
+
+def wakes_itself_later(agent: "Agent") -> bool:
+    """Whether a trigger other than a channel can give the running agent a turn."""
     triggers = agent.trigger_manager.iter_triggers()
     return any(not isinstance(trigger, ChannelTrigger) for trigger in triggers)
 
 
-def let_person_talk(members: "list[Creature]", focus: "Creature") -> None:
+def let_person_talk(
+    members: "list[Creature]", focus: "Creature", *, piped: bool = False
+) -> None:
     """Gives ``focus`` its configured terminal input when nothing wakes the team.
+
+    ``piped`` says that lines of a file or a pipe come instead of a person's.
 
     ``members`` are not started yet. A creature configured without a terminal
     input keeps none, and the flag that opens an interface is printed.
@@ -51,6 +61,9 @@ def let_person_talk(members: "list[Creature]", focus: "Creature") -> None:
             "Nothing starts this team by itself: add --mode tui to talk to it.",
             file=sys.stderr,
         )
+        return
+    if piped:
+        replace_input(agent, CLIInput(prompt=""))
         return
     replace_input(agent, create_input(agent.config, None, None))
     print(

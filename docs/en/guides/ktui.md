@@ -62,7 +62,7 @@ Drag a divider to change a width; ktui remembers it.
 | `ctrl+x` | Cancel the last queued message. One that says "not sent" (KT stopped before a turn took it) goes back into the input. |
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |
-| `@` | Name a file, which is attached, or a creature. |
+| `@` | Name a file or a creature. The creature is told where the file is and reads it itself. |
 | `!` | Run a shell command in the creature's folder. |
 | `alt+v` | Attach the picture on the clipboard. `/attach <path>` attaches a file. |
 | `ctrl+g` | Write the message in `$EDITOR`. |
@@ -87,6 +87,9 @@ What waits for you is at the top of the list. Choosing it opens the question; it
 When a creature asks before a change, or has a question, a notice stands above the input. `F2`
 opens it, whichever creature it comes from, and `alt+j` shows the next one. The first row declines,
 and `esc` keeps the question waiting. The Work page shows the whole question, such as a long command.
+
+Only at the very first start does a question open by itself: how to connect a model. `esc` leaves it
+waiting like the others.
 
 ## Several creatures
 

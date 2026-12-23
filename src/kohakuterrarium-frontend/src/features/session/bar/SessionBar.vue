@@ -3,6 +3,7 @@
     <div class="self-center flex items-center gap-2 min-w-0 max-w-56">
       <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="state" /></span>
       <InlineName ref="nameEl" class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate" :title="name" :value="name" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" />
+      <span v-if="config" class="shrink-[2] truncate text-xs text-warm-500" :title="config" data-test="session-config">{{ config }}</span>
     </div>
     <TabSwitcher ref="tabsEl" :labels="roomy" />
     <div class="self-center flex-1 min-w-0 flex items-center gap-3 overflow-hidden text-xs text-warm-500" data-test="session-bar-items"><WaitingLine v-if="ctx.tab.value !== 'chat'" :asks="asks" class="max-w-80" @pick="answer" /><StatusItems side="left" /><span class="flex-1" /><StatusItems side="right" /></div>
@@ -19,7 +20,7 @@ import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import TabSwitcher from "@/features/session/bar/TabSwitcher.vue"
 import { useTabRoom } from "@/features/session/bar/useTabRoom"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { creatureState, isSessionBusy } from "@/features/session/model/sessionModel"
+import { creatureState, isSessionBusy, soleConfigName } from "@/features/session/model/sessionModel"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import StatusItems from "@/ext/kinds/StatusItems.vue"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
@@ -43,6 +44,7 @@ const status = computed(() => ctx.instance.value?.status)
 const away = computed(() => status.value === "away")
 const state = computed(() => (asks.value.length ? "waiting" : creatureState(STATUSES.has(status.value) ? status.value : "stopped", isSessionBusy(ctx.chat))))
 const name = sessionTitle.name
+const config = computed(() => soleConfigName(ctx.instance.value, name.value))
 const barEl = ref(null)
 const nameEl = ref(null)
 const tabsEl = ref(null)

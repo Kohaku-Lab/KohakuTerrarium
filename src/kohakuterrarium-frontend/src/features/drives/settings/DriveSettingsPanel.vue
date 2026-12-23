@@ -1,31 +1,34 @@
 <template>
-  <div class="drive-settings flex flex-col gap-3 max-w-3xl">
-    <p class="text-xs text-warm-400">{{ t("settings.drive.intro") }}</p>
+  <div class="drive-settings flex flex-col gap-3">
+    <header>
+      <h3 class="kt-text-caption uppercase tracking-wider text-warm-500">{{ t("drive.title") }}</h3>
+      <p class="kt-text-caption text-warm-500 mt-0.5">{{ t("settings.drive.intro") }}</p>
+    </header>
 
     <!-- Target node (self-hides in standalone mode) -->
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2 empty:hidden">
       <SitePicker :model-value="store.node" :label="t('settings.drive.targetNode')" @update:model-value="onNodeChange" />
-      <span v-if="store.node && store.node !== '_host'" class="text-[11px] text-amber-shadow dark:text-amber-light">{{ t("settings.drive.nodeNote") }}</span>
+      <span v-if="store.node && store.node !== '_host'" class="kt-text-caption text-amber-shadow dark:text-amber-light">{{ t("settings.drive.nodeNote") }}</span>
     </div>
 
     <div v-if="store.loading" class="text-warm-400 text-sm py-6 text-center">{{ t("settings.drive.loading") }}</div>
-    <div v-else-if="store.error" class="card p-4 border-l-3 border-l-coral">
+    <div v-else-if="store.error" class="kt-v2-card p-4 !border-coral/50">
       <p class="text-sm text-warm-600 dark:text-warm-400">{{ store.error }}</p>
       <el-button size="small" class="mt-2" @click="store.load()">{{ t("settings.drive.retry") }}</el-button>
     </div>
 
     <template v-else-if="store.draft">
       <!-- Malformed drive-settings.yaml -->
-      <div v-if="store.parseError" class="card p-3 border-l-3 border-l-coral">
-        <div class="flex items-center gap-2 text-coral text-sm font-medium"><span class="i-carbon-warning-alt" /> {{ t("settings.drive.parseErrorTitle") }}</div>
-        <p class="text-[11px] text-warm-500 mt-1 font-mono">{{ store.parseError }}</p>
-        <p class="text-[11px] text-warm-400 mt-1">{{ t("settings.drive.parseErrorHint") }}</p>
+      <div v-if="store.parseError" class="kt-v2-card p-3 !border-coral/50">
+        <div class="flex items-center gap-2 text-coral-shadow dark:text-coral-light text-sm font-medium"><span class="i-carbon-warning-alt" /> {{ t("settings.drive.parseErrorTitle") }}</div>
+        <p class="kt-text-caption text-warm-500 mt-1 font-mono">{{ store.parseError }}</p>
+        <p class="kt-text-caption text-warm-500 mt-1">{{ t("settings.drive.parseErrorHint") }}</p>
       </div>
 
       <!-- Stale-revision conflict (409) -->
-      <div v-if="store.conflict" class="card p-3 border-l-3 border-l-amber">
+      <div v-if="store.conflict" class="kt-v2-card p-3 !border-amber/50">
         <div class="flex items-center gap-2 text-amber-shadow dark:text-amber-light text-sm font-medium"><span class="i-carbon-warning" /> {{ conflictMessage }}</div>
-        <p class="text-[11px] text-warm-500 mt-1">
+        <p class="kt-text-caption text-warm-500 mt-1">
           {{ t("settings.drive.conflictRevBefore") }} <span class="font-mono">{{ shortRev(store.conflict.serverRevision) }}</span
           >{{ t("settings.drive.conflictRevAfter") }}
         </p>
@@ -38,26 +41,26 @@
       <!-- Dismissing the banner does not resolve the conflict: the draft is
            still stale against disk and Save stays disabled until reload/adopt
            (R1-36). This persistent note explains why. -->
-      <div v-else-if="store.staleConflict" class="card p-3 border-l-3 border-l-amber">
-        <div class="text-[11px] text-amber-shadow dark:text-amber-light flex items-start gap-1">
+      <div v-else-if="store.staleConflict" class="kt-v2-card p-3 !border-amber/50">
+        <div class="kt-text-caption text-amber-shadow dark:text-amber-light flex items-start gap-1">
           <span class="i-carbon-warning mt-0.5 shrink-0" />
           <span>{{ t("settings.drive.staleConflictNote") }}</span>
         </div>
       </div>
 
-      <div v-if="store.saveDurability === 'file_only'" class="card p-3 border-l-3 border-l-amber">
-        <div class="text-[11px] text-amber-shadow dark:text-amber-light flex items-start gap-1">
+      <div v-if="store.saveDurability === 'file_only'" class="kt-v2-card p-3 !border-amber/50">
+        <div class="kt-text-caption text-amber-shadow dark:text-amber-light flex items-start gap-1">
           <span class="i-carbon-warning mt-0.5 shrink-0" />
           <span>{{ t("settings.drive.fileOnlyDurability") }}</span>
         </div>
       </div>
 
       <!-- Runtime enable + summary -->
-      <div class="card p-4 flex flex-col gap-3">
+      <div class="kt-v2-card p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between">
           <div>
             <div class="font-medium text-warm-700 dark:text-warm-300 text-sm">{{ t("settings.drive.runtimeTitle") }}</div>
-            <div class="text-[11px] text-warm-400">
+            <div class="kt-text-caption text-warm-500">
               {{ store.runtimeEnabled ? t("settings.drive.runtimeEnabled") : t("settings.drive.runtimeDisabled") }}
             </div>
           </div>
@@ -65,10 +68,10 @@
         </div>
 
         <!-- Running snapshot (saved != running) -->
-        <div v-if="store.runtimeStatus" class="text-[11px] text-warm-500 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-warm-100 dark:border-warm-800 pt-2">
+        <div v-if="store.runtimeStatus" class="kt-text-caption text-warm-500 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-warm-100 dark:border-warm-800 pt-2">
           <span>
             {{ t("settings.drive.running") }}
-            <span :class="store.runtimeStatus.enabled ? 'text-aquamarine' : 'text-warm-400'">
+            <span :class="store.runtimeStatus.enabled ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-500'">
               {{ store.runtimeStatus.enabled ? t("settings.drive.on") : t("settings.drive.off") }}
             </span>
           </span>
@@ -81,7 +84,7 @@
       </div>
 
       <!-- Runtime tuning (only meaningful when enabled) -->
-      <el-collapse v-if="store.runtimeEnabled" class="tuning card overflow-hidden">
+      <el-collapse v-if="store.runtimeEnabled" class="tuning kt-v2-card overflow-hidden">
         <el-collapse-item :title="t('settings.drive.section.limits')" name="limits">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <NumberField v-model="store.draft.runtime.dispatcher_concurrency" :label="t('settings.drive.field.dispatcherConcurrency')" :min="1" />
@@ -123,17 +126,17 @@
         <div class="flex items-center justify-between">
           <div class="font-medium text-warm-700 dark:text-warm-300 text-sm">
             {{ t("settings.drive.registrationsTitle") }}
-            <span class="text-[11px] text-warm-400 font-normal"> {{ t("settings.drive.registrationsCount", { enabled: store.enabledCount, available: store.registrationView.length }) }} </span>
+            <span class="kt-text-caption text-warm-500 font-normal"> {{ t("settings.drive.registrationsCount", { enabled: store.enabledCount, available: store.registrationView.length }) }} </span>
           </div>
         </div>
-        <div v-if="store.registrationView.length === 0" class="text-[11px] text-warm-400 italic py-3 text-center">{{ t("settings.drive.noRegistrations") }}</div>
+        <div v-if="store.registrationView.length === 0" class="kt-text-caption text-warm-500 italic py-3 text-center">{{ t("settings.drive.noRegistrations") }}</div>
         <DriveRegistrationCard v-for="reg in store.registrationView" :key="reg.name" :reg="reg" :disabled="store.saving || store.applying" @toggle="store.toggleRegistration" @update-wake="store.setRegistrationWake" @update-option="store.setRegistrationOption" @set-options="onSetOptions" />
-        <div v-if="store.runtimeEnabled && store.enabledCount === 0" class="text-[11px] text-amber-shadow dark:text-amber-light flex items-center gap-1"><span class="i-carbon-warning" /> {{ t("settings.drive.noEnabledRegistration") }}</div>
+        <div v-if="store.runtimeEnabled && store.enabledCount === 0" class="kt-text-caption text-amber-shadow dark:text-amber-light flex items-center gap-1"><span class="i-carbon-warning" /> {{ t("settings.drive.noEnabledRegistration") }}</div>
       </div>
 
       <!-- Active-record warning for pending disables -->
-      <div v-if="store.pendingDisables.length" class="card p-3 border-l-3 border-l-amber">
-        <div class="text-[11px] text-amber-shadow dark:text-amber-light flex items-start gap-1">
+      <div v-if="store.pendingDisables.length" class="kt-v2-card p-3 !border-amber/50">
+        <div class="kt-text-caption text-amber-shadow dark:text-amber-light flex items-start gap-1">
           <span class="i-carbon-warning mt-0.5 shrink-0" />
           <span>
             {{ t("settings.drive.pendingDisableBefore") }} <span class="font-mono">{{ store.pendingDisables.join(", ") }}</span> {{ t("settings.drive.pendingDisableMiddle") }}
@@ -144,33 +147,33 @@
       </div>
 
       <!-- Validation error -->
-      <div v-if="store.validationError" class="card p-3 border-l-3 border-l-coral">
-        <div class="text-[11px] text-coral flex items-start gap-1">
+      <div v-if="store.validationError" class="kt-v2-card p-3 !border-coral/50">
+        <div class="kt-text-caption text-coral-shadow dark:text-coral-light flex items-start gap-1">
           <span class="i-carbon-error mt-0.5 shrink-0" />
           <span>{{ store.validationError }}</span>
         </div>
       </div>
 
       <!-- Apply result (explicit applied_live / restart_required / rejected) -->
-      <div v-if="store.applyResult" class="card p-3" :class="applyBorder">
+      <div v-if="store.applyResult" class="kt-v2-card p-3" :class="applyBorder">
         <div class="flex items-center gap-2 text-sm font-medium" :class="applyText">
           <span :class="applyIcon" />
           {{ applyLabel }}
         </div>
-        <div v-if="applyRevs" class="text-[11px] text-warm-500 mt-1 font-mono">{{ applyRevs }}</div>
-        <ul v-if="store.applyResult.warnings?.length" class="text-[11px] text-warm-500 mt-1 list-disc list-inside">
+        <div v-if="applyRevs" class="kt-text-caption text-warm-500 mt-1 font-mono">{{ applyRevs }}</div>
+        <ul v-if="store.applyResult.warnings?.length" class="kt-text-caption text-warm-500 mt-1 list-disc list-inside">
           <li v-for="(w, i) in store.applyResult.warnings" :key="i">{{ w }}</li>
         </ul>
       </div>
 
       <!-- Footer actions -->
-      <div class="card flex flex-wrap items-center justify-end gap-2 sticky bottom-0 px-3 py-2" data-test="drive-settings-actions">
-        <span v-if="store.dirty" class="text-[11px] text-amber-shadow dark:text-amber-light flex items-center gap-1"> <span class="w-1.5 h-1.5 rounded-full bg-amber" /> {{ t("settings.drive.unsavedChanges") }} </span>
-        <span v-else class="text-[11px] text-warm-400">
+      <div class="kt-v2-card flex flex-wrap items-center justify-end gap-2 sticky bottom-0 px-3 py-2" data-test="drive-settings-actions">
+        <span v-if="store.dirty" class="kt-text-caption text-amber-shadow dark:text-amber-light flex items-center gap-1"> <span class="w-1.5 h-1.5 rounded-full bg-amber" /> {{ t("settings.drive.unsavedChanges") }} </span>
+        <span v-else class="kt-text-caption text-warm-500">
           {{ t("settings.drive.saved") }} <span class="font-mono">rev {{ shortRev(store.savedRevision) }}</span>
         </span>
         <span class="flex-1" />
-        <div class="flex flex-wrap justify-end gap-2 [&>.el-button]:!ml-0">
+        <div class="flex flex-wrap justify-end gap-2 [&>.el-button]:!ml-0 max-md:[&>.el-button]:!px-2.5">
           <el-button size="small" :disabled="!store.dirty || store.validating" :loading="store.validating" @click="onValidate">{{ t("settings.drive.validate") }}</el-button>
           <el-button size="small" :disabled="!store.dirty" text @click="store.reset()">{{ t("settings.drive.discard") }}</el-button>
           <el-button size="small" type="primary" :disabled="!store.canSave || store.saving" :loading="store.saving" @click="onSave">{{ t("settings.drive.save") }}</el-button>
@@ -190,6 +193,7 @@ import NumberField from "@/features/drives/settings/DriveNumberField.vue"
 import SitePicker from "@/features/cluster/SitePicker.vue"
 import { useDriveSettingsStore } from "@/features/drives/store/driveSettings"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 defineEmits(["open-drives"])
 
@@ -206,6 +210,9 @@ const conflictMessage = computed(() => {
 onMounted(() => {
   if (!store.draft && !store.loading) store.load()
 })
+
+// What the user has typed and not saved stays.
+useServerChanged(["settings"], () => store.dirty || store.loading || store.load())
 
 function onNodeChange(node) {
   store.setNode(node)
@@ -267,21 +274,21 @@ const applyLabel = computed(() => {
 const applyBorder = computed(() => {
   switch (store.applyResult?.result) {
     case "applied_live":
-      return "border-l-3 border-l-aquamarine"
+      return "!border-aquamarine/50"
     case "restart_required":
-      return "border-l-3 border-l-amber"
+      return "!border-amber/50"
     default:
-      return "border-l-3 border-l-coral"
+      return "!border-coral/50"
   }
 })
 const applyText = computed(() => {
   switch (store.applyResult?.result) {
     case "applied_live":
-      return "text-aquamarine"
+      return "text-aquamarine-shadow dark:text-aquamarine-light"
     case "restart_required":
       return "text-amber-shadow dark:text-amber-light"
     default:
-      return "text-coral"
+      return "text-coral-shadow dark:text-coral-light"
   }
 })
 const applyIcon = computed(() => {
@@ -306,17 +313,21 @@ const applyRevs = computed(() => {
 
 <style scoped>
 .tuning {
-  border: 0;
+  border: 1px solid var(--v2-line);
   --el-collapse-header-bg-color: transparent;
   --el-collapse-content-bg-color: transparent;
 }
 
+.tuning :deep(.el-collapse-item:last-child > *) {
+  border-bottom: 0;
+}
+
 .tuning :deep(.el-collapse-item__header) {
-  padding-inline: 0.75rem;
+  padding-inline: 1rem;
 }
 
 .tuning :deep(.el-collapse-item__content) {
-  padding-inline: 0.75rem;
+  padding-inline: 1rem;
   padding-bottom: 0.75rem;
 }
 </style>

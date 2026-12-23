@@ -60,7 +60,7 @@ prefix_rule(pattern = ["kt-link"], decision = "allow")
 
 這條規則只對單純的 `kt-link` 指令有效。在 Windows 上，指令裡有管線、`$` 或 `Start-Process`，或文字裡有彎引號、長破折號（`’`、`“`、`—`）時，Codex 會擋下來。
 
-另外，只有帶 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本沒有時，`kt-link wait --wake codex` 會直接說。
+另外，只有帶 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本沒有時，`kt-link wait --wake codex` 會直接說；缺了上面那一行時也會說。
 Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒。
 
 在共生者的聊天裡，輸入框下面那一行會寫它現在聽不聽得到（「正在等訊息」），或上次在是什麼時候。它沒有在等時，你的訊息要等它來看才會讀到。
@@ -89,7 +89,8 @@ Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒�
 - 它用自己的名字寫給每隻生物，也回答牠們的問題。
 - 生物請求許可時，它可以允許或拒絕，你自己的工作階段也包括在內。
 - 它有一份自己接下的工作清單，你看得到。
-- [問它 KT 怎麼用](gems.md#問它-kt-怎麼用)、東西在哪裡設定：它會讀你這個版本的文件，以及目前的設定。
+- [問它 KT 怎麼用](gems.md#問它-kt-怎麼用)、東西在哪裡設定：它會讀你這個版本的文件，以及目前的設定。你叫它改設定，它也會改，
+  時間線上看得到原本的值和新的值。
 - 它開過或寫過的工作階段結束一輪、失敗或提問時，它會收到消息。你自己的工作階段裡發生的事，以及正在等的許可請求，
   都不會叫醒它；它去看的時候才會知道。
 
@@ -119,6 +120,7 @@ Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒�
 |---|---|
 | `kt-link who` | 每個執行中的工作階段和裡面的生物 |
 | `kt-link read SESSION --last 3` | 讀某個工作階段說過的話，已儲存的也可以 |
+| `kt-link read 'SESSION/#channel'` | 讀某個頻道說過的話；每則的編號可以用 `send 'SESSION/#channel' "text" --reply '#1a2b3c'` 回覆 |
 | `kt-link listen SESSION`、`mute SESSION` | 聽或不聽某個工作階段 |
 | `kt-link wait --only SESSION` | 只等那裡的消息 |
 | `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | 開一個工作階段 |

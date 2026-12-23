@@ -9,12 +9,14 @@
  * runs once a message leaves (the column follows the reply). `pages` are the
  * places that commands of the slash menu open ({name: open}). `answering` keeps
  * the message each channel's draft answers (`of(tab)`, `drop(tab)`, `set(tab, row)`).
+ * `viewing` is the session's open file (`viewing.said(tab)`).
  */
 
 import { ElMessage, ElMessageBox } from "element-plus"
 import { computed, nextTick, ref, watch } from "vue"
 
 import { attachmentErrorText, namePastedFile } from "@/features/session/chat/composerAttachments"
+import { pointedFile } from "@/features/canvas/pointing/fileReference"
 import { useSlashMenu } from "@/features/session/chat/slash/useSlashMenu"
 import { guestOfTab, hasCreatureTab } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -44,6 +46,8 @@ export function useComposerSend({
   movePending = ref(false),
   pages = {},
   answering = null,
+  viewing = null,
+  named = null,
   onSent,
 }) {
   const { t } = useI18n()
@@ -113,9 +117,11 @@ export function useComposerSend({
     if (tab.startsWith("ch:")) return t("chat.sendToChannel", { channel: tab.slice(3) })
     if (gone.value) return t("chat.creatureGone", { name: tab })
     if (guest.value) return t("guests.placeholder", { name: tab })
-    if (attachments.value.some((one) => one.kind === "pointing")) return t("pearl.point.ask")
-    if (chat.awayMachine) return t("machine.composer", { machine: chat.awayMachine })
-    return t("chat.messagePlaceholder")
+    const pointing = attachments.value.find((one) => one.kind === "pointing")
+    if (pointing) return t(pointedFile(pointing.existingPart) ? "reference.ask" : "pearl.point.ask")
+    const machine = chat.machineAwayAt(tab)
+    if (machine) return t("machine.composer", { machine })
+    return t(named ? "reference.placeholder" : "chat.messagePlaceholder")
   })
   const labels = computed(() => ({
     attach: t("touch.attach.title"),
@@ -196,6 +202,28 @@ export function useComposerSend({
     inputText.value = join(inputText.value)
     attachments.value = [...files, ...attachments.value]
     nextTick(() => composerEl.value?.resize?.())
+  }
+
+  // The open file goes with what is said to a creature of KT.
+  const said = (tab) =>
+    viewing && !tab.startsWith("ch:") && !guest.value ? { viewing: viewing.said(tab) } : {}
+
+  /** Send `text` with `files` at once; the draft stays as it is. */
+  async function sendBeside(text, files) {
+    const tab = tabKey.value
+    if (!tab || movePending.value) return
+    if (chat._ws?.readyState !== WebSocket.OPEN && !chat.machineMissing) {
+      ElMessage.error(v2t("composer.notConnected"))
+      return
+    }
+    try {
+      const parts = await buildMessageParts(text, files)
+      const pending = chat.send(parts, { tab, ...said(tab) })
+      onSent?.()
+      await pending
+    } catch (err) {
+      ElMessage.error(errorText(err))
+    }
   }
 
   async function send() {
@@ -292,7 +320,12 @@ export function useComposerSend({
         resultContext,
       }
       const viaHttp = isChannel || inline || isBtw
-      if (!viaHttp && chat._ws?.readyState !== WebSocket.OPEN && !chat.machineMissing) {
+      if (
+        !viaHttp &&
+        chat._ws?.readyState !== WebSocket.OPEN &&
+        !chat.machineMissing &&
+        !chat.machineAwayAt(sendTab)
+      ) {
         if (inline) chat.releaseCommandResultContext(sendTab, resultContext)
         clearOwnedSlashTarget()
         ElMessage.error(v2t("composer.notConnected"))
@@ -308,7 +341,11 @@ export function useComposerSend({
         }
         if (parsed) slash.noteSent(slashTarget)
         const replyTo = answered?.message_id || answered?.id
-        const pending = chat.send(parts, { tab: sendTab, ...(replyTo ? { replyTo } : {}) })
+        const pending = chat.send(parts, {
+          tab: sendTab,
+          ...(replyTo ? { replyTo } : {}),
+          ...said(sendTab),
+        })
         let outcome = viaHttp ? null : await pending
         if (composerRevision.value === revision && sameComposer()) {
           clearedDraft = true
@@ -418,11 +455,14 @@ export function useComposerSend({
     composerEl,
     processing,
     placeholder,
+    viewing,
+    named,
     guest,
     labels,
     slash,
     pick: (entry, how) => (slash.choose(entry, how) ? send() : undefined),
     send,
+    sendBeside,
     compact,
     clear,
     interrupt: () => chat.interrupt(tabKey.value),

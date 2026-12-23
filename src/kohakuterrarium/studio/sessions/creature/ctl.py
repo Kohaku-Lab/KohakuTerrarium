@@ -6,6 +6,7 @@ globally unique creature ID determines routing.
 """
 
 from kohakuterrarium.terrarium import TerrariumService
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 
 
 async def interrupt(
@@ -24,9 +25,23 @@ async def start(service: "TerrariumService", session_id: str, creature_id: str) 
     await service.start_creature(creature_id)
 
 
-async def stop(service: "TerrariumService", session_id: str, creature_id: str) -> None:
-    """Stop a running creature without removing it from its graph."""
-    await service.stop_creature(creature_id)
+async def take_back_stop(service: "TerrariumService", creature_id: str) -> bool:
+    """Let a creature run on that its machine, which is away, was to stop later.
+
+    False when no such stop waits.
+    """
+    several = isinstance(service, MultiNodeTerrariumService)
+    return several and await service.group.start(creature_id)
+
+
+async def stop(
+    service: "TerrariumService", session_id: str, creature_id: str
+) -> list[dict[str, str]]:
+    """Stop a running creature without removing it from its graph.
+
+    Returns its ``name`` and ``machine`` when that is away and stops it later.
+    """
+    return await service.stop_creature(creature_id) or []
 
 
 async def list_jobs(

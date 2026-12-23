@@ -14,10 +14,12 @@ tags:
 一旦 agent 變成 Python value，你就會想把它們接起來。**組合代數（compose algebra）** 是一小組操作子與 combinators，用來把 agents（以及任何 async callable）視為可組合的單元：
 
 - `a >> b`：串接（`a` 的輸出變成 `b` 的輸入）
-- `a & b`：平行（兩者一起跑，回傳 `[result_a, result_b]`）
+- `a & b`：平行（兩者一起跑，回傳 tuple `(result_a, result_b)`）
 - `a | b`：後備（如果 `a` 丟例外，就改試 `b`）
-- `a * N`：重試（失敗時額外最多重試 `N` 次）
-- `pipeline.iterate(stream)`：對 async iterable 的每個元素套用整條 pipeline；如果想形成迴圈，也可以把輸出回灌成輸入
+- `a * N`：重試（總共最多試 `N` 次）
+- `pipeline.iterate(start)`：一次又一次跑整條 pipeline，每次的輸出就是下一次的輸入；用 `async for` 跑，由你決定何時結束
+
+其他的都用名字，不用符號：`.each()` 做清單裡的每一項、`.until()` 做到好為止、`first()` 用最先答好的、`.within()` 限制時間、`.returns()` 要求固定格式的答案，`.trace()` / `.stream()` 看每一步做了什麼。
 
 所有結果都會回傳一個 `BaseRunnable`，所以你可以繼續往下組。
 
@@ -34,28 +36,35 @@ tags:
 這些操作子分別是：
 
 - `__rshift__`：把兩側包進 `Sequence`（會自動攤平巢狀 sequence；如果右側是 dict，則會變成 `Router`）
-- `__and__`：包進 `Product`；`run(x)` 會對所有分支做 `asyncio.gather`，並把 `x` 廣播成共同輸入
+- `__and__`：包進 `Product`；`run(x)` 會對所有分支做 `asyncio.gather`，並把 `x` 廣播成共同輸入；第一個失敗會取消其他分支
 - `__or__`：包進 `Fallback`；發生例外時就往下掉
-- `__mul__`：包進 `Retry`；發生例外時最多重跑 N 次
+- `__mul__`：包進 `Retry`；總共最多跑 N 次，直到沒有例外
+
+agent 這一步的 turn 失敗時會丟出例外：provider 出錯（在 provider 自己重試之後）、被外掛結束，或生物正在暫停。只講到一半的答案不會往下傳。取消整條 pipeline 時，進行中的模型呼叫也會停下。有人停下一隻生物，整條 pipeline 就停：這不是要由 `|` 或 `*` 處理的失敗。
+
+一步交給下一隻生物的是文字，不會是指令：好幾個答案變成分段的文字，資料變成 JSON，開頭的 `/` 沒有特別意義。
 
 再加上一些 combinators：
 
-- `Pure(value)`：包住一個普通 value 或 callable；忽略輸入。
-- `Router(routes)`：輸入 `{key: value}` 時，派發到對應的 runnable。
-- `.map(fn)`：先轉換輸入（`contramap`）。
-- `.contramap(fn)`：再轉換輸出。
+- `Pure(fn)`：包住一個同步或非同步 callable；它會收到輸入。
+- `Router(routes)`：輸入 `(key, payload)` 時，用 `payload` 跑名為 `key` 的分支；其他輸入則同時當成兩者。
+- `.map(fn)`：轉換輸出。
+- `.contramap(fn)`：轉換輸入。
 - `.fails_when(pred)`：當 predicate 命中時丟出例外；搭配 `|` 很有用。
 
 Agent factories：
 
 - `agent(config)`：把持久型 agent 包成 runnable。對話上下文會跨呼叫累積。
 - `factory(config)`：每次呼叫都新建 agent。每次 invocation 都 spawn 一隻新的 agent；不保留持久狀態。
+- `step(creature)`：已經住在生態瓶裡的生物。牠保有自己的對話和 session，pipeline 只決定現在輪到誰。
+
+Pipeline 不會被翻譯成頻道。頻道是廣播，聽到的生物自己決定做什麼，所以表達不了「等兩個都好」或「失敗就問另一隻」。
 
 ## 我們怎麼實作它
 
-`compose/core.py` 放的是基礎協定與 combinator classes。`compose/agent.py` 把 agent 包成 runnable。
+`compose/core.py` 放的是基礎協定與 combinator classes。`compose/agent.py` 把 agent 包成 runnable，`compose/form.py` 把答案讀成型別，`compose/record.py` 記下一次執行的紀錄。
 
-agent-factory wrappers 會處理生命週期樣板：進入／離開時 start / stop 底層的 `Agent`，並透過 `inject_input` 加上輸入、收集輸出。
+agent-factory wrappers 會處理生命週期樣板：進入／離開時 start / stop 底層的生物，每次呼叫跑一個 `Creature.run` 的 turn。
 
 ## 一個真實範例
 
@@ -93,11 +102,11 @@ asyncio.run(main())
 
 ## 因此你可以做什麼
 
-- **Review loops。** Writer `>>` reviewer `.iterate(...)` 直到某個 predicate 成立，不需要再寫新的 orchestration code。
+- **Review loops。** `(writer >> reviewer).until(approved, limit=5)`，不需要再寫新的 orchestration code。
 - **Ensembles。** `(fast & deep) >> pick_best`：平行跑兩隻 agent，再把結果合併。
 - **Fallback chains。** 先試便宜的 provider；失敗再退到更強的。
 - **暫時性錯誤的重試。** 任何 runnable 都可以用 `* N` 包起來。
-- **串流 pipeline。** `.iterate(async_generator)` 會把每個元素都走完整條 pipeline。
+- **處理一份清單。** `find >> check.each(limit=8) >> report`：每一項都會做到，只有最後的答案回來。
 
 ## 不要被邊界綁住
 

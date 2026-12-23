@@ -23,6 +23,7 @@ from kohakuterrarium.core.conversation.snapshot import (
     prepare_snapshot,
     replayed_compact_state,
 )
+from kohakuterrarium.core.known_files.record import read_known_files
 from kohakuterrarium.session.history.replay import (
     compact_covered_event_ids,
     index_parent_paths,
@@ -723,6 +724,7 @@ def apply_prepared_branch_view(
         if compact_max and estimate_tokens(conversation) >= int(
             compact_max * compact.config.threshold
         ):
+            read_known_files(agent)
             elide_stale_tool_results(conversation)
 
     if selected:

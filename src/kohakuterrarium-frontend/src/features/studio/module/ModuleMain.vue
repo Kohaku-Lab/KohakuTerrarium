@@ -2,7 +2,7 @@
   <div class="h-full flex flex-col overflow-hidden">
     <!-- Mode + warnings strip -->
     <div class="shrink-0 flex items-center gap-2 px-3 py-2 border-b border-warm-200 dark:border-warm-800 bg-warm-50/60 dark:bg-warm-950/60">
-      <ModeToggle :model-value="mode" @update:model-value="$emit('mode-change', $event)" />
+      <ModeToggle :model-value="mode" :disabled="switching" @update:model-value="$emit('mode-change', $event)" />
       <span v-if="readOnlyBannerActive" class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-amber/20 text-amber-shadow dark:text-amber">
         {{ t("studio.module.raw.auto") }}
       </span>
@@ -13,8 +13,7 @@
       </span>
     </div>
 
-    <!-- Round-trip error banner -->
-    <RawModeBanner v-if="roundTripError" :title="t('studio.module.raw.roundtripFailed')" :message="roundTripError" :retry="true" @retry="$emit('retry-simple')" />
+    <RefusalLine v-if="refusal" :refusal="refusal" :mode="mode" />
 
     <!-- Per-kind form body -->
     <div class="flex-1 min-h-0 overflow-auto">
@@ -32,7 +31,7 @@
           <div class="text-sm">
             {{ t("studio.module.simpleNotAvailable", { kind }) }}
           </div>
-          <div class="text-xs opacity-70">
+          <div class="text-xs">
             {{ t("studio.module.simpleNotAvailableHint") }}
           </div>
         </div>
@@ -45,10 +44,10 @@
 import { computed } from "vue"
 
 import MonacoEditor from "@/features/studio/code/MonacoEditor.vue"
-import RawModeBanner from "@/features/studio/code/RawModeBanner.vue"
 import IoForm from "@/features/studio/module/IoForm.vue"
 import ModeToggle from "@/features/studio/module/ModeToggle.vue"
 import PluginForm from "@/features/studio/module/PluginForm.vue"
+import RefusalLine from "@/features/studio/module/RefusalLine.vue"
 import SubagentForm from "@/features/studio/module/SubagentForm.vue"
 import ToolForm from "@/features/studio/module/ToolForm.vue"
 import TriggerForm from "@/features/studio/module/TriggerForm.vue"
@@ -64,11 +63,13 @@ const props = defineProps({
   executeBody: { type: String, default: "" },
   rawSource: { type: String, default: "" },
   warnings: { type: Array, default: () => [] },
-  roundTripError: { type: String, default: "" },
+  /** Why the last view change or save was refused, or null. */
+  refusal: { type: Object, default: null },
+  switching: { type: Boolean, default: false },
   docRefreshKey: { type: Number, default: 0 },
 })
 
-defineEmits(["mode-change", "raw-change", "patch-form", "execute-body-change", "retry-simple", "save", "open-doc"])
+defineEmits(["mode-change", "raw-change", "patch-form", "execute-body-change", "save", "open-doc"])
 
 const readOnlyBannerActive = computed(() => props.mode === "raw" && props.warnings.some((w) => w.code === "ast_roundtrip_unsafe"))
 

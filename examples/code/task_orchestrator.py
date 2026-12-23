@@ -3,8 +3,8 @@ Task Orchestrator — decompose tasks, dispatch to specialist agents.
 
 Uses the composition algebra:
   - ``factory()`` for ephemeral specialists (created and destroyed per task)
-  - ``>>`` with auto-wrapped callables for transforms
-  - ``asyncio.gather`` for parallel execution (Python-native, no custom operator)
+  - ``.returns(list[Task])`` to read the plan as data
+  - ``.each(limit=)`` to run the tasks of one wave at the same time
 
 Why code, not a terrarium recipe?
   - Specialist count and role are derived from the plan at runtime.
@@ -16,18 +16,29 @@ Example:
 """
 
 import asyncio
-import json
 import sys
+from typing import Literal
 
-from kohakuterrarium.compose import factory
+from pydantic import BaseModel
+
+from kohakuterrarium.compose import factory, pure
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.types import ToolConfigItem
+
+
+class Task(BaseModel):
+    """One sub-task of the plan."""
+
+    id: str
+    description: str
+    specialist: Literal["writer", "designer", "coder", "reviewer"] = "writer"
+    depends_on: list[str] = []
+
 
 SPECIALIST_PROMPTS = {
     "planner": (
-        "You are a project planner. Given a task, break it into 3-6 sub-tasks.\n"
-        "Output ONLY valid JSON — no markdown, no explanation:\n"
-        '[\n  {{"id": "t1", "description": "...", "specialist": "writer|designer|coder|reviewer", '
-        '"depends_on": []}},\n  ...\n]'
+        "You are a project planner. Given a task, break it into 3-6 sub-tasks "
+        "with the ids t1, t2 and so on, and name what each depends on."
     ),
     "writer": (
         "You are a copywriter. Write clear, compelling copy for the task described. "
@@ -56,8 +67,8 @@ def make_specialist_config(role: str, context: str = ""):
         []
         if role != "coder"
         else [
-            {"name": "write", "type": "builtin"},
-            {"name": "read", "type": "builtin"},
+            ToolConfigItem(name="write"),
+            ToolConfigItem(name="read"),
         ]
     )
     config.subagents = []
@@ -68,31 +79,19 @@ def make_specialist_config(role: str, context: str = ""):
     return config
 
 
-def parse_plan(raw: str) -> list[dict]:
-    """Parse a task list after removing an optional Markdown code fence."""
-    cleaned = raw.strip()
-    if cleaned.startswith("```"):
-        cleaned = "\n".join(cleaned.split("\n")[1:])
-    if cleaned.endswith("```"):
-        cleaned = "\n".join(cleaned.split("\n")[:-1])
-    return json.loads(cleaned)
-
-
-def topological_waves(tasks: list[dict]) -> list[list[dict]]:
+def topological_waves(tasks: list[Task]) -> list[list[Task]]:
     """Group tasks into dependency-safe waves or reject a deadlocked plan."""
     done: set[str] = set()
     remaining = list(tasks)
-    waves: list[list[dict]] = []
+    waves: list[list[Task]] = []
 
     while remaining:
-        wave = [t for t in remaining if all(d in done for d in t.get("depends_on", []))]
+        wave = [t for t in remaining if all(d in done for d in t.depends_on)]
         if not wave:
-            raise RuntimeError(
-                f"Deadlock: {[t['id'] for t in remaining]} can't proceed"
-            )
+            raise RuntimeError(f"Deadlock: {[t.id for t in remaining]} can't proceed")
         waves.append(wave)
-        done.update(t["id"] for t in wave)
-        remaining = [t for t in remaining if t["id"] not in done]
+        done.update(t.id for t in wave)
+        remaining = [t for t in remaining if t.id not in done]
 
     return waves
 
@@ -103,56 +102,40 @@ async def orchestrate(request: str) -> None:
     print(f"REQUEST: {request}")
     print(f'{"=" * 60}')
 
-    # The planner is ephemeral and its output is parsed by a pure transform.
+    # The planner is ephemeral; a plan of the wrong form is asked for again.
     print("\n[1/3] Planning...")
     planner = factory(make_specialist_config("planner"), io="headless")
-    plan = await (planner >> parse_plan)(request)
+    plan = await planner.returns(list[Task])(request)
 
     print(f"\nPlan: {len(plan)} sub-tasks")
-    for t in plan:
-        deps = f" (after {t.get('depends_on', [])})" if t.get("depends_on") else ""
-        print(
-            f"  {t['id']}: [{t.get('specialist', 'writer')}] {t['description']}{deps}"
-        )
+    for task in plan:
+        deps = f" (after {task.depends_on})" if task.depends_on else ""
+        print(f"  {task.id}: [{task.specialist}] {task.description}{deps}")
 
-    # Tasks in one wave have no unresolved dependencies and can run concurrently.
     print("\n[2/3] Executing...")
     results: dict[str, str] = {}
 
-    for wave in topological_waves(plan):
-        print(f"\n  Wave: {[t['id'] for t in wave]}")
-
-        # Only completed dependency outputs enter a specialist's context.
-        def build_context(task: dict) -> str:
-            ctx = ""
-            for dep_id in task.get("depends_on", []):
-                if dep_id in results:
-                    ctx += f"\n--- {dep_id} ---\n{results[dep_id]}\n"
-            return ctx
-
-        # A fresh factory agent isolates each sub-task's conversation state.
-        wave_results = await asyncio.gather(
-            *(
-                factory(
-                    make_specialist_config(
-                        t.get("specialist", "writer"),
-                        build_context(t),
-                    ),
-                    io="headless",
-                )(t["description"])
-                for t in wave
-            )
+    async def work_on(task: Task) -> None:
+        """Give one task to a fresh specialist that knows what it builds on."""
+        context = "\n".join(
+            f"--- {dep} ---\n{results[dep]}"
+            for dep in task.depends_on
+            if dep in results
         )
+        config = make_specialist_config(task.specialist, context)
+        results[task.id] = await factory(config, io="headless")(task.description)
+        preview = results[task.id][:100].replace("\n", " ")
+        print(f"  [{task.id}] Done: {preview}...")
 
-        for task, result in zip(wave, wave_results):
-            results[task["id"]] = result
-            preview = result[:100].replace("\n", " ")
-            print(f"  [{task['id']}] Done: {preview}...")
+    # Tasks in one wave have no unresolved dependencies and can run concurrently.
+    for wave in topological_waves(plan):
+        print(f"\n  Wave: {[task.id for task in wave]}")
+        await pure(work_on).each(limit=4)(wave)
 
     print(f'\n[3/3] Results\n{"=" * 60}')
     for task in plan:
-        print(f"\n--- {task['id']}: {task['description']} ---")
-        text = results.get(task["id"], "")
+        print(f"\n--- {task.id}: {task.description} ---")
+        text = results[task.id]
         print(text[:500])
         if len(text) > 500:
             print(f"... ({len(text)} chars total)")

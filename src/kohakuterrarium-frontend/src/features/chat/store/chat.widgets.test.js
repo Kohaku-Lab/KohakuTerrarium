@@ -2,7 +2,11 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _replayEvents, useChatStore } from "./chat.js"
-import { isOpenQuestion, widgetFromMessage } from "@/features/chat/widgets/widgetModel"
+import {
+  isOpenQuestion,
+  widgetFromLegacyMessage,
+  widgetFromMessage,
+} from "@/features/chat/widgets/widgetModel"
 import { registerWidgetRenderer, unregisterWidgetRenderer } from "@/ext/kinds/widgets"
 
 let storage
@@ -132,6 +136,15 @@ describe("chat store: legacy kinds as widget frames", () => {
     const [msg] = chat.messagesByTab.main
     expect(msg.replied).toBe(true)
     expect(msg.repliedActionId).toBe("allow")
+  })
+
+  it("knows who answered in the user's place", () => {
+    const { chat } = store()
+    chat._onMessage(legacyConfirm)
+    const payload = { reason: "replied", action_id: "allow", by: "Ruby" }
+    chat._onMessage({ type: "widget_close", source: "main", event_id: "w_c1", payload })
+    const [msg] = chat.messagesByTab.main
+    expect(widgetFromLegacyMessage(msg).resolution.repliedBy).toBe("Ruby")
   })
 
   it("still sends ui_reply for an event that arrived as an old frame", () => {
@@ -411,6 +424,45 @@ describe("chat store: generic widgets", () => {
     expect(states).toEqual([
       expect.objectContaining({ target: "main", event_id: "w_a", state: { a: 1, b: 2 } }),
     ])
+  })
+
+  it("keeps a state the history cannot hold yet, until the server has a newer one", () => {
+    vi.useFakeTimers()
+    const { chat } = store()
+    chat._onMessage(appFrame)
+    const state = () => chat.messagesByTab.main[0].state
+    const reread = () =>
+      chat._setMessages("main", [{ ...chat.messagesByTab.main[0], state: { turn: "x" } }])
+    const said = (frame) => chat._onMessage({ source: "main", event_id: "w_a", ...frame })
+    chat.setWidgetState("main", "w_a", { n: 1 })
+    reread()
+    expect(state()).toEqual({ turn: "x", n: 1 })
+    said({ type: "widget_state", state: { turn: "o" } })
+    expect(state()).toEqual({ turn: "o", n: 1 })
+    vi.advanceTimersByTime(600)
+    reread()
+    expect(state()).toEqual({ turn: "x", n: 1 })
+    said({ type: "widget_state", state: { turn: "x", n: 7 } })
+    reread()
+    expect(state()).toEqual({ turn: "x" })
+
+    chat.setWidgetState("main", "w_a", { n: 2 })
+    vi.advanceTimersByTime(600)
+    said({ type: "widget", update_target: "w_a", payload: { state: { n: 0 } } })
+    expect(state().n).toBe(0)
+    reread()
+    expect(state()).toEqual({ turn: "x" })
+
+    chat.setWidgetState("main", "w_a", { n: 3 })
+    vi.advanceTimersByTime(600)
+    said({ type: "widget_ack", kind: "state", status: "dropped" })
+    reread()
+    expect(state()).toEqual({ turn: "x" })
+
+    chat.setWidgetState("main", "w_a", { n: 4 })
+    vi.advanceTimersByTime(6000)
+    reread()
+    expect(state()).toEqual({ turn: "x" })
   })
 
   it("origin is only ever renderer or app", () => {

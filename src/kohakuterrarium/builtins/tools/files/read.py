@@ -7,9 +7,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-import aiofiles
-from PIL import Image, ImageChops, UnidentifiedImageError
-
+from kohakuterrarium.builtins.tools.files.missing import file_not_found
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.modules.tool.base import (
@@ -19,8 +17,14 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.guard import is_binary_file
 from kohakuterrarium.utils.logging import get_logger
+
+aiofiles = deferred_module("aiofiles")
+PIL = deferred_module("PIL")
+Image = deferred_module("PIL.Image")
+ImageChops = deferred_module("PIL.ImageChops")
 
 logger = get_logger(__name__)
 
@@ -68,6 +72,9 @@ class ReadTool(BaseTool):
             if msg:
                 return ToolResult(error=msg)
 
+        if not file_path.exists():
+            return ToolResult(error=await file_not_found(path, file_path, context))
+
         if _is_image_file(file_path):
             return await self._read_image(file_path, path)
 
@@ -82,9 +89,6 @@ class ReadTool(BaseTool):
                 error=f"Binary file detected ({file_path.suffix}). "
                 "Use bash with xxd, file, or other tools to inspect binary files."
             )
-
-        if not file_path.exists():
-            return ToolResult(error=f"File not found: {path}")
 
         if not file_path.is_file():
             return ToolResult(error=f"Not a file: {path}")
@@ -183,9 +187,6 @@ class ReadTool(BaseTool):
             return ToolResult(
                 error="PDF reading requires pymupdf. Install with: pip install pymupdf"
             )
-
-        if not file_path.exists():
-            return ToolResult(error=f"File not found: {original_path}")
 
         try:
             doc = pymupdf.open(file_path)
@@ -307,9 +308,6 @@ class ReadTool(BaseTool):
 
     async def _read_image(self, file_path: Path, original_path: str) -> ToolResult:
         """Validate an image and return provider-compatible multimodal content."""
-        if not file_path.exists():
-            return ToolResult(error=f"File not found: {original_path}")
-
         file_size = file_path.stat().st_size
 
         if file_size > MAX_IMAGE_BYTES:
@@ -450,7 +448,7 @@ def _verify_image(data: bytes) -> str | None:
             fmt = img.format
             img.load()
         return fmt
-    except (UnidentifiedImageError, OSError, ValueError, SyntaxError) as e:
+    except (PIL.UnidentifiedImageError, OSError, ValueError, SyntaxError) as e:
         logger.debug("Image verification failed", error=str(e))
         return None
 

@@ -1,8 +1,7 @@
 """Drive outbox dispatcher: claim, schedule, admit, settle, retry (design §5).
 
-The dispatcher owns one background task per manager. Mutations wake it
-immediately, while a bounded scan handles retry and lease timers without hot
-polling. Before delivery it revalidates revision, epoch, assignment, and
+The dispatcher owns one background task per manager. New work wakes it at once;
+otherwise it rests until the next thing falls due (``rest.py``). Before delivery it revalidates revision, epoch, assignment, and
 readiness; stale rows are superseded. Registrations may project bounded event
 context, but framework identity remains authoritative.
 
@@ -22,6 +21,7 @@ from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.drive.delivery.failure import (
     DeliveryFailureMixin,
 )
+from kohakuterrarium.terrarium.drive.delivery.rest import Rest
 from kohakuterrarium.terrarium.drive.models import (
     USER_INTERRUPTED_REASON,
     DriveAssignment,
@@ -66,6 +66,7 @@ RECOVERY_WARNING = (
 
 # Dispatcher shutdown releases claims that have not reached physical admission.
 _CLAIMED_STATE = "claimed"
+_QUEUED_STATES = frozenset({"pending", "retry_wait", _CLAIMED_STATE})
 
 
 class DriveDispatcher(DeliveryFailureMixin):
@@ -102,8 +103,13 @@ class DriveDispatcher(DeliveryFailureMixin):
         self._ack_callback = ack_callback
         self._interrupt_callback = interrupt_callback
         self._lease_seconds = lease_seconds
-        self._scan_interval = scan_interval
-        self._wake = asyncio.Event()
+        self._rest = Rest(
+            clock=clock,
+            interval=scan_interval,
+            takes=getattr(sink, "takes_deliveries", None),
+        )
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._stop_watching: Callable[[], None] | None = None
         self._task: asyncio.Task | None = None
         self._stopping = False
         # Serial admission per assignee prevents concurrent drive turns from
@@ -117,13 +123,36 @@ class DriveDispatcher(DeliveryFailureMixin):
 
     def notify(self) -> None:
         """Wake the claim loop after new or changed delivery work."""
-        self._wake.set()
+        self._rest.look_now()
+
+    @property
+    def rest(self) -> Rest:
+        """Where a round tells when the next one is due."""
+        return self._rest
+
+    def _on_change(self) -> None:
+        """Look at a write nobody announced; what a round writes itself is known."""
+        try:
+            here = asyncio.get_running_loop() is self._loop
+        except RuntimeError:
+            here = False
+        if not here:
+            try:
+                self._loop.call_soon_threadsafe(self._rest.look_soon)
+            except RuntimeError:
+                # The loop is closed and the dispatcher gone with it.
+                pass
+        elif asyncio.current_task() is not self._task:
+            self._rest.look_soon()
 
     async def start(self) -> None:
         """Start the dispatcher unless it is already running."""
         if self._task is not None:
             return
         self._stopping = False
+        self._loop = asyncio.get_running_loop()
+        watch = getattr(self._repo, "watch_changes", None)
+        self._stop_watching = watch(self._on_change) if watch is not None else None
         self._task = asyncio.create_task(self._run())
 
     async def stop(self) -> None:
@@ -134,9 +163,12 @@ class DriveDispatcher(DeliveryFailureMixin):
         """
         task = self._task
         self._task = None
+        if self._stop_watching is not None:
+            self._stop_watching()
+            self._stop_watching = None
         if task is not None:
             self._stopping = True
-            self._wake.set()
+            self.notify()
             try:
                 await task
             except asyncio.CancelledError:  # pragma: no cover
@@ -183,6 +215,10 @@ class DriveDispatcher(DeliveryFailureMixin):
                 if self._scan_callback is not None:
                     await self._scan_callback()
                 await self.dispatch_once()
+                await self._note_waiting()
+                if self._stop_watching is None:
+                    # The storage does not tell of changes.
+                    self._rest.look_soon()
             except DriveRepositoryClosedError:
                 # Repository closure is a quiescence signal, not a failed round;
                 # continuing would only spin on an unavailable executor.
@@ -191,12 +227,34 @@ class DriveDispatcher(DeliveryFailureMixin):
             except Exception as exc:
                 # One failed round must not terminate future dispatch.
                 logger.error("drive dispatch round failed", error=str(exc))
-            try:
-                await asyncio.wait_for(self._wake.wait(), timeout=self._scan_interval)
-            except asyncio.TimeoutError:
-                pass
-            self._wake.clear()
+                self._rest.look_soon()
+            await self._rest.over()
         await self._drain_settlements()
+
+    async def _note_waiting(self) -> None:
+        """Tell the rest what the deliveries still queued wait for.
+
+        One whose creature is at another delivery, or that finds all places
+        taken, waits for a settlement, which calls by itself.
+        """
+        now = self._clock()
+        async with self._repo.transaction() as txn:
+            for delivery in await txn.all_deliveries():
+                if delivery.state not in _QUEUED_STATES:
+                    continue
+                if delivery.available_at > now:
+                    self._rest.look_at(delivery.available_at)
+                    continue
+                if (
+                    delivery.assignee_creature_id in self._inflight
+                    or len(self._inflight) >= self._config.dispatcher_concurrency
+                ):
+                    continue
+                assignment = await txn.get_assignment(delivery.drive_id)
+                if _held_by_another(assignment, self._owner, now):
+                    self._rest.look_at(assignment.lease_expires_at)
+                else:
+                    self._rest.look_when_taken(delivery.assignee_creature_id)
 
     async def dispatch_once(self) -> None:
         """Claim due deliveries and dispatch them in deterministic order."""
@@ -318,7 +376,7 @@ class DriveDispatcher(DeliveryFailureMixin):
             self._inflight.pop(assignee, None)
             if delivery.delivery_id in self._withdrawn:
                 self._withdrawn.discard(delivery.delivery_id)
-                self._wake.set()
+                self.notify()
                 return
             self._consecutive[assignee] = 0
             await self._repo.mark_delivery(delivery.delivery_id, "pending", now=now)
@@ -421,7 +479,7 @@ class DriveDispatcher(DeliveryFailureMixin):
                         )
         finally:
             self._inflight.pop(assignee, None)
-            self._wake.set()
+            self.notify()
 
     async def _notify_acknowledged(self, drive_id: str) -> None:
         """Notify readiness after settlement without compromising acknowledgement.
@@ -530,6 +588,17 @@ class DriveDispatcher(DeliveryFailureMixin):
                     mutation.deliveries.append(replace(delivery, state="pending"))
             if mutation.assignments or mutation.deliveries:
                 await txn.apply(mutation)
+
+
+def _held_by_another(
+    assignment: DriveAssignment | None, owner: str, now: datetime
+) -> bool:
+    return (
+        assignment is not None
+        and assignment.lease_expires_at is not None
+        and assignment.lease_expires_at > now
+        and assignment.lease_owner != owner
+    )
 
 
 def _schedule_item(

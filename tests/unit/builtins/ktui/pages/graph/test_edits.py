@@ -2,9 +2,11 @@
 what undo makes of it, read back from the graph."""
 
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
+from kohakuterrarium.builtins.ktui.absence import Absence
 from kohakuterrarium.builtins.ktui.pages.graph.edits import GraphEdit
 from kohakuterrarium.builtins.ktui.pages.graph.team import read
 from kohakuterrarium.core.config.types import SpawnConfig
@@ -100,7 +102,36 @@ async def test_stopping_asks_only_while_the_creature_works(edits):
     assert len(calls) == 2 and asked == ["a is working. Stop it and what it runs?"]
     await edits._run(edits.stop_creature("a"))
     assert calls[2:] == [("stop", "a")]
+    away = [{"name": "b", "machine": "w1"}]
+    edits.shell.engine.stop = AsyncMock(return_value=away)
+    await edits._run(edits.stop_creature("b"))
+    later = "Still to be stopped: b on 'w1', as soon as that machine is back."
+    assert edits.shell.said[-1] == later
     assert not edits.changes, "the same key starts it again; undo is for the wiring"
+
+
+async def test_one_whose_machine_is_away_is_changed_for_when_it_is_back(edits):
+    here, asked = edits.shell, []
+    far = entry("far", busy=True, absence=Absence("w1", 0, "stop"))
+    here.entries["far"] = far
+
+    async def panel(spec):
+        asked.append(spec.question)
+        return True
+
+    later = [{"name": "far", "machine": "w1"}]
+    here.panel, here.engine.start = panel, AsyncMock()
+    here.engine.stop = here.engine.remove_creature = AsyncMock(return_value=later)
+    await edits._run(edits.stop_creature("far"))
+    assert not asked, "what it works on is not known"
+    await edits._run(edits.start_creature("far"))
+    await edits._run(edits.remove_creature("far", read(here)))
+    when = "far on 'w1', as soon as that machine is back."
+    assert len(asked) == 1 and here.said == [
+        f"Still to be stopped: {when}",
+        "far is not stopped any more",
+        f"removed far. Still to be removed: {when}",
+    ]
 
 
 async def test_the_last_creature_stays(edits):
@@ -118,6 +149,7 @@ def _family(*others):
 
     async def remove(cid, *, subtree=False):
         removed.append((cid, subtree))
+        return [{"name": "kid", "machine": "w1"}] if subtree else []
 
     async def panel(spec):
         asked.append(spec)
@@ -131,7 +163,14 @@ def _family(*others):
     "answer, removed_as, said",
     [
         ("only", [("coder", False)], ["removed coder"]),
-        ("subtree", [("coder", True)], ["removed coder and 1 below it"]),
+        (
+            "subtree",
+            [("coder", True)],
+            [
+                "removed coder and 1 below it. Still to be removed: kid on 'w1', as "
+                "soon as that machine is back."
+            ],
+        ),
         ("not", [], []),
         (None, [], []),
     ],

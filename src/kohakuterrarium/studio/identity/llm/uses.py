@@ -7,15 +7,19 @@ from typing import Any
 
 from kohakuterrarium.llm.profiles.removal import (
     CHILD,
+    COMPACT,
     DEFAULT,
     SUBAGENT,
     DeletedProvider,
     ModelUse,
 )
-from kohakuterrarium.studio.gems.record.folder import GemFolder, gems_folder, saved_gems
+from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.identity.module_defaults import load_defaults
 from kohakuterrarium.studio.identity.session_summary import load_settings
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+GemFolder = deferred("kohakuterrarium.studio.gems.record.folder:GemFolder")
 
 logger = get_logger(__name__)
 
@@ -76,11 +80,12 @@ def told(deleted: DeletedProvider) -> list[str]:
 
 
 def _told_use(use: ModelUse, deleted: DeletedProvider) -> str:
-    cleared = bool(deleted.presets) and use.kind in (DEFAULT, SUBAGENT, CHILD)
+    cleared = bool(deleted.presets) and use.kind in (DEFAULT, SUBAGENT, CHILD, COMPACT)
     what = {
         DEFAULT: "The default model",
         SUBAGENT: f"The model of the sub-agent {use.name}",
         CHILD: f"The model of child creatures ({use.name})",
+        COMPACT: "The model for compactions",
         SUMMARY: "The model of the session summaries",
         GEM: f"The model of the Gem {use.name}",
         PLUGIN: f"A model of the plugin {use.name}",

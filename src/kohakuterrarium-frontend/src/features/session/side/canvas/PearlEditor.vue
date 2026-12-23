@@ -6,20 +6,22 @@
       <button type="button" class="pearl-edit-btn pearl-edit-save" :disabled="!ready" data-test="pearl-edit-save" @click="save">{{ t("common.save") }}</button>
     </div>
     <div v-if="behind" class="pearl-edit-behind" role="status" data-test="pearl-edit-behind">
-      <span class="flex-1 min-w-0">{{ t(pearl.latest.made_by === "user" ? "pearl.newerYours" : "pearl.newer", { n: pearl.latest.number, name: pearl.creature }) }}</span>
+      <span class="pearl-edit-said">{{ t(pearl.latest.made_by === "user" ? "pearl.newerYours" : "pearl.newer", { n: pearl.latest.number, name: pearl.creature }) }}</span>
       <button type="button" class="pearl-edit-btn" :aria-pressed="comparing" data-test="pearl-edit-compare" @click="compare">{{ t(comparing ? "pearl.compareOff" : "pearl.compareMine") }}</button>
       <button type="button" class="pearl-edit-btn" data-test="pearl-edit-theirs" @click="drop">{{ t("pearl.takeNewer") }}</button>
       <button type="button" class="pearl-edit-btn" data-test="pearl-edit-mine" @click="keepMine">{{ t("pearl.keepMine") }}</button>
+      <button v-if="both" type="button" class="pearl-edit-btn pearl-edit-save" data-test="pearl-edit-both" @click="keepBoth">{{ t("pearl.keepBoth") }}</button>
     </div>
-    <DiffView v-if="comparing && behind" class="flex-1 min-h-0" :original="newest" :modified="draft.content" :language="language" wrap :overview="false" />
+    <DiffView v-if="comparing && behind" class="flex-1 min-h-0" :original="newest" :modified="draft.content" :language="language" wrap fold :overview="false" />
     <MonacoEditor v-show="!comparing || !behind" ref="editor" class="flex-1 min-h-0" :file-path="pearl.key" :content="draft.content" :language="language" @change="(content) => change({ content })" @save="save" />
   </div>
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref } from "vue"
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 import { ElMessage } from "element-plus"
 
+import { mergeLines } from "@/design/diff/mergeLines"
 import { pearlLanguage } from "@/features/canvas/cards/pearlText"
 import { usePearlStore } from "@/features/canvas/store/pearls"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
@@ -33,6 +35,7 @@ const MonacoEditor = defineAsyncComponent(() => import("@/features/editor/Monaco
  * The user's own change of a pearl's text and title, saved as its next version.
  * What is written stays when the view closes. When the creature made a newer
  * version meanwhile, a line says so and nothing is saved until the user chooses.
+ * Both changes go into the draft when they touch no place of the text together.
  */
 const props = defineProps({ pearl: { type: Object, required: true } })
 
@@ -49,11 +52,15 @@ const draft = computed(() => pearls.drafts[props.pearl.key] || last.value)
 const behind = computed(() => pearls.isBehind(props.pearl))
 const language = computed(() => pearlLanguage({ kind: props.pearl.kind, title: draft.value.title }))
 const ready = computed(() => !saving.value && !behind.value && !!draft.value.title.trim())
-registerUnsaved("files", () => Object.keys(pearls.drafts).length > 0)
+registerUnsaved("files", () => !pearls.draftsAreKept())
 
 function change(patch) {
   if (pearls.drafts[props.pearl.key]) pearls.setDraft(props.pearl.key, patch)
 }
+
+const flush = () => editor.value?.flush?.()
+window.addEventListener("pagehide", flush)
+onBeforeUnmount(() => window.removeEventListener("pagehide", flush))
 
 function drop() {
   last.value = draft.value
@@ -65,7 +72,7 @@ function report(key, error) {
 }
 
 async function save() {
-  editor.value?.flush?.()
+  flush()
   if (!ready.value) return
   if (!draft.value.content.trim()) return ElMessage.warning(t("pearl.noText"))
   saving.value = true
@@ -80,17 +87,57 @@ async function save() {
   }
 }
 
+async function textOf(versionId) {
+  const { text, html } = await pearlsAPI.version(props.pearl.scope, props.pearl.pearl_id, versionId)
+  return text ?? html
+}
+
 async function compare() {
   if (comparing.value) return void (comparing.value = false)
-  editor.value?.flush?.()
-  const { scope, pearl_id, latest } = props.pearl
+  flush()
   try {
-    const { text, html } = await pearlsAPI.version(scope, pearl_id, latest.version_id)
-    newest.value = text ?? html
+    newest.value = await textOf(props.pearl.latest.version_id)
     comparing.value = true
   } catch (error) {
     report("pearl.loadFailed", error)
   }
+}
+
+// The texts of the version the draft started from and of the newest one, while they differ.
+const apart = shallowRef(null)
+watch(
+  () => behind.value && [props.pearl.key, draft.value.basedOn, props.pearl.latest.version_id].join(" "),
+  async (which, _, onCleanup) => {
+    let current = true
+    onCleanup(() => (current = false))
+    apart.value = null
+    if (!which) return
+    const { basedOn } = draft.value
+    try {
+      const [before, after] = await Promise.all([textOf(basedOn), textOf(props.pearl.latest.version_id)])
+      if (current) apart.value = { before, after }
+    } catch {
+      // The other choices stay.
+    }
+  },
+  { immediate: true },
+)
+
+const both = computed(() => {
+  if (!behind.value || !apart.value) return null
+  const { versions, latest } = props.pearl
+  const old = versions.find(({ ids }) => ids.includes(draft.value.basedOn))?.title
+  const title = mergeLines(old ?? latest.title, draft.value.title, latest.title)
+  const content = mergeLines(apart.value.before, draft.value.content, apart.value.after)
+  return title === null || content === null ? null : { title, content }
+})
+
+/** Put the newer version's changes into the user's text, which stays open to be read and saved. */
+function keepBoth() {
+  flush()
+  if (!both.value) return
+  comparing.value = false
+  change({ ...both.value, basedOn: props.pearl.latest.version_id })
 }
 
 /** Go on with the user's text; the next save puts it after the newer version. */
@@ -113,8 +160,13 @@ function keepMine() {
 }
 .pearl-edit-behind {
   flex-wrap: wrap;
+  justify-content: flex-end;
   background: var(--kg-wash-amber);
   color: var(--kg-ink-amber);
+}
+.pearl-edit-said {
+  flex: 1 1 14rem;
+  min-width: 0;
 }
 .pearl-edit-title {
   flex: 1;

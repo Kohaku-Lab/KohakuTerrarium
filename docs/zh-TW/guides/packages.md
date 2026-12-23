@@ -170,6 +170,7 @@ llm_backends:
     display_name: My transport      # 選填，顯示在設定頁
     description: 設定頁上的一行說明。
     credentials: api_key            # api_key (預設) | external | none
+    subscription: false             # 選填：由固定方案支付（預設：只有 external）
 
 llm_presets:
   - name: my-model
@@ -389,7 +390,7 @@ kt marketplace info @kt-biome   # 市集條目的詳細視圖
 kt edit @my-pack/creatures/researcher
 ```
 
-用 `$EDITOR` 開啟 `config.yaml` (退而求其次用 `$VISUAL`，再來 `nano`)。Editable 安裝會編輯原始目錄；一般安裝會編輯 `~/.kohakuterrarium/packages/` 下的副本。
+用 `$EDITOR` 開啟 `config.yaml` (退而求其次用 `$VISUAL`，再來 `nano`；Windows 上是記事本)。Editable 安裝會編輯原始目錄；一般安裝會編輯 `~/.kohakuterrarium/packages/` 下的副本。
 
 ## 發佈
 

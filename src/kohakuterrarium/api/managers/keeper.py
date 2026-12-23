@@ -158,8 +158,7 @@ class Keeper:
         needed = [
             user
             for user in accounts
-            if _name(user) in self._asked
-            or await asyncio.to_thread(self._has_saved, self._folder(user))
+            if await asyncio.to_thread(self._has_saved, self._folder(user))
         ]
         for user in needed:
             # Their node processes start side by side.

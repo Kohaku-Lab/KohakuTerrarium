@@ -16,7 +16,7 @@ from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
     load_persisted_branch_view,
 )
-from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
+from kohakuterrarium.core.compact.manager import CompactManager
 from kohakuterrarium.core.compact.window import rescue_overflow
 from kohakuterrarium.core.conversation.snapshot import (
     prepare_snapshot,
@@ -196,15 +196,13 @@ class AgentCompactMixin:
             return None
         return await rescue_overflow(manager, getattr(self, "controller", None))
 
-    def _build_compact_llm(self, compact_cfg: CompactConfig) -> Any:
-        """Build an isolated LLM instance for compaction.
+    def _build_own_llm(self) -> Any:
+        """A separate instance of the creature's own model, for work beside its turns.
 
         Falls back to a fork of the active provider when a separate provider
-        cannot be constructed, so compaction never shares its transport session.
+        cannot be constructed, so that work never shares its transport session.
         """
-        profile_name = (
-            compact_cfg.compact_model or self._llm_selector or self.config.llm_profile
-        )
+        profile_name = self._llm_selector or self.config.llm_profile
         if not profile_name:
             controller_data: dict[str, Any] = {
                 "llm": self.config.llm_profile or None,
@@ -221,7 +219,7 @@ class AgentCompactMixin:
                 return create_llm_from_profile_name(profile_name)
             except Exception as e:
                 logger.warning(
-                    "Failed to build dedicated compact LLM; falling back to active provider",
+                    "Failed to build a separate LLM; falling back to active provider",
                     agent_name=self.config.name,
                     profile=profile_name,
                     error=str(e),

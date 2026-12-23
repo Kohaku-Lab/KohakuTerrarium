@@ -300,8 +300,13 @@ class TestAttachments:
         self, world
     ):
         async def save(name):
-            return await scoped.save_attachment(
-                world.service, world.g1, "alice", name, chunks(b"ab", b"cd")
+            return await scoped.save_new_file(
+                world.service,
+                world.g1,
+                "alice",
+                name,
+                chunks(b"ab", b"cd"),
+                folder="attachments",
             )
 
         folder = world.root / "attachments"
@@ -313,11 +318,35 @@ class TestAttachments:
             saved = Path((await save(name))["path"])
             assert saved.parent == folder and saved.read_bytes() == b"abcd", name
 
+    async def test_a_folder_of_the_working_directory_can_be_named(self, world):
+        async def save(folder):
+            saved = await scoped.save_new_file(
+                world.service, world.g1, "alice", "a.md", chunks(b"x"), folder=folder
+            )
+            return Path(saved["path"]).relative_to(world.root).as_posix()
+
+        assert [await save("."), await save("."), await save("")] == [
+            "a.md",
+            "a-2.md",
+            "a-3.md",
+        ]
+        assert await save("out/pages") == "out/pages/a.md"
+        for outside in ("..", "../elsewhere", str(world.root.parent)):
+            with pytest.raises(WorkspaceFileError) as caught:
+                await save(outside)
+            assert caught.value.code == "outside", outside
+        assert not (world.root.parent / "a.md").exists()
+
     async def test_a_large_file_arrives_whole_in_parts(self, world, monkeypatch):
         monkeypatch.setattr(pace, "PIECE_BYTES", 1000)
         data = os.urandom(50_123)
-        saved = await scoped.save_attachment(
-            world.service, world.g1, "alice", "big.bin", chunks(data[:7], data[7:])
+        saved = await scoped.save_new_file(
+            world.service,
+            world.g1,
+            "alice",
+            "big.bin",
+            chunks(data[:7], data[7:]),
+            folder="attachments",
         )
         assert Path(saved["path"]).read_bytes() == data
 
@@ -334,23 +363,38 @@ class TestAttachments:
             raise ConnectionResetError("the browser left")
 
         with pytest.raises(ConnectionResetError):
-            await scoped.save_attachment(
-                world.service, world.g1, "alice", "x.txt", broken()
+            await scoped.save_new_file(
+                world.service,
+                world.g1,
+                "alice",
+                "x.txt",
+                broken(),
+                folder="attachments",
             )
         await wait_until(lambda: not kept())
 
     async def test_a_refused_creature_keeps_nothing(self, world, monkeypatch):
         monkeypatch.setenv("KT_CONFIG_DIR", str(world.root))
         with pytest.raises(WorkspaceFileError) as caught:
-            await scoped.save_attachment(
-                world.service, world.g1, "alice", "x", chunks(b"a")
+            await scoped.save_new_file(
+                world.service,
+                world.g1,
+                "alice",
+                "x",
+                chunks(b"a"),
+                folder="attachments",
             )
         assert caught.value.code == "denied"
         assert not (world.root / "attachments").exists()
         for cid, code in (("nowhere", "missing"), ("nobody", "not_running")):
             with pytest.raises(WorkspaceFileError) as caught:
-                await scoped.save_attachment(
-                    world.service, world.g1, cid, "x", chunks(b"a")
+                await scoped.save_new_file(
+                    world.service,
+                    world.g1,
+                    cid,
+                    "x",
+                    chunks(b"a"),
+                    folder="attachments",
                 )
             assert caught.value.code == code
 
@@ -359,8 +403,13 @@ class TestAttachments:
         caller = CommandAuthority("user:1", False, {"_host": here, WORKER: here})
         with acting_as(lambda: caller, Limits(here.scope)):
             with pytest.raises(WorkspaceFileError) as caught:
-                await scoped.save_attachment(
-                    world.service, world.g1, "alice", "x", chunks(b"a")
+                await scoped.save_new_file(
+                    world.service,
+                    world.g1,
+                    "alice",
+                    "x",
+                    chunks(b"a"),
+                    folder="attachments",
                 )
         assert caught.value.code == "denied"
         assert not (world.root / "attachments").exists()

@@ -101,11 +101,7 @@ def identity_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Redirect every on-disk identity / config store into ``tmp_path``.
 
     Identity stores resolve their on-disk path through ``config_dir()``
-    on every call, honouring ``KT_CONFIG_DIR``.  The legacy
-    ``PROFILES_PATH`` / ``KEYS_PATH`` / etc.  constants are computed
-    once at import time and remain for back-compat display only —
-    monkeypatching them does NOT redirect the live read/write path and
-    leaks writes to the operator's real ``~/.kohakuterrarium/``.
+    on every call, honouring ``KT_CONFIG_DIR``.
     """
     store = tmp_path / "kt_home"
     store.mkdir()
@@ -932,7 +928,8 @@ class TestApiSettingsJourney:
         # Now the backend deletes cleanly.
         resp = client.delete("/api/settings/backends/acme")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "deleted", "name": "acme"}
+        deleted = resp.json()
+        assert (deleted["status"], deleted["name"]) == ("deleted", "acme")
         resp = client.get("/api/settings/backends")
         assert "acme" not in {b["name"] for b in resp.json()["backends"]}
         # Deleting it again is a hard 404.

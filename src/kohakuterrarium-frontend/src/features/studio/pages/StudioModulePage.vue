@@ -25,7 +25,7 @@
         </div>
         <template v-else>
           <SkillDocEditor v-if="activeTab === 'doc'" :kind="kindParam" :name="nameParam" @dirty-change="onDocDirtyChange" @saving-change="onDocSavingChange" @saved="onDocSaved" @close="onTabClose('doc')" />
-          <ModuleMain v-else :kind="kindParam" :name="nameParam" :mode="mod.mode" :form="mod.form" :execute-body="mod.executeBody" :raw-source="mod.rawSource" :warnings="mod.warnings" :round-trip-error="mod.roundTripError" :doc-refresh-key="docRefreshKey" @mode-change="onModeChange" @raw-change="onRawChange" @patch-form="onPatchForm" @execute-body-change="onExecuteBodyChange" @retry-simple="onRetrySimple" @save="onSave" @open-doc="openDocTab" />
+          <ModuleMain v-else :kind="kindParam" :name="nameParam" :mode="mod.mode" :form="mod.form" :execute-body="mod.executeBody" :raw-source="mod.rawSource" :warnings="mod.warnings" :refusal="mod.refusal" :switching="mod.switching" :doc-refresh-key="docRefreshKey" @mode-change="onModeChange" @raw-change="onRawChange" @patch-form="onPatchForm" @execute-body-change="onExecuteBodyChange" @save="onSave" @open-doc="openDocTab" />
         </template>
       </template>
 
@@ -42,8 +42,8 @@
         <span v-else-if="mod.dirty || docDirty" class="text-iolite dark:text-iolite-light"> ● {{ t("studio.frame.unsaved") }} </span>
         <span v-else-if="mod.saved">✓ {{ t("studio.frame.saved") }}</span>
         <div class="flex-1" />
-        <span v-if="mod.path" class="font-mono opacity-70">{{ mod.path }}</span>
-        <span class="opacity-60 ml-2">Ctrl/Cmd-S</span>
+        <span v-if="mod.path" class="font-mono">{{ mod.path }}</span>
+        <span class="ml-2">Ctrl/Cmd-S</span>
       </template>
     </EditorFrame>
   </div>
@@ -249,11 +249,6 @@ function onPatchForm(path, value) {
 
 function onExecuteBodyChange(next) {
   mod.setExecuteBody(next)
-}
-
-function onRetrySimple() {
-  mod.clearRoundTripError()
-  mod.setMode("simple")
 }
 
 async function onSave() {

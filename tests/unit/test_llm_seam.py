@@ -4,12 +4,10 @@ import ast
 import asyncio
 import importlib
 import socket
-from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.config.types import AgentConfig
 
 from kohakuterrarium.llm.base import BaseLLMProvider
@@ -23,7 +21,8 @@ from kohakuterrarium.testing.llm_seam import (
     real_llm_providers,
 )
 
-_SRC = Path(__file__).resolve().parents[2] / "src" / "kohakuterrarium"
+from tests.helpers.source_tree import modules_naming
+
 _FACTORY_NAMES = {
     "create_llm_provider",
     "create_llm_from_profile_name",
@@ -39,7 +38,7 @@ def _scripted_agent(profile: str) -> Agent:
 class TestLeakRepro:
     def test_compaction_model_of_a_scripted_agent_is_not_a_real_provider(self):
         agent = _scripted_agent("codex/gpt-6-sol")
-        compact_llm = agent._build_compact_llm(CompactConfig())
+        compact_llm = agent._build_own_llm()
         assert not isinstance(compact_llm, BaseLLMProvider)
 
     def test_model_switch_of_a_scripted_agent_is_not_a_real_provider(self):
@@ -81,25 +80,17 @@ class TestSeam:
             assert isinstance(
                 OpenAIProvider(api_key="sk-test", model="m"), BaseLLMProvider
             )
-            assert isinstance(
-                agent._build_compact_llm(CompactConfig()), BaseLLMProvider
-            )
+            assert isinstance(agent._build_own_llm(), BaseLLMProvider)
         with pytest.raises(RealProviderBlocked):
             OpenAIProvider(api_key="sk-test", model="m")
-        assert not isinstance(
-            agent._build_compact_llm(CompactConfig()), BaseLLMProvider
-        )
+        assert not isinstance(agent._build_own_llm(), BaseLLMProvider)
 
     def test_scripted_llm_is_unaffected(self):
         assert ScriptedLLM(["ok"]) is not None
 
     def test_target_list_covers_every_factory_import_site(self):
         found = set()
-        for path in _SRC.rglob("*.py"):
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            module = ".".join(
-                ("kohakuterrarium", *path.relative_to(_SRC).with_suffix("").parts)
-            ).removesuffix(".__init__")
+        for module, _path, tree in modules_naming("kohakuterrarium.bootstrap.llm"):
             for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom) and node.module == (
                     "kohakuterrarium.bootstrap.llm"

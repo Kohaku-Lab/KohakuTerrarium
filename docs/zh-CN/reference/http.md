@@ -106,7 +106,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `DELETE /api/sessions/active/{session_id}` | 停止会话。它仍然保存着，可以恢复。 |
 | `POST /api/sessions/active/{session_id}/end` | 结束对话：停止它，并从打开的对话中删除。 |
 | `POST /api/sessions/open/{conversation_id}/end` | 同上，用于可能没有在运行的对话；不会为此恢复它。 |
-| `GET /api/sessions/active/{session_id}/creatures` | 会话里的生物。 |
+| `GET /api/sessions/active/{session_id}/creatures` | 会话在所有机器上的生物。机器离线的生物带有 `away_since`（从 epoch 起的秒数，不知道时为 0）和 `held`：机器回来后会对它做什么（`stop`、`kill`、`pause` 或空）。 |
 | `POST /api/sessions/active/{session_id}/creatures` | 加入一只生物。内容：[`CreatureAdd`](#creatureadd)。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到运行中的会话：`{config_path}`。 |
@@ -195,7 +195,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | 方法 + 路径 | 用途 |
 |---|---|
 | `POST {creature}/model` | 切换模型：`{model}`。 |
-| `GET \| PUT {creature}/working-dir` | 工作目录：`{path}`。 |
+| `GET \| PUT {creature}/working-dir` | 工作目录：`{path, with_unused}`。 `with_unused` 让旁边在同一文件夹、还没开始工作的生物一起换。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 插件，以及打开或关闭其中一个：`{enabled}`。[模块](#运行中生物的模块)同时涵盖插件与工具。 |
 | `GET \| PUT {creature}/native-tool-options` | 由提供者运行的工具的选项：`{tool, values}`。 |
 | `GET {creature}/triggers` | 作用中的触发器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
@@ -213,7 +213,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 |---|---|
 | `GET /api/setup` | 设置界面要显示的内容；第一个会话回答之前、也没有推迟设置时 `fresh` 为真，`logins` 列出 KT 正在读取的其他应用的登录，`practice` 是练习文件夹。无权设置的人只会得到 `{audience: "guest", reason, needed, texts}`，`reason` 为 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主机信息。不需登录即可读取。 |
 | `POST /api/setup/detect` | 在主机上寻找登录、key 与模型服务器，再返回同样的内容。 |
-| `POST /api/setup/connect` | 检查一个选择，模型回答之后才保存。内容：`{kind, provider?, key?, base_url?, model?, same_computer?}`。指定另一个应用的登录，就是允许 KT 读取它。以 JSON 行流式返回：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。关闭连接即取消。 |
+| `POST /api/setup/connect` | 检查一个选择，模型回答之后才保存。内容：`{kind, provider?, key?, base_url?, model?, api?, same_computer?}`。指定另一个应用的登录，就是允许 KT 读取它。以 JSON 行流式返回：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。关闭连接即取消。 |
 | `POST /api/setup/code` | 交出登录页面显示的代码：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改东西之前是否先询问：`{choice}` 为 `ask` 或 `free`。`free` 对正在运行的生物也生效。 |
 | `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`；不填就用设置时接上的那只。返回 `{creature, folder, message}`。 |
@@ -412,7 +412,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 | 方法 + 路径 | 用途 |
 |---|---|
-| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只生物。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。 |
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只生物。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。回应中的 `waiting` 列出要等机器回来才会移除的生物（`name`、`machine`）。 |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `limit`（这只生物；特权生物返回 400）、`first` 与／或 `ratio`（整条线）。数量是从 0 起的整数或 `"unlimited"`，`ratio` 为 0 到 1，`"default"` 清除设定。返回 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
 | `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | 发送消息：body 为 `content`、`sender`（默认 `"human"`）与 `reply_to`（所回复消息的 id）。返回 `message_id`，以及尚未收到的机器 `held_for` / `not_delivered_to`。 |
@@ -659,6 +659,14 @@ Query 参数：`root` (必填)、`depth` (默认 `3`，限制在 `1..10`)。
 
 Response：递回对象 `{"name", "path", "type": "directory"|"file", "children": [...], "size"}`。
 
+### `GET /api/files/find`
+
+用名称或路径的一部分查找文件夹下的文件，最多 30 个，最相符的在前。不含隐藏文件和 git 忽略的文件。文件名会保留半分钟。
+
+查询参数：`root`（必填）、`query`。
+
+响应：`{"children": [{"path", "name"}]}`；`name` 是 `root` 之下的路径。
+
 ### `GET /api/files/browse`
 
 文件系统 UI 用的目录浏览。启用账户时，调用者自己的工作文件夹排在 `roots` 的第一位。
@@ -713,8 +721,9 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 - Query 参数：`path` (必填)、`replace` (默认 `false`)。
 - Response：`{"success": true, "size"}`。
-- 带 `session` 和 `creature` 时，文件是消息的附件，大小不限：`path` 是文件名，存进该生物工作目录的
-  `attachments/`，在运行该生物的机器上，不会覆盖同名文件，响应里的 `path` 是那里的完整路径。
+- 带 `session` 和 `creature` 时，文件存进该生物的工作目录，在运行该生物的机器上，大小不限：`path` 是文件名，
+  `folder` 是目录里的文件夹 (默认 `attachments`，`.` 是工作目录本身)。不会覆盖同名文件，响应里的 `path`
+  是那里的完整路径。`folder` 在工作目录之外时会被拒绝。
 - 错误：`path` 已存在且没有设置 `replace` → `409`。没有大小限制；
   磁盘写满时返回 `507`，不留下任何部分文件。
 
@@ -776,6 +785,21 @@ Response：`{"path", "root", "reason", "status", "kind", "added", "removed", "bi
 `{"kind": "context"|"added"|"removed", "old", "new", "text"}`，其中 `old`、`new` 是行号。
 行上还可能有 `cr` (以 CRLF 结尾)、`no_newline` (文件末尾没有换行) 或 `cut` (超过 2000 个字符)。
 最多返回 5000 行，`truncated` 表示有省略。没有改动的文件 `status` 为 `null`。`reason` 还可能是 `too_large`。
+
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/undo`
+
+撤销生物用文件工具改过的行，或再做一次。生物运行中才能用，在它所在的机器上进行；生物在下一次输入时得知。
+
+Body：`{"changes": [...], "again": false, "texts": {}}`。`changes` 是工具结果的 `change` 字段，旧的在前；每个可带 `only`，
+也就是要处理的位置编号 (新文件是位置 `0`；要再做一次时，`made` 需要它的 `text`)。`texts` 是开着但未保存的文件内容，以路径为键。
+
+Response：`{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`。
+`texts` 是撤销后的未保存内容。`reason` 为 `changed` (那几行已经不一样)、`unclear` (同样的行出现多次)、`unsaved`、`missing`、
+`exists`、`denied` 或 `lost` (改动没有保存)。
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/undone`
+
+Response：`{"undone": ["<change id>:<number>"]}`，目前已撤销的位置。
 
 ---
 
@@ -866,9 +890,26 @@ Response：`{"status": "deleted", "name"}`。
 - Body：`DefaultModelRequest` (`name`)。
 - Response：`{"status": "set", "default_model"}`。
 
+#### `GET /api/settings/compact-model`
+
+`{"compact_model"}`。空字符串表示每只生物自己的模型。
+
+#### `POST /api/settings/compact-model`
+
+- Body：`DefaultModelRequest` (`name`；空的表示生物自己的模型)。
+- Response：`{"status": "set", "compact_model"}`。
+
 #### `GET /api/settings/models`
 
 同 `GET /api/catalog/models`。
+
+#### `GET /api/settings/prices`
+
+- Query：`model`，选择器（`provider/preset@variation`）或模型 id。
+- Response：`{model, provider, subscription, price, long, long_above, source, read_on}`。`price`
+  是每百万 token 的美元单价 `{input, cached, cache_write, output}`，不知道价格时为 `null`。
+  `long` 是输入超过 `long_above` 个 token 的请求单价。`subscription` 表示由固定方案支付。
+  `source` 是价目页，`read_on` 是读取日期。
 
 ### 工具与插件默认值
 
@@ -880,8 +921,9 @@ Response：`{"status": "deleted", "name"}`。
 #### `GET /api/settings/node`、`PUT /api/settings/node`
 
 [生物在哪里运行](configuration.md#节点进程-nodejson)：`{"process": "same" | "separate",
-"can_separate", "from_environment"}`。`from_environment` 是优先于设置的 `KT_NODE_PROCESS`
-的值，没有则为 `null`。`PUT` 的 body 是 `{"process"}`；`null` 恢复默认。下次启动服务器时生效。
+"idle_minutes", "can_separate", "from_environment"}`。`from_environment` 是优先于设置的 `KT_NODE_PROCESS`
+的值，没有则为 `null`。`PUT` 的 body 放要变更的值：`process` 或
+`idle_minutes`；`null` 恢复默认。下次启动服务器时生效。
 设有管理令牌时，`PUT` 需要它。
 
 #### `GET /api/settings/logs`、`PUT /api/settings/logs`
@@ -916,7 +958,7 @@ KT 几天后删除[自己的日志文件](configuration.md#日志文件-logsjson
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`。
+`{"values": {...}}`。`kt.everywhere` 记录 Gem 或外部 Agent 为用户的每个浏览器设置了哪些值：键，以及设置的时间（毫秒）。
 
 #### `POST /api/settings/ui-prefs`
 
@@ -1012,7 +1054,8 @@ Response：`{"status": "removed", "name"}`。
 客户端发送：
 
 - `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`：消息或 slash 命令。`event_id`
-  是你自己给它的 id。Slash 命令以 `language` 的语言回答，与 [`SlashCommand`](#slashcommand) 相同。
+  是你自己给它的 id，每条消息都用新的。如果连接在你收到对应的 `user_input` 之前断开，就用同一个 id 再发一次：同一个 id，creature
+  只会收下一次。Slash 命令以 `language` 的语言回答，与 [`SlashCommand`](#slashcommand) 相同。
 - `{"type": "input_edit", "event_id", "content"}` 与 `{"type": "input_cancel", "event_id"}`：修改或收回还在等待的
   消息。回答（`input_edit_ack`、`input_cancel_ack`）的 `status` 是 `edited`、`cancelled` 或 `already_sent`。
 - `{"type": "input_send", "event_id"}`：发送等待列表里带有 `unsent: true` 的消息。KT 在它被处理之前就停止了。
@@ -1076,22 +1119,22 @@ Response：`{"status": "removed", "name"}`。
 
 - 送入：`{watch: [kind, ...]}`，替换当前关注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`。未知的 kind 不会出现在应答中。
+  `session:<id>`、`drives:<id>`、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`packages`（已安装的套件）。未知的 kind 不会出现在应答中。
 - 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
   `{type: "changed", kinds}`，最多每 4 秒一次；20 秒没有其他帧时发送 `{type: "alive"}`。
 - 列表以连接用户的身份读取，访问范围与各路由相同。
 
 ### `WS /ws/logs`
 
-Server 程序 log 档的即时 tail。
+服务器的日志行；生物[在自己的进程里](configuration.md#节点进程-nodejson)运行时，也包含调用者的节点进程，按时间排序。
 
 送出：
 
-- `{"type": "meta", "path", "pid"}`：连上时送。
-- `{"type": "line", "ts", "level", "module", "text"}`：流式。
+- `{"type": "meta", "source", "path"}`：每个文件送一次；`source` 是 `server` 或 `creatures`。
+- `{"type": "line", "source", "ts", "level", "module", "text"}`：流式。
 - `{"type": "error", "text"}`。
 
-Server 会先重播最后 ~200 行，再开始流式新行。文件在写下第一行时才创建，在那之前只送 `meta`。
+先重播每个文件的最后 ~200 行，再开始流式新行。会跟随最近三个节点进程的文件，所以崩溃的那个最后写了什么也看得到。文件在写下第一行时才创建，在那之前只送 `meta`。
 
 ### `WS /ws/daemon/logs`
 

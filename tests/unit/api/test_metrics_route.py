@@ -1,16 +1,20 @@
 """Unit tests for :mod:`kohakuterrarium.api.routes.metrics`."""
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from kohakuterrarium import tool
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes import metrics as metrics_mod
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.sessions.handles import Session, SessionListing
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.node_link import node_under_test
 
@@ -107,6 +111,40 @@ class TestMetricsSnapshot:
         async with node_under_test(engine, way) as node:
             gauges = (await metrics_mod.read_metrics(node.service))["gauges"]
         assert gauges["mcp_servers_connected"] == 2
+
+    @pytest.mark.parametrize("way", ("local", "cluster"))
+    async def test_running_tools_are_counted(self, monkeypatch, tmp_path, way):
+        begun, end = asyncio.Event(), asyncio.Event()
+
+        @tool
+        async def wait() -> str:
+            """Wait for the test."""
+            begun.set()
+            await end.wait()
+            return "done"
+
+        _client(None, monkeypatch)
+        async with Terrarium() as engine:
+            alice = await engine.add_creature(
+                AgentConfig(name="alice", tool_format="bracket"),
+                llm=ScriptedLLM(["[/wait][wait/]", "ready"]),
+                tools=[wait],
+                pwd=str(tmp_path),
+            )
+            async with node_under_test(engine, way) as node:
+
+                async def count() -> int:
+                    return (await metrics_mod.read_metrics(node.service))["gauges"][
+                        "jobs_running"
+                    ]
+
+                assert await count() == 0
+                turn = asyncio.create_task(alice.run("wait"))
+                await asyncio.wait_for(begun.wait(), 5)
+                assert await count() == 1
+                end.set()
+                await turn
+                assert await count() == 0
 
     def test_get_session_failure_swallowed(self, monkeypatch):
         service = _service()

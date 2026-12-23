@@ -20,6 +20,7 @@ a guide of its own, listed at the end.
 | Light or dark theme, language | Settings → **Appearance** → **Look** | `ctrl+k` → **Look** | |
 | Desktop or phone layout on this device | Settings → **Appearance** → **Look** → **Layout on this device** | | |
 | Zoom and reading size | Settings → **Appearance** → **Display** | | |
+| Whether creatures hear which file is open | Settings → **Appearance** → **Files beside the chat** | | |
 | Which notifications come, and with which sound | Settings → **Notifications** | `ctrl+k` → **Look** | |
 | How many images of the chat a Codex model gets again | Settings → **Creature runtime** → **Codex image context** | | |
 | How long KT keeps its log files | Settings → **Software** → **Log files** | `ctrl+k` → **Log files** | `kt config logs set keep_days <days>` |
@@ -32,6 +33,10 @@ a guide of its own, listed at the end.
 Theme, language, zoom, reading size and notifications belong to the browser you set
 them in, so your phone and your computer can differ. KT keeps the last choice, and a
 new browser starts with it. The layout belongs to one device alone.
+
+When you ask a [Gem](gems.md#ask-it-about-kt) or an agent that manages KT to change one of
+these, all your browsers take it, and ktui takes the theme and the notifications. What you
+choose on a device afterwards stays there.
 
 Everything else on the settings pages belongs to KT and is the same everywhere.
 

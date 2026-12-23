@@ -5,7 +5,7 @@
       <span class="min-w-0 truncate font-mono px-1" dir="rtl" :title="isArtifact ? label : fullPath"
         ><bdi>{{ label }}</bdi></span
       >
-      <span v-if="payload.line" class="shrink-0 rounded-full px-1.5 bg-amber/15 text-amber-shadow dark:text-amber-light font-mono text-[10px]" data-test="file-line">{{ lineLabel }}</span>
+      <span v-if="lineLabel" class="shrink-0 rounded-full px-1.5 bg-amber/15 text-amber-shadow dark:text-amber-light font-mono text-[10px]" data-test="file-line">{{ lineLabel }}</span>
       <span class="flex-1" />
       <button v-if="canToggle" class="kt-file-btn" :class="{ 'text-iolite': source }" :title="source ? t('side.file.preview') : t('side.file.source')" data-test="file-source" @click="toggleSource"><span :class="source ? 'i-carbon-view' : 'i-carbon-code'" /></button>
       <button class="kt-file-btn" :title="t('side.file.copyPath')" data-test="file-copy" @click="copyPath"><span :class="copied ? 'i-carbon-checkmark text-sage' : 'i-carbon-copy'" /></button>
@@ -20,9 +20,12 @@
         <span class="text-[11px] text-warm-400 font-mono break-all">{{ readablePath(payload.path) }}</span>
       </div>
       <div v-else-if="loading && !text && !url" class="h-full flex items-center justify-center text-xs text-warm-400">{{ tGlobal("chat.file.loading") }}</div>
-      <template v-else-if="view === 'code' && text">
-        <CodeFileView :text="text.content" :language="text.language" :line="payload.line || null" :end-line="payload.endLine || null" :wrap="wrap" />
-      </template>
+      <div v-else-if="view === 'code' && text" class="h-full flex flex-col">
+        <OldLines v-if="oldLines" :text="oldLines" @close="oldLines = ''" />
+        <CodeFileView class="flex-1 min-h-0" :text="text.content" :language="text.language" :line="place?.from ?? null" :end-line="place?.to ?? null" :wrap="wrap" :asks="ctx.phone.value ? 'tap' : 'mark'" :chosen="chosen" @mark="mark = $event" @tap="$emit('tap', $event)">
+          <template #mark><AskAboutButton @ask="about.ask(fileAt(mark))" @say="about.say(fileAt(mark), $event)" /></template>
+        </CodeFileView>
+      </div>
       <div v-else-if="view === 'markdown' && text" class="kt-file-markdown h-full overflow-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
       <AppFrame v-else-if="view === 'html' && text" :key="text.modified" :html="text.content" :title="name" fill />
       <template v-else-if="url || kind === 'binary'">
@@ -40,38 +43,48 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from "vue"
+import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from "vue"
 
 import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
+import { findPlace, quoteText } from "@/features/canvas/pointing/fileReference"
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
 import { readablePath } from "@/features/chat/widgets/ktui/fileSource"
 import { fileKind, hasSource } from "@/features/session/model/files/fileKind"
+import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
+import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
 import { provideFileMedia, readBeside } from "@/features/session/model/files/workspaceMedia"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { baseName } from "@/features/session/model/workspace/languageOf"
+import AskAboutButton from "@/features/session/side/file/AskAboutButton.vue"
 import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
+import OldLines from "@/features/session/side/file/OldLines.vue"
+import { fullPath as wholePath } from "@/features/session/touch/files/changes"
 import { useDensity } from "@/platform/device/useDensity"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { provideFileLinks } from "@/features/chat/markdown/fileLinks"
 import { useEditorStore } from "@/features/editor/store/editor"
-import { THIS_SERVER } from "@/features/session/model/files/filesAt"
+import { THIS_SERVER, filesAt } from "@/features/session/model/files/filesAt"
 import { useI18n } from "@/platform/i18n/i18n"
 import { downloadWorkspaceFile, fileErrorText, imageUrl, readWorkspaceBlob, readWorkspaceText } from "@/platform/api/workspaceFiles"
 
 /**
  * One file named in the conversation, read-only beside the chat. `payload`:
- * {path, line, endLine, scope: {session, creature}, from, back}. `from` is
- * the file whose text named it, so the path is tried beside that file first;
- * `back` is the side view ({kind, payload}) to return to. `bare` leaves out
- * the toolbar for a page that has its own and drives the exposed actions;
- * `wrap` breaks long lines of a text.
+ * {path, line, endLine, place, machine, scope: {session, creature}, from, back}.
+ * `from` is the file whose text named it, so the path is tried beside that file
+ * first; `back` is the side view ({kind, payload}) to return to. `place` is what a
+ * reference says of its lines, which are looked for when the file changed. `bare`
+ * leaves out the toolbar for a page that has its own and drives the exposed actions;
+ * `wrap` breaks long lines of a text. Marked lines can go into the draft; on a phone
+ * a tapped line emits `tap`, and `chosen` colours the lines taken.
  */
 const props = defineProps({
   payload: { type: Object, required: true },
   bare: { type: Boolean, default: false },
   wrap: { type: Boolean, default: false },
+  chosen: { type: Object, default: null },
 })
+defineEmits(["tap"])
 
 const ctx = useSessionV2()
 const t = useV2T()
@@ -97,7 +110,18 @@ const shownPath = computed(() => foundPath.value || props.payload.path)
 const label = computed(() => readablePath(shownPath.value))
 const isArtifact = computed(() => label.value !== shownPath.value)
 const fullPath = computed(() => text.value?.path || shownPath.value)
-const lineLabel = computed(() => (props.payload.endLine ? `${props.payload.line}–${props.payload.endLine}` : `${props.payload.line}`))
+// The lines to show, once the file is read: where the reference's lines are now.
+const place = computed(() => {
+  const { line, endLine, place: said } = props.payload
+  if ((!line && !said) || !text.value) return null
+  return findPlace(text.value.content, { ...said, lines: said?.lines || (line ? [line, endLine || line] : null) })
+})
+const lineLabel = computed(() => {
+  const { from, to } = place.value || {}
+  return from ? (from === to ? `${from}` : `${from}–${to}`) : ""
+})
+const oldLines = ref("")
+watch(text, (now) => (oldLines.value = now && !place.value ? props.payload.place?.text || "" : ""))
 const canShowPdf = globalThis.navigator?.pdfViewerEnabled !== false
 const pdfUrl = computed(() => (props.payload.line ? url.value : `${url.value}#view=FitH`))
 
@@ -107,12 +131,33 @@ const canDownload = computed(() => !error.value || ["binary", "too_large"].inclu
 const machine = computed(() => {
   const instance = ctx.instance.value
   const home = instance?.home_node || THIS_SERVER
+  if (props.payload.machine) return props.payload.machine
   const own = instance?.creatures?.find((c) => c.name === props.payload.scope?.creature)?.home_node || home
   return own === home ? home : ""
 })
 
 // The page shows bytes only under a type it chose, so a mislabelled file never becomes a page.
 const BLOB_TYPES = { pdf: "application/pdf" }
+
+// Where the file lies, and what of it the user marked.
+const about = useAskAbout(ctx)
+const own = computed(() => creaturePlace(ctx, props.payload.scope?.creature || ""))
+const mark = shallowRef(null)
+const fileAt = (lines) => ({
+  path: wholePath(own.value.pwd, fullPath.value),
+  machine: props.payload.machine || own.value.node,
+  ...(lines ? { lines: [lines.from, lines.to], ...quoteText(text.value.content, lines.from, lines.to) } : {}),
+})
+const owner = {}
+const opened = computed(() => {
+  if (ctx.phone.value || error.value || (!text.value && (!url.value || isArtifact.value))) return null
+  const { text: marked, cut, ...file } = fileAt(mark.value)
+  return { ...file, quote: () => ({ text: marked, cut }) }
+})
+watch(opened, (file) => ctx.viewing.show(owner, file), { immediate: true })
+onActivated(() => ctx.viewing.show(owner, opened.value))
+onDeactivated(() => ctx.viewing.show(owner, null))
+onBeforeUnmount(() => ctx.viewing.show(owner, null))
 
 let request = null
 
@@ -130,10 +175,11 @@ async function load() {
   if (kind.value === "binary") return
   loading.value = true
   const asText = wantsText.value
-  const { scope } = props.payload
+  const { scope, machine: elsewhere } = props.payload
   const options = { signal: mine.signal, type: BLOB_TYPES[kind.value] || "" }
   try {
-    const found = await locate((path) => (asText ? readWorkspaceText : readWorkspaceBlob)(scope, path, options))
+    const read = elsewhere ? (_, path) => filesAt(elsewhere).readFile(path) : asText ? readWorkspaceText : readWorkspaceBlob
+    const found = await locate((path) => read(scope, path, options))
     const shown = asText ? "" : await imageUrl(found.value)
     if (request !== mine) return void URL.revokeObjectURL(shown)
     dropUrl()
@@ -155,7 +201,8 @@ watch(
   () => props.payload,
   (next, last) => {
     // A line number means the text itself, not its rendered page.
-    source.value = !!next.line && hasSource(next.path)
+    source.value = !!(next.line || next.place) && hasSource(next.path)
+    mark.value = null
     actualSize.value = false
     if (last && (last.path !== next.path || last.from !== next.from)) {
       text.value = null
@@ -208,7 +255,7 @@ async function download() {
   }
 }
 
-defineExpose({ canToggle, source, toggleSource, copyPath, copied, download, load, fullPath, lineLabel, isCode: computed(() => view.value === "code" && !!text.value), canDownload })
+defineExpose({ canToggle, source, toggleSource, copyPath, copied, download, load, fullPath, place, fileAt, isCode: computed(() => view.value === "code" && !!text.value), canDownload })
 
 function openInWorkspace() {
   editor.openFile(text.value.path, machine.value)

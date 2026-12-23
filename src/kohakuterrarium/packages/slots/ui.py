@@ -102,6 +102,7 @@ SCAN_WINDOW_SECONDS = 2.0
 
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 _REF_RE = re.compile(r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$")
+_MODULE_RE = re.compile(r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$")
 _OWNER_NAME_RE = re.compile(r"^[A-Za-z0-9_][\w.\-]{0,127}$")
 _RENDERER_RE = re.compile(
     r"^[a-z0-9][a-z0-9_-]{0,31}(\.[a-z0-9][a-z0-9_-]{0,31}){1,3}$"
@@ -191,6 +192,7 @@ class UISlot:
     styles: tuple[str, ...] = ()
     api: str = ""
     handler: str = ""
+    node: str = ""
     i18n: dict[str, str] = field(default_factory=dict)
     contributions: tuple[UIContribution, ...] = ()
     error: str = ""
@@ -577,6 +579,14 @@ def _parse_ref(raw: dict, key: str) -> str:
     return value
 
 
+def _parse_node(raw: dict) -> str:
+    """The module whose functions run where the creatures are."""
+    value = raw.get("node") or ""
+    if value and (not isinstance(value, str) or not _MODULE_RE.match(value)):
+        raise _SlotError(f"node {value!r} must be a 'dotted.module'")
+    return value
+
+
 def _parse_root(raw: dict, package_root: Path) -> str:
     """The UI root, which must resolve inside the (resolved) package root."""
     root = raw.get("root", DEFAULT_UI_ROOT)
@@ -647,6 +657,7 @@ def _parse_block(
         "styles": styles,
         "api": _parse_ref(raw, "api"),
         "handler": _parse_ref(raw, "handler"),
+        "node": _parse_node(raw),
         "i18n": i18n,
         "contributions": contributions,
     }

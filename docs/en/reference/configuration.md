@@ -420,7 +420,7 @@ channels (e.g. a Discord webhook).
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `type` | str | `"stdout"` | `stdout`, `stdout_prefixed`, `console_tts`, `dummy_tts`, `tui`, `custom`, `package`. |
+| `type` | str | `"stdout"` | `stdout`, `stdout_prefixed`, `console_tts`, `dummy_tts`, `tui`, `none`, `custom`, `package`. `none` prints nothing: what the creature asks waits for you in a server (`kt serve`, the app), and `kt run` goes on without an answer. |
 | `module` | str | (none) | For `custom`/`package` output modules. |
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; the loader stores it on the `class_name` dataclass attribute. |
 | `options` | dict | `{}` | Module-specific options. |
@@ -582,7 +582,7 @@ setup tool via a `tools` entry with `type: trigger, name: add_schedule`
 | `threshold` | float | `0.8` | Fraction of `max_tokens` at which compaction starts. |
 | `target` | float | `0.5` | Target fraction after compaction; recent turns remain verbatim when they fit. |
 | `keep_recent_turns` | int | `8` | Turns preserved verbatim. |
-| `compact_model` | str | controller's model | Override LLM used for summarisation. |
+| `compact_model` | str | the setting | Model that writes the summary. Without it the **Model for compaction** of Settings (`compact_model:` in `llm_profiles.yaml`), else the creature's own; `inherit` is always the creature's own. |
 
 ### Output wiring
 
@@ -808,13 +808,16 @@ of their own. Choose in Settings (Creature runtime → Where creatures run), wit
 [`kt config node`](cli.md#kt-config-node) or in `~/.kohakuterrarium/node.json`:
 
 ```json
-{ "process": "separate" }
+{ "process": "separate", "idle_minutes": 15 }
 ```
 
 - `same` (default): one process does everything.
 - `separate`: the page keeps answering while a creature blocks its process, and when that
   process ends KT starts it again and opens its sessions. One process per account, about
-  115 MB each.
+  60 MB each; a creature takes about 5 MB in both modes.
+- `idle_minutes` (default 15; `0` for never): with [accounts](../guides/authentication.md),
+  the process of an account ends after so many minutes without anything to do, and starts
+  again when the account needs it. Without accounts it stays.
 
 A server reads it when it starts; the environment variable `KT_NODE_PROCESS` goes before
 the file. On Android everything stays in one process. `kt run` does not use it. What
@@ -1120,6 +1123,7 @@ backends:
     api_key_env: str
     provider_name: str                  # compatibility identity for native tools
     provider_native_tools: [str, ...]   # auto-injected native tools this backend serves
+    subscription: true | false          # set when a flat plan pays for the tokens
 
 presets:
   <preset-name>:

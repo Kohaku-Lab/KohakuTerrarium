@@ -52,6 +52,8 @@ describe("lab sessions", () => {
     )
     expect(sessionStatus([{ status: "idle" }, { status: "paused" }])).toBe("paused")
     expect(sessionStatus([])).toBe("stopped")
+    expect(sessionStatus([{ status: "away" }, { status: "stopped" }])).toBe("stopped")
+    expect(sessionStatus([{ status: "away" }])).toBe("away")
   })
 
   it("fits as many columns as the grid", () => {

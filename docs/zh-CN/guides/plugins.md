@@ -77,6 +77,7 @@ Priority 越低越早运行。用它把插件放到正确的位置。
 | `on_load(context)` | agent 启动时初始化 |（无）|
 | `on_unload()` | 停止时清理 |（无）|
 | `on_disable()` | 同步；运行时停用生效后调用 | 只是通知，不是拆除屏障：释放插件持有的资源；管理器不会等待清理，需自行安排它与之后重新启用时 `on_load` 的顺序，并在 `on_unload` 中等待 |
+| `keeps_awake()` | 同步；返回 `bool` | [闲置的进程](serving.md#让生物在自己的进程里运行)现在结束的话，是否会错过或失去插件的什么。它的 task 与触发器会自动算进去；线程、程序和连接由它说明 |
 | `should_apply(context)` | 返回 `bool` | 依代理或模型动态决定是否适用 |
 | `pre_llm_call(messages, **kwargs)` | 返回 `list[dict] \| None` | 取代送往 LLM 的消息 |
 | `post_llm_call(messages, response, usage, **kwargs)` | 返回 `str \| None` | 改写助手最后的文字 |
@@ -244,7 +245,7 @@ class TokenAccountant(BasePlugin):
 
 ## 示例：插件自己的模型与文件
 
-`examples/plugins/turn_journal.py` 为每个回合写一行，每个项目一个文件。它读 `context.conversation()`，问 `context.background_model()`，用 `context.record_usage("journal", usage)` 报告 token，并写在 `context.data_dir()` 下面。见[插件可以向生物要什么](../reference/plugin-hooks.md#插件可以向生物要什么)。
+`examples/plugins/turn_journal.py` 为每个回合写一行，每个项目一个文件。它读 `context.conversation()`，问 `context.background_model()`，用 `context.record_usage("journal", usage, llm)` 报告 token，并写在 `context.data_dir()` 下面。见[插件可以向生物要什么](../reference/plugin-hooks.md#插件可以向生物要什么)。
 
 ## 示例：seamless memory（在插件里用 agent）
 

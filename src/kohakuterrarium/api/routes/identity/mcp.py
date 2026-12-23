@@ -14,8 +14,7 @@ from kohakuterrarium.mcp.client import (
     MCPClientManager,
     MCPServerConfig,
 )
-from kohakuterrarium.mcp.diagnose import leaf_exceptions
-from kohakuterrarium.mcp.transports import MCPTransportName
+from kohakuterrarium.studio.identity.mcp.record import MCPServerPatch, MCPServerRequest
 from kohakuterrarium.studio.identity.mcp.servers import (
     delete_server,
     find_server,
@@ -23,39 +22,13 @@ from kohakuterrarium.studio.identity.mcp.servers import (
     upsert_server,
 )
 from kohakuterrarium.studio.identity.mcp.usage import find_creatures_using_server
+from kohakuterrarium.utils.deferred import deferred
+
+leaf_exceptions = deferred("kohakuterrarium.mcp.diagnose:leaf_exceptions")
 
 router = APIRouter()
 
 _PROBE_GRACE_SECONDS = 5.0
-
-
-class MCPServerRequest(BaseModel):
-    """Describe a complete MCP server registration."""
-
-    name: str
-    transport: MCPTransportName = "stdio"
-    command: str = ""
-    args: list[str] = []
-    env: dict[str, str] = {}
-    url: str = ""
-    headers: dict[str, str] = {}
-    connect_timeout: float | None = None
-
-
-class MCPServerPatch(BaseModel):
-    """Describe a partial MCP server update.
-
-    Server names are immutable resource identities. Sequence and mapping fields
-    replace their existing values in full rather than merging element-wise.
-    """
-
-    transport: MCPTransportName | None = None
-    command: str | None = None
-    args: list[str] | None = None
-    env: dict[str, str] | None = None
-    url: str | None = None
-    headers: dict[str, str] | None = None
-    connect_timeout: float | None = None
 
 
 class MCPTestResult(BaseModel):

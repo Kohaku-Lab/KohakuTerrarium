@@ -18,11 +18,14 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.api.symbionts.keeper import symbionts_of
 from kohakuterrarium.errors import ConflictError, NotFoundError
-from kohakuterrarium.studio.symbionts.symbiont import SymbiontGoneError
+from kohakuterrarium.terrarium.multi_node.cluster import is_absent
+from kohakuterrarium.utils.deferred import deferred_module
 
 if TYPE_CHECKING:
     from kohakuterrarium.api.auth.models import User
     from kohakuterrarium.terrarium.service.service import TerrariumService
+
+symbiont = deferred_module("kohakuterrarium.studio.symbionts.symbiont")
 
 
 class GuestRefusedError(Exception):
@@ -59,7 +62,7 @@ async def open_sessions(service: "TerrariumService") -> list[OpenSession]:
     snapshot = await service.runtime_graph_snapshot()
     found = []
     for graph in snapshot.get("graphs", []):
-        creatures = graph.get("creatures") or []
+        creatures = [c for c in graph.get("creatures") or () if not is_absent(c)]
         found.append(
             OpenSession(
                 graph_id=graph["graph_id"],
@@ -273,7 +276,7 @@ async def _manage(
                     if verb == "wait" and connected is not None:
                         return await connected.unless_ended(request)
                     return await request
-                except (RightsChangedError, SymbiontGoneError):
+                except (RightsChangedError, symbiont.SymbiontGoneError):
                     # Its account, its engine or its key has changed.
                     link = await _holder(keys, key)
 

@@ -80,26 +80,24 @@ class TestLogsWsDefensive:
         log.write_text("x")
         monkeypatch.setattr(logs_mod, "current_log_path", lambda: log)
 
-        async def _boom(path, ws):
+        async def _boom(files, send):
             raise RuntimeError("tail crashed")
 
-        monkeypatch.setattr(logs_mod, "_tail_file", _boom)
-        # The meta frame (index 0) goes out; the error frame (index 1)
-        # fails — nested handler swallows it.
-        ws = _FlakyWebSocket(send_fail_after=1)
+        monkeypatch.setattr(logs_mod, "follow_logs", _boom)
+        # The error frame fails: the nested handler swallows it and still closes.
+        ws = _FlakyWebSocket(send_fail_after=0)
         await logs_mod.tail_logs(ws)
-        # meta frame still made it out.
-        assert ws.sent and ws.sent[0]["type"] == "meta"
+        assert ws.sent == [] and ws.closed is True
 
     async def test_close_failure_swallowed(self, monkeypatch, tmp_path):
         log = tmp_path / "log.txt"
         log.write_text("x")
         monkeypatch.setattr(logs_mod, "current_log_path", lambda: log)
 
-        async def _boom(path, ws):
+        async def _boom(files, send):
             raise RuntimeError("tail crashed")
 
-        monkeypatch.setattr(logs_mod, "_tail_file", _boom)
+        monkeypatch.setattr(logs_mod, "follow_logs", _boom)
         # The error frame sends fine, but close() raises → the inner
         # close-failure handler logs and swallows.
         ws = _FlakyWebSocket(close_fails=True)

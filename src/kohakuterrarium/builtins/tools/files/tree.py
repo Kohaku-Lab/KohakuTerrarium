@@ -4,8 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-import aiofiles
-
+from kohakuterrarium.builtins.tools.files.missing import folder_not_found
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -13,10 +12,13 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 from kohakuterrarium.utils.file.ignore import GitIgnoreFilter
 from kohakuterrarium.utils.file.walk import should_skip_dir
 from kohakuterrarium.utils.logging import get_logger
+
+aiofiles = deferred_module("aiofiles")
 
 logger = get_logger(__name__)
 
@@ -227,7 +229,7 @@ class TreeTool(BaseTool):
                 return ToolResult(error=msg)
 
         if not path.exists():
-            return ToolResult(error=f"Path not found: {path_str}")
+            return ToolResult(error=folder_not_found(path_str, context))
 
         if not path.is_dir():
             return ToolResult(error=f"Not a directory: {path_str}")

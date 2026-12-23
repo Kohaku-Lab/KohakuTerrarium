@@ -38,6 +38,7 @@ from kohakuterrarium.studio.persistence.session_index.store import (
     SessionIndex,
     SessionIndexPage,
 )
+from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -124,13 +125,13 @@ def _get_open_index(session_dir: Path | None = None) -> SessionIndex:
     """Open the shared sidecar without reading unrelated session files."""
     if session_dir is None:
         session_dir = _default_session_dir()
-    normalized_dir = coerce_fs_path(session_dir).expanduser().resolve(strict=False)
-    cache_key = os.path.normcase(str(normalized_dir))
+    folder = coerce_fs_path(session_dir)
+    cache_key = file_key(folder)
     with _singleton_lock:
         cached = _singletons.get(cache_key)
         if cached is not None:
             return cached
-        sidecar = sidecar_path_for(normalized_dir)
+        sidecar = sidecar_path_for(folder.expanduser().resolve(strict=False))
         instance = SessionIndex(sidecar)
         _singletons[cache_key] = instance
         return instance

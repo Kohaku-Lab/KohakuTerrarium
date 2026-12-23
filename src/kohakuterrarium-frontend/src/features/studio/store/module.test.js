@@ -9,6 +9,7 @@ vi.mock("@/features/studio/api/api", () => ({
   moduleAPI: {
     load: vi.fn(),
     save: vi.fn(),
+    view: vi.fn(),
   },
 }))
 
@@ -81,21 +82,31 @@ describe("module store — load + derived", () => {
     expect(s.dirty).toBe(true)
   })
 
-  it("setMode + setExecuteBody + setRawSource flip dirty", async () => {
+  it("changing the view edits nothing; setExecuteBody and setRawSource flip dirty", async () => {
+    vi.useFakeTimers()
     moduleAPI.load.mockResolvedValueOnce(FIXTURE)
     const s = useStudioModuleStore()
     await s.load("tools", "my_tool")
 
-    s.setMode("raw")
+    await s.setMode("raw")
     expect(s.mode).toBe("raw")
-    expect(s.dirty).toBe(true)
-
-    s.setMode("simple")
+    expect(moduleAPI.view).not.toHaveBeenCalled()
     expect(s.dirty).toBe(false)
+    vi.runAllTimers()
+    expect(localStorage.length).toBe(0)
+
+    s.setRawSource("# edited")
+    expect(s.dirty).toBe(true)
+    vi.runAllTimers()
+    expect(localStorage.length).toBe(1)
+    s.setRawSource(FIXTURE.raw_source)
+    vi.runAllTimers()
+    expect(localStorage.length).toBe(0)
 
     s.setExecuteBody("pass")
     expect(s.executeBody).toBe("pass")
     expect(s.dirty).toBe(true)
+    vi.useRealTimers()
   })
 
   it("patchForm with undefined deletes + cascade-cleans", async () => {
@@ -137,22 +148,20 @@ describe("module store — save + discard", () => {
     expect(s.dirty).toBe(false)
   })
 
-  it("roundtrip_failed flips mode to raw and surfaces error", async () => {
+  it("a refused save keeps the view and the edits, and says why", async () => {
     moduleAPI.load.mockResolvedValueOnce(FIXTURE)
     const s = useStudioModuleStore()
     await s.load("tools", "my_tool")
-    s.patchForm("description", "breaks round-trip")
+    s.setExecuteBody("if x:")
 
-    const err = new Error("Could not round-trip")
-    err.code = "roundtrip_failed"
+    const err = Object.assign(new Error("_execute, line 1: broken"), { code: "not_python" })
     moduleAPI.save.mockRejectedValueOnce(err)
-
-    const res = await s.save()
-    expect(res.ok).toBe(false)
-    expect(res.roundTrip).toBe(true)
-    expect(s.mode).toBe("raw")
-    expect(s.roundTripError).toContain("round-trip")
-    expect(s.rawSource).toBe(FIXTURE.raw_source)
+    expect((await s.save()).ok).toBe(false)
+    expect([s.mode, s.executeBody, s.dirty]).toEqual(["simple", "if x:", true])
+    expect(s.refusal.code).toBe("not_python")
+    expect(s.error).toBeNull()
+    s.setExecuteBody("if x: pass")
+    expect(s.refusal).toBeNull()
   })
 
   it("discard() resets draft to saved", async () => {
@@ -164,6 +173,106 @@ describe("module store — save + discard", () => {
     s.discard()
     expect(s.dirty).toBe(false)
     expect(s.draft.form.description).toBe("Do a thing.")
+  })
+})
+
+describe("module store — edits go along when the view changes", () => {
+  const SOURCE = 'IMPORTS = 1\ndescription = "Do a thing."\n'
+  const LINE = /description = "(.*)"/
+  let disk
+
+  /** The envelope the backend gives for `source`; no description line, no form. */
+  function read(source) {
+    const [, description] = LINE.exec(source) || []
+    if (description === undefined)
+      throw Object.assign(new Error("no class found"), { code: "roundtrip_failed" })
+    return { ...FIXTURE, form: { description }, execute_body: "", raw_source: source }
+  }
+  function written({ mode, form, raw_source }) {
+    if (mode === "raw") return raw_source
+    return (raw_source || disk).replace(LINE, `description = "${form.description}"`)
+  }
+
+  async function opened() {
+    const s = useStudioModuleStore()
+    await s.load("tools", "my_tool")
+    return s
+  }
+
+  beforeEach(() => {
+    disk = SOURCE
+    moduleAPI.load.mockImplementation(async () => read(disk))
+    moduleAPI.view.mockImplementation(async (_kind, _name, body) => read(written(body)))
+    moduleAPI.save.mockImplementation(async (_kind, _name, body) => {
+      disk = written(body)
+      return read(disk)
+    })
+  })
+
+  it("Simple to Raw shows the source with the edits of the form", async () => {
+    const s = await opened()
+    s.patchForm("description", "From the form.")
+    await s.setMode("raw")
+    expect(s.mode).toBe("raw")
+    expect(s.rawSource).toBe(SOURCE.replace("Do a thing.", "From the form."))
+    expect(disk).toBe(SOURCE)
+    await s.save()
+    expect(disk).toBe(s.rawSource)
+    expect([s.mode, s.dirty]).toEqual(["raw", false])
+  })
+
+  it("Raw to Simple reads the form, and a save keeps the source around it", async () => {
+    const s = await opened()
+    await s.setMode("raw")
+    s.setRawSource(`${SOURCE.replace("Do a thing.", "From the source.")}MINE = 3\n`)
+    await s.setMode("simple")
+    expect([s.mode, s.form.description]).toEqual(["simple", "From the source."])
+    s.patchForm("description", "And the form.")
+    await s.save()
+    expect(disk).toBe('IMPORTS = 1\ndescription = "And the form."\nMINE = 3\n')
+    expect(s.dirty).toBe(false)
+  })
+
+  it("source that cannot be read stays in Raw, unchanged, with the reason", async () => {
+    const s = await opened()
+    await s.setMode("raw")
+    s.setRawSource("nothing to see\n")
+    await s.setMode("simple")
+    expect([s.mode, s.rawSource]).toEqual(["raw", "nothing to see\n"])
+    expect(s.refusal.message).toBe("no class found")
+    s.setRawSource(SOURCE)
+    await s.setMode("simple")
+    expect([s.mode, s.refusal, s.dirty]).toEqual(["simple", null, false])
+  })
+
+  it("what is typed while the view changes or a save runs is not lost", async () => {
+    const s = await opened()
+    s.patchForm("description", "One.")
+    const change = s.setMode("raw")
+    s.patchForm("description", "Two.")
+    await change
+    expect(s.rawSource).toContain("Two.")
+    const save = s.save()
+    s.setRawSource(s.rawSource.replace("Two.", "Three."))
+    await save
+    expect(disk).toContain("Two.")
+    expect(s.rawSource).toContain("Three.")
+    expect(s.dirty).toBe(true)
+  })
+
+  it("a draft from earlier does not bring back source that changed on disk", async () => {
+    vi.useFakeTimers()
+    const s = await opened()
+    s.patchForm("description", "Kept.")
+    vi.runAllTimers()
+    vi.useRealTimers()
+    s.close()
+    disk += "ADDED_BY_SOMEONE = 1\n"
+    await s.load("tools", "my_tool")
+    expect(s.form.description).toBe("Kept.")
+    await s.save()
+    expect(disk).toContain("Kept.")
+    expect(disk).toContain("ADDED_BY_SOMEONE")
   })
 })
 

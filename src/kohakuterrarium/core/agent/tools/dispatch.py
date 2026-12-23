@@ -18,6 +18,7 @@ from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.events import create_tool_complete_event
 from kohakuterrarium.core.jobs.job import (
+    AGENT_STOPPED,
     FINAL_STATE_LABELS,
     JobResult,
     JobState,
@@ -317,6 +318,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             activity_meta["prompt_tokens"] = getattr(result, "prompt_tokens", 0)
             activity_meta["completion_tokens"] = getattr(result, "completion_tokens", 0)
             activity_meta["cached_tokens"] = getattr(result, "cached_tokens", 0)
+            activity_meta.update(getattr(result, "cost", {}))
             activity_meta["tools_used"] = getattr(result, "metadata", {}).get(
                 "tools_used", []
             )
@@ -370,7 +372,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             result = JobResult(
                 job_id=job_id,
                 error=(
-                    "Agent stopped while this job was still running."
+                    AGENT_STOPPED
                     if stop_requested
                     else "User manually interrupted this job."
                 ),
@@ -509,6 +511,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                     "prompt_tokens": getattr(result, "prompt_tokens", 0),
                     "completion_tokens": getattr(result, "completion_tokens", 0),
                     "cached_tokens": getattr(result, "cached_tokens", 0),
+                    **getattr(result, "cost", {}),
                     "interrupted": bool(getattr(result, "interrupted", False)),
                     "cancelled": bool(getattr(result, "cancelled", False)),
                 }
@@ -570,6 +573,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                         existing, "completion_tokens", 0
                     )
                     metadata["cached_tokens"] = getattr(existing, "cached_tokens", 0)
+                    metadata.update(getattr(existing, "cost", {}))
                     metadata["tools_used"] = getattr(existing, "metadata", {}).get(
                         "tools_used", []
                     )
@@ -604,6 +608,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                 metadata["prompt_tokens"] = getattr(result, "prompt_tokens", 0)
                 metadata["completion_tokens"] = getattr(result, "completion_tokens", 0)
                 metadata["cached_tokens"] = getattr(result, "cached_tokens", 0)
+                metadata.update(getattr(result, "cost", {}))
                 metadata["tools_used"] = getattr(result, "metadata", {}).get(
                     "tools_used", []
                 )
@@ -656,6 +661,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             metadata["prompt_tokens"] = getattr(result, "prompt_tokens", 0)
             metadata["completion_tokens"] = getattr(result, "completion_tokens", 0)
             metadata["cached_tokens"] = getattr(result, "cached_tokens", 0)
+            metadata.update(getattr(result, "cost", {}))
             metadata["tools_used"] = getattr(result, "metadata", {}).get(
                 "tools_used", []
             )
@@ -664,6 +670,9 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         canvas_preview = tool_metadata.get("canvas_preview")
         if canvas_preview:
             metadata["canvas_preview"] = canvas_preview
+        # A call that failed in part has changed its file as well.
+        if change := tool_metadata.get("change"):
+            metadata["change"] = change
         session_metadata = tool_metadata.get("session_metadata")
         if isinstance(session_metadata, dict):
             metadata["tool_metadata"] = dict(session_metadata)

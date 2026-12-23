@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import get_auth_config, verify_admin_token
+from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import list_users
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
@@ -27,9 +28,12 @@ from kohakuterrarium.studio.audit.finding import (
     OWNER,
     Finding,
 )
-from kohakuterrarium.studio.audit.report import on_node, report
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.host_api import is_loopback
+
+on_node = deferred("kohakuterrarium.studio.audit.report:on_node")
+report = deferred("kohakuterrarium.studio.audit.report:report")
 
 router = APIRouter(dependencies=[Depends(verify_admin_token)])
 
@@ -63,32 +67,35 @@ def login_findings(config: AuthConfig, bound_host: str) -> list[Finding]:
     return found
 
 
-def account_findings(config: AuthConfig) -> list[Finding]:
-    """The accounts besides the administrators' that may do everything. Blocks."""
+def users_of(config: AuthConfig) -> list[User]:
+    """Every account, none on a server without them. Blocks."""
     if not config.multi_user_enabled:
         return []
     with connection() as conn:
-        users = list_users(conn)
+        return list_users(conn)
+
+
+def account_findings(users: list[User]) -> list[Finding]:
+    """The accounts besides the administrators' that may do everything."""
     full = [u for u in users if u.is_active and u.role != "admin" and not u.limited]
     if not full:
         return []
     return [Finding("accounts.full", OTHERS, {"count": str(len(full))}, fix="accounts")]
 
 
-def remote_findings(remote: RemoteAccess) -> list[Finding]:
+def remote_findings(overview: dict[str, Any]) -> list[Finding]:
     """The open address for other devices, the website that was refused last, and paired
-    devices that nobody uses."""
-    status = remote.status()
-    devices = status["devices"]
+    devices that nobody uses, from an overview of :class:`RemoteAccess`."""
+    devices = overview["devices"]
     found = []
-    if status["address"]:
-        at_home = status["way"] == HOME
-        place = HOME if at_home else status["address"]
+    if overview["address"]:
+        at_home = overview["way"] == HOME
+        place = HOME if at_home else overview["address"]
         paired = sum(device["place"] == place for device in devices)
-        values = {"address": status["address"], "devices": str(paired)}
+        values = {"address": overview["address"], "devices": str(paired)}
         kind = "reach.home" if at_home else "reach.tunnel"
         found.append(Finding(kind, OWNER, values, fix="remote"))
-    refused = status["pages"]["refused"]
+    refused = overview["pages"]["refused"]
     if refused:
         values = {"page": refused["name"], "count": str(refused["count"])}
         found.append(Finding("reach.page_refused", NOTE, values, fix="remote"))
@@ -126,11 +133,12 @@ async def read_audit(
 ) -> dict[str, Any]:
     """Every finding, those that other people can use first."""
     bound = getattr(request.app.state, "bound_host", "127.0.0.1")
+    remote: RemoteAccess = request.app.state.remote_access
     reach = [
         *login_findings(config, bound),
-        *await asyncio.to_thread(account_findings, config),
+        *account_findings(await asyncio.to_thread(users_of, config)),
         *machine_findings(getattr(service, "host", None)),
-        *remote_findings(request.app.state.remote_access),
+        *remote_findings(remote.overview()),
     ]
     logins = [{**f.as_dict(), "node": ""} for f in reach]
     found = await report(service)

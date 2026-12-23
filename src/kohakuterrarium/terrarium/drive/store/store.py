@@ -9,7 +9,7 @@ serializing calls on one worker preserves connection and transaction ordering.
 import asyncio
 import json
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Hashable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime
@@ -69,6 +69,7 @@ from kohakuterrarium.terrarium.drive.wire import (
     unpack_drive_record,
     unpack_transition_proposal,
 )
+from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -116,6 +117,7 @@ class _SqliteDriveTransaction:
 
     def __init__(self, repo: "SqliteDriveRepository") -> None:
         self._repo = repo
+        self.changed = False
 
     async def begin(self) -> None:
         await self._repo._ensure_open()
@@ -152,6 +154,7 @@ class _SqliteDriveTransaction:
 
     async def apply(self, mutation: Mutation) -> None:
         await self._repo._run(lambda c: self._apply_sync(c, mutation))
+        self.changed = True
 
     @staticmethod
     def _apply_sync(conn: sqlite3.Connection, m: Mutation) -> None:
@@ -394,9 +397,15 @@ class SqliteDriveRepository(BaseDriveRepository):
         # Read-only access must not create the database or its parent directory.
         if self._path != ":memory:" and not read_only:
             Path(self._path).parent.mkdir(parents=True, exist_ok=True)
+        self._storage_key: Hashable = (
+            id(self) if self._path == ":memory:" else file_key(self._path)
+        )
 
     def _new_transaction(self) -> _SqliteDriveTransaction:
         return _SqliteDriveTransaction(self)
+
+    def _storage(self) -> Hashable:
+        return self._storage_key
 
     @property
     def durability(self) -> str:

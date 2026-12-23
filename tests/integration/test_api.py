@@ -68,6 +68,7 @@ from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.search.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
+from kohakuterrarium.studio.attach.workspace import names as file_names
 from kohakuterrarium.studio.catalog.packages import packages as _catalog_packages_ops
 from kohakuterrarium.studio.sessions.search import build as _search_build
 from kohakuterrarium.studio.sessions.search import search as _memory_search
@@ -811,6 +812,12 @@ class TestApiIntegration:
         assert [(m["provider"], m["name"]) for m in resp.json() if m["is_default"]] == [
             ("acme", "acme-fast")
         ]
+        # The model for compactions is chosen the same way; none is the creature's own.
+        for name, kept in (("acme-fast", "acme/acme-fast"), ("", "")):
+            resp = client.post("/api/settings/compact-model", json={"name": name})
+            assert resp.json() == {"status": "set", "compact_model": kept}
+            resp = client.get("/api/settings/compact-model")
+            assert resp.json() == {"compact_model": kept}
         # A bare name carried by several built-in providers is rejected
         # rather than silently bound to whichever provider sorts first.
         resp = client.post(
@@ -1254,7 +1261,9 @@ class TestApiIntegration:
             client.websocket_connect(ws_url) as sender,
             client.websocket_connect(ws_url) as watcher,
         ):
-            sender.send_json({"type": "input", "content": "from the first client"})
+            viewing = {"path": "cart.py", "lines": [2, 2], "text": "total = 0"}
+            said = {"content": "from the first client", "viewing": viewing}
+            sender.send_json({"type": "input", **said})
             sent_frames, seen_frames = [], []
             for ws_end, frames, last in (
                 (sender, sent_frames, "idle"),
@@ -1267,6 +1276,14 @@ class TestApiIntegration:
             assert shared["content"] == echo["content"] == "from the first client"
             assert shared["pending_id"] == echo["pending_id"]
             assert shared["turn_index"] >= 1
+            # The open file is news once; no client shows what the model read of it.
+            sender.send_json({"type": "input", **said})
+            while sender.receive_json().get("type") != "idle":
+                pass
+            read = [str(m) for m in live.agent.llm.last_messages if m["role"] == "user"]
+            assert "has cart.py open and has marked line 2" in read[-2]
+            assert "total = 0" in read[-2] and "cart.py" not in read[-1]
+            assert "cart.py" not in str(sent_frames)
 
         original_events = client.get(f"{base}/history").json()["events"]
         with client.websocket_connect(ws_url) as ws:
@@ -1519,6 +1536,10 @@ class TestApiIntegration:
         assert resp.status_code == 200
         assert Path(resp.json()["pwd"]) == creature_dir.resolve()
 
+        # The session follows its only creature: who joins later starts there.
+        session = client.get(f"/api/sessions/active/{session_id}").json()
+        assert Path(session["pwd"]) == creature_dir.resolve()
+
         # Files named in chat: read inside the working directory, refused
         # outside it, and never run as a page of this origin.
         (creature_dir / "notes").mkdir()
@@ -1567,6 +1588,35 @@ class TestApiIntegration:
             "/api/files/raw", params={"path": str(creature_dir / "notes/a b.html")}
         )
         assert "sandbox" in resp.headers["content-security-policy"]
+
+        # Found by a part of the name: its beginning first, then the path, never
+        # an ignored one. A file made since the last search is found too.
+        (creature_dir / "notes/data").mkdir()
+        (creature_dir / "notes/data/x.txt").write_text("", "utf-8")
+        (creature_dir / "notes/my-notes.md").write_text("", "utf-8")
+        (creature_dir / "notes.txt").write_text("", "utf-8")
+        (creature_dir / ".gitignore").write_text("*.svg\n", "utf-8")
+
+        def find(query):
+            sent = {"root": str(creature_dir), "query": query}
+            found = client.get("/api/files/find", params=sent).json()["children"]
+            assert all(Path(one["path"]).is_file() for one in found)
+            return [one["name"] for one in found]
+
+        assert find("NOTES") == [
+            "notes.txt",
+            "notes/my-notes.md",
+            "notes/a b.html",
+            "notes/data/x.txt",
+        ]
+        assert find("logo") == []
+        with monkeypatch.context() as patched:
+            patched.setattr(file_names, "_NEW_FILE_SECONDS", -1.0)
+            (creature_dir / "notes/late.md").write_text("", "utf-8")
+            assert find("data\\x") == ["notes/data/x.txt"]
+            assert find("late") == ["notes/late.md"]
+        resp = client.get("/api/files/find", params={"root": str(tmp_path / "no")})
+        assert resp.status_code == 404
 
         # Setting the working dir to a path that does not exist is a
         # documented 400; an unknown creature 404s on both verbs.
@@ -3434,7 +3484,7 @@ terrarium:
         # creature route accepts name or id); the session shrinks back.
         resp = client.delete(f"/api/sessions/active/{session_id}/creatures/bob")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "removed"}
+        assert resp.json() == {"status": "removed", "waiting": []}
         resp = client.get(f"/api/sessions/active/{session_id}/creatures")
         assert resp.status_code == 200
         assert {c["name"] for c in resp.json()} == {"alice"}

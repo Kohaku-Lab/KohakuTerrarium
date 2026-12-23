@@ -6,7 +6,9 @@ import kohakuterrarium.terrarium.graph.topology as _topo
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
+from kohakuterrarium.terrarium.tools.across import later_text
 from kohakuterrarium.terrarium.tools.base import MemberTool
+from kohakuterrarium.terrarium.tools.changes import HOLDS
 from kohakuterrarium.terrarium.tools.common import err, ok
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.permission import split_refusal
@@ -65,11 +67,10 @@ class GroupRemoveNodeTool(MemberTool):
             return err(refusal)
         heir = creatures.get(graph.parent_links.get(cid, ""))
         handed = [] if subtree else children_of(graph, cid)
-        away = gctx.changes.out_of_reach(map(creatures.get, going))
-        if away:
-            return err(away)
-        await gctx.changes.remove(cid, subtree=subtree)
+        done = await gctx.changes.remove(cid, subtree=subtree)
         result: dict[str, Any] = {"removed": going if subtree else cid}
+        if later := later_text(done.get("waiting", ())):
+            result["later"] = later
         if handed:
             result["handed_over"] = handed
             result["to"] = heir.name if heir is not None else None
@@ -126,5 +127,12 @@ class GroupControlNodeTool(MemberTool):
     async def _act(
         self, gctx: GroupContext, target: Any, args: dict[str, Any]
     ) -> ToolResult:
-        done = await gctx.changes.control(target.creature_id, self.verb_of(args))
+        verb = self.verb_of(args)
+        done = await gctx.changes.control(target.creature_id, verb)
+        if later := later_text(done.pop("waiting", ()), HOLDS.get(verb, "")):
+            done["later"] = later
+        if noted := done.get("taken_back"):
+            done["note"] = (
+                f"It is not {HOLDS[noted]}: its machine is away and had not done it."
+            )
         return ok(done)

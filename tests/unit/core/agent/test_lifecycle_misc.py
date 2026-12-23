@@ -767,7 +767,7 @@ class TestCompactOverflowRescue:
         assert not hasattr(a.llm, "_overflow_rescue")
 
 
-class TestBuildCompactLLM:
+class TestBuildOwnLLM:
     def test_falls_back_to_main_when_profile_resolution_fails(self, monkeypatch):
         # When no profile name is resolvable, falls back to ``self.llm``.
         from kohakuterrarium.core.agent.history import compact as ac
@@ -787,40 +787,8 @@ class TestBuildCompactLLM:
             name="alice",
         )
         a._llm_selector = None
-        from kohakuterrarium.core.compact.manager import CompactConfig
-
-        out = a._build_compact_llm(CompactConfig())
+        out = a._build_own_llm()
         assert out is a.llm
-
-    def test_uses_explicit_compact_model(self, monkeypatch):
-        from kohakuterrarium.core.agent.history import compact as ac
-
-        seen = []
-
-        def fake_create(name):
-            seen.append(name)
-            return "compact-llm-instance"
-
-        monkeypatch.setattr(ac, "create_llm_from_profile_name", fake_create)
-
-        class _Agent(AgentCompactMixin):
-            pass
-
-        a = _Agent()
-        a.llm = object()
-        a.config = types.SimpleNamespace(
-            llm_profile="",
-            model="",
-            provider="",
-            variation_selections={},
-            name="alice",
-        )
-        a._llm_selector = None
-        from kohakuterrarium.core.compact.manager import CompactConfig
-
-        out = a._build_compact_llm(CompactConfig(compact_model="my-profile"))
-        assert out == "compact-llm-instance"
-        assert seen == ["my-profile"]
 
     def test_create_failure_falls_back(self, monkeypatch):
         from kohakuterrarium.core.agent.history import compact as ac
@@ -836,20 +804,18 @@ class TestBuildCompactLLM:
         a = _Agent()
         a.llm = object()
         a.config = types.SimpleNamespace(
-            llm_profile="",
+            llm_profile="bad-profile",
             model="",
             provider="",
             variation_selections={},
             name="alice",
         )
         a._llm_selector = None
-        from kohakuterrarium.core.compact.manager import CompactConfig
-
-        out = a._build_compact_llm(CompactConfig(compact_model="bad-profile"))
+        out = a._build_own_llm()
         assert out is a.llm
 
     def test_resolves_via_controller_data(self, monkeypatch):
-        """When no explicit compact_model / override / profile, falls back to
+        """Without an override or a profile, falls back to
         resolve_controller_llm and uses its result (covers line 46)."""
         from kohakuterrarium.core.agent.history import compact as ac
 
@@ -883,9 +849,7 @@ class TestBuildCompactLLM:
             name="alice",
         )
         a._llm_selector = None
-        from kohakuterrarium.core.compact.manager import CompactConfig
-
-        out = a._build_compact_llm(CompactConfig())
+        out = a._build_own_llm()
         # resolve_controller_llm was invoked.
         assert called
         # profile_to_identifier was invoked, returning "resolved/profile",

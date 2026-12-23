@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const service = () => ({ setModeConfiguration: vi.fn() })
 const languages = {
@@ -9,7 +10,12 @@ const Worker = vi.hoisted(() => vi.fn(function () {}))
 vi.mock("monaco-editor", () => ({ editor: {}, languages }))
 vi.mock("monaco-editor/esm/vs/editor/editor.worker?worker", () => ({ default: Worker }))
 
+import { LANGUAGES } from "@/platform/i18n/languages"
+import { useLocaleStore } from "@/platform/i18n/locale"
 import { importMonaco } from "./importMonaco.js"
+
+beforeEach(() => setActivePinia(createPinia()))
+afterEach(() => delete globalThis._VSCODE_NLS_MESSAGES)
 
 describe("importMonaco", () => {
   it("gives the editor its worker and leaves only the colours of a language", async () => {
@@ -19,5 +25,24 @@ describe("importMonaco", () => {
       expect(one.setModeConfiguration).toHaveBeenCalledTimes(1)
       expect(one.setModeConfiguration).toHaveBeenCalledWith({ tokens: true })
     }
+  })
+
+  it("speaks each language of the page, English without a file", async () => {
+    const heard = {}
+    for (const code of LANGUAGES) {
+      // The editor reads its words while it loads: `words` is what it finds then.
+      vi.resetModules()
+      vi.doMock("monaco-editor", () => ({
+        languages,
+        words: globalThis._VSCODE_NLS_MESSAGES?.slice(0, 2),
+      }))
+      useLocaleStore().locale = code
+      heard[code] = (await importMonaco()).words?.join(" ")
+      delete globalThis._VSCODE_NLS_MESSAGES
+    }
+    expect(heard.en).toBeUndefined()
+    expect(heard.de).toContain("Eingabe")
+    expect(heard["zh-TW"]).toContain("輸入")
+    expect(new Set(Object.values(heard)).size).toBe(LANGUAGES.length)
   })
 })

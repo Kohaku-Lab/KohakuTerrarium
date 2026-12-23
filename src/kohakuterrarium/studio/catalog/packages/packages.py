@@ -5,7 +5,6 @@ HTTP and CLI adapters. Functions return plain values so presentation and error
 rendering remain outside the catalog layer.
 """
 
-import os
 from pathlib import Path
 
 import yaml
@@ -16,6 +15,7 @@ from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.deferred import deferred
 
 can_update = deferred("kohakuterrarium.packages.install:can_update")
+installs_again = deferred("kohakuterrarium.packages.install:installs_again")
 install_package_spec = deferred("kohakuterrarium.packages.install:install_package_spec")
 untried_note = deferred("kohakuterrarium.packages.install:untried_note")
 uninstall_package = deferred("kohakuterrarium.packages.install:uninstall_package")
@@ -211,9 +211,3 @@ def resolve_edit_target(target: str) -> tuple[int, Path | str]:
             return 1, f"No config file found in: {path}"
 
     return 0, config_file
-
-
-def open_in_editor(config_file: Path) -> None:
-    """Replace the current process with the configured editor."""
-    editor = os.environ.get("EDITOR", os.environ.get("VISUAL", "nano"))
-    os.execvp(editor, [editor, str(config_file)])

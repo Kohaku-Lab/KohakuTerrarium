@@ -73,11 +73,13 @@ Without the build step, `kt web` prints a message and `kt app` fails to open.
 kt setup
 ```
 
-It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Grok login, a key in an environment variable, a model server that is running, such as Ollama, LM Studio, vLLM, llama.cpp or Rapid-MLX, a signed-in Claude Code or Google Antigravity) and the other ways: signing in, pasting a key, or your own model server. It reads a login of another program only when you choose that login or one of its models; `kt setup --forget` takes that back. A chosen login of the Codex CLI stays in the CLI's own file, where KT keeps it fresh for both. Then it sends one short request to see whether the model really answers, and saves everything only when it does. After that you say whether creatures ask before they change something, choose ready-made creatures or your own, and the first session opens.
+It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Grok login, a key in an environment variable, a model server that is running, such as Ollama, LM Studio, vLLM, llama.cpp or Rapid-MLX, a signed-in Claude Code or Google Antigravity) and the other ways: signing in, pasting a key, or the address of your own model server or of another provider, with its key and its kind of API where it needs them. It reads a login of another program only when you choose that login or one of its models; `kt setup --forget` takes that back. A chosen login of the Codex CLI stays in the CLI's own file, where KT keeps it fresh for both. Then it sends one short request to see whether the model really answers, and saves everything only when it does. After that you say whether creatures ask before they change something, choose ready-made creatures or your own, and the first session opens.
 
 Without an account, choose the demo at the end of the list: five short lessons in a practice folder, with answers that were written beforehand. The same lessons with your own model: `kt setup --tutorial`.
 
-The web dashboard and the desktop app ask the same on their start page until a first session has answered. Settings → Setup and tutorial changes the answers later. On a server with accounts only an administrator sets up; the others are told that the host is not ready yet.
+The web dashboard and the desktop app ask the same on their start page until a first session has answered. **Show me step by step** there, and at the top of Settings → Providers, leads through one way at a time: a ChatGPT subscription, Claude Code or Google Antigravity from its installation on, an OpenRouter key, or another provider. Settings → Setup and tutorial changes the answers later. On a server with accounts only an administrator sets up; the others are told that the host is not ready yet.
+
+An empty chat names the folder its creature works in, below "What should … work on?". Until your first message you can choose another there; creatures beside it that have not worked yet go along. Later, the session's settings change the folder of one creature under Workspace.
 
 The next two sections do the same by hand.
 

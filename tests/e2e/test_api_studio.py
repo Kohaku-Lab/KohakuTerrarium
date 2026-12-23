@@ -43,7 +43,8 @@ from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.studio.catalog.packages import packages as _catalog_packages_ops
 from kohakuterrarium.studio.node.attach.pty import posix as pty_posix
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
-from kohakuterrarium.session.vault.io import FIRST_READ_CHUNK
+from kohakuterrarium.session.readonly import live as live_reader
+from kohakuterrarium.session.vault import io as vault_io
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 
@@ -349,6 +350,38 @@ class TestApiStudioJourney:
                 json={"mode": "simple", "form": {}, "execute_body": ""},
             )
             assert resp.status_code == 200, kind
+            # The editor changes its view with unsaved edits: the source goes to
+            # the form, an edit of the form goes into that source, and nothing is
+            # written until the save, which writes both.
+            url = f"/api/studio/modules/{kind}/{mod_name}"
+            on_disk = client.get(url).json()["raw_source"]
+            mine = on_disk + "\nMINE = 3\n"
+            resp = client.post(f"{url}/view", json={"mode": "raw", "raw_source": mine})
+            assert resp.status_code == 200, resp.text
+            form = resp.json()["form"]
+            field = "setup_description" if kind == "triggers" else "description"
+            edited = {
+                "mode": "simple",
+                "form": {**form, field: "From the form."},
+                "execute_body": resp.json()["execute_body"],
+                "raw_source": mine,
+            }
+            resp = client.post(f"{url}/view", json=edited)
+            assert resp.status_code == 200, resp.text
+            shown = resp.json()["raw_source"]
+            assert "MINE = 3" in shown and "From the form." in shown
+            assert client.get(url).json()["raw_source"] == on_disk
+            saved = client.put(url, json=edited).json()
+            assert saved["raw_source"] == shown
+            assert saved["form"][field] == "From the form."
+            # Source the form cannot show is refused with the reason.
+            for source, code in (("x = 1\nif x:\n", "not_python"), ("x = 1\n", "")):
+                body = {"mode": "raw", "raw_source": source}
+                resp = client.post(f"{url}/view", json=body)
+                assert resp.status_code == 422, kind
+                detail = resp.json()["detail"]
+                assert detail["code"] == (code or "roundtrip_failed")
+                assert detail.get("line") == (2 if code else None)
 
         # A raw-mode save with an empty body is a hard 400 (invalid input).
         resp = client.put(
@@ -833,6 +866,10 @@ class TestApiStudioJourney:
 
             with monkeypatch.context() as counters:
                 counters.setattr(KVault, "get_many", read_event_values)
+                # Smaller than the session, so that a read of everything shows.
+                for reader in (vault_io, live_reader):
+                    counters.setattr(reader, "FIRST_READ_CHUNK", 4)
+                assert len(expected) > 8
                 cursor = None
                 for index in range(2):
                     reads.clear()
@@ -845,7 +882,7 @@ class TestApiStudioJourney:
                     assert page["events"] == expected[index : index + 1]
                     cursor = expected[index]["event_id"]
                     assert page["next_cursor"] == cursor
-                    assert len(reads) == min(len(expected), FIRST_READ_CHUNK)
+                    assert len(reads) == 4
                 reads.clear()
                 response = client.get(url, params={"types": "not-present", "limit": 1})
                 assert response.status_code == 200

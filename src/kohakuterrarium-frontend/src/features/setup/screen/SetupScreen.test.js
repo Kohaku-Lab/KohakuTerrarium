@@ -35,7 +35,8 @@ vi.mock("@/features/setup/sessions", () => ({
 }))
 
 import SetupScreen from "./SetupScreen.vue"
-import { setup } from "@/features/setup/state"
+import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
+import { ownFolder, setup } from "@/features/setup/state"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
 const at = (screen, name) => screen.find(`[data-test="${name}"]`)
@@ -50,7 +51,11 @@ async function open(view = ownerView(), props = {}) {
   setup.view = null
   api.view.mockResolvedValue(view)
   api.detect.mockResolvedValue(view)
-  const screen = mount(SetupScreen, { props, attachTo: document.body })
+  const screen = mount(SetupScreen, {
+    props,
+    attachTo: document.body,
+    global: { stubs: { DirectoryPicker: true } },
+  })
   await flushPromises()
   return screen
 }
@@ -93,7 +98,7 @@ describe("SetupScreen", () => {
     expect(api.approvals).toHaveBeenCalledWith("free")
     expect(at(screen, "setup-approvals").exists()).toBe(false)
     await click(screen, "setup-start-own")
-    expect(sessions.first).toHaveBeenCalledWith("own")
+    expect(sessions.first).toHaveBeenCalledWith("own", "")
     expect(accept.mock.calls).toEqual([["approvals.off"]])
   })
 
@@ -101,7 +106,7 @@ describe("SetupScreen", () => {
     const answered = { ...ownerView().approvals, answered: true }
     const screen = await open(ownerView({ connected: true, model: "m/x", approvals: answered }))
     await click(screen, "setup-start-ready")
-    expect(sessions.first).toHaveBeenCalledWith("ready")
+    expect(sessions.first).toHaveBeenCalledWith("ready", "")
     expect(accept.mock.calls).toEqual([["packages.full_access"]])
   })
 
@@ -139,9 +144,12 @@ describe("SetupScreen", () => {
       [problem("no_answer", [action("choose_model", { models: ["c"] })])],
       [problem("x", [action("other_way")])],
     )
+    await at(screen, "setup-value-api").setValue("anthropic")
+    await at(screen, "setup-value-key").setValue(" k1 ")
     await type(screen, "address", "http://a/v1")
     await click(screen, "setup-act-edit_address")
-    expect(at(screen, "setup-value-address").element.value).toBe("http://a/v1")
+    const kept = ["address", "api", "key"].map((n) => at(screen, `setup-value-${n}`).element.value)
+    expect(kept).toEqual(["http://a/v1", "anthropic", "k1"])
     expect(at(screen, "setup-act-retry").classes()).not.toContain("bg-iolite")
     await type(screen, "address", "http://b/v1")
     await click(screen, "setup-act-choose_provider")
@@ -151,8 +159,14 @@ describe("SetupScreen", () => {
     await type(screen, "model", "typed")
     await click(screen, "setup-act-choose_model")
     await click(screen, "setup-pick-c")
-    const last = { kind: "server", provider: "openai", base_url: "http://b/v1", model: "c" }
-    expect(wire.requests.at(-1)).toEqual(last)
+    expect(wire.requests.at(-1)).toEqual({
+      kind: "server",
+      provider: "openai",
+      base_url: "http://b/v1",
+      api: "anthropic",
+      key: "k1",
+      model: "c",
+    })
     expect(wire.requests.map((r) => r.model)).toEqual([
       undefined,
       undefined,
@@ -199,12 +213,19 @@ describe("SetupScreen", () => {
     expect(at(screen, "setup-source-key").text()).toContain("Schlüssel")
   })
 
-  it("does not offer a login that needs the user outside KT first", async () => {
-    const signedOut = source("program", { id: "p", usable: false })
+  it("does not offer what cannot be used yet, and says what a program needs first", async () => {
+    const command = "x login"
+    const signedOut = source("program", { id: "p", usable: false, here: true, command })
     const screen = await open(
       ownerView({ other: [source("grok"), signedOut, source("server", { models: [] })] }),
     )
-    for (const id of ["grok", "p", "server"])
+    await screen.find('[data-test="setup-source-p"] button').trigger("click")
+    expect(wire.requests).toEqual([])
+    expect(at(screen, "setup-program-steps").text()).toContain("x login")
+    expect(at(screen, "setup-install").exists()).toBe(false)
+    await click(screen, "setup-look")
+    expect(api.detect).toHaveBeenCalledTimes(2)
+    for (const id of ["grok", "server"])
       expect(screen.find(`[data-test="setup-source-${id}"] button`).element.disabled, id).toBe(true)
   })
 
@@ -216,7 +237,7 @@ describe("SetupScreen", () => {
     await flushPromises()
     expect(at(screen, "setup-start").exists()).toBe(false)
     await click(screen, "setup-begin")
-    expect(sessions.first).toHaveBeenCalledWith("")
+    expect(sessions.first).toHaveBeenCalledWith("", "")
   })
 
   it("offers the demo before the other ways, under what was found here", async () => {
@@ -259,5 +280,17 @@ describe("SetupScreen", () => {
     expect(at(screen, "setup-failed").text()).toBe("no package")
     await click(screen, "setup-start-ready")
     expect(sessions.first).toHaveBeenCalledTimes(2)
+  })
+
+  it("lets the user who wants a folder of their own choose it before the session starts", async () => {
+    ownFolder.value = true
+    const approvals = { ...ownerView().approvals, answered: true }
+    const screen = await open(ownerView({ connected: true, fresh: false, approvals }))
+    await click(screen, "setup-begin")
+    expect(sessions.first).not.toHaveBeenCalled()
+    screen.findComponent(FolderChoice).vm.$emit("pick", "/home/me/shop")
+    await flushPromises()
+    expect(sessions.first).toHaveBeenCalledWith("", "/home/me/shop")
+    ownFolder.value = false
   })
 })

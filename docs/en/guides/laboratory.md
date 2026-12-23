@@ -211,7 +211,9 @@ The host lends a login while it starts a creature, applies a recipe,
 resumes a session or switches a model on that worker: the logins of the models
 named there, those of sub-agents and of compaction included. If the host cannot
 read the config of a creature, because it lies on the worker, it lends the logins
-the worker asks for, at most eight.
+the worker asks for, at most eight. The login of the model for compaction serves
+every creature: a worker that has started one gets it, also when the model is
+chosen later.
 
 A worker gets a login it was lent again at any time, so a sub-agent with a model
 of its own can start hours later. A key you remove or change on the host is
@@ -513,7 +515,16 @@ again by itself. Until then the host remembers what it runs:
 - What was recorded meanwhile is sent to the host's mirror.
 - `group_status` still lists its creatures, as they were known last and with
   the time it left. The other group tools change nothing that needs it, and say
-  so.
+  so, except for the next point.
+- Its creatures and channels can be removed, and its creatures stopped, by you or by a
+  creature, which can also pause and kill them. For the team that counts at once; the
+  worker does it when it is back, also after a restart of the host. A creature that
+  you made privileged meanwhile is left alone when another creature had asked for it,
+  and one whose session was resumed since is not stopped. Starting takes back a stop
+  that waits for the machine, and resuming a pause; otherwise both need the machine.
+- In a team that goes on without it, and in the graph, its creatures stay visible in
+  grey with `away since` and what waits for them. Stop, start and remove are there as
+  for any other creature. The graph does not show which outputs they are wired to.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
   They wait as long as it takes, on disk, so that they also outlive a restart of

@@ -1,7 +1,5 @@
 /** What a rhythm costs a day in US dollars, from the price of the model and guessed amounts of tokens. */
 
-import { priceFor } from "@/features/session/model/settings/settingsModel"
-
 /**
  * Guesses in tokens, not measured: what a wake reads anew at its start, its calls,
  * what it reads and writes in them. `job` is a session it starts.
@@ -17,9 +15,6 @@ const DAYS = {
   day: { look: 2, work: 3, job: 2 },
   steady: { look: 4, work: 8, job: 6 },
 }
-/** Text that goes into the cache costs this much more than plain input. */
-const CACHE_WRITE = 1.25
-
 export const WAKES = Object.fromEntries(
   Object.entries(DAYS).map(([rhythm, day]) => [rhythm, day.look + day.work]),
 )
@@ -27,13 +22,13 @@ export const WAKES = Object.fromEntries(
 export const RHYTHMS = ["patrol", "day", "steady"]
 
 function turnCost({ start, calls, read, out }, price) {
-  const again = calls * (start + read / 2) * (price.cached ?? price.in)
-  return ((start + read) * price.in * CACHE_WRITE + again + out * price.out) / 1e6
+  const again = calls * (start + read / 2) * (price.cached ?? price.input)
+  const written = (start + read) * (price.cache_write ?? price.input)
+  return (written + again + out * price.output) / 1e6
 }
 
-/** US dollars a day with its sessions, or null when KT does not know the price of `model`. */
-export function costOf(rhythm, model) {
-  const price = priceFor(model || "")
+/** US dollars a day with its sessions by a model's `price` per million tokens, or null without one. */
+export function costOf(rhythm, price) {
   if (!price) return null
   return Object.entries(DAYS[rhythm]).reduce(
     (sum, [kind, times]) => sum + times * turnCost(TURNS[kind], price),

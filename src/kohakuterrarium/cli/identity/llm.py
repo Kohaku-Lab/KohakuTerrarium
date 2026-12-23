@@ -17,11 +17,8 @@ from kohakuterrarium.cli.config.prompts import (
     prompt_variation_groups as _prompt_variation_groups,
 )
 from kohakuterrarium.llm.profiles.resolve import (
-    PROFILES_PATH,
-    LLMPreset,
     load_backends,
     load_profiles,
-    save_profile,
     unresolved_model,
 )
 from kohakuterrarium.studio.identity.llm.default import (
@@ -34,8 +31,10 @@ from kohakuterrarium.studio.identity.llm.profiles import (
     get_profile_for_identifier,
     list_all_models,
     remove_profile,
+    save_profile_record,
     split_identifier,
 )
+from kohakuterrarium.studio.identity.settings import config_paths
 
 
 def list_cli(include_builtins: bool = False) -> int:
@@ -57,7 +56,7 @@ def list_cli(include_builtins: bool = False) -> int:
 
     if include_builtins:
         entries = list_all_models()
-        print(f"Profiles file: {PROFILES_PATH}")
+        print(f"Profiles file: {config_paths()['llm_profiles']}")
         print()
         print(
             f"  {'Name':<24} {'Provider':<14} {'Model':<32} {'Groups':<18} {'Default'}"
@@ -83,11 +82,11 @@ def list_cli(include_builtins: bool = False) -> int:
     profiles = load_profiles()
     if not profiles:
         print("No user-defined LLM presets.")
-        print(f"Profiles file: {PROFILES_PATH}")
+        print(f"Profiles file: {config_paths()['llm_profiles']}")
         print()
         print("Tip: `kt config llm list --all` to include built-in presets.")
         return 0
-    print(f"Profiles file: {PROFILES_PATH}")
+    print(f"Profiles file: {config_paths()['llm_profiles']}")
     print()
     print(f"  {'Provider/Name':<36} {'Model':<32} {'Groups':<18} {'Default'}")
     print("-" * 100)
@@ -152,7 +151,7 @@ def add_or_update_cli(name: str | None = None) -> int:
         get_preset_definition(profile_name, provider_name) if profile_name else None
     )
 
-    profile = LLMPreset(
+    profile = save_profile_record(
         name=profile_name,
         model=model,
         provider=provider_name,
@@ -171,16 +170,12 @@ def add_or_update_cli(name: str | None = None) -> int:
         service_tier=_prompt("Service tier", existing.service_tier if existing else ""),
         extra_body=_prompt_optional_json(
             "Extra body JSON", existing.extra_body if existing else None
-        )
-        or {},
+        ),
         variation_groups=_prompt_variation_groups(
             "Variation groups JSON",
             existing_preset.variation_groups if existing_preset else None,
         ),
-        context_window=existing_preset.context_window if existing_preset else None,
     )
-    profile.inherit_context_fold(existing_preset)
-    save_profile(profile, preserve_api_dialect=True)
     identifier = f"{profile.provider}/{profile.name}"
     print(f"Saved preset: {identifier}")
     if _confirm("Set as default model?", default=False):

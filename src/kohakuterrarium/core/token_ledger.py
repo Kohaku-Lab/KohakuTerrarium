@@ -8,6 +8,16 @@ activity frames. ``context_window`` is the single source for the
 
 from typing import Any
 
+from kohakuterrarium.llm.cost import (
+    add_cost,
+    call_cost,
+    cost_fields,
+    estimated_cost,
+    identity,
+    no_cost,
+)
+from kohakuterrarium.llm.profiles.backends import is_subscription
+
 TOKEN_FIELDS = ("prompt", "completion", "cached", "total")
 
 _PERSISTED_KEYS = (
@@ -26,9 +36,9 @@ def _as_int(value: Any) -> int:
         return 0
 
 
-def empty_token_usage() -> dict[str, int]:
+def empty_token_usage() -> dict[str, int | float]:
     """Return the zero-valued ``token_usage`` shape."""
-    return dict.fromkeys(TOKEN_FIELDS, 0)
+    return {**dict.fromkeys(TOKEN_FIELDS, 0), **no_cost()}
 
 
 class TokenLedger:
@@ -39,13 +49,15 @@ class TokenLedger:
     own and the persisted totals, so resume, store merges and splits keep
     lifetime figures. ``context_tokens`` is the prompt size of the most recent
     LLM call and drops to zero when the conversation is compacted or cleared.
-    ``total`` is always ``prompt + completion``.
+    ``total`` is always ``prompt + completion``. ``cost`` holds what the tokens
+    cost, in the shape of :mod:`kohakuterrarium.llm.cost`.
     """
 
     def __init__(self) -> None:
         self.prompt = 0
         self.completion = 0
         self.cached = 0
+        self.cost = no_cost()
         self.context_tokens = 0
         self._context_known = False
         self._seeded_store: Any = None
@@ -54,8 +66,11 @@ class TokenLedger:
     def total(self) -> int:
         return self.prompt + self.completion
 
-    def seed(self, store: Any, namespace: str) -> None:
-        """Merge persisted totals from ``store`` once per distinct store."""
+    def seed(self, store: Any, namespace: str, llm: Any = None) -> None:
+        """Merge persisted totals from ``store`` once per distinct store.
+
+        Totals without a cost are estimated as tokens of ``llm``.
+        """
         if store is None or store is self._seeded_store:
             return
         self._seeded_store = store
@@ -65,34 +80,53 @@ class TokenLedger:
             raw = None
         if not isinstance(raw, dict):
             return
+        before = {}
         for field, persisted_key, event_key in _PERSISTED_KEYS:
             persisted = _as_int(raw.get(persisted_key, raw.get(event_key)))
+            before[event_key] = persisted
             setattr(self, field, max(getattr(self, field), persisted))
+        cost = cost_fields(raw)
+        if not cost:
+            provider, model = identity(llm)
+            cost = estimated_cost(model, before, covered=is_subscription(provider))
+        for name, persisted in cost.items():
+            self.cost[name] = max(self.cost[name], persisted)
         if not self._context_known and "last_prompt_tokens" in raw:
             self.context_tokens = _as_int(raw.get("last_prompt_tokens"))
             self._context_known = True
 
-    def add(self, usage: dict[str, Any]) -> None:
-        """Account one LLM call's usage and adopt its prompt as context fill."""
+    def add(self, usage: dict[str, Any], llm: Any = None) -> dict[str, float]:
+        """Account one call to ``llm``, take its prompt as context fill, return its cost."""
         prompt = _as_int(usage.get("prompt_tokens"))
         self.prompt += prompt
         self.completion += _as_int(usage.get("completion_tokens"))
         self.cached += _as_int(usage.get("cached_tokens"))
         self.context_tokens = prompt
         self._context_known = True
+        cost = call_cost(llm, usage)
+        add_cost(self.cost, cost)
+        return cost
+
+    def add_beside(self, used: dict[str, Any]) -> None:
+        """Account tokens spent beside the conversation, with the cost they carry."""
+        self.prompt += _as_int(used.get("prompt_tokens"))
+        self.completion += _as_int(used.get("completion_tokens"))
+        self.cached += _as_int(used.get("cached_tokens"))
+        add_cost(self.cost, used)
 
     def reset_context(self) -> None:
         """Mark the conversation as rewritten: no prompt has been measured since."""
         self.context_tokens = 0
         self._context_known = True
 
-    def totals(self) -> dict[str, int]:
+    def totals(self) -> dict[str, int | float]:
         """Return the public ``token_usage`` shape."""
         return {
             "prompt": self.prompt,
             "completion": self.completion,
             "cached": self.cached,
             "total": self.total,
+            **self.cost,
         }
 
 
@@ -108,7 +142,8 @@ def ledger_for(agent: Any) -> TokenLedger:
     config = getattr(agent, "config", None)
     namespace = getattr(config, "name", "")
     if isinstance(namespace, str) and namespace:
-        ledger.seed(getattr(agent, "session_store", None), namespace)
+        store = getattr(agent, "session_store", None)
+        ledger.seed(store, namespace, getattr(agent, "llm", None))
     return ledger
 
 
@@ -118,6 +153,15 @@ def token_snapshot(agent: Any) -> dict[str, Any]:
         return {"token_usage": empty_token_usage(), "context_tokens": 0}
     ledger = ledger_for(agent)
     return {"token_usage": ledger.totals(), "context_tokens": ledger.context_tokens}
+
+
+def count_beside(agent: Any, used: dict[str, Any]) -> dict[str, Any]:
+    """Count what ``agent`` spent beside its conversation; gives the new totals."""
+    if agent is None:
+        return {}
+    ledger = ledger_for(agent)
+    ledger.add_beside(used)
+    return {"totals": ledger.totals(), "context_tokens": ledger.context_tokens}
 
 
 def reset_context_tokens(agent: Any) -> None:

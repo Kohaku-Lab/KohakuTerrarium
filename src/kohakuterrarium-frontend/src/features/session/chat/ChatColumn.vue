@@ -1,5 +1,5 @@
 <template>
-  <div ref="columnEl" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver }" :style="reserveRight ? { paddingRight: '23.5rem' } : null" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop="onDrop">
+  <div ref="columnEl" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver }" :style="reserveRight ? { paddingRight: '23.5rem' } : null" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop.capture="onDropFile" @drop="onDrop">
     <SideConversationHost :side="composer.sideConversation" />
     <ConversationStrip v-if="strip" :narrow="narrow" />
     <div v-if="empty" class="flex-1 min-h-0 flex flex-col items-center pb-6 px-4" :class="$slots.above ? 'justify-center' : 'justify-end'">
@@ -51,21 +51,28 @@ import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
 import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
+import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
+import { addReference } from "@/features/canvas/pointing/fileReference"
+import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
 import { commandPages } from "@/features/session/chat/slash/commandPages"
 import { useComposerSend } from "@/features/session/chat/useComposerSend"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
+import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
+import { provideChanges } from "@/features/session/model/changes/provideChanges"
+import { creatureOfTab } from "@/features/session/model/sessionModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { baseName } from "@/features/history/list/historyRows"
 import { useFirstMessage } from "@/features/shell/newSession/firstMessage"
 import TurnFiles from "@/features/session/touch/files/TurnFiles.vue"
 import { endsTurn } from "@/features/session/touch/files/changes"
 import WaitsBelow from "@/features/session/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
-import { isOpenPrompt } from "@/features/shell/waiting/model"
+import { holdsTurn, isOpenPrompt } from "@/features/shell/waiting/model"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { useDensity } from "@/platform/device/useDensity"
@@ -81,7 +88,7 @@ import { addressClosed } from "@/platform/ws/addressClosed"
  * conversation chips above it where no rail lists them. On a phone the
  * `above` slot (props `atEnd`, `find(messageId)`) lies on the composer, which
  * stays at the bottom, an approval it shows is only noted in the transcript, and
- * a turn that wrote files ends with a card of them. While the session's machine
+ * the card at the end of a turn that wrote files leads to their pages. While the session's machine
  * is missing, the notice above says so and the reconnect line stays away.
  */
 const props = defineProps({
@@ -102,6 +109,8 @@ const tabKey = computed(() => (props.second ? chat.secondTab : chat.activeTab) |
 const column = props.second ? ctx.secondColumn : ctx.column
 const instanceId = computed(() => ctx.instance.value?.id || chat._instanceId || null)
 provideConversationFiles(ctx, () => tabKey.value)
+const writer = () => fileScope(ctx, tabKey.value).creature
+provideChanges(writer)
 provideScreenLink(() => ctx.openSide("screen", { creature: fileScope(ctx, tabKey.value).creature }))
 
 watch(
@@ -113,7 +122,7 @@ watch(
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact })
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, onSent: () => viewport.followAfterSend() })
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, named: useNamedFiles(ctx, tabKey), onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
 if (!props.second) useFirstMessage({ chat, tabKey, composer })
 
@@ -129,7 +138,9 @@ const earlierStatus = computed(() => {
   const error = first && pageState.value?.loadError
   if (state === "failed" && error) return t("transcript.historyFailed", { error })
   if (state === "failed") return t(first ? "transcript.loadFailed" : "transcript.earlierFailed")
-  return state === "start" ? t("transcript.start") : ""
+  if (state !== "start") return ""
+  const folder = baseName(creatureOfTab(ctx.instance.value, tabKey.value, chat._rootSourceName)?.pwd)
+  return folder ? t("transcript.startIn", { folder }) : t("transcript.start")
 })
 watch(empty, (isEmpty) => isEmpty && viewport.detach())
 // The chat tab rests its floating dock on the composer while the composer sits at the column bottom.
@@ -163,7 +174,10 @@ const runningJobs = computed(() => chat.runningJobCountForTab(tabKey.value))
 const recovery = computed(() => chat.modelRecoveryForTab?.(tabKey.value))
 const toolArgs = computed(() => chat.toolArgsProgressForTab?.(tabKey.value) || null)
 const streaming = computed(() => viewport.processing.value && chat.viewsRunningBranch(tabKey.value))
-const showProcessing = computed(() => !!room.workingLine.value || !!recovery.value || runningJobs.value > 0 || streaming.value)
+const asked = computed(() => !room.channel.value && (viewport.messages.value || []).some(holdsTurn))
+// On a phone an approval has its own line in the transcript.
+const askedBelow = computed(() => !!slots.above && (viewport.messages.value || []).some((message) => isOpenPrompt(message) && approvalOf(message)))
+const showProcessing = computed(() => !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value)))
 const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value
   const n = runningJobs.value
@@ -171,7 +185,7 @@ const processingLabel = computed(() => {
     const key = recovery.value === "waiting" ? "chat.processingRetry" : "chat.processingRecovery"
     return it(n ? `${key}Bg` : key, { n })
   }
-  if ((viewport.messages.value || []).some((message) => isOpenPrompt(message) && approvalOf(message))) return it("chat.processingAsk")
+  if (asked.value) return it("chat.processingAsk")
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing
   if (streaming.value && n) return it("chat.processingStreamingBg", { n })
@@ -231,7 +245,7 @@ function renderMessage(message, context) {
   )
   const details = message._historyDetails || []
   const messages = viewport.messages.value
-  const written = slots.above && endsTurn(messages, context.absoluteIndex, viewport.processing.value) ? h(TurnFiles, { messages, index: context.absoluteIndex }) : null
+  const written = endsTurn(messages, context.absoluteIndex, viewport.processing.value) ? h(slots.above ? TurnFiles : TurnChanges, { messages, index: context.absoluteIndex, creature: writer() }) : null
   if (!details.length && !written) return row
   return h("div", { class: "flex flex-col" }, [
     ...details.map((key) =>
@@ -257,10 +271,24 @@ const {
   handlers: { onDragEnter, onDragLeave, onDragOver, onDrop },
 } = useFileDropHint((dropped) => composer.composerEl.value?.addFiles?.(dropped, undefined, "drop"))
 
+// A file of the workspace is pointed at, also when it lands on the composer.
+function onDropFile(event) {
+  if (!carriesFile(event) || movePending.value) return
+  event.preventDefault()
+  pointAt(droppedFile(event))
+}
+function pointAt(file) {
+  if (!file?.path || !tabKey.value) return
+  addReference(composer.attachments, composer.named.label(file.path, file.machine))
+  nextTick(() => composer.composerEl.value?.focus())
+}
+
 useDesktopFileDrop(columnEl, {
   enabled: () => !!tabKey.value && !movePending.value,
   onHover: (value) => (dragOver.value = value),
   onPaths: (paths) => {
+    const file = handedOverAs(paths)
+    if (file) return pointAt(file)
     const box = composer.composerEl.value?.textarea
     const { text, caret } = insertDroppedPaths(composer.inputText.value, paths, box?.selectionStart, box?.selectionEnd)
     composer.inputText.value = text
@@ -275,22 +303,9 @@ useDesktopFileDrop(columnEl, {
 function onGlobalKeydown(e) {
   if (!e.defaultPrevented && e.key === "Escape" && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) chat.interrupt(tabKey.value)
 }
-/** Add text under the draft and leave the caret after it. */
-function insertInDraft(text) {
-  const draft = composer.inputText.value
-  composer.inputText.value = draft && !draft.endsWith("\n") ? `${draft}\n${text}` : draft + text
-  composer.onInputChanged()
-  nextTick(() => {
-    const box = composer.composerEl.value?.textarea
-    composer.composerEl.value?.resize?.()
-    box?.focus()
-    box?.setSelectionRange(box.value.length, box.value.length)
-    if (box) box.scrollTop = box.scrollHeight
-  })
-}
 
 // The shown column's actions serve the pages and sheets that lie over it.
-const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), insert: insertInDraft, focus: () => composer.composerEl.value?.focus() }
+const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), focus: () => composer.composerEl.value?.focus(), sendBeside: composer.sendBeside }
 const listen = () => {
   window.addEventListener("keydown", onGlobalKeydown)
   column.actions.value = columnActions
@@ -305,27 +320,15 @@ onDeactivated(unlisten)
 onUnmounted(unlisten)
 </script>
 
+<style scoped src="@/features/session/chat/transcriptColumn.css"></style>
 <style scoped>
 /* Messages and composer share one centered reading column of a fixed maximum width: resizing the column changes the empty margins first and reflows the text only once the margins are used up. */
 .kt-v2-chatcol {
   --kt-v2-read-width: 58rem;
   container-type: inline-size;
 }
-.kt-v2-transcript :deep(.chat-messages-viewport) {
-  container-type: size;
-}
 .kt-v2-read {
   max-width: var(--kt-v2-read-width);
-}
-.kt-v2-transcript :deep(.kt-conversation-list) {
-  width: 100%;
-  max-width: var(--kt-v2-read-width);
-  margin-inline: auto;
-  padding-inline: 1rem;
-}
-.kt-v2-transcript :deep(.kt-transcript-viewport) {
-  padding-bottom: 1rem;
-  scroll-padding-bottom: 1rem;
 }
 /* A row for the dock where the chat tab puts it on the composer (`--kt-v2-dock-row`). */
 .kt-v2-composer-pad {

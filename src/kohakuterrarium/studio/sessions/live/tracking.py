@@ -35,13 +35,18 @@ def keep(path: str, by: dict[str, str]) -> None:
     live_sessions().remove(path)
 
 
-def kept_by(path: str | Path, started_by: Any) -> dict[str, str] | None:
+def kept_by(
+    path: str | Path, started_by: Any, *, key: str | None = None
+) -> dict[str, str] | None:
     """Who keeps the session with that file for itself, else ``None``.
 
     ``started_by`` is what the file says about its start: a session that was joined
     with one of the user belongs to the user, whoever loads it.
+    ``key`` is the :func:`path_key` of the file, when the caller has it.
     """
-    _path, by = _kept.get(path_key(path), (None, None))
+    if not _kept:
+        return None
+    _path, by = _kept.get(key or path_key(path), (None, None))
     kind = started_by.get("kind") if isinstance(started_by, dict) else None
     return by if by and by.get("kind") == kind else None
 
@@ -57,15 +62,20 @@ def release(path: str) -> None:
 
 
 def mark_live(engine: Any, graph_id: str, store: Any) -> dict | None:
-    """Record ``store`` as a live session of ``engine`` (requires blocking)."""
+    """Record ``store`` as a live session of ``engine`` (requires blocking).
+
+    One that is kept gets no row: whoever keeps it brings it back.
+    """
     path = _store_path(store)
-    if path is None or path_key(path) in _kept:
+    if path is None:
         return None
     run_state.thaw(store)
     try:
         run_state.set_lifecycle(store, live=True)
     except Exception as exc:  # noqa: BLE001 - a closed store still gets its row
         logger.warning("lifecycle live mark failed", path=path, error=str(exc))
+    if path_key(path) in _kept:
+        return None
     return live_sessions().add(
         path,
         session_id=graph_id,

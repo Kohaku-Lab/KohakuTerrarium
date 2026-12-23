@@ -42,7 +42,7 @@
   --color-border: #e5dfd7;
   --color-text: #2e2a26;
   --color-text-muted: #6c655d;
-  --color-text-faint: #8f8880;
+  --color-text-faint: #6d665f;
 
   /* Light shell frame: sidebar, tab strip, active tab. Dark mode uses its own dark: classes.
      The active tab is the page tone, so it flows into the page under it. */
@@ -52,15 +52,21 @@
 }
 
 /*
- * Light-mode muted greys at readable contrast (warm-400 / warm-500 are too pale on stone
- * surfaces). Same specificity as the utilities and loaded after them, so hover, group and
- * dark variants still win.
+ * Light-mode muted greys at readable contrast (the stones are too pale on stone surfaces).
+ * Same specificity as the utilities and loaded after them, so hover, group and dark
+ * variants still win.
  */
 :where(html:not(.dark)) .text-warm-400 {
-  color: #77706a;
+  color: var(--kg-faint);
 }
-:where(html:not(.dark)) .text-warm-500 {
-  color: #655e57;
+:where(html:not(.dark)) .text-warm-600 {
+  color: var(--kg-muted);
+}
+/* The rail is the darkest light stone, so its quiet words are one step darker. */
+html:not(.dark) .kt-rail-pane {
+  --kg-muted: #5a534c;
+  --kg-faint: #5f5851;
+  --kt-color-warm-500: var(--kg-muted);
 }
 /* Light-mode page tone: the warm-50 page surfaces take the stone page colour under white cards. */
 :where(html:not(.dark)) .bg-warm-50 {
@@ -156,7 +162,14 @@ html.dark {
 :where(input, textarea, select) {
   border-style: solid;
 }
-/* The browser's own check boxes, sliders and pickers follow the dark page. */
+/* The browser's own check boxes and sliders are iolite, and follow the dark page. */
+:where(input) {
+  accent-color: var(--kg-mark-iolite);
+}
+/* The line between the rows of a list. */
+.divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-top-style: solid;
+}
 html.dark :where(input, textarea, select) {
   color-scheme: dark;
 }
@@ -164,7 +177,7 @@ html.dark :where(input, textarea, select) {
 /* Reset browser default button styling */
 button {
   background: transparent;
-  border: 0;
+  border: 0 solid;
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -457,12 +470,62 @@ body {
   :is(.el-dialog, .el-drawer) .el-input {
     --el-input-height: 44px;
   }
+  /* Less and more lie side by side at the end of the field. */
+  :is(.kt-tap, .el-dialog, .el-drawer) .el-input-number.is-controls-right {
+    min-width: 170px;
+
+    & .el-input__wrapper {
+      padding-inline: 12px 96px;
+    }
+    & .el-input__inner {
+      text-align: left;
+    }
+    & :is(.el-input-number__decrease, .el-input-number__increase) {
+      top: 1px;
+      bottom: 1px;
+      width: 44px;
+      height: auto;
+      border-block: 0;
+      border-left: var(--el-border);
+    }
+    & .el-input-number__decrease {
+      right: 45px;
+      border-radius: 0;
+    }
+    & .el-input-number__increase {
+      border-radius: 0 var(--el-border-radius-base) var(--el-border-radius-base) 0;
+    }
+  }
   .el-select-dropdown__item {
     height: auto;
     padding-block: 5px;
   }
   .el-dropdown-menu__item {
     min-height: 44px;
+  }
+}
+
+/* The bar of a touch page already names the section. */
+.kt-touch-page .kt-section-title {
+  display: none;
+}
+/* In Settings a button of one short word is still wider than high. */
+@media (pointer: coarse) {
+  [data-settings-layout] :is(.kt-action, .el-button--small:not(.is-link)) {
+    padding-inline: 16px;
+    font-size: 14px;
+  }
+  [data-settings-layout] .el-select__wrapper {
+    font-size: 14px;
+  }
+  [data-settings-layout] .chip {
+    justify-content: center;
+    padding-inline: 14px;
+    font-size: 13px;
+  }
+  [data-settings-layout] summary {
+    min-height: 44px;
+    align-content: center;
   }
 }
 
@@ -682,6 +745,9 @@ html.dark .el-switch.is-checked .el-switch__core {
   --kt-solid: var(--kg-solid-coral);
   --kt-ink: var(--kg-ink-coral);
 }
+.el-button--success {
+  --kt-ink: var(--kg-ink-sage);
+}
 .el-button--warning {
   --kt-solid: var(--kg-solid-amber);
   --kt-ink: var(--kg-ink-amber);
@@ -697,7 +763,11 @@ html.dark .el-switch.is-checked .el-switch__core {
   --el-button-disabled-bg-color: color-mix(in srgb, var(--kt-solid) 50%, var(--el-bg-color));
   --el-button-disabled-border-color: transparent;
 }
-:is(.el-button--danger, .el-button--warning):is(.is-plain, .is-text, .is-link) {
+:is(.el-button--danger, .el-button--warning, .el-button--success):is(
+  .is-plain,
+  .is-text,
+  .is-link
+) {
   --el-button-text-color: var(--kt-ink);
   --el-button-hover-text-color: var(--kt-ink);
 }
@@ -709,17 +779,30 @@ html.dark .el-switch.is-checked .el-switch__core {
 .el-link--primary {
   --el-link-text-color: var(--kg-ink-iolite);
 }
-.el-tag--primary {
+.el-tag.el-tag--primary:not(.el-tag--dark) {
   --el-tag-text-color: var(--kg-ink-iolite);
 }
-.el-tag--success {
+.el-tag.el-tag--success:not(.el-tag--dark) {
   --el-tag-text-color: var(--kg-ink-sage);
 }
-.el-tag--warning {
+.el-tag.el-tag--warning:not(.el-tag--dark) {
   --el-tag-text-color: var(--kg-ink-amber);
 }
-.el-tag--danger {
+.el-tag.el-tag--danger:not(.el-tag--dark) {
   --el-tag-text-color: var(--kg-ink-coral);
+}
+/* An outlined tag has its words on the page, where the mark colour is too pale in light. */
+html:not(.dark) .el-tag--plain.el-tag--success {
+  --el-tag-text-color: var(--kg-ink-sage);
+}
+html:not(.dark) .el-tag--plain.el-tag--warning {
+  --el-tag-text-color: var(--kg-ink-amber);
+}
+html:not(.dark) .el-tag--plain.el-tag--danger {
+  --el-tag-text-color: var(--kg-ink-coral);
+}
+html:not(.dark) .el-tag--plain.el-tag--info {
+  --el-tag-text-color: var(--kg-muted);
 }
 .el-message--warning {
   --el-message-text-color: var(--kg-ink-amber);
@@ -730,7 +813,7 @@ html.dark .el-switch.is-checked .el-switch__core {
 .el-message--success {
   --el-message-text-color: var(--kg-ink-sage);
 }
-:is(.el-tag--info, .el-message--info) {
+:is(.el-tag.el-tag--info:not(.el-tag--dark), .el-message--info) {
   --el-tag-text-color: var(--kg-muted);
   --el-message-text-color: var(--kg-text-2);
 }

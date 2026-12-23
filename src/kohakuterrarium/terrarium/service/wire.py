@@ -138,7 +138,9 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         former_ids=tuple(str(item) for item in d.get("former_ids") or ()),
         # Older workers omit running usage; they decode as zero.
         token_usage={
-            str(k): int(v or 0) for k, v in (d.get("token_usage") or {}).items()
+            # The costs among them are fractions of a dollar.
+            str(k): v if isinstance(v, float) else int(v or 0)
+            for k, v in (d.get("token_usage") or {}).items()
         },
         context_tokens=int(d.get("context_tokens", 0) or 0),
         turn=d.get("turn"),
