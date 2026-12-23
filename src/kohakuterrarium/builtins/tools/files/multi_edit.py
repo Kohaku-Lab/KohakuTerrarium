@@ -1,5 +1,6 @@
 """Atomic or policy-driven multi-edit tool for ordered search/replace edits."""
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +10,6 @@ from kohakuterrarium.builtins.tools.files.edit import (
     update_edit_read_state,
 )
 from kohakuterrarium.builtins.tools.files.missing import file_not_found
-from kohakuterrarium.builtins.tools.media.canvas_preview import build_canvas_preview
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -18,6 +18,7 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.file.change import text_change
 from kohakuterrarium.utils.file.newline import CRLF, LF, detect_newline
 from kohakuterrarium.utils.logging import get_logger
 
@@ -260,13 +261,11 @@ class MultiEditTool(BaseTool):
                 file_changed=file_changed,
             )
 
-            preview_meta = (
+            metadata = (
                 {
-                    "canvas_preview": build_canvas_preview(
-                        kind="multi_edit",
-                        file_path=str(file_path),
-                        content=current,
-                    ),
+                    "change": await asyncio.to_thread(
+                        text_change, file_path, original, current
+                    )
                 }
                 if file_changed
                 else {}
@@ -276,7 +275,7 @@ class MultiEditTool(BaseTool):
                 return ToolResult(
                     output=output,
                     error=f"multi_edit completed with {failed} failed edit(s)",
-                    metadata=preview_meta,
+                    metadata=metadata,
                 )
 
             logger.debug(
@@ -286,7 +285,7 @@ class MultiEditTool(BaseTool):
                 edits=len(edits),
                 changed=file_changed,
             )
-            return ToolResult(output=output, exit_code=0, metadata=preview_meta)
+            return ToolResult(output=output, exit_code=0, metadata=metadata)
 
         except PermissionError:
             return ToolResult(error=f"Permission denied: {path}")

@@ -481,6 +481,8 @@ _STREAM_METADATA_KEYS = (
     "task",
     "trigger_id",
     "event_type",
+    # The page a message came from, and the message's name.
+    "page",
     # Why a Gem woke up.
     "why",
     "drive_id",
@@ -542,6 +544,8 @@ _STREAM_METADATA_KEYS = (
     "final_state",
     # File-mutating tools may include a preview for immediate canvas rendering.
     "canvas_preview",
+    # The lines a tool changed in a file.
+    "change",
     # Bounded, tool-selected metadata such as generated artifact references.
     "tool_metadata",
     # Ordered assistant reasoning segments from the final LLM turn.

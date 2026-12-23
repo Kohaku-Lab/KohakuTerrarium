@@ -1,7 +1,9 @@
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h } from "vue"
+
+import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 
 import PearlCard from "./PearlCard.vue"
 import { providePearlHost } from "./pearlHost.js"
@@ -71,6 +73,32 @@ describe("PearlCard", () => {
     expect(shown({ versionId: "v1", surface: "chat" })).toBe(false)
     expect(shown({ versionId: "v2", surface: "chat" })).toBe(true)
     expect(shown({ versionId: "v1" }, null)).toBe(false)
+  })
+})
+
+describe("PearlCard of an image", () => {
+  const image = { kind: "image", versionId: "v2" }
+  const pictureOf = async (props, host) => {
+    const { wrapper } = card({ ...image, ...props }, host)
+    await flushPromises()
+    return wrapper.find("img")
+  }
+  beforeEach(() => {
+    vi.spyOn(pearlsAPI, "image").mockImplementation(
+      async (_scope, id, version) => `data:${id}/${version}`,
+    )
+  })
+
+  it("shows the picture of its own version", async () => {
+    expect((await pictureOf()).attributes("src")).toBe("data:w1/v2")
+    expect((await pictureOf({ versionId: "e_1" })).attributes("src")).toBe("data:w1/v1")
+  })
+
+  it("leaves it out where the chat drew it already, or only the name changed", async () => {
+    expect((await pictureOf({ surface: "chat" })).exists()).toBe(false)
+    const renamed = { ...versions[1], change: { kind: "renamed" } }
+    const store = { find: () => ({ ...pearl, versions: [renamed], latest: renamed }) }
+    expect((await pictureOf({}, { store })).exists()).toBe(false)
   })
 })
 

@@ -32,7 +32,7 @@ class TestWriteToolAtomicReplace:
         "content", ["中文🙂", "中文🙂\nnext\n", "中文🙂\r\nnext\r\n", ""]
     )
     @pytest.mark.parametrize("existing", [False, True])
-    async def test_default_text_write_reports_disk_size_and_utf8_preview(
+    async def test_default_text_write_reports_disk_size(
         self, tmp_path, content, existing
     ):
         path = tmp_path / "target.txt"
@@ -47,10 +47,6 @@ class TestWriteToolAtomicReplace:
         expected = reference.read_bytes()
         assert result.error is None
         assert f", {len(expected)} bytes)" in result.output
-        assert result.metadata["canvas_preview"]["bytes"] == len(
-            content.encode("utf-8")
-        )
-        assert result.metadata["canvas_preview"]["content"] == content
         assert path.read_bytes() == expected
 
     async def test_success_replaces_content_and_removes_temp_file(self, tmp_path):

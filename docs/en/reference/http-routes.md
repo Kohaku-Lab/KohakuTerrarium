@@ -123,6 +123,8 @@ server shows the types.
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/system-prompt` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/tasks/{job_id}/stop` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/triggers` |  |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/undo` | Put back the lines a creature changed, where its own lines still stand. | `{changes*, again, texts}` |
+| `GET /api/sessions/{session_id}/creatures/{creature_id}/undone` | The places of the creature's changes that are taken back now. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  |  |
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  | `{path*, with_unused}` |
 | `GET /api/sessions/{session_id}/input` | As the list of one creature, for every creature of a session. |  |
@@ -432,7 +434,7 @@ server shows the types.
 | `POST /api/setup/answered` | Remember that the first question was answered. |  |
 | `POST /api/setup/approvals` | Choose whether creatures ask before they change something; returns the choice. | `?lang` `{choice*}` |
 | `POST /api/setup/code` | Hand the pasted code to a waiting sign-in. | `{attempt*, code*}` |
-| `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, same_computer}` |
+| `POST /api/setup/connect` | Check one choice and save it once it answered, as lines of JSON. | `?lang` `{kind*, provider, key, base_url, model, api, same_computer}` |
 | `POST /api/setup/detect` | Look for logins, keys and servers on the host and return the view. | `?lang` |
 | `POST /api/setup/dismiss` | Leave setup; it does not open by itself again. |  |
 | `POST /api/setup/reopen` | Offer setup again. |  |

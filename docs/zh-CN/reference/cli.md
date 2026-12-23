@@ -196,6 +196,7 @@ kt setup
 kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
 kt setup --source env --provider openai
 kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
+kt setup --source server --url https://api.example.com/v1 --key-env EXAMPLE_KEY [--api anthropic]
 kt setup --source codex-cli
 kt setup --approvals free
 kt setup --tutorial
@@ -205,7 +206,9 @@ kt setup --check [--json]
 - `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程序的登录（`codex-cli`、`grok-cli`、`opencode`），或自己登录的程序（`claude-code`、`agy`）。写出某个登录，就是允许 KT 读取它（`codex-cli` 还允许把更新后的登录写回 CLI 的文件）；写出某个程序，就会安装它的扩展包。
 - `--provider`：key 属于哪一家公司。
 - `--key-env NAME`：存放 key 的环境变量。`key` 会把它复制进 KT；`env` 每次读取变量，不复制。
-- `--url`：兼容 OpenAI 的服务器地址。
+- `--url`：模型服务器的地址，或清单里没有的供应商的地址；它的 key 从 `--key-env` 取得。
+- `--api`：`--url` 后面是哪一种 API：`openai`（chat completions）、`responses` 或
+  `anthropic`。不写时从地址判断，大多数是 `openai`。
 - `--model`：要用的模型。服务器有好几个模型时必填。
 - `--start`：`ready` 用 kt-biome 的生物开始，`own` 创建一只你自己的简单生物。
 - `--approvals`：`ask` 或 `free`，生物改东西之前是否先询问；见[改东西前先询问](../guides/asking-before-changes.md)。

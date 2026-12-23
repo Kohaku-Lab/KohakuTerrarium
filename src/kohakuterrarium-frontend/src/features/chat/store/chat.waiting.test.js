@@ -33,6 +33,7 @@ const shape = (rows) =>
   rows.map((row) => {
     if (row.role === "assistant") return `text:${row.parts.map((p) => p.content || "").join("")}`
     if (row.role === "wire_inbound") return `from:${row.preview}`
+    if (row.fromPage) return `page:${row.content}`
     if (row.role === "trigger") return `channel:${row.triggerContent}`
     if (row.role === "user") return `user:${row.content}`
     return row.role
@@ -79,9 +80,16 @@ describe("chat store: events that wait for a creature", () => {
     chat._onMessage(frame("event_queue", { waiting: [] }))
     chat._onMessage(frame("wire_inbound", direct("one")))
     chat._onMessage(frame("trigger_fired", { channel: "team", sender: "carol", content: "two" }))
+    chat._onMessage(frame("page_message", { page: "Trip · days", content: "3" }))
     say("second round")
 
-    const order = ["text:first round", "from:one", "channel:two", "text:second round"]
+    const order = [
+      "text:first round",
+      "from:one",
+      "channel:two",
+      "page:Trip · days",
+      "text:second round",
+    ]
     expect(shape(chat.messagesByTab.bob)).toEqual(order)
     expect(chat.messagesByTab.bob[0]._streaming).toBe(false)
     expect(shown()).toEqual([])
@@ -96,11 +104,14 @@ describe("chat store: events that wait for a creature", () => {
       [
         inbound("[direct from alice] one", "wire_inbound", direct("one")),
         inbound("[team] carol: two", "trigger_fired", fired),
+        inbound("<widget_event/>", "page_message", { page: "Trip · days", content: "3" }),
       ],
       // Sessions of earlier versions.
       [
         { type: "activity:wire_inbound", ...direct("one") },
         { type: "trigger_fired", ...fired },
+        // A tool that waited took this one.
+        { type: "activity:page_message", page: "Trip · days", content: "3" },
       ],
     ]
     for (const taken of logs) {

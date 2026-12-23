@@ -247,7 +247,7 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 |---|---|
 | `GET /api/setup` | What the setup screen shows; `fresh` until a first session has answered or setup was put off, `logins` lists the logins of other applications that KT reads, `practice` is the practice folder. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
 | `POST /api/setup/detect` | Look for logins, keys and model servers on the host, then the same view. |
-| `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, same_computer?}`. Naming a login of another application allows KT to read it. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
+| `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, api?, same_computer?}`. Naming a login of another application allows KT to read it. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
 | `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
 | `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
 | `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`; without it, the creature that setup connected. Returns `{creature, folder, message}`. |
@@ -920,6 +920,24 @@ Response: `{"path", "root", "reason", "status", "kind", "added", "removed",
 `no_newline` (the file ends without one) or `cut` (over 2000 characters). At most
 5000 lines are sent; `truncated` says more were left out. `status` is `null` for
 a file without changes. `reason` can also be `too_large`.
+
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/undo`
+
+Take back lines that file tools of the creature changed, or make them again. Works while the creature runs, on
+its machine; the creature learns of it with its next input.
+
+Body: `{"changes": [...], "again": false, "texts": {}}`. `changes` are the `change` fields of tool results, oldest
+first; each may have `only`, the numbers of the places meant (a new file is place `0`; to make it again,
+`made` needs its `text`). `texts` maps paths to unsaved texts of open files.
+
+Response: `{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`.
+`texts` holds the unsaved texts after the undo. A `reason` is `changed` (the lines are different by now),
+`unclear` (they stand there more than once), `unsaved`, `missing`, `exists`, `denied` or `lost` (the change
+was not kept).
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/undone`
+
+Response: `{"undone": ["<change id>:<number>"]}`, the places that are taken back now.
 
 ---
 

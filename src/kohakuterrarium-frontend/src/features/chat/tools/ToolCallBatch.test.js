@@ -1,8 +1,12 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
+import { h } from "vue"
 import { beforeEach, describe, expect, it } from "vitest"
 
+import { providePearlHost } from "@/features/canvas/cards/pearlHost"
+
 import ToolCallBatch from "./ToolCallBatch.vue"
+import ToolCallBlock from "./ToolCallBlock.vue"
 
 beforeEach(() => setActivePinia(createPinia()))
 
@@ -40,6 +44,33 @@ describe("ToolCallBatch — generated media", () => {
 
     expect(wrapper.find(`img[src="${imageUrl}"]`).exists()).toBe(true)
     expect(wrapper.find(`video[src="${videoUrl}"]`).exists()).toBe(true)
+  })
+
+  it.each([
+    ["in a chat with pearl cards", true, "v1", false],
+    ["when no pearl was kept", true, undefined, true],
+    ["where no cards are drawn", false, "v1", true],
+  ])("shows the picture of a canvas call %s: only once", (_, hasCards, version_id, isShown) => {
+    const tc = {
+      id: "poster",
+      name: "canvas",
+      kind: "tool",
+      status: "done",
+      resultParts: [{ type: "image_url", image_url: { url: "/api/sessions/s1/artifacts/p.png" } }],
+      resultMeta: { canvas_preview: { kind: "image", pearl_id: "i1", version_id } },
+    }
+    const pictures = (component, props) => {
+      const Host = {
+        setup() {
+          if (hasCards) providePearlHost({})
+          return () => h(component, props)
+        },
+      }
+      return mount(Host).findAll("img").length > 0
+    }
+    expect(pictures(ToolCallBlock, { tc })).toBe(isShown)
+    expect(pictures(ToolCallBatch, { tools: [tc] })).toBe(isShown)
+    expect(pictures(ToolCallBlock, { tc, expanded: true })).toBe(true)
   })
 
   it("keeps unpinned media (a file the creature looked at) out of the collapsed strip", () => {

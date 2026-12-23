@@ -5,9 +5,11 @@ import {
   moreItems,
   SESSION_TABS,
   channelMembers,
+  configNameOf,
   conversationOptions,
   dockItems,
   guestOfTab,
+  soleConfigName,
 } from "./sessionModel"
 import { SIDE_KINDS, TAB_IDS, WIDGET_IDS } from "./registry"
 
@@ -72,6 +74,19 @@ describe("conversationOptions", () => {
     expect(guestOfTab(instance, "claude", "ada")?.name).toBe("claude")
     expect(guestOfTab(instance, "root", "ada")).toBe(null)
     expect(guestOfTab(instance, "ch:claude")).toBe(null)
+  })
+
+  it("names the config only where the creature's own name does not say it", () => {
+    const creatures = [
+      { name: "warm-lantern", config_name: "researcher" },
+      { name: "general", config_name: "general" },
+      { name: "Ruby", config_name: "codex", guest: { waiting: 0 } },
+    ]
+    expect(creatures.map(configNameOf)).toEqual(["researcher", "", ""])
+    expect(soleConfigName({ creatures }, "warm-lantern")).toBe("")
+    const alone = { creatures: creatures.slice(0, 1) }
+    expect(soleConfigName(alone, "Plan of the week")).toBe("researcher")
+    expect(soleConfigName(alone, "researcher")).toBe("")
   })
 
   it("does not treat a creature named root as privileged by name alone", () => {

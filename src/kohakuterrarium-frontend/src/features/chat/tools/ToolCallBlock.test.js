@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
+import { ref } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const { dragState, startFileDrag } = vi.hoisted(() => ({
@@ -35,13 +36,13 @@ const MarkdownStub = {
   template: `<div class="md" :data-origin="origin">{{ content }}</div>`,
 }
 
-function mountBlock(tc, expanded = true) {
+function mountBlock(tc, expanded = true, provide = {}) {
   const chat = useChatStore()
   chat._instanceGraphId = "g1"
   chat.activeTab = "root"
   const wrapper = mount(ToolCallBlock, {
     props: { tc, expanded },
-    global: { stubs: { MarkdownRenderer: MarkdownStub } },
+    global: { stubs: { MarkdownRenderer: MarkdownStub }, provide },
   })
   return wrapper
 }
@@ -741,3 +742,28 @@ describe("the tokens of a sub-agent on its card", () => {
     expect(line(replayed(...running, result, running[1]))).toBe("In: 2,500 (cache 2,200) Out: 60")
   })
 })
+
+it.each([
+  ["bash", true, false],
+  ["bash", false, true],
+  ["read", true, true],
+])(
+  "offers the background while %s runs and an approval of bash waits (%s): %s",
+  (name, open, offered) => {
+    const chat = useChatStore()
+    chat.runningJobs = { j1: { promotable: true } }
+    const payload = { tool: "bash", options: [{ id: "allow_once" }, { id: "deny" }] }
+    const ask = {
+      role: "ui_event",
+      eventId: "w1",
+      uiEventType: "confirm",
+      interactive: true,
+      replied: !open,
+      payload,
+    }
+    chat.messagesByTab = { ada: [ask], root: [] }
+    const tc = { type: "tool", id: "j1", jobId: "j1", name, kind: "tool", status: "running" }
+    const w = mountBlock({ ...tc, startedAt: Date.now() - 5000 }, true, { messageTab: ref("ada") })
+    expect(w.find('[data-testid="tool-promote"]').exists()).toBe(offered)
+  },
+)

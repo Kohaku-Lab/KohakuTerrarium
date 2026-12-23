@@ -1910,8 +1910,6 @@ export default {
   "lab.stats.open": "統計を開く",
   "lab.stats.saved": "保存済み {n} 件",
   "lab.stats.disk": "ディスク {n}",
-  "lab.stats.p95": "{n} 秒以内に返答",
-  "lab.stats.errors": "5 分間のエラー {n} 件",
   "studioApp.nav.overview": "概要",
   "studioApp.nav.new": "新規",
   "studioApp.nav.creatures": "クリーチャー",

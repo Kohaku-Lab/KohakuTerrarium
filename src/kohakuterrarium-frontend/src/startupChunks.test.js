@@ -8,7 +8,7 @@ import { describe, expect, it, onTestFinished } from "vitest"
 import {
   foreignAssets,
   lazyAtStartup,
-  soonAssets,
+  assetsOf,
   startupAssets,
   utilitiesLast,
 } from "../scripts/check-startup-assets.mjs"
@@ -274,11 +274,11 @@ describe("what is drawn right after the first screen", () => {
     const put = files()
     put("assets/soon-a.js", 'import{s}from"./startup-b.js";import("./session-c.js")')
     put("assets/startup-b.js", "")
-    expect(lazyAtStartup(soonAssets(put.dist))).toEqual([])
+    expect(lazyAtStartup(assetsOf(put.dist, "soon"))).toEqual([])
     put("assets/soon-a.js", 'import{s}from"./views-d.js"')
     put("assets/views-d.js", 'import"./session-c.js"')
     put("assets/session-c.js", "")
-    expect(lazyAtStartup(soonAssets(put.dist))).toEqual([
+    expect(lazyAtStartup(assetsOf(put.dist, "soon"))).toEqual([
       "assets/session-c.js",
       "assets/views-d.js",
     ])

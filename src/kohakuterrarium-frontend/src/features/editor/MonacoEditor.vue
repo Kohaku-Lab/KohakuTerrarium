@@ -2,12 +2,14 @@
   <div class="w-full h-full">
     <div ref="containerEl" class="w-full h-full" />
     <Teleport v-if="$slots.mark && markEl && marked" :to="markEl"><slot name="mark" /></Teleport>
+    <Teleport v-if="stripEl" :to="stripEl"><slot name="change" /></Teleport>
   </div>
 </template>
 
 <script setup>
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
 import { suggestionOptions } from "@/features/editor/suggestions"
+import { useChangeMarks } from "@/features/editor/useChangeMarks"
 import { useLineMark } from "@/features/editor/useLineMark"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useThemeStore } from "@/platform/theme/theme"
@@ -16,6 +18,8 @@ import { useThemeStore } from "@/platform/theme/theme"
  * The text editor. `mark` tells which lines the user marked, `{from, to, quote}` with
  * `quote()` giving what stands there, or null; the slot `mark` lies beside them,
  * and `ask` is the key or menu entry to ask about them.
+ * `changes` are lines somebody else changed (`useChangeMarks.js`); the slot `change` lies
+ * below the one with the id `change`, and `pick` is a click on the edge of one.
  * `place` (`{from, to}`) is scrolled to and coloured until the user puts the cursor elsewhere.
  */
 const props = defineProps({
@@ -24,9 +28,11 @@ const props = defineProps({
   content: { type: String, default: "" },
   language: { type: String, default: "" },
   place: { type: Object, default: null },
+  changes: { type: Array, default: () => [] },
+  change: { type: String, default: "" },
 })
 
-const emit = defineEmits(["edit", "change", "save", "mark", "ask"])
+const emit = defineEmits(["edit", "change", "save", "mark", "ask", "pick"])
 
 const containerEl = ref(null)
 const theme = useThemeStore()
@@ -41,6 +47,8 @@ let disposed = false
 
 const lineMark = useLineMark({ onMark: (mark) => emit("mark", mark), onAsk: useSlots().mark && (() => emit("ask")), label: t("reference.askThis") })
 const { el: markEl, marked } = lineMark
+const changeMarks = useChangeMarks({ onPick: (id) => emit("pick", id) })
+const stripEl = changeMarks.el
 let colored = null
 
 function showPlace() {
@@ -140,6 +148,8 @@ onMounted(async () => {
   })
 
   lineMark.attach(monaco, editor)
+  changeMarks.attach(editor)
+  changeMarks.show(props.changes, props.change)
   editor.onDidChangeCursorSelection(({ source }) => {
     if (source === "mouse" || source === "keyboard") colored?.clear()
   })
@@ -184,6 +194,12 @@ watch(
   },
 )
 
+// After the text, which takes the marks with it.
+watch(
+  () => [props.changes, props.change],
+  () => changeMarks.show(props.changes, props.change),
+)
+
 watch(
   () => props.place,
   () => editor && showPlace(),
@@ -199,11 +215,12 @@ watch(monacoTheme, (newTheme) => {
 })
 
 // Text typed in the last moment reaches the owner before it saves.
-defineExpose({ flush: flushChange })
+defineExpose({ flush: flushChange, reveal: changeMarks.reveal })
 
 onBeforeUnmount(() => {
   disposed = true
   lineMark.forget()
+  changeMarks.forget()
   emit("mark", null)
   flushChange()
   if (editor) {
@@ -216,6 +233,34 @@ onBeforeUnmount(() => {
 <style>
 .kt-editor-place {
   background: color-mix(in srgb, var(--kg-mark-amber) 18%, transparent);
+}
+.kt-editor-change {
+  background: color-mix(in srgb, var(--kg-mark-sage) 12%, transparent);
+}
+.kt-editor-change-edge,
+.kt-editor-gone-edge {
+  cursor: pointer;
+}
+.kt-editor-change-edge {
+  border-left: 3px solid var(--kg-mark-sage);
+}
+.kt-editor-change-edge:hover {
+  border-left-width: 6px;
+}
+.kt-editor-gone-edge::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 0;
+  border: 4px solid transparent;
+  border-left: 6px solid var(--kg-mark-coral);
+}
+.kt-editor-gone-edge--top::after {
+  top: -4px;
+  bottom: auto;
+}
+.kt-editor-strip {
+  z-index: 10;
 }
 .kt-editor-place-edge {
   border-left: 2px solid var(--kg-mark-amber);

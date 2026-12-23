@@ -53,6 +53,7 @@ class ConnectBody(BaseModel):
     key: str = Field(default="", repr=False)
     base_url: str = ""
     model: str = ""
+    api: str = ""
     same_computer: bool = False
 
 

@@ -1963,8 +1963,6 @@ export default {
   "lab.stats.open": "Statistik öffnen",
   "lab.stats.saved": "{n} gespeichert",
   "lab.stats.disk": "{n} auf der Platte",
-  "lab.stats.p95": "Antworten in höchstens {n} s",
-  "lab.stats.errors": "{n} Fehler in 5 Min.",
   "studioApp.nav.overview": "Übersicht",
   "studioApp.nav.new": "Neu",
   "studioApp.nav.creatures": "Kreaturen",

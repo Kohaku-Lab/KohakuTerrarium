@@ -7,11 +7,13 @@ import pytest
 
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.setup import command, prompts
+from kohakuterrarium.cli.setup.prompts import Left
 from kohakuterrarium.llm.profiles import backends, login_consent
 from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio.setup import approvals, start, state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
+from kohakuterrarium.studio.setup.flow import SetupFlow
 from tests.helpers.fake_model_server import fake_model_server
 
 pytestmark = pytest.mark.real_llm_provider
@@ -99,6 +101,25 @@ def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
     assert not approvals.asks() and approvals.answered()
     assert opened == [(start.OWN_CREATURE, tmp_path)]
     assert answers == []
+
+
+@pytest.mark.parametrize("typed", ["nas:8000", "x.example/v1"])
+def test_an_address_elsewhere_is_asked_for_its_api_and_key(
+    server, answers, capsys, monkeypatch, typed
+):
+    _setup()
+    sent = []
+
+    def connect(self, request, lang):
+        sent.append((request.base_url, request.api, request.key))
+        raise Left
+
+    monkeypatch.setattr(SetupFlow, "connect", connect)
+    more = [] if typed == "nas:8000" else ["4", "k"]
+    title = "My own server or another provider"
+    answers += [_number(capsys, title), typed, *more]
+    assert _setup() == 1
+    assert sent == [(typed, "anthropic" if more else "", "k" if more else "")]
 
 
 def test_from_the_home_folder_the_first_session_opens_in_the_practice_folder(

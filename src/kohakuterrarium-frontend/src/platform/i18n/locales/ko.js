@@ -1883,8 +1883,6 @@ export default {
   "lab.stats.open": "통계 열기",
   "lab.stats.saved": "저장 {n}개",
   "lab.stats.disk": "디스크 {n}",
-  "lab.stats.p95": "{n}초 안에 응답",
-  "lab.stats.errors": "5분 동안 오류 {n}건",
   "studioApp.nav.overview": "개요",
   "studioApp.nav.new": "새로 만들기",
   "studioApp.nav.creatures": "크리처",

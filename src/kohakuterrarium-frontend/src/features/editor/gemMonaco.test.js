@@ -1,5 +1,6 @@
 import { TokenTheme } from "monaco-editor/esm/vs/editor/common/languages/supports/tokenization.js"
 import { StandaloneThemeService } from "monaco-editor/esm/vs/editor/standalone/browser/standaloneThemeService.js"
+import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { GEM_TOKENS } from "@/features/chat/message/gemTokens"
@@ -9,7 +10,10 @@ vi.mock("monaco-editor", () => ({ editor: { defineTheme }, languages: {} }))
 
 import { gemMonacoData, gemMonacoTheme, loadMonaco } from "./gemMonaco"
 
-beforeEach(() => defineTheme.mockReset())
+beforeEach(() => {
+  setActivePinia(createPinia())
+  defineTheme.mockReset()
+})
 afterEach(() => vi.unstubAllGlobals())
 
 it.each([

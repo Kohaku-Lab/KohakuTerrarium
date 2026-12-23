@@ -368,16 +368,20 @@ export default defineComponent({
         content = h("section", { class: "kt-conversation-banner is-compact" }, [
           h(
             "strong",
-            message.triggerName === RESTARTED
-              ? t("chat.row.serverRestarted")
-              : message.content
-                ? t("chat.row.triggeredBy", { name: message.content })
-                : t("chat.row.triggered"),
+            message.fromPage
+              ? message.content
+              : message.triggerName === RESTARTED
+                ? t("chat.row.serverRestarted")
+                : message.content
+                  ? t("chat.row.triggeredBy", { name: message.content })
+                  : t("chat.row.triggered"),
           ),
           renderer
             ? h(renderer.component, { event: message })
             : message.triggerContent
-              ? renderedText(props.renderText, message.triggerContent)
+              ? message.fromPage
+                ? h("div", message.triggerContent)
+                : renderedText(props.renderText, message.triggerContent)
               : null,
         ])
       } else if (role === "bg_result") {

@@ -54,6 +54,19 @@ export function conversationOptions(instance, rootName = null) {
   return out
 }
 
+/** The config a creature was made from, when its own name does not say it already; "" otherwise. */
+export function configNameOf(creature) {
+  const config = creature?.guest ? "" : creature?.config_name || ""
+  return config === creature?.name ? "" : config
+}
+
+/** The same for a session that is one creature, beside the session's `name`. */
+export function soleConfigName(instance, name) {
+  const creatures = instance?.creatures || []
+  const config = creatures.length === 1 ? configNameOf(creatures[0]) : ""
+  return config === name ? "" : config
+}
+
 /**
  * Members of a channel: every creature that sends to or listens on it,
  * privileged first then by name — {name, key, status, privileged, sends,

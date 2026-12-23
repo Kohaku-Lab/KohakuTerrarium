@@ -3,7 +3,7 @@
     <span :class="LABEL">{{ t("gems.chat.title") }}</span>
     <ChatBot v-for="bot in chat.bots.value" :key="bot.id" :bot="bot" :app="titleOf(bot.app)" @check="chat.check(bot.id)" @disconnect="chat.disconnect(bot.id)" @change="(place, values) => chat.changePlace(bot.id, place, values)" @forget="(place) => chat.removePlace(bot.id, place)" />
     <p v-if="!chat.apps.value.length" class="m-0 kt-text-body text-warm-600 dark:text-warm-400" data-test="gem-chat-none">
-      {{ t("gems.chat.none") }} <button type="button" class="text-iolite hover:underline" @click="tabs.openTab({ kind: 'catalog', id: 'catalog' })">{{ t("gems.chat.library") }}</button>
+      {{ t("gems.chat.none") }} <button type="button" class="text-iolite hover:underline" @click="tabs.openTab({ kind: 'catalog', id: 'catalog', view: 'browse' })">{{ t("gems.chat.library") }}</button>
     </p>
     <button v-else-if="!connecting" type="button" class="self-start h-9 px-2.5 rounded-lg kt-text-body text-iolite hover:bg-iolite/10 flex items-center gap-1.5" data-test="gem-chat-add" @click="connecting = true"><span class="i-carbon-add" />{{ addText }}</button>
     <ConnectBot v-else :apps="chat.apps.value" :connect="chat.connect" @done="connecting = false" />

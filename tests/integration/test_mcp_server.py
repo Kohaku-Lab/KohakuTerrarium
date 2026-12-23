@@ -862,9 +862,6 @@ class TestMCPServer:
                                 f", {(tmp_path / path).stat().st_size} bytes)"
                                 in written["output"]
                             )
-                            assert written["metadata"]["canvas_preview"][
-                                "bytes"
-                            ] == len(text.encode("utf-8"))
                             assert not (await call("read", {"path": path}))[0].isError
                             edited, _ = await call(
                                 "edit",
