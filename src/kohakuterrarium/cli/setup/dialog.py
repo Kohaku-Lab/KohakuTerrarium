@@ -102,15 +102,9 @@ class Dialog:
                 if not prompts.yes(f"{source['button']}?", default=False):
                     return None
                 return ConnectRequest("program", source["provider"], consent=True)
-        if source["needs_consent"]:
-            consent = source["consent"]
-            prompts.say(consent["detail"])
-            if not prompts.yes(consent["question"]):
-                return None
         return ConnectRequest(
             source["kind"],
             source["provider"],
-            consent=True,
             same_computer=has_browser(),
         )
 

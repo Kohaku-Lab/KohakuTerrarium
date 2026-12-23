@@ -58,6 +58,7 @@ from kohakuterrarium.laboratory._internal.membership import MembershipEvent
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
+from kohakuterrarium.llm.profiles.login_consent import count_model_choices
 from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
@@ -589,6 +590,7 @@ def create_app(
     # Freeze one auth configuration per application instance so all requests
     # observe coherent policy even if process environment variables change.
     app.state.auth_config = load_auth_config()
+    count_model_choices(not app.state.auth_config.multi_user_enabled)
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
 

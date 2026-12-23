@@ -5,6 +5,8 @@ import time
 
 import pytest
 
+from kohakuterrarium.bootstrap.llm import coerce_llm_provider
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.codex.auth import (
     CodexTokens,
@@ -12,12 +14,16 @@ from kohakuterrarium.llm.codex.auth import (
 )
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.profiles import login_consent as consent
+from kohakuterrarium.llm.profiles.types import LLMProfile
 from kohakuterrarium.utils.config_dir import config_dir
+
+pytestmark = pytest.mark.real_llm_provider
 
 
 @pytest.fixture
 def logins(tmp_path, monkeypatch):
     """A Codex CLI, a Grok CLI and an OpenCode login on a computer new to KT."""
+    monkeypatch.setattr(consent, "_model_choice_counts", True)
     codex = consent.login_path(consent.CODEX_CLI)
     codex.parent.mkdir(parents=True, exist_ok=True)
     codex.write_text(
@@ -65,6 +71,39 @@ def test_each_source_is_agreed_to_and_withdrawn_on_its_own(logins):
     consent.withdraw(consent.GROK_CLI)
     assert GrokTokens.load_bootstrap_candidates() == []
     assert CodexTokens.load().access_token == "codex-cli"
+
+
+def test_choosing_a_model_chooses_its_logins_until_they_are_withdrawn(logins):
+    profile = LLMProfile(
+        name="p", model="gpt-5.6", provider="codex", backend_type="codex"
+    )
+    config = AgentConfig(name="a")
+    coerce_llm_provider(profile, config)
+    assert CodexTokens.load().access_token == "codex-cli"
+    assert not consent.allowed(consent.GROK_CLI)
+    consent.withdraw(consent.CODEX_CLI)
+    coerce_llm_provider(profile, config)
+    assert CodexTokens.load() is None
+    consent.model_chosen("grok-subscription")
+    assert consent.allowed(consent.GROK_CLI) and consent.allowed(consent.OPENCODE)
+    coerce_llm_provider(profile, config)
+    assert CodexTokens.load() is None, "another choice keeps the withdrawal"
+    consent.allow(consent.CODEX_CLI)
+    assert CodexTokens.load().access_token == "codex-cli"
+
+
+def test_with_user_accounts_a_model_choice_reads_nothing(logins):
+    consent.count_model_choices(False)
+    consent.model_chosen("codex")
+    assert not consent.allowed(consent.CODEX_CLI)
+
+
+def test_a_model_choice_leaves_a_damaged_file_alone(logins):
+    path = config_dir() / "login_consents.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{broken")
+    consent.model_chosen("codex")
+    assert path.read_text() == "{broken"
 
 
 def test_a_trial_ends_with_its_block(logins):

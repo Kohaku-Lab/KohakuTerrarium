@@ -117,15 +117,15 @@ def test_leaving_saves_nothing_and_says_how_to_continue(
     assert get_default_model() == "" and opened == []
 
 
-def test_a_borrowed_login_is_not_read_after_a_plain_enter(server, answers, capsys):
+def test_a_borrowed_login_that_fails_is_not_kept(server, answers, capsys):
     path = login_consent.login_path("codex-cli")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("{}")
-    answers += ["1", ""]
+    answers += ["1"]
     assert _setup() == 1
     printed = capsys.readouterr().out
     assert "Login information found" in printed
-    assert "May KT read the login in" in printed
+    assert "KT reads it when you choose it" in printed
     assert not login_consent.allowed("codex-cli")
 
 
@@ -154,7 +154,6 @@ def test_flags_connect_without_a_question(server, monkeypatch, capsys):
         (("--source", "key"), "--key-env"),
         (("--source", "env"), "--provider"),
         (("--source", "server"), "--url"),
-        (("--source", "codex-cli"), "--yes"),
         (("--source", "claude-code"), "--yes"),
     ],
 )

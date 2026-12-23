@@ -46,7 +46,7 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 |---|---|
 | `GET /api/setup` | 设置界面要显示的内容。无权设置的人只会得到 `{audience: "guest", reason, needed, texts}`，`reason` 为 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主机信息。不需登录即可读取。 |
 | `POST /api/setup/detect` | 在主机上寻找登录、key 与模型服务器，再返回同样的内容。 |
-| `POST /api/setup/connect` | 检查一个选择，模型回答之后才保存。内容：`{kind, provider?, key?, base_url?, model?, consent?, same_computer?}`。以 JSON 行流式返回：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。关闭连接即取消。 |
+| `POST /api/setup/connect` | 检查一个选择，模型回答之后才保存。选择其他程序的登录就是同意读取它；`consent` 用于需要安装包的程序。内容：`{kind, provider?, key?, base_url?, model?, consent?, same_computer?}`。以 JSON 行流式返回：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。关闭连接即取消。 |
 | `POST /api/setup/code` | 交出登录页面显示的代码：`{attempt, code}`。 |
 | `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`。返回 `{creature, folder, message}`。 |
 | `POST /api/setup/answered` | 第一个问题已得到回答。 |

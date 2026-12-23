@@ -202,8 +202,6 @@ class Attempt:
             case "openrouter":
                 return Target("openrouter", key=await self._sign_in_openrouter())
             case source:
-                if not request.consent and not login_consent.allowed(source):
-                    raise InvalidRequestError(f"No consent to read {source}")
                 provider = login_consent.SOURCES[source]
                 return Target(provider, consent=source, signed_in=True)
 

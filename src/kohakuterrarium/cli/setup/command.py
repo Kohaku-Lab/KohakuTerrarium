@@ -108,7 +108,7 @@ def add_setup_subparser(subparsers) -> None:
         "--yes",
         "-y",
         action="store_true",
-        help="agree to reading the named login or installing its package",
+        help="agree to installing the package the named program needs",
     )
     parser.add_argument(
         "--check", action="store_true", help="only say whether a model is connected"

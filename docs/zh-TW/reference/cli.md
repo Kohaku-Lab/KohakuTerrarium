@@ -182,7 +182,7 @@ kt setup
 kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
 kt setup --source env --provider openai
 kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
-kt setup --source codex-cli --yes
+kt setup --source codex-cli
 kt setup --check [--json]
 ```
 

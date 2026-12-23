@@ -59,13 +59,6 @@ class Source:
             shown["button"] = text(f"source.program.{button}", lang, **values)
             shown["usable"] = self.detail in PROGRAM_READY
             shown["terms"] = text("source.program.terms", lang, **values)
-        elif self.needs_consent:
-            shown["consent"] = {
-                "question": text("consent.question", lang, path=self.path),
-                "detail": text("consent.detail", lang, provider=name),
-                "yes": text("consent.yes", lang),
-                "no": text("consent.no", lang),
-            }
         return shown
 
 

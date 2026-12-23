@@ -19,7 +19,6 @@ def find_logins() -> list[Source]:
             source,
             provider,
             path=login_consent.shown_path(source),
-            needs_consent=not login_consent.allowed(source),
         )
         for source, provider in login_consent.SOURCES.items()
         if login_consent.found(source)

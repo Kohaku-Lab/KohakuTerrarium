@@ -205,7 +205,7 @@ kt setup
 kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
 kt setup --source env --provider openai
 kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
-kt setup --source codex-cli --yes
+kt setup --source codex-cli
 kt setup --check [--json]
 ```
 
@@ -219,11 +219,11 @@ kt setup --check [--json]
 - `--model`: the model to use. Needed when a server offers several.
 - `--start`: `ready` begins with the creatures of kt-biome, `own` creates a
   plain creature of yours.
-- `--yes`, `-y`: agree to reading the named login or installing its package.
+- `--yes`, `-y`: agree to installing the package that `claude-code` and `agy` need.
 - `--check`: only say whether a model is connected. Exit code `0` when it is.
 - `--if-needed`: do nothing when KT was set up or used before.
 - `--json`: print the result as JSON.
-- `--forget NAME`: stop using the login of another program.
+- `--forget NAME`: stop using the login of another program, until you choose it again.
 - `--lang`: `en`, `zh-TW` or `zh-CN`. Default: the language of the system.
 
 Before anything is saved, KT sends one short request to the model. When no answer

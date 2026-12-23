@@ -67,8 +67,7 @@ def _missing(args: argparse.Namespace) -> str:
             return "--provider NAME"
         case "server" if not args.url:
             return "--url ADDRESS"
-    asks = args.source in login_consent.SOURCES or args.source in PROGRAMS
-    return "--yes" if asks and not args.yes else ""
+    return "--yes" if args.source in PROGRAMS and not args.yes else ""
 
 
 def _request(args: argparse.Namespace) -> ConnectRequest:

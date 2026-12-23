@@ -49,7 +49,7 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 |---|---|
 | `GET /api/setup` | 設定畫面要顯示的內容。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入即可讀取。 |
 | `POST /api/setup/detect` | 在主機上尋找登入、key 與模型伺服器，再回傳同樣的內容。 |
-| `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, consent?, same_computer?}`。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
+| `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。選擇其他程式的登入就是同意讀取它；`consent` 用於需要安裝套件的程式。內容：`{kind, provider?, key?, base_url?, model?, consent?, same_computer?}`。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
 | `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
 | `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`。回傳 `{creature, folder, message}`。 |
 | `POST /api/setup/answered` | 第一個問題已得到回答。 |
