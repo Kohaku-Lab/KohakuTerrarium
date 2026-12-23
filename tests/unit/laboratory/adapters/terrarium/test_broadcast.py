@@ -150,25 +150,31 @@ class TestForwardSend:
         try:
             adapter = TerrariumBroadcastAdapter(t, node)
             adapter._subs[("g1", "chat")] = {"p1", "p2"}
-            await adapter.forward_send("g1", "chat", {"sender": "a"})
-            assert len(node.notifications) == 2
+            missed = await adapter.forward_send("g1", "chat", {"sender": "a"})
+            assert missed == []
+            assert [(one["to"], one["type"]) for one in node.requests] == [
+                ("p1", "inject"),
+                ("p2", "inject"),
+            ]
         finally:
             adapter.detach()
             await t.shutdown()
 
-    async def test_notify_failure_swallowed(self):
+    @pytest.mark.parametrize(
+        "node, stays",
+        [
+            (_FakeLabNode(request_fail=True), True),
+            (_FakeLabNode(request_resp={"error": {"kind": "broadcast"}}), True),
+            (_FakeLabNode(request_resp={"error": {"kind": "not_found"}}), False),
+        ],
+    )
+    async def test_a_peer_that_does_not_confirm_is_named(self, node, stays):
         t = await TestTerrariumBuilder().build()
-
-        class _BadNode(_FakeLabNode):
-            async def notify(self, **kw):
-                raise RuntimeError("delivery failed")
-
-        node = _BadNode()
         try:
             adapter = TerrariumBroadcastAdapter(t, node)
             adapter._subs[("g1", "chat")] = {"p1"}
-            # Shouldn't raise.
-            await adapter.forward_send("g1", "chat", {"x": 1})
+            assert await adapter.forward_send("g1", "chat", {"x": 1}) == ["p1"]
+            assert adapter.peers_for("g1", "chat") == ({"p1"} if stays else set())
         finally:
             adapter.detach()
             await t.shutdown()

@@ -38,6 +38,7 @@ import ChatComposerBar from "@/components/session-v2/chat/ChatComposerBar.vue"
 import ChatEmptyHero from "@/components/session-v2/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/components/session-v2/chat/ConversationStrip.vue"
 import JumpToLatest from "@/components/session-v2/chat/JumpToLatest.vue"
+import { commandPages } from "@/components/session-v2/chat/slash/commandPages"
 import { useBottomFootprint } from "@/components/session-v2/chat/useBottomFootprint"
 import { useComposerSend } from "@/components/session-v2/chat/useComposerSend"
 import { useFileDropHint } from "@/components/session-v2/chat/useFileDropHint"
@@ -92,7 +93,7 @@ watch(
 
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, onSent: () => viewport.followAfterSend() })
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), onSent: () => viewport.followAfterSend() })
 if (!props.second) useFirstMessage({ chat, tabKey, composer })
 
 const columnEl = ref(null)

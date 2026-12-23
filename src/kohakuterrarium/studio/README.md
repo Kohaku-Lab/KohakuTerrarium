@@ -40,7 +40,7 @@ studio/
 │   ├── search/                build, search
 │   ├── cluster/               fold, paths
 │   ├── live/  summary/        live run tracking, session summaries
-│   └── lifecycle.py  registry.py  topology.py  wiring.py  stop.py  find.py  ...
+│   └── lifecycle.py  registry.py  topology.py  wiring.py  stop.py  ...
 ├── persistence/               saved sessions: store, fork, history, resume, artifacts, viewer,
 │                              projects (working-folder groups)
 ├── editors/                   creature / module / workspace editing
@@ -49,11 +49,23 @@ studio/
 │   ├── yaml/                  creature, manifest
 │   └── creatures_crud.py  modules_crud.py  templates.py  validators.py  ...
 ├── setup/                     setup and tutorial for every screen (see setup/README.md)
-└── attach/                    attach policies and I/O streams
-    ├── pty/                   posix, windows, router
-    ├── workspace/             files, roots, watch
-    └── io.py  io_cluster.py  input_ops.py  log.py  observer.py  trace.py  policies.py
+├── attach/                    the caller's side of live views: io, io_cluster, bridge, log,
+│   │                          observer, trace, policies
+│   └── workspace/             files, roots, scoped
+└── node/                      what runs where the creature lives (see below)
+    ├── operations.py          the list of modules that offer operations
+    ├── owners.py  find.py     plugin / tool / trigger pages; resolving an addressed creature
+    └── attach/                chat, terminal, file_watch, input_ops, event_stream, pty/
 ```
+
+## Node operations
+
+Code that touches an engine, an agent or an open session store lives in `node/`.
+It is offered by name with `@node_op` / `@node_stream`
+(`terrarium/service/node/registry.py`) and asked through the service:
+`service.node_call(name, args, creature=...)`, `node_stream(...)`, `start_job(...)`.
+For the local engine that is a plain function call; for another node the call
+travels as `terrarium.node`. Arguments and answers are plain data either way.
 
 ## Dependency direction
 

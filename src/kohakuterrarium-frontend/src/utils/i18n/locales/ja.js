@@ -1515,7 +1515,7 @@ export default {
   "cluster.wizard.title": "ラボのクライアントを起動",
   "cluster.wizard.description":
     "下のコマンドをワーカーのマシンで実行してください。この画面がリモートで何かを実行することはありません。コマンドはワーカー側のターミナルに貼り付けます。",
-  "cluster.wizard.hostUrl": "ホストの URL（wss://…）",
+  "cluster.wizard.hostUrl": "ホストの URL（ws://…）",
   "cluster.wizard.token": "ペアリングトークン",
   "cluster.wizard.tokenPlaceholder": "更新したばかりのトークンを貼り付け",
   "cluster.wizard.tokenHint":

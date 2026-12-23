@@ -1489,7 +1489,7 @@ export default {
   "cluster.wizard.title": "랩 클라이언트 시작",
   "cluster.wizard.description":
     "아래 명령을 워커 컴퓨터에서 실행하세요. 이 마법사는 원격으로 아무것도 실행하지 않습니다. 명령을 워커의 터미널에 직접 붙여 넣으세요.",
-  "cluster.wizard.hostUrl": "호스트 URL (wss://…)",
+  "cluster.wizard.hostUrl": "호스트 URL (ws://…)",
   "cluster.wizard.token": "페어링 토큰",
   "cluster.wizard.tokenPlaceholder": "방금 교체한 토큰 붙여넣기",
   "cluster.wizard.tokenHint":

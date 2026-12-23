@@ -1835,6 +1835,15 @@ const NODE_STATUS_CALLS = 3
  */
 export const nodesAPI = {
   /**
+   * GET /api/lab/status
+   * @returns {Promise<{mode: string, lab_bind: string|null, clients: Array<object>}>}
+   */
+  async labStatus() {
+    const { data } = await api.get("/lab/status")
+    return data
+  },
+
+  /**
    * GET /api/nodes
    * @returns {Promise<{nodes: Array<{node_id: string, is_host: boolean, status: string, creatures: number|null}>}>}
    */

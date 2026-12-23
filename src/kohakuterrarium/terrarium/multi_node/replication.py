@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.events import (
     DisconnectionResult,
 )
 from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
+from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.utils.logging import get_logger
 
@@ -450,29 +451,17 @@ async def find_channel_elsewhere(
     graph_id: str,
 ) -> tuple[str, str] | None:
     """Locate one same-component graph hosting ``channel``."""
-    members = {
-        member_graph_id
-        for _node_id, member_graph_id in cluster_members_for(service, graph_id)
-    }
-    candidates: list[tuple[str, str]] = []
-    for node_id, svc in list(service._remotes.items()):
-        if node_id == exclude:
-            continue
-        try:
-            graphs = await svc.list_graphs()
-        except Exception:
-            logger.debug("list_graphs failed on %s during channel lookup", node_id)
-            continue
-        for graph in graphs:
-            candidate_graph_id = getattr(graph, "graph_id", None) or ""
-            if candidate_graph_id not in members:
-                continue
-            try:
-                channels = await svc.list_channels(candidate_graph_id)
-            except Exception:
-                continue
-            if any(getattr(item, "name", None) == channel for item in channels):
-                candidates.append((node_id, candidate_graph_id))
+    answers = await ask_each(
+        (member, service._remotes[member[0]].list_channels(member[1]))
+        for member in cluster_members_for(service, graph_id)
+        if member[0] != exclude and member[0] in service._remotes
+    )
+    candidates = [
+        member
+        for member, channels in answers
+        if not isinstance(channels, BaseException)
+        and any(getattr(item, "name", None) == channel for item in channels)
+    ]
     return candidates[0] if len(candidates) == 1 else None
 
 

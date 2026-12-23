@@ -1323,7 +1323,7 @@ export default {
   "cluster.wizard.title": "啟動實驗室用戶端",
   "cluster.wizard.description":
     "在工作節點的主機上執行下列指令。精靈絕不遠端執行任何操作 — 由你把指令貼到工作節點自己的終端機。",
-  "cluster.wizard.hostUrl": "主機 URL (wss://…)",
+  "cluster.wizard.hostUrl": "主機 URL (ws://…)",
   "cluster.wizard.token": "配對權杖",
   "cluster.wizard.tokenPlaceholder": "貼上剛輪換的權杖",
   "cluster.wizard.tokenHint": "權杖透過 TLS 傳輸 — 切勿貼到聊天或提交到儲存庫。",

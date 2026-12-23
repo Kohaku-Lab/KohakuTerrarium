@@ -128,6 +128,8 @@ class HostEngine:
         self._clients: dict[str, ConnectedClient] = {}
         # Names in a handshake that is not finished.
         self._joining: set[str] = set()
+        # Connections their process replaced, on their way to be closed.
+        self._closing: set[asyncio.Task] = set()
         self.rights = WorkerRights()
         self._server: Server | None = None
         self._accept_task: asyncio.Task | None = None
@@ -188,6 +190,8 @@ class HostEngine:
             await self._accept_task
         for client in list(self._clients.values()):
             await self._disconnect_client(client, reason="host stopped")
+        for closing in self._closing:
+            closing.cancel()
         # Fail requests whose targets disappeared before client teardown began.
         for request_id, future in list(self._pending_requests.items()):
             if not future.done():
@@ -473,6 +477,16 @@ class HostEngine:
                 detail=f"client name {client_id!r} is blocked by operator policy",
             )
             return None
+        # The process that has the name connects again: its old connection is dead.
+        while (
+            hello.instance
+            and (old := self._clients.get(client_id)) is not None
+            and old.instance == hello.instance
+        ):
+            await self._evict_client(old, reason="its process connected again")
+            closing = asyncio.create_task(self._close_client(old))
+            self._closing.add(closing)
+            closing.add_done_callback(self._closing.discard)
         if client_id in self._clients or client_id in self._joining:
             _log.warning("rejecting client: name conflict", client_name=client_id)
             await self._send_reject(
@@ -595,8 +609,13 @@ class HostEngine:
         *,
         reason: str,
     ) -> None:
+        if await self._evict_client(client, reason=reason):
+            await self._close_client(client)
+
+    async def _evict_client(self, client: ConnectedClient, *, reason: str) -> bool:
+        """Free the name of a client and end its requests; False when that was done."""
         if client.is_disconnecting:
-            return
+            return False
         client.is_disconnecting = True
         # Evict registries first so immediate reconnects can reuse the client ID.
         self._addressing.evict_node(client.client_id)
@@ -637,6 +656,10 @@ class HostEngine:
             aborted_requests=aborted,
             remaining_clients=len(self._clients),
         )
+        return True
+
+    async def _close_client(self, client: ConnectedClient) -> None:
+        """Close the connection of an evicted client, which a dead one takes long for."""
         if client.write_task is not None:
             client.write_task.cancel()
         try:

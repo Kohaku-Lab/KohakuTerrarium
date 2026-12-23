@@ -1004,7 +1004,7 @@ export default {
   "cluster.wizard.title": "Labor-Client starten",
   "cluster.wizard.description":
     "Führe den Befehl unten auf dem Rechner des Workers aus. Der Assistent führt selbst nichts aus der Ferne aus – du fügst den Befehl dort ins Terminal ein.",
-  "cluster.wizard.hostUrl": "Host-URL (wss://…)",
+  "cluster.wizard.hostUrl": "Host-URL (ws://…)",
   "cluster.wizard.token": "Kopplungs-Token",
   "cluster.wizard.tokenPlaceholder": "Das frisch erneuerte Token einfügen",
   "cluster.wizard.tokenHint":
