@@ -7,7 +7,7 @@ import asyncio
 import uuid
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.ktui.shell_extras import key_help, run_shell
+from kohakuterrarium.builtins.ktui.shell_extras import run_shell
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry
@@ -29,6 +29,7 @@ class ShellInput:
         else:
             text, now = str(value or ""), False
         self.composing.submitted()
+        self.history.add(text)
         if await self.messages.submit_edit(text):
             return
         text = text.strip()
@@ -38,7 +39,7 @@ class ShellInput:
             self.spawn(self.command(text))
             return
         if text == "?":
-            await self.show_help()
+            self.spawn(self.show_help())
             return
         if text.startswith("!") and len(text) > 1:
             self.spawn(run_shell(self, self.focused, text[1:].strip()))
@@ -58,6 +59,18 @@ class ShellInput:
                 self.focus(target.creature.creature_id)
                 return
         self.send(target, text, now)
+
+    async def submit_command(self, text: str) -> None:
+        """The command under the input box, sent as if enter had been typed there."""
+        self.composing.set_text("")
+        self.palette.close()
+        await self._submit(text)
+        self.remember(text)
+
+    def remember(self, text: str) -> None:
+        """Puts what was sent without the input box among what ↑ brings back."""
+        self.history.add(text)
+        self.composer.update(history=self.history.recall(text))
 
     def send(self, target: "Entry", text: str, now: bool = False) -> None:
         """Sends a message; while the agent works it is queued (``now``: interrupt first)."""
@@ -84,11 +97,8 @@ class ShellInput:
         self.refresh()
 
     async def show_help(self) -> None:
-        """``?`` (or F1): the keys, as a note in the conversation."""
-        self.focused.view.render(
-            "markdown_notice", "keys", key_help(self.mode == "fullscreen"), False
-        )
-        self.refresh()
+        """``?``, F1 or ``/keys``: every key, in a list at the input."""
+        await self.keys.help()
 
     def _unqueue(self) -> None:
         entry = self.focused

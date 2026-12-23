@@ -1,0 +1,201 @@
+"""Changes to the focused graph: who sends and listens where, channels and creatures. They run
+one after another; what can be reversed is on the undo list.
+"""
+
+import asyncio
+from collections.abc import Awaitable, Callable, Coroutine
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from kohakutui.ui import Confirm, Picker, Prompt
+
+import kohakuterrarium.builtins.ktui.frame.data as data
+from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND
+from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.shell import KtuiShell
+
+logger = get_logger(__name__)
+
+SAID = {
+    (SEND, True): "now sends to",
+    (SEND, False): "no longer sends to",
+    (LISTEN, True): "now listens to",
+    (LISTEN, False): "no longer listens to",
+}
+
+
+@dataclass(frozen=True)
+class Change:
+    """One change made here: what was said about it, and the call that reverses it."""
+
+    text: str
+    reverse: Callable[[], Awaitable[Any]]
+
+
+class Refused(Exception):
+    """A change that is not made, with the reason for the user."""
+
+
+class GraphEdit:
+    def __init__(self, shell: "KtuiShell"):
+        self.shell = shell
+        self.changes: list[Change] = []
+        self._one_at_a_time = asyncio.Lock()
+
+    def start(self, change: Coroutine) -> None:
+        self.shell.spawn(self._run(change))
+
+    async def _run(self, change: Coroutine) -> None:
+        notify = self.shell.app.notify
+        async with self._one_at_a_time:
+            try:
+                await change
+            except Refused as exc:
+                notify(str(exc), "info")
+            except Exception as exc:
+                logger.warning("graph edit failed", error=str(exc))
+                notify(f"not changed: {one_line(str(exc), 90)}", "error")
+        self.shell.sync_creatures()
+
+    @property
+    def _graph(self) -> Any:
+        graph = data.graph_of(self.shell)
+        if graph is None:
+            raise Refused("the graph is gone")
+        return graph
+
+    # -- who is on a channel --------------------------------------------
+
+    async def toggle(self, cid: str, channel: str, direction: str) -> None:
+        """``cid`` starts or stops sending (or listening) on ``channel``."""
+        graph = self._graph
+        table = graph.send_edges if direction == SEND else graph.listen_edges
+        on = channel not in table.get(cid, ())
+        await self._wire(cid, channel, direction, on)
+        name = self.shell.entries[cid].view.name
+        text = f"{name} {SAID[direction, on]} #{channel}"
+        self._made(text, lambda: self._wire(cid, channel, direction, not on))
+
+    async def _wire(self, cid: str, channel: str, direction: str, on: bool) -> None:
+        engine = self.shell.engine
+        if not hasattr(engine, "wire_creature"):
+            engine = LocalTerrariumService(engine)
+        entry = self.shell.entries.get(cid)
+        if entry is None:
+            raise Refused("that creature is gone")
+        graph_id = entry.creature.graph_id
+        await engine.wire_creature(graph_id, cid, channel, direction, enabled=on)
+
+    def _made(self, text: str, reverse: Callable[[], Awaitable[Any]]) -> None:
+        self.changes.append(Change(text, reverse))
+        self.shell.app.notify(text, "success")
+
+    async def undo(self) -> None:
+        if not self.changes:
+            return
+        change = self.changes.pop()
+        await change.reverse()
+        self.shell.app.notify(f"undone: {change.text}", "info")
+
+    # -- channels -------------------------------------------------------
+
+    async def add_channel(self, name: str) -> None:
+        graph_id = self._graph.graph_id
+        await self.shell.engine.add_channel(graph_id, name, "")
+        self._made(f"#{name} is ready", lambda: self._take_back(graph_id, name))
+
+    async def _take_back(self, graph_id: str, name: str) -> None:
+        channel = self.shell.engine.channel(graph_id, name)
+        if getattr(channel, "history", None):
+            raise Refused(f"#{name} has messages: x on its name removes it")
+        await self.shell.engine.remove_channel(graph_id, name)
+
+    async def remove_channel(self, name: str, members: str) -> None:
+        """``members``: who is on it, for the question."""
+        shell, graph_id = self.shell, self._graph.graph_id
+        question = f"Remove #{name}? On it: {members}. This cannot be undone."
+        if await shell.panel(Confirm(question=question)):
+            await shell.engine.remove_channel(graph_id, name)
+            shell.app.notify(f"#{name} is removed", "success")
+
+    # -- creatures ------------------------------------------------------
+
+    async def add_creature(self) -> None:
+        shell, graph_id = self.shell, self._graph.graph_id
+        config = await self._pick_config()
+        if not config:
+            return
+        name = await shell.panel(
+            Prompt(question="Name (empty: the config's)", placeholder="")
+        )
+        if name is None:
+            return
+        creature = await shell.engine.add_creature(
+            config,
+            graph=graph_id,
+            io="none",
+            name=str(name).strip() or None,
+        )
+        shell.app.notify(f"added {creature.name}", "success")
+
+    async def _pick_config(self) -> str:
+        """An installed creature, or a path that is typed."""
+        shell = self.shell
+        try:
+            entries = [e for e in scan_catalog() if e.type == "creature"]
+        except Exception as exc:
+            logger.warning("installed creatures not listed", error=str(exc))
+            entries = []
+        items = [
+            {
+                "label": e.name,
+                "detail": one_line(e.description or str(e.path), 60),
+                "value": str(e.path),
+                "group": e.source or "installed",
+            }
+            for e in entries
+        ]
+        items.append({"label": "a config path…", "value": "path:", "group": "other"})
+        picked = await shell.panel(
+            Picker(
+                items=items,
+                title="Add a creature",
+                placeholder="type to filter installed creatures",
+                sidebar=True,
+                max_visible=10,
+            )
+        )
+        if picked != "path:":
+            return str(picked or "")
+        typed = Prompt(question="Creature config path", placeholder="./creatures/x")
+        return str(await shell.panel(typed) or "").strip()
+
+    async def stop_creature(self, cid: str) -> None:
+        """Asks first while it works."""
+        shell, entry = self.shell, self.shell.entries[cid]
+        name = entry.view.name
+        question = f"{name} is working. Stop it and what it runs?"
+        if shell.is_busy(entry) and not await shell.panel(Confirm(question=question)):
+            return
+        await shell.engine.stop(cid)
+        shell.app.notify(f"{name} is stopped", "success")
+
+    async def start_creature(self, cid: str) -> None:
+        await self.shell.engine.start(cid)
+        name = self.shell.entries[cid].view.name
+        self.shell.app.notify(f"{name} runs again", "success")
+
+    async def remove_creature(self, cid: str) -> None:
+        shell = self.shell
+        if len(shell.entries) < 2:
+            raise Refused("the last creature stays (/exit leaves)")
+        name = shell.entries[cid].view.name
+        question = f"Remove {name}? Its session stays saved. This cannot be undone."
+        if await shell.panel(Confirm(question=question)):
+            await shell.engine.remove_creature(cid)
+            shell.app.notify(f"removed {name}", "success")

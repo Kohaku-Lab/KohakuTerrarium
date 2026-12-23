@@ -67,6 +67,26 @@ def test_append_events_is_one_commit_and_notifies_each_row(store, monkeypatch):
     assert len({key for key, _ in seen}) == 100
 
 
+def test_append_together_is_one_commit_and_leaves_out_a_bad_row(store, monkeypatch):
+    commits, seen = [], []
+    commit = store._flush._commit
+    monkeypatch.setattr(store._flush, "_commit", lambda: (commits.append(1), commit()))
+    store.subscribe(lambda key, data: seen.append(key))
+    rows = [("a", "x", {"n": n, "event_id": 7 + n}) for n in range(100)]
+    store.append_together([*rows[:50], ("a", "x", None), *rows[50:], ("b", "y", {})])
+    assert commits == [1]
+    assert [(e["n"], e["event_id"]) for e in store.get_events("a")] == [
+        (n, 7 + n) for n in range(100)
+    ]
+    assert [e["event_id"] for e in store.get_events("b")] == [107]
+    assert len(seen) == 101
+    # Fewer rows than the count gate stay buffered, as single events do.
+    commits.clear()
+    store.append_together([("a", "x", {})])
+    assert commits == [] and store._unflushed_event_count == 1
+    store.append_event("a", "x", {})
+
+
 def test_event_ends_covers_buffered_rows(store):
     store.append_event("a", "x", {})
     ends = store.event_ends()

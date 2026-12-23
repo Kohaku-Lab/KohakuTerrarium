@@ -35,7 +35,7 @@ from kohakuterrarium.utils.logging import (
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
-    resume_command,
+    resume_note,
 )
 from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     reads_terminal,
@@ -417,11 +417,10 @@ async def _run(
             if store is not None:
                 if session is not None:
                     notes = sys.stderr if task is not None else sys.stdout
-                    print(f"\nSession saved. To resume:", file=notes)
-                    print(
-                        f"  {resume_command(io_mode)} {Path(store.path).stem}",
-                        file=notes,
-                    )
+                    path = Path(store.path)
+                    title = str(store.meta.get("name") or "")
+                    note = resume_note(io_mode, path, _session_dir(), title)
+                    print(f"\n{note}", file=notes)
         return 0
 
 

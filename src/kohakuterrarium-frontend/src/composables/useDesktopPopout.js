@@ -1,10 +1,11 @@
-import { onBeforeUnmount, onMounted } from "vue"
+import { onBeforeUnmount, onMounted, watch } from "vue"
 
 import { useInstancesStore } from "@/stores/instances"
 import { usePaletteStore } from "@/stores/palette"
 import { useTabsStore } from "@/stores/tabs"
 import { openSessionScope } from "@/utils/attentionNavigation"
 import { popoutWindowsSupported } from "@/utils/hostBridge"
+import { useI18n } from "@/utils/i18n"
 import { POPOUT_RETURN_EVENT, popOutSession } from "@/utils/popout"
 
 export const POPOUT_COMMAND_ID = "session:pop-out"
@@ -64,18 +65,25 @@ export function endedOutsideWindow(event, view = window) {
 /**
  * Offer "pop out" in the command palette where the shell can open session windows,
  * and show a session again when its window hands it back.
- * Registered once and not from an effect: the palette's other registrations run in
- * effects that read the command list, and two such effects would retrigger each other.
+ * The command is registered again only when its label changes: a registration that
+ * read the command list in its effect would retrigger the palette's others.
  */
 export function useDesktopPopout() {
   if (!popoutWindowsSupported()) return
-  usePaletteStore().register({
-    id: POPOUT_COMMAND_ID,
-    label: "Session: pop out into its own window",
-    icon: "i-carbon-launch",
-    keywords: "detach window separate",
-    handler: () => void popOutFocusedSession(),
-  })
+  const palette = usePaletteStore()
+  const { t } = useI18n()
+  watch(
+    () => t("shell.popout.command"),
+    (label) =>
+      palette.register({
+        id: POPOUT_COMMAND_ID,
+        label,
+        icon: "i-carbon-launch",
+        keywords: "session pop out detach window separate",
+        handler: () => void popOutFocusedSession(),
+      }),
+    { immediate: true },
+  )
   const onReturn = (event) => openSessionScope(event.detail?.scope)
   onMounted(() => window.addEventListener(POPOUT_RETURN_EVENT, onReturn))
   onBeforeUnmount(() => window.removeEventListener(POPOUT_RETURN_EVENT, onReturn))

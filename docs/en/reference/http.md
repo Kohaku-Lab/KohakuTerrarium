@@ -563,6 +563,17 @@ exists (a provider-native tool must use `native_tool`).
 Read `{"type", "name", "schema", "options"}`, or apply
 `{"values": {...}}`. A tool without runtime options has an empty `schema`.
 
+### Live creature jobs
+
+#### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
+
+What a running or finished job has written:
+`{"job_id", "text", "start", "cursor", "live", "running", "state", "error", "duration"}`.
+Without `after` it is the last 2,000 lines at most; pass the last `cursor` as `after`
+to read on. `start` and `cursor` are byte positions, and a `start` beyond `after` means
+output in between was left out. `live` is false for a job whose output appears only
+when it ends (a sandboxed command, a tool that is no command). 404 for an unknown job.
+
 ---
 
 ### Pearls: what a creature made, with versions

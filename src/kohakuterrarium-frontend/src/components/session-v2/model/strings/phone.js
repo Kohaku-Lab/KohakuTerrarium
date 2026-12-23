@@ -33,7 +33,7 @@ export default {
     "phone.pickModel": "模型",
     "phone.modelFor": "{name} 的模型",
     "phone.modelTitle": "切换模型",
-    "phone.modelHint": "此会话中每个 Creature 使用的模型。点一下即可切换。",
+    "phone.modelHint": "此会话中每个智能体使用的模型。点一下即可切换。",
     "phone.model": "模型",
     "phone.tokens": "Tokens",
     "phone.job": "任务",

@@ -368,6 +368,17 @@ class RemoteTerrariumService(
         )
         return bool(body.get("promoted", False))
 
+    async def job_output(
+        self, creature_id: str, job_id: str, after: int | None = None
+    ) -> dict[str, Any] | None:
+        body = _maybe_raise(
+            await self._req(
+                "job_output",
+                {"creature_id": creature_id, "job_id": job_id, "after": after},
+            )
+        )
+        return body.get("output")
+
     # ------------------------------------------------------------------
     # Per-creature chat ops
     # ------------------------------------------------------------------

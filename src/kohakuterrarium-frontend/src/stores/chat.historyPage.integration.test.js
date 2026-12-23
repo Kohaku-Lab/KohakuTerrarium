@@ -393,7 +393,7 @@ describe("paged history consumers", () => {
       vi.mocked(terrariumAPI.getHistoryPage).mockResolvedValueOnce(page(prompts, { older: false }))
       await chat.initHistoryPage("root")
       await nextTick()
-      expect(wrapper.find('[title="pending attention"]').text()).toBe("!")
+      expect(wrapper.find('[title="Waiting for you"]').text()).toBe("!")
       expect(decodeURIComponent(favicon.href)).toContain("#dc2626")
 
       chat._ws = { readyState: WebSocket.OPEN, send: vi.fn() }
@@ -410,7 +410,7 @@ describe("paged history consumers", () => {
         closes.push(event(73 + index, "widget_close", { widget_id: widgetId, reason }))
         expect(chat.attentionSummary("root").pending).toBe(1 - index)
         await nextTick()
-        expect(wrapper.find('[title="pending attention"]').exists()).toBe(index === 0)
+        expect(wrapper.find('[title="Waiting for you"]').exists()).toBe(index === 0)
         if (index === 0) expect(decodeURIComponent(favicon.href)).toContain("#dc2626")
       }
       expect(chat.messagesByTab.root[0].replied).toBe(true)
@@ -423,7 +423,7 @@ describe("paged history consumers", () => {
       await chat.initHistoryPage("root")
       await nextTick()
       expect(chat.attentionSummary("root").pending).toBe(0)
-      expect(wrapper.find('[title="pending attention"]').exists()).toBe(false)
+      expect(wrapper.find('[title="Waiting for you"]').exists()).toBe(false)
       expect(favicon.getAttribute("href")).toBe("/favicon.ico")
     } finally {
       wrapper.unmount()

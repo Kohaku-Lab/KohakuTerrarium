@@ -1,9 +1,9 @@
 export default {
   "settings.section.modules": "ツールとプラグイン",
   "settings.desc.modules":
-    "新しいセッションの既定値です。Creature の明示的な設定を優先し、既存のセッションは変更しません。",
+    "新しいセッションの既定値です。クリーチャーの明示的な設定を優先し、既存のセッションは変更しません。",
   "settings.modules.sessionHint":
-    "選択した Creature の現在の設定を編集します。変更はこのセッションに保存されます。",
+    "選択したクリーチャーの現在の設定を編集します。変更はこのセッションに保存されます。",
   "settings.modules.tools": "ツール",
   "settings.modules.plugins": "プラグイン",
   "settings.modules.filter": "ツールとプラグインを絞り込む…",

@@ -2,25 +2,25 @@
   <div class="absolute top-9 right-2 z-30 w-56 bg-warm-50 dark:bg-warm-900 border border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs">
     <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" :disabled="!canReopen" @click="reopen">
       <span class="i-carbon-undo" />
-      Reopen last closed
-      <span v-if="!canReopen" class="ml-auto text-warm-400">empty</span>
+      {{ t("newTab.reopen") }}
+      <span v-if="!canReopen" class="ml-auto text-warm-400">{{ t("newTab.empty") }}</span>
     </button>
     <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="goDashboard">
       <span class="i-carbon-home" />
-      Reset to Dashboard
+      {{ t("newTab.dashboard") }}
     </button>
     <div class="border-t border-warm-200 dark:border-warm-700 my-1" />
     <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="openCatalog">
       <span class="i-carbon-catalog" />
-      Open Library
+      {{ t("newTab.library") }}
     </button>
     <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="openSettings">
       <span class="i-carbon-settings" />
-      Open Settings
+      {{ t("newTab.settings") }}
     </button>
     <button v-if="auth.isAdmin" class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="openAdmin">
       <span class="i-carbon-user-admin" />
-      Open Admin
+      {{ t("newTab.admin") }}
     </button>
     <template v-if="extensionTabs.length">
       <div class="border-t border-warm-200 dark:border-warm-700 my-1" />
@@ -37,7 +37,9 @@ import { computed } from "vue"
 import { extensionTabLaunchers, openExtensionTab } from "@/ext/registry"
 import { useTabsStore } from "@/stores/tabs"
 import { useAuthStore } from "@/stores/auth"
+import { useI18n } from "@/utils/i18n"
 
+const { t } = useI18n()
 const tabs = useTabsStore()
 const auth = useAuthStore()
 const props = defineProps({
