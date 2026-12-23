@@ -1,6 +1,7 @@
 """A creature's notes through compaction, edits, branches, the user and resume."""
 
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -9,9 +10,13 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.memory.model import USER
 from kohakuterrarium.core.memory.render import AFTER_SUMMARY, END, PLAIN
 from kohakuterrarium.core.memory.store import notes_of
+from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from kohakuterrarium.session.history.conversation_log import read_conversation
 from kohakuterrarium.session.resume.branch import replayed_messages_for
+from kohakuterrarium.session.resume.memory import restore_scratchpad
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -187,6 +192,69 @@ async def _exercise_kept(
     assert "Another session changed your memory. The kept note 'build' now" in said
 
 
+def _raw_types(store: SessionStore) -> set[str]:
+    """The event types of the notes as the file holds them."""
+    rows = [store.events.raw[key] for key in store.events.keys()]
+    return {row["type"] for row in rows if row["type"].startswith(("note_", "memory_"))}
+
+
+async def _exercise_former_names(source: Path, folder: Path, config: Path) -> None:
+    """A session that recorded its notes under the former event names."""
+    former = {"memory_changed": "note_changed", "memory_seen": "note_seen"}
+    folder.mkdir()
+    old = folder / "old.kohakutr"
+    shutil.copy(source, old)
+    store = SessionStore(old)
+    for key in list(store.events.keys()):
+        row = store.events.raw[key]
+        if row["type"] in former:
+            store.events.raw[key] = {**row, "type": former[row["type"]]}
+    store.close()
+
+    # The history, and a fork; neither changes the file.
+    store = SessionStore(old)
+    assert _raw_types(store) == set(former.values())
+    said = [r for r in read_conversation(store, "keeper") if r.kind == "memory"]
+    assert {"plan", "wish", "late"} <= {record.name for record in said}
+    last = store.get_events("keeper")[-1]["event_id"]
+    child = store.fork(str(folder / "fork.kohakutr"), at_event_id=last)
+    assert _raw_types(child) == set(former)
+    assert _raw_types(store) == set(former.values())
+    child.close()
+    store.close()
+
+    for name in ("old", "fork"):
+        llm = ScriptedLLM(["back"] * 5)
+        path = folder / f"{name}.kohakutr"
+        async with await Terrarium.resume(str(path), llm=llm) as engine:
+            keeper = engine.list_creatures()[0]
+            notes = notes_of(keeper.agent)
+            assert _texts(keeper.agent)["late"] == "AFTER-CLEAR"
+            assert _texts(keeper.agent)["plan"].startswith("NOTE-ONE")
+            assert "wish" not in notes and notes.has_seen(notes.get("late"))
+            assert (await keeper.run("and now?", timeout=5)).ok
+            assert "now says" not in str(llm.last_messages[-1]["content"])
+            notes.write("late", f"NEW-{name}", USER)
+
+            # Merged with another session, whose file gets or gives the events.
+            other = await engine.add_creature(
+                str(config), llm=ScriptedLLM(["ok"] * 5), name="other", pwd=folder
+            )
+            await engine.connect(keeper, other, channel="team")
+            assert keeper.graph_id == other.graph_id
+            merged = keeper.agent.session_store
+            texts, path = _texts(keeper.agent), Path(merged.path)
+            live = {*keeper.agent._parent_branch_path}
+            live.add((keeper.agent._turn_index, keeper.agent._branch_id))
+            assert {e["type"] for e in merged.get_events("keeper")} >= set(former)
+        merged = SessionStore(path)
+        pad = Scratchpad()
+        restore_scratchpad(merged, "keeper", pad)
+        merged.close()
+        assert {n: c.text for n, c in pad.notes.at(live).items()} == texts
+        assert texts["late"] == f"NEW-{name}"
+
+
 async def exercise_memory(root: Path, tool_format: str) -> None:
     """Drive one creature that lists no tools through the life of its notes."""
     call = _native if tool_format == "native" else _bracket
@@ -267,6 +335,7 @@ async def exercise_memory(root: Path, tool_format: str) -> None:
         await _exercise_kept(agent, creature, llm, call, config, folder)
         kept = _texts(agent)
         path = Path(agent.session_store.path)
+    await _exercise_former_names(path, folder / "former", config)
 
     async with await Terrarium.resume(str(path), llm=ScriptedLLM(["back"])) as engine:
         restored = engine.list_creatures()[0]

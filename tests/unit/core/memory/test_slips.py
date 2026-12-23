@@ -108,6 +108,18 @@ async def test_the_reminder_comes_once_before_a_compaction(
         assert _last(agent) == "three"
 
 
+async def test_a_block_without_a_note_tells_its_deletion(agent):
+    notes = notes_of(agent)
+    notes.write("old", "GONE", CREATURE)
+    notes.write("plan", "STAYS", CREATURE)
+    notes.delete("old", USER)
+    agent.repeat_notes()
+    await agent.run("x")
+    assert "STAYS" in _last(agent) and "old" not in _last(agent)
+    await agent.run("y")
+    assert _last(agent) == "y"
+
+
 async def test_what_another_session_keeps_is_named_and_later_shown(agent):
     async with _agent(None, name="b") as other:
         await other.kept_notes.write("build", "USE-UV", CREATURE)

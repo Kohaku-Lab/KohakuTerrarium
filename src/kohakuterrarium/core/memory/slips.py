@@ -58,7 +58,9 @@ def block_slip(agent: Any) -> Slip | None:
     if not text:
         return None
     named = [note for note in (*current, *kept) if note not in whole]
-    meta = {"changes": [note.id for note in whole], "told": told_ids(named)}
+    # A note that is not listed is gone: its deletion needs no slip of its own.
+    gone = [change.id for change in notes.unseen() if change.text is None]
+    meta = {"changes": [*(note.id for note in whole), *gone], "told": told_ids(named)}
     return Slip(text, NOTES_SOURCE, BLOCK_KEY, meta=meta)
 
 
