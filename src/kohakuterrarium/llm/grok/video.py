@@ -3,13 +3,17 @@
 import asyncio
 import re
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable
+from functools import partial
+from typing import Any, TypeVar
 
 from kohakuterrarium.llm.grok.media import GrokMediaClient, GrokMediaError
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+T = TypeVar("T")
 
 DEFAULT_GROK_VIDEO_MODEL = "grok-imagine-video-1.5"
 GROK_VIDEO_MODEL_SUGGESTIONS = (
@@ -83,11 +87,16 @@ class GrokVideoClient:
         deadline = started_at + self.poll_timeout
         last_status: str | None = None
         while True:
-            status_response = await media.request_json(
-                "GET",
-                f"videos/{request_id}",
-                token=submitted.token,
-                operation="video polling",
+            status_response = await self._ask_until(
+                deadline,
+                request_id,
+                partial(
+                    media.request_json,
+                    "GET",
+                    f"videos/{request_id}",
+                    token=submitted.token,
+                    operation="video polling",
+                ),
             )
             status = status_response.data.get("status")
             if status != last_status:
@@ -99,11 +108,16 @@ class GrokVideoClient:
                 last_status = status if isinstance(status, str) else None
             if status == "done":
                 try:
-                    result = await self._download_result(
-                        status_response.data,
+                    result = await self._ask_until(
+                        deadline,
                         request_id,
-                        str(payload["model"]),
-                        media,
+                        partial(
+                            self._download_result,
+                            status_response.data,
+                            request_id,
+                            str(payload["model"]),
+                            media,
+                        ),
                     )
                 except GrokMediaError:
                     logger.warning(
@@ -150,6 +164,21 @@ class GrokVideoClient:
                     None,
                     "video polling timeout",
                     request_id=request_id,
+                )
+            await self.sleep(self.poll_interval)
+
+    async def _ask_until(
+        self, deadline: float, request_id: str, ask: Callable[[], Awaitable[T]]
+    ) -> T:
+        """``ask`` again while the server or the connection fails: the video is paid."""
+        while True:
+            try:
+                return await ask()
+            except GrokMediaError as exc:
+                if not exc.may_pass or self.clock() >= deadline:
+                    raise
+                logger.warning(
+                    "Grok video asked for again", request_id=request_id, error=str(exc)
                 )
             await self.sleep(self.poll_interval)
 
