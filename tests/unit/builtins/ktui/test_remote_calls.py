@@ -2,9 +2,10 @@
 
 import pytest
 
+from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
-from kohakuterrarium.builtins.ktui.remote_proxies import RemoteEngine
+from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature, RemoteEngine
 from kohakuterrarium.terrarium.drive.requests import DrivePatch
 
 
@@ -23,6 +24,11 @@ class _Session:
 
     async def patch(self, path, body=None):
         self.calls.append((path, body))
+
+    put = delete = patch
+
+    async def refresh_creatures(self):
+        self.calls.append("read again")
 
 
 async def test_job_output_reads_on_and_an_unknown_job_is_none():
@@ -48,3 +54,31 @@ async def test_a_goal_edit_sends_only_what_changed():
     path, body = session.calls[0]
     assert path.endswith("/drives/d1")
     assert body == {"title": "new", "expected_revision": 3}
+
+
+async def test_the_team_edits_reach_the_routes_of_the_server():
+    session = _Session()
+    engine = RemoteEngine(session)
+    await engine.remove_creature("c")
+    await engine.remove_creature("c", subtree=True)
+    await engine.set_spawn_budget("c", generations=0, total="unlimited")
+    await engine.update_channel("s1", "a b", closed=True)
+    active, topology = "/api/sessions/active/s1", "/api/sessions/topology/s1"
+    assert session.calls[::2] == [
+        (f"{active}/creatures/c", None),
+        (f"{active}/creatures/c?subtree=true", None),
+        (f"{active}/creatures/c/spawn", {"generations": 0, "total": "unlimited"}),
+        (f"{topology}/channels/a%20b", {"closed": True}),
+    ]
+    assert set(session.calls[1::2]) == {"read again"}
+
+
+def test_a_creature_in_a_server_says_what_it_may_spawn():
+    told = {"child_generations": 2, "total": None}
+    info = {"creature_id": "c", "generations_left": 1, "spawn": told}
+    creature = RemoteCreature(_Session(), info)
+    assert growth(creature) == Growth(False, 1, None)
+    creature.update({"is_privileged": True, **info})
+    assert growth(creature) == Growth(True, 2, None)
+    creature.update({"creature_id": "c"})
+    assert growth(creature) is None, "a server that does not say"

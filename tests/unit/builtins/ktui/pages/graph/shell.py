@@ -1,5 +1,6 @@
 """A shell over a real graph, without a terminal."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 from kohakuterrarium.builtins.ktui.view_state import Usage
@@ -10,7 +11,11 @@ def entry(cid, privileged=False, busy=False, running=True):
     view = SimpleNamespace(name=cid, usage=Usage(), jobs={}, queued_count=0)
     agent = SimpleNamespace(_running=running, busy=busy)
     creature = SimpleNamespace(
-        creature_id=cid, is_privileged=privileged, agent=agent, graph_id="g"
+        creature_id=cid,
+        is_privileged=privileged,
+        generations=None if privileged else 2,
+        agent=agent,
+        graph_id="g",
     )
     return SimpleNamespace(creature=creature, view=view, agent=agent)
 
@@ -39,6 +44,9 @@ class Engine:
 
     async def add_channel(self, graph_id, name, description=""):
         self.graph.channels[name] = ChannelInfo(name, description)
+
+    async def update_channel(self, graph_id, name, **changes):
+        self.graph.channels[name] = replace(self.graph.channels[name], **changes)
 
     async def remove_channel(self, graph_id, name):
         del self.graph.channels[name]

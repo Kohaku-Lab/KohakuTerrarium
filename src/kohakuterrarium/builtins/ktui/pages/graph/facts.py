@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.format import clock, one_line, tokens
+from kohakuterrarium.builtins.ktui.pages.graph import growth
 from kohakuterrarium.builtins.ktui.pages.graph.picture import state
 from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Spot, Team
 from kohakuterrarium.builtins.ktui.pages.sections import Section
@@ -17,6 +18,8 @@ if TYPE_CHECKING:
 
 EMPTY = "—"
 NOBODY = "nobody"
+THE_USER = "you or the recipe"
+CLOSED = "only its creator's team and privileged creatures add members"
 LATEST = 5
 Rows = list[tuple[str, Any]]
 
@@ -87,15 +90,32 @@ def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
         if at.row is None:
             wired = _wired(team, at.column)
             lines.append("  ·  ".join(f"{k}: {v}" for k, v in wired))
+            origin = _origin(shell, team, at.column)
+            lines.append("  ·  ".join(f"{k}: {v}" for k, v in origin))
     return lines
 
 
 def channel_rows(team: Team, name: str) -> Rows:
     rows = [("for", team.channels[name])] if team.channels.get(name) else []
-    return rows + [
+    rows += [
         ("sends", _list(team.on(name, SEND))),
         ("listens", _list(team.on(name, LISTEN))),
+        ("created by", _maker(team, team.creators.get(name))),
     ]
+    return rows + ([("closed", CLOSED)] if name in team.closed else [])
+
+
+def _maker(team: Team, cid: str | None) -> str:
+    return team.names.get(cid, cid) if cid else THE_USER
+
+
+def _origin(shell: "KtuiShell", team: Team, cid: str) -> Rows:
+    """Who created it, and how far its own team may grow."""
+    parent, limits = team.parents.get(cid), growth.growth(shell.entries[cid].creature)
+    rows = [("created by", _maker(team, parent))]
+    if limits is not None:
+        rows += growth.rows(limits, len(team.below(cid)), parent is None)
+    return rows
 
 
 def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
@@ -118,7 +138,7 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     rows += [("cost", f"about ${cost:.3f}")] if cost else []
     if entry.view.queued_count:
         rows.append(("queued", f"{entry.view.queued_count} messages"))
-    return rows + _wired(team, cid)
+    return rows + _wired(team, cid) + _origin(shell, team, cid)
 
 
 def _wired(team: Team, cid: str) -> Rows:
