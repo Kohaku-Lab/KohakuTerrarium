@@ -53,5 +53,7 @@ sleep 0.2
 touch "$RUN/ready"
 while [ $(($(date +%s) - $(stat -c %Y "$RUN/alive"))) -lt "$IDLE" ]; do
     kill -0 $SCREEN 2>/dev/null || exit 1
-    sleep 5
+    # waited for, so that a signal is answered at once
+    sleep 5 &
+    wait $!
 done
