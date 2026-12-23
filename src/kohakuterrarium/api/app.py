@@ -201,6 +201,7 @@ from kohakuterrarium.api.ws import search_build as ws_search_build
 from kohakuterrarium.api.ws import observer as ws_observer
 from kohakuterrarium.api.ws import pty as ws_pty
 from kohakuterrarium.api.ws import runtime_graph as ws_runtime_graph
+from kohakuterrarium.api.ws import screen as ws_screen
 from kohakuterrarium.api.ws import trace as ws_trace
 
 _FILE_ERROR_STATUS = {
@@ -617,6 +618,7 @@ def create_app(
     app.include_router(ws_search_build.router, tags=["ws"])
     app.include_router(ws_observer.router, tags=["ws"])
     app.include_router(ws_pty.router, tags=["ws"])
+    app.include_router(ws_screen.router, tags=["ws"])
     app.include_router(ws_runtime_graph.router, tags=["ws"])
     app.include_router(ws_trace.router, tags=["ws"])
 
