@@ -214,6 +214,21 @@ class TestSiblingInheritance:
         # The provider's own output cap beats the sibling's.
         assert draft["max_output"] == 4000
 
+    def test_a_switch_of_the_sibling_stands_for_a_reported_none(self):
+        catalog = {
+            ("openrouter", "s-1"): {
+                "model": "s-1",
+                "variation_groups": {"reasoning": _OR_REASONING_GROUP_TOP_TOGGLE},
+            }
+        }
+        model = DiscoveredModel("s-2", reasoning_levels=("none", "minimal", "high"))
+        draft = draft_preset("openrouter", model, "openrouter", catalog)
+        assert draft["variation_groups"]["reasoning"] == {
+            "off": {"extra_body.reasoning.enabled": False},
+            "minimal": {"extra_body.reasoning.effort": "minimal"},
+            "high": {"extra_body.reasoning.effort": "high"},
+        }
+
     def test_group_whose_options_are_not_levels_is_kept(self):
         catalog = {
             ("openrouter", "t-1"): {
