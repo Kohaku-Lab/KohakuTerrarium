@@ -1565,7 +1565,10 @@ class TestKtuiWorkflow:
         app.inject(*[{"key": "backspace"}] * 8)
 
         await _type(app, "/help")
-        await _until(lambda: "TUI shortcuts" in screen(), "a command run in the server")
+        await _until(
+            lambda: "Show or switch the agent's" in screen(),
+            "a command run in the server",
+        )
 
         # /export writes the whole conversation, read from the server: the chosen version
         saved = tmp_path / "attached.md"
