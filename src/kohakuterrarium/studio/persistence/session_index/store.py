@@ -26,6 +26,12 @@ from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
     SessionIndexEntry,
 )
+from kohakuterrarium.studio.persistence.session_index.folding import (
+    PLACES,
+    fold,
+    merged_under,
+    places_of,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -366,11 +372,15 @@ class SessionIndex:
         return mirrored if mirrored.is_file() and not here.is_file() else here
 
     def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
-        """Session count and latest ``last_active`` per ``(node_id, pwd)``.
+        """Listed sessions and latest ``last_active`` per ``(node_id, pwd)``.
 
         One pass over the entry table; project grouping folds these pairs.
         """
-        return count_locations(self._entry_rows())
+        return count_locations(self.matching())
+
+    def merged_under(self, name: str) -> list[dict[str, Any]]:
+        """The sessions that were merged into ``name`` and are listed as that one."""
+        return [_strip_internal(row) for row in merged_under(name, self._entry_rows())]
 
     def matching(
         self,
@@ -381,13 +391,19 @@ class SessionIndex:
         node_id: str | None = None,
         locations: set[tuple[str, str]] | None = None,
         reach: int = 20,
+        every_file: bool = False,
     ) -> list[dict[str, Any]]:
-        """Every stored row a query selects, for :func:`page_of`.
+        """Every row a query selects, for :func:`page_of`.
 
-        ``reach`` is the last row the caller shows; a search reads enough hits for it.
+        A session that was merged into another one is found as that one, unless
+        ``every_file``. ``reach`` is the last row the caller shows; a search reads
+        enough hits for it.
         """
         q = (search or "").strip()
         rows = self._search_rows(q, reach) if q else self._entry_rows()
+        if not every_file:
+            rows = list(rows)
+            rows = fold(rows, self._entry_rows() if q else rows)
         return [
             row
             for row in rows
@@ -441,10 +457,7 @@ class SessionIndex:
             return False
         if node_id is not None and e.get("node_id") != node_id:
             return False
-        if locations is not None:
-            where = (str(e.get("node_id") or ""), str(e.get("pwd") or ""))
-            return where in locations
-        return True
+        return locations is None or not locations.isdisjoint(places_of(e))
 
     def _search_rows(self, q: str, reach: int) -> Iterator[dict[str, Any]]:
         """Stored rows of the full-text hits, most relevant first, with their score."""
@@ -515,12 +528,15 @@ class SessionIndex:
 def count_locations(
     rows: Iterable[dict[str, Any]],
 ) -> dict[tuple[str, str], tuple[int, str]]:
-    """Number of rows and latest ``last_active`` per ``(node_id, pwd)``."""
+    """Number of rows and latest ``last_active`` per ``(node_id, pwd)``.
+
+    A row counts once in every place it stands for.
+    """
     out: dict[tuple[str, str], tuple[int, str]] = {}
     for row in rows:
-        key = (str(row.get("node_id") or ""), str(row.get("pwd") or ""))
-        count, latest = out.get(key, (0, ""))
-        out[key] = (count + 1, max(latest, str(row.get("last_active") or "")))
+        for key in dict.fromkeys(places_of(row)):
+            count, latest = out.get(key, (0, ""))
+            out[key] = (count + 1, max(latest, str(row.get("last_active") or "")))
     return out
 
 
@@ -548,5 +564,6 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     e = dict(e)
     e.pop("_search_rowid", None)
     e.pop("_fts_score", None)
+    e.pop(PLACES, None)
     e["stop_reason"] = run_state.saved_stop_reason(e)
     return e

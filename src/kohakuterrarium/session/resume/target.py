@@ -1,5 +1,6 @@
 """Resolve retired session files only when resuming execution."""
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,17 @@ from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 
 SUCCESSOR_KEY = "resume_successor"
+
+
+def merged_into(meta: Mapping[str, Any]) -> Path | None:
+    """The file that continues a session since it was merged, once that is complete."""
+    marker = meta.get(SUCCESSOR_KEY)
+    if not isinstance(marker, dict) or marker.get("kind") != "merge":
+        return None
+    match marker.get("state"), marker.get("targets"):
+        case "ready", [{"path": str(path)}] if path:
+            return Path(path)
+    return None
 
 
 def _latest_resume_file(path: Path) -> Path:

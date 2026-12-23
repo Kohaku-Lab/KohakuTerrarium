@@ -3728,6 +3728,20 @@ terrarium:
         )
         assert resp.status_code == 200
         dave_sid = resp.json()["session_id"]
+        dave_id = resp.json()["agent_id"]
+        resp = client.post(
+            f"/api/sessions/{dave_sid}/creatures/{dave_id}/chat",
+            json={"message": "only a walrus knows"},
+        )
+        assert resp.status_code == 200
+
+        def listed(**query) -> list[str]:
+            query = {"refresh": "true", "limit": 100, **query}
+            rows = client.get("/api/sessions", params=query).json()["sessions"]
+            return [row["name"] for row in rows]
+
+        apart = listed()
+        [dave_file] = listed(search="walrus")
         resp = client.post(f"/api/sessions/topology/{cd_sid}/merge/{dave_sid}")
         assert resp.status_code == 200
         merged_sid = resp.json()["session_id"]
@@ -3736,6 +3750,16 @@ terrarium:
         assert resp.status_code == 404, resp.text
         resp = client.get(f"/api/sessions/active/{merged_sid}/creatures")
         assert {c["name"] for c in resp.json()} == {"alice", "carol", "dave"}
+        # The list has the one it went into, a search for its words too, and that
+        # one names it.
+        [team_file] = listed(search="walrus")
+        assert team_file != dave_file
+        went_in = {*apart} - {*listed()}
+        assert dave_file in went_in and len(listed()) == len(apart) - 1
+        tree = client.get(f"/api/sessions/{team_file}/tree").json()
+        merged = {node["id"] for node in tree["nodes"] if node.get("is_merged_stub")}
+        assert merged == went_in
+        assert client.get(f"/api/sessions/{dave_file}/history").status_code == 200
 
         # Whole-log reads of the running session answer what its file answers
         # once it has stopped.
@@ -3780,6 +3804,10 @@ terrarium:
                 assert seen and [r["turn_index"] for r in rows] == [
                     r["turn_index"] for r in seen
                 ]
+        # Its file was kept: without the one it went into it is listed again.
+        assert not went_in & {*listed()}
+        assert client.delete(f"/api/sessions/{team_file}").status_code == 200
+        assert went_in <= {*listed()}
 
 
 def test_session_dir_env_isolation(client: TestClient, tmp_path: Path) -> None:

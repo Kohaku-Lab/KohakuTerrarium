@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.resume.target import merged_into
 from kohakuterrarium.session.store.owners import owners_of
 from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KEY
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
@@ -51,7 +52,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 6 adds the title, summary, latest exchange and lifecycle.
 # Version 7 has only what was said of prompts that came through a channel.
 # Version 8 has no sender in the summary either.
-SCHEMA_VERSION = 8
+# Version 9 has the session that one was merged into.
+SCHEMA_VERSION = 9
 
 
 def starter_name(meta: dict[str, Any]) -> str:
@@ -94,6 +96,8 @@ class SessionIndexEntry:
     forked_children: list[str] = field(default_factory=list)
     # The machine whose own part this is, when the session went on elsewhere.
     kept_from: str = ""
+    # The session that continues this one since it was merged into that.
+    merged_into: str = ""
     migrated_from_version: int | None = None
     title: str = ""
     summary: str = ""
@@ -152,6 +156,7 @@ class SessionIndexEntry:
         )
         summary = saved_summary(meta)
         exchange = exchange or {}
+        successor = merged_into(meta)
         forked_raw = meta.get("forked_children") or []
         forked_children = [
             c.get("session_id") if isinstance(c, dict) else c
@@ -183,6 +188,7 @@ class SessionIndexEntry:
             fork_point=(fork or {}).get("fork_point") if fork else None,
             forked_children=forked_children,
             kept_from=str((fork or {}).get("kept_from") or ""),
+            merged_into=normalize_session_stem(successor) if successor else "",
             migrated_from_version=(
                 (migration or {}).get("source_version") if migration else None
             ),
@@ -235,6 +241,7 @@ class SessionIndexEntry:
             "fork_point",
             "forked_children",
             "kept_from",
+            "merged_into",
             "migrated_from_version",
             "title",
             "summary",

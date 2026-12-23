@@ -41,7 +41,7 @@ def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
     before the others, until ``seconds`` are over. At least one is read, so asking
     again always gets further.
     """
-    placed = joined.placed()
+    placed = joined.placed(every_file=True)
     placed.sort(key=lambda one: one[1].get("last_active") or "", reverse=True)
     until = time.monotonic() + seconds
     known: dict[int, dict[str, Any] | None] = {}
