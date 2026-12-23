@@ -3,7 +3,8 @@
  *
  * `lazyView` wraps a dynamic import. `prefetchViews` loads every one while the
  * page is idle, so a view opened later draws at once, as if it had been part
- * of the first load. A view comes with all texts. `loadView` loads one now. A view that takes long shows that
+ * of the first load. A view comes with all texts. `loadView` loads one now,
+ * `loadPart` code that is no view but shows one. A view that takes long shows that
  * it loads, and one that cannot load says so.
  */
 
@@ -20,7 +21,14 @@ const RETRIES = 3
 const IDLE_TIMEOUT_MS = 2000
 
 const views = []
+/** What is being loaded because it is drawn or was asked for. */
+const opening = new Set()
+let ahead = false
 const Nothing = () => null
+
+/** What `loader`, a dynamic import, brings, once the texts it may show are here. */
+export const loadPart = (loader) =>
+  Promise.all([loader(), loadLaterTexts()]).then(([module]) => module)
 
 /** `part` inside the view's own `frame`, which is left the way the view is: by its `close` and `back`. */
 const framed = (part, frame, frameProps) =>
@@ -47,7 +55,15 @@ export function lazyView(
   { prefetch = true, early = false, quiet = false, frame = null, frameProps = {} } = {},
 ) {
   const view = defineAsyncComponent({
-    loader: async () => (await Promise.all([loader(), early || loadLaterTexts()]))[0].default,
+    loader() {
+      const part = (early ? loader() : loadPart(loader)).then((module) => module.default)
+      if (!ahead) {
+        const done = () => opening.delete(part)
+        opening.add(part)
+        part.then(done, done)
+      }
+      return part
+    },
     delay: LOADING_AFTER_MS,
     loadingComponent: quiet ? Nothing : framed(LoadingPart, frame, frameProps),
     errorComponent: quiet ? Nothing : framed(MissingPart, frame, frameProps),
@@ -77,17 +93,28 @@ const pageLoaded = () =>
     ? Promise.resolve()
     : new Promise((resolve) => window.addEventListener("load", resolve, { once: true }))
 
+function loadAhead(view) {
+  ahead = true
+  try {
+    return loadView(view)
+  } finally {
+    ahead = false
+  }
+}
+
 /**
  * Load every lazy view, one at a time, unless the browser asks to save data.
- * They wait for `opening`, the view this page opens on, so that it has the line to itself.
+ * They wait for `first`, the view this page opens on, and for every view opened
+ * meanwhile, so that it has the line to itself.
  */
-export async function prefetchViews(opening = null) {
+export async function prefetchViews(first = null) {
   if (navigator.connection?.saveData) return
   await pageLoaded()
-  await opening
+  await first
   for (const { view, wanted } of views) {
     if (!wanted()) continue
     await idle()
-    await loadView(view).catch(() => {})
+    while (opening.size) await Promise.allSettled(opening)
+    await loadAhead(view).catch(() => {})
   }
 }

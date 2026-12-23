@@ -9,10 +9,10 @@ function interpolate(text, params = {}) {
 
 function resolveMessage(locale, key) {
   const table = messages[locale] || messages.en
-  const message = table[key] ?? messages.en[key]
+  const message = table[key]
   // Reading whether they are complete draws the text again once they are.
   if (message == null && !textsComplete()) loadLaterTexts().catch(() => {})
-  return message
+  return message ?? messages.en[key]
 }
 
 export function translate(locale, key, params = {}) {

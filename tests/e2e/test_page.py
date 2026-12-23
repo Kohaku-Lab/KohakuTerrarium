@@ -65,7 +65,9 @@ LATER = ["Are you there?", "Yes, still here."]
 
 
 # The files of what a person opens later, by the names the build gives them.
-OPENED_LATER = re.compile(r"/assets/((?:element-|touch-)?(?:session|views)|\S+-later)-")
+OPENED_LATER = re.compile(
+    r"/assets/((?:element-|touch-)?(?:pages|page-parts|session|views)|\S+-later)-"
+)
 SAVE_DATA = "Object.defineProperty(navigator, 'connection', {value: {saveData: true}})"
 SCREENS = [
     ("[data-test=rail-new-session]", {"viewport": {"width": 1280, "height": 860}}),

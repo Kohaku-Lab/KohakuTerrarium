@@ -161,6 +161,29 @@ describe("prefetch", () => {
     expect(order).toEqual(["chat", "panel", "settings"])
   })
 
+  it("leaves the line to a view that is opened meanwhile", async () => {
+    const order = []
+    let shown
+    const loader = (name, then) => async () => {
+      order.push(`${name} asked for`)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      order.push(`${name} here`)
+      then?.()
+      return text(name)
+    }
+    const session = lazy.lazyView(loader("session"), { prefetch: false })
+    lazy.lazyView(loader("library", () => (shown = page(session))))
+    lazy.lazyView(loader("settings"))
+    await lazy.prefetchViews()
+    expect(shown.text()).toBe("session")
+    expect(order.slice(2)).toEqual([
+      "session asked for",
+      "session here",
+      "settings asked for",
+      "settings here",
+    ])
+  })
+
   it("loads nothing ahead when the browser asks to save data", async () => {
     Object.defineProperty(navigator, "connection", {
       configurable: true,

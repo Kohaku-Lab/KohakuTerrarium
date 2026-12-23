@@ -99,6 +99,19 @@ describe("languages on demand", () => {
     await vi.waitFor(() => expect(shown.value).toBe("later in en"))
   })
 
+  it("draws English only until the reader's own language came", async () => {
+    let arrive
+    await locales.loadLocale("de")
+    locales.messages.en["test.later"] = "in English"
+    others.load = () => new Promise((resolve) => (arrive = resolve))
+    const shown = computed(() => translate("de", "test.later"))
+    expect(shown.value).toBe("in English")
+    await vi.waitFor(() => expect(arrive).toBeTruthy())
+    others.load = null
+    arrive()
+    await vi.waitFor(() => expect(shown.value).toBe("later in de"))
+  })
+
   it("tries again when the other texts could not be loaded", async () => {
     others.load = () => Promise.reject(new Error("no line"))
     await expect(locales.loadLaterTexts()).rejects.toThrow("no line")
