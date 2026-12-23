@@ -9,6 +9,7 @@ import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
 import { awayActions } from "./away"
 import { secondTabActions } from "./secondTab"
+import { unansweredActions } from "./unanswered"
 import { ackLiveWidget, closeAllLiveWidgets, closeLiveWidget, openLiveWidget } from "./liveWidgets"
 
 import {
@@ -2859,6 +2860,7 @@ const _chatStoreOptions = {
     ...chatNameActions,
     ...secondTabActions,
     ...awayActions,
+    ...unansweredActions,
     isWorkspaceMovePending(runtimeId) {
       return useConversationsStore().isPwdChangePending(
         runtimeId,
@@ -2931,7 +2933,7 @@ const _chatStoreOptions = {
         // down + re-mounting every panel watching it.
         return
       }
-      if (this._instanceId !== instance.id) this._sentInputIds?.clear()
+      if (this._instanceId !== instance.id) this._forgetSentInputs()
       this._cleanup()
       const generation = ++this._instanceGeneration
       this._instanceId = instance.id
@@ -3400,7 +3402,7 @@ const _chatStoreOptions = {
         this._addMsg(tab, msg)
       }
 
-      this._ws.send(JSON.stringify(payload))
+      this._sendInput(tab, payload)
       _rememberSentInput(this, eventId)
       this._capturePendingBranchPath(target, payload.branch_view)
       // Flip processing optimistically — the backend's
@@ -3564,6 +3566,7 @@ const _chatStoreOptions = {
           console.warn("Failed to parse WS message:", err)
           return
         }
+        this._noteAnswer(data)
         if (data.type !== "error") {
           this._reconnectDelay = RECONNECT_MS
           this._machineLeftTold = false
@@ -3578,6 +3581,7 @@ const _chatStoreOptions = {
       ws.onclose = (event) => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
         this.wsStatus = "reconnecting"
+        this._noteClosed(event?.code)
         this._chatHeard = false
         this.modelRecoveryByTab = {}
         // The follow-up marker only describes frames on this connection.
@@ -3667,6 +3671,7 @@ const _chatStoreOptions = {
         }
         this._wsBuffer = []
       }
+      this._sendUnanswered()
       void this._reviewWaiting()
     },
 
@@ -4408,6 +4413,7 @@ const _chatStoreOptions = {
         typeof newContent === "string" ? [{ type: "text", text: newContent }] : newContent
       const normalized = normalizeMessageContent(contentParts)
       Object.assign(msg, normalized)
+      if (this._changeKept(eventId, contentParts)) return
       if (this._ws?.readyState === WebSocket.OPEN) {
         this._ws.send(
           JSON.stringify({
@@ -4422,7 +4428,7 @@ const _chatStoreOptions = {
 
     /** Send a message that a restart left unsent. */
     sendUnsentMessage(tab, eventId) {
-      if (this._ws?.readyState !== WebSocket.OPEN) return
+      if (this._ws?.readyState !== WebSocket.OPEN || this._sendKept(eventId)) return
       this._ws.send(JSON.stringify({ type: "input_send", target: tab, event_id: eventId }))
     },
 
@@ -4439,6 +4445,10 @@ const _chatStoreOptions = {
       const idx = queue.findIndex((m) => m.eventId === eventId)
       if (idx === -1) return Promise.resolve(false)
       if (queue[idx].waitsFor) return this._takeWaitingBack(tab, eventId)
+      if (this._dropKept(eventId)) {
+        queue.splice(idx, 1)
+        return Promise.resolve(true)
+      }
       if (this._ws?.readyState === WebSocket.OPEN) {
         queue[idx].cancelling = true
         this._ws.send(JSON.stringify({ type: "input_cancel", target: tab, event_id: eventId }))
@@ -7264,7 +7274,7 @@ const _chatStoreOptions = {
      * new live instance afterwards.
      */
     unbindFromInstance() {
-      this._sentInputIds?.clear()
+      this._forgetSentInputs()
       this._cleanup()
       this._instanceGeneration++
       this._instanceId = null
@@ -8196,7 +8206,7 @@ function _factoryFor(scope) {
       registerScopeDisposer(scope, (pinia) => {
         try {
           removeAttentionScope(scope)
-          useFn(pinia)._sentInputIds?.clear()
+          useFn(pinia)._forgetSentInputs()
           useFn(pinia)._cleanup?.()
           disposeScopeStore(useFn(pinia), pinia)
         } catch {

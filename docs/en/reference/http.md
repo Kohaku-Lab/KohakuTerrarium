@@ -1195,7 +1195,9 @@ another one.
 From the client:
 
 - `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`:
-  a message or a slash command. `event_id` is your own id for it. A slash command
+  a message or a slash command. `event_id` is your own id for it, a new one for
+  every message. When the connection ends before you saw it as `user_input`, send
+  it again with the same id: a creature takes each id once. A slash command
   answers in `language`, as [`SlashCommand`](#slashcommand) does.
 - `{"type": "input_edit", "event_id", "content"}` and
   `{"type": "input_cancel", "event_id"}`: change or withdraw a message that
