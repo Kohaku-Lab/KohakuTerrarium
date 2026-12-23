@@ -1,5 +1,6 @@
 """Files that sessions left on the disk: the user sees what they are and deletes them."""
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -7,9 +8,13 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.session.migrations import ensure_latest_version
+from kohakuterrarium.session.migrations.v4.copying import building_name
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium.session.files import partial_path
+from tests.helpers.session_formats import store_whole
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -111,3 +116,91 @@ def test_the_files_of_a_deleted_parent_are_marked_while_a_fork_of_its_fork_shows
         assert client.delete(f"/api/sessions/{name}").status_code == 200
     rows = {row["name"]: row for row in client.get(LEFT).json()["items"]}
     assert rows["first"]["maybe_shown"] is True
+
+
+def save_old(path: Path, *pictures: str, version: int = 3) -> Path:
+    """A closed session as an older KT left it."""
+    save(path, *pictures).close()
+    store_whole(path, version=version)
+    return path
+
+
+@pytest.mark.parametrize(
+    ("first", "between"), [(2, False), (3, False), (2, True)], ids=["2", "3", "2-3"]
+)
+def test_the_folder_from_before_an_upgrade_is_left_once_its_file_is_gone(
+    client, tmp_path, first, between
+):
+    """``between``: the file of a KT 2.x that upgraded the session before still lies there."""
+    old = save_old(tmp_path / "s.kohakutr", "a.png", "b.png", "c.png", version=first)
+    if between:
+        second = Path(shutil.copy(old, f"{old}.v3"))
+        store_whole(second)
+        shutil.copytree(tmp_path / "s.artifacts", f"{old}.artifacts")
+    now = Path(ensure_latest_version(old))
+    assert now.name == "s.kohakutr-v4"
+    store = SessionStore(now)
+    store.delete_artifact("b.png")
+    store.write_artifact("d.png", b"cat")
+    store.close()
+    # Only the older folder has this one.
+    (tmp_path / "s.kohakutr.artifacts" / "c.png").unlink()
+    assert client.get(LEFT).json()["items"] == []
+
+    old.unlink()
+    [row] = client.get(LEFT).json()["items"]
+    assert (row["kind"], row["name"], row["files"]) == ("before_upgrade", "s", 2)
+    after = client.post(f"{LEFT}/delete", json={"ids": [row["id"]]}).json()
+    assert (after["items"], after["kept"]) == ([], [])
+    assert [path.name for path in (tmp_path / "s.artifacts").iterdir()] == ["c.png"]
+    for picture in ("a.png", "c.png", "d.png"):
+        shown = client.get(f"/api/sessions/s/artifacts/{picture}")
+        assert shown.content == b"cat", picture
+
+    # Deleted with its files or without: nothing of one format passes for a session.
+    assert client.delete("/api/sessions/s").status_code == 200
+    [row] = client.get(LEFT).json()["items"]
+    assert (row["kind"], row["files"]) == ("deleted_session", 3)
+    client.post(f"{LEFT}/delete", json={"ids": [row["id"]]})
+    assert not list(tmp_path.glob("*.artifacts"))
+
+
+def test_files_that_something_may_still_need_are_not_listed(client, tmp_path):
+    kept = []
+
+    def keep(folder: Path) -> None:
+        folder.mkdir(exist_ok=True)
+        (folder / "a.png").write_bytes(b"cat")
+        kept.append(folder / "a.png")
+
+    # One that is converted right now, and one that a merge is still writing.
+    session = tmp_path / "s.kohakutr"
+    keep(Path(f"{building_name(session)}.artifacts"))
+    keep(artifacts_folder(partial_path(session)))
+    # The first ending of a session file, after its upgrade.
+    first = save_old(tmp_path / "first.kt", "a.png", version=2)
+    assert Path(ensure_latest_version(first)).name == "first.kt-v4"
+    first.unlink()
+    keep(tmp_path / "first.artifacts")
+    keep(tmp_path / "first.kt.artifacts")
+    # A file that was put aside as damaged, from before the upgrade or after it.
+    for name, hurt in (("early", ""), ("late", "-v4")):
+        old = save_old(tmp_path / f"{name}.kohakutr", "a.png")
+        ensure_latest_version(old)
+        Path(f"{old}{hurt}").rename(f"{old}{hurt}.damaged-1")
+        if hurt:
+            old.unlink()
+        keep(tmp_path / f"{name}.artifacts")
+        keep(tmp_path / f"{name}.kohakutr.artifacts")
+    # A newer KT went on with this one.
+    save_old(tmp_path / "next.kohakutr", "a.png").rename(tmp_path / "next.kohakutr-v9")
+    keep(tmp_path / "next.artifacts")
+    keep(tmp_path / "next.kohakutr.artifacts")
+    # Written with other letters, as Windows allows.
+    save_old(tmp_path / "Loud.kohakutr", "a.png").rename(tmp_path / "loud.kohakutr")
+    keep(tmp_path / "Loud.artifacts")
+
+    found = client.get(LEFT).json()["items"]
+    assert [(row["name"], row["kind"]) for row in found] == []
+    client.post(f"{LEFT}/delete", json={"ids": [f"0/{p.parent.name}" for p in kept]})
+    assert all(path.is_file() for path in kept)
