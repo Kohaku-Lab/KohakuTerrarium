@@ -21,6 +21,7 @@ from kohakuterrarium.terrarium.drive.models import (
     DriveProgress,
     DriveRecord,
     DriveStatus,
+    DriveStatusChange,
 )
 from kohakuterrarium.terrarium.drive.requests import (
     CreateDriveRequest,
@@ -111,6 +112,24 @@ def _opt_status(value: object, name: str) -> DriveStatus | None:
     return None if value is None else _status(value, name)
 
 
+def _change(value: DriveStatusChange | None) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    before = value.before.value if value.before is not None else None
+    return {"before": before, "by": value.by.format(), "at": value.at.isoformat()}
+
+
+def _parse_change(value: object) -> DriveStatusChange | None:
+    if value is None:
+        return None
+    d = _dict(value, "status_change")
+    return DriveStatusChange(
+        before=_opt_status(d.get("before"), "status_change.before"),
+        by=_parse_actor(d.get("by"), "status_change.by"),
+        at=_parse_dt(d.get("at"), "status_change.at"),
+    )
+
+
 def _dict(value: object, name: str) -> dict[str, Any]:
     if value is None:
         return {}
@@ -158,6 +177,7 @@ def pack_drive_record(record: DriveRecord) -> dict[str, Any]:
             "expires_at": _dt(record.expires_at),
             "dependency_ids": list(record.dependency_ids),
             "policy_options": record.policy_options,
+            "status_change": _change(record.status_change),
         },
     )
 
@@ -195,6 +215,7 @@ def unpack_drive_record(payload: object) -> DriveRecord:
         expires_at=_parse_dt(d.get("expires_at"), "expires_at"),
         dependency_ids=tuple(_seq(d.get("dependency_ids"), "dependency_ids")),
         policy_options=_dict(d.get("policy_options"), "policy_options"),
+        status_change=_parse_change(d.get("status_change")),
     )
 
 

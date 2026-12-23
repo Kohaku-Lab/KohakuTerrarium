@@ -750,7 +750,7 @@ Terrarium was constructed with a Drive runtime.
 | `POST /api/sessions/{session_id}/drives/{drive_id}/assign` | Assign/reassign to a graph member (graph authority). |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/unassign` | Unassign (graph authority). |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/owner` | Transfer the ownership boundary (audited). |
-| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | Pause/resume/wait/block/cancel (generic transition). |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | Pause/resume/wait/block/cancel, or start a cancelled one again with `active`. |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/propose` | Propose a terminal transition (complete/fail) with evidence. |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/approve` | Approve a pending terminal proposal. |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/progress` | Append a progress observation (append-only). |
@@ -767,7 +767,10 @@ Bodies and semantics:
 - Detail/response shapes are the service `DriveView` serialization
   (record + assignment + derived `availability`/`durability` +
   actor-scoped `allowed_actions`). `pending_proposal_id` names the
-  terminal proposal that waits for an approver, or is null.
+  terminal proposal that waits for an approver, or is null. `status_change`
+  is `{"what", "by", "at"}`: what gave the Drive its status (`resumed`,
+  `restarted`, `paused`, `interrupted`, `cancelled`, …), the actor and the time;
+  null in records written before it was kept.
 - `propose` returns the updated detail when policy accepts immediately,
   or `{"proposal_id": ..., "target_status": ..., "pending": true}` when
   a verifier or a distinct approver must finalize — then call `approve`

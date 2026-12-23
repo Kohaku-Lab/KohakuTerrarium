@@ -57,6 +57,19 @@ describe("DriveSummaryRow", () => {
     expect(w.emitted("select")[0]).toEqual(["d1"])
   })
 
+  it("says who gave the drive its status and when, by name", () => {
+    const at = new Date(Date.now() - 180000).toISOString()
+    const names = new Map([["lead-1", "lead"]])
+    const row = (what, by) =>
+      mount(DriveSummaryRow, {
+        props: { record: _rec({ status_change: { what, by, at } }), names },
+      })
+    expect(row("resumed", "creature:lead-1").text()).toMatch(/Resumed by lead · 3 min\. ago/)
+    expect(row("cancelled", "user:local").text()).toContain("Cancelled by you")
+    expect(row("blocked", "system:drive").text()).toContain("Blocked by KT")
+    expect(row("started", "user:local").find("[data-test='drive-change']").exists()).toBe(false)
+  })
+
   it("falls back to unassigned when there is no assignee", () => {
     const w = mount(DriveSummaryRow, { props: { record: _rec({ assignee_creature_id: null }) } })
     expect(w.text()).toContain("unassigned")

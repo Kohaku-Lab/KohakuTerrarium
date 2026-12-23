@@ -603,7 +603,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `show` | `show <drive_id>` | 完整记录（用它读当前 revision）。 |
 | `create` | `create --kind K --title T [--scope graph\|creature] [--creature ID] [--graph ID] [--priority N] [--spec-json JSON]` | operator 拥有的 Drive。`--scope creature` 需要 `--creature`；session 有多个图时需要 `--graph`。 |
 | `assign` | `assign <drive_id> <creature> --revision N` | 指派给一个图成员。 |
-| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | pause/resume/cancel/… |
+| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | pause/resume/cancel/…；`active` 也会重新开始一个已取消的。 |
 | `deliveries` | `deliveries <drive_id>` | 投递历史。 |
 | `replay` | `replay <delivery_id>` | 重放一个死信投递。 |
 

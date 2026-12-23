@@ -41,6 +41,7 @@ def view_of(row: dict) -> SimpleNamespace:
         title=str(row.get("title", "")),
         status=SimpleNamespace(value=str(row.get("status", ""))),
         status_reason=row.get("status_reason"),
+        status_change=row.get("status_change"),
         priority=int(row.get("priority", 0) or 0),
         scope_type=str(row.get("scope_type", "")),
         scope_id=str(row.get("scope_id", "") or ""),
@@ -76,6 +77,16 @@ def _delivery(row: dict) -> SimpleNamespace:
     )
 
 
+def _audit(row: dict) -> SimpleNamespace:
+    before, after = row.get("before_status"), row.get("after_status")
+    return SimpleNamespace(
+        before_status=SimpleNamespace(value=before) if before else None,
+        after_status=SimpleNamespace(value=after) if after else None,
+        actor=_owner(str(row.get("actor", ""))),
+        created_at=_when(row.get("created_at")) or datetime.now(),
+    )
+
+
 class RemoteDrives:
     """The drive calls ktui makes, as REST calls (actor and privilege are the server's)."""
 
@@ -101,6 +112,10 @@ class RemoteDrives:
     async def list_drive_deliveries(self, drive_id: str, **_: Any) -> list:
         body = await self.session.get(self._path(f"{drive_id}/deliveries"))
         return [_delivery(r) for r in (body or {}).get("deliveries") or []]
+
+    async def list_drive_audit(self, drive_id: str, **_: Any) -> list:
+        body = await self.session.get(self._path(f"{drive_id}/audit"))
+        return [_audit(r) for r in (body or {}).get("audit") or []]
 
     async def transition_drive(
         self, drive_id: str, status: Any, *, expected_revision: int, **_: Any

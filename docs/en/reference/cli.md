@@ -688,7 +688,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `show` | `show <drive_id>` | Full record (use it to read the current revision). |
 | `create` | `create --kind K --title T [--scope graph\|creature] [--creature ID] [--graph ID] [--priority N] [--spec-json JSON]` | Operator-owned Drive. `--scope creature` needs `--creature`; `--graph` is needed when the session has several graphs. |
 | `assign` | `assign <drive_id> <creature> --revision N` | Assign to a graph member. |
-| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | Pause/resume/cancel/… |
+| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | Pause/resume/cancel/…; `active` also starts a cancelled one again. |
 | `deliveries` | `deliveries <drive_id>` | Delivery history. |
 | `replay` | `replay <delivery_id>` | Replay a dead-letter delivery. |
 

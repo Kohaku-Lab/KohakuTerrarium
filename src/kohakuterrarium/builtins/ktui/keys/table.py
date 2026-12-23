@@ -139,7 +139,8 @@ def _can(what: str, word: str) -> Hint:
 
 
 def _pause(s: KeyState) -> str:
-    return next((w for w in ("pause", "resume") if s.paging and w in s.can), "")
+    words = {"pause": "pause", "resume": "resume", "restart": "start again"}
+    return next((words[w] for w in words if s.paging and w in s.can), "")
 
 
 def _step_back(s: KeyState) -> str:

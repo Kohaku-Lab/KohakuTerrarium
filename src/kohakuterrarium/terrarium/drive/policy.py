@@ -6,7 +6,6 @@ policy pure gives repositories, managers, and dispatchers one canonical answer
 to each deterministic decision.
 """
 
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
@@ -20,7 +19,6 @@ from kohakuterrarium.terrarium.drive.errors import (
 from kohakuterrarium.terrarium.drive.models import (
     ActorRef,
     DriveAssignment,
-    DriveAuditRecord,
     DriveDelivery,
     DriveRecord,
     DriveStatus,
@@ -43,10 +41,9 @@ RETIRABLE_STATUSES = frozenset(
     {DriveStatus.COMPLETED, DriveStatus.FAILED, DriveStatus.CANCELLED}
 )
 
-# Generic edges remain sufficient to administer suspended drives even when their
-# registration is unavailable. Completion and failure require active pursuit,
-# terminal reopen requires an extension edge, and retirement follows another
-# terminal outcome.
+# Completion and failure require active pursuit, a cancelled drive may start
+# again, any other terminal reopen requires an extension edge, and retirement
+# follows another terminal outcome.
 GENERIC_TRANSITIONS: frozenset[tuple[DriveStatus, DriveStatus]] = frozenset(
     {
         (DriveStatus.DRAFT, DriveStatus.ACTIVE),
@@ -70,29 +67,22 @@ GENERIC_TRANSITIONS: frozenset[tuple[DriveStatus, DriveStatus]] = frozenset(
         (DriveStatus.COMPLETED, DriveStatus.RETIRED),
         (DriveStatus.FAILED, DriveStatus.RETIRED),
         (DriveStatus.CANCELLED, DriveStatus.RETIRED),
+        (DriveStatus.CANCELLED, DriveStatus.ACTIVE),
     }
 )
-
-
-# Audit operation of the pause that follows a turn the user interrupted.
-USER_INTERRUPT_OPERATION = "user_interrupt_pause"
-
-
-def paused_by_user(audit: Sequence[DriveAuditRecord]) -> bool:
-    """Whether a user's pause still holds, from the audit in order.
-
-    Interrupting the turn of a Drive pauses it too. A pause holds until the
-    Drive is active again or the user moves it on.
-    """
-    for row in reversed(audit):
-        by_user = row.actor.kind == "user" or row.operation == USER_INTERRUPT_OPERATION
-        if row.after_status is DriveStatus.PAUSED:
-            return by_user
-        if row.after_status is DriveStatus.ACTIVE:
-            return False
-        if row.after_status is not None and by_user:
-            return False
-    return False
+# From these a Drive runs again, whoever put it there.
+RESUMABLE_STATUSES = frozenset(
+    {
+        DriveStatus.WAITING,
+        DriveStatus.BLOCKED,
+        DriveStatus.PAUSED,
+        DriveStatus.CANCELLED,
+    }
+)
+# A Drive in one of these may still run.
+UNFINISHED_STATUSES = frozenset(DriveStatus) - TERMINAL_STATUSES | {
+    DriveStatus.CANCELLED
+}
 
 
 def is_terminal(status: DriveStatus) -> bool:
@@ -480,12 +470,11 @@ _OPERATION_CAPABILITY: dict[DriveOperation, DriveCapability] = {
     DriveOperation.ADMIN: DriveCapability.ADMIN,
 }
 
-# Assignees may suspend pursuit and resume waiting, never undo owner controls.
-_ASSIGNEE_TRANSITIONS = frozenset(
+# What an assignee may do beside making the Drive run again.
+_ASSIGNEE_SUSPENSIONS = frozenset(
     {
         (DriveStatus.ACTIVE, DriveStatus.WAITING),
         (DriveStatus.ACTIVE, DriveStatus.BLOCKED),
-        (DriveStatus.WAITING, DriveStatus.ACTIVE),
         (DriveStatus.WAITING, DriveStatus.BLOCKED),
     }
 )
@@ -496,15 +485,17 @@ def transition_capabilities_allow(
     record: DriveRecord | None,
     target_status: DriveStatus | None,
 ) -> bool:
-    """Check full control or the assignee's source-specific transition grant."""
-    return DriveCapability.TRANSITION in caps or (
-        DriveCapability.MANAGE_ASSIGNED in caps
-        and record is not None
-        and (record.status, target_status) in _ASSIGNEE_TRANSITIONS
-    )
+    """Whether full control or the assignee's part of it covers a transition."""
+    if DriveCapability.TRANSITION in caps:
+        return True
+    if DriveCapability.MANAGE_ASSIGNED not in caps or record is None:
+        return False
+    if target_status is DriveStatus.ACTIVE:
+        return record.status in RESUMABLE_STATUSES
+    return (record.status, target_status) in _ASSIGNEE_SUSPENSIONS
 
 
-def _is_assignee(actor: ActorRef, assignment: DriveAssignment | None) -> bool:
+def is_assignee(actor: ActorRef, assignment: DriveAssignment | None) -> bool:
     return (
         assignment is not None
         and actor.kind == "creature"
@@ -544,7 +535,7 @@ def effective_capabilities(
                 DriveCapability.TRANSITION,
                 DriveCapability.PROPOSE_TERMINAL,
             }
-        if _is_assignee(actor, assignment):
+        if is_assignee(actor, assignment):
             caps |= {
                 DriveCapability.MANAGE_ASSIGNED,
                 DriveCapability.PROPOSE_TERMINAL,

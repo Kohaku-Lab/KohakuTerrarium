@@ -76,6 +76,20 @@ describe("DriveDetail — R1-38 wake wiring", () => {
 describe("DriveDetail — terminal proposals need an active drive", () => {
   const proposer = ["read", "propose_terminal"]
 
+  it("starts a cancelled drive again and offers no other move on it", async () => {
+    const w = mountDetail({ record: _rec({ status: "cancelled" }) })
+    await buttonByText(w, "Start again").trigger("click")
+    expect(w.emitted("transition")).toEqual([["active"]])
+    for (const move of ["Pause", "Mark blocked", "Cancel"])
+      expect(buttonByText(w, move)).toBeUndefined()
+  })
+
+  it("offers no move on a drive that ended for good", () => {
+    const w = mountDetail({ record: _rec({ status: "completed" }) })
+    expect(w.find("[data-test='drive-resume']").exists()).toBe(false)
+    expect(buttonByText(w, "Cancel")).toBeUndefined()
+  })
+
   it("offers Propose complete on an active drive", () => {
     const w = mountDetail({ record: _rec({ status: "active" }), allowedActions: proposer })
     expect(buttonByText(w, "Propose complete")).toBeTruthy()

@@ -647,7 +647,7 @@ job 不存在時回傳 404。
 | `POST /api/sessions/{session_id}/drives/{drive_id}/assign` | 指派/重新指派給一個圖成員（圖權限）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/unassign` | 取消指派（圖權限）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/owner` | 轉移所有權邊界（經稽核）。 |
-| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | pause/resume/wait/block/cancel（通用轉換）。 |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | pause/resume/wait/block/cancel，或用 `active` 重新開始一個已取消的。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/propose` | 帶證據提議一次終態轉換（complete/fail）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/approve` | 批准一個待定的終態提議。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/progress` | 追加一條進度觀測（僅追加）。 |
@@ -663,7 +663,9 @@ Body 與語義：
 - detail/回應形狀是 service 的 `DriveView` 序列化（record + assignment
   + 衍生的 `availability`/`durability` + 按 actor 限定的
   `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態
-  提案，沒有則為 null。
+  提案，沒有則為 null。`status_change` 是 `{"what", "by", "at"}`：什麼給了
+  Drive 目前的狀態（`resumed`、`restarted`、`paused`、`interrupted`、
+  `cancelled`……）、actor 與時間；較早寫下的記錄沒有它，為 null。
 - `propose` 在策略立即接受時回傳更新後的 detail，或在需要驗證器/另一個
   審批者定案時回傳 `{"proposal_id": ..., "target_status": ..., "pending": true}`——
   然後用那個 `proposal_id` 呼叫 `approve`。

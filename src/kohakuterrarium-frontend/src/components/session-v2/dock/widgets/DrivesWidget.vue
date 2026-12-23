@@ -10,7 +10,7 @@
           <span :class="group.key === UNASSIGNED ? 'i-carbon-unlink' : 'i-carbon-bot'" /><span class="flex-1 min-w-0 truncate">{{ group.name || dt("unassignedGroup") }}</span
           ><span class="font-mono font-normal">{{ group.rows.length }}</span>
         </h4>
-        <DriveSummaryRow v-for="r in group.rows" :key="r.drive_id" :record="r" :assignee-name="names.get(r.assignee_creature_id)" :selected="isOpen(r)" :flags="store.deliveryFlags[r.drive_id]" @select="open" />
+        <DriveSummaryRow v-for="r in group.rows" :key="r.drive_id" :record="r" :names="names" :selected="isOpen(r)" :flags="store.deliveryFlags[r.drive_id]" @select="open" />
       </section>
     </div>
   </div>
