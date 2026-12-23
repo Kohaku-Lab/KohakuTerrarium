@@ -22,6 +22,8 @@ import {
   showOverlayWindow,
   resetOverlayWindow,
 } from "@/utils/hostBridge"
+import { useLocaleStore } from "@/stores/locale"
+import { translate } from "@/utils/i18n"
 import { makeWindowLabel } from "@/utils/windowLabel"
 
 export const OVERLAY_PARAM = "kt_overlay"
@@ -85,10 +87,13 @@ export function windowActive(key) {
   )
 }
 
+const say = (key) => translate(useLocaleStore().locale, key)
+
+/** Why an overlay is not on the desktop, for the user; "" when nothing is wrong. */
 export function windowFailure(key) {
   const overlay = overlays.get(key)
   if (isPetOverlay(overlay) && [...closing.values()].some((entry) => entry.pet && entry.failed))
-    return "The previous desktop pet could not close. Retry to finish switching pets."
+    return say("overlays.petNotClosed")
   if (!requiresPresentation(overlay) || windowPreference(key) === false) return ""
   if (
     overlay?.options.desktopPet &&
@@ -96,7 +101,7 @@ export function windowFailure(key) {
     capabilities.value &&
     !desktopPetSupported()
   )
-    return "Desktop pointer/presentation support is unavailable in this shell. Using in-app display."
+    return say("overlays.petUnsupported")
   return windowStates.get(key)?.reason || ""
 }
 

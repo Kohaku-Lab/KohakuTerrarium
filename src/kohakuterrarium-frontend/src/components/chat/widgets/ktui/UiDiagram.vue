@@ -6,7 +6,7 @@
     <div v-if="svg" class="ktui-diagram-svg" data-test="ktui-diagram-svg" v-html="svg" />
     <template v-else>
       <pre class="ktui-code"><code>{{ source }}</code></pre>
-      <div v-if="error" class="ktui-note" data-test="ktui-diagram-error">diagram could not be drawn: {{ error }}</div>
+      <div v-if="error" class="ktui-note" data-test="ktui-diagram-error">{{ t("chat.inlineUi.diagramFailed", { error }) }}</div>
     </template>
   </div>
 </template>
@@ -15,12 +15,14 @@
 import { ref, watch } from "vue"
 
 import { cachedMermaid, pageTheme, renderMermaid } from "../../../../public/chat/mermaidRender.js"
+import { useSharedT } from "@/utils/i18n/sharedT"
 
 const props = defineProps({
   source: { type: String, default: "" },
   title: { type: String, default: "" },
 })
 
+const t = useSharedT()
 const svg = ref(cachedMermaid(props.source, pageTheme(globalThis.document)))
 const error = ref("")
 let current = 0

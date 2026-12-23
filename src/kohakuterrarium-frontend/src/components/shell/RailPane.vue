@@ -73,7 +73,7 @@
     <NewSessionDialog v-if="newOpen" @close="newOpen = false" />
 
     <!-- Drag handle — 4px column on the right edge for resize. -->
-    <div v-if="!isCollapsed" class="absolute top-0 right-0 h-full w-[4px] cursor-col-resize hover:bg-iolite/30" :class="dragging ? 'bg-iolite/50' : ''" :title="'Drag to resize · double-click to reset'" @pointerdown="startDrag" @dblclick="resetWidth" />
+    <div v-if="!isCollapsed" class="absolute top-0 right-0 h-full w-[4px] cursor-col-resize hover:bg-iolite/30" :class="dragging ? 'bg-iolite/50' : ''" :title="t('shell.rail.resize')" @pointerdown="startDrag" @dblclick="resetWidth" />
   </div>
 </template>
 

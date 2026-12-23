@@ -2,13 +2,13 @@
   <div class="kt-overlay-window" :class="{ 'kt-overlay-window--through': through }" data-test="overlay-window">
     <div v-if="overlay && !through" class="kt-overlay-window__bar" data-test="overlay-window-bar" @pointerdown="onBarDown">
       <span class="kt-overlay-window__title">{{ overlay.label }}</span>
-      <button type="button" class="kt-overlay-window__close" :aria-label="`Hide ${overlay.label}`" data-test="overlay-window-close" @pointerdown.stop @click="hideWindow()">×</button>
+      <button type="button" class="kt-overlay-window__close" :aria-label="t('overlay.hide', { name: overlay.label })" data-test="overlay-window-close" @pointerdown.stop @click="hideWindow()">×</button>
     </div>
     <div v-if="overlay" class="kt-overlay-window__body" :class="{ 'kt-overlay-window__body--through': through }">
       <component :is="overlay.component" />
     </div>
     <div v-else class="kt-overlay-window__notice" data-test="overlay-window-missing">
-      {{ extState.loading ? "Loading…" : "This overlay is not available." }}
+      {{ extState.loading ? t("common.loading") : t("overlay.unavailable") }}
     </div>
   </div>
 </template>
@@ -24,10 +24,13 @@ import { WORK_CONTEXT_KEY } from "@/ext/workContext"
 import { OVERLAY_INJECT_KEY, OVERLAY_MODE_INJECT_KEY } from "@/ext/sdk/keys"
 import { extState } from "@/ext/state"
 import { ackOverlayWindow, closeOverlayWindow, presentOverlayWindow, startOverlayDrag } from "@/utils/hostBridge"
+import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
   overlayKey: { type: String, required: true },
 })
+
+const { t } = useI18n()
 
 provide(OVERLAY_INJECT_KEY, props.overlayKey)
 provide(OVERLAY_MODE_INJECT_KEY, "window")

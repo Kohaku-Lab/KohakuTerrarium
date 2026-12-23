@@ -62,24 +62,24 @@ export function progressPercent(spec) {
   return Math.max(0, Math.min(100, Math.round((v * 100) / m)))
 }
 
-/** Minimized-chrome icon and one-line summary for each legacy renderer id. */
+/** Minimized-chrome icon and one-line summary ``(widget, t)`` for each legacy renderer id. */
 export const LEGACY_CHROME = {
   "kt.ask_text": {
     icon: () => "i-carbon-chat text-iolite",
-    summary: (w) => w.spec?.prompt || "Input requested",
+    summary: (w, t) => w.spec?.prompt || t("chat.widget.inputRequested"),
   },
   "kt.confirm": {
     icon: () => "i-carbon-warning-alt text-amber",
-    summary: (w) => w.spec?.prompt || "Confirm",
+    summary: (w, t) => w.spec?.prompt || t("chat.widget.confirm"),
   },
   "kt.selection": {
     icon: () => "i-carbon-list-checked text-iolite",
-    summary: (w) => w.spec?.prompt || "Selection",
+    summary: (w, t) => w.spec?.prompt || t("chat.widget.selection"),
   },
   "kt.progress": {
     icon: (w) =>
       w.spec?.complete ? "i-carbon-checkmark text-aquamarine" : "i-carbon-time text-iolite",
-    summary: (w) => w.spec?.label || "Progress",
+    summary: (w, t) => w.spec?.label || t("chat.widget.progress"),
   },
   "kt.notification": {
     icon: (w) => notificationIconClass(w.spec?.level),
@@ -87,6 +87,6 @@ export const LEGACY_CHROME = {
   },
   "kt.card": {
     icon: () => "i-carbon-document text-warm-500",
-    summary: (w) => w.spec?.title || "Card",
+    summary: (w, t) => w.spec?.title || t("chat.widget.card"),
   },
 }

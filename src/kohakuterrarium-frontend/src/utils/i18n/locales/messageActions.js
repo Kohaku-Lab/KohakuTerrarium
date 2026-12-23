@@ -19,7 +19,6 @@ export default {
     "chat.editUnsupportedParts":
       "This message contains unsupported content blocks and cannot be edited. The original history is unchanged.",
     "chat.copyFailed": "Copy failed — the clipboard is not available.",
-    "chat.copied": "Copied to clipboard",
     "chat.replaceAttachment": ({ name }) => `Replace ${name}`,
     "chat.removeAttachment": ({ name }) => `Remove ${name}`,
     "chat.editMergedTextDisabled":
@@ -43,7 +42,6 @@ export default {
     "chat.conflict.not_running": "此对话未在运行。",
     "chat.editUnsupportedParts": "此消息含有尚不支持的内容块，无法编辑。原始历史保持不变。",
     "chat.copyFailed": "复制失败 — 剪贴板不可用。",
-    "chat.copied": "已复制到剪贴板",
     "chat.replaceAttachment": ({ name }) => `替换 ${name}`,
     "chat.removeAttachment": ({ name }) => `移除 ${name}`,
     "chat.editMergedTextDisabled":
@@ -67,7 +65,6 @@ export default {
     "chat.conflict.not_running": "此對話未在執行。",
     "chat.editUnsupportedParts": "此訊息含有尚未支援的內容區塊，無法編輯。原始歷史保持不變。",
     "chat.copyFailed": "複製失敗 — 剪貼簿無法使用。",
-    "chat.copied": "已複製到剪貼簿",
     "chat.replaceAttachment": ({ name }) => `取代 ${name}`,
     "chat.removeAttachment": ({ name }) => `移除 ${name}`,
     "chat.editMergedTextDisabled":
@@ -75,6 +72,11 @@ export default {
     "chat.phase.stopping": "正在停止目前的回覆…",
   },
   ja: {
+    "chat.replaceAttachment": "{name} を差し替え",
+    "chat.removeAttachment": "{name} を外す",
+    "chat.editMergedTextDisabled":
+      "このメッセージには複数の文章が入り交じっているため、まとめて編集できません。添付の変更や、そのままの保存はできます。",
+
     "chat.you": "あなた",
     "chat.openInCanvas": "キャンバスで開く",
     "chat.copy": "コピー",
@@ -89,8 +91,17 @@ export default {
     "chat.conflict.turn_finishing": "現在のターンを終えるところです。",
     "chat.conflict.paused": "この会話は一時停止中です。",
     "chat.conflict.not_running": "この会話は実行されていません。",
+    "chat.editUnsupportedParts":
+      "このメッセージには対応していない内容が含まれているため、編集できません。元の履歴は変わりません。",
+    "chat.copyFailed": "コピーできませんでした。クリップボードを使えません。",
+    "chat.phase.stopping": "今の返答を停止しています…",
   },
   ko: {
+    "chat.replaceAttachment": "{name} 바꾸기",
+    "chat.removeAttachment": "{name} 제거",
+    "chat.editMergedTextDisabled":
+      "이 메시지에는 여러 텍스트 블록이 섞여 있어 합쳐서 편집할 수 없습니다. 첨부 파일을 바꾸거나 그대로 저장할 수는 있습니다.",
+
     "chat.you": "나",
     "chat.openInCanvas": "캔버스에서 열기",
     "chat.copy": "복사",
@@ -105,8 +116,17 @@ export default {
     "chat.conflict.turn_finishing": "현재 턴을 마무리하고 있습니다.",
     "chat.conflict.paused": "이 대화는 일시 중지되어 있습니다.",
     "chat.conflict.not_running": "이 대화는 실행 중이 아닙니다.",
+    "chat.editUnsupportedParts":
+      "지원하지 않는 내용이 들어 있어 이 메시지는 편집할 수 없습니다. 원래 기록은 바뀌지 않습니다.",
+    "chat.copyFailed": "복사하지 못했습니다. 클립보드를 사용할 수 없습니다.",
+    "chat.phase.stopping": "현재 답변을 중지하는 중…",
   },
   de: {
+    "chat.replaceAttachment": "{name} ersetzen",
+    "chat.removeAttachment": "{name} entfernen",
+    "chat.editMergedTextDisabled":
+      "Diese Nachricht besteht aus mehreren verschachtelten Textblöcken und lässt sich nicht am Stück bearbeiten. Anhänge ändern oder unverändert speichern geht weiterhin.",
+
     "chat.you": "Du",
     "chat.openInCanvas": "Im Canvas öffnen",
     "chat.copy": "Kopieren",
@@ -118,8 +138,12 @@ export default {
     "chat.conflict.compaction_running": "Der Kontext wird gerade komprimiert.",
     "chat.conflict.jobs_running": "Für dieses Gespräch laufen noch Hintergrundaufgaben.",
     "chat.conflict.interrupt_settling": "Die aktuelle Antwort wird noch gestoppt.",
-    "chat.conflict.turn_finishing": "Der aktuelle Zug wird gerade beendet.",
+    "chat.conflict.turn_finishing": "Die aktuelle Runde wird gerade beendet.",
     "chat.conflict.paused": "Dieses Gespräch ist angehalten.",
     "chat.conflict.not_running": "Dieses Gespräch läuft nicht.",
+    "chat.editUnsupportedParts":
+      "Diese Nachricht enthält Inhalte, die sich nicht bearbeiten lassen. Der ursprüngliche Verlauf bleibt unverändert.",
+    "chat.copyFailed": "Kopieren fehlgeschlagen – die Zwischenablage ist nicht verfügbar.",
+    "chat.phase.stopping": "Die laufende Antwort wird gestoppt…",
   },
 }

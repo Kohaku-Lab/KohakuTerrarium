@@ -7,7 +7,7 @@
       <div class="flex items-center gap-3 flex-1 min-w-0">
         <div class="i-carbon-folder text-warm-500 text-lg shrink-0" />
         <div class="flex-1 min-w-0">
-          <div class="text-xs text-warm-500 dark:text-warm-500 leading-tight">Workspace</div>
+          <div class="text-xs text-warm-500 dark:text-warm-500 leading-tight">{{ t("studio.workspace.kind") }}</div>
           <div class="font-mono text-sm text-warm-800 dark:text-warm-200 truncate" :title="resolvedRoot">
             {{ resolvedRoot || "—" }}
           </div>

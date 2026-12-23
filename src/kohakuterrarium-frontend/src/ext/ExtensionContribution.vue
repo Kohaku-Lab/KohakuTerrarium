@@ -5,14 +5,14 @@
     <div v-else-if="failure" class="kt-ext-notice !text-coral" data-test="ext-error">
       <span class="i-carbon-warning-alt" />
       <div class="min-w-0">
-        <div class="font-medium">{{ contribution.label }} ({{ pkg }}) failed</div>
+        <div class="font-medium">{{ t("extensions.partFailed", { name: contribution.label, pkg }) }}</div>
         <pre class="text-[11px] whitespace-pre-wrap break-words">{{ failure }}</pre>
-        <el-button size="small" @click="retry">Retry</el-button>
+        <el-button size="small" @click="retry">{{ t("common.retry") }}</el-button>
       </div>
     </div>
     <div v-else-if="!component || waitingForOwner" class="kt-ext-notice" data-test="ext-loading">
       <span class="i-carbon-renew kohaku-pulse" />
-      <span>Loading {{ contribution.label }}…</span>
+      <span>{{ t("extensions.partLoading", { name: contribution.label }) }}</span>
     </div>
     <Suspense v-else>
       <component :is="component" v-bind="$attrs" />
@@ -74,7 +74,7 @@ async function load() {
   try {
     await runtime.ensureLoaded(props.pkg)
     if (!contributionComponents.get(key.value)) {
-      loadError.value = `The package loaded but did not register "${props.contribution.id}".`
+      loadError.value = t("extensions.notRegistered", { id: props.contribution.id })
     }
   } catch (err) {
     loadError.value = err?.message || String(err)

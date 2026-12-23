@@ -2,7 +2,7 @@
   <div class="kt-overlay" :class="{ 'kt-overlay--through': overlay.options.clickThrough }" :style="style" :data-overlay="overlay.key" data-test="overlay-frame">
     <div v-if="!overlay.options.clickThrough" class="kt-overlay__bar" :class="{ 'kt-overlay__bar--drag': overlay.options.draggable !== false }" data-test="overlay-bar" @pointerdown="beginDrag(overlay.key, $event, 'move')">
       <span class="kt-overlay__title">{{ overlay.label }}</span>
-      <button type="button" class="kt-overlay__close" :aria-label="`Hide ${overlay.label}`" data-test="overlay-close" @pointerdown.stop @click="hideOverlay(overlay.key)">×</button>
+      <button type="button" class="kt-overlay__close" :aria-label="t('overlay.hide', { name: overlay.label })" data-test="overlay-close" @pointerdown.stop @click="hideOverlay(overlay.key)">×</button>
     </div>
     <div class="kt-overlay__body">
       <component :is="overlay.component" />
@@ -16,10 +16,13 @@ import { computed, provide } from "vue"
 
 import { beginDrag, hideOverlay, overlayBounds } from "@/ext/overlays"
 import { OVERLAY_INJECT_KEY } from "@/ext/sdk/keys"
+import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
   overlay: { type: Object, required: true },
 })
+
+const { t } = useI18n()
 
 provide(OVERLAY_INJECT_KEY, props.overlay.key)
 

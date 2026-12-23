@@ -11,7 +11,7 @@
  *
  *   virtual:kt-texts/app/<language>      the main dictionary and the topics of the app
  *   virtual:kt-texts/session/<language>  the topics of the session shell
- *   virtual:kt-texts/loaders             language → loader of both, without English
+ *   virtual:kt-texts/loaders             language → loader of both and Element Plus's own texts, without English
  *   virtual:kt-texts/app-all             language → texts of the app, for a host with one file
  *
  * With `{ split: true }` every language but English is a chunk of its own, and
@@ -34,6 +34,7 @@ const PART = /\?(?:.*&)?texts=([\w-]+)/
 const OTHERS = LANGUAGES.filter((language) => language !== "en")
 const NOT_TOPICS = new Set(["index", "all", ...LANGUAGES].map((name) => `${name}.js`))
 
+const elementFile = (language) => `element-plus/es/locale/lang/${language.toLowerCase()}.mjs`
 const mainFile = (language) => `${LOCALES}/${language}.js`
 
 /** The topic files of a directory. */
@@ -66,8 +67,8 @@ function virtualModule(name) {
   }
   if (name === "loaders") {
     const load = (language) =>
-      `Promise.all([import("${PREFIX}app/${language}"), import("${PREFIX}session/${language}")])` +
-      `.then(([app, session]) => ({ app: app.default, session: session.default }))`
+      `Promise.all([import("${PREFIX}app/${language}"), import("${PREFIX}session/${language}"), import("${elementFile(language)}")])` +
+      `.then(([app, session, element]) => ({ app: app.default, session: session.default, element: element.default }))`
     const rows = OTHERS.map((language) => `${JSON.stringify(language)}: () => ${load(language)}`)
     return `export default {\n${rows.join(",\n")}\n}`
   }
@@ -109,6 +110,8 @@ export function languageOf(id) {
   const file = posix(id)
   if (file.startsWith(`\0${PREFIX}`))
     return OTHERS.find((name) => file.endsWith(`/${name}`)) ?? null
+  const element = OTHERS.find((name) => file.endsWith(`/${elementFile(name)}`))
+  if (element) return element
   if (!Object.values(TOPICS).some((dir) => file.startsWith(`${dir}/`))) return null
   const part = PART.exec(file)?.[1]
   if (part) return part

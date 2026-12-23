@@ -15,6 +15,9 @@ export const messages = { en: english }
 /** Language → key → text of the session shell, which adds its English when it loads. */
 export const sessionMessages = {}
 
+/** Language → Element Plus's own texts, which has English built in. */
+export const elementLocales = {}
+
 /** Add a language's texts of the app to `messages`. */
 export function addLocale(locale, texts) {
   messages[locale] = texts
@@ -28,7 +31,8 @@ export function localeReady(locale) {
 /** Load a language; at once for one that is here already. */
 export async function loadLocale(locale) {
   if (localeReady(locale)) return
-  const { app, session } = await loaders[locale]()
+  const { app, session, element } = await loaders[locale]()
   sessionMessages[locale] = session
+  elementLocales[locale] = element
   addLocale(locale, app)
 }

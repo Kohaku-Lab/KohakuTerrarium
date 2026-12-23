@@ -2,7 +2,7 @@
   <div class="ui-event-card" :class="['accent-' + (spec.accent || 'warning'), { 'ui-event-done': isResolved }]">
     <div class="ui-event-header">
       <span class="i-carbon-warning-alt text-amber text-sm" />
-      <span class="text-xs font-medium text-amber">Confirm</span>
+      <span class="text-xs font-medium text-amber">{{ t("chat.widget.confirm") }}</span>
       <span v-if="isResolved" class="text-[10px] text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
     <div v-if="spec.prompt" class="text-sm py-2 px-1 font-medium">{{ spec.prompt }}</div>
