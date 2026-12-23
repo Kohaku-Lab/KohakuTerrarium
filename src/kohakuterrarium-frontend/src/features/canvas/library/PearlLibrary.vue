@@ -73,6 +73,7 @@ const busy = ref(false)
 const error = ref("")
 const opening = ref(null)
 const broken = reactive(new Set())
+let everything = kept?.everything ?? null
 let shown = Math.max(PAGE, pearls.value.length)
 let request = 0
 let timer = null
@@ -128,7 +129,7 @@ async function load(refresh = false) {
       refresh = false
       show(found)
       unread.value = left = found.unread
-      if (!filtered.value) emit("count", found.total)
+      if (!filtered.value) emit("count", (everything = found.total))
     } while (left && left < before)
     unread.value = 0
   } catch (err) {
@@ -184,13 +185,14 @@ watch(kind, () => {
   load()
 })
 onMounted(async () => {
+  if (everything !== null) emit("count", everything)
   void load()
   await nextTick()
   if (place && root.value) root.value.parentElement.scrollTop = place.top
 })
 onBeforeUnmount(() => {
   const found = { pearls: pearls.value, sessions: sessions.value, total: total.value }
-  places.leave({ query: props.query, kind: kind.value, found, top: root.value.parentElement?.scrollTop || 0 })
+  places.leave({ query: props.query, kind: kind.value, everything, found, top: root.value.parentElement?.scrollTop || 0 })
   request++
   clearTimeout(timer)
 })
