@@ -98,6 +98,13 @@ class TestInterrupt:
         assert resp.status_code == 200
         assert resp.json() == {"status": "interrupted"}
 
+    def test_send_now_query_is_ignored_and_still_a_plain_stop(self):
+        svc = _FakeService()
+        client = _client(svc)
+        resp = client.post("/sess/creatures/alice/interrupt?send_now=true")
+        assert resp.status_code == 200
+        assert svc.calls == [("interrupt", "cid-1")]
+
     def test_unknown_creature(self):
         svc = _FakeService()
         client = _client(svc)

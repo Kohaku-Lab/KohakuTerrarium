@@ -74,6 +74,7 @@ def _graph_to_dict(engine: Terrarium, graph: GraphTopology) -> dict[str, Any]:
         "creatures": creatures,
         "channels": channels,
         "output_edges": _output_edges_for_graph(engine, graph, creatures),
+        "max_creatures": graph.max_creatures,
     }
 
 
@@ -158,6 +159,8 @@ def _channels_for_graph(
                 "type": channel_type or "broadcast",
                 "description": description,
                 "direct": bool(getattr(topo_info, "direct", False)),
+                "creator": getattr(topo_info, "creator", None),
+                "closed": bool(getattr(topo_info, "closed", False)),
                 "qsize": int(getattr(runtime_channel, "qsize", 0) or 0),
                 "message_count": len(history),
                 "last_message": _message_to_dict(history[-1]) if history else None,

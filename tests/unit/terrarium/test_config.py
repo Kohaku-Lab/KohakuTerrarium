@@ -92,6 +92,19 @@ class TestParseCreature:
         assert "base_config" in cr.config_data
         assert "config" not in cr.config_data
 
+    def test_privileged_is_read_and_kept_out_of_the_agent_config(self):
+        marked = _parse_creature(
+            {"name": "a", "base_config": "x", "privileged": True}, Path(".")
+        )
+        assert marked.is_privileged is True
+        assert "privileged" not in marked.config_data
+        plain = _parse_creature({"name": "a", "base_config": "x"}, Path("."))
+        assert plain.is_privileged is False
+        with pytest.raises(ValueError, match="privileged must be true or false"):
+            _parse_creature(
+                {"name": "a", "base_config": "x", "privileged": "yes"}, Path(".")
+            )
+
     def test_output_log_options(self):
         cr = _parse_creature(
             {"name": "x", "output_log": True, "output_log_size": 50},

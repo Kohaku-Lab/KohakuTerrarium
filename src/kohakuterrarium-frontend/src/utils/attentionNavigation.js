@@ -12,6 +12,13 @@ export function openSessionScope(scope) {
   return true
 }
 
+/** Show the session ``scope`` in tab group ``groupId`` at ``index`` (-1 appends), activating it. */
+export function openSessionScopeAt(scope, groupId, index = -1) {
+  if (!scope) return false
+  useTabsStore().placeTab({ kind: "attach", id: `attach:${scope}`, target: scope }, groupId, index)
+  return true
+}
+
 export function navigateToAttention({ scope, tab }) {
   if (!scope || !tab) return false
   openSessionScope(scope)

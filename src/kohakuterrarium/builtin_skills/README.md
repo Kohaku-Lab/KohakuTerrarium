@@ -22,9 +22,9 @@ mcp_read_resource, multi_edit, python, read,
 scratchpad, search_memory, send_message, skill, stop_task, tree, web_fetch,
 web_search, write
 
-## Sub-agent Docs (6)
+## Sub-agent Docs (5)
 
-critic, explore, memory_read, memory_write, response, summarize
+critic, explore, memory_read, memory_write, summarize
 
 ## Dependencies
 

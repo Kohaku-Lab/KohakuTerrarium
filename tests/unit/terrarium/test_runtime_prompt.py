@@ -5,8 +5,10 @@ from types import SimpleNamespace
 
 
 from kohakuterrarium.terrarium import runtime_prompt as rp
+from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
-from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
+from tests.unit.terrarium.tools.team import family, link
 
 # ── build_runtime_graph_section ───────────────────────────────
 
@@ -150,8 +152,15 @@ class TestBuildRuntimeGraphSection:
         try:
             c = t.get_creature("alice")
             c.is_privileged = True
+            # Alone in its graph it costs nothing.
+            assert rp.build_runtime_graph_section(t, c) == ""
+            await t.add_creature(
+                Creature(creature_id="bob", name="bob", agent=_FakeAgent(name="bob")),
+                graph=c.graph_id,
+                parent_creature_id="alice",
+            )
             out = rp.build_runtime_graph_section(t, c)
-            assert "privileged" in out
+            assert "You are `alice` (alice) — privileged." in out
         finally:
             await t.shutdown()
 
@@ -189,27 +198,50 @@ class TestBuildRuntimeGraphSection:
         finally:
             await t.shutdown()
 
-    async def test_privileged_with_spawned_child(self):
+    async def test_the_team_block_says_whose_team_it_is(self):
+        t = await family()
+        try:
+
+            def section(name):
+                return rp.build_runtime_graph_section(t, t.get_creature(name))
+
+            root = section("root")
+            assert "## Your team" in root and "You are privileged" in root
+            assert "for 2 more generations." in root
+            lead = section("lead")
+            assert "Other creatures are not yours to change." in lead
+            assert "for 1 more generation." in lead
+            assert "created you" not in lead
+            assert "Your children cannot spawn" in section("kid")
+
+            t.get_creature("kid").generations = 0
+            kid = section("kid")
+            assert kid.count("`lead` created you. Ask it when") == 1
+            assert "Spawn a creature" not in kid and "are your team" not in kid
+            assert "You may join any open channel" in kid
+        finally:
+            await t.shutdown()
+
+    async def test_a_lone_ordinary_creature_has_no_team_block(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
         try:
-            alice = t.get_creature("alice")
-            alice.is_privileged = True
-            # Manually add a fake spawned creature in a different graph.
-            from kohakuterrarium.terrarium.creature.host import Creature
-            from kohakuterrarium.testing.terrarium import _FakeAgent
+            assert rp.build_runtime_graph_section(t, t.get_creature("alice")) == ""
+        finally:
+            await t.shutdown()
 
-            child = Creature(
-                creature_id="child",
-                name="kid",
-                agent=_FakeAgent(name="kid"),
-            )
-            child.parent_creature_id = "alice"
-            child.graph_id = "g-other"
-            child.config = SimpleNamespace(name="recipe-name")
-            t._creatures["child"] = child
-            out = rp.build_runtime_graph_section(t, alice)
-            assert "Spawned" in out
-            assert "kid" in out
+    async def test_another_member_does_not_change_the_block(self):
+        """The text stays the same for the prompt cache while the team grows."""
+        t = await family()
+        try:
+            before = {
+                name: rp.build_runtime_graph_section(t, t.get_creature(name))
+                for name in ("root", "lead")
+            }
+            link(t, "stranger", "kid")
+            await t.remove_creature("aide")
+            for name, text in before.items():
+                creature = t.get_creature(name)
+                assert rp.build_runtime_graph_section(t, creature) == text
         finally:
             await t.shutdown()
 

@@ -1205,7 +1205,6 @@ export default {
   "shell.tab.closeAll": "关闭所有标签页",
   "shell.tab.moveToWindow": "移到新窗口",
   "shell.rail.openInWindow": "在新窗口中打开",
-  "popout.returnToMain": "返回主窗口",
   "desktop.chip.label": "桌面",
   "desktop.chip.tooltip": "桌面应用设置",
   "desktop.chip.on": "开",
@@ -1520,7 +1519,7 @@ export default {
   "graph.confirm.splits": ({ n }) => `会话将拆分为 ${n} 个：`,
   "graph.confirm.removeCreature": ({ name }) => `移除 ${name}？`,
   "graph.confirm.removeCreatureBody": ({ name }) =>
-    `${name} 会停止并离开会话，其频道与接线一并移除。`,
+    `${name} 会停止并离开会话，其连接一并移除，频道保留。`,
   "graph.confirm.interruptsTurn": "当前回合会被中断。",
   "graph.confirm.privileged": "这是特权节点；它管理的智能体将失去管理者。",
   "graph.confirm.removeChannel": ({ name }) => `移除频道 ${name}？`,

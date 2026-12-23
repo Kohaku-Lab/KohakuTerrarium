@@ -1,0 +1,44 @@
+"""What the user chose, and what it resolves to."""
+
+from dataclasses import dataclass
+
+from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.llm.profiles.types import LLMBackend
+
+SIGN_INS = ("codex", "openrouter")
+KINDS = ("env", "key", "server", "program", *SIGN_INS, *login_consent.SOURCES)
+
+
+@dataclass(frozen=True)
+class ConnectRequest:
+    """One choice of the user. ``key`` is never logged, shown or repeated."""
+
+    kind: str
+    provider: str = ""
+    key: str = ""
+    base_url: str = ""
+    model: str = ""
+    consent: bool = False
+    same_computer: bool = False
+
+    def __repr__(self) -> str:
+        return f"ConnectRequest(kind={self.kind!r}, provider={self.provider!r})"
+
+
+@dataclass(frozen=True)
+class Target:
+    """Where the check goes and what is saved once it succeeded."""
+
+    provider: str
+    base_url: str = ""
+    backend: LLMBackend | None = None
+    key: str = ""
+    consent: str = ""
+    signed_in: bool = False
+    starts_program: bool = False
+
+    def __repr__(self) -> str:
+        return f"Target(provider={self.provider!r}, base_url={self.base_url!r})"
+
+
+__all__ = ["ConnectRequest", "KINDS", "SIGN_INS", "Target"]

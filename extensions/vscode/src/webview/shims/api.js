@@ -3,6 +3,7 @@ export const terrariumAPI = {
   getHistoryPage: (graph, target, options = {}) => globalThis.__ktVsCodeHistoryPage(graph, target, options),
   getHistoryDetail: (graph, target, params = {}) => globalThis.__ktVsCodeHistoryDetail(graph, target, params),
   interruptCreature: (graph, target) => globalThis.__ktVsCodeInterrupt(graph, target),
+  hasCommandRoute: (command) => command === 'goal',
   executeCreatureCommand: async (graph, target, command, args = '') => {
     if (command !== 'goal' || typeof args !== 'string') throw Error('Only goal commands are supported')
     if (typeof globalThis.__ktVsCodeGoal !== 'function') throw Error('Goal command bridge is unavailable')

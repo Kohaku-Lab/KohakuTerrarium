@@ -1,13 +1,13 @@
 ---
 name: group_stop_node
-description: 'Stop a running member without removing it. Use it to halt a member you may restart later. Not for permanent removal - use group_remove_node.'
+description: 'Stop a member of your team and keep it. Use it to end its work for now; group_start_node brings it back.'
 category: builtin
 tags: [group]
 ---
 
 # group_stop_node
 
-Stops a member, leaving it in the graph.
+Stops a creature, leaving it in the graph.
 
 ## Arguments
 
@@ -17,5 +17,5 @@ Stops a member, leaving it in the graph.
 
 ## Behavior
 
-- Its wiring survives; it simply stops acting until restarted.
+- Its wiring survives; it does nothing until started again.
 - In-flight work is cancelled.

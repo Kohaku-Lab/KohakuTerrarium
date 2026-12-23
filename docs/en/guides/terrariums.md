@@ -170,7 +170,7 @@ The recipe's `root:` keyword promotes a creature inside the graph to a [privileg
 
 - Auto-listens on every creature channel in its graph.
 - Receives the `report_to_root` channel that every other creature is wired to send on.
-- Carries the [group tools](../concepts/glossary.md#group-tools) (`group_add_node`, `group_remove_node`, `group_start_node`, `group_stop_node`, `group_channel`, `group_wire`, `group_status`).
+- Uses the [group tools](../concepts/glossary.md#group-tools) on the whole graph. The other members have the same tools for their own teams.
 - Auto-receives a generated "graph awareness" prompt section listing the current creatures, channels, listen / send wiring, and output-wire edges; the section refreshes when the topology changes.
 - Is the user-facing interface when a terrarium runs in TUI/CLI mode.
 
@@ -209,7 +209,7 @@ Cross-graph `connect()` merges the two graphs: environments union, attached sess
 
 Routing operations such as channel wiring, group messaging, and output wiring resolve targets inside the caller's current logical graph. Prefer an exact runtime creature ID. A display or config name is accepted only when it is unique in that graph; ambiguous, stale, and foreign-graph targets are rejected. These operations never merge disconnected graphs implicitly: call `connect()` first with exact endpoints.
 
-The same mutations are available to a privileged node inside the graph through the group tools: `group_add_node`, `group_remove_node`, `group_start_node`, `group_stop_node`, `group_channel`, `group_wire`. Together they form the in-graph "graph editor" an LLM-driven privileged node uses to evolve the team mid-run.
+The same mutations are available to the creatures inside the graph through the group tools: `group_add_node`, `group_remove_node`, `group_start_node`, `group_stop_node`, `group_channel`, `group_wire`. A creature evolves its own team with them, a privileged node the whole graph. How far a team may grow is limited; see [privileged node](../concepts/multi-agent/privileged-node.md#how-far-a-team-may-grow).
 
 Hot-plug is useful for provisioning ad-hoc specialists without restarting. Existing channels pick up the new listener; the new creature receives its channel topology in its system prompt.
 

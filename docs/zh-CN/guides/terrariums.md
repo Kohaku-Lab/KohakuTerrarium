@@ -152,7 +152,7 @@ Recipe 里的 `root:` 关键字会把图内的一只 Creature 提升为[特权�
 
 - 自动 listen 它所在图中的每一条频道。
 - 收 `report_to_root`，其他每只 Creature 都被接线为可送往该频道。
-- 拿到[组工具](../concepts/glossary.md#group-tools--组工具) (`group_add_node`、`group_remove_node`、`group_start_node`、`group_stop_node`、`group_channel`、`group_wire`、`group_status`)。
+- 在整张图上使用[组工具](../concepts/glossary.md#group-tools--组工具)。其他成员有同样的工具，用在自己的团队上。
 - 自动收到一段产生的「图感知」prompt，列出当前的 Creature、频道、listen / send 接线、输出接线边；该段会在拓扑变化时刷新。
 - Terrarium 跑 TUI/CLI 时，它就是面向用户的介面。
 
@@ -191,7 +191,7 @@ async with Terrarium() as engine:
 
 频道接线、组消息和 output wiring 等路由操作只会在调用者当前的逻辑图内解析目标。请优先使用精确的运行时 Creature ID；显示名或配置名只有在图内唯一时才会被接受，歧义、过期或属于其他图的目标都会被拒绝。这些操作不会隐式合并彼此断开的图；请先用精确端点调用 `connect()`。
 
-同样的 mutation 也开放给图中的特权节点透过组工具呼叫：`group_add_node`、`group_remove_node`、`group_start_node`、`group_stop_node`、`group_channel`、`group_wire`。它们合在一起就是图内的「图编辑器」，让 LLM 驱动的 root 在执行中演化团队。
+同样的 mutation 也开放给图中的 Creature 透过组工具呼叫：`group_add_node`、`group_remove_node`、`group_start_node`、`group_stop_node`、`group_channel`、`group_wire`。Creature 用它们演化自己的团队，特权节点则演化整张图。团队能长多大有上限，见[特权节点](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
 
 热插拔很适合临时补一个专员、又不用重启。既有频道会自动吸收新的 listener；新 Creature 会在它的 system prompt 看到自己的频道拓扑。
 

@@ -87,6 +87,8 @@ class ToolWidgets:
         except SpecError as error:
             holder.add(Text(f"widget could not be shown: {error}", tone="danger"))
         self.open[widget_id] = _Open(holder, block, getattr(source, "view", None))
+        if ctx is not None:
+            ctx.host.in_front(block, True)
 
     def _update(self, widget_id: str, patch: dict) -> None:
         shown = self.open[widget_id]
@@ -108,6 +110,8 @@ class ToolWidgets:
         shown = self.open.pop(widget_id, None)
         if shown is None:
             return
+        if shown.block.ctx is not None:
+            shown.block.ctx.host.in_front(shown.block, False)
         shown.block.freeze()
         # the final widget joins the conversation where the tool left it
         doc = getattr(shown.view, "doc", None) or self.app.transcript

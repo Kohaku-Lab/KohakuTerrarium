@@ -51,18 +51,12 @@ A sub-agent is a creature config + a parent registry. When spawned:
 - it may have its own unified `budget` plugin options (`turn_budget`, `tool_call_budget`, optional `walltime_budget`),
 - it can additionally inherit the parent's legacy iteration budget, get its own
   `budget_allocation`, or run without a shared budget at all,
-- its result is delivered as a `subagent_output` event on the parent,
-  or streamed directly to the user if `output_to: external`.
+- its result is delivered as a `subagent_output` event on the parent.
 
-Two flavours matter:
+A sub-agent runs to completion and returns once. The user reads the parent's
+answer; the web UI's sub-agent panel shows the sub-agent's own conversation.
 
-- **One-shot** (default): spawned, runs to completion, returns once.
-- **Output sub-agent** (`output_to: external`): its text streams to
-  the parent's `OutputRouter` in parallel with (or instead of) the
-  controller's text. Think: the controller silently orchestrates; the
-  sub-agent is what the user reads.
-
-Either kind takes messages while it runs: the web UI's sub-agent panel sends
+A running sub-agent takes messages: the web UI's sub-agent panel sends
 them, and the sub-agent reads them before its next model call.
 
 ## How we implement it
@@ -81,9 +75,9 @@ to `compact.auto`). Shared legacy iteration budgets are resolved at spawn time:
 `budget_allocation` wins, otherwise `budget_inherit: true` reuses the parent's
 budget object if one exists.
 
-Builtin task helpers: `explore` and `critic`. Service presets: `response`,
-`summarize`, `memory_read`, and `memory_write`. kt-biome creatures expose the two
-task helpers. Unavailable builtin names in older configs produce warnings and
+Builtin task helpers: `explore` and `critic`. Service presets: `summarize`,
+`memory_read`, and `memory_write`. kt-biome creatures expose the two task
+helpers. Unavailable builtin names in older configs produce warnings and
 are skipped rather than preventing startup.
 
 ## What you can therefore do
@@ -91,10 +85,6 @@ are skipped rather than preventing startup.
 - **Investigate / review.** Lightweight helpers answer bounded questions or
   assess supplied artifacts. The parent owns planning and decisions; graph
   creatures own substantial implementation or research assignments.
-- **Silent controller.** Parent uses `output_to: external` on a
-  `response` sub-agent. The controller does not emit text; only the
-  sub-agent's reply reaches the user. This is how most kt-biome
-  chat-style creatures work.
 - **Vertical-inside-horizontal.** A terrarium creature that itself
   uses sub-agents, mixing axes of multi-agent.
 
@@ -110,6 +100,5 @@ point of view that is indistinguishable from a sub-agent call.
 
 - [Tool](tool.md): the "also a tool" framing.
 - [Multi-agent overview](../multi-agent/README.md): vertical (sub-agents) vs horizontal (terrariums).
-- [Silent controller in Patterns](../patterns.md): the output-sub-agent idiom.
 - [Sub-agent guide](../../guides/sub-agents.md): configuring builtin/inline sub-agents, budgets, and runtime plugins.
 - [Sub-agents in reference/builtins.md](../../reference/builtins.md): the kit bag.

@@ -16,7 +16,7 @@ import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import RootAssignment
-from kohakuterrarium.terrarium.tools.group import force_register_privileged_tools
+from kohakuterrarium.terrarium.tools.group import sync_group_tools
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import CreatureRef, Terrarium
@@ -98,20 +98,14 @@ async def assign_root_to(
             root.listen_channels.append(ch_name)
         listened.append(ch_name)
 
-    # 5. mark the root as privileged for downstream callers (group tool
-    # registration, UI mount). Privilege is creation-time/assignment-time
-    # and immutable thereafter — see ``terrarium.creature_host.Creature``.
+    # 5. privilege, and the tools that come with it.
     root.is_privileged = True
     _wiring.install_output_wiring_resolver(engine)
-    # Force-register the privileged graph-mutating tools on the
-    # freshly-elevated creature. Basic comm tools (``send_channel`` /
-    # ``group_send``) were already attached at ``add_creature`` time.
-    force_register_privileged_tools(root.agent)
-    # Drive-enabled engines also inject the privileged ``group_drive`` tool on
-    # elevation. Re-running installation is idempotent now that the creature is
-    # privileged; a Drive-disabled engine has no runtime and skips this.
+    sync_group_tools(root)
     if engine._drive_runtime is not None:
-        await _drive_injection.install_drive_runtime(root.agent, engine._drive_runtime)
+        await _drive_injection.install_drive_runtime(
+            root.agent, engine._drive_runtime, privileged=True
+        )
 
     return RootAssignment(
         graph_id=gid,

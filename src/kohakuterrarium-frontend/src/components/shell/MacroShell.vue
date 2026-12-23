@@ -7,6 +7,7 @@
       <StudioApp v-if="appMode === 'studio'" />
       <TabGroupContainer v-else />
     </div>
+    <TabDragAvatar />
   </div>
 </template>
 
@@ -16,6 +17,7 @@ import { onMounted, onBeforeUnmount } from "vue"
 import PhoneLayoutReturn from "@/components/shell/PhoneLayoutReturn.vue"
 import RailPane from "@/components/shell/RailPane.vue"
 import TabGroupContainer from "@/components/shell/TabGroupContainer.vue"
+import TabDragAvatar from "@/components/shell/TabDragAvatar.vue"
 import { useAppMode } from "@/components/shell/rail/useAppMode"
 import { StudioApp } from "@/components/shell/rail/useOpenStudio"
 import { TouchShell } from "@/components/shell/touch/lazyParts"

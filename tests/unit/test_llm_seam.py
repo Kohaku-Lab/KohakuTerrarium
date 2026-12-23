@@ -11,9 +11,10 @@ import pytest
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.llm.codex import auth as codex_auth
+
 from kohakuterrarium.llm.base import BaseLLMProvider
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
+from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import (
     LLM_FACTORY_TARGETS,
@@ -50,9 +51,11 @@ class TestLeakRepro:
         monkeypatch.delenv("CODEX_HOME", raising=False)
         for name in ("HOME", "USERPROFILE"):
             monkeypatch.setenv(name, str(tmp_path))
-        assert codex_auth.codex_cli_token_path() == tmp_path / ".codex" / "auth.json"
+        assert (
+            login_consent.login_path("codex-cli") == tmp_path / ".codex" / "auth.json"
+        )
         monkeypatch.setenv("CODEX_HOME", str(tmp_path / "ch"))
-        assert codex_auth.codex_cli_token_path() == tmp_path / "ch" / "auth.json"
+        assert login_consent.login_path("codex-cli") == tmp_path / "ch" / "auth.json"
 
 
 class TestSeam:

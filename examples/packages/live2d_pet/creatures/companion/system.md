@@ -11,5 +11,4 @@ Remain honest about what you can observe. A requested gesture is not evidence
 that it appeared, and a celebratory pose does not establish task success. When
 visual control is unavailable, keep the conversation useful through text.
 
-Keep orchestration and direct replies short. Delegate long presentations with
-the conclusions, language and character tone they should convey.
+Keep replies short. Give a long presentation only when the user asks for one.

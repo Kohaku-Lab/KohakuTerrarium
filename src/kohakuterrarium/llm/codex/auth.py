@@ -13,6 +13,7 @@ import os
 import secrets
 import time
 import webbrowser
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -25,6 +26,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 import httpx
 
 from kohakuterrarium.errors import LLMNotConfiguredError
+from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
@@ -50,15 +52,8 @@ DEVICE_REDIRECT_URI = f"{ISSUER}/deviceauth/callback"
 SCOPE = "openid email profile offline_access"
 AUDIENCE = "https://api.openai.com/v1"
 
-# Import-time display value; live reads use :func:`codex_cli_token_path`.
+# Import-time display value; live reads use :func:`login_consent.login_path`.
 CODEX_CLI_TOKEN_PATH = Path.home() / ".codex" / "auth.json"
-
-
-def codex_cli_token_path() -> Path:
-    """Resolve the Codex CLI credential file from ``CODEX_HOME`` or the home dir."""
-    codex_home = os.environ.get("CODEX_HOME")
-    base = Path(codex_home).expanduser() if codex_home else Path.home() / ".codex"
-    return base / "auth.json"
 
 
 def _default_token_path() -> Path:
@@ -148,7 +143,9 @@ class CodexTokens:
         if path is not None:
             candidates = [path]
         else:
-            candidates = [_default_token_path(), codex_cli_token_path()]
+            candidates = [_default_token_path()]
+            if login_consent.allowed(login_consent.CODEX_CLI):
+                candidates.append(login_consent.login_path(login_consent.CODEX_CLI))
         for p in candidates:
             if p and p.exists():
                 if p == _default_token_path():
@@ -315,8 +312,19 @@ async def _browser_flow(
     return await _exchange_code(auth_code, code_verifier)
 
 
+async def device_login(
+    show: Callable[[str, str, int], Awaitable[None]],
+) -> CodexTokens:
+    """Sign in by a code the user confirms on any device, and save the login.
+
+    ``show(url, code, seconds)`` presents the code. Raises ``TimeoutError``
+    when it was not confirmed in time.
+    """
+    return await _device_code_flow(show, announce=False)
+
+
 async def _device_code_flow(
-    on_device_code: "callable | None" = None,
+    on_device_code: "callable | None" = None, *, announce: bool = True
 ) -> CodexTokens:
     """Run device-code login and report the user code before polling begins."""
     async with httpx.AsyncClient(timeout=30) as client:
@@ -338,10 +346,11 @@ async def _device_code_flow(
     else:
         expires_in = int(data.get("expires_in", 900))
 
-    print(f"[Device] Or visit: {DEVICE_VERIFY_URL}")
-    print(f"  Code: {user_code}")
-    print()
-    print("Waiting for authentication (either method)...")
+    if announce:
+        print(f"[Device] Or visit: {DEVICE_VERIFY_URL}")
+        print(f"  Code: {user_code}")
+        print()
+        print("Waiting for authentication (either method)...")
 
     # Publish before polling so interactive clients can render the login prompt.
     if on_device_code is not None:
@@ -416,7 +425,7 @@ async def _device_code_flow(
                 f"Device code poll failed: HTTP {resp.status_code} {body}"
             )
 
-    raise RuntimeError("Device code auth timed out")
+    raise TimeoutError("Device code auth timed out")
 
 
 async def _exchange_code(
@@ -549,7 +558,8 @@ async def valid_subscription_tokens() -> CodexTokens:
     tokens = await asyncio.to_thread(CodexTokens.load)
     if tokens is None:
         raise LLMNotConfiguredError(
-            "Codex subscription is not connected. Run: kt login codex"
+            "Codex subscription is not connected. Run: kt login codex."
+            + login_consent.unread_hint("codex")
         )
     if tokens.is_expired():
         tokens = await refresh_subscription_tokens(tokens)

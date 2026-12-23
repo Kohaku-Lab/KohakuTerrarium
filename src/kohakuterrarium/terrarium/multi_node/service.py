@@ -364,7 +364,7 @@ class MultiNodeTerrariumService(
         *,
         graph_id: str | None = None,
         creature_id: str | None = None,
-        is_privileged: bool = False,
+        is_privileged: bool | None = None,
         parent_creature_id: str | None = None,
         start: bool = True,
         pwd: str | None = None,
@@ -407,9 +407,9 @@ class MultiNodeTerrariumService(
             self._creature_name_cache.setdefault(config_name, set()).add(identity)
         return info
 
-    async def remove_creature(self, creature_id: str) -> None:
+    async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
         await self._route_per_creature(
-            creature_id, lambda svc: svc.remove_creature(creature_id)
+            creature_id, lambda svc: svc.remove_creature(creature_id, subtree=subtree)
         )
         self._home.pop(creature_id, None)
         # Also purge every name-cache entry whose value's creature_id
@@ -423,6 +423,11 @@ class MultiNodeTerrariumService(
                 self._creature_name_cache[key] = retained
             else:
                 self._creature_name_cache.pop(key, None)
+
+    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None:
+        await self._route_per_creature(
+            creature_id, lambda svc: svc.set_spawn_budget(creature_id, **limits)
+        )
 
     async def start_creature(self, creature_id: str) -> None:
         await self._route_per_creature(
@@ -467,6 +472,19 @@ class MultiNodeTerrariumService(
                 if mixed
                 else "The session is owned by a remote node"
             ),
+        )
+
+    async def update_channel(
+        self,
+        graph_id: str,
+        name: str,
+        *,
+        description: str | None = None,
+        closed: bool | None = None,
+    ) -> ChannelInfo:
+        node_id = await self._resolve_graph_home(graph_id)
+        return await self.service_for(node_id).update_channel(
+            graph_id, name, description=description, closed=closed
         )
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:

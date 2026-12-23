@@ -47,10 +47,13 @@ class Arm:
 
 
 def escape(state: KeyState, arm: Arm, now: float) -> str:
-    """What esc does with no dialog open: ``close`` (the palette), ``back``, ``cancel_edit``,
-    ``clear``, ``arm``, ``stop``, or ``rest`` (nothing to undo or stop)."""
+    """What esc does with no dialog open: ``close`` (the palette), ``out`` (of an inline
+    block), ``back``, ``cancel_edit``, ``clear``, ``arm``, ``stop``, or ``rest`` (nothing to
+    undo or stop)."""
     if state.picking:
         action = "close"
+    elif state.inside:
+        action = "out"
     elif state.opened:
         action = "back"
     elif state.editing:

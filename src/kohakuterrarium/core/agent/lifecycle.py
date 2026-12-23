@@ -375,6 +375,9 @@ class AgentLifecycleMixin:
         cleanup_inline_files = getattr(controller, "cleanup_inline_files", None)
         if callable(cleanup_inline_files):
             cleanup_inline_files()
+        jobs = getattr(getattr(self, "executor", None), "job_store", None)
+        if jobs is not None:
+            jobs.discard_outputs()
         await self._run_stage(state, "triggers", self.trigger_manager.stop_all())
         await self._run_stage(state, "input", self.input.stop())
         if self.compact_manager:

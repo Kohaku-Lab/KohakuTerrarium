@@ -67,9 +67,11 @@
       <div v-if="!wiresOut.length && !wiresIn.length" class="text-xs text-warm-400">{{ t("graph.empty.noWires") }}</div>
     </section>
 
-    <section v-if="parent || children.length" class="flex flex-col gap-1.5">
+    <section class="flex flex-col gap-1.5" data-test="creature-team">
       <h4 class="kt-graph-section">{{ t("graph.section.lineage") }}</h4>
-      <button v-if="parent" class="text-xs text-left hover:underline" @click="view.select('creature', parent.id)">↑ {{ parent.name }}</button>
+      <button v-if="parent" class="text-xs text-left hover:underline" @click="view.select('creature', parent.id)">↑ {{ t("graph.team.madeBy", { name: parent.name }) }}</button>
+      <div v-else class="text-xs text-warm-500">{{ t("graph.team.addedByUser") }}</div>
+      <SpawnLimits :model="view.model" :actions="actions" :creature="creature" />
       <button v-for="c in children" :key="c.id" class="text-xs text-left hover:underline" @click="view.select('creature', c.id)">↓ {{ c.name }}</button>
     </section>
 
@@ -86,9 +88,10 @@ import SiteChip from "@/components/cluster/SiteChip.vue"
 import { statusStyle } from "@/components/graph/graphTheme"
 import { creatureDeleteRequest } from "@/components/graph/dock/details/deleteRequests"
 import CreatureModelPicker from "@/components/graph/dock/details/CreatureModelPicker.vue"
+import SpawnLimits from "@/components/graph/dock/details/SpawnLimits.vue"
 import { formatTokens, percentOf } from "@/components/session-v2/model/status/statusModel"
 import { getRuntimeScope } from "@/stores/runtimeScope"
-import { channelNodeId } from "@/utils/graph/data/model"
+import { channelNodeId, childrenOf } from "@/utils/graph/data/model"
 import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
@@ -124,7 +127,7 @@ const channelRows = computed(() => {
 const wiresOut = computed(() => props.view.model.edges.filter((e) => e.kind === "wire" && e.source === props.creature.id))
 const wiresIn = computed(() => props.view.model.edges.filter((e) => e.kind === "wire" && e.target === props.creature.id))
 const parent = computed(() => props.view.model.creatures.find((c) => c.id === props.creature.parentId) || null)
-const children = computed(() => props.view.model.creatures.filter((c) => c.parentId === props.creature.id))
+const children = computed(() => childrenOf(props.view.model, props.creature.id))
 
 function nameOf(id) {
   return props.view.model.creatures.find((c) => c.id === id)?.name || id

@@ -1,8 +1,8 @@
 <template>
   <!--
-    One tab-group leaf: a tab strip + the active tab's content. The
-    body is a drop target for cross-group tab drags — dropping near an
-    edge splits the group, dropping in the center moves the tab in.
+    One tab-group leaf: a tab strip + the active tab's content. The body
+    is the hit target for a tab drag — near an edge it splits the group,
+    in the center it takes the tab.
   -->
   <div class="relative h-full flex flex-col overflow-hidden bg-warm-50 dark:bg-warm-950" :class="focused ? 'outline outline-1 -outline-offset-1 outline-iolite/40' : ''" @pointerdown="onFocus">
     <TabStrip :group-id="groupId" />
@@ -15,7 +15,7 @@
       its own ``overflow`` can scroll. The split tree only sizes this
       box; the content expands / overflows inside it.
     -->
-    <div class="relative flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden" @dragover="onBodyDragOver" @dragleave="onBodyDragLeave" @drop="onBodyDrop">
+    <div class="relative flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden" :data-tab-group-content="groupId">
       <TabContent :group-id="groupId" />
       <!-- Edge/center tint overlay shown while a tab is dragged over. -->
       <div v-if="hoverEdge" class="pointer-events-none absolute z-20 bg-iolite/25 border border-iolite/50 transition-all" :class="overlayClass" />
@@ -47,16 +47,6 @@ function onFocus() {
 }
 
 const hoverEdge = computed(() => drag.isHoveringEdgeOf(props.groupId))
-
-function onBodyDragOver(ev) {
-  drag.onBubbleDragOver(ev, props.groupId)
-}
-function onBodyDragLeave(ev) {
-  drag.onBubbleDragLeave(ev, props.groupId)
-}
-function onBodyDrop(ev) {
-  drag.onBubbleDrop(ev, props.groupId)
-}
 
 // Map the hovered edge to an overlay rectangle (Tailwind insets).
 const overlayClass = computed(() => {

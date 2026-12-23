@@ -51,12 +51,13 @@ Positional：
 | `--no-session` | flag | （无） | 完全不做持久化。 |
 | `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只 Creature 都适用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-选择器)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只 Creature 与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。不给这个旗标或给 `none` 时不挂任何界面，由 Creature 自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的 Creature 同样使用自己配置的输入，读终端的输入除外。不给旗标、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只 Creature）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行。`plain` 尚未提供，行为同不给旗标，并打印警告。 |
-| `--add` | 路径或套件参照 | （无） | 在同一个图里多生成一只非特权 Creature。可重复。 |
+| `--add` | 路径或套件参照 | （无） | 在同一个图里多加一只 Creature；和用户加入的其他 Creature 一样是特权。可重复。 |
 | `--channel` | str | （无） | 创建共享频道，图里每只 Creature 都监听也都能发送。可重复。 |
-| `--task` | str | （无） | 让一个 creature 对这段输入执行单个回合后退出。见下文。 |
+| `--task` | str | （无） | 让一个 creature 处理这段输入，工作完成后退出。见下文。 |
 | `--task-file` | path | （无） | 同 `--task`，从文件读取输入（`-` = stdin）。 |
 | `--task-foreground` | flag | （无） | 配合 `--task`：所有工具和子代理调用都在前台执行，不向模型提供后台执行。等同于在 creature 配置里写 `background_jobs: false`。 |
-| `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务。没有人能回答的问题也计入时间。 |
+| `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台作业及其后续回合也计入。没有人能回答的问题也计入时间。 |
+| `--task-background-wait` | 秒 | `3600` | 只剩后台作业在运行的时间超过这个值就放弃。`0` 表示第一个回合结束后就退出，`inf` 表示没有上限。 |
 
 行为：
 
@@ -72,13 +73,18 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   --no-session --task-file task.md > result.md
 ```
 
-- creature 把输入当作一个回合执行（包含工具和子代理），回合结束后进程退出。
-- stdout 只输出回复。日志、错误和会话提示输出到 stderr。creature 配置的输入和
+- creature 把输入当作一个回合执行（包含工具和子代理）。仍在运行的后台作业会让
+  进程继续等待：作业的结果会开启新的回合，没有这类作业后进程才退出。只剩后台
+  作业在运行时，stderr 会列出它们的名字；自己不会结束的作业（例如开发服务器）
+  会让进程一直等到 `--task-background-wait` 到期。
+- stdout 只输出最后一段有内容的回复。日志、错误和会话提示输出到 stderr。creature 配置的输入和
   默认输出不会挂载。
-- 退出码：`0` 回合完成；`1` 回合失败（或 creature 无法启动，包括模型没有凭证）；
-  `124` `--task-timeout` 超时；`130` 被中断；`2` 参数不可用。
+- 退出码：`0` 运行完成；`1` 运行失败（或 creature 无法启动，包括模型没有凭证）；
+  `124` `--task-timeout` 或 `--task-background-wait` 超时；`130` 被中断；
+  `2` 参数不可用。
 - 只运行单个 creature：不能与 recipe 或 `--mode cli|tui|ktui` 一起使用。
-- 回合结束时仍在运行的后台作业会随进程一起停止。
+- 超过时限时，或以 `--task-background-wait 0` 结束运行时，仍在运行的后台作业会
+  随进程一起停止。
 
 ### `kt resume`
 
@@ -166,6 +172,34 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--url` | str | `kt serve` 的 server | 要连接的 KT server。 |
 | `--creature` | str |（无）| 先聚焦的 Creature。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次记住的 | 这次运行的布局。 |
+
+### `kt setup`
+
+接上模型。在终端里会提问；加上 `--source` 就不提问，适合脚本。
+
+```
+kt setup
+kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
+kt setup --source env --provider openai
+kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
+kt setup --source codex-cli --yes
+kt setup --check [--json]
+```
+
+- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程序的登录（`codex-cli`、`grok-cli`、`opencode`），或自己登录的程序（`claude-code`、`agy`）。
+- `--provider`：key 属于哪一家公司。
+- `--key-env NAME`：存放 key 的环境变量。`key` 会把它复制进 KT；`env` 每次读取变量，不复制。
+- `--url`：兼容 OpenAI 的服务器地址。
+- `--model`：要用的模型。服务器有好几个模型时必填。
+- `--start`：`ready` 用 kt-biome 的生物开始，`own` 创建一只你自己的简单生物。
+- `--yes`、`-y`：同意读取指定的登录，或安装它的扩展包。
+- `--check`：只说明是否已接上模型。已接上时退出码为 `0`。
+- `--if-needed`：KT 已经设置过或用过时，什么都不做。
+- `--json`：以 JSON 打印结果。
+- `--forget NAME`：不再使用另一个程序的登录。
+- `--lang`：`en`、`zh-TW` 或 `zh-CN`。默认为系统语言。
+
+保存之前，KT 会发一个简短的请求给模型；没有得到回答，就什么都不改。退出码：`0` 已接上，`1` 失败或离开，`2` 缺少信息。
 
 ### `kt doctor`
 

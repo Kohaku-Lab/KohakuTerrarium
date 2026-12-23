@@ -226,9 +226,9 @@ Studio 永遠不需要知道一隻生物住在行程內還是遠端機器上。
 `list_channels` 按名稱去重），所以前端看到的是一個連通分量，
 即使每個 worker 各自保留自己的引擎圖。
 
-熱插拔的運作方式相同：`group_add_node`（特權生物可以呼叫的
-工具）打到 runtime adapter，依照 recipe 有沒有指定目標節點，
-adapter 要嘛在本地生成，要嘛透過 service 路由到另一個 worker。
+熱插拔的運作方式相同：service 把新生物送到指定的節點。用
+`group_add_node` 生成的生物一定在生成者所在的節點上執行，群組工具也只
+變更圖中位於該節點的那一部分。
 
 ## Session：以事件同步做鏡像
 

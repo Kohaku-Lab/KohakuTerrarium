@@ -279,47 +279,47 @@ id; the trigger itself runs in the background.
 
 ### Group tools
 
-These mutate or inspect the [graph](../concepts/glossary.md#graph) the
-caller belongs to. They split into two tiers:
-
-**Basic**: registered on every creature in a graph. The tool body
-gates per-call (e.g., `group_send` enforces the privileged-recipient
-rule for non-privileged callers):
+These inspect or change the [graph](../concepts/glossary.md#graph) the caller
+belongs to. Every creature of a terrarium has them, and uses the changing ones
+on its own team: itself, the creatures it spawned, and the ones they spawned. A
+[privileged node](../concepts/glossary.md#privileged-node) uses them on the
+whole graph, except on other privileged nodes. The full rules are in
+[privileged node](../concepts/multi-agent/privileged-node.md#who-may-do-what).
 
 - **`send_channel`**: Broadcast a message to a channel the caller is
   wired to send on.
   Args: `channel` (required), `message` (required), `reply_to`, `metadata`.
-- **`group_send`**: Direct point-to-point send to another creature in
-  the caller's graph (bypasses channels). Non-privileged callers can
-  only target privileged recipients (workers report to supervisors,
-  not peer-workers).
+- **`group_send`**: Message one creature directly, bypassing channels: the
+  caller's creator, its own team or a privileged node.
   Args: `to` (required), `message` (required).
-
-**Privileged**: registered ONLY on
-[privileged nodes](../concepts/glossary.md#privileged-node):
-
-- **`group_add_node`**: Spawn a creature into the caller's graph.
-  Args: `config_path` (file or `@pkg/ref`), optional `name`, `llm`,
-  `pwd`. Returns the new creature's id.
-- **`group_remove_node`**: Stop and remove a creature from the
-  graph. May trigger an [auto-split](../concepts/glossary.md#auto-split--auto-merge)
-  if it was a bridge. Args: `creature_id`.
-- **`group_start_node`** / **`group_stop_node`**: Start or stop a
-  creature without removing it. Args: `creature_id`.
-- **`group_channel`**: CRUD on channels and per-creature wiring.
-  Args: `action` (`create`, `delete`, `wire` or `unwire`),
-  `channel` (required), `description`, `creature_id`, `creature_ids`,
-  `direction` (`send`, `listen` or `both`). Cross-graph
-  wires route through `Terrarium.connect` and may auto-merge.
-- **`group_wire`**: CRUD on output-wiring edges.
-  Args: `action` (`add` or `remove`), `from` (default: the caller), `to`,
-  `edge_id` (for `remove`), `with_content`, `prompt`, `prompt_format`,
-  `allow_self_trigger`.
-- **`group_status`**: Snapshot the caller's graph: creatures (with
-  status, privilege, parent), channels (with history pointers,
-  connected creatures), output wires, and the available catalog to
-  spawn from.
+- **`group_status`**: The members (status, who spawned them, generations
+  left), channels (listeners, senders, who made them, closed), output wires,
+  room left to spawn, and the creatures that can be spawned.
   Args: `include_history`, `history_limit`, `include_spawnable`.
+- **`group_add_node`**: Spawn a creature as the caller's child, with an
+  optional first task. Absent when the caller has no generation left.
+  `group_spawn_child` in a config names the same tool.
+  Args: `config_path` (required; path or `@pkg/creatures/<name>`), `name`,
+  `task`, `channels`, `generations`, `llm`, `pwd`.
+- **`group_remove_node`**: Remove a creature. Its children and channels go to
+  its creator unless `subtree` is true. A change that cuts the graph in two is
+  left to privileged nodes; it then
+  [splits](../concepts/glossary.md#auto-split--auto-merge).
+  Args: `creature_id` (required), `subtree`.
+- **`group_start_node`** / **`group_stop_node`**: Start or stop a creature
+  without removing it. Args: `creature_id` (required).
+- **`group_pause_node`** / **`group_resume_node`**: Hold and release a running
+  creature. Args: `creature_id` (required).
+- **`group_kill_node`**: Stop a creature at once, without waiting for its
+  turn. Args: `creature_id` (required).
+- **`group_channel`**: Create, change or delete channels, join or leave them.
+  Args: `action` (required: `create`, `update`, `delete`, `wire` or `unwire`),
+  `channel` (required), `description`, `closed`, `creature_id`,
+  `creature_ids`, `direction` (`send`, `listen` or `both`).
+- **`group_wire`**: Add or remove an output wire.
+  Args: `action` (required: `add` or `remove`), `from` (default: the caller),
+  `to`, `edge_id` (for `remove`), `with_content`, `prompt`, `prompt_format`,
+  `allow_self_trigger`.
 
 ---
 
@@ -342,16 +342,15 @@ creatures own substantial work.
 Service presets retain their existing `auto-compact` opt-in and `40/60` turn,
 `75/100` tool-call budgets.
 
-Removed builtins `worker`, `plan`, `research`, and `coordinator` are warned about
-and skipped in older configs, even under strict startup. Update kt-biome or the
-config; custom sub-agents remain supported.
+Removed builtins `worker`, `plan`, `research`, `coordinator`, and `response` are
+warned about and skipped in older configs, even under strict startup. Update
+kt-biome or the config; custom sub-agents remain supported.
 
 | Name | Tools | Purpose |
 |---|---|---|
 | `explore` | `glob`, `grep`, `read`, `tree` | Bounded workspace questions with evidence. |
 | `critic` | `read`, `glob`, `grep`, `tree` | Bounded independent review, no fixes or test suites. |
 | `fork` | `read`, `glob`, `grep`, `tree` | Bounded side task with a snapshot of parent context; default-on. No writes, shell, graph coordination, or recursive delegation. |
-| `response` | `read` | User-facing copy generator. Typically `output_to: external`. |
 | `memory_read` | `tree`, `read`, `grep` over the memory folder | Recall from agent memory. |
 | `memory_write` | `tree`, `read`, `write` | Persist findings into memory. |
 | `summarize` | (no tools) | Condense conversation for handoff or reset. |

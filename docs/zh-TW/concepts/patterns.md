@@ -80,15 +80,7 @@ triggers:
 
 **適合用在。** 固定時間間隔太粗糙，固定規則太脆弱，但每個 tick 跑一次完整 LLM turn 的成本你還負擔得起。
 
-## 5. 沉默 controller + 外部 sub-agent
-
-**形狀。** 某隻生物的 controller 不產生任何對使用者可見的文字，只做 tool calls，最後派發一個 sub-agent。這個 sub-agent 設定為 `output_to: external`，因此真正串流給使用者看的是**它**的文字，而父層自己保持隱形。
-
-**為什麼可行。** Output routing 會把 sub-agent 的串流和 controller 本身的串流視為平行地位。你可以決定要讓使用者看到哪一條。
-
-**適合用在。** 你希望使用者面前呈現的是某個專家角色的聲音（人格、格式、限制條件），而 orchestration 則留在幕後。kt-biome 很多聊天生物都用了這種做法。
-
-## 6. Tool-as-state-bus
+## 5. Tool-as-state-bus
 
 **形狀。** 在同一個 terrarium 內合作的兩隻生物，都把共享 environment 裡像 scratchpad 一樣的 channels 當作會合點：一方寫入 `tasks_done: 3` 這種記錄；另一方輪詢它。或者，它們用共享 session key 搭配 `scratchpad` tool。
 
@@ -96,7 +88,7 @@ triggers:
 
 **適合用在。** 你需要粗粒度的協調，但不想為此設計一整套訊息傳遞協定。
 
-## 7. 混合軸多代理系統
+## 6. 混合軸多代理系統
 
 **形狀。** 一個 terrarium，它的 root（或其中的 creatures）本身又在內部使用 sub-agents。頂層是橫向；每一隻生物內部則是縱向。
 
@@ -104,7 +96,7 @@ triggers:
 
 **適合用在。** 團隊本身有角色分工，而某些角色內部又適合進一步拆解（規劃 → 實作 → 審查），但你不需要把那層拆解顯示成獨立生物。
 
-## 8. 用 framework commands 做 inline control
+## 7. 用 framework commands 做 inline control
 
 **形狀。** 在同一輪內，controller 可以送出一些直接跟框架對話的小型 inline 指令：`info` 可按需載入某個 tool 的完整文件，`read_job` 可讀取執行中背景工具的部分輸出，`jobs` 可列出待處理工作，`wait` 可等待某個 stateful sub-agent。這些都是 inline 執行，不需要新的 LLM round-trip。
 
