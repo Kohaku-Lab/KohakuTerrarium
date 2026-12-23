@@ -24,6 +24,7 @@ how-to. For the design rationale see
 | Start a creature on it | **New session** → **Run on** | | |
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
 | Disconnect or block it | Settings → **Sites** → the machine's menu | | |
+| Let a blocked machine join again | Settings → **Sites** → its row → **Unblock** | | |
 
 ## When to use it
 

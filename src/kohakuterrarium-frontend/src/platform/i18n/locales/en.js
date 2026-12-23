@@ -1388,7 +1388,7 @@ export default {
   "cluster.settings.disconnected": ({ node }) => `Disconnected ${node}`,
   "cluster.settings.block": "Block",
   "cluster.settings.blockConfirm": ({ node }) =>
-    `Block ${node}? It will not be able to rejoin until you unblock it.`,
+    `Block ${node}? Its machine cannot join again under any name until you unblock it.`,
   "cluster.settings.blocked": ({ node }) => `Blocked ${node}`,
   "cluster.settings.isBlocked": "Blocked",
   "cluster.settings.unblock": "Unblock",

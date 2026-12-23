@@ -490,6 +490,7 @@ class ClientConnector:
             capabilities=self._config.capabilities,
             instance=self._instance,
             private=conn.is_private,
+            machine=self._config.machine,
         )
         try:
             await conn.send_frame(build_hello(hello).encode())

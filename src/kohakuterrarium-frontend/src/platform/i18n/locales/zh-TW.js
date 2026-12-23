@@ -1180,7 +1180,8 @@ export default {
   "cluster.settings.disconnectConfirm": "中斷 {node}？該工作節點可使用有效的權杖重新連線。",
   "cluster.settings.disconnected": ({ node }) => `已中斷 ${node}`,
   "cluster.settings.block": "封鎖",
-  "cluster.settings.blockConfirm": ({ node }) => `封鎖 ${node}？在解除封鎖前無法重新加入。`,
+  "cluster.settings.blockConfirm": ({ node }) =>
+    `封鎖 ${node}？在解除封鎖前，這台機器換名字也無法重新加入。`,
   "cluster.settings.blocked": ({ node }) => `已封鎖 ${node}`,
   "cluster.settings.isBlocked": "已封鎖",
   "cluster.settings.unblock": "解除封鎖",

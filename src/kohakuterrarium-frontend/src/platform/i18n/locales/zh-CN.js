@@ -1210,7 +1210,8 @@ export default {
     `断开 ${node}？该 worker 可以使用有效令牌重新连接。`,
   "cluster.settings.disconnected": ({ node }) => `已断开 ${node}`,
   "cluster.settings.block": "封锁",
-  "cluster.settings.blockConfirm": ({ node }) => `封锁 ${node}？解除封锁前无法重新加入。`,
+  "cluster.settings.blockConfirm": ({ node }) =>
+    `封锁 ${node}？解除封锁前，这台机器换名字也无法重新加入。`,
   "cluster.settings.blocked": ({ node }) => `已封锁 ${node}`,
   "cluster.settings.isBlocked": "已封锁",
   "cluster.settings.unblock": "解除封锁",

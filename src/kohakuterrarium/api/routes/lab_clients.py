@@ -1,8 +1,8 @@
-"""Control the workers of an account, its blocked worker names and worker tokens.
+"""Control the workers of an account, its blocked machines and worker tokens.
 
 These routes are available only while workers may connect. Blocking evicts a
-connected worker and keeps out its name until it is unblocked. Rotating the token
-keeps out everybody who has the old one, whatever the name.
+connected worker and keeps out its machine until it is unblocked. Rotating the
+token keeps out everybody who has the old one.
 """
 
 from typing import Any, Literal
@@ -95,20 +95,15 @@ async def disconnect_client(
 async def block_client(
     node_id: str, body: BlockReason, host: HostEngine = Depends(workers_host)
 ) -> dict[str, Any]:
-    """Keep out the worker name ``node_id`` until it is unblocked; evict it if connected.
+    """Keep out the machine of worker ``node_id``, under any name; evict it if connected.
 
-    A worker with the token can join under another name; rotating the token
-    prevents that.
+    A machine that was never connected is known by the name until it tries to join.
     """
-    host.block_client_id(node_id)
-    # A block must take effect immediately, not only on the next handshake.
-    client = host._clients.get(node_id)
-    if client is not None:
-        try:
-            await host._disconnect_client(client, reason="operator-block")
-        except Exception as e:  # pragma: no cover - defensive
-            logger.exception("block disconnect failed", node_id=node_id)
-            raise HTTPException(500, f"block disconnect failed: {e}") from e
+    try:
+        await host.block_client(node_id)
+    except Exception as e:  # pragma: no cover - defensive
+        logger.exception("block disconnect failed", node_id=node_id)
+        raise HTTPException(500, f"block disconnect failed: {e}") from e
     return {
         "status": "ok",
         "node_id": node_id,
@@ -121,8 +116,8 @@ async def block_client(
 async def unblock_client(
     node_id: str, host: HostEngine = Depends(workers_host)
 ) -> dict[str, Any]:
-    """Remove ``node_id`` from the blocklist."""
-    host.unblock_client_id(node_id)
+    """Let the worker ``node_id`` and its machine join again."""
+    host.unblock_client(node_id)
     return {
         "status": "ok",
         "node_id": node_id,
@@ -132,7 +127,7 @@ async def unblock_client(
 
 @router.get("/clients/blocklist")
 async def list_blocked(host: HostEngine = Depends(workers_host)) -> dict[str, Any]:
-    """Return the blocked client IDs."""
+    """Return the names of the blocked workers."""
     return {"blocked": sorted(host.blocked_clients())}
 
 
