@@ -9,6 +9,7 @@ from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.memory.model import KEPT, TEAM, NoteChange, Pair
 from kohakuterrarium.core.memory.render import (
     AFTER_SUMMARY,
+    AT_THIS_POINT,
     block_budget,
     render_block,
 )
@@ -55,7 +56,10 @@ def with_notes(
         return NotedSummary(summary)
     pairs = {(int(t), int(b)) for t, b in source_path} if source_path else None
     shown, shared = notes.at(pairs).values(), shared_notes(agent)
-    block, whole = render_block(shown, block_budget(window), AFTER_SUMMARY, **shared)
+    ages = {note.id: age for note in shown if (age := notes.age(note, pairs))}
+    block, whole = render_block(
+        shown, block_budget(window), AFTER_SUMMARY, **shared, ages=ages
+    )
     if not block:
         return NotedSummary(summary)
     added = _JOINT + block
@@ -98,7 +102,7 @@ def _without(message: Any) -> Any:
     content = getattr(message, "content", None)
     if type(added) is not int or added <= 0 or not isinstance(content, str):
         return message
-    if not content[-added:].startswith(_JOINT + AFTER_SUMMARY):
+    if not content[-added:].startswith(_JOINT + AT_THIS_POINT):
         return message
     shorter = copy(message)
     shorter.content = content[:-added]

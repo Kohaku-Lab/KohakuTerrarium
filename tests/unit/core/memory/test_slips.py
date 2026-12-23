@@ -6,7 +6,7 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.memory.model import CREATURE, USER, subagent_author
-from kohakuterrarium.core.memory.render import PLAIN
+from kohakuterrarium.core.memory.render import AS_IT_STANDS, PLAIN
 from kohakuterrarium.core.memory.slips import REMINDER
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.memory.where import move_to_shared
@@ -108,6 +108,28 @@ async def test_the_reminder_comes_once_before_a_compaction(
         assert _last(agent) == "three"
 
 
+async def test_the_reminder_shows_the_notes_it_asks_to_correct():
+    async with _agent({"prompt_tokens": 650}) as agent:
+        await agent.run("one")
+        notes = notes_of(agent)
+        notes.write("plan", "PORT-OLD", CREATURE)
+        shared = await agent.kept_notes.write("build", "USE-UV", USER)
+        await agent.run("two")
+        said = _last(agent)
+        block = f"{AS_IT_STANDS}\n\n## plan\nPORT-OLD\n\n## build (kept since "
+        assert block in said and said.index(block) < said.index(REMINDER)
+        assert said.endswith("two") and notes.has_seen(shared)
+
+
+async def test_a_reminder_with_the_first_message_does_not_repeat_the_notes():
+    async with _agent({"prompt_tokens": 650}) as agent:
+        await agent.run("one")
+        notes_of(agent).write("plan", "PORT-OLD", CREATURE)
+        agent.repeat_notes()
+        await agent.run("two")
+        assert REMINDER in _last(agent) and _last(agent).count("PORT-OLD") == 1
+
+
 async def test_a_block_without_a_note_tells_its_deletion(agent):
     notes = notes_of(agent)
     notes.write("old", "GONE", CREATURE)
@@ -115,7 +137,8 @@ async def test_a_block_without_a_note_tells_its_deletion(agent):
     notes.delete("old", USER)
     agent.repeat_notes()
     await agent.run("x")
-    assert "STAYS" in _last(agent) and "old" not in _last(agent)
+    assert "STAYS" in _last(agent) and "## old" not in _last(agent)
+    assert "'old'" not in _last(agent) and "GONE" not in _last(agent)
     await agent.run("y")
     assert _last(agent) == "y"
 
