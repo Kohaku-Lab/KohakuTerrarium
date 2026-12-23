@@ -4,11 +4,15 @@ import asyncio
 import base64
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.llm.profiles.api_keys import list_api_keys
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.gems.places import places as places_module
+from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.testing.clock import FakeClock
 
 from tests.helpers.fake_chat import install_fake_chat, until
 from tests.helpers.gem_life import HOUR, call
@@ -242,7 +246,7 @@ async def test_the_model_is_away(talk, life):  # noqa: F811
     await life.pass_time(1801)
     await talk.shown("Ruby: Back again.")
     assert sum("could not answer" in text for text in talk.chat.texts("dm")) == 1
-    assert talk.places.door.record.heard == []
+    await until(lambda: talk.places.door.record.heard == [])
 
 
 async def test_old_messages_come_with_their_time(talk):
@@ -268,6 +272,37 @@ async def test_a_new_session_goes_on_where_the_old_one_was(talk, life):  # noqa:
         "ann: you again?",
         "Ruby: A new me.",
     ]
+
+
+async def test_nothing_is_lost_or_twice_when_the_session_moves_in_one_moment(tmp_path):
+    """Merged with another session, with the clock still at the last word read."""
+    said = [
+        ("user_input", {"content": "hi"}),
+        ("text_chunk", {"content": "Hello."}),
+        ("assistant_message", {}),
+        ("processing_end", {}),
+    ]
+    stores = []
+    for name, events in (("one", said[:3]), ("both", said)):
+        store = SessionStore(tmp_path / f"{name}.kohakutr")
+        if name == "both":
+            store.append_event("jewel", "text_chunk", {"content": "", "ts": 1.0})
+        for kind, data in events:
+            store.append_event("jewel", kind, {**data, "ts": 5.0})
+        stores.append(store)
+    config = SimpleNamespace(name="jewel")
+    agent = SimpleNamespace(session_store=stores[0], config=config)
+    session = SimpleNamespace(creature=SimpleNamespace(agent=agent))
+    gem = SimpleNamespace(session=session, folder=SimpleNamespace(path=tmp_path))
+    places = places_module.GemPlaces(gem, FakeClock(5), Reach(session_dir=tmp_path))
+    found = []
+    places._pass_on = lambda what, path, live: found.append(type(what).__name__)
+    for store in stores:
+        agent.session_store = store
+        await places._read_on()
+    assert found == ["Said", "Said", "TurnOver"]
+    for store in stores:
+        store.close(update_status=False)
 
 
 async def test_removing_the_gem_takes_its_token_along(talk, life):  # noqa: F811
