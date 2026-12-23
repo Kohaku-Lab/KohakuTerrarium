@@ -11,13 +11,12 @@ import { useNotificationsStore } from "./notifications"
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  // Production getHistory delegates to getHistoryPage, so the fixture pages
-  // the other way: per-test leaf mocks on getHistory keep feeding every
-  // history test through the paged path. The cycle cannot close — tests
-  // either replace getHistory with a leaf mock or never load history.
-  vi.spyOn(terrariumAPI, "getHistoryPage").mockImplementation((id, tab) =>
-    terrariumAPI.getHistory(id, tab),
-  )
+  // Per-test leaf mocks on getHistory feed the paged path. The real getHistory calls
+  // getHistoryPage, so a load without a leaf mock is refused here.
+  vi.spyOn(terrariumAPI, "getHistoryPage").mockImplementation(async (id, tab) => {
+    if (!vi.isMockFunction(terrariumAPI.getHistory)) throw new Error("no history in this test")
+    return terrariumAPI.getHistory(id, tab)
+  })
 })
 afterEach(() => {
   for (const store of getActivePinia()._s.values()) store._cleanup?.()
