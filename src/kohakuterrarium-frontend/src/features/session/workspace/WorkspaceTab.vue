@@ -9,7 +9,7 @@
       <span class="i-carbon-folder" />
     </button>
 
-    <EditorColumn ref="editorEl" class="kt-v2-canvas flex-1" />
+    <EditorColumn ref="editorEl" class="kt-v2-canvas flex-1" @ask="setChat(true)" />
 
     <section v-if="chatOpen" class="kt-v2-canvas kt-v2-edge relative shrink-0 min-h-0 flex flex-col border-l" :style="{ width: `${chat.width.value}px` }" data-test="v2-ws-chat">
       <div class="kt-v2-grip -left-[5px]" :class="{ 'is-dragging': chat.dragging.value }" :title="t('ws.resize')" data-test="v2-ws-chat-grip" @pointerdown="chat.startDrag" @dblclick="chat.reset" />
@@ -30,7 +30,7 @@
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { onBeforeUnmount, onMounted, ref } from "vue"
 
 import ChatColumn from "@/features/session/chat/ChatColumn.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -43,7 +43,7 @@ import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 /**
  * The Workspace tab: files | editor | the session's chat. Files and chat
  * collapse per session and resize by their grips (widths shared by every
- * session).
+ * session). A text file named in the chat opens in the editor.
  */
 const t = useV2T()
 const session = useSessionV2()
@@ -72,4 +72,10 @@ function onOpenFile(path) {
 function onOpenDiff(diff) {
   editorEl.value?.showDiff(diff)
 }
+
+const openHere = async (payload) => (await editorEl.value?.openNamed(payload)) ?? false
+onMounted(() => (session.openHere.value = openHere))
+onBeforeUnmount(() => {
+  if (session.openHere.value === openHere) session.openHere.value = null
+})
 </script>

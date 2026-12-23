@@ -3327,9 +3327,10 @@ const _chatStoreOptions = {
 
     /**
      * Send `text` (a string or content parts) to `tab`, the active conversation by default.
-     * In a channel, `replyTo` is the id of the message it answers.
+     * In a channel, `replyTo` is the id of the message it answers. `viewing` says to a
+     * creature which file is open beside the chat, empty for none.
      */
-    async send(text, { tab = this.activeTab, replyTo = "" } = {}) {
+    async send(text, { tab = this.activeTab, replyTo = "", viewing = null } = {}) {
       if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
@@ -3381,6 +3382,7 @@ const _chatStoreOptions = {
       const branchView = this.branchViewByTab[tab]
       if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
         payload.branch_view = { ...branchView }
+      if (viewing) payload.viewing = viewing
       if (!connected) return this._sendWithoutChat(tab, msg, payload)
 
       if (this.processingByTab[tab]) {
