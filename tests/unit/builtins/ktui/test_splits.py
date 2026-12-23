@@ -100,4 +100,17 @@ async def test_a_creature_gone_from_the_session_is_looked_up_in_the_server():
     here.append(info("scout"))
     await session.refresh_creatures(announce=False)
     assert session.moved == {} and "scout" in session.creatures
+
+    # A merge ended the session: ktui goes on in the one it is part of now.
+    async def merged(path, **_):
+        if path.endswith("/active/g1/creatures"):
+            raise RemoteError("no such session", 404)
+        if path.endswith("/active/g1"):
+            return {"session_id": "g3"}
+        return [{**one, "graph_id": "g3"} for one in here]
+
+    session.get = AsyncMock(side_effect=merged)
+    await session.refresh_creatures(announce=False)
+    assert session.session_id == "g3"
+    assert {c.graph_id for c in session.creatures.values()} == {"g3"}
     await session.close()

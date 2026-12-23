@@ -28,11 +28,6 @@ from kohakuterrarium.studio.node.attach.input_ops import (
     _resolve_target,
     addressed_name,
 )
-from kohakuterrarium.studio.node.attach.kept_inputs import (
-    KeptInput,
-    NoClient,
-    run_detached,
-)
 from kohakuterrarium.studio.node.attach.widget_frames import (
     WIDGET_CLIENT_FRAMES,
     apply_client_hello,
@@ -40,6 +35,11 @@ from kohakuterrarium.studio.node.attach.widget_frames import (
 )
 from kohakuterrarium.studio.node.find import find_addressed
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.creature.kept_inputs import (
+    KeptInput,
+    NoClient,
+    run_detached,
+)
 from kohakuterrarium.terrarium.creature.typed_input import (
     is_typed_command,
     run_typed_command,

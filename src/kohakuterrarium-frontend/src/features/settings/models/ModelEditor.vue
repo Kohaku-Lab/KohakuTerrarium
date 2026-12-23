@@ -2,7 +2,7 @@
   <div class="h-full min-h-0 flex flex-col" data-test="model-editor">
     <div class="flex-1 min-h-0 overflow-y-auto p-5 max-md:p-3 flex flex-col gap-5" data-editor-body>
       <header class="flex items-start gap-3 flex-wrap">
-        <div class="flex-1 min-w-0">
+        <div class="flex-1 min-w-0 max-md:basis-full">
           <div class="flex items-center gap-2 flex-wrap">
             <h3 class="text-lg font-semibold text-warm-800 dark:text-warm-100 break-all">{{ headerTitle }}</h3>
             <span v-if="builtin" class="chip-warm">{{ t("settings.models.builtin") }}</span>
@@ -21,7 +21,7 @@
       <p v-if="saved && preset?.provider_missing" class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-provider-gone>{{ t("deleteProvider.gone", { name: preset.provider }) }}</p>
 
       <SettingsGroup :title="t('settings.models.section.model')">
-        <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
+        <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] max-md:grid-cols-1">
           <label class="flex flex-col gap-1">
             <span :class="LABEL">{{ t("settings.models.field.name") }}</span>
             <el-input v-model="form.name" size="small" :disabled="builtin || editing" placeholder="my-model" data-field="name" />
@@ -53,7 +53,7 @@
       </SettingsGroup>
 
       <SettingsGroup :title="t('settings.models.section.defaults')" :description="t('settings.models.section.defaultsHint')">
-        <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
+        <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] max-md:grid-cols-1">
           <label class="flex flex-col gap-1">
             <span :class="LABEL">{{ t("settings.models.field.temperature") }}</span>
             <el-input-number v-model="form.temperature" size="small" :min="0" :max="2" :step="0.1" :precision="2" :disabled="builtin" controls-position="right" class="!w-full" :placeholder="t('settings.models.field.apiDefault')" />

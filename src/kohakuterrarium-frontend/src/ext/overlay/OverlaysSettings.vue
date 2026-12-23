@@ -1,9 +1,9 @@
 <template>
   <div class="space-y-3" data-test="overlays-settings">
-    <p class="text-xs text-warm-500">{{ t("overlays.description") }}</p>
-    <section v-if="pets.length" class="space-y-3 rounded-lg border border-warm-200 p-4 dark:border-warm-700" :aria-label="t('overlays.pet.title')" data-test="pet-selection">
+    <p class="kt-text-caption text-warm-500">{{ t("overlays.description") }}</p>
+    <section v-if="pets.length" class="kt-v2-card space-y-3 p-4" :aria-label="t('overlays.pet.title')" data-test="pet-selection">
       <h3 class="text-sm font-semibold">{{ t("overlays.pet.title") }}</h3>
-      <p class="text-xs text-warm-500">{{ t("overlays.pet.hint") }}</p>
+      <p class="kt-text-caption text-warm-500">{{ t("overlays.pet.hint") }}</p>
       <div class="flex flex-wrap items-end gap-4">
         <label class="flex min-w-48 flex-1 flex-col gap-2 text-sm"
           >{{ t("overlays.pet.type") }}
@@ -15,22 +15,22 @@
         <label class="flex min-h-10 items-center gap-3 text-sm">{{ t("overlays.pet.show") }}<el-switch :model-value="choice.visible" :disabled="!pets.some((o) => o.key === choice.selected)" data-test="pet-switch" @change="setPetVisible" /></label>
       </div>
     </section>
-    <div v-for="overlay in list" :key="overlay.key" class="rounded border border-warm-200 px-3 py-2 dark:border-warm-700" data-test="overlay-row">
+    <div v-for="overlay in list" :key="overlay.key" class="kt-v2-card px-4 py-3" data-test="overlay-row">
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0">
           <div class="truncate text-sm font-medium">{{ overlay.label }}</div>
-          <div class="truncate text-[11px] text-warm-500">{{ overlay.pkg }}</div>
+          <div class="truncate kt-text-caption text-warm-500">{{ overlay.pkg }}</div>
         </div>
         <div class="flex items-center gap-2">
           <el-button size="small" data-test="overlay-reset" @click="reset(overlay.key)">{{ t("overlays.resetPosition") }}</el-button>
           <el-switch v-if="!isPetOverlay(overlay)" :model-value="isOverlayVisible(overlay.key)" data-test="overlay-switch" @change="toggleOverlay(overlay.key)" />
         </div>
       </div>
-      <div v-if="canUseWindow(overlay) && !overlay.options.firstParty" class="mt-2 flex items-center justify-between gap-3 text-xs" data-test="overlay-window-row">
+      <div v-if="canUseWindow(overlay) && !overlay.options.firstParty" class="mt-2 flex items-center justify-between gap-3 kt-text-caption" data-test="overlay-window-row">
         <span>{{ t("overlays.showOnDesktop") }}</span>
         <el-switch :model-value="overlay.options.desktopPet ? windowPreference(overlay.key) !== false : isWindowAllowed(overlay.key)" data-test="overlay-window-switch" @change="(on) => changeWindowAllowed(overlay, on)" />
       </div>
-      <p v-if="windowFailure(overlay.key)" class="mt-2 text-xs text-gem-amber" role="status">
+      <p v-if="windowFailure(overlay.key)" class="mt-2 kt-text-caption text-gem-amber" role="status">
         {{ windowFailure(overlay.key) }} <button type="button" class="underline" @click="retryOverlayWindow(overlay.key)">{{ t("overlays.retryDesktop") }}</button>
       </p>
       <details v-if="settingsFor(overlay)" class="mt-3 border-t border-warm-200 pt-3 dark:border-warm-700" data-test="overlay-settings" @toggle="(event) => (expanded[overlay.key] = event.target.open)">
@@ -38,7 +38,7 @@
         <component :is="settingsFor(overlay).component" v-if="expanded[overlay.key]" :active="true" />
       </details>
     </div>
-    <div v-if="!list.length" class="text-xs text-warm-500" data-test="overlays-empty">{{ t("overlays.empty") }}</div>
+    <div v-if="!list.length" class="kt-text-caption text-warm-500" data-test="overlays-empty">{{ t("overlays.empty") }}</div>
   </div>
 </template>
 

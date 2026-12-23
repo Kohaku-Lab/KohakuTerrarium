@@ -18,7 +18,7 @@ tags:
 - 一个会从 LLM 串流并解析工具调用的控制器
 - 一层工具注册表与派发层
 - 处理 `/loop`、背景工作、idle check 的触发器系统
-- 一个为了上下文隔离而设计的子 Agent 机制
+- 一个为了上下文隔离而设计的子代理机制
 - 一个或多个互动介面的输入与输出 plumbing
 - session、持久化、resume
 - 某种形式的多 Agent wiring

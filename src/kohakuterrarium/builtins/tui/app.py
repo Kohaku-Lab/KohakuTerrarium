@@ -165,6 +165,7 @@ class AgentTUI(App):
     def on_mount(self) -> None:
         self.title = f"KohakuTerrarium - {self.agent_name}"
         self._set_status_text(IDLE_STATUS)
+        self.query_one("#input-box", ChatInput).focus()
         self._mounted_event.set()
 
     def on_chat_input_submitted(self, event: ChatInput.Submitted) -> None:

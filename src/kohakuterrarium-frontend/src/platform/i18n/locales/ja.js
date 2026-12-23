@@ -307,7 +307,6 @@ export default {
   "settings.models.storageHint":
     "カスタムモデルの設定は ~/.kohakuterrarium/llm_profiles.yaml に保存されます",
   "settings.models.deleteConfirm": "このプロファイルを削除しますか？",
-  "settings.models.backToList": "一覧に戻る",
 
   "settings.models.update": "更新",
   "settings.models.saved": "プロファイル「{name}」を保存しました",
@@ -378,8 +377,7 @@ export default {
   "settings.account.balance": "残高: {value}",
   "settings.account.noCredits": "クレジットなし",
   "settings.account.overageLimitReached": "超過上限に達しました",
-  "settings.account.notLoggedIn":
-    "Codex にログインしていません。`kt login codex` を実行してください。",
+  "settings.account.notLoggedIn": "Codex にログインしていません。",
   "settings.account.noDataYet":
     "使用量データはまだありません。Codex プロバイダーでチャットターンを1回送信してください — データは応答ヘッダーに乗って届きます（専用エンドポイントはありません）。",
   "settings.account.defaultLimit": "デフォルト制限",

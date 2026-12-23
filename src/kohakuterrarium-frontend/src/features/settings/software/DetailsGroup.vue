@@ -5,25 +5,25 @@
     <template v-else-if="data">
       <SettingsGroup :title="t('about.runtime')">
         <SettingsRow v-for="row in runtimeRows" :key="row.label" :title="row.label" inline>
-          <span class="font-mono text-xs text-warm-600 dark:text-warm-300 text-right break-all">{{ row.value }}</span>
+          <span class="font-mono kt-text-caption text-warm-600 dark:text-warm-300 text-right break-all">{{ row.value }}</span>
         </SettingsRow>
       </SettingsGroup>
 
       <SettingsGroup :title="t('about.paths')">
         <SettingsRow v-for="row in pathRows" :key="row.label" :title="row.label">
           <template #detail>
-            <div class="mt-0.5 font-mono text-[12px] text-warm-600 dark:text-warm-300 break-all" :title="row.value">{{ row.value }}</div>
+            <div class="mt-0.5 font-mono kt-text-caption text-warm-600 dark:text-warm-300 break-all" :title="row.value">{{ row.value }}</div>
           </template>
         </SettingsRow>
       </SettingsGroup>
 
       <SettingsGroup :title="t('about.daemon')">
         <SettingsRow v-for="row in processRows" :key="row.label" :title="row.label" inline>
-          <span class="font-mono text-xs text-warm-600 dark:text-warm-300 text-right break-all">{{ row.value }}</span>
+          <span class="font-mono kt-text-caption text-warm-600 dark:text-warm-300 text-right break-all">{{ row.value }}</span>
         </SettingsRow>
       </SettingsGroup>
 
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2 max-md:flex-col">
         <KButton size="sm" icon="i-carbon-copy" @click="copyDiagnostics">{{ t("about.copy") }}</KButton>
         <KButton v-if="access.isOpen('logs')" size="sm" icon="i-carbon-document" @click="logsOpen = true">{{ t("about.viewLogs") }}</KButton>
         <KButton size="sm" variant="ghost" icon="i-carbon-renew" @click="$emit('reload')">{{ t("common.refresh") }}</KButton>

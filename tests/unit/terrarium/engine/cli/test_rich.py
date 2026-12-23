@@ -4,14 +4,17 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium import Terrarium
 from kohakuterrarium.bootstrap.agent_init import AgentInitMixin
 from kohakuterrarium.builtins.cli_rich.input import RichCLIInput
 from kohakuterrarium.builtins.inputs.cli import CLIInput
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.terrarium.engine.cli import rich as engine_rich_cli
 from kohakuterrarium.terrarium.engine.cli.rich import (
     _input_conflicts_with_terminal,
     run_engine_with_rich_cli,
 )
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 class _FocusAgent(AgentInitMixin):
@@ -166,6 +169,46 @@ class TestRunEngineWithRichCli:
         await run_engine_with_rich_cli(_FakeEngine(creature), creature.creature_id)
 
         assert [event["branch_id"] for event in shown] == [1]
+
+    async def test_what_was_not_sent_is_said_and_can_be_dropped(
+        self, tmp_path, monkeypatch
+    ) -> None:
+        monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
+        said: list[str] = []
+
+        async def _drop(self) -> None:
+            self._wire_command_registry()
+            await self._handle_slash("/unsent drop")
+
+        monkeypatch.setattr(engine_rich_cli.RichCLIApp, "run", _drop)
+        monkeypatch.setattr(
+            engine_rich_cli.RichCLIApp,
+            "_commit_text",
+            lambda self, markup: said.append(markup),
+        )
+        monkeypatch.setattr(
+            engine_rich_cli.RichCLIApp,
+            "on_notification_event",
+            lambda self, payload: said.append(payload["text"]),
+        )
+        async with Terrarium(session_dir=str(tmp_path)) as engine:
+            alice = await engine.add_creature(
+                AgentConfig(name="alice"), llm=ScriptedLLM([])
+            )
+            bob = await engine.add_creature(
+                AgentConfig(name="bob"), llm=ScriptedLLM([]), graph=alice.graph_id
+            )
+            for creature in (alice, bob):
+                content = f"for {creature.name}"
+                creature.agent.hold_unsent({"id": creature.name, "content": content})
+            await run_engine_with_rich_cli(engine, alice.creature_id)
+            assert [line.partition("  (")[0] for line in said] == [
+                "1 message was not sent: for alice",
+                "bob: 1 message was not sent: for bob",
+                "Dropped: for alice",
+            ]
+            assert alice.agent.waiting_events == []
+            assert len(bob.agent.waiting_events) == 1
 
 
 class TestSingleCreatureDriveWiring:

@@ -10,7 +10,7 @@ from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import leave_unsent, left_waiting
-from kohakuterrarium.studio.node.attach import kept_inputs
+from kohakuterrarium.terrarium.creature import kept_inputs
 
 
 @pytest.mark.parametrize("now, told", [(True, [{"send_now": True}]), (False, [])])

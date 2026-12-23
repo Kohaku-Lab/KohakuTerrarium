@@ -1,5 +1,5 @@
 <template>
-  <footer class="kt-tap kt-v2 kt-v2-chrome kt-v2-line shrink-0 px-4 py-2.5 border-t" data-test="viewer-resume-bar">
+  <footer class="kt-tap kt-v2 kt-v2-chrome kt-v2-line shrink-0 px-4 py-2.5" :class="{ 'border-t': line }" data-test="viewer-resume-bar">
     <button type="button" class="w-full min-h-12 px-4 rounded-xl border-0 bg-iolite text-white active:bg-iolite-shadow flex items-center justify-center gap-2 text-[15.5px] font-semibold disabled:opacity-60" :disabled="!meta || !!resuming" data-test="viewer-resume" @click="resume(row)"><span :class="resuming ? 'i-carbon-circle-dash animate-spin' : live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming ? resumeLabel(t, name) : t(live ? "common.open" : "common.resume") }}</button>
   </footer>
 </template>
@@ -13,8 +13,8 @@ import { useConversationsStore } from "@/features/shell/store/conversations"
 import { resumeLabel } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** Below a saved session that is being read: go on with it, or open it when it runs. `meta` says where it last ran; until it is there nothing can be resumed. */
-const props = defineProps({ name: { type: String, required: true }, label: { type: String, default: "" }, meta: { type: Object, default: null } })
+/** Below a saved session that is being read: go on with it, or open it when it runs. `meta` says where it last ran; until it is there nothing can be resumed. `line` parts it from what lies above. */
+const props = defineProps({ name: { type: String, required: true }, label: { type: String, default: "" }, meta: { type: Object, default: null }, line: { type: Boolean, default: true } })
 
 const { t } = useI18n()
 const conversations = useConversationsStore()

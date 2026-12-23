@@ -4,39 +4,39 @@
       <p class="text-warm-500">{{ t("cluster.wizard.description") }}</p>
 
       <div>
-        <label class="block text-[11px] text-warm-400 mb-1">{{ t("cluster.wizard.hostUrl") }}</label>
+        <label class="block kt-text-caption text-warm-400 mb-1">{{ t("cluster.wizard.hostUrl") }}</label>
         <el-input v-model="hostUrl" size="small" placeholder="ws://10.0.0.1:8100" />
-        <p v-if="encryption" class="text-[11px] text-warm-400 mt-1">{{ t(`cluster.wizard.${encryption}`) }}</p>
+        <p v-if="encryption" class="kt-text-caption text-warm-400 mt-1">{{ t(`cluster.wizard.${encryption}`) }}</p>
       </div>
 
       <div>
-        <label class="block text-[11px] text-warm-400 mb-1">{{ t("cluster.wizard.token") }}</label>
+        <label class="block kt-text-caption text-warm-400 mb-1">{{ t("cluster.wizard.token") }}</label>
         <el-input v-model="token" size="small" type="password" show-password :placeholder="t('cluster.wizard.tokenPlaceholder')" />
-        <p class="text-[11px] text-warm-400 mt-1">{{ t("cluster.wizard.tokenHint") }}</p>
+        <p class="kt-text-caption text-warm-400 mt-1">{{ t("cluster.wizard.tokenHint") }}</p>
       </div>
 
       <div>
-        <label class="block text-[11px] text-warm-400 mb-1">{{ t("cluster.wizard.workerName") }}</label>
+        <label class="block kt-text-caption text-warm-400 mb-1">{{ t("cluster.wizard.workerName") }}</label>
         <el-input v-model="workerName" size="small" placeholder="worker-1" />
       </div>
 
       <div>
         <el-checkbox v-model="atLogin" size="small" data-test="wizard-at-login">{{ t("cluster.login.choose") }}</el-checkbox>
-        <p v-if="atLogin" class="text-[11px] text-warm-400">{{ t("cluster.login.chosen") }}</p>
+        <p v-if="atLogin" class="kt-text-caption text-warm-400">{{ t("cluster.login.chosen") }}</p>
       </div>
 
       <div class="rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 p-3">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] text-warm-400 uppercase tracking-wider">{{ t("cluster.wizard.command") }}</span>
+          <span class="kt-text-caption text-warm-400 uppercase tracking-wider">{{ t("cluster.wizard.command") }}</span>
           <el-button size="small" plain @click="copyCommand">
             <span class="i-carbon-copy mr-1" />
             {{ t("cluster.wizard.copy") }}
           </el-button>
         </div>
-        <pre class="font-mono text-[12px] whitespace-pre-wrap break-all text-warm-700 dark:text-warm-300">{{ commandText }}</pre>
+        <pre class="font-mono kt-text-caption whitespace-pre-wrap break-all text-warm-700 dark:text-warm-300">{{ commandText }}</pre>
       </div>
 
-      <p class="text-[11px] text-warm-400">{{ t("cluster.wizard.runHint") }}</p>
+      <p class="kt-text-caption text-warm-400">{{ t("cluster.wizard.runHint") }}</p>
     </div>
 
     <template #footer>

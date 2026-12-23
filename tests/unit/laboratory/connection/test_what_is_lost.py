@@ -18,9 +18,8 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
-from kohakuterrarium.studio.sessions.remote_meta import (
-    refresh_all_remote_creature_meta,
-)
+from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.studio.sessions.rejoined import follow_sessions
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.lab_sockets import Wire, join, laboratory
@@ -173,13 +172,13 @@ async def test_a_session_its_worker_no_longer_runs_leaves_the_list():
         try:
             kept = await service.add_creature(AgentConfig(name="kept"), on_node="w1")
             gone = await service.add_creature(AgentConfig(name="gone"), on_node="w1")
-            registry = {
-                info.graph_id: {"on_node": "w1", "creature_id": info.creature_id}
-                for info in (kept, gone)
-            }
+            registry = meta_for(service)
+            for info in (kept, gone):
+                row = {"on_node": "w1", "creature_id": info.creature_id}
+                registry[info.graph_id] = row
             registry["elsewhere"] = {"on_node": "w9", "creature_id": "x"}
             await engine.remove_creature(gone.creature_id)
-            await refresh_all_remote_creature_meta(registry, service)
+            await follow_sessions(service)
             assert set(registry) == {kept.graph_id, "elsewhere"}
         finally:
             await engine.shutdown()
