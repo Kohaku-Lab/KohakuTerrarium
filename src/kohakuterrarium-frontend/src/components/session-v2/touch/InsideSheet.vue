@@ -10,9 +10,10 @@
     <button v-if="graph" type="button" class="kt-v2-canvas kt-v2-line block w-[calc(100%-1.75rem)] h-[132px] mx-3.5 mt-3 border rounded-xl px-2 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="vt('tab.graph')" data-test="inside-graph" @click="ctx.setTab('graph')"><LabMiniGraph :session="graph" :width="330" /></button>
 
     <div :class="HEAD">
-      <span>{{ t("touch.session.creatures") }} {{ creatures.length }}</span>
+      <span>{{ t("touch.session.creatures") }} {{ pending ? ctx.instance.value.creature_count : creatures.length }}</span>
       <button type="button" :class="ADD" data-test="inside-add-creature" @click="ctx.openAdd('creature')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
     </div>
+    <p v-if="pending" class="px-4 py-3 text-[15px] text-warm-600 dark:text-warm-400" role="status" data-test="inside-loading">{{ t("touch.session.loading") }}</p>
     <div v-for="row in creatures" :key="row.key" class="kt-v2-line flex items-center border-b" :class="row.active ? 'bg-iolite/8' : ''">
       <button type="button" :class="ROW" :aria-current="row.active ? 'true' : undefined" :data-test="`inside-creature-${row.name}`" @click="show(row)">
         <span class="w-5 shrink-0 flex justify-center">
@@ -32,7 +33,7 @@
     </div>
 
     <div :class="HEAD">
-      <span>{{ t("touch.session.channels") }} {{ channels.length }}</span>
+      <span>{{ t("touch.session.channels") }} {{ pending ? "" : channels.length }}</span>
       <button type="button" :class="ADD" data-test="inside-add-channel" @click="ctx.openAdd('channel')"><span class="i-carbon-add" />{{ t("touch.session.add") }}</button>
     </div>
     <div v-for="row in channels" :key="row.key" class="kt-v2-line flex border-b" :class="row.active ? 'bg-iolite/8' : ''">
@@ -70,15 +71,15 @@ import { buildSessions } from "@/components/lab/model/labSessions"
 import LabMiniGraph from "@/components/lab/shared/LabMiniGraph.vue"
 import { useSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { creatureState } from "@/components/session-v2/model/sessionModel"
+import { creatureState, rosterPending } from "@/components/session-v2/model/sessionModel"
 import { useUsage } from "@/components/session-v2/model/status/useUsage"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
-import { asksOf, waitersOf } from "@/components/session-v2/touch/model/asks"
+import { waitersOf } from "@/components/session-v2/touch/model/asks"
 import { INSIDE_TOOLS } from "@/components/session-v2/touch/model/inside"
-import { newestJob, stripTabs } from "@/components/session-v2/touch/model/strip"
+import { shownJob, stripTabs } from "@/components/session-v2/touch/model/strip"
 import { renameSession } from "@/components/shell/history/sessionLabelActions"
-import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
+import { useSessionWaits } from "@/components/session-v2/model/useSessionWaits"
 import { useSessionTitle } from "@/composables/useSessionTitle"
 import { dockPanelList } from "@/ext/dockPanels"
 import { useAccessStore } from "@/stores/access"
@@ -104,7 +105,7 @@ const chat = ctx.chat
 const vt = useV2T()
 const { t } = useI18n()
 const access = useAccessStore()
-const waiting = useWaiting()
+const { asks } = useSessionWaits(ctx)
 const canvas = useSessionCanvas()
 const live = useGraphLiveStore()
 const conversations = useConversationsStore()
@@ -113,16 +114,17 @@ const { activeContext } = useUsage(ctx)
 const title = useSessionTitle({ target: () => ctx.instanceId.value })
 
 const name = computed(() => title.label.value || ctx.instance.value?.config_name || ctx.instanceId.value)
-const rows = computed(() => stripTabs(ctx.instance.value, chat, waitersOf(asksOf(waiting.items.value, ctx.sessionId.value, ctx.instanceId.value))))
+const rows = computed(() => stripTabs(ctx.instance.value, chat, waitersOf(asks.value)))
 const creatures = computed(() => rows.value.filter((row) => row.kind === "creature"))
+const pending = computed(() => rosterPending(ctx.instance.value))
 const channels = computed(() => rows.value.filter((row) => row.kind === "channel"))
 const graph = computed(() => buildSessions(live.model).find((s) => s.id === ctx.sessionId.value && s.size + s.channels.length > 1) || null)
 
 const tiles = computed(() => {
   const context = activeContext.value
   return [
-    { id: "jobs", label: t("touch.session.jobs"), value: Object.keys(chat.runningJobs || {}).length },
-    { id: "drives", label: t("touch.session.drives"), value: drives.order.length },
+    { id: "jobs", label: t("touch.session.jobs"), value: pending.value ? "–" : Object.keys(chat.runningJobs || {}).length },
+    { id: "drives", label: t("touch.session.drives"), value: drives.loaded ? drives.order.length : "–" },
     { id: "usage", label: t("touch.session.context"), value: context?.maxContext ? `${context.pct}%` : "–", tone: FULL_TONE[context?.tone] },
   ]
 })
@@ -131,12 +133,14 @@ const toolKey = ({ open, id }) => (open === "tab" ? `tab.${id}` : `${open}.${id}
 const tools = computed(() => [...INSIDE_TOOLS.filter((tool) => access.isOpen(tool.id)).map((tool) => ({ ...tool, label: tool.label ? t(tool.label) : vt(toolKey(tool)), count: tool.id === "canvas" ? canvas.entries.value.length : 0 })), ...dockPanelList().map((panel) => ({ id: panel.key, icon: panel.icon, label: panel.label, open: "widget" }))])
 
 const savedName = computed(() => conversations.liveRows.find((row) => row.runtime_id === ctx.instanceId.value)?.saved_name || "")
-const actions = computed(() => [{ id: "compact", icon: "i-carbon-collapse-all", label: vt("phone.compact"), disabled: !ctx.column.actions.value, run: () => runInChat("compact") }, { id: "clear", icon: "i-carbon-clean", label: vt("phone.clear"), disabled: !ctx.column.actions.value, run: () => runInChat("clear") }, ...(savedName.value ? [{ id: "rename", icon: "i-carbon-edit", label: t("lab.history.rename"), run: () => renameSession(t, savedName.value, title.label.value) }] : []), { id: "stop", icon: "i-carbon-stop-filled-alt", label: t("touch.session.stop"), danger: true, run: stop }])
+const away = computed(() => ctx.instance.value?.status === "away")
+const actions = computed(() => [{ id: "compact", icon: "i-carbon-collapse-all", label: vt("phone.compact"), disabled: away.value || !ctx.column.actions.value, run: () => runInChat("compact") }, { id: "clear", icon: "i-carbon-clean", label: vt("phone.clear"), disabled: away.value || !ctx.column.actions.value, run: () => runInChat("clear") }, ...(savedName.value ? [{ id: "rename", icon: "i-carbon-edit", label: t("lab.history.rename"), run: () => renameSession(t, savedName.value, title.label.value) }] : []), ...(away.value ? [] : [{ id: "stop", icon: "i-carbon-stop-filled-alt", label: t("touch.session.stop"), danger: true, run: stop }])])
 
 function doing(row) {
   if (row.waits) return t("touch.ask.waits")
   if (row.status === "stopped") return t("touch.session.stopped")
-  const job = newestJob(Object.fromEntries(Object.entries(chat.runningJobs || {}).filter(([, j]) => j.tab === row.key)))
+  if (row.status === "away") return t("machine.awayShort")
+  const job = shownJob(Object.fromEntries(Object.entries(chat.runningJobs || {}).filter(([, j]) => j.tab === row.key)))
   return [job?.name || t(row.busy ? "touch.session.busy" : "touch.session.idle"), row.detail].filter(Boolean).join(" · ")
 }
 

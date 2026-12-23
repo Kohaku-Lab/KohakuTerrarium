@@ -46,7 +46,7 @@ from kohakuterrarium.api.deps import (
 from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.sessions_v2 import active
-from kohakuterrarium.api.routes.sessions_v2.creatures import chat
+from kohakuterrarium.api.routes.sessions_v2.creatures import chat, waiting
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
@@ -70,11 +70,13 @@ from kohakuterrarium.laboratory.adapters import (
     StudioDeployAdapter,
     TerrariumBroadcastAdapter,
     TerrariumFilesAdapter,
+    TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
 )
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
 from kohakuterrarium.laboratory.adapters.studio.identity import (
     StudioIdentityAdapter,
 )
@@ -601,6 +603,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app.state.lab_mode = "lab-host"
     mirror = app.state.session_mirror = SessionMirrorWriter(host, sessions / "mirror")
     service._record.saved_owner = mirror.owner_of
+    service._record.saved_title = mirror.title_of
     app.dependency_overrides[get_service] = lambda: service
     app.dependency_overrides[get_service_factory] = lambda: lambda: service
     app.dependency_overrides[resolve_request_session_dir] = lambda: sessions
@@ -609,6 +612,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app.include_router(summary_edit.router, prefix="/sessions")
     app.include_router(active.router, prefix="/active")
     app.include_router(chat.router, prefix="/active")
+    app.include_router(waiting.router, prefix="/active")
     workers, sessions_of = {}, {}
     for name in names:
         client = await _start_client(name, port=3)
@@ -616,6 +620,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         engine = Terrarium(session_dir=folder) if autosession else Terrarium()
         attacher = WorkerSessionAttacher(engine, client, session_dir=folder)
         TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
+        TerrariumNodeAdapter(engine, client)
         sessions_of[name] = TerrariumSessionAdapter(
             engine, client, session_attacher=attacher
         )
@@ -866,14 +871,29 @@ class TestWorkerSessionResume:
             timeout=5,
         )
 
+        transport = httpx.ASGITransport(app=cluster.app)
+
+        async def active():
+            """What the session list and the session itself answer."""
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://kt"
+            ) as http:
+                rows = (await http.get("/active")).json()
+                one = await http.get(f"/active/{graph_id}")
+            listed = {row["session_id"]: row["node_id"] for row in rows}
+            shown = [c["creature_id"] for c in one.json().get("creatures", ())]
+            return listed, one.status_code, sorted(shown)
+
         # A short absence changes nothing, for the team neither.
+        before = await active()
+        assert before[1:] == (200, sorted([alpha, bravo]))
         service.drop_remote("w1")
         assert cluster_groups(service) == {}
+        assert await active() == ({stays.session_id: "w3"}, 404, [])
         service.add_remote("w1")
         await service.list_creatures()
         assert cluster_groups(service) == team
-
-        transport = httpx.ASGITransport(app=cluster.app)
+        assert await active() == before
 
         async def resume_while_listed(node, *, lost=False):
             """Resume on ``node``; the creatures are listed before its answer is here."""
@@ -881,7 +901,8 @@ class TestWorkerSessionResume:
 
             async def answer_late(**message):
                 answer = await ask(**message)
-                if message["type"].startswith("resume"):
+                job = answer.get("job") if isinstance(answer, dict) else None
+                if job and job["state"] == "done":
                     assert workers[node][1].get_creature(alpha).is_running
                     listed.append(await service.list_creatures())
                     await wait_until(lambda: not service._retiring, timeout=10)
@@ -916,6 +937,15 @@ class TestWorkerSessionResume:
         # Its worker is away and works on; the user goes on elsewhere.
         service.drop_remote("w1")
         async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+            typed = await http.post(
+                f"/active/{graph_id}/creatures/alpha/input",
+                json={"content": "typed meanwhile", "event_id": "e1"},
+            )
+            assert typed.json()["waiting"]["machine"] == "w1"
+            named = await http.put(
+                f"/sessions/{graph_id}/title", json={"title": "Meeting notes"}
+            )
+            assert named.json() == {"title": "Meeting notes"}
             resumed = await http.post(
                 f"/sessions/{graph_id}/resume", json={"on_node": "w2"}
             )
@@ -923,6 +953,11 @@ class TestWorkerSessionResume:
         assert asked == [("openai/m", False)]
         assert service._home[alpha] == "w2"
         await say("w1", "said to the old one")
+        # What waited goes to the worker that has the creature now.
+        gone_on = workers["w2"][1].get_creature(alpha).agent.session_store
+        await wait_until(
+            lambda: told(gone_on) == ["first", "typed meanwhile"], timeout=15
+        )
         await say("w2", "second")
 
         # Back again it stops, and what it did alone is a session of its own.
@@ -943,7 +978,14 @@ class TestWorkerSessionResume:
             == ["first", "said to the old one"],
             timeout=10,
         )
-        assert told(mirror.store_for(graph_id)) == ["first", "second"]
+        assert told(mirror.store_for(graph_id)) == [
+            "first",
+            "typed meanwhile",
+            "second",
+        ]
+        kept = mirror.store_for(copy.stem).load_meta()
+        assert kept["name"] == "Meeting notes (w1)"
+        assert kept["lineage"]["fork"]["kept_from"] == "w1"
 
         # That session can be resumed like any other.
         async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:

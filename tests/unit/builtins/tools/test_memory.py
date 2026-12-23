@@ -6,7 +6,7 @@ import pytest
 
 from kohakuterrarium.builtins.tools.memory import MemoryTool
 from kohakuterrarium.builtins.tools.scratchpad_tool import ScratchpadTool
-from kohakuterrarium.core.notes.model import CREATURE, USER
+from kohakuterrarium.core.memory.model import CREATURE, USER
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.modules.tool.base import ToolContext
 
@@ -112,7 +112,9 @@ async def test_the_former_tool_works_on_the_same_notes(context, notes):
     assert await _call(tool, context, action="get", key="plan") == "x"
     assert await _call(tool, context, action="get", key="no") == "Key 'no' not found"
     assert await _call(tool, context, action="list") == "- plan"
-    assert "framework-private" in await _call(tool, context, action="get", key="__a__")
+    assert "kept for the framework" in await _call(
+        tool, context, action="get", key="__a__"
+    )
     assert "Key is required" in await _call(tool, context, action="set")
     assert "Unknown action" in await _call(tool, context, action="write")
     assert await _call(tool, context, action="delete", key="plan") == "Deleted 'plan'"

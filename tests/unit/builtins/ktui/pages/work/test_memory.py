@@ -9,7 +9,7 @@ from kohakuterrarium.builtins.ktui.pages.work.items import MEMORY, groups
 from kohakuterrarium.builtins.ktui.pages.work.memory import Memory, NoteDetail
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent
-from kohakuterrarium.core.notes.model import CREATURE, USER, subagent_author
+from kohakuterrarium.core.memory.model import CREATURE, USER, subagent_author
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.terrarium.creature.memory import agent_change_memory, agent_memory
 

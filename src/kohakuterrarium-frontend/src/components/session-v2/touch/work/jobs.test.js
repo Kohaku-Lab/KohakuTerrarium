@@ -71,6 +71,14 @@ describe("jobList", () => {
     expect(said("read_1")).toBe("")
   })
 
+  it("tells a call that never started from a failed one", () => {
+    const part = { type: "tool", jobId: "bash_1", name: "bash", status: "error" }
+    const stateOf = (extra) =>
+      findJob({ messagesByTab: { lead: [{ parts: [{ ...part, ...extra }] }] } }, "bash_1").state
+    expect(stateOf({ notStarted: true })).toBe("notStarted")
+    expect(stateOf({})).toBe("error")
+  })
+
   it("lists finished sub-agents, background work and long calls, but no small call and no running one", () => {
     const { finished } = jobList(chat)
     expect(finished.map((j) => [j.id, j.state])).toEqual([

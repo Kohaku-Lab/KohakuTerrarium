@@ -1,6 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.core.scratchpad`."""
 
-from kohakuterrarium.core.notes.model import CODE, CREATURE
+from kohakuterrarium.core.memory.model import CODE, CREATURE
 from kohakuterrarium.core.scratchpad import (
     Scratchpad,
     is_reserved_scratchpad_key,

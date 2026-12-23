@@ -12,6 +12,7 @@ or use ``search_history`` to get them back.
 from typing import Any
 
 from kohakuterrarium.core.compact.text import extract_message_text
+from kohakuterrarium.core.conversation.locator import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.conversation.text_size import CHARS_PER_TOKEN, text_weight
 from kohakuterrarium.utils.logging import get_logger
 
@@ -20,10 +21,6 @@ logger = get_logger(__name__)
 # Marker embedded in every stub; also the idempotence signal for
 # messages whose metadata was lost (e.g. a resume round-trip).
 ELISION_MARKER = "[tool output elided"
-
-# ``metadata["kind"]`` value the controller stamps on bracket-mode
-# tool-feedback user messages at append time.
-TOOL_FEEDBACK_KIND = "tool_results"
 
 HEAD_CHARS = 200
 # Below this size a stub saves nothing — leave the message alone.

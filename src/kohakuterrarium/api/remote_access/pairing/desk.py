@@ -32,8 +32,10 @@ class PairingRequest:
     id: str
     ticket: str
     number: str
-    agent: str
+    device: str
     expires_at: float
+    # The website of a page; empty for a device.
+    page: str = ""
     answer: Answer = "waiting"
 
 
@@ -80,9 +82,12 @@ class PairingDesk:
         """Show another code; the earlier one and a waiting device are dropped."""
         self._request = None
         self.voided = False
-        self._code = _Code(secrets.token_urlsafe(16), self._clock() + CODE_SECONDS)
+        self._code = _Code(self._new_value(), self._clock() + CODE_SECONDS)
         self._changed()
         return self._code.value
+
+    def _new_value(self) -> str:
+        return secrets.token_urlsafe(16)
 
     def clear(self) -> None:
         """Drop the code and the waiting device."""
@@ -90,26 +95,30 @@ class PairingDesk:
         self.voided = False
         self._changed()
 
-    def claim(self, value: str, agent: str) -> PairingRequest | None:
+    def claim(self, value: str, agent: str, page: str = "") -> PairingRequest | None:
         """Use the code up for one device; None when it is not the current one."""
         if self.code is None:
             return None
         if not _same(value, self._code.value):
-            self._code.wrong += 1
-            if self._code.wrong >= MAX_WRONG_CODES:
-                self._code, self.voided = None, True
-                self._changed()
+            self._note_wrong(page)
             return None
         self._code = None
         self._request = PairingRequest(
             id=secrets.token_hex(8),
             ticket=secrets.token_urlsafe(32),
             number=f"{secrets.randbelow(10_000):04d}",
-            agent=agent,
+            device=agent,
             expires_at=self._clock() + REQUEST_SECONDS,
+            page=page,
         )
         self._changed()
         return self._request
+
+    def _note_wrong(self, page: str) -> None:
+        self._code.wrong += 1
+        if self._code.wrong >= MAX_WRONG_CODES:
+            self._code, self.voided = None, True
+            self._changed()
 
     def answer(self, request_id: str, allow: bool) -> bool:
         """Allow or refuse the waiting device; False when it is not that one."""
@@ -120,10 +129,12 @@ class PairingDesk:
         self._changed()
         return True
 
-    def look(self, ticket: str) -> PairingRequest | None:
+    def look(self, ticket: str, page: str = "") -> PairingRequest | None:
         """The request behind a device's ticket; an answered one is handed out once."""
         request = self.request
         if request is None or not _same(ticket, request.ticket):
+            return None
+        if request.page != page:
             return None
         if request.answer != "waiting":
             self._request = None

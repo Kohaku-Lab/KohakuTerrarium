@@ -679,6 +679,14 @@ class SessionMirrorWriter:
             return ""
         return str(self.store_for(session_id).meta.get("on_node") or "")
 
+    def title_of(self, session_id: str) -> str:
+        """The name the user gave a session, empty when it has none here."""
+        if not _is_file_name(session_id):
+            return ""
+        if session_id not in self._stores and not self.path_of(session_id).exists():
+            return ""
+        return str(self.store_for(session_id).meta.get("name") or "")
+
     def _may_write(self, session_id: str, sender: str) -> bool:
         """Whether ``sender`` has the session, or is the first to send it."""
         owner = self.owner_of(session_id)

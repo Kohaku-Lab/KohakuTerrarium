@@ -85,25 +85,29 @@ class TestTimestampToString:
         assert rg_mod._timestamp_to_string(123) == "123"
 
 
-class TestMakeChannelCallback:
-    def test_callback_enqueues_payload(self):
-        captured = []
-        cb = rg_mod._make_channel_callback(
-            "g1", lambda payload: captured.append(payload)
-        )
-        msg = SimpleNamespace(
-            sender="alice",
-            content="hi",
-            message_id="m1",
-            timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc),
-        )
-        cb("chat", msg)
-        assert captured
-        p = captured[0]
-        assert p["type"] == "channel_message"
-        assert p["graph_id"] == "g1"
-        assert p["channel"] == "chat"
-        assert p["sender"] == "alice"
+def test_a_channel_message_event_becomes_a_flat_frame():
+    event = SimpleNamespace(
+        graph_id="g1",
+        channel="chat",
+        payload={
+            "sender": "alice",
+            "content": "hi\nthere",
+            "message_id": "m1",
+            "timestamp": datetime(2026, 1, 1, tzinfo=timezone.utc),
+        },
+    )
+    frame = rg_mod._channel_message(event)
+    assert frame.pop("version") > 0
+    assert frame == {
+        "type": "channel_message",
+        "graph_id": "g1",
+        "channel": "chat",
+        "sender": "alice",
+        "content": "hi\nthere",
+        "content_preview": "hi there",
+        "message_id": "m1",
+        "timestamp": "2026-01-01T00:00:00+00:00",
+    }
 
 
 # ── Endpoint integration via TestClient ──────────────────────

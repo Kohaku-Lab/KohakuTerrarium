@@ -3,9 +3,9 @@
 from typing import Any
 
 from kohakuterrarium.builtins.tools.registry import register_builtin
-from kohakuterrarium.core.notes.model import CREATURE, TOOL_NAME, subagent_author
-from kohakuterrarium.core.notes.render import author_name, list_lines
-from kohakuterrarium.core.notes.store import NoteConflict
+from kohakuterrarium.core.memory.model import CREATURE, TOOL_NAME, subagent_author
+from kohakuterrarium.core.memory.render import author_name, list_lines
+from kohakuterrarium.core.memory.store import NoteConflict
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.core.session import get_scratchpad
 from kohakuterrarium.modules.tool.base import (

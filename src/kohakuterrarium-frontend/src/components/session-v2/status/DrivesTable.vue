@@ -1,5 +1,5 @@
 <template>
-  <StatusSection id="drives" :title="t('status.drives')" icon="i-carbon-task" :count="rows.length" :empty="!rows.length" :empty-label="t('status.none.drives')">
+  <StatusSection id="drives" :title="t('status.drives')" icon="i-carbon-task" :count="rows.length" :empty="!rows.length || !store.loaded" :loading="!store.loaded && !store.error" :empty-label="store.loaded ? t('status.none.drives') : store.error">
     <template #actions><NewDrive /></template>
     <div v-if="isCompact">
       <button v-for="row in rows" :key="row.drive_id" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`status-drive-${row.drive_id}`" @click="ctx.openSide('drive', { driveId: row.drive_id })">

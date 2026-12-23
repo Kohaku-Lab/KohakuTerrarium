@@ -1,5 +1,5 @@
 <template>
-  <StatusSection id="channels" :title="t('status.channels')" icon="i-carbon-flow-stream" :count="rows.length" :empty="!rows.length" :empty-label="t('status.none.channels')">
+  <StatusSection id="channels" :title="t('status.channels')" icon="i-carbon-flow-stream" :count="rows.length" :empty="!rows.length" :loading="rosterPending(ctx.instance.value)" :empty-label="t('status.none.channels')">
     <div v-if="isCompact">
       <button v-for="row in rows" :key="row.name" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`status-channel-${row.name}`" @click="openChat(row.name)">
         <span class="text-aquamarine font-semibold shrink-0">#</span>
@@ -42,6 +42,7 @@
 import { computed } from "vue"
 
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { rosterPending } from "@/components/session-v2/model/sessionModel"
 import { channelRows } from "@/components/session-v2/model/status/statusModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import StatusSection from "@/components/session-v2/status/StatusSection.vue"

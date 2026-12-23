@@ -60,6 +60,10 @@ class DriveDeliverySink(Protocol):
         self, creature_id: str, event: TriggerEvent, *, delivery_id: str
     ) -> DeliveryOutcome: ...
 
+    def withdraw(self, creature_id: str, delivery_id: str) -> bool:
+        """Take back a delivery whose turn has not begun; ``False`` when it has."""
+        ...
+
     def has_queued_foreign_work(self, creature_id: str) -> bool: ...
 
 

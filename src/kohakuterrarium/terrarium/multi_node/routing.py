@@ -19,7 +19,7 @@ update its caches atomically with worker membership.
 """
 
 import asyncio
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
 from kohakuterrarium.errors import ConflictError
@@ -316,23 +316,31 @@ async def resolve_home(
     return service._home.get(creature_id)
 
 
-def unheard_home(
-    service: "MultiNodeTerrariumService", name: str, session_id: str | None
-) -> tuple[str, bool] | None:
-    """The machine that ran a creature last when it cannot say so itself now.
+class Unheard(NamedTuple):
+    """A creature whose machine cannot say now that it runs it."""
 
-    ``name`` is an id or a name, looked up in the session's team or everywhere. The
-    machine comes with whether it is still connected.
+    creature_id: str
+    graph_id: str
+    node: str
+    connected: bool
+
+
+def unheard_creature(
+    service: "MultiNodeTerrariumService", name: str, session_id: str | None
+) -> Unheard | None:
+    """The creature of a machine that is silent or away.
+
+    ``name`` is an id or a name, looked up in the session's team or everywhere.
     """
     record = service._record
     team = record.team_of(service, session_id) if session_id else None
-    for graph, node, _creature in service._creature_name_cache.get(name, ()):
+    for graph, node, creature in service._creature_name_cache.get(name, ()):
         if node in service._unanswered and (team is None or graph in team):
-            return node, True
+            return Unheard(creature, graph, node, True)
     for graph, node, creature in record.names.get(name, ()):
         away = record.away.get(creature) == (node, graph)
         if away and (team is None or graph in team):
-            return node, False
+            return Unheard(creature, graph, node, False)
     return None
 
 
@@ -571,6 +579,7 @@ async def runtime_graph_snapshot_fanout(
 
 __all__ = [
     "GraphHomeIntegrityError",
+    "Unheard",
     "bind_home",
     "creature_graph_id",
     "graph_homes",
@@ -583,4 +592,5 @@ __all__ = [
     "route_per_creature",
     "runtime_graph_snapshot_fanout",
     "stream_subscribe",
+    "unheard_creature",
 ]

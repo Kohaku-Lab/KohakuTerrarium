@@ -7,8 +7,8 @@ from kohakutui.ui import Node, Picker, Prompt, Text
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.work.detail import Detail, when
-from kohakuterrarium.core.notes.model import USER
-from kohakuterrarium.core.notes.render import author_name
+from kohakuterrarium.core.memory.model import USER
+from kohakuterrarium.core.memory.render import author_name
 from kohakuterrarium.terrarium.creature.memory import agent_change_memory, agent_memory
 from kohakuterrarium.utils.secrets import MASKED
 

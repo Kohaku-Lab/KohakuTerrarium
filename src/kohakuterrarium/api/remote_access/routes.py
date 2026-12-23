@@ -22,6 +22,7 @@ from kohakuterrarium.api.auth.dependencies import (
     require_operator,
 )
 from kohakuterrarium.api.auth.entrance_mark import device_of
+from kohakuterrarium.api.auth.page_mark import page_of
 from kohakuterrarium.api.remote_access.caller import is_at_the_computer
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.ways.base import WayError
@@ -42,6 +43,13 @@ class SetupRequest(BaseModel):
 
 class AnswerRequest(BaseModel):
     allow: bool
+
+
+class PageCodeRequest(BaseModel):
+    """``page``: the other page's address, if known; ``here``: the asking page's own."""
+
+    page: str = Field(default="", max_length=300)
+    here: str = Field(default="", max_length=300)
 
 
 class PublicRequest(BaseModel):
@@ -149,14 +157,29 @@ async def new_code(remote: RemoteAccess = Depends(_remote_access)) -> dict[str, 
     return remote.status()
 
 
+@router.post("/pages/code", dependencies=_MANAGE)
+async def new_page_code(
+    body: PageCodeRequest,
+    request: Request,
+    remote: RemoteAccess = Depends(_remote_access),
+) -> dict[str, Any]:
+    """Show a code that lets one page of another website in."""
+    bound_host = getattr(request.app.state, "bound_host", "127.0.0.1")
+    try:
+        remote.pages.new_code(body.page, body.here, bound_host)
+    except WayError as exc:
+        raise _refused(exc) from exc
+    return remote.status()
+
+
 @router.post(
     "/requests/{request_id}", dependencies=[*_MANAGE, Depends(at_the_computer)]
 )
 async def answer_request(
     request_id: str, body: AnswerRequest, remote: RemoteAccess = Depends(_remote_access)
 ) -> dict[str, Any]:
-    """Allow or refuse the device that waits."""
-    if not remote.desk.answer(request_id, body.allow):
+    """Allow or refuse the device or page that waits."""
+    if not remote.answer(request_id, body.allow):
         message = "this device no longer waits"
         raise HTTPException(409, {"error": "request_over", "message": message})
     return remote.status()
@@ -203,11 +226,13 @@ async def get_self(
     request: Request, can_manage: bool = Depends(_may_manage)
 ) -> dict[str, Any]:
     """How the asking page reaches this server: at the computer, paired, or neither."""
-    device = device_of(request.scope)
+    device, page = device_of(request.scope), page_of(request.scope)
+    paired = device or page
     return {
         "can_manage": can_manage,
         "at_computer": is_at_the_computer(request),
-        "device": {"id": device.id, "name": device.name} if device else None,
+        "device": {"id": paired.id, "name": paired.name} if paired else None,
+        "page": page.origin if page else None,
     }
 
 
@@ -217,8 +242,8 @@ async def leave(
     after: BackgroundTasks,
     remote: RemoteAccess = Depends(_remote_access),
 ) -> dict[str, bool]:
-    """Forget the paired device that asks."""
-    device = device_of(request.scope)
+    """Forget the paired device or page that asks."""
+    device = device_of(request.scope) or page_of(request.scope)
     if device is None:
         message = "this page does not come from a paired device"
         raise HTTPException(409, {"error": "not_paired", "message": message})

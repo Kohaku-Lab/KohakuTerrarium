@@ -92,6 +92,33 @@ def forget_checkpoints(state: Any, conversation: Any, agent: str) -> None:
         conversation.delete(agent)
 
 
+def _on_own_branch(messages: list[dict], branches: dict[int, int]) -> list[dict]:
+    """Label the messages of a turn with the branch the checkpoint has it on.
+
+    A message counts as part of the turn when one after it carries that branch.
+    The user's message takes over the event id if the later one holds it.
+    """
+    later: dict[int, dict] = {}
+    for message in reversed(messages):
+        metadata = message.get("metadata")
+        if message["role"] != "user" or not isinstance(metadata, dict):
+            continue
+        turn, branch = metadata.get("turn_index"), metadata.get("branch_id")
+        if type(turn) is not int or turn not in branches:
+            continue
+        if branch == branches[turn]:
+            later[turn] = metadata
+        elif turn in later and type(branch) is int and branch > 0:
+            metadata["branch_id"] = branches[turn]
+            metadata.pop("event_id", None)
+            if not metadata.get("kind") and later[turn].get("kind"):
+                event_id = later[turn].pop("event_id", None)
+                if event_id is not None:
+                    metadata["event_id"] = event_id
+            later[turn] = metadata
+    return messages
+
+
 def load_records(store: Any, agent: str) -> list[dict]:
     """Return detached, structurally valid branch checkpoints."""
     try:
@@ -139,7 +166,9 @@ def load_records(store: Any, agent: str) -> list[dict]:
         ):
             continue
         record = deepcopy(record)
-        record["messages"] = loaded_messages(record["messages"])
+        record["messages"] = _on_own_branch(
+            loaded_messages(record["messages"]), dict(record["path"])
+        )
         records.append(record)
     return records
 

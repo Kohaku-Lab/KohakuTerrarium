@@ -199,3 +199,30 @@ def test_names_outside_the_group_only_when_there_are_any():
     assert "Outside" not in render_group_status(_snapshot(outside=[]))
     text = render_group_status(_snapshot(outside=["Ruby", "Opal"]))
     assert text.endswith("## Outside the group, group_send reaches\n- Ruby\n- Opal")
+
+
+def test_creatures_on_other_machines_are_told_before_the_members():
+    text = render_group_status(
+        _snapshot(
+            machines={"_host": ["tasks"], "box2": ["review", "tasks"]},
+            in_cluster=True,
+            output_edges=[
+                {"from": "root", "to": "bravo"},
+                {"from": "root", "to": "root"},
+            ],
+        )
+    )
+    missing, members = text.index("INCOMPLETE"), text.index("## Members")
+    assert missing < members
+    assert "on the host (channels: tasks); machine box2 (channels: review, tasks)" in (
+        text[missing:members]
+    )
+    assert "not on this machine: bravo.\n" in text[missing:members]
+
+
+def test_a_group_on_one_machine_is_not_called_incomplete():
+    edges = [{"from": "root", "to": "gone"}]
+    alone = render_group_status(_snapshot(output_edges=edges, machines={}))
+    member = render_group_status(_snapshot(machines={}, in_cluster=True))
+    for text in (alone, member):
+        assert "INCOMPLETE" not in text and "this machine" not in text

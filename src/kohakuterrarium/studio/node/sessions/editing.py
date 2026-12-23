@@ -1,0 +1,79 @@
+"""Name, summarize and fork running sessions through their open stores."""
+
+import asyncio
+from pathlib import Path
+from typing import Any
+
+import kohakuterrarium.studio.sessions.summary.edit as _edit
+from kohakuterrarium.session.store.owners import add_owners
+from kohakuterrarium.studio.node.sessions.members import rename_session
+from kohakuterrarium.studio.node.sessions.open_store import require_open_store
+from kohakuterrarium.studio.persistence.fork import fork_session_handler
+from kohakuterrarium.studio.sessions import index_hooks
+from kohakuterrarium.terrarium.service.node.registry import node_op
+
+
+async def _show_in_lists(graph_id: str) -> None:
+    hook = index_hooks.registry().get(graph_id)
+    if hook is not None:
+        await asyncio.to_thread(hook.flush)
+
+
+@node_op("sessions.set_summary")
+async def set_summary(service: Any, *, name: str, text: str) -> dict[str, Any]:
+    """Store a hand-written summary; empty text returns it to automatic writing."""
+    graph_id, store = require_open_store(service.engine, name)
+    record = await _edit.set_user_summary(store, text)
+    await _show_in_lists(graph_id)
+    return record
+
+
+@node_op("sessions.refresh_summary")
+async def refresh_summary(service: Any, *, name: str) -> dict[str, Any]:
+    """Write the summary of a running session anew."""
+    graph_id, store = require_open_store(service.engine, name)
+    record = await _edit.regenerate(store)
+    await _show_in_lists(graph_id)
+    return record
+
+
+@node_op("sessions.set_title")
+async def set_title(service: Any, *, name: str, title: str) -> dict[str, Any]:
+    """Name a running session; empty text clears the stored name."""
+    graph_id, store = require_open_store(service.engine, name)
+    if title:
+        rename_session(service, graph_id, title)
+    else:
+        await _edit.set_title(store, title)
+    await _show_in_lists(graph_id)
+    return {"title": title}
+
+
+@node_op("sessions.add_owner")
+async def add_owner(service: Any, *, name: str, owner: str) -> None:
+    """Note ``owner`` (an opaque name) as one who started the session."""
+    _, store = require_open_store(service.engine, name)
+    await store.run(add_owners, store, [owner])
+
+
+@node_op("sessions.fork")
+async def fork_session(
+    service: Any,
+    *,
+    name: str,
+    at_event_id: int,
+    mutate_kind: str | None = None,
+    mutate_args: dict[str, Any] | None = None,
+    fork_name: str | None = None,
+) -> dict[str, Any]:
+    """Fork a running session with everything it has written so far."""
+    _, store = require_open_store(service.engine, name)
+    await store.run(store.flush)
+    return await fork_session_handler(
+        Path(store.path),
+        at_event_id=at_event_id,
+        mutate_kind=mutate_kind,
+        mutate_args=mutate_args,
+        name=fork_name,
+        store=store,
+    )

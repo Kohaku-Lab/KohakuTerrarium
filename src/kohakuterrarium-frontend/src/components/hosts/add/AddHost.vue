@@ -14,10 +14,11 @@
 
     <template v-if="found">
       <p class="m-0 flex items-center gap-2 text-[13px] text-warm-600 dark:text-warm-300" data-test="host-found"><span class="i-carbon-checkmark-filled shrink-0 text-aquamarine" />{{ t("hosts.add.found", { address: shownAddress(found.url) }) }}</p>
-      <TokenField v-if="found.status === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :action="t('hosts.add.next')" :test="tryToken" test-id="host-token" />
+      <PageCode v-if="found.status === 'page'" :key="found.url" :url="found.url" :code="code" @allowed="allowed" />
+      <TokenField v-else-if="found.status === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :action="t('hosts.add.next')" :test="tryToken" test-id="host-token" />
       <section v-else-if="found.status === 'login'" class="flex flex-col gap-3">
         <h3 class="m-0 text-sm font-semibold text-warm-800 dark:text-warm-100">{{ t("hosts.add.login") }}</h3>
-        <LoginPane :host="{ url: found.url, token }" :registration="found.capabilities.multi_user.registration" @success="loggedIn" />
+        <LoginPane :host="{ url: found.url, token, pageKey }" :registration="found.capabilities.multi_user.registration" @success="loggedIn" />
       </section>
       <form v-else class="flex flex-col gap-2" @submit.prevent="save">
         <label>
@@ -39,6 +40,7 @@ import LoginPane from "@/components/auth/LoginPane.vue"
 import QrCamera from "@/components/hosts/add/QrCamera.vue"
 import { canScan, scanWithApp } from "@/components/hosts/add/scan"
 import { ERROR, HINT, INPUT, LABEL, PRIMARY, SECONDARY, TOKEN_COMMAND } from "@/components/hosts/fields/styles"
+import PageCode from "@/components/hosts/fields/PageCode.vue"
 import TokenField from "@/components/hosts/fields/TokenField.vue"
 import { useHostWords } from "@/components/hosts/hostWords"
 import { useHostsStore } from "@/stores/hosts"
@@ -64,7 +66,9 @@ const problem = ref("")
 const busy = ref(false)
 const scanning = ref(false)
 const name = ref("")
+const code = ref("")
 let token = ""
+let pageKey = ""
 let session = null
 let attempt = 0
 
@@ -75,7 +79,7 @@ function reset() {
   busy.value = false
   found.value = null
   problem.value = ""
-  token = ""
+  token = pageKey = code.value = ""
   session = null
 }
 
@@ -92,12 +96,15 @@ async function find(text) {
   if (mine !== attempt) return
   busy.value = false
   token = wanted.token
+  code.value = wanted.code || ""
+  const known = hosts.hosts.find((h) => h.url === answer.url)?.pageKey
+  if (answer.status === "page" && known) return allowed(known, answer.url)
   take(answer)
 }
 
 /** Go on with an answer of the server; whatever it still wants is asked next. */
 function take(answer) {
-  if (!["ok", "token", "login"].includes(answer.status)) return (problem.value = hostProblem(answer))
+  if (!["ok", "page", "token", "login"].includes(answer.status)) return (problem.value = hostProblem(answer))
   if (answer.status === "token" && answer.wrong) problem.value = t("hosts.problem.linkToken")
   found.value = answer
   if (answer.status !== "ok") return
@@ -107,20 +114,29 @@ function take(answer) {
 }
 
 async function tryToken(text) {
-  const answer = await probeHost({ url: found.value.url, token: text })
+  const answer = await probeHost({ url: found.value.url, token: text, pageKey })
   if (answer.status === "token" || hostProblem(answer)) return hostProblem(answer)
   token = text
   problem.value = ""
   take({ ...answer, url: found.value.url })
 }
 
+/** Go on with the key of a page that was allowed; one the server forgot leads to the question again. */
+async function allowed(key, url = found.value.url) {
+  const mine = attempt
+  const answer = await probeHost({ url, token, pageKey: key })
+  if (mine !== attempt) return
+  pageKey = answer.status === "page" ? "" : key
+  take({ ...answer, url })
+}
+
 async function loggedIn(answer) {
   session = answer
-  take({ ...(await probeHost({ url: found.value.url, token, userToken: answer.token })), url: found.value.url })
+  take({ ...(await probeHost({ url: found.value.url, token, pageKey, userToken: answer.token })), url: found.value.url })
 }
 
 function save() {
-  const id = hosts.addHost({ name: name.value, url: found.value.url, token })
+  const id = hosts.addHost({ name: name.value, url: found.value.url, token, pageKey })
   if (session?.token) hosts.setUserSession(id, { userToken: session.token, user: session.user })
   emit("saved", id)
 }

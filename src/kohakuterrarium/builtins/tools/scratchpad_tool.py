@@ -8,8 +8,8 @@ from kohakuterrarium.builtins.tools.memory import (
     scratchpad_of,
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
-from kohakuterrarium.core.notes.model import CREATURE
-from kohakuterrarium.core.notes.store import NoteConflict
+from kohakuterrarium.core.memory.model import CREATURE
+from kohakuterrarium.core.memory.store import NoteConflict
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -53,7 +53,9 @@ class ScratchpadTool(BaseTool):
         by = caller(context)
 
         if key and is_reserved_scratchpad_key(key):
-            return ToolResult(error="Reserved scratchpad keys are framework-private")
+            return ToolResult(
+                error="Keys of the form __name__ are kept for the framework"
+            )
         if action in ("set", "get", "delete") and not key:
             return ToolResult(error=f"Key is required for {action} action")
 
@@ -84,7 +86,7 @@ class ScratchpadTool(BaseTool):
 
                 case "clear":
                     scratchpad.notes.clear(by)
-                    return ToolResult(output="Scratchpad cleared", exit_code=0)
+                    return ToolResult(output="Memory cleared", exit_code=0)
 
                 case _:
                     return ToolResult(

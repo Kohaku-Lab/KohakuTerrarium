@@ -7,7 +7,7 @@ tags: [memory]
 
 # scratchpad
 
-The `notes` tool under its former name: stores notes that survive across turns
+The `memory` tool under its former name: stores notes that survive across turns
 within the session.
 
 ## Arguments

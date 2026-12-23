@@ -19,6 +19,18 @@ def own_name(meta: dict[str, Any]) -> str:
     return str(meta.get("creature_name") or meta.get("name") or "")
 
 
+def is_away(service: "TerrariumService", meta: dict[str, Any]) -> bool:
+    """Whether the machine that runs the session of ``meta`` is not connected.
+
+    The record stays for the machine's return; until then the session is not
+    among the active ones.
+    """
+    connected_nodes = getattr(service, "connected_nodes", None)
+    if not meta.get("on_node") or not callable(connected_nodes):
+        return False
+    return meta["on_node"] not in connected_nodes()
+
+
 def update_remote_creature_model_meta(
     meta_registry: dict[str, dict[str, Any]],
     creature_id: str,

@@ -11,18 +11,31 @@ const json = (status, body) => ({ ok: status < 400, status, json: async () => bo
 
 /**
  * Stub `fetch` with servers by address, "" being the page's own. A server is
- * `{ token, admin, accounts, users, name, old, reply }`: `users` maps a login
- * token (or "cookie") to a user, `old` leaves out `/api/auth/host`, and `reply`
+ * `{ token, admin, accounts, users, name, old, pages, reply }`: `users` maps a login
+ * token (or "cookie") to a user, `old` leaves out `/api/auth/host`, `pages` is
+ * `{ code, key, answer }` of a server that knows no page without `key`, and `reply`
  * answers everything itself. An address that is not listed does not answer.
  */
 export function stubServers(servers) {
-  const fetch = vi.fn(async (url, { headers = {} } = {}) => {
+  const fetch = vi.fn(async (url, { headers = {}, body } = {}) => {
     const base = Object.keys(servers)
       .filter((address) => url.startsWith(`${address}/api/`))
       .sort((a, b) => b.length - a.length)[0]
     if (base === undefined) throw new TypeError("Failed to fetch")
     const server = servers[base]
     if (server.reply) return server.reply(url)
+    if (server.pages && headers["X-KT-Page-Key"] !== server.pages.key) {
+      const sent = JSON.parse(body || "{}")
+      if (url.endsWith("/pages/start"))
+        return sent.code === server.pages.code
+          ? json(200, { ticket: "t1", number: "4821" })
+          : json(401, { error: "code_not_valid" })
+      if (url.endsWith("/pages/wait")) {
+        const state = sent.ticket === "t1" ? server.pages.answer : "gone"
+        return json(200, { state, ...(state === "allowed" && { key: server.pages.key }) })
+      }
+      return json(403, { detail: { error: "page_not_allowed", message: "unknown" } })
+    }
     const mode = server.accounts || "off"
     if (url.endsWith("/capabilities"))
       return json(200, {

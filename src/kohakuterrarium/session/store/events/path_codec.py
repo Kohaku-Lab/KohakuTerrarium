@@ -6,6 +6,7 @@ from hashlib import blake2b
 from typing import Any
 from collections.abc import Callable
 
+from kohakuterrarium.session.store.events.former_names import with_current_types
 from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.vault.coded import CodedTable
 
@@ -231,6 +232,10 @@ def writes_nodes(meta: Any) -> bool | None:
 
 
 def coded_events(events: Any, paths: Any, *, encodes: Callable[[], bool | None]) -> Any:
-    """``events`` behind the branch-path codec backed by the ``paths`` table."""
+    """``events`` with whole branch paths (from the ``paths`` table) and present names."""
     codec = BranchPathCodec(paths, encodes=encodes)
-    return CodedTable(events, encode=codec.encode, decode_many=codec.decode_many)
+
+    def decode_many(values: list[Any]) -> list[Any]:
+        return with_current_types(codec.decode_many(values))
+
+    return CodedTable(events, encode=codec.encode, decode_many=decode_many)

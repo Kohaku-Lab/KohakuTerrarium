@@ -1,0 +1,272 @@
+"""The notes of one session: every change, folded for the branch that is live."""
+
+from collections.abc import Callable, Collection, Iterable
+from dataclasses import dataclass
+from typing import Any
+from weakref import ref
+
+from kohakuterrarium.core.memory.model import (
+    CODE,
+    CREATURE,
+    EARLIER,
+    USER,
+    NoteChange,
+    Pair,
+    check_name,
+)
+from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.secrets import find_secret, mask_secrets
+
+logger = get_logger(__name__)
+
+# Tools whose result is text written outside this machine.
+OUTSIDE_TOOLS = frozenset({"web_fetch", "web_search", "mcp_call", "mcp_read_resource"})
+OUTSIDE_PREFIX = "browser_"
+
+
+class NoteConflict(Exception):
+    """The note changed after the writer last saw it; ``current`` is what it says."""
+
+    def __init__(self, current: NoteChange) -> None:
+        super().__init__(f"Note '{current.name}' was changed since you last saw it")
+        self.current = current
+
+
+@dataclass(frozen=True, slots=True)
+class NotesHost:
+    """How notes ask an agent about its conversation and tell it about changes.
+
+    ``path`` gives the turns and branches that are live, ``pair`` the turn a
+    change made now belongs to.
+    """
+
+    path: Callable[[Any], Collection[Pair]]
+    pair: Callable[[Any], Pair | None]
+    changed: Callable[[Any, NoteChange], None]
+    seen: Callable[[Any, list[str], Pair | None], None]
+
+
+class Notes:
+    """Changes of notes in order, with the state they leave on a branch.
+
+    Without an agent, and for several that share a session, there is no one
+    conversation to follow: then every change counts.
+    """
+
+    def __init__(self) -> None:
+        self._changes: list[NoteChange] = []
+        self._seen: dict[str, set[Pair | None]] = {}
+        self._agents: list[ref[Any]] = []
+        self._host: NotesHost | None = None
+        self._outside: Pair | None = None
+
+    def bind(self, agent: Any, host: NotesHost) -> None:
+        """Connect the notes to an agent whose creature writes them."""
+        self._host = host
+        if all(known is not agent for known in self._bound()):
+            self._agents.append(ref(agent))
+
+    def _bound(self) -> list[Any]:
+        agents = [known() for known in self._agents]
+        return [agent for agent in agents if agent is not None]
+
+    def _path(self) -> Collection[Pair] | None:
+        agents = self._bound()
+        return self._host.path(agents[0]) if len(agents) == 1 else None
+
+    def now(self) -> Pair | None:
+        """The turn a change made now belongs to."""
+        agents = self._bound()
+        return self._host.pair(agents[0]) if len(agents) == 1 else None
+
+    def load(
+        self,
+        changes: Iterable[NoteChange],
+        seen: Iterable[tuple[str, Pair | None]] = (),
+    ) -> None:
+        """Take in recorded changes that are not here yet, without recording them."""
+        known = {change.id for change in self._changes}
+        self._changes.extend(c for c in changes if c.id not in known)
+        for change_id, pair in seen:
+            self._seen.setdefault(change_id, set()).add(pair)
+
+    # -- reading ---------------------------------------------------------
+
+    def current(self) -> dict[str, NoteChange]:
+        """The notes as they stand on the live branch, the oldest change first."""
+        return self.at(None)
+
+    def at(self, pairs: Collection[Pair] | None) -> dict[str, NoteChange]:
+        """The notes left by the changes of ``pairs`` and those of no turn."""
+        if pairs is None:
+            pairs = self._path()
+        state: dict[str, NoteChange] = {}
+        for change in self._changes:
+            if change.pair is None or pairs is None or change.pair in pairs:
+                state.pop(change.name, None)
+                state[change.name] = change
+        return {
+            name: change for name, change in state.items() if change.text is not None
+        }
+
+    def get(self, name: str) -> NoteChange | None:
+        """The note ``name`` on the live branch."""
+        return self.current().get(name)
+
+    def by_ids(self, ids: Collection[str]) -> list[NoteChange]:
+        """The changes with these ids, on any branch."""
+        return [change for change in self._changes if change.id in ids]
+
+    def changes_by(self, author: str) -> list[NoteChange]:
+        """Every change ``author`` made, on any branch."""
+        return [change for change in self._changes if change.by == author]
+
+    @property
+    def recorded(self) -> bool:
+        """Whether anything here comes from, or goes to, the session's event log."""
+        return bool(self._seen) or any(c.by != EARLIER for c in self._changes)
+
+    def __contains__(self, name: str) -> bool:
+        return name in self.current()
+
+    def __len__(self) -> int:
+        return len(self.current())
+
+    # -- what the creature has seen --------------------------------------
+
+    def mark_seen(self, changes: Iterable[NoteChange], pair: Pair | None) -> None:
+        """Note that the creature has read ``changes``, in turn ``pair``."""
+        new = [c.id for c in changes if not self.has_seen(c)]
+        for change_id in new:
+            self._seen.setdefault(change_id, set()).add(pair)
+        if new:
+            for agent in self._bound():
+                self._host.seen(agent, new, pair)
+
+    def has_seen(self, change: NoteChange) -> bool:
+        """Whether the creature wrote ``change`` or read it on the live branch."""
+        if change.by in (CREATURE, EARLIER):
+            return True
+        seen = self._seen.get(change.id)
+        if not seen:
+            return False
+        pairs = self._path()
+        return pairs is None or None in seen or not seen.isdisjoint(pairs)
+
+    def unseen(self) -> list[NoteChange]:
+        """The newest change of every note the creature does not know yet.
+
+        A deletion counts only when the creature knew the deleted note.
+        """
+        pairs = self._path()
+        last: dict[str, NoteChange] = {}
+        known: set[str] = set()
+        for change in self._changes:
+            if change.pair is not None and pairs is not None:
+                if change.pair not in pairs:
+                    continue
+            if self.has_seen(change):
+                known.add(change.name)
+            last.pop(change.name, None)
+            last[change.name] = change
+        return [
+            change
+            for change in last.values()
+            if not self.has_seen(change)
+            and (change.text is not None or change.name in known)
+        ]
+
+    # -- changing --------------------------------------------------------
+
+    def write(
+        self, name: str, text: str, by: str, *, base: str | None = None
+    ) -> NoteChange:
+        """Set the text of a note.
+
+        The creature may not write over a change it has not seen, and a client
+        that names the change it edited (``base``) not over a newer one: both
+        raise :class:`NoteConflict`. A certain key is masked, except in what the
+        user typed.
+        """
+        name = check_name(name)
+        self._check_seen(name, by, base)
+        if by == USER:
+            secret = find_secret(text)
+        else:
+            text, secret = mask_secrets(text)
+        return self._add(name, text, by, secret=secret)
+
+    def edit(self, name: str, old: str, new: str, by: str) -> NoteChange:
+        """Replace the one occurrence of ``old``; raises ``ValueError`` otherwise."""
+        name = check_name(name)
+        note = self.get(name)
+        if note is None:
+            raise ValueError(f"There is no note '{name}'")
+        self._check_seen(name, by, None)
+        found = note.text.count(old) if old else 0
+        if found != 1:
+            problem = "is not in" if not found else f"is {found} times in"
+            raise ValueError(
+                f"The old text {problem} the note, which says:\n{note.text}"
+            )
+        return self.write(name, note.text.replace(old, new), by)
+
+    def delete(self, name: str, by: str, *, base: str | None = None) -> bool:
+        """Delete a note; return whether there was one."""
+        if self.get(name) is None:
+            return False
+        self._check_seen(name, by, base)
+        self._add(name, None, by)
+        return True
+
+    def clear(self, by: str) -> int:
+        """Delete every note and return how many there were."""
+        names = list(self.current())
+        for name in names:
+            self._add(name, None, by)
+        return len(names)
+
+    def tool_used(self, name: str) -> None:
+        """Note that this turn reads text from outside, which its notes may repeat."""
+        if name in OUTSIDE_TOOLS or name.startswith(OUTSIDE_PREFIX):
+            self._outside = self.now()
+
+    def _check_seen(self, name: str, by: str, base: str | None) -> None:
+        current = self.get(name)
+        if current is None:
+            return
+        stale = base is not None and base != current.id
+        if stale or (by == CREATURE and not self.has_seen(current)):
+            if by == CREATURE:
+                self.mark_seen([current], self.now())
+            raise NoteConflict(current)
+
+    def _add(
+        self, name: str, text: str | None, by: str, secret: str = ""
+    ) -> NoteChange:
+        now = self.now()
+        change = NoteChange(
+            name=name,
+            text=text,
+            by=by,
+            pair=None if by in (USER, CODE) else now,
+            secret=secret,
+            after_web=by not in (USER, CODE)
+            and text is not None
+            and now is not None
+            and self._outside == now,
+        )
+        self._changes.append(change)
+        logger.debug("Note changed", note=name, by=by)
+        for agent in self._bound():
+            try:
+                self._host.changed(agent, change)
+            except Exception as e:  # recording must not lose the note itself
+                logger.warning("Note change not recorded", note=name, error=str(e))
+        return change
+
+
+def notes_of(agent: Any) -> Notes | None:
+    """The notes of a running agent, or None when it has no session state."""
+    pad = getattr(getattr(agent, "session", None), "scratchpad", None)
+    return getattr(pad, "notes", None)

@@ -19,7 +19,7 @@ from kohakuterrarium.builtins.user_commands import (
     StopCommand,
     get_builtin_user_command,
 )
-from kohakuterrarium.core.notes.model import CREATURE, USER
+from kohakuterrarium.core.memory.model import CREATURE, USER
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 

@@ -13,6 +13,12 @@
  *     inventory, keeping the cluster store decoupled from the studio
  *     API surface.
  *
+ * Machines that are not there:
+ *   - ``away`` lists the ones that were connected and left, with the ids
+ *     of their sessions (``GET /api/lab/status``); it is read again
+ *     whenever the running sessions change.
+ *   - ``silent`` names the ones that are connected and do not answer.
+ *
  * Polling:
  *   - 15 s by default.  Each poll fans out N RPCs on the backend
  *     (one ``list_creatures`` per worker for creature counts), so
@@ -31,7 +37,9 @@ import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
 import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
+import { getRuntimeScope } from "@/stores/runtimeScope"
 import { nodesAPI } from "@/utils/api"
+import { watchKind } from "@/utils/serverChanges/feed"
 
 const POLL_INTERVAL_MS = 15_000
 const HOST_SITE_ID = "_host"
@@ -66,7 +74,15 @@ export const useClusterStore = defineStore("cluster", () => {
     latestToken.value = tok || ""
   }
 
+  /** @type {import('vue').Ref<Array<{nodeId: string, since: number|null, sessions: string[]}>>} */
+  const away = ref([])
+  /** Ids of the connected machines as the lab status says, or null before the first answer. */
+  const connected = ref(null)
+  const silent = ref([])
+
   let interval = null
+  let stopWatching = null
+  let statusRequest = 0
 
   const isCluster = computed(() => mode.value === "lab-host")
   const siteCount = computed(() => sites.value.length)
@@ -75,6 +91,61 @@ export const useClusterStore = defineStore("cluster", () => {
   const siteById = computed(() => Object.fromEntries(sites.value.map((s) => [s.nodeId, s])))
   const hostSite = computed(() => sites.value.find((s) => s.isHost) || null)
   const workerSites = computed(() => sites.value.filter((s) => !s.isHost))
+
+  /** Changes whenever a machine leaves, comes back, or loses a session to another one. */
+  const awayKey = computed(() =>
+    away.value.map((machine) => [machine.nodeId, ...machine.sessions].join(" ")).join("|"),
+  )
+
+  /**
+   * The machine a session waits for: `{nodeId, since}`, or null when it is
+   * there. `home` is the machine the session is known to live on; it counts
+   * as away when it is not connected, `since` null when the lab has no record.
+   */
+  function awayOf(sessionId, home = "") {
+    if (!isCluster.value) return null
+    const listed = away.value.find((machine) => machine.sessions.includes(sessionId))
+    if (listed) return listed
+    if (!home || home === HOST_SITE_ID || !connected.value || connected.value.includes(home))
+      return null
+    return away.value.find((machine) => machine.nodeId === home) || { nodeId: home, since: null }
+  }
+
+  function isSilent(nodeId) {
+    return silent.value.includes(nodeId)
+  }
+
+  function setSilent(nodeIds) {
+    silent.value = isCluster.value ? nodeIds : []
+  }
+
+  /** Ask which machines are connected and which are away. Keeps the last answer on a failure. */
+  async function refreshAway() {
+    const mine = ++statusRequest
+    const scope = getRuntimeScope()
+    let status
+    try {
+      status = await nodesAPI.labStatus()
+    } catch {
+      return
+    }
+    if (mine !== statusRequest || scope !== getRuntimeScope()) return
+    connected.value = (status?.clients || []).map((client) => client.node_id)
+    away.value = (status?.away || [])
+      .filter((machine) => !connected.value.includes(machine.node_id))
+      .map((machine) => ({
+        nodeId: machine.node_id,
+        since: machine.last_seen ? machine.last_seen * 1000 : null,
+        sessions: machine.sessions || [],
+      }))
+  }
+
+  function forgetAway() {
+    statusRequest += 1
+    away.value = []
+    connected.value = null
+    silent.value = []
+  }
 
   function colorFor(nodeId) {
     return siteColorFor(nodeId)
@@ -87,6 +158,8 @@ export const useClusterStore = defineStore("cluster", () => {
 
   async function hydrate() {
     error.value = ""
+    // The status is a cheap answer; the node list waits for silent machines.
+    const known = isCluster.value ? refreshAway() : null
     // Mode discovery: ``/api/nodes`` is lab-host-only — backend
     // returns 404 in standalone mode (see api/routes/nodes.py:34).  A
     // successful response with at least one site is the cluster
@@ -100,6 +173,7 @@ export const useClusterStore = defineStore("cluster", () => {
       if (status === 404) {
         mode.value = "standalone"
         sites.value = []
+        forgetAway()
         lastHydratedAt.value = Date.now()
         return
       }
@@ -116,17 +190,28 @@ export const useClusterStore = defineStore("cluster", () => {
       status: n.status || "unknown",
       creatures: typeof n.creatures === "number" ? n.creatures : null,
     }))
+    silent.value = sites.value
+      .filter((site) => site.status === "unreachable")
+      .map((site) => site.nodeId)
+    await (known || refreshAway())
     lastHydratedAt.value = Date.now()
   }
 
   function startPolling() {
     if (interval) return
+    stopWatching = watchKind("active_sessions", {
+      watching: () => {},
+      changed: refreshAway,
+      down: () => {},
+    })
     interval = createVisibilityInterval(hydrate, POLL_INTERVAL_MS)
     interval.start()
   }
 
   function stopPolling() {
     if (!interval) return
+    stopWatching?.()
+    stopWatching = null
     interval.stop()
     interval = null
   }
@@ -136,6 +221,7 @@ export const useClusterStore = defineStore("cluster", () => {
     stopPolling()
     mode.value = "standalone"
     sites.value = []
+    forgetAway()
     error.value = ""
     lastHydratedAt.value = 0
   }
@@ -173,6 +259,9 @@ export const useClusterStore = defineStore("cluster", () => {
     error,
     lastHydratedAt,
     latestToken,
+    away,
+    connected,
+    silent,
     // getters
     isCluster,
     siteCount,
@@ -180,7 +269,12 @@ export const useClusterStore = defineStore("cluster", () => {
     siteById,
     hostSite,
     workerSites,
+    awayKey,
     // actions
+    awayOf,
+    isSilent,
+    setSilent,
+    refreshAway,
     colorFor,
     getSite,
     hydrate,

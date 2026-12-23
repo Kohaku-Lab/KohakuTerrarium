@@ -23,7 +23,7 @@ from kohakuterrarium.session.output.activity import (
     _token_metadata as _token_metadata,  # noqa: F401
 )
 from kohakuterrarium.session.output.assistant import AssistantOutputMixin
-from kohakuterrarium.session.output.notes import SessionNotesMixin
+from kohakuterrarium.session.output.memory import SessionMemoryMixin
 from kohakuterrarium.session.output.widgets import SessionWidgetsMixin
 from kohakuterrarium.session.run_state import RunTracker
 from kohakuterrarium.session.store.records.resume_point import stage_point
@@ -46,7 +46,7 @@ _POSITIONS = itertools.count(time.time_ns() // 1000)
 class SessionOutput(
     AssistantOutputMixin,
     SessionActivityMixin,
-    SessionNotesMixin,
+    SessionMemoryMixin,
     SessionWidgetsMixin,
     OutputModule,
 ):

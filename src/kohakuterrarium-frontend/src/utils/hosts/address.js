@@ -17,7 +17,8 @@ function parseLink(text) {
   const link = new URL(text)
   const scheme = (link.searchParams.get("scheme") || "http").toLowerCase()
   if (!["http", "https"].includes(scheme) || !link.host) return null
-  return { urls: [`${scheme}://${link.host}`], token: link.searchParams.get("token") || "" }
+  const [token, code] = ["token", "code"].map((name) => link.searchParams.get(name) || "")
+  return { urls: [`${scheme}://${link.host}`], token, ...(code && { code }) }
 }
 
 /** The address as given, then its origin when it was copied from inside the app. */
@@ -27,7 +28,7 @@ function withOrigin(url) {
 }
 
 /**
- * The addresses to try for `text`, best first, and the token it carries: a
+ * The addresses to try for `text`, best first, and the token or code it carries: a
  * `ktconnect://` link, or an address with or without its scheme. Null when it
  * is neither.
  */

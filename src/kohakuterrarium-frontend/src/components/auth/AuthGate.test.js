@@ -102,3 +102,51 @@ it("offers the way back from a server that is gone, and opens when it returns", 
   expect(hosts.isSameOrigin).toBe(true)
   expect(card().exists()).toBe(false)
 })
+
+it("asks for the code where the server does not know this website, and goes on when allowed", async () => {
+  vi.useFakeTimers()
+  const pages = { code: "ABCD-EFGH", key: "k", answer: "waiting" }
+  stubServers({ "": {}, "http://far": { pages } })
+  const hosts = useHostsStore()
+  const id = hosts.addHost({ name: "Far", url: "http://far" })
+  hosts.setActive(id)
+  await open()
+  expect(card().attributes("data-test")).toBe("gate-page")
+  expect(card().text()).toContain("Allow another page")
+  await giveToken("WRONG")
+  expect(card().find("[data-test=page-code-error]").exists()).toBe(true)
+  await giveToken(" ABCD-EFGH ")
+  expect(card().get("[data-test=page-number]").text()).toBe("4821")
+  pages.answer = "allowed"
+  await vi.advanceTimersByTimeAsync(1500)
+  await flushPromises()
+  expect(hosts.hosts[0].pageKey).toBe("k")
+  expect(card().exists()).toBe(false)
+
+  // Removed at the server: the question is back, and so is the field for the code.
+  pages.key = "other"
+  useAuthStore().notePageRefused()
+  await flushPromises()
+  expect(card().find("[data-test=page-code]").exists()).toBe(true)
+})
+
+it("says when the page is refused, and does not wait for a key that does not work", async () => {
+  vi.useFakeTimers()
+  const pages = { code: "C", key: "k", answer: "refused" }
+  stubServers({ "": {}, "http://far": { pages } })
+  const hosts = useHostsStore()
+  hosts.setActive(hosts.addHost({ name: "Far", url: "http://far" }))
+  await open()
+  await giveToken("C")
+  await flushPromises()
+  expect(card().find("[data-test=page-number]").exists()).toBe(false)
+  expect(card().get("[data-test=page-code-error]").text()).not.toBe("")
+  pages.answer = "allowed"
+  await giveToken("C")
+  pages.key = "changed"
+  hosts.updateHost(hosts.activeHostId, { pageKey: "" })
+  await useAuthStore().check()
+  await vi.advanceTimersByTimeAsync(4000)
+  await flushPromises()
+  expect(card().find("[data-test=page-code]").exists()).toBe(true)
+})
