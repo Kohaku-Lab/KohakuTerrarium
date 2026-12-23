@@ -14,6 +14,7 @@ import { computed } from "vue"
 
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { useI18n } from "@/platform/i18n/i18n"
+import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
 const { t } = useI18n()
 
@@ -122,7 +123,7 @@ function formatTime(ts) {
   if (!ts) return "—"
   try {
     const d = new Date(Number(ts) * 1000)
-    return d.toLocaleTimeString(undefined, { hour12: false })
+    return dateText(d, { ...CLOCK_SECONDS, hourCycle: "h23" })
   } catch {
     return String(ts)
   }

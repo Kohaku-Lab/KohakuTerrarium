@@ -65,6 +65,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { TIMELINE_LANES, TIMELINE_MODES, formatTimelineDuration, rasterizeTimelineGeometry, rasterizeTurnBoundaries, summarizeTimelineColumn } from "@/features/history/viewer/trace/traceTimeline"
 import { useI18n } from "@/platform/i18n/i18n"
+import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
 const MIN_DRAG_PX = 3
 const LANE_HEIGHT_PX = 18
@@ -311,7 +312,7 @@ function bucketStyle(b) {
 
 function formatClock(ms) {
   try {
-    return new Date(ms).toLocaleTimeString(undefined, { hour12: false })
+    return dateText(new Date(ms), { ...CLOCK_SECONDS, hourCycle: "h23" })
   } catch {
     return ""
   }

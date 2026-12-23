@@ -92,6 +92,7 @@ import { useRoute } from "vue-router"
 import { mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
 import { extractTextPreview, listAttachments } from "@/features/chat/message/multimodal"
 import { useI18n } from "@/platform/i18n/i18n"
+import { dateText } from "@/platform/time/dateText"
 
 const { t } = useI18n()
 const route = useRoute()
@@ -253,7 +254,7 @@ function formatTime(ts) {
   if (!ts) return "—"
   try {
     const d = new Date(Number(ts) * 1000)
-    return d.toLocaleString()
+    return dateText(d)
   } catch {
     return String(ts)
   }

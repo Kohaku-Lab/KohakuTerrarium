@@ -52,6 +52,7 @@ function renderMessage(message, context) {
     isFirst: context.isFirst,
     messageIdx: context.absoluteIndex,
     isLastAssistant: context.isLastAssistant,
+    endsAnswer: context.endsAnswer,
     tabId: key.value,
   })
   return message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row

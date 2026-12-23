@@ -219,6 +219,7 @@ function renderMessage(message, context) {
       isFirst: context.isFirst,
       messageIdx: context.absoluteIndex,
       isLastAssistant: context.isLastAssistant,
+      endsAnswer: context.endsAnswer,
       tabId: tabKey.value,
     }),
   )
