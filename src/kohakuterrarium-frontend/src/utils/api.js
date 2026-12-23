@@ -58,6 +58,7 @@ import {
 } from "@/utils/apiDeadlines"
 import { hostHeaders } from "@/utils/hostHeaders"
 import { noteSaved } from "@/utils/pageVersion/unsavedWork"
+import { readRefusal } from "@/utils/remote/refusals"
 import { clearResumeProgress, setResumeProgress } from "@/utils/resumeProgress"
 import { invalidateProviderModels } from "@/utils/providerModels"
 import { openSocket } from "@/utils/wsUrl"
@@ -217,7 +218,10 @@ const RETRY_FLAG = "__kt_auth_retry"
 
 api.interceptors.response.use(noteSaved, async (error) => {
   const kind = _authRequiredKind(error)
-  if (!kind) return Promise.reject(error)
+  if (!kind) {
+    readRefusal(error)
+    return Promise.reject(error)
+  }
   const config = error.config || {}
   if (config[RETRY_FLAG]) return Promise.reject(error)
   let auth

@@ -12,6 +12,7 @@ from kohakuterrarium.cli._config_layers import (
     apply_cli_to_overrides,
     load_layered_config,
 )
+from kohakuterrarium.cli.serve_tunnel import add_tunnel_subparser, serve_tunnel_cli
 from kohakuterrarium.cli.version import get_git_info, get_package_version
 from kohakuterrarium.llm.scripted_server import require_scripted_server
 from kohakuterrarium.serving.web import run_web_server
@@ -277,16 +278,30 @@ def _print_notes(state: dict) -> None:
         print(f"  {note}")
 
 
+def _use_home_dir(args: argparse.Namespace) -> None:
+    """Make ``--home-dir`` the config folder; the server's own files stay in place."""
+    if not getattr(args, "home_dir", ""):
+        return
+    run_dir = server_run_dir()
+    os.environ["KT_CONFIG_DIR"] = args.home_dir
+    if server_run_dir() != run_dir:
+        # Later commands look for this server where this command would.
+        os.environ["KT_SERVER_RUN_DIR"] = str(run_dir)
+
+
+def _serve_tunnel(args: argparse.Namespace) -> int:
+    """Manage use from other devices on the running server."""
+    _use_home_dir(args)
+    runtime = _current_runtime()
+    url = str(runtime["state"].get("url", "")) if runtime["alive"] else ""
+    return serve_tunnel_cli(args, loopback_url(url) if url else None)
+
+
 def serve_start_cli(args: argparse.Namespace) -> int:
     """Start the web server in foreground or daemon mode."""
     _apply_host_layered_config(args)
     # Set the config home before spawning so the child inherits it.
-    if getattr(args, "home_dir", ""):
-        run_dir = server_run_dir()
-        os.environ["KT_CONFIG_DIR"] = args.home_dir
-        if server_run_dir() != run_dir:
-            # Later commands look for this server where this command would.
-            os.environ["KT_SERVER_RUN_DIR"] = str(run_dir)
+    _use_home_dir(args)
     if getattr(args, "no_resume", False):
         os.environ["KT_AUTO_RESUME"] = "0"
     if getattr(args, "foreground", False):
@@ -532,9 +547,11 @@ def serve_cli(args: argparse.Namespace) -> int:
         return serve_status_cli()
     if sub == "logs":
         return serve_logs_cli(args)
+    if sub == "tunnel":
+        return _serve_tunnel(args)
     if sub == "__run-server":
         return run_server_internal(args)
-    print("Usage: kt serve [start|stop|restart|status|logs]")
+    print("Usage: kt serve [start|stop|restart|status|logs|tunnel]")
     return 0
 
 
@@ -618,6 +635,7 @@ def add_serve_subparser(subparsers) -> None:
     restart_parser.add_argument("--no-resume", action="store_true")
 
     serve_sub.add_parser("status", help="Show daemon status")
+    add_tunnel_subparser(serve_sub)
 
     logs_parser = serve_sub.add_parser("logs", help="Show daemon logs")
     logs_parser.add_argument("--follow", action="store_true")
