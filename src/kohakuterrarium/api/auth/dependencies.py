@@ -7,7 +7,7 @@ WebSocket connections, preferring browser sessions over bearer API tokens.
 
 import secrets
 
-from fastapi import Depends, Header, HTTPException
+from fastapi import Depends, HTTPException
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
@@ -78,15 +78,13 @@ def _bearer_token_from_header(authorization: str | None) -> str:
     return token.strip()
 
 
-def get_optional_user(
-    conn_info: HTTPConnection,
-    authorization: str | None = Header(default=None),
-) -> User | None:
+def get_optional_user(conn_info: HTTPConnection) -> User | None:
     """Resolve an optional user from a session cookie, then a bearer token.
 
     Disabled user auth performs no database lookup. Cookie access goes through the
     connection object so routes may independently use a ``session_id`` path parameter
-    without FastAPI parameter-name collisions.
+    without FastAPI parameter-name collisions. It declares no request parameter:
+    FastAPI would prepare it again for every route.
     """
     cfg = get_auth_config(conn_info)
     if not cfg.multi_user_enabled:
@@ -109,7 +107,7 @@ def get_optional_user(
                 touch_last_seen(conn, session_id, expire_hours=cfg.session_expire_hours)
                 return user
         # Bearer tokens are the fallback when no valid browser session exists.
-        bearer = _bearer_token_from_header(authorization)
+        bearer = _bearer_token_from_header(conn_info.headers.get("authorization"))
         if bearer:
             user = get_token_user(conn, bearer)
             if user is not None:
@@ -194,12 +192,9 @@ def require_operator(
     _refuse_non_admin(user)
 
 
-def get_current_user(
-    conn_info: HTTPConnection,
-    authorization: str | None = Header(default=None),
-) -> User:
+def get_current_user(conn_info: HTTPConnection) -> User:
     """Require a resolved user and return a user-specific authentication challenge."""
-    user = get_optional_user(conn_info, authorization)
+    user = get_optional_user(conn_info)
     if user is None:
         cfg = get_auth_config(conn_info)
         if cfg.multi_user_enabled:

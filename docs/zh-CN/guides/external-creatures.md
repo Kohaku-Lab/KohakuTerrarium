@@ -86,7 +86,7 @@ class MyHarnessCreature(ExternalCreature):
 | `interrupt` | `interrupt_turn()` 请求 harness 停止 | 中断只标记回合并取消它正在等待的 KT 工具调用；回合在 harness 结束时结束 |
 | `resume` | 保存并恢复 harness 状态 | 恢复的会话启动新的 harness；会话历史仍然可见 |
 | `model` | 允许的切换会调用 `set_model()` | 拒绝切换模型并给出明确信息 |
-| `usage` | `host.emit_usage()` 更新 token 和上下文占用 | 没有用量更新 |
+| `usage` | `host.emit_usage()` 更新 token 和上下文占用；带 `cost_usd` 时也更新代理程序报告的金额 | 没有用量更新 |
 | `activity` | `host.emit_activity()` 显示内置工具调用 | 不显示内置工具调用 |
 | `thoughts` | `host.emit_thought()` 显示推理内容 | 丢弃推理内容 |
 | `images` | 传入输入图片；`host.emit_image()` 显示图片 | 图片替换为简短说明；输出图片被丢弃 |

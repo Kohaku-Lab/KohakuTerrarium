@@ -47,7 +47,7 @@ async def remove_channel(
     async with service._cluster_lock():
         team = record.team_of(service, graph_id)
         absent = team - graph_homes(service).keys() - {graph_id}
-        users = _users(await gather_parts(service, team), name) if absent else set()
+        whole = await gather_parts(service, team) if absent else []
         members = cluster_members_for(service, graph_id)
         parts = await gather_parts(service, [sid for _node, sid in members])
         deltas, failed = await _each_holder(
@@ -57,9 +57,7 @@ async def remove_channel(
             lambda worker, sid: worker.remove_channel(sid, name),
         )
         if deltas:
-            for away in absent:
-                note = DeletedChannel(away, name, frozenset(users), frozenset(team))
-                record.deleted_channels.add(note)
+            note_deleted(service, graph_id, name, whole, absent)
         if not members:
             if failed:
                 raise failed[0]
@@ -75,6 +73,20 @@ async def remove_channel(
         new_graph_ids=[gid for delta in deltas for gid in delta.new_graph_ids],
         affected_creatures={c for d in deltas for c in d.affected_creatures},
     )
+
+
+def note_deleted(
+    service: "MultiNodeTerrariumService",
+    graph_id: str,
+    name: str,
+    parts: list[dict[str, Any]],
+    absent: Collection[str],
+) -> None:
+    """Have the ``absent`` graphs of a team delete a channel once they run again."""
+    record, users = record_of(service), frozenset(_users(parts, name))
+    team = frozenset(record.team_of(service, graph_id))
+    for away in absent:
+        record.deleted_channels.add(DeletedChannel(away, name, users, team))
 
 
 async def drop_deleted_channels(service: "MultiNodeTerrariumService") -> bool:
@@ -185,4 +197,9 @@ async def _each_holder(
     return [answer for answer in answers if answer not in failed], failed
 
 
-__all__ = ["drop_deleted_channels", "remove_channel", "update_channel"]
+__all__ = [
+    "drop_deleted_channels",
+    "note_deleted",
+    "remove_channel",
+    "update_channel",
+]

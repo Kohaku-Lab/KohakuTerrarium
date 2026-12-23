@@ -12,8 +12,12 @@ from kohakuterrarium.api.routes.catalog._deps import (
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.locations import is_local_project
 from kohakuterrarium.packages.resolve import is_package_ref, resolve_package_path
-from kohakuterrarium.studio.editors.workspace.fs import LocalWorkspace
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.utils.deferred import deferred
+
+_open_workspace = deferred(
+    "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
+)
 
 router = APIRouter()
 
@@ -58,7 +62,7 @@ async def open_workspace(
     if paths.limited:
         paths.check(root)
     try:
-        ws = LocalWorkspace.open(root)
+        ws = _open_workspace(root)
     except FileNotFoundError as e:
         raise HTTPException(
             400,

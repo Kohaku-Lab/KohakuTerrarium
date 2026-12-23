@@ -27,6 +27,8 @@ from kohakuterrarium.studio.editors.yaml.manifest import (
     save_manifest,
 )
 
+KNOWN_KINDS = ("tools", "subagents", "triggers", "plugins", "inputs", "outputs")
+
 
 @runtime_checkable
 class Workspace(Protocol):

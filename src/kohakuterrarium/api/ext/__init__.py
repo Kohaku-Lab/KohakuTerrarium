@@ -14,7 +14,7 @@ Its routes use these dependencies instead of importing ``api.auth`` or
         ...
 """
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi import Depends, HTTPException, Request
 from starlette.requests import HTTPConnection
@@ -34,9 +34,14 @@ from kohakuterrarium.modules.ui_owner import (
     UICallContext,
 )
 from kohakuterrarium.studio.node.sessions.here import directory_of
-from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.terrarium import LocalTerrariumService, TerrariumService
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.studio.studio import Studio
+
+_studio = deferred("kohakuterrarium.studio.studio:Studio")
 
 logger = get_logger(__name__)
 
@@ -128,9 +133,9 @@ def current_engine(
     return service.engine
 
 
-def studio(service: TerrariumService = Depends(get_service)) -> Studio:
+def studio(service: TerrariumService = Depends(get_service)) -> "Studio":
     """A :class:`Studio` facade bound to this request's service."""
-    return Studio(service=service)
+    return _studio(service=service)
 
 
 __all__ = [

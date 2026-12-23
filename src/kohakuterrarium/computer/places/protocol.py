@@ -125,6 +125,11 @@ class Screen(Protocol):
         ...
 
     @property
+    def away(self) -> bool:
+        """Whether the connection is being made again; steps wait for it."""
+        ...
+
+    @property
     def note(self) -> str:
         """What the creature should know of this very desk, shown with a look."""
         ...

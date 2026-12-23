@@ -549,13 +549,13 @@ class TestHotPlug:
         finally:
             await t.shutdown()
 
-    async def test_remove_creature_unknown_creature_returns_false(self):
+    async def test_remove_creature_unknown_creature_returns_none(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
         svc = LocalTerrariumService(t)
         try:
             gid = t.get_creature("alice").graph_id
             out = await lifecycle.remove_creature(svc, gid, "ghost")
-            assert out is False
+            assert out is None
         finally:
             await t.shutdown()
 
@@ -567,7 +567,7 @@ class TestHotPlug:
         try:
             gid = t.get_creature("alice").graph_id
             out = await lifecycle.remove_creature(svc, gid, "alice")
-            assert out is True
+            assert out == []
         finally:
             await t.shutdown()
 
@@ -584,7 +584,7 @@ class TestHotPlug:
             alice = t.get_creature("alice")
             bob = t.get_creature("bob")
             assert alice.graph_id != bob.graph_id
-            assert await lifecycle.remove_creature(svc, alice.graph_id, "bob") is False
+            assert await lifecycle.remove_creature(svc, alice.graph_id, "bob") is None
             assert t.get_creature("alice") is alice
             assert t.get_creature("bob") is bob
         finally:

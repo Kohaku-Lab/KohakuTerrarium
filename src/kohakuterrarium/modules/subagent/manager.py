@@ -369,6 +369,7 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
                 "prompt_tokens": result.prompt_tokens,
                 "completion_tokens": result.completion_tokens,
                 "cached_tokens": result.cached_tokens,
+                **result.cost,
             }
         )
         store.save_subagent(

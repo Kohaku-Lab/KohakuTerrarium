@@ -17,6 +17,9 @@ def responses_usage(usage: Any) -> dict[str, int]:
         "total_tokens": getattr(usage, "total_tokens", 0) or 0,
         "cached_tokens": getattr(input_details, "cached_tokens", 0) or 0,
     }
+    written = getattr(input_details, "cache_write_tokens", 0)
+    if written:
+        result["cache_write_tokens"] = written
     output_details = getattr(usage, "output_tokens_details", None)
     reasoning = getattr(output_details, "reasoning_tokens", None)
     if reasoning is not None:

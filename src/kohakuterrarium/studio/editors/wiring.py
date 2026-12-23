@@ -11,11 +11,15 @@ dotted import path, or a manifest name on a name-only entry) they use.
 import ast
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
-
-from ruamel.yaml.comments import CommentedMap, CommentedSeq
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.packages.resolve import is_package_ref, resolve_package_path
+from kohakuterrarium.utils.deferred import deferred_module
+
+if TYPE_CHECKING:
+    from ruamel.yaml.comments import CommentedMap
+
+comments = deferred_module("ruamel.yaml.comments")
 
 LIST_KEYS = {
     "tools": "tools",
@@ -138,7 +142,7 @@ def uses(config: dict, kind: str, target: Target | Path, creature_dir: Path) -> 
 
 
 def plug(
-    config: CommentedMap,
+    config: "CommentedMap",
     kind: str,
     name: str,
     entry: dict,
@@ -151,22 +155,22 @@ def plug(
     if kind in LIST_KEYS:
         key = LIST_KEYS[kind]
         if not isinstance(config.get(key), list):
-            config[key] = CommentedSeq()
-        config[key].append(CommentedMap(entry))
+            config[key] = comments.CommentedSeq()
+        config[key].append(comments.CommentedMap(entry))
     elif kind == "inputs":
-        config["input"] = CommentedMap(entry)
+        config["input"] = comments.CommentedMap(entry)
     else:
         if not isinstance(config.get("output"), dict):
-            config["output"] = CommentedMap()
+            config["output"] = comments.CommentedMap()
         output = config["output"]
         if not isinstance(output.get("named_outputs"), dict):
-            output["named_outputs"] = CommentedMap()
-        output["named_outputs"][name] = CommentedMap(entry)
+            output["named_outputs"] = comments.CommentedMap()
+        output["named_outputs"][name] = comments.CommentedMap(entry)
     return True
 
 
 def unplug(
-    config: CommentedMap, kind: str, target: Target | Path, creature_dir: Path
+    config: "CommentedMap", kind: str, target: Target | Path, creature_dir: Path
 ) -> bool:
     """Remove every entry of ``config`` that loads ``target``."""
     changed = False

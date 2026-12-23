@@ -38,7 +38,7 @@
         <span v-else-if="creature.saved">✓ {{ t("studio.frame.saved") }}</span>
         <div class="flex-1" />
         <ModelPickerFooter v-if="creature.saved" :config="creature.config" @patch="onPatch" />
-        <span class="opacity-60 ml-2">Ctrl/Cmd-S</span>
+        <span class="ml-2">Ctrl/Cmd-S</span>
       </template>
     </EditorFrame>
     <NewSessionDialog v-if="runConfig" :initial-config="runConfig" @started="(run) => run.opened && setAppMode('terrarium')" @close="runConfig = ''" />

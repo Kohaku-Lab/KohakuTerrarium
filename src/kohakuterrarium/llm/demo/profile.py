@@ -1,7 +1,9 @@
 """The model selector of demo mode: ``demo/demo-<language>``, never listed or a default."""
 
-from kohakuterrarium.llm.demo.script import language
 from kohakuterrarium.llm.profiles.types import LLMProfile
+from kohakuterrarium.utils.deferred import deferred
+
+language = deferred("kohakuterrarium.llm.demo.script:language")
 
 DEMO = "demo"
 _PREFIX = "demo-"
