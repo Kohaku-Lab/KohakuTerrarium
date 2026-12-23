@@ -1,0 +1,166 @@
+"""The ``computer`` plugin: choosing a place is the switch; sessions end with it."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from kohakuterrarium.builtins.plugins.computer import plugin as module
+from kohakuterrarium.builtins.plugins.computer.command import ComputerCommand
+from kohakuterrarium.builtins.plugins.computer.plugin import (
+    PROMPT,
+    TOOL_NAMES,
+    ComputerPlugin,
+)
+from kohakuterrarium.computer.errors import PlaceUnavailableError
+from kohakuterrarium.computer.settings import save_settings
+from kohakuterrarium.llm.model_registry import VendorModel
+from tests.helpers.fake_computer import FakePlace
+
+
+@pytest.fixture(autouse=True)
+def places(monkeypatch, tmp_path):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
+    known = {name: FakePlace(name) for name in ("desk.one", "desk.two")}
+    monkeypatch.setattr(module, "known_places", lambda: dict(known))
+    return known
+
+
+def context(tmp_path, session_id="saved-1", model="", engine=None):
+    store = SimpleNamespace(meta={"session_id": session_id}) if session_id else None
+    return SimpleNamespace(
+        session_store=store,
+        creature=SimpleNamespace(name="alice", working_dir=tmp_path),
+        model_identity=SimpleNamespace(model=model),
+        environment={"terrarium_engine": engine} if engine else None,
+    )
+
+
+@pytest.fixture
+async def plugin(tmp_path):
+    plugin = ComputerPlugin()
+    await plugin.on_load(context(tmp_path))
+    return plugin
+
+
+def shown(plugin) -> tuple:
+    visibility = plugin.get_tool_visibility(None)
+    hidden = visibility.hidden_tools if visibility else frozenset()
+    return hidden, plugin.get_prompt_content(None), bool(plugin.runtime_services(None))
+
+
+async def test_choosing_a_place_turns_it_on_for_a_running_creature(plugin):
+    assert shown(plugin) == (TOOL_NAMES, None, False)
+    save_settings({"places": ["desk.one"]})
+    assert shown(plugin) == (frozenset(), PROMPT, True)
+    save_settings({"places": []})
+    assert shown(plugin) == (TOOL_NAMES, None, False)
+
+
+async def test_a_place_this_version_does_not_know_is_no_place(plugin):
+    save_settings({"places": ["desk.of.the.future"]})
+    assert shown(plugin)[0] == TOOL_NAMES
+
+
+async def test_one_creature_may_have_its_own_places(tmp_path):
+    save_settings({"places": ["desk.one"]})
+    own = ComputerPlugin({"places": ["desk.two"]})
+    await own.on_load(context(tmp_path))
+    assert own.places() == ("desk.two",)
+    with pytest.raises(PlaceUnavailableError, match="there are desk.two"):
+        own.session("desk.one")
+
+
+async def test_a_host_that_shares_nothing_gives_no_computer(tmp_path):
+    save_settings({"places": ["desk.one"]})
+    plugin = ComputerPlugin()
+    engine = SimpleNamespace(host_resources=False)
+    await plugin.on_load(context(tmp_path, engine=engine))
+    assert shown(plugin) == (TOOL_NAMES, None, False)
+
+
+async def test_the_desk_reaches_what_the_settings_say(plugin, places, tmp_path):
+    save_settings({"places": ["desk.one", "desk.two"], "network": False})
+    first = plugin.session()
+    assert first is plugin.session("desk.one") is not plugin.session("desk.two")
+    assert (first.desk.folder, first.desk.network) == (tmp_path, False)
+    assert (first.desk.session, first.desk.creature) == ("saved-1", "alice")
+    save_settings({"project_folder": False})
+    other = ComputerPlugin()
+    await other.on_load(context(tmp_path))
+    assert other.session().desk.folder is None
+
+
+async def test_a_saved_session_keeps_its_desk_and_an_unsaved_one_does_not(
+    places, tmp_path
+):
+    save_settings({"places": ["desk.one"]})
+    for session_id, kept in (("saved-1", 1), ("", 0)):
+        plugin = ComputerPlugin()
+        await plugin.on_load(context(tmp_path, session_id=session_id))
+        await plugin.session().look()
+        await plugin.on_agent_stop()
+        assert places["desk.one"].running == set()
+        assert len(places["desk.one"].desktops) == kept
+        await places["desk.one"].remove("alice@saved-1")
+
+
+async def test_a_new_answer_of_the_model_raises_the_round(plugin):
+    save_settings({"places": ["desk.one"]})
+    session = plugin.session()
+    assert await plugin.pre_llm_call([]) is None
+    assert session.round == 1
+
+
+def facts_of(*kinds) -> VendorModel:
+    return VendorModel(None, None, kinds, (), (), ())
+
+
+@pytest.mark.parametrize(
+    ("facts", "sees"),
+    [
+        (None, True),
+        (facts_of(), True),
+        (facts_of("text", "image"), True),
+        (
+            facts_of(
+                "text",
+            ),
+            False,
+        ),
+    ],
+)
+async def test_only_a_model_known_to_be_blind_gets_words(
+    monkeypatch, tmp_path, facts, sees
+):
+    monkeypatch.setattr(module, "known_model", lambda model: facts)
+    plugin = ComputerPlugin()
+    await plugin.on_load(context(tmp_path, model="m"))
+    assert plugin.sees is sees
+
+
+class TestCommand:
+    async def run(self, plugin, args):
+        return await ComputerCommand(plugin).execute(args, None)
+
+    async def test_it_lists_resets_and_deletes_desks(self, plugin, places):
+        save_settings({"places": ["desk.one"]})
+        assert (await self.run(plugin, "")).output == "No desktop is kept."
+        await plugin.session().look()
+        listed = (await self.run(plugin, "list")).output
+        assert listed == "alice@saved-1  alice  running  2 MB  session saved-1"
+        before = places["desk.one"].desktop
+        assert (await self.run(plugin, "reset")).error is None
+        await plugin.session().look()
+        assert places["desk.one"].desktop is not before
+        gone = await self.run(plugin, "delete alice@saved-1")
+        assert "is deleted" in gone.output and places["desk.one"].desktops == {}
+
+    @pytest.mark.parametrize("args", ["delete", "delete nothing", "dance"])
+    async def test_a_wrong_word_changes_nothing(self, plugin, places, args):
+        save_settings({"places": ["desk.one"]})
+        await plugin.session().look()
+        assert (await self.run(plugin, args)).error
+        assert len(places["desk.one"].desktops) == 1
+
+    async def test_reset_without_a_place_says_so(self, plugin):
+        assert "no computer is chosen" in (await self.run(plugin, "reset")).error

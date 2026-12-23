@@ -14,6 +14,8 @@ TOOL_MODULES = {
     "browser_snapshot": ("builtins.tools.browser.snapshot", "BrowserSnapshotTool"),
     "browser_tabs": ("builtins.tools.browser.tabs", "BrowserTabsTool"),
     "canvas_image": ("builtins.tools.media.canvas_image", "CanvasImageTool"),
+    "computer_do": ("builtins.tools.computer.do", "ComputerDoTool"),
+    "computer_look": ("builtins.tools.computer.look", "ComputerLookTool"),
     "delete_trigger": ("builtins.tools.delete_trigger", "DeleteTriggerTool"),
     "python": ("builtins.tools.python", "PythonTool"),
     "memory": ("builtins.tools.memory", "MemoryTool"),
