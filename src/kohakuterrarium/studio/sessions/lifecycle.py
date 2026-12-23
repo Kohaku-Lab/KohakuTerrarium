@@ -38,6 +38,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
     session_defaults,
 )
 from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-exports
+    free_in_team,
     persist_session_name,
     rename_remote_creature,
     rename_remote_session,
@@ -500,8 +501,12 @@ async def rename_session(
 async def rename_creature(
     service: "TerrariumService", creature_id: str, name: str
 ) -> dict:
-    """Rename a creature and return its status; a solo one's session goes with it."""
+    """Rename a creature and return its status; a solo one's session goes with it.
+
+    The name gets a number when a teammate on another machine has it already.
+    """
     if is_creature_here(service, creature_id):
+        name = free_in_team(service, creature_id, (name or "").strip())
         return await ask_here(
             service, "sessions.rename_creature", creature_id=creature_id, name=name
         )

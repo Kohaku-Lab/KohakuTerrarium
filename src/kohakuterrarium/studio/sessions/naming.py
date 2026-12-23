@@ -14,6 +14,7 @@ from kohakuterrarium.terrarium.creature.naming import (
     rename_creature as _rename_live_creature,
 )
 from kohakuterrarium.terrarium.graph.manifest import save_display_name
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.logging import get_logger
 
@@ -81,10 +82,29 @@ def show_creature_as(engine: "Terrarium", creature: "Creature", name: str) -> No
         logger.warning("creature name persist failed", error=str(exc))
 
 
+def free_in_team(service: "TerrariumService", creature_id: str, name: str) -> str:
+    """``name``, numbered when a teammate on another machine is called that already."""
+    names = getattr(service, "names", None)
+    own = next((place[0] for place in names.get(creature_id)), "") if names else ""
+    if not own:
+        return name
+    record = record_of(service)
+    teammates = record.team_of(service, own) - {own}
+
+    def is_taken(called: str) -> bool:
+        places = {*names.get(called), *record.names.get(called, ())}
+        return any(place[0] in teammates for place in places)
+
+    free, number = name, 2
+    while is_taken(free):
+        free, number = f"{name}_{number}", number + 1
+    return free
+
+
 async def rename_remote_creature(
     service: "TerrariumService", creature_id: str, name: str
 ) -> dict:
-    """Rename a creature on its machine and return its status.
+    """Rename a creature on its machine and return its status, with the name it got.
 
     A machine with an older KohakuTerrarium keeps the name; there only the session
     is shown under the new one.
@@ -96,6 +116,7 @@ async def rename_remote_creature(
     home_lookup = getattr(service, "_home", None)
     if not isinstance(home_lookup, dict) or creature_id not in home_lookup:
         raise KeyError(f"creature {creature_id!r} not found")
+    name = free_in_team(service, creature_id, name)
     args = {"creature_id": creature_id, "name": name}
     try:
         status = await service.node_call(
