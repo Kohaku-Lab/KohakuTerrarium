@@ -7,6 +7,10 @@ const placePath = (bot, place) =>
   `/chat/links/${encodeURIComponent(bot)}/places/${encodeURIComponent(place)}`
 const data = async (request) => (await request).data
 
+/** Where the page finds the picture of an emoji or sticker. */
+export const symbolPicture = (id, key) =>
+  `/api${one(id, "/chat/symbols/picture")}?key=${encodeURIComponent(key)}`
+
 export const gemsAPI = {
   list: () => data(api.get("/gems")),
   options: () => data(api.get("/gems/options")),
@@ -29,6 +33,8 @@ export const gemsAPI = {
   results: (id) => data(api.get(one(id, "/results"))),
   /** `{apps, links}`: the chat apps to choose from, and the bots with their places. */
   chat: (id) => data(api.get(one(id, "/chat"))),
+  /** `[{token, key}]`: the emoji and stickers of its chat apps, by their names in a text. */
+  symbols: (id) => data(api.get(one(id, "/chat/symbols"))),
   /** `{app, token, language}`; answers with the row of the bot. */
   addBot: (id, values) => data(api.post(one(id, "/chat/links"), values)),
   checkBot: (id, bot) => data(api.post(one(id, `/chat/links/${encodeURIComponent(bot)}/check`))),

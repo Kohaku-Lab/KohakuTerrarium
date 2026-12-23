@@ -17,6 +17,7 @@ from kohakuterrarium.studio.chat.record import (
     Link,
     Place,
 )
+from kohakuterrarium.studio.chat.symbols.shelf import SymbolShelf
 from kohakuterrarium.studio.chat.wire import Wire
 from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.utils.logging import get_logger
@@ -39,6 +40,7 @@ class ChatDoor:
         self._sources = {
             entry["source"] for entry in self._outbox.page(SOURCES_KEPT)
         } - {""}
+        self.symbols = SymbolShelf(folder / "symbols")
         self.inbox = Inbox(self.record, resident, clock, self._typing, self.say)
         self._wires: dict[str, Wire] = {}
         self._broken: dict[str, str] = {}
@@ -100,6 +102,8 @@ class ChatDoor:
             await asyncio.to_thread(save_api_key, link.token_name, token)
             self.record.save()
             await self._open(link)
+            if wire := self._wires.get(link.id):
+                await wire.meet_owner()
         return link
 
     async def check_link(self, link_id: str) -> Link:
@@ -224,19 +228,36 @@ class ChatDoor:
         if not places or source in self._sources:
             return bool(places)
         self._sources.add(source)
-        self._outbox.append(
-            {
-                "source": source,
-                "text": text,
-                "user": user,
-                "places": places,
-                "files": files or [],
-                "quiet": quiet,
-            }
+        self.symbols.used_in(text)
+        self._put_out(
+            source=source,
+            text=text,
+            user=user,
+            places=places,
+            files=files or [],
+            quiet=quiet,
         )
-        for wire in self._wires.values():
-            wire.look(places)
         return True
+
+    def react(self, place: Place, emoji: str) -> None:
+        """Put an emoji on the last message heard in ``place``."""
+        self.symbols.used_in(emoji)
+        self._put_out(
+            source="",
+            text="",
+            user=False,
+            places=[place.key],
+            react={"message": place.heard, "emoji": emoji},
+        )
+
+    def last_of_mine(self) -> Place | None:
+        """The user's own place where they wrote last."""
+        return max(self.record.mine(), key=lambda place: place.heard_at, default=None)
+
+    def _put_out(self, **entry: Any) -> None:
+        self._outbox.append(entry)
+        for wire in self._wires.values():
+            wire.look(entry["places"])
 
     def has_sent(self, source: str) -> bool:
         """Whether something from ``source`` was given to the places lately."""
@@ -269,7 +290,14 @@ class ChatDoor:
             self._broken[link.id] = str(exc)
             return
         self._wires[link.id] = Wire(
-            link, kind, token, self.record, self._outbox, self.inbox, self.say
+            link,
+            kind,
+            token,
+            self.record,
+            self._outbox,
+            self.inbox,
+            self.say,
+            self.symbols,
         )
 
     async def _typing(self, place: Place) -> None:

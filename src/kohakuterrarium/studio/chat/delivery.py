@@ -102,6 +102,11 @@ class Delivery:
 
     async def _send(self, entry: dict[str, Any]) -> None:
         place, seq = self.place, entry["seq"]
+        if reaction := entry.get("react"):
+            await self._react(reaction)
+            place.sent, place.parts = seq, 0
+            self._record.save()
+            return
         messages = outgoing(
             self._app,
             entry["text"],
@@ -122,12 +127,21 @@ class Delivery:
                 key = f"{self._link.id}-{seq}-{part}"
                 sent = await self._app.send(place.target, message, key)
             self.newest, place.sending = sent, None
+            place.has_said(sent, message.text)
             place.parts += 1
             if place.parts >= len(messages):
                 break
             self._record.save()
         place.sent, place.parts = seq, 0
         self._record.save()
+
+    async def _react(self, reaction: dict[str, str]) -> None:
+        try:
+            await self._app.react(
+                self.place.target, reaction["message"], reaction["emoji"]
+            )
+        except (ChatRefused, MessageRefused) as exc:
+            logger.warning("A chat app refuses a reaction", error=exc.message)
 
     async def _pass_over(self, entry: dict[str, Any]) -> None:
         """Leave this entry out and say so in the place."""

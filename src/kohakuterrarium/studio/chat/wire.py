@@ -2,9 +2,10 @@
 
 import asyncio
 import re
+import time
 import zlib
 from collections import deque
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable
 
@@ -16,6 +17,8 @@ from kohakuterrarium.modules.chat_app.base import (
     ChatRefused,
     Connected,
     Moved,
+    Reacted,
+    SymbolsChanged,
     Typing,
 )
 from kohakuterrarium.studio.chat.connections import Connection, join, leave
@@ -28,7 +31,8 @@ from kohakuterrarium.studio.chat.record import (
     Link,
     Place,
 )
-from kohakuterrarium.studio.chat.texts import CONNECTED, text_language
+from kohakuterrarium.studio.chat.symbols.shelf import SymbolShelf
+from kohakuterrarium.studio.chat.texts import CONNECTED, HELLO, text_language
 from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.utils.logging import get_logger
 
@@ -37,6 +41,15 @@ logger = get_logger(__name__)
 KNOWN = 1000
 PASSERS_BY = 30
 CATCH_UP_AGAIN_S = 60
+# What stood in a private chat before it was linked is answered up to this age.
+WAITING_S = 86400
+
+
+@dataclass(frozen=True)
+class _Meeting:
+    """The private chat with the owner stands open."""
+
+    place: str
 
 
 class Wire:
@@ -51,6 +64,7 @@ class Wire:
         outbox: EntryLog,
         inbox: Inbox,
         say: Callable[..., Any],
+        shelf: SymbolShelf,
     ) -> None:
         self.link = link
         self.deliveries: dict[str, Delivery] = {}
@@ -60,8 +74,11 @@ class Wire:
         self._outbox = outbox
         self._inbox = inbox
         self._say = say
+        self._shelf = shelf
         # Events, each with what is done when it is stored.
-        self._events: asyncio.Queue[tuple[ChatEvent, asyncio.Future]] = asyncio.Queue()
+        self._events: asyncio.Queue[tuple[ChatEvent | _Meeting, asyncio.Future]] = (
+            asyncio.Queue()
+        )
         # Messages that were dealt with, and the texts of those that were heard; both
         # by place and id.
         stored = self._stored()
@@ -112,12 +129,47 @@ class Wire:
         self._task.cancel()
         await asyncio.gather(self._task, return_exceptions=True)
         await leave(self._connection, self._take)
+        self._shelf.forget(self.app)
         for delivery in self.deliveries.values():
             await delivery.stop()
 
+    # The first words
+
+    async def meet_owner(self) -> None:
+        """Open the private chat with the owner, where the app lets a bot begin."""
+        if not self.link.owner_id:
+            return
+        try:
+            place = await self.app.private_place(self.link.owner_id)
+        except Exception as exc:  # noqa: BLE001 - the owner can write first
+            logger.warning("The private chat was not opened", error=str(exc))
+            return
+        if place:
+            self._take(_Meeting(place))
+
+    async def _begin(self, place_id: str) -> None:
+        """Greet the owner once, and hear what they wrote before the bot was linked."""
+        if self._place(place_id) is not None:
+            return
+        place = await self._new_place(place_id)
+        try:
+            before = await self.app.history(place_id, "")
+        except Exception as exc:  # noqa: BLE001 - the greeting goes out all the same
+            logger.warning("The history of a chat was not read", error=str(exc))
+            before = []
+        words = HELLO[text_language(self.link.language)].format(name=self.link.name)
+        self._say(words, to=[place.key], source=f"begin:{place.key}")
+        own = [i for i, message in enumerate(before) if message.own]
+        for message in before[own[-1] + 1 if own else 0 :]:
+            if message.at > time.time() - WAITING_S:
+                await self._arrive(message)
+        if before:
+            place.saw(before[-1].id)
+        self._record.save()
+
     # Hearing
 
-    def _take(self, event: ChatEvent) -> asyncio.Future:
+    def _take(self, event: ChatEvent | _Meeting) -> asyncio.Future:
         stored = asyncio.get_running_loop().create_future()
         self._events.put_nowait((event, stored))
         return stored
@@ -137,10 +189,17 @@ class Wire:
             if not stored.done():
                 stored.set_result(None)
 
-    async def _deal_with(self, event: ChatEvent) -> None:
+    async def _deal_with(self, event: ChatEvent | _Meeting) -> None:
         match event:
             case Connected():
                 await self._catch_up()
+                await self._learn_symbols()
+            case _Meeting():
+                await self._begin(event.place)
+            case SymbolsChanged():
+                await self._learn_symbols()
+            case Reacted():
+                await self._reacted(event)
             case Typing():
                 self._writes(event)
             case Moved():
@@ -191,7 +250,7 @@ class Wire:
         place = self._place(message.place)
         if message.edited:
             if place is not None:
-                self._corrected(place, message)
+                await self._corrected(place, message)
             return
         known_as = f"{self.link.id}/{message.place}/{message.id}"
         if known_as in self._known:
@@ -216,6 +275,7 @@ class Wire:
             if not (message.own or message.automatic):
                 self._passed_by(place, message)
             return
+        place.heard, place.heard_at = message.id, time.time()
         if not (message.text or message.files):
             place.saw(message.id)
             self._record.save()
@@ -226,7 +286,18 @@ class Wire:
         files = [await self._load(message, file) for file in message.files]
         self._remember(message)
         kept = _kept(message, message.id, message.text, files)
+        kept["symbols"] = await self._symbols(message)
+        kept["reactions"], place.reactions = place.reactions, []
         self._inbox.add(place, kept, message.id)
+
+    async def _symbols(self, message: ChatMessage) -> list[dict[str, Any]]:
+        """Each picture in a message once."""
+        found = {symbol.key: symbol for symbol in message.symbols}
+        taken = (
+            self._shelf.take(self.link.app, self.app, symbol)
+            for symbol in found.values()
+        )
+        return list(await asyncio.gather(*taken))
 
     def _meet(self, message: ChatMessage) -> ChatMessage:
         """Who sends the code is the owner; the message without the code."""
@@ -244,6 +315,41 @@ class Wire:
         place = self._place(event.place)
         if place is not None and place.hears(event.author_id):
             self._inbox.writing(place, event.seconds)
+
+    async def _reacted(self, event: Reacted) -> None:
+        """Keep an emoji on a message of the bot; it is no reason to wake anybody."""
+        place = self._place(event.place)
+        if place is None or not place.hears(event.author_id):
+            return
+        if event.message not in place.said:
+            return
+        author = place.people.get(event.author_id) or self.link.owner_name
+        reaction = {
+            "author": author,
+            "emoji": event.text,
+            "message": event.message,
+            "to": place.said[event.message],
+        }
+        if event.symbol is not None and not event.taken_away:
+            await self._shelf.take(self.link.app, self.app, event.symbol)
+        place.reacted(reaction, taken_away=event.taken_away)
+        self._record.save()
+
+    async def _learn_symbols(self) -> None:
+        """Ask the app which emoji the bot can write in each place."""
+        changed = False
+        seen = self._shelf.seen(self.link.app)
+        for place in [p for p in self._record.places if p.link == self.link.id]:
+            try:
+                found = await self.app.symbols(place.target, seen)
+            except Exception as exc:  # noqa: BLE001 - the names of before still hold
+                logger.warning("The emoji of a chat were not read", error=str(exc))
+                continue
+            if found is not None:
+                offered = self._shelf.offer(self.link.app, self.app, place, found)
+                changed = offered or changed
+        if changed:
+            self._record.save()
 
     async def _new_place(self, place_id: str) -> Place:
         """Link the place where the owner spoke to the bot; what it is can be changed."""
@@ -267,20 +373,25 @@ class Wire:
         )
         self._record.places.append(place)
         self.open(place)
+        await self._learn_symbols()
         logger.info("A chat place is linked", app=self.link.app, kind=place.kind)
         return place
 
-    def _corrected(self, place: Place, message: ChatMessage) -> None:
-        """A message heard before has a new text."""
+    async def _corrected(self, place: Place, message: ChatMessage) -> None:
+        """A message heard before has a new text, or its pictures are known now."""
         before = self._texts.get(f"{message.place}/{message.id}")
-        if before is None or before == message.text:
+        if before is None or (before == message.text and not message.symbols):
             return
         self._remember(message)
-        if self._inbox.correct(place, message.id, message.text):
+        symbols = await self._symbols(message)
+        if self._inbox.correct(place, message.id, message.text, symbols):
+            return
+        if before == message.text:
             return
         kept_id = f"{message.id}~{zlib.crc32(message.text.encode()):x}"
         text = f"(corrected) {message.text}"
-        self._inbox.add(place, _kept(message, kept_id, text, []), place.seen)
+        kept = _kept(message, kept_id, text, []) | {"symbols": symbols}
+        self._inbox.add(place, kept, place.seen)
 
     def _remember(self, message: ChatMessage) -> None:
         self._texts[f"{message.place}/{message.id}"] = message.text
@@ -317,6 +428,8 @@ def _kept(
         "author": message.author,
         "text": text,
         "files": files,
+        "symbols": [],
+        "reactions": [],
         "at": message.at,
         "to_bot": message.to_bot,
     }
