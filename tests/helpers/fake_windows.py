@@ -26,6 +26,8 @@ class FakeWindow:
     # asks about unsaved work instead of closing
     unsaved: bool = False
     furniture: bool = False
+    # a push button of a dialog of Windows, on the monitor; pressing it closes the dialog
+    button: tuple[int, int, int, int] | None = None
 
 
 @dataclass
@@ -79,6 +81,14 @@ class FakeApi:
             self.open(window + 900, "Save changes?", (0, 0, 9, 9), owner=window)
         else:
             self.close(window)
+
+    def button_at(self, window, x, y):
+        left, top, width, height = self.there[window].button or (0, 0, 0, 0)
+        return window if left <= x < left + width and top <= y < top + height else 0
+
+    def press(self, button):
+        self.close(button)
+        return True
 
     def flash(self, window):
         self.flashed.append(window)

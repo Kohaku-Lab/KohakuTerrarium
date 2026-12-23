@@ -113,10 +113,14 @@ picture is put together from the windows of the desk alone.
 - **Honest results.** An action the driver refused is told with what to use instead. One
   it lost, such as a click that opens a dialog, counts as done when the windows or the
   picture changed; otherwise the creature is told that nobody knows.
+- **Buttons of dialogs.** A message box or file dialog of Windows that is not in front
+  ignores a click on its buttons, while the driver calls it sent. A plain click on a push
+  button there is therefore told to the dialog itself (`WM_COMMAND`), as the dialog
+  hears it from its own button. Everything else in a dialog goes through the driver.
 - **Tried** on Windows 11 with the classic Notepad as the creature's program, Krita as
   the user's and a game in front: clicks, typing and drags reach both while the pointer,
   the clipboard and the time of the last input stay as they are, and a step waits while
-  the user draws. Not tried: programs that open while the user is typing.
+  the user draws. A text typed without a pause arrives whole while two programs open.
 
 ## The program beside a Linux screen
 

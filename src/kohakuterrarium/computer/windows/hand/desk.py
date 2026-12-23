@@ -97,6 +97,13 @@ class WindowsDesk:
         moved = [window, *(w for w in self._order if self._api.owner(w) == window)]
         self._order = [w for w in self._order if w not in moved] + moved
 
+    def press(self, window: DeskWindow, x: float, y: float) -> bool:
+        """Press the push button of a dialog at a point of the desk, if one is there."""
+        left, top, _, _ = self._api.frame(window.id)
+        inner_x, inner_y = window.inside(x, y)
+        button = self._api.button_at(window.id, left + inner_x, top + inner_y)
+        return bool(button) and self._api.press(button)
+
     def _welcome(self, window: int) -> None:
         """Put a new window behind those of the user, and inside the desk."""
         self._api.show_behind(window)
