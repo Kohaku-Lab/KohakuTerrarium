@@ -52,6 +52,7 @@ from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
+from kohakuterrarium.terrarium.multi_node.cluster import leading_name
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -843,7 +844,8 @@ def _graph_to_dict(
     return {
         "graph_id": graph.graph_id,
         "kind": meta.get("kind") or ("terrarium" if len(creatures) > 1 else "creature"),
-        "name": meta.get("name") or graph.graph_id,
+        "name": meta.get("name")
+        or leading_name({"graph_id": graph.graph_id, "creatures": creatures}),
         "created_at": meta.get("created_at", ""),
         "config_path": meta.get("config_path", ""),
         "pwd": meta.get("pwd", ""),

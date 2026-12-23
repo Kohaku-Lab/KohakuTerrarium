@@ -61,11 +61,15 @@ const SESSION_KINDS = ["attach", "inspector", "session-viewer"]
 const sessionTitle = useSessionTitle({
   target: () => (SESSION_KINDS.includes(tabs.activeTab?.kind) ? tabs.activeTab.target : null),
   savedName: () => (tabs.activeTab?.kind === "session-viewer" ? tabs.activeTab.name : null),
+  given: () => [tabs.activeTab?.config_name],
 })
 const title = computed(() => {
   if (root.value) return t(root.value.label)
   if (tabs.activeId === "graph") return t("touch.lab.graph")
-  return sessionTitle.label.value || (tabs.activeTab ? tabTitle(tabs.activeTab, t) : "Kohaku Terrarium")
+  const tab = tabs.activeTab
+  if (!tab) return "Kohaku Terrarium"
+  if (!SESSION_KINDS.includes(tab.kind)) return tabTitle(tab, t)
+  return sessionTitle.label.value || tabTitle({ ...tab, config_name: sessionTitle.name.value }, t)
 })
 const hasOwnHeader = computed(() => {
   const kind = tabs.activeTab?.kind

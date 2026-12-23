@@ -24,6 +24,7 @@ import { computed } from "vue"
 
 import { percentOf } from "@/components/session-v2/model/status/statusModel"
 import { useNow } from "@/composables/useNow"
+import { useSessionTitle } from "@/composables/useSessionTitle"
 import { useChatStore } from "@/stores/chat"
 import { useSessionDetailStore } from "@/stores/sessionDetail"
 import { useStatusStore } from "@/stores/status"
@@ -55,7 +56,7 @@ const tokenCount = computed(() => {
 })
 const jobTitle = computed(() => status.runningJobs.map((j) => j.name).join(", "))
 
-const name = computed(() => props.instance?.config_name ?? props.target)
+const { name } = useSessionTitle({ target: () => props.target, given: () => [props.instance?.config_name] })
 const kind = computed(() => props.instance?.type ?? "agent")
 const statusLabel = computed(() => statusWord(props.instance?.status ?? "unknown"))
 const statusColor = computed(
