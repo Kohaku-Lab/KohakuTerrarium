@@ -29,6 +29,10 @@ _AGENT_SESSIONS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")
 _GIVES_UP = 3600.0
 _READ_PAUSE = 2.0
 _WAKE_AGAIN = 600.0
+# The turn that starts the waker goes on for a while and may read by itself.
+_FIRST_TURN = 20.0
+# Without any waiting, the whole KT also returns events that wake nobody.
+_LOOK = 0.1
 
 SKILL = """\
 ---
@@ -421,17 +425,31 @@ def _wake_forever(place: Place, only: list[str]) -> None:
     hint = (
         f"kt-link has new messages. Read them: kt-link --as {place.label} wait --for 0"
     )
-    cursor = place.load()["cursor"]
+    cursor, first_turn = place.load()["cursor"], time.time() + _FIRST_TURN
     while True:
         news = _next(place, cursor, None)
         cursor = news["cursor"]
         if not any(_wakes(m, only) for m in news["messages"]):
+            continue
+        if (left := first_turn - time.time()) > 0:
+            time.sleep(left)
+        if not _has_unread(place, only):
             continue
         before = place.load()["cursor"]
         _prompt_codex(codex, thread, hint)
         again = time.time() + _WAKE_AGAIN
         while time.time() < again and place.load()["cursor"] == before:
             time.sleep(_READ_PAUSE)
+
+
+def _has_unread(place: Place, only: list[str]) -> bool:
+    """Whether the agent has still not read something that wakes it."""
+    data = place.load()
+    news = _patiently(
+        lambda: place.ask("wait", cursor=data["cursor"], timeout=_LOOK), None
+    )
+    seen = data.get("seen", [])
+    return any(_wakes(m, only) for m in news["messages"] if m["id"] not in seen)
 
 
 def _codex_with_queue() -> str:
