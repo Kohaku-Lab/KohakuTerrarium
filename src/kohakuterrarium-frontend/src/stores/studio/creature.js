@@ -29,6 +29,18 @@ function equalDeep(a, b) {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
+/** A loaded creature with every module entry as an object; a config may name one by a string. */
+function withNamedEntries(data) {
+  const config = data?.config
+  if (!config) return data
+  const lists = {}
+  for (const key of ["subagents", "plugins"]) {
+    if (!Array.isArray(config[key])) continue
+    lists[key] = config[key].map((entry) => (typeof entry === "string" ? { name: entry } : entry))
+  }
+  return { ...data, config: { ...config, ...lists } }
+}
+
 /**
  * Map a "display kind" (as used by the UI) to the AgentConfig list it
  * lives in and the default entry type.
@@ -143,7 +155,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     }
     if (!raw) return
     try {
-      const parsed = JSON.parse(raw)
+      const parsed = withNamedEntries(JSON.parse(raw))
       if (!parsed || typeof parsed !== "object") return
       // If the local draft matches saved, it's stale — clear.
       const sameConfig = equalDeep(parsed.config, saved.value.config)
@@ -168,7 +180,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     validationErrors.value = []
     validationWarnings.value = []
     try {
-      const data = await creatureAPI.load(creatureName)
+      const data = withNamedEntries(await creatureAPI.load(creatureName))
       saved.value = data
       draft.value = cloneJSON(data)
       restoreLocalDraft()
@@ -393,10 +405,12 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
         validationErrors.value = res?.errors || []
         return { ok: false, errors: validationErrors.value }
       }
-      const fresh = await creatureAPI.save(name.value, {
-        config: draft.value.config,
-        prompts: draft.value.prompts || {},
-      })
+      const fresh = withNamedEntries(
+        await creatureAPI.save(name.value, {
+          config: draft.value.config,
+          prompts: draft.value.prompts || {},
+        }),
+      )
       saved.value = fresh
       draft.value = cloneJSON(fresh)
       clearLocalDraft()

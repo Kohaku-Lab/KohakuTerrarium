@@ -611,7 +611,7 @@ class TestApiIntegration:
                     "name": "ok",
                     "system_prompt": "hi",
                     "subagents": [
-                        {"name": "explore"},
+                        "explore",
                         {"name": "critic", "temperature": 0.2},
                     ],
                 }

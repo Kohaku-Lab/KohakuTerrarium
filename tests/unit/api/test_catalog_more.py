@@ -524,7 +524,7 @@ class TestValidateRoute:
 
     def test_validate_creature_names_settings_without_effect(self, _workspace):
         entries = [
-            {"name": "explore"},
+            "explore",
             {"name": "critic", "options": {"max_turn": 4}},
             {"name": "plan", "interactive": True, "type": "custom", "module": "p"},
         ]
