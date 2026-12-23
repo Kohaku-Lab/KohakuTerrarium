@@ -13,10 +13,11 @@ a page added to its sidebar also goes into the one here, which `npm test` checks
 |---|---|
 | `src/pages.mjs` | every page, in every language |
 | `src/pages/` | one module for each page: HTML from words and data |
+| `src/menu.mjs` | the pages in the menu, for the bar of the site and the docs and for the end of a page |
 | `src/words/` | the words, each in English, Traditional and Simplified Chinese |
 | `src/data/release.json` | files, sizes and SHA-256 of the newest release |
-| `src/data/teams.json`, `recordings.json` | the teams on the shelf, from their recipes, and what was recorded of four of them |
-| `src/data/replays.mjs` | what the shelf plays of the recordings: fewer steps, shorter sentences, the recorded order |
+| `src/data/teams.json`, `recordings.json` | the examples, from their recipes, and what was recorded of four of them |
+| `src/data/replays.mjs` | what the examples play of the recordings: fewer steps, shorter sentences, the recorded order |
 | `src/data/family.mjs` | the family tree: what each creature has and what is its own |
 | `src/snippets/`, `src/data/printed.json` | the code on the build page, and what it prints |
 | `src/data/terminal.json`, `src/assets/` | recorded screens: terminal cells and pictures |
@@ -46,13 +47,18 @@ release, so they never need a deploy.
 
 ## Pages
 
-- `/{lang}` is the front page: the two ways to install, the living graph, the shelf, the
-  family tree and a creature that writes a creature.
-- `/{lang}/session` is one session from start to end: a timeline of the same story, then six
+- `/{lang}` is the front page: the two ways to install, the living graph, the examples in
+  short, the first piece of code for a developer, the family tree and a creature that writes
+  a creature.
+- `/{lang}/examples` has the six examples: a large picture of each, who is in it, how to start it.
+- `/{lang}/examples/session` is one session from start to end: a timeline of the same story, then six
   recorded moments on terminal, browser and phone.
 - `/{lang}/build` is KT as a foundation: what stands on which layer, the body of a creature,
   code for eleven jobs, and the places that take one's own code.
 - `/{lang}/download` has every file.
+
+The menu holds pages only, never a place on a page. The bar marks the present page, and on a
+page below another one the page above it.
 
 ## Installing, on the front page
 
@@ -65,7 +71,7 @@ the list of files, and a phone gets its own part. The switch above it is plain r
 A wide stage is one row from left to right: the leader, its team, a new creature or a second
 terrarium at the right end. Channels stand between the creatures, a little above or below the row
 when a wire is there already. A narrow stage is a zigzag from the top left. The places are in
-`src/client/home/story.js` and `shelf.js`. A sentence stands above its speaker.
+`src/client/home/story.js` and `src/client/examples/team.js`. A sentence stands above its speaker.
 The row is as wide as the install block above it. `World` marks a stage below `NARROW` pixels as
 narrow, and from a certain radius on it draws the names larger. The radius, the glass and the
 height of the stage in `src/styles/home.css` follow from the width. On a narrow stage a team that
@@ -80,14 +86,14 @@ release in `src/data/release.json`. Take it out when the version it announces is
 
 `src/graph/beats.js` sets every length: a sentence stays as long as it takes to read (five
 Chinese characters or three other words a second) and two seconds more, a message takes 1.7
-seconds along an edge, and one thing happens at a time. The story, the replays on the shelf,
+seconds along an edge, and one thing happens at a time. The story, the replays of the examples,
 the creature that writes a creature and the timeline all take their lengths from it, and
 `npm test` checks the first two. Each has a button that pauses it; it also rests while the
 pointer or the keyboard is on it, and a chosen scene stays until the visitor goes on. On a
 wide stage a sentence stands above its speaker and covers no name (`src/graph/bubble.js`), on a
 narrow one in its own place at the top.
 
-A scene of the story takes 8 to 16 seconds and the whole story about 65; a replay on the shelf
+A scene of the story takes 8 to 16 seconds and the whole story about 65; a replay of an example
 takes 25 to 50. To make one shorter, leave out a step or shorten a sentence; the pace stays.
 
 ## Snippets

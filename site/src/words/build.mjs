@@ -1,6 +1,6 @@
 /** The words of the page on building with KT: English, Traditional Chinese, Simplified Chinese. */
 export default {
-  'build.title': ['Build on it', '自己蓋', '自己盖'],
+  'build.title': ['For developers', '給開發者', '给开发者'],
   'build.h.a': ['The groundwork is done.', '底下都有了，', '底下都有了，'],
   'build.h.b': ['Build your own.', '蓋你自己的', '盖你自己的'],
   'build.lead': [

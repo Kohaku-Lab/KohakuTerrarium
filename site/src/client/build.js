@@ -1,5 +1,6 @@
 import '../../../art/creatures/creatures.css'
 import '../styles/site.css'
+import '../styles/code.css'
 import '../styles/build.css'
 import { anatomy } from './build/anatomy.js'
 import { bench } from './build/bench.js'

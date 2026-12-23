@@ -1,0 +1,148 @@
+/* One example after the other, each with a large stage. */
+.examples > .opening {
+  padding-bottom: clamp(36px, 5vw, 64px);
+}
+
+.example .show {
+  position: relative;
+  margin-top: 24px;
+  border-radius: var(--kg-radius-card);
+  background: var(--kg-chrome);
+}
+
+.example .stage {
+  height: 420px;
+  border-radius: inherit;
+}
+
+.example .stage.narrow {
+  height: 540px;
+}
+
+.show > .playing {
+  position: absolute;
+  z-index: 3;
+  right: 14px;
+  bottom: 14px;
+}
+
+.example h3 {
+  margin-bottom: 8px;
+  color: var(--kg-muted);
+  font-size: var(--kg-fs-body);
+  font-weight: 500;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px clamp(24px, 5vw, 80px);
+  margin-top: 22px;
+}
+
+.cast dl > div {
+  display: grid;
+  grid-template-columns: 11em minmax(0, 1fr);
+  gap: 2px 16px;
+  padding: 7px 0;
+  border-top: 1px solid var(--kg-line);
+}
+
+.cast dt {
+  font: 500 14px/1.7 var(--kg-font-mono);
+}
+
+.run .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-top: 12px;
+}
+
+.said {
+  margin-top: 10px;
+}
+
+.said summary {
+  width: fit-content;
+  padding-block: 4px;
+  cursor: pointer;
+}
+
+.said li {
+  padding-block: 3px;
+  color: var(--kg-text-2);
+}
+
+.said b {
+  margin-inline-end: 6px;
+  color: var(--kg-text);
+  font-weight: 600;
+}
+
+/* A creature that works alone: its picture stands beside the words. */
+@media (min-width: 1000px) {
+  .example.solo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    grid-template-rows: auto 1fr;
+    gap: 0 clamp(24px, 5vw, 80px);
+  }
+
+  .solo .show {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: start;
+    margin-top: 0;
+  }
+
+  .solo .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.solo .stage,
+.solo .stage.narrow {
+  height: 400px;
+}
+
+@media (max-width: 759px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 639px) {
+  .example .show {
+    margin-inline: calc(-1 * var(--gap));
+    border-radius: 0;
+  }
+
+  .solo .stage.narrow {
+    height: 340px;
+  }
+
+  .show > .playing {
+    position: static;
+    display: flex;
+    width: fit-content;
+    margin: 0 auto;
+  }
+
+  .cast dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse) {
+  .run .links a,
+  .said summary {
+    display: inline-block;
+    padding-block: 11px;
+  }
+}
+
+@media (scripting: none) {
+  .example .show {
+    display: none;
+  }
+}

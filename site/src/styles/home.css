@@ -271,7 +271,7 @@
   margin-top: 8px;
 }
 
-:is(.show, .birth .stage) > .playing {
+.birth .stage > .playing {
   position: absolute;
   z-index: 3;
   right: 14px;
@@ -392,102 +392,57 @@
   padding-top: var(--row);
 }
 
-.shelf .show {
-  position: relative;
+.teams {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 24px;
   margin-top: 28px;
-  border-radius: var(--kg-radius-card) var(--kg-radius-card) 0 0;
+}
+
+.teams li {
+  position: relative;
+  padding: 10px 18px 18px;
+  border-radius: var(--kg-radius-card);
   background: var(--kg-chrome);
 }
 
-.shelf .stage {
-  height: 420px;
-  border-radius: inherit;
-}
-
-.shelf .stage.narrow {
-  height: 540px;
-}
-
-.teams {
-  display: grid;
-  gap: 32px 40px;
-  margin-top: 28px;
-}
-
-.teams.live {
-  position: relative;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-template-rows: auto auto;
-  gap: 16px 10px;
-  margin-top: 0;
-}
-
-.teams.live > li,
-.teams.live h3 {
-  display: contents;
-}
-
-.teams.live h3 button {
-  grid-row: 2;
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  padding: 8px 8px 12px;
-  border: 1px solid transparent;
-  border-radius: var(--kg-radius-card);
-  font-size: var(--kg-fs-body);
-  font-weight: 600;
-  line-height: 1.4;
-  text-align: center;
-}
-
-.teams.live h3 button:hover {
+.teams li:hover {
   background: var(--kg-press);
 }
 
-.teams.live h3 button[aria-pressed="true"] {
-  border-color: var(--kg-mark-iolite);
+.teams h3 {
+  font-size: var(--kg-fs-emphasis);
 }
 
-.teams.live .about {
-  display: none;
+.teams h3 a {
+  color: inherit;
+  text-decoration: none;
 }
 
-.teams.live .open .about {
-  grid-column: 1 / -1;
-  grid-row: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 4px 32px;
-  padding: 16px 20px;
-  border-radius: 0 0 var(--kg-radius-card) var(--kg-radius-card);
-  background: var(--kg-chrome);
+/* The whole entry is the link. */
+.teams h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
 }
 
-.teams .about > p:first-child {
-  font-size: var(--kg-fs-title);
+.teams li:hover h3 a {
+  text-decoration: underline;
 }
 
-.teams .about .small {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
-  margin: 6px 0 0;
+.teams p {
+  margin-top: 2px;
+  color: var(--kg-text-2);
 }
 
-.teams.live .about .small {
-  grid-column: 1 / -1;
-}
-
-.teams:not(.live) .line {
-  max-width: 40rem;
-  margin-top: 8px;
+.onward {
+  margin-top: 28px;
 }
 
 .mini {
   display: block;
-  height: 132px;
+  height: 150px;
 }
 
 .mini .w-html {
@@ -500,6 +455,26 @@
 
 .mini .tip {
   display: none;
+}
+
+/* The first piece of code. */
+.dev {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: 28px clamp(24px, 5vw, 80px);
+}
+
+.dev > div:first-child > h3 {
+  margin-top: 24px;
+  color: var(--kg-muted);
+  font-size: var(--kg-fs-body);
+  font-weight: 500;
+}
+
+.dev li a {
+  display: inline-block;
+  padding-block: 5px;
 }
 
 /* The family tree. */
@@ -827,15 +802,11 @@
 }
 
 @media (max-width: 899px) {
-  .teams.live {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: auto;
+  .teams {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .teams.live h3 button {
-    grid-row: auto;
-  }
-
+  .dev,
   .kin.live,
   #birth,
   .more,
@@ -889,33 +860,35 @@
     gap: 6px 12px;
   }
 
-  .shelf .show {
-    margin-inline: calc(-1 * var(--gap));
-    border-radius: 0;
-  }
-
   .birth .stage > .playing {
     right: auto;
     left: 14px;
   }
 
-  .show > .playing:not([hidden]) {
-    position: static;
-    display: flex;
-    width: fit-content;
-    margin: 0 auto;
-  }
-
-  .teams.live {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .teams.live .open .about {
+  .teams {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
-    margin-inline: calc(-1 * var(--gap));
-    padding-inline: var(--gap);
-    border-radius: 0;
+  }
+
+  .teams li {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: 14px;
+    padding: 6px 14px 6px 6px;
+  }
+
+  .teams h3 {
+    grid-area: 2 / 2;
+  }
+
+  .teams p {
+    grid-area: 3 / 2;
+  }
+
+  .mini {
+    grid-area: 1 / 1 / 5 / 2;
+    height: 104px;
   }
 
   .tree {

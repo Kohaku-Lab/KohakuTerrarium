@@ -443,33 +443,6 @@
   color: var(--kg-muted);
   font: 500 14px var(--kg-font-mono);
 }
-.source {
-  max-width: 100%;
-  padding: 16px 18px;
-  overflow-x: auto;
-  border: 1px solid var(--kg-line);
-  border-radius: 12px;
-  background: var(--kg-card);
-  font: 14px / 1.65 var(--kg-font-mono);
-}
-.source code {
-  font-size: 1em;
-}
-.build pre i {
-  font-style: normal;
-}
-.source .str {
-  color: var(--kg-ink-sage);
-}
-.build pre .rem {
-  color: var(--kg-muted);
-}
-.source .key {
-  color: var(--kg-ink-iolite);
-}
-.source .dec {
-  color: var(--kg-ink-amber);
-}
 .build .kin {
   display: flex;
   flex-wrap: wrap;
@@ -594,22 +567,6 @@ button ~ .kind {
   color: var(--kg-ink-aquamarine);
   font: 500 12.5px var(--kg-font-mono);
   white-space: nowrap;
-}
-.printed {
-  margin-top: 10px;
-  padding: 14px 18px;
-  border-radius: 12px;
-  background: var(--kg-wash-aquamarine);
-}
-.printed h4 {
-  color: var(--kg-ink-aquamarine);
-  font-size: 13px;
-}
-.printed pre {
-  margin-top: 4px;
-  font: 14px / 1.65 var(--kg-font-mono);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 .sheets .go {
   margin-top: 8px;

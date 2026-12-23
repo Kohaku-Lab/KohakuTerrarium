@@ -12,6 +12,6 @@ const LIVE = '<script>document.currentScript.parentElement.classList.add("live")
 export function build({ code, asset }) {
   const t = wordsFor(code)
   const begin = `<section class="begin" aria-labelledby="begin-h"><h2 id="begin-h">${t('begin.h')}</h2><ul>${['python', 'creature', 'examples'].map((name) => `<li>${t(`begin.${name}`)}</li>`).join('')}</ul></section>`
-  const html = `<div class="site build">${LIVE}${ground(t)}${anatomy(t)}${bench(t, code)}${sockets(t, code)}${begin}${foot(t)}${data({ words: wordList(code, ['state', 'turn']) })}</div>`
+  const html = `<div class="site build">${LIVE}${ground(t)}${anatomy(t)}${bench(t, code)}${sockets(t, code)}${begin}${foot(t, code, '/build')}${data({ words: wordList(code, ['state', 'turn']) })}</div>`
   return { route: '/build', title: plain(t('build.title')), description: plain(t('build.lead')), image: asset(`./assets/cards/build-${code}.png`), html, script: './client/build.js' }
 }

@@ -1,0 +1,53 @@
+/* A piece of code and what it prints. */
+.source {
+  max-width: 100%;
+  padding: 16px 18px;
+  overflow-x: auto;
+  border: 1px solid var(--kg-line);
+  border-radius: 12px;
+  background: var(--kg-card);
+  font: 14px / 1.65 var(--kg-font-mono);
+}
+
+.source code {
+  font-size: 1em;
+}
+
+.site pre i {
+  font-style: normal;
+}
+
+.source .str {
+  color: var(--kg-ink-sage);
+}
+
+.site pre .rem {
+  color: var(--kg-muted);
+}
+
+.source .word {
+  color: var(--kg-ink-iolite);
+}
+
+.source .dec {
+  color: var(--kg-ink-amber);
+}
+
+.printed {
+  margin-top: 10px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--kg-wash-aquamarine);
+}
+
+.printed :is(h3, h4) {
+  color: var(--kg-ink-aquamarine);
+  font-size: 13px;
+}
+
+.printed pre {
+  margin-top: 4px;
+  font: 14px / 1.65 var(--kg-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -93,20 +93,17 @@ test('the front page begins with both ways to install, apart, and everything on 
       assert.deepEqual(urls, kinds.map((kind) => release.files.find((file) => file.kind === kind).url), `${code} ${system}`)
     }
     assert.doesNotMatch(app.slice(app.indexOf('<div data-on="any">')), /releases\/download/)
-    for (const [key, { cmd, src }] of Object.entries(teams)) {
-      const item = page.slice(page.indexOf(`data-team="${key}"`)).split('</li>')[0]
-      assert.ok(item.includes(cmd) && item.includes(`href="${src}"`), key)
-    }
     assert.equal(page.split('data-creature=').length - 1, Object.keys(family).length)
   }
 })
 
 test('every sentence of the story and of the replays stays long enough to read, and nothing else happens meanwhile', async () => {
-  const dataOf = async (code) => JSON.parse(pick(await read(`${code}.html`), /id="page-data">([\s\S]*?)<\/script>/))
+  const onPage = async (name) => JSON.parse(pick(await read(name), /id="page-data">([\s\S]*?)<\/script>/))
+  const dataOf = async (code) => ({ ...(await onPage(`${code}.html`)), teams: (await onPage(`${code}/examples.html`)).teams })
   const first = JSON.stringify(await dataOf('en'))
   globalThis.document = { getElementById: () => ({ textContent: first }) }
   const { pageData, t } = await import('../src/client/data.js')
-  const { replay } = await import('../src/client/home/shelf.js')
+  const { replay } = await import('../src/client/examples/team.js')
   const { story } = await import('../src/client/home/story.js')
   const { World } = await import('../src/graph/world.js')
   const seconds = (text) => (text.match(/[\u4e00-\u9fff]/g)?.length ?? 0) / 5 + (text.replace(/[\u4e00-\u9fff]/g, ' ').match(/\S*[A-Za-z]\S*/g)?.length ?? 0) / 3
@@ -166,10 +163,23 @@ test('a replay shows only what was recorded, in the recorded order', () => {
   }
 })
 
-test('the shelf and the family tree show no config of a team, and each creature says what is its own', async () => {
+test('the examples can be read and started without a script, and the front page leads to each of them', async () => {
+  for (const code of LANGUAGES) {
+    const [front, page] = (await Promise.all([read(`${code}.html`), read(`${code}/examples.html`)])).map((html) => html.replace(/<script\b.*?<\/script>/gs, ''))
+    for (const [key, { cmd, src, solo, who, rows }] of Object.entries(teams)) {
+      const part = page.slice(page.indexOf(`<section class="example${solo ? ' solo' : ''}" id="${key}"`)).split('</section>')[0]
+      assert.ok(part.includes(cmd) && part.includes(`href="${src}"`), key)
+      assert.deepEqual([...part.matchAll(/<dt>([^<]+)/g)].map((match) => match[1]).sort(), (solo ? rows : who).map(({ id }) => id).sort(), key)
+      assert.doesNotMatch(part, /base_config|output_wiring|\.yaml/)
+      assert.ok(front.includes(`href="/${code}/examples#${key}"`), key)
+    }
+    assert.equal(page.split('<details class="said">').length - 1, 4)
+    assert.ok(page.includes(`href="/${code}/examples/session"`))
+  }
+})
+
+test('in the family tree each creature says what is its own', async () => {
   const page = await read('en.html')
-  const shelf = page.slice(page.indexOf('id="shelf"'), page.indexOf('id="evolution"'))
-  assert.doesNotMatch(shelf, /base_config|output_wiring|\.yaml/)
   const sheet = (name) => page.slice(page.indexOf(`data-creature="${name}"`)).split('</li>')[0]
   const own = (name) => [...sheet(name).matchAll(/<div class="own"><dt>([^<]+)/g)].map((match) => match[1])
   assert.deepEqual(own('general'), [])
@@ -180,7 +190,7 @@ test('the shelf and the family tree show no config of a team, and each creature 
 
 test('the session page has the six moments, with screens in both themes', async () => {
   for (const code of LANGUAGES) {
-    const page = await read(`${code}/session.html`)
+    const page = await read(`${code}/examples/session.html`)
     assert.equal(page.split('<article data-states=').length - 1, 6)
     for (const name of ['graph', 'chat', 'gate']) for (const theme of ['light', 'dark']) {
       const address = pick(page, new RegExp(`class="when-${theme}" src="/([^"]*${name}-${theme}[^"]*)"`))
@@ -217,11 +227,31 @@ test('the build page shows each piece of code as it is, how long it is and what 
   }
 })
 
-test('the front page and the menu lead to the build page', async () => {
+test('the front page shows the first piece of code and leads to the page for developers', async () => {
+  const source = (await fs.readFile(path.join(site, 'src/snippets/ask.py'), 'utf8')).replaceAll('\r\n', '\n').trim()
   for (const code of LANGUAGES) {
     const page = await read(`${code}.html`)
-    assert.ok(pick(page, /<nav class="top-nav"[^>]*>(.*?)<\/nav>/s).includes(`href="/${code}/build"`))
-    assert.ok(page.slice(page.indexOf('class="site front"')).includes(`href="/${code}/build"`))
+    const part = page.slice(page.indexOf('<section class="dev"')).split('</section>')[0]
+    assert.ok(part.includes(`class="button main" href="/${code}/build"`))
+    assert.equal(pick(part, /<pre class="source"[^>]*>(.*?)<\/pre>/s).replace(/<[^>]+>/g, '').replaceAll('&quot;', '"'), source)
+  }
+})
+
+test('every entry of the menu is a page, in the bar and at the end of a page, and the present one is marked', async () => {
+  const entries = (html, from) => [...pick(html, from).matchAll(/<a href="([^"]+)"(?: aria-current="(\w+)")?>/g)].map(([, address, mark]) => [address, mark])
+  const bars = { top: /<nav class="top-nav"[^>]*>(.*?)<\/nav>/s, phone: /<nav id="site-menu"[^>]*>(.*?)<\/nav>/s, foot: /<footer class="foot"><nav[^>]*>(.*?)<\/nav>/s }
+  for (const code of LANGUAGES) {
+    for (const [name, marked] of [['', null], ['/examples', 'page'], ['/examples/session', 'true'], ['/build', 'page'], ['/download', 'page']]) {
+      const html = await read(`${code}${name}.html`)
+      for (const [bar, from] of Object.entries(bars)) {
+        const list = entries(html, from)
+        assert.deepEqual(list.map(([address]) => address), [...['examples', 'build', 'download', 'docs'].map((page) => `/${code}/${page}`), 'https://github.com/Kohaku-Lab/KohakuTerrarium'], `${code}${name} ${bar}`)
+        for (const [address] of list.slice(0, 4)) assert.ok(files.has(`${address.slice(1)}.html`), address)
+        const mark = bar === 'foot' && marked === 'true' ? null : marked
+        assert.deepEqual(list.filter(([, state]) => state), mark ? [[`/${code}/${name.split('/')[1]}`, mark]] : [], `${code}${name} ${bar}`)
+      }
+    }
+    assert.deepEqual(entries(await read(`${code}/docs/guides/getting-started.html`), bars.top).filter(([, state]) => state), [[`/${code}/docs`, 'page']])
   }
 })
 
@@ -261,7 +291,7 @@ test('a shared link brings a picture in the language of the page', async () => {
 })
 
 test('every page of the site links its own styles', async () => {
-  for (const [name, rule] of [['en.html', '.kc-skin'], ['en.html', '.water'], ['en/session.html', '.kc-skin'], ['en/session.html', '.tty'], ['en/build.html', '.kc-skin'], ['en/build.html', '.atlas'], ['en/download.html', '.ways']]) {
+  for (const [name, rule] of [['en.html', '.kc-skin'], ['en.html', '.water'], ['en/examples/session.html', '.kc-skin'], ['en/examples/session.html', '.tty'], ['en/build.html', '.kc-skin'], ['en/build.html', '.atlas'], ['en/examples.html', '.kc-skin'], ['en/examples.html', '.facts'], ['en.html', '.source'], ['en/download.html', '.ways']]) {
     const styles = [...(await read(name)).matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)].map((match) => match[1])
     assert.ok((await Promise.all(styles.map(read))).join('').includes(rule), `${name} ${rule}`)
   }

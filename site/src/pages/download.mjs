@@ -1,6 +1,6 @@
 import release from '../data/release.json' with { type: 'json' }
 import { plain, wordsFor } from '../words/index.mjs'
-import { INSTALL, ORDER, command } from './bits.mjs'
+import { INSTALL, ORDER, command, foot } from './bits.mjs'
 import { extension, megabytes } from './install.mjs'
 
 function file(entry, t, main) {
@@ -43,6 +43,7 @@ ${ORDER}
 <section class="then" id="then"><h2>${t('then.h')}</h2><p>${t('then.app')}</p>
 <ol><li><p>${t('then.model')}</p>${command('kt login codex', t)}</li><li><p>${t('then.biome')}</p>${command('kt install @kt-biome', t)}</li><li><p>${t('then.run')}</p>${command('kt-ui @kt-biome/creatures/general', t)}</li></ol></section>
 <details class="sums" id="checksums"><summary>${t('sum.h')}</summary><p class="small">${t('sum.p')}</p><dl>${files.map((entry) => `<div><dt>${entry.name}</dt><dd><code>${entry.sha256}</code></dd></div>`).join('')}</dl></details>
-</div>`
+</div>
+<div class="site">${foot(t, code, '/download')}</div>`
   return { route: '/download', title: plain(t('dl.title')).replace(/ ?KohakuTerrarium/, ''), description: plain(t('dl.lead')), html, script: './client/download.js' }
 }

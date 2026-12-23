@@ -5,6 +5,8 @@
 import { existsSync } from "node:fs"
 import docs from "../docs/docs.config.js"
 import release from "./src/data/release.json" with { type: "json" }
+import { MENU, SOURCE } from "./src/menu.mjs"
+import { wordsFor } from "./src/words/index.mjs"
 
 // ---------------------------------------------------------------------------
 // Sidebar: one tree for every locale. A group is [label key, ...entries]; a
@@ -201,14 +203,12 @@ function sidebar(locale) {
   return pages.map(read)
 }
 
-/** The links beside the name, the same as on the website. */
-function nav([shelf, build, download, docs]) {
+/** The links beside the name: pages only, the same on the website and in the docs. */
+function nav(locale) {
+  const t = wordsFor(locale)
   return [
-    { text: shelf, href: "/{locale}#shelf" },
-    { text: build, href: "/{locale}/build" },
-    { text: download, href: "/{locale}/download" },
-    { text: docs, to: "/docs", current: true },
-    { text: "GitHub", href: "https://github.com/Kohaku-Lab/KohakuTerrarium" },
+    ...MENU.map(([name, page]) => ({ text: t(name), href: `/{locale}${page}`, current: page === "/docs" })),
+    { text: "GitHub", href: SOURCE },
   ]
 }
 
@@ -224,12 +224,6 @@ const brand = {
   homeUrl: "/{locale}",
   favicon: "../docs/docs-assets/favicon.png",
   logo: "./src/assets/logo.webp",
-}
-
-const menus = {
-  en: ["What you can build", "Build on it", "Download", "Docs"],
-  "zh-TW": ["可以養什麼", "自己蓋", "下載", "文件"],
-  "zh-CN": ["可以养什么", "自己盖", "下载", "文档"],
 }
 
 /** The line above every page of the docs, until the version they describe is released. */
@@ -251,7 +245,7 @@ function around(locale, settings) {
       ...settings.site,
       ...brand,
       image: `./src/assets/cards/home-${locale}.png`,
-      nav: nav(menus[locale]),
+      nav: nav(locale),
       notice: notice(locale),
     },
     sidebar: sidebar(locale),

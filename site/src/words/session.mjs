@@ -69,8 +69,8 @@ export default {
     '2026 年 12 月 23 日用開發版在同一台電腦上錄製。手機畫面是手機尺寸的網頁。生物說的話是預先寫好的；畫面、頻道、檔案、測試和時間都是真的。',
     '2026 年 12 月 23 日用开发版在同一台电脑上录制。手机画面是手机尺寸的网页。生物说的话是预先写好的；画面、频道、文件、测试和时间都是真的。',
   ],
-  'ses.back': ['[See what else you can build](/#shelf)', '[看看還可以養什麼](/#shelf)', '[看看还可以养什么](/#shelf)'],
-  'ses.get': ['[Install it](/#start)', '[把它裝起來](/#start)', '[把它装起来](/#start)'],
+  'ses.back': ['[See the other examples](/examples)', '[看其他範例](/examples)', '[看其他示例](/examples)'],
+  'ses.get': ['[Install it](/download)', '[把它裝起來](/download)', '[把它装起来](/download)'],
   'alt.graph': ['The session as a graph in the web page: three creatures, five channels and three wires', '網頁裡的關係圖：三隻生物、五個頻道、三條接線', '网页里的关系图：三只生物、五个频道、三条接线'],
   'alt.chat': [
     'The same session as a conversation in the web page, ending with the report of root',

@@ -1,6 +1,7 @@
 import '../../../art/creatures/creatures.css'
 import '../graph/world.css'
 import '../styles/site.css'
+import '../styles/code.css'
 import '../styles/home.css'
 import { birth } from './home/birth.js'
 import { family } from './home/family.js'

@@ -1,15 +1,17 @@
 import family from '../data/family.mjs'
-import { replayOf } from '../data/replays.mjs'
+import printed from '../data/printed.json' with { type: 'json' }
 import teams from '../data/teams.json' with { type: 'json' }
 import { plain, wordList, wordsFor } from '../words/index.mjs'
-import { command, config, data, escape, foot } from './bits.mjs'
-import { read } from './build/source.mjs'
+import { config, data, escape, foot } from './bits.mjs'
+import { read, source } from './build/source.mjs'
 import { install } from './install.mjs'
 
 /** The lines of the shortest Python piece on the build page. */
 const asking = read('ask.py').split('\n').filter((line) => line.trim()).length
 const SCENES = ['work', 'spawn', 'join', 'part', 'leave']
 const KEY = ['idle', 'working', 'waiting', 'fish', 'channel', 'wire', 'jar']
+/** Jobs of the page for developers that the front page names. */
+const STARTS = ['tool', 'two', 'service', 'http']
 const ORGANS = ['prompt', 'model', 'tools', 'triggers', 'subagents']
 const PACKAGES = [
   ['kt-voice-input', 'https://github.com/Koishi-Star/kt-voice-input', 'more.voice'],
@@ -29,13 +31,18 @@ ${install(t, code)}
 </section>`
 }
 
+/** The examples in short: each leads to its own place on their page. */
 function shelf(t, code) {
-  const items = Object.entries(teams).map(([key, team]) => {
-    const follow = key === 'swe_team' ? ` <a href="/${code}/session">${t('shelf.session')}</a>` : ''
-    return `<li data-team="${key}"><h3>${t(`shelf.${key}`)}</h3><div class="about"><p>${t(`shelf.${key}.p`)}</p>${command(escape(team.cmd), t)}<p class="small"><a href="${team.src}">${t('shelf.source')}</a>${follow}</p></div></li>`
-  })
+  const items = Object.keys(teams).map((key) => `<li data-team="${key}"><h3><a href="/${code}/examples#${key}">${t(`shelf.${key}`)}</a></h3><p>${t(`shelf.${key}.p`)}</p></li>`)
   return `<section class="shelf" id="shelf" aria-labelledby="shelf-h"><h2 id="shelf-h">${t('shelf.h')}</h2><p class="lead">${t('shelf.p')}</p>
-<ul class="teams">${items.join('\n')}</ul><p class="small">${t('shelf.note')}</p></section>`
+<ul class="teams">${items.join('\n')}</ul><p class="onward"><a class="button main" href="/${code}/examples">${t('shelf.all')}</a></p></section>`
+}
+
+/** The way to the page for developers, with the shortest piece of code on it. */
+function developers(t, code) {
+  const jobs = STARTS.map((name) => `<li><a href="/${code}/build#job-${name}">${t(`job.${name}`)}</a></li>`)
+  return `<section class="dev" aria-labelledby="dev-h"><div><h2 id="dev-h">${t('dev.h')}</h2><p class="lead">${t('dev.p', { n: asking })}</p><h3>${t('dev.more')}</h3><ul>${jobs.join('')}</ul><p class="onward"><a class="button main" href="/${code}/build">${t('dev.all')}</a></p></div>
+<div>${source(read('ask.py').trimEnd(), 'python', plain(t('bench.code')))}<div class="printed"><h3>${t('bench.out')}</h3><pre tabindex="0">${escape(printed.jobs.ask.trim())}</pre></div></div></section>`
 }
 
 /** What one organ of a creature stands for, and where it comes from. */
@@ -58,20 +65,20 @@ const birth = (t) => `<section class="birth" aria-labelledby="birth-h"><h2 id="b
 <div id="birth"><div class="writing"><ol>${[1, 2, 3].map((n) => `<li>${t(`birth.${n}`)}</li>`).join('')}</ol></div></div><p class="small">${t('birth.note')}</p></section>`
 
 const more = (t) => `<section class="more" aria-labelledby="more-h"><h2 id="more-h">${t('more.h')}</h2><div><p>${t('more.p')}</p>
-<dl>${PACKAGES.map(([name, address, key]) => `<div><dt><a href="${address}">${name}</a></dt><dd>${t(key)}</dd></div>`).join('')}<div><dt>${t('more.build')}</dt><dd>${t('more.build.p', { n: asking })}</dd></div></dl></div></section>`
+<dl>${PACKAGES.map(([name, address, key]) => `<div><dt><a href="${address}">${name}</a></dt><dd>${t(key)}</dd></div>`).join('')}</dl></div></section>`
 
 const reasons = (t, numbers) => `<ul>${numbers.map((n) => `<li>${t(`why.${n}`)}</li>`).join('')}</ul>`
 const why = (t) => `<section class="why" aria-labelledby="why-h"><h2 id="why-h">${t('why.h')}</h2><div><h3>${t('why.yes')}</h3>${reasons(t, [1, 2, 3, 4, 5])}</div><div><h3>${t('why.no')}</h3>${reasons(t, [6, 7, 8])}<p>${t('why.more')}</p></div></section>`
 
 const next = (t) => `<section class="next" aria-labelledby="next-h"><h2 id="next-h">${t('next.h')}</h2><ul>${['install', 'start', 'creature', 'team', 'build', 'code', 'talk'].map((name) => `<li>${t(`next.${name}`)}<p>${t(`next.${name}.p`)}</p></li>`).join('')}</ul></section>`
 
-/** The front page in one language: the ways in, the living graph, what to build, and how creatures evolve. */
+/** The front page in one language: the ways in, the living graph, the examples in short, a first piece of code, and how creatures evolve. */
 export function home({ code }) {
   const t = wordsFor(code)
   const known = {
     words: wordList(code, ['state', 'group', 'you', 'scene', 'say', 'toy', 'birth', 'play']),
-    teams: Object.fromEntries(Object.entries(teams).map(([key, { who, rows, rec }]) => [key, { who, rows, tape: replayOf(rec ?? key, code) }])),
+    teams: Object.fromEntries(Object.entries(teams).map(([key, { who, rows }]) => [key, { who, rows }])),
   }
-  const html = `<div class="site front">${hero(t, code)}${shelf(t, code)}${tree(t)}${birth(t)}${more(t)}${why(t)}${next(t)}${foot(t)}${data(known)}</div>`
+  const html = `<div class="site front">${hero(t, code)}${shelf(t, code)}${developers(t, code)}${tree(t)}${birth(t)}${more(t)}${why(t)}${next(t)}${foot(t, code)}${data(known)}</div>`
   return { route: '', title: plain(t('home.title')), description: plain(t('home.lead')), html, script: './client/home.js' }
 }

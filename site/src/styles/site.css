@@ -28,6 +28,31 @@
   line-height: 1.3;
 }
 
+/* The top of a page that begins with words. */
+.site > .opening {
+  padding-top: clamp(28px, 5vh, 64px);
+}
+
+.opening h1 {
+  font-size: clamp(2.2rem, 1rem + 4.2vw, 4.6rem);
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+:lang(zh) .opening h1 {
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.up {
+  margin-bottom: 6px;
+}
+
+.up a::before {
+  content: "\2039\00a0";
+}
+
 .site .lead {
   max-width: 42em;
   margin-top: 10px;
@@ -84,7 +109,26 @@
   color: var(--kg-muted);
 }
 
-.foot p:first-child {
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 4px 24px;
+  margin-bottom: 12px;
+}
+
+.foot nav a {
+  padding-block: 4px;
+  color: var(--kg-text-2);
+}
+
+.foot nav a[aria-current] {
+  color: var(--kg-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.foot nav + p {
   max-width: 56em;
 }
 
@@ -108,7 +152,7 @@
 }
 
 @media (pointer: coarse) {
-  .site :is(.next li, .more dt) > a {
+  .site :is(.next li, .more dt, .dev li, .up, .foot nav) > a {
     display: inline-block;
     padding-block: 12px;
   }
