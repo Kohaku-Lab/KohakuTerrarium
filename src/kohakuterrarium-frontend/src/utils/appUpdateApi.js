@@ -25,21 +25,17 @@ const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
-  let active = null
+  let hosts = null
   try {
-    active = useHostsStore().activeHost
+    hosts = useHostsStore()
   } catch (_err) {
-    active = null
+    hosts = null
   }
   const path = config.url || ""
   if (/^https?:\/\//.test(path)) return config
   const apiPath = path.startsWith("/") ? `/api/app${path}` : `/api/app/${path}`
-  if (active) {
-    config.url = `${active.url}${apiPath}`
-    config.headers = Object.assign(config.headers || {}, hostHeaders(active))
-  } else {
-    config.url = apiPath
-  }
+  config.url = `${hosts?.activeHost?.url || ""}${apiPath}`
+  config.headers = Object.assign(config.headers || {}, hostHeaders(hosts?.loginHost))
   return config
 })
 

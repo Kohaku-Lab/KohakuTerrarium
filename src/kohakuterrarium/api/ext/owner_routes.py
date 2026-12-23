@@ -16,6 +16,7 @@ Failures carry ``detail: {error, message}``; the codes are listed in
 import asyncio
 import collections
 import json
+from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket
@@ -34,11 +35,12 @@ from kohakuterrarium.api.ext import (
     require_user,
 )
 from kohakuterrarium.api.ext.owners import (
-    BUS,
+    CreatureOwner,
+    Leave,
     OwnerDisabledError,
     OwnerNotMultiUserError,
     OwnerUnsupportedError,
-    ResolvedOwner,
+    PackageOwner,
     resolve_owner,
 )
 from kohakuterrarium.errors import InvalidRequestError
@@ -47,8 +49,6 @@ from kohakuterrarium.modules.ui_owner import (
     OwnerForbiddenError,
     OwnerHasNoUIError,
     OwnerNotLoadedError,
-    owner_call,
-    owner_state,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -113,7 +113,7 @@ def _raise(exc: Exception) -> None:
 
 
 def _context(
-    conn: HTTPConnection, user: User | None, resolved: ResolvedOwner
+    conn: HTTPConnection, user: User | None, resolved: PackageOwner | CreatureOwner
 ) -> UICallContext:
     return UICallContext(
         user_id=user.id if user else None,
@@ -125,7 +125,9 @@ def _context(
     )
 
 
-async def _resolve(request: Request, service, ref: OwnerRef) -> ResolvedOwner:
+async def _resolve(
+    request: Request, service, ref: OwnerRef
+) -> PackageOwner | CreatureOwner:
     try:
         return await resolve_owner(
             service,
@@ -148,7 +150,7 @@ async def read_owner_state(
     """The owner's ``ui_state()``."""
     resolved = await _resolve(request, service, ref)
     try:
-        state = await owner_state(resolved.instance, _context(request, user, resolved))
+        state = await resolved.state(_context(request, user, resolved))
     except Exception as e:
         _raise(e)
     return {"owner": resolved.owner, "state": state}
@@ -165,7 +167,7 @@ async def call_owner(
     resolved = await _resolve(request, service, req)
     context = _context(request, user, resolved)
     try:
-        result = await owner_call(resolved.instance, req.action, req.args, context)
+        result = await resolved.call(req.action, req.args, context)
     except Exception as e:
         _raise(e)
     return {"owner": resolved.owner, "result": result}
@@ -215,20 +217,36 @@ class OwnerSocketSession:
         self.auth_config = auth_config
         self.user = user
         self.outbox = BoundedOutbox()
-        self.subscriptions: dict[str, tuple[tuple, int]] = {}
+        self.subscriptions: dict[str, Leave] = {}
 
     async def _pump(self) -> None:
         while True:
             frame = await self.outbox.get()
             await self.websocket.send_text(json.dumps(frame, default=str))
 
-    def _drop(self, sub_id: str) -> None:
-        entry = self.subscriptions.pop(sub_id, None)
-        if entry is not None:
-            BUS.unsubscribe(*entry)
+    async def _drop(self, sub_id: str) -> None:
+        leave = self.subscriptions.pop(sub_id, None)
+        if leave is not None:
+            await leave()
+
+    def _refuse(self, sub_id: str, exc: Exception) -> None:
+        code, text = _failure(exc)
+        if code == "owner_failed":
+            logger.error("UI owner failed", error=text, exc_info=exc)
+        self.outbox.put({"type": "error", "id": sub_id, "error": code, "message": text})
 
     async def _subscribe(self, sub_id: str, message: dict) -> None:
-        self._drop(sub_id)
+        await self._drop(sub_id)
+        # Pushes that come first wait until the client knows it is subscribed.
+        early: list[dict] | None = []
+
+        def deliver(event: str, data: Any) -> None:
+            frame = {"type": "event", "id": sub_id, "event": event, "data": data}
+            if early is None:
+                self.outbox.put(frame)
+            else:
+                early.append(frame)
+
         try:
             resolved = await resolve_owner(
                 self.service,
@@ -237,32 +255,18 @@ class OwnerSocketSession:
                 str(message.get("session_id") or ""),
                 str(message.get("creature_id") or ""),
             )
-            # Reading state once lets the owner refuse this subscriber.
-            await owner_state(
-                resolved.instance, _context(self.websocket, self.user, resolved)
+            self.subscriptions[sub_id] = await resolved.follow(
+                deliver,
+                partial(self._refuse, sub_id),
+                _context(self.websocket, self.user, resolved),
             )
         except Exception as e:
-            code, text = _failure(e)
-            if code == "owner_failed":
-                logger.error("UI owner failed", error=text, exc_info=e)
-            self.outbox.put(
-                {"type": "error", "id": sub_id, "error": code, "message": text}
-            )
+            self._refuse(sub_id, e)
             return
-
-        def deliver(event: str, data: Any) -> None:
-            self.outbox.put(
-                {"type": "event", "id": sub_id, "event": event, "data": data}
-            )
-
-        token = BUS.subscribe(
-            resolved.key,
-            deliver,
-            user_id=self.user.id if self.user else None,
-            multi_user=self.auth_config.multi_user_enabled,
-        )
-        self.subscriptions[sub_id] = (resolved.key, token)
         self.outbox.put({"type": "subscribed", "id": sub_id, "owner": resolved.owner})
+        held, early = early, None
+        for frame in held:
+            self.outbox.put(frame)
 
     async def _handle(self, raw: str) -> None:
         try:
@@ -284,7 +288,7 @@ class OwnerSocketSession:
         if op == "subscribe" and sub_id:
             await self._subscribe(sub_id, message)
         elif op == "unsubscribe":
-            self._drop(sub_id)
+            await self._drop(sub_id)
         elif op == "ping":
             self.outbox.put({"type": "pong"})
         else:
@@ -316,7 +320,7 @@ class OwnerSocketSession:
             return
         finally:
             for sub_id in list(self.subscriptions):
-                self._drop(sub_id)
+                await self._drop(sub_id)
             pump.cancel()
 
 

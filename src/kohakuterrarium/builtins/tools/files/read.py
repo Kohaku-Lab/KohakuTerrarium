@@ -32,6 +32,7 @@ MAX_IMAGE_BYTES = 20 * 1024 * 1024
 class ReadTool(BaseTool):
     """Read files with line ranges and multimodal handling where supported."""
 
+    changes_nothing = True
     needs_context = True
     path_arguments = {"path": "read"}
     media_policy = MediaPolicy(persist=True, pinned=False, inline_fallback=True)

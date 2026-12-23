@@ -20,6 +20,7 @@
 import { computed, nextTick, ref, watch } from "vue"
 
 import { countLines, highlightFile, htmlLines } from "@/components/session-v2/model/files/codeLines"
+import "@/public/chat/code-theme.css"
 
 /** A read-only text file with line numbers; `line`..`endLine` is marked and scrolled to. `wrap` breaks long lines, unless the file has too many. */
 const props = defineProps({
@@ -62,8 +63,8 @@ watch(
   position: relative;
   --row: 20px;
   --pad: 10px;
-  background: #1a1a2e;
-  color: #e0def4;
+  background: var(--kg-code);
+  color: var(--kg-text);
   font-size: 12px;
 }
 .kt-file-code__gutter,
@@ -84,8 +85,8 @@ watch(
   min-width: 3rem;
   padding: var(--pad) 10px var(--pad) 12px;
   text-align: right;
-  color: #6e6a86;
-  background: #1a1a2e;
+  color: var(--kg-faint);
+  background: var(--kg-code);
   user-select: none;
 }
 .kt-file-code__text {
@@ -104,15 +105,15 @@ watch(
   min-height: var(--row);
 }
 .kt-file-code__row--marked {
-  background: rgb(212 146 10 / 0.18);
-  box-shadow: inset 2px 0 0 #d4920a;
+  background: color-mix(in srgb, var(--kg-mark-amber) 18%, transparent);
+  box-shadow: inset 2px 0 0 var(--kg-mark-amber);
 }
 .kt-file-code__number {
   flex: none;
   width: 3rem;
   padding-right: 10px;
   text-align: right;
-  color: #6e6a86;
+  color: var(--kg-faint);
   user-select: none;
 }
 .kt-file-code__number,
@@ -134,7 +135,7 @@ watch(
 .kt-file-code__range {
   position: absolute;
   inset-inline: 0;
-  background: rgb(212 146 10 / 0.18);
-  border-left: 2px solid #d4920a;
+  background: color-mix(in srgb, var(--kg-mark-amber) 18%, transparent);
+  border-left: 2px solid var(--kg-mark-amber);
 }
 </style>

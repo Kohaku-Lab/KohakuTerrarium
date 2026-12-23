@@ -442,7 +442,7 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 
 ### 分布式调试
 
-每个工作节点有自己的文件系统、终端（`TerrariumPtyAdapter`）
+每个工作节点有自己的文件系统、终端
 和进程组。`worker-test` 上的生物可以跑 `pytest` 而不碰开发
 机。主机的 PTY 面板透明地代理 stdin/stdout/stderr。
 

@@ -91,6 +91,7 @@ from kohakuterrarium.terrarium.service.service import (
     TerrariumService,
 )
 from kohakuterrarium.terrarium.service.dto import BranchMutationResult
+from kohakuterrarium.terrarium.service.node.calls import MultiNodeCallsMixin
 from kohakuterrarium.terrarium.service.pearls import MultiNodePearlServiceMixin
 from kohakuterrarium.terrarium.service.subagent import MultiNodeSubagentServiceMixin
 from kohakuterrarium.terrarium.graph.topology import (
@@ -110,6 +111,7 @@ class CrossNodeNotSupportedError(RuntimeError):
 
 
 class MultiNodeTerrariumService(
+    MultiNodeCallsMixin,
     MultiNodeHistoryServiceMixin,
     MultiNodePearlServiceMixin,
     MultiNodeSubagentServiceMixin,

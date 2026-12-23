@@ -77,7 +77,7 @@ class ForkCommand(BaseUserCommand):
     name = "fork"
     # ``branch`` must remain available for switching branches within one session.
     aliases: list[str] = []
-    description = "Fork the current session into a new file (Wave E branching)"
+    description = "Fork the current session into a new file"
     layer = CommandLayer.AGENT
 
     async def _execute(

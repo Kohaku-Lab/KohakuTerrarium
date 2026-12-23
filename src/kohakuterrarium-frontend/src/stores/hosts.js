@@ -27,10 +27,14 @@
  *   schema 1 → 2: added adminToken / userToken / currentUser fields.
  *     Migration is lossless — missing fields default to ``""`` / null.
  *
+ * ``page`` holds the host and admin token of the server the page came
+ * from. It is an extra field of schema 2: older pages ignore it.
+ *
  * Active host semantics:
  *
  *   - ``activeHostId === null`` means **same-origin mode** — the
- *     frontend talks to its own origin via relative ``/api``.
+ *     frontend talks to its own origin via relative ``/api``, with the
+ *     tokens of ``page`` and the login cookie of the browser.
  *   - ``activeHostId === <id>`` means **remote mode** — axios and
  *     WebSocket helpers route to that host's URL.
  *
@@ -48,7 +52,7 @@
 
 import { defineStore } from "pinia"
 
-const STORAGE_KEY = "kt.hosts.v1"
+export const HOSTS_KEY = "kt.hosts.v1"
 const STORAGE_SCHEMA = 2
 
 /** Generate a stable random host id (no crypto-randomness needed
@@ -85,29 +89,32 @@ function _normaliseHost(h) {
   }
 }
 
+const _normalisePage = (page) => ({
+  token: typeof page?.token === "string" ? page.token : "",
+  adminToken: typeof page?.adminToken === "string" ? page.adminToken : "",
+})
+
+const _nothingPersisted = () => ({ hosts: [], activeHostId: null, page: _normalisePage(null) })
+
 function _loadPersisted() {
-  if (typeof localStorage === "undefined") {
-    return { hosts: [], activeHostId: null }
-  }
+  if (typeof localStorage === "undefined") return _nothingPersisted()
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { hosts: [], activeHostId: null }
+    const raw = localStorage.getItem(HOSTS_KEY)
+    if (!raw) return _nothingPersisted()
     const parsed = JSON.parse(raw)
     // Accept schemas 1 and 2; both share the same field layout, only
     // optional auth fields differ — ``_normaliseHost`` fills in the
     // missing ones with empty defaults.
-    if (!parsed || !(parsed.schema === 1 || parsed.schema === 2)) {
-      return { hosts: [], activeHostId: null }
-    }
+    if (!parsed || !(parsed.schema === 1 || parsed.schema === 2)) return _nothingPersisted()
     const hosts = Array.isArray(parsed.hosts)
       ? parsed.hosts.filter(_isValidHost).map(_normaliseHost)
       : []
     const activeHostId = hosts.some((h) => h.id === parsed.activeHostId)
       ? parsed.activeHostId
       : null
-    return { hosts, activeHostId }
+    return { hosts, activeHostId, page: _normalisePage(parsed.page) }
   } catch (_err) {
-    return { hosts: [], activeHostId: null }
+    return _nothingPersisted()
   }
 }
 
@@ -119,11 +126,12 @@ function _persist(state) {
   if (typeof localStorage === "undefined") return
   try {
     localStorage.setItem(
-      STORAGE_KEY,
+      HOSTS_KEY,
       JSON.stringify({
         schema: STORAGE_SCHEMA,
         hosts: state.hosts,
         activeHostId: state.activeHostId,
+        page: state.page,
       }),
     )
   } catch (_err) {
@@ -138,6 +146,7 @@ export const useHostsStore = defineStore("hosts", {
     return {
       hosts: persisted.hosts,
       activeHostId: persisted.activeHostId,
+      page: persisted.page,
     }
   },
 
@@ -146,6 +155,22 @@ export const useHostsStore = defineStore("hosts", {
     activeHost: (state) =>
       state.activeHostId ? state.hosts.find((h) => h.id === state.activeHostId) || null : null,
 
+    /** The page's own server as a host with the tokens saved for it. */
+    pageHost: (state) => ({
+      id: null,
+      name: "",
+      url: typeof window === "undefined" ? "" : window.location.origin,
+      token: state.page.token,
+      adminToken: state.page.adminToken,
+      userToken: "",
+      currentUser: null,
+    }),
+
+    /** The host whose tokens go with each request: the active one or the page's own. */
+    loginHost() {
+      return this.activeHost || this.pageHost
+    },
+
     /** Base URL for axios — ``""`` (same-origin) or ``http(s)://host:port``. */
     activeBaseURL() {
       return this.activeHost ? this.activeHost.url : ""
@@ -153,12 +178,12 @@ export const useHostsStore = defineStore("hosts", {
 
     /** L2 host token for the active host, or ``""``. */
     activeToken() {
-      return this.activeHost ? this.activeHost.token || "" : ""
+      return this.loginHost.token || ""
     },
 
     /** L3 admin token for the active host, or ``""``. */
     activeAdminToken() {
-      return this.activeHost ? this.activeHost.adminToken || "" : ""
+      return this.loginHost.adminToken || ""
     },
 
     /** L4 user API token for the active host, or ``""``. */
@@ -182,7 +207,7 @@ export const useHostsStore = defineStore("hosts", {
       const state = _loadPersisted()
       if (
         JSON.stringify(state) !==
-        JSON.stringify({ hosts: this.hosts, activeHostId: this.activeHostId })
+        JSON.stringify({ hosts: this.hosts, activeHostId: this.activeHostId, page: this.page })
       )
         this.$patch(state)
     },
@@ -254,8 +279,15 @@ export const useHostsStore = defineStore("hosts", {
      *  immutable — to "rename a URL" the user removes + re-adds).
      *  User token + currentUser are managed via the dedicated
      *  ``setUserSession`` / ``clearUserSession`` actions so the login
-     *  flow's intent is explicit. */
+     *  flow's intent is explicit. A ``null`` id is the page's own
+     *  server, which has tokens but no name of its own. */
     updateHost(id, { name, token, adminToken }) {
+      if (id === null) {
+        if (typeof token === "string") this.page.token = token.trim()
+        if (typeof adminToken === "string") this.page.adminToken = adminToken.trim()
+        _persist(this.$state)
+        return true
+      }
       const host = this.hosts.find((h) => h.id === id)
       if (!host) return false
       if (typeof name === "string") host.name = name.trim() || host.url
@@ -298,7 +330,7 @@ export const useHostsStore = defineStore("hosts", {
 export function _resetHostsStorageForTests() {
   if (typeof localStorage === "undefined") return
   try {
-    localStorage.removeItem(STORAGE_KEY)
+    localStorage.removeItem(HOSTS_KEY)
   } catch (_err) {
     // ignore
   }

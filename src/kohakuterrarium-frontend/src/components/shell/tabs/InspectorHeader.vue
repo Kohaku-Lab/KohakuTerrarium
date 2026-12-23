@@ -63,7 +63,7 @@ const statusLabel = computed(() => statusWord(props.instance?.status ?? "unknown
 const statusColor = computed(
   () =>
     ({
-      running: "bg-iolite",
+      running: "bg-aquamarine",
       paused: "bg-amber",
       stopped: "bg-warm-400",
       errored: "bg-coral",

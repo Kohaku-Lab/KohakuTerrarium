@@ -17,9 +17,6 @@ from kohakuterrarium.laboratory.adapters.studio.identity import (
 from kohakuterrarium.laboratory.adapters.studio.settings import (
     StudioSettingsAdapter,
 )
-from kohakuterrarium.laboratory.adapters.terrarium.attach import (
-    TerrariumAttachAdapter,
-)
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
@@ -29,11 +26,11 @@ from kohakuterrarium.laboratory.adapters.terrarium.events import (
 from kohakuterrarium.laboratory.adapters.terrarium.files import (
     TerrariumFilesAdapter,
 )
+from kohakuterrarium.laboratory.adapters.terrarium.node import (
+    TerrariumNodeAdapter,
+)
 from kohakuterrarium.laboratory.adapters.terrarium.output_wire import (
     TerrariumOutputWireAdapter,
-)
-from kohakuterrarium.laboratory.adapters.terrarium.pty import (
-    TerrariumPtyAdapter,
 )
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
@@ -47,12 +44,11 @@ __all__ = [
     "StudioDeployAdapter",
     "StudioIdentityAdapter",
     "StudioSettingsAdapter",
-    "TerrariumAttachAdapter",
     "TerrariumBroadcastAdapter",
     "TerrariumEventsAdapter",
     "TerrariumFilesAdapter",
+    "TerrariumNodeAdapter",
     "TerrariumOutputWireAdapter",
-    "TerrariumPtyAdapter",
     "TerrariumRuntimeAdapter",
     "TerrariumSessionAdapter",
 ]

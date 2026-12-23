@@ -8,7 +8,7 @@
       <span v-if="payload.line" class="shrink-0 rounded-full px-1.5 bg-amber/15 text-amber-shadow dark:text-amber-light font-mono text-[10px]" data-test="file-line">{{ lineLabel }}</span>
       <span class="flex-1" />
       <button v-if="canToggle" class="kt-file-btn" :class="{ 'text-iolite': source }" :title="source ? t('side.file.preview') : t('side.file.source')" data-test="file-source" @click="toggleSource"><span :class="source ? 'i-carbon-view' : 'i-carbon-code'" /></button>
-      <button class="kt-file-btn" :title="t('side.file.copyPath')" data-test="file-copy" @click="copyPath"><span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" /></button>
+      <button class="kt-file-btn" :title="t('side.file.copyPath')" data-test="file-copy" @click="copyPath"><span :class="copied ? 'i-carbon-checkmark text-sage' : 'i-carbon-copy'" /></button>
       <button v-if="!error || error.code === 'binary'" class="kt-file-btn" :title="t('side.canvas.download')" data-test="file-download" @click="download"><span class="i-carbon-download" /></button>
       <button v-if="text && !isCompact" class="kt-file-btn" :title="t('side.file.workspace')" data-test="file-workspace" @click="openInWorkspace"><span class="i-carbon-edit" /></button>
       <button class="kt-file-btn" :title="t('side.file.reload')" data-test="file-reload" @click="load"><span class="i-carbon-renew" :class="{ 'animate-spin': loading }" /></button>

@@ -2,7 +2,31 @@ import { computed, getCurrentScope, onScopeDispose, ref, watch } from "vue"
 
 const SLASH_QUERY_RE = /^\/([^\s]*)$/
 
-export function useSlashCommandCompletion({ chat, inputText, activeTabKey }) {
+/** The short list: /goal, /btw and the skills, each by name. */
+function shortList({ commands, skills, needle }) {
+  return [
+    ...commands.filter((entry) => ["goal", "btw"].includes(entry.name.toLowerCase())),
+    ...skills,
+  ]
+    .filter(
+      (entry) =>
+        entry.name.toLowerCase().includes(needle) ||
+        entry.aliases?.some((alias) => alias.toLowerCase().includes(needle)),
+    )
+    .sort((left, right) => {
+      if (left.type !== right.type) return left.type === "command" ? -1 : 1
+      const leftPrefix = left.name.toLowerCase().startsWith(needle) ? 0 : 1
+      const rightPrefix = right.name.toLowerCase().startsWith(needle) ? 0 : 1
+      return leftPrefix - rightPrefix || left.name.localeCompare(right.name)
+    })
+}
+
+/**
+ * The "/" menu of a composer: open while the draft is one slash word, with the
+ * live commands and skills of the conversation's creature. `arrange({ commands,
+ * skills, needle })` picks and orders the entries.
+ */
+export function useSlashCommandCompletion({ chat, inputText, activeTabKey, arrange = shortList }) {
   const loading = ref(false)
   // A genuine load failure is surfaced, never folded into the empty state.
   const error = ref(null)
@@ -47,22 +71,10 @@ export function useSlashCommandCompletion({ chat, inputText, activeTabKey }) {
           !commandNamespace.has(entry.name.toLowerCase()),
       )
       .map((entry) => ({ ...entry, type: "skill" }))
-    const visibleCommands = commands.filter((entry) =>
-      ["goal", "btw"].includes(entry.name.toLowerCase()),
-    )
-    return [...visibleCommands, ...skills]
-      .filter(
-        (entry) =>
-          entry.name.toLowerCase().includes(needle) ||
-          entry.aliases?.some((alias) => alias.toLowerCase().includes(needle)),
-      )
-      .sort((left, right) => {
-        if (left.type !== right.type) return left.type === "command" ? -1 : 1
-        const leftPrefix = left.name.toLowerCase().startsWith(needle) ? 0 : 1
-        const rightPrefix = right.name.toLowerCase().startsWith(needle) ? 0 : 1
-        return leftPrefix - rightPrefix || left.name.localeCompare(right.name)
-      })
-      .map((entry, flatIndex) => ({ ...entry, flatIndex }))
+    return arrange({ commands, skills, needle }).map((entry, flatIndex) => ({
+      ...entry,
+      flatIndex,
+    }))
   })
   const open = computed(() => query.value != null && !dismissed.value)
   const activeDescendant = computed(() =>

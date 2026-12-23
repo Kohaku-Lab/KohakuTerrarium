@@ -218,7 +218,7 @@ def restore_selections(agent: Any, store: Any | None = None) -> None:
         if pm.get_plugin(name) is None:
             continue
         try:
-            pm.enable(name)
+            pm.enable(name, by_hand=False)
         except Exception:
             logger.warning(
                 "stale plugin selection ignored",

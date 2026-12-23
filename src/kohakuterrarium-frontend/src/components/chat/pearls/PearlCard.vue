@@ -66,7 +66,7 @@ const detail = computed(() => {
   cursor: pointer;
 }
 .pearl-card:hover {
-  border-color: rgba(90, 79, 207, 0.6);
+  border-color: var(--kg-edge-iolite);
 }
 .pearl-card-old {
   opacity: 0.72;
@@ -78,13 +78,9 @@ const detail = computed(() => {
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 0.5rem;
-  background: rgba(90, 79, 207, 0.12);
-  color: #5a4fcf;
+  background: var(--kg-wash-iolite);
+  color: var(--kg-ink-iolite);
   font-size: 1.05rem;
-}
-html.dark .pearl-card-icon {
-  background: rgba(185, 174, 242, 0.16);
-  color: #b9aef2;
 }
 .pearl-card-text {
   flex: 1;
@@ -107,10 +103,7 @@ html.dark .pearl-card-icon {
 }
 .pearl-card-open {
   flex: none;
-  color: #5a4fcf;
+  color: var(--kg-ink-iolite);
   font-size: 0.8125rem;
-}
-html.dark .pearl-card-open {
-  color: #b9aef2;
 }
 </style>

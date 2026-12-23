@@ -1,0 +1,158 @@
+"""One answer for the whole KT, and approvals that a session remembers."""
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+
+import kohakuterrarium.builtins.plugins.permgate.asking as asking
+import kohakuterrarium.builtins.plugins.permgate.remembered as remembered
+from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
+from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.modules.plugin.base import PluginContext
+from kohakuterrarium.modules.plugin.manager.manager import PluginManager
+from kohakuterrarium.terrarium.creature.host_resources import TERRARIUM_ENGINE_KEY
+
+
+class _Router:
+    """Keeps questions open until a reply is submitted."""
+
+    def __init__(self):
+        self.open = {}
+        self.asked = 0
+
+    async def emit_and_wait(self, event, timeout_s=None):
+        self.asked += 1
+        self.open[event.id] = asyncio.get_running_loop().create_future()
+        return await self.open[event.id]
+
+    def submit_reply(self, reply):
+        self.open.pop(reply.event_id).set_result(reply)
+
+    def answer(self, action):
+        (event_id,) = self.open
+        self.submit_reply(SimpleNamespace(event_id=event_id, action_id=action))
+
+
+def _engine(folder, host=True):
+    return SimpleNamespace(session_dir=str(folder), host_resources=host)
+
+
+async def _creature(engine, environment=None, state=None, **options):
+    """A creature with a gate of its own: ``call`` runs a tool through it."""
+    if environment is None:
+        environment = Environment()
+        environment.register(TERRARIUM_ENGINE_KEY, engine)
+    router = _Router()
+    store = SimpleNamespace(state=state) if state is not None else None
+    host = SimpleNamespace(
+        output_router=router, environment=environment, session_store=store
+    )
+    gates = PluginManager()
+    gate = PermGatePlugin(**options)
+    gates.register(gate)
+    await gates.load_all(PluginContext(agent_name="c", _host_agent=host))
+
+    async def call(tool="bash"):
+        await gate.pre_tool_execute({"command": "x"}, tool_name=tool)
+
+    return SimpleNamespace(
+        call=call, router=router, environment=environment, gates=gates, gate=gate
+    )
+
+
+async def _asked(creature, tool="bash"):
+    turn = asyncio.create_task(creature.call(tool))
+    while not creature.router.open:
+        await asyncio.sleep(0)
+    return turn
+
+
+async def test_never_ask_again_lets_every_running_creature_go_on(tmp_path):
+    first = await _creature(_engine(tmp_path / "a" / "s"))
+    second = await _creature(_engine(tmp_path / "b" / "s"))
+    turns = [await _asked(first), await _asked(second)]
+    first.router.answer("never_ask")
+    await asyncio.wait_for(asyncio.gather(*turns), 5)
+    await second.call("write")
+    assert (first.router.asked, second.router.asked) == (1, 1)
+    later = await _creature(_engine(tmp_path / "a" / "s"))
+    await later.call()
+    assert later.router.asked == 0
+
+
+async def test_an_accounts_answer_is_about_its_own_creatures(tmp_path):
+    own = await _creature(_engine(tmp_path / "ann" / "s", host=False))
+    other = await _creature(_engine(tmp_path / "bob" / "s", host=False))
+    turn, open_one = await _asked(own), await _asked(other)
+    own.router.answer("never_ask")
+    await asyncio.wait_for(turn, 5)
+    assert other.router.open and not asking.is_off(asking.host_file())
+    # The host's answer reaches every account that has none of its own.
+    asking.turn_off(asking.host_file())
+    await asyncio.wait_for(open_one, 5)
+    asking.save(tmp_path / "bob" / asking.host_file().name, asking.ASK)
+    turn = await _asked(other)
+    other.router.answer("allow_once")
+    await turn
+
+
+async def test_a_gate_switched_on_by_hand_asks_again(tmp_path):
+    creature = await _creature(_engine(tmp_path / "s"))
+    asking.turn_off(asking.host_file())
+    for by_hand in (False, True):
+        creature.gates.disable("permgate")
+        creature.gates.enable("permgate", by_hand=by_hand)
+        await creature.gates.load_pending()
+        assert asking.is_off(asking.host_file()) is not by_hand
+    turn = await _asked(creature)
+    creature.router.answer("allow_once")
+    await turn
+
+
+@pytest.mark.parametrize("saved", [True, False])
+async def test_always_allow_is_remembered_with_the_session(tmp_path, saved):
+    state = {} if saved else None
+    engine = _engine(tmp_path / "s")
+    first = await _creature(engine, state=state)
+    turn = await _asked(first)
+    first.router.answer("allow_session")
+    await turn
+    # Another creature of the session, or the same one after a resume.
+    environment = None if saved else first.environment
+    second = await _creature(engine, environment, state)
+    await second.call()
+    assert second.router.asked == 0
+    turn = await _asked(second, "write")
+    second.router.answer("allow_once")
+    await turn
+    elsewhere = await _creature(engine, state={} if saved else None)
+    turn = await _asked(elsewhere)
+    elsewhere.router.answer("allow_once")
+    await turn
+
+
+@pytest.mark.parametrize("saved", [True, False])
+async def test_one_always_allow_is_listed_and_taken_back(tmp_path, saved):
+    creature = await _creature(_engine(tmp_path / "s"), state={} if saved else None)
+    for tool in ("write", "bash"):
+        turn = await _asked(creature, tool)
+        creature.router.answer("allow_session")
+        await turn
+    host = creature.gate._context.host_agent
+    source = host.session_store.state if saved else remembered.context_of(host)
+    assert remembered.allowed_tools(source) == ["bash", "write"]
+    assert remembered.take_back(source, "bash")
+    assert not remembered.take_back(source, "bash")
+    assert remembered.allowed_tools(remembered.context_of(host)) == ["write"]
+    await creature.call("write")
+    turn = await _asked(creature)
+    creature.router.answer("allow_once")
+    await turn
+
+
+def test_an_unreadable_choice_counts_as_none():
+    asking.save(asking.host_file(), asking.FREE)
+    asking.host_file().write_text("{", encoding="utf-8")
+    assert asking.load(asking.host_file()) == ""
+    assert not asking.is_off(asking.host_file())

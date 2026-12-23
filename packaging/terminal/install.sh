@@ -100,13 +100,21 @@ sha256() {
     fi
 }
 
+# The first of its login files that bash finds is the only one it reads.
+login_file() {
+    for name in .bash_profile .bash_login .profile; do
+        if [ -e "$HOME/$name" ]; then printf '%s' "$HOME/$name"; return; fi
+    done
+    printf '%s' "$HOME/.bash_profile"
+}
+
 # The file the user's shell reads at its start, and the line that extends PATH there.
 # `kt self-uninstall` removes the line by $MARK (PATH_MARK in cli/shell_path.py).
 shell_start_file() {
     case "${SHELL:-}" in
         */fish) printf '%s' "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/kohakuterrarium.fish" ;;
         */zsh) printf '%s' "${ZDOTDIR:-$HOME}/.zshrc" ;;
-        */bash) if [ "$(uname -s)" = Darwin ]; then printf '%s' "$HOME/.bash_profile"; else printf '%s' "$HOME/.bashrc"; fi ;;
+        */bash) if [ "$(uname -s)" = Darwin ]; then login_file; else printf '%s' "$HOME/.bashrc"; fi ;;
         *) printf '%s' "$HOME/.profile" ;;
     esac
 }

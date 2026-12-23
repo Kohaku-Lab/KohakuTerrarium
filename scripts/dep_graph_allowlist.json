@@ -108,9 +108,9 @@
     "reason": "mcp.client.streamable_http is loaded only on the streamable-HTTP-transport path"
   },
   {
-    "file": "src/kohakuterrarium/studio/attach/pty/router.py",
+    "file": "src/kohakuterrarium/studio/node/attach/pty/router.py",
     "function": "pty_session",
-    "target": "kohakuterrarium.studio.attach.pty",
+    "target": "kohakuterrarium.studio.node.attach.pty",
     "reason": "platform-selected PTY backend: ConPTY on win32, fcntl/pty/termios elsewhere — each imported only inside its `sys.platform` branch"
   },
   {
@@ -332,8 +332,8 @@
   {
     "file": "src/kohakuterrarium/cli/__init__.py",
     "function": "main",
-    "target": "kohakuterrarium.serving.desktop.desktop",
-    "reason": "The default native desktop bootstrap is loaded only for the no-argument desktop path."
+    "target": "kohakuterrarium.cli.entry.start",
+    "reason": "The terminal UI and setup are loaded only when kt runs without arguments."
   },
   {
     "file": "src/kohakuterrarium/serving/desktop/desktop.py",

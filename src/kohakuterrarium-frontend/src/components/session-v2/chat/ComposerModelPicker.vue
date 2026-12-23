@@ -43,6 +43,9 @@ const liveInfo = computed(() => chat.modelByTab?.[tab.value] || {})
 const currentMaxContext = computed(() => liveInfo.value.maxContext || creature.value?.max_context || 0)
 const currentContextWindow = computed(() => liveInfo.value.contextWindow || creature.value?.context_window || null)
 
+/** A request may name the session it is for. */
+const asksForMe = ({ detail }) => !detail?.instanceId || detail.instanceId === session.instanceId.value
+
 async function switchModel({ selector }) {
   if (!session.sessionId.value || !creature.value) throw Error("Open a creature's chat first")
   return switchCreatureModel(session, creatureName.value, selector)
@@ -61,7 +64,7 @@ provideModelSwitcherContext({
   switchModel,
   inventory: useModelInventory(),
   onHostChange: (callback) => watch(() => hosts.activeHostId, callback),
-  onOpenRequest: (callback) => onLayoutEvent(LAYOUT_EVENTS.MODEL_CONFIG_OPEN, (event) => tab.value === chat.activeTab && callback(event)),
+  onOpenRequest: (callback) => onLayoutEvent(LAYOUT_EVENTS.MODEL_CONFIG_OPEN, (event) => tab.value === chat.activeTab && asksForMe(event) && callback(event)),
 })
 </script>
 

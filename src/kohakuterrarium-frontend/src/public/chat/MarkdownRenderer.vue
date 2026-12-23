@@ -19,6 +19,7 @@ import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
 import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.js"
 import { cachedMermaid, hydrateMermaid, mermaidFailure, pageTheme } from "./mermaidRender.js"
 import { usePlatformLinkOpener } from "./platformLink.js"
+import "./code-theme.css"
 
 const props = defineProps({
   content: { type: String, default: "" },
@@ -513,20 +514,17 @@ html.dark .md-content code {
   margin: 0.6em 0;
   border-radius: 8px;
   overflow: hidden;
-  background: #1a1a2e;
-}
-html.dark .md-content .code-block {
-  background: #0d0d1a;
+  border: 1px solid var(--kg-line);
+  background: var(--kg-code);
 }
 .md-content .code-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0.35em 0.8em;
-  background: rgba(255, 255, 255, 0.05);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--kg-line);
   font-size: var(--kt-chat-code-meta-size);
-  color: #a0a0b8;
+  color: var(--kg-text-2);
   font-family: var(--font-mono);
 }
 .md-content .code-lang {
@@ -540,8 +538,8 @@ html.dark .md-content .code-block {
 .md-content .code-copy-btn,
 .md-content .code-pin-btn {
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #c0c0d0;
+  border: 1px solid var(--kg-line-strong);
+  color: var(--kg-text-2);
   padding: 0.15em 0.6em;
   border-radius: 4px;
   font-size: inherit;
@@ -553,17 +551,17 @@ html.dark .md-content .code-block {
 }
 .md-content .code-copy-btn:hover,
 .md-content .code-pin-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.25);
+  background: var(--kg-line);
+  border-color: var(--kg-muted);
 }
 .md-content .code-copy-btn.copied {
-  background: rgba(74, 222, 128, 0.15);
-  border-color: rgba(74, 222, 128, 0.4);
-  color: #4ade80;
+  background: var(--kg-wash-sage);
+  border-color: var(--kg-mark-sage);
+  color: var(--kg-ink-sage);
 }
 .md-content .code-block pre.hljs {
   background: transparent;
-  color: #e0def4;
+  color: var(--kg-text);
   padding: 0.8em 1em;
   overflow-x: auto;
   margin: 0;
@@ -581,17 +579,14 @@ html.dark .md-content .code-block {
 }
 /* Legacy fallback for inline pre.hljs without wrapper */
 .md-content > pre.hljs {
-  background: #1a1a2e;
-  color: #e0def4;
+  background: var(--kg-code);
+  color: var(--kg-text);
   padding: 0.8em 1em;
   border-radius: 8px;
   overflow-x: auto;
   margin: 0.5em 0;
   font-size: var(--kt-chat-code-size);
   line-height: var(--kt-chat-code-line-height);
-}
-html.dark .md-content > pre.hljs {
-  background: #0d0d1a;
 }
 .md-content blockquote {
   border-left: 3px solid #a57eae;
@@ -603,7 +598,7 @@ html.dark .md-content > pre.hljs {
   font-weight: 600;
 }
 .md-content a {
-  color: #5a4fcf;
+  color: var(--kg-ink-iolite);
   text-decoration: none;
 }
 .md-content .kt-file-link {
@@ -618,9 +613,6 @@ html.dark .md-content > pre.hljs {
 
 .md-content a:hover {
   text-decoration: underline;
-}
-html.dark .md-content a {
-  color: #8b7bb5;
 }
 .md-content table {
   border-collapse: collapse;

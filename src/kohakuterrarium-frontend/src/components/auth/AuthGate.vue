@@ -1,46 +1,51 @@
 <template>
-  <!-- Render children when the gate is open; otherwise display a
-       full-screen LoginPane that blocks the rest of the UI.  The gate
-       is closed when ``multi_user`` is ``required`` AND the active
-       host has no stored userToken — that is the only mode where we
-       hard-block UI access at the client (``optional`` lets anonymous
-       users through; ``off`` never blocks). -->
-  <template v-if="!isBlocked">
-    <slot />
-  </template>
-  <div v-else class="fixed inset-0 z-50 bg-warm-50 dark:bg-warm-950 flex items-center justify-center kt-safe [--kt-safe-pad:1rem]">
-    <div class="w-full max-w-md flex flex-col gap-3 p-5 rounded-lg border border-warm-200 dark:border-warm-700 bg-warm-100 dark:bg-warm-900 shadow-lg">
-      <p class="text-[12px] text-warm-400 italic px-1">
-        {{ t("auth.gate.required") }}
-      </p>
-      <LoginPane :cancellable="false" @success="onSuccess" />
-    </div>
-  </div>
+  <div class="contents" :inert="!!auth.gate"><slot /></div>
+  <GateCard v-if="auth.gate" :key="hosts.activeHostId || ''" />
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { onBeforeUnmount, onMounted, watch } from "vue"
 
-import LoginPane from "@/components/auth/LoginPane.vue"
 import { useAuthStore } from "@/stores/auth"
-import { useI18n } from "@/utils/i18n"
+import { HOSTS_KEY, useHostsStore } from "@/stores/hosts"
+import { lazyView } from "@/utils/lazyView"
+
+/**
+ * Covers the page while its server wants a token or a login first, or while
+ * the server chosen on this device cannot be used. It asks the server at the
+ * start and when another one is chosen.
+ */
+const GateCard = lazyView(() => import("@/components/auth/GateCard.vue"))
+
+const SAME_ORIGIN = "_same_origin"
 
 const auth = useAuthStore()
-const { t } = useI18n()
+const hosts = useHostsStore()
 
-/** Block the app shell when the active host has multi_user=required
- *  AND we do not have a userToken stored on it.  Same-origin in
- *  required mode uses the cookie path and is not gated client-side
- *  (the backend 401 + ``X-Auth-Required: user`` interceptor will
- *  trigger a login prompt at first request instead).
- *
- *  Capabilities probing happens in ``App.vue`` (boot + activeHostId
- *  watcher) — this component reads from the auth store reactively
- *  and re-renders when the gate state changes. */
-const isBlocked = computed(() => auth.needsLogin)
+if (!auth.ready) auth.check()
+watch(
+  () => hosts.activeHostId,
+  () => auth.check(),
+)
 
-function onSuccess() {
-  // LoginPane stored the token + user via auth.login(); nothing else
-  // to do here — ``isBlocked`` flips automatically.
+/** Views that had nothing from this server until now load again once it opens. */
+let untouched = false
+watch(
+  () => [hosts.activeHostId || SAME_ORIGIN, auth.gate],
+  ([host, gate], [hostBefore, gateBefore] = []) => {
+    const same = host === hostBefore
+    if (gate && !(same && gateBefore)) untouched = !auth.openedByHost[host]
+    else if (!gate && gateBefore && same && untouched) window.location.reload()
+  },
+  { immediate: true },
+)
+
+/** Another window saved the token this one waits for. */
+function onStorage(event) {
+  if (auth.gate !== "token" || event.key !== HOSTS_KEY) return
+  hosts.reloadFromStorage()
+  if (hosts.loginHost.token) auth.check()
 }
+onMounted(() => window.addEventListener("storage", onStorage))
+onBeforeUnmount(() => window.removeEventListener("storage", onStorage))
 </script>

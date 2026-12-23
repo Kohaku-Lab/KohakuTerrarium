@@ -21,7 +21,7 @@ class Source:
     package: str = ""
     detail: str = "detail"
     models: tuple[str, ...] = ()
-    needs_consent: bool = False
+    installs: bool = False
     values: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -50,22 +50,14 @@ class Source:
             "base_url": self.base_url,
             "package": self.package,
             "models": list(self.models),
-            "needs_consent": self.needs_consent,
             "title": message(f"source.{self.kind}.title", lang, **values),
             "detail": message(f"source.{self.kind}.{self.detail}", lang, **values),
         }
         if self.kind == "program":
-            button = "button" if self.needs_consent else "button_ready"
+            button = "button" if self.installs else "button_ready"
             shown["button"] = text(f"source.program.{button}", lang, **values)
             shown["usable"] = self.detail in PROGRAM_READY
             shown["terms"] = text("source.program.terms", lang, **values)
-        elif self.needs_consent:
-            shown["consent"] = {
-                "question": text("consent.question", lang, path=self.path),
-                "detail": text("consent.detail", lang, provider=name),
-                "yes": text("consent.yes", lang),
-                "no": text("consent.no", lang),
-            }
         return shown
 
 

@@ -7,8 +7,9 @@ lost wakeups. Awaited envelopes resolve when their consuming turn ends.
 
 import asyncio
 from collections import deque
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.pending_input import pending_id_of
@@ -106,19 +107,24 @@ class EventInbox:
         """Return whether any queued event matches ``pred``."""
         return any(pred(env.event) for env in self._dq)
 
-    async def wait_put(self) -> None:
-        """Park until the NEXT enqueue; queued residents do not satisfy it.
+    def wait_put(self) -> Coroutine[Any, Any, None]:
+        """Return a wait for the NEXT enqueue; queued residents do not satisfy it.
 
         ``wait_nonempty`` observes residency (the consumer's idle park);
         this observes arrival — a mid-turn waiter can react to new events
         without spinning on ones already queued behind the active turn.
+        Every enqueue after this call counts, also one before the first await.
         """
-        loop = asyncio.get_running_loop()
-        self._put_waiter = loop.create_future()
+        waiter = asyncio.get_running_loop().create_future()
+        self._put_waiter = waiter
+        return self._until_put(waiter)
+
+    async def _until_put(self, waiter: asyncio.Future) -> None:
         try:
-            await self._put_waiter
+            await waiter
         finally:
-            self._put_waiter = None
+            if self._put_waiter is waiter:
+                self._put_waiter = None
 
     def edit(self, pending_id: str, content: Any) -> bool:
         """Rewrite a still-unclaimed event's content by pending id."""

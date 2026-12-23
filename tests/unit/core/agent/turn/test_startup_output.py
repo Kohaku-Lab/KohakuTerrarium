@@ -10,7 +10,7 @@ from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputCo
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.attach._event_stream import (
+from kohakuterrarium.studio.node.attach.event_stream import (
     StreamOutput,
     model_recovery_snapshot,
 )

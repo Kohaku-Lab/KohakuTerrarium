@@ -175,7 +175,7 @@ defineExpose({ bridge, open })
 }
 .app-launcher-error {
   margin-top: 4px;
-  color: var(--color-coral, #d9534f);
+  color: var(--kg-ink-coral);
 }
 .app-launcher-source {
   margin-top: 6px;

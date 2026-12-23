@@ -33,7 +33,7 @@
           <template #leaf="slotProps"><slot name="leaf" v-bind="slotProps" /></template>
         </SplitTreeNode>
       </div>
-      <div class="layout-split__handle shrink-0" :class="handleClass" :style="{ background: dragging ? 'var(--color-iolite, #6366f1)' : '' }" @pointerdown.prevent="onPointerDown" />
+      <div class="layout-split__handle shrink-0" :class="handleClass" :style="{ background: dragging ? 'var(--kg-mark-iolite)' : '' }" @pointerdown.prevent="onPointerDown" />
       <div class="overflow-hidden" :style="secondStyle">
         <SplitTreeNode :node="node.children[1]" :path="[...path, 1]" :on-set-ratio="onSetRatio">
           <template #leaf="slotProps"><slot name="leaf" v-bind="slotProps" /></template>
