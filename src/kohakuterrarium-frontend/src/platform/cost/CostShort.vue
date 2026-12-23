@@ -6,23 +6,23 @@
 import { computed } from "vue"
 
 import { costIn } from "@/platform/cost/cost"
-import { useI18n } from "@/platform/i18n/i18n"
+import { useCostWords } from "@/platform/cost/costWords"
 
-/** The API price of a record in one short word, dimmed when a subscription pays it; the tooltip says so. */
+/** The API price of a record in one short word, dimmed when a subscription pays all of it; the tooltip says who pays. */
 const props = defineProps({
   record: { type: Object, required: true },
   digits: { type: Number, default: 3 },
 })
-const { t } = useI18n()
+const wordsOf = useCostWords()
 
-const cost = computed(() => costIn(props.record))
-const covered = computed(() => cost.value.covered_tokens > 0)
+const cost = computed(() => costIn(props.record, 1))
+const words = computed(() => wordsOf(cost.value, props.digits))
 const priced = computed(() => props.record.cost_usd != null)
+const covered = computed(() => words.value.main.kind === "subscription")
 const text = computed(() => (priced.value ? `$${cost.value.cost_usd.toFixed(props.digits)}` : "—"))
 const title = computed(() => {
-  const words = []
-  if (covered.value) words.push(t("cost.subscription"))
-  if (!priced.value) words.push(t("cost.unknown"))
-  return words.join(" · ")
+  const { main, notes } = words.value
+  if (main.kind === "amount" && !notes.length) return undefined
+  return [main, ...notes].map((line) => line.text).join(" · ")
 })
 </script>

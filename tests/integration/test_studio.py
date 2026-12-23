@@ -680,6 +680,9 @@ class TestStudioIntegration:
                         store, saved_stem, "scout"
                     )
                     assert read_names == ["scout"]
+                # Only the summary of the whole session has the sub-agents apart.
+                children = summary["totals"].pop("subagents")
+                assert children["tokens"]["prompt"] == 0
                 assert scoped_summary["totals"] == summary["totals"]
                 assert scoped_summary["error_turns"] == summary["error_turns"]
                 assert scoped_summary["compact_turns"] == summary["compact_turns"]

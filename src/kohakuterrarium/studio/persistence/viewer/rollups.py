@@ -585,6 +585,42 @@ def _saved_cost(row: dict) -> dict[str, Any]:
     return {} if cost["cost_usd"] is None else cost
 
 
+def subagent_total_usage(events: list[dict]) -> dict[str, Any]:
+    """Usage of the sub-agents of one creature.
+
+    The snapshots of a job collapse to the one with the highest total.
+    """
+    latest: dict[str, dict] = {}
+    anonymous: list[dict] = []
+    for evt in filter(_is_subagent_token_event, events):
+        usage = _usage_from_event(evt)
+        job_id = str(evt.get("job_id") or "")
+        if not job_id:
+            anonymous.append(usage)
+        elif (
+            job_id not in latest
+            or usage["total_tokens"] >= latest[job_id]["total_tokens"]
+        ):
+            latest[job_id] = usage
+    total = no_usage()
+    for usage in [*latest.values(), *anonymous]:
+        _add_usage(total, usage)
+    return total
+
+
+def usage_totals(usage: dict[str, Any]) -> dict[str, Any]:
+    """Tokens and cost in the shape of ``totals``."""
+    return {
+        "tokens": {
+            "prompt": usage["tokens_in"],
+            "completion": usage["tokens_out"],
+            "cached": usage["tokens_cached"],
+        },
+        "cost_usd": usage["cost_usd"],
+        **cost_notes(usage),
+    }
+
+
 def _creature_total_usage(events: list[dict], rollups: list[dict]) -> dict[str, Any]:
     """Return turn-agnostic creature and sub-agent usage.
 
@@ -596,8 +632,6 @@ def _creature_total_usage(events: list[dict], rollups: list[dict]) -> dict[str, 
     """
     turn_usage: dict[int, dict] = {}
     call_usage: dict[int, dict] = {}
-    subagent_latest: dict[str, dict] = {}
-    anonymous: list[dict] = []
 
     for evt in events:
         etype = evt.get("type")
@@ -609,16 +643,6 @@ def _creature_total_usage(events: list[dict], rollups: list[dict]) -> dict[str, 
             _add_usage_bucket(
                 call_usage, _event_turn_index(evt) or 0, _usage_from_event(evt)
             )
-        elif etype in _SUBAGENT_TOKEN_EVENT_TYPES:
-            job_id = str(evt.get("job_id") or "")
-            if not job_id:
-                anonymous.append(evt)
-                continue
-            previous = subagent_latest.get(job_id)
-            if previous is None or _usage_from_event(evt).get(
-                "total_tokens", 0
-            ) >= _usage_from_event(previous).get("total_tokens", 0):
-                subagent_latest[job_id] = evt
 
     total = no_usage()
     saved = {row.get("turn_index"): _saved_cost(row) for row in rollups}
@@ -628,8 +652,7 @@ def _creature_total_usage(events: list[dict], rollups: list[dict]) -> dict[str, 
         _add_usage(total, {**usage, **cost} if usage["cost_usd"] is None else usage)
     for cost in saved.values():
         _add_usage(total, cost)
-    for evt in list(subagent_latest.values()) + anonymous:
-        _add_usage(total, _usage_from_event(evt))
+    _add_usage(total, subagent_total_usage(events))
     return total
 
 

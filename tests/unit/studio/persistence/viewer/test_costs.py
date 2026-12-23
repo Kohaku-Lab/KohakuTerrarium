@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 
+from kohakuterrarium.api.routes.persistence.cluster_merge import merge_summary
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.viewer.costs import with_costs
 from kohakuterrarium.studio.persistence.viewer.rollups import rollups_or_derived
@@ -88,6 +89,13 @@ def test_a_saved_session_shows_what_is_paid_covered_and_unknown(tmp_path):
     assert totals["cost_usd"] == pytest.approx(2.5)
     assert totals["covered_usd"] == 2
     assert (totals["covered_tokens"], totals["unpriced_tokens"]) == (1_000_000, 30)
+    children = totals["subagents"]
+    assert children["tokens"] == {"prompt": 30, "completion": 0, "cached": 0}
+    assert (children["cost_usd"], children["unpriced_tokens"]) == (None, 30)
+    both = merge_summary([("a", {"totals": totals}), ("b", {"totals": totals})], "s")
+    assert both["totals"]["covered_usd"] == 4
+    assert both["totals"]["subagents"]["tokens"]["prompt"] == 60
+    assert both["totals"]["subagents"]["unpriced_tokens"] == 60
     first, second = sorted(turns, key=lambda t: t["turn_index"])
     assert (first["cost_usd"], first["covered_usd"]) == (2, 2)
     assert (second["cost_usd"], second["covered_usd"]) == (0.5, 0)

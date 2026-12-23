@@ -631,8 +631,6 @@ class TestSummaryReadReuse:
                     "unpriced_tokens": unknown,
                 }
                 for turn, cost, tin, tout, unknown in [
-                    (3, None, 2, 1, 3),
-                    (4, None, 2, 1, 3),
                     # What the saved row of the turn names is known; bob's part is not.
                     (
                         1,
@@ -642,9 +640,21 @@ class TestSummaryReadReuse:
                         10 if graph else 0,
                     ),
                     (2, 0.2, 9, 3, 0),
+                    # Turns without a known cost come after the priced ones.
+                    (3, None, 2, 1, 3),
+                    (4, None, 2, 1, 3),
                 ]
             ],
         )
+        if graph:
+            # The last report of job1, and the one without a job.
+            expected["totals"]["subagents"] = {
+                "tokens": {"prompt": 11, "completion": 4, "cached": 0},
+                "cost_usd": 0.2,
+                "covered_usd": 0,
+                "covered_tokens": 0,
+                "unpriced_tokens": 3,
+            }
         assert build_summary_payload(store, "sample", agent) == expected
 
     @pytest.mark.parametrize("name", ["", 7, [], {}])

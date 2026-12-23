@@ -67,7 +67,7 @@ describe("what a session cost", () => {
     )
     const cells = w.findAll("[data-test='cost-short']")
     expect(cells.map((c) => [c.text(), c.attributes("title")])).toEqual([
-      ["$2.000", "Part of your subscription"],
+      ["$2.000", "Part of your subscription · $2.000 by API"],
       ["—", "Price unknown"],
     ])
   })

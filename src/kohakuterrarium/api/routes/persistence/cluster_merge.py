@@ -8,7 +8,15 @@ loop after dispatching member loads onto worker or affinity threads.
 
 from typing import Any
 
-from kohakuterrarium.studio.persistence.viewer.rollups import COST_NOTES, cost_notes
+from kohakuterrarium.studio.persistence.viewer.rollups import (
+    COST_NOTES,
+    _add_usage,
+    _as_float,
+    _usage_from_event,
+    cost_notes,
+    no_usage,
+    usage_totals,
+)
 
 
 def merge_tree(
@@ -51,6 +59,11 @@ def merge_tree(
     }
 
 
+def _token_fields(totals: dict[str, Any]) -> dict[str, Any]:
+    tokens = totals.get("tokens") or {}
+    return {f"{name}_tokens": tokens.get(name) for name in tokens}
+
+
 def merge_summary(
     per_member: list[tuple[str, dict[str, Any]]], session_name: str
 ) -> dict[str, Any]:
@@ -83,12 +96,15 @@ def merge_summary(
     error_turns: list[int] = []
     compact_turns: list[int] = []
     hot_turns: list[dict[str, Any]] = []
+    subagents = no_usage()
     for _member_sid, payload in per_member:
         for a in payload.get("agents") or []:
             if a not in seen_agents:
                 seen_agents.add(a)
                 agents.append(a)
         t = payload.get("totals") or {}
+        used = t.get("subagents") or {}
+        _add_usage(subagents, _usage_from_event({**used, **_token_fields(used)}))
         totals_acc["turns"] += int(t.get("turns") or 0)
         tk = t.get("tokens") or {}
         totals_acc["prompt_tokens"] += int(tk.get("prompt") or 0)
@@ -112,14 +128,10 @@ def merge_summary(
         compact_turns.extend(payload.get("compact_turns") or [])
         hot_turns.extend(payload.get("hot_turns") or [])
 
-    def _hot_key(r: dict) -> tuple[int, float]:
-        c = r.get("cost_usd")
-        if c is not None:
-            try:
-                return (0, float(c))
-            except (TypeError, ValueError):
-                pass
-        return (1, float(r.get("tokens_in") or 0) + float(r.get("tokens_out") or 0))
+    def _hot_key(r: dict) -> tuple[bool, float]:
+        cost = _as_float(r.get("cost_usd"))
+        tokens = float(r.get("tokens_in") or 0) + float(r.get("tokens_out") or 0)
+        return (cost is not None, tokens if cost is None else cost)
 
     hot_turns.sort(key=_hot_key, reverse=True)
     return {
@@ -142,6 +154,7 @@ def merge_summary(
             },
             "cost_usd": totals_acc["cost_usd"] if totals_acc["cost_seen"] else None,
             **{note: totals_acc[note] for note in COST_NOTES},
+            "subagents": usage_totals(subagents),
             "tool_calls": totals_acc["tool_calls"],
             "errors": totals_acc["errors"],
             "compacts": totals_acc["compacts"],

@@ -14,6 +14,7 @@ from kohakuterrarium.studio.persistence.viewer.agents import (
 )
 from kohakuterrarium.studio.persistence.viewer.rollups import (
     COST_NOTES,
+    _as_float,
     _add_usage,
     _aggregate_rollup_contributions,
     _creature_total_usage,
@@ -26,6 +27,8 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
     list_agent_namespaces,
     no_usage,
     priced_events,
+    subagent_total_usage,
+    usage_totals,
 )
 
 
@@ -122,8 +125,11 @@ def _scan_events_for_summary(events: list[dict]) -> dict[str, Any]:
 
 def _namespace_summary_stats(
     store: SessionStore, name: str, kind: str, *, for_graph: bool
-) -> tuple[list[Any], dict[str, Any] | None, dict[str, Any]]:
-    """Return derived rollups, usage, and raw diagnostics for one namespace."""
+) -> tuple[list[Any], tuple[dict[str, Any], dict[str, Any]] | None, dict[str, Any]]:
+    """Return derived rollups, usage, and raw diagnostics for one namespace.
+
+    The usage is that of the whole namespace, and of its sub-agents alone.
+    """
     raw = store.get_events(name)
     diagnostics = _scan_events_for_summary(raw)
     events = priced_events(raw)
@@ -132,7 +138,7 @@ def _namespace_summary_stats(
         rows: list[Any] = list(
             _iter_rollup_contributions_from_events(name, kind, events, stored)
         )
-        usage: dict[str, Any] | None = _creature_total_usage(events, stored)
+        usage = (_creature_total_usage(events, stored), subagent_total_usage(events))
     else:
         own_rows = _own_rollups_from_events(name, events, stored)
         sub_rows = derive_subagent_turns_from_events(events, name)
@@ -147,15 +153,15 @@ def build_summary_payload(
     """Aggregate stats for the Overview tab.
 
     When ``agent`` is omitted, sums across every agent listed in
-    ``meta["agents"]``. Hot turns are the top-5 by cost; falls back to
-    top-5 by total tokens when cost is unavailable for the provider.
+    ``meta["agents"]``. Hot turns are the top-5 by cost; turns without a known
+    cost come after them, by total tokens.
     """
     meta = store.load_meta()
     agents = _agents_for_summary(meta, store, agent)
     names = list_agent_namespaces(store) if agent is None else [(agents[0], "main")]
     contributions: dict[str, list[Any]] = {}
     diagnostics: dict[str, dict[str, Any]] = {}
-    graph = no_usage()
+    graph, subagents = no_usage(), no_usage()
     for name, kind in names:
         rows, usage, diag = _namespace_summary_stats(
             store, name, kind, for_graph=agent is None
@@ -163,7 +169,8 @@ def build_summary_payload(
         contributions[name] = rows
         diagnostics[name] = diag
         if usage is not None:
-            _add_usage(graph, usage)
+            _add_usage(graph, usage[0])
+            _add_usage(subagents, usage[1])
 
     if agent is None:
         flat_rollups = _aggregate_rollup_contributions(
@@ -178,23 +185,15 @@ def build_summary_payload(
         # Channel-driven cycles lack turn indexes, so graph token and cost
         # totals use the turn-agnostic sum. Turn counts and hot turns retain
         # their positive-turn-index semantics.
-        totals["tokens"] = {
-            "prompt": graph["tokens_in"],
-            "completion": graph["tokens_out"],
-            "cached": graph["tokens_cached"],
-        }
-        if graph["cost_usd"] is not None:
-            totals["cost_usd"] = graph["cost_usd"]
-        totals.update(cost_notes(graph))
+        whole = usage_totals(graph)
+        if whole["cost_usd"] is None:
+            del whole["cost_usd"]
+        totals.update(whole, subagents=usage_totals(subagents))
 
-    def _hot_key(r: dict) -> tuple[int, float]:
-        c = r.get("cost_usd")
-        if c is not None:
-            try:
-                return (0, float(c))
-            except (TypeError, ValueError):
-                pass
-        return (1, float(r.get("tokens_in") or 0) + float(r.get("tokens_out") or 0))
+    def _hot_key(r: dict) -> tuple[bool, float]:
+        cost = _as_float(r.get("cost_usd"))
+        tokens = float(r.get("tokens_in") or 0) + float(r.get("tokens_out") or 0)
+        return (cost is not None, tokens if cost is None else cost)
 
     hot_sorted = sorted(flat_rollups, key=_hot_key, reverse=True)[:5]
     hot_turns = [

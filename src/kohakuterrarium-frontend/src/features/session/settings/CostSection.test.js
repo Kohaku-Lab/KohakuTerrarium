@@ -1,17 +1,22 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
-import { reactive } from "vue"
+import { reactive, ref } from "vue"
 
-const { session, prices } = vi.hoisted(() => ({ session: {}, prices: {} }))
+const { session, prices, getSummary } = vi.hoisted(() => ({
+  session: {},
+  prices: {},
+  getSummary: vi.fn(),
+}))
 vi.mock("@/features/session/model/sessionContext", () => ({ useSessionV2: () => session }))
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
   settingsAPI: { getModelPrice: async (model) => prices[model] },
+  sessionAPI: { getSummary },
 }))
 
 import CostSection from "@/features/session/settings/CostSection.vue"
-import { noCost, sumCosts } from "@/platform/cost/cost"
+import { noCost } from "@/platform/cost/cost"
 import { clearModelPrices } from "@/platform/cost/modelPrice"
 
 const cost = (fields) => ({ ...noCost(), ...fields })
@@ -19,6 +24,7 @@ const cost = (fields) => ({ ...noCost(), ...fields })
 beforeEach(() => {
   setActivePinia(createPinia())
   clearModelPrices()
+  getSummary.mockReset().mockRejectedValue(new Error("not found"))
   prices["codex/gpt-6-sol"] = {
     price: { input: 2, cached: 0.2, output: 10 },
     subscription: true,
@@ -28,18 +34,13 @@ beforeEach(() => {
 })
 
 async function show(tokenUsage, models, subagentUsageByJob = {}) {
-  const all = [...Object.values(tokenUsage), ...Object.values(subagentUsageByJob)]
   session.chat = reactive({
     tokenUsage,
     subagentUsageByJob,
     modelByTab: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, { llmName: v }])),
-    sessionTokenTotals: {
-      prompt: 0,
-      completion: 0,
-      cached: 0,
-      cost: sumCosts(all.map((u) => u.cost)),
-    },
   })
+  session.instance = ref({ session_id: "s1" })
+  session.sessionId = ref("graph_1")
   const wrapper = mount(CostSection)
   await flushPromises()
   return wrapper
@@ -74,7 +75,26 @@ it("shows each conversation with its rates, who pays, and the sub-agents beside 
   expect(children).toMatch(/Sub-agents.*\$0\.7500/s)
   expect(wrapper.text()).toContain("read on 2026-12-23")
   const total = wrapper.find("[data-test='cost-total']").text()
-  expect(total).toMatch(/\$0\.7500.*Part of your subscription.*No known price for 110 tokens/s)
+  expect(total).toMatch(/\$0\.7500.*part of your subscription.*No known price for 110 tokens/s)
+})
+
+it("takes the sub-agents of the whole session from the server, which saw more than this page", async () => {
+  getSummary.mockResolvedValue({
+    totals: {
+      subagents: {
+        tokens: { prompt: 900, completion: 100, cached: 0 },
+        ...cost({ cost_usd: 1.5 }),
+      },
+    },
+  })
+  const wrapper = await show(
+    { ann: used({ cost_usd: 1 }) },
+    { ann: "codex/gpt-6-sol" },
+    { "ann:j": used({ cost_usd: 0.25 }) },
+  )
+  expect(getSummary).toHaveBeenCalledWith("s1")
+  expect(wrapper.findAll("[data-test='cost-row']")[1].text()).toContain("$1.5000")
+  expect(wrapper.find("[data-test='cost-total']").text()).toContain("$2.5000")
 })
 
 it("shows no amount before anything was used", async () => {

@@ -47,8 +47,8 @@ export function costParts(cost) {
         ? { kind: "unknown" }
         : { kind: "amount", usd: 0 }
   const notes = []
-  if (cost.covered_tokens && paid) notes.push({ kind: "subscription" })
-  if (cost.covered_usd) notes.push({ kind: "byApi", usd: cost.covered_usd })
+  if (cost.covered_usd) notes.push({ kind: paid ? "coveredToo" : "byApi", usd: cost.covered_usd })
+  else if (cost.covered_tokens && paid) notes.push({ kind: "subscription" })
   if (cost.unpriced_tokens && main.kind !== "unknown")
     notes.push({ kind: "unpriced", tokens: cost.unpriced_tokens })
   return { main, notes }
