@@ -8,6 +8,7 @@ can split them; the resulting deltas drive session-store coordination.
 """
 
 from collections import deque
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from uuid import uuid4
 
@@ -111,6 +112,8 @@ class TopologyState:
     creature_to_graph: dict[str, str] = field(default_factory=dict)
     # Ids the next split gives its new graphs, before minting any.
     reserved_graph_ids: list[str] = field(default_factory=list)
+    # A graph that a merge ended -> the one it became part of.
+    went_on: dict[str, str] = field(default_factory=dict)
 
     def graph_of(self, creature_id: str) -> GraphTopology:
         gid = self.creature_to_graph.get(creature_id)
@@ -156,6 +159,27 @@ class TopologyDelta:
 # ---------------------------------------------------------------------------
 # pure operations on TopologyState
 # ---------------------------------------------------------------------------
+
+
+def note_ended(
+    went_on: dict[str, str], before: Mapping[str, str], now: Mapping[str, str]
+) -> None:
+    """Note in ``went_on`` where the creatures of ended graphs are; ``before`` and
+    ``now`` map each creature to its graph."""
+    running = set(now.values())
+    for creature_id, graph_id in before.items():
+        if graph_id not in running and creature_id in now:
+            went_on[graph_id] = now[creature_id]
+    for graph_id in running & went_on.keys():
+        del went_on[graph_id]
+
+
+def successor(went_on: dict[str, str], graph_id: str) -> str | None:
+    """The graph one that ended is part of now, after any number of merges."""
+    found = went_on.get(graph_id)
+    while found in went_on:
+        found = went_on[found]
+    return found
 
 
 def new_graph_id() -> str:
@@ -626,6 +650,9 @@ def _merge_graphs(state: TopologyState, a: str, b: str) -> TopologyDelta:
     for cid in gb.creature_ids:
         state.creature_to_graph[cid] = a
     del state.graphs[b]
+    note_ended(
+        state.went_on, dict.fromkeys(gb.creature_ids, b), state.creature_to_graph
+    )
     return TopologyDelta(
         kind="merge",
         old_graph_ids=[a, b],

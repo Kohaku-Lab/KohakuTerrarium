@@ -51,6 +51,10 @@ from kohakuterrarium.api.routes.persistence import saved as saved_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat, waiting
+from kohakuterrarium.api.routes.sessions_v2.active import (
+    active_session_row,
+    active_session_rows,
+)
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
@@ -62,10 +66,7 @@ from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
-from kohakuterrarium.studio.sessions.rejoined import learn_sessions
-from kohakuterrarium.studio.sessions.remote_meta import (
-    refresh_all_remote_creature_meta,
-)
+from kohakuterrarium.studio.sessions.rejoined import follow_sessions, learn_sessions
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
@@ -1107,9 +1108,9 @@ class TestWorkerSessionResume:
         async with _worker_cluster(
             tmp_path, monkeypatch, "w1", "w2", "w3", autosession=False
         ) as cluster:
-            await self._take_over(cluster, monkeypatch)
+            await self._take_over(cluster, monkeypatch, tmp_path)
 
-    async def _take_over(self, cluster, monkeypatch):
+    async def _take_over(self, cluster, monkeypatch, tmp_path):
         service, workers = cluster.service, cluster.workers
         mirror = cluster.service.mirror
         asked, prepare = [], cluster.sessions_of["w2"]
@@ -1359,7 +1360,7 @@ class TestWorkerSessionResume:
         # which of it is one team.
         await service.connect(alpha, bravo, channel="team")
         await service.connect(alpha, bravo, channel="more")
-        await refresh_all_remote_creature_meta(meta_for(service), service)
+        await follow_sessions(service)
 
         def shown(host):
             told = {}
@@ -1439,10 +1440,12 @@ class TestWorkerSessionResume:
         ]
 
         await self._messages_outlive_workers(
-            cluster, monkeypatch, (alpha, graph_id), (bravo, stays.session_id)
+            cluster, monkeypatch, tmp_path, (alpha, graph_id), (bravo, stays.session_id)
         )
 
-    async def _messages_outlive_workers(self, cluster, monkeypatch, sender, receiver):
+    async def _messages_outlive_workers(
+        self, cluster, monkeypatch, tmp_path, sender, receiver
+    ):
         """What a creature sent to an absent one arrives over new processes of both,
         and they are one team again.
         """
@@ -1469,7 +1472,12 @@ class TestWorkerSessionResume:
             assert result.error is None, result.error
             return result.output
 
-        for number in ("one", "two"):
+        # A file that is named is on the machine of the one who writes.
+        plan = tmp_path / "plans" / "week.md"
+        plan.parent.mkdir()
+        plan.write_text("x", encoding="utf-8")
+        creature.agent.known_files.load([[str(plan), True]])
+        for number in ("one", "two about week.md"):
             sent = await use(GroupSendTool(), to=bravo, message=f"direct {number}")
             assert json.loads(sent)["held_for"] == "w3"
             sent = await use(SendChannelTool(), channel="team", message=f"all {number}")
@@ -1517,6 +1525,8 @@ class TestWorkerSessionResume:
         wanted = ("direct one", "direct two", "all one", "all two")
         await wait_until(lambda: all(text in read() for text in wanted), timeout=10)
         assert [read().count(text) for text in wanted] == [1, 1, 1, 1]
+        note = f"on another machine, w1. Files there: week.md = {plan.as_posix()}]"
+        assert note in read()
         assert read().index("direct one") < read().index("direct two")
         assert read().index("all one") < read().index("all two")
         await wait_until(
@@ -1542,6 +1552,8 @@ class TestWorkerSessionResume:
             session = await lifecycle.start_terrarium(
                 service, config_path=str(recipe), on_node=node
             )
+            store = workers[node][1]._session_stores[session.session_id]
+            assert store.meta["name"] == session.name
             return session.session_id
 
         async def coder(session_id):
@@ -1694,6 +1706,22 @@ class TestWorkerSessionResume:
             events = engine._session_stores[session_id].get_events
             return {c.name: (c, _users(events(record_key(c)))) for c in members}
 
+        async def shown():
+            """The sessions the controller lists, and who is in each when it is opened."""
+            found = {}
+            for row in await active_session_rows(service):
+                one = await active_session_row(service, row["session_id"])
+                assert row["name"] == one["name"] and row["node_id"] == "w1"
+                assert row["creatures"] == len(one["creatures"])
+                names = {creature["name"] for creature in one["creatures"]}
+                found[one["session_id"]] = (one["name"], names)
+            return found
+
+        async def where(creature):
+            """The session a creature is found in, by the creature alone, and its rooms."""
+            one = await active_session_row(service, creature.creature_id)
+            return one["session_id"], {channel["name"] for channel in one["channels"]}
+
         # A member that joins after the session began.
         alpha = await start("alpha")
         first = alpha.graph_id
@@ -1704,6 +1732,7 @@ class TestWorkerSessionResume:
         await engine.connect(alpha, bravo, channel="team")
         await say("one", alpha, bravo)
         await mirrored(first)
+        assert await shown() == {first: ("alpha", {"alpha", "bravo"})}
         await lifecycle.stop_session(service, first)
         assert not engine.list_creatures()
         back = await resume(first)
@@ -1715,8 +1744,17 @@ class TestWorkerSessionResume:
 
         # A split: both sides keep the history and go on recording.
         await say("two", alpha)
+        await lifecycle.rename_session(service, first, "Harbour")
         await engine.disconnect(alpha, bravo)
         assert alpha.graph_id != bravo.graph_id
+        # Whoever looks first, by a creature or at the list, finds both sessions.
+        assert await where(bravo) == (bravo.graph_id, set())
+        assert await where(alpha) == (alpha.graph_id, set())
+        own = {alpha.graph_id: "alpha", bravo.graph_id: "bravo"}
+        assert await shown() == {
+            sid: ("Harbour" if sid == first else f"Harbour · {name}", {name})
+            for sid, name in own.items()
+        }
         await say("three", alpha, bravo)
         await mirrored(alpha.graph_id, bravo.graph_id)
         for graph_id in (alpha.graph_id, bravo.graph_id):
@@ -1738,6 +1776,14 @@ class TestWorkerSessionResume:
         merged, apart = alpha.graph_id, bravo.graph_id
         await mirrored(merged, apart)
         [absorbed] = former - {merged}
+        assert await where(charlie) == (merged, {"more"})
+        now = await shown()
+        assert {sid: names for sid, (_name, names) in now.items()} == {
+            merged: {"alpha", "charlie"},
+            apart: {"bravo"},
+        }
+        # Its old address leads to where it went on.
+        assert (await active_session_row(service, absorbed))["session_id"] == merged
         await wait_until(
             lambda: _saved_meta(sessions, absorbed).get(SUCCESSOR_KEY),
             timeout=5,
@@ -1745,6 +1791,10 @@ class TestWorkerSessionResume:
         )
         ended = _saved_meta(sessions, absorbed)
         assert ended["status"] == "completed" and not ended["conversation_open"]
+        answer = await http.post(f"/sessions/{absorbed}/resume", json={})
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["instance_id"] == merged
+        assert answer.json()["already_running"] is True
 
         # The whole worker goes away; only the controller's files are left.
         await unload_session_graph(engine, merged)

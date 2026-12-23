@@ -10,7 +10,7 @@ from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import leave_unsent, left_waiting
-from kohakuterrarium.studio.node.attach import kept_inputs
+from kohakuterrarium.terrarium.creature import kept_inputs
 
 
 @pytest.mark.parametrize("now, told", [(True, [{"send_now": True}]), (False, [])])
@@ -38,7 +38,9 @@ async def test_only_send_now_interrupts_and_says_so(now, told):
         is_busy=lambda entry: True,
         spawn=spawn,
         refresh=lambda: None,
+        engine=None,
         _sending={},
+        _typed={},
         _turns=set(),
     )
     ShellInput.deliver(shell, target, "B", "B", now)
@@ -107,7 +109,9 @@ async def test_a_kept_message_leaves_the_file_once_a_turn_had_it(outcome, stays)
     )
     shell = SimpleNamespace(
         is_busy=lambda entry: False,
+        engine=None,
         _sending={},
+        _typed={},
         _turns=set(),
         spawn=asyncio.create_task,
         refresh=lambda: None,

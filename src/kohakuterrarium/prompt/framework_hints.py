@@ -8,6 +8,8 @@ works, what arrives from where, what the graph looks like right now. Blocks
 that describe a subject the runtime does not have are not emitted at all.
 """
 
+from pathlib import Path
+
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -57,8 +59,8 @@ action that completes while the process keeps running.
 _EXEC_SUBAGENT_ISOLATION = """
 Sub-agent calls are context-isolated. Each call is a fresh invocation that cannot
 see your conversation or any previous call. Give a complete, self-contained task:
-the goal, the current state, what is already done, what remains, and the paths,
-errors, or findings it needs. Never write "continue the previous task".
+the goal, the current state, what is already done, what remains, and the full
+paths, errors, or findings it needs. Never write "continue the previous task".
 """
 
 
@@ -232,6 +234,11 @@ _DEFAULTS: dict[str, str] = {
     HINT_GROUP_MODEL: _DEFAULT_GROUP_MODEL,
     HINT_GROUP_GROWTH: _DEFAULT_GROUP_GROWTH,
 }
+
+
+def working_folder_line(folder: str | Path) -> str:
+    """Tell a model where its tools work; one line, also when the folder changes."""
+    return f"Working folder: {Path(folder).as_posix()}. Relative paths start there."
 
 
 def call_discipline(tool_format: str) -> str:

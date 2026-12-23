@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ref } from "vue"
 
 vi.mock("@/features/session/model/sessionContext", () => ({
-  useSessionV2: () => ({ instanceId: ref("inst-1") }),
+  useSessionV2: () => ({ instanceId: ref("inst-1"), openHere: ref(null) }),
 }))
 vi.mock("@/features/session/model/v2Strings", () => ({ useV2T: () => (k) => k }))
 

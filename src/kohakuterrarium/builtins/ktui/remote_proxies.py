@@ -131,6 +131,11 @@ class RemoteWorkspace:
         return self.agent.pwd or path
 
 
+def in_turn(info: dict) -> bool:
+    """Whether a creature of the server's list is in a turn."""
+    return (info.get("turn") or {}).get("state") in ("running", "waiting")
+
+
 class RemoteAgent:
     def __init__(self, session: "RemoteSession", info: dict):
         self.session = session
@@ -142,7 +147,7 @@ class RemoteAgent:
         self.access: dict[str, Any] = _access(info)
         self.pwd = str(info.get("pwd", "") or "")
         self._running = bool(info.get("running", True))
-        self.processing = bool(info.get("is_processing", False))
+        self.processing = in_turn(info)
         self.output_router = RemoteRouter(self)
         self.workspace = RemoteWorkspace(self)
         self.executor = SimpleNamespace(_working_dir=self.pwd)
@@ -375,7 +380,6 @@ class RemoteCreature:
     def __init__(self, session: "RemoteSession", info: dict):
         self.creature_id = str(info.get("creature_id") or info.get("agent_id") or "")
         self.name = str(info.get("name", ""))
-        self.graph_id = str(info.get("graph_id") or session.session_id)
         self._session = session
         self._home = str(info.get("home_node") or HOST_NODE)
         self.agent = RemoteAgent(session, info)
@@ -397,6 +401,7 @@ class RemoteCreature:
         )
 
     def _wiring(self, info: dict) -> None:
+        self.graph_id = str(info.get("graph_id") or self._session.session_id)
         self.listen_channels = list(info.get("listen_channels") or [])
         self.send_channels = list(info.get("send_channels") or [])
         self.is_privileged = bool(info.get("is_privileged"))

@@ -10,6 +10,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.terrarium.graph.topology import note_ended
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
 from kohakuterrarium.terrarium.multi_node.deleted_channels import (
     DeletedChannel,
@@ -75,6 +76,8 @@ class HostRecord:
     names: dict[str, set[tuple[str, str, str]]] = field(default_factory=dict)
     # Worker -> its creatures as far as is known: listed last, or added since.
     creatures: dict[str, tuple["CreatureInfo", ...]] = field(default_factory=dict)
+    # A graph that ended -> the one its creatures were in after that.
+    went_on: dict[str, str] = field(default_factory=dict)
     # Connected workers that said what they run since they joined.
     listed: set[str] = field(default_factory=set)
     resumed: dict[str, Resumed] = field(default_factory=dict)
@@ -128,6 +131,12 @@ class HostRecord:
         """Know a creature that was just started, before its worker lists it."""
         self.drop_creature(info.creature_id)
         self.creatures[node_id] = (*self.creatures.get(node_id, ()), info)
+
+    def listed_by(self, node_id: str, infos: Collection["CreatureInfo"]) -> None:
+        """Take in the creatures of a node, and where those of ended graphs are now."""
+        before = {o.creature_id: o.graph_id for o in self.creatures.get(node_id, ())}
+        note_ended(self.went_on, before, {o.creature_id: o.graph_id for o in infos})
+        self.creatures[node_id] = tuple(infos)
 
     def drop_creature(self, creature_id: str) -> None:
         """Forget a creature that was removed."""

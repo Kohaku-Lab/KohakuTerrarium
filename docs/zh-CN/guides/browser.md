@@ -93,7 +93,7 @@ agent = await Agent.build(
 - 带 `url` 的 `browser_tabs` `new` 会打开该页面，和 `browser_navigate` 一样。
 - `browser_eval` 以页面的权限运行任意脚本：它能读取页面持有的一切、修改页面，并发出请求（经过与页面相同的过滤代理）。它不是只读工具。
 
-必须填写每个参数的模型（严格模式的函数调用）可以给用不到的参数传空值：`""`、`0`、`false` 或 `[]` 都表示"未提供"。
+必须填写每个参数的模型（严格模式的函数调用）可以给用不到的参数传空值：`""`、`0`、`false`、`[]` 或 `{}` 都表示"未提供"。
 
 ### 批量动作
 
@@ -101,19 +101,35 @@ agent = await Agent.build(
 
 | kind | 字段 |
 |---|---|
-| `click` | `ref`，或以视口像素表示的 `x` / `y`；`button`、`double`、`modifiers` |
-| `type` | `ref`；`text`，或 `secret`（已配置的密钥名）；`submit`；`slowly`（仅与 `text` 一起） |
-| `select` | `ref`、`values`（选项文字） |
-| `check` | `ref`、`checked`（默认 true） |
-| `press` | `key`，如 `Enter` 或 `Control+A`；可选 `ref` |
-| `hover` | `ref`，或 `x` / `y` |
-| `scroll` | `ref`（滚动到可见），或 `dx` / `dy` 像素 |
+| `click` | 目标，或以视口像素表示的 `x` / `y`；`button`、`double`、`modifiers` |
+| `type` | 目标；`text`，或 `secret`（已配置的密钥名）；`submit`；`slowly`（仅与 `text` 一起） |
+| `select` | 目标、`values`（选项文字） |
+| `check` | 目标、`checked`（默认 true） |
+| `press` | `key`，如 `Enter` 或 `Control+A`；可选目标 |
+| `hover` | 目标，或 `x` / `y` |
+| `scroll` | 目标（滚动到可见），或 `dx` / `dy` 像素 |
 | `drag` | 起点 `ref` 或 `x` / `y`；终点 `to`（一个 ref）或 `to_x` / `to_y` |
-| `upload` | `ref`、`files`（指向本次调用 `files` 列表的下标） |
-| `wait` | `text`、`text_gone`、`seconds` 三者之一 |
+| `upload` | 目标、`files`（指向本次调用 `files` 列表的下标） |
+| `wait` | `until` 加一个条件，可带 `timeout` 秒数；或 `seconds` |
+| `repeat` | `steps`；`times`（默认 100）、`until` 加一个条件 |
 | `dialog` | `accept`（默认 true），prompt 对话框用 `text` |
 
-动作用不到的字段可以传空值。两个字段都可能生效时：非空的 `ref` 优先于 `x` / `y`（`0, 0` 表示没有坐标），`secret` 优先于 `text`（空的 `text` 会清空输入框），`wait` 依次取 `text`、`text_gone`、大于 0 的 `seconds`。给属于别种动作的字段传了实际值会被拒绝。
+目标可以是快照里的 `ref`，也可以是控件在快照里的 `role` 和 `name`。名称在生物还没看过的页面上也能用，所以一串动作可以跨好几个页面继续下去：
+
+```json
+[{"kind": "repeat", "times": 50,
+  "steps": [{"kind": "click", "role": "button", "name": "More"}],
+  "until": {"control_gone": {"role": "button", "name": "More"}}},
+ {"kind": "click", "role": "link", "name": "Export"},
+ {"kind": "wait", "until": {"text": "Ready"}, "timeout": 60}]
+```
+
+- 名称必须整个相同，不分大小写。找不到时会等，最多等 `action_timeout_s`。
+- 有好几个控件都叫这个名称时，什么都不会按：结果会列出它们的 ref 和所在的页面区域，再用 `nth` 选一个（1 是页面上的第一个）。一个都没有时，会列出名称相近的控件。
+- 条件是 `text`、`text_gone`、`control`、`control_gone` 之一。被禁用的控件算作不在。frame 里的文字不看。
+- `repeat` 的条件在每一轮之后检查。所有轮数用完而条件仍不成立时，动作失败并说明原因。中途失败时会指出是第几轮的第几步，例如 `at 1.3.2`。
+
+动作用不到的字段可以传空值。两个字段都可能生效时：非空的 `ref` 优先于 `role` / `name`，它们又优先于 `x` / `y`（`0, 0` 表示没有坐标），`secret` 优先于 `text`（空的 `text` 会清空输入框），`until` 优先于 `seconds`。给属于别种动作的字段传了实际值会被拒绝。
 
 在文本工具格式下，所有参数都以字符串传入，因此 `actions` 也可以是一个 JSON 字符串，或者直接写在调用正文里。
 
@@ -123,7 +139,7 @@ agent = await Agent.build(
 
 1. **打开页面。** `browser_navigate` 返回一行头部信息（`[t1]` 加 URL）和页面文字，也就是 `browser_snapshot` 给出的同一棵清理过的树，每个控件带一个 ref。页面超过 8000 个字符时只列可交互元素，并附一句说明文字被省略。
 2. **需要时再读。** `browser_snapshot` 给出完整页面：标题、文字、控件。页面很大时，用 `query` 或 `interactive` 缩小范围，不要整页读完。ref 的样子是 `e12`；标签页载入新页面后会带前缀，例如 `f1e12` 或 `f2e12`，frame 内的元素带该 frame 的前缀。ref 请照原样使用。ref 只出现在用得上的地方：可交互元素（包括可点击的，或带 checked、expanded、pressed、selected 状态的元素）、frame、对话框、表格、行、article 以及有名称的容器；没有名称的地标和包装层（如 `main`、`list`）没有 ref，从未显示过的 ref 会被拒绝。frame 显示的 origin 与页面不同时，会写在它那一行上，例如 `- iframe [ref=e12] [origin=https://pay.example]:`。
-3. **一次批量操作。** 把同一个意图的所有步骤放进一次 `browser_act`：输入名字、选套餐、勾选框、点击保存，再 `wait` 确认文字出现。动作按顺序执行，遇到第一个失败就停下，其余的报告为未执行。导航被网络策略拦截的动作也算失败；批量操作达到时间上限时正在执行的动作同样算失败，上限为 60 秒，若（`action_timeout_s` + 10 秒）的三倍更长则取后者。之所以要"一个意图一次调用"，是因为同一回合里的多个工具调用是并发执行的，分开调用无法表达"先点、再输入，点失败就停"；而且每次和模型往返，都是浏览任务里最慢的环节。
+3. **一次批量操作。** 把同一个意图的所有步骤放进一次 `browser_act`：输入名字、选套餐、勾选框、点击保存，再 `wait` 确认文字出现。动作按顺序执行，遇到第一个失败就停下，其余的报告为未执行。导航被网络策略拦截的动作也算失败；批量操作达到时间上限时正在执行的动作同样算失败，上限为 60 秒，若（`action_timeout_s` + 10 秒）的三倍更长则取后者，再加上每个 `wait` 的 `timeout`；带 `repeat` 时为 10 分钟。之所以要"一个意图一次调用"，是因为同一回合里的多个工具调用是并发执行的，分开调用无法表达"先点、再输入，点失败就停"；而且每次和模型往返，都是浏览任务里最慢的环节。
 4. **读结果。** 在同一页面上的一批动作，结果是变化：自批量操作前那次快照以来新增（`+`）或改变（`~`）的行、换了位置的元素（标为 `(moved)`）、URL 和标题的变化、新开的标签页、对话框、下载以及被拦截的请求，或是 `No change in the page snapshot.`。如果变化会隐藏的比显示的多（筛选掉大部分行、关掉遮罩、变化被截断），结果改为显示整个页面。如果这批动作跳到了新页面或打开了标签页，就像 `browser_navigate` 一样显示那个页面的文字。在报告成功之前，先在结果里确认你想要的结果确实出现了。
 5. **长页面与懒加载。** 要到达很长或懒加载页面的底部，用较大的 `dy` 做 `scroll`（或 `press` `End`），`wait` 新内容出现，重复直到结果显示 `No change in the page snapshot.`。还没有内容的页面会说明它可能仍在加载；`wait` 你期待的文字后再读一次。
 6. **退回到像素。** 没有 ref 的东西（canvas、图表、自定义的拖放区域），用 `browser_screenshot` 看；`click`、`hover`、`drag` 也接受 `x` / `y` 坐标。截图像素就是设备缩放为 1 时的 CSS 像素，所以从图上读出的坐标就是要点击的坐标。带 `boxes` 的 `browser_snapshot` 会以文本形式给出同样的坐标。
@@ -323,7 +339,7 @@ async def summarize_page(url: str, context) -> str:
 
 ## 限制与已知缺口
 
-- 每次 `browser_act` 最多 20 个动作；`wait` 最多 10 秒，一批最多 60 秒（`action_timeout_s` 较长时更多）。
+- 每次 `browser_act` 最多 20 个动作，`repeat` 里的动作只算一次；`wait` 的 `seconds` 最多 10 秒。一批最多 60 秒（`action_timeout_s` 或 `timeout` 较长时更多），带 `repeat` 时为 10 分钟。
 - 最多 20 个打开的标签页；`browser_tabs` 会拒绝再开新的，页面超出此数量打开的标签页（或恢复的 profile 带来的标签页）会被关闭并报告。
 - `browser_eval` 的结果在 10000 字符处截断，脚本必须在 `action_timeout_s` 内完成。
 - 截图为 PNG；当 PNG 会超过约 500 KB 时改用 JPEG。仍然太大的图片会被缩小，结果会给出把图片坐标换算回 CSS 像素的倍数；需要缩到某边不足 200 像素的图片不会返回。整页截图和元素截图最高 8000 像素，结果会写明这一点。

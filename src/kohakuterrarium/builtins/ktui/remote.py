@@ -28,6 +28,7 @@ from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
 from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteCreature,
     RemoteEngine,
+    in_turn,
 )
 from kohakuterrarium.builtins.ktui.servers import server_token
 from kohakuterrarium.builtins.ktui.splits import Moved
@@ -76,10 +77,12 @@ class RemoteSession(FrameDispatch):
         # a drop asked for (new members): no "connection lost" for it
         self._rejoining = False
         self._rejoin_wanted = False
-        # set by the launcher: told about connection changes and errors; redraws after a
-        # reconnect
+        # set by the launcher: told about connection changes and errors; draws the
+        # conversations before the first frame of a connection
         self.on_state: Callable[[str, str], None] = lambda level, text: None
-        self.on_reconnect: Callable[[], Any] | None = None
+        self.on_connect: Callable[[], Any] | None = None
+        # told the id of a message that the server did not take
+        self.on_refused: Callable[[str], Any] = lambda pending_id: None
 
     # -- REST -----------------------------------------------------------
 
@@ -177,12 +180,23 @@ class RemoteSession(FrameDispatch):
             *(c.agent.load_state() for c in self.creatures.values()),
         )
 
+    async def _members(self) -> list[dict]:
+        """The creatures of the session; of the one it is part of once a merge ended it."""
+        path = "/api/sessions/active"
+        try:
+            return await self.get(f"{path}/{self.session_id}/creatures") or []
+        except RemoteError as exc:
+            if exc.status != 404:
+                raise
+            there = await self.get(f"{path}/{self.session_id}") or {}
+            self.session_id = str(there.get("session_id") or self.session_id)
+            return await self.get(f"{path}/{self.session_id}/creatures") or []
+
     async def refresh_creatures(self, announce: bool = True) -> None:
-        listed = (
-            await self.get(f"/api/sessions/active/{self.session_id}/creatures") or []
-        )
+        before = self.session_id
+        listed = await self._members()
         seen = set()
-        changed = False
+        changed = self.session_id != before
         for info in listed:
             cid = str(info.get("creature_id") or info.get("agent_id") or "")
             if not cid:
@@ -191,6 +205,9 @@ class RemoteSession(FrameDispatch):
             self.moved.pop(cid, None)
             if cid in self.creatures:
                 self.creatures[cid].update(info)
+                if not self.connected:
+                    # while it is, the frames say so
+                    self.creatures[cid].agent.processing = in_turn(info)
             else:
                 self.creatures[cid] = RemoteCreature(self, info)
                 changed = True
@@ -359,21 +376,18 @@ class RemoteSession(FrameDispatch):
                                 {"type": "client_hello", "renderers": {"kt.ui": 1}}
                             )
                         )
-                        if not first:
-                            if not self._rejoining:
-                                self.on_state(
-                                    "success", "reconnected · history redrawn"
+                        if not first and not self._rejoining:
+                            self.on_state("success", "reconnected")
+                        self._rejoining = False
+                        if self.on_connect is not None:
+                            try:
+                                await self.on_connect()
+                            except Exception as exc:  # the link stays up regardless
+                                logger.warning(
+                                    "remote redraw failed",
+                                    error=str(exc),
+                                    exc_info=True,
                                 )
-                            self._rejoining = False
-                            if self.on_reconnect is not None:
-                                try:
-                                    await self.on_reconnect()
-                                except Exception as exc:  # the link stays up regardless
-                                    logger.warning(
-                                        "remote redraw failed",
-                                        error=str(exc),
-                                        exc_info=True,
-                                    )
                         first = False
                         await self._serve(ws)
                 except (

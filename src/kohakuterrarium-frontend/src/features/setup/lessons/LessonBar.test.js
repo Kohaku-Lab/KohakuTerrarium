@@ -31,7 +31,8 @@ vi.mock("@/features/setup/sessions", () => ({
 
 import FirstAnswer from "./FirstAnswer.vue"
 import LessonBar from "./LessonBar.vue"
-import { connecting, follow, followed, setup } from "@/features/setup/state"
+import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
+import { connecting, follow, followed, ownFolder, setup } from "@/features/setup/state"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { activeSection } from "@/features/settings/store/settingsNav"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -49,7 +50,10 @@ const todo = (extra) => ({
 
 async function open(view) {
   api.tutorial.mockResolvedValue(view)
-  const bar = mount(LessonBar, { props: { instance: { id: "s1" } } })
+  const bar = mount(LessonBar, {
+    props: { instance: { id: "s1" } },
+    global: { stubs: { DirectoryPicker: true } },
+  })
   await flushPromises()
   return bar
 }
@@ -175,6 +179,7 @@ describe("LessonBar", () => {
     await click(bar, "lesson-after-own_folder")
     expect(sessions.first).not.toHaveBeenCalled()
     expect([connecting.value, activeSection.value]).toEqual([true, "setup"])
+    expect(ownFolder.value).toBe(true)
     expect(at(bar, "lesson-after-phone").exists()).toBe(false)
     remote.relevant = true
     const atComputer = await open(lessonView({ lesson: null }))
@@ -183,7 +188,10 @@ describe("LessonBar", () => {
     setup.view = ownerView({ connected: true })
     const real = await open(lessonView({ lesson: null, demo: false }))
     await click(real, "lesson-after-own_folder")
-    expect(sessions.first).toHaveBeenCalledWith("")
+    expect(sessions.first).not.toHaveBeenCalled()
+    real.findComponent(FolderChoice).vm.$emit("pick", "/home/me/shop")
+    await flushPromises()
+    expect(sessions.first).toHaveBeenCalledWith("", "/home/me/shop")
     await click(real, "lesson-close")
     expect(followed.value).toBe(null)
   })

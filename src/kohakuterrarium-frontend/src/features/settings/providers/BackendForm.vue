@@ -1,37 +1,37 @@
 <template>
   <div class="grid grid-cols-[1fr_1fr] gap-3">
     <div>
-      <label class="text-[11px] text-warm-400 mb-1 block">{{ t("settings.backends.name") }}</label>
+      <label class="kt-text-caption text-warm-400 mb-1 block">{{ t("settings.backends.name") }}</label>
       <el-input :model-value="form.name" size="small" placeholder="my-provider" :disabled="isEditing" @update:model-value="updateField('name', $event)" />
     </div>
     <div>
-      <label class="text-[11px] text-warm-400 mb-1 block">{{ t("settings.backends.backendType") }}</label>
+      <label class="kt-text-caption text-warm-400 mb-1 block">{{ t("settings.backends.backendType") }}</label>
       <el-select :model-value="form.backend_type" size="small" class="w-full" @update:model-value="updateField('backend_type', $event)">
         <el-option v-for="type in typeOptions" :key="type.name" :value="type.name" :label="type.label" />
       </el-select>
     </div>
     <ApiDialectField v-if="form.backend_type === 'openai'" class="col-span-2" :model-value="form.api_dialect" :effective="form.effective_api_dialect" @update:model-value="updateField('api_dialect', $event)" />
     <div v-if="needsEndpoint" class="col-span-2">
-      <label class="text-[11px] text-warm-400 mb-1 block">{{ t("settings.backends.baseUrl") }}</label>
+      <label class="kt-text-caption text-warm-400 mb-1 block">{{ t("settings.backends.baseUrl") }}</label>
       <el-input :model-value="form.base_url" size="small" placeholder="https://api.example.com/v1" @update:model-value="updateField('base_url', $event)" />
     </div>
     <div class="col-span-2">
-      <label class="text-[11px] text-warm-400 mb-1 block">{{ t("settings.backends.providerName") }}</label>
+      <label class="kt-text-caption text-warm-400 mb-1 block">{{ t("settings.backends.providerName") }}</label>
       <el-input :model-value="form.provider_name" size="small" :placeholder="form.name || 'my-provider'" @update:model-value="updateField('provider_name', $event)" />
-      <p class="text-[10px] text-warm-400 mt-1">
+      <p class="kt-text-caption text-warm-400 mt-1">
         {{ t("settings.backends.providerNameHint") }}
       </p>
     </div>
     <div v-if="nativeToolCatalog.length" class="col-span-2">
-      <label class="text-[11px] text-warm-400 mb-1 block">{{ t("settings.backends.nativeTools") }}</label>
+      <label class="kt-text-caption text-warm-400 mb-1 block">{{ t("settings.backends.nativeTools") }}</label>
       <el-checkbox-group :model-value="form.provider_native_tools" class="flex flex-col gap-1" @update:model-value="updateField('provider_native_tools', $event)">
         <el-checkbox v-for="tool in nativeToolCatalog" :key="tool.name" :value="tool.name" class="!mr-0">
-          <span class="font-mono text-[12px]">{{ tool.name }}</span>
-          <span class="text-[10px] text-warm-400 ml-1"> ({{ tool.provider_support.length ? tool.provider_support.join(", ") : "any" }}) </span>
-          <span v-if="tool.description" class="text-[10px] text-warm-400 ml-1 truncate">— {{ tool.description }}</span>
+          <span class="font-mono kt-text-caption">{{ tool.name }}</span>
+          <span class="kt-text-caption text-warm-400 ml-1"> ({{ tool.provider_support.length ? tool.provider_support.join(", ") : "any" }}) </span>
+          <span v-if="tool.description" class="kt-text-caption text-warm-400 ml-1 truncate">— {{ tool.description }}</span>
         </el-checkbox>
       </el-checkbox-group>
-      <p class="text-[10px] text-warm-400 mt-1">
+      <p class="kt-text-caption text-warm-400 mt-1">
         {{ t("settings.backends.nativeToolsHint") }}
       </p>
     </div>

@@ -1,8 +1,8 @@
 <template>
   <div class="flex flex-col gap-6" data-test="computer-settings">
-    <div class="flex items-center justify-between gap-2">
+    <div class="flex items-center max-md:flex-wrap">
       <NodeScope v-model="node" />
-      <KButton class="ml-auto" size="sm" icon="i-carbon-renew" data-test="computer-reload" @click="look">{{ t("common.refresh") }}</KButton>
+      <KButton class="ml-auto max-md:ml-0" size="sm" icon="i-carbon-renew" data-test="computer-reload" @click="look">{{ t("common.refresh") }}</KButton>
     </div>
     <div v-if="error" class="kt-v2-b rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</div>
     <template v-if="settings">

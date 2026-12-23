@@ -79,6 +79,9 @@ WORDS = {
         "檢視或覆寫本工作階段的提供者原生工具選項（例如 /tool_options <tool> <option>=<value>）"
     ),
     "List active triggers (read-only).": "列出作用中的觸發器（唯讀）。",
+    "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
+        "未傳送的訊息：列出、send [NUMBER] 傳送或 drop [NUMBER] 捨棄"
+    ),
     "Show or switch the creature's working directory: /workspace [<path>]": (
         "顯示或切換生物的工作目錄：/workspace [<path>]"
     ),
@@ -396,6 +399,18 @@ WORDS = {
     "Failed to list triggers: {error}": "無法列出觸發器：{error}",
     "No active triggers.": "沒有作用中的觸發器。",
     "Active triggers ({n}):": "作用中的觸發器（{n}）：",
+    # /unsent
+    "{n} message was not sent: {first}": "有 {n} 則訊息未傳送：{first}",
+    "{n} messages were not sent: {first}, …": "有 {n} 則訊息未傳送：{first}、…",
+    "(/unsent send sends, /unsent drop discards)": "（/unsent send 傳送，/unsent drop 捨棄）",
+    "Not sent:": "未傳送：",
+    "Every message was sent": "所有訊息都已傳送",
+    "No unsent message {number}": "沒有第 {number} 則未傳送的訊息",
+    "Nothing left to do": "沒有需要處理的了",
+    "Sent: {text}": "已傳送：{text}",
+    "Dropped: {text}": "已捨棄：{text}",
+    "Sent {messages}": "已傳送 {messages}",
+    "Dropped {messages}": "已捨棄 {messages}",
     # /repair-images
     "Replaced {n} missing historical image with a text note. Retry your message.": (
         "已將 {n} 張遺失的歷史圖片換成文字註記。請重新傳送訊息。"

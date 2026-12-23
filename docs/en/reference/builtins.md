@@ -83,6 +83,9 @@ Direct.
 
 - Args: `pattern` (required), `path`, `limit` (default 100),
   `gitignore` (default true).
+- Output: paths from the working directory, absolute outside it. `grep` prints
+  them the same way. A long list from one deep folder names the folder once
+  (`.../ = src/deep/`) and starts each path with `.../`.
 
 **`grep`**: Regex search across files. Supports `ignore_case`. Skips
 binaries. Direct.
@@ -478,6 +481,7 @@ Japanese, German or Korean. `LC_ALL=en_US.UTF-8` gives English answers.
 | `/clear` | | Clear the conversation. The session log keeps the history. |
 | `/compact` | | Compact the context now. |
 | `/regen` | `/regenerate`, `/retry` | Answer the last turn again, as a new branch. |
+| `/unsent [send\|drop] [number]` | | List the messages that were not sent, send them or drop them. Without a number it is all of them. |
 | `/edit <message_index> <new content>` | | Edit a past user message and run again from there, as a new branch. |
 | `/branch [<turn> <branch_id>\|latest]` | `/br` | List the branches of a turn or choose one. New messages and a resumed session go on from the chosen branch. |
 | `/fork [event_id] [--name name]` | | Copy the session into a new `.kohakutr` file. The current one does not change. |

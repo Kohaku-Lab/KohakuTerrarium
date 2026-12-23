@@ -13,7 +13,7 @@ import json
 
 from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.computer.places import known
-from kohakuterrarium.computer.places.protocol import READY
+from kohakuterrarium.computer.places.protocol import READY, Words
 from kohakuterrarium.computer.settings import save_settings
 from kohakuterrarium.computer.steps import beside, run
 from kohakuterrarium.llm.base import NativeToolCall
@@ -81,7 +81,8 @@ class TestComputerIntegration:
         self, tmp_path, monkeypatch
     ):
         """no place, no tools → the user chooses one → look → a list with a dialog →
-        a stop, and the second list of that answer not done → the user takes over,
+        a stop, and the second list of that answer not done → clicks on read words, one
+        that stands there twice, a repeat, an interrupt in the middle of one → the user takes over,
         the call waits and says so, the user draws and gives back → an old point is
         refused → the engine stops and the desk stays → a resumed session finds it."""
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "home"))
@@ -175,6 +176,50 @@ class TestComputerIntegration:
         assert first[0].startswith("Stopped at step 1") and first[1] == 1
         assert "nothing was done" in second[0]
         assert place.desktop.steps == []
+
+        # Words are clicked where they are read; twice the same word clicks nothing.
+        def close(desktop, step):
+            desktop.words = [
+                w for w in desktop.words if w.center != (step["x"], step["y"])
+            ]
+
+        place.desktop.on["click"] = close
+        place.desktop.words = [
+            Words("Close", 300, 10, 40, 10),
+            Words("Close", 100, 200, 40, 10),
+            Words("Tip 1 of 3", 10, 60, 80, 10),
+        ]
+        on_close = {"do": "click", "text": "close"}
+        ((text, pictures),) = await turn([("computer_do", {"steps": [on_close]})])
+        assert "2 times: 1. (320, 15); 2. (120, 205)" in text and pictures == 1
+        assert place.desktop.steps == []
+        until = {"text_gone": "Close"}
+        every = {"do": "repeat", "steps": [{**on_close, "nth": 1}], "until": until}
+        ((text, _),) = await turn([("computer_do", {"steps": [every]})])
+        assert "1 repeat: held after round 2" in text
+        assert [step["x"] for step in place.desktop.steps] == [320, 120]
+
+        # A repeat ends after its rounds and says so; an interrupt ends it before.
+        again = {"do": "repeat", "steps": [{"do": "key", "keys": "down"}]}
+        vain = {**again, "times": 3, "until": {"text": "Tip 9"}}
+        ((text, _),) = await turn([("computer_do", {"steps": [vain]})])
+        assert "still not so after 3 rounds; text read: Tip 1 of 3" in text
+        place.desktop.steps.clear()
+        llm.queue = [[("computer_do", {"steps": [{**again, "times": 5000}]})]]
+        running = asyncio.create_task(agent.run("go on"))
+        async with asyncio.timeout(LIMIT_S):
+            while len(place.desktop.steps) < 3:
+                await asyncio.sleep(0.01)
+        released = place.desktop.let_go
+        agent.interrupt()
+        result = await asyncio.wait_for(running, LIMIT_S)
+        assert result.status == "interrupted" and place.desktop.let_go > released
+        done = len(place.desktop.steps)
+        await asyncio.sleep(0.2)
+        assert len(place.desktop.steps) == done < 5000
+        place.desktop.steps.clear()
+        place.desktop.on.pop("click")
+        await turn()
 
         # The user looks on, takes over in the middle of a call, and gives back.
         service = LocalTerrariumService(engine)

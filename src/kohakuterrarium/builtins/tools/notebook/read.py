@@ -5,6 +5,7 @@ import os
 import time
 from typing import Any
 
+from kohakuterrarium.builtins.tools.files.missing import file_not_found
 from kohakuterrarium.builtins.tools.notebook.utils import (
     NotebookError,
     cell_display_id,
@@ -80,7 +81,7 @@ class NotebookReadTool(BaseTool):
         if file_path.suffix.lower() != ".ipynb":
             return ToolResult(error="File must be a Jupyter notebook (.ipynb)")
         if not file_path.exists():
-            return ToolResult(error=f"File not found: {path}")
+            return ToolResult(error=await file_not_found(path, file_path, context))
         if not file_path.is_file():
             return ToolResult(error=f"Not a file: {path}")
 

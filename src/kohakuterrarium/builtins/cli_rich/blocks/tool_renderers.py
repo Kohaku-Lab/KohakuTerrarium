@@ -12,6 +12,7 @@ Lookups are normalised — ``multi_edit``, ``multi-edit``, ``MultiEdit``
 and ``MyAgent.multi_edit`` all route to the same renderer.
 """
 
+import re
 from typing import Protocol
 
 from rich.console import Group, RenderableType
@@ -19,6 +20,9 @@ from rich.syntax import Syntax
 from rich.text import Text
 
 from kohakuterrarium.builtins.cli_rich.blocks.diff import render_unified_diff
+
+# The path, which may begin with a drive, the line number and the text.
+_GREP_LINE = re.compile(r"(?:((?:[A-Za-z]:)?[^:]+):)?(\d+):(.*)")
 
 
 class ToolRenderer(Protocol):
@@ -84,22 +88,17 @@ def render_read(body: str, max_lines: int) -> RenderableType:
 
 
 def render_grep(body: str, max_lines: int) -> RenderableType:
-    """grep: one-match-per-line, format like `path:line:match`.
-
-    We pass through as styled Text. Highlighting individual matches
-    would need the search pattern, which the renderer doesn't have.
-    """
+    """grep: one match per line, ``path:line: match`` or ``line: match`` of one file."""
     trimmed, overflow = _truncate(body, max_lines)
     t = Text()
     for ln in trimmed.splitlines():
-        first, sep, rest = ln.partition(":")
-        second, sep2, tail = rest.partition(":")
-        if sep and sep2 and second.isdigit():
-            t.append(first, style="cyan")
+        if match := _GREP_LINE.match(ln):
+            if match[1]:
+                t.append(match[1], style="cyan")
+                t.append(":", style="dim")
+            t.append(match[2], style="yellow")
             t.append(":", style="dim")
-            t.append(second, style="yellow")
-            t.append(":", style="dim")
-            t.append(tail + "\n")
+            t.append(match[3] + "\n")
         else:
             t.append(ln + "\n")
     return _append_truncation_notice(t, overflow)

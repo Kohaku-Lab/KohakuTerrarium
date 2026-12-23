@@ -15,7 +15,7 @@
           <el-input v-if="update.form.feedKind === 'github_releases'" :model-value="update.form.feedRepo" size="small" class="mt-2" placeholder="Kohaku-Lab/KohakuTerrarium" @update:model-value="(value) => update.set({ feedRepo: value })" @change="update.save()" />
           <template v-else>
             <el-input :model-value="update.form.feedUrl" size="small" class="mt-2" placeholder="https://my.mirror/kt" @update:model-value="(value) => update.set({ feedUrl: value })" @change="update.save()" />
-            <p class="mt-1 font-mono text-[11px] text-warm-500 break-all">{{ manifestHint }}</p>
+            <p class="mt-1 font-mono kt-text-caption text-warm-500 break-all">{{ manifestHint }}</p>
           </template>
         </template>
       </SettingsRow>

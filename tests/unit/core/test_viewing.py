@@ -1,11 +1,15 @@
 """What a creature hears of the file the user has open beside the chat."""
 
+import json
+
 import pytest
 
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.core.viewing import viewing_text
+from kohakuterrarium.llm.message import FilePart, TextPart
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder
@@ -83,8 +87,23 @@ async def test_it_is_said_once_and_again_only_when_it_changed(tmp_path):
         agent.repeat_notes()
         assert await _read(agent, MARKED) == SAYS_MARKED
         assert await _read(agent, MARKED) == ""
+
+        # Lines that the message itself points at are quoted once.
+        place = {"lines": [13, 14], "text": MARKED["text"]}
+        reference = {"target": "file", **CART, "place": place}
+        await _read(agent, CART)
+        await agent.inject_input(
+            [
+                TextPart(text="and this?"),
+                FilePart(mime=POINTING_MIME, content=json.dumps(reference)),
+            ],
+            viewing=MARKED,
+        )
+        content = str(agent.llm.last_messages[-1]["content"])
+        assert "src/cart.py open and has marked lines 13-14.]" in content
+        assert content.count("def total(self)") == 1
     slips = [e for e in store.get_events("a") if e.get("type") == "slip"]
-    assert len(slips) == 8
+    assert len(slips) == 10
     store.close()
 
 

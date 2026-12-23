@@ -61,6 +61,8 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 - 参数：`pattern`（必填）、`path`、`limit`（默认 100）、
   `gitignore`（默认 true）。
+- 输出：从工作目录开始的路径，在它之外则是绝对路径；`grep` 也一样。来自同一个
+  很深的文件夹的长列表只写一次该文件夹（`.../ = src/deep/`），每条路径以 `.../` 开头。
 
  **`grep`**：跨文件进行正则表达式搜索。支持 `ignore_case`。会跳过二进制文件。直接执行。
 
@@ -363,6 +365,7 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 | `/clear` | | 清除对话。会话的记录仍保留历史。 |
 | `/compact` | | 立刻压缩上下文。 |
 | `/regen` | `/regenerate`, `/retry` | 重新回答上一轮，成为新的分支。 |
+| `/unsent [send\|drop] [编号]` | | 列出未发送的消息，发送或丢弃它们。没有编号就是全部。 |
 | `/edit <message_index> <new content>` | | 修改过去的用户消息，并从那里重新运行，成为新的分支。 |
 | `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出一轮的分支或选择其中一个。新消息与恢复的会话都从所选的分支继续。 |
 | `/fork [event_id] [--name name]` | | 把会话复制成新的 `.kohakutr` 文件，当前这个不变。 |

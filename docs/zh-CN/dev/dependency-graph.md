@@ -38,8 +38,8 @@ tags:
 - **`utils/`**：日志、异步辅助工具、文件保护。不得从框架导入任何内容。在这里加入框架导入几乎一定是错的。
 - **`modules/`**：协议与基类定义。像是 `BaseTool`、`BaseOutputModule`、`BaseTrigger` 等。不含实现，因此上层任何模块都能依赖它们。
 - **`core/`**：`Agent`、`Controller`、`Executor`、`Conversation`、`Environment`、`Session`、频道、事件、registry。也就是 Creature runtime。`core/` 绝不能导入 `terrarium/`、`studio/`、`builtins/`、`bootstrap/`、`serving/`、`cli/` 或 `api/`。这么做会重新引入循环。
-- **`bootstrap/`**：从设置创建 `core/` 组件的工厂函数（LLM、工具、IO、子 Agent、触发器）。会导入 `core/` 与 `builtins/`。
-- **`builtins/`**：具体工具、子 Agent、输入、输出、TUI、用户命令。内部 catalog（`tool_catalog`、`subagent_catalog`）是具有延迟加载器的叶模块。
+- **`bootstrap/`**：从设置创建 `core/` 组件的工厂函数（LLM、工具、IO、子代理、触发器）。会导入 `core/` 与 `builtins/`。
+- **`builtins/`**：具体工具、子代理、输入、输出、TUI、用户命令。内部 catalog（`tool_catalog`、`subagent_catalog`）是具有延迟加载器的叶模块。
 - **`terrarium/`**：生物 graph runtime。导入 `core/`、`bootstrap/`、`builtins/`。但它们都不会反向导入 `terrarium/`。
 - **`studio/`**：catalog、identity、active sessions、saved-session persistence、attach policy 与 editor 的管理 facade。依赖 `terrarium/` 以及更低层。
 - **`serving/`**：Web/desktop 的启动 helper。管理用的代码放在 `studio/`。

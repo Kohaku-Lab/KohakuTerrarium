@@ -18,6 +18,7 @@ import base64
 import json
 import re
 import threading
+import time
 from collections import deque
 from types import SimpleNamespace
 
@@ -172,6 +173,31 @@ def serve_slowly(arrived: threading.Event, release: threading.Event):
     return route
 
 
+def items_page(number: int):
+    """Page ``number`` of three; its server is slow on page 2 and ``Next`` ends on 3."""
+    more = f'<a href="/items/{number + 1}">Next</a>' if number < 3 else ""
+    items = "".join(
+        f'<section aria-label="Item {n}"><button onclick="fetch(\'/deleted/{number}\')">'
+        "Delete</button></section>"
+        for n in ((1, 2) if number == 3 else range(1, number + 3))
+    )
+    body = (
+        f"<!doctype html><title>Items</title><h1>Page {number} of 3</h1>{items}{more}"
+        "<button onclick=\"fetch('/pressed'); this.nextSibling.textContent = "
+        "'Counted to ' + ++n\">Count</button><p></p><script>let n = 0</script>"
+    ).encode()
+
+    def route(handler) -> None:
+        time.sleep(1.0 if number == 2 else 0)
+        handler.send_response(200)
+        handler.send_header("Content-Type", "text/html; charset=utf-8")
+        handler.send_header("Content-Length", str(len(body)))
+        handler.end_headers()
+        handler.wfile.write(body)
+
+    return route
+
+
 @pytest.fixture
 def sites():
     """The fixture site the creature tests, and a loopback listener it must never reach."""
@@ -189,7 +215,8 @@ class TestBrowserIntegration:
     ):
         """navigate with page text → snapshot → batch + delta → dialog → new tab
         with its text → tab cap → upload → download → screenshot → eval → blocked
-        egress → stale ref → interrupt → blocked redirect stops its batch → a frame
+        egress → stale ref → interrupt → a list over three pages by name, two of a
+        name, a repeat that runs out and one that is interrupted → blocked redirect stops its batch → a frame
         from another origin → a secret refused in that frame and typed in its own
         → a frame ref from the frame's earlier page → a hung browser killed → runtime
         disable / enable → stop, with no Chromium left behind."""
@@ -445,6 +472,71 @@ class TestBrowserIntegration:
             release.set()
             after = await creature.call("browser_snapshot", query="status")
             assert after.startswith(f"[t1] {app}\n<page_content")
+
+            # One list goes on over three pages, the second of them slow: controls are
+            # found by name, as every page numbers them anew.
+            next_link = {"role": "link", "name": "Next"}
+            delete = {"role": "button", "name": "Delete"}
+            for number in (1, 2, 3):
+                site.routes[f"/items/{number}"] = items_page(number)
+                site.file(f"/deleted/{number}", b"ok", "text/plain")
+            site.file("/pressed", b"ok", "text/plain")
+            await creature.call("browser_navigate", url=site.url("/items/1"))
+            walked = await creature.call(
+                "browser_act",
+                actions=[
+                    {
+                        "kind": "repeat",
+                        "steps": [{"kind": "click", **next_link}],
+                        "until": {"control_gone": next_link},
+                    },
+                    {"kind": "click", **delete, "nth": 2},
+                    {"kind": "wait", "until": {"text": "Page 3 of 3"}, "timeout": 5},
+                ],
+            )
+            assert '1. repeat until link "Next" gone: done — held after round 2' in (
+                walked
+            )
+            assert "Actions: 3 of 3 done" in walked and "/items/3" in walked
+            assert [site.hits[f"/items/{n}"] for n in (1, 2, 3)] == [1, 1, 1]
+            assert site.hits["/deleted/3"] == 1 and "/deleted/1" not in site.hits
+
+            # Two of a name press nothing; the refs of the answer choose one.
+            unclear = await creature.call(
+                "browser_act", actions=[{"kind": "click", **delete}]
+            )
+            first, second = re.findall(r'button "Delete" \[ref=(\w+)\] in', unclear)
+            assert f"2 controls are called this ({first}, {second})" in unclear
+            assert site.hits["/deleted/3"] == 1
+            await creature.call(
+                "browser_act", actions=[{"kind": "click", "ref": first}]
+            )
+            assert site.hits["/deleted/3"] == 2
+
+            # A repeat ends after its rounds and says so; an interrupt ends it before.
+            again = {"kind": "repeat", "steps": [{"kind": "click", "name": "Count"}]}
+            in_vain = await creature.call(
+                "browser_act",
+                actions=[
+                    {**again, "times": 3, "until": {"text": "Counted to 100"}},
+                    {"kind": "click", **delete, "nth": 1},
+                ],
+            )
+            assert "failed — still not so after 3 rounds" in in_vain
+            assert "not executed" in in_vain and "Counted to 3" in in_vain
+            assert site.hits["/deleted/3"] == 2
+            prompt = creature.script("browser_act", actions=[{**again, "times": 500}])
+            turn = asyncio.create_task(agent.run(prompt))
+            async with asyncio.timeout(LIMIT_S):
+                while site.hits["/pressed"] < 5:
+                    await asyncio.sleep(0.02)
+            agent.interrupt()
+            assert (await within(turn, "the interrupted list")).status == "interrupted"
+            llm.queue.clear()
+            await creature.call("browser_snapshot")
+            pressed = site.hits["/pressed"]
+            await asyncio.sleep(0.5)
+            assert site.hits["/pressed"] == pressed < 500
 
             # A click that redirects to a forbidden host reads as a blocked navigation.
             leave = await creature.call("browser_navigate", url=site.url("/leave.html"))

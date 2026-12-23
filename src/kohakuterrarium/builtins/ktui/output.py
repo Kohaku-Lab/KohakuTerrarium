@@ -8,8 +8,11 @@ router that waits for their reply. Assistant text goes through ``ui.reply``, whi
 """
 
 import time
+from collections.abc import Collection
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.ktui.drawn import Recorded
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
@@ -67,6 +70,9 @@ class KtuiOutput(BaseOutputModule):
         self.view = view
         self.agent = agent
         self._router: Any = None
+        # messages that wait for a turn in a server, by their id, and the ids of those shown
+        self._held: dict[str, Any] = {}
+        self._shown: set[str] = set()
 
     # -- base contract --------------------------------------------------
 
@@ -83,7 +89,12 @@ class KtuiOutput(BaseOutputModule):
         if chunk:
             self.view.render("text", chunk)
 
+    async def catch_up(self, text: str) -> None:
+        """The reply being written, from its beginning, as a server sends it on connecting."""
+        await self.write_stream(self.view.drawn.beyond(text))
+
     async def on_processing_start(self) -> None:
+        self._take_held(self._held.keys() - self.view.waiting_ids)
         self.view.processing = True
         self.view.render("status_on")
         self.shell.refresh()
@@ -116,6 +127,42 @@ class KtuiOutput(BaseOutputModule):
         """A question another client settled."""
         self.shell.interactions.supersede(event_id)
 
+    def hold(self, pending_id: str, content: Any) -> None:
+        """A message for a creature at work: it stands in the queue until a turn takes it."""
+        if pending_id in self._shown:
+            return
+        self._held[pending_id] = content
+        self.view.queue(pending_id, content_display_text(content))
+        self.shell.refresh()
+
+    def _waits(self, waiting: list[dict]) -> None:
+        """What waits in the creature's queue now: of the held ones, those that stood there
+        and do no more were taken."""
+        before, now = self.view.waiting_ids, {str(w.get("id", "")) for w in waiting}
+        self._take_held(before - now)
+        self.view.wait_for(waiting)
+
+    def _take_held(self, taken: Collection[str]) -> None:
+        for pending_id in [one for one in self._held if one in taken]:
+            content = self._held.pop(pending_id)
+            # else it was taken back
+            if self.view.is_queued(pending_id):
+                self._user_said(content, pending_id)
+
+    def _user_said(
+        self, content: Any, pending_id: str | None = None, turn: int | None = None
+    ) -> None:
+        """Draws a message once, whichever event tells of it first."""
+        if pending_id:
+            self._held.pop(pending_id, None)
+            if pending_id in self._shown:
+                return
+            self._shown.add(pending_id)
+        text = content_display_text(content)
+        self.view.render("user_message", text, pending_id, turn)
+        for url, name in images_of(content):
+            self.view.render("image", url, name)
+
     async def on_user_input(self, text: str) -> None:
         self.view.render("user_message", text, None)
 
@@ -125,12 +172,42 @@ class KtuiOutput(BaseOutputModule):
             events,
             branch_view=shown_branches(self.agent),
             last_turns=RESUME_TURNS,
+            running=getattr(self.agent, "processing", False),
         )
         totals = token_snapshot(self.agent)["token_usage"]
         if totals["total"]:
             # The agent counts the versions of a turn that are not shown too.
             self.view.usage.start_from(totals)
         self.shell.refresh()
+
+    async def on_rejoin(self, events: list[dict]) -> bool:
+        """The history read again after the link was gone: draws what is new. True when
+        all of it was drawn, since the transcript showed something else."""
+        view, running = self.view, self.agent.processing
+        recorded = Recorded()
+        branches = shown_branches(self.agent)
+        replay(recorded, events, branches, dividers=False, running=running)
+        new = view.drawn.missing(recorded.calls, running) if view.drawn.said else None
+        for method, args in recorded.calls:
+            if method == "user_message" and args[1]:
+                self._held.pop(args[1], None)
+                self._shown.add(args[1])
+        totals = recorded.usage
+        view.usage.tokens_in = view.usage.tokens_out = view.usage.cached = 0
+        if new is None:
+            view.reset(self.shell.chrome.chatting)
+            view.jobs.clear()
+            await self.on_resume(events)
+            return True
+        view.versions = recorded.versions
+        for method, args in new:
+            view.render(method, *args)
+        usage = replace(totals, model=totals.model or view.usage.model)
+        usage.last_prompt = usage.last_prompt or view.usage.last_prompt
+        usage.max_context = usage.max_context or view.usage.max_context
+        view.usage = usage
+        self.shell.refresh()
+        return False
 
     def on_assistant_image(self, url: str, **meta: Any) -> None:
         name = str(meta.get("source_name") or meta.get("name") or "")
@@ -141,16 +218,9 @@ class KtuiOutput(BaseOutputModule):
         payload = event.payload or {}
         match event.type:
             case "user_input":
-                text = content_display_text(event.content)
                 turn = payload.get("turn_index")
-                self.view.render(
-                    "user_message",
-                    text,
-                    payload.get("pending_id"),
-                    turn if isinstance(turn, int) else None,
-                )
-                for url, name in images_of(event.content):
-                    self.view.render("image", url, name)
+                turn = turn if isinstance(turn, int) else None
+                self._user_said(event.content, payload.get("pending_id"), turn)
                 self.shell.refresh()
             case kind if kind in INTERACTIVE:
                 self.shell.interactions.add(event, self._router, self.view)
@@ -268,10 +338,10 @@ class KtuiOutput(BaseOutputModule):
             case "token_usage":
                 self._usage(md)
             case "event_queue":
-                view.wait_for(md.get("waiting") or [])
+                self._waits(md.get("waiting") or [])
             case "session_info":
                 if "waiting" in md:
-                    view.wait_for(md["waiting"] or [])
+                    self._waits(md["waiting"] or [])
                 view.usage.model = (
                     md.get("llm_name") or md.get("model") or view.usage.model
                 )
@@ -333,8 +403,7 @@ class KtuiOutput(BaseOutputModule):
             case "widget":
                 view.render("notice", one_line(detail, 160), "muted", None)
             case "user_input_injected":
-                content = content_display_text(md.get("content", ""))
-                view.render("user_message", content, md.get("pending_id"))
+                self._user_said(md.get("content", ""), md.get("pending_id"))
             case "model_recovery":
                 view.render(
                     "notice",

@@ -50,7 +50,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `shell_extras.py` | `!` commands and `Attention` (terminal title, notification and bell while the window is away) |
 | `tool_bodies.py` | File edits as diffs, images in tool results |
 | `splits.py` | `Splits`: one notice for creatures that go on in a session of their own; `@name` leads there from an attached session |
-| `remote.py` | `RemoteSession`: a session in a KT server over REST and the chat socket; frames into `KtuiOutput`; reconnect and redraw |
+| `remote.py` | `RemoteSession`: a session in a KT server over REST and the chat socket; frames into `KtuiOutput`; reconnect |
 | `remote_drives.py` | Drives of a session in a server through its drive routes, shaped like the local drive service; `drive_service` picks one |
 | `remote_frames.py` | `FrameDispatch`: the chat socket's frames as output calls |
 | `remote_parts.py` | Smaller stand-ins: history events, triggers, widget and `<ui>` state, a channel, modules |
@@ -84,6 +84,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `pending.py` | `Pending`: one waiting approval or question, its notice text and the dialog that answers it (declining first) |
 | `view_state.py` | The plain state beside a creature's document: jobs, messages |
 | `spent.py` | Tokens and money of a conversation and its sub-agents, and the words for them |
+| `drawn.py` | What a transcript shows, set against the recorded history: after a lost connection or a change of members only what is new is drawn, all of it when another branch is shown |
 | `replay.py` | Session resume through the view (live branch only) |
 | `input.py` | `KtuiInput`: placeholder input so nothing else reads the terminal |
 | `config.py` | `KtuiConfig`: renderer, theme, verbosity, links and the panel sizes remembered in `ktui.json` |
@@ -153,8 +154,9 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 - **Active row** (inline, ↓ from the input): one segment per kind (sub-agents, jobs,
   queued, waiting); ←/→ choose, enter opens the board on that section (an approval directly).
 - **Approvals and questions** (from a creature, or ktui's own first-run offer) never take the
-  keys. A notice above the input says what is asked and how much of it is not shown; typing,
-  pastes and key repeat go on in the input. F2, or ↓ and enter on the active row, opens it as
+  keys; only the very first start of KT opens the offer by itself, over an empty input. A
+  notice above the input says what is asked and how much of it is not shown; typing, pastes
+  and key repeat go on in the input. F2, or ↓ and enter on the active row, opens it as
   a list at the input with the declining answer highlighted: enter declines, ↓ enter takes
   the first other answer, typed text chooses nothing, esc or "Later" keeps it waiting with
   the draft untouched. When it goes away the keys return to the input; the next one is only

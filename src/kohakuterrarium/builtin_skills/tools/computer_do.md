@@ -26,8 +26,15 @@ windows and a picture of the screen afterwards.
   `computer_do` calls of the same answer are then not done either.
 - Put `wait` with a condition where a program needs time, and `check` before a
   step that would do harm on the wrong screen.
-- `hold` keeps keys down during its own `steps`; `repeat` does its `steps`
-  again until a condition holds.
+- `click` with `text` finds the words on the screen itself, and `repeat` does
+  its `steps` until something holds:
+
+```json
+[{"do": "repeat", "times": 50,
+  "steps": [{"do": "click", "text": "Next"}, {"do": "wait", "ms": 500}],
+  "until": {"text": "Page 9 of 9"}},
+ {"do": "click", "text": "Close", "region": [600, 0, 400, 80]}]
+```
 
 - On a desktop you share with the user, a step waits while they type or click in the
   same window, and goes on when they have stopped. The answer says how long it was.
@@ -43,7 +50,7 @@ windows and a picture of the screen afterwards.
 
 | do | Fields |
 | --- | --- |
-| click | `x`, `y`; `button` left, middle or right; `count` 2 for a double click; `with` keys held; `ms` held down |
+| click | `x`, `y`, or `text` with `region`, `nth`, `timeout` seconds (2); `button` left, middle or right; `count` 2 for a double click; `with` keys held; `ms` held down |
 | move | `x`, `y`, or `path`; `ms` |
 | down, up | `x`, `y`; `button` |
 | drag | `path` of two points or more; `button`, `with`, `ms` for the whole way |
@@ -52,12 +59,23 @@ windows and a picture of the screen afterwards.
 | type | `text`, line breaks are Enter; `ms` between characters |
 | wait | `ms`, or `until` a condition with `timeout` seconds (15) |
 | check | `that` condition, with `timeout` seconds (2) |
-| hold | `keys`, `steps` |
+| hold | `keys`, kept down during its `steps` |
 | repeat | `steps`; `times` (100), `until` a condition |
 | picture | one more picture at this point; `region` |
 | run | `code` in `language` bash or python; `timeout` seconds (60) |
 
 Without `x` and `y` a click or scroll happens where the pointer is.
+
+### Clicking on a text
+
+`text` is whole words as they stand there, upper and lower case do not count. It
+is looked for until `timeout`. When it stands there twice, nothing is clicked and
+you get all places: add `region`, or `nth` (1 is the first from top to bottom).
+When it cannot be read, you get what looks alike with its place, as small letters
+are at times read wrongly.
+
+`until` of a `repeat` is looked at after each round. When all `times` are over and
+it does not hold, the list ends there. `3.2.1` is step 3, round 2, inner step 1.
 
 ### Conditions
 
@@ -66,11 +84,12 @@ Without `x` and `y` a click or scroll happens where the pointer is.
 | `{"window": "Save"}` | a window has this in its title |
 | `{"window_gone": "Save"}` | no window has it any more |
 | `{"text": "Done"}` | these words can be read; slow and unsure for small letters |
+| `{"text_gone": "Loading"}` | they cannot be read any more |
 | `{"changed": true}` | the picture differs from before the last step that did something; `false` for no difference |
 | `{"still": 300}` | nothing moved for so many milliseconds |
 | `{"file": "/work/out.png"}` | the file exists |
 
-`"region": [x, y, width, height]` limits text, changed and still to a part.
+`"region": [x, y, width, height]` limits text, text_gone, changed and still to a part.
 
 ### Scripts
 

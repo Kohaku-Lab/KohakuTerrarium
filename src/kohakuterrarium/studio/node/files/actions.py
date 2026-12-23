@@ -210,29 +210,32 @@ async def upload(
     await port.send(await files.upload_file(path, _sent(port), replace=replace))
 
 
-@node_stream("files.creature_attachment")
-async def creature_attachment(
+@node_stream("files.creature_save")
+async def creature_save(
     service: LocalTerrariumService,
     port: NodePort,
     *,
     creature_id: str,
     name: str,
+    folder: str,
     private_closed: bool,
     here: CallerPlaces | None = None,
 ) -> None:
-    """:func:`upload` of a file attached to a message for ``creature_id``.
+    """:func:`upload` of a new file into ``folder`` of ``creature_id``'s working directory.
 
-    The last answer also carries the ``path`` it got.
+    It gets a name not taken yet; the last answer also carries its ``path``.
     """
     creature = service.engine.get_creature(creature_id)
     check = access.checker(private_closed, "write", here)
-    await port.send(await conversation.attach(creature, name, _sent(port), check))
+    await port.send(
+        await conversation.save_new(creature, name, _sent(port), check, folder)
+    )
 
 
 __all__ = [
-    "creature_attachment",
     "creature_find",
     "creature_part",
+    "creature_save",
     "creature_text",
     "delete",
     "mkdir",

@@ -1,15 +1,33 @@
 <template>
-  <div class="h-full min-h-0 flex flex-col overflow-hidden">
-    <div class="flex-1 min-h-0 overflow-hidden" :class="isCompact ? '' : 'px-3 py-3'">
+  <div v-if="isCompact" class="kt-v2 kt-v2-canvas h-full min-h-0 flex flex-col overflow-hidden">
+    <p v-if="loading" class="flex-1 m-0 flex items-center justify-center text-sm text-warm-600 dark:text-warm-400">{{ t("sessionViewer.conv.loading") }}</p>
+    <div v-else-if="error" class="flex-1 flex flex-col items-center justify-center gap-2 px-6 text-center" role="alert">
+      <span class="text-[15px] text-warm-800 dark:text-warm-100">{{ t("sessionViewer.conv.failed") }}</span>
+      <span class="text-sm text-warm-600 dark:text-warm-400 [overflow-wrap:anywhere]">{{ error }}</span>
+      <button type="button" class="min-h-11 px-4 border-0 bg-transparent text-[15px] font-medium text-iolite dark:text-iolite-light" @click="loadSession">{{ t("common.retry") }}</button>
+    </div>
+    <template v-else>
+      <button v-if="activeReasoningEntries.length" type="button" class="kt-v2-line shrink-0 min-h-11 px-4 border-0 border-b bg-transparent flex items-center gap-2 text-left text-sm text-iolite dark:text-iolite-light" :aria-expanded="showReasoning" @click="showReasoning = !showReasoning"><span class="i-carbon-chevron-down shrink-0 transition-transform" :class="{ 'rotate-180': showReasoning }" />{{ t(showReasoning ? "sessionViewer.conv.hideReasoning" : "sessionViewer.conv.showReasoning", { n: activeReasoningEntries.length }) }}</button>
+      <div v-if="showReasoning && activeReasoningEntries.length" class="kt-v2-line shrink-0 max-h-[50%] overflow-y-auto border-b">
+        <details v-for="(entry, i) in activeReasoningEntries" :key="i" class="px-4">
+          <summary class="py-3 text-sm select-none">[{{ t("sessionViewer.conv.message", { n: entry.messageIndex }) }}] {{ entry.label }}</summary>
+          <pre class="m-0 pb-3 text-[13px] whitespace-pre-wrap break-words font-mono">{{ entry.text }}</pre>
+        </details>
+      </div>
+      <ReadingChat :key="viewerInstance.id" :scope="viewerInstance.id" class="flex-1" />
+    </template>
+  </div>
+  <div v-else class="h-full min-h-0 flex flex-col overflow-hidden">
+    <div class="flex-1 min-h-0 overflow-hidden px-3 py-3">
       <div class="h-full min-h-0 flex flex-col gap-3 lg:gap-4">
-        <div v-if="!isCompact" class="flex items-center gap-3 shrink-0">
+        <div class="flex items-center gap-3 shrink-0">
           <div class="min-w-0">
             <div class="font-medium text-warm-800 dark:text-warm-200 truncate">{{ sessionName }}</div>
             <div class="text-secondary text-xs">{{ t("sessionViewer.conv.title") }}</div>
           </div>
         </div>
 
-        <div v-if="!isCompact" class="shrink-0 card p-2.5 lg:p-3">
+        <div class="shrink-0 card p-2.5 lg:p-3">
           <div class="text-xs uppercase tracking-wider text-warm-400 mb-2 px-1">{{ t("sessionViewer.conv.targets") }}</div>
           <div class="flex gap-2 overflow-x-auto lg:grid lg:grid-cols-1 lg:gap-1 lg:overflow-visible">
             <button v-for="tab in chat.tabs" :key="tab" class="text-left px-3 py-2 rounded-lg border transition-colors whitespace-nowrap lg:w-full" :class="chat.activeTab === tab ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800'" @click="selectTab(tab)">
@@ -51,6 +69,7 @@
 <script setup>
 import ChatPanel from "@/features/chat/panel/ChatPanel.vue"
 import { useChatStore } from "@/features/chat/store/chat"
+import ReadingChat from "@/features/history/viewer/touch/ReadingChat.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -136,6 +155,8 @@ function resetViewer() {
 
 function ensureTabs(tabs) {
   chat.tabs = tabs
+  // Nothing runs here that could answer again.
+  chat.capabilitiesByTab = Object.fromEntries(tabs.map((tab) => [tab, { history_edit: false }]))
   chat.messagesByTab = Object.fromEntries(tabs.map((tab) => [tab, chat.messagesByTab[tab] || []]))
   if (!chat.activeTab || !tabs.includes(chat.activeTab)) chat.activeTab = tabs[0] || null
 }

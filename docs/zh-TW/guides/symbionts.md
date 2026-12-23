@@ -60,7 +60,7 @@ prefix_rule(pattern = ["kt-link"], decision = "allow")
 
 這條規則只對單純的 `kt-link` 指令有效。在 Windows 上，指令裡有管線、`$` 或 `Start-Process`，或文字裡有彎引號、長破折號（`’`、`“`、`—`）時，Codex 會擋下來。
 
-另外，只有帶 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本沒有時，`kt-link wait --wake codex` 會直接說。
+另外，只有帶 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本沒有時，`kt-link wait --wake codex` 會直接說；缺了上面那一行時也會說。
 Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒。
 
 在共生者的聊天裡，輸入框下面那一行會寫它現在聽不聽得到（「正在等訊息」），或上次在是什麼時候。它沒有在等時，你的訊息要等它來看才會讀到。

@@ -38,8 +38,8 @@ tags:
 - **`utils/`**：記錄、非同步輔助工具、檔案防護。不得從框架匯入任何內容。在這裡加入框架匯入幾乎一定是錯的。
 - **`modules/`**：協定與基底類別定義。像是 `BaseTool`、`BaseOutputModule`、`BaseTrigger` 等。不含實作，因此上層任何模組都能依賴它們。
 - **`core/`**：`Agent`、`Controller`、`Executor`、`Conversation`、`Environment`、`Session`、頻道、事件、registry。也就是 Creature runtime。`core/` 絕不能匯入 `terrarium/`、`studio/`、`builtins/`、`bootstrap/`、`serving/`、`cli/` 或 `api/`。這麼做會重新引入循環。
-- **`bootstrap/`**：從設定建立 `core/` 元件的工廠函式（LLM、工具、IO、子 Agent、觸發器）。會匯入 `core/` 與 `builtins/`。
-- **`builtins/`**：具體工具、子 Agent、輸入、輸出、TUI、使用者命令。內部 catalog（`tool_catalog`、`subagent_catalog`）是具有延遲載入器的葉模組。
+- **`bootstrap/`**：從設定建立 `core/` 元件的工廠函式（LLM、工具、IO、子代理、觸發器）。會匯入 `core/` 與 `builtins/`。
+- **`builtins/`**：具體工具、子代理、輸入、輸出、TUI、使用者命令。內部 catalog（`tool_catalog`、`subagent_catalog`）是具有延遲載入器的葉模組。
 - **`terrarium/`**：生物 graph runtime。匯入 `core/`、`bootstrap/`、`builtins/`。但它們都不會反向匯入 `terrarium/`。
 - **`studio/`**：catalog、identity、active sessions、saved-session persistence、attach policy 與 editor 的管理 facade。依賴 `terrarium/` 以及更低層。
 - **`serving/`**：Web/desktop 的啟動 helper。管理用的程式碼放在 `studio/`。

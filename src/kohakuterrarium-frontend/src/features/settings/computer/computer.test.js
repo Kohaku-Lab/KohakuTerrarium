@@ -167,7 +167,7 @@ describe("ComputerSection", () => {
       place("linux.direct", "ready", { walled: false, installs: false }),
     ])
     const { row } = await open()
-    expect(row("linux.docker").find("[data-row-status]").classes()).toContain("text-coral")
+    expect(row("linux.docker").find("[data-row-status]").classes()).toContain("text-coral-shadow")
     expect(row("linux.docker").text()).toContain(detail)
     expect(row("linux.direct").text()).toContain("can reach your files")
     expect(row("linux.direct").find("[data-action='clear']").exists()).toBe(false)

@@ -125,6 +125,11 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
 - A list is checked as a whole before its first step.
 - A list ends at a failed step, wait or check, at an unexpected window, and when
   the user takes over. Lists written in the same answer after it are not done.
+- A click on a text is resolved to a point in `steps/reading.py`, so a screen gets
+  a click with `x` and `y`. It is done only where the words were read exactly, in
+  one place or in the one `nth` names. `Words.parts` lets a word inside a longer
+  line be found.
+- A repeat always ends: after 100 rounds when `times` is not given.
 - The first point of a list is compared with the creature's last picture; the
   list is refused only where the screen changed there.
 - The user's take-over ends by itself: offered after three minutes without

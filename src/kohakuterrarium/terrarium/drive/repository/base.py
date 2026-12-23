@@ -5,7 +5,7 @@ Shared transactional orchestration for Drive repository backends.
 
 import asyncio
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Hashable
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any
@@ -21,6 +21,7 @@ from kohakuterrarium.terrarium.drive.models import (
     DriveRecord,
     DriveStatus,
 )
+from kohakuterrarium.terrarium.drive.repository import changes
 from kohakuterrarium.terrarium.drive.repository.repository import (
     SUPERSEDABLE_DELIVERY_STATES,
     DriveTransaction,
@@ -83,6 +84,19 @@ class BaseDriveRepository(DeliveryOpsMixin):
             finally:
                 if not committed:
                     await txn.rollback()
+        if txn.changed:
+            changes.tell(self._storage())
+
+    def _storage(self) -> Hashable:
+        """What repositories over the same rows have in common."""
+        return id(self)
+
+    def watch_changes(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Call ``listener`` after each write to these rows by anybody in the process.
+
+        Returns the function that ends it.
+        """
+        return changes.watch(self._storage(), listener)
 
     def transaction(self):
         """Return a serialized low-level repository transaction."""

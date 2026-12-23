@@ -31,10 +31,10 @@ async def test_recursive_backslash_pattern_preserves_mtime_order_and_cap(
     )
     assert actual.success and expected.success
     assert actual.output == expected.output
-    assert actual.output.splitlines()[0] == str(newer.relative_to(tmp_path))
+    assert actual.output.splitlines()[0] == "src/nested/newer.py"
     assert "outside.py" not in actual.output
     if limit == 1:
         assert "older.py" not in actual.output
         assert "2 total, showing 1" in actual.output
     else:
-        assert actual.output.splitlines()[1] == str(older.relative_to(tmp_path))
+        assert actual.output.splitlines()[1] == "src/older.py"

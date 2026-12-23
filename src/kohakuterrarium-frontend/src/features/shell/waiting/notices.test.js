@@ -1,0 +1,114 @@
+import { flushPromises } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { effectScope } from "vue"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+
+const api = vi.hoisted(() => ({ listOpen: vi.fn(async () => []) }))
+vi.mock("@/platform/api/api", () => ({ sessionAPI: api }))
+
+import {
+  clearAttentionRegistry,
+  createAttentionState,
+  publishAttention,
+  reduceAttention,
+  subscribeAttentionEdges,
+} from "@/features/attention/store/attention"
+import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
+import { useChatStore } from "@/features/chat/store/chat"
+import { LOOK_MS, useWaitingNotices } from "@/features/shell/waiting/notices"
+import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
+import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+
+const row = (id, ...asks) => ({
+  id,
+  runtime_id: id,
+  session_id: id,
+  config_name: "ada",
+  is_live: true,
+  running: true,
+  waiting: asks.map((ask) => ask.creature),
+  asks,
+})
+const ask = (id, creature = "ada") => ({ id, creature, text: `Is it ${id}?`, count: 1 })
+let told, stop, scope
+
+async function list(...rows) {
+  api.listOpen.mockResolvedValue(rows)
+  await useConversationsStore().fetchAll({ force: true })
+  await flushPromises()
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  setActivePinia(createPinia())
+  clearAttentionRegistry()
+  _resetWaitingForTests()
+  api.listOpen.mockClear()
+  told = []
+  stop = subscribeAttentionEdges((edge) => told.push(edge))
+  scope = effectScope()
+  scope.run(useWaitingNotices)
+})
+afterEach(() => {
+  scope.stop()
+  stop()
+  _resetWaitingForTests()
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+it("tells of a new question in a session nobody opened, once, and leads there", async () => {
+  await list(row("g1", ask("old")))
+  expect(told).toEqual([])
+  await list(row("g1", ask("old")), row("g2", ask("q1")))
+  await list(row("g1", ask("old")), row("g2", ask("q1")))
+  expect(told).toHaveLength(1)
+  expect(told[0]).toMatchObject({
+    kind: "waiting-input",
+    scope: "g2",
+    tab: "ada",
+    target: "ada",
+    eventId: "q1",
+    summary: "Is it q1?",
+  })
+  told[0].open()
+  expect(useTabsStore().tabs.map((tab) => tab.id)).toContain("attach:g2")
+
+  await list({ ...row("g2", ask("q2")), title: "Paint" })
+  expect(told.map((edge) => edge.eventId)).toEqual(["q1", "q2"])
+  expect(told[1].target).toBe("Paint · ada")
+})
+
+it("leaves a question of an open chat to that chat, also when it is closed", async () => {
+  await list()
+  const chat = useChatStore("g1")
+  chat._instanceGraphId = "g1"
+  chat.messagesByTab = {
+    ada: [{ role: "ui_event", uiEventType: "ask_text", eventId: "q1", interactive: true }],
+  }
+  const event = { type: "ask_text", interactive: true, event_id: "q1" }
+  publishAttention("g1", "ada", reduceAttention(createAttentionState(), event), event)
+  await list(row("g1", ask("q1")))
+  publishAttention("g1", "ada", createAttentionState(), null)
+  await list(row("g1", ask("q1")))
+  expect(told).toEqual([])
+})
+
+it("looks by itself only in a hidden page whose user wants notifications", async () => {
+  const { state } = useAttentionPrefs()
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true)
+  await vi.advanceTimersByTimeAsync(LOOK_MS)
+  expect(api.listOpen).not.toHaveBeenCalled()
+  state.systemNotifications = true
+  await vi.advanceTimersByTimeAsync(LOOK_MS)
+  expect(api.listOpen).toHaveBeenCalledTimes(1)
+  hidden.mockReturnValue(false)
+  await vi.advanceTimersByTimeAsync(LOOK_MS)
+  expect(api.listOpen).toHaveBeenCalledTimes(1)
+  hidden.mockReturnValue(true)
+  scope.stop()
+  await vi.advanceTimersByTimeAsync(LOOK_MS)
+  expect(api.listOpen).toHaveBeenCalledTimes(1)
+  state.systemNotifications = false
+})

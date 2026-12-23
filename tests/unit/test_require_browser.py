@@ -2,7 +2,11 @@
 
 import pytest
 
-from tests.helpers.browser_site import REQUIRE_BROWSER_ENV, enforce_browser
+from tests.helpers.browser_site import (
+    PAGE_NOT_BUILT,
+    REQUIRE_BROWSER_ENV,
+    enforce_browser,
+)
 
 NO_CHROMIUM = "no Chromium for Playwright: Executable doesn't exist at /x/chrome"
 NO_PLAYWRIGHT = "could not import 'playwright.async_api': No module named 'playwright'"
@@ -15,7 +19,7 @@ def skipped(reason: str, when: str = "call") -> pytest.TestReport:
     )
 
 
-@pytest.mark.parametrize("reason", [NO_CHROMIUM, NO_PLAYWRIGHT])
+@pytest.mark.parametrize("reason", [NO_CHROMIUM, NO_PLAYWRIGHT, PAGE_NOT_BUILT])
 @pytest.mark.parametrize("when", ["setup", "call"])
 def test_a_browser_skip_fails_when_the_browser_is_required(reason, when):
     report = skipped(f"Skipped: {reason}", when)
