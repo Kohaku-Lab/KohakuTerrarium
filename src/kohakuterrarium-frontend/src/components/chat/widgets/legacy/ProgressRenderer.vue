@@ -1,8 +1,8 @@
 <template>
   <div class="ui-event-card ui-event-progress">
     <div class="ui-event-header">
-      <span :class="spec.complete ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-time text-iolite'" class="text-sm" />
-      <span class="text-xs font-medium" :class="spec.complete ? 'text-aquamarine' : 'text-iolite'">
+      <span :class="spec.complete ? 'i-carbon-checkmark text-sage' : 'i-carbon-time text-iolite'" class="text-sm" />
+      <span class="text-xs font-medium" :class="spec.complete ? 'text-sage-ink' : 'text-iolite'">
         {{ spec.label || t("chat.widget.progress") }}
       </span>
       <span v-if="pct != null" class="text-[10px] text-warm-400 ml-auto">{{ pct }}%</span>

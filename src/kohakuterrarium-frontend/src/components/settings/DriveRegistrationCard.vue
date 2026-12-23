@@ -207,6 +207,6 @@ function onRawJson(text) {
 
 <style scoped>
 .options-invalid :deep(textarea) {
-  border-color: var(--el-color-danger, #f56c6c);
+  border-color: var(--kg-mark-coral);
 }
 </style>

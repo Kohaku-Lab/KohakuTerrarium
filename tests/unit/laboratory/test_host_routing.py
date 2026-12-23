@@ -381,6 +381,7 @@ class TestForwardedRequests:
 
     async def test_a_target_that_is_not_there_is_named(self):
         host, w1, w2 = await _start_pair(port=40, second_name="w2")
+        host.rights.allow("worker", "app")
         got = []
         w1.on_envelope(lambda env: _append(got, env))
         w2.register_app_extension("app", self._echo)
@@ -403,6 +404,8 @@ class TestForwardedRequests:
 
     async def test_a_target_that_leaves_ends_the_requests_it_had(self):
         host, w1, w2 = await _start_pair(port=41, second_name="w2")
+        host.rights.allow("worker", "app")
+        host.rights.allow("worker", "own")
         started = []
 
         async def hang(msg):
@@ -433,6 +436,8 @@ class TestForwardedRequests:
     async def test_only_open_requests_are_remembered(self, monkeypatch):
         monkeypatch.setattr(host_mod, "MAX_FORWARDED_REQUESTS", 3)
         host, w1, w2 = await _start_pair(port=42, second_name="w2")
+        host.rights.allow("worker", "app")
+        host.rights.allow("worker", "mute")
         w2.register_app_extension("app", self._echo)
 
         async def no_reply(msg):
@@ -470,7 +475,7 @@ class TestForwardedRequests:
                 with pytest.raises(RequestRefusedError) as refused:
                     await w1.request(to_node=node, timeout=5.0, **ask)
                 assert str(refused.value) == (
-                    f"only the host may ask node {node!r} for "
+                    f"this node may not ask node {node!r} for "
                     "terrarium.runtime/list_creatures"
                 )
             assert len(got) == 2 and got[0].payload == got[1].payload

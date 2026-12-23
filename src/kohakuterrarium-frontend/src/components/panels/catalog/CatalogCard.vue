@@ -1,5 +1,5 @@
 <template>
-  <div class="card p-3 flex flex-col gap-2 hover:border-iolite/40 dark:hover:border-iolite-light/40 transition-colors">
+  <div class="card p-3 flex flex-col gap-2 hover:border-iolite/40 transition-colors">
     <!-- Header: icon + name + version + badges -->
     <div class="flex items-start gap-3">
       <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-gradient-to-br" :class="gradientClass">

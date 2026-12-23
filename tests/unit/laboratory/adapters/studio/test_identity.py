@@ -2,6 +2,7 @@
 
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
+from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.adapters.studio import identity as mod
 from kohakuterrarium.laboratory.adapters.studio.identity import StudioIdentityAdapter
 
@@ -24,7 +25,7 @@ def _msg(type_, body=None) -> AppMessage:
         namespace=StudioIdentityAdapter.NAMESPACE,
         type=type_,
         body=body or {},
-        sender_node="w",
+        sender_node=HOST_NODE_ID,
         request_id=None,
         in_reply_to=None,
     )
@@ -190,9 +191,7 @@ class TestGetCodexToken:
         assert out == {
             "tokens": {
                 "access_token": "at-1",
-                "refresh_token": "rt-1",
                 "expires_at": 9999999999,
-                "id_token": "id-1",
                 "account_id": "acc-1",
             }
         }

@@ -5,6 +5,7 @@ import threading
 from copy import deepcopy
 from typing import Any
 
+from kohakuterrarium.core.conversation.slips import loaded_messages
 from kohakuterrarium.session.store.records.rollup import (
     get_turn_rollup,
     list_turn_rollups,
@@ -112,7 +113,7 @@ class ConversationRecordsMixin:
         try:
             val = self.conversation[agent]
             if isinstance(val, list):
-                return val
+                return loaded_messages(val)
             # Older sessions may contain JSON rather than auto-packed lists.
             if isinstance(val, (str, bytes)):
                 s = (
@@ -122,9 +123,9 @@ class ConversationRecordsMixin:
                 )
                 data = json.loads(s)
                 if isinstance(data, dict) and "messages" in data:
-                    return data["messages"]
+                    return loaded_messages(data["messages"])
                 if isinstance(data, list):
-                    return data
+                    return loaded_messages(data)
             return None
         except KeyError:
             return None

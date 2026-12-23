@@ -698,7 +698,7 @@ kt serve start [flags]
 | `--no-resume` | flag | (none) | Do not restore the sessions that were running when the server last stopped. |
 | `--mode` | `standalone\|lab-host` | `standalone` | `lab-host` also accepts workers on other machines; see [Several machines](#several-machines). |
 | `--lab-bind` | host:port | `127.0.0.1:8100` | `lab-host`: where workers connect. |
-| `--lab-token` | str | (none) | `lab-host`, required: shared token that workers must present. |
+| `--lab-token` | str | made and saved in `<config dir>/host-token` | `lab-host`: shared token that workers must present. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder; sets `KT_CONFIG_DIR`. |
 
 #### `kt serve stop`
@@ -760,7 +760,7 @@ kt host [flags]
 | `--host` | str | `0.0.0.0` | HTTP bind host. |
 | `--port` | int | `8001` | HTTP port. |
 | `--lab-bind` | host:port | `0.0.0.0:8100` | Where workers connect. |
-| `--lab-token` | str | `KT_HOST_TOKEN` | Shared token that workers must present. |
+| `--lab-token` | str | `KT_HOST_TOKEN`, `<config dir>/host-token` | Shared token that workers must present. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder of this host. |
 | `--dev` | flag | (none) | As `kt web`. |
 | `--log-level` | as `kt run` | | |

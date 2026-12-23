@@ -2,7 +2,7 @@
   <button v-if="visible" class="relative flex items-center justify-center gap-1 shrink-0 hover:text-warm-700 dark:hover:text-warm-300 transition-colors" :class="iconOnly ? '' : 'status-seg'" :title="tooltip" :aria-label="t('desktop.chip.label')" data-test="desktop-chip" @click="openDesktopSettings">
     <span :class="[keepingAwake ? 'i-carbon-sun' : 'i-carbon-screen', iconOnly ? '' : 'text-[11px]']" />
     <span v-if="!iconOnly">{{ t("desktop.chip.label") }}</span>
-    <span v-if="!settings.firstRunDismissed" class="w-1.5 h-1.5 rounded-full bg-iolite" :class="iconOnly ? 'absolute top-1 right-1' : ''" data-test="desktop-chip-dot" />
+    <span v-if="!settings.firstRunDismissed" class="w-1.5 h-1.5 rounded-full bg-iolite-mark" :class="iconOnly ? 'absolute top-1 right-1' : ''" data-test="desktop-chip-dot" />
   </button>
 </template>
 

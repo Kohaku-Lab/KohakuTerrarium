@@ -1,13 +1,13 @@
 <template>
-  <div class="h-full w-full overflow-auto bg-warm-50 dark:bg-warm-950 flex">
+  <div class="h-full w-full overflow-auto bg-[var(--kg-code)] flex">
     <!-- Line numbers -->
-    <div class="code-lines shrink-0 py-3 pr-2 text-right select-none border-r border-warm-200/50 dark:border-warm-700/50 bg-warm-100/50 dark:bg-warm-900/50">
+    <div class="code-lines shrink-0 py-3 pr-2 text-right select-none border-r border-warm-200/50 dark:border-warm-700/50">
       <div v-for="n in lineCount" :key="n" class="px-2 text-[11px] font-mono leading-[1.4] text-warm-400">
         {{ n }}
       </div>
     </div>
     <!-- Code content -->
-    <pre class="flex-1 m-0 py-3 pl-3 pr-3 text-[11px] font-mono text-warm-700 dark:text-warm-300 whitespace-pre leading-[1.4]">
+    <pre class="flex-1 m-0 py-3 pl-3 pr-3 text-[11px] font-mono text-[var(--kg-text)] whitespace-pre leading-[1.4]">
       <!-- eslint-disable-next-line vue/no-v-html -->
       <code v-html="highlighted" />
     </pre>
@@ -29,6 +29,8 @@ import sql from "highlight.js/lib/languages/sql"
 import typescript from "highlight.js/lib/languages/typescript"
 import xml from "highlight.js/lib/languages/xml"
 import yaml from "highlight.js/lib/languages/yaml"
+
+import "@/public/chat/code-theme.css"
 
 const LANG_MAP = {
   bash,
@@ -61,8 +63,6 @@ for (const [name, lang] of Object.entries(LANG_MAP)) {
     /* skip */
   }
 }
-
-import "highlight.js/styles/github-dark.css"
 
 const props = defineProps({
   content: { type: String, default: "" },

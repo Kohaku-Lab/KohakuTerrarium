@@ -48,7 +48,7 @@ export function notificationIconClass(level) {
   return (
     {
       info: "i-carbon-information text-iolite",
-      success: "i-carbon-checkmark-filled text-aquamarine",
+      success: "i-carbon-checkmark-filled text-sage",
       warning: "i-carbon-warning-alt text-amber",
       error: "i-carbon-error-filled text-coral",
     }[level || "info"] || "i-carbon-information text-iolite"
@@ -77,8 +77,7 @@ export const LEGACY_CHROME = {
     summary: (w, t) => w.spec?.prompt || t("chat.widget.selection"),
   },
   "kt.progress": {
-    icon: (w) =>
-      w.spec?.complete ? "i-carbon-checkmark text-aquamarine" : "i-carbon-time text-iolite",
+    icon: (w) => (w.spec?.complete ? "i-carbon-checkmark text-sage" : "i-carbon-time text-iolite"),
     summary: (w, t) => w.spec?.label || t("chat.widget.progress"),
   },
   "kt.notification": {

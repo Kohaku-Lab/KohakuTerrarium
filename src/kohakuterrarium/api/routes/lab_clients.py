@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import require_operator
+from kohakuterrarium.laboratory.host_token import save_host_token
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -126,11 +127,14 @@ async def rotate_pairing_token(request: Request) -> RotateResult:
     """Install a fresh pairing token for new joins.
 
     Existing sessions remain connected; only subsequent handshakes must present
-    the new token.
+    the new token. A host that made its own token keeps the new one for its next
+    start; one given by the operator applies again then.
     """
     host = _require_lab_host(request)
     new_token = secrets.token_urlsafe(24)
     request.app.state.lab_token = new_token
+    if getattr(request.app.state, "lab_token_made", False):
+        save_host_token(new_token)
     if hasattr(host, "set_token"):
         host.set_token(new_token)
     elif hasattr(host, "_config") and hasattr(host._config, "token"):

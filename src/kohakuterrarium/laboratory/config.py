@@ -8,7 +8,10 @@ DEFAULT_REQUEST_TIMEOUT_SECONDS = 30.0
 
 @dataclass(frozen=True)
 class HostConfig:
-    """Configure host binding, authentication, liveness, and outbound buffering."""
+    """Configure host binding, authentication, liveness, and outbound buffering.
+
+    Without a ``token`` the host listens on its own machine only.
+    """
 
     bind_host: str = "127.0.0.1"
     bind_port: int = 8100

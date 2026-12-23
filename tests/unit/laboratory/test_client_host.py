@@ -140,6 +140,7 @@ class TestAppMessaging:
             return {"echo": msg.body}
 
         host.register_app_extension("demo", handler)
+        host.rights.allow("host", "demo")
         client = await _start_client(name="w-app", port=4)
         try:
             resp = await client.request(
@@ -162,6 +163,7 @@ class TestAppMessaging:
             return {}
 
         host.register_app_extension("slow", slow_handler)
+        host.rights.allow("host", "slow")
         client = await _start_client(name="w-slow", port=5)
         try:
             with pytest.raises(RequestTimeoutError):
@@ -178,6 +180,7 @@ class TestAppMessaging:
     @pytest.mark.parametrize("asker", ["client", "host"])
     async def test_a_missing_service_is_answered_at_once(self, _reset_inproc, asker):
         host = await _start_host(port=15)
+        host.rights.allow("host", "demo")
         client = await _start_client(name="w", port=15)
         a, b, b_id = (
             (client, host, "_host") if asker == "client" else (host, client, "w")
@@ -214,6 +217,7 @@ class TestAppMessaging:
         self, _reset_inproc, asker, caplog
     ):
         host = await _start_host(port=17)
+        host.rights.allow("host", "demo")
         client = await _start_client(name="w", port=17)
         a, b, b_id = (
             (client, host, "_host") if asker == "client" else (host, client, "w")
@@ -258,6 +262,7 @@ class TestAppMessaging:
 
     async def test_a_notification_is_never_answered(self, _reset_inproc):
         host = await _start_host(port=16)
+        host.rights.allow("host", "gone")
         client = await _start_client(name="w", port=16)
         got = {"client": [], "host": []}
 
@@ -265,13 +270,13 @@ class TestAppMessaging:
             got["client"].append(env)
 
         client.on_envelope(on_client)
-        handle = host._handle_app
+        handle = host._route_app
 
         async def on_host(sender, env):
             got["host"].append(env)
             await handle(sender, env)
 
-        host._handle_app = on_host
+        host._route_app = on_host
         try:
             await client.notify(to_node="_host", namespace="gone", type="x")
             await host.notify(to_node="w", namespace="gone", type="x")
@@ -292,6 +297,7 @@ class TestAppMessaging:
             return {}
 
         host.register_app_extension("notify-ns", handler)
+        host.rights.allow("host", "notify-ns")
         client = await _start_client(name="w-n", port=6)
         try:
             await client.notify(
