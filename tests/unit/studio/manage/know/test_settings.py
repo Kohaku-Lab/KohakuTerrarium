@@ -19,6 +19,7 @@ from kohakuterrarium.studio.identity.ui_prefs import (
     save_prefs,
     set_everywhere,
 )
+from kohakuterrarium.packages import locations
 from kohakuterrarium.studio.manage.adjust import adjust
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.hosts import _Place
@@ -508,10 +509,13 @@ async def test_a_key_given_to_an_mcp_server_is_not_repeated(tmp_path):
     assert secret not in told and "1 variables or headers set" in told
 
 
-async def test_a_creature_is_changed_in_its_file_and_a_key_in_it_is_not_told(tmp_path):
+async def test_a_creature_is_changed_in_its_file_and_a_key_in_it_is_not_told(
+    tmp_path, monkeypatch
+):
     here, secret = _here(tmp_path), "sk-Zebra4711Quagga"
-    file = tmp_path / "scribe" / "config.yaml"
-    file.parent.mkdir()
+    monkeypatch.setattr(locations, "PACKAGES_DIR", tmp_path / "packages")
+    file = tmp_path / "packages" / "crew" / "creatures" / "scribe" / "config.yaml"
+    file.parent.mkdir(parents=True)
     file.write_text(
         "name: scribe  # mine\ncontroller:\n  llm: a/b\n  max_tokens: 5\n"
         f"mcp_servers:\n  - name: x\n    env: {{K: {secret}}}\n",
@@ -526,6 +530,7 @@ async def test_a_creature_is_changed_in_its_file_and_a_key_in_it_is_not_told(tmp
     done = await change(config={"controller": {"max_tokens": 9}}, description="Writes.")
     assert "controller.max_tokens: 5 → 9" in done.text
     assert "description: not there → Writes." in done.text
+    assert done.text.count("installed package crew") == 1
     text = file.read_text("utf-8")
     assert "# mine" in text and "llm: a/b" in text and secret in text
     gone = await change(config={"mcp_servers": None})

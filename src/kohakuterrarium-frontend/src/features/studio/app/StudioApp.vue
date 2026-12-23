@@ -29,6 +29,7 @@ import StudioCreaturePage from "@/features/studio/pages/StudioCreaturePage.vue"
 import StudioModulePage from "@/features/studio/pages/StudioModulePage.vue"
 import { STUDIO_NAV_INJECT_KEY } from "@/features/studio/store/useStudioNav"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/studioTexts"
 
 /**
  * Studio as an app: the whole main area, no shell tabs. It opens the

@@ -26,7 +26,9 @@
         <template v-else>
           <SkillDocEditor v-if="activeTab === 'doc'" :kind="kindParam" :name="nameParam" @dirty-change="onDocDirtyChange" @saving-change="onDocSavingChange" @saved="onDocSaved" @close="onTabClose('doc')" />
           <div v-else class="h-full flex flex-col">
-            <PackageNote class="kt-v2-line shrink-0 px-3 py-2 border-b" />
+            <PackageNote v-if="mod.saved" :pkg="ws.summary?.package" class="kt-v2-line shrink-0 px-3 py-2 border-b">
+              <KButton size="sm" variant="secondary" icon="i-carbon-copy" :disabled="copying || mod.saving" data-test="module-copy" @click="onCopy">{{ t("studioApp.package.copy") }}</KButton>
+            </PackageNote>
             <ModuleMain class="flex-1 min-h-0" :kind="kindParam" :name="nameParam" :mode="mod.mode" :form="mod.form" :execute-body="mod.executeBody" :raw-source="mod.rawSource" :warnings="mod.warnings" :refusal="mod.refusal" :switching="mod.switching" :doc-refresh-key="docRefreshKey" @mode-change="onModeChange" @raw-change="onRawChange" @patch-form="onPatchForm" @execute-body-change="onExecuteBodyChange" @save="onSave" @open-doc="openDocTab" />
           </div>
         </template>
@@ -54,6 +56,7 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
+import { ElMessage } from "element-plus"
 
 import KButton from "@/features/studio/common/KButton.vue"
 import PackageNote from "@/features/studio/common/PackageNote.vue"
@@ -68,8 +71,10 @@ import SourceGuard from "@/features/studio/module/SourceGuard.vue"
 import { useStudioModuleStore } from "@/features/studio/store/module"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { moduleAPI } from "@/features/studio/api/api"
+import { PROJECT_REF, rememberWorkspace } from "@/features/studio/app/useStudioRoute"
 import { useStudioNav } from "@/features/studio/store/useStudioNav"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/studioTexts"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 
 const KNOWN_KINDS = new Set(["tools", "subagents", "triggers", "plugins", "inputs", "outputs"])
@@ -264,6 +269,30 @@ async function onSave() {
   if (res?.ok) {
     introspectKey.value += 1
     ws.refresh().catch(() => {})
+  }
+}
+
+const copying = ref(false)
+
+/** Open a copy in the user's own project; what is not saved yet goes with it. */
+async function onCopy() {
+  if (docDirty.value && !window.confirm(t("studio.module.doc.confirmClose"))) return
+  copying.value = true
+  try {
+    const made = await moduleAPI.copy(mod.kind, mod.name)
+    if (mod.dirty) mod.leaveDraft(made)
+    mod.discard()
+    closeDocTab(true)
+    await ws.open(PROJECT_REF)
+    rememberWorkspace(PROJECT_REF)
+    ElMessage.success(t("studioApp.package.copied", { name: made.name }))
+    studioNav.openModule(made.kind, made.name, { workspace: made.root })
+    // Under another name the page loads it by itself.
+    if (made.name === nameParam.value) await reload()
+  } catch (err) {
+    ElMessage.error(err?.message || String(err))
+  } finally {
+    copying.value = false
   }
 }
 

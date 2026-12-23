@@ -1,6 +1,6 @@
 // Strings for the Studio app (``studioApp.*``): the rail navigator, the
-// overview page and the create flows. One table merged into each locale by
-// ``./index.js``; English is the fallback elsewhere.
+// overview page and the create flows. Its English comes with Studio
+// (``@/platform/i18n/studioTexts.js``).
 export default {
   en: {
     "studioApp.ws.project": "Local project",
@@ -15,9 +15,7 @@ export default {
     "studioApp.package.copied": "{name} is yours now and open.",
     "studioApp.ws.openFolder": "Open a folder…",
     "studioApp.ws.opening": "Opening…",
-    "studioApp.ws.failed": "Could not open {path}: {message}",
     "studioApp.nav.overview": "Overview",
-    "studioApp.nav.new": "New",
     "studioApp.nav.creatures": "Creatures",
     "studioApp.nav.modules": "Modules",
     "studioApp.nav.noCreatures": "No creatures yet.",
@@ -128,9 +126,7 @@ export default {
     "studioApp.package.copied": "{name} 現在是你自己的，已經打開。",
     "studioApp.ws.openFolder": "開啟資料夾…",
     "studioApp.ws.opening": "開啟中…",
-    "studioApp.ws.failed": "無法開啟 {path}：{message}",
     "studioApp.nav.overview": "總覽",
-    "studioApp.nav.new": "新增",
     "studioApp.nav.creatures": "生物",
     "studioApp.nav.modules": "模組",
     "studioApp.nav.noCreatures": "還沒有生物。",
@@ -230,9 +226,7 @@ export default {
     "studioApp.package.copied": "{name} 现在是你自己的，已经打开。",
     "studioApp.ws.openFolder": "打开文件夹…",
     "studioApp.ws.opening": "打开中…",
-    "studioApp.ws.failed": "无法打开 {path}：{message}",
     "studioApp.nav.overview": "总览",
-    "studioApp.nav.new": "新建",
     "studioApp.nav.creatures": "生物",
     "studioApp.nav.modules": "模块",
     "studioApp.nav.noCreatures": "还没有生物。",
@@ -332,7 +326,6 @@ export default {
     "studioApp.package.copied": "{name} はあなたのコピーです。開きました。",
     "studioApp.ws.openFolder": "フォルダーを開く…",
     "studioApp.ws.opening": "開いています…",
-    "studioApp.ws.failed": "{path} を開けませんでした: {message}",
     "studioApp.overview.make": "作る",
     "studioApp.overview.makeHint": "どれも、すでに動くものから始まります。",
     "studioApp.overview.creature": "クリーチャー",
@@ -441,7 +434,6 @@ export default {
     "studioApp.package.copied": "{name}은(는) 이제 내 사본이며 열려 있습니다.",
     "studioApp.ws.openFolder": "폴더 열기…",
     "studioApp.ws.opening": "여는 중…",
-    "studioApp.ws.failed": "{path}을(를) 열지 못했습니다: {message}",
     "studioApp.overview.make": "만들기",
     "studioApp.overview.makeHint": "무엇이든 이미 실행되는 것에서 시작합니다.",
     "studioApp.overview.creature": "크리처",
@@ -546,7 +538,6 @@ export default {
     "studioApp.package.copied": "{name} gehört jetzt dir und ist offen.",
     "studioApp.ws.openFolder": "Ordner öffnen…",
     "studioApp.ws.opening": "Wird geöffnet…",
-    "studioApp.ws.failed": "{path} ließ sich nicht öffnen: {message}",
     "studioApp.overview.make": "Etwas bauen",
     "studioApp.overview.makeHint": "Jedes neue Teil beginnt mit etwas, das schon läuft.",
     "studioApp.overview.creature": "Eine Kreatur",

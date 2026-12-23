@@ -308,9 +308,9 @@ new sessions start in the server's working directory.
 
 **Studio project.** Each account has its own open project in Studio, so opening
 one does not change what others see. Two accounts can open the same folder, also
-the local project of the server. A creature of an installed package is used by everybody:
-its editor says so, and **Make a copy of my own** copies it into the project of the
-account. That is also how a limited account changes one.
+the local project of the server. A creature or module of an installed package is used by
+everybody: its editor says so, and **Make a copy of my own** copies it into the project of
+the account. A creature that changes such a file with its tools is told the same. That is also how a limited account changes one.
 
 **Session names.** A session name in a request means the user's own session.
 Operators can also open sessions of the shared session folder by name, after

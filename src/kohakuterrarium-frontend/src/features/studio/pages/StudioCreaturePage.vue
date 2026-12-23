@@ -24,7 +24,7 @@
         </div>
         <CreatureMain v-else :config="creature.config" :prompts="creature.prompts" :effective="creature.effective" :validation-errors="creature.validationErrors" :validation-warnings="creature.validationWarnings" @patch="onPatch" @remove="onRemove" @patch-entry="onPatchEntry" @prompt="(file, text) => creature.setPromptFile(file, text)" @override="(kind, name) => creature.addModule(kind, name)">
           <template #note>
-            <PackageNote v-if="creature.saved">
+            <PackageNote v-if="creature.saved" :pkg="ws.summary?.package">
               <KButton size="sm" variant="secondary" icon="i-carbon-copy" :disabled="copying || creature.saving" data-test="creature-copy" @click="onCopy">{{ t("studioApp.package.copy") }}</KButton>
             </PackageNote>
           </template>
@@ -73,6 +73,7 @@ import { useStudioUiStore } from "@/features/studio/store/ui"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { useStudioNav } from "@/features/studio/store/useStudioNav"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/studioTexts"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 
 const props = defineProps({

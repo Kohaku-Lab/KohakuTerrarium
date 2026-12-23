@@ -2,7 +2,8 @@
 
 They open the package in Studio, start to change its creature, read there that an update
 would replace their changes, and take a copy. What they had typed is in the copy, which
-they save; the package stays as it was installed.
+they save and can choose for a new session. They copy a tool of it too, and on a phone,
+in the files of the Library, the creature once more. The package stays as installed.
 
 Needs the built page, Playwright and a Chromium, as ``test_page.py``.
 """
@@ -16,6 +17,8 @@ from tests.e2e._kt import Kt
 pytestmark = pytest.mark.timeout(240)
 
 SHOWN = 30_000
+PHONE = {"viewport": {"width": 390, "height": 844}, "has_touch": True}
+TOOL = 'class Knock:\n    """Knocks."""\n'
 CONFIG = "name: helper\ndescription: Helps the crew.\nsystem_prompt: You help.\n"
 
 
@@ -29,6 +32,10 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         json.dumps({"source": "https://example.invalid/crew", "spec": "@crew"}), "utf-8"
     )
     (helper / "config.yaml").write_text(CONFIG, "utf-8")
+    tool = package / "modules" / "tools" / "knock.py"
+    tool.parent.mkdir(parents=True)
+    tool.write_text(TOOL, "utf-8")
+    project = tmp_path / "home" / "kt" / "project"
     errors = []
     with kt.serve() as server:
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
@@ -49,12 +56,48 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         note.wait_for(state="hidden", timeout=SHOWN)
         page.get_by_role("button", name="Save", exact=True).click(timeout=SHOWN)
 
-        mine = tmp_path / "home" / "kt" / "project" / "creatures" / "helper"
+        mine = project / "creatures" / "helper"
         page.wait_for_function(
             "async () => (await (await fetch('/api/studio/creatures/helper')).json())"
             ".config?.description === 'Helps me.'",
             timeout=SHOWN,
         )
         assert "Helps me." in (mine / "config.yaml").read_text("utf-8")
+
+        page.goto(f"{server.url}/?open=history")
+        page.locator("[data-test=rail-new-session]").click(timeout=SHOWN)
+        own = page.locator("[data-test=add-config-helper]").filter(
+            has_text="@/creatures/helper"
+        )
+        own.get_by_text("Helps me.").click(timeout=SHOWN)
+
+        page.goto(f"{server.url}/?open=studio")
+        page.locator("[data-test=studio-ws-switch]").click(timeout=SHOWN)
+        page.locator("[data-test=studio-ws-pkg-crew]").click()
+        page.get_by_text("knock", exact=True).first.click(timeout=SHOWN)
+        page.locator("[data-test=module-copy]").click(timeout=SHOWN)
+        note.wait_for(state="hidden", timeout=SHOWN)
+        assert (project / "modules/tools/knock.py").read_text("utf-8") == TOOL
+
+        phone = browser.new_context(**PHONE, is_mobile=True, locale="en-US").new_page()
+        phone.on("pageerror", lambda error: errors.append(str(error)))
+        phone.goto(f"{server.url}/?open=library/installed")
+        phone.locator("[data-test=edit-files]").click(timeout=SHOWN)
+        phone.get_by_text("creatures/helper/config.yaml").click(timeout=SHOWN)
+        text = phone.locator("textarea:visible")
+        phone.wait_for_function(
+            "() => [...document.querySelectorAll('textarea')]"
+            ".some((area) => area.value.includes('Helps the crew.'))"
+        )
+        text.fill(CONFIG.replace("the crew", "on the way"))
+        phone.locator("[data-test=part-copy]").click()
+        phone.get_by_text("creatures/helper-2/config.yaml").last.wait_for(timeout=SHOWN)
+        assert "on the way" in text.input_value()
+        phone.get_by_role("button", name="Save", exact=True).click()
+        phone.get_by_text("Saved creatures/helper-2").wait_for(timeout=SHOWN)
+        third = project / "creatures" / "helper-2" / "config.yaml"
+        assert "on the way" in third.read_text("utf-8")
+
         assert (helper / "config.yaml").read_text("utf-8") == CONFIG
+        assert tool.read_text("utf-8") == TOOL
         assert not errors

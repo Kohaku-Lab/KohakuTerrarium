@@ -88,14 +88,6 @@ def render_creature(
     return {"config.yaml": config, "prompts/system.md": prompt}
 
 
-def free_name(creatures_dir: Path, name: str) -> str:
-    """``name``, or with the first number that no creature has yet."""
-    free, number = name, 2
-    while (creatures_dir / free).exists():
-        free, number = f"{name}-{number}", number + 1
-    return free
-
-
 def fork_creature(creatures_dir: Path, name: str, source: Path) -> Path:
     """Copy the creature folder ``source`` into the workspace as ``name``.
 
