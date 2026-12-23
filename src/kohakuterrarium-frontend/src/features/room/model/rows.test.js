@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
+  clockOf,
   copyableOf,
   findRow,
   isMine,
@@ -52,6 +53,18 @@ describe("rows of a channel", () => {
     expect(say("2026-12-03T09:05:00")).toMatch(/^Dec 3, 09:05/)
     expect(say("2025-12-23T09:05:00")).toContain("2025")
     expect(momentOf({ timestamp: "" }, "en", now)).toBe("")
+  })
+
+  it("write the time as the browser's region does, in the language of the page", () => {
+    const languages = vi.spyOn(navigator, "languages", "get")
+    const now = new Date("2026-12-23T18:00:00")
+    const noon = at("2026-12-23T14:05:00")
+    languages.mockReturnValue(["zh-TW", "en-GB"])
+    expect([clockOf(noon, "en"), momentOf(noon, "en", now)]).toEqual(["14:05", "Today 14:05"])
+    languages.mockReturnValue(["en-US"])
+    expect(clockOf(noon, "en")).toMatch(/^02:05\sPM$/)
+    expect(clockOf(noon, "de")).toBe("14:05")
+    languages.mockRestore()
   })
 
   it("quote on one line without marks, inline UI as a word, and copy without it", () => {

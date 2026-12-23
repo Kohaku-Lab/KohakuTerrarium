@@ -50,13 +50,13 @@ export function useRoomMembers(ctx, channel) {
     const session = ctx.sessionId.value
     working.value = new Set(working.value).add(name)
     try {
-      for (const way of WAYS) {
-        const has = (creature[`${way}_channels`] || []).includes(room)
-        const wants = mode === "both" || mode === way
-        if (has === wants) continue
-        if (wants) await terrariumAPI.wireCreature(session, id, room, way)
-        else await terrariumAPI.unwireCreature(session, id, room, way)
-      }
+      const has = (way) => (creature[`${way}_channels`] || []).includes(room)
+      const wants = (way) => mode === "both" || mode === way
+      const added = WAYS.filter((way) => wants(way) && !has(way))
+      const removed = WAYS.filter((way) => has(way) && !wants(way))
+      // Added first, so a member never leaves the channel on the way to its new mode.
+      for (const way of added) await terrariumAPI.wireCreature(session, id, room, way)
+      for (const way of removed) await terrariumAPI.unwireCreature(session, id, room, way)
       return true
     } catch (error) {
       notes.push({

@@ -49,6 +49,31 @@ describe("members", () => {
     expect(calls).toEqual({ on: [], off: [["ann_1", "tasks", "send"]] })
   })
 
+  it.each([
+    ["listen", "send"],
+    ["send", "listen"],
+  ])("goes from %s to %s through both, and shows both when the end fails", async (from, to) => {
+    const creatures = [
+      {
+        name: "ann",
+        creature_id: "ann_1",
+        [`${from}_channels`]: ["tasks"],
+        [`${to}_channels`]: [],
+      },
+    ]
+    const { room, instance, ctx } = mountInRoom(null, { creatures })
+    const calls = wired(instance)
+    const refresh = vi.spyOn(ctx, "refresh")
+    terrariumAPI.unwireCreature.mockRejectedValue(new Error("offline"))
+    expect(await room.setMode("ann", to)).toBe(false)
+    expect(calls.on).toEqual([["ann_1", "tasks", to]])
+    expect(terrariumAPI.unwireCreature).toHaveBeenCalledWith("g1", "ann_1", "tasks", from)
+    expect(refresh).toHaveBeenCalledOnce()
+    expect(room.members.value).toMatchObject([{ name: "ann", listens: true, sends: true }])
+    expect(toasts()).toMatchObject([{ level: "error", body: "offline" }])
+    expect(room.working.value.size).toBe(0)
+  })
+
   it("takes one out and Undo brings it back as it was", async () => {
     const { room, instance } = mountInRoom()
     const calls = wired(instance)

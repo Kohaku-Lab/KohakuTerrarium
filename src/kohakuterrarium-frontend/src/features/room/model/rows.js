@@ -2,6 +2,7 @@
 
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { splitMarkup } from "@/features/chat/widgets/ktui/markup"
+import { dateLanguage, dateText } from "@/platform/time/dateText"
 
 const PAUSE_MS = 25 * 60 * 1000
 const QUOTE_CHARS = 160
@@ -41,7 +42,7 @@ const TIME = { hour: "2-digit", minute: "2-digit" }
 /** The time of day of a row, or "". */
 export function clockOf(row, locale) {
   const ms = timeOf(row)
-  return ms ? new Date(ms).toLocaleTimeString(locale || undefined, TIME) : ""
+  return ms ? dateText(new Date(ms), TIME, locale) : ""
 }
 
 /** The day and time of a row: "Today 14:02", "Yesterday 09:10", "Dec 3, 09:10". */
@@ -51,13 +52,13 @@ export function momentOf(row, locale, now = new Date()) {
   const midnight = (at) => new Date(at).setHours(0, 0, 0, 0)
   const days = Math.round((midnight(ms) - midnight(now)) / 86400000)
   if (days === 0 || days === -1) {
-    const word = new Intl.RelativeTimeFormat(locale || undefined, { numeric: "auto" })
+    const word = new Intl.RelativeTimeFormat(dateLanguage(locale), { numeric: "auto" })
     const day = word.format(days, "day")
-    return `${day[0].toLocaleUpperCase(locale || undefined)}${day.slice(1)} ${clockOf(row, locale)}`
+    return `${day[0].toLocaleUpperCase(dateLanguage(locale))}${day.slice(1)} ${clockOf(row, locale)}`
   }
   const sameYear = new Date(ms).getFullYear() === now.getFullYear()
   const day = { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) }
-  return new Date(ms).toLocaleString(locale || undefined, { ...day, ...TIME })
+  return dateText(new Date(ms), { ...day, ...TIME }, locale)
 }
 
 /** The text of a message as it was written; pictures and files as short words. */
