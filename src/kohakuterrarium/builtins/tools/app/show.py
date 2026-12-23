@@ -59,6 +59,7 @@ def _fallback(title: str) -> str:
 class ShowAppTool(BaseTool):
     """Show model-written HTML as an interactive app in the canvas or the chat."""
 
+    changes_nothing = True
     needs_context: bool = True
     is_concurrency_safe: bool = False
     requires_renderers: ClassVar[frozenset[str]] = frozenset({RENDERER})

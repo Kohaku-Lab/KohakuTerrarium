@@ -35,6 +35,7 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.jobs.job import JobState
 from kohakuterrarium.llm.codex import auth as codex_auth
+from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import load_presets, save_backend
 from kohakuterrarium.llm.profiles.types import LLMBackend
@@ -49,7 +50,11 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import redraw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.studio.setup.detect import local_servers, logins
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.testing.llm_seam import real_llm_providers
+from tests.helpers.fake_model_server import fake_model_server
 
 
 class _EchoTool(BaseTool):
@@ -372,6 +377,68 @@ async def _type(app: App, text: str, key: str = "enter") -> None:
     app.inject({"text": text}, {"key": key})
     # the composer takes typed text at human pace; wait until it was submitted
     await asyncio.sleep(0.05 + 0.012 * len(text))
+
+
+async def _first_run(monkeypatch, tmp_path) -> None:
+    """No model yet: the offer waits, so does the first message; a wrong address is put right
+    and the creature answers the message."""
+    creature = _creature(monkeypatch, tmp_path, [], "newcomer")
+    creature.agent._adopt_llm(DeferredLLMProvider("No key. Run something."), "")
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "new-install"))
+    monkeypatch.setenv("LC_ALL", "en")
+    monkeypatch.setattr(local_servers, "_SERVERS", {})
+    monkeypatch.setattr(logins.shutil, "which", lambda _name: None)
+    app = App(backend="test", size=(110, 40), interrupt="event")
+
+    def screen() -> str:
+        return "\n".join(app.screen())
+
+    async with Terrarium() as engine:
+        await engine.add_creature(creature)
+        shell = KtuiShell(
+            engine, "newcomer", KtuiConfig(renderer="fullscreen"), app=app
+        )
+        shell.attach(creature)
+        with fake_model_server() as server, real_llm_providers():
+            server.reply = "hello from the server"
+            run = asyncio.create_task(shell.run())
+            await _until(lambda: "Connect a model · No key" in screen(), "the offer")
+            await _type(app, "who are you")
+            await _until(lambda: "queued · who are you" in screen(), "the held message")
+            assert "waits here" in _seen(app) or "waits here" in screen()
+            assert server.requests == []
+
+            await asyncio.sleep(0.6)
+            app.inject({"key": "f2"})
+            await _until(lambda: "My own model server" in screen(), "the sources")
+            await _type(app, "own model server")
+            await _until(lambda: "Address of the server" in screen(), "the address")
+            app.inject({"key": "esc"})
+            await _until(lambda: "F2 to answer" in screen(), "the offer again")
+            assert "queued · who are you" in screen()
+
+            await asyncio.sleep(0.6)
+            app.inject({"key": "f2"})
+            await _until(lambda: "My own model server" in screen(), "the sources")
+            await _type(app, "own model server")
+            await _until(lambda: "Address of the server" in screen(), "the address")
+            await _type(app, "http://127.0.0.1:9/v1")
+            await _until(lambda: "Change the address" in screen(), "the problem")
+            assert "queued · who are you" in screen()
+            app.inject({"key": "right"}, {"key": "enter"})
+            await _until(lambda: "› http://127.0.0.1:9/v1" in screen(), "the address")
+            app.inject({"key": "ctrl+u"})
+            await _type(app, server.base_url)
+            await _until(lambda: "Do creatures ask before" in screen(), "the question")
+            assert "queued · who are you" in screen()
+            app.inject({"key": "down"}, {"key": "enter"})
+            await _until(lambda: "hello from the server" in screen(), "the answer")
+            assert not approvals.asks()
+            assert "queued" not in screen() and "F2 to answer" not in screen()
+            asked = [body["messages"][-1]["content"] for body in server.chats]
+            assert "who are you" in str(asked[-1])
+            shell.exit()
+            await asyncio.wait_for(run, 10)
 
 
 async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
@@ -1009,6 +1076,7 @@ class TestKtuiWorkflow:
             assert (
                 creature.agent.output_router.default_output is not shell.focused.output
             )
+        await _first_run(monkeypatch, tmp_path)
 
     @pytest.mark.timeout(120)
     async def test_second_creature_buffers_until_focused(self, monkeypatch, tmp_path):

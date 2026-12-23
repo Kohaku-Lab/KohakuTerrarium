@@ -2,18 +2,22 @@
 
 import asyncio
 import webbrowser
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.cli.setup.attempt import has_browser, print_problem, run_attempt
 from kohakuterrarium.cli.setup.prompts import Prompts
+from kohakuterrarium.studio.setup.connect.choice import (
+    INFORM,
+    PAGES,
+    changed,
+    described,
+    request_for,
+)
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.utils.config_dir import config_path
 
-_INFORM = ("set_proxy", "certificate", "pull_model", "copy_command")
-_PAGES = ("key_page", "billing_page")
 _HIDDEN = ("demo",)
 
 
@@ -38,9 +42,24 @@ class Dialog:
                     case "models":
                         models = event["models"]
                         picked = self._prompts.pick(event["title"]["text"], models)
-                        request = replace(request, model=models[picked])
+                        request = changed(request, "choose_model", models[picked])
                     case _:
                         request = self._after_problem(request, event["problem"])
+
+    def choose_approvals(self) -> None:
+        """Ask once whether creatures ask before they change something."""
+        question = asyncio.run(self._flow.view(self._lang))["approvals"]
+        if question["answered"]:
+            return
+        prompts = self._prompts
+        options = [
+            f"{option['title']['text']}\n     {option['detail']['text']}"
+            for option in question["options"]
+        ]
+        prompts.say()
+        prompts.say(question["detail"]["text"])
+        picked = prompts.pick(question["title"]["text"], options)
+        self._flow.choose_approvals(question["options"][picked]["id"])
 
     def choose_creature(self) -> str:
         """Ask how to begin and return the creature to start with."""
@@ -73,7 +92,7 @@ class Dialog:
                 say()
                 say(texts["found" if number <= len(view["found"]) else "other"]["text"])
             say(f"  {number}. {source['title']['text']}")
-            say(f"     {source['detail']['text']}")
+            say(f"     {described(source)}")
         say()
         return self._request(sources[self._prompts.choose(sources)])
 
@@ -83,36 +102,17 @@ class Dialog:
         match source["kind"]:
             case "key":
                 key = prompts.secret(prompts.text("cli.key"))
-                return ConnectRequest("key", key=key) if key else None
+                return request_for(source, value=key) if key else None
             case "address":
                 address = prompts.line(prompts.text("cli.address"))
-                return ConnectRequest("server", base_url=address)
-            case "server":
-                return ConnectRequest(
-                    "server", source["provider"], base_url=source["base_url"]
-                )
+                return request_for(source, value=address)
             case "grok":
                 prompts.say(source["detail"]["text"])
                 return None
-            case "program":
+            case "program" if not source["usable"]:
                 prompts.say(source["detail"]["text"])
-                if not source["usable"]:
-                    return None
-                prompts.say(source["terms"])
-                if not prompts.yes(f"{source['button']}?", default=False):
-                    return None
-                return ConnectRequest("program", source["provider"], consent=True)
-        if source["needs_consent"]:
-            consent = source["consent"]
-            prompts.say(consent["detail"])
-            if not prompts.yes(consent["question"]):
                 return None
-        return ConnectRequest(
-            source["kind"],
-            source["provider"],
-            consent=True,
-            same_computer=has_browser(),
-        )
+        return request_for(source, same_computer=has_browser())
 
     def _attempt(self, request: ConnectRequest) -> dict[str, Any]:
         self._prompts.say()
@@ -134,23 +134,23 @@ class Dialog:
                     return request
                 case "edit_key":
                     key = prompts.secret(prompts.text("cli.key"))
-                    kind = "server" if request.kind == "server" else "key"
-                    return replace(request, kind=kind, key=key)
+                    return changed(request, "edit_key", key)
                 case "edit_address":
                     address = prompts.line(prompts.text("cli.address"))
-                    return replace(request, base_url=address, provider="")
+                    return changed(request, "edit_address", address)
                 case "choose_model":
-                    return replace(request, model=self._model(action))
+                    return changed(request, "choose_model", self._model(action))
                 case "choose_provider":
                     offered = action["providers"]
                     names = [provider["name"] for provider in offered]
                     picked = prompts.pick(action["label"], names)
-                    return replace(request, provider=offered[picked]["id"])
-                case name if name in _PAGES:
+                    chosen = offered[picked]["id"]
+                    return changed(request, "choose_provider", chosen)
+                case name if name in PAGES:
                     prompts.say(action["url"])
                     if has_browser():
                         webbrowser.open(action["url"])
-                case name if name in _INFORM:
+                case name if name in INFORM:
                     prompts.say(action.get("text") or f"  {action['command']}")
                 case "open_settings_file":
                     prompts.say(str(config_path() / problem["title"]["values"]["file"]))
