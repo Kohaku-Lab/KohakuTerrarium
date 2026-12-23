@@ -483,16 +483,27 @@ class MyChat(ChatApp):
 ```
 
 - `receive()` connects and yields messages. Yield `Connected()` after every new
-  connection: KT then reads with `history()` what it missed.
+  connection: KT then reads with `history()` what it missed. It may also yield
+  `Typing(place, author_id)`, so that KT waits for somebody who is still writing, and
+  `Moved(place, to)` when a place has got another id.
 - `send()` returns the id of the message. Raise `ChatRefused(message, fix)` when the
   user has to do something, `MessageRefused(message)` when the app will never take this
-  one message, and `NotNow(again_in=...)` when it takes nothing at present. Any other error means that the message may have arrived: KT looks for it
-  with `history()` before it sends it again. `key` stays the same for the same message.
+  one message, and `NotNow(again_in=...)` when it takes nothing at present; without a
+  time KT tries again after the next message from that place. Any other error means that
+  the message may have arrived: KT looks for it with `history()` before it sends it
+  again. `key` stays the same for the same message.
+- `history()` is optional. Without it a message whose arrival is unclear is sent again.
+- `confirms = True` is for apps that keep a message until the bot confirms it: KT asks
+  `receive()` for the next event only when it has stored the last one, so confirm a
+  message when your generator goes on after its `yield`.
+- An app that does not tell who owns the bot leaves `owner_id` empty. The owner is then
+  the first one who sends the bot the code that KT shows. `pair_url` is a link that does
+  so, with `{code}` in it.
 - `message.speaker` is set when the words are the user's, written in KT. Set
   `shows_user = False` when your app cannot show them.
 - Optional: `describe(place)` (its name, and `alone=True` when only the owner reads
-  it), `fetch(file)`, `typing(place)`, `file_limit`, `files_limit`,
-  `upload_limit`.
+  it), `fetch(file)`, `typing(place)`, `file_limit`, `files_limit`, `upload_limit`, and
+  `caption_limit`, the longest text in one message with files.
 - The token is in KT's key store. Never write it to a log or a file.
 
 `kohakuterrarium.testing.chat_app` has a chat app in memory, for tests.

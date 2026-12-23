@@ -284,3 +284,21 @@ async def test_who_leaves_a_shared_bot_holds_up_nobody(
     await other.leave()
     Post.slow.set()
     await until(lambda: Post.confirmed == Post.letters)
+
+
+async def test_nothing_that_was_answered_is_heard_again(house, chat, monkeypatch):
+    monkeypatch.setattr(door, "chat_app_class", lambda name: Post)
+    for name, value in (("letters", []), ("confirmed", []), ("slow", asyncio.Event())):
+        monkeypatch.setattr(Post, name, value)
+    await house.link()
+    for number, text in enumerate(("one", "two"), 1):
+        Post.letters.append(house.write("dm", "ann", text))
+        await _heard(house, number)
+        house.finish()
+    await house.leave()
+    # The app has not heard that KT has them.
+    Post.confirmed.clear()
+    await house.enter()
+    Post.letters.append(house.write("dm", "ann", "three"))
+    texts = [texts for _, texts, _ in await _heard(house, 3)]
+    assert texts == [["one"], ["two"], ["three"]]

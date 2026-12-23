@@ -100,6 +100,30 @@ KT 关着时你写的话，启动后会读到。模型连不上时，机器人�
 会跟着回答一起送出，文件最大 10 MB。其他聊天应用可以由扩展包加入，见
 [自定义模块](custom-modules.md#聊天应用)。
 
+## 在 Telegram 里
+
+*3.0 新增。* Telegram 支持也由 `kt-biome` 提供。连接由你的电脑向外建立，不需要公开的地址。
+
+```
+kt gem connect Ruby --app telegram
+```
+
+1. 在 Telegram 打开 [@BotFather](https://t.me/BotFather)，发送 `/newbot`，回答它的两个
+   问题：名字，以及以 `bot` 结尾的用户名。
+2. 复制它给你的 token，贴进 KT。KT 会替机器人关闭“Group Privacy”，这样它才读得到你把它
+   加进去的群组。
+3. 打开 KT 显示的链接，按 **Start**。KT 由此知道机器人是你的，并连上你的私聊。
+4. 要用在群组里，就打开第二个链接并选择群组。群组里的每个话题是一个单独的地点。
+
+地点、谁会被听到、`kt gem chat` 都和 Discord 一样。不同的是：
+
+- 你在 KT 里写给 Gem 的话，由机器人以引用的形式发出，上面是你的名字。
+- Telegram 不告诉机器人有人正在输入，也不让它回头查看：发送回答时如果断线，同一条可能会
+  出现两次。
+- KT 关着时你写的话，Telegram 会保留 24 小时。
+- Gem 可以发送最大 50 MB 的文件，读取最大 20 MB 的文件。
+- 一个机器人只能有一个读取者。请用没有被其他程序使用的机器人。
+
 ## 设置
 
 `kt gem set Ruby rhythm=patrol quiet_from=23:00`。除了 `name`、`purpose`、`looks_after`、

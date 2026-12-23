@@ -406,14 +406,22 @@ class MyChat(ChatApp):
 ```
 
 - `receive()` 建立連線並產出訊息。每次新連線後先產出 `Connected()`，KT 會用 `history()`
-  讀回錯過的訊息。
+  讀回錯過的訊息。也可以產出 `Typing(place, author_id)`，讓 KT 等還在輸入的人；地點換了
+  id 時產出 `Moved(place, to)`。
 - `send()` 回傳訊息的 id。需要使用者處理時拋出 `ChatRefused(message, fix)`；應用永遠不收這一則
-  訊息時拋出 `MessageRefused(message)`；應用暫時不收訊息時拋出 `NotNow(again_in=...)`。其他錯誤都表示訊息可能已經送達：KT 會先用 `history()` 尋找，
-  再決定是否重送。同一則訊息的 `key` 不變。
+  訊息時拋出 `MessageRefused(message)`；應用暫時不收訊息時拋出 `NotNow(again_in=...)`，不給
+  時間的話，那個地點下次有訊息時 KT 再試。其他錯誤都表示訊息可能已經送達：KT 會先用
+  `history()` 尋找，再決定是否重送。同一則訊息的 `key` 不變。
+- `history()` 可以不寫。這樣的話，不確定是否送達的訊息會再送一次。
+- `confirms = True` 用於機器人確認之前會一直保留訊息的應用：KT 存好上一個事件之後，才向
+  `receive()` 要下一個，所以請在 `yield` 之後繼續執行時確認。
+- 應用不告訴機器人屬於誰時，`owner_id` 留空。第一個把 KT 顯示的代碼傳給機器人的人就是
+  擁有者。`pair_url` 是能做到這件事的連結，裡面寫 `{code}`。
 - `message.speaker` 有值時，內容是使用者在 KT 裡寫的話。應用無法顯示時設
   `shows_user = False`。
 - 可選：`describe(place)`（名稱；只有擁有者讀得到時 `alone=True`）、`fetch(file)`、
-  `typing(place)`、`file_limit`。
+  `typing(place)`、`file_limit`、`files_limit`、`upload_limit`，以及 `caption_limit`
+  （帶檔案的訊息裡文字最長多少）。
 - token 存在 KT 的金鑰庫裡。不要寫進日誌或檔案。
 
 `kohakuterrarium.testing.chat_app` 提供一個記憶體中的聊天應用，供測試使用。
