@@ -210,7 +210,7 @@ class TestResumeSessionStudio:
         store2 = SessionStore(str(path))
         engine._session_stores = {"g1": store2}
 
-        svc = MagicMock()
+        svc = MagicMock(_record=None)
         session = await resume_mod.resume_session(svc, path)
         assert session.session_id == "g1"
         assert "g1" in lifecycle.meta_for(svc)
