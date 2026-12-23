@@ -360,6 +360,7 @@ def _wake_forever(place: Place, only: list[str]) -> None:
     thread = os.environ.get("CODEX_THREAD_ID", "")
     if not thread:
         raise LinkError("--wake codex works inside a Codex session only.")
+    codex = _codex_with_queue()
     hint = (
         f"kt-link has new messages. Read them: kt-link --as {place.label} wait --for 0"
     )
@@ -370,16 +371,30 @@ def _wake_forever(place: Place, only: list[str]) -> None:
         if not any(_wakes(m, only) for m in news["messages"]):
             continue
         before = place.load()["cursor"]
-        _prompt_codex(thread, hint)
+        _prompt_codex(codex, thread, hint)
         again = time.time() + _WAKE_AGAIN
         while time.time() < again and place.load()["cursor"] == before:
             time.sleep(_READ_PAUSE)
 
 
-def _prompt_codex(thread: str, text: str) -> None:
+def _codex_with_queue() -> str:
+    """The ``codex`` program, if its version can send a prompt to a session."""
     program = shutil.which("codex")
     if program is None:
         raise LinkError("The codex command is not on the PATH.")
+    # A version without the command prints its general help.
+    usage = subprocess.run(
+        [program, "queue", "--help"], stdin=subprocess.DEVNULL, capture_output=True
+    )
+    if b"--thread" not in usage.stdout:
+        raise LinkError(
+            "This version of Codex has no `codex queue`, so nothing can wake it. "
+            "Update Codex, or run `kt-link wait` and read what it prints."
+        )
+    return program
+
+
+def _prompt_codex(program: str, thread: str, text: str) -> None:
     command = [program, "queue", "--thread", thread, "--message", text]
     if subprocess.run(command, stdin=subprocess.DEVNULL).returncode:
         raise LinkError("Codex did not take the prompt.")

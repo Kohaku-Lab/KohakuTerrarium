@@ -251,7 +251,10 @@ class TestCodex:
         folder.mkdir()
         script = folder / "note.py"
         script.write_text(
-            f"import json, sys\nopen({str(log)!r}, 'a').write("
+            "import json, os, sys\n"
+            "if '--help' in sys.argv:\n"
+            "    print(os.environ.get('CODEX_HELP', 'Usage: codex queue --thread ID'))\n"
+            f"else:\n    open({str(log)!r}, 'a').write("
             "json.dumps(sys.argv[1:]) + '\\n')\n",
             encoding="utf-8",
         )
@@ -290,6 +293,15 @@ class TestCodex:
             ]
             * 2
         )
+
+    def test_a_codex_that_cannot_be_woken_is_told_at_the_start(
+        self, kt, codex, monkeypatch, capsys
+    ):
+        monkeypatch.setenv("CODEX_HELP", "Usage: codex [OPTIONS] [PROMPT]")
+        main(["join", "a"])
+        assert main(["wait", "--wake", "codex"]) == 1
+        assert "has no `codex queue`" in capsys.readouterr().err
+        assert [verb for verb, _ in kt.asked] == ["join"]
 
     def test_outside_codex_it_says_so(self, kt, capsys):
         main(["join", "a"])
