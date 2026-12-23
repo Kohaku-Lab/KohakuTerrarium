@@ -57,7 +57,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt install <git/local/pypi>` | 資源庫 → **瀏覽**，網址或資料夾用 **從來源安裝** | ✅ |
 | `kt uninstall <name>` | 資源庫 → 已安裝 → **解除安裝** | ✅ |
 | `kt update [target] [--all]` | 資源庫 → 已安裝 → **更新**，或 **全部更新** | ✅ |
-| `kt edit @pkg/...` | 資源庫 → 已安裝 → **編輯檔案** | ✅ |
+| `kt edit @pkg/...` | 資源庫 → 已安裝 → **編輯檔案**；連結安裝的套件用**在 Studio 開啟** | ✅ |
 | `kt extension list` | 資源庫 → **模組** | ✅ |
 | `kt extension info <name>` | 資源庫 → 模組 → 該模組 | ✅ |
 | `kt mcp list --agent <path>` | 設定 → MCP 伺服器 → 列 **編輯** → 使用中的生物 | ✅ |
