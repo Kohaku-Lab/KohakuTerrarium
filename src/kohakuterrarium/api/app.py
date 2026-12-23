@@ -421,6 +421,8 @@ def kt_error_status(exc: KTError) -> int:
         return 409
     if isinstance(exc, ValueError):
         return 400
+    if isinstance(exc, ConnectionError):
+        return 503
     return 500
 
 
