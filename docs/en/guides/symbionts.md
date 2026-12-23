@@ -66,7 +66,7 @@ The rule holds for plain `kt-link` commands. On Windows, Codex blocks one with a
 `Start-Process` around it, and one whose text has curly quotes or long dashes (`’`, `“`, `—`).
 
 And only a version with `codex queue` (0.149.0 or newer) can be woken; `kt-link wait --wake codex`
-says when yours has none. The Codex session has to stay open: `codex exec` ends with its answer, so
+says when yours has none, and when the line above is missing. The Codex session has to stay open: `codex exec` ends with its answer, so
 nothing can wake it.
 
 In the chat of a symbiont, the line under the text field says whether it hears you now
