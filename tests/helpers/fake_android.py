@@ -36,7 +36,20 @@ class FakePhone:
     walled: bool = False
     # answers of ``run`` steps: a part of the script, and code and text
     scripts: dict[str, tuple[int, str]] = field(default_factory=dict)
+    # ends the control connections that are open now
     ended: asyncio.Event = field(default_factory=asyncio.Event)
+    # how many requests the ADB server does not reach the phone for
+    away: int = 0
+    # how many answers break off in the middle
+    broken: int = 0
+    # whether the control server falls silent instead of taking a paste
+    mute: bool = False
+
+    def drop(self, away: int = 0) -> None:
+        """End every control connection, as the emulator does now and then."""
+        self.away = away
+        self.ended.set()
+        self.ended = asyncio.Event()
 
     def paint(self, box: tuple[int, int, int, int], colour: str) -> None:
         ImageDraw.Draw(self.image).rectangle(box, fill=colour)
@@ -77,6 +90,8 @@ class FakePhone:
                 f"  mCurrentFocus=Window{{1b u0 {front}}}\n"
                 f"  mFocusedApp=ActivityRecord{{2c u0 {self.activity} t6}}\n"
             ).encode()
+        if found := re.fullmatch(r"\[ -e '?(.*?)'? \] && echo there", command):
+            return b"there\n" if found[1] in self.files else b""
         if command.startswith("uiautomator"):
             if self.moving:
                 return b"ERROR: could not get idle state.\n"
@@ -161,8 +176,7 @@ class FakeAndroid:
             if phone.name == name:
                 del self.phones[serial]
                 self.programs.pop(serial).end()
-                phone.ended.set()
-                phone.ended = asyncio.Event()
+                phone.drop()
                 if keep:
                     self.asleep[name] = phone
 
@@ -204,6 +218,10 @@ class FakeAndroid:
                     if phone is None:
                         writer.write(b"FAIL" + _counted(b"device not found"))
                         return
+                    if phone.away:
+                        phone.away -= 1
+                        writer.write(b"FAIL" + _counted(b"device offline"))
+                        return
                     writer.write(b"OKAY")
                 elif request.startswith("host:"):
                     self._answer_host(request, writer)
@@ -242,7 +260,11 @@ class FakeAndroid:
             phone.said.append("scrcpy-program")
             await reader.read()
         elif kind == "exec":
-            writer.write(phone.output(rest))
+            data = phone.output(rest)
+            if phone.broken:
+                phone.broken -= 1
+                data = data[: len(data) // 2]
+            writer.write(data)
         elif kind == "shell,v2,raw":
             code, text = phone.shell(rest)
             data = text.encode()
@@ -283,6 +305,9 @@ async def _read_messages(phone: FakePhone, reader, writer) -> None:
                 number, paste, size = await take(">qBI")
                 text = (await reader.readexactly(size)).decode()
                 phone.told.append(("paste", text, bool(paste)))
+                if phone.mute:
+                    phone.drop()
+                    return
                 writer.write(struct.pack(">Bq", 1, number))
 
 

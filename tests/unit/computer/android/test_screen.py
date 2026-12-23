@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from kohakuterrarium.computer.android import screen as screen_module
-from kohakuterrarium.computer.errors import ScreenError
+from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
 from kohakuterrarium.computer.places.protocol import Desk, Screen
 
 DOWN, UP, MOVE = 0, 1, 2
@@ -174,6 +174,36 @@ async def test_a_long_output_keeps_its_end(screen, android):
     done = await screen.perform({"do": "run", "code": "long"})
     assert done["cut"] and done["text"].endswith("end")
     assert len(done["text"]) == screen_module.OUTPUT_BYTES
+
+
+async def test_a_dropped_connection_is_made_again(screen, android):
+    android.phone.drop(away=2)
+    await screen.picture()
+    await screen.perform({"do": "click", "x": 5, "y": 6})
+    assert screen.alive and len(await told(android, 2)) == 2
+    # also without anybody asking for something
+    android.phone.drop()
+    await asyncio.sleep(0.1)
+    assert screen.alive
+
+
+async def test_an_answer_that_breaks_off_is_asked_for_again(screen, android):
+    android.phone.broken = 1
+    assert opened(await screen.picture()).size == (72, 160)
+    android.phone.broken = 99
+    with pytest.raises(ScreenError, match="again and again"):
+        await screen.picture()
+    android.phone.broken = 0
+
+
+async def test_a_step_that_was_cut_off_is_not_done_twice(screen, android):
+    android.phone.mute = True
+    with pytest.raises(ScreenError, match="look at what came of it") as fault:
+        await screen.perform({"do": "type", "text": "測試"})
+    assert not isinstance(fault.value, ScreenLostError) and screen.alive
+    android.phone.mute = False
+    await screen.perform({"do": "type", "text": "ok"})
+    assert await told(android, 2) == [("paste", "測試", True), ("text", "ok")]
 
 
 async def test_letting_go_lifts_the_finger_and_the_keys(screen, android):

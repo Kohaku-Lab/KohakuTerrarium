@@ -59,6 +59,10 @@ class Control:
     def alive(self) -> bool:
         return not self._reading.done()
 
+    async def ended(self) -> None:
+        """Wait until the connection is gone, for whatever reason."""
+        await asyncio.wait({self._reading})
+
     async def send(self, message: bytes) -> None:
         if not self.alive:
             raise ScreenLostError("the connection to the phone ended")

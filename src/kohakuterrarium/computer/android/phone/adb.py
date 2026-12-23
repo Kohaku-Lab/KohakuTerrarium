@@ -18,6 +18,8 @@ from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
 
 START_S = 15.0
 ANSWER_S = 30.0
+BACK_S = 3.0
+AWAY = ("not found", "offline")
 OUT, ERR, END = 1, 2, 3
 # Names no phone on USB has; the server then takes none.
 NO_USB_PHONE = "kohakuterrarium-takes-none"
@@ -26,6 +28,10 @@ ALONE = {
     # below the first port of an emulator, so that it finds none by itself
     "ADB_LOCAL_TRANSPORT_MAX_PORT": "5554",
 }
+
+
+class PhoneAwayError(ScreenLostError):
+    """The server does not reach the phone now."""
 
 
 @dataclass(frozen=True)
@@ -67,8 +73,8 @@ class AdbServer:
             if known and await self._answers(known):
                 self._port = known
                 return known
-            self._port = await self._new(free_port())
             self._port_file.parent.mkdir(parents=True, exist_ok=True)
+            self._port = await self._new(free_port())
             self._port_file.write_text(str(self._port), encoding="utf-8")
             return self._port
 
@@ -92,15 +98,28 @@ class AdbServer:
     async def open(
         self, serial: str, service: str
     ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
-        """A connection to ``service`` in the phone ``serial``."""
-        await self.start()
-        return await self._ask(f"host:transport:{serial}", service)
+        """A connection to ``service`` in the phone ``serial``.
+
+        The emulator drops its phone for a moment now and then; that is waited for.
+        """
+        until = asyncio.get_running_loop().time() + BACK_S
+        while True:
+            await self.start()
+            try:
+                return await self._ask(f"host:transport:{serial}", service)
+            except PhoneAwayError:
+                if asyncio.get_running_loop().time() > until:
+                    raise
+            await asyncio.sleep(0.1)
 
     async def _new(self, port: int) -> int:
         environment = {**self._environment(), **ALONE}
         environment["ANDROID_ADB_SERVER_PORT"] = str(port)
         command = [str(self._program()), "--one-device", NO_USB_PHONE]
-        program = await Program.start([*command, "server", "nodaemon"], environment)
+        log = self._port_file.with_name("adb.log")
+        program = await Program.start(
+            [*command, "server", "nodaemon"], environment, log
+        )
         until = asyncio.get_running_loop().time() + START_S
         while not await self._answers(port):
             if not program.alive:
@@ -240,7 +259,8 @@ async def _request(
     if await reader.readexactly(4) != b"OKAY":
         size = int(await reader.readexactly(4), 16)
         said = (await reader.readexactly(size)).decode("utf-8", "replace")
-        raise ScreenLostError(f"ADB: {said}")
+        away = any(word in said for word in AWAY)
+        raise (PhoneAwayError if away else ScreenLostError)(f"ADB: {said}")
 
 
 async def _packets(reader: asyncio.StreamReader, out: bytearray) -> int:

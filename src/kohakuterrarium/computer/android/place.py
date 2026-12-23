@@ -139,7 +139,7 @@ class AndroidPlace:
             "From the user's computer this phone is reached with "
             f'"{self.sdk.adb}" -P {port} -s {serial}'
         )
-        return await PhoneScreen.connect(running.phone, note)
+        return await PhoneScreen.connect(running, note)
 
     async def stop(self, desk: Desk) -> None:
         """Put the phone to sleep; it wakes with its programs open."""

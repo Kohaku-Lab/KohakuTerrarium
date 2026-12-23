@@ -6,6 +6,7 @@ import re
 import shlex
 import struct
 import xml.etree.ElementTree as ElementTree
+from contextlib import suppress
 from typing import Any
 
 from PIL import Image
@@ -13,8 +14,8 @@ from PIL import Image
 from kohakuterrarium.computer.android.hand.control import Control
 from kohakuterrarium.computer.android.hand.fingers import LONG_MS, TAP_MS, Fingers
 from kohakuterrarium.computer.android.hand.keys import split
-from kohakuterrarium.computer.android.phone.adb import Phone
-from kohakuterrarium.computer.errors import ScreenError
+from kohakuterrarium.computer.android.phone.running import RunningPhone
+from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
 from kohakuterrarium.computer.places.protocol import Region, Window, Words
 
 DRAG_MS, MOVE_MS = 500, 300
@@ -22,7 +23,14 @@ SCRIPT_S = 60
 OUTPUT_BYTES = 20_000
 HOME = "/sdcard"
 VIEW_QUALITY = 80
-RGBA = 1
+RGBA, HEAD_BYTES = 1, 16
+READ_S, READ_TIMES = 30.0, 3
+BACK_S = 15.0
+ENDED = "the phone has ended"
+INTERRUPTED = (
+    "the connection to the phone broke off during this step; the phone goes on, so "
+    "look at what came of it"
+)
 FOCUS = "dumpsys window displays | grep -E 'mCurrentFocus|mFocusedApp'"
 APP = re.compile(r"mFocusedApp=ActivityRecord\{\S+ \S+ (\S+)")
 FRONT = re.compile(r"mCurrentFocus=Window\{\S+ \S+ ([^}]+)\}")
@@ -40,20 +48,33 @@ CLOSE_CLIPBOARD = (
 
 
 class PhoneScreen:
-    """The ``Screen`` of one phone; every connection has a finger of its own."""
+    """The ``Screen`` of one phone; every connection has a finger of its own.
 
-    def __init__(self, phone: Phone, control: Control, note: str = "") -> None:
-        self._phone = phone
+    The emulator drops the connections to a running phone now and then. They are
+    made anew, and the screen is lost only when the phone itself has ended.
+    """
+
+    def __init__(self, running: RunningPhone, control: Control, note: str = "") -> None:
+        self._running = running
+        self._phone = running.phone
         self._control = control
         self._fingers = Fingers(control)
         self._size = (0, 0)
         self._seen: bytes | None = None
+        self._ended = False
+        self._mended = asyncio.Event()
+        self._mended.set()
+        self._keeping = asyncio.create_task(self._keep())
         self.note = note
 
     @classmethod
-    async def connect(cls, phone: Phone, note: str = "") -> "PhoneScreen":
-        screen = cls(phone, await Control.start(phone), note)
-        await screen._pixels()
+    async def connect(cls, running: RunningPhone, note: str = "") -> "PhoneScreen":
+        screen = cls(running, await Control.start(running.phone), note)
+        try:
+            await screen._pixels()
+        except BaseException:
+            await screen.close()
+            raise
         return screen
 
     @property
@@ -63,7 +84,7 @@ class PhoneScreen:
 
     @property
     def alive(self) -> bool:
-        return self._control.alive
+        return not self._ended
 
     async def picture(
         self, region: Region | None = None, *, pointer: bool = True
@@ -80,7 +101,7 @@ class PhoneScreen:
 
     async def windows(self) -> list[Window]:
         """The activity in front, and what the system shows over it."""
-        said = (await self._phone.output(FOCUS)).decode("utf-8", "replace")
+        said = (await self._read(FOCUS)).decode("utf-8", "replace")
         titles = [_full_name(name) for name in APP.findall(said)[-1:]]
         for name in FRONT.findall(said)[-1:]:
             # a menu belongs to the activity that opened it
@@ -94,16 +115,27 @@ class PhoneScreen:
     async def words(self, region: Region | None = None) -> list[Words]:
         """The texts the apps tell the system, which are exact but not drawn ones."""
         for _ in range(2):
-            said = await self._phone.output(WORDS, timeout=WORDS_S)
+            said = await self._read(WORDS, WORDS_S)
             start, end = said.find(b"<?xml"), said.rfind(b"</hierarchy>")
             if start >= 0 and end >= 0:
                 return _words(said[start : end + len(b"</hierarchy>")], region)
         raise ScreenError("the words cannot be read while the screen keeps moving")
 
     async def exists(self, path: str) -> bool:
-        return (await self._phone.shell(f"[ -e {shlex.quote(path)} ]")).code == 0
+        said = await self._read(f"[ -e {shlex.quote(path)} ] && echo there")
+        return bool(said.strip())
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
+        await self._mended.wait()
+        if self._ended:
+            raise ScreenLostError(ENDED)
+        try:
+            return await self._perform(step)
+        except ScreenLostError as exc:
+            await self._back()
+            raise ScreenError(INTERRUPTED) from exc
+
+    async def _perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         fingers = self._fingers
         fingers.size = self._size
         held = split(step.get("with", ""))
@@ -153,10 +185,54 @@ class PhoneScreen:
         return None
 
     async def let_go(self) -> None:
-        await self._fingers.let_go()
+        # what a lost connection held is let go by the phone itself
+        with suppress(ScreenLostError):
+            await self._fingers.let_go()
 
     async def close(self) -> None:
+        self._ended = True
+        self._keeping.cancel()
+        await asyncio.wait({self._keeping})
         await self._control.close()
+
+    async def _keep(self) -> None:
+        """Take the control up again whenever its connection ends."""
+        while True:
+            await self._control.ended()
+            self._mended.clear()
+            try:
+                await self._control.close()
+                await self._back()
+                self._control = await Control.start(self._phone)
+                self._fingers = Fingers(self._control)
+            except ScreenError:
+                self._ended = True
+                return
+            finally:
+                self._mended.set()
+
+    async def _back(self) -> None:
+        """Wait for a phone that is away; raises when it has ended."""
+        until = asyncio.get_running_loop().time() + BACK_S
+        while asyncio.get_running_loop().time() < until:
+            if not await self._running.alive():
+                break
+            with suppress(ScreenError):
+                await self._phone.shell("true", 5)
+                return
+        self._ended = True
+        raise ScreenLostError(ENDED)
+
+    async def _read(
+        self, command: str, timeout: float = READ_S, size: int = 0
+    ) -> bytes:
+        """What ``command`` writes, at least ``size`` bytes; it may run twice."""
+        for _ in range(READ_TIMES):
+            with suppress(ScreenLostError):
+                if len(said := await self._phone.output(command, timeout)) >= size:
+                    return said
+            await self._back()
+        raise ScreenError("the connection to the phone breaks off again and again")
 
     def _point(self, step: dict[str, Any]) -> tuple[float, float]:
         return (step["x"], step["y"]) if "x" in step else self._fingers.at
@@ -176,18 +252,19 @@ class PhoneScreen:
         }
 
     async def _pixels(self) -> bytes:
-        raw = await self._phone.output("screencap")
-        if len(raw) < 16:
-            raise ScreenError("the phone gave no picture")
-        width, height, kind = struct.unpack("<3I", raw[:12])
-        if kind != RGBA or len(raw) != 16 + width * height * 4:
-            raise ScreenError("the phone gave a picture of an unknown kind")
-        self._size = (width, height)
-        return raw
+        for _ in range(READ_TIMES):
+            raw = await self._read("screencap", size=HEAD_BYTES)
+            width, height, kind = struct.unpack("<3I", raw[:12])
+            if kind != RGBA:
+                raise ScreenError("the phone gave a picture of an unknown kind")
+            if len(raw) == HEAD_BYTES + width * height * 4:
+                self._size = (width, height)
+                return raw
+        raise ScreenError("the pictures of the phone break off again and again")
 
 
 def _image(raw: bytes, size: tuple[int, int]) -> Image.Image:
-    return Image.frombuffer("RGBX", size, memoryview(raw)[16:]).convert("RGB")
+    return Image.frombuffer("RGBX", size, memoryview(raw)[HEAD_BYTES:]).convert("RGB")
 
 
 def _png(raw: bytes, size: tuple[int, int], region: Region | None) -> bytes:
