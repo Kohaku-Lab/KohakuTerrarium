@@ -1,5 +1,6 @@
 """What a list over many sessions shows of the pearls in one session file (blocking)."""
 
+from concurrent.futures import Future
 from pathlib import Path
 from typing import Any
 
@@ -21,21 +22,38 @@ def pearls_of_file(path: Path) -> list[dict[str, Any]]:
     """The newest version of every pearl of the session at ``path``, read-only.
 
     A pearl's content is always an artifact, so a session without any is not opened.
+    One that runs in this process answers itself.
     """
     if not has_artifacts(path):
         return []
-    live = live_store_for(path)
-    if live is not None:
-        live.flush()
+    if (asked := _ask_running(path)) is not None:
+        return asked.result()
     store = SessionStore.open_readonly(path)
     try:
-        return [
-            _row(artifacts_folder(path), creature, pearl)
-            for creature in store.load_meta().get("agents") or []
-            for pearl in list_pearls(store, creature)
-        ]
+        return _rows(store, path)
     finally:
         store.close(update_status=False)
+
+
+def _ask_running(path: Path) -> Future[list[dict[str, Any]]] | None:
+    """The rows from the store that writes ``path`` in this process, if there is one."""
+    live = live_store_for(path)
+    if live is None or live.read_only:
+        return None
+    try:
+        return live.submit(_rows, live, path)
+    except RuntimeError:
+        # It is closing; what it accepted is in the file soon.
+        return None
+
+
+def _rows(store: SessionStore, path: Path) -> list[dict[str, Any]]:
+    folder = artifacts_folder(path)
+    return [
+        _row(folder, creature, pearl)
+        for creature in store.load_meta().get("agents") or []
+        for pearl in list_pearls(store, creature)
+    ]
 
 
 def _row(folder: Path, creature: str, pearl: dict[str, Any]) -> dict[str, Any]:
