@@ -3,7 +3,8 @@
  * total, quick starts from their configs, and view / resume. A row whose session
  * runs carries it as `live`, and resuming it opens that one. Re-reads when
  * `refreshKey` changes from one value to another (a session started or
- * ended); its first value after null is not a change. Another host or login
+ * ended; its first value after null is not a change) and when a machine
+ * leaves or comes back. Another host or login
  * starts from an empty list. A session deleted
  * elsewhere in the window leaves the list at once, then the list is read
  * again. Older replies are dropped.
@@ -14,6 +15,7 @@ import { ElMessage } from "element-plus"
 
 import { quickStarts } from "@/components/lab/model/quickStarts"
 import { historyRow, resumeNode } from "@/components/shell/history/historyRows"
+import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { getRuntimeScope } from "@/stores/runtimeScope"
 import { useSessionDeleteStore } from "@/stores/sessionDelete"
@@ -28,6 +30,7 @@ export function useRecentSessions(refreshKey) {
   const tabs = useTabsStore()
   const conversations = useConversationsStore()
   const deletes = useSessionDeleteStore()
+  const cluster = useClusterStore()
   const sessions = ref([])
   const total = ref(0)
   const loading = ref(false)
@@ -36,10 +39,12 @@ export function useRecentSessions(refreshKey) {
   let request = 0
 
   const rows = computed(() =>
-    sessions.value.map((s) => ({
-      ...historyRow(s),
-      live: conversations.liveBySavedName.get(s.name) || null,
-    })),
+    sessions.value.map((s) => {
+      const row = historyRow(s)
+      const live = conversations.liveBySavedName.get(s.name) || null
+      // One that another machine has taken runs before the list is read again.
+      return { ...row, live, status: live && row.status === "away" ? "running" : row.status }
+    }),
   )
   const starts = computed(() => quickStarts(sessions.value))
 
@@ -101,6 +106,10 @@ export function useRecentSessions(refreshKey) {
   watch(refreshKey, (next, prev) => {
     if (prev != null) load()
   })
+  watch(
+    () => cluster.awayKey,
+    () => load(),
+  )
   watch(getRuntimeScope, () => {
     sessions.value = []
     total.value = 0
