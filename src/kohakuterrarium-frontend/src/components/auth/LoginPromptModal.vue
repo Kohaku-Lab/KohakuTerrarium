@@ -1,42 +1,20 @@
 <template>
-  <!-- Global login dialog.  Mirrors AdminTokenModal: it surfaces
-       whenever the auth store has a pending login prompt — set either
-       by the api.js 401 + ``X-Auth-Required: user`` interceptor, or by
-       any proactive ``auth.requestLogin()`` caller (e.g. the host
-       picker's "Log in").  LoginPane drives the actual credentials +
-       calls ``auth.login()`` / ``auth.register()``, which resolve the
-       pending prompt on success — flipping ``visible`` shut. -->
-  <el-dialog v-model="visible" :title="t('auth.login.title')" width="460px" :close-on-click-modal="false" align-center>
-    <LoginPane :cancellable="true" @success="onSuccess" @cancel="onCancel" />
-  </el-dialog>
+  <AppSheet :title="t('hosts.gate.login', { name: hostName(hosts.loginHost) })" body-class="px-4 py-4" test-id="login-prompt" @close="auth.rejectLoginPrompt()">
+    <LoginPane cancellable @cancel="auth.rejectLoginPrompt()" />
+  </AppSheet>
 </template>
 
 <script setup>
-import { computed } from "vue"
-import { ElDialog } from "element-plus"
-
 import LoginPane from "@/components/auth/LoginPane.vue"
+import AppSheet from "@/components/common/sheet/AppSheet.vue"
+import { useHostWords } from "@/components/hosts/hostWords"
 import { useAuthStore } from "@/stores/auth"
+import { useHostsStore } from "@/stores/hosts"
 import { useI18n } from "@/utils/i18n"
 
-const auth = useAuthStore()
+/** Asks for a login while a request waits for it, on a server that also works without one. */
 const { t } = useI18n()
-
-const visible = computed({
-  get: () => auth.pendingLoginPrompt !== null,
-  set: (v) => {
-    // Dismissing the dialog (Esc / X) cancels the pending prompt so the
-    // awaiting interceptor rejects rather than hanging.
-    if (!v) onCancel()
-  },
-})
-
-function onSuccess() {
-  // ``auth.login`` already resolved + cleared the pending prompt; the
-  // ``visible`` getter flips false and the dialog closes itself.
-}
-
-function onCancel() {
-  auth.rejectLoginPrompt()
-}
+const { hostName } = useHostWords()
+const auth = useAuthStore()
+const hosts = useHostsStore()
 </script>

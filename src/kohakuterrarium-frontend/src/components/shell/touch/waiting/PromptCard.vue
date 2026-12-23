@@ -6,11 +6,17 @@
       <button v-if="collapsible" type="button" class="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl text-warm-500 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.ask.collapse')" data-test="prompt-collapse" @click="$emit('collapse')"><span class="i-carbon-chevron-down" /></button>
     </div>
     <template v-if="approval">
-      <pre class="kt-prompt-body kt-v2-card kt-v2-line shrink min-h-[42px] m-0 mx-3 border !rounded-[9px] px-3 py-2 font-mono text-[13px] leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]" :class="approval.long ? 'kt-prompt-body--cut' : ''" data-test="prompt-body">{{ approval.text }}</pre>
+      <div class="kt-prompt-body kt-v2-card kt-v2-line shrink min-h-[42px] mx-3 border !rounded-[9px] px-3 py-2" data-test="prompt-body">
+        <pre :class="TEXT" data-test="prompt-head">{{ excerpt ? excerpt.head : approval.text }}</pre>
+        <template v-if="excerpt">
+          <button type="button" class="w-full flex items-center gap-2 text-left text-[13px] font-medium text-iolite dark:text-iolite-light" data-test="prompt-read" @click="guard(() => $emit('read'))"><span class="i-carbon-overflow-menu-vertical shrink-0" />{{ readLabel }}</button>
+          <pre v-if="excerpt.tail" :class="TEXT" data-test="prompt-tail">{{ excerpt.tail }}</pre>
+          <p v-else class="m-0 text-[13px] leading-5 text-coral-shadow dark:text-coral-light" data-test="prompt-card-cut">{{ t("interaction.cut") }}</p>
+        </template>
+      </div>
       <div class="shrink-0 flex gap-2.5 px-3 pt-2.5" :class="ready ? '' : 'opacity-60'">
         <button type="button" :class="[BUTTON, 'flex-1 border border-coral/50 text-coral-shadow dark:text-coral-light']" data-test="prompt-deny" @click="guard(() => $emit('answer', approval.deny))">{{ t("touch.ask.deny") }}</button>
-        <button v-if="approval.long" type="button" :class="[BUTTON, PRIMARY]" data-test="prompt-read" @click="guard(() => $emit('read'))">{{ approval.lines.length > LONG_LINES ? t("touch.ask.readAll", { n: approval.lines.length }) : t("touch.ask.readWhole") }}</button>
-        <button v-else type="button" :class="[BUTTON, PRIMARY]" data-test="prompt-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>
+        <button type="button" :class="[BUTTON, PRIMARY]" data-test="prompt-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>
       </div>
       <!-- A second tap on the line this card grew from lands here, and only opens the details. -->
       <button type="button" class="shrink-0 w-full min-h-[46px] flex items-center gap-2 px-3.5 text-left text-[12.5px] text-warm-600 dark:text-warm-400" data-test="prompt-details" @click="guard(() => $emit('read'))">
@@ -27,14 +33,14 @@ import { computed } from "vue"
 
 import { UIEventBlock } from "@/components/shell/touch/lazyParts"
 import PromptTitle from "@/components/shell/touch/waiting/PromptTitle.vue"
-import { LONG_LINES, approvalOf, pathEnd } from "@/components/shell/touch/waiting/approval"
+import { LONG_LINES, approvalOf, excerptOf, pathEnd } from "@/components/shell/touch/waiting/approval"
 import { useSettledTap } from "@/components/shell/touch/waiting/useSettledTap"
 import { useI18n } from "@/utils/i18n"
 
 /**
  * One question that waits, to answer in place: a tool approval with the call,
- * its folder, Deny and Allow once (a long call is opened to be read first), or
- * another prompt in its usual form. Emits `answer(id, values)`, `read` for the
+ * its folder, Deny and Allow once, or another prompt in its usual form. Of a
+ * long call it shows the first and last lines and how many there are. Emits `answer(id, values)`, `read` for the
  * whole call and `collapse`. For a moment after any question appears or leaves, its buttons do nothing.
  */
 const props = defineProps({
@@ -45,10 +51,17 @@ const emit = defineEmits(["answer", "read", "collapse"])
 
 const BUTTON = "kt-v2-b min-h-[46px] px-3.5 rounded-[11px] text-[15.5px] font-medium flex items-center justify-center whitespace-nowrap"
 const PRIMARY = "flex-[1.7] bg-iolite text-white active:bg-iolite-shadow"
+const TEXT = "m-0 font-mono text-[13px] leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]"
 
 const { t } = useI18n()
 const { ready, guard } = useSettledTap()
 const approval = computed(() => approvalOf(props.item.message))
+const excerpt = computed(() => (approval.value?.long ? excerptOf(approval.value) : null))
+const readLabel = computed(() => {
+  const { truncated, lines } = approval.value
+  if (truncated) return t("touch.ask.details")
+  return lines.length > LONG_LINES ? t("touch.ask.readAll", { n: lines.length }) : t("touch.ask.readWhole")
+})
 const onReply = ({ actionId, values }) => guard(() => emit("answer", actionId, values))
 </script>
 
@@ -60,11 +73,6 @@ const onReply = ({ actionId, values }) => guard(() => emit("answer", actionId, v
   max-height: 32vh;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-.kt-prompt-body--cut {
-  max-height: 112px;
-  overflow: hidden;
-  mask: linear-gradient(#000 60%, transparent);
 }
 .kt-prompt-other :deep(.ui-event-card) {
   margin: 0;

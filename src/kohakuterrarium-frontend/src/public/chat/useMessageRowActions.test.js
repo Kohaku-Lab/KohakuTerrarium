@@ -15,6 +15,8 @@ const { errorSpy } = vi.hoisted(() => ({
 vi.mock("element-plus", () => ({
   ElMessage: { error: errorSpy },
 }))
+vi.mock("./pictureFit.js", async (original) => ({ ...(await original()), fitPicture: vi.fn() }))
+import { fitPicture } from "./pictureFit.js"
 import { useMessageRowActions } from "./useMessageRowActions"
 import { translate } from "../../utils/i18n"
 import { provideMessageEditDrafts } from "../../components/chat/shared/messageEditDrafts"
@@ -418,6 +420,27 @@ describe("useMessageRowActions order-preserving save", () => {
       },
     ])
     expect(source[1].text).toBe("hello")
+  })
+
+  it("fits a photo over the limit into the edited message, unless the edit has ended", async () => {
+    const message = partsMessage(originalParts)
+    const { api } = mountActions({ message, messagesByTab: { main: [message] } })
+    const photo = new File(["x"], "photo.jpg", { type: "image/jpeg" })
+    Object.defineProperty(photo, "size", { value: 9e6 })
+    const small = new File(["s"], "photo.jpg", { type: "image/jpeg" })
+    fitPicture.mockResolvedValue(small)
+
+    api.startEdit()
+    const before = api.editAttachments.value.length
+    await api.onEditFileChange({ target: { files: [photo] } }, "image")
+    expect(api.editAttachments.value.at(-1)).toMatchObject({ name: "photo.jpg", kind: "image" })
+    expect(api.editAttachments.value.at(-1).file.size).toBe(1)
+
+    const late = api.onEditFileChange({ target: { files: [photo] } }, "image")
+    api.cancelEdit()
+    await late
+    api.startEdit()
+    expect(api.editAttachments.value).toHaveLength(before)
   })
 
   it("deletes/replaces by original occurrence and appends new attachments at the end", async () => {

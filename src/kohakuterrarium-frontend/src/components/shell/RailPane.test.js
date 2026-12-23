@@ -46,7 +46,7 @@ describe("RailPane scroll layout", () => {
     )
     expect(descendants(viewport).map((node) => node.tag)).not.toContain("RailGroupPinned")
     expect(descendants(viewport).map((node) => node.tag)).not.toContain("RailAppSwitch")
-    expect(descendants(viewport).map((node) => node.tag)).not.toContain("HostStatusChip")
+    expect(descendants(viewport).map((node) => node.tag)).not.toContain("HostChip")
     expect(descendants(viewport).map((node) => node.tag)).not.toContain("BrandMark")
   })
 
@@ -95,7 +95,7 @@ describe("RailPane scroll layout", () => {
     const fixedRows = elements(nav).filter(
       (node) =>
         descendants(node).some((child) =>
-          ["BrandMark", "HostStatusChip", "button"].includes(child.tag),
+          ["BrandMark", "HostChip", "button"].includes(child.tag),
         ) || node.tag === "RailAppSwitch",
     )
     for (const row of fixedRows.filter((node) => !classes(node).includes("overflow-y-auto"))) {
