@@ -36,6 +36,7 @@ from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.attach import files as files_routes
 from kohakuterrarium.api.ws.files import _AllowedChanges
+from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.packages import locations
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
@@ -423,13 +424,15 @@ async def test_a_creature_working_above_the_host_data_does_not_open_it(host):
         "session": creature.graph_id,
         "creature": "c",
         "service": lambda: LocalTerrariumService(engine),
+        "files": None,
     }
     secret = "host/config long name/users/2/sessions/s.kohakutr.v2"
     for read in (files_routes.read_file, files_routes.read_file_raw):
-        with pytest.raises(HTTPException) as refused:
+        with pytest.raises(WorkspaceFileError) as refused:
             await read(path=secret, paths=HostPaths(ANN), **scope)
-        assert refused.value.status_code == 403
+        assert refused.value.code == "denied"
         await read(path=secret, paths=HostPaths(everything=True), **scope)
+        await read(path=secret, paths=HostPaths(BEN), **scope)
         await read(path="code/mine.txt", paths=HostPaths(ANN), **scope)
 
 

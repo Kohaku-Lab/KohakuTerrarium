@@ -178,7 +178,11 @@ def _list(parent: Slot, node: dict, scope: dict) -> None:
 
 
 def _code(parent: Slot, node: dict, scope: dict) -> None:
-    parent.add(Code(value=text(node.get("value"), scope), lang=node.get("lang")))
+    value = text(node.get("value"), scope)
+    if parent.ui is not None and parent.ui.line:
+        parent.add(Text(value, tone="muted"))
+    else:
+        parent.add(Code(value=value, lang=node.get("lang")))
 
 
 def _picture(parent: Slot, src: str, caption: str) -> None:

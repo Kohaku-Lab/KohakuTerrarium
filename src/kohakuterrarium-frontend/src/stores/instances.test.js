@@ -121,6 +121,21 @@ describe("instances store", () => {
       expect(tabs.byId.tab.config_name).toBe("Team")
     },
   )
+  it("leaves a creature on another machine its own name", () => {
+    const store = useInstancesStore()
+    const session = (id, home_node) => ({
+      id,
+      creatures: [{ name: "notes", ...(home_node && { home_node }) }],
+    })
+    store.list = [session("far", "desk"), session("near", "_host"), session("old")]
+    for (const { id } of store.list) store.renameSession(id, "Meeting notes")
+    expect(store.list.map((s) => s.session_name)).toEqual(Array(3).fill("Meeting notes"))
+    expect(store.list.map((s) => s.creatures[0].name)).toEqual([
+      "notes",
+      "Meeting notes",
+      "Meeting notes",
+    ])
+  })
   it("invalidates a pre-stop list request and removes the stopped runtime immediately", async () => {
     const store = useInstancesStore()
     const deferred = promiseWithResolvers()

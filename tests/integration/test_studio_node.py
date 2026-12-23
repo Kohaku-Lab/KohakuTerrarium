@@ -100,6 +100,7 @@ class _Script:
         text = json.dumps(answer, sort_keys=True, default=str, ensure_ascii=False)
         for spelling in (json.dumps(str(self.root))[1:-1], self.root.as_posix()):
             text = text.replace(spelling, "<root>")
+        text = re.sub(r'"(free|modified)": \d+', r'"\1": <number>', text)
         text = re.sub(r"\d{4}-\d\d-\d\d[T ][\d:.]+(\+00:00|Z)?", "<time>", text)
         text = re.sub(r"\b\d{9,}\.\d+\b|\b\d+\.\d+(e-\d+)?\b", "<number>", text)
         text = re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "<id>", text)
@@ -173,21 +174,42 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert built["agents"] == ["alice"]
 
     # Its files, its sub-agents, its plugins.
-    where = {"creature_id": alice, "path": "notes.txt"}
-    approved = await ask("creatures.locate_file", **where)
-    text = await ask("creatures.read_file", **where, approved=approved, raw=False)
+    where = {"creature_id": alice, "path": "notes.txt", "private_closed": True}
+    text = await ask("files.creature_text", **where)
     assert text["content"] == "remember"
-    data = await ask("creatures.read_file", **where, approved=approved, raw=True)
-    assert data["data"] == b"remember"
-    await ask("creatures.locate_file", creature_id=alice, path="../alice/config.yaml")
-    attached = await ask("creatures.new_attachment", creature_id=alice, name="a.txt")
-    assert Path(attached) == root / "work" / "attachments" / "a.txt"
+    found = await ask("files.creature_find", **where, limit=None)
+    assert Path(found["path"]) == root / "work" / "notes.txt"
+    part = await ask("files.creature_part", **where, offset=2, limit=None)
+    assert part["data"] == b"member"
+    outside = {**where, "path": "../alice/config.yaml"}
+    await ask("files.creature_text", **outside)
+
+    # The files of its machine.
+    closed = {"private_closed": True}
+    folder, note = str(root / "work" / "new"), str(root / "work" / "new" / "a.txt")
+    await ask("files.mkdir", path=folder, **closed)
+    await ask("files.write", path=note, content="hello", **closed)
+    await ask("files.read", path=note, **closed)
+    await ask("files.part", path=note, offset=1, **closed)
+    await ask("files.rename", old_path=note, new_path=note + "2", **closed)
+    tree = await ask("files.tree", root=folder, depth=1, **closed)
+    assert [entry["name"] for entry in tree["children"]] == ["a.txt2"]
+    assert (await ask("files.space", path=folder, **closed))["free"] > 0
+    await ask("files.delete", path=folder, **closed)
+    assert not Path(folder).exists()
+    await ask("files.read", path=note, **closed)
     child = {"creature_id": alice, "name": "explore", "job_id": None}
     await ask("creatures.read_subagent", **child, run=None)
     await ask("creatures.message_subagent", **child, content="go on")
     caller = asdict(UICallContext(7, "", "plugin:counter", alice, True, False))
     await ask("owners.call", context=caller, action="add", args={"n": 3})
     assert await ask("owners.state", context=caller) == {"count": 3, "user": 7}
+
+    # An input whose client is gone.
+    place = {"session_id": sid, "creature_id": alice, "called": "alice"}
+    asker = {"principal": "user:7", "is_operator": True}
+    gone = {"type": "input_cancel", "event_id": "never sent"}
+    await ask("attach.input", **place, authority=asker, frame=gone)
 
     # What it leaves open.
     left_open = await ask("audit.look")

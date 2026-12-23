@@ -5,11 +5,13 @@ from types import SimpleNamespace
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from kohakuterrarium.api.app import kt_error_handler
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.attach import (
     files as attach_files_mod,
     policies as attach_policies_mod,
 )
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
@@ -20,6 +22,7 @@ from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 def _files_client() -> TestClient:
     app = FastAPI()
     app.include_router(attach_files_mod.router, prefix="/x")
+    app.add_exception_handler(KTError, kt_error_handler)
     return TestClient(app)
 
 

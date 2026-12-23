@@ -7,6 +7,7 @@ import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.commands import command_list
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.guests import MARK, guest_of, presence
 from kohakuterrarium.builtins.ktui.models.items import model_id, model_items
 from kohakuterrarium.builtins.ktui.models.offers import offer_items
 from kohakuterrarium.builtins.ktui.pages.settings.sections import SECTIONS
@@ -73,13 +74,16 @@ def creatures(shell: "KtuiShell") -> list[Entry]:
         busy = shell.is_busy(entry)
         state = "working" if busy else "idle"
         unread = f" · {entry.view.unread} new" if entry.view.unread else ""
+        what, icon = entry.view.usage.model or "?", "⚙" if busy else "●"
+        if (guest := guest_of(entry.creature)) is not None:
+            state, what, icon = presence(guest), "outside KT", MARK
         out.append(
             Entry(
                 name=entry.view.name,
-                about=f"{state}{unread} · {entry.view.usage.model or '?'}",
+                about=f"{state}{unread} · {what}",
                 kind="creature",
                 action=f"creature:{cid}",
-                icon="⚙" if busy else "●",
+                icon=icon,
             )
         )
     return out

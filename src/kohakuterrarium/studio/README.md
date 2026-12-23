@@ -52,15 +52,17 @@ studio/
 ├── setup/                     setup and tutorial for every screen (see setup/README.md)
 ├── manage/                    operations on the whole KT for a manager: look, start, send, change/
 ├── gems/                      creatures that look after the whole KT (see gems/README.md)
+├── chat/                      doors to chat apps: links, places, inbox, outbox (see chat/README.md)
 ├── attach/                    the caller's side of live views: io, io_cluster, bridge, log,
 │   │                          trace, policies
-│   └── workspace/             files, roots, scoped
+│   └── workspace/             files, roots, scoped, machine (files of a node), source
 └── node/                      what runs where the creature lives (see below)
     ├── operations.py          the list of modules that offer operations
     ├── owners.py  find.py     plugin / tool / trigger pages; resolving an addressed creature
-    ├── creature/              command, files, model, modules, plugins, runtime, state
+    ├── creature/              command, model, modules, plugins, runtime, state
     ├── sessions/              start, stopping, members, moving, recipe, reading, editing, ...
     ├── audit.py               what a node leaves open, from `audit/` (one function per finding)
+    ├── files/                 actions (files.*: list, read, change, send), access, conversation
     └── attach/                chat, terminal, file_watch, input_ops, event_stream, pty/
 ```
 

@@ -996,7 +996,7 @@ class TestApiStudioJourney:
         resp = client.post(
             "/api/files/mkdir", json={"path": str(workspace_root / "creatures")}
         )
-        assert resp.status_code == 400
+        assert resp.status_code == 409
 
         # Fork the saved session at its last event into a new .kohakutr.
         resp = client.get(

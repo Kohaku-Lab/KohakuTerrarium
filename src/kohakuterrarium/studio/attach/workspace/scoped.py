@@ -1,60 +1,48 @@
 """Files of one creature: its working directory and its session's artifacts.
 
-Paths come from chat text and inline UI blocks, so they are untrusted. The node
-of the creature resolves them and refuses all that lies outside those two places.
+Paths come from chat text and inline UI blocks, so they are untrusted. The machine
+that runs the creature resolves them, refuses all that lies outside those two places
+and judges the rest for the caller: ``private_closed`` keeps the own data of
+KohakuTerrarium closed, except for the caller's places ``here`` on this computer.
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
+from kohakuterrarium.studio.attach.workspace.machine import (
+    readable_refusals,
+    send_upload,
+)
+from kohakuterrarium.studio.attach.workspace.source import (
+    FileSource,
+    file_here,
+    file_in_parts,
+)
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
+    from kohakuterrarium.terrarium.service.open_folders import CallerPlaces
 
-# Raises when the caller may not use a resolved path of the working directory.
-PathCheck = Callable[[Path], None]
-
-PART_BYTES = 256 * 1024
-# Parts of a file that may be on their way to the machine of the creature.
-PARTS_AHEAD = 16
+# What a client may load to show it.
+MAX_SHOWN_BYTES = 32 * 1024 * 1024
 
 
 async def _addressed(
     service: "TerrariumService", session_id: str, name: str
-) -> tuple["TerrariumService", str]:
-    """The service to ask and the id of the creature called ``name``."""
-    service = local_service(service) or service
-    creature = await find_session_creature(service, session_id, name)
+) -> tuple["TerrariumService", str, bool]:
+    """The service to ask, the id of the creature, and whether it runs on this computer."""
+    here = local_service(service)
+    creature = await find_session_creature(here or service, session_id, name)
     if creature is None:
         raise WorkspaceFileError(
-            "not_running", "Start this session to read files from its folder."
+            "not_running", "Start this session to use the files of its folder."
         )
-    return service, creature.creature_id
-
-
-async def _read(
-    service: "TerrariumService",
-    session_id: str,
-    name: str,
-    path: str,
-    *,
-    check: PathCheck | None,
-    raw: bool,
-) -> dict[str, Any]:
-    service, creature_id = await _addressed(service, session_id, name)
-    asked = {"creature_id": creature_id, "path": path}
-    where = {"creature": creature_id}
-    approved = await service.node_call("creatures.locate_file", asked, **where)
-    if approved is not None and check is not None:
-        await asyncio.to_thread(check, Path(approved))
-    return await service.node_call(
-        "creatures.read_file", {**asked, "approved": approved, "raw": raw}, **where
-    )
+    return here or service, creature.creature_id, here is not None
 
 
 async def read_file(
@@ -63,29 +51,49 @@ async def read_file(
     creature_id: str,
     path: str,
     *,
-    check: PathCheck | None = None,
+    private_closed: bool = True,
+    here: "CallerPlaces | None" = None,
 ) -> dict[str, Any]:
-    """Read a text file for a creature, with the metadata of the unscoped read."""
-    return await _read(service, session_id, creature_id, path, check=check, raw=False)
+    """Read a text file for a creature, on the machine that runs it."""
+    service, found, is_here = await _addressed(service, session_id, creature_id)
+    args = {"creature_id": found, "path": path, "private_closed": private_closed}
+    if is_here:
+        args["here"] = here
+    with readable_refusals("that machine"):
+        return await service.node_call("files.creature_text", args, creature=found)
 
 
-async def read_file_raw(
+async def open_file(
     service: "TerrariumService",
     session_id: str,
     creature_id: str,
     path: str,
     *,
-    check: PathCheck | None = None,
-) -> tuple[bytes, str]:
-    """Read a file's bytes and media type for a creature; HTML comes back as text."""
-    found = await _read(service, session_id, creature_id, path, check=check, raw=True)
-    return found["data"], found["media_type"]
+    limit: int | None = None,
+    private_closed: bool = True,
+    here: "CallerPlaces | None" = None,
+) -> FileSource:
+    """A file's bytes for a creature; larger than ``limit`` is refused."""
+    service, found, is_here = await _addressed(service, session_id, creature_id)
+    args = {
+        "creature_id": found,
+        "path": path,
+        "limit": limit,
+        "private_closed": private_closed,
+    }
+    if is_here:
+        named = await service.node_call(
+            "files.creature_find", {**args, "here": here}, creature=found
+        )
+        return await asyncio.to_thread(file_here, Path(named["path"]), named["type"])
 
+    async def ask(offset: int) -> dict[str, Any]:
+        with readable_refusals("that machine"):
+            return await service.node_call(
+                "files.creature_part", {**args, "offset": offset}, creature=found
+            )
 
-async def _parts(chunks: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
-    async for chunk in chunks:
-        for start in range(0, len(chunk), PART_BYTES):
-            yield chunk[start : start + PART_BYTES]
+    return await file_in_parts(ask)
 
 
 async def save_attachment(
@@ -95,31 +103,17 @@ async def save_attachment(
     name: str,
     chunks: AsyncIterator[bytes],
     *,
-    check: PathCheck | None = None,
+    private_closed: bool = True,
+    here: "CallerPlaces | None" = None,
 ) -> dict[str, Any]:
-    """Save a file attached to a message in the creature's working directory."""
-    service, creature_id = await _addressed(service, session_id, creature_id)
-    where = {"creature": creature_id}
-    path = await service.node_call(
-        "creatures.new_attachment", {"creature_id": creature_id, "name": name}, **where
+    """Save a file attached to a message in the creature's working directory.
+
+    The answer carries the ``path`` on the machine that runs the creature.
+    """
+    service, found, is_here = await _addressed(service, session_id, creature_id)
+    args = {"creature_id": found, "name": name, "private_closed": private_closed}
+    if is_here:
+        args["here"] = here
+    return await send_upload(
+        service, "files.creature_attachment", args, chunks, creature=found
     )
-    if check is not None:
-        await asyncio.to_thread(check, Path(path))
-    stream = await service.node_stream(
-        "creatures.write_attachment",
-        {"creature_id": creature_id, "path": path},
-        **where,
-    )
-    async with stream:
-        ahead = 0
-        async for part in _parts(chunks):
-            await stream.send({"data": part})
-            ahead += 1
-            if ahead >= PARTS_AHEAD:
-                await anext(stream)
-                ahead -= 1
-        await stream.send({"end": True})
-        async for frame in stream:
-            if "saved" in frame:
-                return frame["saved"]
-    raise WorkspaceFileError("denied", f"{name} was not saved.")

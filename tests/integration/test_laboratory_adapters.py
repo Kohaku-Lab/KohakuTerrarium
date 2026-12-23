@@ -38,8 +38,15 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from kohakuterrarium.api.deps import get_service_factory, resolve_request_session_dir
+from kohakuterrarium.api.deps import (
+    get_service,
+    get_service_factory,
+    resolve_request_session_dir,
+)
+from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
+from kohakuterrarium.api.routes.sessions_v2 import active
+from kohakuterrarium.api.routes.sessions_v2.creatures import chat
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
@@ -593,10 +600,16 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     service = MultiNodeTerrariumService(host=host, coordination_engine=coordination)
     app = FastAPI()
     app.state.lab_mode = "lab-host"
-    app.state.session_mirror = SessionMirrorWriter(host, sessions / "mirror")
+    mirror = app.state.session_mirror = SessionMirrorWriter(host, sessions / "mirror")
+    service._record.saved_owner = mirror.owner_of
+    app.dependency_overrides[get_service] = lambda: service
     app.dependency_overrides[get_service_factory] = lambda: lambda: service
     app.dependency_overrides[resolve_request_session_dir] = lambda: sessions
     app.include_router(persistence_resume.router, prefix="/sessions")
+    app.include_router(open_sessions.router, prefix="/sessions")
+    app.include_router(summary_edit.router, prefix="/sessions")
+    app.include_router(active.router, prefix="/active")
+    app.include_router(chat.router, prefix="/active")
     workers, sessions_of = {}, {}
     for name in names:
         client = await _start_client(name, port=3)
@@ -769,6 +782,40 @@ class TestWorkerSessionResume:
                 assert saved()[sid][0] == told
             assert set(saved()) == {*pair, sid}
 
+            # A renamed one keeps the name of its creature, so its messages load.
+            title = {"title": "Meeting notes"}
+            renamed = await http.put(f"/sessions/{sid}/title", json=title)
+            assert renamed.json() == title
+            for _ in range(2):
+                moved = await http.post(
+                    f"/sessions/{sid}/resume", json={"on_node": "w1"}
+                )
+                graph_id = moved.json()["session"]["session_id"]
+                rows = (await http.get("/active")).json()
+                assert [r["name"] for r in rows] == ["Meeting notes"]
+                graphs = (await service.runtime_graph_snapshot())["graphs"]
+                assert [g["session_name"] for g in graphs] == [sid]
+                opened = (await http.get("/sessions/open")).json()
+                [live] = [row for row in opened if row["is_live"]]
+                assert (live["saved_name"], live["config_name"]) == (
+                    sid,
+                    "Meeting notes",
+                )
+                shown = [
+                    lifecycle.get_session(service, graph_id).creatures,
+                    lifecycle.list_creatures(service, graph_id),
+                    (await http.get(f"/active/{graph_id}")).json()["creatures"],
+                ]
+                assert [[c["name"] for c in each] for each in shown] == [["own"]] * 3
+                page = await http.get(f"/active/{graph_id}/creatures/own/history")
+                assert page.status_code == 200, page.text
+                assert _users(page.json()["events"]) == told
+                creature_id = shown[0][0]["creature_id"]
+                called = lifecycle.rename_creature(service, creature_id, "Other")
+                assert called["name"] == "own"
+                assert lifecycle.get_session(service, graph_id).name == "Other"
+                await lifecycle.stop_session(service, graph_id)
+
     async def test_teams_of_one_recipe_run_and_resume_on_two_workers(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
     ):
@@ -782,9 +829,9 @@ class TestWorkerSessionResume:
         async with _worker_cluster(
             tmp_path, monkeypatch, "w1", "w2", "w3", autosession=False
         ) as cluster:
-            await self._take_over(cluster)
+            await self._take_over(cluster, monkeypatch)
 
-    async def _take_over(self, cluster):
+    async def _take_over(self, cluster, monkeypatch):
         service, workers = cluster.service, cluster.workers
         mirror = cluster.app.state.session_mirror
         asked, prepare = [], cluster.sessions_of["w2"]
@@ -828,9 +875,48 @@ class TestWorkerSessionResume:
         await service.list_creatures()
         assert cluster_groups(service) == team
 
+        transport = httpx.ASGITransport(app=cluster.app)
+
+        async def resume_while_listed(node, *, lost=False):
+            """Resume on ``node``; the creatures are listed before its answer is here."""
+            ask, listed = cluster.host.request, []
+
+            async def answer_late(**message):
+                answer = await ask(**message)
+                if message["type"].startswith("resume"):
+                    assert workers[node][1].get_creature(alpha).is_running
+                    listed.append(await service.list_creatures())
+                    await wait_until(lambda: not service._retiring, timeout=10)
+                    if lost:
+                        raise ConnectionError("the answer is lost")
+                return answer
+
+            with monkeypatch.context() as scoped:
+                scoped.setattr(cluster.host, "request", answer_late)
+                async with httpx.AsyncClient(
+                    transport=transport, base_url="http://kt"
+                ) as http:
+                    answer = await http.post(
+                        f"/sessions/{graph_id}/resume", json={"on_node": node}
+                    )
+            assert len(listed) == 1
+            return answer
+
+        # A resume that fails while its worker is away takes nothing from it.
+        service.drop_remote("w1")
+        failed = await resume_while_listed("w2", lost=True)
+        assert failed.status_code == 502, failed.text
+        assert workers["w2"][1].list_graphs() == []
+        service.add_remote("w1")
+        await service.list_creatures()
+        await wait_until(lambda: not service._retiring, timeout=10)
+        assert workers["w1"][1].get_creature(alpha).is_running
+        assert service._home[alpha] == "w1"
+        assert cluster_groups(service) == team
+        asked.clear()
+
         # Its worker is away and works on; the user goes on elsewhere.
         service.drop_remote("w1")
-        transport = httpx.ASGITransport(app=cluster.app)
         async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
             resumed = await http.post(
                 f"/sessions/{graph_id}/resume", json={"on_node": "w2"}
@@ -872,6 +958,16 @@ class TestWorkerSessionResume:
         live = workers["w3"][1].get_creature(creature["creature_id"])
         assert told(live.agent.session_store) == ["first", "said to the old one"]
         assert service._home[alpha] == "w2"
+
+        # Back on its first worker it runs on, whoever lists the creatures meanwhile.
+        await lifecycle.stop_session(service, graph_id)
+        resumed = await resume_while_listed("w1")
+        assert resumed.status_code == 200, resumed.text
+        await service.list_creatures()
+        await wait_until(lambda: not service._retiring, timeout=10)
+        assert workers["w1"][1].get_creature(alpha).is_running
+        assert service._home[alpha] == "w1"
+        await say("w1", "third")
 
     async def _same_recipe_twice(self, cluster, tmp_path, monkeypatch):
         service, workers = cluster.service, cluster.workers

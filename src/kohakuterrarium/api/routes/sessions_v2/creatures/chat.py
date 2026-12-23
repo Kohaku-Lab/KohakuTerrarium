@@ -289,11 +289,13 @@ async def creature_history(
     before: str | None = None,
     after: str | None = None,
     history_id: str | None = None,
+    shared_paths: bool = False,
     service: TerrariumService = Depends(get_service),
 ):
     """Return one bounded history page for a creature or channel tab.
 
     Unbounded full-log reads (``paged=false`` or ``limit=0``) are rejected.
+    ``shared_paths=true`` sends each branch path once, beside the events.
     Numeric ``since_event_id`` is rejected; use opaque before/after cursors.
     """
     try:
@@ -311,6 +313,7 @@ async def creature_history(
         before=before,
         after=after,
         history_id=history_id,
+        options={"shared_paths": True} if shared_paths else {},
     )
     return await json_response(page)
 
@@ -325,6 +328,7 @@ async def _paged_history(
     before: str | None,
     after: str | None,
     history_id: str | None,
+    options: dict[str, Any],
 ) -> dict[str, Any]:
     """Build a bounded paged history slice for the ``paged=true`` mode.
 
@@ -360,6 +364,7 @@ async def _paged_history(
             before=before,
             after=after,
             history_id=history_id,
+            **options,
         )
     except KeyError:
         raise HTTPException(404, f"creature {creature_id!r} not found")

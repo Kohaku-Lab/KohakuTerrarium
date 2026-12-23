@@ -1,4 +1,5 @@
 import { createApp } from "vue"
+import { ElDialog, ElDrawer, ElMessageBox } from "element-plus"
 import { createPinia } from "pinia"
 import { startDesktopContext } from "@/ext/desktopContext"
 import { createRouter, createWebHistory } from "vue-router"
@@ -11,6 +12,7 @@ import { registerHud } from "@/ext/hud"
 import { overlayKeyFromSearch, startOverlayWindows } from "@/ext/overlayWindows"
 import { installSharedModules } from "@/ext/shared"
 import { initializeAttentionPrefs } from "@/stores/attentionPrefs"
+import { addressesOf } from "@/nav/addresses"
 import { useAuthStore } from "@/stores/auth"
 import { registerBuiltinPanels } from "@/stores/layoutPanels"
 import { installChatLabels } from "@/public/chat/chatLabels"
@@ -22,6 +24,7 @@ import { useThemeStore } from "@/stores/theme"
 import { registerViewWidgetRenderer } from "@/components/chat/widgets/view/register"
 import { registerBuiltinTabKinds } from "@/components/shell/registerBuiltins"
 import { loadFirstTouchScreen } from "@/components/shell/touch/lazyParts"
+import { closeDialogsOnBack, closeQuestionsOnBack } from "@/nav/windowBack"
 import { restoredTabKind } from "@/composables/useTabPersistence"
 import { installExternalLinkGuard } from "@/utils/externalLinks"
 import { installDefaultContextMenuGuard } from "@/utils/defaultContextMenu"
@@ -34,23 +37,6 @@ import { returnPopoutWindow } from "@/utils/hostBridge"
 import { ensureUIPrefsLoaded } from "@/utils/uiPrefs"
 
 import "./fonts.css"
-import "element-plus/es/components/message/style/css"
-import "element-plus/es/components/message-box/style/css"
-import "element-plus/es/components/notification/style/css"
-// kt.ui widgets import these components directly, so the resolver adds no styles for them.
-import "element-plus/es/components/button/style/css"
-import "element-plus/es/components/checkbox/style/css"
-import "element-plus/es/components/date-picker/style/css"
-import "element-plus/es/components/input/style/css"
-import "element-plus/es/components/input-number/style/css"
-import "element-plus/es/components/option/style/css"
-import "element-plus/es/components/radio/style/css"
-import "element-plus/es/components/radio-group/style/css"
-import "element-plus/es/components/select/style/css"
-import "element-plus/es/components/slider/style/css"
-import "element-plus/es/components/switch/style/css"
-import "element-plus/es/components/tab-pane/style/css"
-import "element-plus/es/components/tabs/style/css"
 import "uno.css"
 import "./style.css"
 import "./print.css"
@@ -60,7 +46,7 @@ const invitation = takeInvitation()
 
 const router = createRouter({
   history: createWebHistory(),
-  routes,
+  routes: addressesOf(routes),
 })
 
 // Backward-compat guard for bookmarks to retired URLs. v1's NavRail
@@ -90,7 +76,9 @@ async function bootstrap() {
   const secondary = Boolean(overlayKey || popoutScope)
   registerBuiltinTabKinds()
   // The tab this window opens on starts loading now, not once the shell is up.
-  if (!secondary) loadView(tabKindRegistry.get(restoredTabKind())?.component).catch(() => {})
+  const opening = secondary
+    ? null
+    : loadView(tabKindRegistry.get(restoredTabKind())?.component).catch(() => {})
   // Bounded wait: prefs from the backend are nice-to-have at first
   // paint (theme/zoom without flash), but a slow or dead backend
   // must never block app mount. The fetch keeps running past the
@@ -133,6 +121,8 @@ async function bootstrap() {
     installExternalLinkGuard()
   }
   installDefaultContextMenuGuard()
+  closeQuestionsOnBack(ElMessageBox)
+  for (const component of [ElDialog, ElDrawer]) closeDialogsOnBack(component)
   watchPageVersion()
   watchTyping()
   const contextReady = await startDesktopContext(
@@ -151,7 +141,7 @@ async function bootstrap() {
   if (!secondary) {
     startMainNavigation()
     startOverlayWindows()
-    prefetchViews()
+    prefetchViews(opening)
   }
 }
 

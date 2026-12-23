@@ -28,6 +28,7 @@ from kohakuterrarium.session.resume.target import (
     resolve_resume_path,
 )
 from kohakuterrarium.session.resume.resume import (
+    SavedConversation,
     _open_store_with_migration,
     detect_session_type,
     preflight_legacy_workspace,
@@ -151,8 +152,6 @@ async def resume_new_engine(
     )
     if isinstance(store, SessionStore):
         await asyncio.to_thread(store.close, update_status=False)
-    if missing_images == "error" and image_repair_confirmation is None:
-        await asyncio.to_thread(apply_resume_image_policy, path, missing_images)
     engine = engine_cls(
         pwd=pwd,
         drive_config=drive_config,
@@ -485,7 +484,7 @@ async def _resume_terrarium_into_engine(
     created: list[str] = []
     graph: GraphTopology | None = None
     try:
-        await store.run(
+        read = await store.run(
             apply_resume_image_policy,
             store,
             missing_images,
@@ -493,7 +492,15 @@ async def _resume_terrarium_into_engine(
         )
         graph = _reserve_graph(engine, graph_id)
         return await _resume_terrarium_body(
-            engine, path, store, created, graph=graph, pwd=pwd, llm=llm, io=io
+            engine,
+            path,
+            store,
+            created,
+            graph=graph,
+            pwd=pwd,
+            llm=llm,
+            io=io,
+            read=read,
         )
     except BaseException:
         await _rollback_failed_adoption(engine, store, created, graph)
@@ -510,6 +517,7 @@ async def _resume_terrarium_body(
     pwd: str | None,
     llm: Any = None,
     io: str = "none",
+    read: dict[str, SavedConversation],
 ) -> str:
     """Rebuild + rehydrate the terrarium graph from an already-open store.
 
@@ -603,7 +611,9 @@ async def _resume_terrarium_body(
                 fresh,
             )
         consumed.add(agent_name)
-        await inject_saved_state_async(creature.agent, store, agent_name)
+        await inject_saved_state_async(
+            creature.agent, store, agent_name, read.pop(agent_name, None)
+        )
         # ``inject_saved_state`` aligns ``agent.config.name``; mirror
         # the saved name onto the Creature wrapper too so chat-history
         # lookups (which key off ``creature.name``) hit the same

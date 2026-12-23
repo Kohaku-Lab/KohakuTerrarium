@@ -7,7 +7,7 @@ vi.mock("@/composables/useOpeningTap", () => ({ useOpeningTap: () => () => {} })
 vi.mock("@/utils/api", () => ({
   default: { get: vi.fn() },
   terrariumAPI: { getChanges: vi.fn(), getDiff: vi.fn() },
-  filesAPI: { getTree: vi.fn() },
+  filesAPI: { getTree: vi.fn(), at: vi.fn() },
   sessionAPI: {},
   settingsAPI: { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn() },
 }))
@@ -16,6 +16,7 @@ import DiffPage from "./DiffPage.vue"
 import FilesPage from "./FilesPage.vue"
 import TurnFiles from "./TurnFiles.vue"
 import { PHONE_INSTANCE, mountInSession, phoneChat } from "@/components/session-v2/phone/phoneHost"
+import { ElMessageBox } from "element-plus"
 import { filesAPI, terrariumAPI } from "@/utils/api"
 
 const instance = {
@@ -152,6 +153,99 @@ describe("FilesPage", () => {
     await tap(wrapper, "entry-my file.py")
     await flushPromises()
     expect(insert).toHaveBeenCalledWith("`src/my file.py` ")
+    expect(wrapper.findAll("[data-test^='more-'], [data-test='folder-add']")).toEqual([])
+  })
+
+  it("adds, renames, downloads and deletes on the machine that holds the folder", async () => {
+    const disk = new Map([
+      ["/data/old.txt", "file"],
+      ["/data/sub", "directory"],
+    ])
+    const saved = []
+    const worker = {
+      getTree: vi.fn(async (path) => ({
+        path,
+        children: [...disk]
+          .filter(([p]) => p.slice(0, p.lastIndexOf("/")) === path)
+          .map(([p, type]) => ({ path: p, name: p.split("/").pop(), type })),
+      })),
+      upload: vi.fn(async (path) => void disk.set(path, "file")),
+      makeFolder: vi.fn(async (path) => void disk.set(path, "directory")),
+      rename: vi.fn(async (from, to) => void (disk.delete(from), disk.set(to, "file"))),
+      remove: vi.fn(async (path) => void disk.delete(path)),
+      readBlob: vi.fn(async () => new Blob(["x"])),
+      freeSpace: vi.fn(async () => 1e12),
+    }
+    filesAPI.at.mockReturnValue(worker)
+    filesAPI.getTree.mockResolvedValue({ children: [] })
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function () {
+      saved.push(this.download)
+    })
+    URL.createObjectURL = vi.fn(() => "blob:x")
+    URL.revokeObjectURL = vi.fn()
+    const [first, ...rest] = instance.creatures
+    const { wrapper } = mountInSession(FilesPage, {
+      instance: {
+        ...instance,
+        creatures: [{ ...first, pwd: "/data", home_node: "gpu-box" }, ...rest],
+      },
+      chat: chatWith({}),
+    })
+    await tap(wrapper, "files-view-all")
+    expect(find(wrapper, "folder-add").exists()).toBe(false)
+    expect(find(wrapper, "more-gpu-box: /data").exists()).toBe(false)
+    await tap(wrapper, "entry-gpu-box: /data")
+    await flushPromises()
+    expect(filesAPI.at).toHaveBeenCalledWith("gpu-box")
+
+    const sheet = () =>
+      wrapper
+        .findAll("[data-test^='folder-do-']")
+        .map((row) => row.attributes("data-test").replace("folder-do-", ""))
+    const run = async (from, id) => {
+      await tap(wrapper, from)
+      await tap(wrapper, `folder-do-${id}`)
+      await flushPromises()
+      expect(sheet()).toEqual([])
+    }
+    const entries = () =>
+      wrapper.findAll("[data-test^='entry-']").map((row) => row.attributes("data-test").slice(6))
+    const prompt = vi.spyOn(ElMessageBox, "prompt")
+    const confirm = vi.spyOn(ElMessageBox, "confirm")
+
+    await tap(wrapper, "folder-add")
+    expect(sheet()).toEqual(["newFile", "newFolder", "upload"])
+    prompt.mockResolvedValueOnce({ value: "made" })
+    await run("folder-add", "newFolder")
+    prompt.mockResolvedValueOnce({ value: "empty.md" })
+    await run("folder-add", "newFile")
+    expect(entries()).toEqual(["made", "sub", "empty.md", "old.txt"])
+    expect(worker.upload).toHaveBeenCalledWith("/data/empty.md", "")
+
+    vi.spyOn(HTMLInputElement.prototype, "click").mockImplementationOnce(() => {})
+    await run("folder-add", "upload")
+    const photo = new File(["x"], "photo.jpg")
+    const input = find(wrapper, "folder-picker")
+    Object.defineProperty(input.element, "files", { value: [photo] })
+    await input.trigger("change")
+    await flushPromises()
+    expect(worker.upload).toHaveBeenLastCalledWith("/data/photo.jpg", photo)
+
+    await tap(wrapper, "more-sub")
+    expect(sheet()).toEqual(["rename", "delete"])
+    prompt.mockResolvedValueOnce({ value: "new.txt" })
+    await run("more-old.txt", "rename")
+    await run("more-new.txt", "download")
+    expect(worker.readBlob).toHaveBeenCalledWith("/data/new.txt")
+    expect(saved).toEqual(["new.txt"])
+    confirm.mockRejectedValueOnce("cancel")
+    await run("more-new.txt", "delete")
+    expect(entries()).toContain("new.txt")
+    confirm.mockResolvedValueOnce()
+    await run("more-new.txt", "delete")
+    expect(entries()).toEqual(["made", "sub", "empty.md", "photo.jpg"])
+    expect(terrariumAPI.getChanges.mock.calls.length).toBeGreaterThan(3)
+    vi.restoreAllMocks()
   })
 })
 

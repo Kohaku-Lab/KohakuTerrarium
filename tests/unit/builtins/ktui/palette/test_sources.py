@@ -125,3 +125,13 @@ def test_a_source_that_fails_leaves_the_others():
     shell.models.listed = lambda entry: 1 / 0
     kinds = {e.kind for e in sources.entries(shell)}
     assert "plugin" in kinds and "model for coder" not in kinds
+
+
+def test_an_agent_outside_kt_says_whether_it_waits():
+    shell = _shell()
+    shell.entries["id-lead"].creature.guest = {"waiting": True, "last_seen": 0}
+    (lead,) = sources.creatures(shell)
+    assert (lead.icon, lead.about) == (
+        "◇",
+        "waits for messages · 2 new · outside KT",
+    )

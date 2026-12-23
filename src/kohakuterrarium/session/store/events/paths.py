@@ -8,7 +8,8 @@ _FLAT = frozenset({int, float, str, bool, type(None)})
 
 def share_branch_paths(events: Iterator[dict]) -> Iterator[dict]:
     """Yield events whose equal ``parent_branch_path`` lists are one shared list."""
-    shared: dict[tuple, list] = {}
+    # Distinct paths by their length and last pair.
+    shared: dict[tuple, list[list]] = {}
     # The list the previous event came with, and the shared list it stands for.
     given: list | None = None
     last: list | None = None
@@ -19,9 +20,15 @@ def share_branch_paths(events: Iterator[dict]) -> Iterator[dict]:
                 given = path
                 if path != last:
                     try:
-                        last = shared.setdefault(freeze_path(path), path)
+                        key = (len(path), freeze_path(path[-1:]))
+                        alike = shared.setdefault(key, [])
                     except TypeError:
                         last = None
+                    else:
+                        last = next((known for known in alike if known == path), None)
+                        if last is None:
+                            alike.append(path)
+                            last = path
             if last is not None:
                 event["parent_branch_path"] = last
         yield event

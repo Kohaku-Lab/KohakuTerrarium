@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import WebSocket
 
 from kohakuterrarium.studio.attach.bridge import NODE_LOST_CLOSE_CODE
+from kohakuterrarium.studio.attach.inputs import ChatPlace, TypedInputs
 from kohakuterrarium.studio.attach.session_creature import earlier_names, pick_creature
 from kohakuterrarium.studio.node.attach.widget_frames import WIDGET_CLIENT_FRAMES
 from kohakuterrarium.terrarium import TerrariumService
@@ -30,8 +31,12 @@ class _Member:
     """The open stream of one member graph."""
 
     node_id: str
-    graph_id: str
+    place: ChatPlace
     stream: NodeStream
+
+    @property
+    def graph_id(self) -> str:
+        return self.place.session_id
 
 
 class _ChannelCopies:
@@ -83,18 +88,14 @@ async def _open_members(
     """Open the stream of every member graph that has an ``entry`` creature."""
 
     async def open_one(node_id: str, graph_id: str) -> _Member:
+        place = ChatPlace(graph_id, entry[graph_id], called)
         stream = await service.node_stream(
             "attach.chat",
-            {
-                "session_id": graph_id,
-                "creature_id": entry[graph_id],
-                "called": called,
-                "authority": authority.identity(),
-            },
-            creature=entry[graph_id],
+            place.to_args(authority),
+            creature=place.creature_id,
             node=node_id,
         )
-        return _Member(node_id, graph_id, stream)
+        return _Member(node_id, place, stream)
 
     wanted = [member for member in members if member[1] in entry]
     with typing_as(authority):
@@ -169,10 +170,15 @@ async def attach_io_cluster(
     queue: asyncio.Queue = asyncio.Queue()
     copies = _ChannelCopies()
 
+    async def say(frame: dict[str, Any]) -> None:
+        queue.put_nowait(frame)
+
+    inputs = TypedInputs(service, authority, say)
+
     async def pump(member: _Member) -> None:
         try:
             async for frame in member.stream:
-                if not copies.is_copy(frame):
+                if not inputs.came(frame) and not copies.is_copy(frame):
                     queue.put_nowait(frame)
         except NodeLostError:
             queue.put_nowait(None)
@@ -190,11 +196,12 @@ async def attach_io_cluster(
         while True:
             frame = await websocket.receive_json()
             for member in _receivers(frame, routes, default, opened, queue):
-                await _send(member, frame)
+                await _send(inputs, member, frame)
     finally:
         for task in tasks:
             task.cancel()
         await _close_members(opened)
+        inputs.close()
 
 
 def _receivers(
@@ -228,9 +235,9 @@ def _receivers(
     return []
 
 
-async def _send(member: _Member, frame: dict[str, Any]) -> None:
+async def _send(inputs: TypedInputs, member: _Member, frame: dict[str, Any]) -> None:
     try:
-        await member.stream.send(frame)
+        await inputs.send(member.stream, member.place, frame)
     except Exception as exc:
         logger.warning(
             "cluster mux input forward failed", node=member.node_id, error=str(exc)

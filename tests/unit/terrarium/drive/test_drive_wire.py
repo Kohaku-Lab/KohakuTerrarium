@@ -14,6 +14,7 @@ from kohakuterrarium.terrarium.drive.models import (
     DriveProgress,
     DriveRecord,
     DriveStatus,
+    DriveStatusChange,
 )
 from kohakuterrarium.terrarium.drive.requests import (
     UNSET,
@@ -163,6 +164,20 @@ def test_generic_round_trip(obj):
     restored = wire.unpack(payload)
     assert restored == obj
     assert type(restored) is type(obj)
+
+
+def test_the_status_change_is_kept_and_old_records_have_none():
+    change = DriveStatusChange(before=DriveStatus.PAUSED, by=USER, at=NOW)
+    payload = wire.pack_drive_record(make_record(status_change=change))
+    data = payload["data"]
+    assert data["status_change"] == {
+        "before": "paused",
+        "by": "user:alice",
+        "at": "2026-07-11T12:00:00+00:00",
+    }
+    assert wire.unpack_drive_record(payload).status_change == change
+    del data["status_change"]
+    assert wire.unpack_drive_record(payload).status_change is None
 
 
 def test_record_round_trip_preserves_actor_and_datetimes():

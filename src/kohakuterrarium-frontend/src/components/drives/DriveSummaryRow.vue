@@ -7,10 +7,11 @@
     </div>
     <div class="flex items-center gap-2 text-[11px] text-warm-500 dark:text-warm-400 min-w-0">
       <span class="inline-flex items-center gap-1 shrink-0" :class="TONE_TEXT[status.tone]">{{ words.status(record.status) }}</span>
-      <span class="truncate">{{ actorLabel(record.owner) }} → {{ assigneeName || record.assignee_creature_id || t("unassigned") }}</span>
+      <span class="truncate">{{ actorLabel(record.owner) }} → {{ names.get(record.assignee_creature_id) || record.assignee_creature_id || t("unassigned") }}</span>
       <span class="flex-1" />
       <span v-if="record.priority" class="shrink-0 font-mono">p{{ record.priority }}</span>
     </div>
+    <div v-if="change" class="text-[11px] text-warm-500 dark:text-warm-400 truncate" data-test="drive-change">{{ change }}</div>
     <!-- Attention badges: never rendered as success -->
     <div v-if="badges.length" class="flex flex-wrap gap-1">
       <span v-for="b in badges" :key="b.label" class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded" :class="TONE_CHIP[b.tone]"> <span :class="b.icon" />{{ b.label }} </span>
@@ -22,12 +23,13 @@
 import { computed } from "vue"
 
 import { useDriveText } from "@/composables/useDriveText"
+import { useNow } from "@/composables/useNow"
 import { availabilityDisplay, statusDisplay, actorLabel, TONE_BORDER, TONE_CHIP, TONE_TEXT } from "@/utils/driveStatus"
 
 const props = defineProps({
   record: { type: Object, required: true },
-  // The assignee's display name, where the list knows its creatures; the id otherwise.
-  assigneeName: { type: String, default: "" },
+  // Creature names by id, where the list knows them; the id is shown otherwise.
+  names: { type: Map, default: () => new Map() },
   selected: { type: Boolean, default: false },
   flags: { type: Object, default: () => ({}) },
 })
@@ -37,7 +39,9 @@ defineEmits(["select"])
 const words = useDriveText()
 const { t } = words
 
+const now = useNow(30000)
 const status = computed(() => statusDisplay(props.record.status))
+const change = computed(() => words.change(props.record, props.names, now.value))
 
 const badges = computed(() => {
   const out = []

@@ -15,6 +15,42 @@
   padding: 1rem;
   max-width: 960px;
 }
+/* A side note in the conversation: no frame, small and muted. */
+.ktui-line {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-text-muted, rgba(160, 160, 160, 0.9));
+}
+.ktui-line .ktui-accordion {
+  border: 0;
+}
+.ktui-line .ktui-accordion-title {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.125rem 0 0.125rem 0.875rem;
+  text-indent: -0.875rem;
+  font-weight: 400;
+}
+.ktui-line .ktui-accordion-title:hover {
+  color: var(--color-text, inherit);
+}
+.ktui-line .ktui-accordion-body {
+  padding: 0.25rem 0 0.25rem 0.875rem;
+}
+.ktui-line .ktui-code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (pointer: coarse) {
+  .ktui-line .ktui-accordion-title {
+    padding-block: 0.625rem;
+  }
+}
+.ktui-line.ktui-closed {
+  opacity: 1;
+}
 .ktui-closed {
   opacity: 0.75;
 }

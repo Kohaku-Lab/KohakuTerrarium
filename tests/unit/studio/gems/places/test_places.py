@@ -1,0 +1,292 @@
+"""``studio/gems/places/places.py``."""
+
+import asyncio
+import base64
+import json
+from pathlib import Path
+
+import pytest
+
+from kohakuterrarium.llm.profiles.api_keys import list_api_keys
+from kohakuterrarium.studio.gems.places import places as places_module
+
+from tests.helpers.fake_chat import install_fake_chat, until
+from tests.helpers.gem_life import HOUR, call
+from tests.unit.studio.gems.host.conftest import life, ruby  # noqa: F401
+
+PIXEL = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAA"
+    "AABJRU5ErkJggg=="
+)
+
+
+class Talk:
+    """A Gem whose owner ann has written to it once in ``dm`` and in ``#work``."""
+
+    def __init__(self, life, chat):  # noqa: F811
+        self.life, self.chat, self.minds = life, chat, life.minds
+
+    @property
+    def places(self):
+        return self.life.ruby.places
+
+    def write(self, place, author, text, **more):
+        at = more.pop("at", self.life.clock.now())
+        return self.chat.write(place, author, text, at=at, **more)
+
+    async def hear(self, *minds):
+        """Let the time pass in which messages are collected."""
+        self.minds.gem = list(minds)
+        await until(lambda: self.places.door.record.heard)
+        await self.life.pass_time(10)
+
+    async def shown(self, text, place="dm"):
+        await until(lambda: text in self.chat.texts(place))
+
+
+@pytest.fixture
+async def talk(life, ruby, monkeypatch):  # noqa: F811
+    chat = install_fake_chat(monkeypatch)
+    chat.bot("token-1", "Ruby", "ann")
+    chat.place("dm", alone=True)
+    chat.place("#work", alone=False, where="Office")
+    talk = Talk(life, chat)
+    await ruby.places.add_link("fake", "token-1")
+    await until(lambda: chat.online)
+    talk.write("dm", "ann", "hi")
+    await talk.hear("Hello.")
+    await talk.shown("Ruby: Hello.")
+    talk.write("#work", "ann", "hi", to_bot=True)
+    await talk.hear("Nothing to say.")
+    await life.settled()
+    await life.pass_time(1)
+    return talk
+
+
+async def test_nothing_runs_for_a_gem_without_links(life, ruby):  # noqa: F811
+    assert ruby.places._task is None
+    assert "Chat apps" not in ruby.desk.prompt()
+    assert not (ruby.folder.path / "chat").exists()
+
+
+async def test_what_was_said_before_the_link_stays_in_kt(talk):
+    assert not any("wake" in text.lower() for text in talk.chat.texts("dm"))
+    assert talk.chat.texts("dm") == ["ann: hi", "Ruby: Hello."]
+
+
+async def test_a_letter_from_a_group(talk, life):  # noqa: F811
+    key = talk.places.door.find("#work").key
+    talk.places.door.change_place(key, {"everybody": True})
+    start = life.clock.now()
+    talk.write("#work", "bo", "lunch?")
+    talk.write("#work", "cy", "yes!", to_bot=True)
+    await talk.hear("Not for me.")
+    await life.settled()
+    (wake,) = life.wakes(start)
+    assert wake["nothing"]
+    line = (
+        '- #work "fake Office": bo, cy writes to you > "bo: lunch?\ncy (to you): yes!"'
+    )
+    assert line in talk.minds.read[-1]
+    assert "#work" in talk.chat.typed
+    assert talk.places.door.record.heard == []
+    assert len(talk.chat.messages["#work"]) == 3, "silence is an answer"
+
+
+async def test_the_words_of_the_gem_know_the_places(talk, ruby):  # noqa: F811
+    assert "- #work (Fake Office): ann" in ruby.desk.prompt()
+    await talk.places.door.remove_place(talk.places.door.find("#work").key)
+    assert "- #work" not in ruby.desk.prompt()
+
+
+async def test_kt_send_to_a_place_with_files(talk, ruby, tmp_path):  # noqa: F811
+    file = tmp_path / "plan.txt"
+    file.write_text("x")
+    sent = await ruby.desk.call(
+        "kt_send", {"to": "#WORK", "text": "the plan", "files": [str(file)]}
+    )
+    assert (sent.text, sent.did["do"]) == ("#work gets it.", "wrote")
+    await talk.shown("Ruby: the plan", "#work")
+    assert talk.chat.messages["#work"][-1].files[0].name == "plan.txt"
+    for files, words in (
+        ([str(tmp_path / "no.txt")], "There is no file"),
+        (["plan.txt"], "give the full path"),
+        ("plan.txt", "a list of full paths"),
+    ):
+        failed = await ruby.desk.call(
+            "kt_send", {"to": "#work", "text": "x", "files": files}
+        )
+        assert failed.failed and words in failed.text
+    failed = await ruby.desk.call(
+        "kt_send", {"to": "Mine", "text": "x", "files": [str(file)]}
+    )
+    assert failed.failed and "write their paths" in failed.text
+
+
+async def test_a_picture_goes_with_the_answer(talk, ruby, tmp_path):  # noqa: F811
+    store = ruby.session.creature.agent.session_store
+    store.write_artifact("generated_images/cat.png", PIXEL)
+    outside = tmp_path / "a dog.png"
+    outside.write_bytes(PIXEL)
+    made = f"/api/sessions/{Path(store.path).stem}/artifacts/generated_images/cat.png"
+    talk.write("dm", "ann", "a cat please")
+    await talk.hear(f"Here: ![the cat]({made}) ![a dog]({outside}) ![x](no.png)")
+    await talk.shown("Ruby: Here: [the cat] [a dog] [x]")
+    files = talk.chat.messages["dm"][-1].files
+    assert [file.name for file in files] == ["cat.png", "a dog.png"]
+
+
+async def test_results_ring_at_their_time_and_are_seen(talk, ruby, life):  # noqa: F811
+    await ruby.desk.call("kt_send", {"to": "user", "text": "by day"})
+    await talk.shown("Ruby: by day")
+    await life.pass_time(13 * HOUR)
+    await ruby.desk.call("kt_send", {"to": "user", "text": "at night"})
+    await life.pass_time(60)
+    assert "Ruby: at night" not in talk.chat.texts("dm")
+    talk.write("dm", "ann", "good night")
+    await talk.hear("Good night.")
+    await talk.shown("Ruby: Good night.")
+    seen = {r["text"]: bool(r["opened"]) for r in ruby.folder.results}
+    assert seen == {"by day": True, "at night": False}
+    await life.pass_time(10 * HOUR)
+    await talk.shown("Ruby: at night")
+    assert talk.chat.texts("dm").count("Ruby: at night") == 1
+
+
+async def test_a_command_of_kt_is_done_once(talk, ruby):  # noqa: F811
+    before = len(talk.minds.read)
+    talk.write("dm", "ann", "/help")
+    await talk.hear()
+    await until(lambda: not talk.places.door.record.heard)
+    assert len(talk.minds.read) == before
+
+
+async def test_pictures_and_files_of_the_user(talk):
+    files = {"p.png": PIXEL, "notes.txt": b"remember"}
+    talk.write("dm", "ann", "see", files=files)
+    contents = []
+    creature = talk.life.ruby.session.creature
+    creature.agent.session_store.subscribe(
+        lambda _key, event: event["type"] == "user_input" and contents.append(event)
+    )
+    await talk.hear("I see.")
+    await talk.shown("Ruby: I see.")
+    text, picture, file = contents[0]["content"]
+    assert text["text"].startswith("see\n[file: ") and "notes.txt]" in text["text"]
+    assert picture["type"] == "image_url" and file["file"]["name"] == "notes.txt"
+
+
+async def test_an_answer_that_was_cut_off_is_given_after_the_start(
+    talk, life  # noqa: F811
+):
+    talk.minds.hold = asyncio.Event()
+    talk.write("dm", "ann", "think hard")
+    await until(lambda: talk.places.door.record.heard)
+    await life.clock.advance(10, lambda: asyncio.sleep(0.05))
+    await until(lambda: talk.places.door.record.heard[0].begun)
+    await life.end()
+    talk.minds.hold = None
+    talk.minds.gem = ["Here it is."]
+    await life.begin()
+    await talk.shown("Ruby: Here it is.")
+    assert "was cut off" in talk.minds.read[-1]
+    texts = talk.chat.texts("dm")
+    assert texts.count("ann: think hard") == 1
+    assert not any("cut off" in text for text in texts)
+
+
+async def test_the_user_stops_the_answer_in_kt(talk, life):  # noqa: F811
+    talk.minds.hold = asyncio.Event()
+    talk.write("dm", "ann", "think hard")
+    await until(lambda: talk.places.door.record.heard)
+    await life.clock.advance(10, lambda: asyncio.sleep(0.05))
+    await until(lambda: talk.places.door.record.heard[0].begun)
+    life.ruby.session.creature.agent.interrupt()
+    talk.minds.release()
+    await until(lambda: not talk.places.door.record.heard)
+    assert "could not answer" not in talk.chat.texts("dm")[-1]
+
+
+async def test_an_answer_that_was_not_noted_is_not_asked_for_again(
+    talk, life  # noqa: F811
+):
+    """KT dies after the turn, before the door has read of it."""
+    talk.write("dm", "ann", "one thing")
+    await until(lambda: talk.places.door.record.heard)
+    door = life.ruby.folder.path / "chat" / "door.json"
+    before = json.loads(door.read_bytes())
+    await talk.hear("Only once.")
+    await talk.shown("Ruby: Only once.")
+    await until(lambda: not talk.places.door.record.heard)
+    asked = len(talk.minds.read)
+    await life.end()
+    saved = json.loads(door.read_bytes())
+    saved.update(heard=before["heard"], position=before["position"])
+    door.write_text(json.dumps(saved))
+    await life.begin()
+    await until(lambda: not talk.places.door.record.heard)
+    assert len(talk.minds.read) == asked
+    assert talk.chat.texts("dm").count("Ruby: Only once.") == 1
+
+
+async def test_the_model_is_away(talk, life):  # noqa: F811
+    talk.minds.down = True
+    talk.write("dm", "ann", "anybody?")
+    await talk.hear()
+    await until(lambda: "could not answer" in talk.chat.texts("dm")[-1])
+    await life.pass_time(301)
+    await until(lambda: talk.places.door.record.heard[0].tries == 2)
+    talk.minds.down = False
+    talk.minds.gem = ["Back again."]
+    await life.pass_time(1801)
+    await talk.shown("Ruby: Back again.")
+    assert sum("could not answer" in text for text in talk.chat.texts("dm")) == 1
+    assert talk.places.door.record.heard == []
+
+
+async def test_old_messages_come_with_their_time(talk):
+    at = talk.life.clock.now() - places_module.LATE_S - 1
+    talk.write("dm", "ann", "still there?", at=at)
+    await talk.hear("Yes.")
+    await talk.shown("Ruby: Yes.")
+    assert talk.minds.read[-1].startswith("[Mon ")
+
+
+async def test_a_new_session_goes_on_where_the_old_one_was(talk, life):  # noqa: F811
+    path = life.ruby.gem.state.session_path
+    await life.end()
+    Path(path).unlink()
+    talk.minds.gem = []
+    await life.begin()
+    await life.settled()
+    before = talk.chat.texts("dm")
+    talk.write("dm", "ann", "you again?")
+    await talk.hear("A new me.")
+    await talk.shown("Ruby: A new me.")
+    assert talk.chat.texts("dm")[len(before) :] == [
+        "ann: you again?",
+        "Ruby: A new me.",
+    ]
+
+
+async def test_removing_the_gem_takes_its_token_along(talk, life):  # noqa: F811
+    assert any(name.startswith("chat:") for name in list_api_keys())
+    await life.host.remove("Ruby")
+    assert not any(name.startswith("chat:") for name in list_api_keys())
+    assert talk.chat.online == []
+
+
+async def test_talk_during_a_wake(talk, life):  # noqa: F811
+    talk.minds.hold = asyncio.Event()
+    talk.minds.gem = [call("kt_look"), "I only looked.", "To you: yes."]
+    life.ruby.wake_now()
+    await until(lambda: life.ruby.state() == "working")
+    talk.write("dm", "ann", "are you awake?")
+    await until(lambda: talk.places.door.record.heard)
+    await life.clock.advance(10, lambda: asyncio.sleep(0.05))
+    await until(lambda: talk.places.door.record.heard[0].handed)
+    talk.minds.release()
+    await until(lambda: not talk.places.door.record.heard)
+    await life.settled()
+    said = talk.chat.texts("dm")[talk.chat.texts("dm").index("ann: are you awake?") :]
+    assert len(said) >= 2, "the user gets an answer although it was in a wake"

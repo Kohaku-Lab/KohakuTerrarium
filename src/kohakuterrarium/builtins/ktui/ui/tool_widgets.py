@@ -5,7 +5,8 @@ legacy events (``interactions``); what comes here is a widget with ``renderer: k
 drawn with the same mapper as inline blocks (``block.BlockView`` with a ``WidgetLink``):
 buttons send named widget messages and state goes to the widget service, never to the user's
 chat. An open widget lives in the live region, so it never holds back scrollback; when the tool
-closes it, it freezes and moves into the transcript where it was.
+closes it, it freezes and moves into the transcript where it was. One in the ``line`` layout goes to
+its creature's view (``keep_line``), where full screen can still open it.
 """
 
 from typing import TYPE_CHECKING, Any
@@ -112,14 +113,19 @@ class ToolWidgets:
             return
         if shown.block.ctx is not None:
             shown.block.ctx.host.in_front(shown.block, False)
-        shown.block.freeze()
+        keep = getattr(shown.view, "keep_line", None) if shown.block.line else None
+        if keep is None:
+            shown.block.freeze()
         # the final widget joins the conversation where the tool left it
         doc = getattr(shown.view, "doc", None) or self.app.transcript
         if isinstance(doc, Transcript):
             doc.take(shown.holder)
         else:
             shown.holder.move(doc)
-        shown.holder.seal()
+        if keep is None:
+            shown.holder.seal()
+        else:
+            keep(shown.block, shown.holder)
 
     def close_all(self) -> None:
         for widget_id in list(self.open):

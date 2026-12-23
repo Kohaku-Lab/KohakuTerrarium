@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="open" :title="t('deepLink.install.title')" width="440px" align-center :close-on-click-modal="!busy" data-test="deep-link-install">
+  <LaterDialog v-model="open" :title="t('deepLink.install.title')" width="440px" align-center :close-on-click-modal="!busy" data-test="deep-link-install">
     <div class="flex flex-col gap-2 text-sm text-warm-700 dark:text-warm-300">
       <div>{{ t("deepLink.install.body") }}</div>
       <code class="px-2 py-1 rounded bg-warm-100 dark:bg-warm-800 font-mono text-xs" data-test="deep-link-spec">{{ spec }}</code>
@@ -13,12 +13,13 @@
         <el-button v-if="state !== 'done'" type="primary" data-test="deep-link-confirm" :loading="busy" @click="confirm">{{ t("deepLink.install.confirm") }}</el-button>
       </div>
     </template>
-  </el-dialog>
+  </LaterDialog>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
+import LaterDialog from "@/components/common/dialog/LaterDialog.vue"
 import { useMarketplaceStore } from "@/stores/marketplace"
 import { DEEP_LINK_INSTALL_EVENT } from "@/utils/deepLink"
 import { useI18n } from "@/utils/i18n"

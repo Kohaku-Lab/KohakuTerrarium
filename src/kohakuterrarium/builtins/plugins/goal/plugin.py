@@ -35,6 +35,11 @@ from kohakuterrarium.terrarium.drive.goal import (
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
+from kohakuterrarium.terrarium.drive.status_change import (
+    change_text,
+    change_time,
+    change_to_dict,
+)
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 # Current objectives arrive through Drive events, so the static prompt only
@@ -46,8 +51,8 @@ _PLUGIN_PROMPT = (
     "rather than asserting it. Completion is authoritative only through the "
     "goal's completion policy — a user_confirm goal completes only when the "
     "human confirms via /goal complete. If a budget is exhausted, stop pursuit "
-    "and report the state — a budget never means success, and only the owner "
-    "can raise it and wake the goal. When a Goal event starts a turn, its "
+    "and report the state — a budget never means success; once its owner "
+    "raised it, wake the goal. When a Goal event starts a turn, its "
     "objective and ID are already in that event: act directly instead of calling "
     "drive_status or group_drive just to rediscover the assigned Goal."
 )
@@ -94,6 +99,10 @@ _ELIGIBLE_STATUSES = {
     "cancel": _LIVE,
     "complete": frozenset({DriveStatus.ACTIVE, DriveStatus.PAUSED}),
 }
+# Named by its id, a cancelled goal starts again too.
+_ELIGIBLE_BY_ID = _ELIGIBLE_STATUSES | {
+    "resume": _ELIGIBLE_STATUSES["resume"] | {DriveStatus.CANCELLED}
+}
 _TRANSITION_TARGETS = {
     "pause": DriveStatus.PAUSED,
     "resume": DriveStatus.ACTIVE,
@@ -111,7 +120,8 @@ _USAGE = (
     "resume [id] | cancel [id] | complete [id] | assign <id> <creature>\n"
     "list shows live goals in the graph; show <id> can display terminal "
     "history; actions without an id select an eligible live goal on the "
-    "focused creature; resume wakes a manual goal for its next turn"
+    "focused creature; resume wakes a manual goal for its next turn, and "
+    "resume <id> starts a cancelled one again"
 )
 
 
@@ -385,25 +395,17 @@ async def _list_goals(ctx: _Resolved, *, graph_wide: bool = False) -> list[Any]:
 
 
 async def _resume(ctx: _Resolved, view: Any, elevated: bool) -> Any:
-    """Reactivate a suspended goal, then wake it for its next turn.
-
-    A continuing goal re-arms on activation, so the wake is a no-op for it; a
-    manual goal needs the wake to earn another turn.
-    """
+    """Make a goal run again, or give an active one its next turn."""
     record = view.record
-    if record.status is not DriveStatus.ACTIVE:
-        view = await ctx.service.transition_drive(
-            record.drive_id,
-            DriveStatus.ACTIVE,
-            expected_revision=record.revision,
-            actor=ctx.principal,
-            is_privileged=elevated,
-        )
-    return await ctx.service.wake_drive(
-        view.record.drive_id,
-        actor=ctx.principal,
-        expected_revision=view.record.revision,
-        is_privileged=elevated,
+    known = {
+        "expected_revision": record.revision,
+        "actor": ctx.principal,
+        "is_privileged": elevated,
+    }
+    if record.status is DriveStatus.ACTIVE:
+        return await ctx.service.wake_drive(record.drive_id, **known)
+    return await ctx.service.transition_drive(
+        record.drive_id, DriveStatus.ACTIVE, **known
     )
 
 
@@ -456,8 +458,8 @@ async def _select(ctx: _Resolved, drive_id: str) -> Any | None:
 
 async def _select_eligible(ctx: _Resolved, drive_id: str, action: str) -> Any | None:
     """Select a goal whose current status permits ``action``."""
-    eligible = _ELIGIBLE_STATUSES[action]
     if drive_id:
+        eligible = _ELIGIBLE_BY_ID[action]
         view = await _select(ctx, drive_id)
         if view is None:
             return None
@@ -468,7 +470,7 @@ async def _select_eligible(ctx: _Resolved, drive_id: str, action: str) -> Any | 
                 f"{view.record.status.value}; eligible statuses: {allowed}"
             )
         return view
-    return await _select_latest(ctx, eligible)
+    return await _select_latest(ctx, _ELIGIBLE_STATUSES[action])
 
 
 async def _select_latest(
@@ -514,10 +516,13 @@ def _split_criteria(raw: str | None) -> list[str]:
 def _panel(title: str, view: Any) -> UserCommandResult:
     record = view.record
     spec = record.spec if isinstance(record.spec, dict) else {}
+    change = change_to_dict(record)
+    changed = f"{change_text(change)}, {change_time(change)}" if change else "-"
     fields = [
         {"key": "id", "value": record.drive_id},
         {"key": "objective", "value": str(spec.get("objective", record.title))},
         {"key": "status", "value": record.status.value},
+        {"key": "last change", "value": changed},
         {"key": "revision", "value": str(record.revision)},
         {"key": "owner", "value": record.owner.format()},
         {"key": "assignee", "value": view.assignee_creature_id or "-"},

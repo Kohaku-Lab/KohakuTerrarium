@@ -45,6 +45,7 @@ from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.session.readonly.live import read_beside
+from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.session.reading import readable_store
@@ -825,7 +826,7 @@ def saved_session_name(engine: Terrarium, graph_id: str) -> str:
     path = getattr(store, "path", "") if store is not None else ""
     if not path:
         return ""
-    name = Path(str(path)).name
+    name = sent_name(path)
     for suffix in (".kohakutr", ".kt"):
         if suffix in name:
             return name[: name.index(suffix)]

@@ -9,8 +9,8 @@
       <span class="flex-1" />
       <button v-if="canToggle" class="kt-file-btn" :class="{ 'text-iolite': source }" :title="source ? t('side.file.preview') : t('side.file.source')" data-test="file-source" @click="toggleSource"><span :class="source ? 'i-carbon-view' : 'i-carbon-code'" /></button>
       <button class="kt-file-btn" :title="t('side.file.copyPath')" data-test="file-copy" @click="copyPath"><span :class="copied ? 'i-carbon-checkmark text-sage' : 'i-carbon-copy'" /></button>
-      <button v-if="!error || error.code === 'binary'" class="kt-file-btn" :title="t('side.canvas.download')" data-test="file-download" @click="download"><span class="i-carbon-download" /></button>
-      <button v-if="text && !isCompact" class="kt-file-btn" :title="t('side.file.workspace')" data-test="file-workspace" @click="openInWorkspace"><span class="i-carbon-edit" /></button>
+      <button v-if="canDownload" class="kt-file-btn" :title="t('side.canvas.download')" data-test="file-download" @click="download"><span class="i-carbon-download" /></button>
+      <button v-if="text && machine && !isCompact" class="kt-file-btn" :title="t('side.file.workspace')" data-test="file-workspace" @click="openInWorkspace"><span class="i-carbon-edit" /></button>
       <button class="kt-file-btn" :title="t('side.file.reload')" data-test="file-reload" @click="load"><span class="i-carbon-renew" :class="{ 'animate-spin': loading }" /></button>
     </div>
     <div class="flex-1 min-h-0">
@@ -55,8 +55,9 @@ import { useDensity } from "@/composables/useDensity"
 import { copyText } from "@/public/chat/clipboard"
 import { provideFileLinks } from "@/public/chat/fileLinks"
 import { useEditorStore } from "@/stores/editor"
+import { THIS_SERVER } from "@/utils/filesAt"
 import { useI18n } from "@/utils/i18n"
-import { fileErrorText, imageUrl, readWorkspaceBlob, readWorkspaceText } from "@/utils/workspaceFiles"
+import { downloadWorkspaceFile, fileErrorText, imageUrl, readWorkspaceBlob, readWorkspaceText } from "@/utils/workspaceFiles"
 
 /**
  * One file named in the conversation, read-only beside the chat. `payload`:
@@ -99,6 +100,16 @@ const fullPath = computed(() => text.value?.path || shownPath.value)
 const lineLabel = computed(() => (props.payload.endLine ? `${props.payload.line}–${props.payload.endLine}` : `${props.payload.line}`))
 const canShowPdf = globalThis.navigator?.pdfViewerEnabled !== false
 const pdfUrl = computed(() => (props.payload.line ? url.value : `${url.value}#view=FitH`))
+
+// A file that is too large or not text to show can still be downloaded.
+const canDownload = computed(() => !error.value || ["binary", "too_large"].includes(error.value.code))
+// The machine of the workspace, when this file lies on it.
+const machine = computed(() => {
+  const instance = ctx.instance.value
+  const home = instance?.home_node || THIS_SERVER
+  const own = instance?.creatures?.find((c) => c.name === props.payload.scope?.creature)?.home_node || home
+  return own === home ? home : ""
+})
 
 // The page shows bytes only under a type it chose, so a mislabelled file never becomes a page.
 const BLOB_TYPES = { pdf: "application/pdf" }
@@ -186,7 +197,7 @@ async function copyPath() {
 
 async function download() {
   try {
-    const { value } = await locate((path) => readWorkspaceBlob(props.payload.scope, path, { type: "application/octet-stream" }))
+    const { value } = await locate((path) => downloadWorkspaceFile(props.payload.scope, path))
     const link = document.createElement("a")
     link.href = URL.createObjectURL(value)
     link.download = name.value
@@ -197,10 +208,10 @@ async function download() {
   }
 }
 
-defineExpose({ canToggle, source, toggleSource, copyPath, copied, download, load, fullPath, lineLabel, isCode: computed(() => view.value === "code" && !!text.value), canDownload: computed(() => !error.value || error.value.code === "binary") })
+defineExpose({ canToggle, source, toggleSource, copyPath, copied, download, load, fullPath, lineLabel, isCode: computed(() => view.value === "code" && !!text.value), canDownload })
 
 function openInWorkspace() {
-  editor.openFile(text.value.path)
+  editor.openFile(text.value.path, machine.value)
   ctx.setTab("workspace")
 }
 </script>

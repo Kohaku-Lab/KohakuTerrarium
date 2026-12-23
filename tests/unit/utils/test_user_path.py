@@ -1,6 +1,7 @@
 """User PATH editing: pure string rules plus the registry and profile adapters."""
 
 import sys
+import uuid
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,8 @@ import pytest
 from kohakuterrarium.utils import user_path
 
 SEP = ";"
+# Taken before the fixtures put a PATH in memory in their place.
+READ, WRITE = user_path._read_registry_path, user_path._write_registry_path
 
 
 class TestEntries:
@@ -120,3 +123,27 @@ class TestWindowsRegistry:
         user_path.add_to_user_path(directory)
         user_path.add_to_user_path(directory)
         assert registry["Path"].count(r"C:\kt\bin") == 1
+
+    @pytest.mark.skipif(user_path.winreg is None, reason="the Windows registry")
+    def test_a_real_value_keeps_its_variables(self, monkeypatch):
+        winreg = user_path.winreg
+        name = rf"Software\KohakuTerrarium-test-{uuid.uuid4().hex}"
+        monkeypatch.setattr(user_path, "_REGISTRY_KEY", name)
+        monkeypatch.setattr(user_path, "_read_registry_path", READ)
+        monkeypatch.setattr(user_path, "_write_registry_path", WRITE)
+        directory = Path(r"C:\Users\me\KohakuTerrarium\bin")
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, name) as key:
+            try:
+                assert READ() == ""
+                winreg.SetValueEx(
+                    key, "Path", 0, winreg.REG_EXPAND_SZ, r"%USERPROFILE%\x;C:\Tools"
+                )
+                user_path.add_to_user_path(directory)
+                assert user_path.is_on_user_path(directory)
+                user_path.remove_from_user_path(directory)
+                assert winreg.QueryValueEx(key, "Path") == (
+                    r"%USERPROFILE%\x;C:\Tools",
+                    winreg.REG_EXPAND_SZ,
+                )
+            finally:
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, name)

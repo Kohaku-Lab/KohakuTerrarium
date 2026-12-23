@@ -17,7 +17,11 @@ from kohakuterrarium.builtins.ktui.pages.work.detail import (
     Question,
     TraceDetail,
 )
-from kohakuterrarium.builtins.ktui.pages.work.goals import GoalDetail, Goals
+from kohakuterrarium.builtins.ktui.pages.work.goals import (
+    RUN_ACTIONS,
+    GoalDetail,
+    Goals,
+)
 from kohakuterrarium.builtins.ktui.pages.work.items import Groups, groups
 from kohakuterrarium.builtins.ktui.pages.work.memory import Memory, NoteDetail
 from kohakuterrarium.builtins.ktui.pages.work.output import JobDetail
@@ -199,8 +203,8 @@ class WorkPage:
         row = self._drive(rest) if kind == "drive" else None
         if row is not None:
             known = {a["id"] for a in enabled_actions(row)}
-            can |= known & {"pause", "resume"}
-            if known:
+            can |= known.intersection(RUN_ACTIONS)
+            if known - {"restart"}:
                 can.add("edit")
         return frozenset(can)
 
@@ -249,7 +253,7 @@ class WorkPage:
                     shell.app.notify(text, "warning")
             case "chat" if "chat" in can:
                 shell.chrome.open(f"creature:{cid}")
-            case "pause" if can & {"pause", "resume"}:
+            case "pause" if can.intersection(RUN_ACTIONS):
                 self._start(self.goals.act(rest, "pause_resume"))
             case "edit" if "edit" in can and kind == "note":
                 self._start(self.memory.edit(cid, rest.partition(":")[2]))

@@ -174,6 +174,7 @@ async def start_creature(
         "on_node": on_node,
         # The host needs the worker identity to reconstruct remote Session handles.
         "creature_id": info.creature_id,
+        "creature_name": info.name,
         "remote_session_path": remote_session_path,
         "conversation_id": conversation_id,
         # Cached model metadata keeps remote status readable during brief outages.
@@ -383,7 +384,7 @@ def get_session(service: "TerrariumService", session_id: str) -> Session:
             creatures=[
                 {
                     "creature_id": cid,
-                    "name": meta.get("name", ""),
+                    "name": remote_meta.own_name(meta),
                     "home_node": home,
                     # Model metadata is cached at spawn and model switches.
                     "model": str(meta.get("model", "") or ""),
@@ -656,7 +657,7 @@ def list_creatures(service: "TerrariumService", session_id: str) -> list[dict]:
             {
                 "creature_id": meta.get("creature_id") or session_id,
                 "agent_id": meta.get("creature_id") or session_id,
-                "name": meta.get("name", ""),
+                "name": remote_meta.own_name(meta),
                 "graph_id": session_id,
                 "running": bool(meta.get("running", True)),
                 "home_node": home,

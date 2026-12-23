@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
+from kohakuterrarium.studio.sessions.remote_meta import own_name
 from kohakuterrarium.terrarium.creature.naming import (
     rename_creature as _rename_live_creature,
 )
@@ -74,8 +75,8 @@ def rename_remote_creature(
     """Rename a creature that runs on another machine.
 
     No service call renames it there, so only the host-side session ``_meta["name"]`` (the
-    rail label) changes and a synthesised status dict is returned; the
-    worker-side agent keeps its config name.
+    rail label) changes; the worker-side agent keeps its own name, which the
+    synthesised status dict returns.
     """
     name = (name or "").strip()
     if not name:
@@ -93,7 +94,7 @@ def rename_remote_creature(
         meta_registry[sid]["name"] = name
     return {
         "creature_id": creature_id,
-        "name": name,
+        "name": own_name(meta_registry[sid]) if sid is not None else name,
         "graph_id": sid or "",
         "home_node": home_lookup.get(creature_id, ""),
     }
