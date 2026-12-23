@@ -38,6 +38,7 @@ import {
   mergeLocalCommandResults,
   registerLocalCommandResultContext,
   releaseLocalCommandResultContext,
+  runsAsCommand,
 } from "@/stores/chatCommandResults"
 import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
@@ -550,6 +551,13 @@ function _mergeMessageInPlace(oldMsg, freshMsg) {
   // Output shown before the log held any belongs to the live stream, which adds it again.
   if (!freshParts) delete oldMsg.parts
   Object.assign(oldMsg, freshMsg)
+}
+
+/** The last row of the conversation itself; the answer to a command splits no reply. */
+function _lastTurnRow(rows) {
+  let at = rows.length - 1
+  while (at >= 0 && rows[at].role === "command_result") at -= 1
+  return rows[at]
 }
 
 /** Activities a history read replays into transcript rows. */
@@ -3255,20 +3263,12 @@ const _chatStoreOptions = {
       if (marked && marked.name.toLowerCase() === parsed.command) return marked
       const inventory = await this.loadCommandInventory(tab)
       const commands = inventory.commands || []
-      const command = commands.find(
-        (entry) =>
-          entry.name.toLowerCase() === "goal" &&
-          (entry.name.toLowerCase() === parsed.command ||
-            entry.aliases?.some((alias) => alias.toLowerCase() === parsed.command)),
+      const isCommand = commands.some((entry) =>
+        [entry.name, ...(entry.aliases || [])].some(
+          (name) => name.toLowerCase() === parsed.command,
+        ),
       )
-      if (command) return { type: "command", name: command.name }
-      const commandNamespace = new Set(
-        commands.flatMap((entry) => [
-          entry.name.toLowerCase(),
-          ...(entry.aliases || []).map((alias) => alias.toLowerCase()),
-        ]),
-      )
-      if (commandNamespace.has(parsed.command)) return null
+      if (isCommand) return { type: "command", name: parsed.command }
       const skill = inventory.skills?.find(
         (entry) =>
           entry.enabled && !entry.invocation_blocked && entry.name.toLowerCase() === parsed.command,
@@ -3286,11 +3286,7 @@ const _chatStoreOptions = {
         const tabInfo = this.tabs[tab]
         const target = this._slashTargetByTab[tab]
         delete this._slashTargetByTab[tab]
-        const isGoal =
-          slashCommand.command === "goal" &&
-          (!target ||
-            (target.type === "command" && target.name.toLowerCase() === slashCommand.command))
-        if (isGoal || slashCommand.command === "btw") {
+        if (runsAsCommand(slashCommand, target)) {
           const result = await terrariumAPI.executeCreatureCommand(
             this._instanceGraphId || this._instanceId,
             tabInfo?.creature || tab,
@@ -4706,6 +4702,11 @@ const _chatStoreOptions = {
           messagesCompacted: data.messages_compacted || 0,
           timestamp: new Date().toISOString(),
         })
+        return
+      }
+
+      if (at === "command_result" || at === "command_error") {
+        this._showTypedCommandAnswer(source, data)
         return
       }
 
@@ -6685,7 +6686,7 @@ const _chatStoreOptions = {
       // into one bubble.
       const msgs = this.messagesByTab[source]
       if (!msgs || !msgs.length) return
-      const last = msgs[msgs.length - 1]
+      const last = _lastTurnRow(msgs)
       if (!last || last.role !== "assistant") return
       last._streaming = false
       if (Array.isArray(last.parts)) {
@@ -6760,7 +6761,7 @@ const _chatStoreOptions = {
     },
 
     _ensureAssistantMsg(msgs) {
-      let last = msgs[msgs.length - 1]
+      let last = _lastTurnRow(msgs)
       if (!last || last.role !== "assistant" || !last._streaming) {
         last = {
           id: "m_" + Date.now(),
@@ -6844,7 +6845,7 @@ const _chatStoreOptions = {
       if (source) delete this._pendingBranchPathByTab[source]
       const msgs = this.messagesByTab[source]
       if (msgs) {
-        const last = msgs[msgs.length - 1]
+        const last = _lastTurnRow(msgs)
         if (last?._streaming) {
           last._streaming = false
           for (const p of last.parts || []) {
@@ -6977,6 +6978,23 @@ const _chatStoreOptions = {
       } else {
         delete this._pendingCommandResultContextsByTab[tabKey]
       }
+    },
+
+    /** Show the answer to a command that went over the chat, in place of the line sent. */
+    _showTypedCommandAnswer(tabKey, data) {
+      const command = data.command || ""
+      for (const rows of [this.queuedMessagesByTab[tabKey], this.messagesByTab[tabKey]]) {
+        const at = (rows || []).findIndex((row) => row.eventId && row.content === command)
+        if (at < 0) continue
+        rows.splice(at, 1)
+        break
+      }
+      const text = data.detail || ""
+      const response =
+        data.activity_type === "command_error"
+          ? { error: text }
+          : { output: text, data: data.data || null }
+      this.addCommandResult(tabKey, command, response, this.registerCommandResultContext(tabKey))
     },
 
     addCommandResult(tabKey, commandText, response, context = null) {

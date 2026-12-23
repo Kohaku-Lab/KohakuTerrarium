@@ -24,7 +24,7 @@
       </li>
     </ul>
 
-    <div v-else-if="message.content" class="whitespace-pre-wrap break-words px-3 py-2 text-xs text-warm-700 dark:text-warm-200">
+    <div v-else-if="message.content" class="max-h-96 overflow-y-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs text-warm-700 dark:text-warm-200">
       {{ message.content }}
     </div>
 

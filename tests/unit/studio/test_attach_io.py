@@ -16,6 +16,7 @@ from kohakuterrarium.studio.attach import io_cluster as io_cluster_mod
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 
@@ -922,8 +923,15 @@ class TestAttachIoRemote:
 
         svc = SimpleNamespace(_resolve_home=_r, host="HOST", demux="DEMUX")
         info = SimpleNamespace(creature_id="cid-1")
-        await io_mod._attach_io_remote(MagicMock(), svc, info, "sid")
+        rights = CommandAuthority("user:7", False)
+        await io_mod._attach_io_remote(MagicMock(), svc, info, "sid", rights)
         assert called["target_node"] == "worker-1"
+        assert called["body"] == {
+            "creature_id": "cid-1",
+            "session_id": "sid",
+            "principal": "user:7",
+            "is_operator": False,
+        }
         assert called["namespace"] == "terrarium.attach"
 
 
@@ -954,7 +962,7 @@ class TestAttachIoRemoteFallback:
         svc.list_creatures = _roster
         called = []
 
-        async def _attach_remote(ws, svc, info, sid):
+        async def _attach_remote(ws, svc, info, sid, authority):
             called.append((ws, info, sid))
 
         monkeypatch.setattr(io_mod, "_attach_io_remote", _attach_remote)
@@ -1035,7 +1043,7 @@ class TestAttachIoLabHostNameResolution:
         svc = _FakeMultiNodeService([info])
         dispatched = []
 
-        async def _attach_remote(ws, service, creature_info, sid):
+        async def _attach_remote(ws, service, creature_info, sid, authority):
             dispatched.append(creature_info.creature_id)
 
         monkeypatch.setattr(io_mod, "_attach_io_remote", _attach_remote)
@@ -1064,7 +1072,7 @@ class TestAttachIoLabHostNameResolution:
         svc = _FakeMultiNodeService([info])
         dispatched = []
 
-        async def _attach_remote(ws, service, creature_info, sid):
+        async def _attach_remote(ws, service, creature_info, sid, authority):
             dispatched.append(creature_info.creature_id)
 
         monkeypatch.setattr(io_mod, "_attach_io_remote", _attach_remote)

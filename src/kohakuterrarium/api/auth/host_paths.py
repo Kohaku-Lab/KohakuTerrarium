@@ -29,6 +29,7 @@ from kohakuterrarium.api.auth.dependencies import (
     holds_admin_token,
 )
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.packages.locations import packages_dir, project_dir
 from kohakuterrarium.studio.persistence.store import _session_dir
 from kohakuterrarium.utils.config_dir import config_dir
@@ -49,6 +50,8 @@ PROSE_KEYS: frozenset[str] = frozenset(
         "title",
     }
 )
+# Free text a creature reads; a slash line there is a command with arguments.
+_TYPED_KEYS = frozenset({"content", "message", "text"})
 # The longest path Windows opens; other systems allow less.
 _MAX_PATH_CHARS = 32767
 # Keys whose value is a path even when it is a single name.
@@ -209,10 +212,15 @@ class HostPaths:
 
 
 def _strings(value: Any, key: str = "") -> Iterator[tuple[str, str]]:
-    """Every string inside ``value`` that is not free text, with the key it is under."""
+    """Every string inside ``value`` that is not free text, with the key it is under.
+
+    The arguments of a typed command count as one string under ``args``.
+    """
     if isinstance(value, str):
         if key not in PROSE_KEYS:
             yield key, value
+        elif key in _TYPED_KEYS and value.startswith("/"):
+            yield "args", parse_slash_command(value)[1]
     elif isinstance(value, Mapping):
         for name, item in value.items():
             yield "", str(name)

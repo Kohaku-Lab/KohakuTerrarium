@@ -495,6 +495,7 @@ _STREAM_METADATA_KEYS = (
     "context_window",
     "compact_threshold",
     "error_type",
+    "command",
     "stopped",
     "error",
     "messages_cleared",
