@@ -115,7 +115,7 @@ def read(language: str, name: str) -> str:
     page = find(language, name)
     sections = sections_of(page)
     if heading:
-        return _of_heading(page, sections, heading)
+        return _of_heading(*_in_translation(page, sections, heading))
     if len(page.text) <= PAGE_CHARS:
         return page.text
     shown, rest = "", list(sections)
@@ -200,6 +200,21 @@ def _of_heading(page: Page, sections: list[Section], heading: str) -> str:
                 return "\n".join(s.text for s in _with_lower(sections, at))[:PAGE_CHARS]
     there = ", ".join(s.heading for s in sections if s.heading)
     raise NotFoundError(f"{page.name} has no heading {heading!r}; it has: {there}")
+
+
+def _in_translation(
+    page: Page, sections: list[Section], heading: str
+) -> tuple[Page, list[Section], str]:
+    """Where a heading of the English page stands in ``page``; else in the English one."""
+    wanted = _slug(heading)
+    english = pages(ENGLISH).get(page.path, page)
+    theirs = sections_of(english)
+    at = next((n for n, s in enumerate(theirs) if _slug(s.heading) == wanted), None)
+    if at is None or any(wanted in _slug(section.heading) for section in sections):
+        return page, sections, heading
+    if len(theirs) == len(sections):
+        return page, sections, sections[at].heading
+    return english, theirs, heading
 
 
 def _with_lower(sections: list[Section], at: int) -> list[Section]:
