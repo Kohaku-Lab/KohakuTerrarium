@@ -219,6 +219,20 @@ the generated file into the session artifacts dir.
   deployment) receives the requests at `{base_url}/images/generations` and
   `/images/edits` with that key; it must serve those Codex Images endpoints.
 
+### Canvas
+
+**`canvas`**: Make, change and read pearls: pages (HTML that runs), Markdown
+documents, code and images on the canvas beside the chat, with versions kept in
+the session. `show_app` and `canvas_image` are its former names and still work
+in configs and calls. The `ui.apps` plugin offers it while the web UI is
+attached; under `tools:` it is there in every client. When a newer version exists,
+edits elsewhere in the text are applied to it; a conflict changes nothing and
+returns that version. See [Chat widgets](../guides/chat-widgets.md#the-canvas-canvas).
+
+- Args: `action` (make, edit, read); `kind`, `title`, `content` or `path`;
+  `pearl`, `version`, `edits`; for a page `data`, `surface`, `wait_for`,
+  `timeout_s`.
+
 ### Interactive and memory
 
 **`ask_user`**: Ask the user a free-text question and wait for the answer, in

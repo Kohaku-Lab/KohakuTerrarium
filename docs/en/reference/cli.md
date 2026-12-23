@@ -444,8 +444,13 @@ kt config provider edit <name>
 #### `kt config provider delete`
 
 ```
-kt config provider delete <name>
+kt config provider delete <name> [--presets | --no-presets]
 ```
+
+`--presets` deletes the provider's presets too; `--no-presets` keeps them. Without
+either, a terminal shows their names and asks, and a script keeps them. Kept
+presets work again when a provider of that name is added. The command says which
+settings, for example the default model or a Gem, have no working model now.
 
 ### `kt config llm` (aliases: `kt config model`, `kt config preset`)
 

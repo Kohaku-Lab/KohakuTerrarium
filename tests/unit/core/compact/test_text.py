@@ -14,6 +14,7 @@ from kohakuterrarium.core.compact.text import (
     extract_message_text,
     format_messages_for_summary,
     summary_input,
+    summary_prompt,
 )
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
@@ -179,3 +180,12 @@ def test_summary_input_reads_as_one_conversion_of_all_messages():
     assert text == format_messages_for_summary(whole.get_messages())
     assert text.startswith("[user]: first\n\n[user]: u0\n\n[user]: p1\n\n[tool]: t3")
     assert summary_input([]) == ""
+
+
+def test_the_summary_prompt_names_the_room_and_keeps_the_facts_of_the_one_before():
+    small, large = summary_prompt(2_000), summary_prompt(16_000)
+    assert "Stay below 800 words" in small and "Stay below 6400 words" in large
+    for text in (small, large):
+        assert "Carry every fact in it over with its exact value" in text
+        assert "Never point to it" in text
+        assert "merge its information" not in text

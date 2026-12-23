@@ -21,8 +21,8 @@ stay at the top level.
 | `bash/`                      | `bash` (shell commands) and its Windows backend                                                                   |
 | `notebook/`                  | `notebook_read` / `notebook_edit` (cell-aware Jupyter `.ipynb`), shared parsing and mutation `utils`              |
 | `web/`                       | `web_fetch` (extractor chain or direct DeepSeek Fetch), `web_search` (DuckDuckGo, Codex subscription, DeepSeek Search / legacy Responses), the DeepSeek adapter |
-| `media/`                     | `image_gen`, `video_gen`, `grok_image_gen`, `canvas_image`, `canvas_preview`                                      |
-| `app/`                       | `show_app` plus the app `documents` and `hosts` helpers                                                           |
+| `media/`                     | `image_gen`, `video_gen`, `grok_image_gen`, `canvas_preview`                                                      |
+| `canvas/`                    | `canvas` (`tool`): its arguments and former ones (`call`), `page`, `picture`, allowed `hosts`                     |
 | `python.py`                  | `python`: subprocess python execution                                                                             |
 | `memory.py`                  | `memory`: named notes that return word for word after compaction                                                  |
 | `scratchpad_tool.py`         | `scratchpad`: the former form of `memory`, for configs that list it                                               |

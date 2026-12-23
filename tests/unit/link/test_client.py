@@ -419,13 +419,36 @@ class TestOther:
         assert main(["spawn", "do the work"]) == 1
         assert "The task is missing" in capsys.readouterr().err
         assert main(["call", "group_status", "{at:fox}"]) == 1
-        assert 'write \\" for "' in capsys.readouterr().err
-        assert main(["call", "group_status", '{"at":']) == 1
-        assert "quotes" not in capsys.readouterr().err
+        assert 'group_status NAME=VALUE "NAME=two words"' in capsys.readouterr().err
         assert "call" not in [verb for verb, _body in kt.asked]
         kt.answers["call"] = [{"text": "done", "failed": False}]
         assert main(["call", "group_status"]) == 0
         assert kt.asked[-1] == ("call", {"tool": "group_status", "args": {}})
+
+    def test_arguments_without_json_get_the_types_of_the_tool(self, kt, capsys):
+        about = {
+            "text": {"type": "string"},
+            "last": {"type": "integer"},
+            "files": {"type": "array"},
+            "args": {"type": "object"},
+        }
+        tool = {"name": "kt", "parameters": {"properties": about}}
+        kt.answers["tools"] = [{"tools": [tool]}] * 4
+        kt.answers["call"] = [{"text": "done", "failed": False}] * 2
+        words = ["text=42", "last=3", "files=C:/a b", "files=c", "args.to=x=y"]
+        assert main(["call", "kt", *words, "args.on=true"]) == 0
+        assert kt.asked[-1][1]["args"] == {
+            "text": "42",
+            "last": 3,
+            "files": ["C:/a b", "c"],
+            "args": {"to": "x=y", "on": True},
+        }
+        assert main(["call", "kt", 'files=["a", "b"]', 'args={"to": "x"}']) == 0
+        assert kt.asked[-1][1]["args"] == {"files": ["a", "b"], "args": {"to": "x"}}
+        assert main(["call", "kt", "text=two", "words"]) == 1
+        assert "'words' is not NAME=VALUE" in capsys.readouterr().err
+        assert main(["call", "kt", "text=a", "text.b=c"]) == 1
+        assert "both as a value" in capsys.readouterr().err
 
     def test_at_a_terminal_nothing_waits_for_typing(self, kt, capsys, monkeypatch):
         class Terminal:

@@ -481,7 +481,7 @@ export default {
   "chat.processingRetryBg": "KohakUwUing... (再試行を待機中… + バックグラウンド{n}件)",
   "chat.processingStreaming": "KohakUwUing... (ストリーミング中)",
   "chat.processingStreamingBg": "KohakUwUing... (ストリーミング中 + バックグラウンド{n}件)",
-  "chat.writingApp": "アプリを作成中… {size}",
+  "chat.writingCanvas": "キャンバスに書き込み中… {size}",
   "chat.writingTool": "{tool} の引数を作成中… {size}",
   "app.reload": "再読み込み",
   "app.source": "ソースを表示",

@@ -584,7 +584,7 @@ export default {
   "chat.processingRetryBg": "KohakUwUing... (等待重试… + {n} 个后台任务)",
   "chat.processingStreaming": "KohakUwUing...（生成中）",
   "chat.processingStreamingBg": "KohakUwUing...（生成中 + {n} 个后台任务）",
-  "chat.writingApp": "正在编写应用… {size}",
+  "chat.writingCanvas": "正在写画布上的内容… {size}",
   "chat.writingTool": "正在编写 {tool} 参数… {size}",
   "app.reload": "重新载入",
   "app.source": "查看源代码",

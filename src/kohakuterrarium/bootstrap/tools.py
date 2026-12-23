@@ -255,10 +255,20 @@ def init_tools(
             registry.left_out.add(tool_config.name)
             logger.info("Tool left out", tool_name=tool_config.name, reason=str(exc))
             continue
-        if tool:
+        if tool and not _joined(registry, tool):
             registry.register_tool(tool, origin=config_tool_origin(tool_config, config))
     if wants_memory_tool(config):
         registry.register_tool(get_builtin_tool(TOOL_NAME), origin=BUILTIN_ORIGIN)
+
+
+def _joined(registry: Registry, tool: BaseTool) -> bool:
+    """Whether a tool listed before under another of its names now covers ``tool``."""
+    listed = registry.get_tool(tool.tool_name)
+    join = getattr(listed, "join", None)
+    if type(listed) is not type(tool) or not callable(join):
+        return False
+    join(tool)
+    return True
 
 
 def wants_memory_tool(config: AgentConfig) -> bool:

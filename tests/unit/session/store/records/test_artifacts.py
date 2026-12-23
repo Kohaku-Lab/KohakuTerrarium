@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.session.store.records.artifacts import (
     artifact_target,
     artifacts_dir_for,
@@ -122,3 +122,32 @@ def test_files_from_other_places_never_share_a_name():
     assert all(name.startswith("carried/") for name in names)
     assert all(name.endswith("/pic.png") for name in names)
     assert carried_name("/x/a b:?*.png").rsplit("/", 1)[1] == "a_b___.png"
+
+
+def test_an_upgraded_session_finds_the_files_of_its_older_file(tmp_path):
+    folder = artifacts_dir_for(tmp_path / "s.kohakutr.v3")
+    assert folder.name == "s.kohakutr.artifacts"
+    older = tmp_path / "s.artifacts"
+    write_artifact_bytes(older, "apps/page.html", b"old")
+    write_artifact_bytes(older, "both.txt", b"old")
+    write_artifact_bytes(folder, "both.txt", b"new")
+    assert resolve_artifact_file(folder, "apps/page.html").read_bytes() == b"old"
+    assert resolve_artifact_file(folder, "both.txt").read_bytes() == b"new"
+    # The older file knows nothing of the newer one, and other names stay apart.
+    write_artifact_bytes(folder, "later.txt", b"new")
+    for other, name in ((older, "later.txt"), (tmp_path / "t.artifacts", "both.txt")):
+        with pytest.raises(NotFoundError):
+            resolve_artifact_file(other, name)
+
+
+def test_the_older_folder_must_be_a_real_neighbour(tmp_path):
+    folder = artifacts_dir_for(tmp_path / "in" / "s.kohakutr.v3")
+    write_artifact_bytes(tmp_path / "outside", "secret.txt", b"x")
+    try:
+        (tmp_path / "in" / "s.artifacts").symlink_to(
+            tmp_path / "outside", target_is_directory=True
+        )
+    except OSError:
+        pytest.skip("no right to make links here")
+    with pytest.raises(NotFoundError):
+        resolve_artifact_file(folder, "secret.txt")

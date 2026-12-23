@@ -42,10 +42,9 @@ import kohakuterrarium.core.jobs.serial_lock as serial_lock
 from kohakuterrarium.errors import ConflictError, ShutdownIncompleteError
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
-from kohakuterrarium.builtins.tools.media.canvas_image import CanvasImageTool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.files.write import WriteTool
-from kohakuterrarium.builtins.tools.app.show import ShowAppTool
+from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.builtins.tools.stop_task import StopTaskTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.turn.requests import cut_off_slip
@@ -83,6 +82,7 @@ from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.codex.format import to_responses_input
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round
+from kohakuterrarium.session.pearls.record import image_pearl_id
 from kohakuterrarium.session.resume import resume as resume_history
 from kohakuterrarium.session.resume import branch as resume_branch
 from kohakuterrarium.session.history.replay import replay_conversation
@@ -1936,7 +1936,7 @@ class TestCoreIntegration:
             await engine.attach_session(creature.graph_id, session_path)
             # The agent started in launch/; this switch must rebuild its path guard.
             agent.workspace.set(tmp_path)
-            canvas_tool = CanvasImageTool()
+            canvas_tool = CanvasTool()
             agent.add_tool(canvas_tool)
             canvas_events = TurnCapture()
             agent.output_router.add_secondary(canvas_events)
@@ -1961,7 +1961,7 @@ class TestCoreIntegration:
                     event
                     for event in canvas_events.activities
                     if event.kind == "tool_done"
-                    and event.metadata.get("job_id", "").startswith("canvas_image_")
+                    and event.metadata.get("job_id", "").startswith("canvas_")
                 ]
                 assert (
                     len(completions) == len(expected_previews) + 1
@@ -1978,6 +1978,7 @@ class TestCoreIntegration:
                     "content": url,
                     "bytes": image_path.stat().st_size,
                     "truncated": False,
+                    "pearl_id": image_pearl_id(str(image_path.resolve())),
                 }
                 assert completion["canvas_preview"] == expected
                 expected_previews.append(expected)
@@ -1999,7 +2000,7 @@ class TestCoreIntegration:
             canvas_results = [
                 event
                 for event in reader.events("solo")
-                if event["type"] == "tool_result" and event["name"] == "canvas_image"
+                if event["type"] == "tool_result" and event["name"] == "canvas"
             ]
             assert [
                 event["canvas_preview"] for event in canvas_results
@@ -2319,7 +2320,13 @@ class TestCoreIntegration:
 
             async def spy_summarize(text):
                 summarizer_inputs.append(text)
-                return await real_summarize(text)
+                summary = await real_summarize(text)
+                if "K12179" in str(conversation_now()) or not summary:
+                    return summary
+                return f"{summary}\n\n### Key Facts\n- Valve serial number K12179"
+
+            def conversation_now():
+                return agent.controller.conversation.snapshot_messages()
 
             agent.compact_manager._summarize = spy_summarize
 
@@ -2456,13 +2463,17 @@ class TestCoreIntegration:
                 ("compact_start", count_after_first + 1),
                 ("compact_complete", count_after_first + 1),
             ]
+            # The second summary left the serial number out; it stands behind it.
+            assert "K12179" not in summarizer_inputs[0]
+            assert "K12179" in summarizer_inputs[-1]
+            assert "K12179" in str(conversation_now()).split("### Carried Over")[1]
             assert not manager.is_compacting
             assert agent.compact_manager._compact_count == count_after_first + 1
             assert agent.compact_rounds == agent.compact_manager._compact_count
 
             # A tool's compact_arguments hook shortens its old calls that
             # survive the splice; the newest call round keeps its arguments.
-            agent.registry.register_tool(ShowAppTool())
+            agent.registry.register_tool(CanvasTool())
             conversation = agent.controller.conversation
             for call_id, html in (("app_old", "<p>" + "x" * 4000), ("app_new", "<b>")):
                 conversation.append(
@@ -2490,7 +2501,7 @@ class TestCoreIntegration:
                 if call["function"]["name"] == "show_app"
             }
             assert app_args["app_new"]["html"] == "<b>"
-            assert app_args["app_old"]["html"].startswith("[app document")
+            assert app_args["app_old"]["html"].startswith("[canvas content")
 
             # With usage BELOW the threshold, the turn-end hook is a
             # no-op — the compact count stays put.
@@ -2748,9 +2759,8 @@ class TestCoreIntegration:
                     window_after_switch = manager.config.max_tokens = 5_000
                     await fit.run("after the switch", timeout=5)
                     assert sent_tokens() <= window_after_switch
-                    # The reminder to write into the memory may stand before it.
                     asked = fit_llm.last_messages[-1]["content"]
-                    assert asked.endswith("after the switch")
+                    assert asked == "after the switch"
 
     async def test_interrupt_mid_turn(self, make_creature, tmp_path, monkeypatch):
         """A turn dispatches a blocking DIRECT tool; ``interrupt()`` is

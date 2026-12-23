@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.deps import all_session_dirs
 from kohakuterrarium.llm.discovery import ModelDiscoveryError
 from kohakuterrarium.llm.profiles.resolve import PresetAlreadyExists
 from kohakuterrarium.studio.identity.llm.backends import (
@@ -140,15 +141,21 @@ async def create_backend(req: BackendRequest):
 
 
 @router.delete("/backends/{name}", dependencies=[Depends(verify_admin_token)])
-async def delete_backend_route(name: str):
-    """Delete an LLM backend unless configuration invariants reject it."""
+async def delete_backend_route(name: str, presets: bool = False):
+    """Delete a user's LLM backend, with ``presets`` its presets too.
+
+    Answers with the presets deleted or left without a provider and with every
+    setting that has no working model now.
+    """
     try:
-        deleted = await asyncio.to_thread(remove_backend, name)
+        deleted = await asyncio.to_thread(
+            lambda: remove_backend(name, presets, session_dirs=all_session_dirs())
+        )
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
     if not deleted:
         raise HTTPException(404, f"Provider not found: {name}")
-    return {"status": "deleted", "name": name}
+    return {"status": "deleted", "name": name, **deleted.to_dict()}
 
 
 @router.get("/native-tools")

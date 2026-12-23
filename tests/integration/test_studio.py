@@ -1972,7 +1972,7 @@ class TestStudioIntegration:
             assert studio.identity.llm.list_native_tools() == []
 
             # --- identity.llm: delete the user backend ------------------
-            assert studio.identity.llm.delete_backend("acme") is True
+            assert studio.identity.llm.delete_backend("acme").name == "acme"
             assert "acme" not in {
                 b["name"] for b in studio.identity.llm.list_backends()
             }

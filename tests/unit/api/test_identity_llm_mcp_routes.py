@@ -12,6 +12,8 @@ from kohakuterrarium.api.routes.identity import mcp as mcp_mod
 from kohakuterrarium.llm import catalog_cache, discovery
 from kohakuterrarium.llm.discovery import DiscoveredModel
 from kohakuterrarium.llm.profiles import resolve as profiles
+from kohakuterrarium.studio.gems.record.folder import GemFolder
+from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.identity.llm import backends as studio_backends
 from kohakuterrarium.studio.identity.llm import profiles as studio_profiles
 
@@ -194,23 +196,45 @@ class TestLlmBackendsRoutes:
         )
         assert resp.status_code == 400
 
-    def test_delete_backend_success(self, monkeypatch):
-        monkeypatch.setattr(llm_mod, "remove_backend", lambda n: True)
+    def test_delete_backend_success(self, monkeypatch, tmp_path):
+        """The presets go when asked, and the answer says what named one."""
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        gem = Gem(id="g1", name="Amber", model="my/fast")
+        GemFolder(tmp_path / "users" / "7" / "gems" / "g1").save(gem)
+        (tmp_path / "users" / "7" / "sessions").mkdir()
         client = TestClient(_app(llm_mod.router))
-        resp = client.delete("/backends/my")
-        assert resp.status_code == 200
+        backend = {"name": "my", "backend_type": "openai"}
+        preset = {"name": "fast", "model": "m", "provider": "my"}
+        assert client.post("/backends", json=backend).status_code == 200
+        assert client.post("/profiles", json=preset).status_code == 200
+        client.post("/default-model", json={"name": "my/fast"})
 
-    def test_delete_backend_missing(self, monkeypatch):
-        monkeypatch.setattr(llm_mod, "remove_backend", lambda n: False)
+        kept = client.delete("/backends/my").json()
+        assert kept["presets"] == [] and kept["kept_presets"] == ["my/fast"]
+        assert client.get("/profiles").json()["profiles"][0]["provider_missing"]
+        assert client.get("/default-model").json()["default_model"] == "my/fast"
+
+        assert client.post("/backends", json=backend).status_code == 200
+        gone = client.delete("/backends/my?presets=true").json()
+        assert gone == {
+            "status": "deleted",
+            "name": "my",
+            "presets": ["my/fast"],
+            "kept_presets": [],
+            "without_model": [
+                {"kind": "default", "name": "", "model": "my/fast"},
+                {"kind": "gem", "name": "Amber", "model": "my/fast"},
+            ],
+        }
+        assert client.get("/profiles").json()["profiles"] == []
+        assert client.get("/default-model").json()["default_model"] != "my/fast"
+
+    def test_delete_backend_missing(self):
         client = TestClient(_app(llm_mod.router))
         resp = client.delete("/backends/ghost")
         assert resp.status_code == 404
 
-    def test_delete_backend_value_error(self, monkeypatch):
-        def boom(n):
-            raise ValueError("cannot delete built-in")
-
-        monkeypatch.setattr(llm_mod, "remove_backend", boom)
+    def test_delete_backend_value_error(self):
         client = TestClient(_app(llm_mod.router))
         resp = client.delete("/backends/openai")
         assert resp.status_code == 400

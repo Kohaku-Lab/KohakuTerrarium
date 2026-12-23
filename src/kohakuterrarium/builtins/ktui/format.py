@@ -22,6 +22,7 @@ _KEY_ARGS: dict[str, tuple[str, ...]] = {
     "glob": ("pattern",),
     "grep": ("pattern",),
     "web_fetch": ("url",),
+    "canvas": ("title", "path", "pearl"),
     "web_search": ("query",),
 }
 

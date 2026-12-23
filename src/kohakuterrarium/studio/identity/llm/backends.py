@@ -5,6 +5,8 @@ and HTTP adapters. The lower-level ``llm`` package remains the persistence owner
 this module validates and orchestrates Studio operations.
 """
 
+from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.llm.catalog_cache import invalidate_discovery
@@ -22,14 +24,16 @@ from kohakuterrarium.llm.profiles.backends import (
     is_builtin_backend,
     package_provider_records,
 )
+from kohakuterrarium.llm.profiles.removal import DeletedProvider, delete_backend
 from kohakuterrarium.llm.profiles.resolve import (
     LLMBackend,
     _is_available,
-    delete_backend,
     load_backends,
     save_backend,
 )
 from kohakuterrarium.studio.identity.llm import _Unset
+from kohakuterrarium.studio.identity.llm.uses import uses_elsewhere
+from kohakuterrarium.utils.config_dir import saved_sessions_dir
 
 
 def list_backend_types() -> list[dict[str, Any]]:
@@ -144,9 +148,16 @@ def save_backend_record(
     return backend
 
 
-def remove_backend(name: str) -> bool:
-    """Delete a backend, rejecting built-in or currently referenced records."""
-    deleted = delete_backend(name)
+def remove_backend(
+    name: str, presets: bool = False, *, session_dirs: Iterable[Path] | None = None
+) -> DeletedProvider | None:
+    """Delete a user's backend, with its presets when asked; ``None`` if unknown.
+
+    ``session_dirs`` are the session folders of the accounts whose Gems are
+    looked at; without them it is the one of this configuration.
+    """
+    uses = uses_elsewhere(session_dirs or [saved_sessions_dir()])
+    deleted = delete_backend(name, presets=presets, uses=uses)
     invalidate_discovery(name)
     return deleted
 

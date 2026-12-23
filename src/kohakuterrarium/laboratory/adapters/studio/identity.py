@@ -22,6 +22,7 @@ from kohakuterrarium.llm.codex.auth import (
     refresh_subscription_tokens,
 )
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
+from kohakuterrarium.llm.profiles.resolve import unresolved_model
 from kohakuterrarium.studio.identity.api_keys import (
     get_existing_key,
     list_keys_payload,
@@ -163,7 +164,7 @@ class StudioIdentityAdapter:
         profile = profile_record(f"{provider}/{name}" if provider else name)
         if profile is not None:
             return {"profile": profile}
-        raise KeyError(f"no LLM profile named {name!r}")
+        raise KeyError(str(unresolved_model(name, provider or "")))
 
     def _op_save_key(self, body: dict[str, Any]) -> dict[str, Any]:
         provider = body.get("provider")

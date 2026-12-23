@@ -9,7 +9,10 @@
       </figure>
     </div>
     <DiffView v-else-if="shown.other" class="flex-1 min-h-0" :original="diff.original" :modified="diff.modified" :language="diff.language" wrap />
-    <div v-else-if="source" class="flex-1 min-h-0"><CodeFileView :text="shown.detail.html" language="html" /></div>
+    <div v-else-if="source || pearl.kind === 'code'" class="flex-1 min-h-0"><CodeFileView :text="textOf(shown.detail)" :language="pearlLanguage(pearl)" :wrap="pearl.kind === 'doc'" /></div>
+    <div v-else-if="pearl.kind === 'doc'" class="flex-1 min-h-0 overflow-auto" data-test="pearl-doc">
+      <div class="pearl-doc max-w-3xl mx-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200"><MarkdownRenderer :content="shown.detail.text" :can-pin="false" /></div>
+    </div>
     <AppFrame v-else :key="live ? 'live' : shown.version.version_id" ref="frame" class="flex-1 min-h-0" :widget="widget" :host="live ? host : null" :html="shown.detail.html" :allowed-hosts="shown.detail.allowed_hosts" bridge :bar="false" fill />
   </div>
 </template>
@@ -17,8 +20,11 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
+import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
+import { pearlLanguage } from "@/features/canvas/cards/pearlText"
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
 import { findWidgetMessage, makeWidgetHost } from "@/features/chat/widgets/widgetHost.js"
+import { provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
 import DiffView from "@/features/session/workspace/DiffView.vue"
@@ -43,6 +49,9 @@ const ctx = useSessionV2()
 const { t } = useI18n()
 const frame = ref(null)
 const error = ref("")
+// The links and pictures of a document lead to the files its creature sees.
+provideConversationFiles(ctx, () => props.tab, { inSide: true })
+const textOf = (detail) => detail.text ?? detail.html
 // {version, detail, other}: what is on screen, kept until its successor is loaded.
 const shown = shallowRef(null)
 let request = 0
@@ -103,7 +112,7 @@ const imageSides = computed(() => {
 // Two versions of one page can differ in their data alone.
 const diff = computed(() => {
   const { detail, other } = shown.value
-  if (detail.html !== other.html) return { original: detail.html, modified: other.html, language: "html" }
+  if (textOf(detail) !== textOf(other)) return { original: textOf(detail), modified: textOf(other), language: pearlLanguage(props.pearl) }
   const text = (data) => JSON.stringify(data ?? null, null, 2)
   return { original: text(detail.data), modified: text(other.data), language: "json" }
 })
@@ -114,3 +123,9 @@ defineExpose({
   fullscreen: () => frame.value?.enterFullscreen(),
 })
 </script>
+
+<style scoped>
+.pearl-doc :deep(.md-content > :first-child) {
+  margin-top: 0;
+}
+</style>

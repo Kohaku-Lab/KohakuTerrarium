@@ -31,7 +31,9 @@ from kohakuterrarium.llm.profiles.api_keys import (
 )
 from kohakuterrarium.llm.profiles.backends import save_yaml_store
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
-from kohakuterrarium.llm.profiles.types import ModelIdentity
+from kohakuterrarium.llm.profiles.removal import delete_backend
+from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
+from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, ModelIdentity
 from kohakuterrarium.modules.plugin import PluginContext
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -589,6 +591,51 @@ class TestDeferredModel:
         async with agent:
             assert (await agent.run("hi")).text == "chosen"
         assert agent.llm is chosen
+
+
+@pytest.mark.real_llm_provider
+class TestProviderOfTheSessionIsGone:
+    """The session keeps the model it chose, here also over a restart."""
+
+    async def test_it_waits_for_the_provider_and_takes_no_other_model(self, tmp_path):
+        url = "http://127.0.0.1:9/v1"
+        acme = LLMBackend("acme", "openai", url)
+
+        def build():
+            return Agent(
+                AgentConfig(name="a", agent_path=tmp_path),
+                input_module=NoneInput(),
+                output_module=NoneOutput(),
+                strict=False,
+            )
+
+        _write_model_config("local/small")
+        save_backend(acme)
+        save_profile(LLMPreset("fast", "fast-1", "acme"))
+        for name in ("local", "acme"):
+            save_api_key(name, "k")
+        store = types.SimpleNamespace(state={}, meta={})
+        agent = build()
+        agent.session_store = store
+        agent.switch_model("acme/fast")
+        delete_backend("acme")
+        agent._bind_deferred_model()
+        assert agent.llm.config.model == "fast-1"
+
+        resumed = build()
+        assert resumed.llm.config.model == "small-1"
+        restore_selections(resumed, store)
+        assert resumed.llm_identifier() == "acme/fast"
+        resumed.session_store = store
+        resumed._bind_deferred_model()
+        with pytest.raises(RuntimeError, match="provider 'acme' .* is gone"):
+            await resumed.llm.chat_complete([])
+
+        save_backend(acme)
+        save_api_key("acme", "k")
+        resumed._bind_deferred_model()
+        assert resumed.llm.config.model == "fast-1"
+        assert resumed.controller.llm is resumed.llm
 
 
 class TestBackgroundModel:

@@ -7,6 +7,7 @@ const pearl = (id, at) => ({
   pearl_id: id,
   title: id,
   kind: "page",
+  versions: [],
   latest: { made_at: at },
 })
 const local = (sourceId, content, type = "code") => ({ sourceId, content, type, name: sourceId })
@@ -35,6 +36,17 @@ describe("canvasEntries", () => {
       "local:file:outside",
       "local:widget:ui",
       "local:pin:1",
+    ])
+  })
+
+  it("shows a generated picture once, as the pearl that holds it", () => {
+    const artifact = "generated_images/ab/a red fox.png"
+    const url = "/api/sessions/s/artifacts/generated_images/ab/a%20red%20fox.png"
+    const fox = { ...pearl("i1", 1), kind: "image", versions: [{ artifact }] }
+    const pictures = [local("m1:image:0", url, "image"), local("m2:image:0", "data:x", "image")]
+    expect(keys({ pearls: [fox], locals: pictures, recorded: true })).toEqual([
+      "pearl:a:i1",
+      "local:m2:image:0",
     ])
   })
 

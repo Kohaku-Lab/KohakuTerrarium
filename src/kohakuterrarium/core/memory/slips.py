@@ -3,23 +3,19 @@
 from collections.abc import Iterable
 from typing import Any
 
-from kohakuterrarium.core.compact.window import request_tokens
 from kohakuterrarium.core.conversation.slips import placed_slips
 from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.memory.compaction import all_of, shared_notes
 from kohakuterrarium.core.memory.kept.notes import kept_of
 from kohakuterrarium.core.memory.model import (
     CREATURE,
-    FORMER_TOOL_NAME,
     KEPT,
     OUTSIDE,
     TEAM,
-    TOOL_NAME,
     NoteChange,
     Pair,
 )
 from kohakuterrarium.core.memory.render import (
-    AS_IT_STANDS,
     MAX_NAMED,
     PLAIN,
     author_name,
@@ -35,20 +31,8 @@ from kohakuterrarium.core.slips.model import Slip
 
 NOTES_SOURCE = "memory"
 BLOCK_KEY = "block"
-REMINDER_KEY = "reminder"
-_ROUND = "compactions"  # in a reminder's meta: how many there were before it
 _CHANGE_KEY = "change"
 TEAM_KEY = "team"
-
-# The reminder comes at this part of the size at which compaction starts.
-REMIND_AT = 0.8
-REMINDER = (
-    "[This is from KT, not from the user. Much of the context is used, and it will be "
-    "summarized before it is full. The summary tells what was done; it may lose exact "
-    "values, wording, reasons and open points. Write those you still need into your "
-    "memory now, unless they are there, and correct what is out of date in it. Then "
-    "go on and answer what you were last asked.]"
-)
 
 
 def mark_slip(agent: Any, slip: Slip, pair: Pair | None) -> None:
@@ -60,42 +44,18 @@ def mark_slip(agent: Any, slip: Slip, pair: Pair | None) -> None:
 
 def block_slip(agent: Any) -> Slip | None:
     """All notes for a creature whose context no longer holds them."""
-    text, meta = _block(agent, PLAIN)
-    return Slip(text, NOTES_SOURCE, BLOCK_KEY, meta=meta) if text else None
-
-
-def _reminder_slip(agent: Any, with_block: bool) -> Slip:
-    """The reminder before a compaction, behind the notes it asks to correct."""
-    text, meta = _block(agent, AS_IT_STANDS) if with_block else ("", {})
-    text = f"{text}\n\n{REMINDER}" if text else REMINDER
-    meta = {**meta, _ROUND: _compactions(agent)}
-    return Slip(text, NOTES_SOURCE, REMINDER_KEY, meta=meta)
-
-
-def _compactions(agent: Any) -> int:
-    return getattr(getattr(agent, "compact_manager", None), "_compact_count", 0)
-
-
-def _reminded(agent: Any, known: Iterable[Slip]) -> bool:
-    """Whether a reminder came since the last compaction, which may have kept one."""
-    done = _compactions(agent)
-    return any(s.key == REMINDER_KEY and s.meta.get(_ROUND) == done for s in known)
-
-
-def _block(agent: Any, head: str) -> tuple[str, dict[str, Any]]:
-    """The notes under ``head``, and what the creature knows once it read them."""
     notes = notes_of(agent)
     if notes is None:
-        return "", {}
+        return None
     current, shared = list(notes.current().values()), shared_notes(agent)
-    text, whole = render_block(current, _budget(agent), head, **shared)
+    text, whole = render_block(current, _budget(agent), PLAIN, **shared)
     if not text:
-        return "", {}
+        return None
     named = [note for note in (*current, *all_of(shared)) if note not in whole]
     # A note that is not listed is gone: its deletion needs no slip of its own.
     gone = [change.id for change in notes.unseen() if change.text is None]
-    ids = [*(note.id for note in whole), *gone]
-    return text, {"changes": ids, "told": told_ids(named)}
+    meta = {"changes": [*(note.id for note in whole), *gone], "told": told_ids(named)}
+    return Slip(text, NOTES_SOURCE, BLOCK_KEY, meta=meta)
 
 
 def note_slips(agent: Any, waiting: Iterable[Slip] = ()) -> list[Slip]:
@@ -105,20 +65,16 @@ def note_slips(agent: Any, waiting: Iterable[Slip] = ()) -> list[Slip]:
         return []
     messages = agent.controller.conversation.get_messages()
     known = [slip for message in messages for slip in placed_slips(message.metadata)]
-    known = [slip for slip in (*known, *waiting) if slip.source == NOTES_SOURCE]
-    keys = {slip.key for slip in known}
+    keys = {s.key for s in (*known, *waiting) if s.source == NOTES_SOURCE}
     slips: list[Slip] = []
     begins = all(message.role != "assistant" for message in messages)
     if begins and BLOCK_KEY not in keys and (block := block_slip(agent)):
         slips.append(block)
-        known.append(block)
     has_block = BLOCK_KEY in {slip.key for slip in (*slips, *waiting)}
     if not has_block:
         slips += _change_slips(agent, notes)
         if (team := team_of(agent)) and (news := _team_slip(team, notes)):
             slips.append(news)
-    if not _reminded(agent, known) and _nearly_full(agent, notes):
-        slips.append(_reminder_slip(agent, with_block=not has_block))
     return slips
 
 
@@ -211,14 +167,3 @@ def _change_slip(change: NoteChange, head: str, ids: list[str], budget: int) -> 
         "Read the note before you rely on it.]"
     )
     return Slip(text, NOTES_SOURCE, key, meta={**meta, "told": told_ids([change])})
-
-
-def _nearly_full(agent: Any, notes: Notes) -> bool:
-    """Whether a compaction is near for a creature that can write notes."""
-    config = getattr(getattr(agent, "compact_manager", None), "config", None)
-    if config is None or not config.enabled or not config.max_tokens:
-        return False
-    if not any(agent.registry.get_tool(n) for n in (TOOL_NAME, FORMER_TOOL_NAME)):
-        return False
-    limit = config.max_tokens * config.threshold * REMIND_AT
-    return request_tokens(agent.controller) >= limit
