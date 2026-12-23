@@ -253,18 +253,13 @@ class RemoteAccess:
                 }
         return None
 
-    def status(self) -> dict[str, Any]:
-        """What the page at the computer shows."""
+    def overview(self) -> dict[str, Any]:
+        """What is open now and who may come in; it looks for no program."""
         connected = self.connections.connected | self.pages.connections.connected
         return {
             "state": self._state,
             "way": self._way,
             "address": self._origin,
-            "reason": self._reason,
-            "reason_detail": self._reason_detail,
-            "code": self._shown_code(),
-            "code_voided": self.desk.voided,
-            "request": self._waiting(),
             "devices": [
                 {
                     "id": device.id,
@@ -278,6 +273,19 @@ class RemoteAccess:
                 }
                 for device in self.devices.all()
             ],
+            "public": self.public.status(),
+            "pages": self.pages.status(),
+        }
+
+    def status(self) -> dict[str, Any]:
+        """What the page at the computer shows, with what each way still needs."""
+        return {
+            **self.overview(),
+            "reason": self._reason,
+            "reason_detail": self._reason_detail,
+            "code": self._shown_code(),
+            "code_voided": self.desk.voided,
+            "request": self._waiting(),
             "ways": [
                 {
                     "id": way.id,
@@ -290,8 +298,6 @@ class RemoteAccess:
                 }
                 for way in self._ways.values()
             ],
-            "public": self.public.status(),
-            "pages": self.pages.status(),
         }
 
     def _find_way(self, way_id: str) -> Way:
