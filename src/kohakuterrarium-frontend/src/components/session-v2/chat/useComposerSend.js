@@ -18,6 +18,7 @@ import {
   namePastedFile,
 } from "@/components/session-v2/chat/composerAttachments"
 import { useSlashMenu } from "@/components/session-v2/chat/slash/useSlashMenu"
+import { isGuestTab } from "@/components/session-v2/model/sessionModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useSideConversation } from "@/composables/useSideConversation"
 import { _parseSlashCommand } from "@/stores/chat"
@@ -80,10 +81,13 @@ export function useComposerSend({
       return false
     return tabKey.value ? !!chat.processingByTab[tabKey.value] : false
   })
+  // The open conversation is with an agent outside KT: no model or context to show.
+  const guest = computed(() => isGuestTab(instance.value, tabKey.value, chat._rootSourceName))
   const placeholder = computed(() => {
     const tab = tabKey.value
     if (!tab) return t("chat.selectTab")
     if (tab.startsWith("ch:")) return t("chat.sendToChannel", { channel: tab.slice(3) })
+    if (guest.value) return t("guests.placeholder", { name: tab })
     return t("chat.messagePlaceholder")
   })
   const labels = computed(() => ({
@@ -364,6 +368,7 @@ export function useComposerSend({
     composerEl,
     processing,
     placeholder,
+    guest,
     labels,
     slash,
     pick: (entry, how) => (slash.choose(entry, how) ? send() : undefined),

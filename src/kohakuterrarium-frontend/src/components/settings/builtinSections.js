@@ -3,6 +3,11 @@ import { useAuthStore } from "@/stores/auth"
 import { useClusterStore } from "@/stores/cluster"
 import { useRemoteAccessStore } from "@/stores/remoteAccess"
 import { hasDesktopHost } from "@/utils/hostBridge"
+import { lazyView } from "@/utils/lazyView"
+
+const SetupSection = lazyView(() => import("@/components/setup/settings/SetupSection.vue"), {
+  prefetch: false,
+})
 
 const mayChangeHost = () => useAuthStore().mayChangeHost
 
@@ -138,6 +143,16 @@ export const BUILTIN_SECTIONS = [
     group: "system",
     order: 10,
     keywords: ["update", "version", "about", "channel", "diagnostics"],
+  },
+  {
+    id: "setup",
+    labelKey: "setup.section",
+    descriptionKey: "setup.sectionDesc",
+    icon: "i-carbon-education",
+    group: "system",
+    order: 5,
+    keywords: ["first run", "tutorial", "demo", "login", "ask", "approval", "permission"],
+    component: SetupSection,
   },
   {
     id: "storage",

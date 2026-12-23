@@ -13,7 +13,7 @@ import pytest
 
 from kohakuterrarium.cli import shims
 
-NAMES = ("kt", "kt-ui", "kt-cli", "kt-tui")
+NAMES = ("kt", "kt-ui", "kt-cli", "kt-tui", "kt-link")
 posix_only = pytest.mark.skipif(
     os.name != "posix", reason="POSIX symlink/exec semantics"
 )
@@ -41,6 +41,7 @@ class TestBuildPlan:
             "kt-ui": "symlink",
             "kt-cli": "symlink",
             "kt-tui": "symlink",
+            "kt-link": "symlink",
         }
 
     def test_console_posix_skips_missing_scripts(self, tmp_path):
@@ -89,6 +90,7 @@ class TestBuildPlan:
             "kt-ui.cmd",
             "kt-cli.cmd",
             "kt-tui.cmd",
+            "kt-link.cmd",
         }
         kc = next(i.content for i in plan.items if i.name == "kt-cli")
         assert '"C:/A/KT.exe" cli %*' in kc

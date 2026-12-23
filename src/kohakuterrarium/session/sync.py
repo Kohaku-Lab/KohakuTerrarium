@@ -103,6 +103,8 @@ class SessionEventTee:
         # The event ends and metadata of the store when it was finished.
         self._final: tuple[dict[str, int], dict[str, Any]] | None = None
         self._last_meta: dict[str, Any] | None = None
+        # What the metadata said of the session's run before it ran here.
+        self.lifecycle_before: dict[str, Any] = {}
 
     @property
     def held(self) -> dict[str, int]:
@@ -363,6 +365,11 @@ class SessionEventTee:
         if reason := stop_reason(lifecycle):
             ended = {LIFECYCLE_KEY: lifecycle | {"live": False, "stop_reason": reason}}
         await self._send_last_meta(self._retirement(meta) | ended)
+
+    async def undo(self) -> None:
+        """Give a mirror that is no longer fed its ``lifecycle_before`` back."""
+        await self._send_last_meta({LIFECYCLE_KEY: self.lifecycle_before})
+        await mirror_ends(self._node, self._session_id, target_node=self._target)
 
     async def _send_last_meta(self, meta: dict[str, Any]) -> None:
         if meta:

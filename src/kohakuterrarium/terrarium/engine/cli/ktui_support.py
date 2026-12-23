@@ -75,15 +75,24 @@ def request_session(path: str) -> None:
 # a creature ktui's setup chose, started by the same launcher
 _next_creature: str | None = None
 _next_draft = ""
+_next_folder = ""
 
 
-def request_creature(ref: str, draft: str = "") -> None:
+def request_creature(ref: str, draft: str = "", folder: str = "") -> None:
     """Asks the launcher to start ``ref`` after the current session ends.
 
-    ``draft`` is typed into its input box.
+    ``draft`` is typed into its input box. It works in ``folder``, or where the
+    launcher was started.
     """
-    global _next_creature, _next_draft
-    _next_creature, _next_draft = ref, draft
+    global _next_creature, _next_draft, _next_folder
+    _next_creature, _next_draft, _next_folder = ref, draft, folder
+
+
+def take_next_folder() -> str:
+    """The folder of the creature that starts now (once); empty for this one."""
+    global _next_folder
+    folder, _next_folder = _next_folder, ""
+    return folder
 
 
 def take_next_draft() -> str:
@@ -116,5 +125,6 @@ __all__ = [
     "request_session",
     "take_next_creature",
     "take_next_draft",
+    "take_next_folder",
     "take_next_session",
 ]

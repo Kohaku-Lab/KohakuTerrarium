@@ -13,6 +13,7 @@ vi.mock("@/utils/appShimsApi", () => ({ appShimsAPI: shimsApi }))
 
 import DesktopFirstRun from "@/components/chrome/DesktopFirstRun.vue"
 import DesktopStatusChip from "@/components/chrome/DesktopStatusChip.vue"
+import { setup } from "@/components/setup/state"
 import { resetShellSettings } from "@/composables/useShellSettings"
 import { useTabsStore } from "@/stores/tabs"
 import { openDesktopSettings } from "@/utils/desktopSettings"
@@ -142,6 +143,22 @@ describe("DesktopFirstRun", () => {
     const dismissed = mount(DesktopFirstRun, { global: { stubs } })
     await flushPromises()
     expect(dismissed.find('[data-test="desktop-first-run"]').exists()).toBe(false)
+  })
+
+  it("waits until a first session has answered", async () => {
+    shell()
+    Object.assign(setup, { view: { needed: true, fresh: false }, failed: false })
+    const wrapper = mount(DesktopFirstRun, { global: { stubs } })
+    const shown = () => wrapper.find('[data-test="desktop-first-run"]').exists()
+    await flushPromises()
+    expect(shown()).toBe(false)
+    setup.view = { needed: false, fresh: true }
+    await flushPromises()
+    expect(shown()).toBe(false)
+    setup.view = { needed: false, fresh: false }
+    await flushPromises()
+    expect(shown()).toBe(true)
+    setup.view = null
   })
 
   it("changes settings in place and remembers that it was dismissed", async () => {

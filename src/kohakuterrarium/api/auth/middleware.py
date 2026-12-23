@@ -17,6 +17,7 @@ from kohakuterrarium.api.auth.asset_token import scope_has_valid_asset_token
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.entrance_mark import device_of
 from kohakuterrarium.api.auth.public_requests import came_from_public
+from kohakuterrarium.api.auth.link_paths import LINK_PATHS
 from kohakuterrarium.api.auth.socket_ticket import ticket_of
 from kohakuterrarium.utils.logging import get_logger
 
@@ -30,6 +31,7 @@ _UNGATED_PREFIXES: tuple[str, ...] = (
     "/api/auth/capabilities",
     "/healthz",
     "/readyz",
+    *LINK_PATHS,
 )
 
 

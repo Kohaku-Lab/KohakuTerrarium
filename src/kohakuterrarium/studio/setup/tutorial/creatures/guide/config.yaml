@@ -1,0 +1,16 @@
+name: guide
+version: "1.0"
+system_prompt_file: system.md
+tools:
+  - { name: glob, type: builtin }
+  - { name: read, type: builtin }
+  - { name: write, type: builtin }
+  - { name: grep, type: builtin }
+  - name: practice_check
+    type: package
+    module: kohakuterrarium.studio.setup.tutorial.check
+    class: PracticeCheck
+plugins:
+  - name: permgate
+    options:
+      skip_unchanging: true

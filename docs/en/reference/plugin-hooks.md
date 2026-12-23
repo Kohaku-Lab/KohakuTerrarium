@@ -65,6 +65,50 @@ This describes the host controller, not a separate sub-agent or compaction call.
 
 ---
 
+## What a plugin can ask of its creature
+
+`PluginContext` also has what a plugin with a model or files of its own needs.
+The types are exported from `kohakuterrarium.modules.plugin`.
+
+| Member | Gives |
+|---|---|
+| `await conversation()` | `list[ConversationRecord]`: what happened on the creature's current branch, oldest first. Empty when the session is not saved. |
+| `creature` | `CreatureInfo` with `name` (the name it was created with; a rename does not change it), `config_ref` (the reference it was built from, else the name of its config), `project_key` and `working_dir`. |
+| `data_dir()` | A folder for the plugin's files that outlives sessions: `<account data>/plugins/<plugin name>`, created when missing. Without accounts it is in the config directory. A UI owner finds the same folder at `context.data_dir`. |
+| `background_model(selector="")` | `BackgroundModel` with `llm`, `name`, `is_own` and `parallel`, or `None` when the creature has no usable model. The caller closes `llm`. |
+| `record_usage(role, usage)` | Adds `prompt_tokens`, `completion_tokens`, `cached_tokens` and `total_tokens` of one request to the session totals under `role`. They do not count as the creature's context. |
+
+A `ConversationRecord` has these fields:
+
+| Field | Meaning |
+|---|---|
+| `event_id`, `time`, `turn` | Where it is in the session. |
+| `kind` | `message`, `tool`, `slip`, `memory` or `compaction`. |
+| `sender` | `user`, `creature`, or the name of another creature. Empty for what nobody wrote, such as a timer. |
+| `text` | The message, the main argument of a tool, or the new text of a memory entry. Never tool output. |
+| `name` | The tool, the memory entry or the key of the slip. |
+| `source` | Who added a slip: the name of a plugin or a part of KT. For a user's message, where it came in: `chat`, `cli`, `mcp`, `programmatic`, or the name another frontend gave. `unknown` in sessions that did not record it. |
+| `ok` | `False` for a call that failed or was stopped. |
+| `visible` | Whether the creature still has it in its context: not compacted away and not cleared. |
+
+A message of another creature is the exact text this creature read. Sessions
+recorded before KT 3.0 have only a shortened one.
+
+`project_key` is the same for every subfolder and every Git worktree of a
+project, and can be used as a folder name.
+
+Give `background_model()` the `provider/model` the user chose in your options, and
+it takes that one or raises. Without one it stays at the creature's provider, so nothing goes to
+anyone who has not seen it already. It takes a model you marked with
+`background: true` ([configuration](configuration.md)), else the small model
+KT knows for that provider and vendor, else the creature's own with the least
+reasoning (`is_own`). `parallel` is `False` when the server should not get a
+request beside the creature's own; wait for the end of the turn then.
+
+`examples/plugins/turn_journal.py` uses all five.
+
+---
+
 ## LLM hooks
 
 | Hook | Signature | Fired when | Return semantics |

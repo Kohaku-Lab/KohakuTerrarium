@@ -20,6 +20,15 @@ describe("graph context menus", () => {
     ).toMatchObject({ id: "remove", danger: true })
   })
 
+  it("does not offer to start or stop an agent outside KT, but can remove it", () => {
+    const own = ids(
+      menuItemsFor({ kind: "creature", item: { status: "idle", guest: {} } }, view(), t),
+    )
+    expect(own).toEqual(expect.arrayContaining(["chat", "remove"]))
+    expect(own).not.toContain("stop")
+    expect(own).not.toContain("start")
+  })
+
   it("disables disconnect on a bundled edge but still opens its details", () => {
     const bundle = menuItemsFor({ kind: "edge", item: { kind: "channel", count: 3 } }, view(), t)
     expect(bundle.find((i) => i.id === "remove").disabled).toBe(true)

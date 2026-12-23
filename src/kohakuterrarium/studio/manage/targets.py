@@ -10,6 +10,7 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
     NotFoundError,
 )
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.viewer.paths import (
@@ -58,9 +59,14 @@ def members(service: Any, session_id: str) -> list[Any]:
     ]
 
 
+def residents(service: Any, session_id: str) -> list[Any]:
+    """:func:`members` without the agents from outside KT."""
+    return [c for c in members(service, session_id) if not is_guest(c)]
+
+
 def main_creature(service: Any, session_id: str) -> Any:
     """Whom words to a session reach: its root, else its first privileged creature."""
-    creatures = members(service, session_id)
+    creatures = residents(service, session_id)
     if not creatures:
         raise NotFoundError(f"Session {session_id} has no creature")
     for fits in (lambda c: c.name == "root", lambda c: c.is_privileged):

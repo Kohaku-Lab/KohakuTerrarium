@@ -46,6 +46,7 @@ class _FakeEngine:
         self.graph = SimpleNamespace(
             graph_id="g1",
             creature_ids=OrderedSet(["c-old"]),
+            resident_ids=["c-old"],
             channels={"team": object()},
         )
         self.creatures = {

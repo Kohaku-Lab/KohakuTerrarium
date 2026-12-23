@@ -235,6 +235,34 @@ def _an_account_does_what_its_administrator_chose(client, host, admin, folders):
     assert read(friend, other).json()["content"] == "note"
     assert {"read", "bash"} <= tools(friend, other)
 
+    def symbiont_adds(who, folder):
+        """What an agent invited by ``who`` gets when it adds a creature there."""
+        made = start(who, open_dir).json()["session_id"]
+        code = client.post(
+            f"/api/sessions/{made}/guests/invitations",
+            json={"privileged": True},
+            headers=who,
+        ).json()["code"]
+        joined_as = client.post("/api/link/join", json={"code": code, "name": "claude"})
+        assert joined_as.status_code == 200, joined_as.text
+        args = {"config_path": str(folder), "name": "kid", "pwd": str(folder)}
+        answer = client.post(
+            "/api/link/call",
+            json={"verb": "call", "body": {"tool": "group_add_node", "args": args}},
+            headers={"X-KT-Link-Key": joined_as.json()["key"]},
+        ).json()
+        session = client.get(f"/api/sessions/active/{made}", headers=who).json()
+        client.delete(f"/api/sessions/active/{made}", headers=who)
+        kid = [set(c["tools"]) for c in session["creatures"] if c["name"] == "kid"]
+        return answer, (kid or [None])[0]
+
+    answer, added = symbiont_adds(guest, open_dir)
+    assert added is not None, answer
+    assert "read" in added and "bash" not in added
+    answer, added = symbiont_adds(guest, other)
+    assert answer["failed"] and added is None
+    assert "bash" in symbiont_adds(friend, other)[1]
+
     users = client.get("/api/auth/users", headers=admin).json()["users"]
     kinds = {user["username"]: (user["id"], user["kind"]) for user in users}
     assert kinds["guest"][1] == "limited"

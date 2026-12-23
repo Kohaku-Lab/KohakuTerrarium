@@ -184,6 +184,7 @@ kt setup --source env --provider openai
 kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
 kt setup --source codex-cli
 kt setup --approvals free
+kt setup --tutorial
 kt setup --check [--json]
 ```
 
@@ -194,6 +195,7 @@ kt setup --check [--json]
 - `--model`：要用的模型。服务器有好几个模型时必填。
 - `--start`：`ready` 用 kt-biome 的生物开始，`own` 创建一只你自己的简单生物。
 - `--approvals`：`ask` 或 `free`，creature 改东西之前是否先询问；见[改东西前先询问](../guides/configuration.md#改东西前先询问)。
+- `--tutorial`：在练习文件夹（配置文件夹里的 `practice`）上五堂短课：生物、改东西前的询问、频道、后台工作，以及关掉再回来的会话。没有模型时是演示，回答事先写好，工具、文件和询问都是真的。
 - `--check`：只说明是否已接上模型。已接上时退出码为 `0`。
 - `--if-needed`：KT 已经设置过或用过时，什么都不做。
 - `--json`：以 JSON 打印结果。
@@ -222,9 +224,30 @@ kt doctor [target] [--llm NAME] [--ping]
 kt open <path>...
 ```
 
+### `kt link`
+
+邀请在 KT 外面运行的 Agent（Claude Code、Codex 等）进入运行中服务器的一个会话。见[共生者](../guides/symbionts.md)。
+
+```
+kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
+kt link list [--session NAME] [--url URL]
+kt link remove NAME [--session NAME] [--url URL]
+```
+
+- `invite`：打印要交给 Agent 的那一行。代码只能用一次，10 分钟内有效。
+- `list`：邀请了谁，以及最后一次看到的时间。
+- `remove`：请 Agent 离开；它的密钥随即失效。
+- `--privileged`：Agent 可以改动整张图，和你自己加入的 Creature 相同。
+- `--at`：Agent 在另一台机器时，它连到这个服务器的地址。
+- `--session`：会话的 id 或名称；只开着一个时不必写。
+- `--url`：要询问的 KT 服务器；默认是这台机器上 `kt serve` 启动的那个。
+
+Agent 自己用的是 `kt-link`（`kt link` 后面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一个程序）；
+`kt-link --help` 列出它的命令。
+
 ### `kt shims`
 
-为没有放上 PATH 的安装，把 `kt`、`kt-ui`、`kt-cli`、`kt-tui` 放到 PATH。
+为没有放上 PATH 的安装，把 `kt`、`kt-ui`、`kt-cli`、`kt-tui`、`kt-link` 放到 PATH。
 
 ```
 kt shims {install | status | uninstall}
