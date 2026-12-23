@@ -137,6 +137,7 @@ these differ:
 |---|---|
 | `kt-link who` | every running session and its creatures |
 | `kt-link read SESSION --last 3` | what was said in a session, also a saved one |
+| `kt-link read 'SESSION/#channel'` | what was said in a channel, with the id that `send 'SESSION/#channel' "text" --reply '#1a2b3c'` answers |
 | `kt-link listen SESSION`, `mute SESSION` | hear a session or not |
 | `kt-link wait --only SESSION` | end only for news from there |
 | `kt-link spawn CONFIG "task" --name TITLE --project FOLDER` | start a session |
