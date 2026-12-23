@@ -31,7 +31,7 @@
               <InlineName v-else class="truncate flex-1 text-left" :value="labelOf(o)" :disabled="!ctx.canRenameChannel?.(o.channel)" :rename="(name) => ctx.renameChannel(o.channel, name)" />
               <span v-if="o.privileged" class="kt-v2-rail-mark i-carbon-security text-iolite/80 shrink-0" />
               <GuestMark v-if="o.guest" class="kt-v2-rail-mark" />
-              <span v-if="unread(o)" class="kt-v2-rail-mark px-1.5 rounded-full bg-amber text-white text-[10px] leading-4 font-bold shrink-0">{{ chat.unreadCounts[o.key] }}</span>
+              <span v-if="unread(o)" class="kt-v2-rail-mark px-1.5 rounded-full bg-amber-shadow text-white text-[10px] leading-4 font-bold shrink-0">{{ chat.unreadCounts[o.key] }}</span>
             </template>
           </button>
           <WaitingLine v-if="!collapsed" marked :asks="waitsOf(o)" :name="o.name" class="max-w-full pl-7 pr-2 pb-1 text-[11px]" @pick="chat.openTab(o.key)" />

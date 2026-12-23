@@ -9,7 +9,8 @@
   --kt-conversation-warning: var(--kt-color-amber, #d4920a);
   --kt-conversation-warning-text: var(--kt-color-amber-shadow, #8b5e00);
   --kt-conversation-attention: var(--kt-color-amber, #d4920a);
-  --kt-conversation-error: var(--kt-color-coral, #d46b6b);
+  --kt-conversation-error: var(--kg-ink-coral);
+  --kt-conversation-error-mark: var(--kg-mark-coral);
   --kt-conversation-stopped: var(--kt-color-amber-shadow, #8b5e00);
   --kt-conversation-success: var(--kg-ink-sage);
   --kt-conversation-code: var(--kt-color-warm-900, #2a2724);
@@ -24,7 +25,6 @@
   --kt-conversation-border: var(--kt-color-warm-600, #6a645f);
   --kt-conversation-warning: var(--kt-color-amber-light, #f5e6c8);
   --kt-conversation-warning-text: var(--kt-color-amber-light, #f5e6c8);
-  --kt-conversation-error: var(--kt-color-coral-light, #f5d5d5);
   --kt-conversation-stopped: var(--kt-color-amber, #d4920a);
   --kt-conversation-code: var(--kt-color-warm-950, #1a1816);
   --kt-conversation-reasoning-text: var(--kt-color-warm-300, #c5bfb7);
@@ -222,8 +222,8 @@
 
 .kt-conversation-banner.is-error {
   color: var(--kt-conversation-error);
-  border-color: color-mix(in srgb, var(--kt-conversation-error) 35%, transparent);
-  background: color-mix(in srgb, var(--kt-conversation-error) 8%, transparent);
+  border-color: color-mix(in srgb, var(--kt-conversation-error-mark) 35%, transparent);
+  background: color-mix(in srgb, var(--kt-conversation-error-mark) 8%, transparent);
 }
 
 /* A turn that was ended on purpose: it needs a look, nothing failed. */
@@ -380,7 +380,7 @@
 
 .kt-media-status.is-error {
   color: var(--kt-conversation-error, #d46b6b);
-  border: 1px solid color-mix(in srgb, var(--kt-conversation-error, #d46b6b) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--kt-conversation-error-mark, #d46b6b) 35%, transparent);
   border-radius: 0.5rem;
-  background: color-mix(in srgb, var(--kt-conversation-error, #d46b6b) 8%, transparent);
+  background: color-mix(in srgb, var(--kt-conversation-error-mark, #d46b6b) 8%, transparent);
 }

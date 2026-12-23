@@ -51,7 +51,7 @@
     <div class="kt-conversation-user-bubble chat-cv" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing }">
       <div class="text-xs text-warm-400 mb-1 flex items-center gap-1.5">
         <span>{{ t("chat.you") }}</span>
-        <span v-if="message.queued" class="px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber/15 text-amber leading-none">{{ t("chat.row.queued") }}</span>
+        <span v-if="message.queued" class="px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber/15 text-amber-shadow dark:text-amber-light leading-none">{{ t("chat.row.queued") }}</span>
       </div>
       <!-- Edit mode -->
       <div v-if="editing" class="message-edit-form flex flex-col gap-2.5">
@@ -200,10 +200,10 @@
   <!-- Channel message (group chat style) -->
   <div v-else-if="message.role === 'channel'" class="max-w-[90%] chat-cv">
     <div v-if="showSenderHeader" class="flex items-center gap-2 mb-1" :class="{ 'mt-2': !isFirst }">
-      <span class="w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold text-white" :style="{ background: senderGemColor }">
+      <span class="w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold text-white" :style="{ background: `var(--kt-color-${senderGem})` }">
         {{ message.sender.charAt(0).toUpperCase() }}
       </span>
-      <span class="text-xs font-semibold" :style="{ color: senderGemColor }">{{ message.sender }}</span>
+      <span class="text-xs font-semibold" :style="{ color: `var(--kg-ink-${senderGem})` }">{{ message.sender }}</span>
       <span class="text-[10px] text-warm-400">{{ clock }}</span>
     </div>
     <div class="pl-7 text-body">
@@ -264,7 +264,6 @@ import MessageDecorators from "@/ext/kinds/MessageDecorators.vue"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useChatStore } from "@/features/chat/store/chat"
 import { MAX_BANNER_GROUPS, deliveryGroups, deliveryLabels } from "@/features/chat/message/backgroundResult"
-import { GEM } from "@/design/format/colors"
 import { useI18n } from "@/platform/i18n/i18n"
 import { around } from "@/platform/i18n/around"
 import { inboundOf } from "@/features/chat/store/inbound/inboundGroups"
@@ -284,12 +283,12 @@ const markdownOrigin = hostActions?.markdownOrigin ?? null
 // Module-scoped so colors are stable across all MessageRow instances.
 // If this were declared inside <script setup>, each message would have
 // its own cache and the same sender would cycle through colors.
-const SENDER_GEMS = [GEM.iolite.main, GEM.aquamarine.main, GEM.taaffeite.main, GEM.amber.main, GEM.sapphire.main]
+const SENDER_GEMS = ["iolite", "aquamarine", "taaffeite", "amber", "sapphire"]
 const _senderColorCache = {}
 let _nextColorIdx = 0
 
 function _gemForSender(name) {
-  if (!name) return GEM.iolite.main
+  if (!name) return "iolite"
   if (!_senderColorCache[name]) {
     _senderColorCache[name] = SENDER_GEMS[_nextColorIdx % SENDER_GEMS.length]
     _nextColorIdx++
@@ -464,7 +463,7 @@ const messageInfo = computed(() => {
 const actionContext = () => messageInfo.value
 const skillTurn = computed(() => (props.message.role === "user" ? readSkillTurn(messageInfo.value.text) : null))
 
-const senderGemColor = computed(() => _gemForSender(props.message.sender))
+const senderGem = computed(() => _gemForSender(props.message.sender))
 const clock = computed(() => clockOf(props.message, locale.value))
 
 // ── Message actions (copy / edit / regenerate / branch navigators) ──
