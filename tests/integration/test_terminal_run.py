@@ -1,0 +1,209 @@
+"""``kt run`` and ``kt resume`` of a team on the two terminal surfaces.
+
+A person types and reads; only the model and the terminal itself are stand-ins.
+"""
+
+import asyncio
+from pathlib import Path
+
+import pytest
+import yaml
+
+from kohakuterrarium.cli import resume, run
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.testing.llm_seam import install_llm_seam
+from tests.helpers.screens import full_screen, inline
+from tests.helpers.waiting import finish_within
+
+pytestmark = pytest.mark.timeout(120)
+
+
+def _creature(name: str, **extra) -> dict:
+    return {
+        "name": name,
+        "system_prompt": f"You are {name}.",
+        "tool_format": "bracket",
+        "output": {"type": "stdout"},
+        **extra,
+    }
+
+
+@pytest.fixture
+def team(tmp_path: Path) -> Path:
+    """A root and a counter that listens on the channel ``tasks``."""
+    folder = tmp_path / "team"
+    (folder / "helper").mkdir(parents=True)
+    helper = _creature("helper", input={"type": "none"})
+    (folder / "helper" / "config.yaml").write_text(yaml.safe_dump(helper), "utf-8")
+    recipe = {
+        "name": "team",
+        "root": _creature("root"),
+        "creatures": [_creature("counter", channels={"listen": ["tasks"]})],
+        "channels": {"tasks": {"description": "what is to be counted"}},
+    }
+    (folder / "terrarium.yaml").write_text(
+        yaml.safe_dump({"terrarium": recipe}), encoding="utf-8"
+    )
+    return folder
+
+
+@pytest.fixture
+def says(monkeypatch: pytest.MonkeyPatch):
+    """Sets what the one model of the whole team says, by what it was told."""
+
+    def script(*answers: tuple[str, str]) -> ScriptedLLM:
+        entries = [ScriptEntry(text, match=told) for told, text in answers]
+        llm = ScriptedLLM([*entries, ScriptEntry("Nothing more to say.")])
+        install_llm_seam(monkeypatch, lambda: llm)
+        return llm
+
+    return script
+
+
+def _start(folder: Path, session: Path, io_mode: str) -> asyncio.Task:
+    return asyncio.create_task(
+        run._run(
+            str(folder),
+            session=str(session),
+            llm=None,
+            io_mode=io_mode,
+            extra_creatures=[],
+            extra_channels=[],
+        )
+    )
+
+
+async def test_a_team_on_the_full_screen_and_again_after_a_resume(
+    team, says, tmp_path, monkeypatch
+):
+    spawn = (
+        f"[/group_add_node]\n@@config_path={team / 'helper'}\n@@name=extra\n"
+        "[group_add_node/]"
+    )
+    ask = "[/group_send]\n@@to=extra\n@@message=How many pears?\n[group_send/]"
+    says(
+        ("Hello root", "Welcome at the root."),
+        ("three apples", "Counted three."),
+        ("Make a helper", spawn),
+        ("Ask the helper", ask),
+        ("How many pears?", "None that I know of."),
+        ("After the break", "Back at work."),
+    )
+    session = tmp_path / "team.kohakutr"
+    with full_screen(monkeypatch) as screen:
+        running = _start(team, session, "tui")
+        await screen.shows("root", "counter", "#tasks")
+        await screen.type("Hello root")
+        await screen.shows("Welcome at the root.")
+
+        # Written into the channel, the one that listens answers in its own tab.
+        await screen.open_tab("#tasks")
+        await screen.type("three apples")
+        await screen.shows("three apples")
+        await screen.open_tab("counter")
+        await screen.shows("Counted three.")
+        assert "Welcome at the root." not in screen.text()
+
+        # A creature that starts while the screen is open gets a tab.
+        await screen.open_tab("root")
+        await screen.type("Make a helper")
+        await screen.shows("Allow tool: group_add_node?")
+        await screen.click("Allow once")
+        await screen.open_tab("helper")
+        await screen.open_tab("root")
+        await screen.type("Ask the helper")
+        await screen.open_tab("helper")
+        await screen.shows("None that I know of.")
+
+        # Commands: one is answered in the tab, one opens a window in front of it.
+        await screen.open_tab("root")
+        await screen.type("/drives list")
+        await screen.shows("No drives in this graph.")
+        await screen.type("/module")
+        await screen.shows("permgate")
+        await screen.press("escape")
+        await screen.type("/exit")
+        assert await finish_within(running, "leaving", 20) == 0
+
+    with full_screen(monkeypatch) as screen:
+        resumed = asyncio.create_task(resume._run(session, None, None, "tui"))
+        await screen.shows("Hello root", "Welcome at the root.")
+        await screen.open_tab("counter")
+        await screen.shows("Counted three.")
+        await screen.open_tab("root")
+        await screen.type("After the break")
+        await screen.shows("Back at work.")
+        await screen.type("/exit")
+        assert await finish_within(resumed, "leaving", 20) == 0
+
+
+async def test_a_team_in_the_lines_of_the_terminal_and_again_after_a_resume(
+    team, says, tmp_path, monkeypatch
+):
+    says(
+        ("Hello root", "Welcome at the root."),
+        ("three apples", "Counted three."),
+        ("After the break", "Back at work."),
+    )
+    session = tmp_path / "team.kohakutr"
+    with inline(monkeypatch) as terminal:
+        running = _start(team, session, "cli")
+        await terminal.shows("root", "counter")
+        await terminal.type("Hello root")
+        await terminal.shows("Welcome at the root.")
+        await terminal.type("@counter three apples")
+        await terminal.shows("Counted three.")
+        await terminal.type("/exit")
+        assert await finish_within(running, "leaving", 20) == 0
+
+    with inline(monkeypatch) as terminal:
+        resumed = asyncio.create_task(resume._run(session, None, None, "cli"))
+        await terminal.shows("Hello root", "Welcome at the root.")
+        await terminal.type("After the break")
+        await terminal.shows("Back at work.")
+        await terminal.type("/exit")
+        assert await finish_within(resumed, "leaving", 20) == 0
+
+
+@pytest.mark.parametrize(
+    ("io_mode", "surface"), [("tui", full_screen), ("cli", inline)]
+)
+async def test_a_message_typed_before_leaving_is_there_after_the_resume(
+    io_mode, surface, tmp_path, monkeypatch
+):
+    folder = tmp_path / "alone"
+    folder.mkdir()
+    config = _creature("alone", input={"type": "cli"})
+    (folder / "config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
+    slow = ScriptEntry("The story begins.\n\n" * 200, "a story", delay_per_chunk=0.1)
+    pears = ScriptEntry("Four pears.", match="And the pears?")
+    llm = ScriptedLLM([slow, pears, ScriptEntry("Nothing more to say.")])
+    install_llm_seam(monkeypatch, lambda: llm)
+    session = tmp_path / "alone.kohakutr"
+
+    with surface(monkeypatch) as screen:
+        running = _start(folder, session, io_mode)
+        await screen.shows("alone")
+        await screen.type("Tell me a story")
+        await screen.shows("The story begins.")
+        await screen.type("And the pears?")
+        await screen.shows("And the pears?")
+        await screen.type("/exit")
+        assert await finish_within(running, "leaving", 20) == 0
+
+    with surface(monkeypatch) as screen:
+        resumed = asyncio.create_task(resume._run(session, None, None, io_mode))
+        await screen.shows("Tell me a story", "And the pears?")
+        if "Four pears." not in screen.text():
+            await screen.type("/unsent send")
+        await screen.shows("Four pears.")
+        await screen.type("/exit")
+        assert await finish_within(resumed, "leaving", 20) == 0
+
+    store = SessionStore.open_readonly(session)
+    said = [
+        e["content"] for e in store.get_events("alone") if e["type"] == "user_input"
+    ]
+    store.close(update_status=False)
+    assert said == ["Tell me a story", "And the pears?"]
