@@ -73,7 +73,9 @@ def backend_for(base_url: str, name: str = "", kind: str = "openai") -> LLMBacke
         if same and backend.backend_type == kind:
             return backend
     host = urlsplit(base_url).hostname or "server"
-    wanted = name or re.sub(r"[^a-z0-9]+", "-", f"server-{host.lower()}").strip("-")
+    host = host.lower()
+    shown = f"server-{host}" if is_near(base_url) else host.removeprefix("api.")
+    wanted = name or re.sub(r"[^a-z0-9]+", "-", shown).strip("-")
     free = wanted
     number = 2
     while free in known:

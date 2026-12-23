@@ -43,7 +43,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount } from "vue"
+import { computed, nextTick, onBeforeUnmount } from "vue"
 
 import { ERROR, LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 import AttemptCard from "@/features/setup/screen/AttemptCard.vue"
@@ -71,8 +71,10 @@ const { t } = useI18n()
 const { view, guest, stage, connected, busy, error, searching, remote, attempt, beginning, open, search, pick, apis, act, attemptOver, byCode, sendCode, answer, start, choosing, inFolder, tutorial, later } = useSetupFlow({ again: props.again })
 const lessons = computed(() => ({ view: view.value, busy: busy.value }))
 
-function lead(id) {
+async function lead(id) {
   showing.value = false
+  // The ways move up once the list has gone.
+  await nextTick()
   showLesson(id, t)
 }
 onBeforeUnmount(() => (showing.value = false))

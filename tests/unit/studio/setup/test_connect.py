@@ -285,6 +285,18 @@ def test_addresses_as_people_type_them(typed, expected):
 
 
 @pytest.mark.parametrize(
+    ("url", "name"),
+    [
+        ("http://192.168.1.5:8000/v1", "server-192-168-1-5"),
+        ("https://api.x.example/v1", "x-example"),
+        ("https://api.openai/v1", "openai-2"),
+    ],
+)
+def test_a_new_provider_is_named_after_its_address(url, name):
+    assert address.backend_for(url).name == name
+
+
+@pytest.mark.parametrize(
     "typed", ["", "ftp://x", "http://u:p@h/v1", "http://a b", "h:x"]
 )
 def test_unusable_addresses_are_refused(typed):

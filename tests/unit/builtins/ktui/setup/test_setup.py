@@ -1,6 +1,7 @@
 """Setup inside ktui: what waits, what is asked, and what leaving means."""
 
 import asyncio
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -486,6 +487,18 @@ async def test_an_address_elsewhere_is_asked_for_its_api_and_key(
     source = Source("address").view("en")
     assert await Steps(shell, Flow(), "en").connect(source) is None
     assert asked == ([sent] if sent else []) and shell.answers == []
+
+
+async def test_an_absent_program_says_what_comes_first_and_copies_the_command():
+    shell = _Shell("copy")
+    source = Source(
+        "program", "p", detail="absent", page="https://x", command="p login"
+    )
+    values = {"program": "P", "command": "p login"}
+    shown = replace(source, values=values).view("en")
+    assert await Steps(shell, SetupFlow(), "en").connect(shown) is None
+    assert shell.panels[0].body == shown["how"] and "https://x" in shown["how"]
+    assert shell.copied == "p login"
 
 
 async def test_a_page_that_comes_back_by_itself_can_give_way_to_a_code(monkeypatch):
