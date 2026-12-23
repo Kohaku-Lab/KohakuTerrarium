@@ -86,24 +86,24 @@ html.dark .kt-graph-action {
   color: var(--kt-color-warm-300);
 }
 .kt-graph-action:hover:not(:disabled) {
-  border-color: var(--kt-color-iolite);
-  color: var(--kt-color-iolite);
+  border-color: var(--kg-mark-iolite);
+  color: var(--kg-ink-iolite);
 }
 .kt-graph-action:disabled {
   opacity: 0.45;
   cursor: default;
 }
 .kt-graph-action--primary {
-  border-color: var(--kt-color-iolite);
-  background: var(--kt-color-iolite);
+  border-color: var(--kg-solid-iolite);
+  background: var(--kg-solid-iolite);
   color: white;
 }
 html.dark .kt-graph-action--primary {
-  border-color: var(--kt-color-iolite);
+  border-color: var(--kg-solid-iolite);
   color: white;
 }
 .kt-graph-action--primary:hover:not(:disabled) {
-  background: var(--kt-color-iolite-shadow);
+  background: var(--kg-solid-iolite-hover);
   color: white;
 }
 .kt-graph-action--danger {
@@ -153,7 +153,7 @@ html.dark .kt-graph-select {
 }
 .kt-graph-select:focus {
   outline: none;
-  border-color: var(--kt-color-iolite);
+  border-color: var(--kg-mark-iolite);
 }
 .kt-graph-chip {
   white-space: nowrap;
@@ -171,9 +171,9 @@ html.dark .kt-graph-chip {
   border-color: var(--kt-color-warm-700);
 }
 .kt-graph-chip--on {
-  border-color: var(--kt-color-iolite);
-  color: var(--kt-color-iolite);
-  background: rgb(90 79 207 / 0.08);
+  border-color: var(--kg-mark-iolite);
+  color: var(--kg-ink-iolite);
+  background: var(--kg-wash-iolite);
 }
 .kt-graph-section {
   font-size: 0.65rem;
@@ -240,15 +240,15 @@ html.dark .kt-graph-chip {
   pointer-events: none;
 }
 .vue-flow__connection-path {
-  stroke: var(--kt-color-iolite);
+  stroke: var(--kg-mark-iolite);
   stroke-width: 2.5;
   stroke-dasharray: 6 4;
 }
 .vue-flow__handle.connectingto,
 .vue-flow__handle.valid {
   opacity: 1;
-  border-color: var(--kt-color-iolite);
-  background: var(--kt-color-iolite-light);
+  border-color: var(--kg-mark-iolite);
+  background: var(--kg-mark-iolite);
 }
 
 /* Channel: a filled aquamarine pill, never confused with a label. */
@@ -263,11 +263,11 @@ html.dark .kt-graph-channel {
   box-shadow: inset 0 0 0 1.5px var(--kt-color-aquamarine);
 }
 .kt-graph-channel--lit {
-  box-shadow: 0 0 0 2px var(--kt-color-iolite-light);
+  box-shadow: 0 0 0 2px var(--kg-mark-iolite);
 }
 .kt-graph-channel--selected,
 html.dark .kt-graph-channel--selected {
-  box-shadow: 0 0 0 3px var(--kt-color-iolite);
+  box-shadow: 0 0 0 3px var(--kg-mark-iolite);
 }
 .kt-graph-channel .kt-graph-port {
   background: var(--kt-color-aquamarine-light);
@@ -292,7 +292,7 @@ html.dark .kt-graph-channel--selected {
 }
 .kt-graph-more:hover {
   background: var(--kt-color-warm-200);
-  color: var(--kt-color-iolite);
+  color: var(--kg-ink-iolite);
 }
 html.dark .kt-graph-more:hover {
   background: var(--kt-color-warm-800);
@@ -361,8 +361,8 @@ html.dark .kt-graph-more:hover {
 /* Flow hub: where the links all of a session's privileged nodes share start. */
 .kt-graph-hub {
   border-radius: 999px;
-  border: 1.5px solid var(--kt-color-iolite);
-  color: var(--kt-color-iolite);
+  border: 1.5px solid var(--kg-mark-iolite);
+  color: var(--kg-ink-iolite);
   background: var(--kt-graph-panel);
 }
 
@@ -402,21 +402,15 @@ html.dark .kt-graph-chiplet--wire {
   flex-shrink: 0;
 }
 .kt-graph-chiplet--control {
-  border: 1px solid var(--kt-color-iolite);
-  color: var(--kt-color-iolite);
-}
-html.dark .kt-graph-chiplet--control {
-  color: var(--kt-color-iolite-light);
+  border: 1px solid var(--kg-mark-iolite);
+  color: var(--kg-ink-iolite);
 }
 .kt-graph-bundle-label {
-  border: 1px solid var(--kt-color-iolite);
-  color: var(--kt-color-iolite);
-}
-html.dark .kt-graph-bundle-label {
-  color: var(--kt-color-iolite-light);
+  border: 1px solid var(--kg-mark-iolite);
+  color: var(--kg-ink-iolite);
 }
 .kt-graph-chiplet:hover {
-  box-shadow: 0 0 0 1.5px var(--kt-color-iolite);
+  box-shadow: 0 0 0 1.5px var(--kg-mark-iolite);
 }
 
 /* Bus view: an HTML grid; creatures are column cards, channels and wires are rows. */
@@ -489,10 +483,10 @@ html.dark .kt-bus-colcard {
 }
 .kt-bus-colcard:hover,
 .kt-bus-colcard--selected {
-  border-color: var(--kt-color-iolite);
+  border-color: var(--kg-mark-iolite);
 }
 .kt-bus-colcard--selected {
-  box-shadow: 0 0 0 2px rgb(90 79 207 / 0.35);
+  box-shadow: 0 0 0 2px var(--kg-edge-iolite);
 }
 .kt-bus-section {
   position: sticky;
@@ -518,7 +512,7 @@ html.dark .kt-bus-section--wire {
   background: rgb(160 154 146 / 0.08);
 }
 .kt-bus-row--selected {
-  background: rgb(90 79 207 / 0.08);
+  background: var(--kg-wash-iolite);
 }
 .kt-bus-rowhead {
   position: sticky;
@@ -576,7 +570,7 @@ html.dark .kt-bus-rowhead {
   justify-content: center;
 }
 .kt-bus-cell--control {
-  background: color-mix(in srgb, var(--kt-color-iolite) 5%, transparent);
+  background: color-mix(in srgb, var(--kg-mark-iolite) 5%, transparent);
 }
 .kt-bus-cell--control .kt-bus-tap {
   opacity: 0.45;
@@ -636,7 +630,7 @@ html.dark .kt-bus-wirechip {
   color: var(--kt-color-sapphire-light);
 }
 .kt-bus-wirechip--selected {
-  box-shadow: 0 0 0 2px var(--kt-color-iolite);
+  box-shadow: 0 0 0 2px var(--kg-mark-iolite);
 }
 .kt-bus-diamond {
   width: 10px;

@@ -140,7 +140,7 @@ html.dark .kt-v2 .kt-conversation-host {
 }
 .kt-v2-grip:hover::after,
 .kt-v2-grip.is-dragging::after {
-  background: var(--kt-color-iolite, #5a4fcf);
+  background: var(--kg-mark-iolite);
   height: 56px;
   margin-top: -28px;
 }

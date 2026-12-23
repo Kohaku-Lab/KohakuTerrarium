@@ -28,7 +28,7 @@ function levelBorder(l) {
   return (
     {
       info: "border-iolite/30",
-      ok: "border-aquamarine/30",
+      ok: "border-sage/30",
       warn: "border-amber/40",
       error: "border-coral/40",
     }[l] || "border-warm-200 dark:border-warm-700"
@@ -39,7 +39,7 @@ function levelIcon(l) {
   return (
     {
       info: "i-carbon-information text-iolite",
-      ok: "i-carbon-checkmark text-aquamarine",
+      ok: "i-carbon-checkmark text-sage",
       warn: "i-carbon-warning-alt text-amber",
       error: "i-carbon-error text-coral",
     }[l] || "i-carbon-information text-warm-400"

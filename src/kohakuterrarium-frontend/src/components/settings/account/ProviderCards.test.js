@@ -131,7 +131,7 @@ describe("provider card hierarchy", () => {
     expect(wrapper.element.querySelectorAll(".card")).toHaveLength(0)
     const quota = wrapper.get("[data-quota]")
     expect(quota.text()).toContain("Weekly shared quota")
-    expect(quota.get("[data-usage-bar]").classes()).toContain("bg-iolite")
+    expect(quota.get("[data-usage-bar]").classes()).toContain("bg-iolite-mark")
     expect(quota.text()).toContain("13% used")
     expect(quota.text()).toContain("87% remaining")
     const reset = quota.get("time")

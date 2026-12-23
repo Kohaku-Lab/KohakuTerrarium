@@ -33,7 +33,7 @@
   --kc-disabled: var(--kt-color-warm-300, #c5bfb7);
   --kc-surface: var(--kt-color-warm-50, #f7f5f2);
   --kc-border: var(--kt-color-warm-200, #e0dbd4);
-  --kc-focus: color-mix(in srgb, var(--kc-iolite) 40%, transparent);
+  --kc-focus: var(--kg-edge-iolite);
 }
 
 :global(html.dark .kt-chat-composer) {
@@ -42,7 +42,6 @@
   --kc-disabled: var(--kt-color-warm-600, #6a645f);
   --kc-surface: var(--kt-color-warm-800, #3a3632);
   --kc-border: var(--kt-color-warm-700, #4a4540);
-  --kc-focus: color-mix(in srgb, var(--kt-color-iolite-light, #ddd0f0) 30%, transparent);
 }
 
 :deep(.kt-chat-composer__chip) {
