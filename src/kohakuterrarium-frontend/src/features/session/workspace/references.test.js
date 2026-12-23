@@ -102,6 +102,20 @@ describe("the Workspace and its chat", () => {
     expect(more).toEqual([])
     expect(added.name).toBe("cart.py:3-4")
 
+    // "Fix this" is sent beside the draft; a channel has no such button.
+    const sendBeside = vi.fn()
+    ctx.column.actions.value = { focus: vi.fn(), sendBeside }
+    await wrapper.get("[data-test=ask-fix]").trigger("click")
+    await flushPromises()
+    const [text, [sent]] = sendBeside.mock.calls[0]
+    expect(text).toBe("Fix this.")
+    expect(pointedFile(sent.existingPart)).toEqual(pointedFile(added.existingPart))
+    expect(ctx.column.attachments.value).toEqual([added])
+    ctx.chat.activeTab = "ch:team"
+    await nextTick()
+    expect(wrapper.find("[data-test=ask-fix]").exists()).toBe(false)
+    ctx.chat.activeTab = "alice"
+
     // The file moved on: the label finds the lines, and shows the old ones once they are gone.
     const said = pointedFile(added.existingPart)
     const follow = () => openLink({ ...said, line: 3, endLine: 4 })

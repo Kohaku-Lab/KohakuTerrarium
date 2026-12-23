@@ -37,7 +37,7 @@
         <FileViewHost v-if="activeView" :key="activeView.key" :view="activeView" :path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" />
         <VditorEditor v-else-if="isMarkdown && richMarkdown" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" @edit="onEdit" @change="onChange" @save="onSave" />
         <MonacoEditor v-else :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" :place="place" @edit="onEdit" @change="onChange" @save="onSave" @mark="mark = $event">
-          <template #mark><AskAboutButton @ask="ask" /></template>
+          <template #mark><AskAboutButton @ask="ask" @say="say" /></template>
         </MonacoEditor>
       </template>
       <div v-else class="h-full flex flex-col items-center justify-center gap-2 px-6 text-center text-warm-400 text-sm">
@@ -81,7 +81,7 @@ const emit = defineEmits(["ask"])
 const t = useV2T()
 const ctx = useSessionV2()
 const editor = useEditorStore()
-const askAbout = useAskAbout(ctx)
+const about = useAskAbout(ctx)
 const diffs = ref([])
 const activeDiff = ref(null)
 const richFiles = ref(new Set())
@@ -139,10 +139,17 @@ const owner = {}
 watch(opened, (file) => ctx.viewing.show(owner, file), { immediate: true })
 onBeforeUnmount(() => ctx.viewing.show(owner, null))
 
-function ask() {
+function marked() {
   const { quote, ...file } = opened.value
+  return { ...file, ...quote() }
+}
+function ask() {
   emit("ask")
-  void askAbout({ ...file, ...quote() })
+  void about.ask(marked())
+}
+function say(text) {
+  emit("ask")
+  void about.say(marked(), text)
 }
 
 // Where a link or a reference leads in the open file, and what it said there when that is gone.
