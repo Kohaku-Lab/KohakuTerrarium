@@ -68,7 +68,8 @@ html.dark .kt-v2 .kt-conversation-host {
  * The app has no border reset; line classes (and `kt-v2-b`, for a border colored by a utility)
  * draw solid on exactly the sides their width utilities name.
  */
-:where(.kt-v2-line, .kt-v2-edge, .kt-v2-b) {
+:where(.kt-v2-line, .kt-v2-edge, .kt-v2-b),
+button:where(.kt-v2-line, .kt-v2-edge, .kt-v2-b) {
   border-width: 0;
 }
 /* Class weight, so the global `button { border: none }` cannot drop the line of a v2 button. */
