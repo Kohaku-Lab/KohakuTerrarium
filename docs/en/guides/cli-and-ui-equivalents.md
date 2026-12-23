@@ -36,6 +36,7 @@ Legend:
 | `kt login <openai/anthropic/...>` | Settings → Providers → inline key field (those providers use API keys, not OAuth) | ✅ |
 | `kt config mcp list/add/delete` | Settings → **MCP servers** | ✅ |
 | `kt config mcp edit` | Settings → MCP servers → row **Edit** button → modal | ✅ |
+| `kt config spawn show/set` | Settings → **Agent runtime** → Room for spawned creatures | ✅ |
 | `kt config show / path` | Settings → **Advanced** → file table | ✅ |
 | `kt config edit <name>` | Settings → Advanced → **Edit** on a file row | ✅ |
 

@@ -2,6 +2,8 @@
 says, where the keys are, and what they do, over real creatures and a real configuration.
 """
 
+from types import SimpleNamespace
+
 import pytest
 from rich.cells import cell_len
 
@@ -23,6 +25,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.terrarium.spawn.settings import SpawnSettings, load_settings
 from tests.helpers.ktui_settings import hosted, inside
 
 SECRET = "sk-proj-0123456789abcdefghij"
@@ -193,6 +196,27 @@ async def test_never_ask_again_and_back(tmp_path):
             await shell.settle()
             assert page.frame.values["approvals"] == value
             assert approvals.asks() is (value == "on")
+    finally:
+        await engine.shutdown()
+
+
+async def test_the_room_for_spawned_creatures_is_set_in_a_form(tmp_path):
+    engine, shell, page = await _shown(tmp_path, inside("spawning"))
+    asked = []
+
+    async def ask(title, fields, save=None):
+        asked.append({f["name"]: f["value"] for f in fields})
+        return {"first": "8", "ratio": "0.25"}
+
+    shell.forms = SimpleNamespace(ask=ask, is_open=False)
+    try:
+        assert page.frame.values["spawning"] == "16"
+        assert page.row().detail == "16, 8, 4, 2, 1, 0" and "enter:change" in page.can()
+        page.picked(page._tree.id, page.row().key)
+        await shell.settle()
+        assert asked == [{"first": "16", "ratio": "0.5"}]
+        assert load_settings() == SpawnSettings(8, 0.25)
+        assert page.row().detail == "8, 2, 0"
     finally:
         await engine.shutdown()
 

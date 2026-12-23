@@ -1,0 +1,61 @@
+"""A manager in a real engine, and a book that writes down what it is told."""
+
+import pytest
+
+from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
+from kohakuterrarium.studio.manage.manage import Manage
+from kohakuterrarium.studio.persistence.session_index import close_session_index
+
+from tests.helpers.gem_life import MONDAY, new_life
+
+
+class NoteBook:
+    def __init__(self):
+        self.told, self.follows = [], {}
+
+    def work(self, args):
+        return Outcome(f"list {sorted(args)}")
+
+    def tell(self, text):
+        self.told.append(text)
+        return Outcome("told")
+
+    def follow(self, path, *, always):
+        self.follows[path] = always
+
+    def unfollow(self, path):
+        self.follows.pop(path, None)
+
+
+class Desk:
+    """The five operations as one test calls them."""
+
+    def __init__(self, life):
+        self.life = life
+        self.book = NoteBook()
+        self.refused: set[str] = set()
+        self.home = ""
+
+    async def __call__(self, name, *, call_id="", **args):
+        reach = Reach(
+            session_dir=self.life.folder / "sessions",
+            refuses=lambda path: str(path) in self.refused,
+        )
+        self.manage = getattr(self, "manage", None) or Manage(self.life.service, reach)
+        return await self.manage.call(
+            Caller("gem", "ruby", "Ruby", home=self.home),
+            name,
+            args,
+            book=self.book,
+            call_id=call_id,
+            worker=str(self.life.folder / "helper"),
+        )
+
+
+@pytest.fixture
+async def desk(tmp_path, monkeypatch):
+    life, _minds = new_life(tmp_path, monkeypatch, MONDAY)
+    await life.begin()
+    yield Desk(life)
+    await life.end()
+    close_session_index()

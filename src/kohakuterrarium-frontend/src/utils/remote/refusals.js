@@ -4,10 +4,7 @@ import { useHostsStore } from "@/stores/hosts"
 import { useLocaleStore } from "@/stores/locale"
 import { translate } from "@/utils/i18n"
 
-const TEXTS = {
-  only_at_computer: "remote.refused.onlyAtComputer",
-  foreign_page: "remote.refused.foreignPage",
-}
+const TEXTS = { foreign_page: "remote.refused.foreignPage" }
 
 /** Why a way did not open or was not set up, in the words of the page; "" for other errors. */
 export function reasonOf(error) {

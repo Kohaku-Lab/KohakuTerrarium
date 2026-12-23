@@ -1,0 +1,171 @@
+"""Names, descriptions and parameters of the tools of a manager, and their long help."""
+
+from typing import Any
+
+_TEXT = {"type": "string"}
+
+
+def _text(description: str) -> dict[str, str]:
+    return {**_TEXT, "description": description}
+
+
+TOOL_SPECS: tuple[dict[str, Any], ...] = (
+    {
+        "name": "kt_look",
+        "description": (
+            "See what is going on in KT. Use it before you answer about work, start "
+            "work or change a session. Without arguments it lists what runs."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "at": _text(
+                    "A session, session/creature or project; or 'waiting', 'recent', "
+                    "'catalog', 'projects'. Empty: all running sessions."
+                ),
+                "search": _text("Words to find in saved and running sessions."),
+                "last": {
+                    "type": "integer",
+                    "description": "How many exchanges of a session to read (3).",
+                },
+            },
+        },
+    },
+    {
+        "name": "kt_start",
+        "description": (
+            "Start a session with one creature or a team and give it its task. Use it "
+            "when work should run on its own. Also continues a saved session."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "task": _text("Everything it needs to know; it sees nothing of yours."),
+                "title": _text("What the user reads in lists."),
+                "with": _text(
+                    "Creature or team from kt_look at='catalog', or a saved session. "
+                    "Empty: a creature that can read, write and run commands."
+                ),
+                "project": _text("Project or full folder path to work in."),
+                "model": _TEXT,
+            },
+            "required": ["task", "title"],
+        },
+    },
+    {
+        "name": "kt_send",
+        "description": (
+            "Send words to a creature or channel in any session, or to the user. Use "
+            "it to hand on, correct, answer a waiting question or report a result."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "to": _text(
+                    "session, session/creature, session/#channel, a question id, or "
+                    "'user'."
+                ),
+                "text": _TEXT,
+            },
+            "required": ["to", "text"],
+        },
+    },
+    {
+        "name": "kt_change",
+        "description": (
+            "Change a session or its graph. Use it when work must stop or its shape "
+            "must change. Arguments per action: info('gems:change')."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "interrupt",
+                        "stop",
+                        "end",
+                        "rename",
+                        "model",
+                        "add_creature",
+                        "remove_creature",
+                        "channel",
+                        "wire",
+                    ],
+                },
+                "at": _text("session or session/creature"),
+                "args": {"type": "object"},
+            },
+            "required": ["action", "at"],
+        },
+    },
+    {
+        "name": "kt_work",
+        "description": (
+            "Keep your list and choose when you wake. Use it when you take something "
+            "on, change it or finish it, and to set your next time. No arguments: "
+            "shows the list."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "item": _text("Id of an entry; empty for a new one."),
+                "what": _text("What it is, in one sentence."),
+                "state": {
+                    "type": "string",
+                    "enum": ["idea", "open", "waiting", "done", "dropped"],
+                },
+                "note": _text("Where it stands now, or what came out."),
+                "session": _text("The session that works on it; you hear from it."),
+                "wake": _text(
+                    "'in 40m', '2026-12-24 09:00', 'tomorrow 09:00', 'daily 08:30', "
+                    "'weekdays 08:30', 'weekly mon 08:30', 'none'. Without item and "
+                    "what: your own next time; note says what for."
+                ),
+            },
+        },
+    },
+)
+
+TOOL_NAMES = frozenset(spec["name"] for spec in TOOL_SPECS)
+
+TOPICS = {
+    "change": """\
+# kt_change: arguments per action
+
+`at` is a session or session/creature. A session alone means its main creature.
+
+| action | args | effect |
+|---|---|---|
+| interrupt | | ends the turn the creature is in; it keeps its messages |
+| stop | | saves the session and unloads it; a message brings it back |
+| end | | finishes the conversation; it stays in the history |
+| rename | name | the title the user reads |
+| model | model | the model of that creature |
+| add_creature | with, name?, listen?, send? | a creature from the catalog joins the session |
+| remove_creature | with_its_team? | it leaves; with its team if true |
+| channel | name, do?, description?, listen?, send? | creates (or `do: "remove"`) a channel; lists of creatures that listen and send |
+| wire | to, remove? | every answer of the creature goes to another creature of the session |
+
+A creature that joins has no task yet. Write to it with kt_send.
+""",
+    "life": """\
+# How your life runs
+
+You wake at the times of your rhythm, at times you choose with kt_work(wake=...), when
+an entry of your list is due, when a session you started or wrote to ends its turn,
+fails or asks something, when a creature writes to you, and when the user writes.
+There is always a next time; nothing you do or leave out can remove it.
+
+- Several things that happen close together are one wake.
+- A wake that fails is tried again; the text of the next one says so.
+- Between two wakes you think nothing and cost nothing. What you want to remember
+  belongs into your list, a file or your memory.
+- A question from a session you started closes by itself after a while. The creature
+  then goes on without an answer.
+- What you tell the user with kt_send(to='user') may ring on the user's devices, but
+  not in the quiet hours.
+""",
+}
+
+__all__ = ["TOOL_NAMES", "TOOL_SPECS", "TOPICS"]

@@ -590,6 +590,27 @@ job 不存在时返回 404。
 
 ---
 
+## Gem
+
+调用者账号的 [Gem](../guides/gems.md)。开启账号时，未登录得到 401；laboratory host 回答 409。
+
+| Method + path | 用途 |
+|---|---|
+| `GET /api/gems` | 账号的所有 Gem：状态、下次醒来、未完成项目、新结果。 |
+| `POST /api/gems` | 新增一个：`name`、`purpose`、`looks_after`、`creature`、`model`、`color`、`settings`。它立刻醒来。 |
+| `GET /api/gems/options` | 节奏、可用的时间写法与默认设置。 |
+| `GET \| PATCH \| DELETE /api/gems/{gem_id}` | 读取（含所有设置）、修改给出的字段，或移除。会话留着。 |
+| `POST /api/gems/{gem_id}/open` | 加载它的会话；返回可对话的 `session_id` 与 `creature_id`。 |
+| `POST /api/gems/{gem_id}/wake` | 立刻叫醒。 |
+| `POST /api/gems/{gem_id}/rest` | 休息到第二天早上或 `until`；`end: true` 结束休息。 |
+| `GET /api/gems/{gem_id}/diary` | 每次醒来的记录，最新的在前。Query：`limit`、`before`。 |
+| `GET \| POST /api/gems/{gem_id}/work` | 它的清单，或新增一项：`what`、`state`、`note`、`wake`。 |
+| `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | 修改或移除一项；空的 `wake` 取消它的时间。 |
+| `GET /api/gems/{gem_id}/results` | 它告诉用户的结果，最新的在前。 |
+| `POST /api/gems/{gem_id}/results/{result_id}/opened` | 标记为已读。 |
+
+---
+
 ## Drive 记录
 
 [Drive 运行时](../concepts/multi-agent/drive.md)的记录。一个 *session*

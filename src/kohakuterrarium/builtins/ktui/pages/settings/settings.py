@@ -375,7 +375,7 @@ class SettingsPage:
                 self._start(self._pick(which))
             case "section":
                 self.shell.chrome.go(Place(page=SETTINGS, area=DETAIL, item=which))
-            case "cfg" | "key" | "login" | "approvals":
+            case "cfg" | "key" | "login" | "approvals" | "spawning":
                 self._start(settings.act(row.action))
 
     def _start(self, coro: Coroutine) -> None:

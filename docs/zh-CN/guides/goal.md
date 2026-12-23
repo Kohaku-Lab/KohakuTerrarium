@@ -109,7 +109,8 @@ Creature。它从不从命令文本接受一个 actor 字符串，也不存自�
 `/goal resume` 重新激活一个 paused / waiting / blocked 的 Goal 然后唤醒它；
 对一个活跃的 manual Goal 它就只是唤醒。在仍有其他存活 Goal 时设置新 Goal
 会把那些 Goal 报告出来；每个 Creature 的活跃 Goal 上限由运行时强制执行，
-到达上限时命令会提示你先暂停或取消一个。
+到达上限时命令会提示你先暂停或取消一个。特权 Creature 也可以恢复你暂停的
+Goal：这时你会在它的聊天里看到通知，它也会被告知要跟你说。
 
 命令只是 UI。它调用 Python、HTTP、web 面板和通用 Drive 工具所调用的同一批
 `TerrariumService` 方法，所以一个通过 `/goal` 创建的 Goal 和用任何其他

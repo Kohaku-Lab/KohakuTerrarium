@@ -20,7 +20,7 @@ Reports the current graph as the engine sees it.
 ## Behavior
 
 - Text in sections: Members, Channels, Output wiring, Recent messages,
-  Spawnable. A section that does not apply is absent.
+  Outside the group, Spawnable. A section that does not apply is absent.
 - `idle` waits for work, `busy` is in a turn, `stopped` and `not_started` do
   not run, `error` failed.
 - `child of <name>` names the creature that spawned a member.

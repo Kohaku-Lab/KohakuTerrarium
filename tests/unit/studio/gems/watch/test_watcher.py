@@ -1,0 +1,87 @@
+"""``studio/gems/watch``: what a Gem hears of, and what leaves it asleep."""
+
+import asyncio
+
+from tests.helpers.waiting import wait_until
+
+
+async def _wakes_after(life, start, seconds=60):
+    await life.pass_time(seconds)
+    return life.wakes(start)
+
+
+async def test_a_session_nobody_told_it_about_is_silent(life, ruby):
+    creature = await life.creature("helper", "Mine")
+    start = life.clock.now() + 1
+    await creature.agent.run("hello")
+    assert await _wakes_after(life, start) == []
+
+
+async def test_once_is_one_end_and_always_goes_on(life, ruby):
+    once = await life.creature("helper", "Once")
+    always = await life.creature("helper", "Always")
+    for creature, forever in ((once, False), (always, True)):
+        path = str(life.engine._session_stores[creature.graph_id].path)
+        ruby.watcher.follow(path, always=forever)
+    heard = []
+    for _ in range(2):
+        start = life.clock.now() + 1
+        for creature in (once, always):
+            await creature.agent.run("hello")
+        assert len(await _wakes_after(life, start)) == 1
+        heard.append([name for name in ("Once", "Always") if name in _news(life)])
+    assert heard == [["Once", "Always"], ["Always"]]
+
+
+def _news(life):
+    text = life.minds.read[-1]
+    return text[text.index("What happened") : text.index("Your list")]
+
+
+async def test_a_session_that_makes_much_news_is_told_together(life, ruby):
+    creature = await life.creature("helper", "Busy")
+    path = str(life.engine._session_stores[creature.graph_id].path)
+    ruby.watcher.follow(path, always=True)
+    start = life.clock.now() + 1
+    for _ in range(60):
+        await creature.agent.run("hello")
+        await life.pass_time(55)
+    calm = ruby.gem.settings.calm_wakes_per_hour
+    longest = ruby.gem.settings.longest_collect_seconds
+    assert calm <= len(life.wakes(start)) <= calm + 5 + 3600 / longest
+
+
+async def test_what_the_user_interrupts_is_no_reason(life, ruby):
+    creature = await life.creature("helper", "Mine")
+    await life.service.toggle_plugin(creature.creature_id, "permgate", False)
+    path = str(life.engine._session_stores[creature.graph_id].path)
+    ruby.watcher.follow(path, always=True)
+    task = asyncio.create_task(creature.agent.run("[direct from me] ask first"))
+    await wait_until(
+        lambda: (creature.turn_status() or {}).get("state") == "waiting",
+        what="the question",
+    )
+    await life.settled()
+    start = life.clock.now() + 1
+    await life.pass_time(60)
+    assert len(life.wakes(start)) == 1, "the question woke it"
+    start = life.clock.now() + 1
+    await life.service.interrupt(creature.creature_id)
+    await task
+    assert await _wakes_after(life, start) == []
+
+
+async def test_a_creature_that_moves_to_another_graph_is_followed(life, ruby):
+    one = await life.creature("helper", "One")
+    two = await life.creature("helper", "Two")
+    for creature in (one, two):
+        path = str(life.engine._session_stores[creature.graph_id].path)
+        ruby.watcher.follow(path, always=True)
+    start = life.clock.now() + 1
+    await life.engine.connect(one.creature_id, two.creature_id, channel="talk")
+    assert one.graph_id == two.graph_id
+    assert await _wakes_after(life, start) == [], "a merge itself is no news"
+    path = str(life.engine._session_stores[one.graph_id].path)
+    assert path in ruby.gem.state.follows
+    await two.agent.run("hello")
+    assert len(await _wakes_after(life, start)) == 1

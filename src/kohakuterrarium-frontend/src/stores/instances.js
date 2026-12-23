@@ -174,9 +174,9 @@ export const useInstancesStore = defineStore("instances", {
     renameSession(id, title) {
       for (const instance of new Set([...this.list, this.current])) {
         if (instance?.id !== id) continue
-        if (instance.creatures?.length === 1) {
-          instance.creatures[0].name = title
-        }
+        // A creature on another machine keeps its own name.
+        const [only, ...others] = instance.creatures || []
+        if (only && !others.length && (only.home_node || "_host") === "_host") only.name = title
         instance.config_name = title
         instance.session_name = title
         useTabsStore().updateSurfaceMeta(id, instance)

@@ -11,7 +11,7 @@ from kohakuterrarium.api.remote_access.manager import RemoteAccess, Timing
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
 
-QUICK = Timing(recheck=60, first_answer=0.3, retry=0.02, longest_retry=0.05, unused=60)
+QUICK = Timing(recheck=60, first_answer=0.3, retry=0.02, longest_retry=0.05, again=0.02)
 
 
 class _Line(Line):
@@ -31,8 +31,8 @@ class _Way:
     experimental = True
     download = setup = None
 
-    def __init__(self, target=None, temporary=True):
-        self.temporary = temporary
+    def __init__(self, target=None, temporary=True, reopens=False):
+        self.temporary, self.reopens = temporary, reopens
         self.log = []
         self.line = self.listener = None
         self._target = target
@@ -65,14 +65,14 @@ async def remote_of(app, monkeypatch, tmp_path):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
     made = []
 
-    def make(way, timing=QUICK, **options):
-        remote = RemoteAccess(app, ways=[way], timing=timing, **options)
+    def make(way, timing=QUICK, more=(), **options):
+        remote = RemoteAccess(app, ways=[way, *more], timing=timing, **options)
         made.append(remote)
         return remote
 
     yield make
     for remote in made:
-        await remote.close()
+        await remote.shut_down()
 
 
 async def _until(remote, *states, seconds=5):
@@ -220,18 +220,112 @@ async def test_the_way_ends_with_the_entrance_and_with_the_tunnel(remote_of):
     assert not way.listener.running
 
 
-async def test_only_a_temporary_way_closes_when_nobody_uses_it(remote_of):
-    timing = dataclasses.replace(QUICK, unused=0.2)
-    remote = remote_of(_Way(), timing=timing)
+def _fixed():
+    return _Way(temporary=False, reopens=True)
+
+
+async def test_a_fixed_address_comes_back_after_a_restart(remote_of):
+    before = remote_of(_fixed())
+    await before.open("fake")
+    await _until(before, "open")
+    assert before.status()["code"] is not None
+    await _pair(before)
+    await before.shut_down()
+    assert before.status()["state"] == "closed"
+
+    after = remote_of(_fixed())
+    assert not after.is_open
+    await after.reopen()
+    status = await _until(after, "open")
+    # Nobody asked for a code, and the device is still allowed.
+    assert status["code"] is None and len(status["devices"]) == 1
+    await after.reopen()
+    assert after.status()["state"] == "open"
+    await after.close()
+    last = remote_of(_fixed())
+    await last.reopen()
+    assert not last.is_open
+
+
+@pytest.mark.parametrize("way", [_Way(), _Way(temporary=False)])
+async def test_the_other_ways_stay_closed_after_a_restart(remote_of, way):
+    # Opening one of them also ends what a fixed address had left behind.
+    fixed = remote_of(_fixed())
+    await fixed.open("fake")
+    await _until(fixed, "open")
+    await fixed.shut_down()
+    way.id = "other"
+    remote = remote_of(way)
+    await remote.open("other")
+    await _until(remote, "open")
+    await remote.shut_down()
+    for again in (remote_of(way), remote_of(_fixed())):
+        await again.reopen()
+        assert not again.is_open
+
+
+async def test_a_fixed_address_that_was_lost_is_opened_again(remote_of):
+    way = _fixed()
+    remote = remote_of(way, timing=dataclasses.replace(QUICK, again=0.2))
     await remote.open("fake")
     await _until(remote, "open")
-    assert (await _until(remote, "closed"))["reason"] == "unused"
+    way.line.end("tunnel_ended")
+    status = await _until(remote, "waiting")
+    assert status["reason"] == "tunnel_ended" and remote.is_open
+    assert not way.listener.running
+    status = await _until(remote, "open")
+    assert status["reason"] is None
+    # Closing while it waits ends the waiting.
+    way.line.end("tunnel_ended")
+    await _until(remote, "waiting")
+    await remote.close()
+    assert remote.status()["state"] == "closed" and remote.status()["reason"] is None
 
-    steady = remote_of(_Way(temporary=False), timing=timing)
-    await steady.open("fake")
-    await _until(steady, "open")
-    await asyncio.sleep(0.4)
-    assert steady.status()["state"] == "open"
+
+async def test_an_address_that_never_worked_or_let_kt_in_is_not_tried_again(remote_of):
+    never = remote_of(_Way("http://127.0.0.1:9", temporary=False, reopens=True))
+    await never.open("fake")
+    assert (await _until(never, "closed", seconds=20))["reason"] == "unreachable"
+
+    answers = ["blocked", "open"]
+
+    async def check(origin, proof):
+        return answers.pop(0)
+
+    way = _fixed()
+    remote = remote_of(way, check=check)
+    await remote.open("fake")
+    await _until(remote, "open")
+    way.line.changed.set()
+    assert (await _until(remote, "closed"))["reason"] == "not_protected"
+    after = remote_of(_fixed())
+    await after.reopen()
+    assert not after.is_open
+
+
+async def test_a_second_server_waits_for_the_address_of_the_first(remote_of):
+    first, second = remote_of(_fixed()), remote_of(_fixed())
+    await first.open("fake")
+    await _until(first, "open")
+    await second.reopen()
+    status = await _until(second, "waiting")
+    # Waiting for another server is no reason for this one to stay.
+    assert status["reason"] == "open_elsewhere" and not second.is_open
+    await first.shut_down()
+    await _until(second, "open")
+
+
+async def test_a_reopened_way_says_what_is_missing(remote_of):
+    before = remote_of(_fixed())
+    await before.open("fake")
+    await _until(before, "open")
+    await before.shut_down()
+    way = _fixed()
+    way.missing = lambda: "program_missing"
+    after = remote_of(way)
+    await after.reopen()
+    status = after.status()
+    assert (status["state"], status["reason"]) == ("closed", "program_missing")
 
 
 async def test_devices_end_with_a_temporary_address_only(remote_of):
@@ -287,3 +381,26 @@ async def test_opening_again_closes_the_first(remote_of):
     assert not first.running
     await _until(remote, "open")
     assert way.listener is not first
+
+
+async def test_a_device_can_switch_the_way_it_came_in_through(app, remote_of):
+    """The switch cuts off the very request that asked for it, and still finishes."""
+    first, second = _Way(temporary=False), _Way(temporary=False)
+    second.id = "second"
+    remote = remote_of(first, more=[second])
+
+    @app.post("/switch")
+    async def switch():
+        await remote.open("second")
+
+    await remote.open("fake")
+    await _until(remote, "open")
+    address, cookie = await _pair(remote)
+    async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
+        with pytest.raises(httpx.HTTPError):
+            (await phone.post("/switch", headers=cookie)).raise_for_status()
+    async with asyncio.timeout(5):
+        while remote.status()["way"] != "second":
+            await asyncio.sleep(0.01)
+    await _until(remote, "open")
+    assert second.listener.running and not first.listener.running
