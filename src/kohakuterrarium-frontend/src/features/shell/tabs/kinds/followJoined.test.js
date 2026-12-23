@@ -54,6 +54,19 @@ describe("a tab whose session was joined to another one", () => {
     expect(localStorage.getItem(draftKeyFor("team", place))).toBe(at ? "half a thought" : null)
   })
 
+  it("leaves the team the canvas and the tab it has of its own", () => {
+    const tabs = open("solo")
+    localStorage.setItem("kt.v2.canvas.solo", '{"key":"pearl:otto:a","open":true}')
+    localStorage.setItem("kt.v2.canvas.team", '{"key":"pearl:anna:b","open":true}')
+    localStorage.setItem("kt.v2.tab.solo", "workspace")
+    localStorage.setItem("kt.v2.tab.team", "graph")
+    localStorage.setItem("kt.v2.ws.solo.chat", "0")
+    followJoined(tabs.byId["attach:solo"], null, JOINED)
+    expect(localStorage.getItem("kt.v2.canvas.team")).toBe('{"key":"pearl:anna:b","open":true}')
+    expect(localStorage.getItem("kt.v2.tab.team")).toBe("graph")
+    expect(localStorage.getItem("kt.v2.ws.team.chat")).toBe("0")
+  })
+
   it("leaves the reader of the other tab where they are", () => {
     const tabs = open("team")
     useChatStore("solo").openTab("otto")

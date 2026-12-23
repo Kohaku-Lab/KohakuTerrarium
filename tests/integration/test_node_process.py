@@ -683,7 +683,10 @@ class TestNodeProcessIntegration:
                 await lifecycle.start_creature(
                     node.service, config_path=str(tmp_path / "alice"), pwd=str(tmp_path)
                 )
-                world(tells_bob("the second word"), "told")
+                directly = (
+                    "[/group_send]\n@@to=bob\n@@message=a word to you\n[group_send/]"
+                )
+                world(f"{tells_bob('the second word')}\n{directly}", "told")
                 await node.keeper.restart()
                 await asyncio.wait({asked})
                 await node.keeper.ready()
@@ -696,6 +699,7 @@ class TestNodeProcessIntegration:
                 heard = read_by(there.get_creature(child.creature_id))
                 assert [heard.count(text) for text in both] == [1, 1]
                 assert heard.find(both[0]) < heard.find(both[1])
+                await wait_until(lambda: "a word to you" in read_by(child), timeout=30)
             finally:
                 if worker is not None:
                     await worker.stop()
