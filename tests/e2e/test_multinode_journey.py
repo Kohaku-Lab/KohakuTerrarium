@@ -1,4 +1,4 @@
-"""Multi-node fat journey ??one test, full user flow over the real HTTP API.
+"""Multi-node fat journey — one test, full user flow over the real HTTP API.
 
 This is the ONE multi-node e2e journey.  It drives every user-facing
 operation through the public HTTP / WebSocket interface a real user
@@ -9,8 +9,8 @@ hits in the browser:
     modal (POST /api/sessions/active/creature with on_node)
   - open a chat WebSocket and stream multi-turn replies
   - open the runtime-graph endpoint (the graph editor's data source)
-  - drag wires: creature ??channel, channel ??other-worker creature,
-    creature ??creature direct output
+  - drag wires: creature → channel, channel → other-worker creature,
+    creature → creature direct output
   - send a message INTO a channel and observe it reach the receiver
     (the actual cross-node message flow, not just topology mutations)
   - switch model on a worker creature
@@ -24,7 +24,7 @@ The journey uses a fail-accumulator (``_BugLog``) so a single run
 surfaces EVERY bug present, not just the first.  No internal
 state-injection: everything goes through the public interface.  If a
 feature can't be exercised via the public interface that is itself a
-bug ??the journey will surface it.
+bug — the journey will surface it.
 
 Per ``tests/README.md`` rule 5: this is ONE fat function.  When
 the journey doesn't reach far enough, ADD MORE OPERATIONS to it;
@@ -36,6 +36,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import traceback
 from pathlib import Path
 
@@ -57,6 +58,17 @@ from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.testing.llm import ScriptEntry
 
 pytestmark = pytest.mark.timeout(900)
+
+# Every request of the journey that is answered with an error, without the ids.
+_REFUSED = [
+    "404 GET /api/sessions/graph/creatures/root/history",
+    "400 POST /api/sessions/topology/graph/creatures/bravo/wire",
+    "400 PUT /api/sessions/graph/creatures/alpha/native-tool-options",
+    "409 POST /api/sessions/graph/creatures/alpha/messages/0/edit",
+    "404 POST /api/sessions/graph/creatures/alpha/tasks/nonexistent/stop",
+    "404 DELETE /api/sessions/active/agents/bravo",
+    "404 DELETE /api/sessions/active/graph",
+]
 
 
 class _OfflineEmbedder(BaseEmbedder):
@@ -111,7 +123,7 @@ async def _drain_chat(ws, message: str, *, idle: float = 4.0, hard: float = 30.0
 
     Returns a tuple ``(text, frames)`` where ``frames`` is every frame
     received during the turn (text_chunk, tool_start, tool_done,
-    channel_message, subagent_*, idle, error, ??.  Behavior asserts
+    channel_message, subagent_*, idle, error, ....  Behavior asserts
     can then key on specific frame types.
     """
     await ws.send(json.dumps({"type": "input", "content": message}))
@@ -165,7 +177,7 @@ class _BugLog:
     completion regardless of individual failures.  ``step(label)`` is
     a context manager wrapping each milestone so an UNCAUGHT
     exception inside one step (TypeError, KeyError, etc.) does NOT
-    abort the rest ??it's recorded with a traceback and the next step
+    abort the rest — it's recorded with a traceback and the next step
     runs.  ``raise_if_any`` surfaces every bug in a single error.
     """
 
@@ -222,12 +234,12 @@ class TestMultinodeJourney:
     async def test_full_creature_session_on_inprocess_workers(
         self, tmp_path, monkeypatch, caplog
     ):
-        # ?�?� 0. environment & identity store ?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�
+        # 0. environment & identity store
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
         monkeypatch.setattr(
             memory_search, "create_embedder", lambda _: _OfflineEmbedder()
         )
-        # Multi-script holder ??one shared list across host + every
+        # Multi-script holder — one shared list across host + every
         # worker's in-process scripted LLM.  Most entries are plain
         # strings; the *match-gated* entries fire the LLM-driven
         # send_channel tool call (step 29c) when the right user input
@@ -328,13 +340,8 @@ class TestMultinodeJourney:
                     ),
                     match="wire alpha to charlie directly",
                 ),
-                # CF-7: alpha (privileged on w1) is asked to remove
-                # bravo (lives on w2).  The worker engine has no
-                # cluster-routing for ``group_*`` mutations today, so
-                # the tool's local ``resolve_group_target`` miss must
-                # surface a clearly *cross-cluster*-flagged error
-                # rather than a vague "not in your group" miss that
-                # would hide the real cause.
+                # Alpha (privileged on w1) is asked to remove bravo, which
+                # is privileged too and lives on w2: only the user may.
                 ScriptEntry(
                     response=(
                         "[/group_remove_node]\n"
@@ -414,27 +421,26 @@ class TestMultinodeJourney:
         bugs = _BugLog()
 
         async with RealLabHost(tmp_path) as host:
+            refused: list[str] = []
+
+            async def note_refusal(response) -> None:
+                if response.status_code >= 400:
+                    path = re.sub(r"_[0-9a-f]{8,}", "", response.request.url.path)
+                    refused.append(
+                        f"{response.status_code} {response.request.method} {path}"
+                    )
+
+            host.http.event_hooks["response"].append(note_refusal)
             async with (
                 RealLabWorker(
                     "w1", host.lab_ws_url, tmp_path / "w1", drive_enabled=True
                 ) as w1,
                 RealLabWorker("w2", host.lab_ws_url, tmp_path / "w2") as w2,
             ):
-                # In-process workers auto-join on ``__aenter__``;
-                # ``RealLabHost`` waits for client registration via
-                # the host engine's heartbeat tracker, but we also
-                # poll explicitly to flush any pending JOIN messages.
-                try:
-                    await asyncio.wait_for(
-                        host.wait_for_workers([w1.node_id, w2.node_id]),
-                        timeout=OP_TIMEOUT * 4,
-                    )
-                except (asyncio.TimeoutError, AttributeError):
-                    # Older harness may not expose ``wait_for_workers``;
-                    # in-process workers are reliably joined by the
-                    # time __aenter__ returns so a short sleep is a
-                    # safe substitute.
-                    await asyncio.sleep(0.5)
+                await host._wait_for(
+                    lambda: {"w1", "w2"} <= set(host.host_engine.alive_clients()),
+                    "both workers join",
+                )
 
                 # B7: attach a direct handler to the wiring logger so
                 # the journey can observe ``"target unresolved"`` WARNs
@@ -474,26 +480,28 @@ class TestMultinodeJourney:
                     r
                     for r in caplog.records
                     if "session-sync mirror" in r.getMessage()
-                    and (
-                        "append failed" in r.getMessage()
-                        or "meta apply failed" in r.getMessage()
-                    )
+                    and "failed" in r.getMessage()
                 ]
                 if mirror_fails:
                     bugs.record(
-                        "BUG #127/#137: session-sync mirror append-failure log fired",
+                        "session-sync mirror append-failure log fired",
                         " | ".join(r.getMessage() for r in mirror_fails),
                     )
 
+        bugs.check(
+            "only the requests that must be refused are refused",
+            sorted(refused) == sorted(_REFUSED),
+            "\n".join(["unlike the list _REFUSED:", *refused]),
+        )
         bugs.raise_if_any()
 
 
-# ?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�
-# The journey body ??flat narrative.  Each marked step is what
+# ---------------------------------------------------------------------------
+# The journey body — flat narrative.  Each marked step is what
 # a user would actually click / type in the web UI; the inline
 # behavior assertions are what they'd EXPECT to see (rendered
 # state, streamed tokens, edges on the canvas, etc.).
-# ?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�?�
+# ---------------------------------------------------------------------------
 
 
 async def _run(bugs: _BugLog, label: str, coro):
@@ -521,149 +529,78 @@ async def _drive_journey(
     host_cwd: str | None = None,
 ):
     # === 0. user lands on dashboard - catalog + identity endpoints ===
-    async with bugs.step("0 catalog endpoints reachable"):
+    async with bugs.step("0 catalog pages load"):
         for path in [
             "/api/configs/creatures",
             "/api/configs/terrariums",
-            "/api/configs/models",
-            "/api/configs/builtins",
+            "/api/catalog/builtins/tools",
+            "/api/catalog/builtins/subagents",
+            "/api/catalog/packages",
+            "/api/catalog/skills",
+            "/api/catalog/templates",
             "/api/configs/commands",
-            "/api/configs/modules",
-            "/api/configs/skills",
-            "/api/configs/server_info",
-            "/api/configs/packages",
-            "/api/configs/manifest",
-            "/api/configs/workspace",
-            "/api/configs/templates",
-            "/api/configs/registry",
+            "/api/metrics/snapshot",
+            "/api/runtime/graph",
         ]:
             rr = await asyncio.wait_for(host.http.get(path), timeout=OP_TIMEOUT)
-            bugs.check(
-                f"0 catalog GET {path} reachable",
-                rr.status_code in (200, 404, 405),
-                f"{rr.status_code} {rr.text[:200]}",
+            bugs.check(f"0 GET {path} 200", rr.status_code == 200, rr.text[:200])
+        nodes = (await host.http.get("/api/nodes")).json()["nodes"]
+        bugs.check(
+            "0 both workers are online",
+            {(n["node_id"], n["status"]) for n in nodes}
+            == {("w1", "online"), ("w2", "online")},
+            str(nodes),
+        )
+    async with bugs.step("0 settings: a model, a key and a preference are kept"):
+        saved = await host.http.post(
+            "/api/settings/profiles",
+            json={"name": "test-profile", "model": "fake-model", "provider": "openai"},
+        )
+        bugs.check("0 save a model profile", saved.status_code == 200, saved.text)
+        models = (await host.http.get("/api/configs/models")).json()
+        bugs.check(
+            "0 the model picker lists the presets",
+            {"tinypreset", "test-profile"} <= {m["name"] for m in models},
+            str(models)[:400],
+        )
+        # A key is saved on the machine that will use it.
+        key = {"provider": "anthropic", "key": "sk-fake-test"}
+        on_w1 = {"params": {"node": "w1"}}
+        saved = await host.http.post("/api/settings/keys", json=key, **on_w1)
+        bugs.check("0 save a key on w1", saved.status_code == 200, saved.text)
+        listed = await host.http.get("/api/settings/keys", **on_w1)
+        rows = {row["provider"]: row for row in listed.json()["providers"]}
+        bugs.check(
+            "0 w1 has the key and does not show it",
+            rows["anthropic"]["has_key"] and "sk-fake-test" not in listed.text,
+            listed.text[:400],
+        )
+        saved = await host.http.post(
+            "/api/settings/ui-prefs", json={"values": {"theme": "dark"}}
+        )
+        prefs = (await host.http.get("/api/settings/ui-prefs")).json()["values"]
+        bugs.check("0 a preference is kept", prefs.get("theme") == "dark", str(prefs))
+        for tail in ("mcp", "backends", "drives", "default-model", "codex-status"):
+            rr = await host.http.get(f"/api/settings/{tail}")
+            bugs.check(f"0 GET /settings/{tail} 200", rr.status_code == 200, rr.text)
+
+    # === 0b. the new-creature dialog names the working folder of the
+    # machine the creature will run on.
+    async with bugs.step("0b default working dir of a machine"):
+        folders = {}
+        for node in ("", "w1"):
+            rr = await host.http.get(
+                "/api/configs/server-info", params={"on_node": node} if node else {}
             )
-    async with bugs.step("0 identity endpoints reachable"):
-        for path in [
-            "/api/identity/api-keys",
-            "/api/identity/llm",
-            "/api/identity/mcp",
-            "/api/identity/codex",
-            "/api/identity/settings",
-            "/api/identity/ui-prefs",
-        ]:
-            rr = await asyncio.wait_for(host.http.get(path), timeout=OP_TIMEOUT)
-            bugs.check(
-                f"0 identity GET {path} reachable",
-                rr.status_code in (200, 404, 405),
-                f"{rr.status_code} {rr.text[:200]}",
-            )
-    async with bugs.step("0 identity mutations: POST/PUT/DELETE"):
-        # POST a fresh LLM profile so the LLM profile editor's API
-        # surface gets exercised (not just GET).
-        rr = await asyncio.wait_for(
-            host.http.post(
-                "/api/identity/llm/profiles",
-                json={
-                    "name": "test-profile",
-                    "preset": "openai/tinypreset",
-                    "model": "fake-model",
-                    "provider": "openai",
-                },
-            ),
-            timeout=OP_TIMEOUT,
-        )
+            folders[node] = rr.json().get("cwd")
         bugs.check(
-            "0 POST /identity/llm/profiles reachable",
-            rr.status_code in (200, 201, 400, 404, 405, 422),
-            f"{rr.status_code} {rr.text[:200]}",
-        )
-        # POST an API key for a non-conflicting test provider.
-        rr = await asyncio.wait_for(
-            host.http.post(
-                "/api/identity/api-keys",
-                json={"provider": "anthropic", "key": "sk-fake-test"},
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        bugs.check(
-            "0 POST /identity/api-keys reachable",
-            rr.status_code in (200, 201, 400, 404, 405, 422),
-            f"{rr.status_code} {rr.text[:200]}",
-        )
-        # POST a UI pref entry.
-        rr = await asyncio.wait_for(
-            host.http.post(
-                "/api/identity/ui-prefs",
-                json={"key": "theme", "value": "dark"},
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        bugs.check(
-            "0 POST /identity/ui-prefs reachable",
-            rr.status_code in (200, 201, 400, 404, 405, 422),
-            f"{rr.status_code} {rr.text[:200]}",
+            "0b server-info names each machine's own folder",
+            folders[""] == (host_cwd or os.getcwd())
+            and folders["w1"] not in ("", None, folders[""]),
+            str(folders),
         )
 
-    # === 0b. B5 — worker-aware "Working directory" pre-fill ======
-    # The New Creature modal calls ``configAPI.getServerInfo()`` to
-    # seed the working-dir field (NewCreatureModal.vue:104).  Today
-    # ``/api/configs/server-info`` returns the HOST's ``os.getcwd()``
-    # regardless of the selected worker — the user picks "Run on w1"
-    # and the field keeps the host's cwd.  We assert SOME route
-    # exists that returns a worker-side default different from the
-    # host's cwd.
-    async with bugs.step("0b B5 worker-aware server-info default working dir"):
-        host_cwd_local = host_cwd or os.getcwd()
-        # Sanity: plain endpoint reports host cwd (the field the
-        # modal currently pre-fills).
-        sanity = await asyncio.wait_for(
-            host.http.get("/api/configs/server-info"), timeout=OP_TIMEOUT
-        )
-        if sanity.status_code == 200:
-            bugs.check(
-                "B5 sanity: /configs/server-info reports host cwd",
-                sanity.json().get("cwd") == host_cwd_local,
-                f"got {sanity.json().get('cwd')!r}, expected {host_cwd_local!r}",
-            )
-        worker_cwd: str | None = None
-        tried: list[tuple[str, int, str]] = []
-        for url in (
-            "/api/configs/server-info?on_node=w1",
-            "/api/catalog/server-info?on_node=w1",
-            "/api/nodes/w1/server-info",
-        ):
-            r = await asyncio.wait_for(host.http.get(url), timeout=OP_TIMEOUT)
-            tried.append((url, r.status_code, r.text[:200]))
-            if r.status_code == 200:
-                body = r.json() if isinstance(r.json(), dict) else {}
-                cwd_value = body.get("cwd")
-                if cwd_value and cwd_value != host_cwd_local:
-                    worker_cwd = cwd_value
-                    break
-        bugs.check(
-            "B5: a worker-aware server-info route exists for on_node=w1",
-            worker_cwd is not None,
-            f"every probed endpoint 404'd or echoed host cwd; "
-            f"host_cwd={host_cwd_local!r}; probed={tried!r}",
-        )
-        if worker_cwd is not None:
-            bugs.check(
-                "B5: worker-aware server-info cwd != host cwd",
-                worker_cwd != host_cwd_local,
-                f"worker_cwd={worker_cwd!r} equals host_cwd={host_cwd_local!r}",
-            )
-
-    async with bugs.step("0 runtime + nodes + metrics"):
-        for path in ["/api/runtime/graph", "/api/nodes", "/api/metrics"]:
-            rr = await asyncio.wait_for(host.http.get(path), timeout=OP_TIMEOUT)
-            bugs.check(
-                f"0 GET {path} reachable",
-                rr.status_code in (200, 404),
-                f"{rr.status_code} {rr.text[:200]}",
-            )
-
-    # === 1. user opens the dashboard ??sees the empty active list ===
+    # === 1. user opens the dashboard — sees the empty active list ===
     r = await _run(
         bugs,
         "1 dashboard sessions list",
@@ -696,14 +633,14 @@ async def _drive_journey(
     _a_name = sa["creatures"][0]["name"]
     a_creature_dict = sa["creatures"][0]
 
-    # Visible state on the spawn response ??what the modal shows.
+    # Visible state on the spawn response — what the modal shows.
     bugs.check(
-        "BUG: spawn response carries home_node='w1' (UI chip)",
+        "spawn response carries home_node='w1' (UI chip)",
         a_creature_dict.get("home_node") == "w1",
         f"home_node={a_creature_dict.get('home_node')!r}",
     )
     bugs.check(
-        "BUG: spawn response carries resolved model name (UI model chip)",
+        "spawn response carries resolved model name (UI model chip)",
         bool(a_creature_dict.get("model")),
         f"creature dict has no model: {a_creature_dict}",
     )
@@ -715,8 +652,7 @@ async def _drive_journey(
     # That URL only exists when the creature_id IS literally "root"
     # (recipe-defined ``root:`` keyword), never for a privileged
     # single-creature spawn on a worker.  ``has_root`` is a recipe
-    # property, NOT a privileged-node property — the remote spawn
-    # currently conflates the two (``has_root = is_privileged``).
+    # property, NOT a privileged-node property.
     async with bugs.step(
         "2c B9 remote spawn must not report has_root / root placeholder"
     ):
@@ -768,10 +704,7 @@ async def _drive_journey(
                     target.get("name") != "root",
                     f"name={target.get('name')!r}",
                 )
-        # The "root" history URL the frontend builds today (driven by
-        # has_root) MUST 404 — there is no creature named "root" in
-        # this graph.  The fix is on the producer side (don't set
-        # has_root) but the routing contract must hold either way.
+        # There is no creature named "root" in this graph.
         rh_bad = await asyncio.wait_for(
             host.http.get(f"/api/sessions/{graph_a}/creatures/root/history"),
             timeout=OP_TIMEOUT,
@@ -797,7 +730,7 @@ async def _drive_journey(
             host.http.get("/api/sessions/active"), timeout=OP_TIMEOUT
         )
         body = r.json() if r.status_code == 200 else []
-        # The endpoint returns a raw list of session dicts ??not a
+        # The endpoint returns a raw list of session dicts — not a
         # {"sessions": [...]} envelope.  Accept either shape so the
         # test catches the bug only if the SESSION itself is missing.
         if isinstance(body, dict):
@@ -812,11 +745,7 @@ async def _drive_journey(
 
     # === 3a. B3 — GET /api/sessions/active/{sid} must carry the
     # creature's resolved ``model`` (and ``llm_name``).  This is what
-    # the New-Creature modal / ModelSwitcher reads on tab open.  Today
-    # ``lifecycle.get_session``'s remote branch synthesises the
-    # creature dict from a stale ``_meta`` entry and drops every field
-    # except creature_id / name / home_node — the picker shows
-    # "No model".
+    # the New-Creature modal / ModelSwitcher reads on tab open.
     async with bugs.step("3a B3 session GET carries resolved model on worker"):
         rr = await asyncio.wait_for(
             host.http.get(f"/api/sessions/active/{graph_a}"),
@@ -896,7 +825,7 @@ async def _drive_journey(
                 f"llm_name={llm_name!r}; creature={target!r}",
             )
 
-    # === 4. user opens chat tab ??WS chat ========================
+    # === 4. user opens chat tab — WS chat ========================
     chat_url_a = f"/ws/sessions/{graph_a}/creatures/{a_id}/chat"
     async with host.api_ws(chat_url_a) as ws:
         text, _ = await _drain_chat(ws, "greet alpha")
@@ -913,7 +842,7 @@ async def _drive_journey(
         f"reply={text2!r}",
     )
 
-    # === 5. user opens graph editor ??runtime-graph snapshot =====
+    # === 5. user opens graph editor — runtime-graph snapshot =====
     snap = await asyncio.wait_for(
         host.http.get("/api/runtime/graph"), timeout=OP_TIMEOUT
     )
@@ -931,7 +860,7 @@ async def _drive_journey(
     )
     if a_graph:
         bugs.check(
-            "BUG: snapshot graph reports worker node_id (not _host)",
+            "snapshot graph reports worker node_id (not _host)",
             a_graph.get("node_id") == "w1",
             f"node_id={a_graph.get('node_id')!r}",
         )
@@ -939,7 +868,7 @@ async def _drive_journey(
         for c in cdicts:
             if c.get("creature_id") == a_id:
                 bugs.check(
-                    "BUG #147: snapshot creature.home_node = worker",
+                    "snapshot creature.home_node = worker",
                     c.get("home_node") == "w1",
                     f"home_node={c.get('home_node')!r}; full creature dict: {c}",
                 )
@@ -979,7 +908,7 @@ async def _drive_journey(
         f"{r.status_code} {r.text}",
     )
 
-    # === 8. user drags alpha ??ch1 (send) ========================
+    # === 8. user drags alpha → ch1 (send) ========================
     r = await asyncio.wait_for(
         host.http.post(
             f"/api/sessions/topology/{graph_a}/creatures/{a_id}/wire",
@@ -988,12 +917,12 @@ async def _drive_journey(
         timeout=OP_TIMEOUT,
     )
     bugs.check(
-        "8 wire alpha ??ch1 (send) 200",
+        "8 wire alpha → ch1 (send) 200",
         r.status_code == 200,
         f"{r.status_code} {r.text}",
     )
 
-    # === 9. user drags ch1 ??bravo (cross-node listen) ===========
+    # === 9. user drags ch1 → bravo (cross-node listen) ===========
     foreign_wire = await asyncio.wait_for(
         host.http.post(
             f"/api/sessions/topology/{graph_b}/creatures/{b_id}/wire",
@@ -1027,7 +956,7 @@ async def _drive_journey(
         timeout=OP_TIMEOUT,
     )
     bugs.check(
-        "9 cross-node wire ch1 ??bravo (listen) 200",
+        "9 cross-node wire ch1 → bravo (listen) 200",
         r.status_code == 200,
         f"{r.status_code} {r.text}\nw2 stderr: <inproc>",
     )
@@ -1090,7 +1019,7 @@ async def _drive_journey(
             f"primary_sid={primary_sid!r}; no history entry matched content",
         )
 
-    # === 10. user refreshes graph editor ??sees ONE cluster ======
+    # === 10. user refreshes graph editor — sees ONE cluster ======
     snap = await asyncio.wait_for(
         host.http.get("/api/runtime/graph"), timeout=OP_TIMEOUT
     )
@@ -1107,7 +1036,7 @@ async def _drive_journey(
             None,
         )
         bugs.check(
-            "BUG #134: cluster fold ??alpha+bravo in ONE graph entry after wire",
+            "cluster fold — alpha+bravo in ONE graph entry after wire",
             cluster is not None,
             f"snapshot graphs: {[g.get('graph_id') for g in graphs]}",
         )
@@ -1116,22 +1045,22 @@ async def _drive_journey(
             a_c = by_id.get(a_id, {})
             b_c = by_id.get(b_id, {})
             bugs.check(
-                "BUG #147: alpha home_node in cluster = w1",
+                "alpha home_node in cluster = w1",
                 a_c.get("home_node") == "w1",
                 f"alpha home_node={a_c.get('home_node')!r}",
             )
             bugs.check(
-                "BUG #147: bravo home_node in cluster = w2",
+                "bravo home_node in cluster = w2",
                 b_c.get("home_node") == "w2",
                 f"bravo home_node={b_c.get('home_node')!r}",
             )
             bugs.check(
-                "BUG #150: wire shows in alpha.send_channels",
+                "wire shows in alpha.send_channels",
                 "ch1" in (a_c.get("send_channels") or []),
                 f"alpha dict: {a_c}",
             )
             bugs.check(
-                "BUG #150: wire shows in bravo.listen_channels",
+                "wire shows in bravo.listen_channels",
                 "ch1" in (b_c.get("listen_channels") or []),
                 f"bravo dict: {b_c}",
             )
@@ -1150,9 +1079,7 @@ async def _drive_journey(
     # Standalone-mode invariant: after a cross-node connect, the
     # session-coordinator fuses the two SessionStores into one;
     # ``GET /api/sessions/active`` then returns a SINGLE listing
-    # whose ``creatures`` covers both members.  Today multi-node
-    # mode leaves two distinct listings — the user cannot open the
-    # cluster as one chat tab.
+    # whose ``creatures`` covers both members.
     async with bugs.step("10a B1 cluster folds to single session listing"):
         rr = await asyncio.wait_for(
             host.http.get("/api/sessions/active"), timeout=OP_TIMEOUT
@@ -1252,8 +1179,8 @@ async def _drive_journey(
                 f"graph_b={graph_b!r}; creatures={non_primary_cids!r}",
             )
 
-    # === 11. user types ??message flows through cross-node channel
-    # The behavior the user EXPECTS: alpha emits ??ch1 ??bravo's
+    # === 11. user types — message flows through cross-node channel
+    # The behavior the user EXPECTS: alpha emits → ch1 → bravo's
     # input queue receives a channel-trigger; bravo's next turn sees
     # it.  Drive via the dedicated channel-send route (matches the
     # "user types in channel chat" pattern in the UI).
@@ -1265,7 +1192,7 @@ async def _drive_journey(
         timeout=OP_TIMEOUT,
     )
     bugs.check(
-        "BUG: channel /send endpoint works for cross-node channel",
+        "channel /send endpoint works for cross-node channel",
         r.status_code == 200,
         f"{r.status_code} {r.text}",
     )
@@ -1344,9 +1271,7 @@ async def _drive_journey(
     # === 11c. CF-2 — chat WS surfaces channel history from BOTH workers ==
     # After 11 + 11b, ch1 holds messages on BOTH worker engines: a "broadcast
     # hello" sent via worker-1 (graph_a) AND "cf4-from-bravo-side" sent via
-    # worker-2 (graph_b).  The chat WS is bound to alpha on worker-1 — pre-fix
-    # it only saw worker-1's channel replica, so worker-2's message never
-    # showed up in the channel-history frames.  Option C's cluster-aware
+    # worker-2 (graph_b).  The chat WS is bound to alpha on worker-1; the
     # multiplexer opens one attach upstream per cluster member worker, so
     # BOTH workers' ``terrarium_attach`` adapters emit their replica's
     # channel history into the same client WS.
@@ -1381,8 +1306,8 @@ async def _drive_journey(
             f"channel_contents={cf2_channel_contents!r}",
         )
 
-    # === 12. user keeps chatting ??worker still responsive =======
-    # Reported #152: worker hangs after wire ops.  Re-chat alpha.
+    # === 12. user keeps chatting — worker still responsive =======
+    # The worker still answers after the wire operations: chat with alpha again.
     try:
         async with host.api_ws(chat_url_a) as ws:
             text, _ = await asyncio.wait_for(
@@ -1390,18 +1315,18 @@ async def _drive_journey(
             )
     except asyncio.TimeoutError:
         bugs.record(
-            "BUG #152: alpha chat hung after wire ops (WS TimeoutError)",
+            "alpha chat hung after wire ops (WS TimeoutError)",
             f"w1 stderr: <inproc>",
         )
         text = ""
     bugs.check(
-        "BUG #152: alpha worker responsive (chat returns SOME reply)",
+        "alpha worker responsive (chat returns SOME reply)",
         bool(text) and "ERROR:" not in text,
         f"reply={text!r}",
     )
 
     # === 13. user chats with bravo via the cluster's primary id ==
-    # Reported #151: multi-creature cluster route failures.
+    # Each creature of the cluster is reached through its own route.
     chat_url_b_byname = f"/ws/sessions/{graph_a}/creatures/{b_name}/chat"
     try:
         async with host.api_ws(chat_url_b_byname) as ws:
@@ -1410,12 +1335,12 @@ async def _drive_journey(
             )
     except asyncio.TimeoutError:
         bugs.record(
-            "BUG #151: cluster chat to bravo by name hung",
+            "cluster chat to bravo by name hung",
             f"w2 stderr: <inproc>",
         )
         text = ""
     bugs.check(
-        "BUG #151: bravo reachable via cluster-primary graph_id by name",
+        "bravo reachable via cluster-primary graph_id by name",
         bool(text) and "ERROR:" not in text,
         f"reply={text!r}",
     )
@@ -1442,11 +1367,7 @@ async def _drive_journey(
     # User opens chat tab keyed to alpha's URL (host's WS proxies to w1)
     # but types in a sub-tab targeting bravo (lives on w2). The receive
     # loop's per-frame ``target`` field MUST route the input to bravo on
-    # the OTHER worker. Today the worker-side
-    # ``_find_sibling_by_name`` only sees its local engine's graph and
-    # emits "Cannot route to creature 'bravo': not found in this
-    # session." — the cluster looks like ONE session but the chat WS is
-    # bound to ONE worker.
+    # the OTHER worker.
     async with bugs.step("13b B11 cross-worker target= routes to other worker"):
         cross_err_frames: list[str] = []
         cross_user_inputs: list[str] = []
@@ -1503,8 +1424,7 @@ async def _drive_journey(
         )
 
     # === 14. user adds a SECOND channel after cluster setup ======
-    # Reported #143: after a???�b, creating ch2 + wiring b?�ch2 400s
-    # when the frontend uses the cluster's primary graph_id.
+    # The frontend uses the cluster's primary graph_id for it.
     r = await asyncio.wait_for(
         host.http.post(
             f"/api/sessions/topology/{graph_a}/channels",
@@ -1526,12 +1446,12 @@ async def _drive_journey(
         timeout=OP_TIMEOUT,
     )
     bugs.check(
-        "BUG #143: wire bravo ??ch2 using cluster primary graph_id",
+        "wire bravo → ch2 using cluster primary graph_id",
         r.status_code == 200,
         f"{r.status_code} {r.text}",
     )
 
-    # === 15. user drags creature ??creature direct output wire ===
+    # === 15. user drags creature → creature direct output wire ===
     r = await asyncio.wait_for(
         host.http.post(
             f"/api/sessions/wiring/{graph_b}/creatures/{b_id}/outputs",
@@ -1545,7 +1465,7 @@ async def _drive_journey(
         timeout=OP_TIMEOUT * 2,
     )
     bugs.check(
-        "BUG #145: cross-node direct output wire (bravo ??alpha) 200",
+        "cross-node direct output wire (bravo → alpha) 200",
         r.status_code == 200,
         f"{r.status_code} {r.text}\nw2 stderr: <inproc>",
     )
@@ -1575,9 +1495,7 @@ async def _drive_journey(
     # ``useInstancesStore.fetchOne(id)`` → ``GET /api/sessions/active/{id}``.
     # The response's ``creatures[0].model`` / ``llm_name`` is what
     # ``ModelSwitcher.vue`` reads into ``currentModel``; if empty the
-    # picker shows "No model".  Today ``lifecycle.get_session``'s
-    # remote branch synthesises the creature dict from a stale
-    # ``_meta`` entry that never refreshes from the worker.
+    # picker shows "No model".
     async with bugs.step("16a B4 model survives tab-reopen GET on worker"):
         rr = await asyncio.wait_for(
             host.http.get(f"/api/sessions/active/{graph_a}"),
@@ -1612,7 +1530,7 @@ async def _drive_journey(
                     f"alpha_dict={alpha_dict!r}; switched_to={switched_to!r}",
                 )
 
-    # === 17. user opens plugin pane ??list + toggle =============
+    # === 17. user opens plugin pane — list + toggle =============
     pl = await asyncio.wait_for(
         host.http.get(f"/api/sessions/{graph_a}/creatures/{a_id}/plugins"),
         timeout=OP_TIMEOUT,
@@ -1721,9 +1639,10 @@ async def _drive_journey(
         timeout=OP_TIMEOUT,
     )
     bugs.check(
-        "22 memory search endpoint reachable",
-        r.status_code in (200, 404),
-        f"{r.status_code} {r.text}",
+        "22 search finds what the user said",
+        r.status_code == 200
+        and any("greet alpha" in one["content"] for one in r.json()["results"]),
+        f"{r.status_code} {r.text[:400]}",
     )
     # === 22a memory search returns hits for worker conversation text
     async with bugs.step("22a memory search hit body for worker text"):
@@ -1742,7 +1661,7 @@ async def _drive_journey(
                 else (body.get("hits") or body.get("results") or [])
             )
             bugs.check(
-                "BUG: memory search returns hits for worker turn text",
+                "memory search returns hits for worker turn text",
                 bool(hits),
                 f"empty hits; body={body}",
             )
@@ -1868,58 +1787,43 @@ async def _drive_journey(
     # === 22b. service-protocol completeness — every per-creature
     # method must work against a WORKER creature, not just a local one.
     # These are the verbs missing from the earlier journey steps.
-    async with bugs.step("22b PUT native-tool-options on worker"):
-        rr = await asyncio.wait_for(
-            host.http.put(
-                f"/api/sessions/{graph_a}/creatures/{a_id}/native-tool-options",
-                json={"options": {"send_channel": {"enabled": True}}},
-            ),
-            timeout=OP_TIMEOUT,
+    async with bugs.step("22b native tool options on worker"):
+        base = f"/api/sessions/{graph_a}/creatures/{a_id}"
+        rr = await host.http.put(
+            f"{base}/native-tool-options",
+            json={"tool": "send_channel", "values": {"enabled": True}},
         )
         bugs.check(
-            "22b PUT native-tool-options 200/422 on worker",
-            rr.status_code in (200, 400, 404, 422),
+            "22b an ordinary tool has no native options",
+            rr.status_code == 400 and "send_channel" in rr.text,
             f"{rr.status_code} {rr.text[:300]}",
         )
-    async with bugs.step("22c module options GET/PUT/toggle on worker"):
-        # GET /modules already exercised in step 23; here we drive the
-        # per-module GET options + PUT options + toggle path.
-        rr = await asyncio.wait_for(
-            host.http.get(f"/api/sessions/{graph_a}/creatures/{a_id}/modules"),
-            timeout=OP_TIMEOUT,
+    async with bugs.step("22c module options and toggle on worker"):
+        budget = f"{base}/modules/plugin/budget"
+        wanted = {"walltime_budget": {"hard": 654}}
+        saved = await host.http.put(f"{budget}/options", json={"values": wanted})
+        shown = await host.http.get(f"{budget}/options")
+        bugs.check(
+            "22c module options are saved and shown",
+            shown.status_code == 200
+            and shown.json()["options"]["walltime_budget"] == wanted["walltime_budget"],
+            f"{saved.status_code} {saved.text[:200]} {shown.text[:300]}",
         )
-        if rr.status_code == 200:
-            body = rr.json()
-            modules = body if isinstance(body, list) else body.get("modules", [])
-            if modules:
-                first = modules[0]
-                mname = first.get("name") or first.get("id") or ""
-                if mname:
-                    # GET module options
-                    g = await asyncio.wait_for(
-                        host.http.get(
-                            f"/api/sessions/{graph_a}/creatures/{a_id}/modules/{mname}/options"
-                        ),
-                        timeout=OP_TIMEOUT,
-                    )
-                    bugs.check(
-                        f"22c GET module options for {mname!r} reachable",
-                        g.status_code in (200, 404),
-                        f"{g.status_code}",
-                    )
-                    # PUT module options
-                    p = await asyncio.wait_for(
-                        host.http.put(
-                            f"/api/sessions/{graph_a}/creatures/{a_id}/modules/{mname}/options",
-                            json={"options": {}},
-                        ),
-                        timeout=OP_TIMEOUT,
-                    )
-                    bugs.check(
-                        f"22c PUT module options for {mname!r} reachable",
-                        p.status_code in (200, 400, 404, 422),
-                        f"{p.status_code}",
-                    )
+
+        async def budget_enabled() -> bool:
+            modules = (await host.http.get(f"{base}/modules")).json()["modules"]
+            return next(m["enabled"] for m in modules if m["name"] == "budget")
+
+        before = await budget_enabled()
+        states = []
+        for _ in range(2):
+            await host.http.post(f"{budget}/toggle")
+            states.append(await budget_enabled())
+        bugs.check(
+            "22c toggling a module twice switches it over and back",
+            states == [not before, before],
+            f"{before} -> {states}",
+        )
     async with bugs.step("22d branch operations on worker"):
         # Get branches list.
         rr = await asyncio.wait_for(
@@ -1927,9 +1831,10 @@ async def _drive_journey(
             timeout=OP_TIMEOUT,
         )
         bugs.check(
-            "22d GET /branches on worker 200/404",
-            rr.status_code in (200, 404),
-            f"{rr.status_code}",
+            "22d the first turn has one branch",
+            rr.status_code == 200
+            and [len(turn["branches"]) for turn in rr.json()][:1] == [1],
+            f"{rr.status_code} {rr.text[:300]}",
         )
         # Edit a message + rerun.
         rr = await asyncio.wait_for(
@@ -1953,8 +1858,8 @@ async def _drive_journey(
             timeout=OP_TIMEOUT,
         )
         bugs.check(
-            "22d rewind on worker reachable",
-            rr.status_code in (200, 400, 404, 422),
+            "22d rewind on worker 200",
+            rr.status_code == 200,
             f"{rr.status_code}",
         )
 
@@ -1965,46 +1870,29 @@ async def _drive_journey(
             timeout=OP_TIMEOUT,
         )
         bugs.check(
-            "22e GET /jobs on worker 200/404",
-            rr.status_code in (200, 404),
-            f"{rr.status_code}",
+            "22e no jobs run on worker",
+            rr.status_code == 200 and rr.json() == [],
+            f"{rr.status_code} {rr.text[:300]}",
         )
-        # stop_job and promote_job on a nonexistent job-id — verbs still
-        # dispatch and return 404, exercising the route.
-        for verb_path in ("tasks/nonexistent/stop", "promote/nonexistent"):
-            rr = await asyncio.wait_for(
-                host.http.post(f"/api/sessions/{graph_a}/creatures/{a_id}/{verb_path}"),
-                timeout=OP_TIMEOUT,
-            )
-            bugs.check(
-                f"22e POST /{verb_path} on worker reachable",
-                rr.status_code in (200, 400, 404, 422),
-                f"{rr.status_code}",
-            )
+        stop = await host.http.post(f"{base}/tasks/nonexistent/stop")
+        promote = await host.http.post(f"{base}/promote/nonexistent")
+        bugs.check(
+            "22e a job that does not exist is said to be missing",
+            stop.status_code == 404 and promote.json() == {"status": "not_found"},
+            f"{stop.status_code} {stop.text} {promote.status_code} {promote.text}",
+        )
 
     async with bugs.step("22f sinks list + delete on worker"):
-        rr = await asyncio.wait_for(
-            host.http.get(f"/api/sessions/wiring/{graph_a}/creatures/{a_id}/sinks"),
-            timeout=OP_TIMEOUT,
-        )
+        sinks = f"/api/sessions/wiring/{graph_a}/creatures/{a_id}/sinks"
+        rr = await host.http.get(sinks)
+        gone = await host.http.delete(f"{sinks}/nonexistent")
         bugs.check(
-            "22f GET /sinks on worker reachable",
-            rr.status_code in (200, 404),
-            f"{rr.status_code}",
-        )
-        rr = await asyncio.wait_for(
-            host.http.delete(
-                f"/api/sessions/wiring/{graph_a}/creatures/{a_id}/sinks/nonexistent"
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        bugs.check(
-            "22f DELETE /sinks/{id} on worker reachable",
-            rr.status_code in (200, 204, 404),
-            f"{rr.status_code}",
+            "22f no sinks on worker",
+            rr.json() == {"sinks": []} and gone.json() == {"status": "not_found"},
+            f"{rr.text[:200]} {gone.text[:200]}",
         )
 
-    # === 23. user opens overview side-panels ??env/triggers/options/branches/jobs
+    # === 23. user opens overview side-panels — env/triggers/options/branches/jobs
     async with bugs.step("23 creature side-panels"):
         for tail, label in [
             ("env", "env"),
@@ -2013,18 +1901,14 @@ async def _drive_journey(
             ("branches", "branches"),
             ("jobs", "jobs"),
             ("modules", "modules"),
-            ("sinks", "sinks"),
-            ("outputs", "outputs"),
         ]:
             rr = await asyncio.wait_for(
                 host.http.get(f"/api/sessions/{graph_a}/creatures/{a_id}/{tail}"),
                 timeout=OP_TIMEOUT,
             )
-            # Endpoint shape: 200 on success.  404 means "endpoint
-            # exists but creature has no records" ??also acceptable.
             bugs.check(
-                f"23 GET /{label} on worker creature 200/404",
-                rr.status_code in (200, 404),
+                f"23 GET /{label} on worker creature 200",
+                rr.status_code == 200,
                 f"{rr.status_code} {rr.text[:300]}",
             )
 
@@ -2073,7 +1957,7 @@ async def _drive_journey(
             timeout=OP_TIMEOUT * 2,
         )
         bugs.check(
-            "BUG: edit-message at idx 1 on worker returns 200",
+            "edit-message at idx 1 on worker returns 200",
             rr.status_code == 200,
             f"{rr.status_code} {rr.text[:300]}",
         )
@@ -2087,7 +1971,7 @@ async def _drive_journey(
             messages = body.get("messages") or body.get("events") or []
             joined = " ".join(str(m.get("content", "")) for m in messages)
             bugs.check(
-                "BUG: post-edit history contains edited content",
+                "post-edit history contains edited content",
                 "edited first user turn" in joined,
                 f"history joined: {joined[:400]} (pre_len={pre_len})",
             )
@@ -2104,29 +1988,29 @@ async def _drive_journey(
             timeout=OP_TIMEOUT,
         )
         bugs.check(
-            "BUG #148: PUT working-dir on worker creature 200",
+            "PUT working-dir on worker creature 200",
             rr.status_code == 200,
             f"{rr.status_code} {rr.text[:400]}",
         )
-        # Read it back ??UI shows the value after select-worker.
+        # Read it back — UI shows the value after select-worker.
         rr = await asyncio.wait_for(
             host.http.get(f"/api/sessions/{graph_a}/creatures/{a_id}/working-dir"),
             timeout=OP_TIMEOUT,
         )
         bugs.check(
-            "BUG #148: GET working-dir on worker creature 200",
+            "GET working-dir on worker creature 200",
             rr.status_code == 200,
             f"{rr.status_code} {rr.text[:400]}",
         )
         if rr.status_code == 200:
             wd = rr.json().get("pwd") or rr.json().get("working_dir") or ""
             bugs.check(
-                "BUG #148: working-dir round-trips the new value to worker",
+                "working-dir round-trips the new value to worker",
                 wd and Path(wd).resolve() == Path(new_wd).resolve(),
                 f"got wd={wd!r}, expected {new_wd!r}",
             )
 
-    # === 26. user removes the direct-output wire (creature ??creature) ==
+    # === 26. user removes the direct-output wire (creature → creature) ==
     async with bugs.step("26 list and delete output edges"):
         rr = await asyncio.wait_for(
             host.http.get(f"/api/sessions/wiring/{graph_b}/creatures/{b_id}/outputs"),
@@ -2144,8 +2028,8 @@ async def _drive_journey(
                         timeout=OP_TIMEOUT,
                     )
                     bugs.check(
-                        "26 delete direct-output wire 200/204",
-                        dd.status_code in (200, 204),
+                        "26 delete direct-output wire 200",
+                        dd.status_code == 200,
                         f"{dd.status_code} {dd.text[:400]}",
                     )
 
@@ -2167,19 +2051,15 @@ async def _drive_journey(
             timeout=OP_TIMEOUT * 2,
         )
         bugs.check(
-            "BUG: cross-node output wire alpha→bravo create 200",
+            "cross-node output wire alpha→bravo create 200",
             rr.status_code == 200,
             f"{rr.status_code} {rr.text[:400]}",
         )
 
     # === 26a.B7. With alpha→bravo cross-node output wire active,
-    # drive an alpha turn — the wire fires on finalisation and
-    # ``TerrariumOutputWiringResolver._resolve_target`` cannot find
-    # bravo in w1's local engine, so today it WARNS "target
-    # unresolved - emissions will be dropped" BEFORE the cross-node
-    # fallback delivers via worker→host relay.  The emission does
-    # deliver (delivery half), but the misleading WARN fires (bug
-    # half).
+    # drive an alpha turn — the wire fires on finalisation.  Bravo is not in
+    # w1's own engine: the emission goes over the host, without a warning
+    # that the target is unresolved.
     async with bugs.step("26b B7 cross-node output wire emit + no misleading WARN"):
         # Snapshot pre-emit WARN count so we attribute new records to
         # this step only.
@@ -2274,7 +2154,7 @@ async def _drive_journey(
                         cand = e
                         break
             bugs.check(
-                "BUG: cross-node alpha→bravo edge listable in /outputs",
+                "cross-node alpha→bravo edge listable in /outputs",
                 cand is not None,
                 f"edges body: {edges_body}",
             )
@@ -2288,8 +2168,8 @@ async def _drive_journey(
                         timeout=OP_TIMEOUT,
                     )
                     bugs.check(
-                        "BUG: cross-node output wire DELETE 200/204",
-                        dd.status_code in (200, 204),
+                        "cross-node output wire DELETE 200",
+                        dd.status_code == 200,
                         f"{dd.status_code} {dd.text[:300]}",
                     )
                     # Verify gone.
@@ -2308,13 +2188,13 @@ async def _drive_journey(
                             if isinstance(e, dict)
                         )
                         bugs.check(
-                            "BUG: cross-node output wire absent after DELETE",
+                            "cross-node output wire absent after DELETE",
                             not still,
                             f"still present in {e2}",
                         )
 
-    # === 27. user removes a wire (creature ??channel) via the wire DELETE ==
-    async with bugs.step("27 delete creature ??channel wire"):
+    # === 27. user removes a wire (creature → channel) via the wire DELETE ==
+    async with bugs.step("27 delete creature → channel wire"):
         dd = await asyncio.wait_for(
             host.http.request(
                 "DELETE",
@@ -2324,8 +2204,8 @@ async def _drive_journey(
             timeout=OP_TIMEOUT,
         )
         bugs.check(
-            "27 delete alpha ??ch1 wire 200/204",
-            dd.status_code in (200, 204),
+            "27 delete alpha → ch1 wire 200",
+            dd.status_code == 200,
             f"{dd.status_code} {dd.text[:400]}",
         )
 
@@ -2408,10 +2288,6 @@ async def _drive_journey(
 
     # === 28. user deletes the channel itself =====================
     async with bugs.step("28 delete channel"):
-        # Channel-DELETE endpoint lives on topology router; older code
-        # used /channels POST + a different name.  We try the canonical
-        # DELETE first; if it's not the right shape, the assertion
-        # surfaces the gap.
         dd = await asyncio.wait_for(
             host.http.request(
                 "DELETE",
@@ -2420,10 +2296,19 @@ async def _drive_journey(
             timeout=OP_TIMEOUT,
         )
         bugs.check(
-            "28 delete channel ch2 returns 200/204 OR 405 if not implemented",
-            dd.status_code in (200, 204, 404, 405),
+            "28 delete channel ch2 200",
+            dd.status_code == 200 and dd.json().get("removed") == "ch2",
             f"{dd.status_code} {dd.text[:300]}",
         )
+        # It is gone for the creatures of both workers.
+        graphs = (await host.http.get("/api/runtime/graph")).json()["graphs"]
+        users = [
+            c["name"]
+            for graph in graphs
+            for c in graph["creatures"]
+            if "ch2" in [*c["send_channels"], *c["listen_channels"]]
+        ]
+        bugs.check("28 nobody is on ch2 any more", users == [], str(users))
 
     # === 29. user spawns a terrarium-from-recipe (not just a creature) ==
     async with bugs.step("29 list terrarium configs + spawn one"):
@@ -2437,7 +2322,7 @@ async def _drive_journey(
         )
 
     # === 29b. /connect via unified topology endpoint =============
-    async with bugs.step("29b unified /connect alpha ??bravo via ch1"):
+    async with bugs.step("29b unified /connect alpha → bravo via ch1"):
         rr = await asyncio.wait_for(
             host.http.post(
                 f"/api/sessions/topology/{graph_a}/connect",
@@ -2575,11 +2460,11 @@ async def _drive_journey(
     # tool call; the engine dispatches it; the message broadcasts
     # on ch1; bravo (listening) gets a channel event and fires a
     # triggered turn whose reply we observe.  We reload alpha's
-    # scripted LLM (via model switch ??the subprocess seam re-reads
+    # scripted LLM (via model switch — the subprocess seam re-reads
     # the script file on every new provider) so the *next* turn
     # starts at script[0] = a tool call.
-    async with bugs.step("29c LLM-driven send_channel from alpha ??bravo"):
-        # Re-wire alpha ??ch1 (step 27 may have removed it).
+    async with bugs.step("29c LLM-driven send_channel from alpha → bravo"):
+        # Re-wire alpha → ch1 (step 27 may have removed it).
         rrw = await asyncio.wait_for(
             host.http.post(
                 f"/api/sessions/topology/{graph_a}/creatures/{a_id}/wire",
@@ -2588,8 +2473,8 @@ async def _drive_journey(
             timeout=OP_TIMEOUT,
         )
         bugs.check(
-            "29c re-wire alpha ??ch1 200/400",
-            rrw.status_code in (200, 400),
+            "29c re-wire alpha → ch1 200",
+            rrw.status_code == 200,
             f"{rrw.status_code} {rrw.text[:300]}",
         )
         # Build the bracket-format tool-call response.
@@ -2606,7 +2491,7 @@ async def _drive_journey(
         # receives the broadcast "cross-node greeting" → replies.
         # No mid-test script rewrite needed.
         _ = tool_call_text  # keep the var alive for symmetry with subprocess journey
-        # Drive alpha ??its scripted LLM yields the tool call, the
+        # Drive alpha — its scripted LLM yields the tool call, the
         # parser dispatches send_channel, the engine broadcasts.
         try:
             async with host.api_ws(chat_url_a) as ws:
@@ -2620,7 +2505,7 @@ async def _drive_journey(
                 f"w1 stderr: <inproc>",
             )
             text, frames = "", []
-        # Behavior assert: alpha actually invoked the tool ??we expect
+        # Behavior assert: alpha actually invoked the tool — we expect
         # to see at least one tool_start/tool_done frame on the WS.
         bugs.check(
             "29c alpha emitted a tool call (tool_* frames present)",
@@ -2637,7 +2522,7 @@ async def _drive_journey(
             body = rr.json()
             history = body.get("history") or body.get("messages") or []
             bugs.check(
-                "BUG #134 multinode: channel ch1 records alpha's broadcast",
+                "channel ch1 records alpha's broadcast",
                 any(
                     "cross-node greeting" in str(m.get("content", "")) for m in history
                 ),
@@ -3029,55 +2914,39 @@ async def _drive_journey(
             timeout=OP_TIMEOUT * 2,
         )
         bugs.check(
-            "29c4 /command compact returns 200/400",
-            rr.status_code in (200, 400, 404),
+            "29c4 /command compact succeeds",
+            rr.status_code == 200 and rr.json()["success"] is True,
             f"{rr.status_code} {rr.text[:300]}",
         )
 
-    # === 29c5. Rename creature + session ========================
-    async with bugs.step("29c5 rename creature and session"):
-        rr = await asyncio.wait_for(
-            host.http.post(
-                f"/api/sessions/active/agents/{a_id}/rename",
-                json={"name": "alpha-renamed"},
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        bugs.check(
-            "29c5 rename creature returns 200",
-            rr.status_code in (200, 400, 404),
-            f"{rr.status_code} {rr.text[:300]}",
-        )
-        rr = await asyncio.wait_for(
-            host.http.post(
-                f"/api/sessions/active/{graph_a}/creatures/{a_id}/rename",
-                json={"name": "alpha-final"},
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        bugs.check(
-            "29c5 rename creature via session-scoped path returns 200",
-            rr.status_code in (200, 400, 404),
-            f"{rr.status_code} {rr.text[:300]}",
-        )
-
-    # === 29c6. Native-tool-options PUT =========================
-    async with bugs.step("29c6 PUT native-tool-options"):
-        rr = await asyncio.wait_for(
-            host.http.put(
-                f"/api/sessions/{graph_a}/creatures/{a_id}/native-tool-options",
-                json={"options": {"send_channel": {"enabled": True}}},
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        bugs.check(
-            "29c6 PUT native-tool-options returns 200/422",
-            rr.status_code in (200, 422, 400, 404),
-            f"{rr.status_code} {rr.text[:300]}",
-        )
+    # === 29c5. The user renames alpha; its machine and the graph follow ===
+    async with bugs.step("29c5 rename a creature on a worker"):
+        by_id = f"/api/sessions/active/agents/{a_id}/rename"
+        in_session = f"/api/sessions/active/{graph_a}/creatures/{a_id}/rename"
+        for url, name in ((by_id, "alpha-two"), (in_session, "alpha")):
+            rr = await host.http.post(url, json={"name": name})
+            graphs = (await host.http.get("/api/runtime/graph")).json()["graphs"]
+            shown = [
+                c["name"]
+                for graph in graphs
+                for c in graph["creatures"]
+                if c["creature_id"] == a_id
+            ]
+            by_name = await host.http.get(
+                f"/api/sessions/{graph_a}/creatures/{name}/working-dir"
+            )
+            bugs.check(
+                f"29c5 alpha is called {name!r} everywhere",
+                rr.status_code == 200
+                and rr.json()["name"] == name
+                and w1.engine.get_creature(a_id).name == name
+                and shown == [name]
+                and by_name.status_code == 200,
+                f"{rr.status_code} {rr.text[:300]} graph={shown} {by_name.text}",
+            )
 
     # === 29d. /disconnect via unified topology endpoint ==========
-    async with bugs.step("29d unified /disconnect alpha ??bravo"):
+    async with bugs.step("29d unified /disconnect alpha → bravo"):
         rr = await asyncio.wait_for(
             host.http.post(
                 f"/api/sessions/topology/{graph_a}/disconnect",
@@ -3271,8 +3140,8 @@ async def _drive_journey(
             timeout=OP_TIMEOUT,
         )
         bugs.check(
-            "31 close alpha session returns 200/204",
-            dd.status_code in (200, 204),
+            "31 close alpha session returns 200",
+            dd.status_code == 200,
             f"{dd.status_code} {dd.text[:300]}",
         )
         # Bravo belonged to the same cluster, so it closed with alpha.
@@ -3303,15 +3172,13 @@ async def _drive_journey(
     # exercises a different ``routes/persistence/*`` module.
     async with bugs.step("32a saved sessions list"):
         ls = await asyncio.wait_for(host.http.get("/api/sessions"), timeout=OP_TIMEOUT)
+        sessions = ls.json()["sessions"]
+        saved_names = {one["name"] for one in sessions}
         bugs.check(
-            "32a saved sessions list reachable",
-            ls.status_code in (200, 404),
-            f"{ls.status_code} {ls.text[:300]}",
+            "32a both sessions of the team are saved",
+            {graph_a, graph_b} <= saved_names,
+            str(saved_names),
         )
-        sessions = []
-        if ls.status_code == 200:
-            body = ls.json()
-            sessions = body if isinstance(body, list) else body.get("sessions", [])
     async with bugs.step("32b saved sessions disk-usage + stats"):
         for path in ("/api/sessions/disk-usage", "/api/sessions/stats"):
             rr = await asyncio.wait_for(host.http.get(path), timeout=OP_TIMEOUT)
@@ -3331,8 +3198,8 @@ async def _drive_journey(
                         timeout=OP_TIMEOUT,
                     )
                     bugs.check(
-                        f"32c GET /sessions/{sid}/{tail} reachable",
-                        rr.status_code in (200, 404),
+                        f"32c GET /sessions/{sid}/{tail} 200",
+                        rr.status_code == 200 and rr.json()["session_name"] == sid,
                         f"{rr.status_code} {rr.text[:200]}",
                     )
             async with bugs.step("32d resume saved session on worker"):
@@ -3368,8 +3235,8 @@ async def _drive_journey(
                     timeout=OP_TIMEOUT * 2,
                 )
                 bugs.check(
-                    "32e fork returns 201/200/400",
-                    rr.status_code in (200, 201, 400, 404),
+                    "32e fork returns 201",
+                    rr.status_code == 201 and rr.json()["fork_point"] == 1,
                     f"{rr.status_code} {rr.text[:400]}",
                 )
             async with bugs.step("32f history endpoint"):
@@ -3378,9 +3245,9 @@ async def _drive_journey(
                     timeout=OP_TIMEOUT,
                 )
                 bugs.check(
-                    "32f history endpoint reachable",
-                    rr.status_code in (200, 404),
-                    f"{rr.status_code}",
+                    "32f the saved history names its session",
+                    rr.status_code == 200 and rr.json()["session_name"] == sid,
+                    f"{rr.status_code} {rr.text[:200]}",
                 )
 
     # === 32g. CF-6 — cluster session resume ====================
@@ -3390,19 +3257,15 @@ async def _drive_journey(
     # multi-worker cluster to a singleton: no sibling resume, no
     # ``_cluster_links`` rebuild. CF-6's fix accepts a per-member list
     # AND re-issues ``service.connect`` to repopulate the cluster.
-    async with bugs.step("32g CF-6 close bravo to evict cluster from memory"):
-        # graph_a was already closed in step 31; close graph_b too so
-        # both members live on disk only. _cluster_links is a HOST-side
-        # set on MultiNodeTerrariumService — stop_session must persist
-        # the membership to each member's mirror meta before the live
-        # link drops out of memory.
+    async with bugs.step("32g CF-6 bravo's session is closed with alpha's"):
+        # Both members live on disk only; each file names the other member.
         dd = await asyncio.wait_for(
             host.http.delete(f"/api/sessions/active/{graph_b}"),
             timeout=OP_TIMEOUT,
         )
         bugs.check(
-            "32g close bravo session returns 200/204",
-            dd.status_code in (200, 204, 404),
+            "32g bravo's session no longer runs",
+            dd.status_code == 404,
             f"{dd.status_code} {dd.text[:300]}",
         )
     async with bugs.step("32g CF-6 cluster resume rebuilds _cluster_links"):
