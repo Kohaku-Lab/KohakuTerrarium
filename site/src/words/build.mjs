@@ -158,9 +158,9 @@ export default {
   'part.memory': ['Memory', '記憶', '记忆'],
   'part.memory.on': ['belly', '肚子', '肚子'],
   'part.memory.p': [
-    'When the conversation is eighty percent full, the old part is condensed, and it keeps working meanwhile. The last rounds stay word for word, and so do the notes it wrote for itself.',
-    '對話裝到八成滿，就把舊的部分濃縮，牠不用停下來。最近幾輪和牠自己寫的筆記，一字不改。',
-    '对话装到八成满，就把旧的部分浓缩，它不用停下来。最近几轮和它自己写的笔记，一字不改。',
+    'When the conversation is eighty percent full, the old part is condensed, and it keeps working meanwhile. The last rounds stay word for word, and so do the notes it wrote for itself. It can keep a note for later sessions of the same project.',
+    '對話裝到八成滿，就把舊的部分濃縮，牠不用停下來。最近幾輪和牠自己寫的筆記，一字不改。筆記也可以留給同一個專案以後的 session。',
+    '对话装到八成满，就把旧的部分浓缩，它不用停下来。最近几轮和它自己写的笔记，一字不改。笔记也可以留给同一个项目以后的 session。',
   ],
   'part.session': ['Session', 'session', 'session'],
   'part.session.on': ['footprints', '腳印', '脚印'],
