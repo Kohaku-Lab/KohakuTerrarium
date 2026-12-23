@@ -5,7 +5,10 @@ next one starts with the same bytes. The providers run for real; only the
 network is in memory.
 """
 
+import base64
+import io
 import json
+import random
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -13,7 +16,9 @@ from typing import Any
 import httpx
 import httpx2
 import pytest
+from PIL import Image
 
+import kohakuterrarium as kt
 from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.types import (
     AgentConfig,
@@ -23,8 +28,10 @@ from kohakuterrarium.core.config.types import (
 )
 from kohakuterrarium.llm.anthropic.provider import AnthropicProvider
 from kohakuterrarium.llm.codex.provider import CodexOAuthProvider
+from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.creature.kept_inputs import inject_typed
 from tests.helpers.anthropic_stream import MESSAGE, stream_body
 
 pytestmark = [pytest.mark.timeout(60), pytest.mark.real_llm_provider]
@@ -156,6 +163,8 @@ def _split(request: dict[str, Any]) -> tuple[list[Any], str]:
     Marks that move with the end of the conversation are left out.
     """
     rows = request.pop("messages", None) or request.pop("input")
+    if rows[0]["role"] == "system":
+        request["system"] = rows.pop(0)
     for row in rows:
         for block in row.get("content") or []:
             if isinstance(block, dict):
@@ -205,4 +214,82 @@ async def test_a_resumed_session_sends_the_same_beginning(
     after, head_after = _split(later.requests[-1])
     assert "amber" in json.dumps(before[-3])
     assert head_after == head
+    assert json.dumps(after[: len(before)], indent=1) == json.dumps(before, indent=1)
+
+
+def _picture(seed: int) -> str:
+    noise = random.Random(seed).randbytes(40 * 30 * 3)
+    buffer = io.BytesIO()
+    Image.frombytes("RGB", (40, 30), noise).save(buffer, format="PNG")
+    return base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
+def _given(text: str, picture: str) -> list[dict[str, Any]]:
+    """A message as the web page sends it."""
+    url = f"data:image/png;base64,{picture}"
+    return [
+        {"type": "text", "text": text},
+        {"type": "image_url", "image_url": {"url": url, "detail": "low"}},
+    ]
+
+
+def _holds(saved: bytes, picture: str) -> bool:
+    """Whether any piece of ``picture`` is in ``saved``, which is cut in pages."""
+    pieces = range(100, len(picture) - 60, 400)
+    return any(picture[i : i + 60].encode("ascii") in saved for i in pieces)
+
+
+@pytest.mark.parametrize("name", ["anthropic", "openai"])
+async def test_every_given_picture_is_a_file_of_the_session(tmp_path: Path, name: str):
+    given = asked, typed, sent, taken, edited = [_picture(i) for i in range(5)]
+
+    @kt.tool(name="grep")
+    async def look(pattern: str) -> list:
+        """Take a screenshot."""
+        await inject_typed(creature, _given("This one too.", typed), "web")
+        await creature.agent.inject_input(_given("And this.", sent))
+        return ["Here it is:", ImagePart(url=f"data:image/png;base64,{taken}")]
+
+    config = AgentConfig(
+        name="watcher",
+        system_prompt="Answer briefly.",
+        tool_format="native",
+        agent_path=tmp_path,
+        input=InputConfig(type="none"),
+        output=OutputConfig(type="none"),
+        tools=[],
+    )
+    answers = [{"call": "c1"}, {"text": "Three."}, {"text": "Hm."}, {"text": "Red."}]
+    wire = Wire(WRITERS[name], *answers)
+    sessions = tmp_path / "sessions"
+    engine = Terrarium(session_dir=str(sessions))
+    creature = await engine.add_creature(
+        config, llm=await _provider(name, wire), tools=[look]
+    )
+    agent = creature.agent
+    await agent.run(_given("What is this?", asked))
+    await agent.run("And this?")
+    last = agent.controller.conversation.find_last_user_index()
+    assert await agent.edit_and_rerun(last, _given("And this one?", edited))
+    await engine.shutdown()
+
+    before, _ = _split(wire.requests[-1])
+    shown = json.dumps(before)
+    assert [shown.count(picture) for picture in given] == [1] * 5
+    assert "Here it is:" in shown
+    [saved] = sessions.glob("*.kohakutr")
+    kept = b"".join(p.read_bytes() for p in sessions.iterdir() if p.is_file())
+    assert not any(_holds(kept, picture) for picture in given)
+    files = {
+        base64.b64encode(path.read_bytes()).decode("ascii")
+        for path in sessions.rglob("*.png")
+    }
+    assert files == set(given)
+
+    later = Wire(WRITERS[name], {"text": "Bye."})
+    engine = await Terrarium.resume(str(saved), llm=await _provider(name, later))
+    [creature] = engine.list_creatures()
+    await creature.agent.run("Thanks.")
+    await engine.shutdown()
+    after, _ = _split(later.requests[-1])
     assert json.dumps(after[: len(before)], indent=1) == json.dumps(before, indent=1)

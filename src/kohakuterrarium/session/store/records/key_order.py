@@ -1,7 +1,7 @@
 """The order of keys in saved messages, which KohakuVault does not keep.
 
-A provider gets its own fields and the tool calls of a message back as they
-were, and its prompt cache applies only to the same bytes. The order is saved
+A provider gets the parts, the tool calls and its own fields of a message back as
+they were, and its prompt cache applies only to the same bytes. The order is saved
 beside the values; a reader that does not know it finds the values unchanged.
 """
 
@@ -12,8 +12,8 @@ from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
 
 FIELD = "_kt_key_order"
 # Built anew from its parts for every request, or never sent.
-_REBUILT = frozenset({"role", "content", "name", "tool_call_id", "metadata", FIELD})
-_OF_EVENTS = frozenset({*ASSISTANT_STATE_KEYS, "args"})
+_REBUILT = frozenset({"role", "name", "tool_call_id", "metadata", FIELD})
+_OF_EVENTS = frozenset({*ASSISTANT_STATE_KEYS, "args", "content"})
 
 # For each dict that is met, its keys as places in the sorted keys; 0 when sorted.
 Order = list[list[int] | int]

@@ -162,7 +162,7 @@ are new and one row, in one commit; it cuts only the groups of 32 that changed.
 Rows and segments no longer used are emptied in that commit. How often a segment
 is used is counted when the file is first written to and kept in memory.
 
-KohakuVault returns the keys of a dict in alphabetical order. The tool calls and
+KohakuVault returns the keys of a dict in alphabetical order. The parts, tool calls and
 provider fields of a message go back to the provider, whose prompt cache applies
 only to the same bytes, so `records/key_order.py` saves their order beside them:
 the field `_kt_key_order` holds, for each dict in sorted traversal, its keys as
