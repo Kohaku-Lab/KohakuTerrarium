@@ -24,9 +24,9 @@ We treat terrarium as a **proposed architecture** for horizontal multi-agent: th
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
 | Write a team as a recipe | | | A folder with a `terrarium.yaml` |
-| Start one | **New session** → **From a config** | | `kt run <recipe>`, `kt-ui <recipe>` |
-| Add a creature or a channel to a running session | The graph → **Add** | The Graph page (`alt+2`), or `/spawn` | `--add`, `--channel` of `kt run` |
-| Change who hears whom | The graph | The Graph page | `channels` and `output_wiring` in the recipe |
+| Start one | **New session** → **From a recipe** | | `kt run <recipe>`, `kt-ui <recipe>` |
+| Add a creature or a channel to a running session | **+** beside **Creatures** or **Channels** in the session; the graph → **Add** | The Graph page (`alt+2`), or `/spawn` | `--add`, `--channel` of `kt run` |
+| Change who hears whom | The members of the channel; the graph | The Graph page | `channels` and `output_wiring` in the recipe |
 | Set how far a team may grow | Settings → **Creature runtime**; for one creature, its details in the graph | `ctrl+k` → **Spawned creatures** | `kt config spawn` |
 
 ## Config anatomy
@@ -138,16 +138,21 @@ You do not need to declare these.
 
 For each creature, for each `listen:` entry, the runtime registers a `ChannelTrigger` that fires the controller when a message arrives. The system prompt receives a short topology paragraph telling the creature which channels it listens to and which it can send to. For a privileged creature the latter is every channel of the graph.
 
-The `send_message` tool is auto-added; the creature sends by calling it with `channel` and `message` args. In the default bracket format that looks like:
+Every creature has the `send_channel` tool. It takes `channel` and `message`; `reply_to` answers one message and
+quotes its beginning. Each message carries a short id for that.
 
-```
-[/send_message]
-@@channel=review
-@@message=...
-[send_message/]
-```
+## Talk in a channel
 
-If your creature uses `tool_format: xml` or `native`, the call looks different; the semantics are the same. See the Tool format section in [creatures](creatures.md).
+On the web page a channel is a chat room. Choose it under **Channels** in the list on the left of the session.
+
+- What you write reaches every creature that listens there. Your messages are on the right.
+- **@** picks a name to write into the message. It is text only: the others read the message as well.
+- **Reply** on a message quotes it.
+- The list of members beside the room shows who listens and who writes, and lets you change that. A creature of the
+  session joins there with one click, **New creature…** starts another, and a removal can be undone.
+- A new member does not get the earlier messages. It can read them itself with `group_channel`.
+
+In ktui, a channel is one of the conversations: `alt+↑` and `alt+↓` step to it.
 
 ## Running a terrarium
 
@@ -261,9 +266,9 @@ For management tasks above the runtime engine (packages, active-session handles,
 
 ## Output wiring
 
-Channels rely on the creature remembering to call `send_message`. For pipeline edges that are deterministic ("every time the coder finishes, the runner should run what it wrote"), the framework offers an alternative: **output wiring**.
+Channels rely on the creature remembering to call `send_channel`. For pipeline edges that are deterministic ("every time the coder finishes, the runner should run what it wrote"), the framework offers an alternative: **output wiring**.
 
-A creature declares in its config where its turn-end output should go. At every turn boundary, the framework emits a `creature_output` `TriggerEvent` into each target's event queue. No `send_message`, no `ChannelTrigger`, no channel in between.
+A creature declares in its config where its turn-end output should go. At every turn boundary, the framework emits a `creature_output` `TriggerEvent` into each target's event queue. No `send_channel`, no `ChannelTrigger`, no channel in between.
 
 ```yaml
 # terrarium.yaml creature block
@@ -289,7 +294,7 @@ The full entry shape is in [the output wiring section of the configuration refer
 Reach for **output wiring** when:
 
 - The edge is deterministic: one creature's output always goes to the next stage.
-- You want lifecycle observability without the creature having to opt in via `send_message`.
+- You want lifecycle observability without the creature having to opt in via `send_channel`.
 - The pipeline is linear (or a ratchet loop where the loop-back is still unconditional).
 
 Stay on **channels** when:
@@ -314,12 +319,12 @@ Prefer **sub-agents** (vertical delegation inside one creature) when a single pa
 
 ## Troubleshooting
 
-- **Team stalls, no messages moving.** Most common cause: the sender relied on `send_message` and the LLM forgot. Two fixes:
+- **Team stalls, no messages moving.** Most common cause: the sender relied on `send_channel` and the LLM forgot. Two fixes:
   - Add `output_wiring:` for the deterministic pipeline edge; the framework can't forget.
   - Strengthen the sender's prompt about the channel obligation (for conditional edges that must remain channel-based).
   Open the `#channel` tab (`--mode tui`) or the web UI's channel view to see the traffic live.
 - **Creature doesn't react to a channel message.** Confirm `listen` contains the channel name and the `ChannelTrigger` registered (`/channels` in its tab prints the wiring).
-- **Root can't see what creatures are doing.** The `report_to_root` channel is auto-wired when `root:` is declared, so every creature can already report into it. If you've spawned creatures imperatively, ensure they're in root's graph (cross-graph creates leave them invisible until you `connect()`). For lifecycle pings independent of `send_message`, add `{to: root, with_content: false}` to `output_wiring`.
+- **Root can't see what creatures are doing.** The `report_to_root` channel is auto-wired when `root:` is declared, so every creature can already report into it. If you've spawned creatures imperatively, ensure they're in root's graph (cross-graph creates leave them invisible until you `connect()`). For lifecycle pings independent of `send_channel`, add `{to: root, with_content: false}` to `output_wiring`.
 - **Wiring target doesn't receive anything.** Check that the target creature exists in the same terrarium and is running. Wiring resolves by creature name (or the magic `root` token); unknown / stopped targets are logged and skipped.
 - **Slow startup with many creatures.** Each creature starts its own LLM provider and trigger manager; expect roughly linear startup time.
 

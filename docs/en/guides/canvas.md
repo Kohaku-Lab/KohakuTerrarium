@@ -19,6 +19,8 @@ version, and you can go back to any of them.
 |---|---|---|---|
 | Open the canvas | A pearl's card in the chat, or the canvas button with the number above the composer | | |
 | Have something made | Ask for it in the chat | Ask for it in the chat | |
+| Find what was made in any session | **Library** → **Pearls** | | |
+| Change a pearl yourself | The pencil on the canvas (**Edit**) | | |
 | Put a code block on it | **Open in canvas** on the block | | |
 | Switch it off or on for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `ui.apps` | `/plugin` → `ui.apps` | |
 | Default for every new session | Settings → **Tools & Plugins** → **Plugins** → `ui.apps` | | |
@@ -58,6 +60,7 @@ The line at the top of the canvas holds:
 |---|---|
 | The title | Lists the pearls of the session and what else is on the canvas. |
 | **Version 2** | Lists the versions, who made each one and when. |
+| The pencil, **Edit** | Lets you change the title and the text. |
 | **Show source**, **Show result** | Switches a page or a document between its text and what it looks like. |
 | **More** → **Download**, **Copy** | Takes the version you see with you. |
 | **More** → **Reload**, **Full screen**, **Open in a new tab** | For a page. |
@@ -76,8 +79,14 @@ An earlier version shows **Viewing version 1** above it, with three choices:
 
 Restoring needs a running session. An earlier page runs on its own: using it changes nothing.
 
-When the creature changes a pearl whose newest version it has not seen, for example because you restored
-one, changes that still fit are made on the newest version. Otherwise it gets that version and repeats
+## Change one yourself
+
+The pencil opens the title and the text of a page, a document or code while the session runs. Saving adds
+a version of yours. If the creature made one meanwhile, nothing is overwritten: **Compare** shows both, and
+you take **Use the new one** or **Keep mine**. An image has no text to change.
+
+The creature learns of your change with your next message; the change alone does not wake it. Its own
+next change is made on your version. Where the two touch the same place, it gets your version and repeats
 its change there.
 
 ## Keep a code block
@@ -92,14 +101,16 @@ canvas**: it is shown there, but is not a pearl and has no versions. **Remove fr
 ## Where pearls are kept
 
 Pearls are kept in the [session](sessions.md), each creature's with that creature. Other creatures of the
-session can read them; only the creature that made one changes it. Resume a saved session to see its
-pearls. A fork has its own copies, and deleting the session deletes its pearls. To keep one apart from
-the session, use **Download**.
+session can read them; only the creature that made one, and you, change it. A fork has its own copies, and
+deleting the session deletes its pearls. To keep one apart from the session, use **Download**.
+
+**Library** → **Pearls** lists the pearls of every session, running or not, and finds them by name, project
+or creature. Opening one opens its session with the pearl on the canvas.
 
 ## On a phone
 
 A card opens the pearl on the whole screen. The session's name at the top opens a sheet with **Canvas**
-in it, which lists all of them.
+in it, which lists all of them. Pearls cannot be edited there.
 
 ## See also
 

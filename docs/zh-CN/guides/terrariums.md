@@ -24,9 +24,9 @@ tags:
 | 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
 |---|---|---|---|
 | 把一个团队写成配方 | | | 含有 `terrarium.yaml` 的文件夹 |
-| 启动 | **新会话** → **由配置** | | `kt run <recipe>`、`kt-ui <recipe>` |
-| 在运行中的会话加入生物或频道 | 关系图 → **添加** | Graph 页（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
-| 改变谁听得到谁 | 关系图 | Graph 页 | 配方里的 `channels` 与 `output_wiring` |
+| 启动 | **新会话** → **由配方** | | `kt run <recipe>`、`kt-ui <recipe>` |
+| 在运行中的会话加入生物或频道 | 会话里 **生物** 或 **频道** 旁的 **+**；关系图 → **添加** | Graph 页（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
+| 改变谁听得到谁 | 频道的成员；关系图 | Graph 页 | 配方里的 `channels` 与 `output_wiring` |
 | 设置团队能长多大 | 设置 → **生物运行**；单只生物则在关系图里它的详细信息 | `ctrl+k` → **Spawned creatures** | `kt config spawn` |
 
 ## 设置结构
@@ -130,16 +130,19 @@ async with Terrarium(
 
 每只生物的每个 `listen:` 项目，执行期会注册一个 `ChannelTrigger`，消息到的时候叫醒控制器。System prompt 会收到一小段拓扑描述，告诉生物自己 listen 哪些频道、可以送到哪些；对特权生物来说，后者是图中的每一条频道。
 
-`send_message` 工具会自动加上去；生物用 `channel` 与 `message` 参数调用它。默认 bracket 格式长这样：
+每只生物都有 `send_channel` 工具，参数是 `channel` 与 `message`；`reply_to` 用来回答某一条消息，并引用它的开头。每条消息都带着一个短的 id。
 
-```
-[/send_message]
-@@channel=review
-@@message=...
-[send_message/]
-```
+## 在频道里说话
 
-生物如果用 `tool_format: xml` 或 `native`，调用的样子不一样、语意相同。见 [编写生物指南的工具格式一节](creatures.md)。
+在网页上，频道就是一间聊天室。在会话左边的列表里，从 **频道** 底下选它。
+
+- 你写的话，每只在听的生物都会收到。你的消息在右边。
+- **@** 用来选一个名字写进消息。它只是文字，其他生物也会读到这条消息。
+- 消息上的 **回复** 会引用那条消息。
+- 聊天室旁边的成员列表显示谁在听、谁会写，也可以在那里修改。会话里的生物点击就能加入，**新的生物…** 会启动另一只，移出之后可以撤销。
+- 新成员不会收到之前的消息，但可以自己用 `group_channel` 读。
+
+在 ktui 里，频道是其中一个对话，用 `alt+↑` 与 `alt+↓` 切换过去。
 
 ## 跑生态瓶
 
@@ -243,9 +246,9 @@ asyncio.run(main())
 
 ## 输出接线
 
-频道依赖生物 **记得** 调用 `send_message`。对于那种确定性的 pipeline 边（「每次 coder 写完，runner 就要跑它写的东西」），框架提供另一条路： **输出接线 (output wiring)**。
+频道依赖生物 **记得** 调用 `send_channel`。对于那种确定性的 pipeline 边（「每次 coder 写完，runner 就要跑它写的东西」），框架提供另一条路： **输出接线 (output wiring)**。
 
-生物在 config 宣告自己回合结束的输出要送去哪。每个回合边界，框架会对每个目标的事件伫列发一个 `creature_output` `TriggerEvent`。不用 `send_message`、不用 `ChannelTrigger`、中间也没频道。
+生物在 config 宣告自己回合结束的输出要送去哪。每个回合边界，框架会对每个目标的事件伫列发一个 `creature_output` `TriggerEvent`。不用 `send_channel`、不用 `ChannelTrigger`、中间也没频道。
 
 ```yaml
 # terrarium.yaml 的 creature 区块
@@ -271,7 +274,7 @@ asyncio.run(main())
 以下情况用 **输出接线**：
 
 - 这条边是决定性的：某只生物的输出永远往下一站。
-- 你要 lifecycle 观察，但又不想生物自己记得调用 `send_message`。
+- 你要 lifecycle 观察，但又不想生物自己记得调用 `send_channel`。
 - Pipeline 是线性的 (或是回圈型、但回圈回头仍然无条件)。
 
 以下情况留在 **频道**：
@@ -296,12 +299,12 @@ asyncio.run(main())
 
 ## 疑难排解
 
-- **团队卡住、没人传消息**。 最常见原因：寄件方靠 `send_message`，但 LLM 忘记调用。两种解：
+- **团队卡住、没人传消息**。 最常见原因：寄件方靠 `send_channel`，但 LLM 忘记调用。两种解：
  - 对确定性 pipeline 边加 `output_wiring:`，框架不会忘。
  - 条件式边必须留在频道的话，就加强寄件方 prompt 对该频道的提醒。
  打开 `#channel` 标签页（`--mode tui`）或 web UI 的频道视图，即时看频道流量。
 - **生物没有对频道消息做出反应**。 确认 `listen` 有这个频道名字、`ChannelTrigger` 有注册 (在它的标签页输入 `/channels` 会打印接线)。
-- **Root 看不到生物在做什么**。 两条路：把 `report_to_root` 加进该生物的 `can_send` (走频道)；或把 `{to: root, with_content: false}` 加进它的 `output_wiring` (走框架层 lifecycle ping；就算生物不调用 `send_message` 也会触发)。
+- **Root 看不到生物在做什么**。 两条路：把 `report_to_root` 加进该生物的 `can_send` (走频道)；或把 `{to: root, with_content: false}` 加进它的 `output_wiring` (走框架层 lifecycle ping；就算生物不调用 `send_channel` 也会触发)。
 - **接线目标没有收到内容**。 确认目标生物在同一个生态瓶、且正在跑。接线以生物名称 (或魔术字符串 `root`) 解析；不存在或停掉的目标会被 log 下来然后跳过。
 - **生物很多的时候启动很慢**。 每只生物各自起自己的 LLM provider 与 trigger manager；启动时间大致随生物数线性增加。
 
