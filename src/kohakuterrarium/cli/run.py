@@ -11,6 +11,7 @@ for a focused single-creature stream.
 """
 
 import asyncio
+import math
 import os
 import sys
 from pathlib import Path
@@ -52,6 +53,8 @@ if TYPE_CHECKING:
 TASK_FAILED = 1
 TASK_TIMED_OUT = 124
 TASK_INTERRUPTED = 130
+# Seconds ``kt run --task`` waits while only background jobs are running.
+TASK_BACKGROUND_WAIT = 3600.0
 
 _SESSION_DIR = Path.home() / ".kohakuterrarium" / "sessions"
 _IMPORT_SESSION_DIR = _SESSION_DIR
@@ -79,7 +82,7 @@ def run_agent_cli(
     extra_channels: list[str] | None = None,
     task: str | None = None,
     task_timeout: float | None = None,
-    task_background_wait: float | None = None,
+    task_background_wait: float = TASK_BACKGROUND_WAIT,
     task_foreground: bool = False,
 ) -> int:
     """Run a creature or recipe from the CLI through the engine.
@@ -195,13 +198,23 @@ def _task_refusal(task: str, path: str, io_mode: str | None) -> str:
 
 
 async def _run_task(
-    agent, task: str, timeout: float | None, background_wait: float | None = None
+    agent, task: str, timeout: float | None, background_wait: float
 ) -> int:
     """Run ``task`` and what its background jobs bring back: reply on stdout.
 
     ``background_wait`` caps the wait while only background jobs are running;
-    ``0`` ends the run with the first turn.
+    ``0`` ends the run with the first turn, ``inf`` sets no limit.
     """
+    unlimited = math.isinf(background_wait)
+
+    def tell_wait(jobs: list[str]) -> None:
+        limit = "" if unlimited else f" for up to {background_wait:g} s"
+        print(
+            f"Waiting{limit} for background work (--task-background-wait): "
+            + ", ".join(jobs),
+            file=sys.stderr,
+        )
+
     if background_wait == 0:
         result = await agent.run(
             task, timeout=timeout, source="task", raise_on_error=False
@@ -210,7 +223,8 @@ async def _run_task(
         result = await agent.run_until_settled(
             task,
             timeout=timeout,
-            idle_timeout=background_wait,
+            idle_timeout=None if unlimited else background_wait,
+            on_wait=tell_wait,
             source="task",
             raise_on_error=False,
         )
@@ -276,7 +290,7 @@ async def _run(
     extra_channels: list[str],
     task: str | None = None,
     task_timeout: float | None = None,
-    task_background_wait: float | None = None,
+    task_background_wait: float = TASK_BACKGROUND_WAIT,
     task_foreground: bool = False,
 ) -> int:
     from kohakuterrarium.session.store import SessionStore

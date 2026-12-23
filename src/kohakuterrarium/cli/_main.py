@@ -48,7 +48,7 @@ from kohakuterrarium.cli.packages import (
 )
 from kohakuterrarium.cli.resume import resume_cli
 from kohakuterrarium.terrarium.engine.cli.ktui_support import take_next_session
-from kohakuterrarium.cli.run import run_agent_cli
+from kohakuterrarium.cli.run import TASK_BACKGROUND_WAIT, run_agent_cli
 from kohakuterrarium.cli.select.args import add_attach_args, add_missing_images_arg
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
 from kohakuterrarium.cli.self_uninstall import (
@@ -66,6 +66,14 @@ from kohakuterrarium.serving.web import run_web_server
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
+
+
+def _wait_seconds(text: str) -> float:
+    """A number of seconds from 0 up, ``inf`` included."""
+    seconds = float(text)
+    if not seconds >= 0:
+        raise argparse.ArgumentTypeError(f"{text} is not 0 or more seconds")
+    return seconds
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -179,12 +187,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument(
         "--task-background-wait",
-        type=float,
-        default=None,
+        type=_wait_seconds,
+        default=TASK_BACKGROUND_WAIT,
         metavar="SECONDS",
         help=(
             "Give up when only background jobs have been running for this "
-            "long (default: no limit; 0 = exit after the first turn)."
+            f"long (default: {TASK_BACKGROUND_WAIT:g}; 0 = exit after the first "
+            "turn, inf = no limit)."
         ),
     )
     run_parser.add_argument(
@@ -619,7 +628,7 @@ def _dispatch_run(args: argparse.Namespace) -> int:
         extra_channels=list(getattr(args, "add_channels", None) or []),
         task=task,
         task_timeout=getattr(args, "task_timeout", None),
-        task_background_wait=getattr(args, "task_background_wait", None),
+        task_background_wait=args.task_background_wait,
         task_foreground=bool(getattr(args, "task_foreground", False)),
     )
     # ktui's /resume picked a session to continue with

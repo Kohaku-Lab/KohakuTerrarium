@@ -65,8 +65,8 @@ Flags:
 | `--task` | str | (none) | Run one creature on this input and exit when its work is done. See below. |
 | `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
-| `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. |
-| `--task-background-wait` | seconds | (none) | Give up when only background jobs have been running for this long. `0` exits after the first turn. |
+| `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
+| `--task-background-wait` | seconds | `3600` | Give up when only background jobs have been running for this long. `0` exits after the first turn, `inf` sets no limit. |
 
 Behaviour:
 
@@ -87,9 +87,11 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
 - The creature runs the input as one turn, tools and sub-agents included.
   A background job that is still running keeps the process alive: its
   result starts a further turn, and the process exits when no such job is
-  left.
-- The last reply that says anything is the only thing written to stdout. Logs, errors and the
-  session hint go to stderr. The creature's configured input and default
+  left. While only background jobs are running, their names are printed to
+  stderr; a job that never ends by itself, such as a development server,
+  keeps the process until `--task-background-wait` expires.
+- The last reply that says anything is the only thing written to stdout.
+  Logs, errors and the session hint go to stderr. The creature's configured input and default
   output are not mounted.
 - Exit code: `0` the run completed, `1` it failed (or the creature could
   not start, including a model with no credentials), `124` `--task-timeout`
