@@ -55,6 +55,8 @@ program that attacks the Linux kernel.
 
 `linux.direct` gives programs only a few variables of KohakuTerrarium's environment, so
 that they see no keys. It cannot keep a desk from the network and refuses instead.
+Words are read there by tesseract, or by `shared/reader.py` when its two networks lie in
+`/opt/kt-reader` and Python has numpy and onnxruntime.
 
 ## The Android phones
 

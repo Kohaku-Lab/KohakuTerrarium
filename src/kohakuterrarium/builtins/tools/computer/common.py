@@ -206,7 +206,7 @@ def _in_words(look: "Look") -> list[str]:
     if look.words is not None:
         lines.append("Words read, with their middle point:")
         lines += [
-            f"({line.center[0]}, {line.center[1]}) {line.text}"
+            f"({line.center[0]}, {line.center[1]}) {line.shown}"
             for line in look.words[:SHOWN_WORDS]
         ] or ["none"]
         if (more := len(look.words) - SHOWN_WORDS) > 0:

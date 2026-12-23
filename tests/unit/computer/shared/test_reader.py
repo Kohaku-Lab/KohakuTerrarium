@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image, ImageDraw
 
+from kohakuterrarium.computer.places.protocol import UNREAD, Words
 from kohakuterrarium.computer.shared import reader
 
 numpy = pytest.importorskip("numpy")
@@ -115,8 +116,8 @@ def test_signs_without_spaces_have_a_place_each(opened, networks):
     [
         ("now", 0.99, 60, ["now"]),
         ("now", 0.2, 30, []),
-        ("now", 0.2, 200, [reader.UNREAD]),
-        ("n", 0.99, 400, [reader.UNREAD]),
+        ("now", 0.2, 200, [UNREAD]),
+        ("n", 0.99, 400, [UNREAD]),
         ("n", 0.99, 20, ["n"]),
         ("n", 0.7, 20, []),
     ],
@@ -127,7 +128,7 @@ def test_what_is_said_of_a_line_follows_how_surely_it_was_read(
 ):
     networks.texts["now"], networks.sure = text, sure
     lines = opened.lines(screen((100, 200, width, 20)))
-    assert [line["text"] for line in lines] == said
+    assert [Words(**line).shown for line in lines] == said
 
 
 def test_only_what_changed_is_read_again(opened, networks):

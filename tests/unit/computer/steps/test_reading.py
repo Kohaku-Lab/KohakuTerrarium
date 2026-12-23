@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.computer.places.protocol import Words
+from kohakuterrarium.computer.places.protocol import UNREAD, Words
 from kohakuterrarium.computer.steps import conditions, reading, run
 from kohakuterrarium.computer.steps.check import checked_steps
 from kohakuterrarium.computer.steps.kinds import STOP
@@ -64,15 +64,65 @@ async def test_one_word_of_a_line_is_clicked_where_it_stands(desktop):
     assert clicked(desktop) == [(56, 6), (76, 6)]
 
 
-@pytest.mark.parametrize("whole", [False, True], ids=["a box a sign", "one box"])
-async def test_a_word_is_found_in_a_line_that_has_no_spaces(desktop, whole):
-    text = "是否儲存檔案"
-    boxes = [Words(sign, 100 + 20 * at, 200, 20, 20) for at, sign in enumerate(text)]
-    everything = Words(text, 100, 200, 120, 20)
-    parts = (everything,) if whole else tuple(boxes)
-    desktop.words = [Words(text, 100, 200, 120, 20, parts)]
-    await go(desktop, on("儲存"))
-    assert clicked(desktop) == [(160, 210)]
+def unspaced(text, *sizes):
+    """A line of 20 pixels a sign at (100, 200), in boxes of ``sizes`` signs."""
+    parts, at = [], 0
+    for size in sizes:
+        parts.append(Words(text[at : at + size], 100 + 20 * at, 200, 20 * size, 20))
+        at += size
+    return Words(text, 100, 200, 20 * len(text), 20, tuple(parts))
+
+
+@pytest.mark.parametrize(
+    ("sizes", "at"),
+    [
+        ((1, 1, 1, 1, 1, 1), (200, 210)),
+        ((4, 2), (200, 210)),
+        ((6,), None),
+        ((3, 3), None),
+    ],
+    ids=["a box a sign", "a box of just these", "one box", "boxes cut elsewhere"],
+)
+async def test_a_word_of_a_line_without_spaces_is_clicked_where_it_stands(
+    desktop, sizes, at
+):
+    desktop.words = [unspaced("是否儲存檔案", *sizes)]
+    report = await go(desktop, on("檔案"))
+    assert clicked(desktop) == ([at] if at else [])
+    assert at or "only part of a longer line" in report.stopped
+
+
+async def test_the_marks_around_a_text_do_not_count(desktop):
+    desktop.words = [unspaced("儲存檔案的位置", *[1] * 7), line("檔案：", 300, 50)]
+    await go(desktop, on("檔案"), on("檔案："))
+    assert clicked(desktop) == [(312, 56)] * 2
+
+
+@pytest.mark.parametrize(
+    ("until", "goes_on"),
+    [
+        ({"text": "read"}, False),
+        ({"text_gone": "read"}, True),
+        ({"text": "Save Close"}, False),
+    ],
+)
+async def test_a_line_that_cannot_be_read_says_no_text(desktop, until, goes_on):
+    unread = Words("", 100, 10, 200, 12, unread=True)
+    desktop.words = [line("Save", 10, 10), unread, line("Close", 400, 10)]
+    report = await go(desktop, {"do": "wait", "until": until, "timeout": 0.05}, KEY)
+    assert desktop.steps == ([KEY] if goes_on else [])
+    assert goes_on or f"Save {UNREAD} Close" in report.stopped
+    report = await go(desktop, on("read"))
+    assert clicked(desktop) == [] and "longer line" not in report.stopped
+
+
+@pytest.mark.parametrize("text", ["File Edit", "Two lines of one text"])
+async def test_a_wait_reads_row_by_row_and_in_the_order_of_the_place(desktop, text):
+    desktop.words = [line("Edit View", 60, 10), line("File", 10, 11)]
+    desktop.words += [line("Two lines", 10, 40), line("of one text", 10, 60)]
+    desktop.words += [line("beside", 300, 40)]
+    await go(desktop, {"do": "wait", "until": {"text": text}, "timeout": 0.05}, KEY)
+    assert desktop.steps == [KEY]
 
 
 async def test_a_line_of_these_words_comes_before_a_sentence_with_them(desktop):

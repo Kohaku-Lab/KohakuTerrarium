@@ -9,7 +9,7 @@ from typing import Any
 
 from kohakuterrarium.computer.pictures import opened, share_different
 from kohakuterrarium.computer.places.protocol import Region, Screen, Words
-from kohakuterrarium.computer.shared.signs import pieces
+from kohakuterrarium.computer.shared.signs import is_mark, pieces
 
 READ_AGAIN_S = 0.15
 # From this much a spot is no longer the one that was read.
@@ -58,7 +58,8 @@ def places_of(text: str, lines: list[Words]) -> Found:
     """Where ``text`` stands as whole words, in reading order.
 
     Lines that are just these words come before words inside longer lines, which
-    count only when there is no such line.
+    count only when there is no such line. Where one box holds more than the words
+    asked for, their place in it is not known.
     """
     wanted = _tokens(text)
     lines = in_reading_order(lines)
@@ -67,14 +68,9 @@ def places_of(text: str, lines: list[Words]) -> Found:
         return Found(just_these, [])
     spots, somewhere = [], []
     for line in lines:
-        parts = [part for part in line.parts for _ in _tokens(part.text)]
-        read = [token for part in line.parts for token in _tokens(part.text)]
-        inside = _runs(read, wanted)
-        spots += [
-            Spot(_box(parts[at : at + len(wanted)]), " ".join(line.text.split()))
-            for at in inside
-        ]
-        if not parts and _runs(_tokens(line.text), wanted):
+        plain = _runs_of_parts(line, wanted)
+        spots += [Spot(_box(parts), " ".join(line.text.split())) for parts in plain]
+        if not plain and _runs(_tokens(line.text, whole=False), wanted):
             somewhere.append(line)
     return Found(spots, somewhere)
 
@@ -140,7 +136,8 @@ def _missing(text: str, nth: int | None, found: Found, lines: list[Words]) -> st
     if near:
         said = "; ".join(_shown(line) for line in near)
         return f'"{text}" cannot be read there; alike: {said}'
-    read = " ".join(line.text for line in lines)[:SHOWN_TEXT] or "none"
+    read = " ".join(line.shown for line in in_reading_order(lines))[:SHOWN_TEXT]
+    read = read or "none"
     return f'"{text}" cannot be read there; text read: {read}'
 
 
@@ -186,8 +183,29 @@ def _token(word: str) -> str:
     return word.strip(_EDGES) or word
 
 
-def _tokens(text: str) -> list[str]:
-    return [_token(piece) for piece in pieces(text)]
+def _tokens(text: str, whole: bool = True) -> list[str]:
+    """The words that are compared; around a ``whole`` text its marks do not count."""
+    found = pieces(text)
+    if whole and not all(map(is_mark, found)):
+        while is_mark(found[0]):
+            found = found[1:]
+        while is_mark(found[-1]):
+            found = found[:-1]
+    return [_token(piece) for piece in found]
+
+
+def _runs_of_parts(line: Words, wanted: list[str]) -> list[list[Words]]:
+    """The parts that together are just ``wanted``, for each time they stand there."""
+    parts = [(part, _tokens(part.text, whole=False)) for part in line.parts]
+    owners = [
+        (at, n, len(own)) for at, (_, own) in enumerate(parts) for n in range(len(own))
+    ]
+    found = []
+    for at in _runs([token for _, own in parts for token in own], wanted):
+        (first, before, _), (last, n, size) = owners[at], owners[at + len(wanted) - 1]
+        if before == 0 and n == size - 1:
+            found.append([part for part, _ in parts[first : last + 1]])
+    return found
 
 
 def _runs(words: list[str], wanted: list[str]) -> list[int]:

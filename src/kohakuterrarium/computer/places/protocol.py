@@ -18,6 +18,9 @@ SETTING_UP = "setting_up"
 NOT_HERE = "not_here"
 
 
+UNREAD = "[text that cannot be read]"
+
+
 @dataclass(frozen=True)
 class PlaceState:
     """Whether a place can be used here; ``reason`` is a stable code, ``detail`` the words."""
@@ -106,6 +109,7 @@ class Words:
     """Text read from the screen and the box it stands in.
 
     ``parts`` are its single words with their own boxes, when the place knows them.
+    ``unread`` is a line that is there but cannot be read; its ``text`` is empty.
     """
 
     text: str
@@ -114,6 +118,12 @@ class Words:
     width: int
     height: int
     parts: tuple["Words", ...] = ()
+    unread: bool = False
+
+    @property
+    def shown(self) -> str:
+        """The text as the creature is told it."""
+        return UNREAD if self.unread else self.text
 
     @property
     def center(self) -> tuple[int, int]:

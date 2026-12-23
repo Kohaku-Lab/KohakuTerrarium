@@ -31,8 +31,7 @@ HEIGHT, COLUMN, AT_ONCE = 48, 8, 6
 SURE_READ = 0.5
 # An icon often looks like one sign.
 SURE_ALONE = 0.9
-# Said of a line in a script the network does not know, such as Korean or Russian.
-UNREAD = "[text that cannot be read]"
+# From this length a line that is not read is named, such as one in Korean or Russian.
 UNREAD_FROM = 3.0
 # Half the width of a sign, as a share of the height of its line.
 HALF_NARROW, HALF_WIDE = 0.17, 0.3
@@ -69,6 +68,7 @@ class Reader:
     ) -> list[dict[str, Any]]:
         """Each line that can be read, with its box and the boxes of its words.
 
+        A longer line that cannot be read is ``unread`` and has no text.
         ``left`` and ``top`` are where the picture lies on the screen. A picture that
         looks like the last one is not read again.
         """
@@ -88,7 +88,7 @@ class Reader:
             # A line holds at least about one sign for each of its heights.
             few = len("".join(text.split())) < width / height / 2
             if width / height >= UNREAD_FROM and (few or sure < SURE_READ):
-                lines.append({**_boxed(UNREAD, box), "parts": []})
+                lines.append({**_boxed("", box), "parts": [], "unread": True})
             elif text and sure >= (SURE_READ if len(text) > 1 else SURE_ALONE):
                 lines.append({**_boxed(text, box), "parts": _words(signs, box)})
         return lines
