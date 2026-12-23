@@ -27,7 +27,7 @@ def test_listing_reports_contributions_enable_state_and_dev_url(
     with _client() as client:
         listing = _by_name(client.get("/api/extensions/ui"))
     alpha = listing["alpha"]
-    assert alpha["enabled"] is True and alpha["enabled_by_default"] is True
+    assert alpha["enabled"] is True
     assert alpha["choice"] is None
     assert alpha["dev_url"] == "http://localhost:5174/src/index.js"
     assert [c["owner"] for c in alpha["contributes"]] == [
@@ -69,7 +69,7 @@ def test_toggle_requires_admin_token_when_configured(ui_package, reset_service):
         assert resp.status_code == 200
 
 
-def test_multi_user_hosts_disable_by_default_and_need_a_user(ui_package, reset_service):
+def test_multi_user_hosts_show_package_ui_and_need_a_user(ui_package, reset_service):
     ui_package("alpha")
     with _client(AuthConfig(multi_user="required")) as client:
         assert client.get("/api/extensions/ui").status_code == 401
@@ -82,10 +82,10 @@ def test_multi_user_hosts_disable_by_default_and_need_a_user(ui_package, reset_s
         )
     with _client(AuthConfig(multi_user="optional")) as client:
         alpha = _by_name(client.get("/api/extensions/ui"))["alpha"]
-        assert alpha["enabled"] is False and alpha["enabled_by_default"] is False
+        assert alpha["enabled"] is True and alpha["choice"] is None
         # Anonymous users are not admins.
         assert (
-            client.put("/api/extensions/ui/alpha", json={"enabled": True}).status_code
+            client.put("/api/extensions/ui/alpha", json={"enabled": False}).status_code
             == 401
         )
 

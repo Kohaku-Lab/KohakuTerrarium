@@ -959,7 +959,7 @@ subscriptions are removed.
 ## Loading, assets and security
 
 - `GET /api/extensions/ui` lists every UI package with its contributions,
-  `enabled`, `choice`, `enabled_by_default`, `error` and `dev_url`.
+  `enabled`, `choice`, `error` and `dev_url`.
 - Contributions are registered as soon as the listing arrives, so
   launchers appear at once; the entry, styles and bundles load when a
   contribution first renders.
@@ -979,8 +979,8 @@ subscriptions are removed.
   trust as the package's Python code.
 - **Enable/disable**: Catalog → Installed shows "contributes UI" and a
   switch (`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`,
-  admin-gated). On single-user hosts packages are enabled by default; under
-  multi-user mode they stay off until an admin enables them.
+  admin-gated). An installed package is enabled until it is switched off,
+  with and without user accounts.
 - Switching to another host (or user) drops that host's extensions and
   loads the new host's set.
 - The raw `ui.api` router is a **fallback** for what the owner RPC cannot
