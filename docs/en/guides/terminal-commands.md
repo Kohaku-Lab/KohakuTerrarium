@@ -127,6 +127,10 @@ connect. You can type already: your messages wait and go out once a model answer
 asks whether creatures should ask before they change something. `/setup` opens the same list at
 any time; Settings (alt+5) and `/login` change single providers.
 
+In a source checkout, which carries no packages, it first asks whether to install
+`@kt-biome`. With "n" you start with a plain creature of your own;
+`kt install @kt-biome` adds the package later.
+
 ## `kt-cli` and `kt-tui`
 
 - **`kt-cli`** opens `kt-ui` inline, in your terminal's scrollback (or hybrid when you have

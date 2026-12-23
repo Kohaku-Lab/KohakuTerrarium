@@ -10,17 +10,19 @@ from pathlib import Path
 
 import yaml
 
-from kohakuterrarium.packages.install import (
-    can_update,
-    install_package_spec,
-    untried_note,
-    uninstall_package,
-    update_package,
-)
 from kohakuterrarium.packages.locations import packages_dir as _locations_packages_dir
 from kohakuterrarium.packages.resolve import resolve_any_path, resolve_package_path
 from kohakuterrarium.packages.walk import list_packages
-from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
+from kohakuterrarium.utils.deferred import deferred
+
+can_update = deferred("kohakuterrarium.packages.install:can_update")
+install_package_spec = deferred("kohakuterrarium.packages.install:install_package_spec")
+untried_note = deferred("kohakuterrarium.packages.install:untried_note")
+uninstall_package = deferred("kohakuterrarium.packages.install:uninstall_package")
+update_package = deferred("kohakuterrarium.packages.install:update_package")
+invalidate_scan_caches = deferred(
+    "kohakuterrarium.studio.catalog.packages.scan:invalidate_scan_caches"
+)
 
 
 def list_installed_packages() -> list[dict]:

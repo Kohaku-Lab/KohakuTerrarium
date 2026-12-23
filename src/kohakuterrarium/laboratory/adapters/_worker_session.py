@@ -81,6 +81,7 @@ class WorkerSessionAttacher:
         )
         # Where a split puts new files when the engine has no session dir.
         engine._split_dir = self._session_dir
+        engine._ended_session = self._listed.get
         # adopt_session bypasses the per-creature attach hook, so observe direct
         # store registration to install a tee for resumed graphs.
         self._wrap_engine_session_stores()

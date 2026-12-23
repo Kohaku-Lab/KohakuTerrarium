@@ -14,13 +14,14 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import SessionError, SessionLockedError
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.persistence.viewer.paths import all_session_files
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph import topology
 from kohakuterrarium.terrarium.session import coord, precopy
 from kohakuterrarium.terrarium.session.event_copy import EventCopy
-from kohakuterrarium.terrarium.session.files import PARTIAL_SUFFIX, artifacts_path
+from kohakuterrarium.terrarium.session.files import PARTIAL_SUFFIX
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.loop_witness import LoopWitness
 
@@ -444,7 +445,7 @@ async def test_a_copy_leaves_the_artifacts_of_an_upgraded_session_alone(tmp_path
         graph_id = engine.get_creature("alice").graph_id
         # ``<graph>.kohakutr.v2`` keeps its artifacts under this folder name.
         upgraded = tmp_path / "sessions" / f"{graph_id}.kohakutr.v2"
-        artifact = artifacts_path(upgraded) / "image.png"
+        artifact = artifacts_folder(upgraded) / "image.png"
         artifact.parent.mkdir()
         artifact.write_bytes(b"png")
         await engine.connect("alice", "bob", channel="ab")

@@ -465,6 +465,7 @@ _FILE_ERROR_STATUS = {
     "denied": 403,
     "missing": 404,
     "not_running": 404,
+    "away": 503,
     "exists": 409,
     "remote": 409,
     "too_large": 413,

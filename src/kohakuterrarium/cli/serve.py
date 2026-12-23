@@ -12,11 +12,9 @@ from kohakuterrarium.cli._config_layers import (
     apply_cli_to_overrides,
     load_layered_config,
 )
-from kohakuterrarium.cli.serve_tunnel import add_tunnel_subparser, serve_tunnel_cli
 from kohakuterrarium.cli.version import get_git_info, get_package_version
-from kohakuterrarium.llm.scripted_server import require_scripted_server
-from kohakuterrarium.serving.web import run_web_server
 from kohakuterrarium.utils.config_dir import server_run_dir
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import enable_stderr_logging
 from kohakuterrarium.utils.process_identity import (
@@ -26,6 +24,12 @@ from kohakuterrarium.utils.process_identity import (
     is_running,
     match,
 )
+
+serve_tunnel_cli = deferred("kohakuterrarium.cli.serve_tunnel:serve_tunnel_cli")
+require_scripted_server = deferred(
+    "kohakuterrarium.llm.scripted_server:require_scripted_server"
+)
+run_web_server = deferred("kohakuterrarium.serving.web:run_web_server")
 
 
 def pid_path() -> Path:
@@ -549,94 +553,5 @@ def serve_cli(args: argparse.Namespace) -> int:
         return serve_logs_cli(args)
     if sub == "tunnel":
         return _serve_tunnel(args)
-    if sub == "__run-server":
-        return run_server_internal(args)
     print("Usage: kt serve [start|stop|restart|status|logs|tunnel]")
     return 0
-
-
-def add_serve_subparser(subparsers) -> None:
-    """Register web-server lifecycle commands."""
-    serve_parser = subparsers.add_parser("serve", help="Manage the web UI daemon")
-    serve_parser.set_defaults(
-        serve_command="start",
-        host="127.0.0.1",
-        port=8001,
-        dev=False,
-        log_level="INFO",
-    )
-    serve_sub = serve_parser.add_subparsers(dest="serve_command")
-
-    start_parser = serve_sub.add_parser("start", help="Start the web daemon")
-    start_parser.add_argument("--host", default="127.0.0.1")
-    start_parser.add_argument("--port", type=int, default=8001)
-    start_parser.add_argument("--dev", action="store_true")
-    start_parser.add_argument(
-        "--log-level",
-        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
-    )
-    start_parser.add_argument(
-        "--mode",
-        choices=["standalone", "lab-host"],
-        default="standalone",
-        help="standalone (default) or lab-host (multi-node controller)",
-    )
-    start_parser.add_argument(
-        "--lab-bind",
-        default="",
-        help="lab-host: host:port to bind the Lab WebSocket transport (default 127.0.0.1:8100)",
-    )
-    start_parser.add_argument(
-        "--lab-token",
-        default="",
-        help="lab-host: token workers must present (default: one the host makes and shows)",
-    )
-    start_parser.add_argument(
-        "--home-dir",
-        default="",
-        help=(
-            "config home (api keys, OAuth tokens, profiles, MCP servers, "
-            "sessions). Sets KT_CONFIG_DIR. Default: ~/.kohakuterrarium."
-        ),
-    )
-    start_parser.add_argument(
-        "-f",
-        "--foreground",
-        action="store_true",
-        help="Run inline instead of spawning a daemon (Ctrl+C to stop)",
-    )
-    start_parser.add_argument(
-        "--no-resume",
-        action="store_true",
-        help="Do not restore the sessions that were running when the server last stopped",
-    )
-
-    stop_parser = serve_sub.add_parser("stop", help="Stop the web daemon")
-    stop_parser.add_argument("--timeout", type=float, default=5.0)
-
-    restart_parser = serve_sub.add_parser("restart", help="Restart the web daemon")
-    restart_parser.add_argument("--host", default="127.0.0.1")
-    restart_parser.add_argument("--port", type=int, default=8001)
-    restart_parser.add_argument("--dev", action="store_true")
-    restart_parser.add_argument(
-        "--log-level",
-        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
-    )
-    restart_parser.add_argument("--timeout", type=float, default=5.0)
-    restart_parser.add_argument(
-        "--mode", choices=["standalone", "lab-host"], default="standalone"
-    )
-    restart_parser.add_argument("--lab-bind", default="")
-    restart_parser.add_argument("--lab-token", default="")
-    restart_parser.add_argument("--home-dir", default="")
-    restart_parser.add_argument("-f", "--foreground", action="store_true")
-    restart_parser.add_argument("--no-resume", action="store_true")
-
-    serve_sub.add_parser("status", help="Show daemon status")
-    add_tunnel_subparser(serve_sub)
-
-    logs_parser = serve_sub.add_parser("logs", help="Show daemon logs")
-    logs_parser.add_argument("--follow", action="store_true")
-    logs_parser.add_argument("--lines", type=int, default=80)

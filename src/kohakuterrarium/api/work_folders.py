@@ -42,6 +42,11 @@ class WorkFolders:
         self._own = own
 
     @property
+    def paths(self) -> HostPaths:
+        """What the caller may name on this server."""
+        return self._paths
+
+    @property
     def limited(self) -> bool:
         return self._paths.limited
 

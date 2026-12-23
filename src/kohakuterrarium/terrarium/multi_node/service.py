@@ -287,6 +287,11 @@ class MultiNodeTerrariumService(
         """Connected workers that did not answer the last creature list, and why."""
         return dict(self._unanswered)
 
+    def place_away(self, session_id: str, name: str) -> tuple[str, str] | None:
+        """Graph and worker of a creature of the session whose worker is away."""
+        team = self._record.team_of(self, session_id)
+        return self._record.place_away(name, team)
+
     def service_for(self, node_id: str) -> TerrariumService:
         """Resolve a connected worker's service.
 
@@ -422,6 +427,10 @@ class MultiNodeTerrariumService(
         await self._route_per_creature(
             creature_id, lambda svc: svc.remove_creature(creature_id, subtree=subtree)
         )
+        self.forget_creature(creature_id)
+
+    def forget_creature(self, creature_id: str) -> None:
+        """Drop what is known of a creature that was removed."""
         self._home.pop(creature_id, None)
         # Also purge every name-cache entry whose value's creature_id
         # matches the removed creature.  The sync output-wire resolver

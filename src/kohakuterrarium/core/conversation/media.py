@@ -178,7 +178,11 @@ def _unavailable_image(
     url: str, session_path: str | Path | None
 ) -> tuple[str, bool] | None:
     if url.startswith("file://"):
-        path = file_reference_path(url)
+        path = (
+            file_reference_path(url)
+            if session_path is None
+            else session_media_path(url, session_path=Path(session_path))
+        )
         if path is None or not path.is_absolute():
             return "file", False
         try:

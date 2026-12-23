@@ -3,10 +3,13 @@
 from collections.abc import Callable
 
 from kohakuterrarium.cli.entry.ui import main as open_ui
-from kohakuterrarium.cli.run import resolve_then_run
-from kohakuterrarium.cli.setup.command import guided_setup, in_terminal
+from kohakuterrarium.cli.setup.prompts import in_terminal
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
+from kohakuterrarium.utils.deferred import deferred
+
+guided_setup = deferred("kohakuterrarium.cli.setup.command:guided_setup")
+resolve_then_run = deferred("kohakuterrarium.cli.run:resolve_then_run")
 
 
 def main(print_help: Callable[[], None]) -> int:

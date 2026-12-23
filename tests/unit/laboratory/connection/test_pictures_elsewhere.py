@@ -1,0 +1,390 @@
+"""The pictures of a session are there wherever it is looked at or goes on."""
+
+import asyncio
+import base64
+import hashlib
+import os
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from PIL import Image
+
+from kohakuterrarium.api.app import kt_error_handler
+from kohakuterrarium.api.deps import (
+    get_service,
+    get_service_factory,
+    resolve_request_session_dir,
+)
+from kohakuterrarium.api.routes.attach import files as file_routes
+from kohakuterrarium.api.routes.persistence import artifacts
+from kohakuterrarium.api.routes.persistence.resume import resume
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.tools.output import artifact_served_url
+from kohakuterrarium.errors import KTError
+from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
+from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
+    TerrariumBroadcastAdapter,
+)
+from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
+from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
+from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+    TerrariumRuntimeAdapter,
+)
+from kohakuterrarium.laboratory.adapters.terrarium.session import (
+    TerrariumSessionAdapter,
+)
+from kohakuterrarium.laboratory.delivery.pictures import with_pictures
+from kohakuterrarium.llm.media.reference import resolve_session_image_urls
+from kohakuterrarium.llm.message import ImagePart, TextPart
+from kohakuterrarium.session.artifact_sync.send import ArtifactTee
+from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
+from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from tests.helpers.lab_sockets import laboratory
+from tests.helpers.waiting import wait_until
+
+pytestmark = pytest.mark.timeout(60)
+
+PIXEL = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
+
+
+@asynccontextmanager
+async def machines(tmp_path, monkeypatch, *names):
+    """A controller with its pages, and workers as ``kt lab-client`` puts them together."""
+    saved = tmp_path / "sessions"
+    monkeypatch.setenv("KT_SESSION_DIR", str(saved))
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+    async with laboratory(*names) as (host, *nodes):
+        coordination = Terrarium()
+        service = MultiNodeTerrariumService(host=host, coordination_engine=coordination)
+        TerrariumBroadcastAdapter(coordination, host)
+        mirror = SessionMirrorWriter(host, saved / "mirror")
+        service._record.saved_owner = mirror.owner_of
+        app = FastAPI()
+        app.state.lab_mode, app.state.session_mirror = "lab-host", mirror
+        app.dependency_overrides[get_service] = lambda: service
+        app.dependency_overrides[get_service_factory] = lambda: lambda: service
+        app.dependency_overrides[resolve_request_session_dir] = lambda: saved
+        app.add_exception_handler(KTError, kt_error_handler)
+        app.include_router(resume.router, prefix="/api/sessions")
+        app.include_router(artifacts.router, prefix="/api/sessions")
+        app.include_router(file_routes.router, prefix="/api/files")
+        engines, attachers = {}, []
+        for node in nodes:
+            name = node.client_id
+            engine = engines[name] = Terrarium()
+            attacher = WorkerSessionAttacher(
+                engine, node, session_dir=tmp_path / name, worker_name=name
+            )
+            attachers.append(attacher)
+            TerrariumRuntimeAdapter(engine, node, session_attacher=attacher)
+            TerrariumSessionAdapter(engine, node, session_attacher=attacher)
+            TerrariumFilesAdapter(engine, node)
+            TerrariumBroadcastAdapter(engine, node)
+            TerrariumNodeAdapter(engine, node)
+            service.add_remote(name)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+            try:
+                yield SimpleNamespace(
+                    service=service, engines=engines, http=http, saved=saved
+                )
+            finally:
+                for attacher in attachers:
+                    attacher.close_all()
+                for engine in (*engines.values(), coordination):
+                    await engine.shutdown()
+                mirror.close()
+
+
+async def session_with(kt, node, *pictures):
+    """Start a session on ``node`` that sees ``pictures``; returns its id."""
+    session = await lifecycle.start_creature(
+        kt.service, config=AgentConfig(name="alpha"), on_node=node
+    )
+    await look_at(the_creature(kt, node), *pictures)
+    return session.session_id
+
+
+async def look_at(creature, *pictures):
+    """One turn with pictures: bytes the session keeps as its own, or a URL."""
+    parts = [TextPart(text="look")]
+    for picture in pictures:
+        if isinstance(picture, bytes):
+            store = creature.agent.session_store
+            name = f"tool_images/{hashlib.sha256(picture).hexdigest()}.png"
+            path = store.write_artifact(name, picture)
+            picture = artifact_served_url(store, name, path)
+        parts.append(ImagePart(url=picture))
+    assert (await creature.run(parts, timeout=10)).ok
+
+
+def the_creature(kt, node):
+    [creature] = kt.engines[node].list_creatures()
+    return creature
+
+
+def seen_by_model(creature):
+    """The URLs of the pictures in the conversation, and what a provider is sent."""
+    agent = creature.agent
+    messages = agent.controller.conversation.to_messages()
+
+    def urls(some):
+        return [
+            part["image_url"]["url"]
+            for message in some
+            if isinstance(message["content"], list)
+            for part in message["content"]
+            if part["type"] == "image_url"
+        ]
+
+    sent = resolve_session_image_urls(messages, session_path=agent.session_store.path)
+    return urls(messages), [
+        base64.b64decode(url.partition(",")[2]) for url in urls(sent)
+    ]
+
+
+async def move(kt, session_id, node):
+    await lifecycle.stop_session(kt.service, session_id)
+    answer = await kt.http.post(
+        f"/api/sessions/{session_id}/resume", json={"on_node": node}
+    )
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["session"]["session_id"] == session_id
+
+
+async def test_the_page_shows_a_picture_at_once_and_while_its_machine_is_away(
+    tmp_path, monkeypatch
+):
+    async with machines(tmp_path, monkeypatch, "w1") as kt:
+        with monkeypatch.context() as held_up:
+            # Nothing reaches the copy: the page has to be served from the machine.
+            held_up.setattr(ArtifactTee, "_send_file", _never)
+            session_id = await session_with(kt, "w1", PIXEL)
+            [url], _ = seen_by_model(the_creature(kt, "w1"))
+            answer = await kt.http.get(url)
+            assert (answer.status_code, answer.content) == (200, PIXEL)
+            assert answer.headers["content-type"] == "image/png"
+            missing = await kt.http.get(url + "x")
+            assert missing.status_code == 404
+        store = kt.engines["w1"]._session_stores[session_id]
+        large = os.urandom(700_000)
+        store.write_artifact("more/large.bin", large)
+        copies = kt.saved / "mirror" / f"{session_id}.artifacts"
+        arrived = [copies / "more" / "large.bin", copies / url.split("/artifacts/")[1]]
+        await wait_until(lambda: all(one.exists() for one in arrived), timeout=30)
+        kt.service.drop_remote("w1")
+        assert (await kt.http.get(url)).content == PIXEL
+        answer = await kt.http.get(
+            f"/api/sessions/{session_id}/artifacts/more/large.bin"
+        )
+        assert answer.content == large
+
+
+async def _never(self, name):
+    raise ConnectionError("held up")
+
+
+async def test_pictures_go_along_when_the_session_goes_on_elsewhere(
+    tmp_path, monkeypatch
+):
+    on_disk = tmp_path / "from disk.png"
+    on_disk.write_bytes(PIXEL + b"disk")
+    async with machines(tmp_path, monkeypatch, "w1", "w2") as kt:
+        session_id = await session_with(kt, "w1", PIXEL, on_disk.as_uri())
+        await move(kt, session_id, "w2")
+        # Whatever lies at that path on the new machine is another file.
+        on_disk.write_bytes(b"something else")
+        creature = the_creature(kt, "w2")
+        urls, sent = seen_by_model(creature)
+        assert sent == [PIXEL, PIXEL + b"disk"]
+        assert urls[1] == on_disk.as_uri()
+
+        # A picture made there has an address the page finds, and goes along too.
+        await look_at(creature, PIXEL + b"new")
+        urls, _ = seen_by_model(creature)
+        assert (await kt.http.get(urls[2])).content == PIXEL + b"new"
+        on_disk.unlink()
+        await move(kt, session_id, "w1")
+        _, sent = seen_by_model(the_creature(kt, "w1"))
+        assert sent == [PIXEL, PIXEL + b"disk", PIXEL + b"new"]
+
+
+async def test_a_picture_named_by_the_last_events_goes_along_too(tmp_path, monkeypatch):
+    late = tmp_path / "late.png"
+    late.write_bytes(PIXEL + b"late")
+    async with machines(tmp_path, monkeypatch, "w1", "w2") as kt:
+        session_id = await session_with(kt, "w1", PIXEL)
+        continue_in = SessionMirrorWriter.continue_in
+
+        def last_events_first(self, saved_id, path):
+            picture = {"type": "image_url", "image_url": {"url": late.as_uri()}}
+            self.store_for(saved_id).append_event(
+                "alpha", "user_message", {"content": [picture]}, turn_index=2
+            )
+            continue_in(self, saved_id, path)
+
+        monkeypatch.setattr(SessionMirrorWriter, "continue_in", last_events_first)
+        await move(kt, session_id, "w2")
+        late.write_bytes(b"something else")
+        _, sent = seen_by_model(the_creature(kt, "w2"))
+        assert sent == [PIXEL, PIXEL + b"late"]
+
+
+async def test_a_picture_still_on_its_way_to_the_host_goes_along_too(
+    tmp_path, monkeypatch
+):
+    async with machines(tmp_path, monkeypatch, "w1", "w2") as kt:
+        with monkeypatch.context() as held_up:
+            held_up.setattr(ArtifactTee, "_send_file", _never)
+            session_id = await session_with(kt, "w1", PIXEL)
+            await move(kt, session_id, "w2")
+            assert seen_by_model(the_creature(kt, "w2"))[1] == [PIXEL]
+
+
+async def test_a_picture_by_its_path_is_never_taken_from_this_disk(
+    tmp_path, monkeypatch
+):
+    picture = tmp_path / "seen.png"
+    picture.write_bytes(PIXEL)
+    async with machines(tmp_path, monkeypatch, "w1", "w2") as kt:
+        session_id = await session_with(kt, "w1", picture.as_uri())
+        asked = []
+        part = NodeFiles.open
+
+        async def note(self, path):
+            asked.append((self._node, path, self._private_closed))
+            return await part(self, path)
+
+        monkeypatch.setattr(NodeFiles, "open", note)
+
+        async def show(speaker="alpha"):
+            return await kt.http.get(
+                "/api/files/raw",
+                params={
+                    "path": picture.as_posix(),
+                    "conversation": session_id,
+                    "speaker": speaker,
+                },
+            )
+
+        answer = await show()
+        assert (answer.status_code, answer.content) == (200, PIXEL)
+        assert asked == [("w1", picture.as_posix(), False)]
+
+        # The file is on this disk as well, but it is not the one that was seen.
+        kt.service.drop_remote("w1")
+        for speaker in ("alpha", ""):
+            answer = await show(speaker)
+            assert (answer.status_code, answer.json()["code"]) == (503, "away")
+            assert "w1" in answer.json()["detail"]
+        kt.service.add_remote("w1")
+        await kt.service.list_creatures()
+
+        # Elsewhere the copy that came along is shown, whatever has that path there.
+        await move(kt, session_id, "w2")
+        picture.write_bytes(b"something else")
+        kt.service.drop_remote("w1")
+        kt.service.drop_remote("w2")
+        asked.clear()
+        assert (await show()).content == PIXEL
+        assert asked == []
+
+
+async def test_a_picture_that_is_gone_is_reported_as_before(tmp_path, monkeypatch):
+    gone = tmp_path / "gone.png"
+    gone.write_bytes(PIXEL)
+    async with machines(tmp_path, monkeypatch, "w1", "w2") as kt:
+        session_id = await session_with(kt, "w1", gone.as_uri())
+        await lifecycle.stop_session(kt.service, session_id)
+        gone.unlink()
+        answer = await kt.http.post(
+            f"/api/sessions/{session_id}/resume", json={"on_node": "w2"}
+        )
+        assert answer.status_code == 409
+        assert answer.json()["detail"]["code"] == "missing_resume_images"
+        # Nothing of the attempt stays on the machine.
+        staging = tmp_path / "config" / "resume"
+        assert not staging.exists() or not list(staging.iterdir())
+
+
+async def test_a_large_file_follows_after_the_start_and_is_not_sent_back(
+    tmp_path, monkeypatch
+):
+    async with machines(tmp_path, monkeypatch, "w1", "w2") as kt:
+        session_id = await session_with(kt, "w1", PIXEL)
+        store = kt.engines["w1"]._session_stores[session_id]
+        video = os.urandom(9_000_000)
+        store.write_artifact("generated_videos/clip.mp4", video)
+        copy = kt.saved / "mirror" / f"{session_id}.artifacts/generated_videos/clip.mp4"
+        await wait_until(copy.exists, timeout=30)
+        sent_back = []
+        bring = ArtifactTee._send_file
+
+        async def note(self, name):
+            sent_back.append(name)
+            return await bring(self, name)
+
+        monkeypatch.setattr(ArtifactTee, "_send_file", note)
+        await move(kt, session_id, "w2")
+        there = kt.engines["w2"]._session_stores[session_id].artifacts_dir
+        clip = there / "generated_videos" / "clip.mp4"
+        await wait_until(clip.exists, timeout=30)
+        assert await asyncio.to_thread(clip.read_bytes) == video
+        await lifecycle.stop_session(kt.service, session_id)
+        await asyncio.sleep(0.5)
+        assert sent_back == []
+
+
+async def test_a_picture_in_a_message_reaches_a_creature_on_another_machine(
+    tmp_path, monkeypatch
+):
+    seen, gone = tmp_path / "seen.png", tmp_path / "gone.png"
+    seen.write_bytes(PIXEL + b"seen")
+    async with machines(tmp_path, monkeypatch, "w1", "w2") as kt:
+        session_id = await session_with(kt, "w1", PIXEL)
+        [kept], _ = seen_by_model(the_creature(kt, "w1"))
+        bob = await kt.service.add_creature(AgentConfig(name="bob"), on_node="w2")
+        alpha = the_creature(kt, "w1").creature_id
+        await kt.service.connect(alpha, bob.creature_id, channel="news")
+        content = [
+            {"type": "text", "text": "look at these"},
+            *(
+                {"type": "image_url", "image_url": {"url": url}}
+                for url in (kept, seen.as_uri(), gone.as_uri())
+            ),
+        ]
+        await kt.service.send_channel_message(session_id, "news", content)
+        reader = the_creature(kt, "w2")
+        await wait_until(lambda: len(seen_by_model(reader)[1]) == 2, timeout=10)
+        _, sent = seen_by_model(reader)
+        assert sent == [PIXEL, PIXEL + b"seen"]
+        # What the sender's machine keeps still names the files.
+        store = kt.engines["w1"]._session_stores[session_id]
+        [saved] = store.get_channel_messages("news")
+        assert saved["content"] == content
+
+
+async def test_a_large_picture_in_a_message_is_made_smaller(tmp_path):
+    picture = tmp_path / "large.bmp"
+    Image.effect_noise((1800, 1500), 90).convert("RGB").save(picture)
+    size = picture.stat().st_size
+    part = {"type": "image_url", "image_url": {"url": picture.as_uri()}}
+    png = tmp_path / "large.png"
+    Image.open(picture).save(png)
+    [small] = with_pictures([{**part, "image_url": {"url": png.as_uri()}}], None)
+    head, _, data = small["image_url"]["url"].partition(",")
+    assert head == "data:image/jpeg;base64"
+    assert len(base64.b64decode(data)) <= 2 * 1024 * 1024 < size
+    # A file nothing can be done about is only named.
+    huge = tmp_path / "huge.png"
+    huge.write_bytes(os.urandom(9 * 1024 * 1024))
+    [note] = with_pictures([{**part, "image_url": {"url": huge.as_uri()}}], None)
+    assert note["type"] == "text" and "huge.png" in note["text"]

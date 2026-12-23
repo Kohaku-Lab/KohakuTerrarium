@@ -34,7 +34,7 @@ export function useArtifactDetector(scope, options = {}) {
     const tab = chat.activeTab
     if (!tab) return
     const msgs = chat.messagesByTab?.[tab] || []
-    canvas.scanMessages(msgs)
+    canvas.scanMessages(msgs, tab)
   }
 
   // While processing, scan every 2s to catch completed code blocks

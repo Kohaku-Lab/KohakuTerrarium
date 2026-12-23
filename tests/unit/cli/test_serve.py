@@ -11,6 +11,7 @@ from unittest.mock import mock_open
 import pytest
 
 from kohakuterrarium.cli import self_uninstall, serve, serve_on_demand
+from kohakuterrarium.cli.parser.server import add_serve_subparser
 from kohakuterrarium.utils.process_identity import Match, identity
 
 
@@ -63,7 +64,7 @@ class TestServeLifecycle:
         monkeypatch.setattr(serve, "run_server_internal", lambda a: ran.append(a) or 0)
         monkeypatch.setattr(serve, "enable_stderr_logging", lambda _level: None)
         parser = argparse.ArgumentParser()
-        serve.add_serve_subparser(parser.add_subparsers(dest="command"))
+        add_serve_subparser(parser.add_subparsers(dest="command"))
         argv = ["serve", "start", "-f"] + (["--no-resume"] if flag else [])
         assert serve.serve_start_cli(parser.parse_args(argv)) == 0
         assert ran and serve.os.environ.get("KT_AUTO_RESUME") == expected
@@ -120,7 +121,7 @@ class TestServeLifecycle:
         monkeypatch.setattr(serve, "_spawn_server_process", spawn)
         monkeypatch.setattr(serve, "_wait_until_bound", lambda _pid: "bound")
         parser = argparse.ArgumentParser()
-        serve.add_serve_subparser(parser.add_subparsers(dest="command"))
+        add_serve_subparser(parser.add_subparsers(dest="command"))
         args = parser.parse_args(
             ["serve", "start", "--home-dir", str(tmp_path / "data")]
         )
@@ -192,7 +193,7 @@ class TestRecordedServer:
         )
         monkeypatch.setattr(serve, "_wait_until_bound", lambda _pid: "bound")
         parser = argparse.ArgumentParser()
-        serve.add_serve_subparser(parser.add_subparsers(dest="command"))
+        add_serve_subparser(parser.add_subparsers(dest="command"))
         for command in ("start", "restart"):
             process.record(**state())
             assert serve.serve_cli(parser.parse_args(["serve", command])) == 0
@@ -234,7 +235,7 @@ class TestRecordedServer:
         with pytest.raises(RuntimeError, match="Cannot tell whether process"):
             serve_on_demand.ensure_server()
         parser = argparse.ArgumentParser()
-        serve.add_serve_subparser(parser.add_subparsers(dest="command"))
+        add_serve_subparser(parser.add_subparsers(dest="command"))
         assert serve.serve_cli(parser.parse_args(["serve", "start"])) == 1
 
         monkeypatch.setattr(self_uninstall, "_targets", lambda _purge: [])

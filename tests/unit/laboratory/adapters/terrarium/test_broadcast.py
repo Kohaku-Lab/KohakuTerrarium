@@ -92,6 +92,8 @@ class TestSubscribeOps:
         t = await TestTerrariumBuilder().with_creature("alice").build()
         adapter = TerrariumBroadcastAdapter(t, _FakeLabNode({"subscribed": True}))
         gid = t["alice"].graph_id
+        for channel in ("chat", "tasks"):
+            await t.add_channel(gid, channel)
         try:
             for graph, channel in ((gid, "chat"), ("other", "news")):
                 await adapter._dispatch(
@@ -106,6 +108,8 @@ class TestSubscribeOps:
             assert machine_links(t, gid) == {"p1": ["chat"], "p2": ["chat", "tasks"]}
             await adapter.unsubscribe_remote("p2", "far", "tasks", gid)
             assert adapter.links_of(gid)["p2"] == {"chat"}
+            await t.remove_channel(gid, "chat")
+            assert "p2" not in adapter.links_of(gid)
         finally:
             adapter.detach()
         assert machine_links(t, gid) == {}

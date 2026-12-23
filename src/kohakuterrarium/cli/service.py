@@ -483,79 +483,6 @@ def _cmd_edit(args: argparse.Namespace) -> int:
     return _systemctl("edit", unit_full)
 
 
-def add_service_subparser(subparsers) -> None:
-    """Register ``kt service`` and its subcommands."""
-    service = subparsers.add_parser(
-        "service",
-        help="Manage systemd units for the lab host / lab client",
-        description=(
-            "Install, uninstall, or inspect systemd units for the "
-            "KohakuTerrarium lab host, lab clients, or the all-in-one "
-            "setup.  Linux only — use the Docker images on Windows / macOS."
-        ),
-    )
-    service_sub = service.add_subparsers(dest="service_command", required=True)
-
-    inst = service_sub.add_parser("install", help="Render + install a unit")
-    _add_role_flags(inst)
-    inst.add_argument("--name", default="worker-1", help="for --client: instance name")
-    inst.add_argument("--home-dir", default="", help="WorkingDirectory + KT_CONFIG_DIR")
-    inst.add_argument("--host-url", default="", help="for --client: lab WS URL")
-    inst.add_argument("--host-token", default="", help="shared token")
-    inst.add_argument("--http-port", type=int, default=0, help="for --host: HTTP port")
-    inst.add_argument(
-        "--http-host", default="", help="for --host: HTTP bind (default 0.0.0.0)"
-    )
-    inst.add_argument("--lab-bind", default="", help="for --host / --all: lab WS bind")
-    inst.add_argument(
-        "--no-install",
-        action="store_true",
-        help="render to CWD without writing to /etc/systemd/system/",
-    )
-
-    uninst = service_sub.add_parser("uninstall", help="Disable + remove a unit")
-    _add_role_flags(uninst)
-    uninst.add_argument(
-        "--name", default="worker-1", help="for --client: instance name"
-    )
-
-    status = service_sub.add_parser("status", help="systemctl status wrapper")
-    _add_role_flags(status)
-    status.add_argument(
-        "--name", default="worker-1", help="for --client: instance name"
-    )
-
-    edit = service_sub.add_parser("edit", help="systemctl edit (overlay)")
-    _add_role_flags(edit)
-    edit.add_argument("--name", default="worker-1", help="for --client: instance name")
-
-
-def _add_role_flags(parser: argparse.ArgumentParser) -> None:
-    """Add mutually exclusive host, client, and all-in-one role flags."""
-    group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument(
-        "--host",
-        dest="role",
-        action="store_const",
-        const="host",
-        help="lab-host unit (kohakuterrarium-host.service)",
-    )
-    group.add_argument(
-        "--client",
-        dest="role",
-        action="store_const",
-        const="client",
-        help="lab-client unit (kohakuterrarium-client@<name>.service)",
-    )
-    group.add_argument(
-        "--all",
-        dest="role",
-        action="store_const",
-        const="all",
-        help="AIO unit (kohakuterrarium-all.service)",
-    )
-
-
 def service_cli(args: argparse.Namespace) -> int:
     """Top-level dispatch for ``kt service``."""
     sub = getattr(args, "service_command", None)
@@ -571,4 +498,4 @@ def service_cli(args: argparse.Namespace) -> int:
     return 2
 
 
-__all__ = ["add_service_subparser", "service_cli"]
+__all__ = ["service_cli"]

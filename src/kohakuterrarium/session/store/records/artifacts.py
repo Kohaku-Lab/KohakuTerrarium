@@ -3,9 +3,18 @@
 Artifacts live beside the session file under ``<session-stem>.artifacts/``.
 """
 
+import hashlib
+import re
 from pathlib import Path
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+
+
+def carried_name(path: str) -> str:
+    """The artifact name of a file that came along from ``path`` of another machine."""
+    last = re.split(r"[\\/]", path)[-1]
+    plain = re.sub(r"[^\w.-]", "_", last)[-80:]
+    return f"carried/{hashlib.sha256(path.encode()).hexdigest()[:32]}/{plain or 'file'}"
 
 
 def resolve_artifact_relpath(filename: str) -> Path:
@@ -25,11 +34,27 @@ def resolve_artifact_relpath(filename: str) -> Path:
     return p
 
 
+def artifacts_folder(session_path: Path) -> Path:
+    """The ``<stem>.artifacts/`` dir of a session file, whether or not it exists."""
+    return session_path.with_name(f"{session_path.stem}.artifacts")
+
+
 def artifacts_dir_for(session_path: Path) -> Path:
     """Return (and create) the ``<stem>.artifacts/`` dir for a session file."""
-    target = session_path.parent / f"{session_path.stem}.artifacts"
+    target = artifacts_folder(session_path)
     target.mkdir(parents=True, exist_ok=True)
     return target
+
+
+def _resolved(path: Path) -> Path:
+    """``path`` with its links followed.
+
+    Windows leaves its long-path prefix on a file that appears at that moment.
+    """
+    text = str(path.resolve())
+    if text.startswith("\\\\?\\") and not text.startswith("\\\\?\\UNC\\"):
+        return Path(text[4:])
+    return Path(text)
 
 
 def resolve_artifact_file(artifacts: Path, filepath: str) -> Path:
@@ -39,9 +64,9 @@ def resolve_artifact_file(artifacts: Path, filepath: str) -> Path:
     rel = Path(filepath)
     if rel.is_absolute() or any(part in ("..", "") for part in rel.parts):
         raise InvalidRequestError("invalid filepath")
-    candidate = (artifacts / rel).resolve()
+    candidate = _resolved(artifacts / rel)
     try:
-        candidate.relative_to(artifacts.resolve())
+        candidate.relative_to(_resolved(artifacts))
     except ValueError:
         raise InvalidRequestError("path escapes artifacts")
     if not candidate.is_file():
@@ -49,20 +74,25 @@ def resolve_artifact_file(artifacts: Path, filepath: str) -> Path:
     return candidate
 
 
-def write_artifact_bytes(artifacts_dir: Path, filename: str, data: bytes) -> Path:
-    """Write ``data`` to ``artifacts_dir/<filename>`` safely.
+def artifact_target(artifacts_dir: Path, filename: str) -> Path:
+    """Where ``filename`` is written below ``artifacts_dir``.
 
-    Both lexical traversal and resolved symlink escapes are rejected before data
-    reaches disk.
+    Raises ``ValueError`` for lexical traversal and for resolved symlink escapes.
     """
     safe_rel = resolve_artifact_relpath(filename)
     path = artifacts_dir / safe_rel
-    resolved = path.resolve()
-    art_root = artifacts_dir.resolve()
+    resolved = _resolved(path)
+    art_root = _resolved(artifacts_dir)
     try:
         resolved.relative_to(art_root)
     except ValueError:
         raise ValueError(f"artifact path escapes artifacts_dir: {filename!r}")
+    return path
+
+
+def write_artifact_bytes(artifacts_dir: Path, filename: str, data: bytes) -> Path:
+    """Write ``data`` to ``artifacts_dir/<filename>`` safely."""
+    path = artifact_target(artifacts_dir, filename)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     return path

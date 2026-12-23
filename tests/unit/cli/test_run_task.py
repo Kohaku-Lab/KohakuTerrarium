@@ -7,8 +7,9 @@ import pytest
 import yaml
 
 from kohakuterrarium.bootstrap import agent_init
-from kohakuterrarium.cli import _main as cli_main
 from kohakuterrarium.cli import run
+from kohakuterrarium.cli.commands import build_parser
+from kohakuterrarium.cli.entry import command
 from kohakuterrarium.core.turn import TurnResult
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -129,7 +130,7 @@ class TestRunTask:
         assert capsys.readouterr().err.startswith(f"After 2 h: waiting{limit} for ")
 
     def test_the_wait_has_no_limit_unless_one_is_given(self, capsys):
-        parser = cli_main._build_parser()
+        parser = build_parser()
 
         def wait(*options):
             args = parser.parse_args(["run", "x", "--task", "t", *options])
@@ -254,18 +255,18 @@ class TestRunTask:
 
 class TestTaskArguments:
     def _parse(self, *argv):
-        return cli_main._build_parser().parse_args(["run", "creature", *argv])
+        return build_parser().parse_args(["run", "creature", *argv])
 
     def test_task_text_comes_from_the_flag_a_file_or_stdin(self, tmp_path, monkeypatch):
-        assert cli_main._task_input(self._parse()) is None
-        assert cli_main._task_input(self._parse("--task", "go")) == "go"
+        assert command.task_input(self._parse()) is None
+        assert command.task_input(self._parse("--task", "go")) == "go"
         path = tmp_path / "task.md"
         path.write_text("from a file\n", encoding="utf-8")
-        assert cli_main._task_input(self._parse("--task-file", str(path))) == (
+        assert command.task_input(self._parse("--task-file", str(path))) == (
             "from a file\n"
         )
         monkeypatch.setattr("sys.stdin", io.StringIO("piped"))
-        assert cli_main._task_input(self._parse("--task-file", "-")) == "piped"
+        assert command.task_input(self._parse("--task-file", "-")) == "piped"
 
     def test_task_and_task_file_exclude_each_other(self, capsys):
         with pytest.raises(SystemExit):
@@ -275,29 +276,29 @@ class TestTaskArguments:
     def test_the_task_and_its_timeout_reach_the_run(self, monkeypatch):
         seen = {}
         monkeypatch.setattr(
-            cli_main, "run_agent_cli", lambda *a, **k: seen.update(k) or 0
+            command, "run_agent_cli", lambda *a, **k: seen.update(k) or 0
         )
         args = self._parse("--task", "go", "--task-timeout", "90", "--no-session")
-        assert cli_main._dispatch_run(args) == 0
+        assert command.run_command(args) == 0
         assert (seen["task"], seen["task_timeout"]) == ("go", 90.0)
         assert seen["session"] is None
         assert seen["task_background_wait"] == float("inf")
         args = self._parse("--task", "go", "--task-background-wait", "45")
-        assert cli_main._dispatch_run(args) == 0
+        assert command.run_command(args) == 0
         assert seen["task_background_wait"] == 45.0
         assert seen["task_foreground"] is False
         args = self._parse("--task", "go", "--task-foreground")
-        assert cli_main._dispatch_run(args) == 0
+        assert command.run_command(args) == 0
         assert seen["task_foreground"] is True
 
     def test_an_unreadable_task_file_stops_before_the_run(
         self, tmp_path, capsys, monkeypatch
     ):
         monkeypatch.setattr(
-            cli_main, "run_agent_cli", lambda *a, **k: pytest.fail("ran")
+            command, "run_agent_cli", lambda *a, **k: pytest.fail("ran")
         )
         args = self._parse("--task-file", str(tmp_path / "missing.md"))
-        assert cli_main._dispatch_run(args) == 2
+        assert command.run_command(args) == 2
         assert "cannot read the task" in capsys.readouterr().err
 
     @pytest.mark.parametrize("fails", [False, True])

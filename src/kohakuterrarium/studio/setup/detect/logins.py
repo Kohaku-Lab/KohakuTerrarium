@@ -3,9 +3,8 @@
 import shutil
 
 from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.studio.setup.known_programs import PROGRAMS, Program
 from kohakuterrarium.studio.setup.programs import (
-    PROGRAMS,
-    Program,
     installed,
     signed_in,
 )

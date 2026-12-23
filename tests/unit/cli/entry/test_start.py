@@ -1,14 +1,16 @@
 """``kt`` alone, and what ``kt-ui`` starts on a new install."""
 
 import os
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium import cli
-from kohakuterrarium.cli import _main
 from kohakuterrarium.cli.entry import first, follow, start, ui
-from kohakuterrarium.cli.setup import command
+from kohakuterrarium.cli.setup import prompts
+from kohakuterrarium.packages.locations import project_dir
 from kohakuterrarium.studio.setup import start as first_start
 from kohakuterrarium.studio.setup import state
 from kohakuterrarium.studio.setup.flow import SetupFlow
@@ -36,14 +38,13 @@ def test_kt_alone_opens_the_terminal_ui(opened, monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("piped", ["stdin", "stdout"])
-@pytest.mark.parametrize("main", [cli.main, _main.main])
-def test_a_script_or_a_pipe_gets_the_help(opened, monkeypatch, capsys, piped, main):
-    monkeypatch.setattr(start, "in_terminal", command.in_terminal)
+def test_a_script_or_a_pipe_gets_the_help(opened, monkeypatch, capsys, piped):
+    monkeypatch.setattr(start, "in_terminal", prompts.in_terminal)
     monkeypatch.setenv("NO_COLOR", "1")
     for name in ("stdin", "stdout"):
         tty = name != piped
         monkeypatch.setattr(f"sys.{name}.isatty", lambda tty=tty: tty, raising=False)
-    assert main() == 0 and opened == []
+    assert cli.main() == 0 and opened == []
     assert "usage: kt" in capsys.readouterr().out
 
 
@@ -110,13 +111,19 @@ def test_what_ktui_asks_for_runs_next(monkeypatch, tmp_path):
     assert folders == [tmp_path] and Path.cwd() == here
 
 
-def test_kt_ui_starts_the_first_creature_or_the_launcher(monkeypatch):
-    for stream in ("stdin", "stdout"):
-        monkeypatch.setattr(f"sys.{stream}.isatty", lambda: True, raising=False)
+@pytest.fixture
+def ran(monkeypatch):
+    """What ``kt-ui`` runs, in a terminal."""
+    tty = SimpleNamespace(isatty=lambda: True)
+    streams = SimpleNamespace(stdin=tty, stdout=tty, stderr=sys.stderr)
+    monkeypatch.setattr(ui, "sys", streams)
     monkeypatch.setattr(ui, "ktui_unavailable", lambda: "")
-    ran: list[str] = []
-    monkeypatch.setattr(ui, "_run", lambda ns, ref: ran.append(ref) or 0)
+    refs: list[str] = []
+    monkeypatch.setattr(ui, "_run", lambda ns, ref: refs.append(ref) or 0)
+    return refs
 
+
+def test_kt_ui_starts_the_first_creature_or_the_launcher(ran, monkeypatch):
     async def launch(_url):
         ran.append("launcher")
 
@@ -126,3 +133,42 @@ def test_kt_ui_starts_the_first_creature_or_the_launcher(monkeypatch):
     monkeypatch.setattr(ui, "first_session", lambda _flow: "")
     ui.main([])
     assert ran == ["@a/creatures/b", "launcher"]
+
+
+@pytest.fixture
+def nothing_installed(home, monkeypatch):
+    """No package here, and none may be fetched."""
+
+    async def launch(_url):
+        return ("install", f"@{first_start.STARTER_PACKAGE}")
+
+    def refuse(*_args):
+        raise AssertionError("nothing may be installed")
+
+    monkeypatch.setattr(first_start, "ready_made_available", lambda: False)
+    monkeypatch.setattr(first_start, "ensure", refuse)
+    monkeypatch.setattr(ui, "install_cli", refuse)
+    monkeypatch.setattr(ui, "launch", launch)
+
+
+def test_kt_ui_goes_on_without_the_package(ran, nothing_installed, monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", lambda _question: "n")
+    assert ui.main([]) == 0
+    assert ran == [first_start.OWN_CREATURE]
+    assert (project_dir() / "creatures" / first_start.OWN_NAME).is_dir()
+    assert Path(os.getcwd()) == first_start.practice_folder().resolve()
+    assert "`kt install @kt-biome` adds it later" in capsys.readouterr().out
+
+    # The next time it starts at once, without the question.
+    monkeypatch.setattr("builtins.input", lambda _question: pytest.fail("asked again"))
+    assert ui.main([]) == 0 and ran == [first_start.OWN_CREATURE] * 2
+
+
+@pytest.mark.parametrize("key", [EOFError, KeyboardInterrupt])
+def test_ctrl_c_at_the_question_leaves(ran, nothing_installed, monkeypatch, key):
+    def leave(_question):
+        raise key
+
+    monkeypatch.setattr("builtins.input", leave)
+    assert ui.main([]) == 0
+    assert ran == [] and not state.load().creature

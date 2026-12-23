@@ -19,14 +19,12 @@ on a timer: the registry is only contacted when a discovery needs it.
 """
 
 import asyncio
-import ipaddress
 import json
 import math
 import os
 import tempfile
 import time
 from dataclasses import dataclass
-from urllib.parse import urlsplit
 
 import httpx
 
@@ -653,30 +651,3 @@ def lookup(index: dict[str, VendorModel], model_id: str) -> VendorModel | None:
         if entry is not None:
             return entry
     return None
-
-
-def is_local_endpoint(base_url: str) -> bool:
-    """Whether a base URL points at the operator's own machine.
-
-    Local OpenAI-compatible servers (vLLM, Ollama, LM Studio) serve locally
-    hosted weights whose limits models.dev knows nothing about.
-    """
-    try:
-        url = urlsplit(base_url or "")
-        host = url.hostname or ""
-    except ValueError:
-        return False
-    if not host:
-        return False
-    if host == "localhost" or host.endswith(".localhost"):
-        return True
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return (
-        address.is_loopback
-        or address.is_private
-        or address.is_link_local
-        or address.is_unspecified
-    )

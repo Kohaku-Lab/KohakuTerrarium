@@ -7,7 +7,6 @@ so the HTTP API and the CLI cannot drift.
 
 from pathlib import Path
 
-from kohakuterrarium.packages.install import untried_note
 from kohakuterrarium.studio.catalog.packages.packages import (
     install_package_op,
     list_installed_packages,
@@ -20,6 +19,9 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     update_all_packages_op,
     update_package_op,
 )
+from kohakuterrarium.utils.deferred import deferred
+
+untried_note = deferred("kohakuterrarium.packages.install:untried_note")
 
 
 def list_cli(agents_path: str = "agents") -> int:

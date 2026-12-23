@@ -5,6 +5,7 @@ import subprocess
 
 import pytest
 
+from kohakuterrarium import cli
 from kohakuterrarium.cli import open_in_app
 
 
@@ -84,9 +85,10 @@ def test_without_the_app_nothing_is_launched_and_the_reason_is_printed(
     assert launched == []
 
 
-def test_the_command_is_registered_and_dispatches(home, launched):
-    from kohakuterrarium.cli import _main
-
-    args = _main._build_parser().parse_args(["open", str(home)])
-    assert args.command == "open"
-    assert _main.COMMANDS["open"] is open_in_app.open_dispatch
+def test_kt_open_hands_its_paths_over(home, launched, monkeypatch):
+    exe = home / "app.exe"
+    exe.write_text("x")
+    _record(home, exe)
+    monkeypatch.setattr("sys.argv", ["kt", "open", str(home)])
+    assert cli.main() == 0
+    assert launched[0][0] == [str(exe), str(home.resolve())]

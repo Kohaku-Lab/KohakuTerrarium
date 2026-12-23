@@ -2,8 +2,8 @@
 
 import pytest
 
+from kohakuterrarium.session.search.block_types import BLOCK_TYPES
 from kohakuterrarium.session.search.blocks import (
-    BLOCK_TYPES,
     TOOL_RESULT_INDEX_CHARS,
     BlockReader,
     Fingerprints,
