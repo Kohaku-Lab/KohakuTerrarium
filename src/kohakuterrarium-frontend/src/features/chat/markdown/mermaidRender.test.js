@@ -55,6 +55,24 @@ describe("mermaid rendering", () => {
     })
   })
 
+  it("a diagram on the page is drawn again when the page changes its theme", async () => {
+    const wrapper = mount(MarkdownRenderer, {
+      props: { content: "```mermaid\ngraph LR; T1 --> T2\n```" },
+      attachTo: document.body,
+    })
+    const drawn = () => wrapper.find(".kt-mermaid svg title")
+    await vi.waitFor(() => expect(drawn().exists()).toBe(true))
+    const light = drawn().text()
+    document.documentElement.classList.add("dark")
+    await vi.waitFor(() => expect(drawn().text()).not.toBe(light))
+    expect(mermaid.initialize.mock.lastCall[0].themeVariables).toEqual(mermaidTheme(true))
+    wrapper.unmount()
+    mermaid.render.mockClear()
+    document.documentElement.classList.remove("dark")
+    await flushPromises()
+    expect(mermaid.render).not.toHaveBeenCalled()
+  })
+
   it("a failed render rejects once, cleans its leftover node and is not retried", async () => {
     await expect(renderMermaid("graph broken 1", document)).rejects.toThrow("Parse error")
     expect(document.querySelector('[id^="dkt-mermaid-"]')).toBe(null)

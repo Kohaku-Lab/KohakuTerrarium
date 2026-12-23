@@ -23,6 +23,7 @@ class FrameDispatch:
     _seen_messages: set[str]
     on_state: Any
     spawn: Any
+    refresh_creatures: Any
 
     def _publish(self, ev: EngineEvent) -> None:
         raise NotImplementedError
@@ -63,6 +64,8 @@ class FrameDispatch:
             return
         if kind == "error" and not frame.get("source"):
             self.on_state("error", str(frame.get("content", "")))
+            # it may be about a creature that is no longer here
+            self.spawn(self.refresh_creatures())
             return
         creature = self._by_name(str(frame.get("source", "")))
         out = creature.agent.output_router.default_output if creature else None

@@ -1,8 +1,8 @@
 """Agent side of renderer gating: refresh the prompt when what it shows changes.
 
 ``watch_renderers`` subscribes to the output router; a renderer change that
-alters the visible tool set, or a renderer a plugin's prompt section depends
-on (``BasePlugin.prompt_renderers``), rebuilds the system prompt at once when
+alters the visible tool set, or a renderer that prompt text depends on
+(``BasePlugin.prompt_renderers``, ``BaseTool.guidance_renderers``), rebuilds the system prompt at once when
 idle, or at the next LLM request while a turn is running. Tools a plugin shows
 or hides for another reason, such as a changed setting, count at the next request.
 """
@@ -59,16 +59,20 @@ class AgentToolGateMixin:
     ) -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
         """Visible tools, sub-agents and prompt-relevant renderers: what the prompt shows."""
         visibility = self._visible_catalog()
+        tools = frozenset(visible_tool_names(self.registry, visibility))
         return (
-            frozenset(visible_tool_names(self.registry, visibility)),
+            tools,
             frozenset(visible_subagent_names(self.registry, visibility)),
-            self._prompt_renderer_key(),
+            self._prompt_renderer_key(tools),
         )
 
-    def _prompt_renderer_key(self) -> frozenset[str]:
-        """Attached renderers that some active plugin's prompt section depends on."""
+    def _prompt_renderer_key(self, visible: frozenset[str]) -> frozenset[str]:
+        """Attached renderers a visible tool's or active plugin's prompt text depends on."""
         plugins = getattr(self, "plugins", None)
         wanted = plugins.prompt_renderers() if plugins is not None else frozenset()
+        for name in visible:
+            tool = self.registry.get_tool(name)
+            wanted = wanted | getattr(tool, "guidance_renderers", frozenset())
         if not wanted:
             return frozenset()
         router = getattr(self, "output_router", None)

@@ -256,13 +256,13 @@ html.dark .kt-graph-chip {
   content: "";
   position: absolute;
   inset: 0;
-  border: 2px solid var(--kt-color-sapphire);
+  border: 2px solid var(--kg-mark-sapphire);
   background: var(--kt-graph-panel);
   border-radius: 2px;
   transform: rotate(45deg);
 }
 .kt-graph-port--wire:hover::before {
-  background: var(--kt-color-sapphire);
+  background: var(--kg-mark-sapphire);
 }
 .kt-graph-port--hidden {
   opacity: 0 !important;
@@ -419,11 +419,8 @@ html.dark .kt-graph-chiplet--listen {
   color: white;
 }
 .kt-graph-chiplet--wire {
-  border: 1px solid var(--kt-color-sapphire);
-  color: var(--kt-color-sapphire);
-}
-html.dark .kt-graph-chiplet--wire {
-  color: var(--kt-color-sapphire-light);
+  border: 1px solid var(--kg-mark-sapphire);
+  color: var(--kg-ink-sapphire);
 }
 /* The card widens to fit these (flow.js stageSize), so they never truncate. */
 .kt-graph-chiplet--full {
@@ -531,7 +528,7 @@ html.dark .kt-bus-section {
 }
 .kt-bus-section--wire,
 html.dark .kt-bus-section--wire {
-  color: var(--kt-color-sapphire);
+  color: var(--kg-ink-sapphire);
 }
 .kt-bus-row {
   height: 40px;
@@ -566,14 +563,10 @@ html.dark .kt-bus-rowhead {
   opacity: 0.7;
 }
 .kt-bus-rail--wire {
-  background: var(--kt-color-sapphire);
+  background: var(--kg-mark-sapphire);
 }
 .kt-bus-rail--ping {
-  background: repeating-linear-gradient(
-    90deg,
-    var(--kt-color-sapphire) 0 8px,
-    transparent 8px 13px
-  );
+  background: repeating-linear-gradient(90deg, var(--kg-mark-sapphire) 0 8px, transparent 8px 13px);
 }
 @keyframes kt-bus-rail-pulse {
   from {
@@ -648,8 +641,8 @@ html.dark .kt-bus-tap--both {
   height: 1.75rem;
   padding: 0 0.6rem;
   border-radius: 0.4rem;
-  border: 1.5px solid var(--kt-color-sapphire);
-  color: var(--kt-color-sapphire);
+  border: 1.5px solid var(--kg-mark-sapphire);
+  color: var(--kg-ink-sapphire);
   font-size: 11px;
   font-family: var(--font-mono);
   cursor: pointer;
@@ -665,22 +658,22 @@ html.dark .kt-bus-wirechip {
   width: 10px;
   height: 10px;
   transform: rotate(45deg);
-  border: 2px solid var(--kt-color-sapphire);
+  border: 2px solid var(--kg-mark-sapphire);
   background: var(--kt-color-warm-50);
 }
 .kt-bus-diamond--source {
   width: 14px;
   height: 14px;
-  background: var(--kt-color-sapphire);
+  background: var(--kg-mark-sapphire);
 }
 .kt-bus-arrowhead {
   width: 0;
   height: 0;
   border-top: 8px solid transparent;
   border-bottom: 8px solid transparent;
-  border-left: 13px solid var(--kt-color-sapphire);
+  border-left: 13px solid var(--kg-mark-sapphire);
 }
 .kt-bus-arrowhead--left {
   border-left: 0;
-  border-right: 13px solid var(--kt-color-sapphire);
+  border-right: 13px solid var(--kg-mark-sapphire);
 }

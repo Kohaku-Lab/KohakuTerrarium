@@ -12,6 +12,7 @@ from kohakuterrarium.llm.discovery import (
     DiscoveredModel,
     ModelDiscoveryError,
     discover_models,
+    is_chat_model,
     suggested_presets,
     supports_discovery,
 )
@@ -1605,3 +1606,25 @@ async def test_provider_failure_leaves_the_registry_prefetch_detached(kt_home):
     assert registry_calls["n"] == 1
     (model,) = models
     assert model.max_context == 1_050_000
+
+
+@pytest.mark.parametrize(
+    ("row", "chats"),
+    [
+        ({"id": "qwen3.5-4b", "capabilities": ["text", "vision", "tools"]}, True),
+        ({"id": "whisper-writer", "capabilities": ["text"]}, True),
+        ({"id": "plain-name", "capabilities": ["rerank"]}, False),
+        ({"id": "plain-name", "capabilities": ["embedding"]}, False),
+        ({"id": "plain-name", "capabilities": ["audio.speech"]}, False),
+        ({"id": "plain-name", "capabilities": ["tools"]}, True),
+        ({"id": "plain-name", "capabilities": {"completion_chat": True}}, True),
+        ({"id": "plain-name", "architecture": {"output_modalities": ["audio"]}}, False),
+        ({"id": "bge-embed", "architecture": {"output_modalities": ["text"]}}, False),
+        ({"id": "nomic-embed-text"}, False),
+        ({"id": "snowflake-arctic-embed2:latest"}, False),
+        ({"id": "Qwen3-Reranker-0.6B-4bit"}, False),
+        ({"id": "qwen3:8b"}, True),
+    ],
+)
+def test_a_row_says_itself_whether_it_chats_before_its_name_does(row, chats):
+    assert is_chat_model(row) is chats

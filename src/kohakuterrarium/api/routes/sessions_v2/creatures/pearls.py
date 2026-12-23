@@ -5,7 +5,7 @@ import json
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.api.deps import get_service
@@ -42,6 +42,17 @@ class OwnVersion(BaseModel):
     based_on: str
     content: str | None = None
     title: str | None = None
+
+
+class PageError(BaseModel):
+    """One script error; ``line`` counts in the page's own source, 0 when unknown."""
+
+    message: str
+    line: int = 0
+
+
+class PageErrors(BaseModel):
+    errors: list[PageError] = Field(max_length=100)
 
 
 def _branch_view(raw: str | None) -> dict | None:
@@ -169,6 +180,27 @@ async def restore_pearl(
         "restore_pearl",
         pearl_id=pearl_id,
         version_id=version_id,
+    )
+
+
+@router.post(_VERSION + "/errors")
+async def report_page_errors(
+    session_id: str,
+    creature_id: str,
+    pearl_id: str,
+    version_id: str,
+    body: PageErrors,
+    service: TerrariumService = Depends(get_service),
+):
+    """Tell the creature with its next request what failed in the page the user has open."""
+    return await _call(
+        service,
+        session_id,
+        creature_id,
+        "report_page_errors",
+        pearl_id=pearl_id,
+        version_id=version_id,
+        errors=[error.model_dump() for error in body.errors],
     )
 
 

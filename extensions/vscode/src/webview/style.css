@@ -38,6 +38,7 @@ p {
   --kt-conversation-accent: var(--vscode-textLink-foreground);
   --kt-conversation-warning: var(--vscode-charts-yellow);
   --kt-conversation-error: var(--vscode-errorForeground);
+  --kt-conversation-error-mark: var(--vscode-errorForeground);
   --kt-conversation-success: var(--vscode-testing-iconPassed);
   --kt-conversation-code: var(--vscode-textPreformat-background);
   --color-text: var(--vscode-foreground);

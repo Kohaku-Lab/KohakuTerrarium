@@ -10,8 +10,8 @@
       <CostShort v-if="turn.cost_usd != null" class="text-warm-700 dark:text-warm-300 shrink-0" :record="turn" />
       <span v-if="subagentCount" class="px-1 py-0 rounded bg-iolite/10 text-iolite text-[10px] font-mono shrink-0">{{ t("sessionViewer.trace.turn.subagents", { n: subagentCount }) }}</span>
       <span v-if="toolCount" class="text-warm-500 shrink-0">{{ t("sessionViewer.trace.turn.toolCalls", { n: toolCount }) }}</span>
-      <span v-if="hasError" class="ml-auto px-1.5 py-0 rounded bg-coral/15 text-coral text-[10px] font-mono">{{ t("sessionViewer.mark.error") }}</span>
-      <span v-if="isCompact" class="px-1.5 py-0 rounded bg-amber/15 text-amber text-[10px] font-mono">{{ t("sessionViewer.mark.compact") }}</span>
+      <span v-if="hasError" class="ml-auto px-1.5 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light text-[10px] font-mono">{{ t("sessionViewer.mark.error") }}</span>
+      <span v-if="isCompact" class="px-1.5 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light text-[10px] font-mono">{{ t("sessionViewer.mark.compact") }}</span>
     </button>
 
     <!-- Body -->

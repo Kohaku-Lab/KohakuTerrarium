@@ -186,3 +186,38 @@ it("re-derives the fallback reasoning panel across a materialized older page", a
   expect(wrapper.text()).toContain("chain-of-thought (2)")
   expect(wrapper.text()).toContain("older-think")
 })
+
+it("loads a creature chosen from the tabs of the conversation, and the first one only once", async () => {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useSessionDetailStore().name = "team"
+  vi.spyOn(sessionAPI, "getHistoryIndex").mockResolvedValue({
+    meta: {},
+    targets: ["lead", "coder"],
+  })
+  const pages = vi.spyOn(sessionAPI, "getHistoryPage").mockImplementation(async (name, target) => ({
+    messages: [{ role: "user", content: `to ${target}`, _history_key: "s1" }],
+    events: [],
+    history_page: {
+      version: 1,
+      stream: "snapshot",
+      history_id: target,
+      before: "s1",
+      after: "s1",
+      has_older: false,
+      has_newer: false,
+      reset_required: false,
+    },
+    live_job_ids: [],
+  }))
+  wrapper = mount(SessionHistoryViewer, {
+    global: { plugins: [pinia], stubs: { ChatPanel: true } },
+  })
+  await flushPromises()
+  const chat = useChatStore("session:team")
+  expect(pages.mock.calls.map((call) => call[1])).toEqual(["lead"])
+  chat.activeTab = "coder"
+  await flushPromises()
+  expect(pages.mock.calls.map((call) => call[1])).toEqual(["lead", "coder"])
+  expect(chat.messagesByTab.coder.map((message) => message.content)).toEqual(["to coder"])
+})

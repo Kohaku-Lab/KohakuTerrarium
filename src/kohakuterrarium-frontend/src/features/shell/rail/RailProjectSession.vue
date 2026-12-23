@@ -10,7 +10,7 @@
 
     <Teleport to="body">
       <div v-if="menuAt" ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
-        <div ref="menuEl" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs" data-test="session-menu" @click.stop @contextmenu.prevent.stop>
+        <div ref="menuEl" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 text-xs" data-test="session-menu" @click.stop @contextmenu.prevent.stop>
           <div class="px-3 py-1 text-warm-400 truncate text-[10px] uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">{{ row.label }}</div>
           <button v-for="item in menuItems" :key="item.id" type="button" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800 text-coral" :data-test="`session-action-${item.id}`" @click="choose(item.id)"><span class="i-carbon-trash-can" />{{ item.label }}</button>
         </div>

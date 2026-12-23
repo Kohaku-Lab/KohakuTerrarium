@@ -534,6 +534,7 @@ Every change is a version, kept in the session. `{base}` stands for
 | `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`, oldest version first. `recorded` is `false` for a creature without a session. Query `branch_view`: a JSON object `{"<turn>": <branch>}`; without it the creature's selected branch. |
 | `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`, a document or code `text`. |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
+| `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`, script errors of a page the user has open (`version_id` may be `latest`; `line` 0 when unknown). The creature reads them with its next request. Returns `{"told"}`, `false` for an earlier version. |
 | `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
 | `GET /api/pearls` | The newest version of every pearl of all saved sessions, changed last first: `{"pearls", "sessions", "total", "unread"}`. Query `search`, `kind`, `limit` (default 60, at most 1000), `offset`, and `refresh`, which looks for new session files first. `unread` counts the sessions that did not fit into the time of this answer; asking again goes on with them. |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
@@ -1216,6 +1217,11 @@ From the server:
   for the running turn. `input_waits`: it waits for a machine that is away.
 - `processing_start`, `text` (a piece of the answer), `processing_end`, `idle`.
 - `activity`: tool calls, results, tokens and more; see [Event types](#event-types).
+- `tool_args_progress`: a tool call the model still writes: `index`, `name`, `chars`.
+  For `canvas` it has a `draft`: `kind`, `title`, `pearl` (the one it changes) and
+  `text`, the part numbered `part` to add to the parts before; part 0 begins the
+  text again. With `whole: true`, `text` is all of it, for a client that came later.
+  These frames are not kept.
 - `channel_message`: `channel`, `sender`, `content`, `message_id`, `reply_to`, `quote`, `timestamp`.
 - `widget`, `widget_state`, `widget_close`, `widget_ack`, `ui_supersede`,
   `pearl_version`: interfaces and [pearls](#pearls-what-a-creature-made-with-versions).

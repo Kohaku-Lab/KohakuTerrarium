@@ -1,6 +1,7 @@
 """``kt service`` — install / uninstall / status / edit systemd units.
 
-Linux only. Reads unit-file templates from ``packaging/systemd/``
+On Windows and macOS ``--client`` goes to :mod:`login_service`; the rest is for Linux.
+Reads unit-file templates from ``packaging/systemd/``
 shipped inside the wheel, fills in placeholders (path of ``kt`` /
 ``kt-aio``, default working dir, default ports), writes the result to
 ``/etc/systemd/system/``, and runs ``systemctl daemon-reload``.
@@ -26,6 +27,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from kohakuterrarium.cli.login_service import login_service_cli
+from kohakuterrarium.serving.at_login.entries import login_entries
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -155,8 +158,8 @@ def _require_linux() -> None:
     """Exit when service management is requested off Linux."""
     if not _is_supported_platform():
         print(
-            "ERROR: `kt service` only supports Linux. "
-            "On Windows / macOS, use the Docker images "
+            "ERROR: on Windows / macOS `kt service` keeps workers (--client). "
+            "For a host, use the Docker images "
             "(see docs/en/guides/deployment-docker.md) or run "
             "`kt serve start --mode lab-host` directly.",
             file=sys.stderr,
@@ -486,6 +489,9 @@ def _cmd_edit(args: argparse.Namespace) -> int:
 def service_cli(args: argparse.Namespace) -> int:
     """Top-level dispatch for ``kt service``."""
     sub = getattr(args, "service_command", None)
+    if args.role == "client" and login_entries() is not None:
+        return login_service_cli(args)
+    args.name = args.name or "worker-1"
     if sub == "install":
         return _cmd_install(args)
     if sub == "uninstall":

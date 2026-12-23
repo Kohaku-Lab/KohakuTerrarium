@@ -1,0 +1,48 @@
+<template>
+  <div class="h-full min-h-0 flex flex-col" data-test="pearl-draft">
+    <div v-if="draft.kind === 'doc'" ref="page" class="flex-1 min-h-0 overflow-auto" @scroll="onScroll">
+      <div class="pearl-doc max-w-3xl mx-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200"><MarkdownRenderer :content="draft.text" :can-pin="false" /></div>
+    </div>
+    <div v-else class="flex-1 min-h-0"><CodeFileView ref="code" :text="draft.text" :language="language" @scroll="onScroll" /></div>
+  </div>
+</template>
+
+<script setup>
+import { computed, nextTick, onMounted, ref, watch } from "vue"
+
+import { MarkdownRenderer } from "@kohakuterrarium/chat-ui"
+import { pearlLanguage } from "@/features/canvas/cards/pearlText"
+import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
+
+/**
+ * A pearl while its creature still writes it: a document as it reads, anything
+ * else as source. The end stays in view until the user scrolls away from it.
+ */
+const props = defineProps({
+  // `{kind, title, text}`
+  draft: { type: Object, required: true },
+})
+
+const NEAR_END_PX = 40
+// Colouring a longer text on every change takes too long.
+const MAX_COLOURED = 40_000
+
+const page = ref(null)
+const code = ref(null)
+const language = computed(() => (props.draft.text.length > MAX_COLOURED ? "plaintext" : pearlLanguage(props.draft)))
+const scroller = () => page.value || code.value?.$el
+let follows = true
+
+function onScroll(event) {
+  const el = event.target
+  follows = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END_PX
+}
+async function toEnd() {
+  if (!follows) return
+  await nextTick()
+  const el = scroller()
+  if (el) el.scrollTop = el.scrollHeight
+}
+onMounted(toEnd)
+watch(() => props.draft.text, toEnd)
+</script>

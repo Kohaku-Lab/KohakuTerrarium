@@ -16,7 +16,7 @@
     </div>
 
     <div class="mt-4 pt-3 border-t border-warm-200/60 dark:border-warm-800/60">
-      <div class="text-[11px] uppercase tracking-wider font-medium text-warm-500 dark:text-warm-400 mb-2">
+      <div class="text-[11px] uppercase tracking-wider font-medium text-warm-500 mb-2">
         {{ t("studio.creature.identity.controller") }}
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -473,6 +473,7 @@ class TestChannelOps:
                 "direct": False,
                 "creator": None,
                 "closed": True,
+                "attendance": (),
             }
         finally:
             await adapter._engine.shutdown()

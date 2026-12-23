@@ -13,7 +13,8 @@ def _shell(graphs, focus, channels=(), **engine):
     said = []
     entries = {
         name: SimpleNamespace(
-            creature=SimpleNamespace(creature_id=name, name=name, graph_id=graph)
+            creature=SimpleNamespace(creature_id=name, name=name, graph_id=graph),
+            view=SimpleNamespace(tell=said.append),
         )
         for name, graph in graphs.items()
     }
@@ -24,7 +25,6 @@ def _shell(graphs, focus, channels=(), **engine):
         engine=SimpleNamespace(
             get_graph=lambda graph_id: SimpleNamespace(channels=infos), **engine
         ),
-        app=SimpleNamespace(notify=lambda text, level: said.append(text)),
         next_attach=None,
         exit=lambda: said.append("exit"),
     )
@@ -54,9 +54,14 @@ def test_an_attached_session_says_where_they_went_and_leads_there():
     assert said == [
         "Scout and #findings now live in a session of their own · @Scout opens it"
     ]
+    splits.tell_again()
+    assert len(said) == 2 and said[0] == said[1]
     assert not splits.open("writer", "")
     assert splits.open("scout", "look here")
     assert shell.next_attach == ("g2", "scout", "look here") and said[-1] == "exit"
+    moved.clear()
+    splits.tell_again()
+    assert len(said) == 3
 
 
 def test_a_long_list_ends_in_a_number():

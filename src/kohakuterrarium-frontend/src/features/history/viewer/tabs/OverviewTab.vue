@@ -82,11 +82,11 @@
         <div class="text-[11px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.errors") }} / {{ t("sessionViewer.overview.compacts") }}</div>
         <div v-if="(summary.error_turns || []).length" class="flex flex-wrap gap-1.5 items-center">
           <span class="text-coral text-[11px] mr-1">{{ t("sessionViewer.overview.errors") }}:</span>
-          <button v-for="ti in summary.error_turns" :key="`err-${ti}`" class="px-1.5 py-0.5 rounded bg-coral/10 text-coral hover:bg-coral/20 font-mono text-[11px]" @click="openTurn({ turn_index: ti })">#{{ ti }}</button>
+          <button v-for="ti in summary.error_turns" :key="`err-${ti}`" class="px-1.5 py-0.5 rounded bg-coral/10 text-coral-shadow dark:text-coral-light hover:bg-coral/20 font-mono text-[11px]" @click="openTurn({ turn_index: ti })">#{{ ti }}</button>
         </div>
         <div v-if="(summary.compact_turns || []).length" class="flex flex-wrap gap-1.5 items-center">
           <span class="text-amber text-[11px] mr-1">{{ t("sessionViewer.overview.compacts") }}:</span>
-          <button v-for="ti in summary.compact_turns" :key="`comp-${ti}`" class="px-1.5 py-0.5 rounded bg-amber/10 text-amber hover:bg-amber/20 font-mono text-[11px]" @click="openTurn({ turn_index: ti })">#{{ ti }}</button>
+          <button v-for="ti in summary.compact_turns" :key="`comp-${ti}`" class="px-1.5 py-0.5 rounded bg-amber/10 text-amber-shadow dark:text-amber-light hover:bg-amber/20 font-mono text-[11px]" @click="openTurn({ turn_index: ti })">#{{ ti }}</button>
         </div>
       </div>
     </div>

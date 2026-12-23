@@ -1,6 +1,6 @@
 <template>
   <div class="flex items-stretch bg-warm-100 dark:bg-warm-950 border-b border-warm-200 dark:border-warm-800 overflow-x-auto scrollbar-none">
-    <button v-for="tab in tabs" :key="tab.id" :class="['group relative flex items-center gap-1.5 pl-3 pr-2 h-9 text-xs whitespace-nowrap border-r border-warm-200 dark:border-warm-800 transition-colors', tab.id === active ? 'bg-warm-50 dark:bg-warm-900 text-warm-900 dark:text-warm-100' : 'text-warm-500 dark:text-warm-400 hover:bg-warm-50/50 dark:hover:bg-warm-900/50 hover:text-warm-700 dark:hover:text-warm-200']" @click="$emit('select', tab.id)" @mousedown.middle.prevent="!tab.pinned && $emit('close', tab.id)">
+    <button v-for="tab in tabs" :key="tab.id" :class="['group relative flex items-center gap-1.5 pl-3 pr-2 h-9 text-xs whitespace-nowrap border-r border-warm-200 dark:border-warm-800 transition-colors', tab.id === active ? 'bg-warm-50 dark:bg-warm-900 text-warm-900 dark:text-warm-100' : 'text-warm-500 hover:bg-warm-50/50 dark:hover:bg-warm-900/50 hover:text-warm-700 dark:hover:text-warm-200']" @click="$emit('select', tab.id)" @mousedown.middle.prevent="!tab.pinned && $emit('close', tab.id)">
       <div v-if="tab.icon" :class="[tab.icon, 'text-sm shrink-0']" />
       <span>{{ tab.label }}</span>
       <span v-if="tab.dirty" class="w-1.5 h-1.5 rounded-full bg-iolite-mark shrink-0" :aria-label="t('editor.tab.unsaved')" />

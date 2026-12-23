@@ -523,6 +523,8 @@ export default {
   "chat.file.noData": "このファイルには表示するデータがありません。",
   "app.loading": "アプリを読み込み中…",
   "app.scriptError": "アプリでエラーが発生しました: {error}",
+  "app.errorAtLine": "{line} 行目: {message}",
+  "app.errorTold": "クリーチャーにも伝わります。",
   "app.dismiss": "閉じる",
   "app.sent": "アプリが送信: {name}",
   "app.openLinkTitle": "アプリのリンクを開きますか？",
@@ -1384,8 +1386,10 @@ export default {
   "cluster.wizard.hostUrl": "ホストの URL（ws://…）",
   "cluster.wizard.token": "ペアリングトークン",
   "cluster.wizard.tokenPlaceholder": "更新したばかりのトークンを貼り付け",
-  "cluster.wizard.tokenHint":
-    "トークンは TLS で送られます。チャットに貼ったり、リポジトリにコミットしたりしないでください。",
+  "cluster.wizard.tokenHint": "チャットに貼ったり、リポジトリにコミットしたりしないでください。",
+  "cluster.wizard.encrypted": "この接続は暗号化されます。",
+  "cluster.wizard.unencrypted":
+    "この接続は暗号化されません。途中のネットワークにいる人が、トークン、会話、モデルのログイン情報を読めます。自分のネットワークや VPN の中であれば問題ありません。それ以外では wss:// のアドレスを使ってください。",
   "cluster.wizard.workerName": "ワーカー名",
   "cluster.wizard.command": "コマンド",
   "cluster.wizard.copy": "コピー",

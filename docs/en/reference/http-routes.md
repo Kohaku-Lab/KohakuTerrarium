@@ -454,11 +454,13 @@ server shows the types.
 
 | Route | Purpose | Takes |
 |---|---|---|
+| `GET /api/lab/clients/at-login` | Whether each worker starts when its user logs in; the last answer for one that is away. |  |
 | `GET /api/lab/clients/blocklist` | Return the union of API-state and host-engine blocked client IDs. |  |
 | `DELETE /api/lab/clients/blocklist/{node_id}` | Remove `node_id` from the blocklist. |  |
 | `POST /api/lab/clients/{node_id}/block` | Block future handshakes for `node_id` and evict it if connected. | `{reason}` |
+| `PUT /api/lab/clients/{node_id}/at-login` | Switch the start at login of a connected worker. | `{on*}` |
 | `POST /api/lab/clients/{node_id}/disconnect` | Evict a connected client without preventing a later reconnect. |  |
-| `POST /api/lab/pairing-tokens/rotate` | Install a fresh pairing token for new joins. |  |
+| `POST /api/lab/pairing-tokens/rotate` | Install a fresh pairing token for new joins; workers that start at login keep it for their next start. |  |
 | `GET /api/lab/status` | Return lab mode, bind address, and the host's tracked client roster. |  |
 | `GET /api/nodes` | List the host and connected workers with best-effort creature counts. |  |
 | `POST /api/nodes/{node_id}/deploy/creature` | Copy a local creature workspace to a worker and return its remote path. | `{workspace_path*}` |

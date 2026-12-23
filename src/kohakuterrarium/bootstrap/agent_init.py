@@ -29,7 +29,11 @@ from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.session import Session, get_session
 from kohakuterrarium.core.termination import TerminationChecker, TerminationConfig
-from kohakuterrarium.core.tools.gate import is_subagent_visible, visible_catalog
+from kohakuterrarium.core.tools.gate import (
+    is_subagent_visible,
+    router_renderers,
+    visible_catalog,
+)
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.output.router.router import OutputRouter
@@ -434,6 +438,7 @@ class AgentInitMixin:
             runtime_plugins=getattr(self, "plugins", None),
             plugin_context=plugin_context,
             visibility=visibility,
+            renderers=router_renderers(getattr(self, "output_router", None)),
         )
 
     def _ensure_skill_tool_registered(self) -> None:

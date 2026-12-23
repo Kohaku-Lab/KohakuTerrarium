@@ -3,7 +3,7 @@
     <h3 class="font-medium text-warm-700 dark:text-warm-200">{{ t("kinds.audit") }}</h3>
     <p v-if="error" class="text-[12px] text-coral" role="alert">{{ error }}</p>
     <div v-for="group in groups" :key="group.title">
-      <div class="text-[12px] text-warm-500 dark:text-warm-400">{{ t(group.title) }}</div>
+      <div class="text-[12px] text-warm-500">{{ t(group.title) }}</div>
       <ul v-if="group.users.length" class="flex flex-col gap-1 mt-1">
         <li v-for="user in group.users" :key="user.id" class="flex items-start gap-2 text-[13px]" :data-test="`reach-${user.username}`">
           <span class="font-mono">{{ user.username }}</span>

@@ -241,7 +241,7 @@
           <span class="text-[10px] text-warm-400">{{ t("shell.stats.errorsAccumulated") }}</span>
         </div>
         <div class="flex flex-wrap gap-2">
-          <div v-for="row in errorRows" :key="row.source" class="flex items-baseline gap-1.5 px-2 py-1 rounded bg-coral/10 dark:bg-coral/15 text-coral text-xs">
+          <div v-for="row in errorRows" :key="row.source" class="flex items-baseline gap-1.5 px-2 py-1 rounded bg-coral/10 dark:bg-coral/15 text-coral-shadow dark:text-coral-light text-xs">
             <span class="text-[10px] uppercase tracking-wider opacity-80">{{ row.source }}</span>
             <span class="font-mono font-semibold">{{ row.count }}</span>
           </div>
