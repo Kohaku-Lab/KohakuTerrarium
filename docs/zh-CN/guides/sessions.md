@@ -113,7 +113,7 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 ~/.kohakuterrarium/sessions/<name>.kohakutr
 ```
 
-`<name>` 由生物/terrarium 名加时间戳自动生成。`KT_SESSION_DIR` 会统一调整 CLI、Studio 和 web API 的根目录；单次运行显式指定的 `--session <path>` 优先级更高。生成媒体存放在所属运行的会话文件旁，包括自定义 `session=` 路径或 `Terrarium(session_dir=...)` 指定的目录；两者不同时，不会改存到全局 `KT_SESSION_DIR` 下。目录名称固定为：provider 生成图片使用 `generated_images/`，视频使用 `generated_videos/`，普通工具的二进制输出仍使用 `tool_outputs/`。删除会话不会删除其产物，除非你选择删除：确认框里有一个针对图片、视频和其他文件的选项，默认不勾选，并显示数量和大小。即使勾选，如果另一个已保存的会话可能还要显示它们（分叉、合并或拆分出的会话，或同一团队的会话），产物仍会保留。会话的珍珠会随会话一起删除；分叉保有自己的珍珠。用 `--no-session` 可以关闭会话持久化。
+`<name>` 由生物/terrarium 名加时间戳自动生成。`KT_SESSION_DIR` 会统一调整 CLI、Studio 和 web API 的根目录；单次运行显式指定的 `--session <path>` 优先级更高。生成媒体存放在所属运行的会话文件旁，包括自定义 `session=` 路径或 `Terrarium(session_dir=...)` 指定的目录；两者不同时，不会改存到全局 `KT_SESSION_DIR` 下。目录名称固定为：provider 生成图片使用 `generated_images/`，视频使用 `generated_videos/`，普通工具的二进制输出仍使用 `tool_outputs/`。删除会话不会删除其产物，除非你选择删除：确认框里有一个针对图片、视频和其他文件的选项，默认不勾选，并显示数量和大小。即使勾选，如果另一个已保存的会话可能还要显示它们（分叉、合并或拆分出的会话，或同一团队的会话），产物仍会保留。会话的珍珠会随会话一起删除；分叉保有自己的珍珠。留下来的文件连同大小列在“设置 → **存储**”，可以在那里删除。用 `--no-session` 可以关闭会话持久化。
 
 什么都没发生的 `kt run` 不会留下会话文件。只要有过一个回合、频道里有消息、有目标或其他 drive、取了名称、改动过图，或还有消息在等待，文件就会保留。用 `--session <path>` 指定的文件一律保留，无法读取的文件也是。
 

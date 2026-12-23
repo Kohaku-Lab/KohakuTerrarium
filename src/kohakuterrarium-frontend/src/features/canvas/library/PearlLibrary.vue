@@ -174,9 +174,8 @@ async function open(pearl) {
 
 /** Delete it after asking; the list goes on without it. */
 async function remove(pearl) {
-  const session = sessions.value[pearl.session]
   const { deletePearl } = await import("@/features/canvas/deletion/deletePearl")
-  const done = await deletePearl(t, pearl, { session: sessionOf(pearl), machine: session.node_id, remove: () => pearlsAPI.removeSaved(pearl) })
+  const done = await deletePearl(t, pearl, { session: sessionOf(pearl), remove: () => pearlsAPI.removeSaved(pearl) })
   if (done) await load()
 }
 

@@ -3,7 +3,8 @@
 import json
 import sqlite3
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -146,6 +147,16 @@ class ShelfLine:
         return self.shelf.everything(self.name)
 
 
+@contextmanager
+def host_line(session_dir: Path, name: str) -> Iterator[ShelfLine]:
+    """The messages of one kind that the host with this session folder keeps."""
+    shelf = MessageShelf(session_dir / HOST_SHELF)
+    try:
+        yield shelf.line(name)
+    finally:
+        shelf.close()
+
+
 def _written(message: Mapping[str, Any]) -> str | None:
     try:
         return json.dumps(message, ensure_ascii=False)
@@ -154,4 +165,4 @@ def _written(message: Mapping[str, Any]) -> str | None:
         return None
 
 
-__all__ = ["HOST_SHELF", "MessageShelf", "ShelfLine", "Shelved"]
+__all__ = ["HOST_SHELF", "MessageShelf", "ShelfLine", "Shelved", "host_line"]

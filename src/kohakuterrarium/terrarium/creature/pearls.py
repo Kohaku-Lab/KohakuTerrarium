@@ -172,14 +172,18 @@ async def save_pearl(
     return await creature_pearls(creature, store)
 
 
-async def delete_pearl(creature: Any, store: Any, pearl_id: str) -> dict[str, Any]:
+async def delete_pearl(
+    creature: Any, store: Any, pearl_id: str, version_id: str = ""
+) -> dict[str, Any]:
     """Delete a pearl for the user, with every version; returns the pearls left.
 
-    The creature reads of it with its next message.
+    The creature reads of it with its next message. ``version_id`` names the record.
     """
     book, agent = _own_book(creature), creature.agent
     async with book.lock:
-        found = await store.run(deletion_in, store, record_key(creature), pearl_id)
+        found = await store.run(
+            deletion_in, store, record_key(creature), pearl_id, version_id
+        )
         await publish_version(agent, found.record)
         book.forget(pearl_id)
         page = agent.output_router.widgets.handle(pearl_id)

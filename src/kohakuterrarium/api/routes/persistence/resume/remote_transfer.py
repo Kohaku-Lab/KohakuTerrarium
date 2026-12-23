@@ -14,6 +14,7 @@ from kohakuterrarium.laboratory.file_transfer import (
     FileTransferSourceError,
     stream_write_path,
 )
+from kohakuterrarium.session.pearls.deletion import record_hidden_in
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
@@ -80,6 +81,7 @@ async def push_and_resume_member(
     if mirror is not None:
         mirror.continue_in(saved_id, path)
         mirror.hand_over(saved_id, on_node, by=request)
+        await asyncio.to_thread(record_hidden_in, path)
 
     resume_token = uuid4().hex
     rel = staged_path(resume_token, path.name)

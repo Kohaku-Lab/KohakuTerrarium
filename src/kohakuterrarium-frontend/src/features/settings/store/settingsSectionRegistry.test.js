@@ -5,7 +5,7 @@ import { registerBuiltinSettingsSections } from "@/features/settings/builtinSect
 import { useAuthStore } from "@/platform/hosts/auth"
 import { visibleSettingsSections } from "@/features/settings/store/settingsSectionRegistry"
 
-const SHARED = ["audit", "mcp", "models", "modules", "providers", "runtime", "storage"]
+const SHARED = ["audit", "mcp", "models", "modules", "providers", "runtime"]
 const shown = () => visibleSettingsSections().map((section) => section.id)
 
 beforeEach(() => {
