@@ -50,6 +50,7 @@ const sidebarStructure = {
     "guides/ui-extensions.md",
     "guides/packages.md",
     "guides/serving.md",
+    "guides/use-from-outside.md",
     "guides/laboratory.md",
     "guides/cli-and-ui-equivalents.md",
     "guides/cli-multi-creature.md",

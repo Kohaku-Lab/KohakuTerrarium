@@ -15,6 +15,11 @@ that must work before login is added to `PUBLIC_PATHS` there and to the table in
 `tests/unit/api/auth/test_login_gate.py`. In lab-host mode all users share one
 multi-node service, so accounts do not separate their sessions.
 
+`public_requests.py` refuses requests from the internet while neither a host token nor
+required accounts are set (`refuse_public_without_login`). `entrance_mark.py` names the
+paired device of a request that came through the entrance of `api/remote_access`; such a
+request has passed a stronger check than L2 and the launch cookie, and still meets L4.
+
 ## Architectural invariant
 
 **Auth is a horizontal concern at the API server layer.  It does not

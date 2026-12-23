@@ -1,0 +1,131 @@
+"""The requests and sockets that paired devices have open now."""
+
+import asyncio
+from collections import Counter
+from collections.abc import Callable
+
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+# Close code of a socket whose device was removed; the page then asks to pair again.
+DEVICE_REMOVED = 4401
+ENTRANCE_CLOSED = 1001
+# How long a handler may take to notice that its connection was ended.
+_LEAVE_SECONDS = 0.5
+
+
+class _Connection:
+    """One request or socket, which can be ended from outside of its handler."""
+
+    def __init__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        self._kind = scope["type"]
+        self._receive = receive
+        self._send = send
+        self._ended = asyncio.Event()
+        self._code = DEVICE_REMOVED
+        self._handler = asyncio.current_task()
+        self._cut: asyncio.TimerHandle | None = None
+
+    @property
+    def ended(self) -> bool:
+        return self._ended.is_set()
+
+    async def receive(self) -> Message:
+        """The next message, or a disconnect as soon as the connection is ended."""
+        if self._ended.is_set():
+            return self._disconnect()
+        incoming = asyncio.ensure_future(self._receive())
+        ended = asyncio.ensure_future(self._ended.wait())
+        try:
+            await asyncio.wait({incoming, ended}, return_when=asyncio.FIRST_COMPLETED)
+            return self._disconnect() if self._ended.is_set() else incoming.result()
+        finally:
+            ended.cancel()
+            incoming.cancel()
+
+    async def send(self, message: Message) -> None:
+        if self._ended.is_set():
+            raise OSError("this connection was ended")
+        await self._send(message)
+
+    async def end(self, code: int) -> None:
+        if self._ended.is_set():
+            return
+        self._code = code
+        self._ended.set()
+        # Some handlers wait for news only and never look at their socket.
+        loop = asyncio.get_running_loop()
+        self._cut = loop.call_later(_LEAVE_SECONDS, self._handler.cancel)
+        if self._kind == "websocket":
+            try:
+                await self._send({"type": "websocket.close", "code": code})
+            except (OSError, RuntimeError):
+                pass  # The client left first.
+
+    def left(self) -> None:
+        """Note that the handler is done."""
+        if self._cut is not None:
+            self._cut.cancel()
+
+    def _disconnect(self) -> Message:
+        if self._kind == "websocket":
+            return {"type": "websocket.disconnect", "code": self._code}
+        return {"type": "http.disconnect"}
+
+
+class Connections:
+    """Open connections by device, so that removing a device ends them."""
+
+    def __init__(self, changed: Callable[[], None]) -> None:
+        self._changed = changed
+        self._open: dict[str, set[_Connection]] = {}
+        self._sockets: Counter[str] = Counter()
+
+    @property
+    def connected(self) -> set[str]:
+        """The devices that have a page open: one that holds a socket."""
+        return {device for device, count in self._sockets.items() if count > 0}
+
+    async def run(
+        self, device_id: str, app: ASGIApp, scope: Scope, receive: Receive, send: Send
+    ) -> None:
+        """Hand one request or socket of a device to ``app``."""
+        connection = _Connection(scope, receive, send)
+        self._open.setdefault(device_id, set()).add(connection)
+        is_socket = scope["type"] == "websocket"
+        if is_socket:
+            self._count(device_id, 1)
+        try:
+            await app(scope, connection.receive, connection.send)
+        except (Exception, asyncio.CancelledError):
+            # What a handler says about a connection that was cut is no error.
+            if not connection.ended:
+                raise
+        finally:
+            connection.left()
+            mine = self._open.get(device_id, set())
+            mine.discard(connection)
+            if not mine:
+                self._open.pop(device_id, None)
+            if is_socket:
+                self._count(device_id, -1)
+
+    async def end(self, device_id: str) -> None:
+        """End everything a device has open."""
+        found = list(self._open.get(device_id, ()))
+        await asyncio.gather(*(one.end(DEVICE_REMOVED) for one in found))
+
+    async def end_all(self) -> None:
+        """End everything that is open: the entrance closes."""
+        found = [one for device in self._open.values() for one in device]
+        await asyncio.gather(*(one.end(ENTRANCE_CLOSED) for one in found))
+
+    def _count(self, device_id: str, step: int) -> None:
+        before = self._sockets[device_id]
+        self._sockets[device_id] += step
+        if self._sockets[device_id] <= 0:
+            del self._sockets[device_id]
+        if 0 in (before, before + step):
+            self._changed()
+
+
+__all__ = ["Connections", "DEVICE_REMOVED"]

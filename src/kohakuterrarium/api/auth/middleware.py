@@ -13,6 +13,8 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.asset_token import scope_has_valid_asset_token
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
+from kohakuterrarium.api.auth.entrance_mark import device_of
+from kohakuterrarium.api.auth.public_requests import came_from_public
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -71,9 +73,19 @@ class HostTokenMiddleware:
             await self._app(scope, receive, send)
             return
 
+        # The entrance for paired devices has checked this request already.
+        if device_of(scope) is not None:
+            await self._app(scope, receive, send)
+            return
+
         # Trust only the ASGI peer address for loopback; forwarded headers are spoofable
-        # unless a reverse proxy and its trust boundary are configured separately.
-        if cfg.loopback_bypass and _is_loopback_client(scope):
+        # unless a reverse proxy and its trust boundary are configured separately. A
+        # tunnel on this machine has a loopback peer too, and is no local caller.
+        if (
+            cfg.loopback_bypass
+            and _is_loopback_client(scope)
+            and not came_from_public(scope)
+        ):
             await self._app(scope, receive, send)
             return
 

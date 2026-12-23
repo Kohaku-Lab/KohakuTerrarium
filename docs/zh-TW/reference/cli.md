@@ -628,6 +628,22 @@ kt serve logs [--follow] [--lines 80]
 | `--follow` | flag |（無）| Tail log。 |
 | `--lines` | int | `80` | 一開始印的行數。 |
 
+#### `kt serve tunnel`
+
+用手機使用執行中的伺服器，見[在外面使用](../guides/use-from-outside.md)。不加動作時會開啟網址、印出 QR code，並詢問是否允許裝置。
+
+```
+kt serve tunnel [--way home] [--home-dir PATH] [status | close | remove <id>]
+```
+
+| 參數 | 說明 |
+|---|---|
+| `status` | 網址與已配對的裝置。 |
+| `close` | 關閉網址。已配對的裝置會留在清單中。 |
+| `remove <id>` | 移除已配對的裝置並中斷它的連線。 |
+| `--way` | 裝置如何連到這台電腦。`home`：家中網路。 |
+| `--home-dir` | 伺服器以 `--home-dir` 啟動時，它的設定資料夾。 |
+
 ---
 
 ## 多台機器

@@ -1,0 +1,242 @@
+/** The switch, the question about a device, and a paired device's own view, over a fake server. */
+
+import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const server = vi.hoisted(() => ({ self: null, status: null, asked: [], fail: null }))
+
+vi.mock("@/utils/remote/api", () => {
+  const act = (name) =>
+    vi.fn(async (...args) => {
+      server.asked.push([name, ...args])
+      if (server.fail) throw server.fail
+      return server.status
+    })
+  return {
+    remoteAccessAPI: {
+      self: vi.fn(async () => server.self),
+      status: act("status"),
+      open: act("open"),
+      close: act("close"),
+      newCode: act("newCode"),
+      answer: act("answer"),
+      removeDevice: act("removeDevice"),
+      leave: act("leave"),
+    },
+  }
+})
+const poller = vi.hoisted(() => ({ callback: null, running: false }))
+vi.mock("@/utils/serverChanges/poller", () => ({
+  createChangePoller: (kind, callback) => {
+    expect(kind).toBe("remote_access")
+    poller.callback = callback
+    return {
+      start: () => {
+        poller.running = true
+        callback()
+      },
+      stop: () => (poller.running = false),
+    }
+  },
+}))
+vi.mock("element-plus", async (original) => ({
+  ...(await original()),
+  ElMessageBox: { confirm: vi.fn(async () => true) },
+}))
+
+import DeviceRequest from "./DeviceRequest.vue"
+import RemoteSection from "./RemoteSection.vue"
+import {
+  registerBuiltinSettingsSections,
+  visibleSettingsSections,
+} from "@/stores/settingsSectionRegistry"
+import { useRemoteAccessStore } from "@/stores/remoteAccess"
+import { toPairing } from "@/utils/remote/refusals"
+
+const HERE = { can_manage: true, at_computer: true, device: null }
+const PHONE = { can_manage: false, at_computer: false, device: { id: "d1", name: "iPad, Safari" } }
+const CLOSED = {
+  state: "closed",
+  way: null,
+  address: null,
+  reason: null,
+  code: null,
+  code_voided: false,
+  request: null,
+  devices: [],
+  ways: [{ id: "home", experimental: false, missing: null }],
+}
+const OPEN = {
+  ...CLOSED,
+  state: "open",
+  way: "home",
+  address: "http://192.168.1.5:8031",
+  code: {
+    link: "http://192.168.1.5:8031/#pair=abc",
+    qr: { size: 29, path: "M2 2h1v1h-1z" },
+    seconds_left: 90,
+  },
+}
+const REQUEST = { id: "r1", number: "4821", device: "iPhone, Safari", seconds_left: 100 }
+
+const stubs = {
+  "el-dialog": {
+    props: ["modelValue", "title"],
+    template: '<div v-if="modelValue"><h1>{{ title }}</h1><slot /><slot name="footer" /></div>',
+  },
+}
+let mounted = []
+
+async function show(component) {
+  const wrapper = mount(component, { global: { stubs } })
+  mounted.push(wrapper)
+  await flushPromises()
+  return wrapper
+}
+
+const button = (wrapper, action) => wrapper.find(`[data-action="${action}"]`)
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] })
+  setActivePinia(createPinia())
+  Object.assign(server, { self: HERE, status: CLOSED, asked: [], fail: null })
+  poller.running = false
+})
+
+afterEach(() => {
+  mounted.forEach((wrapper) => wrapper.unmount())
+  mounted = []
+  vi.useRealTimers()
+})
+
+describe("at the computer", () => {
+  it("opens, shows the code, and asks again when its time is over", async () => {
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    expect(section.find("[data-qr]").exists()).toBe(false)
+    server.status = OPEN
+    await button(section, "open").trigger("click")
+    await flushPromises()
+    expect(server.asked).toContainEqual(["open", "home"])
+    expect(section.get("[data-qr] path").attributes("d")).toBe(OPEN.code.qr.path)
+    expect(section.get("[data-link]").text()).toBe(OPEN.code.link)
+    expect(section.get("[data-left]").text()).toContain("1:30")
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(section.get("[data-left]").text()).toContain("0:30")
+
+    const before = server.asked.length
+    server.status = { ...OPEN, code: null }
+    await vi.advanceTimersByTimeAsync(31000)
+    await flushPromises()
+    expect(server.asked.slice(before)).toEqual([["status"]])
+    expect(section.find("[data-qr]").exists()).toBe(false)
+    await button(section, "code").trigger("click")
+    expect(server.asked.at(-1)).toEqual(["newCode"])
+    server.status = CLOSED
+    await button(section, "close").trigger("click")
+    await flushPromises()
+    expect(server.asked.at(-1)).toEqual(["close"])
+    expect(button(section, "open").exists()).toBe(true)
+  })
+
+  it.each([
+    ["allow", true],
+    ["refuse", false],
+  ])("asks about a device with its number: %s", async (action, allow) => {
+    const dialog = await show(DeviceRequest)
+    expect(dialog.find("[data-number]").exists()).toBe(false)
+    server.status = { ...OPEN, code: null, request: REQUEST }
+    await poller.callback()
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(dialog.text()).toContain("iPhone, Safari")
+    expect(dialog.get("[data-number]").text()).toBe("4821")
+    server.status = OPEN
+    await button(dialog, action).trigger("click")
+    await flushPromises()
+    expect(server.asked).toContainEqual(["answer", "r1", allow])
+    expect(dialog.find("[data-number]").exists()).toBe(false)
+  })
+
+  it("says why it is closed or cannot open", async () => {
+    server.status = { ...CLOSED, way: "home", reason: "not_protected" }
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    expect(section.get("[data-row-status]").classes()).toContain("text-coral")
+    server.status = { ...CLOSED, ways: [{ id: "home", missing: "no_network" }] }
+    await poller.callback()
+    await flushPromises()
+    expect(section.get("[data-row-status]").text()).toContain("network")
+    expect(button(section, "open").attributes("disabled")).toBeDefined()
+  })
+
+  it("lists devices and removes one after asking", async () => {
+    const used_at = Date.now() / 1000 - 7200
+    const devices = [
+      { id: "d1", name: "iPad, Safari", used_at, connected: false },
+      { id: "d2", name: "", used_at, connected: true },
+    ]
+    server.status = { ...CLOSED, devices }
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    expect(section.get('[data-device="d1"]').text()).toContain("2 hr. ago")
+    expect(section.get('[data-device="d2"]').text()).toContain("Unknown device")
+    server.status = CLOSED
+    await section.get('[data-device="d1"] button').trigger("click")
+    await flushPromises()
+    expect(server.asked).toContainEqual(["removeDevice", "d1"])
+    expect(section.find("[data-device]").exists()).toBe(false)
+  })
+
+  it("shows a failed action and reads the switch again", async () => {
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    server.fail = { response: { data: { detail: { error: "x", message: "taken" } } } }
+    await button(section, "open").trigger("click")
+    await flushPromises()
+    expect(section.get('[role="alert"]').text()).toBe("taken")
+    expect(server.asked.at(-1)).toEqual(["status"])
+  })
+})
+
+describe("who sees it", () => {
+  const listed = () => {
+    registerBuiltinSettingsSections()
+    return visibleSettingsSections().some((section) => section.id === "remote")
+  }
+
+  it("a paired device sees itself, never the switch, and can leave", async () => {
+    server.self = PHONE
+    await show(DeviceRequest)
+    expect(poller.running).toBe(false)
+    expect(server.asked).toEqual([])
+    expect(listed()).toBe(true)
+    const section = await show(RemoteSection)
+    expect(section.text()).toContain("iPad, Safari")
+    expect(button(section, "open").exists()).toBe(false)
+    const go = vi.spyOn(toPairing, "go").mockImplementation(() => {})
+    await button(section, "leave").trigger("click")
+    await flushPromises()
+    expect(server.asked).toEqual([["leave"]])
+    expect(go).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ["another computer", { can_manage: false, at_computer: false, device: null }, false, false],
+    ["an older server", "<!doctype html>", false, false],
+    [
+      "an account that needs the admin token",
+      { ...HERE, can_manage: false, at_computer: true },
+      true,
+      false,
+    ],
+    ["the computer", HERE, true, true],
+  ])("%s", async (_, self, visible, follows) => {
+    server.self = self
+    await show(DeviceRequest)
+    expect(listed()).toBe(visible)
+    expect(poller.running).toBe(follows)
+    expect(useRemoteAccessStore().relevant).toBe(visible)
+  })
+})

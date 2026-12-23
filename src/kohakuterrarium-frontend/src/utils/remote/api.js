@@ -1,0 +1,18 @@
+/** Client for ``/api/remote-access``: use from other devices. */
+
+import api from "@/utils/api"
+
+const send = async (method, path, body) =>
+  (await api.request({ method, url: `/remote-access${path}`, data: body })).data
+
+export const remoteAccessAPI = {
+  /** Whether this page is at the computer, a paired device, or neither. */
+  self: () => send("get", "/self"),
+  leave: () => send("post", "/self/leave"),
+  status: () => send("get", ""),
+  open: (way) => send("post", "/open", { way }),
+  close: () => send("post", "/close"),
+  newCode: () => send("post", "/code"),
+  answer: (id, allow) => send("post", `/requests/${encodeURIComponent(id)}`, { allow }),
+  removeDevice: (id) => send("delete", `/devices/${encodeURIComponent(id)}`),
+}

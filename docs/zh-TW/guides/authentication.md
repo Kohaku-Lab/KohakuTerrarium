@@ -53,6 +53,7 @@ loopback_bypass = true            # 127.0.0.1 跳過 L2
 session_expire_hours = 168        # 7 天
 session_idle_minutes = 0          # 0 = 不按閒置過期
 bcrypt_rounds = 12                # 密碼雜湊成本因子
+refuse_public_without_login = true  # 見「來自網際網路的請求」
 ```
 
 環境變數覆寫（最高優先級）：
@@ -66,10 +67,34 @@ bcrypt_rounds = 12                # 密碼雜湊成本因子
 | ``KT_AUTH_MULTI_USER`` | ``off`` / ``optional`` / ``required`` |
 | ``KT_AUTH_REGISTRATION`` | ``open`` / ``invite_only`` / ``admin_only`` |
 | ``KT_AUTH_LOOPBACK_BYPASS`` | ``0`` / ``1`` |
+| ``KT_AUTH_REFUSE_PUBLIC_WITHOUT_LOGIN`` | ``0`` / ``1`` |
 
 ``*_FILE`` 變體的存在是為了讓密鑰透過 Docker ``secrets:`` 掛載或
 systemd ``LoadCredential=`` 指令傳遞，它們永遠不會出現在
 ``/proc/<pid>/environ`` 中。
+
+## 來自網際網路的請求
+
+沒有設定登入時，KT 會回應所有連得到它的人。同一台機器上的通道程式會讓網際網路上的
+所有人都連得到。因此，帶有通道或公開代理特徵（例如公開的主機名稱）的請求會被 KT 拒絕
+（403），除非設定了以下其中一項：
+
+- 主機權杖
+- 使用者帳戶，且 ``multi_user = "required"``
+
+家中網路、VPN 位址，以及 ``my-pc``、``my-pc.local`` 這類名稱不受影響。要用手機連到 KT，
+請使用[在外面使用](use-from-outside.md)，不要自己架設通道。
+
+如果有其他機制檢查訪客，例如 Cloudflare Access、反向代理上的登入或 IP 允許清單，可以關閉
+這項拒絕：
+
+```toml
+[auth]
+refuse_public_without_login = false
+```
+
+``loopback_bypass`` 也不適用於來自網際網路的請求：經由同一台機器上的通道時，一律需要主機
+權杖。
 
 ## 發現主機啟用了什麼
 

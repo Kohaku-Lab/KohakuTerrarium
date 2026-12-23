@@ -19,6 +19,7 @@ from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
+from kohakuterrarium.utils.lan_address import lan_address as _lan_address
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
@@ -217,18 +218,6 @@ def _publish_actual_port(
             json.dump(data, f, ensure_ascii=False, indent=2, sort_keys=True)
     except Exception:
         pass
-
-
-def _lan_address() -> str | None:
-    """Return the address other machines on this network reach this one at."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        try:
-            # Connecting a datagram socket picks the outgoing interface; nothing is sent.
-            sock.connect(("192.0.2.1", 9))
-            address = sock.getsockname()[0]
-        except OSError:
-            return None
-    return None if address.startswith(("127.", "0.")) else address
 
 
 def _address_lines(host: str, port: int, protected: bool) -> list[str]:
@@ -439,7 +428,9 @@ def _exit_when_idle(
                 warned = True
             sessions = True
         now = time.monotonic()
-        if sessions or activity.open:
+        # Paired devices arrive at a port of their own, which ``activity`` does not see.
+        outside = activity.app.state.remote_access.is_open
+        if sessions or activity.open or outside:
             quiet_since = now
             continue
         quiet = now - max(quiet_since, activity.last)

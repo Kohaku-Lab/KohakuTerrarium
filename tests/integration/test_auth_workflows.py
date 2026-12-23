@@ -44,9 +44,12 @@ from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
+from websockets.exceptions import ConnectionClosed
+from websockets.sync.client import connect
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth import engine_pool as engine_pool_module
@@ -59,6 +62,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
@@ -884,6 +888,75 @@ class TestEnginePoolRetention:
             assert [c.name for c in busy.list_creatures()] == ["waiter"]
 
 
+def _eventually(ask, seconds=20):
+    until = time.monotonic() + seconds
+    while not (answer := ask()):
+        assert time.monotonic() < until
+        time.sleep(0.05)
+    return answer
+
+
+def _a_phone_uses_this_computer(app, folder):
+    """Open the home network, pair, work, be removed, and close; over real sockets."""
+    base = "/api/remote-access"
+    remote = app.state.remote_access
+    remote._ways["home"] = HomeWay(folder / "remote-access", lambda: "127.0.0.1")
+    creature = folder / "probe"
+    creature.mkdir()
+    (creature / "config.yaml").write_text(
+        "name: probe\nsystem_prompt: hi\ninput: {type: none}\noutput: {type: stdout}\n"
+    )
+    here = {"base_url": "http://127.0.0.1:8001", "client": ("127.0.0.1", 5000)}
+    with TestClient(app, **here) as computer:
+
+        def status():
+            return computer.get(base).json()
+
+        assert computer.post(f"{base}/open", json={"way": "home"}).status_code == 200
+        link = _eventually(lambda: status()["code"])["link"]
+        address, _, code = link.partition("/#pair=")
+        with httpx.Client(base_url=address, trust_env=False, timeout=20) as phone:
+            assert phone.get("/api/sessions/active").status_code == 401
+            started = phone.post("/pair/start", json={"code": code}).json()
+            asked = status()["request"]
+            assert asked["number"] == started["number"]
+            answer = {"allow": True}
+            computer.post(f"{base}/requests/{asked['id']}", json=answer)
+            ticket = {"ticket": started["ticket"]}
+            assert phone.post("/pair/wait", json=ticket).json() == {"state": "allowed"}
+
+            made = phone.post(
+                "/api/sessions/active/creature",
+                json={"config_path": str(creature), "pwd": str(folder)},
+            )
+            assert made.status_code == 200, made.text
+            session = made.json()["session_id"]
+            assert session in computer.get("/api/sessions/active").text
+            kept = phone.post("/api/settings/keys", json={"provider": "x", "key": "y"})
+            assert kept.json()["detail"]["error"] == "only_at_computer"
+            assert phone.post(f"{base}/close").status_code == 403
+
+            name, secret = next(iter(phone.cookies.items()))
+            cookie = {"Cookie": f"{name}={secret}"}
+            url = address.replace("http", "ws", 1) + "/ws/changes"
+            with connect(url, additional_headers=cookie, proxy=None) as socket:
+                socket.send('{"watch": ["active_sessions"]}')
+                assert "watching" in socket.recv(timeout=20)
+                assert _eventually(lambda: status()["devices"][0]["connected"])
+                device = status()["devices"][0]["id"]
+                assert computer.delete(f"{base}/devices/{device}").status_code == 200
+                with pytest.raises(ConnectionClosed) as closed:
+                    socket.recv(timeout=20)
+                assert closed.value.rcvd.code == 4401
+            assert phone.get("/api/sessions/active").status_code == 401
+        # The creature keeps running for the computer.
+        assert session in computer.get("/api/sessions/active").text
+        computer.delete(f"/api/sessions/active/{session}")
+        assert computer.post(f"{base}/close").json()["state"] == "closed"
+        with pytest.raises(httpx.ConnectError):
+            httpx.get(address, trust_env=False)
+
+
 class TestAuthIntegrationOffMode:
     """A second workflow — all auth off → behaviour preserves the
     pre-1.5.0 single-user open-host contract.  This pins the
@@ -911,6 +984,12 @@ class TestAuthIntegrationOffMode:
                 r = client.get("/api/auth/me")
                 assert r.status_code == 401
                 assert r.json()["detail"]["error"] == "multi_user_disabled"
+
+                # The internet is not the open host's network.
+                public = {"Host": "blue-cat-1.trycloudflare.com"}
+                refused = client.get("/api/auth/capabilities", headers=public)
+                assert refused.json()["detail"]["error"] == "public_without_login"
+            _a_phone_uses_this_computer(app, tmp_path)
         finally:
             set_service(None)
             _reset_migration_state_for_tests()

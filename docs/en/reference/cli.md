@@ -700,6 +700,23 @@ kt serve logs [--follow] [--lines 80]
 | `--follow` | flag | (none) | Tail the log. |
 | `--lines` | int | `80` | Initial lines to print. |
 
+#### `kt serve tunnel`
+
+Use the running server from a phone; see [Use from outside](../guides/use-from-outside.md).
+Without an action it opens the address, prints a QR code and asks whether to allow the device.
+
+```
+kt serve tunnel [--way home] [--home-dir PATH] [status | close | remove <id>]
+```
+
+| Argument | Description |
+|---|---|
+| `status` | Address and paired devices. |
+| `close` | Close the address. Paired devices stay in the list. |
+| `remove <id>` | Remove a paired device and disconnect it. |
+| `--way` | How devices reach this computer. `home`: the home network. |
+| `--home-dir` | Config folder of the server, when it was started with `--home-dir`. |
+
 ---
 
 ## Several machines

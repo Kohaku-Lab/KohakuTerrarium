@@ -22,11 +22,15 @@ from kohakuterrarium.api.auth.host_paths import HostPathMiddleware
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
+from kohakuterrarium.api.auth.public_requests import PublicRequestMiddleware
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
+from kohakuterrarium.api.remote_access.control import ControlMiddleware
+from kohakuterrarium.api.remote_access.manager import RemoteAccess
+from kohakuterrarium.api.remote_access.routes import router as remote_access_router
 from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.errors import (
     ConflictError,
@@ -310,6 +314,7 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        await app.state.remote_access.close()
         if restore_task is not None and not restore_task.done():
             restore_task.cancel()
             await asyncio.gather(restore_task, return_exceptions=True)
@@ -617,10 +622,17 @@ def create_app(
     # after preflight succeeds).
     app.add_middleware(HostTokenMiddleware)
 
-    # Desktop shells set a per-launch token; outermost so nothing runs before it.
+    # Requests from the internet, while neither L2 nor L4 protects the server.
+    app.add_middleware(PublicRequestMiddleware)
+
+    # Desktop shells set a per-launch token, checked before everything above.
     launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
         app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
+
+    # Use from other devices: closed until somebody at this computer opens it.
+    app.state.remote_access = RemoteAccess(app)
+    app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
 
     # Configure config discovery directories on the new catalog scan routers.
     if creatures_dirs or terrariums_dirs:
@@ -630,6 +642,9 @@ def create_app(
     # Authentication endpoints share one namespace for capabilities, identity,
     # sessions, invitations, and API tokens.
     app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
+    app.include_router(
+        remote_access_router, prefix="/api/remote-access", tags=["remote-access"]
+    )
 
     # Session-facing and concern-specific prefixes mount the same router objects,
     # preserving the frontend contract without a forwarding shim.

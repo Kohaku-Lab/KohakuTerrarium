@@ -52,6 +52,7 @@ loopback_bypass = true            # 127.0.0.1 跳过 L2
 session_expire_hours = 168        # 7 天
 session_idle_minutes = 0          # 0 = 不按空闲过期
 bcrypt_rounds = 12                # 密码哈希成本因子
+refuse_public_without_login = true  # 见“来自互联网的请求”
 ```
 
 环境变量覆盖（最高优先级）：
@@ -65,10 +66,34 @@ bcrypt_rounds = 12                # 密码哈希成本因子
 | ``KT_AUTH_MULTI_USER`` | ``off`` / ``optional`` / ``required`` |
 | ``KT_AUTH_REGISTRATION`` | ``open`` / ``invite_only`` / ``admin_only`` |
 | ``KT_AUTH_LOOPBACK_BYPASS`` | ``0`` / ``1`` |
+| ``KT_AUTH_REFUSE_PUBLIC_WITHOUT_LOGIN`` | ``0`` / ``1`` |
 
 ``*_FILE`` 变体的存在是为了让密钥通过 Docker ``secrets:`` 挂载或
 systemd ``LoadCredential=`` 指令传递，因此它们永远不会出现在
 ``/proc/<pid>/environ`` 中。
+
+## 来自互联网的请求
+
+没有设置登录时，KT 会响应所有能连到它的人。同一台机器上的隧道程序会让互联网上的所有人
+都能连到。因此，带有隧道或公开代理特征（例如公开的主机名）的请求会被 KT 拒绝（403），
+除非设置了以下其中一项：
+
+- 主机令牌
+- 用户账户，且 ``multi_user = "required"``
+
+家庭网络、VPN 地址，以及 ``my-pc``、``my-pc.local`` 这类名称不受影响。要用手机连到 KT，
+请使用[在外面使用](use-from-outside.md)，不要自己架设隧道。
+
+如果有其他机制检查访客，例如 Cloudflare Access、反向代理上的登录或 IP 允许列表，可以关闭
+这项拒绝：
+
+```toml
+[auth]
+refuse_public_without_login = false
+```
+
+``loopback_bypass`` 也不适用于来自互联网的请求：经由同一台机器上的隧道时，一律需要主机
+令牌。
 
 ## 发现主机启用了什么
 
