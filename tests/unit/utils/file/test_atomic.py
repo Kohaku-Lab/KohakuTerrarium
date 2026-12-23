@@ -1,6 +1,7 @@
 """``utils/file/atomic.py``: a file is replaced as a whole or stays as it was."""
 
 import os
+import subprocess
 
 import pytest
 
@@ -48,3 +49,34 @@ def test_read_json_of_missing_and_broken_files(tmp_path):
     (tmp_path / "broken").write_text("{", encoding="utf-8")
     assert read_json(tmp_path / "missing") is None
     assert read_json(tmp_path / "broken") is None
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits")
+def test_keep_access_keeps_the_permission_bits(tmp_path):
+    path = tmp_path / "x"
+    path.write_bytes(b"old")
+    path.chmod(0o640)
+    write_atomic(path, b"new", keep_access=True)
+    assert path.read_bytes() == b"new"
+    assert path.stat().st_mode & 0o777 == 0o640
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows access lists")
+def test_keep_access_keeps_the_access_list(tmp_path):
+    path = tmp_path / "x"
+    path.write_bytes(b"old")
+    everyone = "*S-1-1-0:(R)"
+    subprocess.run(
+        ["icacls", path, "/grant", everyone], check=True, capture_output=True
+    )
+
+    def rules():
+        shown = subprocess.run(["icacls", path], check=True, capture_output=True)
+        return shown.stdout
+
+    before = rules()
+    write_atomic(path, b"new", keep_access=True)
+    assert path.read_bytes() == b"new"
+    assert rules() == before
+    write_atomic(path, b"newer")
+    assert rules() != before

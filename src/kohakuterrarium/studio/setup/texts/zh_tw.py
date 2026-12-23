@@ -4,7 +4,7 @@ TEXTS: dict[str, str] = {
     "source.env.title": "環境變數裡的 {provider} 金鑰",
     "source.env.detail": "已設定變數 {variable}。KT 直接使用，不會另外存一份。",
     "source.codex-cli.title": "Codex CLI 的 ChatGPT 登入",
-    "source.codex-cli.detail": "找到登入資訊：{path}。選了它，KT 才會讀取。",
+    "source.codex-cli.detail": "找到登入資訊：{path}。選了它，KT 才會讀取。之後 KT 會在同一處保持這個登入有效。",
     "source.grok-cli.title": "Grok CLI 的 Grok 登入",
     "source.grok-cli.detail": "找到登入資訊：{path}。選了它，KT 才會讀取。",
     "source.opencode.title": "OpenCode 的 xAI 登入",

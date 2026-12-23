@@ -284,7 +284,8 @@ class LivingGem:
         if cut is None:
             return
         broken = None if task.cancelled() else task.exception()
-        error = str(broken) if broken else "its turn was stopped from outside"
+        cause = TOO_LONG if self._too_long else "its turn was stopped from outside"
+        error = str(broken) if broken else cause
         self._failed(error, cut["reasons"])
         self.save()
         self._note(
