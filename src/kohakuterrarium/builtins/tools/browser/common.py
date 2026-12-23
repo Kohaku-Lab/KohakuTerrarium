@@ -22,6 +22,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.file.scope import Access
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -98,11 +99,13 @@ def files_list(value: Any) -> list[str]:
     return [item.strip() for item in value]
 
 
-def guarded_path(raw: str, context: ToolContext | None, name: str) -> Path:
+def guarded_path(
+    raw: str, context: ToolContext | None, name: str, access: Access = "read"
+) -> Path:
     """``raw`` resolved against the working directory and passed through the path guard."""
     path = resolve_tool_path(raw, context)
     guard = getattr(context, "path_guard", None)
-    message = guard.check(str(path)) if guard is not None else None
+    message = guard.check(str(path), access) if guard is not None else None
     if message:
         raise ArgumentError(f"{name}: {message}")
     return path

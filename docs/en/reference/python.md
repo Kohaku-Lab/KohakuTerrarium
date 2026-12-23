@@ -319,7 +319,7 @@ Construction:
 
 Creature CRUD:
 
-- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=None, parent_creature_id=None, generations=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
+- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=None, parent_creature_id=None, spawn_limit=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
   - `config`: path / `@pkg/...` ref, `AgentConfig`, `CreatureConfig`,
     or a pre-built `Creature` (build-time kwargs raise on a pre-built one).
   - `session`: persistence control: a path mints a store at exactly
@@ -331,8 +331,8 @@ Creature CRUD:
     tools, not only its own team. `None` (default) means yes, unless
     `parent_creature_id` names the creature that spawned it. Never demotes a
     pre-built creature.
-  - `generations`: how many generations it may still spawn; only lowers what
-    its creator and its config give.
+  - `spawn_limit`: how many creatures may live below it; only lowers what its
+    place in the line and its config give.
   - `io`: by default `"config"` (the declared input and output run) for a path
     or an `AgentConfig`, and `"none"` for a `CreatureConfig`, which then uses its
     declared input only with `io="config"`.
@@ -341,9 +341,10 @@ Creature CRUD:
 - `await engine.remove_creature(creature, *, subtree=False)`: stop + remove; may
   auto-split the graph. Its children and channels go to its creator;
   `subtree=True` removes everything below it too.
-- `await engine.set_spawn_budget(creature, *, generations=..., total=...)`: change
-  how far its team may grow; a number or `"unlimited"`. Lowering `generations`
-  also lowers the creatures below it.
+- `await engine.set_spawn_budget(creature, *, limit=..., first=..., ratio=...)`:
+  change how many creatures may live below it (`limit`), or below each one of its
+  whole line (`first`, `ratio`). `"unlimited"` removes a limit, `"default"` clears
+  what was set.
 - `engine.get_creature(creature_id) -> Creature` / `engine.list_creatures() -> list[Creature]`
 - Pythonic accessors: `engine[id]`, `id in engine`, `for c in engine`, `len(engine)`.
 

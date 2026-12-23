@@ -13,6 +13,7 @@ from kohakuterrarium.core.agent.history.message_history import (
 )
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
+from kohakuterrarium.core.conversation.locator import INBOUND_KIND
 from kohakuterrarium.core.conversation.snapshot import prepare_snapshot
 from kohakuterrarium.session.history.replay import (
     index_parent_paths,
@@ -20,6 +21,9 @@ from kohakuterrarium.session.history.replay import (
     select_live_event_ids,
 )
 from kohakuterrarium.session.store.records.snapshot import load_records
+
+# Kinds of ``role=user`` messages that no user wrote.
+_NOT_FROM_USER = (TOOL_FEEDBACK_KIND, INBOUND_KIND)
 
 
 def prepare_saved_snapshot(store, namespace: str, events: list[dict]) -> dict | None:
@@ -66,7 +70,7 @@ def snapshot_has_turn_metadata(snapshot: list[dict]) -> bool:
             m.get("role") != "user"
             or (
                 isinstance(m.get("metadata"), dict)
-                and m["metadata"].get("kind") == TOOL_FEEDBACK_KIND
+                and m["metadata"].get("kind") in _NOT_FROM_USER
             )
             or (
                 isinstance(m.get("metadata"), dict)
@@ -137,7 +141,7 @@ def backfill_turn_metadata(snapshot: list[dict], events: list[dict]) -> list[dic
         and m.get("role") == "user"
         and not (
             isinstance(m.get("metadata"), dict)
-            and m["metadata"].get("kind") == TOOL_FEEDBACK_KIND
+            and m["metadata"].get("kind") in _NOT_FROM_USER
         )
     ]
     tail_meta = meta_by_pos[-len(user_messages) :] if user_messages else []
@@ -153,7 +157,7 @@ def backfill_turn_metadata(snapshot: list[dict], events: list[dict]) -> list[dic
         raw_metadata = m.get("metadata")
         metadata = raw_metadata if isinstance(raw_metadata, dict) else {}
         is_canonical_user = (
-            m.get("role") == "user" and metadata.get("kind") != TOOL_FEEDBACK_KIND
+            m.get("role") == "user" and metadata.get("kind") not in _NOT_FROM_USER
         )
         if is_canonical_user and tail_meta:
             meta = dict(metadata)

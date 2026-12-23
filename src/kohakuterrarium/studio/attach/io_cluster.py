@@ -7,7 +7,7 @@ Creatures of other sessions on the same nodes take no part.
 
 import asyncio
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Any
 
 from fastapi import WebSocket
@@ -17,6 +17,7 @@ from kohakuterrarium.studio.attach.session_creature import earlier_names, pick_c
 from kohakuterrarium.studio.node.attach.widget_frames import WIDGET_CLIENT_FRAMES
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.utils.logging import get_logger
@@ -88,7 +89,7 @@ async def _open_members(
                 "session_id": graph_id,
                 "creature_id": entry[graph_id],
                 "called": called,
-                "authority": asdict(authority),
+                "authority": authority.identity(),
             },
             creature=entry[graph_id],
             node=node_id,
@@ -96,9 +97,10 @@ async def _open_members(
         return _Member(node_id, graph_id, stream)
 
     wanted = [member for member in members if member[1] in entry]
-    results = await asyncio.gather(
-        *(open_one(*member) for member in wanted), return_exceptions=True
-    )
+    with typing_as(authority):
+        results = await asyncio.gather(
+            *(open_one(*member) for member in wanted), return_exceptions=True
+        )
     for (node_id, _), result in zip(wanted, results):
         if isinstance(result, BaseException):
             logger.warning(

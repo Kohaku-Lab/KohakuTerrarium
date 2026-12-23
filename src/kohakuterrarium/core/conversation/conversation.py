@@ -20,7 +20,7 @@ from kohakuterrarium.llm.message import (
     messages_to_dicts,
     normalize_content_parts,
 )
-from kohakuterrarium.core.conversation.locator import is_user_turn_message
+from kohakuterrarium.core.conversation.locator import is_answerable_message
 from kohakuterrarium.core.conversation.slips import (
     SLIPS_KEY,
     loaded_metadata,
@@ -386,7 +386,7 @@ class Conversation:
         outside_turns = -1
         for i in range(len(self._messages) - 1, -1, -1):
             message = self._messages[i]
-            if not is_user_turn_message(message):
+            if not is_answerable_message(message):
                 continue
             if message.metadata.get("turn_index") != 0:
                 return i

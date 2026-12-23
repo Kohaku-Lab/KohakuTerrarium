@@ -133,7 +133,11 @@ class UserCommand(Protocol):
 class BaseUserCommand:
     """Base class with error handling."""
 
+    # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
+    runs_code: ClassVar[bool | None] = None
     aliases: ClassVar[list[str]] = []
+    # Whether an account that is limited to some folders cannot run the command.
+    closed_to_limited: ClassVar[bool] = False
 
     async def execute(
         self, args: str, context: UserCommandContext

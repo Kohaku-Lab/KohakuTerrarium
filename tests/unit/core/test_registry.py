@@ -234,6 +234,21 @@ class TestRenamedTool:
         r.set_tool_enabled("search_memory", False)
         assert r.is_tool_enabled("search_history")
 
+    def test_the_former_name_of_a_merged_tool_brings_its_action(self):
+        r = Registry()
+        r.register_tool(_FakeTool(name="group_control_node"))
+        assert "group_stop_node" in r.callable_names()
+        assert r.current_call("group_stop_node", {"creature_id": "kid"}) == (
+            "group_control_node",
+            {"creature_id": "kid", "action": "stop"},
+        )
+        own = _FakeTool(name="group_stop_node")
+        r.register_tool(own)
+        assert r.current_call("group_stop_node", {"x": 1}) == (
+            "group_stop_node",
+            {"x": 1},
+        )
+
     def test_without_the_tool_the_former_name_calls_nothing(self):
         assert Registry().callable_names() == set()
         assert Registry().get_tool("search_memory") is None

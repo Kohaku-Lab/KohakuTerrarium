@@ -29,13 +29,20 @@ router = APIRouter()
 
 
 class _AllowedChanges:
-    """Leaves out the changes that the caller may not see."""
+    """Leaves out the changes that the caller may not see.
+
+    For a limited account the machine with the files has done it.
+    """
 
     def __init__(self, paths: HostPaths) -> None:
         self._paths = paths
 
     async def __call__(self, frame: dict[str, Any]) -> dict[str, Any] | None:
-        if self._paths.everything or frame.get("type") != "change":
+        if (
+            self._paths.everything
+            or self._paths.limited
+            or frame.get("type") != "change"
+        ):
             return frame
         changes = await asyncio.to_thread(self._allowed, frame["changes"])
         return {**frame, "changes": changes} if changes else None
@@ -64,7 +71,8 @@ async def watch_files(
             creature=info.creature_id,
         )
         # The rule of reading a file, for a folder on any machine.
-        if await asyncio.to_thread(paths.refuses, stream.setup["root"]):
+        root = stream.setup["root"]
+        if not paths.limited and await asyncio.to_thread(paths.refuses, root):
             await stream.aclose()
             await refuse_client(
                 websocket, text="The working directory is not available"

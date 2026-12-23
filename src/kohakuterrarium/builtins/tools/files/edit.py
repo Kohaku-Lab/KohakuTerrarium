@@ -152,7 +152,7 @@ def check_edit_guards(file_path: Path, context: Any) -> ToolResult | None:
             "Use bash with xxd, file, or other tools to inspect binary files."
         )
     if context and context.path_guard:
-        msg = context.path_guard.check(str(file_path))
+        msg = context.path_guard.check(str(file_path), "write")
         if msg:
             return ToolResult(error=msg)
     msg = check_read_before_write(

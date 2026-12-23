@@ -7,6 +7,7 @@ from kohakuterrarium.studio.node.attach.pty.router import pty_session, session_c
 from kohakuterrarium.terrarium.service.node.registry import node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.limits import current_limits
 
 
 class _PortSocket:
@@ -29,7 +30,12 @@ class _PortSocket:
 async def attach_terminal(
     service: LocalTerrariumService, port: NodePort, *, creature_id: str
 ) -> None:
-    """Run a shell for ``creature_id`` until it exits or the client leaves."""
+    """Run a shell for ``creature_id`` until it exits or the client leaves.
+
+    A caller with limits gets none, as a shell reaches every folder.
+    """
+    if current_limits() is not None:
+        raise PermissionError("Your account is limited and has no terminal.")
     cwd = session_cwd(service.engine.get_creature(creature_id))
     port.ready({"cwd": cwd})
     await pty_session(_PortSocket(port), cwd)

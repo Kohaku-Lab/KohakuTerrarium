@@ -173,20 +173,10 @@ class TestGroupWireBranches:
         assert result.error
         assert "environment" in result.error
 
-    async def test_start_node_resolution_error(self):
-        tool = lifecycle_mod.GroupStartNodeTool()
+    async def test_control_node_resolution_error(self):
+        tool = lifecycle_mod.GroupControlNodeTool()
         result = await tool._execute(
-            {"creature_id": "x"},
-            context=ToolContext(
-                agent_name="x", session=None, working_dir=Path("."), environment=None
-            ),
-        )
-        assert result.error
-
-    async def test_stop_node_resolution_error(self):
-        tool = lifecycle_mod.GroupStopNodeTool()
-        result = await tool._execute(
-            {"creature_id": "x"},
+            {"creature_id": "x", "action": "stop"},
             context=ToolContext(
                 agent_name="x", session=None, working_dir=Path("."), environment=None
             ),

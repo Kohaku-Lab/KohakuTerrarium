@@ -4,6 +4,7 @@ import weakref
 from typing import Any
 
 from kohakuterrarium.terrarium.channels.channels import TERRARIUM_ENGINE_KEY
+from kohakuterrarium.utils.limits import limits_of
 
 
 def host_resources_allowed(source: Any) -> bool:
@@ -11,8 +12,11 @@ def host_resources_allowed(source: Any) -> bool:
 
     ``source`` may be a ``ToolContext``, a ``PluginContext``, a bound trigger,
     an ``Agent`` or a ``Creature``. A source outside any Terrarium (a solo
-    agent, or one whose engine is gone) counts as allowed.
+    agent, or one whose engine is gone) counts as allowed; a creature with limits
+    never does.
     """
+    if limits_of(getattr(source, "host_agent", None) or source) is not None:
+        return False
     engine = engine_of(source)
     return engine is None or bool(getattr(engine, "host_resources", True))
 

@@ -20,7 +20,7 @@ from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
 )
 from kohakuterrarium.api.auth.users import create_user, get_user_by_username
-from kohakuterrarium.cli.admin.admin import admin_cli
+from kohakuterrarium.cli.admin.admin import add_admin_subparser, admin_cli
 
 _TEST_ROUNDS = 4
 
@@ -197,6 +197,8 @@ class TestUsersAdd:
             _ns(
                 admin_command="users",
                 users_command="add",
+                limited=False,
+                folders=[],
                 username="alice",
                 role="user",
             )
@@ -217,6 +219,8 @@ class TestUsersAdd:
             _ns(
                 admin_command="users",
                 users_command="add",
+                limited=False,
+                folders=[],
                 username="alice",
                 role="user",
             )
@@ -337,6 +341,8 @@ class TestInvitations:
             _ns(
                 admin_command="invitations",
                 inv_command="create",
+                limited=False,
+                folders=[],
                 role="user",
                 expires_in_hours=None,
             )
@@ -527,6 +533,8 @@ class TestUserVerbsErrorPaths:
             _ns(
                 admin_command="users",
                 users_command="add",
+                limited=False,
+                folders=[],
                 username="has space",
                 role="user",
             )
@@ -544,6 +552,8 @@ class TestUserVerbsErrorPaths:
             _ns(
                 admin_command="users",
                 users_command="add",
+                limited=False,
+                folders=[],
                 username="alice",
                 role="user",
             )
@@ -598,3 +608,49 @@ def get_user_by_username_via_conn(username):
     """Helper — opens a fresh connection so the test doesn't leak one."""
     with connection() as conn:
         return get_user_by_username(conn, username)
+
+
+class TestKinds:
+    def _run(self, *argv) -> int:
+        parser = argparse.ArgumentParser()
+        add_admin_subparser(parser.add_subparsers())
+        return admin_cli(parser.parse_args(["admin", *argv]))
+
+    def test_an_account_is_limited_and_trusted_again(
+        self, cli_env, tmp_path_factory, monkeypatch, capsys
+    ):
+        monkeypatch.setattr(
+            "kohakuterrarium.cli.admin.admin.getpass.getpass", lambda _prompt: "secret"
+        )
+        code = tmp_path_factory.mktemp("code")
+        assert self._run("users", "add", "tess") == 0
+        named = ("--limited", "--folder", str(code), "--folder", "laptop: /srv")
+        assert self._run("users", "add", "ann", *named) == 0
+        assert self._run("users", "add", "wrong", "--folder", str(code)) == 1
+        assert self._run("users", "limit", "ann", "--folder", "relative") == 1
+        capsys.readouterr()
+
+        def listed() -> dict[str, str]:
+            capsys.readouterr()
+            assert self._run("users", "list") == 0
+            rows = capsys.readouterr().out.splitlines()[2:]
+            return {row.split()[1]: row for row in rows}
+
+        assert listed()["tess"].endswith(" trusted")
+        assert listed()["ann"].endswith(f" limited ({code}, laptop: /srv)")
+        assert set(listed()) == {"ann", "tess"}
+
+        assert self._run("users", "trust", "ann") == 0
+        assert self._run("users", "limit", "tess") == 0
+        assert self._run("users", "limit", "nobody") == 1
+        assert listed()["ann"].endswith(" trusted")
+        assert listed()["tess"].endswith(" limited")
+
+    def test_an_invitation_shows_its_kind(self, cli_env, tmp_path_factory, capsys):
+        folder = str(cli_env)
+        assert self._run("invitations", "create", "--limited", "--folder", folder) == 1
+        folder = str(tmp_path_factory.mktemp("code"))
+        assert self._run("invitations", "create", "--limited", "--folder", folder) == 0
+        capsys.readouterr()
+        assert self._run("invitations", "list") == 0
+        assert f"limited ({folder})" in capsys.readouterr().out

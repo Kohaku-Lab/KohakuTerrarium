@@ -37,6 +37,7 @@ from kohakuterrarium.terrarium.creature.typed_input import (
     run_typed_command,
 )
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
+from kohakuterrarium.terrarium.service.limited import rights_here
 from kohakuterrarium.terrarium.service.node.registry import node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -467,7 +468,8 @@ async def attach_chat(
 ) -> None:
     """Connect a client to ``creature_id``, which it calls ``called``.
 
-    Typed commands run with ``authority``; no frame of the client can change it.
+    Typed commands run with ``authority`` and in the folders of the caller in force;
+    no frame of the client can change either.
     """
     connection = ChatConnection(
         service,
@@ -475,7 +477,7 @@ async def attach_chat(
         service.engine.get_creature(creature_id),
         session_id=session_id,
         called=called,
-        authority=CommandAuthority(**authority),
+        authority=rights_here(**authority),
     )
     try:
         connection.open()

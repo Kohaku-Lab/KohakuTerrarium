@@ -29,8 +29,14 @@ from kohakuterrarium.api.auth.dependencies import (
     get_optional_user,
     holds_admin_token,
 )
+from kohakuterrarium.api.auth.engine_pool import EnginePool
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
+from kohakuterrarium.api.auth.invitations import Invitation
 from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.auth.named_folders import checked_folders, open_folders
+from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
 from kohakuterrarium.utils.logging import get_logger
 
@@ -140,11 +146,15 @@ class AdminUserCreateRequest(BaseModel):
     username: str = Field(..., min_length=2, max_length=64)
     password: str = Field(..., min_length=1)
     role: Literal["user", "admin"] = "user"
+    kind: Kind = TRUSTED
+    folders: list[str] = Field(default_factory=list)
 
 
 class AdminUserPatchRequest(BaseModel):
     role: Literal["user", "admin"] | None = None
     is_active: bool | None = None
+    kind: Kind | None = None
+    folders: list[str] | None = None
 
 
 class PasswordChangeRequest(BaseModel):
@@ -154,6 +164,8 @@ class PasswordChangeRequest(BaseModel):
 
 class InvitationCreateRequest(BaseModel):
     role: Literal["user", "admin"] = "user"
+    kind: Kind = TRUSTED
+    folders: list[str] = Field(default_factory=list)
     expires_in_hours: int | None = Field(default=None, ge=1, le=24 * 365)
 
 
@@ -168,6 +180,14 @@ def _require_admin(user: User) -> None:
         )
 
 
+def _named_folders(entries: list[str]) -> list[str]:
+    """The folders an administrator named; 400 for one that cannot be used."""
+    try:
+        return checked_folders(entries)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
 def _user_public(user: User) -> dict[str, object]:
     return {
         "id": user.id,
@@ -176,6 +196,8 @@ def _user_public(user: User) -> dict[str, object]:
         "is_active": user.is_active,
         "created_at": user.created_at,
         "last_login_at": user.last_login_at,
+        "kind": user.kind,
+        "folders": list(user.folders),
     }
 
 
@@ -279,7 +301,7 @@ def register(
             auth_config, req.invitation_token, conn
         )
         invite_token = (verdict or {}).get("_invite_token", "")
-        invite_role: str | None = None
+        invite: Invitation | None = None
         if invite_token:
             # Validate before user creation so invalid account data does not consume
             # the invitation; the later conditional claim resolves concurrent races.
@@ -292,13 +314,14 @@ def register(
                         "message": "invitation token is invalid, expired, or already used",
                     },
                 )
-            invite_role = invite.role
         try:
             user = users_db.create_user(
                 conn,
                 req.username,
                 req.password,
-                role=invite_role or (verdict or {}).get("role", "user"),
+                role=invite.role if invite else (verdict or {}).get("role", "user"),
+                kind=invite.kind if invite else TRUSTED,
+                folders=invite.folders if invite else (),
                 bcrypt_rounds=auth_config.bcrypt_rounds,
             )
         except users_db.UsernameInUseError as e:
@@ -388,6 +411,17 @@ def logout(
 @router.get("/me")
 def me(user: User = Depends(get_current_user)) -> dict[str, object]:
     return _user_public(user)
+
+
+@router.get("/access")
+def access(
+    user: User | None = Depends(get_optional_user),
+    paths: HostPaths = Depends(get_host_paths),
+) -> dict[str, object]:
+    """Whether the caller's account is limited, and then the folders open to it."""
+    if user is None or not paths.limited:
+        return {"limited": False, "folders": []}
+    return {"limited": True, "folders": open_folders(paths, user)}
 
 
 @router.post("/me/password")
@@ -496,6 +530,7 @@ def admin_create_user(
     auth_config: AuthConfig = Depends(get_auth_config),
 ) -> dict[str, object]:
     _require_admin(actor)
+    folders = _named_folders(req.folders)
     with connection() as conn:
         try:
             created = users_db.create_user(
@@ -503,6 +538,8 @@ def admin_create_user(
                 req.username,
                 req.password,
                 role=req.role,
+                kind=req.kind,
+                folders=folders,
                 bcrypt_rounds=auth_config.bcrypt_rounds,
             )
         except users_db.UsernameInUseError as e:
@@ -516,9 +553,16 @@ def admin_create_user(
 def admin_patch_user(
     user_id: int,
     req: AdminUserPatchRequest,
+    request: Request,
     actor: User = Depends(get_current_user),
 ) -> dict[str, object]:
+    """Change an account; its running creatures follow at once.
+
+    Creatures of an account that becomes limited stop. Their sessions stay saved. Its
+    open connections end, terminals with them, and come back with the new rights.
+    """
     _require_admin(actor)
+    folders = _named_folders(req.folders) if req.folders is not None else None
     with connection() as conn:
         target = users_db.get_user_by_id(conn, user_id)
         if target is None:
@@ -534,18 +578,29 @@ def admin_patch_user(
             )
         if req.role is not None:
             users_db.set_role(conn, user_id, req.role)
+        if req.kind is not None:
+            users_db.set_kind(conn, user_id, req.kind)
+        if folders is not None:
+            users_db.set_folders(conn, user_id, folders)
         if req.is_active is not None:
             users_db.set_active(conn, user_id, bool(req.is_active))
             if not req.is_active:
                 # Disabled users must lose all existing session access immediately.
                 sessions_db.delete_user_sessions(conn, user_id)
         updated = users_db.get_user_by_id(conn, user_id)
+    pool: EnginePool | None = getattr(request.app.state, "engine_pool", None)
+    if pool is not None and pool.peek(user_id) is not None:
+        pool.get_or_create(
+            user_id, is_admin=updated.role == "admin", limited=updated.limited
+        )
+    if updated != target:
+        open_sockets(request.app).end(user_id)
     return {"user": _user_public(updated)}  # type: ignore[arg-type]
 
 
 @router.delete("/users/{user_id}")
 def admin_delete_user(
-    user_id: int, actor: User = Depends(get_current_user)
+    user_id: int, request: Request, actor: User = Depends(get_current_user)
 ) -> dict[str, object]:
     _require_admin(actor)
     with connection() as conn:
@@ -558,6 +613,7 @@ def admin_delete_user(
                 {"error": "last_admin", "message": "cannot delete last active admin"},
             )
         users_db.delete_user(conn, user_id)
+    open_sockets(request.app).end(user_id)
     return {"status": "deleted", "id": user_id}
 
 
@@ -569,17 +625,22 @@ def admin_create_invitation(
     req: InvitationCreateRequest, actor: User = Depends(get_current_user)
 ) -> dict[str, object]:
     _require_admin(actor)
+    folders = _named_folders(req.folders)
     with connection() as conn:
         plaintext, invite = invitations_db.create(
             conn,
             created_by=actor.id,
             role=req.role,
+            kind=req.kind,
+            folders=folders,
             expires_in_hours=req.expires_in_hours,
         )
     return {
         "token": plaintext,  # The digest is the only persisted representation.
         "id": invite.id,
         "role": invite.role,
+        "kind": invite.kind,
+        "folders": list(invite.folders),
         "expires_at": invite.expires_at,
         "created_at": invite.created_at,
     }
@@ -597,6 +658,8 @@ def admin_list_invitations(
             {
                 "id": i.id,
                 "role": i.role,
+                "kind": i.kind,
+                "folders": list(i.folders),
                 "expires_at": i.expires_at,
                 "created_at": i.created_at,
                 "created_by": i.created_by,
