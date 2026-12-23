@@ -10,7 +10,8 @@ codex/
 ├── stream.py          Responses event processing and WebSocket turn streaming
 ├── format.py          Responses-API message shapes, tool-call pairing fixes
 ├── auth.py            OAuth PKCE flows (browser, device code), token cache
-├── claims.py          account id from the ID token
+├── cli_login.py       the Codex CLI's login file: renewed logins go back into it
+├── claims.py          account id and end of a token, read from the token
 ├── rate_limits.py     rate-limit / credit / usage snapshots and cache
 ├── web_search.py      subscription-backed web search backend
 ├── presets.py         model presets (pure data)
