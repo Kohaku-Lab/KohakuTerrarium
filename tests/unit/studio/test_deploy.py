@@ -71,9 +71,10 @@ class TestDeployCreatureToNode:
                 "partial": True,
                 "deployed": ["a"],
                 "remaining": ["b"],
+                "error": "failed to commit 'b': disk full",
             }
         )
-        with pytest.raises(deploy_mod.DeployError, match="partial"):
+        with pytest.raises(deploy_mod.DeployError, match="partial.*disk full"):
             await deploy_mod.deploy_creature_to_node(sender, "worker-1", tmp_path)
 
     async def test_missing_target_path_raises(self, tmp_path):
