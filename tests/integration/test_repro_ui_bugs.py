@@ -925,7 +925,7 @@ class TestTuiStdinStealFix:
             "try:\n        while True:\n            text = await tui.get_input()"
         )
         loop_block = text[try_idx : try_idx + 3000]
-        assert "_spawn_inject(focus.inject_input(text" in loop_block, (
+        assert "_spawn_inject(inject_typed(focus_creature, text" in loop_block, (
             "engine_cli's main input loop must fire-and-forget "
             "``focus.inject_input(text, ...)`` so mid-turn buffering "
             "actually kicks in. Awaiting inline blocks the loop and "

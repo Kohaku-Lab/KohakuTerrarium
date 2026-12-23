@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Coroutine
 from functools import partial
 from typing import Any
+from uuid import uuid4
 
 import kohakuterrarium.session.typed_inputs as typed_inputs
 from kohakuterrarium.core.pending_input import pending_id_of
@@ -127,6 +128,27 @@ async def _inject(creature: Any, kept: KeptInput, entry: dict[str, Any]) -> None
         await kept.settle()
 
 
+async def inject_typed(creature: Any, text: str, source: str) -> bool:
+    """Give a creature what was typed at a terminal, as ``Agent.inject_input`` does.
+
+    It stays in the session file until a turn had it, also when this call is cancelled.
+    """
+    kept = KeptInput(creature, uuid4().hex)
+    if not text.startswith("/"):
+        kept.entry = {"content": text}
+        await kept.take()
+    try:
+        ran = await creature.agent.inject_input(
+            text, source=source, pending_id=kept.input_id
+        )
+    except Exception:
+        await kept.settle()
+        raise
+    if ran:
+        await kept.settle()
+    return ran
+
+
 def send_unsent(engine: Any, creature: Any, input_ids: list[str]) -> list[str]:
     """Give messages that were not sent to their creature; the ids that were there."""
     taken = [creature.agent.take_unsent(one) for one in input_ids]
@@ -148,6 +170,7 @@ __all__ = [
     "KeptInput",
     "NoClient",
     "drop_unsent",
+    "inject_typed",
     "run_detached",
     "run_kept",
     "send_unsent",

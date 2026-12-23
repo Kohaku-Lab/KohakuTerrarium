@@ -1,64 +1,43 @@
-"""Scan installed creature / terrarium configs for MCP server references.
+"""Which installed creatures and terrariums name an MCP server.
 
-Scans installed creature and terrarium configurations for references to a named
-MCP server. The API exposes these results in the MCP settings view.
-
-The scan is synchronous and I/O-bound; asynchronous callers should offload it to
-a worker thread.
+The API exposes these results in the MCP settings view. The scan is synchronous
+and I/O-bound; asynchronous callers should offload it to a worker thread.
 """
 
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.config_dir import config_dir
 
 logger = get_logger(__name__)
 
-
-def _candidate_roots() -> list[Path]:
-    """Return the existing roots that may contain installed packages.
-
-    Package contents mirror a checkout under ``packages/<pkg>/``, including
-    ``creatures`` and ``terrariums`` directories.
-    """
-    root = config_dir() / "packages"
-    return [root] if root.exists() else []
+# The folder of a package and the config file for each kind.
+_PLACES = {
+    "creature": ("creatures", ("config.yaml", "config.yml", "agent.yaml")),
+    "terrarium": ("terrariums", ("terrarium.yaml", "terrarium.yml")),
+}
 
 
-def _scan_kind(root: Path, kind: str) -> list[tuple[Path, dict[str, Any]]]:
-    """Return valid mappings found under ``root/*/<kind>s/*`` configs."""
-    subdir = f"{kind}s"
-    out: list[tuple[Path, dict[str, Any]]] = []
-    for pkg_dir in root.iterdir() if root.exists() else []:
-        if not pkg_dir.is_dir():
+def _configs(root: Path, kind: str) -> Iterator[tuple[Path, dict[str, Any]]]:
+    """The readable configs of ``kind`` in the package at ``root``."""
+    folder, file_names = _PLACES[kind]
+    if not (root / folder).is_dir():
+        return
+    for entry in sorted((root / folder).iterdir()):
+        path = next((entry / n for n in file_names if (entry / n).is_file()), None)
+        if path is None:
             continue
-        kind_dir = pkg_dir / subdir
-        if not kind_dir.is_dir():
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, yaml.YAMLError) as e:
+            logger.warning("mcp_usage: scan parse failed", path=str(path), error=str(e))
             continue
-        for entry in kind_dir.iterdir():
-            if not entry.is_dir():
-                continue
-            for cfg_name in ("config.yaml", "config.yml", "agent.yaml"):
-                cfg_path = entry / cfg_name
-                if cfg_path.exists():
-                    try:
-                        with open(cfg_path, encoding="utf-8") as f:
-                            data = yaml.safe_load(f) or {}
-                    except (OSError, yaml.YAMLError) as e:
-                        logger.warning(
-                            "mcp_usage: scan parse failed",
-                            path=str(cfg_path),
-                            error=str(e),
-                            exc_info=True,
-                        )
-                        continue
-                    if isinstance(data, dict):
-                        out.append((cfg_path, data))
-                    break
-    return out
+        if isinstance(data, dict):
+            yield path, data
 
 
 def _references_server(config: dict[str, Any], server_name: str) -> bool:
@@ -84,26 +63,34 @@ def _references_server(config: dict[str, Any], server_name: str) -> bool:
     return False
 
 
+def _members(recipe: dict[str, Any]) -> list[dict[str, Any]]:
+    """The creatures that a terrarium recipe describes, its root included."""
+    listed = recipe.get("creatures")
+    members = [*listed] if isinstance(listed, list) else []
+    return [one for one in (*members, recipe.get("root")) if isinstance(one, dict)]
+
+
 def find_creatures_using_server(server_name: str) -> list[dict[str, str]]:
-    """Return stable, path-deduplicated config references to an MCP server."""
-    refs: list[dict[str, str]] = []
-    for root in _candidate_roots():
-        for kind in ("creature", "terrarium"):
-            for path, config in _scan_kind(root, kind):
-                if _references_server(config, server_name):
-                    name = config.get("name") or path.parent.name or path.stem
-                    refs.append({"name": str(name), "kind": kind, "path": str(path)})
-    refs.sort(key=lambda r: (r["kind"], r["name"]))
-    # A custom config directory may alias the legacy home root, so path identity
-    # is the final deduplication key.
-    seen: set[str] = set()
-    deduped: list[dict[str, str]] = []
-    for ref in refs:
-        if ref["path"] in seen:
-            continue
-        seen.add(ref["path"])
-        deduped.append(ref)
-    return deduped
+    """The creatures and terrariums of every package that name an MCP server.
+
+    Packages installed as a link and the local project count too.
+    """
+    refs: dict[str, dict[str, str]] = {}
+    for package in list_packages():
+        for kind in _PLACES:
+            for path, config in _configs(Path(package["path"]), kind):
+                parts = [config]
+                if kind == "terrarium":
+                    config = config.get("terrarium") or config
+                    parts = [config, *_members(config)]
+                if any(_references_server(part, server_name) for part in parts):
+                    name = str(config.get("name") or path.parent.name)
+                    refs[str(path.resolve())] = {
+                        "name": name,
+                        "kind": kind,
+                        "path": str(path),
+                    }
+    return sorted(refs.values(), key=lambda ref: (ref["kind"], ref["name"]))
 
 
 __all__ = ["find_creatures_using_server"]

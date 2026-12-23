@@ -73,6 +73,7 @@ from kohakuterrarium.builtins.user_commands import (
 from kohakuterrarium.external.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
 from kohakuterrarium.modules.user_command.base import parse_slash_command
+from kohakuterrarium.terrarium.creature.kept_inputs import inject_typed
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -115,6 +116,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
         self._pending_task_target: str | None = None
         self._turn_tasks: dict[str, asyncio.Task] = {}
         self._side_command_tasks: set[asyncio.Task] = set()
+        self._queued_input_tasks: set[asyncio.Task] = set()
         self._ctrl_c_armed = False
         self._ctrl_c_reset_task: asyncio.Task | None = None
         self._render_ticker_task: asyncio.Task | None = None
@@ -216,6 +218,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
                 except (asyncio.CancelledError, Exception):
                     pass
             pending = set(self._turn_tasks.values()) | self._side_command_tasks
+            pending |= self._queued_input_tasks
             if self._pending_task:
                 pending.add(self._pending_task)
             for task in pending:
@@ -468,7 +471,9 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
             target_agent = self.agent
             self.live_region.add_queued_input(text)
             self._invalidate()
-            spawn(self._mid_turn_inject(text, target_agent))
+            task = spawn(self._mid_turn_inject(text, target_agent))
+            self._queued_input_tasks.add(task)
+            task.add_done_callback(self._queued_input_tasks.discard)
             return
 
         if is_slash and self._command_is_busy_safe(text):
@@ -565,7 +570,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
 
         async def _send() -> None:
             try:
-                await target_agent.inject_input(text, source="cli")
+                await self._inject(target_agent, text)
             except Exception as e:
                 logger.exception("Error processing input", error=str(e))
             finally:
@@ -608,9 +613,16 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
             self._pending_task_target = target_id
         return task
 
+    async def _inject(self, agent: Any, text: str) -> None:
+        for creature in self.engine.list_creatures() if self.engine else ():
+            if creature.agent is agent:
+                await inject_typed(creature, text, "cli")
+                return
+        await agent.inject_input(text, source="cli")
+
     async def _mid_turn_inject(self, text: str, target_agent: Any = None) -> None:
         try:
-            await (target_agent or self.agent).inject_input(text, source="cli")
+            await self._inject(target_agent or self.agent, text)
         except asyncio.CancelledError:
             raise
         except Exception as e:

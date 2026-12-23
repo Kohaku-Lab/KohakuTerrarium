@@ -172,21 +172,29 @@ async def test_a_recipe_with_an_input_of_its_own_runs_as_it_is(
     declared = {"type": "custom", "module": "./hook.py", "class": "Hook"}
     path = _recipe(tmp_path / "r", root={}, worker={"input": declared})
     (tmp_path / "r" / "hook.py").write_text(
+        "import asyncio\n\n"
         "from kohakuterrarium.core.events import create_user_input_event\n"
         "from kohakuterrarium.modules.input.base import BaseInputModule\n\n\n"
         "class Hook(BaseInputModule):\n"
         "    sent = False\n\n"
         "    async def get_input(self):\n"
         "        if self.sent:\n"
-        "            await self._stopped.wait()\n"
+        "            await asyncio.sleep(3600)\n"
         "        self.sent = True\n"
         "        return create_user_input_event('ping')\n",
         encoding="utf-8",
     )
-    assert await _run(path, seconds=5) is None
-    out = capsys.readouterr()
-    assert "OK" in out.out and keyboard.readers == []
-    assert "--mode" not in out.err
+    running = asyncio.create_task(_run(path))
+    out = err = ""
+    while "OK" not in out and not running.done():
+        await asyncio.sleep(0.02)
+        printed = capsys.readouterr()
+        out, err = out + printed.out, err + printed.err
+    assert not running.done()
+    running.cancel()
+    await asyncio.gather(running, return_exceptions=True)
+    assert "OK" in out and keyboard.readers == []
+    assert "--mode" not in err
 
 
 async def test_a_screen_that_shows_questions_asks_and_a_task_does_not(

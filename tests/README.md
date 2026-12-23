@@ -102,6 +102,12 @@ Chromium with its system libraries and runs `tests/unit/browser/` and
 `tests/integration/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`. Every other browser test drives the session through the scripted
 driver in `tests/helpers/browser_driver.py` and needs no browser.
 
+The terminal is driven without a terminal: `tests/helpers/screens.py` types into
+and reads the full-screen TUI and the inline CLI of `kt run` and `kt resume`
+(`tests/integration/test_terminal_run.py`), and `tests/helpers/kt_here.py` runs
+the other `kt` commands in the test process and returns what they print
+(`tests/integration/test_settings.py`).
+
 **CI policy (`.github/workflows/ci.yml`).** Unit and integration tiers
 run on the full OS × Python matrix (3.12+ on Linux / Windows; macOS on
 3.13 for pull requests and `main`, on every version in the daily run).

@@ -390,7 +390,7 @@ kt marketplace info @kt-biome   # 市集條目的詳細視圖
 kt edit @my-pack/creatures/researcher
 ```
 
-用 `$EDITOR` 開啟 `config.yaml` (退而求其次用 `$VISUAL`，再來 `nano`)。Editable 安裝會編輯原始目錄；一般安裝會編輯 `~/.kohakuterrarium/packages/` 下的副本。
+用 `$EDITOR` 開啟 `config.yaml` (退而求其次用 `$VISUAL`，再來 `nano`；Windows 上是記事本)。Editable 安裝會編輯原始目錄；一般安裝會編輯 `~/.kohakuterrarium/packages/` 下的副本。
 
 ## 發佈
 

@@ -199,12 +199,15 @@ class TestLoopWatchdog:
 
         thread = threading.Thread(target=crunch, name="cruncher")
         thread.start()
+        interval = sys.getswitchinterval()
+        sys.setswitchinterval(0.0005)
         try:
             looks = []
             for _ in range(200):
                 time.sleep(0.0005)  # lets the other thread move on
                 looks.append(_busy())
         finally:
+            sys.setswitchinterval(interval)
             stop.set()
             thread.join()
         assert [look for look in looks if "cruncher: " not in look] == []

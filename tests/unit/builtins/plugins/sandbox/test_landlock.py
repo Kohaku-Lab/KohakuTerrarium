@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -147,6 +148,18 @@ class TestWriteGrants:
             "ls",
             "-l",
         ]
+
+    def test_a_long_deny_list_does_not_hold_up_a_command(self, crowded):
+        """Every shell command waits for its grants."""
+        workspace, denied = crowded
+        elsewhere = tuple(f"/nowhere/{i}" for i in range(200))
+        started = time.monotonic()
+        many = landlock.write_grants(
+            _profile(fs_deny=(str(denied), *elsewhere)), workspace
+        )
+        assert time.monotonic() - started < 2
+        few = landlock.write_grants(_profile(fs_deny=(str(denied),)), workspace)
+        assert many == few and len(few) > 5000
 
 
 @posix_paths

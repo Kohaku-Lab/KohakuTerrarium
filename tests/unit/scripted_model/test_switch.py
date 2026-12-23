@@ -6,7 +6,6 @@ import json
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 import httpx
 import pytest
@@ -18,7 +17,8 @@ from kohakuterrarium.llm.profiles import backend_registry
 from kohakuterrarium.llm.scripted_model import SCRIPT_ENV, scripted_factory
 from kohakuterrarium.testing.llm_seam import LLM_FACTORY_TARGETS
 
-SRC = Path(__file__).resolve().parents[3] / "src" / "kohakuterrarium"
+from tests.helpers.source_tree import modules_naming
+
 FACTORIES = {attr for _, attr in LLM_FACTORY_TARGETS}
 URL = "http://127.0.0.1:1"
 
@@ -130,18 +130,11 @@ def test_a_missing_testing_package_ends_the_process(monkeypatch, script):
         scripted_factory()
 
 
-def _calls_and_imports():
-    for path in SRC.rglob("*.py"):
-        name = ".".join(
-            ("kohakuterrarium", *path.relative_to(SRC).with_suffix("").parts)
-        )
-        yield name, ast.parse(path.read_text(encoding="utf-8"))
-
-
 def test_models_are_built_only_behind_the_factories():
     """A new builder or a new importer of a factory must join the switch."""
     builders, importers = set(), set()
-    for module, tree in _calls_and_imports():
+    named = modules_naming("Provider(", "kohakuterrarium.bootstrap.llm")
+    for module, _path, tree in named:
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):
                 name = getattr(node.func, "id", getattr(node.func, "attr", ""))
