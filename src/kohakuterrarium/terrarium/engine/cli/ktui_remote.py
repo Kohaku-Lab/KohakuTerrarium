@@ -36,8 +36,12 @@ async def attach_ktui(
     A creature that went on in another session leads there.
     """
     following: tuple[str, str | None, str] | None = (session_id, creature, "")
+    jumped = False
     while following:
-        code, session_id, following = await _attach_once(url, *following, renderer)
+        code, session_id, following = await _attach_once(
+            url, *following, renderer, jumped
+        )
+        jumped = True
     if code == 0:
         print(f"\n{attach_note(url, session_id)}")
     return code
@@ -49,9 +53,10 @@ async def _attach_once(
     creature: str | None,
     draft: str,
     renderer: str | None,
+    jumped: bool,
 ) -> tuple[int, str, tuple[str, str, str] | None]:
     """One session: the exit code, what it is called at the end, and where to go on
-    (session, creature, draft)."""
+    (session, creature, draft). ``jumped``: from another session, shown before."""
     config = KtuiConfig.load()
     renderer = renderer or os.environ.get(RENDERER_ENV)
     if renderer:
@@ -78,6 +83,7 @@ async def _attach_once(
 
     shell = KtuiShell(session.engine, focus.creature_id, config)
     shell.draft = draft
+    shell.follows_another = jumped
     for c in [focus, *(c for c in creatures if c is not focus)]:
         shell.attach(c)
     session.on_state = lambda level, text: shell.app.notify(text, level)
@@ -92,6 +98,8 @@ async def _attach_once(
         shell.chrome.release()
         link.cancel()
         await session.close()
+    if shell.next_attach and shell.mode != "fullscreen":
+        print()
     return 0, session.session_id, shell.next_attach
 
 
