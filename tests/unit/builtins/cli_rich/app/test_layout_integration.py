@@ -43,7 +43,7 @@ class _FakeAgent:
     async def inject_input(self, text, source="cli"):
         self.injected.append(text)
 
-    def interrupt(self):
+    def interrupt(self, *, send_now=False):
         self.interrupt_calls += 1
 
 

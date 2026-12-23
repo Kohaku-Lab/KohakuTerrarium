@@ -11,6 +11,7 @@ from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.conversation.locator import INBOUND_KIND
 from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.slips.model import SLIP_EVENT
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.utils.logging import get_logger
 
@@ -19,6 +20,7 @@ logger = get_logger(__name__)
 INBOUND_EVENT = "inbound_message"
 # Events that add a message to a turn that is already open.
 JOINED_EVENTS = frozenset({INBOUND_EVENT, "user_input_injected"})
+_SLIP_FIELDS = ("slip_id", "slip_text", "key", "in_summary", "meta", "back")
 # These have records of their own.
 _RECORDED_TYPES = frozenset(
     {EventType.USER_INPUT, EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT}
@@ -114,12 +116,18 @@ def carry_joined_messages(
 ) -> None:
     """Repeat what others and the user added to a turn on the branch that keeps it.
 
+    The slips of the user's messages are repeated in their place.
+
     ``branches`` are the branch that holds them and the new one.
     """
     source, target = branches
     for event in store.get_events(agent_name):
         if (
-            event.get("type") in JOINED_EVENTS
+            (
+                event.get("type") in JOINED_EVENTS
+                or event.get("type") == SLIP_EVENT
+                and event.get("back") is not None
+            )
             and event.get("turn_index") == turn_index
             and event.get("branch_id") == source
         ):
@@ -136,6 +144,7 @@ def carry_joined_messages(
                         "source_event_type",
                         "channel",
                         "notice",
+                        *_SLIP_FIELDS,
                     )
                     if key in event
                 },

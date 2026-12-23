@@ -57,6 +57,7 @@ from kohakuterrarium.core.conversation.locator import (
     place_in_turn,
 )
 from kohakuterrarium.core.event_inbox import EventEnvelope
+from kohakuterrarium.core.conversation.slips import bound_slips
 from kohakuterrarium.core.conversation.source import (
     PreparedHistorySource,
     prepare_branch_source,
@@ -373,6 +374,7 @@ class AgentMessagesMixin:
         turn = conv.get_messages()[opening:]
         if self.session_store is not None and (
             turn[0].metadata.get("kind") == INBOUND_KIND
+            or bound_slips(turn[0].metadata)
             or any(is_answerable_message(message) for message in turn[1:])
         ):
             await self.session_store.run(

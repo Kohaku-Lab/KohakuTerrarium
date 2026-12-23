@@ -142,7 +142,9 @@ Lifecycle:
 - `await agent.run_forever()`: the legacy autonomous main loop
   (input module + triggers drive the agent until the input exits).
   This is what `kt run` does; one-shot scripts use `run` instead.
-- `agent.interrupt()`: cancel the active turn (non-blocking).
+- `agent.interrupt()`: cancel the active turn (non-blocking). With
+  `send_now=True` the user's next message tells the model which requests that
+  cut off, so that it returns to them.
 
 Turn drivers (see [Turn results & events](#turn-results--events)):
 

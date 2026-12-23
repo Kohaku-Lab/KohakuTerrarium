@@ -5,6 +5,7 @@ is stale.
 """
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
@@ -15,15 +16,23 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 router = APIRouter()
 
 
+class InterruptBody(BaseModel):
+    """``send_now``: the turn makes way for a message of the user."""
+
+    send_now: bool = False
+
+
 @router.post("/{session_id}/creatures/{creature_id}/interrupt")
 async def interrupt_creature(
     session_id: str,
     creature_id: str,
+    body: InterruptBody | None = None,
     service: TerrariumService = Depends(get_service),
 ):
     cid = await resolve_creature_id(service, creature_id, session_id)
     try:
-        await creature_ctl.interrupt(service, session_id, cid)
+        send_now = body is not None and body.send_now
+        await creature_ctl.interrupt(service, session_id, cid, send_now=send_now)
         return {"status": "interrupted"}
     except HistoryMutationConflictError as exc:
         raise HTTPException(409, exc.detail()) from exc

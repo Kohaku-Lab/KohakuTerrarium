@@ -170,9 +170,9 @@ Creature名称到状态 dict 的 map。
 
 移除一只Creature。Response：`{"status": "removed"}`。
 
-### `POST /api/terrariums/{terrarium_id}/creatures/{name}/interrupt`
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt`
 
-打断Creature当前的 `agent.process()`，但不终止Creature本身。Response：`{"status": "interrupted", "creature": <name>}`。
+打断 Creature 当前的回合，但不终止 Creature 本身。可选 body：`{"send_now": true}` 表示这个回合为用户的消息让路，模型会得知哪些请求被打断；不带它时只是停止回合。Response：`{"status": "interrupted"}`。
 
 ### `GET /api/terrariums/{terrarium_id}/creatures/{name}/jobs`
 

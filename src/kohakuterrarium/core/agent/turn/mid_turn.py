@@ -15,10 +15,14 @@ from kohakuterrarium.core.agent.turn.inbound import (
     is_inbound,
     record_inbound,
 )
+from kohakuterrarium.core.agent.turn.requests import (
+    INPUT_TYPES,
+    attach_request_slips,
+)
 from kohakuterrarium.core.agent.turn.waiting import COMPLETION_TYPES
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.controller.context import (
-    folded_message_slips,
+    event_slips,
     format_events_for_context,
 )
 from kohakuterrarium.core.conversation.slips import slips_metadata
@@ -26,13 +30,10 @@ from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
-from kohakuterrarium.llm.message import coalesce_user_contents, content_parts_to_dicts
+from kohakuterrarium.llm.message import content_parts_to_dicts, join_user_contents
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
-
-# Events that get a record of their own and appear as a message of the user.
-INPUT_TYPES = ("user_input", "trigger")
 
 
 def _to_serializable_content(content: Any) -> Any:
@@ -154,7 +155,10 @@ class AgentMidTurnMixin:
         folded = 0
         while claimed := self._claim_foldable():
             self._join_claimed(claimed)
-            folded += await self._fold_claimed(controller, claimed, working=working)
+            joined = await self._fold_claimed(controller, claimed, working=working)
+            folded += joined
+            # What comes next joins messages that are not answered yet.
+            working = working or joined > 0
         return folded
 
     async def _fold_claimed(
@@ -171,8 +175,10 @@ class AgentMidTurnMixin:
             return 0
         self._note_turn_events([evt for evt, _ in pairs])
 
-        combined = coalesce_user_contents([c for _, c in pairs])
-        slips = folded_message_slips(pairs) if working else []
+        combined, starts = join_user_contents([c for _, c in pairs])
+        joining = [evt for evt, _ in pairs]
+        recorded = [evt for evt in joining if evt.type in INPUT_TYPES]
+        slips = attach_request_slips(joining, recorded, working=working)
         # A single completion arriving while siblings still run reads
         # as "the others failed" without explicit status — attach the
         # live-jobs line so the model neither re-dispatches nor mourns.
@@ -190,7 +196,7 @@ class AgentMidTurnMixin:
                 metadata={
                     "origin_known": False,
                     **inbound_metadata([evt for evt, _ in pairs]),
-                    **slips_metadata(slips),
+                    **slips_metadata(event_slips(joining, starts)),
                 },
             )
         except Exception as exc:  # pragma: no cover - defensive
@@ -204,6 +210,8 @@ class AgentMidTurnMixin:
             [evt for evt in drained if evt.type not in INPUT_TYPES or id(evt) in kept],
             contents=contents,
         )
+        for slip in slips:
+            self._record_slip(slip)
         logger.info(
             "Drained %d mid-turn folded event(s)",
             len(drained),

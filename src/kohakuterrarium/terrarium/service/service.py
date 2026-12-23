@@ -311,8 +311,11 @@ class TerrariumService(
 
     # === Per-creature control ===
 
-    async def interrupt(self, creature_id: str) -> None:
+    async def interrupt(self, creature_id: str, *, send_now: bool = False) -> None:
         """Interrupt the creature's current controller turn.
+
+        ``send_now`` makes way for a message of the user; the creature is told
+        which requests that cut off. Without it the turn is only stopped.
 
         Cancels every direct (non-promoted) job; promoted/background
         jobs keep running. Idempotent — a no-op if nothing is in
@@ -815,9 +818,9 @@ class LocalTerrariumService(
 
     # === Per-creature control ===
 
-    async def interrupt(self, creature_id: str) -> None:
+    async def interrupt(self, creature_id: str, *, send_now: bool = False) -> None:
         agent = self._engine.get_creature(creature_id).agent
-        await agent.interrupt_and_wait()
+        await agent.interrupt_and_wait(send_now=send_now)
 
     async def list_jobs(self, creature_id: str) -> list[dict[str, Any]]:
         agent = self._engine.get_creature(creature_id).agent

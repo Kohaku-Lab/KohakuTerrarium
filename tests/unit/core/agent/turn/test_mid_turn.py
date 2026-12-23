@@ -49,6 +49,12 @@ WHILE_WORKING = (
 )
 
 
+FIRST_OF_SEVERAL = WHILE_WORKING.strip() + (
+    "\n[The user sent these messages separately. Handle every one of them; where two "
+    "conflict, the later one counts.]\n[Message 1]\n\n"
+)
+
+
 async def _folded(tmp_path, *events, store=None):
     """What the model and the conversation hold once ``events`` joined a running turn."""
     async with queued_turns(
@@ -70,11 +76,9 @@ def _without_background_status(text):
 
 
 class TestFoldedMessageNotes:
-    async def test_messages_sent_one_by_one_are_not_numbered_for_the_model(
-        self, tmp_path
-    ):
+    async def test_messages_sent_one_by_one_are_numbered_for_the_model(self, tmp_path):
         seen, kept = await _folded(tmp_path, "TASK B", "TASK C")
-        assert seen == WHILE_WORKING + "TASK B\n\nTASK C"
+        assert seen == FIRST_OF_SEVERAL + "TASK B\n\n[Message 2]\n\nTASK C"
         assert kept == "TASK B\n\nTASK C"
 
     async def test_one_message_says_the_running_task_still_stands(self, tmp_path):
@@ -125,15 +129,15 @@ class TestFoldedMessageNotes:
         )
         assert _without_background_status(seen) == (
             "[Tool bash_1 completed]\nfirst result\n\n"
-            + WHILE_WORKING
+            + FIRST_OF_SEVERAL
             + "TASK B\n\nCheck the build.\n\n"
-            "[Tool bash_2 completed]\nsecond result\n\nTASK C"
+            "[Tool bash_2 completed]\nsecond result\n\n[Message 2]\n\nTASK C"
         )
         assert _without_background_status(kept) == (
             "[Tool bash_1 completed]\nfirst result\n\nTASK B\n\nCheck the build.\n\n"
             "[Tool bash_2 completed]\nsecond result\n\nTASK C"
         )
-        assert "[User message" not in kept and "while you were working" not in kept
+        assert "[Message" not in kept and "while you were working" not in kept
 
     async def test_events_without_a_user_message_carry_no_slip(self, tmp_path):
         async with queued_turns(tmp_path, [CALL_GATE, "done", "after"]) as turns:
@@ -162,12 +166,14 @@ class TestFoldedMessageNotes:
             tmp_path, [TextPart(text="TASK B"), image], "TASK C", [attached]
         )
         assert [part.get("text", part["type"]) for part in seen] == [
-            WHILE_WORKING,
+            FIRST_OF_SEVERAL,
             "TASK B",
             "image_url",
             "\n\n",
+            "[Message 2]\n\n",
             "TASK C",
             "\n\n",
+            "[Message 3]\n\n",
             "File: spec.txt\nthe spec",
         ]
         assert [type(part) for part in kept] == [
@@ -195,7 +201,7 @@ class TestFoldedMessageNotes:
             calls = turns.llm.call_log
             assert len(calls) == 4
             folded = user_contents(second)[1]
-            assert folded == WHILE_WORKING + "TASK B\n\nTASK C"
+            assert folded == FIRST_OF_SEVERAL + "TASK B\n\n[Message 2]\n\nTASK C"
             assert all(user_contents(request)[1] == folded for request in calls[2:])
             assert user_contents(calls[3])[-1] == "TASK D"
 
@@ -210,7 +216,7 @@ class TestFoldedMessageNotes:
         )
         try:
             seen, _ = await _folded(tmp_path, "TASK B", "TASK C", store=store)
-            assert seen.startswith(WHILE_WORKING)
+            assert seen.startswith(FIRST_OF_SEVERAL)
             events = store.get_events("queued")
             injected = [
                 e["content"] for e in events if e["type"] == "user_input_injected"
@@ -223,8 +229,9 @@ class TestFoldedMessageNotes:
                 "user_input_injected",
             }
             assert all(e["source"] for e in typed)
-            assert "while you were working" not in repr(events)
-            assert "[User message" not in repr(events)
+            others = [e for e in events if e["type"] != "slip"]
+            assert "while you were working" not in repr(others)
+            assert "[Message" not in repr(others)
         finally:
             store.close()
 

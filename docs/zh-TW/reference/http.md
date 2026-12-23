@@ -173,9 +173,9 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 移除一隻生物。Response：`{"status": "removed"}`。
 
-### `POST /api/terrariums/{terrarium_id}/creatures/{name}/interrupt`
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt`
 
-打斷生物當前的 `agent.process()`，但不終止生物本身。Response：`{"status": "interrupted", "creature": <name>}`。
+打斷生物目前的回合，但不終止生物本身。可選 body：`{"send_now": true}` 表示這個回合為使用者的訊息讓路，模型會得知哪些請求被打斷；不帶它時只是停止回合。Response：`{"status": "interrupted"}`。
 
 ### `GET /api/terrariums/{terrarium_id}/creatures/{name}/jobs`
 

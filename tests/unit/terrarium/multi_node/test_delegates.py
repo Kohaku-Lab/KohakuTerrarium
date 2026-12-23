@@ -52,7 +52,10 @@ class TestPerCreatureDelegatesLocal:
     async def test_interrupt_routes(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})
         await svc.interrupt("c1")
-        assert ("interrupt", "c1") in svc._remotes["w1"].calls
+        await svc.interrupt("c1", send_now=True)
+        calls = svc._remotes["w1"].calls
+        assert ("interrupt", "c1", False) in calls
+        assert ("interrupt", "c1", True) in calls
 
     async def test_list_jobs(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})
@@ -383,7 +386,7 @@ class TestRoutePerCreatureRetry:
 
         svc = _make_service(remote_specs={"w1": [_info("c1")]})
 
-        async def _boom(cid):
+        async def _boom(cid, **_):
             raise CreatureNotHostedHere("nope")
 
         svc._remotes["w1"].creature_status = _boom

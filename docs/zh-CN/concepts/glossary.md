@@ -72,7 +72,7 @@ Creature 的笔记：用 `memory` 工具写下、有名字的短文本。旧消�
 
 ## Slip / 纸条
 
-放在某条消息旁边、只给模型看的文本，你看到的对话里不会出现。KT 用纸条告诉 Creature 你改了哪条笔记；插件用 `PluginContext.add_slip()` 加入。
+放在某条消息旁边、只给模型看的文本，你看到的对话里不会出现。KT 用纸条告诉 Creature 你改了哪条笔记、几条消息是分别发送的，或“立即发送”打断了哪项工作；插件用 `PluginContext.add_slip()` 加入。
 
 ## Plugin / 插件
 

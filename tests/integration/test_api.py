@@ -606,10 +606,22 @@ class TestApiIntegration:
         # surfaces a typed schema error.
         resp = client.post(
             "/api/studio/validate/creature",
-            json={"config": {"name": "ok", "system_prompt": "hi"}},
+            json={
+                "config": {
+                    "name": "ok",
+                    "system_prompt": "hi",
+                    "subagents": [
+                        {"name": "explore"},
+                        {"name": "critic", "temperature": 0.2},
+                    ],
+                }
+            },
         )
         assert resp.status_code == 200
         assert resp.json()["ok"] is True
+        (unused,) = resp.json()["warnings"]
+        assert unused["field"] == "subagents[1]"
+        assert "`temperature`" in unused["message"]
         resp = client.post(
             "/api/studio/validate/creature",
             json={"config": {"name": 123}},
@@ -1671,9 +1683,10 @@ class TestApiIntegration:
         assert resp.status_code == 200
         # No tool / sub-agent jobs remain after a completed direct turn.
         assert resp.json() == []
-        resp = client.post(f"{base}/interrupt")
-        assert resp.status_code == 200
-        assert resp.json() == {"status": "interrupted"}
+        for body in (None, {"send_now": True}):
+            resp = client.post(f"{base}/interrupt", json=body)
+            assert resp.status_code == 200
+            assert resp.json() == {"status": "interrupted"}
         resp = client.post(f"{base}/tasks/no-such-job/stop")
         assert resp.status_code == 404
         resp = client.post(f"{base}/promote/no-such-job")

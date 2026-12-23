@@ -43,12 +43,14 @@ from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.controller.context import (
     format_events_for_context,
     message_origin_metadata,
+    message_slips,
     tool_feedback_metadata,
 )
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.controller.inline_upload import materialize_upload
 from kohakuterrarium.core.jobs.job import JobResult, JobStatus, JobStore
 from kohakuterrarium.core.conversation.pinned import PinnedContext
+from kohakuterrarium.core.conversation.slips import slips_metadata
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
 from kohakuterrarium.core.tools.output import materialize_image_part
@@ -978,7 +980,11 @@ class Controller:
             for e in events
         )
         if not skip_empty:
-            msg = self.conversation.append("user", user_content)
+            msg = self.conversation.append(
+                "user",
+                user_content,
+                metadata=slips_metadata(message_slips(events, user_content)),
+            )
             # Pure tool-feedback rounds are tagged so their results can
             # be elided once the round is no longer the latest; a batch
             # carrying any real user input is never tagged (and never

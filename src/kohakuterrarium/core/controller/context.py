@@ -4,8 +4,6 @@ import re
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
-from kohakuterrarium.core.conversation.slips import WORKING_SLIP
-from kohakuterrarium.core.conversation.sanitize import _is_empty_content
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import (
@@ -13,7 +11,6 @@ from kohakuterrarium.llm.message import (
     FilePart,
     ImagePart,
     TextPart,
-    join_user_contents,
     normalize_content_parts,
 )
 
@@ -87,34 +84,42 @@ def declare_message_origin(controller: Any, origin: dict[str, Any] | None) -> No
     controller._message_origin = dict(origin) if origin else None
 
 
-def _written_by_user(event: TriggerEvent) -> bool:
+def written_by_user(event: TriggerEvent) -> bool:
     """Whether the user sent this event; a restart sends its own ``user_input``."""
     return event.type == "user_input" and event.context.get("source") != "resume"
 
 
-def folded_message_slips(entries: list[tuple[TriggerEvent, Any]]) -> list[list[Any]]:
-    """Slip for the user message that folds ``entries`` into a running turn."""
-    content, starts = join_user_contents(
-        [normalize_content_parts(content) for _, content in entries]
-    )
-    first_user = next(
-        (
-            start
-            for (event, content), start in zip(entries, starts)
-            if _written_by_user(event) and not _is_empty_content(content)
-        ),
-        None,
-    )
-    if first_user is None:
+def event_slips(events: list[TriggerEvent], starts: list[int]) -> list[list[Any]]:
+    """The slips of ``events`` for the message where each begins at its start."""
+    return [
+        [start, f"{event.slip.text}\n\n", event.slip.info()]
+        for event, start in zip(events, starts)
+        if event.slip is not None
+    ]
+
+
+def message_slips(events: list[TriggerEvent], content: Any) -> list[list[Any]]:
+    """The slips of ``events`` for ``content``, which ends with the formatted events."""
+    if all(event.slip is None for event in events):
         return []
-    return [[first_user, WORKING_SLIP + "\n\n"]]
+    formatted, starts = _formatted_events(events)
+    lead = len(content) - len(formatted)
+    return event_slips(events, [lead + start for start in starts])
 
 
 def format_events_for_context(
     events: list[TriggerEvent],
 ) -> "str | list[ContentPart]":
     """Format events as text or multimodal user message content."""
+    return _formatted_events(events)[0]
+
+
+def _formatted_events(
+    events: list[TriggerEvent],
+) -> "tuple[str | list[ContentPart], list[int]]":
+    """The content of ``events`` as one message, and where each of them begins."""
     parts: list[ContentPart] = []
+    firsts: list[int] = []
 
     def append_multimodal(prefix: str, content: list[ContentPart]) -> None:
         part_text = render_content_text(content)
@@ -124,6 +129,7 @@ def format_events_for_context(
         )
 
     for event in events:
+        firsts.append(len(parts))
         if event.type == "user_input":
             if isinstance(event.content, list):
                 parts.extend(normalize_content_parts(event.content))
@@ -162,5 +168,8 @@ def format_events_for_context(
         isinstance(event.content, list) and event.type == "user_input"
         for event in events
     ) or any(isinstance(part, (ImagePart, FilePart)) for part in parts):
-        return parts
-    return "\n\n".join(part.text for part in parts if isinstance(part, TextPart))
+        return parts, firsts
+    offsets = [0]
+    for part in parts:
+        offsets.append(offsets[-1] + len(part.text) + 2)
+    return "\n\n".join(part.text for part in parts), [offsets[i] for i in firsts]

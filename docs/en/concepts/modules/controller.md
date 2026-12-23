@@ -57,8 +57,11 @@ Three design choices worth naming:
   message, a direct or channel message, a trigger, a finished background
   job) joins that turn after the running tools return, in the order it
   arrived. For a user message the model also reads a short note that its
-  current tasks still stand; the chat, the history and exports show only what
-  the user typed. An awaited `agent.run(...)` keeps a turn of its own, and
+  current tasks still stand. Several messages of the user that it reads
+  together, here or at the start of a turn, are numbered, with the word that
+  they were sent separately and all count. After "Send now" it reads which
+  request was cut off. The chat, the history and exports show only what the
+  user typed. An awaited `agent.run(...)` keeps a turn of its own, and
   only its own sender's later events wait behind it.
 - **Tools dispatched mid-stream.** The controller does not wait for the
   LLM to finish speaking before firing a tool. See

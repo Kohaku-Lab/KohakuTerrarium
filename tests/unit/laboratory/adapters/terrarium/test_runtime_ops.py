@@ -167,8 +167,9 @@ def _stub_agent_control(creature):
     async def _sa_cancel(jid):
         return jid == "sa-job"
 
-    async def _interrupt_and_wait():
+    async def _interrupt_and_wait(*, send_now=False):
         state["interrupted"] = True
+        state["send_now"] = send_now
 
     creature.agent = SimpleNamespace(
         is_running=False,
@@ -189,7 +190,7 @@ class TestControlOps:
         adapter = await _make_adapter()
         try:
 
-            async def finishing():
+            async def finishing(**_):
                 raise ConflictError("The previous turn is still finishing")
 
             adapter._engine.get_creature("alice").agent.interrupt_and_wait = finishing
@@ -207,6 +208,11 @@ class TestControlOps:
             assert out == {}
             # The op's whole job is to forward to agent.interrupt().
             assert state["interrupted"] is True
+            # A host that does not say why only stops the turn.
+            assert state["send_now"] is False
+            now = {"creature_id": "alice", "send_now": True}
+            assert await adapter._dispatch(_msg("interrupt", now)) == {}
+            assert state["send_now"] is True
         finally:
             await adapter._engine.shutdown()
 

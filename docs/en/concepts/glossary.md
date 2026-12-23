@@ -127,7 +127,8 @@ later sessions, usually those in the same project folder. Full:
 
 Text for the model that stands beside a message and that the
 conversation shown to you does not contain. KT uses slips to tell a
-creature that you changed a note; plugins add them with
+creature that you changed a note, that several messages of yours were
+sent separately, or which work "Send now" cut off; plugins add them with
 `PluginContext.add_slip()`.
 
 ## Plugin

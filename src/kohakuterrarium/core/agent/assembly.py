@@ -28,6 +28,7 @@ from kohakuterrarium.core.agent.turn.drive import AgentDriveMixin
 from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
 from kohakuterrarium.core.agent.turn.handlers import AgentHandlersMixin
 from kohakuterrarium.core.agent.turn.interrupt import AgentInterruptMixin
+from kohakuterrarium.core.agent.turn.requests import AgentRequestsMixin
 from kohakuterrarium.core.agent.turn.run import AgentTurnMixin
 from kohakuterrarium.core.agent.turn.waiting import AgentWaitingMixin
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
@@ -54,6 +55,7 @@ class Agent(
     AgentDriveMixin,
     AgentClearWayMixin,
     AgentInterruptMixin,
+    AgentRequestsMixin,
     AgentConstructMixin,
     AgentTurnMixin,
     AgentExtensionsMixin,
@@ -175,6 +177,7 @@ class Agent(
 
         self._init_session_state()
         self._init_interrupt_state()
+        self._init_requests_state()
         self._init_call_ends_state()
 
         self.compact_manager: Any = None
