@@ -69,9 +69,8 @@ async def test_a_message_can_be_taken_back_while_it_waits():
     held = HeldMessages(target.deliver, target.give_up, retry_seconds=0.02)
     for message in ("one", "two", "three"):
         assert await held.send("t", message) is Delivery.HELD
-    waiting = held.waiting("t")
-    assert [message for message, _ in waiting] == ["one", "two", "three"]
-    assert all(3590 < seconds <= 3600 for _, seconds in waiting)
+    assert held.waiting("t") == ["one", "two", "three"]
+    assert held.targets() == ["t"]
     await asyncio.sleep(0.01)
     assert held.withdraw("t", "two")
     assert not held.withdraw("t", "two")

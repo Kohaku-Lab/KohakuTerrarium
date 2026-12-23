@@ -6,7 +6,6 @@ but are marked so the persistence hook does not broadcast them again.
 """
 
 import asyncio
-from collections.abc import Collection
 from datetime import datetime
 from typing import Any
 

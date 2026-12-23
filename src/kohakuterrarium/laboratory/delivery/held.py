@@ -38,7 +38,7 @@ class HeldMessages:
 
     ``deliver(target, message)`` tries once: HELD means that the target is away.
     ``give_up(target, message)`` gets each message that was held and then lost,
-    by an answer or because ``hold_seconds`` passed.
+    by an answer or because ``hold_seconds`` passed (``inf`` waits without a limit).
     """
 
     def __init__(
@@ -65,11 +65,13 @@ class HeldMessages:
         """Whether messages for a target are on their way or wait."""
         return target in self._queues
 
-    def waiting(self, target: Hashable) -> list[tuple[Any, float]]:
-        """The messages for a target in order, each with the seconds it may still wait."""
-        now = time.monotonic()
-        queue = self._queues.get(target, ())
-        return [(one.message, max(0.0, one.until - now)) for one in queue]
+    def targets(self) -> list[Hashable]:
+        """The targets that messages are on their way to or wait for."""
+        return list(self._queues)
+
+    def waiting(self, target: Hashable) -> list[Any]:
+        """The messages for a target in order."""
+        return [one.message for one in self._queues.get(target, ())]
 
     def withdraw(self, target: Hashable, message: Any) -> bool:
         """Take back a message that waits; False when it is gone or on its way."""

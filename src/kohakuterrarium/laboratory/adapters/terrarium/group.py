@@ -138,7 +138,7 @@ class TerrariumGroupAdapter:
         if outcome is Delivery.LOST:
             return SentDirect(to, refusal=direct.refusal or "message not delivered")
         if outcome is Delivery.HELD:
-            waiting = [one.machine for one, _left in self._held.waiting(key)]
+            waiting = [one.machine for one in self._held.waiting(key)]
             machine = next(filter(None, waiting), "the host")
             return SentDirect(to, direct.message_id, held_for=machine)
         return SentDirect(direct.target_id, direct.message_id)

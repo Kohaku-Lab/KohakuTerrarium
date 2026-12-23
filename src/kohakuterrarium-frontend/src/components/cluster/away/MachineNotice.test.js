@@ -2,7 +2,12 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/utils/api", () => ({ attachAPI: {}, nodesAPI: { labStatus: vi.fn() }, sessionAPI: {} }))
+vi.mock("@/utils/api", () => ({
+  attachAPI: {},
+  nodesAPI: { labStatus: vi.fn() },
+  sessionAPI: {},
+  terrariumAPI: { waitingInputs: vi.fn(), withdrawInput: vi.fn() },
+}))
 vi.mock("element-plus", () => ({ ElMessage: { error: vi.fn() } }))
 
 import { ElMessage } from "element-plus"
@@ -13,6 +18,7 @@ import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { useInstancesStore } from "@/stores/instances"
 import { useTabsStore } from "@/stores/tabs"
+import { terrariumAPI } from "@/utils/api"
 
 const DESK = { nodeId: "desk", since: Date.now(), sessions: ["g1"] }
 const at = (w, name) => w.find(`[data-test='machine-${name}']`)
@@ -47,6 +53,33 @@ describe("MachineNotice", () => {
       expect.objectContaining({ kind: "resume", sessionName: "g1", onNode: "lab-pc" }),
     )
     expect(useClusterStore().refreshAway).toHaveBeenCalled()
+  })
+
+  it("lists what was typed for the session, and takes it back", async () => {
+    const typed_at = DESK.since / 1000
+    const held = [
+      { event_id: "a", creature_id: "c1", content: "Write it", machine: "desk", typed_at },
+      {
+        event_id: "b",
+        creature_id: "c2",
+        content: [{ type: "text", text: "And send it" }],
+        machine: "desk",
+        typed_at,
+      },
+    ]
+    terrariumAPI.waitingInputs.mockImplementation(async () => ({ inputs: [...held] }))
+    terrariumAPI.withdrawInput.mockImplementation(async () => held.shift())
+    const w = notice(["lab-pc"], { sessionId: "g1" })
+    await flushPromises()
+    const rows = () => at(w, "waiting").findAll("li")
+    const since = `waits for desk since ${momentLabel(DESK.since, "en")}`
+    expect(rows().map((row) => row.text())).toEqual([`Write it${since}`, `And send it${since}`])
+    await rows()[0].find("button").trigger("click")
+    await flushPromises()
+    expect(terrariumAPI.withdrawInput).toHaveBeenCalledWith("g1", "c1", "a")
+    expect(rows()).toHaveLength(1)
+
+    expect(at(notice(["lab-pc"], { sessionId: "g1", strip: true }), "waiting").exists()).toBe(false)
   })
 
   it("lets one choose between several machines, never the away or a silent one", async () => {

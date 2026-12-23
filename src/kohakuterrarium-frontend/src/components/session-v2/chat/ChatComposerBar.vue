@@ -13,7 +13,7 @@
           <template v-else>
             <span class="text-warm-500 dark:text-warm-400 truncate flex-1">{{ qm.content }}</span>
             <span v-if="qm.undelivered" class="text-coral text-xs shrink-0" :title="it('machine.undeliveredHint', { machine: qm.waitsFor })" data-test="queue-undelivered">{{ it("machine.undelivered") }}</span>
-            <span v-else-if="qm.waitsFor" class="text-warm-500 dark:text-warm-400 text-xs shrink-0" :title="it('machine.waitsForHint', { machine: qm.waitsFor })" data-test="queue-waits">{{ it("machine.waitsFor", { machine: qm.waitsFor }) }}</span>
+            <span v-else-if="qm.waitsFor" class="text-warm-500 dark:text-warm-400 text-xs shrink-0" :title="it('machine.waitsForHint', { machine: qm.waitsFor })" data-test="queue-waits">{{ it("machine.waitsFor", { machine: qm.waitsFor, time: momentLabel(qm.waitsSince, locale) }) }}</span>
             <span v-else class="text-warm-300 dark:text-warm-600 text-xs shrink-0">{{ it("chat.queued") }}</span>
             <button v-if="reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey, { sendNow: true })" />
             <button v-if="!qm.locked && reachable(qm)" class="i-carbon-edit text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="startEdit(qm)" />
@@ -65,6 +65,7 @@ import { computed, nextTick, ref, useId } from "vue"
 import GuestMark from "@/components/common/GuestMark.vue"
 import SlashCommandMenu from "@/components/chat/SlashCommandMenu.vue"
 import WaitingEventRow from "@/components/chat/shared/WaitingEventRow.vue"
+import { momentLabel } from "@/components/cluster/away/useMachineTexts"
 import { isOpenQuestion } from "@/components/chat/widgets/widgetModel"
 import ComposerContextMeter from "@/components/session-v2/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/components/session-v2/chat/ComposerModelPicker.vue"
@@ -98,7 +99,7 @@ const props = defineProps({
 const emit = defineEmits(["show-pending", "pick-file"])
 
 const QUEUE_VISIBLE = 5
-const { t: it } = useI18n()
+const { t: it, locale } = useI18n()
 const t = useV2T()
 const { isCompact } = useDensity()
 const guest = computed(() => !!props.composer.guest?.value)

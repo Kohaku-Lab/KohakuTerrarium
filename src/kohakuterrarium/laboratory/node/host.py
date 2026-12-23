@@ -18,6 +18,7 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumOutputWireAdapter,
 )
 from kohakuterrarium.laboratory.config import HostConfig
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
@@ -26,6 +27,9 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 HEARTBEAT_TIMEOUT_SECONDS = 30.0
+
+# What users typed for a worker that is away, in the session folder.
+_WAITING = ".kt-waiting.db"
 
 # What to do when a worker joins, given the service and the name of the worker.
 OnJoin = Callable[[MultiNodeTerrariumService, str], Awaitable[None]]
@@ -61,6 +65,7 @@ class HostNode:
             self.session_dir / "mirror",
             is_here=lambda session_id: self.service.is_here(graph_id=session_id),
         )
+        self.service.messages.shelf = MessageShelf(self.session_dir / _WAITING)
         self.record.saved_owner = self.mirror.owner_of
         self.record.saved_title = self.mirror.title_of
         self._adapters = (
@@ -101,6 +106,7 @@ class HostNode:
                 follow_workers(self.service, events, self._on_join)
             )
             await self.laboratory.start(listen=False)
+            self.service.messages.restore()
         return self.laboratory
 
     async def stop(self) -> None:

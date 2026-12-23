@@ -10,6 +10,7 @@ import asyncio
 import threading
 import time
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.laboratory.node.host import HostNode
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.scope import FolderScope
 from kohakuterrarium.utils.limits import Limits
@@ -90,6 +92,7 @@ class Scopes:
         admin_resolver: Callable[[int | None], bool] | None = None,
         limited_resolver: Callable[[int | None], bool] | None = None,
         limits_resolver: Callable[[int | None], Limits] | None = None,
+        rights_resolver: Callable[..., CommandAuthority | None] | None = None,
     ) -> None:
         self._max_active = max(1, int(max_active))
         # Gives each engine a Drive configuration of its own.
@@ -100,6 +103,8 @@ class Scopes:
         self._limited_resolver = limited_resolver
         # The limits of a limited account's creatures; without it no folder is open.
         self._limits_resolver = limits_resolver
+        # The rights an account has when a message it typed goes out after a wait.
+        self._rights_resolver = rights_resolver
         # The event loop the engines run in, once the app has started.
         self.loop: asyncio.AbstractEventLoop | None = None
         self._nodes: dict[str, HostNode] = {}
@@ -167,6 +172,8 @@ class Scopes:
             limits=limits,
             **(self._drive_resolver() if self._drive_resolver else {}),
         )
+        if self._rights_resolver is not None:
+            node.service.messages.renew = partial(self._rights_resolver, user_id)
         if self.loop is not None and self.loop.is_running():
             self.loop.call_soon_threadsafe(node.engine._runtime_prompt.attach)
         return node
