@@ -15,15 +15,18 @@
     <div class="flex flex-col gap-1.5">
       <span :class="LABEL">{{ t("gems.setup.model") }}</span>
       <el-select v-model="draft.model" filterable :empty-values="[null, undefined]" :aria-label="t('gems.setup.model')" data-test="gem-model">
-        <el-option value="" :label="standard ? t('gems.setup.standardModel', { name: standard }) : t('gems.setup.standard')" />
+        <el-option value="" :label="standard ? t('gems.setup.standardModel', { name: standard }) : t('gems.setup.noModel')" />
         <el-option v-for="name in models" :key="name" :value="name" :label="name" />
       </el-select>
+      <span v-if="!standard && !draft.model && !draft.creature" :class="HINT" data-test="gem-no-model"
+        >{{ t("gems.setup.noModelHint") }} <a :href="CONNECT" :class="LINK">{{ t("gems.setup.connect") }}</a></span
+      >
     </div>
   </div>
 </template>
 
 <script setup>
-import { HINT, LABEL } from "@/features/gems/setup/words"
+import { CONNECT, HINT, LABEL, LINK } from "@/features/gems/setup/words"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Who the Gem is: its name, the creature it is made from and its model. */

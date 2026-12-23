@@ -169,6 +169,17 @@ class GraphDriveRegistry:
         await self._rebind(graph_id, existing, repo, session_store)
         return self._managers[graph_id]
 
+    async def follow_store(self, graph_id: str) -> None:
+        """Move a graph without drives to its present session store."""
+        store = getattr(self._engine, "_session_stores", {}).get(graph_id)
+        bound = self._bound_stores.get(graph_id)
+        if graph_id not in self._managers or store is None or bound is store:
+            return
+        if self._provider_repo(graph_id) is not None:
+            return
+        self.rebind_repository(graph_id, *self._resolve_repo(graph_id))
+        await self.ensure_started(graph_id)
+
     def rebind_repository(self, graph_id: str, repo: Any, store: Any = None) -> None:
         """Rewire a graph after topology movement has replaced its repository.
 

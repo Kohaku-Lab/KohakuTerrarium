@@ -920,12 +920,23 @@ async def _drive_journey(
         f"{foreign_wire.status_code} {foreign_wire.text}",
     )
     # Connect exact endpoints before wiring inside the resulting logical graph.
-    connected = await asyncio.wait_for(
-        host.http.post(
-            f"/api/sessions/topology/{graph_a}/connect",
-            json={"sender": a_id, "receiver": b_id, "channel": "ch1"},
-        ),
-        timeout=OP_TIMEOUT,
+    # The page has alpha's chat open: it is told to come back, for bravo too.
+    async with host.api_ws(chat_url_a) as page:
+        connected = await asyncio.wait_for(
+            host.http.post(
+                f"/api/sessions/topology/{graph_a}/connect",
+                json={"sender": a_id, "receiver": b_id, "channel": "ch1"},
+            ),
+            timeout=OP_TIMEOUT,
+        )
+        try:
+            await asyncio.wait_for(page.wait_closed(), OP_TIMEOUT)
+        except asyncio.TimeoutError:
+            pass
+    bugs.check(
+        "9 an open chat is told that the session got a part on another machine",
+        (page.close_code, page.close_reason) == (1012, "team changed"),
+        f"{page.close_code} {page.close_reason!r}",
     )
     bugs.check(
         "9 explicit cross-node connection succeeds",

@@ -73,10 +73,7 @@ function reveal() {
   if (box.left < el.scrollLeft + 10 || box.right > el.scrollLeft + el.clientWidth - 26) el.scrollLeft = box.left - 60
 }
 
-watch(
-  () => props.tabs.find((row) => row.active)?.key,
-  () => nextTick(() => (reveal(), mark())),
-)
+watch([() => props.tabs.find((row) => row.active)?.key, () => props.tabs.length], () => nextTick(() => (reveal(), mark())))
 watch(
   () => props.tabs,
   () => nextTick(mark),

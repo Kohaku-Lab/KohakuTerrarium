@@ -13,6 +13,7 @@ from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import projects, startables
 from kohakuterrarium.studio.manage.know.look import know, place_of
+from kohakuterrarium.studio.manage.point.point import look_at_page
 from kohakuterrarium.studio.manage.targets import (
     find_running,
     members,
@@ -55,6 +56,8 @@ async def look(
             return Outcome(await asyncio.to_thread(_saved, reach, "", None))
         case "catalog":
             return Outcome(await asyncio.to_thread(_catalog))
+        case "page":
+            return Outcome(await look_at_page(service, reach))
         case "projects":
             return Outcome(await asyncio.to_thread(_projects, reach))
     session, rest = split_address(at)

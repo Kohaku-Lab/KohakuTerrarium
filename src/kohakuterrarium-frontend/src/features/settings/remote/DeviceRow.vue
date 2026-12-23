@@ -1,6 +1,6 @@
 <template>
   <SettingsRow :title="name" :hint="used" :status="device.unused ? t('remote.device.unused') : ''" tone="warn" :data-device="device.id" inline>
-    <KButton size="sm" :disabled="remote.busy" :aria-label="t('remote.device.removeNamed', { name })" data-action="remove" @click="remote.removeDevice(device.id)">{{ t("common.remove") }}</KButton>
+    <KButton size="sm" :disabled="remote.busy" :aria-label="t('remote.device.removeNamed', { name })" :data-control="`device.remove:${name}`" data-action="remove" @click="remote.removeDevice(device.id)">{{ t("common.remove") }}</KButton>
   </SettingsRow>
 </template>
 

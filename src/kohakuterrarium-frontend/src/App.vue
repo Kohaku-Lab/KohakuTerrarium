@@ -29,7 +29,6 @@
 import { onBeforeUnmount, ref, watch } from "vue"
 
 import AuthGate from "@/features/accounts/auth/AuthGate.vue"
-import { step } from "@/features/pointing/pointing"
 import AddressClosedBar from "@/features/shell/macro/AddressClosedBar.vue"
 import CommandPalette from "@/features/shell/palette/CommandPalette.vue"
 import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.vue"
@@ -60,6 +59,8 @@ import { useDesktopPopout } from "@/features/shell/popout/useDesktopPopout"
 import { useDesktopSummon } from "@/features/shell/desktop/useDesktopSummon"
 import { useDocumentAttention } from "@/features/attention/store/useDocumentAttention"
 import { useWaitingNotices } from "@/features/shell/waiting/notices"
+import { useOpenPage } from "@/features/pointing/openPage"
+import { step } from "@/features/pointing/pointing"
 import { useFollowSettings } from "@/features/settings/store/followSettings"
 import { useAttentionEffects } from "@/features/attention/store/useAttentionEffects"
 import { useKeyboardShortcuts } from "@/features/shell/commands/useKeyboardShortcuts"
@@ -78,10 +79,10 @@ import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
 const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, quiet: true })
+const PointLayer = lazyView(() => import("@/features/pointing/PointLayer.vue"), { quiet: true })
 const HostsSheet = lazyView(() => import("@/features/accounts/hosts/HostsSheet.vue"))
 const AdminTokenModal = lazyView(() => import("@/features/accounts/auth/AdminTokenModal.vue"))
 const DesktopFirstRun = lazyView(() => import("@/features/shell/desktop/DesktopFirstRun.vue"), { prefetch: false })
-const PointLayer = lazyView(() => import("@/features/pointing/PointLayer.vue"), { quiet: true })
 const LoginPromptModal = lazyView(() => import("@/features/accounts/auth/LoginPromptModal.vue"))
 
 // The place of the app that its address named when it was opened.
@@ -142,6 +143,7 @@ useDocumentAttention()
 useAttentionEffects()
 useWaitingNotices()
 useFollowSettings()
+useOpenPage()
 useBuiltinCommands()
 provideCodePin((block) => useCanvasStore().pinBlock(block))
 

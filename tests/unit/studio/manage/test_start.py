@@ -67,7 +67,7 @@ async def test_mistakes_are_said_and_start_nothing(desk, tmp_path):
         ({"task": "x"}, "'title'"),
         ({"with": "nobody"}, "no creature or team 'nobody'"),
         ({"project": "nowhere"}, "no project or folder 'nowhere'"),
-        ({"machine": "moon"}, "no machine 'moon'"),
+        ({"machine": "moon"}, "no 'machine'"),
     ]
     for args, words in wrong:
         args = args if args == {"task": "x"} else {"task": "x", "title": "x", **args}
@@ -77,3 +77,11 @@ async def test_mistakes_are_said_and_start_nothing(desk, tmp_path):
     for args in ({"project": str(tmp_path)}, {"with": str(tmp_path / "jewel")}):
         assert (await desk("kt_start", task="x", title="x", **args)).failed
     assert desk.life.engine._session_stores == {}
+
+
+async def test_an_argument_it_does_not_have_starts_nothing(desk):
+    before = set(desk.life.engine._session_stores)
+    outcome = await desk("kt_start", task="tidy up", title="Tidy", folder="/work/site")
+    assert outcome.failed
+    assert "'folder'" in outcome.text and "project" in outcome.text
+    assert set(desk.life.engine._session_stores) == before

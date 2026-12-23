@@ -33,6 +33,12 @@ export function useUnseenWork(ctx) {
   const conversations = useConversationsStore()
   const asked = new Set()
 
+  // A new connection may have missed the start of a turn.
+  watch(
+    () => chat.wsStatus,
+    (status) => status !== "open" && asked.clear(),
+  )
+
   // Creatures at work of whom the store has heard nothing.
   const unseen = computed(() => {
     if (chat.wsStatus !== "open") return []

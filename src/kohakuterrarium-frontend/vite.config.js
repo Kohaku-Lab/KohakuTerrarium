@@ -7,6 +7,7 @@ import UnoCSS from "unocss/vite"
 import { readFileSync } from "node:fs"
 import { fileURLToPath, URL } from "node:url"
 
+import { controlsOfPage } from "./scripts/vite-controls.mjs"
 import { elementParts } from "./scripts/vite-element-parts.mjs"
 import extSharedPlugin from "./scripts/vite-ext-shared.mjs"
 import { sheetOrder } from "./scripts/vite-sheet-order.mjs"
@@ -74,6 +75,7 @@ export default defineConfig({
       dirs: [],
       resolvers: [ElementPlusResolver()],
     }),
+    controlsOfPage(),
     elementParts(),
     extSharedPlugin(),
     fontLicenses(),
@@ -96,6 +98,8 @@ export default defineConfig({
     ],
   },
   server: {
+    // The names of the controls come from the Python package beside this folder.
+    fs: { allow: [".", "../kohakuterrarium/studio/manage/point"] },
     host: "0.0.0.0",
     port: 5173,
     proxy: {

@@ -462,10 +462,30 @@ async def connect_creatures(
     async with topology_change(
         engine,
         graph_ids,
-        lambda state: _topo.connect(state, sid, rid, channel=channel)[1],
+        lambda state: _topo.connect(
+            state, sid, rid, channel=channel or _name_between(engine, sid, rid)
+        )[1],
     ):
         _guard_merge(engine, sid, rid)
-        return _connect(engine, sid, rid, channel)
+        name = channel or _name_between(engine, sid, rid)
+        return _connect(engine, sid, rid, name)
+
+
+def _name_between(engine: "Terrarium", sid: str, rid: str) -> str:
+    """The name of a channel made without one: who talks to whom, and free there."""
+    sender, receiver = engine.get_creature(sid), engine.get_creature(rid)
+    base = name = channel_between(sender.name, receiver.name)
+    graphs = [engine._topology.graph_of(cid) for cid in (sid, rid)]
+    number = 1
+    while any(name in graph.channels for graph in graphs):
+        number += 1
+        name = f"{base}_{number}"
+    return name
+
+
+def channel_between(sender: str, receiver: str) -> str:
+    """What a channel from one creature to another is called."""
+    return f"{sender}_to_{receiver}"
 
 
 def _guard_merge(engine: "Terrarium", a_id: str, b_id: str) -> list[str]:
@@ -493,9 +513,7 @@ def _guard_merge(engine: "Terrarium", a_id: str, b_id: str) -> list[str]:
     return graph_ids
 
 
-def _connect(
-    engine: "Terrarium", sid: str, rid: str, channel: str | None
-) -> ConnectionResult:
+def _connect(engine: "Terrarium", sid: str, rid: str, channel: str) -> ConnectionResult:
     """Apply a connect to the engine in one loop step."""
     sender_creature = engine.get_creature(sid)
     receiver_creature = engine.get_creature(rid)

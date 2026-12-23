@@ -18,7 +18,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # Bump when the rows of ``pearls_of_file`` change.
-ROWS_VERSION = 1
+ROWS_VERSION = 2
 RETRY_SECONDS = 600
 
 
@@ -47,7 +47,7 @@ def collect_pearls(joined: JoinedIndex, *, seconds: float) -> Shelf:
     known: dict[int, dict[str, Any] | None] = {}
     due: list[tuple[int, SessionIndex, Path, list[Any]]] = []
     for at, (index, row) in enumerate(placed):
-        path = Path(index.path).parent / row["filename"]
+        path = index.path_of(row["filename"])
         known[at] = index.known_pearls(row["filename"])
         stamp = _stamp(path)
         if not _is_current(known[at], stamp):

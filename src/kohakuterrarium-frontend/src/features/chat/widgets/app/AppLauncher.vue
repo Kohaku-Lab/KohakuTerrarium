@@ -13,7 +13,6 @@
     </div>
     <div class="app-launcher-note">{{ t("app.launcherNote") }}</div>
     <div v-if="error" class="app-launcher-error" data-test="app-launcher-error">{{ error }}</div>
-    <div v-for="(name, i) in sentLines" :key="i" class="app-launcher-note">{{ t("app.sent", { name }) }}</div>
     <details v-if="sourceHtml" class="app-launcher-source">
       <summary>{{ t("app.unavailableSource") }}</summary>
       <pre><code>{{ sourceHtml }}</code></pre>
@@ -33,8 +32,6 @@ import { createAppBridge } from "./appBridge.js"
 import { buildSrcdoc, readTheme } from "./appDocument.js"
 import AppUnavailable from "./AppUnavailable.vue"
 
-const MAX_SENT_LINES = 3
-
 const props = defineProps({
   widget: { type: Object, default: null },
   host: { type: Object, default: null },
@@ -49,7 +46,6 @@ const opener = useMessageActions()?.openApp || null
 const opening = ref(false)
 const isOpen = ref(false)
 const error = ref("")
-const sentLines = ref([])
 const sourceHtml = ref(typeof props.html === "string" ? props.html : null)
 
 const spec = computed(() => props.widget?.spec || {})
@@ -78,9 +74,6 @@ const bridge = createAppBridge({
   getWidget: () => props.widget,
   host: props.host,
   getInit: initPayload,
-  onSent: (name) => {
-    sentLines.value = [...sentLines.value, name].slice(-MAX_SENT_LINES)
-  },
   onError: (message) => {
     error.value = t("app.scriptError", { error: message })
   },

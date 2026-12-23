@@ -1,6 +1,7 @@
 <template>
   <div class="h-full overflow-hidden">
-    <ChatPanelContainer v-if="instance" :instance="instance" />
+    <DockRoom v-if="instance && channelOf(chat.activeTab)" :instance="instance" :refresh="load" />
+    <ChatPanelContainer v-else-if="instance" :instance="instance" />
     <div v-else class="h-full flex items-center justify-center text-xs text-warm-500">{{ loading ? t("graph.chat.loading") : t("graph.chat.unavailable") }}</div>
   </div>
 </template>
@@ -8,6 +9,8 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from "vue"
 
+import DockRoom from "@/features/graph/dock/chat/DockRoom.vue"
+import { channelOf } from "@/features/room/model/rows"
 import ChatPanelContainer from "@/features/chat/panel/ChatPanelContainer.vue"
 import { acquireScope, provideScope, releaseScope } from "@/platform/scope/useScope"
 import { useChatStore } from "@/features/chat/store/chat"

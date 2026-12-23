@@ -91,6 +91,14 @@ def test_only_the_days_asked_for_and_today_alone(tmp_path):
     assert spent(tmp_path, NOW, 60).total().tokens == 1111
 
 
+def test_a_session_of_another_machine_counts(tmp_path):
+    alone = _busy(tmp_path).close()
+    tokens = spent(tmp_path, NOW).total().tokens
+    (tmp_path / "mirror").mkdir()
+    shutil.move(alone, tmp_path / "mirror" / alone.name)
+    assert spent(tmp_path, NOW).total().tokens == tokens > 0
+
+
 def test_what_a_split_copied_counts_once(tmp_path):
     path = _busy(tmp_path).close()
     alone = spent(tmp_path, NOW).total()

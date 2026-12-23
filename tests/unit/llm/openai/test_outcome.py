@@ -158,10 +158,12 @@ class TestOutputLimit:
         assert "its whole output limit before" in str(error)
 
     async def test_a_truncated_answer_with_text_is_used(self, streaming):
-        _, text, error, _ = await ask(
-            streaming, {"content": "half", "finish_reason": "length"}
-        )
-        assert (text, error) == ("half", None)
+        for reason, cut in (("length", True), ("stop", False)):
+            provider, text, error, _ = await ask(
+                streaming, {"content": "half", "finish_reason": reason}
+            )
+            assert (text, error) == ("half", None)
+            assert provider.answer_was_cut is cut
 
     async def test_a_filled_context_window_allows_context_recovery(self, streaming):
         *_, error, _ = await ask(

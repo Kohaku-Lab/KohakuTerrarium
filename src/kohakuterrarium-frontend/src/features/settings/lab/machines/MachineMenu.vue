@@ -1,15 +1,15 @@
 <template>
   <el-dropdown trigger="click" @command="(command) => $emit('command', command)">
-    <button type="button" class="kt-text-caption px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :aria-label="`${t('cluster.settings.headers.actions')}: ${nodeId}`" :data-test="`machine-menu-${nodeId}`">
+    <button type="button" class="kt-text-caption px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :aria-label="`${t('cluster.settings.headers.actions')}: ${nodeId}`" :data-control="`machine.menu:${nodeId}`" :data-test="`machine-menu-${nodeId}`">
       <span class="i-carbon-overflow-menu-horizontal" />
     </button>
     <template #dropdown>
       <el-dropdown-menu>
-        <el-dropdown-item command="disconnect">
+        <el-dropdown-item command="disconnect" data-control="machine.disconnect">
           <span class="i-carbon-logout mr-1" />
           {{ t("cluster.settings.disconnect") }}
         </el-dropdown-item>
-        <el-dropdown-item command="block" class="text-coral">
+        <el-dropdown-item command="block" data-control="machine.block" class="text-coral">
           <span class="i-carbon-block-storage mr-1" />
           {{ t("cluster.settings.block") }}
         </el-dropdown-item>

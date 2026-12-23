@@ -10,9 +10,16 @@ from collections import Counter
 from datetime import datetime
 from typing import Any
 
+from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 
 _RECENCY_BUCKETS = ("1d", "7d", "30d", "older")
+# What became of a session that was running when its process ended.
+_LEFT_RUNNING = {
+    run_state.STOP_CRASH: "crashed",
+    run_state.STOP_SHUTDOWN: "shutdown",
+    run_state.STOP_AWAY: "away",
+}
 
 
 def _empty() -> dict[str, Any]:
@@ -37,6 +44,14 @@ def _to_ts(s: str) -> float | None:
         return None
 
 
+def _status(entry: dict[str, Any]) -> str:
+    """The status of a session, judged now for one saved as running."""
+    status = entry.get("status") or "unknown"
+    if status != "running":
+        return status
+    return _LEFT_RUNNING.get(run_state.saved_stop_reason(entry), status)
+
+
 def aggregate_stats(index: SessionIndex) -> dict[str, Any]:
     """Aggregate session counts and age statistics in one index scan."""
     by_config_type: Counter = Counter()
@@ -53,7 +68,7 @@ def aggregate_stats(index: SessionIndex) -> dict[str, Any]:
     for entry in index.iter_entries():
         count += 1
         by_config_type[entry.get("config_type") or "unknown"] += 1
-        by_status[entry.get("status") or "unknown"] += 1
+        by_status[_status(entry)] += 1
         by_format[str(entry.get("format_version", 1))] += 1
         for agent in entry.get("agents") or []:
             if agent:

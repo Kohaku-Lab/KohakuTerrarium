@@ -1273,6 +1273,15 @@ class TestPackagesIntegration:
                 and (d / "demo_shipped-1.0.0.dist-info").is_dir()
                 for d in deps_dirs
             ), sorted(p.name for p in prefix.rglob("*"))
+            # a macOS app lets its owner write into it, but it is signed and an
+            # update replaces it: dependencies go to the prefix there too
+            app_site = tmp_path / "KohakuTerrarium.app" / "Contents" / "site-packages"
+            app_site.mkdir(parents=True)
+            patch.setitem(probe_payload, "site_dirs", [str(app_site)])
+            assert manifest_mod._pip_install(
+                [*pip_args, "demo-lib==1.0.0"], what="integration"
+            )
+            assert list(app_site.iterdir()) == []
             prefix_before = _sha_tree(prefix)
             release_before = _sha_tree(fake_release)
             with pytest.raises(PackageError, match="its Python dependencies are not"):

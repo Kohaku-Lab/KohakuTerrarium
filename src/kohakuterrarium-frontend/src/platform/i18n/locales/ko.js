@@ -516,7 +516,6 @@ export default {
   "app.errorAtLine": "{line}번째 줄: {message}",
   "app.errorTold": "크리처도 이 오류를 봅니다.",
   "app.dismiss": "닫기",
-  "app.sent": "앱이 보냄: {name}",
   "app.openLinkTitle": "앱의 링크를 열까요?",
   "app.open": "열기",
   "app.cancel": "취소",

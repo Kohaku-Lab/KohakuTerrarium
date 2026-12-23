@@ -94,6 +94,20 @@ afterEach(() => {
 })
 
 describe("a row of the History list", () => {
+  it("says what a session that runs is about, which the list learns only when asked", async () => {
+    useConversationsStore().rows = [
+      { saved_name: "runs", runtime_id: "g1", is_live: true, creatures: [] },
+    ]
+    vi.spyOn(useConversationsStore(), "fetchAll").mockResolvedValue()
+    const known = { title: "", config_path: "solo" }
+    api.list.mockImplementation(async ({ refresh }) => ({
+      sessions: [session("runs", { ...known, summary: refresh ? "Rename variables" : "" })],
+      total: 1,
+    }))
+    await mountPage()
+    expect(row("runs").get('[data-test="history-headline"]').text()).toBe("Rename variables")
+  })
+
   it("says what it is about and names the session once", async () => {
     api.list.mockResolvedValue({
       sessions: [

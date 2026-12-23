@@ -21,7 +21,9 @@
     <div class="flex-1 min-h-0 flex">
       <main :key="view" class="flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5">
         <p v-if="error" class="m-0 mb-3 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
-        <p v-if="gem?.failures" class="m-0 mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-failed"><span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: troubleText(gem.trouble, t) }) }}</p>
+        <p v-if="gem?.failures" class="m-0 mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-failed">
+          <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: troubleText(gem.trouble, t) }) }} <a v-if="gem.trouble?.kind === 'model'" :href="CONNECT" :class="LINK" data-test="gem-connect">{{ t("gems.setup.connect") }}</a>
+        </p>
         <p v-if="gem?.state === 'elsewhere'" class="m-0 kt-text-body text-warm-600 dark:text-warm-400">{{ t("gems.page.elsewhere") }}</p>
         <template v-else-if="gem">
           <GemDiary v-if="view === 'diary'" class="max-w-2xl" :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="seenNow" @open="openSession" @file="fetchFile" @older="loadOlder" />
@@ -44,6 +46,7 @@ import GemDiary from "@/features/gems/diary/GemDiary.vue"
 import GemFace from "@/features/gems/face/GemFace.vue"
 import { nameOf, troubleText, whyText } from "@/features/gems/model/diary"
 import { whenNext } from "@/features/gems/model/times"
+import { CONNECT, LINK } from "@/features/gems/setup/words"
 import GemSettings from "@/features/gems/setup/GemSettings.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { useGem } from "@/features/gems/store/useGem"

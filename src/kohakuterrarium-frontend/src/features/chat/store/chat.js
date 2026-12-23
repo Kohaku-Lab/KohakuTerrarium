@@ -41,6 +41,7 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
+import { cardSurface, pictureCards } from "@/features/chat/store/pictureCards"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -75,6 +76,8 @@ import { openSocket } from "@/platform/ws/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
 const RECONNECT_MS = 500
+// Why the server ends a chat connection whose session got or lost a part on another machine.
+const TEAM_CHANGED = "team changed"
 // A connection that stayed open this long, or brought a frame, works.
 const STEADY_MS = 5000
 // How often a held follow-up re-reads history to see whether its turn is still coming.
@@ -314,7 +317,7 @@ function _pearlMessage(evt) {
     versionId: evt.version_id,
     kind: evt.kind || "page",
     title: evt.title || "",
-    surface: evt.surface || "canvas",
+    surface: cardSurface(evt),
     change: evt.change || null,
     timestamp: evt.ts ? new Date(evt.ts * 1000).toISOString() : "",
   }
@@ -1211,6 +1214,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   const widgetMessages = new Map()
   // Closes that stand before the row of a widget: a new branch repeats that row.
   const earlyCloses = new Map()
+  const pictures = pictureCards()
 
   // Positional ids ("h_" + result.length) shift whenever an earlier
   // event is hidden (compact_replace ranges, branch filtering), which
@@ -1687,6 +1691,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     } else if (t === "pearl_version") {
       if (!evt.version_id) continue
       const message = _pearlMessage(evt)
+      pictures.add(evt)
       cur = null
       addHistoryKey(message, evt)
       result.push(message)
@@ -1937,7 +1942,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           // tool_result event row (session/output._handle_tool_done).
           // Forward it so updateTool's resultMeta picks it up — that's
           // what the canvas store later reads (Feat 1).
-          canvas_preview: evt.canvas_preview,
+          canvas_preview: pictures.named(evt.canvas_preview),
           change: evt.change,
           tool_metadata: evt.tool_metadata,
         },
@@ -3596,6 +3601,7 @@ const _chatStoreOptions = {
           for (const tab of this.tabs) {
             if (allTabs || tab.startsWith("ch:")) enqueue(tab)
           }
+          loads.push(this._readWorkAgain(seen, generation))
           Promise.all(loads)
             .catch((err) => console.error("Terrarium history load failed:", err))
             .finally(() => {
@@ -3630,7 +3636,7 @@ const _chatStoreOptions = {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
         this.wsStatus = "open"
         openedAt = Date.now()
-        this._noteSocketOpen(reconnect)
+        this._noteSocketOpen()
         this._sendClientHello()
         if (!this._helloWatchStop) {
           this._helloWatchStop = markRaw(watchHelloRenderers(() => this._sendClientHello()))
@@ -3677,8 +3683,8 @@ const _chatStoreOptions = {
         }
         // Exponential backoff, capped at 10s; an open that is closed at once keeps it.
         if (openedAt && Date.now() - openedAt >= STEADY_MS) this._reconnectDelay = RECONNECT_MS
-        const delay = this._reconnectDelay
-        this._reconnectDelay = Math.min(delay * 2, 10000)
+        const delay = event?.reason === TEAM_CHANGED ? 0 : this._reconnectDelay
+        this._reconnectDelay = Math.min(this._reconnectDelay * 2, 10000)
         const again = () => {
           this._cancelReconnect()
           if (generation !== this._instanceGeneration || ws !== this._ws) return

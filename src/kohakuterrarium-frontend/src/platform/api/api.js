@@ -1144,7 +1144,7 @@ export const sessionAPI = {
   /** Inspect saved workspaces without creating a runtime. */
   async preflightResume(sessionName, opts = {}) {
     const body = {}
-    if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
+    if (opts.onNode) body.on_node = opts.onNode
     if (opts.members) body.members = opts.members
     if (opts.pwd) body.pwd = opts.pwd
     if (opts.workspaceOverrides) {
@@ -1163,7 +1163,7 @@ export const sessionAPI = {
   /** @returns {Promise<{instance_id: string, type: string, session_name: string}>} */
   async resume(sessionName, opts = {}) {
     const body = {}
-    if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
+    if (opts.onNode) body.on_node = opts.onNode
     if (opts.members) body.members = opts.members
     if (opts.pwd) body.pwd = opts.pwd
     if (opts.workspaceOverrides) {

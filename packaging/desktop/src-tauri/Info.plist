@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>A program running in KohakuTerrarium wants to control another app.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>KohakuTerrarium, or a program running in it, wants to use the camera.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>KohakuTerrarium, or a program running in it, wants to use the microphone.</string>
+</dict>
+</plist>
