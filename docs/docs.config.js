@@ -204,7 +204,7 @@ function sidebar(locale) {
 /** The links beside the name, the same as on the website. */
 function siteNav(build, download, docs) {
   return [
-    { text: build, href: "/{locale}" },
+    { text: build, href: "/{locale}#shelf" },
     { text: download, href: "/{locale}/download" },
     { text: docs, to: "/docs", current: true },
     { text: "GitHub", href: "https://github.com/Kohaku-Lab/KohakuTerrarium" },
