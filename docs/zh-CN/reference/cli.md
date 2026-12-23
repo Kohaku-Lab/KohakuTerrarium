@@ -53,10 +53,11 @@ Positional：
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只 Creature 与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。不给这个旗标或给 `none` 时不挂任何界面，由 Creature 自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的 Creature 同样使用自己配置的输入，读终端的输入除外。不给旗标、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只 Creature）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行。`plain` 尚未提供，行为同不给旗标，并打印警告。 |
 | `--add` | 路径或套件参照 | （无） | 在同一个图里多生成一只非特权 Creature。可重复。 |
 | `--channel` | str | （无） | 创建共享频道，图里每只 Creature 都监听也都能发送。可重复。 |
-| `--task` | str | （无） | 让一个 creature 对这段输入执行单个回合后退出。见下文。 |
+| `--task` | str | （无） | 让一个 creature 处理这段输入，工作完成后退出。见下文。 |
 | `--task-file` | path | （无） | 同 `--task`，从文件读取输入（`-` = stdin）。 |
 | `--task-foreground` | flag | （无） | 配合 `--task`：所有工具和子代理调用都在前台执行，不向模型提供后台执行。等同于在 creature 配置里写 `background_jobs: false`。 |
-| `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务。没有人能回答的问题也计入时间。 |
+| `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台作业及其后续回合也计入。 |
+| `--task-background-wait` | 秒 | （无） | 只剩后台作业在运行的时间超过这个值就放弃。`0` 表示第一个回合结束后就退出。 |
 
 行为：
 
@@ -72,13 +73,16 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   --no-session --task-file task.md > result.md
 ```
 
-- creature 把输入当作一个回合执行（包含工具和子代理），回合结束后进程退出。
-- stdout 只输出回复。日志、错误和会话提示输出到 stderr。creature 配置的输入和
+- creature 把输入当作一个回合执行（包含工具和子代理）。仍在运行的后台作业会让
+  进程继续等待：作业的结果会开启新的回合，没有这类作业后进程才退出。
+- stdout 只输出最后一段有内容的回复。日志、错误和会话提示输出到 stderr。creature 配置的输入和
   默认输出不会挂载。
-- 退出码：`0` 回合完成；`1` 回合失败（或 creature 无法启动，包括模型没有凭证）；
-  `124` `--task-timeout` 超时；`130` 被中断；`2` 参数不可用。
+- 退出码：`0` 运行完成；`1` 运行失败（或 creature 无法启动，包括模型没有凭证）；
+  `124` `--task-timeout` 或 `--task-background-wait` 超时；`130` 被中断；
+  `2` 参数不可用。
 - 只运行单个 creature：不能与 recipe 或 `--mode cli|tui|ktui` 一起使用。
-- 回合结束时仍在运行的后台作业会随进程一起停止。
+- 超过时限时，或以 `--task-background-wait 0` 结束运行时，仍在运行的后台作业会
+  随进程一起停止。
 
 ### `kt resume`
 

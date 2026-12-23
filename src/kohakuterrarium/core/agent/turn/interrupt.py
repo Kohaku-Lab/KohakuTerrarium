@@ -35,6 +35,8 @@ class AgentInterruptMixin:
         # Deliverable background jobs (notify=True, non-stateful/-interactive)
         # this turn spawned; the output-wiring guard defers only on these.
         self._turn_dispatched_bg: set[str] = set()
+        # The same kind of job across turns, until its completion is handed over.
+        self._awaited_background: set[str] = set()
 
     def interrupt(self) -> None:
         """Cancel the active turn; background jobs untouched.

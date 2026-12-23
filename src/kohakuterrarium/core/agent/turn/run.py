@@ -12,7 +12,13 @@ from typing import Any
 from kohakuterrarium.errors import AgentNotRunningError, TurnError, TurnTimeoutError
 from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
-from kohakuterrarium.core.turn import TurnCapture, TurnEnded, TurnEvent, TurnResult
+from kohakuterrarium.core.turn import (
+    FollowUpCapture,
+    TurnCapture,
+    TurnEnded,
+    TurnEvent,
+    TurnResult,
+)
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import WorkClock, within
 
@@ -163,6 +169,100 @@ class AgentTurnMixin:
             if result.status == "error":
                 raise TurnError(result.error or "drive turn failed")
         return result
+
+    async def run_until_settled(
+        self,
+        content: Any,
+        *,
+        timeout: float | None = None,
+        idle_timeout: float | None = None,
+        source: str = "programmatic",
+        raise_on_error: bool = True,
+    ) -> TurnResult:
+        """Drive a turn, then every turn its background work brings back.
+
+        Returns once no background job that reports back is running and no
+        event is queued. ``text`` is the last reply that said anything;
+        activities and tool calls cover every turn.
+
+        Args:
+            timeout: Seconds for the whole run, follow-up turns included.
+            idle_timeout: Seconds to wait with nothing but background jobs
+                running; a turn in between starts the count again. On expiry
+                the result is a ``timeout`` and the jobs are left running.
+            source, raise_on_error: As for :meth:`run`.
+        """
+        t0 = time.monotonic()
+        result = await self.run(
+            content, timeout=timeout, source=source, raise_on_error=False
+        )
+        if result.ok:
+            result = await self._settle_background(result, t0, timeout, idle_timeout)
+            result.duration_s = time.monotonic() - t0
+        if raise_on_error:
+            if result.status == "timeout":
+                raise TurnTimeoutError(result.error or f"exceeded timeout={timeout}s")
+            if result.status == "error":
+                raise TurnError(result.error or "turn failed")
+        return result
+
+    async def _settle_background(
+        self,
+        first: TurnResult,
+        started: float,
+        timeout: float | None,
+        idle_timeout: float | None,
+    ) -> TurnResult:
+        """Wait out awaited background jobs and fold their turns into ``first``.
+
+        ``timeout`` counts from ``started``, a ``time.monotonic()`` reading.
+        """
+        capture = FollowUpCapture()
+        deadline = None if timeout is None else started + timeout
+        idle_deadline: float | None = None
+        seen_turns = 0
+        failure: str | None = None
+        self.output_router.add_secondary(capture)
+        try:
+            while self._running:
+                self._settle_wake.clear()
+                queued = bool(self._event_inbox)
+                parked = self._consumer_quiescent.is_set()
+                if parked and not queued and not self._awaited_background:
+                    break
+                if capture.turns != seen_turns or not parked or queued:
+                    seen_turns = capture.turns
+                    idle_deadline = None
+                elif idle_timeout is not None and idle_deadline is None:
+                    idle_deadline = time.monotonic() + idle_timeout
+                limits = [d for d in (deadline, idle_deadline) if d is not None]
+                wait = None if not limits else max(0.0, min(limits) - time.monotonic())
+                try:
+                    await asyncio.wait_for(self._settle_wake.wait(), wait)
+                except asyncio.TimeoutError:
+                    if deadline is not None and deadline == min(limits):
+                        failure = f"exceeded timeout={timeout}s"
+                        await self._interrupt_follow_up_turn()
+                    else:
+                        jobs = ", ".join(sorted(self._awaited_background))
+                        failure = (
+                            f"background work still running after "
+                            f"{idle_timeout}s idle: {jobs}"
+                        )
+                    break
+        finally:
+            self.output_router.remove_secondary(capture)
+        return capture.fold_into(first, failure)
+
+    async def _interrupt_follow_up_turn(self) -> None:
+        """Interrupt the turn now running, if any, and let it unwind."""
+        if self._consumer_quiescent.is_set():
+            return
+        self._interrupt_active_turn()
+        try:
+            await asyncio.wait_for(self._consumer_quiescent.wait(), _INTERRUPT_GRACE_S)
+        except asyncio.TimeoutError:
+            logger.warning("Interrupted follow-up turn is still finishing")
 
     async def _drive_turn(
         self,

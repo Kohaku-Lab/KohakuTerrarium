@@ -41,7 +41,11 @@ class _Agent:
         self.calls = []
 
     async def run(self, content, **kwargs):
-        self.calls.append((content, kwargs))
+        self.calls.append(("run", content, kwargs))
+        return self.result
+
+    async def run_until_settled(self, content, **kwargs):
+        self.calls.append(("run_until_settled", content, kwargs))
         return self.result
 
 
@@ -92,11 +96,35 @@ class TestRunTask:
         assert "Session saved" in out.err
         assert session.exists()
 
-    async def test_the_task_is_sent_as_one_turn_with_the_timeout(self, capsys):
+    @pytest.mark.parametrize("background_wait", [None, 600.0])
+    async def test_the_task_runs_until_its_background_work_is_done(
+        self, capsys, background_wait
+    ):
         agent = _Agent(TurnResult(status="ok", text="done"))
-        assert await run._run_task(agent, "do it", 30.0) == 0
+        assert await run._run_task(agent, "do it", 30.0, background_wait) == 0
         assert agent.calls == [
-            ("do it", {"timeout": 30.0, "source": "task", "raise_on_error": False})
+            (
+                "run_until_settled",
+                "do it",
+                {
+                    "timeout": 30.0,
+                    "idle_timeout": background_wait,
+                    "source": "task",
+                    "raise_on_error": False,
+                },
+            )
+        ]
+        assert capsys.readouterr().out == "done\n"
+
+    async def test_a_background_wait_of_zero_ends_with_the_first_turn(self, capsys):
+        agent = _Agent(TurnResult(status="ok", text="done"))
+        assert await run._run_task(agent, "do it", 30.0, 0) == 0
+        assert agent.calls == [
+            (
+                "run",
+                "do it",
+                {"timeout": 30.0, "source": "task", "raise_on_error": False},
+            )
         ]
         assert capsys.readouterr().out == "done\n"
 
@@ -227,6 +255,10 @@ class TestTaskArguments:
         assert cli_main._dispatch_run(args) == 0
         assert (seen["task"], seen["task_timeout"]) == ("go", 90.0)
         assert seen["session"] is None
+        assert seen["task_background_wait"] is None
+        args = self._parse("--task", "go", "--task-background-wait", "45")
+        assert cli_main._dispatch_run(args) == 0
+        assert seen["task_background_wait"] == 45.0
         assert seen["task_foreground"] is False
         args = self._parse("--task", "go", "--task-foreground")
         assert cli_main._dispatch_run(args) == 0
