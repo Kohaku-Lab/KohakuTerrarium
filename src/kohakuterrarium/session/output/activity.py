@@ -50,11 +50,15 @@ class SessionActivityMixin:
         CHANGED_EVENT: "_handle_already_recorded",
         # Shown while it lasts; ``tool_wait`` keeps how long it took.
         "tool_waiting": "_skip_activity",
+        "event_queue": "_skip_activity",
     }
 
     def _record_activity(
         self, activity_type: str, name: str, detail: str, metadata: dict
     ) -> None:
+        if metadata.get("logged"):
+            # Its record in the log holds this notice.
+            return
         handler_name = self._ACTIVITY_HANDLERS.get(activity_type)
         if handler_name:
             getattr(self, handler_name)(name, detail, metadata)

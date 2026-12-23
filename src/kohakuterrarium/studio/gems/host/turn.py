@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
 from kohakuterrarium.studio.manage.look import cut, live_exchanges
 
 SAID_CHARS = 2000
@@ -46,8 +46,8 @@ async def run_turn(creature: Any, store: Any, text: str, title: str) -> TurnRepo
         content=text,
         context={"trigger": "gem"},
     )
-    agent._stage_trigger_notice(
-        event,
+    event.notice = EventNotice(
+        "trigger_fired",
         title,
         {"trigger_id": "gem", "event_type": event.type, "content": text},
     )

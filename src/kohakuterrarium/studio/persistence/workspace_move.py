@@ -211,8 +211,7 @@ def _release_boundaries(creatures, move) -> None:
     try:
         for creature in creatures:
             if (workspace := getattr(creature.agent, "workspace", None)) is not None:
-                workspace.move_pending = False
-                workspace.move_boundary = None
+                workspace.release_move()
     finally:
         move.pending = False
         move.completed.set()
@@ -360,8 +359,7 @@ def start_live_move(engine, graph_id, store, index, creatures, pwd) -> MoveState
     engine._workspace_moves = getattr(engine, "_workspace_moves", {})
     engine._workspace_moves[graph_id] = move
     for creature in creatures:
-        creature.agent.workspace.move_pending = True
-        creature.agent.workspace.move_boundary = move.completed.wait
+        creature.agent.workspace.request_move(move.completed.wait)
     move.task = asyncio.create_task(
         _finish_move(engine, graph_id, store, index, creatures, move)
     )

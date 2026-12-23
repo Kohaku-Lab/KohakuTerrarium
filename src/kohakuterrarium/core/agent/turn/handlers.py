@@ -23,7 +23,11 @@ from kohakuterrarium.core.tools.dispatch import (
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, backgroundify
 from kohakuterrarium.core.budget import BudgetExhausted
 from kohakuterrarium.core.controller.controller import Controller
-from kohakuterrarium.core.event_inbox import EventEnvelope
+from kohakuterrarium.core.event_inbox import (
+    EventEnvelope,
+    TurnOutcome,
+    keeps_own_turn,
+)
 from kohakuterrarium.core.events import (
     EventType,
     TriggerEvent,
@@ -132,97 +136,88 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
     async def _process_event(
         self, event: TriggerEvent, *, capture: ReplyCapture | None = None
     ) -> bool:
-        """Ingress: enqueue ``event`` on the single infinite inbox and,
-        for a turn PRIMARY, await the turn that consumes it.
+        """Queue ``event`` and wait for the turn it opens.
 
-        The queue-first model (see :mod:`core.event_inbox` +
-        :mod:`core.agent_event_loop`): one consumer drains the whole inbox
-        each wake, so simultaneous events batch into ONE turn instead of
-        each racing the processing lock for its own turn. This method only
-        stages the event and reports whether it ran as a primary.
-
-        Returns ``True`` when the event started (or was the primary of) a
-        turn, ``False`` when it folded into a running turn or was queued
-        while warm-paused. The WS attach path
-        (``studio/node/attach/input_ops.py:_process_input``) uses ``False`` to suppress
-        the ``idle`` frame — the running turn owns the terminal frames.
+        Returns ``True`` when the event opened a turn, ``False`` when it joined
+        a running one, waits out a pause, or was not accepted. The WS attach
+        path uses ``False`` to leave the terminal frames to the running turn.
 
         ``capture`` receives the text of the turn this event opens or folds
         into, plus the completion turns of jobs those turns dispatch.
         """
-        is_rerun = bool(event.context.get("rerun")) if event.context else False
-        awaits_turn = bool(event.context.get("await_turn")) if event.context else False
-        paused = getattr(self, "_paused", False)
-
-        if not self._running:
-            # A stopped agent must not report a dropped event as accepted.
-            # Strict (programmatic default) raises for user input; internal
-            # kinds and lenient agents get an honest False.
-            if event.type == "user_input" and getattr(self, "_strict", True):
-                raise AgentNotRunningError(
-                    f"Agent {self.config.name!r} is not running — "
-                    "start() it before injecting input"
-                )
-            logger.debug("Dropping event, agent stopped", event_type=event.type)
+        turn_end = self.post_event(event, capture=capture)
+        if turn_end is None:
             return False
-
-        # Fold: a stackable event arriving while a STACKABLE turn holds the
-        # mutex folds into that turn (fire-and-forget, returns False fast) —
-        # the consumer's mid-turn re-claim drains it. Rerun / await_turn /
-        # non-stackable events never fold, nor into a non-stackable turn.
-        if (
-            not is_rerun
-            and not awaits_turn
-            and event.stackable
-            and event.type not in ("startup", "shutdown")
-            and not paused
-            and self._processing_lock.locked()
-            and getattr(self, "_active_turn_stackable", True)
-        ):
-            stamp_pending_id(event)
-            if capture is not None:
-                self._attach_folded_capture(capture)
-            self._event_inbox.put(EventEnvelope(event, capture=capture))
-            self._flush_trigger_backlog_stash()
-            logger.info(
-                "Event folded into running turn",
-                event_type=event.type,
-                queued=len(self._event_inbox),
-            )
-            return False
-
-        # Warm pause: an awaiting caller (run / run_event) or a rerun
-        # rejects WITHOUT enqueue — their contract is retry-later, and a
-        # future held across the pause would stall the Drive dispatcher.
-        # Fire-and-forget events enqueue and drain on resume (the consumer
-        # parks on the resume gate).
-        if paused:
-            if awaits_turn or is_rerun:
-                logger.info("Rejecting ingress while paused", event_type=event.type)
-                return False
-            stamp_pending_id(event)
-            self._event_inbox.put(EventEnvelope(event))
-            self._flush_trigger_backlog_stash()
-            return False
-
-        # Primary: enqueue with a future and await the turn that consumes it.
-        fut = asyncio.get_running_loop().create_future()
-        env = EventEnvelope(event, future=fut, capture=capture)
-        if isinstance(capture, ReplyCapture):
-            self._track_reply_capture(capture)
-            capture.mark_queued()
-        if event.context.get("insert_front"):
-            self._event_inbox.put_front([env])
-        else:
-            self._event_inbox.put(env)
-        self._flush_trigger_backlog_stash()
-        outcome = await fut
+        outcome = await turn_end
         if (
             isinstance(capture, ReplyCapture)
             and getattr(outcome, "status", "") == "rejected"
         ):
             self._close_reply_capture(capture)
         return bool(getattr(outcome, "was_primary", True))
+
+    def post_event(
+        self, event: TriggerEvent, *, capture: ReplyCapture | None = None
+    ) -> "asyncio.Future[TurnOutcome] | None":
+        """Put ``event`` on the inbox before returning.
+
+        The running turn takes it at its next round boundary, an idle agent
+        wakes for it. The returned future resolves when the turn that took the
+        event has ended; ``None`` means that nobody can wait for it: it joins the
+        running turn, waits out a pause, or was not accepted.
+
+        Raises:
+            AgentNotRunningError: a user input for a strict agent that is stopped.
+        """
+        ctx = event.context or {}
+        is_rerun = bool(ctx.get("rerun"))
+        if not self._running:
+            # A stopped agent must not report a dropped event as accepted.
+            if event.type == "user_input" and getattr(self, "_strict", True):
+                raise AgentNotRunningError(
+                    f"Agent {self.config.name!r} is not running — "
+                    "start() it before injecting input"
+                )
+            logger.debug("Dropping event, agent stopped", event_type=event.type)
+            return None
+
+        if getattr(self, "_paused", False):
+            # A caller that waits for its turn is turned away instead of being
+            # held for the length of the pause.
+            if is_rerun or ctx.get("await_turn"):
+                logger.info("Rejecting ingress while paused", event_type=event.type)
+                return None
+            stamp_pending_id(event)
+            self._event_inbox.put(EventEnvelope(event))
+            return None
+
+        if (
+            not is_rerun
+            and not keeps_own_turn(event)
+            and self._processing_lock.locked()
+            and getattr(self, "_active_turn_open", True)
+        ):
+            stamp_pending_id(event)
+            if capture is not None:
+                self._attach_folded_capture(capture)
+            self._event_inbox.put(EventEnvelope(event, capture=capture))
+            logger.info(
+                "Event folded into running turn",
+                event_type=event.type,
+                queued=len(self._event_inbox),
+            )
+            return None
+
+        turn_end = asyncio.get_running_loop().create_future()
+        env = EventEnvelope(event, future=turn_end, capture=capture)
+        if isinstance(capture, ReplyCapture):
+            self._track_reply_capture(capture)
+            capture.mark_queued()
+        if ctx.get("insert_front"):
+            self._event_inbox.put_front([env])
+        else:
+            self._event_inbox.put(env)
+        return turn_end
 
     def _prepare_processing_cycle(
         self, event: TriggerEvent, controller: Controller

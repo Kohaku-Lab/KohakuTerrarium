@@ -114,14 +114,38 @@ class TestDrainReady:
         await t.stop()
         assert t.drain_ready() == []
 
-    async def test_drain_empty_before_any_subscription(self):
-        # No subscription created yet (wait_for_trigger never ran) → nothing
-        # to drain, and no crash.
+    async def test_listens_from_its_start(self):
         reg = _broadcast_registry()
-        reg.get_or_create("inbox", channel_type="broadcast")
+        ch = reg.get_or_create("inbox", channel_type="broadcast")
         t = ChannelTrigger(channel_name="inbox", registry=reg)
         await t.start()
         assert t.drain_ready() == []
+        await ch.send(ChannelMessage(sender="peer", content="at once"))
+        assert [e.content for e in t.drain_ready()] == ["at once"]
+
+    async def test_each_of_two_watchers_gets_every_message(self):
+        reg = _broadcast_registry()
+        ch = reg.get_or_create("inbox", channel_type="broadcast")
+        watchers = [ChannelTrigger(channel_name="inbox", registry=reg) for _ in "ab"]
+        for watcher in watchers:
+            await watcher.start()
+        await ch.send(ChannelMessage(sender="peer", content="for both"))
+        for watcher in watchers:
+            assert [e.content for e in watcher.drain_ready()] == ["for both"]
+
+    async def test_release_returns_the_unread_and_ends_the_subscription(self):
+        reg = _broadcast_registry()
+        ch = reg.get_or_create("inbox", channel_type="broadcast")
+        t = ChannelTrigger(channel_name="inbox", registry=reg)
+        t.subscribe()
+        await ch.send(ChannelMessage(sender="peer", content="unread"))
+        assert [e.content for e in t.release()] == ["unread"]
+        assert ch.subscriber_count == 0
+        # A queue channel is shared, so its messages stay for the others.
+        queue = reg.get_or_create("jobs", channel_type="queue")
+        await queue.send(ChannelMessage(sender="peer", content="job"))
+        assert ChannelTrigger(channel_name="jobs", registry=reg).release() == []
+        assert queue.try_receive().content == "job"
 
 
 class TestFiltering:
