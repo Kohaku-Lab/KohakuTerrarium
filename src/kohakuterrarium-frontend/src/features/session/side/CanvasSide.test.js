@@ -12,6 +12,7 @@ vi.mock("@/features/canvas/store/pearlsApi", () => ({
     image: vi.fn(),
     restore: vi.fn(),
     save: vi.fn(),
+    failed: vi.fn(),
   },
 }))
 vi.mock("@/platform/clipboard/clipboardMedia", () => ({
@@ -148,6 +149,31 @@ describe("CanvasSide", () => {
     expect(at("pearl-notice").exists()).toBe(false)
     expect(at("diff").exists()).toBe(false)
     expect(at("frame").text()).toBe("<p>v2</p>")
+  })
+
+  it("tells the creature what fails in the page that runs with it, not in an earlier one", async () => {
+    vi.useFakeTimers()
+    pearlsAPI.failed.mockResolvedValue(true)
+    const error = { message: "x is undefined", line: 2, sent: false }
+    const errors = () => wrapper.findComponent(AppFrame).props("host")?.pageErrors
+    await open([page(version(1, { kind: "made" }), version(2))])
+    errors().failed(error)
+    await vi.advanceTimersByTimeAsync(400)
+    const scope = { session: "g1", creature: "c1" }
+    const told = [scope, "w1", "v2", [{ message: "x is undefined", line: 2 }]]
+    expect(pearlsAPI.failed.mock.calls).toEqual([told])
+    expect(errors().told()).toBe(true)
+    await click("canvas-versions")
+    await wrapper.findAll("[data-test='canvas-version']")[1].trigger("click")
+    await flushPromises()
+    expect(errors()).toBe(undefined)
+    wrapper.unmount()
+
+    await open([page(version(1))], { state: "paused" })
+    errors().failed(error)
+    await vi.advanceTimersByTimeAsync(400)
+    expect(pearlsAPI.failed.mock.calls).toHaveLength(1)
+    vi.useRealTimers()
   })
 
   it("draws a document, shows its source, and compares two versions of its text", async () => {
