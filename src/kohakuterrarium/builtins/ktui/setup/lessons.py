@@ -21,8 +21,8 @@ if TYPE_CHECKING:
 
 ACT, NEXT, LEAVE = "act", "next", "leave"
 START, CONNECT, STAY = "start", "connect", "stay"
-# what is different where the session ends with the terminal and there is no library page
-_AFTER_HERE = {"phone": "ktui.after.phone", "more": "ktui.after.more"}
+# the ways on after the last lesson, in their order
+_AFTER = ("own_folder", "phone", "more")
 # how often a lesson looks whether it happened
 CHECK_SECONDS = 0.5
 
@@ -139,8 +139,9 @@ class Lessons:
     async def _after(self, view: dict[str, Any]) -> None:
         """Say where to go from here: the first session of their own, or a model for it."""
         said = [
-            f"**{part['title']['text']}**\n{self._way_on(part)}"
-            for part in view["after"]
+            f"**{self._text(f'ktui.after.{way}.title')}**\n"
+            + self._text(f"ktui.after.{way}.detail")
+            for way in _AFTER
         ]
         creature = await self._flow.first_creature() if self._flow.answers() else ""
         name = creature.rstrip("/").rsplit("/", 1)[-1]
@@ -160,11 +161,6 @@ class Lessons:
             self._leave_for(creature)
         elif picked == CONNECT:
             await self._connect()
-
-    def _way_on(self, part: dict[str, Any]) -> str:
-        """What a card after the last lesson says in a terminal."""
-        key = _AFTER_HERE.get(part["id"])
-        return self._text(key) if key else part["detail"]["text"]
 
     def _text(self, key: str, **values: Any) -> str:
         return text(key, self._lang, **values)

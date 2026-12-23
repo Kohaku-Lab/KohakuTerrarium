@@ -30,7 +30,6 @@ from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.service.service import TerrariumService
 
-_AFTER = ("own_folder", "phone", "more")
 _SHOWN_TOOLS = 5
 
 
@@ -127,7 +126,6 @@ class Tutorial:
             "demo": demo,
             "demo_text": message("tutorial.demo", lang) if demo else None,
             "lesson": self._lesson(current, known, guide, lang) if current else None,
-            "after": _after(lang),
             "texts": {
                 "title": message("tutorial.title", lang),
                 "next": message("tutorial.next", lang),
@@ -271,17 +269,6 @@ def _script_language(guide: Any, lang: str) -> str:
     """The demo answers only in the language it was started in."""
     selector = str(getattr(guide.agent.llm, "script_language", "") or "")
     return selector or language(lang)
-
-
-def _after(lang: str) -> list[dict[str, Any]]:
-    return [
-        {
-            "id": name,
-            "title": message(f"tutorial.after.{name}.title", lang),
-            "detail": message(f"tutorial.after.{name}.detail", lang),
-        }
-        for name in _AFTER
-    ]
 
 
 __all__ = [
