@@ -524,12 +524,16 @@ class CreatureView(SubagentCells, NoticeCells):
         error: str,
         took: float,
         args: Any = None,
+        ended: str = "",
     ) -> None:
         if job_id in self._closed:
             self._closed.discard(job_id)
             return
         cell = self._cells.pop(job_id, None)
         status = "error" if error else "ok"
+        if ended == "not_started":
+            status = "interrupted"
+            self._runs.not_started(job_id)
         summary = one_line(error, 70) if error else result_summary(output)
         if cell is None:
             self._runs.done(job_id)

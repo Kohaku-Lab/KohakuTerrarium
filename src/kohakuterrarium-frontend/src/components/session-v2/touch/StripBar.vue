@@ -41,7 +41,7 @@ import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { creatureState } from "@/components/session-v2/model/sessionModel"
 import { elapsedLabel } from "@/components/session-v2/model/widgets/widgetData"
 import { insideStatus } from "@/components/session-v2/touch/model/inside"
-import { hiddenMarks, newestJob, stripTabs } from "@/components/session-v2/touch/model/strip"
+import { hiddenMarks, shownJob, stripTabs } from "@/components/session-v2/touch/model/strip"
 import { useLongPress } from "@/composables/useLongPress"
 import { useI18n } from "@/utils/i18n"
 
@@ -61,7 +61,7 @@ const { t } = useI18n()
 const tabs = computed(() => stripTabs(ctx.instance.value, chat, props.waiting))
 const creatures = computed(() => tabs.value.filter((row) => row.kind === "creature").map((row) => ({ id: row.key, name: row.name, status: insideStatus(row.creature, row.busy) })))
 const jobCount = computed(() => Object.keys(chat.runningJobs || {}).length)
-const job = computed(() => newestJob(chat.runningJobs))
+const job = computed(() => shownJob(chat.runningJobs))
 // `_jobTick` is the chat store's 1 s clock while jobs run.
 const elapsed = computed(() => (void chat._jobTick, elapsedLabel(job.value?.startedAt)))
 

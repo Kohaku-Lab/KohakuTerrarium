@@ -13,6 +13,7 @@
         >
         <span v-if="tc.kind === 'subagent' && (tc.llm_name || tc.model)"> · {{ t("chat.call.model", { name: tc.llm_name || tc.model }) }}</span>
       </span>
+      <span v-if="tc.notStarted" class="text-[11px] text-warm-500 dark:text-warm-400 shrink-0" data-testid="tool-not-started">{{ t("chat.call.notStarted") }}</span>
       <span v-if="elapsed" class="text-[10px] text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
       <button v-if="canPromote" class="text-[10px] px-1.5 py-0.5 rounded bg-iolite/15 text-iolite hover:bg-iolite/25 shrink-0 font-mono" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" @click.stop="chat.promoteTask(tc.jobId || tc.id)">→ bg</button>
       <span v-if="tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running'" class="i-carbon-chevron-down text-warm-400 transition-transform text-[10px] shrink-0" :class="{ 'rotate-180': expanded }" />
@@ -264,6 +265,7 @@ const canPromote = computed(() => {
 
 const statusIcon = computed(() => {
   if (props.tc.status === "running") return { icon: "\u2699", class: "text-amber kohaku-pulse" }
+  if (props.tc.notStarted) return { icon: "\u25cb", class: "text-warm-500 dark:text-warm-400" }
   if (props.tc.status === "error") return { icon: "\u2717", class: "text-coral" }
   if (props.tc.status === "interrupted") return { icon: "\u25cb", class: "text-amber" }
   return { icon: "\u2713", class: "text-sage" }

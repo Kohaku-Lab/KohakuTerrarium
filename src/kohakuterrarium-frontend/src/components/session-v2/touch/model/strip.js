@@ -29,8 +29,14 @@ export function hiddenMarks(tabs, boxes, view) {
   return marks
 }
 
-/** The newest running job of the session: `{ id, name, tab, startedAt }`, or null. */
-export function newestJob(runningJobs = {}) {
+/**
+ * The running job to show for the session, `{ id, name, tab, startedAt }`, or null:
+ * the one that holds others up, else the newest.
+ */
+export function shownJob(runningJobs = {}) {
   const jobs = Object.entries(runningJobs).map(([id, job]) => ({ id, ...job }))
+  const holders = new Set(jobs.map((job) => job.waitingFor?.id))
+  const holder = jobs.find((job) => holders.has(job.id) && !job.waitingFor)
+  if (holder) return holder
   return jobs.sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0))[0] || null
 }

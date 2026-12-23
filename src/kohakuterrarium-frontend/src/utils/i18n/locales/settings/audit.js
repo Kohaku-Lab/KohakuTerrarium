@@ -4,7 +4,6 @@ export default {
     "audit.section": "Check",
     "audit.desc":
       "What this KohakuTerrarium leaves open. It only tells you; nothing here is blocked.",
-    "audit.fresh": "{n} things were opened since you last looked",
     "audit.noneForOthers": "Nothing is open to other people.",
     "audit.level.others": "Other people can use this",
     "audit.level.owner": "Only concerns you",
@@ -68,7 +67,6 @@ export default {
   "zh-TW": {
     "audit.section": "檢查",
     "audit.desc": "這台 KohakuTerrarium 現在開放的事。它只告訴你，不會擋任何事。",
-    "audit.fresh": "上次看過之後，多開放了 {n} 項",
     "audit.noneForOthers": "沒有開放給別人。",
     "audit.level.others": "別人碰得到",
     "audit.level.owner": "只和你自己有關",
@@ -130,7 +128,6 @@ export default {
   "zh-CN": {
     "audit.section": "检查",
     "audit.desc": "这台 KohakuTerrarium 现在开放的内容。它只告诉你，不会拦截任何事。",
-    "audit.fresh": "上次查看之后，多开放了 {n} 项",
     "audit.noneForOthers": "没有开放给别人。",
     "audit.level.others": "别人能接触到",
     "audit.level.owner": "只和你自己有关",
@@ -193,7 +190,6 @@ export default {
     "audit.section": "チェック",
     "audit.desc":
       "この KohakuTerrarium が今開放しているものです。お知らせするだけで、何も止めません。",
-    "audit.fresh": "前回見てから {n} 件が新しく開放されました",
     "audit.noneForOthers": "ほかの人に開放されているものはありません。",
     "audit.level.others": "ほかの人が使えます",
     "audit.level.owner": "あなただけに関係します",
@@ -264,7 +260,6 @@ export default {
     "audit.section": "점검",
     "audit.desc":
       "이 KohakuTerrarium이 지금 열어 둔 것입니다. 알려 주기만 하며 아무것도 막지 않습니다.",
-    "audit.fresh": "마지막으로 본 뒤 {n}개가 새로 열렸습니다",
     "audit.noneForOthers": "다른 사람에게 열린 것이 없습니다.",
     "audit.level.others": "다른 사람이 쓸 수 있음",
     "audit.level.owner": "나에게만 해당됨",
@@ -330,7 +325,6 @@ export default {
     "audit.section": "Prüfen",
     "audit.desc":
       "Was dieses KohakuTerrarium offen lässt. Es wird nur angezeigt, nichts wird gesperrt.",
-    "audit.fresh": "{n} Dinge wurden seit dem letzten Blick geöffnet",
     "audit.noneForOthers": "Für andere ist nichts offen.",
     "audit.level.others": "Andere können das nutzen",
     "audit.level.owner": "Betrifft nur dich",

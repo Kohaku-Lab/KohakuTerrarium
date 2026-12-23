@@ -1362,6 +1362,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       tc.resultMeta = payload.resultMeta
       const isInterrupted = opts?.interrupted || opts?.finalState === "interrupted"
       if (opts?.finalState === "cancelled") tc.stopped = true
+      if (opts?.finalState === "not_started") tc.notStarted = true
       if (isInterrupted) {
         tc.status = "interrupted"
       } else if (opts?.error) {
@@ -4937,6 +4938,7 @@ const _chatStoreOptions = {
         }
         tc.status = data.interrupted || data.final_state === "interrupted" ? "interrupted" : "error"
         if (data.final_state === "cancelled") tc.stopped = true
+        if (data.final_state === "not_started") tc.notStarted = true
         if (at === "subagent_error") {
           tc.llm_name = data.llm_name || tc.llm_name || ""
           tc.model = data.model || tc.model || ""
