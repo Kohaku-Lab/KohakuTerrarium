@@ -48,7 +48,15 @@ tools:
     type: builtin
   - name: write
     type: builtin
-  - name: think
+  - name: glob
+    type: builtin
+  - name: grep
+    type: builtin
+  - name: tree
+    type: builtin
+  - name: web_search
+    type: builtin
+  - name: web_fetch
     type: builtin
   - name: scratchpad
     type: builtin
@@ -63,20 +71,21 @@ subagents:
 
   # Research agent for looking up information
   - name: research
-    type: builtin
+    type: custom
+    description: Look up information in local files and on the web
+    prompt_file: research.md
+    tools: [web_search, web_fetch, read]
+    max_turns: 12
 
   # Critic for reviewing responses
   - name: critic
     type: builtin
 
   # Output sub-agent - generates streaming responses
-  # Custom config for interactive output sub-agent
   - name: output
     type: custom
     description: Generate conversational responses
     prompt_file: output.md
-    interactive: true
-    context_mode: interrupt_restart
     output_to: external
     tools: []
     max_turns: 3

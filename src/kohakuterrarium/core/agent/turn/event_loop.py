@@ -9,6 +9,7 @@ per run. The processing lock allows shutdown to join an in-flight turn.
 import asyncio
 from typing import Any
 
+from kohakuterrarium.core.agent.restore_hold import RestoreHold
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
 from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output_turn
 from kohakuterrarium.core.controller.context import declare_message_origin
@@ -19,12 +20,13 @@ from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.trigger_manager import TriggerManager
-from kohakuterrarium.errors import ResponseStreamError
+from kohakuterrarium.errors import ResponseStreamError, UnusableResponseError
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.skills.hints import inject_skill_path_hint
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.work_clock import WaitGroup, counting
 
 logger = get_logger(__name__)
 
@@ -95,15 +97,22 @@ class AgentEventLoopMixin:
         # event system — see ``core/event_inbox.py`` + this module).
         self._event_inbox = EventInbox()
         self._consumer_task: asyncio.Task | None = None
+        # Paused while the running turn waits for a person.
+        self._turn_waits = WaitGroup()
         # Warm-pause gate for the consumer: set = draining, cleared = paused.
         self._consumer_resume = asyncio.Event()
         self._consumer_resume.set()
+        # Set while the agent starts before its saved session is attached.
+        self._restore_hold: RestoreHold | None = None
         # "Clear the way" hold for edit / regenerate: while set, the consumer
         # parks before draining so a history mutation can install its rerun
         # envelope at the inbox front. ``_consumer_quiescent`` is set while the
         # consumer is parked at the top of the loop with nothing drained in
         # hand — the signal a clear flow awaits before enqueueing its rerun.
         self._consumer_hold: asyncio.Event | None = None
+        # Held while an input makes another branch the live one; later inputs
+        # with a branch of their own wait here.
+        self._branch_send_lock = asyncio.Lock()
         self._consumer_quiescent = asyncio.Event()
         # Set when the consumer parks or awaited background work changes.
         self._settle_wake = asyncio.Event()
@@ -254,7 +263,8 @@ class AgentEventLoopMixin:
                         batch = remaining
                         break
                     try:
-                        await self._run_turn_for_batch(run)
+                        with counting(self._turn_waits):
+                            await self._run_turn_for_batch(run)
                     except asyncio.CancelledError:
                         self._reject_run(run, status="interrupted")
                         raise
@@ -670,10 +680,12 @@ class AgentEventLoopMixin:
         via ``interrupt()``."""
         primary = events[0]
         self._clear_rerun_execution_error(primary)
+        self._bind_deferred_model()
         self._prepare_processing_cycle(primary, controller)
         # The controller turns this batch into one user message; declare the
         # branch it is written on so a later compaction can attribute its text.
         declare_message_origin(controller, self._message_origin(events))
+        self._note_turn_events(events)
         for event in events:
             await controller.push_event(event)
         await self.output_router.emit(
@@ -706,7 +718,7 @@ class AgentEventLoopMixin:
             self._record_rerun_execution_error(primary, e)
             logger.error("Processing error", error_type=error_type, error=error_msg)
             error_metadata = {"error_type": error_type, "error": error_msg}
-            if isinstance(e, ResponseStreamError):
+            if isinstance(e, (ResponseStreamError, UnusableResponseError)):
                 response_stream_failed = True
                 error_metadata["response_outcome"] = e.response_outcome
             self.output_router.notify_activity(
@@ -736,6 +748,8 @@ class AgentEventLoopMixin:
             env.withdrawn for env in getattr(self, "_active_event_run", None) or []
         ):
             primary.context["interrupted_by_user"] = True
+        if self._turn_stopped:
+            primary.context["turn_stopped"] = self._turn_stopped
         await self._finalize_processing(
             primary,
             controller,

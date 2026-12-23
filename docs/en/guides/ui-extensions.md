@@ -24,13 +24,13 @@ This guide covers:
 | `settings` | a section in Settings | `package` | host-wide |
 | `tab` | a workspace tab (new-tab menu) | `package` | host-wide |
 | `rail` | a group in the left rail | `package` | host-wide |
-| `panel` | a dockable chat/session side panel; with `dock: true` also a button in the session dock | `plugin` | one creature |
+| `panel` | a panel in the session dock: in its **More** menu, or with a button of its own (`dock: true`) | `plugin` | one creature |
 | `tool-renderer` | replaces the body of that tool's call/result block in chat | `tool` | one creature |
 | `trigger-renderer` | replaces the body of that trigger's event block in chat | `trigger` | one creature |
 | `widget` | draws every chat widget whose renderer id is the contribution's `renderer` | any | wherever the widget opens |
 | `command` | a command palette entry with an optional key combination | `package` | host-wide |
 | `overlay` | a floating window above the whole app, on every page and in the browser as well as the desktop app | `package` | host-wide |
-| `status-item` | a segment in the status bar at the bottom of a session | `package` | host-wide |
+| `status-item` | a segment in the bar at the top of a session | `package` | host-wide |
 | `message-renderer` | replaces a closed code fence named after its `renderer` id inside an assistant reply | any | wherever replies are drawn |
 | `message-decorator` | extra display above or below a message, outside its text | `package` | host-wide |
 | `file-view` | a read-only view of a workspace file, chosen by file name pattern, beside the code editor | `package` | host-wide |
@@ -165,7 +165,7 @@ SDK 1.1 adds `NewSessionDialog` and `openChat`; packages using them must declare
 `NewSessionDialog` exposes the host's normal creation dialog. Mount it only after
 a user action, preferably in a Vue `Teleport` to `body`. Optional props
 `initialConfig`, `initialName`, `initialPwd` and `initialAttachMode`
-(`none` by default, `chat`, or `both`) prefill the form; they never start a
+(`chat` by default, `both`, or `none`) prefill the form; they never start a
 session by themselves. Handle `close` to unmount it. `started` carries
 `{id, opened}` after a successful start.
 
@@ -449,10 +449,11 @@ desktop-shell feature.
 
 ### Dock panels
 
-A `panel` with `dock: true` also gets a button in the session dock (and a row in
-the phone menu). It opens as the floating widget, titled with the panel's
-`label`, and can be pinned to the side view like the built-in widgets. The panel
-still shows content only while the focused creature has its plugin loaded.
+Every `panel` is in the **More** menu of the session dock (and a row in the
+phone menu); `dock: true` gives it a dock button instead. It opens as the
+floating widget, titled with the panel's `label`, and can be pinned to the side
+view like the built-in widgets. The panel shows its content only while the
+creature of the open conversation has its plugin loaded, and says so otherwise.
 
 ```yaml
 - kind: panel
@@ -465,7 +466,7 @@ still shows content only while the focused creature has its plugin loaded.
 
 ### Status items
 
-A `status-item` is a small segment in the status bar. The host places it,
+A `status-item` is a small segment in the session bar. The host places it,
 orders it and caps its width; the component draws the content and handles its
 own clicks (use `el-popover` for a popup).
 
@@ -1012,14 +1013,14 @@ kt serve
 
 ## Example: session-aware virtual pet overlay
 
-The [`examples/packages/virtual_pet/`](../../../examples/packages/virtual_pet/README.md)
+The [`examples/packages/virtual_pet/`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md)
 package provides a complete reference implementation combining custom settings with an
 application overlay:
 - **Settings tab:** Uses `SettingsGroup`, `SettingsRow`, and `ActionButton` to import, preview, and manage Codex V1/V2 sprite sheets independently of any running session.
 - **Companion overlay:** Uses `useWorkContext()` to mirror the active session's work state (busy, waiting for input, ready, failed) with animated sprite feedback.
 - **Deep links:** Demonstrates opening extension settings programmatically from within the overlay.
 
-For API contracts and design details, see [Observed session work](#observed-session-work) and [Settings UI and localization](#settings-ui-and-localization). For full setup, interaction gestures, and sprite format requirements, see the [package README](../../../examples/packages/virtual_pet/README.md).
+For API contracts and design details, see [Observed session work](#observed-session-work) and [Settings UI and localization](#settings-ui-and-localization). For full setup, interaction gestures, and sprite format requirements, see the [package README](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md).
 
 ## Built-in contributions
 

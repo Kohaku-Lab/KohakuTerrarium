@@ -1,17 +1,26 @@
 """Run nested agents with isolated conversations and limited tool access."""
 
 import asyncio
+from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Any
 
-from kohakuterrarium.core.agent.turn.budget_recovery import apply_context_repair
+from kohakuterrarium.core.agent.turn.budget_recovery import (
+    apply_context_repair,
+    apply_emergency_drop,
+)
 from kohakuterrarium.core.budget import (
     BudgetExhausted,
     IterationBudget,
 )
+from kohakuterrarium.core.compact.window import (
+    context_head,
+    record_prompt_usage,
+    rescue_overflow,
+)
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
-from kohakuterrarium.llm.media.reference import session_media_scope
+from kohakuterrarium.llm.media.reference import session_media_scope, store_media_scope
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.output import (
@@ -19,6 +28,7 @@ from kohakuterrarium.core.tools.output import (
     normalize_tool_output,
     render_content_text,
 )
+from kohakuterrarium.core.tools.text_arguments import decode_tool_call
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 from kohakuterrarium.llm.tools.build import build_tool_schemas
@@ -27,6 +37,7 @@ from kohakuterrarium.modules.plugin.base import (
     PluginBlockError,
     PluginContext,
 )
+from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.subagent.result import (  # noqa: F401
@@ -41,6 +52,7 @@ from kohakuterrarium.parsing import ParserConfig, StreamParser, TextEvent, ToolC
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT, ToolCallFormat
 from kohakuterrarium.prompt.aggregator import aggregate_system_prompt
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.work_clock import within
 
 logger = get_logger(__name__)
 
@@ -109,6 +121,9 @@ class SubAgent:
                 lambda repair: apply_context_repair(self.conversation, repair)
             )
 
+        self._measured_prompt: Any = None
+        self._wire_overflow_recovery()
+
         # Messages are admitted between turns without changing task completion semantics.
         self._inbox: asyncio.Queue = asyncio.Queue()
 
@@ -127,6 +142,7 @@ class SubAgent:
         self._parser = StreamParser(self._parser_config)
 
         self._running = False
+        self._ended_calls: list[CallEnd] = []
         self._cancelled = False
         self._start_time: datetime | None = None
         self._turns = 0
@@ -137,6 +153,18 @@ class SubAgent:
             tools=config.tools,
             tool_format=tool_format or "bracket",
         )
+
+    def _wire_overflow_recovery(self) -> None:
+        """Keep the conversation in step when the provider shortens a refused request."""
+        # A provider shared with another host already reports to that host.
+        if getattr(self.llm, "_emergency_drop_callbacks", None) != []:
+            return
+        self.llm.on_emergency_drop(
+            lambda messages: apply_emergency_drop(self.conversation, messages)
+        )
+        manager = self.compact_manager
+        if manager is not None:
+            self.llm._overflow_rescue = lambda: rescue_overflow(manager, self)
 
     @staticmethod
     def _resolve_parser_format(tool_format: str | None) -> ToolCallFormat:
@@ -175,9 +203,9 @@ class SubAgent:
         if self.plugins is None:
             return schemas
         visibility = self.plugins.collect_tool_visibility()
-        if visibility is None or visibility.allowed_tools is None:
+        if visibility is None:
             return schemas
-        return [schema for schema in schemas if schema.name in visibility.allowed_tools]
+        return [schema for schema in schemas if visibility.allows_tool(schema.name)]
 
     def _build_system_prompt(self) -> str:
         """Build complete system prompt through the shared aggregator."""
@@ -227,10 +255,7 @@ class SubAgent:
 
         try:
             if self.config.timeout > 0:
-                return await asyncio.wait_for(
-                    self._run_internal(task),
-                    timeout=self.config.timeout,
-                )
+                return await within(self._run_internal(task), self.config.timeout)
             else:
                 return await self._run_internal(task)
         except asyncio.TimeoutError:
@@ -312,11 +337,7 @@ class SubAgent:
                 turn=self._turns,
             )
 
-            with session_media_scope(
-                self._snapshot.provenance.get("session_path")
-                if self._snapshot
-                else None
-            ):
+            with self._media_scope():
                 tool_calls, turn_output = await self._run_single_turn(
                     native_tool_schemas
                 )
@@ -342,6 +363,14 @@ class SubAgent:
                 tools_used.extend(tc.name for tc in tool_calls)
                 tool_results = await self._execute_and_report_tools(tool_calls)
                 self._append_tool_results(tool_calls, tool_results)
+                stop = await self._stopped_by_plugin()
+                if stop is not None and not self._inbox_has_pending():
+                    return self._build_result(
+                        output_parts,
+                        tools_used,
+                        error=f"Stopped: {stop.reason}; work may be incomplete.",
+                        limit_reached="stopped",
+                    )
                 continue
 
             # A message arriving during the turn requires one more response cycle.
@@ -382,6 +411,9 @@ class SubAgent:
         self, native_tool_schemas: Any
     ) -> tuple[list[ToolCallEvent], list[str]]:
         """Run one model turn and return tool calls with emitted text parts."""
+        if self.compact_manager is not None:
+            await self.compact_manager.ensure_fits()
+        prompt_head = context_head(self.conversation)
         messages = self.conversation.to_messages()
         if self.plugins:
             messages = await self.plugins.run_pre_hooks(
@@ -397,8 +429,20 @@ class SubAgent:
             )
         else:
             tool_calls, output = await self._run_text_turn(messages)
+        record_prompt_usage(
+            self,
+            prompt_head,
+            self.conversation.get_last_message(),
+            getattr(self.llm, "last_usage", None),
+        )
         output = await self._run_post_llm_plugins(messages, output)
         return tool_calls, output
+
+    def _media_scope(self) -> AbstractContextManager[None]:
+        """Bind images to the session they were copied from, else the parent's own."""
+        if self._snapshot and (path := self._snapshot.provenance.get("session_path")):
+            return session_media_scope(path)
+        return store_media_scope(self._session_store)
 
     async def _run_native_turn(
         self, messages: list[dict], tool_schemas: Any
@@ -475,13 +519,13 @@ class SubAgent:
             assistant_content += chunk
             for event in self._parser.feed(chunk):
                 if isinstance(event, ToolCallEvent):
-                    tool_calls.append(event)
+                    tool_calls.append(decode_tool_call(event, self.registry))
                 elif isinstance(event, TextEvent):
                     output_parts.append(event.text)
 
         for event in self._parser.flush():
             if isinstance(event, ToolCallEvent):
-                tool_calls.append(event)
+                tool_calls.append(decode_tool_call(event, self.registry))
             elif isinstance(event, TextEvent):
                 output_parts.append(event.text)
 
@@ -708,6 +752,24 @@ class SubAgent:
             metadata=metadata,
         )
 
+    def _note_call(
+        self, call: ToolCallEvent, error: str = "", *, ran: bool = True
+    ) -> None:
+        if self.plugins is None:
+            return
+        args = {k: v for k, v in call.args.items() if not k.startswith("_")}
+        self._ended_calls.append(
+            CallEnd("tool", call.name, args, ran, not error, error)
+        )
+
+    async def _stopped_by_plugin(self) -> StopTurn | None:
+        """Report the finished calls; a plugin may end the run."""
+        ended, self._ended_calls = self._ended_calls, []
+        stop: StopTurn | None = None
+        for call in ended:
+            stop = await self.plugins.call_ended(call) or stop
+        return stop
+
     async def _execute_tools(
         self, tool_calls: list[ToolCallEvent]
     ) -> list[str | list[ContentPart]]:
@@ -723,6 +785,7 @@ class SubAgent:
                     tool_name=tool_call.name,
                 )
                 results.append(f"[{tool_call.name}] Error: Tool not available")
+                self._note_call(tool_call, "Tool not available", ran=False)
                 continue
 
             args_preview = str(tool_call.args)[:100]
@@ -757,6 +820,7 @@ class SubAgent:
                     result = await exec_fn(tool_call.args, context=context)
                 except PluginBlockError as block:
                     results.append(f"[{tool_call.name}] Error: {str(block)}")
+                    self._note_call(tool_call, str(block) or "blocked", ran=False)
                     logger.info(
                         "Sub-agent tool blocked by plugin",
                         subagent_name=self.config.name,
@@ -774,6 +838,7 @@ class SubAgent:
                         tool_name=tool_call.name,
                     )
                     results.append(f"[{tool_call.name}]\n{normalized.text}")
+                    self._note_call(tool_call)
                     continue
                 max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
                 result_metadata = (
@@ -790,6 +855,11 @@ class SubAgent:
                     not result.success or not normalized.metadata.get("truncated")
                 ):
                     discard_raw_output_file(result_metadata)
+                self._note_call(
+                    tool_call,
+                    "" if result.success else result.error or "failed",
+                    ran=not result_metadata.get("refused"),
+                )
                 if result.success:
                     text_output = normalized.text
                     output = normalized.output
@@ -825,6 +895,7 @@ class SubAgent:
                     )
             except Exception as e:
                 results.append(f"[{tool_call.name}] Error: {str(e)}")
+                self._note_call(tool_call, str(e) or type(e).__name__)
                 logger.error(
                     "Sub-agent tool exception",
                     subagent_name=self.config.name,

@@ -71,15 +71,17 @@ kt serve stop --timeout 30
 kt serve restart                # 先 stop 再 start
 ```
 
-状态档：
+状态档（设置了 `KT_CONFIG_DIR` 时位于该目录下；`--home-dir` 只移动服务器的数据，不移动这些文件）：
 
 ```
 ~/.kohakuterrarium/run/web.pid    # process id
-~/.kohakuterrarium/run/web.json   # url、host、port、started_at、git commit、version
+~/.kohakuterrarium/run/web.json   # 进程标识、url、host、port、started_at、git commit、version
 ~/.kohakuterrarium/run/web.log    # stdout + stderr
 ```
 
-如果 PID 档存在，但程序已不存在，`kt serve status` 会回报 `stale`。你可以手动删除 `rm ~/.kohakuterrarium/run/web.*`，或让 `kt serve start` 自动清理。
+如果这些文件是已经结束的 server 留下的 (例如崩溃或重新开机之后)，`kt serve status` 会回报 `stale`。`kt serve start`、`stop` 和 `restart` 会清理它们。
+
+这时系统可能已经把旧的 process id 分配给别的程序。`kt serve` 会比对进程的创建时间，不会结束不是自己 server 的程序。无法判断时，`status` 会回报 `unknown`，`stop`、`start` 和 `restart` 则不动那个进程，只印出它的 id 和手动结束它的命令。
 
 ### Dev daemon
 
@@ -95,7 +97,7 @@ npm run dev --prefix src/kohakuterrarium-frontend
 - SSH session 常常断线：用 `kt serve start` 跑著，再通过 `ssh -L 8001:localhost:8001` 重连。
 - 远端机器上，你不想一直保留一个开著的终端机。
 - 长期监控型 agent，不该因为终端机消失就被杀掉。
-- 多个用户要连同一个实例（可绑 `--host 0.0.0.0`，但请搭配有验证的 reverse proxy，API 本身没有内置 auth）。
+- 多个用户要连同一个实例（请先开启登录，见[身份验证](authentication.md)，再绑 `--host 0.0.0.0`）。
 
 ## API 本身
 
@@ -106,13 +108,33 @@ npm run dev --prefix src/kohakuterrarium-frontend
 
 完整端点列表请看：[参考 / HTTP API](../reference/http.md)。
 
+## 服务器停止响应时
+
+服务器里的所有会话共用一个事件循环，所以一段不让出控制权的代码会卡住所有会话。服务器进程（`kt web`、`kt serve`、`kt app`、lab worker）会监视自己的事件循环。循环超过 500 毫秒没有响应时，会向 `~/.kohakuterrarium/logs/kt.log` 和服务器的 stderr（`kt serve logs`）写一条警告：
+
+```
+Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, stalled_ms=530, gc_pause_ms=0, busy_threads=kt-io_2: kohakuterrarium/session/history/replay.py:312:dedupe_adjacent_duplicate_events, stalls_not_logged=0]
+```
+
+- `loop_stack`：循环卡在哪里，最后一项是正在运行的代码。
+- `busy_threads`：其他正在运行的线程。它们大量占用 CPU 时会拖慢循环。
+- `gc_pause_ms`：卡顿期间最长的一次垃圾回收。
+- `stalls_not_logged`：上一条日志之后没有记录的卡顿次数。
+
+持续的卡顿每 10 秒再记录一次，`Event loop responds again` 给出总时长。`Event loop did not respond for a while` 表示监视线程也被停住了：垃圾回收、一直占用解释器锁的 C 代码调用，或者机器曾经休眠。此时造成卡顿的代码可能已经执行完了。
+
+日志只包含文件名、行号、函数名、线程名和时长，不包含消息、参数或密钥。报告服务器卡死的问题时，请附上这些日志。
+
+`KT_LOOP_STALL_MS` 设置阈值（`0` 表示关闭），`KT_LOOP_STALL_LOG_SECONDS` 设置两条日志之间的最短间隔。监视约占用一个 CPU 核心的 0.2%。
+
 ## 疑难排解
 
 - **`kt web` 打印 "frontend not built"**。 请先做上面的 build，或用 `kt web --dev` 并另外跑 `vite dev`。
-- **`kt serve status` 显示 `stale`**。 通常是被 `kill -9` 后留下的 stale PID 档。再跑一次 `kt serve start`（它会清理），或手动删除 `~/.kohakuterrarium/run/web.*`。
+- **`kt serve status` 显示 `stale`**。 server 没有清理就结束了 (崩溃、`kill -9`、重新开机)。再跑一次 `kt serve start`，它会删除旧文件。
+- **`kt serve status` 显示 `unknown`**。 记录的 process id 正在使用中，但 `kt serve` 无法判断那是不是它的 server。照印出的信息处理：是 server 就手动结束它，不是就删除 `~/.kohakuterrarium/run/web.json`。
 - **两个实例在抢 port 8001**。 `kt web` 会自动递增；`kt serve` 若设置的 port 被占用则会失败。请改用 `--port`。
 - **`kt web` 没有自动打开浏览器**。 它只会打印 URL，请自己打开。
-- **从另一台主机连不到 daemon**。 你绑的是 `127.0.0.1`。请用 `--host 0.0.0.0` 重启，并放在 proxy 后面。
+- **从另一台主机连不到 daemon**。 你绑的是 `127.0.0.1`。请先设置登录（见[身份验证](authentication.md)），再用 `--host 0.0.0.0` 重启。启动信息会列出其他设备可用的地址；未设置登录时会警告：能连到服务器的任何人都能在这台电脑上执行命令。
 - **`kt app` 一启动就崩溃**。如果缺少 `pywebview`，请重新安装/升级 `kohakuterrarium`；否则可退回用 `kt web`。
 
 ## 延伸阅读
@@ -120,4 +142,4 @@ npm run dev --prefix src/kohakuterrarium-frontend
 - [前端布局指南](frontend-layout.md)：UI 中有哪些 panel 和 preset。
 - [参考 / HTTP API](../reference/http.md)：REST + WebSocket 端点。
 - [参考 / CLI](../reference/cli.md)：`kt web`、`kt app`、`kt serve` 的旗标。
-- [ROADMAP](../../ROADMAP.md)：规划中的 daemon 驱动工作流程。
+- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：规划中的 daemon 驱动工作流程。

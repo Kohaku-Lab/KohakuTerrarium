@@ -181,7 +181,7 @@ asyncio.run(main())
 
 引擎可以托管任意数量的生物
 （[批处理写法](../guides/programmatic-usage.md#批处理的范式写法)见
-[`examples/code/batch_grading.py`](../../../examples/code/batch_grading.py)，
+[`examples/code/batch_grading.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/batch_grading.py)，
 在信号量限流下给每个提交文件夹跑一个生物）。离开 `async with` 块时，
 所有生物停止、引擎创建的所有会话存储关闭。改用
 `Terrarium(session_dir="runs/")` 则会自动持久化每张图。

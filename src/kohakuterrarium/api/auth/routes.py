@@ -24,8 +24,11 @@ from kohakuterrarium.api.auth.dependencies import (
     SESSION_COOKIE_NAME,
     get_auth_config,
     get_current_user,
+    get_optional_user,
+    holds_admin_token,
 )
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -86,6 +89,10 @@ class LoginRequest(BaseModel):
 
 class TokenCreateRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=128)
+
+
+class SocketTicketRequest(BaseModel):
+    path: str = Field(..., pattern=r"^/(ws|api)/", max_length=4096)
 
 
 class AdminUserCreateRequest(BaseModel):
@@ -414,6 +421,21 @@ def revoke_my_token(
 
 
 # Administrative user management.
+
+
+@router.post("/socket-ticket")
+def create_socket_ticket(
+    req: SocketTicketRequest,
+    request: Request,
+    response: Response,
+    user: User | None = Depends(get_optional_user),
+) -> dict[str, object]:
+    """A ticket that opens the WebSocket at ``path`` once, with the caller's rights."""
+    response.headers["Cache-Control"] = "no-store"
+    ticket = request.app.state.socket_tickets.issue(
+        req.path, user, admin_token=holds_admin_token(request)
+    )
+    return {"ticket": ticket, "expires_in": TICKET_SECONDS}
 
 
 @router.get("/users")

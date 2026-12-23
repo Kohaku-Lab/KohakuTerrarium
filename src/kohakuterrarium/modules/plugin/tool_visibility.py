@@ -32,6 +32,7 @@ def merge_visibility(
         allowed_subagents=_intersect_names(
             current.allowed_subagents, extra.allowed_subagents
         ),
+        hidden_tools=current.hidden_tools | extra.hidden_tools,
     )
 
 

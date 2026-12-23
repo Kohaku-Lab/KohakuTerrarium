@@ -1,0 +1,80 @@
+"""Find the creature a session-scoped client connection refers to."""
+
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
+from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+
+if TYPE_CHECKING:
+    from kohakuterrarium.terrarium import TerrariumService
+    from kohakuterrarium.terrarium.service.service import CreatureInfo
+
+ANY_SESSION = "_"
+
+
+def earlier_names(info: "CreatureInfo") -> tuple[str, ...]:
+    """Return the names a client that missed a rename may still use."""
+    return (
+        getattr(info, "config_name", ""),
+        *getattr(info, "former_names", ()),
+    )
+
+
+def pick_creature(
+    creatures: "Iterable[CreatureInfo]", name_or_id: str, *, one_session: bool = True
+) -> "CreatureInfo | None":
+    """Match by id, then shown name, then earlier name or id, then ``root``.
+
+    The id of an earlier run counts only when ``creatures`` are ``one_session``.
+
+    An id that was also its creature's name means the one creature now shown
+    under that name.
+    """
+    roster = sorted(creatures, key=lambda info: info.creature_id)
+    shown = [info for info in roster if info.name == name_or_id]
+    earlier = [info for info in roster if name_or_id in earlier_names(info)]
+    for info in roster:
+        if info.creature_id == name_or_id:
+            gave_up = info.name != name_or_id and info in earlier
+            return shown[0] if gave_up and len(shown) == 1 else info
+    if shown:
+        return shown[0]
+    if len(earlier) == 1:
+        return earlier[0]
+    if one_session and not earlier:
+        had = [i for i in roster if name_or_id in getattr(i, "former_ids", ())]
+        if len(had) == 1:
+            return had[0]
+    if name_or_id == "root":
+        for info in roster:
+            if info.is_privileged:
+                return info
+    return None
+
+
+async def find_session_creature(
+    service: "TerrariumService", session_id: str, name_or_id: str
+) -> "CreatureInfo | None":
+    """Return the session's own creature, or ``None``.
+
+    A creature of another session is never returned, even when its id or name
+    matches. :data:`ANY_SESSION` searches every session.
+    """
+    scope = None if session_id == ANY_SESSION else session_scope(service, session_id)
+    return pick_creature(
+        (
+            candidate
+            for candidate in await service.list_creatures()
+            if scope is None or candidate.graph_id in scope
+        ),
+        name_or_id,
+        one_session=scope is not None,
+    )
+
+
+__all__ = [
+    "ANY_SESSION",
+    "earlier_names",
+    "find_session_creature",
+    "pick_creature",
+]

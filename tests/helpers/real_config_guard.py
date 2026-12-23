@@ -1,20 +1,68 @@
-"""Bounded snapshots for the suite-level real-config pollution guard."""
+"""Keeps tests out of the operator's real configuration and login folders.
+
+:func:`refuse_writes` stops a write of this process before it happens. The
+snapshots find what a child process or a native library wrote; they open no file.
+"""
 
 import ctypes
-import hashlib
 import os
 from pathlib import Path
 
-REAL_CONFIG_DIR = (
-    Path(os.environ.get("KT_TEST_REAL_HOME", Path.home())) / ".kohakuterrarium"
+REAL_HOME = Path(os.environ.get("KT_TEST_REAL_HOME", Path.home()))
+REAL_CONFIG_DIR = REAL_HOME / ".kohakuterrarium"
+PROTECTED: tuple[Path, ...] = (
+    REAL_CONFIG_DIR,
+    REAL_HOME / ".codex",
+    REAL_HOME / ".grok",
+    REAL_HOME / ".local" / "share" / "opencode",
 )
 SIDECAR_SUFFIXES: tuple[str, ...] = ("-wal", "-shm", "-journal", ".migrate-lock")
-HASH_CHUNK_SIZE = 1024 * 1024
 RUNTIME_STATE_SUBDIRS: tuple[str, ...] = (
     "run",
     "logs",
     "sessions/mirror",
 )
+
+# A file's size and modification time; None for a session, which KT may write.
+Stamp = tuple[int, int] | None
+
+
+_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
+# How many leading arguments of an audited event are paths that change.
+_CHANGING_EVENTS = {
+    "os.mkdir": 1,
+    "os.rename": 2,
+    "os.remove": 1,
+    "os.rmdir": 1,
+    "os.link": 2,
+    "os.symlink": 2,
+    "os.truncate": 1,
+    "sqlite3.connect": 1,
+}
+
+
+def refuse_writes(event: str, args: tuple) -> None:
+    """Audit hook: raise before anything under :data:`PROTECTED` changes."""
+    if event == "open":
+        path, _, flags = args
+        paths = (path,) if (flags or 0) & _WRITE_FLAGS else ()
+    else:
+        paths = args[: _CHANGING_EVENTS.get(event, 0)]
+    for path in paths:
+        if isinstance(path, (str, bytes, os.PathLike)) and _protected(path):
+            raise PermissionError(
+                f"a test tried to change {os.fsdecode(path)!r} in the operator's "
+                "real home; let the code follow KT_CONFIG_DIR or HOME"
+            )
+
+
+def _protected(path: str | bytes | os.PathLike) -> bool:
+    text = os.path.normcase(os.path.abspath(os.fsdecode(path)))
+    for root in PROTECTED:
+        folder = os.path.normcase(str(root))
+        if text == folder or text.startswith(folder + os.sep):
+            return True
+    return False
 
 
 def is_runtime_state(path: Path) -> bool:
@@ -41,44 +89,35 @@ def is_session_file(path: Path) -> bool:
     return True
 
 
-def file_digest(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        while chunk := stream.read(HASH_CHUNK_SIZE):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def snapshot() -> dict[str, str | None]:
-    """Capture bounded content metadata for the real configuration directory."""
-    if not REAL_CONFIG_DIR.exists():
-        return {}
-    result: dict[str, str | None] = {}
-    for path in REAL_CONFIG_DIR.rglob("*"):
-        if not path.is_file() or is_runtime_state(path):
-            continue
-        try:
-            result[str(path)] = None if is_session_file(path) else file_digest(path)
-        except OSError:
-            continue
+def snapshot() -> dict[str, Stamp]:
+    """Stamp every file of the real configuration directory, unread."""
+    result: dict[str, Stamp] = {}
+    for folder, subfolders, names in os.walk(REAL_CONFIG_DIR):
+        subfolders[:] = [
+            name for name in subfolders if not is_runtime_state(Path(folder, name))
+        ]
+        for name in names:
+            path = Path(folder, name)
+            if is_runtime_state(path):
+                continue
+            try:
+                found = path.stat()
+            except OSError:
+                continue
+            stamp = (found.st_size, found.st_mtime_ns)
+            result[str(path)] = None if is_session_file(path) else stamp
     return result
 
 
-def find_leaks(
-    before: dict[str, str | None], after: dict[str, str | None]
-) -> list[str]:
-    """Return new or changed non-session files since the baseline snapshot."""
-    leaks: list[str] = []
-    for path, digest in after.items():
-        if path not in before:
-            leaks.append(f"NEW: {path}")
-        elif before[path] != digest:
-            file_path = Path(path)
-            if is_session_file(file_path) or file_path.name.endswith(
-                ("-wal", "-shm", "-journal")
-            ):
-                continue
-            leaks.append(f"CONTENT-CHANGED: {path}")
+def find_leaks(before: dict[str, Stamp], after: dict[str, Stamp]) -> list[str]:
+    """Files that are new, gone or written again since the baseline snapshot."""
+    leaks = [f"NEW: {path}" for path in after if path not in before]
+    leaks += [f"DELETED: {path}" for path in before if path not in after]
+    leaks += [
+        f"WRITTEN: {path}"
+        for path, stamp in after.items()
+        if path in before and before[path] != stamp
+    ]
     return leaks
 
 

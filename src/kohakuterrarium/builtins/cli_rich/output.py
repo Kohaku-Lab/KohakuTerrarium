@@ -11,6 +11,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.kt_ui.terminal import TEXT_PROFILE, TerminalUiRenderer
 from kohakuterrarium.builtins.terminal_attention import set_attention
+from kohakuterrarium.core.jobs.label import delivery_labels, delivery_summary
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
@@ -29,6 +30,9 @@ def _make_label(job_id: str, name: str) -> str:
 
 class RichCLIOutput(BaseOutputModule):
     """Output module that routes agent events into RichCLIApp."""
+
+    # A person at this output can answer questions.
+    supports_interactive: bool = True
 
     def __init__(self, app: Any, *, reply_router: Any = None):
         super().__init__()
@@ -430,15 +434,11 @@ class RichCLIOutput(BaseOutputModule):
             return
 
         if activity_type == "background_result":
-            labels = metadata.get("labels")
-            label = (
-                ", ".join(labels)
-                if labels
-                else (metadata.get("label") or metadata.get("job_id", ""))
-            )
+            labels = delivery_labels(metadata)
             kind = metadata.get("kind", "tool")
-            count = metadata.get("count", 1)
-            self.app.on_background_result(kind, label, count)
+            self.app.on_background_result(
+                kind, delivery_summary(labels), max(len(labels), 1)
+            )
             return
 
         if activity_type == "session_info":

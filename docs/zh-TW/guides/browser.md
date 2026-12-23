@@ -565,7 +565,7 @@ async def summarize_page(url: str, context) -> str:
 
 ## 範例
 
-[`examples/agent-apps/web_tester`](../../../examples/agent-apps/web_tester/)
+[`examples/agent-apps/web_tester`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/agent-apps/web_tester)
 是一個檢查本機網頁應用程式的小型生物。它啟用瀏覽器並設定 `allow_loopback`，
 `allow_hosts` 只限 `localhost` 與 `127.0.0.1`；使用原生工具呼叫讓截圖能送到模型；
 提示詞要求它只回報頁面上真的出現的結果。

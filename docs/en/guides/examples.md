@@ -28,7 +28,7 @@ kt run examples/agent-apps/<name>
 | `discord_bot` | Group-chat bot | Custom Discord I/O, ephemeral, native tool calling |
 | `planner_agent` | Plan-execute-reflect | Scratchpad state machine + critic sub-agent |
 | `monitor_agent` | Trigger-driven | `input: none` + timer triggers, no user in the loop |
-| `conversational` | Streaming ASR/TTS | Whisper input, TTS output, interactive sub-agent |
+| `conversational` | Streaming ASR/TTS | Whisper input, TTS output, output sub-agent |
 | `rp_agent` | Roleplay | Memory-first design, startup trigger, persona prompt |
 | `compact_test` | Compaction stress | Small context + auto-compact, for validating the compaction path |
 | `web_tester` | Browser QA | The `browser` plugin limited to `localhost`, checking a local web app; see [Browser](browser.md) |
@@ -38,7 +38,7 @@ Related guides: [Creatures](creatures.md), [Configuration](configuration.md).
 ## `examples/terrariums/`: multi-agent configs
 
 ```bash
-kt terrarium run examples/terrariums/<name>
+kt run examples/terrariums/<name> --mode tui
 ```
 
 | Terrarium | Topology | Creatures |
@@ -74,7 +74,7 @@ package's README for setup and multi-user enablement details.
 
 | Package | Pattern | What it shows |
 |---|---|---|
-| [Virtual pets](../../../examples/packages/virtual_pet/README.md) | Package-owned settings + application overlay | User-scoped sprite library, Codex V1/V2 import, active session awareness, interactive drag/hover/click animations |
+| [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | Package-owned settings + application overlay | User-scoped sprite library, Codex V1/V2 import, active session awareness, interactive drag/hover/click animations |
 
 Related guides: [Packages](packages.md), [UI extensions](ui-extensions.md).
 

@@ -50,7 +50,7 @@ it exits 0 and blocks nothing.
    - Alphabetical order (a-z)
 
 ### Python Style
-- Target: Python 3.10+ (CI matrix runs 3.10 through 3.14)
+- Target: Python 3.10+ (CI runs 3.12 through 3.14)
 - Use modern type hints: `list`, `tuple`, `dict`, `X | None` (NOT `List`, `Tuple`, `Dict`, `Optional`, `Union`)
 - Prefer `match-case` over deeply nested `if-elif-else`
 - Full asyncio throughout (mark sync modules as "require blocking" or "can be to_thread")
@@ -154,8 +154,8 @@ functions.** Carve-out files (3rd-party providers, platform PTY,
 end-user CLI/UI, the pywebview boot path) are listed in
 `tests/README.md` and excluded from coverage targets.
 
-Unit + integration run in CI on the full OS × Python matrix
-(3.12+). **The e2e tier is NOT run in CI**: those tests spin up
+Unit + integration run in CI on the OS × Python matrix described
+under "CI Matrix". **The e2e tier is NOT run in CI**: those tests spin up
 real WebSocket-backed lab clusters, subprocess workers, and
 Vue-frontend journey simulations whose timing depends on
 hosted-runner network + scheduler behavior that's too volatile
@@ -331,7 +331,6 @@ Stackable events can be batched when occurring simultaneously.
 - **Sub-agents**: Nested agents with own controller + tools
   - Default: output to parent controller only
   - **Output sub-agent**: `output_to: external` - can stream directly to user
-  - **Interactive sub-agent**: `interactive: true` - stays alive, receives context updates
 - **Skills**: Procedural knowledge ("how to do something")
 - **Tools**: Executable functions with documentation ("how to call, what happens")
 - **First-citizen memory**: Folder with txt/md files, read-write (some can be protected)
@@ -402,15 +401,15 @@ src/kohakuterrarium/
 │   ├── serve.py              # kt serve             : web API + frontend
 │   ├── doctor.py             # kt doctor            : pre-flight env + config validation
 │   ├── auth.py               # kt login             : provider authentication
-│   ├── config.py             # kt config            : settings (LLM profiles, MCP registry,
-│   │                         #   defaults, …) (+ config_prompts.py)
-│   ├── identity_*.py         # settings backends (llm / keys / mcp / codex / settings / backend)
-│   ├── extension.py          # kt extension         : plugin/extension management
+│   ├── config/               # kt config            : settings (LLM profiles, MCP registry,
+│   │                         #   defaults, …) (config, prompts)
+│   ├── identity/             # settings backends (llm / keys / mcp / codex / settings / backend)
+│   ├── extension/            # kt extension         : plugin/extension management
 │   ├── memory.py             # kt embedding / search: session memory
 │   ├── model.py              # kt model             : profile management
 │   ├── packages.py           # kt list/info/install/uninstall/edit
 │   ├── marketplace.py        # kt marketplace list/add/remove/refresh/search/info
-│   ├── admin.py              # admin-token / user administration (+ admin_qr.py)
+│   ├── admin/                # admin-token / user administration (admin, qr)
 │   ├── service.py            # multi-node service runner (+ lab_client.py)
 │   ├── self_update.py        # launcher-managed self-update
 │   └── version.py            # kt version
@@ -428,8 +427,7 @@ src/kohakuterrarium/
 │   │   ├── base.py           # SubAgent class (conversation loop)
 │   │   ├── result.py         # SubAgentResult, SubAgentJob, framework hints
 │   │   ├── manager.py        # SubAgentManager (spawn, cancel, cleanup)
-│   │   ├── interactive/      # interactive.py = InteractiveSubAgent (long-running),
-│   │   │                     #   manager.py = InteractiveManagerMixin
+│   │   ├── live.py           # LiveChildrenMixin: read / message running sub-agents
 │   │   └── config.py         # SubAgentConfig dataclass
 │   ├── user_command/         # User slash command protocol
 │   └── plugin/               # Plugin protocol: pre/post hooks + callbacks
@@ -451,7 +449,7 @@ src/kohakuterrarium/
 │   ├── subagents/            # Built-in sub-agent configs
 │   │                         # (critic, explore, fork, response, summarize,
 │   │                         #  memory_read, memory_write)
-│   ├── plugins/              # Built-in plugins (sandbox, budget, permgate, compact)
+│   ├── plugins/              # Built-in plugins (sandbox, budget, permgate, compact, persistent, ...)
 │   ├── inputs/               # cli, none
 │   ├── outputs/              # stdout, tts, none
 │   ├── user_commands/        # Slash commands (branch, channels, clear, compact, edit,
@@ -591,7 +589,6 @@ src/kohakuterrarium/
 │   ├── main.py               # CLI entry point (default port 8001)
 │   ├── deps.py               # Dependency injection (per-user routing via engine pool)
 │   ├── schemas.py            # Pydantic request/response models
-│   ├── events.py             # Shared event log + StreamOutput
 │   ├── routes/               # REST endpoints grouped by Studio namespace (catalog/,
 │   │                         #   identity/, sessions_v2/, persistence/, attach/, plus
 │   │                         #   app_update, health, metrics, runtime_graph, lab_*)
@@ -610,9 +607,9 @@ src/kohakuterrarium/
 │
 ├── mcp/                      # Model Context Protocol client integration
 │   ├── client.py             # MCPClientManager, MCPServerConfig, MCPServerInfo
-│   └── tools.py              # Four meta-tools: mcp_list / mcp_call / mcp_connect / mcp_disconnect
+│   └── tools.py              # Six meta-tools: mcp_list / mcp_call / mcp_{list_resources,read_resource,connect,disconnect}
 │   # MCP tools are NOT injected into the agent's tool list: the agent calls them
-│   # via the four meta-tools, keeping the system prompt small even with many MCP servers.
+│   # via the meta-tools, keeping the system prompt small even with many MCP servers.
 │
 ├── testing/                  # Test infrastructure
 │   ├── llm.py                # ScriptedLLM: deterministic mock (+ fake_llm_provider.py)
@@ -631,11 +628,11 @@ src/kohakuterrarium/
 │   ├── manifest.py           # kohaku.yaml parsing + python_dependencies installer
 │   ├── locations.py          # packages_dir() (honours KT_CONFIG_DIR) + .link helpers
 │   ├── resolve.py            # @<pkg>/<sub/path> → absolute Path (installed packages)
-│   ├── slots.py              # Extra manifest slots (skills / commands / prompts)
+│   ├── slots/                # Extra manifest slots (skills / commands / prompts)
 │   ├── walk.py               # list_packages (installed scan)
 │   ├── git_backend.py        # native git + dulwich fallback (Android)
-│   ├── marketplace.py        # TerrariumMarket resolver (fetch + cache + search)
-│   └── marketplace_types.py  # Frozen dataclasses + typed errors
+│   └── marketplace/          # TerrariumMarket resolver (fetch + cache + search);
+│                             #   types.py = frozen dataclasses + typed errors
 ├── launcher/                 # Runtime manager for packaged apps: versioned release trees +
 │                             # self-update.  `sidecar.py` is the headless entry the Tauri
 │                             # shell runs; `interpreter_mode.py` lets the Briefcase stub act
@@ -694,7 +691,7 @@ Loaded by `bootstrap/plugins.py`. Manager calls live in `core/agent/turn/handler
 
 `mcp/client.py` owns per-server `ClientSession`s for stdio and streamable-HTTP MCP servers. `MCPClientManager` is attached to `Agent._mcp_manager` when the agent config declares `mcp_servers`. The `mcp` SDK is a deferred import inside `connect()`, so frameworks without it installed start fine.
 
-The agent does **not** see MCP tools as native tools. Instead, four meta-tools (`mcp_list`, `mcp_call`, `mcp_connect`, `mcp_disconnect`) route to the manager. This keeps the system prompt short regardless of how many MCP servers the user attaches, and contains MCP failures to a single tool call.
+The agent does **not** see MCP tools as native tools. Instead, six meta-tools (`mcp_list`, `mcp_call`, `mcp_list_resources`, `mcp_read_resource`, `mcp_connect`, `mcp_disconnect`) route to the manager. This keeps the system prompt short regardless of how many MCP servers the user attaches, and contains MCP failures to a single tool call.
 
 ## Compose Algebra
 
@@ -828,13 +825,17 @@ Key files: `session/store/`, `session/output/output.py`, `session/resume/resume.
 
 ## CI Matrix
 
-CI is defined in `.github/workflows/ci.yml`. PRs are not reviewed until CI is green on the contributor's fork. The matrix:
+CI is defined in `.github/workflows/ci.yml`. PRs are not reviewed until CI is green on the contributor's fork. It runs on every pull request to `main`, on every push to `main`, once a day on a schedule, and by hand; a new push to a pull request cancels that pull request's older run. The jobs:
 
-- **Lint**: `ruff check src/ tests/` + `black --check src/ tests/` (Python 3.13)
-- **Tests**: `pytest tests/unit/` then `pytest tests/integration/`. CI runs the unit + integration tiers only, on Python 3.12, 3.13, 3.14 × Linux / Windows / macOS (3.14 on Windows excluded because pythonnet has no wheel). The e2e tier is intentionally NOT run in CI; see `tests/README.md` (run it locally before shipping multi-node / Studio / serving changes). Python 3.10 / 3.11 still install via `requires-python = ">=3.10"` but are supported best-effort; CI does not validate them.
-- **Browser**: `test-browser` (Linux, Python 3.13) installs `.[dev,browser-use]` plus Chromium with its system libraries (`playwright install --with-deps chromium`) and runs `pytest tests/unit/browser/ tests/integration/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`, so a skip for want of Chromium fails the job (the `test` matrix installs no Chromium, so those tests skip there)
-- **File-size guards**: `pytest tests/unit/test_file_sizes.py`
-- **Frontend**: `npm ci` + `npm run format:check` + `npm run build` in `src/kohakuterrarium-frontend/`, plus check that build output landed in `src/kohakuterrarium/web_dist/`
-- **Wheel build**: build wheel, install into clean venv, run `kt --help` and `kt app --help`
+- **Matrix choice** (`plan`): `scripts/ci_matrix.py` picks the systems and Python versions of the `test` and `desktop-shell` jobs
+- **Lint** (`lint`): `ruff check src/ tests/` + `black --check src/ tests/` (Python 3.13)
+- **Tests** (`test`): `pytest tests/unit/` (without the two guard files below) then `pytest tests/integration/`, with kt-biome installed. Linux on Python 3.12, 3.13 and 3.14; Windows on 3.12 and 3.13 (pythonnet has no 3.14 wheel); macOS on 3.13 only for pull requests and pushes, and on 3.12, 3.13 and 3.14 in the scheduled and manual runs. The e2e tier is intentionally NOT run in CI; see `tests/README.md` (run it locally before shipping multi-node / Studio / serving changes). Python 3.10 / 3.11 still install via `requires-python = ">=3.10"` but are supported best-effort; CI does not validate them.
+- **Browser** (`test-browser`, Linux, Python 3.13): installs `.[dev,browser-use]` plus Chromium with its system libraries (`playwright install --with-deps chromium`) and runs `pytest tests/unit/browser/ tests/integration/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`, so a skip for want of Chromium fails the job (the `test` matrix installs no Chromium, so those tests skip there)
+- **File-size guards** (`test-format-guards`, Python 3.13): `pytest tests/unit/test_file_sizes.py`
+- **Dependency-graph guard** (`test-dep-graph`, Python 3.13): `pytest tests/unit/test_dep_graph_lint.py`
+- **Desktop shell** (`desktop-shell`): `cargo fmt --check`, `cargo clippy` and the tests in `packaging/desktop/src-tauri/`, with and without the `source-dev` feature, on Windows, Linux x64 and Linux arm64; macOS is added except on a pull request that leaves the shell alone
+- **Frontend** (`frontend-check`, Node 24): in `src/kohakuterrarium-frontend/`, `npm ci` + `npm run format:check` + `npm run test:desktop-dev` + selected vitest groups (not the whole suite) + `npm run build`, plus a check that the build output landed in `src/kohakuterrarium/web_dist/`
+- **VS Code extension** (`vscode-extension-check`, Node 24): in `extensions/vscode/`, format check, chat import boundary, tests, build, and a check of the packaged extension
+- **Wheel build** (`package-check`, Python 3.13): build the frontend and the wheel, install it into a clean venv, run `--help` of `kt`, `kt app`, `kt-cli` and `kt-tui`, and `kt shims status`
 
 Local pre-flight commands and the contribution policy are in [`CONTRIBUTING.md`](CONTRIBUTING.md).

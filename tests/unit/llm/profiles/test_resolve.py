@@ -196,11 +196,11 @@ class TestGetProfile:
             get_profile("gpt-5.6-sol")
 
     def test_alias_resolves(self):
-        # 'opus' alias -> (anthropic, claude-opus-5.5)
+        # 'opus' alias -> (anthropic, claude-opus-5.6)
         profile = get_profile("opus")
         assert profile is not None
         assert profile.provider == "anthropic"
-        assert profile.model == "claude-opus-5-5"
+        assert profile.model == "claude-opus-5-6"
 
     def test_unknown_name_returns_none(self):
         assert get_profile("totally-made-up-model") is None
@@ -511,6 +511,31 @@ class TestDefaultModel:
         save_api_key("openrouter", "sk-or-key")
         # codex unavailable (no tokens), openrouter is first available
         assert get_default_model() == "openrouter/mimo-v2.6-pro"
+
+    def test_default_with_only_an_anthropic_key_is_sonnet(self):
+        ak.save_api_key("anthropic", "example")
+        assert get_default_model() == "anthropic/claude-sonnet-5.6"
+        assert get_profile("claude-sonnet-5.6", "anthropic").model == (
+            "claude-sonnet-5-6"
+        )
+        assert [
+            entry["name"]
+            for entry in list_all()
+            if entry["is_default"] and entry["provider"] == "anthropic"
+        ] == ["claude-sonnet-5.6"]
+
+    def test_default_follows_provider_order_as_keys_are_added(self):
+        for provider, expected in (
+            ("glm-coding", "glm-coding/glm-5.3"),
+            ("kimi-code", "kimi-code/kimi-for-coding"),
+            ("mimo", "mimo/mimo-v2.6-pro"),
+            ("gemini", "gemini/gemini-4-carbon"),
+            ("openai", "openai/gpt-5.6-sol"),
+            ("anthropic", "anthropic/claude-sonnet-5.6"),
+            ("openrouter", "openrouter/mimo-v2.6-pro"),
+        ):
+            ak.save_api_key(provider, "example")
+            assert get_default_model() == expected
 
     def test_default_picks_kimi_code_when_only_kimi_key_available(self):
         from kohakuterrarium.llm.profiles.api_keys import save_api_key
@@ -958,9 +983,20 @@ class TestContextSelection:
         "old,tokens", [("1m", 1_000_000), ("272k", 272_000), ("700k", 700_000)]
     )
     def test_removed_group_option_names_still_resolve(self, old, tokens):
-        profile = get_profile(f"codex/gpt-6-astra@reasoning=ultra,context={old}")
+        profile = get_profile(f"codex/gpt-6-astra@reasoning=max,context={old}")
         assert profile.max_context == tokens
-        assert profile.reasoning_effort == "ultra"
+        assert profile.reasoning_effort == "max"
+
+    def test_a_retired_codex_mode_resolves_to_its_replacement(self):
+        ultra = get_profile("codex/gpt-6-astra@reasoning=ultra")
+        assert ultra.reasoning_effort == "max"
+        assert profile_to_identifier(ultra) == "codex/gpt-6-astra@reasoning=max"
+        assert get_profile("codex/gpt-6-astra@ultra").reasoning_effort == "max"
+        persistent = get_profile("codex/gpt-6-astra@reasoning=persistent")
+        assert persistent.reasoning_effort == "xhigh"
+        assert profile_to_identifier(persistent) == "codex/gpt-6-astra"
+        with pytest.raises(ValueError, match="Unknown variation option 'ultra'"):
+            get_profile("openai/gpt-5.6-sol@reasoning=ultra")
 
     def test_old_shorthand_size_still_resolves(self):
         assert get_profile("codex/gpt-5.6-sol@1m").max_context == 1_000_000

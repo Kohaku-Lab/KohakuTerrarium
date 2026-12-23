@@ -2,13 +2,14 @@
 
 Only the live branch is shown (after a regenerate or an edit), text of one turn becomes one
 assistant message, and tool calls wait for their results so each lands as one sealed cell.
-Token usage and the context limit are restored for the footer.
+Token usage and the context limit are restored too.
 """
 
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.format import args_preview, one_line
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
+from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.history.replay import (
     collect_branch_metadata,
@@ -18,6 +19,12 @@ from kohakuterrarium.session.history.replay import (
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
+
+
+def shown_branches(agent: Any) -> dict[int, int]:
+    """The version chosen per turn: a remote proxy's own copy, else the agent's."""
+    remote = getattr(agent, "_branch_view", None)
+    return dict(selected_branch_view(agent) if remote is None else remote)
 
 
 def replay(
@@ -190,6 +197,10 @@ class _Replay:
             case "session_info":
                 usage.max_context = int(data.get("max_context", 0) or usage.max_context)
                 usage.model = data.get("llm_name") or data.get("model") or usage.model
+            case "processing_error":
+                self.flush_text()
+                label = data.get("error_type") or "Error"
+                view.render("error", f"{label}: {data.get('error', '')}")
             case "compact_complete":
                 self.flush_text()
                 view.render(

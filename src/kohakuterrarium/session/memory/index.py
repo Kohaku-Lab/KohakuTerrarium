@@ -34,6 +34,8 @@ logger = get_logger(__name__)
 _MAX_RANKED_CANDIDATES = 8192
 # sqlite-vec vec0 rejects KNN requests with k > 4096, even on small tables.
 _MAX_VECTOR_CANDIDATES = 4096
+# Keyword rows committed together.
+_INSERT_BATCH = 512
 _RankedHit = TypeVar("_RankedHit")
 
 
@@ -263,6 +265,10 @@ class SessionMemory:
                 vault.delete(row_id)
 
     def _valid_index(self, agent: str, kind: str) -> bool:
+        joined = getattr(self._store, "joined", None)
+        if joined and joined.head(agent) != agent:
+            # The same events are indexed under the name they are read by.
+            return False
         key = f"{agent}:cursor:{kind}"
         if self._state.get(f"{key}:pending", False):
             return False
@@ -393,8 +399,13 @@ class SessionMemory:
         self._state[f"{agent}:cursor:keywords:pending"] = True
         if batch.reset:
             self._clear_index(agent, "keywords")
-        for block in blocks:
-            self._fts.insert(block.content, _block_metadata(block))
+        for start in range(0, len(blocks), _INSERT_BATCH):
+            self._fts.insert_many(
+                [
+                    (block.content, _block_metadata(block))
+                    for block in blocks[start : start + _INSERT_BATCH]
+                ]
+            )
         self._finish_batch(agent, "keywords", batch)
         return len(blocks)
 

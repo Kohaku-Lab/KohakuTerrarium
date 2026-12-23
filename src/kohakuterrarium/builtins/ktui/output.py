@@ -3,7 +3,7 @@
 Each creature attached to the shell gets one :class:`KtuiOutput` as its default output. Chat
 events become :class:`CreatureView` calls; interactive events (``confirm``, ``ask_text``,
 ``selection``, replyable ``card``) go to the shell's shared :class:`Interactions` queue with the
-router that waits for their reply. Assistant text goes through ``inline_ui``, which draws
+router that waits for their reply. Assistant text goes through ``ui.reply``, which draws
 ``<ui>`` blocks; the class reports the ``kt.ui`` renderer so the model is taught them.
 """
 
@@ -16,10 +16,19 @@ from kohakuterrarium.builtins.ktui.format import (
     one_line,
     parse_detail,
 )
-from kohakuterrarium.builtins.ktui.replay import RESUME_TURNS, replay
+from kohakuterrarium.builtins.ktui.replay import (
+    RESUME_TURNS,
+    replay,
+    shown_branches,
+)
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_state import Job
+from kohakuterrarium.core.jobs.label import (
+    canonical_tool_name,
+    delivery_labels,
+    delivery_summary,
+)
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -33,21 +42,27 @@ logger = get_logger(__name__)
 
 INTERACTIVE = {"confirm", "ask_text", "selection"}
 LEVEL_TONE = {"error": "error", "warning": "warning", "success": "success"}
+# why a question left the screen without an answer given here
+CLOSE_WORDS = {"timeout": "timed out", "cancelled": "cancelled"}
 
 
 class KtuiOutput(BaseOutputModule):
     """The default output of one creature while ktui runs."""
 
-    def __init__(self, shell: "KtuiShell", view: CreatureView):
+    # A person at this output can answer questions.
+    supports_interactive: bool = True
+
+    def __init__(self, shell: "KtuiShell", view: CreatureView, agent: Any = None):
         super().__init__()
         self.shell = shell
         self.view = view
+        self.agent = agent
         self._router: Any = None
 
     # -- base contract --------------------------------------------------
 
     def ui_renderers(self) -> dict[str, int]:
-        """``kt.ui`` (inline ``<ui>`` blocks, drawn by ``inline_ui``); no ``kt.app``: ktui runs
+        """``kt.ui`` (inline ``<ui>`` blocks, drawn by ``ui``); no ``kt.app``: ktui runs
         no HTML apps, so the model is not offered ``show_app`` or ``html`` blocks."""
         return {"kt.ui": 1}
 
@@ -82,18 +97,26 @@ class KtuiOutput(BaseOutputModule):
         await render_widget_as_legacy(self, event)
 
     def on_widget_close(self, event: OutputEvent) -> None:
-        """A legacy widget closed with no legacy event: answered elsewhere or timed out."""
-        self.shell.interactions.supersede(event.update_target or event.id)
+        """A legacy widget closed with no legacy event; the payload says why."""
+        self.shell.interactions.supersede(
+            event.update_target or event.id,
+            CLOSE_WORDS.get(str(event.payload.get("reason")), "answered elsewhere"),
+        )
 
     def on_supersede(self, event_id: str | None) -> None:
-        """The router's close signal: answered elsewhere, timed out or cancelled."""
+        """A question another client settled."""
         self.shell.interactions.supersede(event_id)
 
     async def on_user_input(self, text: str) -> None:
         self.view.render("user_message", text, None)
 
     async def on_resume(self, events: list[dict]) -> None:
-        replay(self.view, events, last_turns=RESUME_TURNS)
+        replay(
+            self.view,
+            events,
+            branch_view=shown_branches(self.agent),
+            last_turns=RESUME_TURNS,
+        )
         self.shell.refresh()
 
     def on_assistant_image(self, url: str, **meta: Any) -> None:
@@ -165,6 +188,9 @@ class KtuiOutput(BaseOutputModule):
     def _activity(self, kind: str, detail: str, md: dict) -> None:
         view = self.view
         name, rest = parse_detail(detail)
+        if kind.startswith("subagent"):
+            # KT labels a sub-agent's job "agent_<its name>"
+            name = name.removeprefix("agent_")
         job_id = str(md.get("job_id", "") or name)
         match kind:
             case "tool_start":
@@ -174,7 +200,9 @@ class KtuiOutput(BaseOutputModule):
             case "tool_done" | "tool_error":
                 error = rest if kind == "tool_error" else ""
                 output = str(md.get("output_preview") or md.get("output") or rest)
-                job = view.jobs.pop(job_id, None)
+                stopped = md.get("final_state") in ("interrupted", "cancelled")
+                status = "error" if error else "ok"
+                job = view.end_job(job_id, "interrupted" if stopped else status, output)
                 args = job.args if job is not None else None
                 view.render("tool_end", job_id, name, output, error, _took(job), args)
                 for media, url, label in media_of(md.get("result")):
@@ -186,7 +214,7 @@ class KtuiOutput(BaseOutputModule):
                 self._job_start(job_id, name, "subagent", str(md.get("task", rest)), md)
             case "subagent_done" | "subagent_error":
                 error = rest if kind == "subagent_error" else ""
-                view.jobs.pop(job_id, None)
+                view.end_job(job_id, "error" if error else "ok")
                 result = str(md.get("result", rest) or "")
                 view.traces.end(job_id, result, error, _stats(md))
                 view.render("subagent_end", job_id, name, result, error, _stats(md))
@@ -200,7 +228,7 @@ class KtuiOutput(BaseOutputModule):
                 view.render("subagent_tool", job_id, activity, tool, sub_detail)
             case "job_cancelled":
                 # KT follows up with tool_error / subagent_error; the view drops those
-                job = view.jobs.pop(job_id, None)
+                job = view.end_job(job_id, "interrupted")
                 label = md.get("job_name") or (job.name if job else job_id)
                 kind = job.kind if job else "tool"
                 view.traces.cancelled(job_id)
@@ -212,10 +240,16 @@ class KtuiOutput(BaseOutputModule):
                 view.traces.promoted(job_id)
                 view.render("promote", job_id, job.name if job else (name or job_id))
             case "background_result":
-                label = str(md.get("label") or job_id).split("[", 1)[0]
-                view.jobs.pop(job_id, None)
+                delivered = md.get("jobs") or [{"job_id": job_id}]
+                for entry in delivered:
+                    view.end_job(str(entry.get("job_id", "")), "ok")
+                names = [canonical_tool_name(label) for label in delivery_labels(md)]
+                noun = "result" if len(names) <= 1 else f"{len(names)} results"
                 view.render(
-                    "notice", f"↙ background result delivered · {label}", "accent", None
+                    "notice",
+                    f"↙ background {noun} delivered · {delivery_summary(names)}",
+                    "accent",
+                    None,
                 )
             case "token_usage":
                 self._usage(md)

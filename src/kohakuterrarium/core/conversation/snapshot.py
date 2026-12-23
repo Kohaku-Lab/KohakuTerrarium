@@ -2,10 +2,11 @@
 
 import re
 from copy import deepcopy
-from typing import Any, Callable
+from typing import Any, Callable, NamedTuple
 
 from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.conversation.settled_identity import delivered_jobs
+from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.replay import (
     compact_covered_event_ids,
     select_live_event_ids,
@@ -135,18 +136,36 @@ def _prefix(
     )
 
 
-def _boundary_turn(
-    record: dict, events: list[dict], selected: dict[int, int], before_turn: int | None
-) -> int | None:
-    cutoff = record.get("context_cutoff_event_id", 0)
-    path = dict(record["path"])
-    prior = [
-        event
+def _turn_openers(events: list[dict]) -> list[dict]:
+    """Every user message, plus the first event of each branch without one."""
+    seen = {
+        (event.get("turn_index"), event.get("branch_id"))
         for event in events
         if event.get("type") == "user_message"
-        and event.get("event_id", 0) <= cutoff
-        and path.get(event.get("turn_index")) == event.get("branch_id")
+    }
+    openers = []
+    for event in events:
+        pair = (event.get("turn_index"), event.get("branch_id"))
+        if event.get("type") == "user_message" or pair not in seen:
+            openers.append(event)
+        seen.add(pair)
+    return openers
+
+
+def _boundary_turn(
+    record: dict, openers: list[dict], selected: dict[int, int], before_turn: int | None
+) -> int | None:
+    """The last turn a context clear covers, when the view continues past it."""
+    cutoff = record.get("context_cutoff_event_id", 0)
+    path = dict(record["path"])
+    covered = [
+        event
+        for event in openers
+        if event.get("event_id", 0) <= cutoff
+        and event.get("turn_index") in path
+        and path[event["turn_index"]] == event.get("branch_id")
     ]
+    prior = [e for e in covered if e.get("type") == "user_message"] or covered
     if (
         not cutoff
         or not prior
@@ -157,10 +176,10 @@ def _boundary_turn(
         return None
     targets = [
         event
-        for event in events
-        if event.get("type") == "user_message"
-        and selected.get(event.get("turn_index")) == event.get("branch_id")
-        and (before_turn is None or event.get("turn_index") == before_turn)
+        for event in openers
+        if event.get("turn_index") in selected
+        and selected[event["turn_index"]] == event.get("branch_id")
+        and (before_turn is None or event["turn_index"] == before_turn)
     ]
     if not (before_turn is None and path == selected) and not any(
         event.get("event_id", 0) > cutoff for event in targets
@@ -371,6 +390,225 @@ def _repair_checkpoint_results(
             delivered.update((job, provider_id))
 
 
+# Events that put model-visible content of a turn into its replay.
+_CONTENT_EVENTS = frozenset(
+    {
+        "text_chunk",
+        "text",
+        "assistant_reasoning",
+        "assistant_tool_calls",
+        "assistant_message",
+        "assistant_image",
+        "user_message",
+        "tool_call",
+    }
+)
+_STREAMED_EVENTS = _CONTENT_EVENTS - {"user_message", "assistant_message", "tool_call"}
+_REWRITE_EVENTS = frozenset({"compact_complete", "compact_replace", "context_cleared"})
+
+
+def _job(event: dict) -> str:
+    return str(event.get("call_id") or event.get("job_id") or "")
+
+
+def _call_ids(message: dict) -> list[str]:
+    return [str(call.get("id") or "") for call in message.get("tool_calls") or []]
+
+
+def _before_missing_input(record: dict, events: list[dict]) -> int:
+    """The watermark, moved below the last turn's user message if it is missing.
+
+    A turn's input is recorded before it joins the conversation, so a
+    checkpoint saved in between covers an input its messages do not hold.
+    """
+    watermark, pair = record["watermark"], tuple(record["path"][-1])
+    covered = [
+        event
+        for event in events
+        if (event.get("turn_index"), event.get("branch_id")) == pair
+        and event.get("event_id", 0) <= watermark
+        and event.get("type") in _CONTENT_EVENTS | {"assistant_round_start"}
+    ]
+    if [event["type"] for event in covered] != ["user_message"]:
+        return watermark
+    opening = covered[0]["event_id"]
+    if record.get("context_cutoff_event_id", 0) >= opening:
+        return watermark
+    for message in record["messages"]:
+        metadata = message.get("metadata") or {}
+        if _is_summary(message):
+            if pair in (compact_source_path_from_event(metadata) or ()):
+                return watermark
+        elif message["role"] == "user" and metadata.get("kind") != "tool_results":
+            origin = (metadata.get("turn_index"), metadata.get("branch_id"))
+            if None in origin or origin == pair:
+                return watermark
+    return opening - 1
+
+
+class _Round(NamedTuple):
+    """One model round of a turn as the log shows it."""
+
+    start: dict
+    reply: dict | None
+    calls: list[str]
+
+
+def _rounds(events: list[dict]) -> list[_Round]:
+    rounds: list[_Round] = []
+    for event in events:
+        etype = event.get("type")
+        if etype == "assistant_round_start":
+            rounds.append(_Round(event, None, []))
+        elif not rounds:
+            continue
+        elif etype == "tool_call":
+            call = event.get("tool_call_id") or event.get("call_id")
+            rounds[-1].calls.append(str(call or ""))
+        elif (
+            etype == "assistant_message"
+            and event.get("round_start_event_id") == rounds[-1].start["event_id"]
+        ):
+            calls = _call_ids(event.get("message") or {})
+            rounds[-1] = rounds[-1]._replace(reply=event, calls=calls)
+    return rounds
+
+
+def _last_reply(messages: list[dict]) -> int:
+    """Index of the last assistant message after the first message, or 0."""
+    return next(
+        (
+            index
+            for index in range(len(messages) - 1, 0, -1)
+            if messages[index].get("role") == "assistant"
+        ),
+        0,
+    )
+
+
+def _covered_watermark(
+    messages: list[dict], rounds: list[_Round], watermark: int
+) -> int:
+    """The watermark, moved up to the last round ``messages`` already hold.
+
+    Only call ids identify a round begun after the watermark.
+    """
+    calls = _call_ids(messages[_last_reply(messages)]) if messages else []
+    before = [r for r in rounds if r.start["event_id"] <= watermark]
+    if not calls or before and set(before[-1].calls) & set(calls):
+        return watermark
+    for held in rounds[len(before) :]:
+        if held.calls and set(held.calls) <= set(calls):
+            return (held.reply or held.start)["event_id"]
+    return watermark
+
+
+def _ends_with_reply(messages: list[dict], index: int) -> bool:
+    """Whether only its own calls' placeholders follow the reply at ``index``."""
+    calls = _call_ids(messages[index])
+    return all(
+        message.get("role") == "tool"
+        and message.get("tool_call_id") in calls
+        and (message.get("metadata") or {}).get("tool_result_phase") == "pending"
+        for message in messages[index + 1 :]
+    )
+
+
+def _holds_unfinished_round(
+    messages: list[dict], last: int, rounds: list[_Round]
+) -> bool:
+    """Whether the reply at ``last`` is that of the last, unfinished round."""
+    reply = messages[last]
+    if _is_summary(reply) or not _ends_with_reply(messages, last):
+        return False
+    calls = _call_ids(reply)
+    if not set(rounds[-1].calls) <= set(calls):
+        return False
+    previous = rounds[-2].reply if len(rounds) > 1 else None
+    if previous is None:
+        return True
+    earlier = previous.get("message") or {}
+    return calls != _call_ids(earlier) or (reply.get("content") or "") != (
+        earlier.get("content") or ""
+    )
+
+
+def _reopen_round(
+    messages: list[dict], events: list[dict], watermark: int
+) -> list[dict] | None:
+    """Cut a checkpoint saved mid-turn before its last model round.
+
+    ``events`` are the live events of that turn. Returns those to replay after
+    the cut, or None when the log does not show where the round begins.
+    """
+    rounds = _rounds(events)
+    watermark = _covered_watermark(messages, rounds, watermark)
+    rounds = [r for r in rounds if r.start["event_id"] <= watermark]
+    if not rounds:
+        opening = _CONTENT_EVENTS - {"user_message"} | {"assistant_round_start"}
+        first = next((e for e in events if e.get("type") in opening), None)
+        if first is not None and first["type"] != "assistant_round_start":
+            return None
+        return [event for event in events if event["event_id"] > watermark]
+    current = rounds[-1]
+    start = current.start["event_id"]
+    last = _last_reply(messages)
+    held_reply = None
+    if current.reply is None:
+        if last and _holds_unfinished_round(messages, last, rounds):
+            held_reply = messages[last]
+            del messages[last:]
+    else:
+        finished = current.reply["event_id"] <= watermark
+        reply = current.reply.get("message") or {}
+        held = (
+            last
+            and _call_ids(messages[last]) == current.calls
+            and (
+                bool(current.calls)
+                or (messages[last].get("content") or "") == (reply.get("content") or "")
+            )
+        )
+        # Only a round's own reply can end a checkpoint taken before the round did.
+        if held and (finished or _ends_with_reply(messages, last)):
+            del messages[last:]
+        elif finished:
+            # The summary already stands for the round.
+            start = watermark + 1
+    reopened = [
+        event
+        for event in events
+        if event["event_id"] > watermark
+        or event["event_id"] >= start
+        and not str(event.get("type")).startswith("compact_")
+        and event.get("type") not in _REWRITE_EVENTS | {"system_prompt_set"}
+    ]
+    if held_reply is None:
+        return reopened
+    return _with_reply(reopened, start, held_reply)
+
+
+def _with_reply(events: list[dict], start: int, reply: dict) -> list[dict]:
+    """Stand ``reply`` in for the pieces the log has of the round at ``start``."""
+    result = []
+    inside = False
+    for event in events:
+        if event["event_id"] == start:
+            inside = True
+            event = {
+                **event,
+                "type": "assistant_message",
+                "message": reply,
+                "_assistant_projected": True,
+            }
+        elif event.get("type") in {"assistant_round_start", "user_message"}:
+            inside = False
+        elif inside and event.get("type") in _STREAMED_EVENTS:
+            continue
+        result.append(event)
+    return result
+
+
 def prepare_snapshot(
     store: Any,
     namespace: str,
@@ -404,19 +642,29 @@ def prepare_snapshot(
         for event in events
         if type(event.get("turn_index")) is int and type(event.get("branch_id")) is int
     }
-    live_ids = select_live_event_ids(
-        events, branch_view=selected, parent_paths=parent_paths
-    )
-    covered = compact_covered_event_ids(events, selected, parent_paths=parent_paths)
+    paths = index_parent_paths(events) if parent_paths is None else parent_paths
+    live_ids = select_live_event_ids(events, branch_view=selected, parent_paths=paths)
+    covered = compact_covered_event_ids(events, selected, parent_paths=paths)
+    latest = max((event.get("event_id", 0) for event in events), default=0)
+    live_events = [event for event in events if event.get("event_id") in live_ids]
+    users = [event for event in events if event.get("type") == "user_message"]
+    openers = _turn_openers(events)
+    open_results = [
+        event
+        for event in events
+        if event.get("type") == "tool_result" and event.get("event_id") not in covered
+    ]
+    open_calls = [
+        event
+        for event in live_events
+        if event.get("type") == "tool_call" and event.get("event_id") not in covered
+    ]
     # Checkpoint paths record only real turns; pre-turn events sit at (0, 0).
     path_view = {t: b for t, b in selected.items() if t > 0 and b > 0}
-    user_pairs = {
-        (event.get("turn_index"), event.get("branch_id"))
-        for event in events
-        if event.get("type") == "user_message"
-    }
-    candidates, repairs = [], []
-    for record in records:
+    user_pairs = {(event.get("turn_index"), event.get("branch_id")) for event in users}
+    best, best_rank, repairs = None, None, []
+    # Newest first: a later record is only examined while it can still rank higher.
+    for record in sorted(records, key=lambda item: item["watermark"], reverse=True):
         # A turn the view leaves unselected that has no user message (or was
         # never recorded) cannot diverge from the view, so it does not count.
         path = [
@@ -426,12 +674,16 @@ def prepare_snapshot(
         ]
         if len(path) != len(record["path"]):
             record = {**record, "path": path}
-        if not set(map(tuple, record["path"])).issubset(raw_pairs) or not _fresh(
-            store, namespace, events, record["watermark"]
+        if not set(map(tuple, record["path"])).issubset(raw_pairs) or (
+            record["watermark"] > latest
+            and not _fresh(store, namespace, events, record["watermark"])
         ):
             continue
+        if before_turn is None and record["path"]:
+            watermark = _before_missing_input(record, events)
+            record = {**record, "watermark": watermark}
         cutoff = record.get("context_cutoff_event_id", 0)
-        boundary_turn = _boundary_turn(record, events, path_view, before_turn)
+        boundary_turn = _boundary_turn(record, openers, path_view, before_turn)
         if cutoff:
             if boundary_turn is None:
                 continue
@@ -443,6 +695,9 @@ def prepare_snapshot(
             continue
         messages, last_turn, intact_lineage = prefix
         last_turn = max(last_turn, boundary_turn or 0)
+        rank = (last_turn, record["watermark"])
+        if best is not None and rank <= best_rank:
+            continue
         whole = before_turn is None and record["path"] == sorted(
             [t, b] for t, b in path_view.items()
         )
@@ -455,48 +710,62 @@ def prepare_snapshot(
         if whole:
             tail = [
                 event
-                for event in events
+                for event in live_events
                 if event.get("event_id", 0) > record["watermark"]
-                and event.get("event_id") in live_ids
             ]
         else:
             tail = [
                 event
-                for event in events
-                if event.get("event_id") in live_ids
-                and type(event.get("turn_index")) is int
+                for event in live_events
+                if type(event.get("turn_index")) is int
                 and event["turn_index"] > last_turn
                 and (before_turn is None or event["turn_index"] < before_turn)
             ]
-        if any(
-            event.get("event_id", 0) > record["watermark"]
-            and event.get("event_id") in live_ids
-            and event.get("type")
-            in {
-                "text_chunk",
-                "text",
-                "assistant_reasoning",
-                "assistant_tool_calls",
-                "assistant_message",
-                "assistant_image",
-                "user_message",
-                "tool_call",
-                "compact_complete",
-                "compact_replace",
-                "context_cleared",
-            }
+        late_turns = {
+            event.get("turn_index", last_turn)
+            for event in live_events
+            if event.get("event_id", 0) > record["watermark"]
+            and event.get("type") in _CONTENT_EVENTS | _REWRITE_EVENTS
             and event.get("turn_index", last_turn) <= last_turn
-            for event in events
-        ):
-            continue
-        if any(
-            event.get("type")
-            in {
-                "compact_complete",
-                "compact_replace",
-                "context_cleared",
-                "system_prompt_set",
+        }
+        if late_turns:
+            # The checkpoint was saved mid-turn: its last turn went on after it.
+            if late_turns != {last_turn} or before_turn is not None:
+                continue
+            if not intact_lineage:
+                continue
+            reopened = _reopen_round(
+                messages,
+                [
+                    event
+                    for event in live_events
+                    if event.get("turn_index") == last_turn
+                ],
+                record["watermark"],
+            )
+            if reopened is None:
+                continue
+            replayed = {
+                event["event_id"]: event
+                for event in tail
+                if event.get("turn_index") != last_turn
             }
+            replayed.update((event["event_id"], event) for event in reopened)
+            tail = [
+                replayed[event["event_id"]]
+                for event in events
+                if event.get("event_id") in replayed
+            ]
+            jobs = {_job(e) for e in reopened if e.get("type") == "tool_call"}
+            if any(
+                event.get("type") == "tool_result"
+                and _job(event) in jobs
+                and event.get("event_id") not in replayed
+                for event in events
+            ):
+                continue
+        if any(
+            event.get("type") in _REWRITE_EVENTS | {"system_prompt_set"}
             for event in tail
         ):
             continue
@@ -524,10 +793,8 @@ def prepare_snapshot(
             and str(message.get("tool_call_id") or "") not in delivered
         }
         if any(
-            event.get("type") == "tool_result"
-            and event.get("event_id") not in covered
-            and str(event.get("call_id") or event.get("job_id") or "") in pending
-            for event in events
+            str(event.get("call_id") or event.get("job_id") or "") in pending
+            for event in open_results
         ):
             continue
         messages.extend(
@@ -540,13 +807,10 @@ def prepare_snapshot(
                 for call in message.get("tool_calls") or []
             }
             if any(
-                event.get("type") == "tool_call"
-                and event.get("event_id") in live_ids
-                and event.get("event_id") not in covered
-                and event.get("event_id", 0) > cutoff
+                event.get("event_id", 0) > cutoff
                 and event.get("turn_index", before_turn) < before_turn
                 and (event.get("tool_call_id") or event.get("call_id")) not in call_ids
-                for event in events
+                for event in open_calls
             ):
                 continue
         summarized = (
@@ -563,16 +827,14 @@ def prepare_snapshot(
         ]
         if needs_replay(checked_events, selected, snapshot=messages):
             continue
-        candidates.append(
-            {
-                "messages": messages,
-                "compact_state": record["compact_state"],
-                "context_cutoff_event_id": cutoff,
-                "selected": selected,
-                "_rank": (last_turn, record["watermark"]),
-            }
-        )
-    if not candidates:
+        best_rank = rank
+        best = {
+            "messages": messages,
+            "compact_state": record["compact_state"],
+            "context_cutoff_event_id": cutoff,
+            "selected": selected,
+        }
+    if best is None:
         if not repairs or not replay_without_candidate:
             return None
         _, _, cutoff, record = max(repairs, key=lambda repair: repair[:2])
@@ -590,6 +852,4 @@ def prepare_snapshot(
             "context_cutoff_event_id": cutoff,
             "selected": selected,
         }
-    best = max(candidates, key=lambda candidate: candidate["_rank"])
-    best.pop("_rank")
     return best

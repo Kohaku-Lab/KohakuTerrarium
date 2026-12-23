@@ -10,12 +10,16 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from kohakuterrarium.llm.scripted_model import scripted_models
+
 router = APIRouter()
 
 
 @router.get("/healthz")
 async def healthz() -> dict[str, str]:
-    """Liveness: process is up and serving HTTP."""
+    """Liveness: process is up and serving HTTP; ``model`` tells a scripted server."""
+    if scripted_models():
+        return {"status": "ok", "model": "scripted"}
     return {"status": "ok"}
 
 

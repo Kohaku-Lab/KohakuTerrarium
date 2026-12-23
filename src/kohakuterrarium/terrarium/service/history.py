@@ -8,7 +8,9 @@ from kohakuterrarium.core.conversation.continuation import (
 )
 from kohakuterrarium.session.history.paging import page_channels
 from kohakuterrarium.session.history.records import history_detail, history_page
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
+from kohakuterrarium.terrarium.session.reading import readable_store
 
 
 class HistoryServiceProtocol(Protocol):
@@ -36,22 +38,36 @@ def _chat_snapshot(agent) -> list[dict] | None:
     return messages
 
 
+def _live_tail(agent) -> dict | None:
+    """The part of the running turn the log does not hold yet."""
+    read = getattr(getattr(agent, "_session_output", None), "live_tail", None)
+    return read() if callable(read) else None
+
+
 class LocalHistoryServiceMixin:
     async def chat_history_page(self, creature_id: str, **kwargs) -> dict:
         creature, store = self._history_source(creature_id)
+        # Only a snapshot page, or a first page that may fall back to one, reads it.
+        wants_snapshot = kwargs.get("stream") == "snapshot" or all(
+            kwargs.get(key) is None for key in ("before", "after", "history_id")
+        )
+        envelope = {
+            "creature_id": creature_id,
+            "session_id": creature.graph_id,
+            "branch_view": encode_branch_view(selected_branch_view(creature.agent)),
+        }
+        # Taken in the same step that queues the read, so both describe one moment.
+        if kwargs.get("before") is None and (tail := _live_tail(creature.agent)):
+            envelope["live"] = tail
         return await store.run(
             history_page,
             store,
-            creature.name,
+            record_key(creature),
             session_id=creature.graph_id,
-            snapshot=_chat_snapshot(creature.agent),
+            snapshot=_chat_snapshot(creature.agent) if wants_snapshot else None,
             is_processing=bool(creature.agent.is_processing),
             live_job_ids=tuple(sorted(agent_live_job_ids(creature.agent))),
-            envelope={
-                "creature_id": creature_id,
-                "session_id": creature.graph_id,
-                "branch_view": encode_branch_view(selected_branch_view(creature.agent)),
-            },
+            envelope=envelope,
             **kwargs,
         )
 
@@ -60,7 +76,7 @@ class LocalHistoryServiceMixin:
         return await store.run(
             history_detail,
             store,
-            creature.name,
+            record_key(creature),
             session_id=creature.graph_id,
             snapshot=_chat_snapshot(creature.agent),
             **kwargs,
@@ -68,16 +84,16 @@ class LocalHistoryServiceMixin:
 
     def _history_source(self, creature_id: str):
         creature = self._engine.get_creature(creature_id)
-        store = getattr(
-            creature.agent, "session_store", None
-        ) or self._engine._session_stores.get(creature.graph_id)
+        store = getattr(creature.agent, "session_store", None) or readable_store(
+            self._engine, creature.graph_id
+        )
         if store is None:
             raise KeyError(creature_id)
         return creature, store
 
     async def channel_history_page(self, graph_id: str, name: str, **kwargs) -> dict:
         envelope = {"session_id": graph_id, "creature_id": f"ch:{name}"}
-        store = self._engine._session_stores.get(graph_id)
+        store = readable_store(self._engine, graph_id)
         if store is not None:
             return await store.run(
                 history_page,
@@ -91,7 +107,7 @@ class LocalHistoryServiceMixin:
         return channel_list_page(messages, graph_id, name, **kwargs)
 
     async def channel_history_detail(self, graph_id: str, name: str, **kwargs) -> dict:
-        store = self._engine._session_stores.get(graph_id)
+        store = readable_store(self._engine, graph_id)
         if store is not None:
             return await store.run(
                 history_detail, store, f"ch:{name}", session_id=graph_id, **kwargs

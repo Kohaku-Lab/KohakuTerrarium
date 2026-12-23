@@ -26,6 +26,7 @@ Each method runs ONE complete workflow end-to-end.
 """
 
 import asyncio
+import base64
 import json
 from collections import deque
 from contextlib import closing
@@ -42,6 +43,8 @@ from kohakuterrarium.builtins.cli_rich.output import RichCLIOutput
 from kohakuterrarium.builtins.kt_ui.markup import check_block
 from kohakuterrarium.builtins.plugins.apps.plugin import AppsPlugin
 from kohakuterrarium.builtins.plugins.budget.plugin import BudgetPlugin
+from kohakuterrarium.builtins.plugins.persistent.hint import INSTRUCTIONS
+from kohakuterrarium.builtins.plugins.persistent.plugin import WAKE_CONTEXT_KEY
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.builtins.plugins.sandbox.confine import confinement_backend
 from kohakuterrarium.builtins.plugins.sandbox import roots
@@ -83,7 +86,6 @@ from kohakuterrarium.modules.plugin.base import (
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import (
-    ContextUpdateMode,
     OutputTarget,
     SubAgentConfig,
 )
@@ -1355,14 +1357,14 @@ class TestModulesIntegration:
 
                 @property
                 def description(self):
-                    return "Return a synthetic image reference without reading a file."
+                    return "Return a reference to a local image."
 
                 async def _execute(self, args, **kwargs):
                     return ToolResult(
                         output=[
                             TextPart(text=f"reference: {args['label']}"),
                             ImagePart(
-                                url=f"file:///synthetic/{args['label']}.png",
+                                url=(tmp_path / f"{args['label']}.png").as_uri(),
                                 detail="high",
                             ),
                         ]
@@ -1375,34 +1377,58 @@ class TestModulesIntegration:
                     "first checked",
                     "[/media_reference]@@label=second\n[media_reference/]",
                     "second checked",
+                    "[/media_reference]@@label=gone\n[media_reference/]",
+                    "never requested",
                 ]
             )
             agent.subagent_manager.llm = media_llm
             for index, label in enumerate(("first", "second")):
                 name = f"visual_{label}"
+                pixels = b"\x89PNG\r\n\x1a\n" + label.encode()
+                (tmp_path / f"{label}.png").write_bytes(pixels)
                 agent.subagent_manager.register(
                     SubAgentConfig(name=name, tools=["media_reference"])
                 )
                 media_job = await agent.subagent_manager.spawn(
-                    name, "inspect a synthetic reference", background=False
+                    name, "inspect the image", background=False
                 )
                 assert (
                     agent.subagent_manager.get_result(media_job).output
                     == f"{label} checked"
                 )
                 delivered = media_llm.call_log[index * 2 + 1][-1]["content"]
-                expected_image = {
-                    "type": "image_url",
-                    "image_url": {
-                        "url": f"file:///synthetic/{label}.png",
-                        "detail": "high",
-                    },
-                }
-                assert isinstance(delivered, list) and expected_image in delivered
+                assert isinstance(delivered, list)
+                sent = [p["image_url"] for p in delivered if p["type"] == "image_url"]
+                inline = base64.b64encode(pixels).decode()
+                assert sent == [
+                    {"url": f"data:image/png;base64,{inline}", "detail": "high"}
+                ]
                 saved = json.loads(
                     store.load_subagent_conversation("modules_agent", name, 0)
                 )
-                assert saved["messages"][-2]["content"] == delivered
+                # The model gets the pixels; the session keeps the reference.
+                reference = (tmp_path / f"{label}.png").as_uri()
+                assert saved["messages"][-2]["content"] == [
+                    (
+                        {**p, "image_url": {**p["image_url"], "url": reference}}
+                        if p["type"] == "image_url"
+                        else p
+                    )
+                    for p in delivered
+                ]
+
+            # A missing image ends the run before a request, and says which one.
+            agent.subagent_manager.register(
+                SubAgentConfig(name="visual_gone", tools=["media_reference"])
+            )
+            media_job = await agent.subagent_manager.spawn(
+                "visual_gone", "inspect the image", background=False
+            )
+            missing = agent.subagent_manager.get_result(media_job)
+            assert missing.success is False
+            assert (tmp_path / "gone.png").as_uri() in missing.error
+            assert "unavailable" in missing.error
+            assert len(media_llm.call_log) == 5
             assert agent.controller.conversation.get_image_count() == 0
 
             # ── SubAgentConfig data surface (real config objects) ──
@@ -1431,13 +1457,12 @@ class TestModulesIntegration:
                 }
             )
             assert from_dict_cfg.output_to is OutputTarget.EXTERNAL
-            assert from_dict_cfg.context_mode is ContextUpdateMode.QUEUE_APPEND
             assert from_dict_cfg.modifying_tools == {"write", "edit"}
             assert from_dict_cfg.extra == {"unknown_key": "lands-in-extra"}
             # to_dict round-trips the enums back to their string values.
             as_dict = from_dict_cfg.to_dict()
             assert as_dict["output_to"] == "external"
-            assert as_dict["context_mode"] == "queue_append"
+            assert "context_mode" not in as_dict
             assert as_dict["modifying_tools"] == ["edit", "write"]
 
             # ── Manager prompt projection ──
@@ -1574,14 +1599,13 @@ class TestModulesIntegration:
             await agent.stop()
             store.close()
 
-    async def test_interactive_subagent_stays_alive(self, tmp_path, monkeypatch):
-        """subagent protocol — an interactive sub-agent (``interactive:
-        true``) is started through the real :class:`SubAgentManager`,
-        stays alive across multiple ``push_context`` calls, and produces
-        output for each, then is stopped.
-
-        Mirrors: ``modules/subagent/interactive/manager.py`` +
-        ``modules/subagent/interactive/interactive.py`` lifecycle.
+    async def test_subagent_model_choice_and_interactive_config(
+        self, tmp_path, monkeypatch, caplog
+    ):
+        """subagent protocol — children resolve their model per creature,
+        then globally; a config file that says ``interactive: true`` loads
+        with one warning and its child runs as a normal task: it takes the
+        parent's workspace boundary, returns its result and ends.
         """
         selected = []
 
@@ -1615,135 +1639,56 @@ class TestModulesIntegration:
             assert selected == ["alpha", "beta", "global-first", "global-updated"]
         selected.clear()
 
-        agent = Agent(
-            AgentConfig(
-                name="interactive",
-                agent_path=tmp_path,
-                input=InputConfig(type="none"),
-                subagent_models={"watcher": "watcher-local"},
-            ),
-            llm=WatcherLLM(["interactive reply"]),
-        )
-
-        workspace = tmp_path / "interactive-workspace"
+        workspace = tmp_path / "watched-workspace"
         workspace.mkdir()
         (workspace / "inside.txt").write_text("inside workflow marker")
         outside = tmp_path / "outside.txt"
         outside.write_text("outside workflow marker")
-        agent.executor._working_dir = workspace
-        agent.executor._path_guard = PathBoundaryGuard(workspace, mode="block")
-        agent.registry.register_tool(ReadTool())
-
-        interactive_cfg = SubAgentConfig(
-            name="watcher",
-            description="Interactive watcher.",
-            tools=["read"],
-            system_prompt="You are a watcher. React to each context update.",
-            interactive=True,
-            stateless=False,
+        config_path = tmp_path / "config.yaml"
+        config_path.write_text(
+            "name: older\n"
+            "input: {type: none}\n"
+            "tool_format: bracket\n"
+            "tools: [{name: read, type: builtin}]\n"
+            "subagents:\n"
+            "  - name: scout\n"
+            "    type: custom\n"
+            "    description: Watches the workspace.\n"
+            "    tools: [read]\n"
+            "    interactive: true\n"
+            "    context_mode: interrupt_restart\n"
+            "    max_turns: 3\n",
+            encoding="utf-8",
         )
-        agent.subagent_manager.register(interactive_cfg)
-        # A second interactive sub-agent on a DIFFERENT context-update
-        # mode (QUEUE_APPEND vs the default INTERRUPT_RESTART) — both
-        # context modes must stay alive across updates.
-        queue_cfg = SubAgentConfig(
-            name="queuer",
-            description="Queue-append watcher.",
-            tools=[],
-            system_prompt="You are a queuer. Process updates in order.",
-            interactive=True,
-            stateless=False,
-            context_mode=ContextUpdateMode.QUEUE_APPEND,
-        )
-        agent.subagent_manager.register(queue_cfg)
-        # A plain (non-interactive) config — start_interactive must reject it.
-        agent.subagent_manager.register(
-            SubAgentConfig(name="plain", description="Not interactive.", tools=[])
-        )
-
-        await agent.start()
-        try:
-            outputs: list = []
-            sub = await agent.subagent_manager.start_interactive(
-                "watcher", on_output=outputs.append
-            )
-            # The sub-agent is alive and listed.
-            assert selected == ["watcher-local"]
-            assert sub.is_active is True
-            assert "watcher" in agent.subagent_manager.list_interactive()
-
-            # Push two context updates — it stays alive across both and
-            # fires the on_output callback once per processed update.
-            await agent.subagent_manager.push_context("watcher", {"event": "first"})
-            await _settle(agent, until=lambda: len(outputs) >= 1)
-            assert sub.is_active is True
-            await agent.subagent_manager.push_context("watcher", {"event": "second"})
-            await _settle(agent, until=lambda: len(outputs) >= 2)
-
-            # Both context updates were processed by the SAME live
-            # instance — proof it stayed alive between updates.
-            assert len(outputs) == 2
-            assert all(o.is_complete for o in outputs)
-            assert agent.subagent_manager.get_interactive("watcher") is sub
-            assert sub.is_active is True
-
-            # ── QUEUE_APPEND-mode interactive sub-agent ──
-            queue_outputs: list = []
-            queuer = await agent.subagent_manager.start_interactive(
-                "queuer", on_output=queue_outputs.append
-            )
-            assert queuer.config.context_mode is ContextUpdateMode.QUEUE_APPEND
-            assert set(agent.subagent_manager.list_interactive()) == {
-                "watcher",
-                "queuer",
-            }
-            # push_context_all fans one update to BOTH live instances.
-            await agent.subagent_manager.push_context_all({"event": "broadcast"})
-            await _settle(
-                agent,
-                until=lambda: len(outputs) >= 3 and len(queue_outputs) >= 1,
-            )
-            assert len(outputs) == 3  # watcher saw the broadcast too
-            assert len(queue_outputs) >= 1
-            # The QUEUE_APPEND instance processed its update and emitted a
-            # completion signal — proof it stayed alive in its own mode.
-            assert any(o.is_complete for o in queue_outputs)
-
-            # ── Error paths ──
-            with pytest.raises(ValueError, match="not interactive"):
-                await agent.subagent_manager.start_interactive("plain")
-            with pytest.raises(ValueError, match="not running"):
-                await agent.subagent_manager.push_context("ghost", {"x": 1})
-
-            sub.config.max_turns = 3
-            sub.llm = ScriptedLLM(
+        caplog.clear()
+        agent = await Agent.build(
+            config_path,
+            llm=ScriptedLLM(
                 [
                     "[/read]\n@@path=inside.txt\n[read/]",
                     f"[/read]\n@@path={outside.as_posix()}\n[read/]",
                     "guard workflow finished",
                 ]
-            )
-            completed = len([o for o in outputs if o.is_complete])
-            await agent.subagent_manager.push_context("watcher", {"event": "guard"})
-            await _settle(
-                agent,
-                until=lambda: len([o for o in outputs if o.is_complete]) > completed,
-            )
-            transcript = "\n".join(
-                m.get_text_content() for m in sub.conversation.get_messages()
-            )
+            ),
+            io="headless",
+            pwd=workspace,
+        )
+        assert caplog.text.count("sets interactive, which has no effect") == 1
+        assert "'scout'" in caplog.text
+        agent.executor._path_guard = PathBoundaryGuard(workspace, mode="block")
+
+        await agent.start()
+        try:
+            manager = agent.subagent_manager
+            job_id = await manager.spawn("scout", "look around", background=False)
+            result = manager.get_result(job_id)
+            assert result.success is True
+            assert result.output == "guard workflow finished"
+            transcript = str(manager.get_subagent_conversation(job_id))
             assert "inside workflow marker" in transcript
             assert "Access denied" in transcript
             assert "outside workflow marker" not in transcript
-
-            # Explicit stop tears watcher down; stop_all_interactive sweeps
-            # the rest.
-            await agent.subagent_manager.stop_interactive("watcher")
-            assert sub.is_active is False
-            assert "watcher" not in agent.subagent_manager.list_interactive()
-            await agent.subagent_manager.stop_all_interactive()
-            assert agent.subagent_manager.list_interactive() == []
-            assert queuer.is_active is False
+            assert not await manager.send_to_subagent("more", job_id=job_id)
         finally:
             await agent.stop()
 
@@ -2071,7 +2016,11 @@ class TestModulesIntegration:
             assert acks[-1]["status"] == "accepted"
             closed = await asyncio.wait_for(web_q.get(), 1)
             assert closed["type"] == "widget_close"
-            assert closed["payload"] == {"reason": "replied", "action_id": "yes"}
+            assert closed["payload"] == {
+                "reason": "replied",
+                "action_id": "yes",
+                "values": {"why": "ready"},
+            }
             ibus.remove_secondary(web)
         finally:
             await ibus.stop()
@@ -3023,6 +2972,179 @@ class TestModulesIntegration:
             assert any(
                 r["kind"] == "goal" for r in await service.list_drive_registrations()
             )
+
+    async def test_persistent_mode_keeps_the_agent_on_its_task(
+        self, make_agent, tmp_path
+    ):
+        """plugin + user_command + tool + turn protocols: the default-on
+        ``persistent`` plugin carries a task across turns once the user
+        switches the mode on.
+
+        Full workflow: fresh agent, mode off, no prompt section and no
+        ``wake_later`` → ``/persistent on`` adds both → the model schedules a
+        wake and ends its turn → the wake opens a turn carrying the runtime
+        hint → that turn ends with nothing pending, so the agent is asked
+        once whether it is finished → it says so and nothing else runs →
+        an interrupted turn pauses a pending wake until the user's next
+        message → the agent stops with a wake pending and a second agent
+        attaches the same session after it started: the mode comes back and
+        the overdue wake fires → ``/persistent off`` removes the section and
+        the tool. Only the LLM is scripted."""
+        agent = make_agent(
+            script=[
+                ScriptEntry(
+                    "[/wake_later]@@seconds=0.05\n@@note=check the build\n"
+                    "[wake_later/]",
+                    match="ship the release",
+                ),
+                ScriptEntry("waiting for the build", match="Wake scheduled for"),
+                ScriptEntry("build is green", match="a wake you scheduled is due"),
+                ScriptEntry("Finished: shipped.", match="say so in one line"),
+                ScriptEntry(
+                    "[/wake_later]@@seconds=0.05\n@@note=second look\n[wake_later/]",
+                    match="one more pass",
+                ),
+                ScriptEntry(
+                    "thinking slowly", match="Wake scheduled for", delay_per_chunk=5
+                ),
+                ScriptEntry("back on it", match="carry on"),
+                ScriptEntry("second look done", match="second look"),
+                ScriptEntry("Finished again.", match="say so in one line"),
+                ScriptEntry(
+                    "[/wake_later]@@seconds=0.3\n@@note=after the restart\n"
+                    "[wake_later/]",
+                    match="before you go",
+                ),
+                ScriptEntry("see you after the restart", match="Wake scheduled for"),
+            ]
+        )
+        store = SessionStore(str(tmp_path / "persistent.kohakutr"))
+        agent.attach_session_store(store)
+        await agent.start()
+        try:
+            plugin = agent.plugins.get_plugin("persistent")
+            assert agent.plugins.is_enabled("persistent") is True
+            assert plugin.state.on is False
+            assert "## Persistent mode" not in agent.get_system_prompt()
+            assert "wake_later" not in agent.get_system_prompt()
+
+            turns: list = []
+            ended = asyncio.Event()
+            original_end = plugin.on_turn_end
+
+            async def _watch(event, interrupted):
+                await original_end(event, interrupted)
+                turns.append((event, interrupted))
+                ended.set()
+
+            plugin.on_turn_end = _watch
+
+            async def _turn_end():
+                await asyncio.wait_for(ended.wait(), timeout=10)
+                ended.clear()
+                return turns[-1]
+
+            await agent.inject_input("/persistent on")
+            assert plugin.state.on is True and agent.llm.call_count == 0
+            prompt = agent.get_system_prompt()
+            assert INSTRUCTIONS in prompt and "wake_later" in prompt
+
+            await agent.inject_input("ship the release")
+            first, interrupted = await _turn_end()
+            assert first.type == EventType.USER_INPUT and interrupted is False
+
+            woke, _ = await _turn_end()
+            assert woke.context[WAKE_CONTEXT_KEY] == "wake"
+            assert '"check the build"' in woke.content
+            assert "In persistent mode for: " in woke.content
+            assert "Pending wakes: none" in woke.content
+
+            asked, _ = await _turn_end()
+            assert asked.context[WAKE_CONTEXT_KEY] == "confirm"
+            last = agent.controller.conversation.get_last_assistant_message()
+            assert last.get_text_content() == "Finished: shipped."
+            settled = agent.llm.call_count
+            await asyncio.sleep(0.3)
+            assert agent.llm.call_count == settled == 4
+            assert plugin.state.check_kind == "" and plugin.state.wakes == []
+
+            # An interrupted turn pauses its pending wake until the user returns.
+            # The interrupt lands in the slow reply that follows the scheduling call.
+            running = asyncio.create_task(agent.inject_input("one more pass"))
+            for _ in range(1000):
+                if agent.llm.call_count == settled + 2:
+                    break
+                await asyncio.sleep(0.01)
+            assert agent.llm.call_count == settled + 2
+            assert [wake.note for wake in plugin.state.wakes] == ["second look"]
+            agent.interrupt()
+            _, interrupted = await _turn_end()
+            await running
+            assert interrupted is True and plugin.state.paused is True
+            paused_at = agent.llm.call_count
+            await asyncio.sleep(0.3)
+            assert agent.llm.call_count == paused_at
+            assert len(plugin.state.wakes) == 1
+
+            await agent.inject_input("carry on")
+            await _turn_end()
+            assert plugin.state.paused is False
+            late, _ = await _turn_end()
+            assert late.context[WAKE_CONTEXT_KEY] == "wake"
+            assert 'overdue): "second look"' in late.content
+            again, _ = await _turn_end()
+            assert again.context[WAKE_CONTEXT_KEY] == "confirm"
+
+            await agent.inject_input("before you go")
+            await _turn_end()
+            assert [wake.note for wake in plugin.state.wakes] == ["after the restart"]
+        finally:
+            await agent.stop()
+        await asyncio.sleep(0.35)
+
+        resumed = make_agent(
+            script=[
+                ScriptEntry("restart went fine", match="after the restart"),
+                ScriptEntry("Finished for good.", match="say so in one line"),
+            ]
+        )
+        await resumed.start()
+        try:
+            plugin = resumed.plugins.get_plugin("persistent")
+            assert plugin.state.on is False
+            assert "## Persistent mode" not in resumed.get_system_prompt()
+            woken: list = []
+            done = asyncio.Event()
+            original_end = plugin.on_turn_end
+
+            async def _watch_resumed(event, interrupted):
+                await original_end(event, interrupted)
+                woken.append(event)
+                done.set()
+
+            plugin.on_turn_end = _watch_resumed
+            resumed.attach_session_store(store)
+            await resumed._session_attach_notice
+            assert INSTRUCTIONS in resumed.get_system_prompt()
+            assert plugin.state.on is True
+
+            await asyncio.wait_for(done.wait(), timeout=10)
+            assert woken[0].context[WAKE_CONTEXT_KEY] == "wake"
+            assert 'overdue): "after the restart"' in woken[0].content
+            done.clear()
+            await asyncio.wait_for(done.wait(), timeout=10)
+            assert woken[1].context[WAKE_CONTEXT_KEY] == "confirm"
+
+            await resumed.inject_input("/persistent off")
+            assert plugin.state.on is False
+            assert "## Persistent mode" not in resumed.get_system_prompt()
+            assert "wake_later" not in resumed.get_system_prompt()
+            quiet = resumed.llm.call_count
+            await asyncio.sleep(0.2)
+            assert resumed.llm.call_count == quiet
+        finally:
+            await resumed.stop()
+            store.close()
 
     async def test_ui_declarative_plugin_teaches_inline_ui(self, make_agent):
         """plugin + prompt + output protocols — the built-in ``ui.declarative``

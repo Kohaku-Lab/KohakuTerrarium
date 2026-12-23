@@ -236,7 +236,7 @@ class TestProxyOps:
         node = _FakeLabNode(request_resp={"ok": True})
         try:
             adapter = TerrariumBroadcastAdapter(t, node)
-            await adapter.proxy_subscribe("proxy", "peer", "g", "c")
+            await adapter.proxy_subscribe("proxy", "peer", "g", "c", "mine")
             # The proxy RPC is forwarded to the proxy node as a
             # proxy_subscribe request carrying the peer + graph + channel.
             assert len(node.requests) == 1
@@ -248,6 +248,7 @@ class TestProxyOps:
                 "peer": "peer",
                 "graph_id": "g",
                 "channel": "c",
+                "target_graph_id": "mine",
             }
         finally:
             adapter.detach()
@@ -259,7 +260,7 @@ class TestProxyOps:
         try:
             adapter = TerrariumBroadcastAdapter(t, node)
             with pytest.raises(RuntimeError):
-                await adapter.proxy_subscribe("p", "x", "g", "c")
+                await adapter.proxy_subscribe("p", "x", "g", "c", "mine")
         finally:
             adapter.detach()
             await t.shutdown()
@@ -270,7 +271,7 @@ class TestProxyOps:
         try:
             adapter = TerrariumBroadcastAdapter(t, node)
             # Should not raise.
-            await adapter.proxy_unsubscribe("p", "x", "g", "c")
+            await adapter.proxy_unsubscribe("p", "x", "g", "c", "mine")
         finally:
             adapter.detach()
             await t.shutdown()
@@ -348,11 +349,14 @@ class TestOpInject:
         node = _FakeLabNode()
         try:
             adapter = TerrariumBroadcastAdapter(t, node)
+            await adapter.subscribe_remote(
+                "ctrl", "g-peer", "chat", t.get_creature("alice").graph_id
+            )
             resp = await adapter._dispatch(
                 _app_msg(
                     "inject",
                     {
-                        "graph_id": "g-anything",  # ignored on receiver
+                        "graph_id": "g-peer",
                         "channel": "chat",
                         "message": {
                             "sender": "peer-alice",
@@ -375,10 +379,14 @@ class TestOpInject:
         node = _FakeLabNode()
         try:
             adapter = TerrariumBroadcastAdapter(t, node)
+            await adapter.subscribe_remote(
+                "ctrl", "g-peer", "chat", t.get_creature("alice").graph_id
+            )
             resp = await adapter._dispatch(
                 _app_msg(
                     "inject",
                     {
+                        "graph_id": "g-peer",
                         "channel": "chat",
                         "message": {
                             "sender": "p",
@@ -400,10 +408,14 @@ class TestOpInject:
         node = _FakeLabNode()
         try:
             adapter = TerrariumBroadcastAdapter(t, node)
+            await adapter.subscribe_remote(
+                "ctrl", "g-peer", "chat", t.get_creature("alice").graph_id
+            )
             resp = await adapter._dispatch(
                 _app_msg(
                     "inject",
                     {
+                        "graph_id": "g-peer",
                         "channel": "chat",
                         "message": {"sender": "p", "content": "x"},
                     },
@@ -413,6 +425,121 @@ class TestOpInject:
         finally:
             adapter.detach()
             await t.shutdown()
+
+
+class TestInjectTargets:
+    """A peer's message reaches only the sessions subscribed to it."""
+
+    @staticmethod
+    async def _two_sessions():
+        engine = await (
+            TestTerrariumBuilder()
+            .with_creature("stranger")
+            .with_creature("member")
+            .with_separate_graphs()
+            .build()
+        )
+        gids = [engine.get_creature(n).graph_id for n in ("stranger", "member")]
+        for gid in gids:
+            await engine.add_channel(gid, "chat")
+        return engine, gids
+
+    @staticmethod
+    def _heard(engine, gid):
+        channel = engine._environments[gid].shared_channels.get("chat")
+        return [m.content for m in channel.history]
+
+    @staticmethod
+    async def _inject(adapter, content, graph_id="g-peer"):
+        return await adapter._dispatch(
+            _app_msg(
+                "inject",
+                {
+                    "graph_id": graph_id,
+                    "channel": "chat",
+                    "message": {"sender": "p", "content": content},
+                },
+                sender="w-peer",
+            )
+        )
+
+    async def test_same_channel_name_in_another_session_hears_nothing(self):
+        engine, (stranger, member) = await self._two_sessions()
+        adapter = TerrariumBroadcastAdapter(engine, _FakeLabNode())
+        try:
+            # Without a subscription no session of this node is a target.
+            assert "error" in await self._inject(adapter, "nobody asked")
+
+            await adapter.subscribe_remote("w-peer", "g-peer", "chat", member)
+            assert "error" in await self._inject(adapter, "other", graph_id="g-other")
+            assert "error" not in await self._inject(adapter, "hello")
+            assert self._heard(engine, member) == ["hello"]
+            assert self._heard(engine, stranger) == []
+
+            await adapter.unsubscribe_remote("w-peer", "g-peer", "chat", member)
+            assert "error" in await self._inject(adapter, "late")
+            assert self._heard(engine, stranger) == []
+        finally:
+            adapter.detach()
+            await engine.shutdown()
+
+    async def test_each_subscribed_session_is_fed_and_dropped_on_its_own(self):
+        engine, (first, second) = await self._two_sessions()
+        node = _FakeLabNode()
+        adapter = TerrariumBroadcastAdapter(engine, node)
+        try:
+            for gid in (first, second):
+                await adapter.subscribe_remote("w-peer", "g-peer", "chat", gid)
+            await self._inject(adapter, "both")
+            await adapter.unsubscribe_remote("w-peer", "g-peer", "chat", first)
+            assert not [r for r in node.requests if r["type"] == "unsubscribe"]
+            await self._inject(adapter, "second only")
+            assert self._heard(engine, first) == ["both"]
+            assert self._heard(engine, second) == ["both", "second only"]
+        finally:
+            adapter.detach()
+            await engine.shutdown()
+
+    async def test_merged_session_keeps_hearing_and_can_unsubscribe(self):
+        engine, (first, second) = await self._two_sessions()
+        adapter = TerrariumBroadcastAdapter(engine, _FakeLabNode())
+        try:
+            await adapter.subscribe_remote("w-peer", "g-peer", "chat", second)
+            await engine.remove_channel(first, "chat")
+            await engine.connect("stranger", "member", channel="link")
+            kept = engine.get_creature("member").graph_id
+            assert kept == first
+            await self._inject(adapter, "after merge")
+            assert self._heard(engine, kept) == ["after merge"]
+            await adapter.unsubscribe_remote("w-peer", "g-peer", "chat", kept)
+            assert "error" in await self._inject(adapter, "late")
+        finally:
+            adapter.detach()
+            await engine.shutdown()
+
+    async def test_failed_subscribe_leaves_no_target(self):
+        engine, (_stranger, member) = await self._two_sessions()
+        adapter = TerrariumBroadcastAdapter(engine, _FakeLabNode(request_fail=True))
+        try:
+            with pytest.raises(RuntimeError):
+                await adapter.subscribe_remote("w-peer", "g-peer", "chat", member)
+            assert "error" in await self._inject(adapter, "x")
+        finally:
+            adapter.detach()
+            await engine.shutdown()
+
+    async def test_host_without_targets_feeds_only_an_unambiguous_channel(self):
+        engine, (stranger, member) = await self._two_sessions()
+        adapter = TerrariumBroadcastAdapter(engine, _FakeLabNode())
+        try:
+            await adapter.subscribe_remote("w-peer", "g-peer", "chat")
+            assert "error" in await self._inject(adapter, "whose?")
+            await engine.remove_channel(stranger, "chat")
+            assert "error" not in await self._inject(adapter, "yours")
+            assert self._heard(engine, member) == ["yours"]
+        finally:
+            adapter.detach()
+            await engine.shutdown()
 
 
 # ── error mapping + channel-scan resilience ─────────────────
@@ -425,7 +552,7 @@ class TestBroadcastErrorMapping:
         try:
             adapter = TerrariumBroadcastAdapter(t, node)
 
-            async def _boom(body):
+            async def _boom(sender_node, body):
                 raise ValueError("bad inject payload")
 
             adapter._op_inject = _boom

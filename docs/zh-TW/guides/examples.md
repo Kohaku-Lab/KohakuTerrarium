@@ -28,7 +28,7 @@ kt run examples/agent-apps/<name>
 | `discord_bot` | 群組聊天機器人 | 自訂 Discord I/O、短暫型、原生工具呼叫 |
 | `planner_agent` | 規劃－執行－反思 | 草稿區狀態機 + 評審子代理 |
 | `monitor_agent` | 觸發器驅動 | `input: none` + 計時器觸發器，沒有使用者介入 |
-| `conversational` | 串流 ASR/TTS | Whisper 輸入、TTS 輸出、互動式子代理 |
+| `conversational` | 串流 ASR/TTS | Whisper 輸入、TTS 輸出、輸出型子代理 |
 | `rp_agent` | 角色扮演 | 以記憶為優先的設計、啟動觸發器、角色提示詞 |
 | `compact_test` | 壓縮壓力測試 | 小型上下文 + 自動壓縮，用來驗證壓縮流程 |
 | `web_tester` | 瀏覽器 QA | `browser` 外掛限定只連 `localhost`，用來檢查本機網頁應用程式；見[瀏覽器](browser.md) |
@@ -38,7 +38,7 @@ kt run examples/agent-apps/<name>
 ## `examples/terrariums/`：多代理生態瓶設定
 
 ```bash
-kt terrarium run examples/terrariums/<name>
+kt run examples/terrariums/<name> --mode tui
 ```
 
 | Terrarium | 拓樸 | 生物 |

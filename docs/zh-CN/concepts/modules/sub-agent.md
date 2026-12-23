@@ -35,11 +35,12 @@ tags:
 - 它的结果会以父层上的 `subagent_output` 事件送达，
   或在 `output_to: external` 时直接串流给用户。
 
-有三种重要型态：
+有两种重要型态：
 
 - **One-shot**（预设）：派生后执行到完成，只返回一次。
 - **输出型子 Agent**（`output_to: external`）：它的文字会和控制器的文字并行（或取而代之）串流到父Creature的 `OutputRouter`。你可以把它想成：控制器在背后默默协调；真正让用户读到的是子 Agent。
-- **互动型**（`interactive: true`）：跨多轮持续存在，会接收上下文更新，也能被喂入新提示。适合那些能从对话连续性中受益的专家（持续运作的 reviewer、长驻 planner）。
+
+两种子 Agent 在运行期间都能接收消息：在网页的子 Agent 面板中发送，子 Agent 会在下一次模型调用之前读到。
 
 ## 我们怎么实现它
 
@@ -49,13 +50,12 @@ tags:
 
 运行时预算由统一的 `budget` 插件执行，并通过 `plugins[].options` 配置 `turn_budget`、`tool_call_budget` 以及可选的 `walltime_budget`。自动压缩单独通过 `auto-compact` 插件包启用（它展开为 `compact.auto`）。旧式共享 iteration budget 在派生时解析：`budget_allocation` 优先，否则 `budget_inherit: true` 会在存在父级预算时复用同一个预算对象。
 
-内建子 Agent（位于 `kt-biome` + framework）：`worker`、`plan`、`explore`、`critic`、`response`、`research`、`summarize`、`memory_read`、`memory_write`、`coordinator`。
+内置的任务型子 Agent：`explore` 与 `critic`；`fork` 默认启用，从父 Agent 上下文的快照开始。服务型 preset：`response`、`summarize`、`memory_read`、`memory_write`。
 
 ## 因此你可以做什么
 
 - **规划 / 实现 / 审查**。 一个父Creature配三个子 Agent。父Creature负责协调；每个子 Agent专注在单一阶段。
 - **静默控制器**。 父Creature对 `response` 子 Agent使用 `output_to: external`。控制器本身不输出文字；只有子 Agent的回复会到达用户。这就是多数 kt-biome 聊天型Creature的工作方式。
-- **常驻专家**。 一个 `interactive: true` 的 reviewer，看见每一轮，只有在它有话要说时才开口。
 - **嵌套 Terrarium**。 子 Agent 可以透过 `group_add_node`（若它是特权节点）把额外的 Creature 生成到图里。底层基础设施不在乎。
 - **纵向包在横向里**。 一个Terrarium中的 Creature本身还会使用子 Agent，混合两种多 Agent轴向。
 

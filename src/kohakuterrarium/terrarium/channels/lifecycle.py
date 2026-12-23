@@ -37,11 +37,13 @@ from kohakuterrarium.terrarium.channels.channels import (
     register_engine_handle,
     remove_channel_trigger,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import (
     DisconnectionResult,
     EngineEvent,
     EventKind,
 )
+from kohakuterrarium.terrarium.session.precopy import topology_change
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import CreatureRef, Terrarium
@@ -65,6 +67,19 @@ async def disconnect_creatures(
     """
     sid = engine._resolve_creature_id(sender)
     rid = engine._resolve_creature_id(receiver)
+    gid = engine.get_creature(sid).graph_id
+    async with topology_change(
+        engine,
+        [gid],
+        lambda state: _topo.disconnect(state, sid, rid, channel=channel),
+    ):
+        return _disconnect(engine, sid, rid, channel)
+
+
+def _disconnect(
+    engine: "Terrarium", sid: str, rid: str, channel: str | None
+) -> DisconnectionResult:
+    """Apply a disconnect to the engine in one loop step."""
     sender_creature = engine.get_creature(sid)
     receiver_creature = engine.get_creature(rid)
     if sender_creature.graph_id != receiver_creature.graph_id:
@@ -81,7 +96,7 @@ async def disconnect_creatures(
     for ch in targets:
         remove_channel_trigger(
             receiver_creature.agent,
-            subscriber_id=receiver_creature.name,
+            subscriber_id=record_key(receiver_creature),
             channel_name=ch,
         )
         if ch in receiver_creature.listen_channels:
@@ -184,10 +199,12 @@ def apply_split_bookkeeping(engine: "Terrarium", delta: _topo.TopologyDelta) -> 
             # ``remove_channel_trigger`` is idempotent; skipping the
             # remove step would leak a stale trigger pointing at the
             # old env's channel object.
-            remove_channel_trigger(c.agent, subscriber_id=c.name, channel_name=ch_name)
+            remove_channel_trigger(
+                c.agent, subscriber_id=record_key(c), channel_name=ch_name
+            )
             inject_channel_trigger(
                 c.agent,
-                subscriber_id=c.name,
+                subscriber_id=record_key(c),
                 channel_name=ch_name,
                 registry=new_env.shared_channels,
                 ignore_sender=c.name,
@@ -219,6 +236,16 @@ async def remove_channel_from_graph(
     if the channel was the only connectivity bridge between two
     components.
     """
+    async with topology_change(
+        engine, [graph_id], lambda state: _topo.remove_channel(state, graph_id, name)
+    ):
+        return _remove_channel(engine, graph_id, name)
+
+
+def _remove_channel(
+    engine: "Terrarium", graph_id: str, name: str
+) -> _topo.TopologyDelta:
+    """Apply a channel removal to the engine in one loop step."""
     g = engine._topology.graphs.get(graph_id)
     if g is None:
         raise KeyError(f"graph {graph_id!r} does not exist")
@@ -233,7 +260,7 @@ async def remove_channel_from_graph(
         if creature is not None:
             remove_channel_trigger(
                 creature.agent,
-                subscriber_id=creature.name,
+                subscriber_id=record_key(creature),
                 channel_name=name,
             )
             if name in creature.listen_channels:

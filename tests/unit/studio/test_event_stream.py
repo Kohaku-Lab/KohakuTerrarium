@@ -394,10 +394,34 @@ class TestStreamOutputEmit:
         assert started["request_id"] == "regen-1"
         assert q.get_nowait()["type"] == "processing_end"
 
-    async def test_user_input_skipped(self, _stream):
+    async def test_user_input_without_an_identity_is_skipped(self, _stream):
         so, q, _log = _stream
         await so.emit(_evt("user_input", content="hi"))
         assert q.empty()
+
+    async def test_user_input_reaches_other_clients_but_not_its_sender(self):
+        own: set[str] = {"p1"}
+        sender_q, watcher_q = asyncio.Queue(), asyncio.Queue()
+        sender = StreamOutput("src", sender_q, [], own_inputs=own)
+        watcher = StreamOutput("src", watcher_q, [])
+        event = _evt(
+            "user_input",
+            content="hi",
+            payload={"pending_id": "p1", "turn_index": 3, "branch_id": 1},
+        )
+        await sender.emit(event)
+        await watcher.emit(event)
+        assert sender_q.empty() and own == set()
+        frame = watcher_q.get_nowait()
+        assert (frame["type"], frame["content"], frame["pending_id"]) == (
+            "user_input",
+            "hi",
+            "p1",
+        )
+        assert (frame["turn_index"], frame["branch_id"]) == (3, 1)
+        # Only the sender's first copy is dropped: a rerun of that turn shows.
+        await sender.emit(event)
+        assert sender_q.get_nowait()["pending_id"] == "p1"
 
     async def test_assistant_image_event(self, _stream):
         so, q, _log = _stream
@@ -729,6 +753,30 @@ class TestStreamOutputWidgets:
         assert len(log) == 4
 
 
+class TestLogPosition:
+    async def test_frames_carry_the_position_the_session_log_reached(self):
+        queue: asyncio.Queue = asyncio.Queue()
+        session_output = SimpleNamespace(position=41)
+        agent = SimpleNamespace(_session_output=session_output)
+        stream = StreamOutput("alice", queue, [], agent=agent)
+        await stream.write_stream("a")
+        session_output.position = 42
+        stream.on_activity_with_metadata("tool_start", "[bash] x", {"job_id": "j"})
+        await stream.emit(OutputEvent(type="model_recovery", payload={}))
+        frames = [queue.get_nowait() for _ in range(queue.qsize())]
+        # A tool start is sent both as an activity and as its own frame type.
+        assert [f["log_position"] for f in frames[:-1]] == [41, 42, 42]
+        # A frame no log holds has no place in it.
+        assert frames[-1]["type"] == "model_recovery"
+        assert "log_position" not in frames[-1]
+
+    async def test_frames_of_an_agent_without_a_session_have_none(self):
+        queue: asyncio.Queue = asyncio.Queue()
+        stream = StreamOutput("alice", queue, [], agent=SimpleNamespace())
+        await stream.write_stream("a")
+        assert "log_position" not in queue.get_nowait()
+
+
 class TestOpenTextOnAttach:
     """A viewer attaching mid-segment is sent the text streamed before it."""
 
@@ -751,6 +799,7 @@ class TestOpenTextOnAttach:
             assert [f["content"] for f in frames] == ["Hello, wor", "ld"]
             assert (frames[0]["turn_index"], frames[0]["branch_id"]) == (3, 2)
             assert frames[0]["source"] == "alice"
+            assert frames[0]["log_position"] == output.position
             # Only the live chunk enters the replay ring.
             assert [f["content"] for f in log] == ["ld"]
 

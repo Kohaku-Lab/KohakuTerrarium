@@ -3,7 +3,7 @@
     <div v-if="!rows.length" class="py-10 text-center text-warm-400 font-sans text-xs">{{ emptyLabel }}</div>
     <template v-else>
       <div :style="{ height: `${range.padTop}px` }" />
-      <button v-for="(row, i) in shown" :key="row.key" type="button" class="w-full flex items-center gap-2 px-3 text-left border-b kt-v2-line" :class="row.key === selectedKey ? 'bg-iolite/10 text-warm-900 dark:text-warm-100' : 'hover:bg-warm-100 dark:hover:bg-warm-800/50'" :style="{ height: `${ROW_HEIGHT}px` }" :data-index="range.start + i" @click="$emit('select', row.key)">
+      <button v-for="(row, i) in shown" :key="row.key" type="button" class="w-full flex items-center gap-2 px-3 text-left border-x-0 border-t-0 border-b kt-v2-line" :class="row.key === selectedKey ? 'bg-iolite/10 text-warm-900 dark:text-warm-100' : 'hover:bg-warm-100 dark:hover:bg-warm-800/50'" :style="{ height: `${rowHeight}px` }" :data-index="range.start + i" @click="$emit('select', row.key)">
         <span class="text-warm-400 shrink-0 w-20 truncate">{{ timeLabel(row.ts) }}</span>
         <span class="shrink-0 px-1.5 rounded max-w-24 truncate" :class="kindClass(row.kind)">{{ row.kind }}</span>
         <span v-if="row.tab || row.module || row.name" class="shrink-0 max-w-40 truncate text-iolite dark:text-iolite-light">{{ row.tab || row.module || row.name }}</span>
@@ -18,6 +18,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { scrollTopFor, visibleRange } from "@/components/session-v2/model/debug/windowing"
+import { useDensity } from "@/composables/useDensity"
 
 /** Windowed list of debug rows: only the rows in view are mounted. `tail` keeps a list that grows downward pinned to its end. */
 const props = defineProps({
@@ -28,14 +29,15 @@ const props = defineProps({
 })
 const emit = defineEmits(["select"])
 
-const ROW_HEIGHT = 28
+const { isCompact } = useDensity()
+const rowHeight = computed(() => (isCompact.value ? 44 : 28))
 const viewport = ref(null)
 const scrollTop = ref(0)
 const viewportHeight = ref(600)
 let frame = null
 let resizeObserver = null
 
-const range = computed(() => visibleRange({ scrollTop: scrollTop.value, viewportHeight: viewportHeight.value, rowHeight: ROW_HEIGHT, count: props.rows.length }))
+const range = computed(() => visibleRange({ scrollTop: scrollTop.value, viewportHeight: viewportHeight.value, rowHeight: rowHeight.value, count: props.rows.length }))
 const shown = computed(() => props.rows.slice(range.value.start, range.value.end))
 
 function measure() {
@@ -55,7 +57,7 @@ function onScroll() {
 
 function nearEnd() {
   const el = viewport.value
-  return !!el && el.scrollHeight - el.scrollTop - el.clientHeight < ROW_HEIGHT * 4
+  return !!el && el.scrollHeight - el.scrollTop - el.clientHeight < rowHeight.value * 4
 }
 
 // Follow by the last row's key: a capped buffer keeps its length while its tail moves.
@@ -82,7 +84,7 @@ function onKeydown(e) {
   const row = props.rows[next]
   if (!row) return
   emit("select", row.key)
-  const top = scrollTopFor(next, { scrollTop: scrollTop.value, viewportHeight: viewportHeight.value, rowHeight: ROW_HEIGHT })
+  const top = scrollTopFor(next, { scrollTop: scrollTop.value, viewportHeight: viewportHeight.value, rowHeight: rowHeight.value })
   if (top != null && viewport.value) {
     viewport.value.scrollTop = top
     measure()

@@ -9,12 +9,20 @@ from types import SimpleNamespace
 from typing import Any, Callable
 from uuid import uuid4
 
+from kohakuterrarium.builtins.plugins.permgate.arguments import (
+    describe_args,
+    shown_args,
+)
+from kohakuterrarium.builtins.plugins.permgate.inherit import child_options
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
     PluginContext,
 )
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class PermGatePlugin(BasePlugin):
@@ -28,6 +36,7 @@ class PermGatePlugin(BasePlugin):
     )
     priority = 100  # Approval sees the arguments after earlier plugins rewrite them.
     inherit_fork_policy = True
+    copied_to_subagents = False  # Only the parent has an output to ask on.
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:
@@ -88,7 +97,7 @@ class PermGatePlugin(BasePlugin):
         self._context: PluginContext | None = None
 
     def fork_tool_policy(self) -> Callable[..., Any]:
-        """Gate a fork with live options and approvals private to that child."""
+        """Gate a sub-agent with live options and approvals private to its run."""
         approvals: set[str] = set()
 
         async def gate(args: dict, **kwargs: Any) -> None:
@@ -104,7 +113,7 @@ class PermGatePlugin(BasePlugin):
             host = parent_context.host_agent if parent_context is not None else None
             router = getattr(host, "output_router", None)
             if router is None:
-                raise PluginBlockError("permgate: fork approval output is unavailable")
+                raise PluginBlockError("permgate: approval output is unavailable")
             policy._context = PluginContext(
                 _host_agent=SimpleNamespace(output_router=router)
             )
@@ -112,6 +121,12 @@ class PermGatePlugin(BasePlugin):
             approvals.update(policy._session_approvals - self._session_approvals)
 
         return gate
+
+    def options_for_child(
+        self, configured: dict[str, Any], working_dir: str, *, active: bool
+    ) -> dict[str, Any] | None:
+        """This gate's options, with what the child's own gate asks about added."""
+        return child_options(self.options, configured if active else None)
 
     def refresh_options(self) -> None:
         """Re-derive cached fields from :attr:`options`."""
@@ -124,6 +139,14 @@ class PermGatePlugin(BasePlugin):
 
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
+        host = context.host_agent
+        if host is not None and getattr(host, "output_router", None) is None:
+            logger.warning(
+                "permgate has nobody to ask here, so it refuses every tool it "
+                "gates; set it on the parent, whose permgate also asks for its "
+                "sub-agents",
+                agent_name=context.agent_name,
+            )
 
     def _gates_tool(self, tool_name: str) -> bool:
         """Return whether a tool requires interactive approval."""
@@ -148,6 +171,9 @@ class PermGatePlugin(BasePlugin):
             # Lifecycle races must not block tools before a host can render consent.
             return None
 
+        subagent = kwargs.get("subagent")
+        asker = f" (sub-agent {subagent})" if subagent else ""
+        shown = shown_args(args)
         event_id = f"permgate_{uuid4().hex[:12]}"
         event = OutputEvent(
             type="confirm",
@@ -156,8 +182,13 @@ class PermGatePlugin(BasePlugin):
             id=event_id,
             timeout_s=self._timeout_s,
             payload={
-                "prompt": f"Allow tool: {tool_name}?",
-                "detail": _summarise_args(args),
+                "prompt": f"Allow tool: {tool_name}?{asker}",
+                "detail": describe_args(shown),
+                "tool": tool_name,
+                "subagent": subagent or "",
+                "args": shown,
+                "cwd": str(getattr(kwargs.get("context"), "working_dir", "") or ""),
+                "truncated": any("size" in arg for arg in shown),
                 "options": [
                     {
                         "id": "allow_once",
@@ -166,7 +197,9 @@ class PermGatePlugin(BasePlugin):
                     },
                     {
                         "id": "allow_session",
-                        "label": "Always allow",
+                        "label": (
+                            "Always allow in this run" if subagent else "Always allow"
+                        ),
                         "style": "secondary",
                     },
                     {
@@ -204,18 +237,3 @@ class PermGatePlugin(BasePlugin):
         raise PluginBlockError(
             f"permgate: tool {tool_name} blocked by user ({action})."
         )
-
-
-def _summarise_args(args: dict[str, Any]) -> str:
-    """Build a single-line ``key=value`` summary of tool arguments."""
-    if not args:
-        return ""
-    parts = []
-    for k, v in args.items():
-        if k.startswith("_"):
-            continue
-        sval = str(v)
-        if len(sval) > 80:
-            sval = sval[:77] + "..."
-        parts.append(f"{k}={sval}")
-    return "  ".join(parts)

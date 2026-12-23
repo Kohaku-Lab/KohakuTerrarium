@@ -51,7 +51,7 @@ curl http://YOUR_LAN_IP:8001/api/auth/capabilities
 # → connection refused (the desktop never bound to LAN)
 ```
 
-If you ever start running `kt serve --host 0.0.0.0`, jump to Level 1.
+If you ever start running `kt serve start --host 0.0.0.0`, jump to Level 1.
 
 ---
 
@@ -345,18 +345,17 @@ kt admin users list
 There's no "reset" verb; admin re-issues the user via the API:
 
 ```bash
-# kt admin doesn't have password-reset yet; for now, the admin
-# uses the auth API directly with their own session:
+# The admin uses the auth API directly with their own session:
 curl -X PATCH http://localhost:8001/api/auth/users/2 \
   -H "Authorization: Bearer $HOST" \
   -H "X-Admin-Token: $ADMIN" \
   -c admin-cookies.txt \
   -b admin-cookies.txt \
   -d '{"is_active": false}'
-# Then delete + recreate, or wait for a future kt admin users reset-password.
+# Then delete and recreate the user (kt admin users delete / add).
 ```
 
-A `kt admin users reset-password` verb is on the roadmap.
+A `kt admin users reset-password` verb is on the roadmap. <!-- kt-docs: skip: not implemented yet -->
 
 ---
 
@@ -450,6 +449,7 @@ export KT_AUTH_LOOPBACK_BYPASS=0          # 0 = always require token
 | `Authorization: Bearer <api_token>` | L4 (user API token, CLI / mobile) |
 | `X-Admin-Token: <admin_token>` | L3 (admin op) |
 | WS `Sec-WebSocket-Protocol: kt-token.<host_token>` | L1 over WebSocket |
+| WS `?kt_ticket=<ticket>` | every layer, for one socket of a page on another address (single use, 30 s) |
 | WS `?token=<host_token>` (fallback) | L1 over WebSocket (logs-visible) |
 
 ### Probe what's enabled (no auth required)
@@ -479,10 +479,10 @@ and the frontend's connection state machine.
 
 ## What's next
 
-- The Vue frontend hasn't shipped the auth UI yet (Phases H–K in the
-  [roadmap](../../../plans/1.5.0-roadmap/03-frontend-backend-connection/README.md)).
-  Until then, you use `curl` + cookies, or the API tokens via
-  `Authorization: Bearer`.  The backend is stable and ready.
+- The web UI covers all of these layers: it asks for a login or the admin
+  token when the server wants one, and the host list keeps each host's
+  token.  Scripts use `curl` + cookies, or the API tokens via
+  `Authorization: Bearer`.
 - Cross-host session import / export, password reset, 2FA: all
   deferred to 1.6+.
 

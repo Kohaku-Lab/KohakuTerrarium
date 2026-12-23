@@ -1,4 +1,4 @@
-"""Leaf helpers for coordinating Drive sidecar migration."""
+"""Leaf helpers for a session's Drive sidecar: its path and migration lock."""
 
 import time
 from contextlib import contextmanager
@@ -10,9 +10,18 @@ _MIGRATE_LOCK_TIMEOUT_S = 30.0
 _MIGRATE_POLL_S = 0.02
 
 
+def drive_sidecar_path(session_path: str | Path) -> str:
+    """Return the dedicated Drive sidecar path paired with a session file.
+
+    Keeping Drive storage separate prevents session and dispatcher writes from
+    contending on the same SQLite file.
+    """
+    return str(session_path) + ".drives"
+
+
 def drive_migration_lock_path(session_path: str | Path) -> Path:
     """Return the persistent migration-lock path for a session file."""
-    return Path(str(session_path) + ".drives.migrate-lock")
+    return Path(drive_sidecar_path(session_path) + ".migrate-lock")
 
 
 @contextmanager

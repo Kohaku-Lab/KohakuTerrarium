@@ -3,9 +3,9 @@
  * Components load on first use, so a session pays only for what it opens.
  */
 
-import { defineAsyncComponent } from "vue"
+import { lazyView } from "@/utils/lazyView"
 
-const lazy = (loader) => defineAsyncComponent(loader)
+const lazy = (loader) => lazyView(loader, { prefetch: false })
 
 /** Floating widgets the dock opens; each also renders full height when pinned to the side view. */
 export const WIDGETS = {
@@ -23,6 +23,7 @@ export const WIDGETS = {
 /** Side view contents beside the chat column. `widget` hosts a pinned widget. */
 export const SIDES = {
   canvas: lazy(() => import("../side/CanvasSide.vue")),
+  file: lazy(() => import("../side/FileSide.vue")),
   subagent: lazy(() => import("../side/SubagentSide.vue")),
   peek: lazy(() => import("../side/ConversationPeekSide.vue")),
   drive: lazy(() => import("../side/DriveDetailSide.vue")),

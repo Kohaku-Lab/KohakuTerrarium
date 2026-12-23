@@ -17,7 +17,7 @@ tags:
 
 ## 三层纪律
 
-这种分层由 [CLAUDE.md](../../../CLAUDE.md) 的测试约定强制
+这种分层由 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) 的测试约定强制
 执行。完整规格请见 `tests/README.md`，这里是要点：
 
 ### `tests/unit/`：一个源文件 → 一个测试（或测试类）
@@ -57,10 +57,11 @@ studio}` 加上多节点。e2e 回答一个问题：*系统端到端能跑起来
 - **要提高 integration / e2e 覆盖，把现有工作流函数加厚，
   不要新增更多测试函数。** 这是新贡献者最常收到的 review 评
   论。新场景应该通过
-  [`_BugLog`](../../../tests/e2e/test_multinode_journey.py)
+  [`_BugLog`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/tests/e2e/test_multinode_journey.py)
   累积失败的 pattern 加进现有 journey 里，而不是新的顶层测
   试。
-- **三层都在 CI 中运行**，覆盖整个 OS × Python 矩阵。
+- **单元与集成测试在 CI 中运行**，覆盖 Linux、Windows 与 macOS
+  （Python 3.12+）。e2e 层只在本地运行。
 
 ### 例外
 
@@ -138,8 +139,9 @@ uv pip install -e ".[dev,browser-use]"
 playwright install chromium
 ```
 
-缺少任何一个时它们会跳过；其他启动失败则判为失败。CI 不安装 Playwright，所以在 CI
-上它们会跳过，`browser/driver.py` 属于覆盖率例外。即使测试套件重定向了 `HOME`，
+缺少任何一个时它们会跳过；其他启动失败则判为失败。CI 的
+`test-browser` job 会安装这两者，一旦跳过就算失败；其他 CI job 会跳过，
+`browser/driver.py` 属于覆盖率例外。即使测试套件重定向了 `HOME`，
 这些测试也会到操作者真实的主目录里找 Playwright 的浏览器缓存；设置
 `PLAYWRIGHT_BROWSERS_PATH` 可改用别的缓存，设置 `KT_CHROMIUM_PATH`（用于页面
 探测 fixture）可指定某个浏览器可执行文件。
@@ -418,13 +420,13 @@ python -m isort src/ tests/
 ```
 
 Ruff 配置在 `pyproject.toml`。`[dev]` extra 会安装这三个工
-具。import 排序与 [CLAUDE.md](../../CLAUDE.md) 一致：先内
+具。import 排序与 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) 一致：先内
 建，再第三方，再 `kohakuterrarium.*`；组内按字母序；先
 `import` 后 `from`；点路径短的排前面。
 
 ## 实现后检查清单
 
-对照 [CLAUDE.md](../../CLAUDE.md) 中的 §Post-impl tasks：
+对照 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) 中的 §Post-impl tasks：
 
 1. 不要在函数里 import（可选依赖，或者为了处理初始化顺序而
    故意做的 lazy loading 除外）。

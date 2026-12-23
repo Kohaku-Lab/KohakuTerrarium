@@ -4,6 +4,7 @@ Exercises every RPC method against a fake LabSender that captures
 ``(namespace, type, body)`` calls and returns scripted responses.
 """
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -13,6 +14,12 @@ from kohakuterrarium.errors import (
     ChannelRenameError,
     ConflictError,
     InvalidRequestError,
+)
+from kohakuterrarium.laboratory._internal.client import (
+    RequestAbortedError,
+    RequestFailedError,
+    RequestTimeoutError,
+    ServiceNotAvailableError,
 )
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
@@ -258,7 +265,10 @@ class TestLifecycle:
         )
 
         out_graph, creatures = await svc.apply_recipe(
-            "recipe://team/config.yaml", start=False, persist=True
+            "recipe://team/config.yaml",
+            start=False,
+            persist=True,
+            taken_ids={"coder_2", "coder"},
         )
 
         assert out_graph.creature_ids == {"alice", "bob"}
@@ -272,6 +282,7 @@ class TestLifecycle:
                 "strict": True,
                 "start": False,
                 "persist": True,
+                "taken_ids": ["coder", "coder_2"],
             },
         )
 
@@ -374,6 +385,12 @@ class TestPerCreatureControl:
         svc = _make_service({"promote_job": {"promoted": True}})
         assert await svc.promote_job("cid", "j1") is True
 
+    async def test_job_output(self):
+        svc = _make_service({"job_output": {"output": {"text": "hi", "cursor": 2}}})
+        assert (await svc.job_output("cid", "j1", 0))["text"] == "hi"
+        unknown = _make_service({"job_output": {"output": None}})
+        assert await unknown.job_output("cid", "j1") is None
+
 
 # ── Chat ops ────────────────────────────────────────────────────
 
@@ -420,6 +437,26 @@ class TestChatOps:
     async def test_rewind(self):
         svc = _make_service({"rewind": {}})
         await svc.rewind("cid", 0)
+
+    async def test_a_turn_that_ended_is_not_interrupted(self):
+        """Only a turn that may still be running needs the interrupt."""
+        for error, asked in (
+            (ServiceNotAvailableError("no"), ["regenerate"]),
+            (RequestAbortedError("gone"), ["regenerate"]),
+            (RequestFailedError("crashed"), ["regenerate"]),
+            (RequestTimeoutError("late"), ["regenerate", "interrupt"]),
+        ):
+            seen = []
+
+            async def request(*, type, **_):
+                seen.append(type)
+                raise error
+
+            svc = _make_service({})
+            svc._sender = SimpleNamespace(request=request)
+            with pytest.raises(type(error)):
+                await svc.regenerate("cid", turn_index=2)
+            assert seen == asked
 
     async def test_turn_blocking_requests_use_long_timeout(self):
         svc = _make_service(
@@ -538,6 +575,24 @@ class TestStateOps:
         svc = _make_service({"set_working_dir": {"working_dir": "/new"}})
         out = await svc.set_working_dir("cid", "/new")
         assert out == "/new"
+
+    async def test_workspace_changes_and_diff(self):
+        svc = _make_service(
+            {"workspace_changes": {"files": [1]}, "workspace_diff": {"hunks": [2]}}
+        )
+        assert await svc.workspace_changes("cid", "/r") == {"files": [1]}
+        diff = await svc.workspace_diff("cid", "a", old_path="b", root="/r", context=9)
+        assert diff == {"hunks": [2]}
+        assert [body for _, _, body in svc._sender.calls] == [
+            {"creature_id": "cid", "root": "/r"},
+            {
+                "creature_id": "cid",
+                "path": "a",
+                "old_path": "b",
+                "root": "/r",
+                "context": 9,
+            },
+        ]
 
     async def test_native_tool_inventory(self):
         svc = _make_service({"native_tool_inventory": {"inventory": [{"x": 1}]}})

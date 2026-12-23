@@ -32,7 +32,11 @@ export function messageRenderUnits(message) {
 export function findRenderWindowStart(
   messages,
   end = messages.length,
-  { unitBudget = CHAT_RENDER_UNIT_BUDGET, messageLimit = CHAT_RENDER_MESSAGE_LIMIT } = {},
+  {
+    unitBudget = CHAT_RENDER_UNIT_BUDGET,
+    messageLimit = CHAT_RENDER_MESSAGE_LIMIT,
+    minMessages = CHAT_RENDER_MIN_MESSAGES,
+  } = {},
 ) {
   const boundedEnd = Math.max(0, Math.min(end, messages.length))
   let start = boundedEnd
@@ -41,7 +45,7 @@ export function findRenderWindowStart(
 
   while (start > 0 && count < messageLimit) {
     const nextUnits = messageRenderUnits(messages[start - 1])
-    if (count >= CHAT_RENDER_MIN_MESSAGES && units + nextUnits > unitBudget) break
+    if (count >= minMessages && units + nextUnits > unitBudget) break
     start -= 1
     count += 1
     units += nextUnits
@@ -108,7 +112,17 @@ export function chatViewState(chat) {
 
 export function useChatRenderWindow(messages, getScopeKey, windowStarts = new Map()) {
   const activeAnchorId = ref(null)
-  const tailWindowStart = computed(() => findRenderWindowStart(messages.value))
+  const tailMinimum = ref(CHAT_RENDER_MIN_MESSAGES)
+  const tailWindowStart = computed(() =>
+    findRenderWindowStart(messages.value, messages.value.length, {
+      minMessages: tailMinimum.value,
+    }),
+  )
+
+  /** Mount more rows at the tail whatever their render units; a scope change undoes it. */
+  function growTail(count = 10) {
+    tailMinimum.value = messages.value.length - tailWindowStart.value + count
+  }
 
   // Resolve an anchor to a row index. The anchor is a stable semantic key
   // (a physical ``_history_key``) so a row that survives page-boundary
@@ -168,6 +182,7 @@ export function useChatRenderWindow(messages, getScopeKey, windowStarts = new Ma
   }
 
   function restoreHistory(key = getScopeKey()) {
+    tailMinimum.value = CHAT_RENDER_MIN_MESSAGES
     const anchor = windowStarts.get(key)
     if (!anchor) {
       activeAnchorId.value = null
@@ -185,6 +200,7 @@ export function useChatRenderWindow(messages, getScopeKey, windowStarts = new Ma
   return {
     enterHistoryAt,
     expandHistory,
+    growTail,
     isHistoryMode,
     leaveHistory,
     restoreHistory,

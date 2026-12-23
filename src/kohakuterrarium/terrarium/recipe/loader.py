@@ -27,7 +27,7 @@ from collections import Counter
 from contextlib import nullcontext
 from functools import partial
 from pathlib import Path
-from typing import Any, Callable, TYPE_CHECKING
+from typing import Any, Awaitable, Callable, TYPE_CHECKING
 
 from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
 from kohakuterrarium.terrarium.creature.host import Creature, build_creature
@@ -62,6 +62,7 @@ async def apply_recipe(
     created_ids: list[str] | None = None,
     transaction=None,
     io: str = "config",
+    before_start: Callable[[GraphTopology], Awaitable[None]] | None = None,
 ) -> GraphTopology:
     """Load a terrarium recipe into ``engine`` and return the resulting
     :class:`GraphTopology`.
@@ -74,14 +75,15 @@ async def apply_recipe(
     When ``created_ids`` is provided, each creature's final id is appended
     to it as the add succeeds, so a caller that fails mid-recipe can roll
     back exactly the creatures this call created — never one a concurrent
-    task added meanwhile.
+    task added meanwhile. ``before_start`` runs once the members are wired,
+    also when ``start`` is false.
     """
     if io not in {"config", "none", "headless"}:
         raise ValueError("Recipe io must be 'config', 'none', or 'headless'")
     if creature_builder is not None and io != "config":
         raise ValueError("Custom creature builders must select their own I/O")
     config = _resolve_recipe(recipe)
-    logical_names = _validate_logical_names(config)
+    logical_names = recipe_names(config)
     declared_aliases = _validate_declared_name_aliases(config)
     builder = creature_builder or partial(build_creature, io=io)
     use_default_builder = creature_builder is None
@@ -117,10 +119,11 @@ async def apply_recipe(
                 use_default_builder=use_default_builder,
                 created_ids=created_ids,
                 transaction=transaction,
+                before_start=before_start,
             )
 
 
-def _validate_logical_names(config: TerrariumConfig) -> list[str]:
+def recipe_names(config: TerrariumConfig) -> list[str]:
     """Return recipe logical names, rejecting names that make wiring ambiguous."""
     names = [creature.name for creature in config.creatures]
     duplicates = sorted(name for name, count in Counter(names).items() if count > 1)

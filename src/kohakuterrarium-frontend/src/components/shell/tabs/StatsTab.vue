@@ -4,7 +4,7 @@
       <!-- Header -->
       <header class="flex items-end justify-between">
         <div>
-          <h1 class="text-2xl font-bold text-warm-800 dark:text-warm-200">{{ t("shell.stats.title") }}</h1>
+          <h1 v-if="!isCompact" class="text-2xl font-bold text-warm-800 dark:text-warm-200">{{ t("shell.stats.title") }}</h1>
           <p class="text-sm text-warm-500 mt-1">{{ t("shell.stats.subtitle") }}</p>
         </div>
         <button class="text-xs px-3 py-1.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite text-warm-600 dark:text-warm-400 flex items-center gap-1.5" :disabled="loading" @click="refreshAll">
@@ -36,42 +36,42 @@
         <div v-if="sessionStatsLoading" class="text-warm-400 italic text-sm">{{ t("shell.stats.loading") }}</div>
         <template v-else>
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <Metric label="Last 24h" :value="String(sessionStats.by_recency?.['1d'] ?? 0)" />
-            <Metric label="Last 7d" :value="String(sessionStats.by_recency?.['7d'] ?? 0)" />
-            <Metric label="Last 30d" :value="String(sessionStats.by_recency?.['30d'] ?? 0)" />
-            <Metric label="Older" :value="String(sessionStats.by_recency?.['older'] ?? 0)" />
+            <Metric :label="t('shell.stats.last24h')" :value="String(sessionStats.by_recency?.['1d'] ?? 0)" />
+            <Metric :label="t('shell.stats.last7d')" :value="String(sessionStats.by_recency?.['7d'] ?? 0)" />
+            <Metric :label="t('shell.stats.last30d')" :value="String(sessionStats.by_recency?.['30d'] ?? 0)" />
+            <Metric :label="t('shell.stats.older')" :value="String(sessionStats.by_recency?.['older'] ?? 0)" />
           </div>
           <div class="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs">
             <div>
-              <div class="text-[10px] uppercase tracking-wider text-warm-500 mb-1.5">By type</div>
+              <div class="text-[10px] uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.byType") }}</div>
               <ul class="space-y-1">
                 <li v-for="(n, k) in sessionStats.by_config_type" :key="k" class="flex items-center justify-between">
-                  <span class="text-warm-700 dark:text-warm-300">{{ k || "unknown" }}</span>
+                  <span class="text-warm-700 dark:text-warm-300">{{ typeLabel(k) || t("shell.stats.unknown") }}</span>
                   <span class="font-mono text-warm-500">{{ n }}</span>
                 </li>
               </ul>
             </div>
             <div>
-              <div class="text-[10px] uppercase tracking-wider text-warm-500 mb-1.5">By status</div>
+              <div class="text-[10px] uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.byStatus") }}</div>
               <ul class="space-y-1">
                 <li v-for="(n, k) in sessionStats.by_status" :key="k" class="flex items-center justify-between">
-                  <span class="text-warm-700 dark:text-warm-300">{{ k || "unknown" }}</span>
+                  <span class="text-warm-700 dark:text-warm-300">{{ statusLabel(k) || t("shell.stats.unknown") }}</span>
                   <span class="font-mono text-warm-500">{{ n }}</span>
                 </li>
               </ul>
             </div>
             <div>
-              <div class="text-[10px] uppercase tracking-wider text-warm-500 mb-1.5">Top agents</div>
+              <div class="text-[10px] uppercase tracking-wider text-warm-500 mb-1.5">{{ t("shell.stats.topAgents") }}</div>
               <ul v-if="sessionStats.agents_top?.length" class="space-y-1">
                 <li v-for="[name, n] in sessionStats.agents_top" :key="name" class="flex items-center justify-between">
                   <span class="text-warm-700 dark:text-warm-300 truncate">{{ name }}</span>
                   <span class="font-mono text-warm-500">{{ n }}</span>
                 </li>
               </ul>
-              <div v-else class="text-warm-400 italic">no data</div>
+              <div v-else class="text-warm-400 italic">{{ t("shell.stats.noData") }}</div>
             </div>
           </div>
-          <div v-if="sessionStats.average_age_seconds != null" class="text-[10px] text-warm-400 mt-4">Average age: {{ formatDuration(sessionStats.average_age_seconds) }}</div>
+          <div v-if="sessionStats.average_age_seconds != null" class="text-[10px] text-warm-400 mt-4">{{ t("shell.stats.averageAge", { age: formatDuration(sessionStats.average_age_seconds) }) }}</div>
         </template>
       </section>
 
@@ -79,18 +79,18 @@
       <section class="card p-5">
         <h2 class="text-xs uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.liveActivity") }}</h2>
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Metric label="Running" :value="String(running)" />
-          <Metric label="Creatures" :value="String(creatureCount)" />
-          <Metric label="Terrariums" :value="String(terrariumCount)" />
-          <Metric label="Tools / sub-agents in flight" :value="String(jobsInFlight)" />
+          <Metric :label="t('shell.stats.running')" :value="String(running)" />
+          <Metric :label="t('shell.stats.creatures')" :value="String(creatureCount)" />
+          <Metric :label="t('shell.stats.terrariums')" :value="String(terrariumCount)" />
+          <Metric :label="t('shell.stats.inFlight')" :value="String(jobsInFlight)" />
         </div>
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
-          <Metric label="Tokens (prompt)" :value="formatNum(tokens.prompt)" />
-          <Metric label="Tokens (completion)" :value="formatNum(tokens.completion)" />
-          <Metric label="Tokens (cached)" :value="formatNum(tokens.cached)" />
-          <Metric label="Context %" :value="contextPercent + '%'" />
+          <Metric :label="t('shell.stats.tokensPrompt')" :value="formatNum(tokens.prompt)" />
+          <Metric :label="t('shell.stats.tokensCompletion')" :value="formatNum(tokens.completion)" />
+          <Metric :label="t('shell.stats.tokensCached')" :value="formatNum(tokens.cached)" />
+          <Metric :label="t('shell.stats.contextPercent')" :value="contextPercent + '%'" />
         </div>
-        <div class="text-[10px] text-warm-400 mt-3 italic">Token totals reflect whichever creature chat is currently bound to; process-wide aggregation arrives with the metrics module.</div>
+        <div class="text-[10px] text-warm-400 mt-3 italic">{{ t("shell.stats.tokenNote") }}</div>
       </section>
 
       <!-- ── Workspace ─────────────────────────────── -->
@@ -98,10 +98,10 @@
         <h2 class="text-xs uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.workspace") }}</h2>
         <div v-if="workspaceLoading" class="text-warm-400 italic text-sm">{{ t("shell.stats.loading") }}</div>
         <div v-else class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Metric label="Local creatures" :value="String(workspace.creatures)" />
-          <Metric label="Local terrariums" :value="String(workspace.terrariums)" />
-          <Metric label="LLM presets" :value="String(workspace.profiles ?? '?')" />
-          <Metric label="LLM backends" :value="String(workspace.backends ?? '?')" />
+          <Metric :label="t('shell.stats.localCreatures')" :value="String(workspace.creatures)" />
+          <Metric :label="t('shell.stats.localTerrariums')" :value="String(workspace.terrariums)" />
+          <Metric :label="t('shell.stats.presets')" :value="String(workspace.profiles ?? '?')" />
+          <Metric :label="t('shell.stats.backends')" :value="String(workspace.backends ?? '?')" />
         </div>
       </section>
 
@@ -109,7 +109,7 @@
       <section class="card p-5">
         <h2 class="text-xs uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.providers") }}</h2>
         <div v-if="providersLoading" class="text-warm-400 italic text-sm">{{ t("shell.stats.loading") }}</div>
-        <div v-else-if="providers.length === 0" class="text-warm-400 italic text-sm py-2">No providers configured. Add an API key or sign in via Settings → Providers.</div>
+        <div v-else-if="providers.length === 0" class="text-warm-400 italic text-sm py-2">{{ t("shell.stats.noProviders") }}</div>
         <ul v-else class="space-y-1.5 text-sm">
           <li v-for="p in providers" :key="p.name" class="flex items-center gap-3 py-1 border-b border-warm-100 dark:border-warm-800/50 last:border-b-0">
             <span class="w-2 h-2 rounded-full" :class="dotForState(p.state)" />
@@ -126,7 +126,7 @@
       <section class="card p-5">
         <h2 class="text-xs uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.mcpServers") }}</h2>
         <div v-if="mcpLoading" class="text-warm-400 italic text-sm">{{ t("shell.stats.loading") }}</div>
-        <div v-else-if="mcp.length === 0" class="text-warm-400 italic text-sm py-2">No MCP servers configured.</div>
+        <div v-else-if="mcp.length === 0" class="text-warm-400 italic text-sm py-2">{{ t("shell.stats.noMcp") }}</div>
         <ul v-else class="space-y-1 text-sm">
           <li v-for="m in mcp" :key="m.name" class="flex items-center gap-3 py-0.5">
             <span class="w-1.5 h-1.5 rounded-full bg-warm-400" />
@@ -137,23 +137,23 @@
             </span>
           </li>
         </ul>
-        <div class="text-[10px] text-warm-400 mt-3 italic">Configured count only. Connection-state probing arrives with the metrics module.</div>
+        <div class="text-[10px] text-warm-400 mt-3 italic">{{ t("shell.stats.mcpNote") }}</div>
       </section>
 
       <!-- ── System ─────────────────────────────── -->
       <section class="card p-5">
         <h2 class="text-xs uppercase tracking-wider text-warm-500 mb-3">{{ t("shell.stats.system") }}</h2>
         <dl v-if="serverInfo" class="grid grid-cols-[140px_1fr] gap-y-1 text-sm">
-          <dt class="text-warm-500">Platform</dt>
+          <dt class="text-warm-500">{{ t("shell.stats.platform") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300">{{ serverInfo.platform ?? "—" }}</dd>
-          <dt class="text-warm-500">Working dir</dt>
+          <dt class="text-warm-500">{{ t("shell.stats.workingDir") }}</dt>
           <dd class="font-mono text-xs truncate" :title="serverInfo.cwd">{{ serverInfo.cwd ?? "—" }}</dd>
           <template v-if="serverInfo.python">
             <dt class="text-warm-500">Python</dt>
             <dd class="text-warm-700 dark:text-warm-300">{{ serverInfo.python }}</dd>
           </template>
           <template v-if="serverInfo.version">
-            <dt class="text-warm-500">KT version</dt>
+            <dt class="text-warm-500">{{ t("shell.stats.version") }}</dt>
             <dd class="text-warm-700 dark:text-warm-300 font-mono">{{ serverInfo.version }}</dd>
           </template>
         </dl>
@@ -185,8 +185,8 @@
           <table class="w-full text-xs min-w-[480px]">
             <thead>
               <tr class="text-warm-500">
-                <th class="text-left font-medium pb-1.5 pl-1 w-20">Kind</th>
-                <th class="text-left font-medium pb-1.5">Label</th>
+                <th class="text-left font-medium pb-1.5 pl-1 w-20">{{ t("shell.stats.kind") }}</th>
+                <th class="text-left font-medium pb-1.5">{{ t("shell.stats.label") }}</th>
                 <th class="text-right font-medium pb-1.5 w-16">n</th>
                 <th class="text-right font-medium pb-1.5 w-20">p50</th>
                 <th class="text-right font-medium pb-1.5 w-20 pr-1">p95</th>
@@ -194,7 +194,7 @@
             </thead>
             <tbody>
               <tr v-for="row in latencyRows" :key="`${row.kind}|${row.label}`" class="border-t border-warm-100 dark:border-warm-800/50">
-                <td class="pl-1 py-1 text-warm-500 uppercase text-[10px] tracking-wider">{{ row.kind }}</td>
+                <td class="pl-1 py-1 text-warm-500 uppercase text-[10px] tracking-wider">{{ t(`shell.stats.kindOf.${row.kind}`) }}</td>
                 <td class="font-mono truncate text-warm-700 dark:text-warm-300" :title="row.label">{{ row.label }}</td>
                 <td class="text-right text-warm-500 font-mono">{{ row.n }}</td>
                 <td class="text-right font-mono text-warm-700 dark:text-warm-300">{{ fmtMs(row.p50) }}</td>
@@ -216,10 +216,10 @@
           <table class="w-full text-xs min-w-[480px]">
             <thead>
               <tr class="text-warm-500">
-                <th class="text-left font-medium pb-1.5 pl-1">Provider · model</th>
-                <th class="text-right font-medium pb-1.5 w-24">Prompt</th>
-                <th class="text-right font-medium pb-1.5 w-24">Completion</th>
-                <th class="text-right font-medium pb-1.5 w-24 pr-1">Cache R/W</th>
+                <th class="text-left font-medium pb-1.5 pl-1">{{ t("shell.stats.providerModel") }}</th>
+                <th class="text-right font-medium pb-1.5 w-24">{{ t("shell.stats.prompt") }}</th>
+                <th class="text-right font-medium pb-1.5 w-24">{{ t("shell.stats.completion") }}</th>
+                <th class="text-right font-medium pb-1.5 w-24 pr-1">{{ t("shell.stats.cacheRw") }}</th>
               </tr>
             </thead>
             <tbody>
@@ -261,10 +261,12 @@ import { useChatStore } from "@/stores/chat"
 import { useInstancesStore } from "@/stores/instances"
 import { useStatusStore } from "@/stores/status"
 import { configAPI, settingsAPI, statsAPI } from "@/utils/api"
+import { useDensity } from "@/composables/useDensity"
 import { useI18n } from "@/utils/i18n"
 import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 
-const { t } = useI18n()
+const { t, statusLabel } = useI18n()
+const { isCompact } = useDensity()
 
 // Inline row component for the throughput strip — keeps the scroll
 // state of the Stats tab predictable. Defined here rather than as a
@@ -304,6 +306,8 @@ async function loadDisk() {
 }
 
 // ── Session stats ──────────────────────────────────────────────
+const CONFIG_TYPES = { agent: "common.agent", creature: "graph.quickAdd.creature", terrarium: "common.terrarium" }
+const typeLabel = (type) => (type in CONFIG_TYPES ? t(CONFIG_TYPES[type]) : type)
 const sessionStats = ref({})
 const sessionStatsLoading = ref(true)
 
@@ -364,17 +368,17 @@ async function loadProviders() {
       if (isCodex) {
         if (codexStatus?.authenticated) {
           state = "ok"
-          detail = codexStatus?.expires_in ? `OAuth · ${codexStatus.expires_in}` : "OAuth signed in"
+          detail = codexStatus?.expires_in ? `OAuth · ${codexStatus.expires_in}` : t("shell.stats.oauthSignedIn")
         } else {
           state = "unconfigured"
-          detail = "OAuth required"
+          detail = t("shell.stats.oauthRequired")
         }
       } else if (b.has_key === true || b.available === true || key) {
         state = "ok"
-        detail = key?.masked_key ? `Key: ${key.masked_key}` : b.env_var ? `Env: ${b.env_var}` : "Key configured"
+        detail = key?.masked_key ? t("shell.stats.keyIs", { key: key.masked_key }) : b.env_var ? t("shell.stats.envIs", { name: b.env_var }) : t("shell.stats.keySet")
       } else {
         state = "unconfigured"
-        detail = b.env_var ? `Set ${b.env_var} or add a key` : "No key set"
+        detail = b.env_var ? t("shell.stats.setEnv", { name: b.env_var }) : t("shell.stats.noKey")
       }
       return { name, state, detail, backend_type: b.backend_type }
     })
@@ -554,13 +558,13 @@ function formatNum(n) {
 function formatRelative(ts) {
   if (!ts) return "—"
   const ms = Date.now() - ts * 1000
-  if (ms < 60_000) return "just now"
+  if (ms < 60_000) return t("shell.stats.justNow")
   const m = Math.floor(ms / 60_000)
-  if (m < 60) return `${m}m ago`
+  if (m < 60) return t("shell.stats.minutesAgo", { n: m })
   const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h ago`
+  if (h < 24) return t("shell.stats.hoursAgo", { n: h })
   const d = Math.floor(h / 24)
-  return `${d}d ago`
+  return t("shell.stats.daysAgo", { n: d })
 }
 
 function formatDuration(seconds) {
@@ -584,14 +588,9 @@ function dotForState(state) {
   )
 }
 
+const PROVIDER_STATES = ["ok", "warning", "error", "unconfigured"]
+
 function stateLabel(state) {
-  return (
-    {
-      ok: "ready",
-      warning: "warning",
-      error: "error",
-      unconfigured: "no auth",
-    }[state] || state
-  )
+  return PROVIDER_STATES.includes(state) ? t(`shell.stats.state.${state}`) : state
 }
 </script>

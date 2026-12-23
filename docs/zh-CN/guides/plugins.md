@@ -51,7 +51,7 @@ class ProjectHeaderPlugin(BasePlugin):
 
 prompt 聚合器会按 priority 收集这些贡献，放进 system prompt 的“插件贡献”位置，同时适用于父代理与子代理。框架自己的区段（工具清单、工具指引、skills、group 区块、执行模型）是框架区块而不是插件，参见 [prompt 聚合](../concepts/impl-notes/prompt-aggregation.md)。
 
-运行时插件还可以实现 `get_tool_visibility(context) -> ToolVisibility | None`，按请求裁剪暴露给模型的原生工具目录（`allowed_tools` / `allowed_subagents`，`None` 表示不限制）。
+运行时插件还可以实现 `get_tool_visibility(context) -> ToolVisibility | None`，按请求裁剪暴露给模型的原生工具目录（`allowed_tools` / `allowed_subagents`，`None` 表示不限制；`hidden_tools` 只隐藏指定名称的工具，其他工具不受影响）。
 
 除了插件以外，工具本身也可以通过 `prompt_contribution()` 贡献短的 prompt 指引，汇总进 `## Tool guidance` 区段。
 
@@ -86,7 +86,7 @@ Fire-and-forget 回呼（没有回传值、也无法修改内容）：
 
 `context.pin_message(key, role, content)` 会把一条消息放在每次请求的 system prompt 之后；`role` 为 `"user"` 或 `"system"`，`content` 可以是字符串或内容片段列表（可含图片）。同一个 key 再次 pin 会原地替换，`context.unpin_message(key)` 移除它。
 
-固定消息不在对话历史里：压缩（compaction）不会总结或丢弃它们，压缩后的顺序是 system prompt、固定消息、摘要、近期回合；edit、regenerate、rewind、切换分支与 `/clear` 都会保留它们，这些操作使用的消息索引也不计入它们；它们存在 session state 中，resume 与 fork 后各恢复一次；fork 出来的子代理与旁支对话会继承它们。详见英文文档 [plugins.md](../../en/guides/plugins.md#pinned-context)。
+固定消息不在对话历史里：压缩（compaction）不会总结或丢弃它们，压缩后的顺序是 system prompt、固定消息、摘要、近期回合；edit、regenerate、rewind、切换分支与 `/clear` 都会保留它们，这些操作使用的消息索引也不计入它们；它们存在 session state 中，resume 与 fork 后各恢复一次；fork 出来的子代理与旁支对话会继承它们。详见英文文档 [plugins.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/plugins.md#pinned-context)。
 
 ## 示例：tool guard
 
@@ -126,6 +126,13 @@ plugins:
 ```
 
 丢出 `PluginBlockError` 会中止该操作，错误消息会成为工具结果。
+模型会读到它，该轮会继续，即使这一次的调用全部被阻挡。
+默认开启的 `repeat_guard` 会在同一个调用被拒绝 10 次、且其间没有任何成功的调用时结束
+该轮（选项 `repeat_refusals`）。每次都改变参数的模型不会因此停下；需要时请设置
+`max_iterations` 或 `termination.max_turns`。
+
+插件也可以自己结束该轮：在 `on_call_end` 回传 `StopTurn(reason)`。用户会看到原因，agent
+等待下一个输入。请见 [hook 参考](../reference/plugin-hooks.md)。
 
 ## 示例：token accounting
 
@@ -296,7 +303,7 @@ assert any("Blocked" in act[1] for act in env.output.activities)
 
 ## 延伸阅读
 
-- [examples/plugins/](../../examples/plugins/)：每种 hook 类型各有一个示例。
+- [examples/plugins/](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/plugins)：每种 hook 类型各有一个示例。
 - [自定义模块指南](custom-modules.md)：编写插件所包围的那些模块。
 - [参考 / plugin hooks](../reference/plugin-hooks.md)：所有 hook 的完整 signature。
 - [概念 / plugin](../concepts/modules/plugin.md)：设计理由。

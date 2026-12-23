@@ -29,6 +29,7 @@ import copy
 import json
 import re
 import time
+from collections import deque
 from contextlib import closing
 from pathlib import Path
 from typing import Callable
@@ -42,6 +43,7 @@ from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.tools.media.canvas_image import CanvasImageTool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
+from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.builtins.tools.app.show import ShowAppTool
 from kohakuterrarium.builtins.tools.stop_task import StopTaskTool
 from kohakuterrarium.core.agent import Agent
@@ -59,6 +61,7 @@ from kohakuterrarium.core.config.types import (
 from kohakuterrarium.builtins.user_commands.clear import ClearCommand
 from kohakuterrarium.builtins.user_commands.repair_images import RepairImagesCommand
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.conversation.elide import estimate_messages_tokens
 from kohakuterrarium.core.events import (
     EventType,
     TriggerEvent,
@@ -67,7 +70,12 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.conversation.pinned import pin_message
 from kohakuterrarium.core.turn import Activity, TurnCapture
-from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
+from kohakuterrarium.llm.message import (
+    FilePart,
+    ImagePart,
+    TextPart,
+    create_message,
+)
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.llm.codex.format import to_responses_input
@@ -86,8 +94,10 @@ from kohakuterrarium.session.resume.build import build_conversation
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.readonly.reader import SessionReader
 from kohakuterrarium.skills.registry import Skill
+from kohakuterrarium.studio.attach._event_stream import StreamOutput
 from kohakuterrarium.studio.attach.input_ops import _process_input
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import (
@@ -243,11 +253,21 @@ class _EchoTool(BaseTool):
     def execution_mode(self) -> ExecutionMode:
         return ExecutionMode.DIRECT
 
+    def get_parameters_schema(self):
+        return {
+            "type": "object",
+            "properties": {
+                "content": {"type": "string"},
+                "rows": {"type": "array", "items": {"type": "integer"}},
+            },
+        }
+
     async def _execute(self, args, **kwargs):
         self.calls += 1
         if self.agent is not None:
             self.turn_input_ids.append(self.agent.turn_input_ids)
-        return ToolResult(output=f"echoed:{args.get('content', '')}")
+        total = f" sum:{sum(args['rows'])}" if "rows" in args else ""
+        return ToolResult(output=f"echoed:{args.get('content', '')}{total}")
 
 
 class _SlowBackgroundTool(BaseTool):
@@ -573,8 +593,8 @@ class _SubagentGatePlugin(BasePlugin):
     and vetoes one named sub-agent entirely.
 
     Exercises ``run_pre_subagent_dispatch`` — both the task-rewrite arm
-    (returns a new task string) and the ``PluginBlockError`` veto arm
-    that synthesises a blocked sub-agent result back to the controller.
+    (returns a new task string) and the ``PluginBlockError`` veto arm,
+    whose reason the parent reads as the sub-agent's result.
     """
 
     name = "subagent-gate"
@@ -1363,8 +1383,12 @@ async def _exercise_settled_media_history(tmp_path):
             ] == [("bg_media", "slowbg", "{}")]
             assert len(stored) == len(prepared) == 1
             assert stored[0]["name"] == prepared[0]["name"] == "slowbg"
-            assert stored[0]["content"] == expected
-            parts = prepared[0]["content"]
+            stored_parts, parts = stored[0]["content"], prepared[0]["content"]
+            if error:
+                failure = {"type": "text", "text": f"Error: {error}"}
+                assert stored_parts[0] == parts[0] == failure
+                stored_parts, parts = stored_parts[1:], parts[1:]
+            assert stored_parts == expected
             assert [part["type"] for part in parts] == [
                 "text",
                 "image_url",
@@ -1641,12 +1665,11 @@ class TestCoreIntegration:
                 [
                     # Turn 4: a veto plugin blocks the echo tool.
                     ScriptEntry("[/echo]blocked attempt[echo/]", match="echo again"),
-                    # Turn 4b: the synthesised block result rides the next
-                    # input — the controller sees it and acknowledges.
+                    # The reason is the call's result in the same turn.
                     ScriptEntry("noticed the block", match="is not allowed here"),
                     # Turn 5: TWO direct tools in one round — parallel exec.
                     ScriptEntry(
-                        "[/echo]left[echo/] and [/echo]right[echo/]",
+                        "[/echo]left[echo/] and " "[/echo]@@rows=[1, 2]\nright[echo/]",
                         match="run two echoes",
                     ),
                     ScriptEntry("both echoes done", match="echoed:left"),
@@ -1726,14 +1749,11 @@ class TestCoreIntegration:
             # --- Turn 4: a veto plugin blocks the echo tool -------------
             # Register a second plugin whose pre_tool_dispatch raises
             # PluginBlockError for ``echo``. The call never reaches the
-            # executor; the block message is synthesised as a queued
-            # ``tool_complete`` event so the controller sees it on its
-            # next round. Turn 4's own round produces no plain text (it
-            # was a pure tool call), so ``out4`` is empty — the veto
-            # short-circuits before any feedback loop continues.
+            # executor; its reason is the result the model reads in the
+            # next round of the same turn.
             agent.plugins.register(_VetoPlugin("echo"))
             out4 = await _drain_chat(creature, "try echo again")
-            assert out4 == ""  # pure tool-call round, then vetoed
+            assert "noticed the block" in out4
             # The echo tool was NEVER executed for turn 4: the veto fired
             # before the executor, so no new echo job appears.
             echo_jobs = [
@@ -1742,14 +1762,8 @@ class TestCoreIntegration:
                 if "echo" in j.job_id
             ]
             assert len(echo_jobs) == 1  # only turn 1's echo ever ran
-            # The synthesised block result was queued on the controller.
-            assert agent.controller.has_pending_events() is True
-            # Turn 4b: the next input batches with the queued block
-            # result; the controller acknowledges the veto message.
-            out4b = await _drain_chat(creature, "is not allowed here?")
-            assert "noticed the block" in out4b
-            # rest_llm: turn-4 round (1) + turn-4b round (1) = 2.
-            assert rest_llm.call_count == 2
+            assert agent.controller.has_pending_events() is False
+            assert rest_llm.call_count == 2  # the call, then the answer
 
             # --- Turn 5: two DIRECT tools in one round, run in parallel -
             # Disable the veto plugin so this turn's echoes actually run;
@@ -1773,7 +1787,7 @@ class TestCoreIntegration:
             # Both parallel echoes executed — the rewrite plugin still
             # appended its marker to each.
             assert "echoed:left-rewritten" in convo5
-            assert "echoed:right-rewritten" in convo5
+            assert "echoed:right-rewritten sum:3" in convo5
             # Two echo jobs ran this turn; turn 1's was the only prior one.
             echo_jobs_after = [
                 j
@@ -2016,7 +2030,9 @@ class TestCoreIntegration:
             assert roles_after_2 == ["system"]
         assert eph_creature.is_running is False
 
-    async def test_subagent_dispatch_and_result_routing(self, make_creature):
+    async def test_subagent_dispatch_and_result_routing(
+        self, make_creature, monkeypatch
+    ):
         """Controller dispatches a registered sub-agent; the sub-agent
         runs its own LLM loop; its result routes back into the parent
         conversation and drives a follow-up turn.
@@ -2042,10 +2058,18 @@ class TestCoreIntegration:
                 ScriptEntry("[/explore]check again[explore/]", match="gated rerun"),
                 ScriptEntry("summary: gated run complete", match="explored:gated"),
                 # Turn 4: dispatch the FORBIDDEN sub-agent — the gate
-                # plugin vetoes it; the synthesised block result is
-                # queued and rides the next input.
+                # plugin vetoes it, and the parent reads why.
                 ScriptEntry("[/planner]nope[planner/]", match="forbidden delegate"),
                 ScriptEntry("noticed the veto", match="is forbidden"),
+                # Turn 5: the scribe writes a file while the parent runs permgate.
+                ScriptEntry("[/scribe]write it[scribe/]", match="have it written"),
+                ScriptEntry("summary: scribe finished", match="scribe:done"),
+                # Turns 6 and 7: a sub-agent whose question outlives its limit, and
+                # one that is stopped while it asks.
+                ScriptEntry("[/patient]write it[patient/]", match="patient one"),
+                ScriptEntry("summary: patient finished", match="patient:done"),
+                ScriptEntry("[/patient]again[patient/]", match="patient twice"),
+                ScriptEntry("summary: patient stopped", match="interrupted"),
             ]
         )
         agent = creature.agent
@@ -2142,26 +2166,106 @@ class TestCoreIntegration:
             assert agent.llm.call_count == 6
 
             # --- Turn 4: pre_subagent_run VETOES a forbidden delegate --
-            # The gate plugin raises PluginBlockError for "planner";
-            # ``run_pre_subagent_dispatch`` synthesises a blocked result
-            # ("planner is forbidden") queued on the controller. Turn 4's
-            # own round is a pure sub-agent call → no plain text out.
+            # The gate plugin raises PluginBlockError for "planner"; the
+            # call fails with that reason and the turn goes on.
             calls_before_veto = agent.llm.call_count
             out4 = await _drain_chat(creature, "forbidden delegate now")
-            assert out4 == ""
-            # The synthesised block result was queued.
-            assert agent.controller.has_pending_events() is True
-            # Turn 4b: the next input batches with the queued veto
-            # result; the controller acknowledges it.
-            out4b = await _drain_chat(creature, "is forbidden, ok?")
-            assert "noticed the veto" in out4b
+            assert "noticed the veto" in out4
+            assert agent.controller.has_pending_events() is False
+            failed = recorder.activities_of_type("subagent_error")
+            assert "planner is forbidden" in failed[-1].detail
             convo_text4 = " ".join(
                 m.get_text_content()
                 for m in agent.controller.conversation.get_messages()
             )
             assert "planner is forbidden" in convo_text4
-            # Turn 4 round (1) + turn 4b round (1) = 2 more parent calls.
+            # The call and the answer to its veto = 2 more parent calls.
             assert agent.llm.call_count == calls_before_veto + 2
+
+            # --- Turn 5: the parent's permgate asks for the sub-agent ---
+            # The question goes out on the parent's output, names the
+            # sub-agent, and nothing is written when the answer is no.
+            agent.registry.register_tool(WriteTool())
+            scribe_cfg = SubAgentConfig(
+                name="scribe",
+                description="Write files.",
+                tools=["write"],
+                system_prompt="You are a scribe.",
+                max_turns=2,
+            )
+            agent.subagent_manager.register(scribe_cfg)
+            agent.registry.register_subagent("scribe", scribe_cfg)
+            target = Path(agent.executor._working_dir) / "scribe.txt"
+            agent.subagent_manager.llm = ScriptedLLM(
+                [f"[/write]\n@@path={target}\nhello\n[write/]", "scribe:done"]
+            )
+            asked: list[OutputEvent] = []
+
+            async def answer_no(event, timeout_s=None):
+                asked.append(event)
+                return UIReply(event.id, "deny")
+
+            real_ask = agent.output_router.emit_and_wait
+            monkeypatch.setattr(agent.output_router, "emit_and_wait", answer_no)
+            agent.plugins.enable("permgate")
+            await agent.plugins.load_pending()
+            agent.plugins.get_plugin("permgate").set_options({"gated_tools": ["write"]})
+            await _drain_chat(creature, "please have it written")
+            await _settle(lambda: "scribe finished" in _assistant_text(agent))
+            assert [e.payload["prompt"] for e in asked] == [
+                "Allow tool: write? (sub-agent scribe)"
+            ]
+            assert not target.exists()
+
+            # --- Turn 6: the answer comes after the sub-agent's time limit ---
+            # Somebody watches in the web UI, so the limit waits for them; the
+            # budget's walltime counts model time only.
+            monkeypatch.setattr(agent.output_router, "emit_and_wait", real_ask)
+            frames: asyncio.Queue = asyncio.Queue()
+            web = StreamOutput("solo", frames, deque(maxlen=200), agent=agent)
+            agent.output_router.add_secondary(web)
+            patient_cfg = SubAgentConfig(
+                name="patient",
+                description="Write files after approval.",
+                tools=["write"],
+                system_prompt="You are a scribe.",
+                max_turns=2,
+                timeout=2,
+                plugins=[{"name": "budget", "options": {"walltime_budget": [1, 2]}}],
+            )
+            agent.subagent_manager.register(patient_cfg)
+            agent.registry.register_subagent("patient", patient_cfg)
+            agent.subagent_manager.llm = ScriptedLLM(
+                [f"[/write]\n@@path={target}\nhello\n[write/]", "patient:done"]
+            )
+            pending = agent.output_router._pending_replies
+            turn = asyncio.create_task(_drain_chat(creature, "ask the patient one"))
+            await _settle(lambda: bool(pending))
+            await asyncio.sleep(2.5)
+            assert not target.exists()
+            agent.output_router.submit_reply(UIReply(next(iter(pending)), "allow_once"))
+            await turn
+            await _settle(lambda: "patient finished" in _assistant_text(agent))
+            assert target.read_text().strip() == "hello"
+
+            # --- Turn 7: a sub-agent stopped during its question ---
+            agent.subagent_manager.llm = ScriptedLLM(
+                [f"[/write]\n@@path={target}\nagain\n[write/]", "patient:never"]
+            )
+            turn = asyncio.create_task(_drain_chat(creature, "ask the patient twice"))
+            await _settle(lambda: bool(pending))
+            question = next(iter(pending))
+            await agent.subagent_manager.cancel_all()
+            await turn
+            await _settle(lambda: not pending)
+            assert target.read_text().strip() == "hello"
+            closed = {}
+            while not frames.empty():
+                frame = frames.get_nowait()
+                if frame["type"] == "widget_close":
+                    closed[frame["event_id"]] = frame["payload"]["reason"]
+            assert closed.pop(question) == "cancelled"
+            assert set(closed.values()) == {"replied"}
 
     async def test_compaction_and_termination(self, make_creature, monkeypatch):
         """One workflow exercising context compaction AND a termination
@@ -2559,6 +2663,84 @@ class TestCoreIntegration:
             with pytest.raises(ShutdownIncompleteError) as settled:
                 await s_agent.stop()
             assert settled.value.report.terminated
+
+        # --- Every request fits the window, whatever built its history ----
+        window = 16_000
+        body = "abcd " * 2100
+        for edit_turn, unknown in ((9, False), (9, True), (8, False)):
+            fit_llm = ScriptedLLM(["OK"] * 40)
+            fit_path = s_agent.config.agent_path / f"fit-{edit_turn}-{unknown}.kohakutr"
+            with closing(SessionStore(fit_path)) as fit_store:
+                fit = Agent(
+                    AgentConfig(
+                        name="fit",
+                        tools=[],
+                        plugins=[],
+                        compact={
+                            "max_tokens": window,
+                            "threshold": 0.8,
+                            "target": 0.5,
+                            "keep_recent_turns": 2,
+                            "cooldown_seconds": 0,
+                        },
+                    ),
+                    llm=fit_llm,
+                    pwd=str(s_agent.config.agent_path),
+                )
+                fit.attach_session_store(fit_store)
+
+                def sent_tokens():
+                    return estimate_messages_tokens(
+                        [
+                            create_message(m["role"], m["content"])
+                            for m in fit_llm.last_messages
+                        ]
+                    )
+
+                async with fit:
+                    manager = fit.compact_manager
+                    summarizer = manager._llm = ScriptedLLM(["brief summary"] * 40)
+                    for turn in range(1, 11):
+                        await fit.run(f"query{turn}: {body}", timeout=5)
+                        assert sent_tokens() <= window
+                        assert f"query{turn}: " in fit_llm.last_messages[-1]["content"]
+                        if unknown and turn == 2:
+                            fit.controller.conversation.append(
+                                "user",
+                                "mixed feedback",
+                                metadata={
+                                    "turn_index": 2,
+                                    "branch_id": 1,
+                                    "origin_known": False,
+                                },
+                            )
+                    edited = next(
+                        event
+                        for event in fit_store.get_events("fit")
+                        if event["type"] == "user_message"
+                        and event["turn_index"] == edit_turn
+                    )
+                    assert manager.trigger_compact()
+                    await manager.wait_for_current()
+                    selector = UserMessageSelector(edited["event_id"], edit_turn, 1)
+                    assert await fit.edit_and_rerun(0, "edited", target=selector)
+                    assert sent_tokens() <= window
+                    assert fit_llm.last_messages[0]["role"] == "system"
+                    assert fit_llm.last_messages[-1]["content"] == "edited"
+
+                    # A history that fits is sent as it is.
+                    summaries = summarizer.call_count
+                    before = fit_llm.last_messages
+                    await fit.run("short follow-up", timeout=5)
+                    assert summarizer.call_count == summaries
+                    assert fit_llm.last_messages[: len(before)] == before
+
+                    # A smaller window takes effect on the next request.
+                    await fit.run(f"large: {body}", timeout=5)
+                    window_after_switch = manager.config.max_tokens = 5_000
+                    await fit.run("after the switch", timeout=5)
+                    assert sent_tokens() <= window_after_switch
+                    assert fit_llm.last_messages[-1]["content"] == "after the switch"
 
     async def test_interrupt_mid_turn(self, make_creature, tmp_path, monkeypatch):
         """A turn dispatches a blocking DIRECT tool; ``interrupt()`` is
@@ -4206,10 +4388,14 @@ class TestCoreIntegration:
                         prefix(restored.controller.conversation.to_messages())
                         == selected
                     )
-                    assert [
+                    kept = [
                         dict(m.to_dict(), metadata=m.metadata)
                         for m in restored.controller.conversation.get_messages()
-                    ] == full_selected
+                    ]
+                    assert kept[0]["role"] == "system"
+                    assert kept[1:] == full_selected[1:]
+                    # The session ran in an engine; this agent has no drives.
+                    assert "## Drive runtime" not in kept[0]["content"]
                     assert restored._context_cutoff_event_id == saved_cutoff
                     assert (
                         restored._pending_resume_events

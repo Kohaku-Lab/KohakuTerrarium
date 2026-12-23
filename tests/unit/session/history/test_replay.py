@@ -2,6 +2,7 @@
 
 import pytest
 
+from kohakuterrarium.session.history import branch_paths
 from kohakuterrarium.session.history import replay as history
 
 from kohakuterrarium.session.history.replay import (
@@ -17,7 +18,9 @@ from kohakuterrarium.session.history.replay import (
     normalize_tool_call_events,
     project_branch_metadata,
     replay_conversation,
+    recorded_branch_path,
     resolve_branch_view_strict,
+    resolve_live_path,
     select_live_event_ids,
 )
 
@@ -544,6 +547,43 @@ class TestReplayConversation:
             assert content == [{"type": "text", "text": expected}, *output]
         else:
             assert content == f"{expected}\n{output}"
+
+    @pytest.mark.parametrize(
+        ("output", "expected"),
+        [
+            ("", "Error: File not found: a.txt"),
+            ("partial", "Error: File not found: a.txt\npartial"),
+            (
+                [{"type": "text", "text": "partial"}],
+                [
+                    {"type": "text", "text": "Error: File not found: a.txt"},
+                    {"type": "text", "text": "partial"},
+                ],
+            ),
+        ],
+    )
+    def test_failed_tool_result_keeps_its_error(self, output, expected):
+        event = {
+            "type": "tool_result",
+            "call_id": "job1",
+            "name": "read",
+            "output": output,
+            "error": "File not found: a.txt",
+            "final_state": "error",
+        }
+        assert replay_conversation([event])[0]["content"] == expected
+
+    def test_interrupted_tool_result_is_not_also_an_error(self):
+        event = {
+            "type": "tool_result",
+            "call_id": "job1",
+            "name": "work",
+            "output": "",
+            "error": "User manually interrupted this job.",
+            "interrupted": True,
+        }
+        content = replay_conversation([event])[0]["content"]
+        assert content == "[Tool job1 cancelled]"
 
     def test_successful_structured_tool_result_unchanged(self):
         output = [
@@ -1655,6 +1695,56 @@ class TestDedupe:
         out = dedupe_adjacent_duplicate_events(events)
         assert len(out) == 1
 
+    @pytest.mark.parametrize(
+        ("one", "other", "same"),
+        [
+            ({"n": 1}, {"n": 1.0}, True),
+            ({"n": 1}, {"n": True}, True),
+            ({"n": [1]}, {"n": [1.0]}, False),
+            ({"n": [1]}, {"n": [True]}, False),
+            ({"n": [1, 2]}, {"n": (1, 2)}, False),
+            ({"n": [1]}, {"n": "[1]"}, True),
+            ({"n": {"a": 1, "b": 2}}, {"n": {"b": 2, "a": 1}}, True),
+            ({"n": None}, {}, False),
+            ({}, {"n": None}, False),
+            ({"n": 1, "m": 2}, {"m": 2, "n": 1}, True),
+            ({"n": 1, "m": 2}, {"n": 1, "k": 2}, False),
+            ({"n": float("nan")}, {"n": float("nan")}, False),
+            ({"event_id": 1}, {"ts": 2.0}, True),
+        ],
+    )
+    def test_equality_of_recorded_values(self, one, other, same):
+        out = dedupe_adjacent_duplicate_events([one, other])
+        assert out == ([one] if same else [one, other])
+
+    def test_neighbours_sharing_a_long_path_are_compared_without_encoding_it(
+        self, monkeypatch
+    ):
+        encoded = []
+        original = history._event_signature_value
+
+        def counting(value):
+            if isinstance(value, list):
+                encoded.append(value)
+            return original(value)
+
+        monkeypatch.setattr(history, "_event_signature_value", counting)
+        path = [[turn, 1] for turn in range(1, 400)]
+        same_text = [list(pair) for pair in path]
+        events = [
+            {"type": "text_chunk", "content": f"c{i}", "parent_branch_path": path}
+            for i in range(50)
+        ]
+        assert dedupe_adjacent_duplicate_events(events) == events
+        differing = [
+            {**event, "parent_branch_path": list(same_text)} for event in events
+        ]
+        assert dedupe_adjacent_duplicate_events(differing) == differing
+        assert encoded == []
+        twins = [events[0], {**events[0], "parent_branch_path": same_text}]
+        assert dedupe_adjacent_duplicate_events(twins) == events[:1]
+        assert len(encoded) == 2
+
 
 # ── normalize_tool_call_events / normalize_resumable_events ──────
 
@@ -2134,6 +2224,87 @@ class TestStrictBranchView:
         with pytest.raises(InvalidBranchViewError, match="does not exist"):
             resolve_branch_view_strict(events, {9: 1})
 
+    def test_live_path_keeps_a_background_turn_that_ends_the_history(self):
+        events = self._events_with_trigger_turn()[:2]
+
+        assert resolve_branch_view_strict(events, {}) == {1: 1}
+        for view in (None, {}, {1: 1}, {1: 1, 2: 1}):
+            assert resolve_live_path(events, view) == {1: 1, 2: 1}
+
+    def test_live_path_drops_a_background_turn_of_another_branch(self):
+        events = [
+            *self._events_with_trigger_turn()[:2],
+            {"type": "user_message", "turn_index": 1, "branch_id": 2},
+            {"type": "session_info", "turn_index": 0, "branch_id": 0},
+        ]
+        events = [{**event, "event_id": i} for i, event in enumerate(events, 1)]
+
+        assert resolve_live_path(events, None) == {1: 2}
+        assert resolve_live_path(events, {1: 1}) == {1: 1, 2: 1}
+
+    @pytest.mark.parametrize("background_branch", [1, 2])
+    def test_a_turn_may_have_a_user_message_on_only_some_branches(
+        self, background_branch
+    ):
+        events = [
+            {
+                "type": (
+                    "text_chunk"
+                    if (turn, branch) == (2, background_branch)
+                    else "user_message"
+                ),
+                "event_id": event_id,
+                "turn_index": turn,
+                "branch_id": branch,
+                "parent_branch_path": [[1, branch]] if turn == 2 else [],
+            }
+            for event_id, (turn, branch) in enumerate(
+                [(1, 1), (2, 1), (1, 2), (2, 2)], 1
+            )
+        ]
+        older, newer = {1: 1, 2: 1}, {1: 2, 2: 2}
+
+        for path in (older, newer):
+            assert resolve_branch_view_strict(events, path) == path
+            assert resolve_live_path(events, path) == path
+        assert resolve_live_path(events, {1: 1}) == older
+        assert resolve_live_path(events, {1: 2}) == newer
+        assert resolve_live_path(events, None) == newer
+        user_branch = 3 - background_branch
+        with pytest.raises(InvalidBranchViewError, match="incompatible"):
+            resolve_branch_view_strict(events, {1: background_branch, 2: user_branch})
+
+    def test_live_path_prefers_a_background_reply_recorded_after_a_rewind(self):
+        events = [
+            {
+                "type": kind,
+                "event_id": event_id,
+                "turn_index": turn,
+                "branch_id": branch,
+                "parent_branch_path": [[1, 1]] if turn == 2 else [],
+            }
+            for event_id, (kind, turn, branch) in enumerate(
+                [("user_message", 1, 1), ("user_message", 2, 1), ("text_chunk", 2, 2)],
+                1,
+            )
+        ]
+
+        for view in (None, {1: 1}, {1: 1, 2: 2}):
+            assert resolve_live_path(events, view) == {1: 1, 2: 2}
+        assert resolve_live_path(events, {1: 1, 2: 1}) == {1: 1, 2: 1}
+
+    def test_recorded_path_names_every_ancestor(self):
+        events = [
+            {**event, "event_id": i}
+            for i, event in enumerate(self._events_with_trigger_turn(), 1)
+        ]
+
+        assert recorded_branch_path(events, 3, 1) == {1: 1, 2: 1, 3: 1}
+        assert recorded_branch_path(events, 2, 1) == {1: 1, 2: 1}
+        assert recorded_branch_path(events, 1, 1) == {1: 1}
+        with pytest.raises(InvalidBranchViewError, match="branch 9 does not exist"):
+            recorded_branch_path(events, 3, 9)
+
     def test_rejects_incompatible_ancestor_and_descendant(self):
         with pytest.raises(InvalidBranchViewError, match="incompatible"):
             resolve_branch_view_strict(self._events(), {1: 1, 2: 2})
@@ -2480,3 +2651,52 @@ class TestSelectLiveEventIdsPrefix:
         live = select_live_event_ids(events)
         assert live == {0, 3}
         assert 4 not in live
+
+
+def _turns(count):
+    """One user message per turn, each naming every earlier turn as ancestry."""
+    return [
+        {
+            "event_id": turn,
+            "type": "user_message",
+            "content": f"q{turn}",
+            "turn_index": turn,
+            "branch_id": 1,
+            "parent_branch_path": [[t, 1] for t in range(1, turn)],
+        }
+        for turn in range(1, count + 1)
+    ]
+
+
+def test_branch_metadata_walks_the_selection_once_per_read(monkeypatch):
+    class Counting(dict):
+        walks = 0
+
+        def items(self):
+            Counting.walks += 1
+            return super().items()
+
+    original = history.resolve_selected_branches
+    monkeypatch.setattr(
+        history,
+        "resolve_selected_branches",
+        lambda *args: Counting(original(*args)),
+    )
+    meta = collect_branch_metadata(_turns(60))
+    assert sorted(meta) == list(range(1, 61))
+    assert Counting.walks <= 2
+
+
+def test_projection_indexes_parent_paths_once(monkeypatch):
+    calls = []
+    original = index_parent_paths
+
+    def counting(events):
+        calls.append(len(events))
+        return original(events)
+
+    monkeypatch.setattr(history, "index_parent_paths", counting)
+    monkeypatch.setattr(branch_paths, "index_parent_paths", counting)
+    projected = project_branch_metadata(_turns(5))
+    assert sorted(projected) == [1, 2, 3, 4, 5]
+    assert calls == [5]

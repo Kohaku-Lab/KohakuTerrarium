@@ -36,7 +36,8 @@ surface (`group_add_node`, `group_remove_node`, `group_start_node`,
 old `terrarium_*` / `creature_*` tool stack has been removed.
 
 MCP meta-tools (registered from `mcp/tools.py`): `mcp_list`, `mcp_call`,
-`mcp_connect`, `mcp_disconnect`; see `../mcp/README.md`.
+`mcp_list_resources`, `mcp_read_resource`, `mcp_connect`, `mcp_disconnect`;
+see `../mcp/README.md`.
 
 ## Sub-agents (10)
 

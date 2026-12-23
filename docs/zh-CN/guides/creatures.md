@@ -60,6 +60,7 @@ tools:
   - name: my_tool          # 新工具，会附加进去
     type: custom
     module: ./tools/my_tool.py
+    class: MyTool
 ```
 
 规则：所有字段都遵循同一套统一模型。
@@ -76,7 +77,7 @@ tools:
 # 1. 完全丢弃某个继承字段，然后从头定义
 no_inherit: [tools, plugins]
 tools:
-  - { name: think, type: builtin }
+  - { name: read, type: builtin }
 
 # 2. 取代整条继承来的提示词链（是
 #    no_inherit: [system_prompt, system_prompt_file] 的语法糖）
@@ -101,7 +102,7 @@ subagents:
 # Terrarium 中的 Creature，把 OOTB Creature重新用途化为团队专家
 creatures:
   - name: reviewer
-    base_config: "@kt-biome/creatures/critic"
+    base_config: "@kt-biome/creatures/swe"
     prompt_mode: replace
     system_prompt: |
       You are the team's lead reviewer. Speak only to approve or reject, with one-line reasoning.
@@ -223,7 +224,6 @@ subagents:
     type: custom
     module: ./subagents/specialist.py
     config: SPECIALIST_CONFIG
-    interactive: true                 # 在父代理多轮之间持续存活
     can_modify: true
 ```
 

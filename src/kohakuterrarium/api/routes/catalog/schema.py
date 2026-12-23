@@ -12,6 +12,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routes.catalog._deps import get_workspace
 from kohakuterrarium.studio.catalog.introspect import (
     builtin_schema,
@@ -58,6 +59,7 @@ def _resolve_custom_schema_sync(
 async def module_schema(
     req: ModuleSchemaRequest,
     ws: Workspace = Depends(get_workspace),
+    paths: HostPaths = Depends(get_host_paths),
 ) -> dict:
     # Trigger tools expose no editable options because runtime add_* calls supply them.
     if req.type == "trigger":
@@ -77,6 +79,8 @@ async def module_schema(
                     }
                 ],
             }
+        named = {"path": req.module}
+        await asyncio.to_thread(paths.check_values, named, base=ws.root_path)
         return await asyncio.to_thread(
             _resolve_custom_schema_sync,
             ws.root_path,

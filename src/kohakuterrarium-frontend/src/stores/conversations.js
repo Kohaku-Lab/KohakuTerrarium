@@ -1,7 +1,6 @@
 import { ElMessage } from "element-plus"
 import { defineStore } from "pinia"
 
-import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { useAuthStore } from "@/stores/auth"
 import { useHostsStore } from "@/stores/hosts"
 import { useInstancesStore } from "@/stores/instances"
@@ -12,6 +11,7 @@ import { useSessionRenameStore } from "@/stores/sessionRename"
 import { sessionAPI } from "@/utils/api"
 import { translate } from "@/utils/i18n"
 import { projectMoveMessage } from "@/utils/projectMove"
+import { createChangePoller } from "@/utils/serverChanges/poller"
 
 const POLL_INTERVAL_MS = 5000
 
@@ -37,6 +37,13 @@ export const useConversationsStore = defineStore("conversations", {
   getters: {
     isResuming: (state) => (id) => Boolean(state._resumePromises[`${state._hostScope}:${id}`]),
     liveRows: (state) => state.rows.filter((row) => row.is_live),
+    /** The running conversation of each saved session that has one, by the session's storage name. */
+    liveBySavedName: (state) =>
+      new Map(
+        state.rows
+          .filter((row) => row.is_live && row.runtime_id && row.saved_name)
+          .map((row) => [row.saved_name, row]),
+      ),
     isPwdChangePending:
       (state) =>
       (runtimeId, scope = getRuntimeScope()) =>
@@ -53,9 +60,10 @@ export const useConversationsStore = defineStore("conversations", {
   },
 
   actions: {
+    /** Read the open conversations; resolves to `false` when the rows were not replaced. */
     fetchAll({ force = false } = {}) {
       this._syncHostScope()
-      if (this._workspaceMove) return Promise.resolve()
+      if (this._workspaceMove) return Promise.resolve(false)
       if (this._queuedFetch) return this._queuedFetch
       if (this._inflightFetch) {
         return force ? this._queueFetch() : this._inflightFetch
@@ -76,13 +84,15 @@ export const useConversationsStore = defineStore("conversations", {
             !this._ownsFetch(task, generation, hostScope) ||
             renameGeneration !== useSessionRenameStore().generation
           )
-            return
+            return false
           this.rows = conversations.map((row) => mapConversation(row, hostScope))
           this._warnMoveErrors(hostScope)
+          return true
         } catch (err) {
           if (this._ownsFetch(task, generation, hostScope)) {
             console.error("Failed to fetch conversations:", err)
           }
+          return false
         } finally {
           if (this._inflightFetch === task) {
             this._inflightFetch = null
@@ -102,7 +112,7 @@ export const useConversationsStore = defineStore("conversations", {
       let queued
       queued = (async () => {
         await current
-        if (generation !== this._fetchGeneration || hostScope !== this._hostScope) return
+        if (generation !== this._fetchGeneration || hostScope !== this._hostScope) return false
         this._queuedFetch = null
         return this._startFetch()
       })().finally(() => {
@@ -312,9 +322,12 @@ export const useConversationsStore = defineStore("conversations", {
       }
       this._unsubscribeHosts = hosts.$subscribe(refreshScope)
       this._unsubscribeAuth = useAuthStore().$subscribe(refreshScope)
-      this._pollInterval = createVisibilityInterval(() => this.fetchAll(), POLL_INTERVAL_MS, {
-        immediate: true,
-      })
+      this._pollInterval = createChangePoller(
+        "open_sessions",
+        () => this.fetchAll(),
+        POLL_INTERVAL_MS,
+        { immediate: true },
+      )
       this._pollInterval.start()
     },
 
@@ -356,6 +369,8 @@ function mapConversation(data, hostScope) {
     last_active: data.last_active || null,
     project: data.project || null,
     turn: data.turn || null,
+    waiting: data.waiting || [],
+    asks: data.asks || [],
     pwd_change_pending: Boolean(data.pwd_change_pending),
     pwd_change_error: data.pwd_change_error || null,
     _receivedAt: Date.now(),

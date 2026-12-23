@@ -1004,7 +1004,7 @@ async def test_registry_levels_fallback_behind_builtin_group():
     # exactly as when the registry did not exist.
     (draft,) = suggested_presets("relay", [model])
     groups = draft["variation_groups"]["reasoning"]
-    assert "low" in groups and "high" in groups and "ultra" in groups
+    assert "low" in groups and "high" in groups and "xhigh" in groups
     assert "weird" not in groups
     assert draft["extra_body"] == {"reasoning": {"effort": "xhigh"}}
 
@@ -1159,6 +1159,14 @@ async def test_codex_catalog_default_level_is_read(kt_home, monkeypatch):
                         "default_reasoning_level": "not a level!",
                         "supported_reasoning_levels": [{"effort": "low"}],
                     },
+                    {
+                        "slug": "mode-default",
+                        "default_reasoning_level": "persistent",
+                        "supported_reasoning_levels": [
+                            {"effort": "high"},
+                            {"effort": "persistent"},
+                        ],
+                    },
                 ]
             },
         )
@@ -1171,7 +1179,16 @@ async def test_codex_catalog_default_level_is_read(kt_home, monkeypatch):
     by_id = {m.id: m for m in models}
     # Normalized to lower case; levels keep their reported order.
     assert by_id["gpt-6.3-astra"].default_reasoning_level == "low"
-    assert by_id["gpt-6.3-astra"].reasoning_levels[-1] == "persistent"
+    # ultra and persistent are Codex client modes, not efforts the backend takes.
+    assert by_id["gpt-6.3-astra"].reasoning_levels == (
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+    )
+    assert by_id["mode-default"].reasoning_levels == ("high",)
+    assert by_id["mode-default"].default_reasoning_level == ""
     # An unusable default is dropped, not carried through.
     assert by_id["broken-default"].default_reasoning_level == ""
 

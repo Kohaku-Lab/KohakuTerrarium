@@ -19,13 +19,13 @@
         <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
       </div>
       <div class="flex items-center gap-1.5 min-w-0 text-[11px]">
-        <span :class="status.text">{{ statusLabel }}</span>
+        <span class="shrink-0 whitespace-nowrap" :class="status.text">{{ statusLabel }}</span>
         <span class="text-warm-300 dark:text-warm-600">·</span>
         <span class="font-mono text-warm-500 truncate">{{ c.model || c.configName || "—" }}</span>
       </div>
       <div v-if="lod === 'near'" class="flex items-center gap-1 min-w-0 text-[10px] font-mono">
-        <span v-if="c.subagents.length" class="px-1 rounded bg-taaffeite/12 text-taaffeite" :title="c.subagents.join(', ')">◇ {{ c.subagents.length }} sub-agents</span>
-        <span class="px-1 rounded bg-warm-100 dark:bg-warm-800 text-warm-500" :title="t('graph.node.tools')">{{ c.tools }} tools</span>
+        <span v-if="c.subagents.length" class="px-1 rounded bg-taaffeite/12 text-taaffeite" :title="c.subagents.join(', ')">◇ {{ t("graph.node.subagentCount", { count: c.subagents.length }) }}</span>
+        <span class="px-1 rounded bg-warm-100 dark:bg-warm-800 text-warm-500" :title="t('graph.node.tools')">{{ t("graph.node.toolCount", { count: c.tools }) }}</span>
       </div>
     </div>
   </div>

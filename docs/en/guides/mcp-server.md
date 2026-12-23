@@ -336,7 +336,7 @@ timeout: 600
 plugins: []
 ```
 
-A subagent's `tools` accepts tool names or ordinary tool configuration entries. Custom tools, package tools and plugins are written the same way as in ordinary KT configuration, and relative paths resolve against the definition file's directory. When `llm` is omitted, `model` can select the subagent's model; there is no parent model to inherit from. Interactive subagents are not currently supported. Runtime limits and sandbox policy belong in the target definition and its plugins.
+A subagent's `tools` accepts tool names or ordinary tool configuration entries. Custom tools, package tools and plugins are written the same way as in ordinary KT configuration, and relative paths resolve against the definition file's directory. When `llm` is omitted, `model` can select the subagent's model; there is no parent model to inherit from. Runtime limits and sandbox policy belong in the target definition and its plugins.
 
 If you have not saved the `mcp.yaml` path yet, run `kt mcp-serve setup --config ./mcp.yaml`. Then run `kt mcp-serve stop` and `kt mcp-serve start`, and refresh the client's tool list. Changing the target list requires a server restart; editing a referenced definition affects only newly created delegation instances, not existing ones.
 
@@ -439,7 +439,7 @@ kt mcp-serve url
 
 Requirements and effects:
 
-- **The legacy service must already be stopped.** The new CLI cannot stop a process started by the old version, so stop it with the old version's `kt mcp-serve stop --workspace PATH` before upgrading. If the legacy service is still running, migration fails without changing anything.
+- **The legacy service must already be stopped.** The new CLI cannot stop a process started by the old version, so stop it with the old version's `kt mcp-serve stop --workspace PATH` before upgrading. If the legacy service is still running, migration fails without changing anything. <!-- kt-docs: skip: a command of the old version -->
 - **The target configuration environment must be empty**: no endpoint configuration and no registered workspaces. So only one legacy workspace can be migrated; register the others on the same endpoint with `workspace add`, and their old secrets are no longer used.
 - The legacy record's origin, ingress mode, port and ngrok settings are kept. A legacy tool configuration is converted, without its `workspace` field, into `<environment>/mcp-serve/endpoint/migrated-tools.json`. The workspace is registered under the name given by `--name`.
 - **Migration generates a new secret**, so the connection URL changes and must be updated in the client. The legacy record is only read; it is neither modified nor deleted.

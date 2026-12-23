@@ -9,8 +9,11 @@ those nested handlers actually execute — the documented contract is
 returning normally.
 """
 
+from types import SimpleNamespace
+
 from fastapi import WebSocketDisconnect
 
+from kohakuterrarium.api.auth.host_paths import HostPaths
 from kohakuterrarium.api.ws import files as files_mod
 from kohakuterrarium.api.ws import io as io_mod
 from kohakuterrarium.api.ws import logs as logs_mod
@@ -150,7 +153,9 @@ class TestFilesWsDefensive:
         )
         monkeypatch.setattr(files_mod, "host_engine_or_none", lambda svc: object())
         ws = _FlakyWebSocket()
-        await files_mod.watch_files(ws, "alice", service=object())
+        await files_mod.watch_files(
+            ws, "alice", service=object(), paths=HostPaths(everything=True)
+        )
         assert ws.sent[-1]["type"] == "error"
         assert "working directory" in ws.sent[-1]["text"]
         assert ws.closed is True
@@ -170,7 +175,9 @@ class TestFilesWsDefensive:
         ws = _FlakyWebSocket()
         # WebSocketDisconnect from watch_directory → swallowed, no error
         # frame, endpoint returns cleanly.
-        await files_mod.watch_files(ws, "alice", service=object())
+        await files_mod.watch_files(
+            ws, "alice", service=object(), paths=HostPaths(everything=True)
+        )
         assert not any(s["type"] == "error" for s in ws.sent)
 
     async def test_watch_crash_close_failure_swallowed(self, monkeypatch):
@@ -188,7 +195,9 @@ class TestFilesWsDefensive:
         # watch_directory raises; the error frame sends fine but close()
         # raises → the inner handler logs + swallows.
         ws = _FlakyWebSocket(close_fails=True)
-        await files_mod.watch_files(ws, "alice", service=object())
+        await files_mod.watch_files(
+            ws, "alice", service=object(), paths=HostPaths(everything=True)
+        )
         assert any(s["type"] == "error" for s in ws.sent)
 
 
@@ -196,8 +205,8 @@ class TestFilesWsDefensive:
 
 
 class TestPtyWsDefensive:
-    async def test_get_creature_info_exception_then_not_found(self, monkeypatch):
-        # find_creature fails, get_creature_info ALSO raises → info=None
+    async def test_creature_listing_exception_then_not_found(self, monkeypatch):
+        # find_creature fails, list_creatures ALSO raises → info=None
         # path → "not found" error frame + close.
         def _no_creature(e, s, c):
             raise KeyError("missing")
@@ -206,7 +215,7 @@ class TestPtyWsDefensive:
         monkeypatch.setattr(pty_mod, "host_engine_or_none", lambda svc: object())
 
         class _Svc:
-            async def get_creature_info(self, cid):
+            async def list_creatures(self):
                 raise RuntimeError("registry down")
 
         ws = _FlakyWebSocket()
@@ -267,8 +276,8 @@ class TestPtyWsDefensive:
             host = "HOST"
             demux = "DEMUX"
 
-            async def get_creature_info(self, cid):
-                return object()
+            async def list_creatures(self):
+                return [SimpleNamespace(creature_id="cid", name="cid", graph_id="sid")]
 
         ws = _FlakyWebSocket()
         # proxy raises WebSocketDisconnect → swallowed, endpoint returns.
@@ -295,8 +304,8 @@ class TestPtyWsDefensive:
             host = "HOST"
             demux = "DEMUX"
 
-            async def get_creature_info(self, cid):
-                return object()
+            async def list_creatures(self):
+                return [SimpleNamespace(creature_id="cid", name="cid", graph_id="sid")]
 
         # proxy raises; close() also raises → inner handler swallows.
         ws = _FlakyWebSocket(close_fails=True)

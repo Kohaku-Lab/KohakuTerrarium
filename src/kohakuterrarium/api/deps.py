@@ -13,13 +13,18 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends
 from starlette.requests import HTTPConnection
 
-from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
+from kohakuterrarium.api.auth.dependencies import (
+    get_auth_config,
+    get_optional_user,
+    refuse_anonymous,
+)
 from kohakuterrarium.api.auth.engine_pool import EnginePool, _user_session_dir
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.path import env_fs_path_text
 from kohakuterrarium.utils.logging import get_logger
@@ -77,12 +82,13 @@ def get_service(
 ) -> "TerrariumService":
     """Return the service scoped to an HTTP or WebSocket connection.
 
-    Multi-node services route requests themselves. On a single host, enabled user
-    isolation selects an engine-pool slot by user identity; required mode rejects
-    anonymous access instead of falling through to shared state. Without user
-    isolation, all requests share the process-wide local service.
+    Required accounts reject anonymous access first, on every kind of host. A
+    multi-node service is then shared by all users and routes requests itself. On a
+    single host, enabled user isolation selects an engine-pool slot by user
+    identity; without it, all requests share the process-wide local service.
     """
     global _service
+    refuse_anonymous(conn_info, user)
     register_group_hooks()
     LocalTerrariumService, Terrarium, get_session_meta = _runtime_types()
     # Multi-node services own their routing and must not be wrapped as local engines.
@@ -92,17 +98,6 @@ def get_service(
     pool: EnginePool | None = getattr(conn_info.app.state, "engine_pool", None)
     auth_config = get_auth_config(conn_info)
     if pool is not None and auth_config.multi_user_enabled:
-        # Required isolation must never map an anonymous request to the shared
-        # pool slot, because that would bypass the user-authentication boundary.
-        if user is None and auth_config.multi_user == "required":
-            raise HTTPException(
-                status_code=401,
-                detail={
-                    "error": "auth_required",
-                    "message": "user authentication required",
-                },
-                headers={"X-Auth-Required": "user"},
-            )
         user_id = user.id if user is not None else None
         engine = pool.get_or_create(
             user_id, is_admin=user is not None and user.role == "admin"
@@ -118,6 +113,18 @@ def get_service(
         _service = LocalTerrariumService(engine)
         _service.set_runtime_graph_meta_lookup(partial(get_session_meta, _service))
     return _service
+
+
+def get_command_authority(
+    conn_info: HTTPConnection,
+    user: User | None = Depends(get_optional_user),
+) -> CommandAuthority:
+    """Return the rights that user commands of a connection run with."""
+    if not get_auth_config(conn_info).multi_user_enabled:
+        return CommandAuthority("user:local", True)
+    if user is None:
+        return CommandAuthority("user:anonymous", False)
+    return CommandAuthority(f"user:{user.id}", user.role == "admin")
 
 
 def get_service_factory(
@@ -145,18 +152,10 @@ def resolve_request_session_dir(
     Required user isolation rejects anonymous callers rather than exposing the
     shared session directory.
     """
+    refuse_anonymous(conn_info, user)
     pool: EnginePool | None = getattr(conn_info.app.state, "engine_pool", None)
     auth_config = get_auth_config(conn_info)
     if pool is not None and auth_config.multi_user_enabled:
-        if user is None and auth_config.multi_user == "required":
-            raise HTTPException(
-                status_code=401,
-                detail={
-                    "error": "auth_required",
-                    "message": "user authentication required",
-                },
-                headers={"X-Auth-Required": "user"},
-            )
         user_id = user.id if user is not None else None
         return _user_session_dir(user_id)
     return Path(_session_dir())

@@ -148,7 +148,7 @@ class TestMalformedAppEnvelope:
             await host.stop()
 
 
-# ── _handle_app: handler raises, request times out ──────────
+# ── _handle_app: handler raises or gives no response ────────
 
 
 class TestHandlerException:

@@ -7,7 +7,18 @@ Four optional, independent gates that stack at the API server boundary:
 | L1 | Host selection | frontend-only (`VITE_KT_BUNDLED` build flag) |
 | L2 | Host token (bearer / WS sub-protocol) | `middleware.py` + `ws_auth.py` |
 | L3 | Admin token (`X-Admin-Token`) | `dependencies.verify_admin_token` |
-| L4 | User accounts (sqlite + bcrypt) | `db.py` / `users.py` / `sessions.py` / `tokens.py` / `routes.py` |
+| L4 | User accounts (sqlite + bcrypt) | `db.py` / `users.py` / `sessions.py` / `tokens.py` / `routes.py`; `login_gate.py` |
+
+In `required` mode `login_gate.UserLoginMiddleware` closes every `/api/*` and
+`/ws/*` path to anonymous callers, in standalone and lab-host mode alike. A route
+that must work before login is added to `PUBLIC_PATHS` there and to the table in
+`tests/unit/api/auth/test_login_gate.py`. In lab-host mode all users share one
+multi-node service, so accounts do not separate their sessions.
+
+`socket_ticket.py` logs in the WebSockets of a page on another address, for all
+layers at once: a single-use ticket carries the rights of the request that got it.
+A check that needs the admin token uses `dependencies.holds_admin_token`, which
+knows tickets, and does not read the header itself.
 
 ## Architectural invariant
 

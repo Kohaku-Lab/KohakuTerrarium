@@ -4,6 +4,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.tools.output import render_content_text
@@ -46,6 +47,8 @@ class JobStatus:
     preview: str = ""
     error: str | None = None
     context: dict[str, Any] = field(default_factory=dict)
+    # where the job's command writes its output while it runs
+    output_file: Path | None = None
 
     @property
     def duration(self) -> float:
@@ -158,6 +161,19 @@ def generate_job_id(prefix: str = "job") -> str:
     """Generate a unique job ID."""
     short_uuid = uuid.uuid4().hex[:8]
     return f"{prefix}_{short_uuid}"
+
+
+def running_jobs(agent: Any) -> list["JobStatus"]:
+    """An agent's running tools and sub-agents, each once.
+
+    Both runners may share one job store and so report the same job.
+    """
+    found: dict[str, JobStatus] = {}
+    for runner in ("executor", "subagent_manager"):
+        listing = getattr(getattr(agent, runner, None), "get_running_jobs", None)
+        for status in (listing() if callable(listing) else None) or ():
+            found.setdefault(status.job_id, status)
+    return list(found.values())
 
 
 class JobStore:

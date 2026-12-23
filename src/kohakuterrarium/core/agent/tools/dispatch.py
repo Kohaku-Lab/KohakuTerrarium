@@ -132,6 +132,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
                     had_promotions = True
                 else:
                     results[jid] = result
+                    self._end_call(jid, result)
                     self._emit_direct_completion_activity(jid, result)
                     self._clear_direct_job_tracking(jid)
 
@@ -272,6 +273,7 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
         self._direct_job_meta.pop(job_id, None)
         self._bg_controller_notify.pop(job_id, None)
         self._background_no_longer_awaited(job_id)
+        self._open_calls.pop(job_id, None)
         if hasattr(self, "_job_spawn_turn"):
             self._job_spawn_turn.pop(job_id, None)
         if hasattr(self, "_cleared_job_ids"):

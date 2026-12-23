@@ -80,6 +80,16 @@ PLUGIN_HOOKS: list[dict] = [
         "description": "After sub-agent run.",
     },
     {
+        "name": "on_call_end",
+        "group": "tool",
+        "args_signature": ", call",
+        "return_hint": " -> object | None",
+        "description": (
+            "After every tool or sub-agent call, refused ones included. "
+            "Return StopTurn(reason) to end the turn."
+        ),
+    },
+    {
         "name": "on_event",
         "group": "event",
         "args_signature": ", event",

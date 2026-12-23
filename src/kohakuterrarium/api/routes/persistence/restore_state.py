@@ -5,9 +5,10 @@ last outcome; ``POST .../retry`` resumes one failed row now;
 ``POST .../dismiss`` drops a row so it is not restored again.
 """
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.session import run_state
 from kohakuterrarium.api.boot_restore import auto_resume_enabled, service_resolver
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
@@ -36,13 +37,23 @@ def _row_view(row: dict) -> dict:
 
 
 @router.get("/restore-state")
-async def restore_state(request: Request) -> dict:
+async def restore_state(
+    request: Request, paths: HostPaths = Depends(get_host_paths)
+) -> dict:
     task = getattr(request.app.state, "restore_task", None)
     return {
         "enabled": auto_resume_enabled(),
         "running": bool(task is not None and not task.done()),
-        "outcomes": list(getattr(request.app.state, "restore_outcomes", []) or []),
-        "rows": [_row_view(row) for row in live_sessions().rows()],
+        "outcomes": [
+            outcome
+            for outcome in getattr(request.app.state, "restore_outcomes", []) or []
+            if not paths.refuses(outcome.get("path") or "")
+        ],
+        "rows": [
+            _row_view(row)
+            for row in live_sessions().rows()
+            if not paths.refuses(row.get("path") or "")
+        ],
     }
 
 

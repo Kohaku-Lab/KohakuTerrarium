@@ -9,6 +9,8 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, reactive, ref } from "vue"
 
+import { _resetWaitingForTests } from "@/components/shell/touch/waiting/useWaiting"
+import { useConversationsStore } from "@/stores/conversations"
 import ConversationRail from "./ConversationRail.vue"
 import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
 
@@ -106,5 +108,30 @@ describe("ConversationRail busy marks", () => {
 
     expect(spinning(wrapper, "tester")).toBe(true)
     expect(spinning(wrapper, "idle")).toBe(false)
+  })
+})
+
+describe("ConversationRail waiting marks", () => {
+  it("shows what an agent asks under its name, over its busy mark, and opens it on click", async () => {
+    _resetWaitingForTests()
+    useConversationsStore().rows = [
+      {
+        runtime_id: "g1",
+        is_live: true,
+        waiting: ["opus"],
+        asks: [{ creature: "opus", tool: "bash", text: "ls", count: 1 }],
+        _receivedAt: 5,
+      },
+    ]
+    const openTab = vi.fn()
+    const { wrapper } = mountRail({ openTab, processingByTab: { opus: true, tester: true } })
+    const lines = wrapper.findAll('[data-test="waiting-line"]')
+    expect(lines.map((line) => line.text())).toEqual(["bash: ls"])
+    expect(spinning(wrapper, "opus")).toBe(false)
+    expect(spinning(wrapper, "tester")).toBe(true)
+    await lines[0].trigger("click")
+    expect(openTab).toHaveBeenCalledWith("opus")
+    wrapper.unmount()
+    _resetWaitingForTests()
   })
 })

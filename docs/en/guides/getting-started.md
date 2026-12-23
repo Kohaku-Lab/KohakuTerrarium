@@ -11,18 +11,37 @@ tags:
 
 For readers who have never run KohakuTerrarium before and want a working agent on their machine in a few minutes.
 
-KohakuTerrarium ships a core framework plus an install path for reusable creature/plugin packs. The official pack, `kt-biome`, gives you a ready-to-use SWE agent, a reviewer, a researcher, and a few terrariums. You don't have to write anything to try it.
+KohakuTerrarium ships a core framework plus an install path for reusable creature/plugin packs. The official pack, `kt-biome`, gives you a ready-to-use software engineer, a researcher, a general assistant, and three teams. You don't have to write anything to try it.
 
 Concept primer: [what is a creature](../concepts/foundations/what-is-an-agent.md), [why this framework](../concepts/foundations/why-kohakuterrarium.md).
 
 ## 1. Install
 
-### From PyPI (recommended)
+### With one line (recommended)
+
+One line, for your user only, no administrator rights and no Python of your own needed (it downloads about 200 MB and uses about 800 MB on disk):
+
+```bash
+# Linux / macOS
+curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+```
+
+```powershell
+# Windows PowerShell
+irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+```
+
+If `kt` is not found afterwards, open a new terminal; on Linux and macOS, if it is still not found, run the `export PATH=...` line the installer printed. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](terminal-commands.md).
+
+Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
+
+### With pip (to use KT from your own Python code)
+
+Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (Python 3.12 or newer recommended; CI validates 3.12+, 3.10 and 3.11 are best-effort):
 
 ```bash
 pip install kohakuterrarium
-# or, with optional browser/demo/heavy-embedding deps
-pip install "kohakuterrarium[full]"
+# optional extras: pip install "kohakuterrarium[full]"; the kt-ui terminal front end: "kohakuterrarium[ktui]"
 ```
 
 This gives you the `kt` command. Verify:
@@ -50,10 +69,10 @@ Without the build step, `kt web` prints a message and `kt app` fails to open.
 
 ## 2. Install the default creature pack
 
-`kt-biome` contains the OOTB creatures (`swe`, `reviewer`, `researcher`, `ops`, `creative`, `general`, `root`) and a few terrariums.
+`kt-biome` contains the creatures `general`, `swe` and `researcher`, and the teams (terrariums) `swe_team`, `deep_research` and `adaptive_team`.
 
 ```bash
-kt install https://github.com/Kohaku-Lab/kt-biome.git
+kt install @kt-biome
 kt list
 ```
 
@@ -149,6 +168,8 @@ See [Serving](serving.md) for when each surface is appropriate.
 - **`kt web` serves nothing / 404s on `/`.** The frontend isn't built. Run `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`. PyPI installs ship the built assets already.
 - **`Permission denied` writing to `~/.kohakuterrarium/`.** The framework creates that directory on first run. If it already exists but is owned by another user (common after `sudo pip install`), fix ownership: `chown -R $USER ~/.kohakuterrarium`.
 - **`kt run` says "no model set".** You skipped step 3. Run `kt model default <name>` or pass `--llm <name>`.
+- **The creature says it has no usable model, or that you are not signed in to Codex.** Set up the key or run `kt login codex`, then send the message again: a session that is already open picks it up and keeps the conversation.
+- **You are not sure the model works.** `kt doctor` checks that credentials are there; `kt doctor --ping` makes one real request with them.
 - **`ModuleNotFoundError: pywebview`.** `pywebview` is part of the core PyPI dependencies. Reinstall/upgrade `kohakuterrarium` if it is missing, or use `kt web`.
 
 ## See also

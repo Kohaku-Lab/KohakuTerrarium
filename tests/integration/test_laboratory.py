@@ -17,6 +17,7 @@ import pytest
 from fastapi import WebSocketDisconnect
 
 from kohakuterrarium.api.routes.identity.grok import grok_usage
+from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.studio.sessions.creature.subagents import (
     read_subagent_conversation_async,
@@ -28,7 +29,8 @@ from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 from kohakuterrarium.laboratory._internal.client import (
     ClientConnector,
     RequestAbortedError,
-    RequestTimeoutError,
+    RequestFailedError,
+    RequestRefusedError,
 )
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
@@ -54,8 +56,15 @@ from kohakuterrarium.llm.profiles.api_keys import (
     register_api_key_resolver,
 )
 from kohakuterrarium.studio.nodes import NodeMap
+from kohakuterrarium.modules.user_command.base import (
+    BaseUserCommand,
+    UserCommandResult,
+)
+from kohakuterrarium.terrarium.creature.naming import rename_creature
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.studio.sessions import lifecycle as session_lifecycle
+from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.studio.attach.io import attach_io
@@ -76,6 +85,7 @@ from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumServi
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
+from tests.helpers.git_tree import Tree
 from tests.helpers.grok_usage_script import (
     FAKE_ACCESS,
     assert_empty,
@@ -169,6 +179,15 @@ def scripted_llm(monkeypatch):
     return holder
 
 
+class _WhoAmI(BaseUserCommand):
+    name = "whoami"
+    description = "Tell whose rights a command has"
+
+    async def _execute(self, args, context):
+        extra = context.extra
+        return UserCommandResult(output=f"{extra['principal']} {extra['is_operator']}")
+
+
 class _AttachWebSocket:
     """Controller-side WebSocket double for driving ``attach_io``."""
 
@@ -226,7 +245,7 @@ def _attach_worker_stack(engine: Terrarium, client: ClientConnector, session_dir
     TerrariumOutputWireAdapter(engine, client)
     files_adapter = TerrariumFilesAdapter(engine, client)
     StudioDeployAdapter(engine, client, files_adapter=files_adapter)
-    TerrariumSessionAdapter(engine, client)
+    TerrariumSessionAdapter(engine, client, session_attacher=session_attacher)
     StudioCatalogAdapter(client)
     # Node-targeted Drive settings surface (Phase H) — harmless on a
     # Drive-disabled worker (apply/status report disabled).
@@ -449,6 +468,8 @@ class TestLaboratoryMultiNodeService:
             tail = await service.chat_history_page(alpha_info.creature_id, limit=2)
             assert [row["content"] for row in tail["events"]] == ["page-2", "page-3"]
             assert tail["messages"] == []
+            assert tail["live"]["text"] == ""
+            assert isinstance(tail["live"]["position"], int)
             older = await service.chat_history_page(
                 alpha_info.creature_id,
                 limit=2,
@@ -457,6 +478,7 @@ class TestLaboratoryMultiNodeService:
                 stream="events",
             )
             assert [row["content"] for row in older["events"]] == ["page-0", "page-1"]
+            assert "live" not in older
             newer = await service.chat_history_page(
                 alpha_info.creature_id,
                 limit=2,
@@ -476,6 +498,54 @@ class TestLaboratoryMultiNodeService:
                 await service.chat_history_page(
                     alpha_info.creature_id, before="malformed"
                 )
+
+            # The worker's pearls are listed, read and restored over the link.
+            for body in (b"\x89one", b"\x89two"):
+                rel = f"canvas_images/{body.hex()}/a.png"
+                paging_store.write_artifact(rel, body)
+                await publish_version(
+                    alpha.agent,
+                    new_version("i_1", "image", "a.png", rel, media_type="image/png"),
+                )
+            listed = await service.list_pearls(alpha.creature_id)
+            (pearl,) = listed["pearls"]
+            where = {
+                "pearl_id": "i_1",
+                "version_id": pearl["versions"][0]["version_id"],
+            }
+            found = await service.read_pearl_content(alpha.creature_id, **where)
+            assert found == {"content": b"\x89one", "media_type": "image/png"}
+            detail = await service.read_pearl_version(alpha.creature_id, **where)
+            assert detail["title"] == "a.png"
+            restored = await service.restore_pearl(alpha.creature_id, **where)
+            newest = restored["pearls"][0]["versions"][-1]
+            assert newest["change"] == {"kind": "restored", "number": 1}
+            with pytest.raises(ConflictError):
+                await service.restore_pearl(
+                    alpha.creature_id,
+                    pearl_id="i_1",
+                    version_id=newest["version_id"],
+                )
+            with pytest.raises(KeyError):
+                await service.read_pearl_version(
+                    alpha.creature_id, pearl_id="i_1", version_id="v_none"
+                )
+
+            # The worker reads its own disk; the host only passes the answer on.
+            project = Tree(tmp_path / "worker-project")
+            project.commit(**{"a.txt": "one\n"})
+            project.write("a.txt", "two\n")
+            await service.set_working_dir(alpha.creature_id, str(project.root))
+            changes = await service.workspace_changes(alpha.creature_id)
+            assert [r["path"] for r in changes["files"]] == ["a.txt"]
+            diff = await service.workspace_diff(
+                alpha.creature_id, "a.txt", root=changes["root"]
+            )
+            assert [x["text"] for x in diff["hunks"][0]["lines"]] == ["one", "two"]
+            with pytest.raises(ValueError):
+                await service.workspace_diff(alpha.creature_id, "../a.txt")
+            with pytest.raises(ValueError):
+                await service.workspace_changes(alpha.creature_id, str(tmp_path))
 
             snapshot = await service.capture_context(alpha.creature_id)
             assert snapshot.messages == alpha.capture_context().messages
@@ -709,10 +779,17 @@ class TestLaboratoryMultiNodeService:
             # ── 16c. Studio attaches to remote alpha; a tool call fails ──
             # Driven like api/ws/io.py. The tool_error frame's string ``error``
             # field is payload: the turn's reply and idle must still arrive.
+            # A command typed there runs on the worker with the caller's rights.
+            alpha.agent._extra_user_commands = {"whoami": _WhoAmI()}
+            alpha.agent.refresh_user_commands()
             attach_ws = _AttachWebSocket()
             attach_task = asyncio.create_task(
                 attach_io(
-                    attach_ws, service, alpha_info.graph_id, alpha_info.creature_id
+                    attach_ws,
+                    service,
+                    alpha_info.graph_id,
+                    alpha_info.creature_id,
+                    authority=CommandAuthority("user:7", False),
                 )
             )
             try:
@@ -729,6 +806,21 @@ class TestLaboratoryMultiNodeService:
                     f.get("content", "") for f in after_error if f.get("type") == "text"
                 )
                 assert "attach-recovered-reply" in reply
+                # A read after the turn covers every frame the viewer was sent.
+                read = await service.chat_history_page(alpha_info.creature_id)
+                positions = [f["log_position"] for f in after_error if "error" in f]
+                positions += [
+                    f["log_position"] for f in after_error if f.get("type") == "text"
+                ]
+                assert positions == sorted(positions)
+                assert tail["live"]["position"] < positions[0]
+                assert positions[-1] <= read["live"]["position"]
+                line = {"type": "text", "text": "/whoami"}
+                attach_ws.push({"type": "input", "content": [line]})
+                told = await attach_ws.wait_for(
+                    lambda f: f.get("activity_type") == "command_result"
+                )
+                assert told["detail"] == "user:7 False"
                 attach_ws.disconnect()
                 with pytest.raises(WebSocketDisconnect):
                     await asyncio.wait_for(attach_task, timeout=5.0)
@@ -781,6 +873,72 @@ class TestLaboratoryMultiNodeService:
                 bravo_info.creature_id, alpha_info.creature_id, channel="ch2"
             )
 
+            # ── 19b. an unrelated session shares alpha's worker ──
+            # The cluster's tab neither shows it nor reaches it, by id or by name.
+            carol = await service.add_creature(
+                load_agent_config(_write_creature_config(tmp_path, "carol")),
+                on_node="w1",
+            )
+            cluster_ws = _AttachWebSocket()
+            cluster_task = asyncio.create_task(
+                attach_io(
+                    cluster_ws,
+                    service,
+                    alpha_info.graph_id,
+                    "alpha",
+                    authority=CommandAuthority("user:1", True),
+                )
+            )
+            carol_ws = _AttachWebSocket()
+            carol_task = asyncio.create_task(
+                attach_io(carol_ws, service, carol.graph_id, "carol")
+            )
+            try:
+                carol_ws.push({"type": "input", "content": "carol only"})
+                await carol_ws.wait_for(lambda f: f.get("type") == "idle")
+                for target in (carol.creature_id, "carol"):
+                    cluster_ws.push(
+                        {"type": "input", "target": target, "content": "leak"}
+                    )
+                    refused = await cluster_ws.wait_for(
+                        lambda f, t=target: f.get("source") == t
+                    )
+                    assert refused["type"] == "error"
+                    assert "not found in this session" in refused["content"]
+                for name, info in (("alpha", alpha_info), ("bravo", bravo_info)):
+                    cluster_ws.push(
+                        {"type": "input", "target": name, "content": f"to {name}"}
+                    )
+                    await cluster_ws.wait_for(
+                        lambda f, n=name: f.get("type") == "idle"
+                        and f.get("source") == n
+                    )
+                cluster_ws.push(
+                    {"type": "input", "target": "alpha", "content": "/whoami"}
+                )
+                told = await cluster_ws.wait_for(
+                    lambda f: f.get("activity_type") == "command_result"
+                )
+                assert (told["source"], told["detail"]) == ("alpha", "user:1 True")
+                assert not [
+                    f
+                    for f in cluster_ws.sent
+                    if f.get("source") == "carol" and f["type"] != "error"
+                ]
+                for ref in (carol.creature_id, "carol"):
+                    with pytest.raises(KeyError):
+                        await asyncio.wait_for(
+                            attach_io(
+                                _AttachWebSocket(), service, alpha_info.graph_id, ref
+                            ),
+                            timeout=5.0,
+                        )
+            finally:
+                for ws, task in ((cluster_ws, cluster_task), (carol_ws, carol_task)):
+                    ws.disconnect()
+                    with pytest.raises(WebSocketDisconnect):
+                        await asyncio.wait_for(task, timeout=5.0)
+
             # ── 20. inject_input on bravo too ──
             await service.inject_input(
                 bravo_info.creature_id,
@@ -813,6 +971,28 @@ class TestLaboratoryMultiNodeService:
             assert bravo_info.creature_id not in {
                 c.creature_id for c in creatures_after
             }
+
+            # A stopped cluster is gone; the worker's other session does not answer.
+            assert carol.creature_id in {c.creature_id for c in creatures_after}
+
+            # A creature renamed twice on its worker answers to every name it had.
+            renamed = w1_engine.get_creature(carol.creature_id)
+            first_name = renamed.name
+            for name in ("carol-middle", "carol-last"):
+                rename_creature(w1_engine, renamed, name)
+            for name in ("carol-last", "carol-middle", first_name):
+                assert (
+                    await resolve_creature_id(service, name, carol.graph_id)
+                    == carol.creature_id
+                ), name
+            for ref in (alpha_info.creature_id, "alpha"):
+                with pytest.raises(KeyError):
+                    await asyncio.wait_for(
+                        attach_io(
+                            _AttachWebSocket(), service, alpha_info.graph_id, ref
+                        ),
+                        timeout=5.0,
+                    )
 
         finally:
             # ── teardown ──
@@ -982,15 +1162,25 @@ class TestLaboratoryMultiNodeService:
 
             # ── R1-04: the host refuses to forward a control-plane APP envelope
             #    peer-to-peer. w2 tries to reach w1's studio.settings adapter
-            #    directly; the host drops it, so the request times out. ──
-            with pytest.raises((RequestTimeoutError, RequestAbortedError)):
-                await w2_client.request(
-                    to_node="w1",
-                    namespace="studio.settings",
-                    type="drive_status",
-                    body={},
-                    timeout=1.0,
-                )
+            #    directly; the host refuses. Requests that it may make end at
+            #    once too when the peer is gone or fails. ──
+            async def broken(_msg):
+                raise RuntimeError("boom")
+
+            w1_client.register_app_extension("user.app", broken)
+            for error, node, namespace in (
+                (RequestRefusedError, "w1", "studio.settings"),
+                (RequestAbortedError, "w-gone", "user.app"),
+                (RequestFailedError, "w1", "user.app"),
+            ):
+                with pytest.raises(error):
+                    await w2_client.request(
+                        to_node=node,
+                        namespace=namespace,
+                        type="drive_status",
+                        body={},
+                        timeout=5.0,
+                    )
 
             # ── cross-node assignment is refused (design §10.1) ──
             with pytest.raises(CrossNodeDriveNotSupportedError):

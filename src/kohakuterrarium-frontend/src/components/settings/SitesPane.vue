@@ -13,7 +13,7 @@
         {{ t("cluster.settings.rotateToken") }}
       </button>
       <button class="text-[11px] flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" :disabled="refreshing" @click="refresh">
-        <span class="i-carbon-refresh text-[11px]" :class="refreshing ? 'animate-spin' : ''" />
+        <span class="i-carbon-renew text-[11px]" :class="refreshing ? 'animate-spin' : ''" />
         {{ t("cluster.settings.refresh") }}
       </button>
     </div>

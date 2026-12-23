@@ -1,13 +1,18 @@
 """Agent session surface: store attachment, session info, prompt and state views."""
 
+import asyncio
 from typing import Any, Callable
 
 from kohakuterrarium.core.agent.history.compact import (
     restore_compact_state_from_session,
 )
-from kohakuterrarium.core.agent.history.selection import persist_tool_selection
+from kohakuterrarium.core.agent.history.selection import (
+    persist_prompt_edits,
+    persist_tool_selection,
+)
 from kohakuterrarium.core.agent.observability import (
     build_session_info as _build_session_info,
+    shown_name,
     wire_plugin_hook_timing,
     wire_scratchpad_observer,
 )
@@ -36,6 +41,8 @@ class AgentSessionMixin:
         # Session persistence (set externally via attach_session_store)
         self.session_store: Any = None
         self._session_output: Any = None
+        self._session_attach_notice: asyncio.Task | None = None
+        self._announced_store: Any = None
         self._resume_events: list[dict] | None = None
         self._resume_events_loader: Callable[[], list[dict]] | None = None
         self._system_prompt_override: str | None = None
@@ -105,7 +112,7 @@ class AgentSessionMixin:
                 "session_id": session_id,
                 "model": model,
                 "llm_name": llm_identifier,
-                "agent_name": self.config.name,
+                "agent_name": shown_name(self),
                 "max_context": max_context,
                 "context_window": model_context_window(self),
                 "compact_threshold": compact_at,
@@ -146,7 +153,8 @@ class AgentSessionMixin:
             self._session_output = SessionOutput(
                 self.config.name, store, self, capture_activity=capture_activity
             )
-            self.output_router.add_secondary(self._session_output)
+            # Viewer frames carry the position the session output has reached.
+            self.output_router.add_secondary(self._session_output, first=True)
         else:
             self._session_output._capture_activity = capture_activity
         if hasattr(self, "subagent_manager"):
@@ -157,6 +165,7 @@ class AgentSessionMixin:
         if self.compact_manager:
             self.compact_manager._session_store = store
         if store is None:
+            self._announced_store = None
             return
         sync_pinned_with_store(self, store)
         if self.compact_manager:
@@ -201,10 +210,29 @@ class AgentSessionMixin:
         )
         if isinstance(disabled_tools, frozenset) and disabled_tools:
             persist_tool_selection(self, sorted(disabled_tools))
+        if getattr(self, "_system_prompt_override", None) is not None or getattr(
+            self, "_system_prompt_appends", None
+        ):
+            persist_prompt_edits(self)
         # Wave B: route scratchpad + plugin-hook events to the router.
         wire_scratchpad_observer(self)
         wire_plugin_hook_timing(self)
+        self._announce_session_attach()
         logger.debug("Session store attached", agent=self.config.name)
+
+    def _announce_session_attach(self) -> None:
+        """Tell plugins once per attached store, when a loop is there to run them."""
+        plugins = getattr(self, "plugins", None)
+        store = self.session_store
+        if not plugins or store is None or store is self._announced_store:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        task = loop.create_task(plugins.notify("on_session_attach"))
+        self._session_attach_notice = task
+        self._announced_store = store
 
     def save_scratchpad(self) -> None:
         """Persist the scratchpad now instead of waiting for the next turn end."""
@@ -240,6 +268,7 @@ class AgentSessionMixin:
         else:
             return
         self._controller_config.system_prompt = sys_msg.content
+        persist_prompt_edits(self)
 
         logger.info("System prompt updated", replace=replace, added_length=len(content))
 

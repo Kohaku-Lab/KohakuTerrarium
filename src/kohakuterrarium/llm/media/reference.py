@@ -51,6 +51,14 @@ def current_media_session_path() -> Path | None:
     return _session_path.get()
 
 
+@contextmanager
+def store_media_scope(store: Any):
+    """Bind the session file of ``store``; without one the current binding stays."""
+    path = getattr(store, "path", None) or current_media_session_path()
+    with session_media_scope(path):
+        yield
+
+
 def artifact_reference(url: str) -> tuple[str, str] | None:
     """Decode an artifact URL into a safe namespace and relative filename."""
     match = _ARTIFACT_URL_RE.match(url)

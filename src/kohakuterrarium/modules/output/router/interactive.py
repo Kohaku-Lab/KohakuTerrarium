@@ -5,11 +5,44 @@ The implementation lives on the router's :class:`WidgetService`; these are the
 stable router-level entry points.
 """
 
+from collections.abc import Callable
+from typing import Any
+
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 
 
 class OutputRouterInteractiveMixin:
     """Add interactive event waiting and renderer reply submission to a router."""
+
+    _attended = False
+    _attended_nearby: Callable[[], bool] | None = None
+
+    @property
+    def attended(self) -> bool:
+        """Whether a person can answer here: an output that takes answers is or was
+        attached, a question was answered, or a person is nearby. It stays true
+        when a client leaves."""
+        if not self._attended and self._attended_nearby is not None:
+            self._attended = self._attended_nearby()
+        return self._attended
+
+    @property
+    def attended_directly(self) -> bool:
+        """:attr:`attended` without looking nearby."""
+        return self._attended
+
+    def look_nearby(self, attended: Callable[[], bool]) -> None:
+        """Ask ``attended`` too, while nobody has been here."""
+        self._attended_nearby = attended
+
+    def note_answerer(self, output: Any) -> None:
+        """Count ``output`` if it declares ``supports_interactive = True``."""
+        if getattr(output, "supports_interactive", None) is True:
+            self._attended = True
+
+    def note_answer(self) -> None:
+        """Remember that somebody answered."""
+        self._attended = True
 
     async def emit_and_wait(
         self, event: OutputEvent, timeout_s: float | None = None

@@ -108,10 +108,14 @@ class CreatureInfo:
     model: str = ""
     llm_name: str = ""
     config_name: str = ""
+    # Earlier names that still address the creature.
+    former_names: tuple[str, ...] = ()
+    # Ids of earlier runs, which address the creature only within its session.
+    former_ids: tuple[str, ...] = ()
     # Running usage counters are telemetry, not identity: excluded from eq/hash.
     token_usage: dict[str, int] = field(default_factory=dict, compare=False)
     context_tokens: int = field(default=0, compare=False)
-    turn: dict[str, str | None] | None = field(default=None, compare=False)
+    turn: dict[str, Any] | None = field(default=None, compare=False)
     # ``history_edit`` False means the creature cannot mutate its conversation
     # history (external harness without the ``history_edit`` interface). Cached
     # telemetry, not identity: excluded from eq/hash.
@@ -176,6 +180,8 @@ def creature_to_info(creature: CreatureLike) -> CreatureInfo:
         model=str(model or ""),
         llm_name=str(llm_name or ""),
         config_name=str(config_name or ""),
+        former_names=tuple(getattr(creature, "former_names", None) or ()),
+        former_ids=tuple(getattr(creature, "former_ids", None) or ()),
         token_usage=tokens["token_usage"],
         context_tokens=tokens["context_tokens"],
         capabilities=creature_capabilities(agent),

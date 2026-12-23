@@ -13,7 +13,9 @@ from kohakuterrarium.core.compact.branch import (
     persist_compacted_async,
 )
 from kohakuterrarium.core.compact.splice import (
-    prefix_fingerprint,
+    CompactPlan,
+    detached_copies,
+    latest_user_index,
     select_compact_boundary,
     splice_conversation,
 )
@@ -21,10 +23,10 @@ from kohakuterrarium.core.compact.text import (
     COMPACT_PROMPT,
     EARLIER_SUMMARY_PREFIX,
     extract_message_text,
-    format_messages_for_summary,
     split_for_summary,
+    summary_input,
 )
-from kohakuterrarium.core.conversation.context_snapshot import capture_context
+from kohakuterrarium.core.compact.window import mandatory_tokens, request_tokens
 from kohakuterrarium.core.compact.arguments import after_compact
 from kohakuterrarium.core.jobs.single_flight import (
     SingleFlightDispatch,
@@ -32,6 +34,7 @@ from kohakuterrarium.core.jobs.single_flight import (
 )
 from kohakuterrarium.core.token_ledger import reset_context_tokens
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
+from kohakuterrarium.utils.async_utils import let_loop_run
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -81,7 +84,13 @@ class CompactManager:
         self._splicing = False
         self._last_compact_time: float = 0
         self._compact_count: int = 0
+        # Metadata of the running compaction; names events by id.
+        self._pending_metadata: dict | None = None
         self._last_summary_error: str = ""
+        # Until then a context that compaction could not fit is sent as it is.
+        self._next_fit_attempt: float = 0
+        # Request size the running fit works from; None reads the last usage.
+        self._fit_tokens: int | None = None
         # Why ``trigger_compact`` last returned ``False``. Read by the
         # ``/compact`` slash command (``builtins/user_commands/compact.py``)
         # to surface a precise reason instead of the generic "busy"
@@ -122,6 +131,45 @@ class CompactManager:
         if prompt_tokens < self.config.max_tokens * self.config.threshold:
             return False
         return not self._usage_is_stale_after_splice()
+
+    async def ensure_fits(self) -> None:
+        """Compact before a request whose context is larger than the window.
+
+        Whatever built the history, the request sent next fits the window; one
+        that compaction cannot shrink enough goes out for the provider to judge.
+        """
+        limit = self.config.max_tokens
+        host = self._controller
+        if not self.config.enabled or host is None:
+            return
+        size = request_tokens(host)
+        if size <= limit:
+            return
+        # Summarizing cannot help a context whose fixed part alone is too large.
+        if mandatory_tokens(host) > limit or time.monotonic() < self._next_fit_attempt:
+            return
+        await let_loop_run()
+        if self.is_compacting:
+            await self.wait_for_current()
+            size = request_tokens(host)
+            if size <= limit:
+                return
+        # Usage of an earlier request says nothing about a history edited since.
+        self._fit_tokens = size
+        try:
+            if self.trigger_compact():
+                await self.wait_for_current()
+        finally:
+            self._fit_tokens = None
+        remaining = request_tokens(host)
+        if remaining > limit:
+            self._next_fit_attempt = time.monotonic() + self.config.cooldown_seconds
+            logger.warning(
+                "Context is still larger than the model window after compaction",
+                agent=self._agent_name,
+                estimated_tokens=remaining,
+                window=limit,
+            )
 
     def _usage_is_stale_after_splice(self) -> bool:
         """True when a claimed over-threshold usage can't be justified
@@ -168,7 +216,8 @@ class CompactManager:
         # for the early-return path; we check here too so we can emit a
         # clean ``compact_skipped`` without flipping the compacting flag
         # or misleadingly showing a "compacting..." banner.
-        messages = self._controller.conversation.get_messages()
+        conversation = self._controller.conversation
+        messages = conversation.get_messages()
         boundary = self._compact_boundary(messages)
         if boundary <= 1:
             if self._output_router:
@@ -243,7 +292,9 @@ class CompactManager:
             )
 
         self._last_skip_reason = ""
-        self._compact_task = asyncio.create_task(self._run_compact(lease))
+        self._compact_task = asyncio.create_task(
+            self._run_compact(lease, CompactPlan(conversation, messages, boundary))
+        )
         self._compact_task.add_done_callback(
             lambda task: self._finalize_cancelled_task(task, lease)
         )
@@ -283,7 +334,9 @@ class CompactManager:
             if self._compact_task is task:
                 self._compact_task = None
 
-    async def _run_compact(self, lease: SingleFlightLease | None = None) -> None:
+    async def _run_compact(
+        self, lease: SingleFlightLease | None = None, plan: CompactPlan | None = None
+    ) -> None:
         """Background compaction task."""
         if lease is None:
             lease = self._dispatch.try_acquire()
@@ -298,10 +351,15 @@ class CompactManager:
         abort_reason = "aborted"
         self._splicing = False
         try:
+            await let_loop_run()
             conversation = self._controller.conversation
             messages = conversation.get_messages()
 
-            boundary = self._compact_boundary(messages)
+            boundary = (
+                plan.boundary
+                if plan is not None and plan.holds(conversation, messages)
+                else self._compact_boundary(messages)
+            )
             preferred_boundary = select_compact_boundary(
                 messages, self.config.keep_recent_turns
             )
@@ -330,21 +388,9 @@ class CompactManager:
                 terminal_sent = True
                 return
 
-            snapshot = capture_context(
-                conversation, before=boundary, provider_safe=False
-            )
-            summary_input = format_messages_for_summary(
-                snapshot.conversation().get_messages()[1:]
-            )
-            expected_fingerprint = prefix_fingerprint(compact_messages)
-            metadata = await capture_compact_metadata(
-                self._session_store,
-                self._agent_name,
-                self._agent,
-                compact_messages,
-                live_turn_count,
-                self._compact_count + 1,
-            )
+            # What the summary covers is fixed here, while the turn goes on.
+            captured, metadata = await self._capture(compact_messages, live_turn_count)
+            text = await asyncio.to_thread(summary_input, captured)
             source_path = (
                 {tuple(pair) for pair in metadata["compact_source_path"]}
                 if metadata["compact_source_path"]
@@ -380,7 +426,7 @@ class CompactManager:
                     return
 
             # Call LLM to summarize
-            summary = await self._summarize(summary_input)
+            summary = await self._summarize(text)
 
             if not summary:
                 logger.warning(
@@ -433,8 +479,9 @@ class CompactManager:
                 boundary,
                 summary,
                 expected_last=compact_messages[-1],
-                expected_fingerprint=expected_fingerprint,
-                retain_latest_user=boundary > preferred_boundary,
+                expected_content=captured,
+                retain_latest_user=boundary > preferred_boundary
+                or (latest_user_index(messages) or boundary) < boundary,
                 source_path=source_path,
                 result_event_ids=set(metadata["compact_result_event_ids"]),
             )
@@ -538,13 +585,40 @@ class CompactManager:
                     pass
             self._dispatch.release(lease)
             self._splicing = False
+            self._pending_metadata = None
             if self._active_lease is lease:
                 self._active_lease = None
                 self._compact_task = None
 
+    async def _capture(self, messages: list, live_turn_count: int) -> tuple[list, dict]:
+        """Detached copies of ``messages`` and the event coverage of those copies.
+
+        A store replaced meanwhile numbers the events differently, in the live
+        messages too, so the capture repeats from those against the new one.
+        """
+        while True:
+            store = self._session_store
+            captured = await detached_copies(messages)
+            try:
+                metadata = await capture_compact_metadata(
+                    store,
+                    self._agent_name,
+                    self._agent,
+                    captured,
+                    live_turn_count,
+                    self._compact_count + 1,
+                )
+            except Exception:
+                if store is self._session_store:
+                    raise
+            else:
+                if store is self._session_store:
+                    self._pending_metadata = metadata
+                    return captured, metadata
+
     def _compact_boundary(self, messages: list) -> int:
         usage = getattr(self._controller, "_last_usage", {}) or {}
-        prompt_tokens = int(usage.get("prompt_tokens", 0) or 0)
+        prompt_tokens = self._fit_tokens or int(usage.get("prompt_tokens", 0) or 0)
         return select_compact_boundary(
             messages,
             self.config.keep_recent_turns,
@@ -628,7 +702,7 @@ class CompactManager:
         boundary: int,
         summary: str,
         expected_last: Any = None,
-        expected_fingerprint: tuple | None = None,
+        expected_content: list | None = None,
         retain_latest_user: bool = False,
         source_path: set[tuple[int, int]] | None = None,
         result_event_ids: set[int] | None = None,
@@ -640,7 +714,7 @@ class CompactManager:
             summary,
             self._compact_count + 1,
             expected_last=expected_last,
-            expected_fingerprint=expected_fingerprint,
+            expected_content=expected_content,
             retain_latest_user=retain_latest_user,
             source_path=source_path,
             result_event_ids=result_event_ids,

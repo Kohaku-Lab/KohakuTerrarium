@@ -63,6 +63,10 @@ export default defineComponent({
     canLoadEarlier: { type: Boolean, default: false },
     earlierCount: { type: Number, default: 0 },
     earlierLabel: { type: String, default: "" },
+    // "loading", "failed", "more" or "start" replaces the button by a line that tells the state.
+    earlierState: { type: String, default: "" },
+    earlierStatus: { type: String, default: "" },
+    retryLabel: { type: String, default: "" },
     renderMessage: { type: Function, required: true },
   },
   emits: [
@@ -89,6 +93,53 @@ export default defineComponent({
       (message) =>
       (actionId, values = {}) =>
         emit("reply", { message, actionId, values })
+
+    // Every state takes the same height, so a change of state moves no message.
+    const renderTop = (showEarlier) => {
+      const state = props.earlierState
+      const line = [
+        h("span", { key: "status", class: "kt-transcript-top__status", role: "status" }, [
+          state === "loading"
+            ? h("span", { class: "kt-transcript-top__spinner", "aria-hidden": "true" })
+            : null,
+          state === "more" ? "" : props.earlierStatus,
+        ]),
+      ]
+      if (state === "failed") {
+        line.push(
+          h(
+            "button",
+            {
+              key: "retry",
+              type: "button",
+              class: "kt-transcript-earlier",
+              "data-history-retry": "",
+              onClick: () => emit("load-earlier"),
+            },
+            props.retryLabel,
+          ),
+        )
+      } else if (showEarlier) {
+        line.push(
+          h(
+            "button",
+            {
+              key: "earlier",
+              type: "button",
+              class: "kt-transcript-earlier kt-transcript-top__fallback",
+              "aria-disabled": state === "loading" ? "true" : undefined,
+              onClick: () => state !== "loading" && emit("load-earlier"),
+            },
+            props.earlierLabel,
+          ),
+        )
+      }
+      return h(
+        "div",
+        { key: "sentinel:top", class: "kt-transcript-top", "data-history-top": state },
+        line,
+      )
+    }
 
     return () => {
       const totalCount = props.totalCount ?? props.messageOffset + props.messages.length
@@ -133,7 +184,10 @@ export default defineComponent({
         )
       }
       const isEffectivelyEmpty =
-        props.messages.length === 0 && totalCount === 0 && props.earlierCount === 0
+        !["loading", "failed"].includes(props.earlierState) &&
+        props.messages.length === 0 &&
+        totalCount === 0 &&
+        props.earlierCount === 0
       if (isEffectivelyEmpty) {
         content.push(
           h("div", { class: "kt-transcript-empty" }, [
@@ -144,7 +198,9 @@ export default defineComponent({
         )
       }
       const showEarlier = props.canLoadEarlier || props.earlierCount > 0
-      if (showEarlier) {
+      if (props.earlierState) {
+        content.push(renderTop(showEarlier))
+      } else if (showEarlier) {
         content.push(
           h(
             "button",

@@ -157,12 +157,14 @@ def _source_agents(
         if sep and prefix and suffix.isascii() and suffix.isdecimal():
             physical.add(prefix)
 
+    known = physical.union(*store.joined.later_names().values())
+
     def require_source(rows):
         for _, meta in rows:
             if (
                 isinstance(meta, dict)
                 and meta.get("agent")
-                and meta["agent"] not in physical
+                and meta["agent"] not in known
             ):
                 raise RebuildRefused(
                     f"Indexed Agent {meta['agent']!r} has no physical source events; "

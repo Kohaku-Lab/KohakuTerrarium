@@ -1,7 +1,7 @@
 /**
- * Status-bar items contributed by packages.
+ * Status items contributed by packages, drawn in a session's bar.
  *
- * ``statusItems`` holds the registered segments; the status bar draws the
+ * ``statusItems`` holds the registered segments; the bar draws the
  * ones for its left or right side, ordered by ``order`` then registration.
  */
 

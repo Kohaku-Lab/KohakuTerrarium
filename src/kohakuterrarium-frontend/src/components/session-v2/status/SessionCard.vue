@@ -4,7 +4,7 @@
       <span class="i-carbon-information text-warm-500" />
       <h3 class="text-sm font-semibold text-warm-700 dark:text-warm-200">{{ t("status.session") }}</h3>
       <span class="flex-1" />
-      <span class="text-[11px] px-2 py-0.5 rounded-full" :class="instance?.status === 'running' ? 'bg-aquamarine/10 text-aquamarine' : 'bg-warm-100 dark:bg-warm-800 text-warm-500'">{{ instance?.status || "—" }}</span>
+      <span class="text-[11px] px-2 py-0.5 rounded-full" :class="instance?.status === 'running' ? 'bg-aquamarine/10 text-aquamarine' : 'bg-warm-100 dark:bg-warm-800 text-warm-500'">{{ instance?.status ? statusLabel(instance.status) : "—" }}</span>
     </div>
     <dl class="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1.5 text-xs">
       <dt class="text-warm-400">{{ t("status.uptime") }}</dt>
@@ -16,7 +16,10 @@
       <dt class="text-warm-400">{{ t("status.provider") }}</dt>
       <dd class="text-warm-700 dark:text-warm-300 truncate">{{ provider || "—" }}</dd>
       <dt class="text-warm-400">{{ t("status.sessionId") }}</dt>
-      <dd class="font-mono text-[11px] text-warm-500 truncate" :title="sessionLabel">{{ sessionLabel }}</dd>
+      <dd class="flex items-center gap-1 min-w-0">
+        <span class="font-mono text-[11px] text-warm-500 truncate" :title="sessionLabel">{{ sessionLabel }}</span>
+        <button v-if="sessionLabel !== '—'" type="button" class="w-6 h-6 -my-1 shrink-0 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="copied ? t('status.copied') : t('status.copyId')" :aria-label="t('status.copyId')" data-test="status-copy-id" @click="copyId"><span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" /></button>
+      </dd>
     </dl>
   </div>
 </template>
@@ -25,14 +28,18 @@
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref } from "vue"
 
 import SiteChip from "@/components/cluster/SiteChip.vue"
+import { savedSessionName } from "@/components/session-v2/model/savedSession"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { formatUptime } from "@/components/session-v2/model/status/statusModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
+import { copyText } from "@/utils/clipboardMedia"
+import { useI18n } from "@/utils/i18n"
 
-/** The session at a glance: state, uptime, site, the session's (primary) model and provider, and its id. */
+/** The session at a glance: state, uptime, site, the session's (primary) model and provider, and its id, to copy. */
 const ctx = useSessionV2()
 const t = useV2T()
+const { statusLabel } = useI18n()
 const instance = computed(() => ctx.instance.value)
 const chat = ctx.chat
 
@@ -58,5 +65,16 @@ const modelName = computed(() => {
   const base = model.value
   return base.includes("/") ? base.slice(base.indexOf("/") + 1) : base
 })
-const sessionLabel = computed(() => chat.sessionInfo?.sessionId || instance.value?.session_id || ctx.sessionId.value || "—")
+const sessionLabel = computed(() => savedSessionName(ctx) || "—")
+
+const COPIED_MS = 2000
+const copied = ref(false)
+let copiedTimer = 0
+async function copyId() {
+  await copyText(sessionLabel.value)
+  copied.value = true
+  clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => (copied.value = false), COPIED_MS)
+}
+onBeforeUnmount(() => clearTimeout(copiedTimer))
 </script>

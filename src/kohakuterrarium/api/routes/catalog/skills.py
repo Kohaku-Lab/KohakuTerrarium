@@ -9,6 +9,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.routes.catalog._deps import get_workspace_optional
 from kohakuterrarium.skills import discover_skills
 from kohakuterrarium.studio.editors.skills_state import (
@@ -53,7 +54,7 @@ def _toggle_skill_sync(cwd: Path, name: str) -> dict:
     return {"name": name, "enabled": state[name]}
 
 
-@router.post("/{name}/toggle")
+@router.post("/{name}/toggle", dependencies=[Depends(require_operator)])
 async def toggle_skill(
     name: str,
     ws: Workspace | None = Depends(get_workspace_optional),

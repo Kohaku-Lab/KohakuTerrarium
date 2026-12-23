@@ -1,6 +1,7 @@
 """Request ownership regressions for the awaited Agent turn driver."""
 
 import asyncio
+from collections import deque
 
 import pytest
 
@@ -11,7 +12,9 @@ from kohakuterrarium.core.turn import Activity, AgentEventStream, TurnCapture
 from kohakuterrarium.core.agent.turn import run as agent_turn
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.parsing import SubAgentCallEvent
+from kohakuterrarium.studio.attach._event_stream import StreamOutput
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 
@@ -319,6 +322,49 @@ async def test_request_withdrawal_does_not_drop_queued_drive(tmp_path, withdraw)
     finally:
         llm.release.set()
         await asyncio.gather(*[t for t in (first, drive) if t], return_exceptions=True)
+        await agent.stop()
+
+
+class _AskTool(BaseTool):
+    tool_name = "ask"
+    description = "ask a person"
+    execution_mode = ExecutionMode.DIRECT
+    needs_context = True
+
+    async def _execute(self, args, *, context=None):
+        event = OutputEvent(type="confirm", interactive=True, id="q")
+        reply = await context.agent.output_router.emit_and_wait(event)
+        return ToolResult(output=reply.action_id)
+
+
+@pytest.mark.parametrize("attended", [True, False])
+async def test_timeout_leaves_out_a_question_somebody_can_answer(tmp_path, attended):
+    llm = ScriptedLLM(["[/ask][ask/]", "asked", "queued one"])
+    agent = await _build(tmp_path, llm)
+    agent.executor.register_tool(_AskTool())
+    agent.registry.register_tool(_AskTool())
+    router = agent.output_router
+    if attended:
+        router.add_secondary(StreamOutput("web", asyncio.Queue(), deque()))
+    try:
+        first = asyncio.create_task(agent.run("A", timeout=1, raise_on_error=False))
+        for _ in range(400):
+            if router._pending_replies:
+                break
+            await asyncio.sleep(0.01)
+        behind = asyncio.create_task(agent.run("B", timeout=1, raise_on_error=False))
+        await asyncio.sleep(1.5)
+        assert first.done() is not attended
+        router.submit_reply(UIReply(event_id="q", action_id="ok"))
+        result = await asyncio.wait_for(first, 15)
+        queued = await asyncio.wait_for(behind, 15)
+        if attended:
+            assert (result.status, result.text) == ("ok", "asked")
+            assert (queued.status, queued.text) == ("ok", "queued one")
+        else:
+            assert result.status == "timeout"
+        assert not agent._turn_waits.paused
+    finally:
         await agent.stop()
 
 

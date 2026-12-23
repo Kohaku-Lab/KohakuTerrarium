@@ -12,13 +12,18 @@
 import { ElMessage, ElMessageBox } from "element-plus"
 import { computed, nextTick, ref, watch } from "vue"
 
+import {
+  attachmentErrorText,
+  namePastedFile,
+} from "@/components/session-v2/chat/composerAttachments"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useSideConversation } from "@/composables/useSideConversation"
 import { useSlashCommandCompletion } from "@/composables/useSlashCommandCompletion"
 import { _parseSlashCommand } from "@/stores/chat"
+import { runsAsCommand } from "@/stores/chatCommandResults"
 import { useConversationsStore } from "@/stores/conversations"
 import { terrariumAPI } from "@/utils/api"
-import { buildMessageParts, formatBytes } from "@/utils/chatAttachments"
+import { buildMessageParts } from "@/utils/chatAttachments"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 import { useI18n } from "@/utils/i18n"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
@@ -74,6 +79,7 @@ export function useComposerSend({
     return t("chat.messagePlaceholder")
   })
   const labels = computed(() => ({
+    attach: t("touch.attach.title"),
     attachFile: t("chat.attachFile"),
     attachImage: t("chat.attachImage"),
     clear: t("chat.clearContext"),
@@ -90,42 +96,14 @@ export function useComposerSend({
     chat.markSlashTarget(tabKey.value, null)
   }
 
-  function onAttachmentError(error) {
-    if (error.code === "too-large")
-      ElMessage.error(
-        t("chat.attachmentTooLarge", {
-          name: error.name,
-          size: formatBytes(error.size),
-          limit: formatBytes(error.limit),
-        }),
-      )
-    else if (error.code === "not-image")
-      ElMessage.error(t("chat.attachmentNotImage", { name: error.name }))
-    else ElMessage.error(error.error?.message || String(error.error || error.code))
-  }
-
-  // Pasted clipboard blobs arrive as "image.png" / "blob"; give them a timestamped name.
-  function transformAttachment(file, kind, source) {
-    if (source !== "paste" || (file.name && file.name !== "image.png" && file.name !== "blob"))
-      return file
-    const k = kind || ((file.type || "").startsWith("image/") ? "image" : "file")
-    const ts = new Date().toISOString().replace(/[:.]/g, "-").replace(/T/, "_").replace(/Z$/, "")
-    const ext = (file.type.split("/")[1] || (k === "image" ? "png" : "bin")).split("+")[0]
-    try {
-      return new File([file], `${k === "image" ? "pasted-image" : "pasted-file"}-${ts}.${ext}`, {
-        type: file.type,
-        lastModified: file.lastModified,
-      })
-    } catch {
-      return file
-    }
-  }
+  const onAttachmentError = (error) => ElMessage.error(attachmentErrorText(error, t))
 
   const sessionTarget = () => chat._instanceGraphId || chat._instanceId
 
   async function surfaceCommandResult(response, target = null) {
     if (!response) return
-    if (target?.inline) {
+    const asks = response.data?.type === "confirm" && !response.error
+    if (target?.inline && !asks) {
       chat.addCommandResult(target.tabKey, target.commandText, response, target.resultContext)
       return
     }
@@ -150,6 +128,7 @@ export function useComposerSend({
           cancelButtonText: t("common.cancel"),
         })
       } catch {
+        if (target?.inline) chat.releaseCommandResultContext(target.tabKey, target.resultContext)
         return
       }
       const sid = target?.sessionId || sessionTarget()
@@ -160,7 +139,7 @@ export function useComposerSend({
         payload.action,
         payload.action_args || "",
       )
-      await surfaceCommandResult(confirmed, { sessionId: sid, creatureId: tab })
+      await surfaceCommandResult(confirmed, { ...target, sessionId: sid, creatureId: tab })
       return
     }
     if (response.output) ElMessage({ message: response.output, type: "info" })
@@ -174,6 +153,11 @@ export function useComposerSend({
     )
       return
     submitInFlight.value = true
+    let holding = true
+    const release = () => {
+      if (holding) submitInFlight.value = false
+      holding = false
+    }
     try {
       const sendTab = tabKey.value
       if (!sendTab) {
@@ -201,7 +185,6 @@ export function useComposerSend({
         chat._instanceGraphId === graphId
       const sameComposer = () =>
         sameSession() &&
-        chat.activeTab === sendTab &&
         tabKey.value === sendTab &&
         inputText.value === sendText &&
         attachments.value.length === sendAttachments.length &&
@@ -239,10 +222,7 @@ export function useComposerSend({
       if (!sameComposer()) return clearOwnedSlashTarget()
 
       const parsed = _parseSlashCommand(parts)
-      const inline =
-        parsed?.command === "goal" &&
-        (!slashTarget ||
-          (slashTarget.type === "command" && slashTarget.name.toLowerCase() === "goal"))
+      const inline = !isBtw && runsAsCommand(parsed, slashTarget)
       if (!parsed && slashTarget) clearOwnedSlashTarget()
       const resultContext = inline ? chat.registerCommandResultContext(sendTab) : null
       const target = {
@@ -268,7 +248,7 @@ export function useComposerSend({
           clearOwnedSlashTarget()
           return
         }
-        const pending = chat.send(parts)
+        const pending = chat.send(parts, { tab: sendTab })
         let outcome = viaHttp ? null : await pending
         if (composerRevision.value === revision && sameComposer()) {
           clearedDraft = true
@@ -278,7 +258,11 @@ export function useComposerSend({
           nextTick(() => composerEl.value?.resetHeight?.())
         }
         if (!isBtw) onSent?.()
-        if (viaHttp) outcome = await pending
+        if (viaHttp) {
+          // The next message need not wait for a command that runs a turn.
+          release()
+          outcome = await pending
+        }
         if (outcome?.handled === "command") {
           if (!sameSession()) chat.releaseCommandResultContext(target.tabKey, target.resultContext)
           else await surfaceCommandResult(outcome.result, target)
@@ -292,7 +276,6 @@ export function useComposerSend({
             if (
               clearedDraft &&
               composerRevision.value === revision &&
-              chat.activeTab === sendTab &&
               tabKey.value === sendTab &&
               !inputText.value &&
               !attachments.value.length
@@ -322,7 +305,7 @@ export function useComposerSend({
         else ElMessage.error(v2t("composer.commandFailed", { error: errorText(err) }))
       }
     } finally {
-      submitInFlight.value = false
+      release()
     }
   }
 
@@ -378,6 +361,6 @@ export function useComposerSend({
     onInputChanged,
     onAttachmentsChanged: () => (composerRevision.value += 1),
     onAttachmentError,
-    transformAttachment,
+    transformAttachment: namePastedFile,
   }
 }

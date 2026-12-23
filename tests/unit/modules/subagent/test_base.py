@@ -1,21 +1,28 @@
 """Exercise sub-agent turns, tool results, budgets, and failure handling."""
 
+import asyncio
 import json
+from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.core.budget import IterationBudget
+from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.llm.media.reference import current_media_session_path
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.modules.plugin.base import BasePlugin, ToolVisibility
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
+from kohakuterrarium.modules.subagent.runtime_builders import build_compact_manager
 from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig, ToolResult
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.modules.tool.origin import ToolOrigin
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.utils.work_clock import waiting_for_person
 
 
 class _EchoTool(BaseTool):
@@ -63,6 +70,10 @@ def _bracket_call(name, **args):
     return f"[/{name}]\n{arg_lines}[{name}/]"
 
 
+def _snapshot(**provenance):
+    return ContextSnapshot("[]", json.dumps(provenance))
+
+
 class TestBasicRun:
     async def test_no_tool_call_finishes_in_one_turn(self):
         llm = ScriptedLLM(["All done — no tools needed."])
@@ -93,6 +104,22 @@ class TestBasicRun:
         assert echo.calls == [{"text": "hello"}]
         assert result.metadata["tools_used"] == ["echo"]
         assert result.turns == 2
+
+    async def test_list_argument_of_a_text_call_arrives_as_a_list(self):
+        class _RowsTool(_EchoTool):
+            def get_parameters_schema(self):
+                return {"type": "object", "properties": {"rows": {"type": "array"}}}
+
+        echo = _RowsTool()
+        llm = ScriptedLLM([_bracket_call("echo", rows="[1, 2]"), "Done."])
+        sa = SubAgent(
+            SubAgentConfig(name="x", tools=["echo"], max_turns=5),
+            _registry(echo),
+            llm,
+            tool_format="bracket",
+        )
+        await sa.run("add the rows")
+        assert echo.calls == [{"rows": [1, 2]}]
 
     async def test_failing_tool_still_completes_run(self):
         # A tool returning an error result does NOT crash the run — the
@@ -264,8 +291,6 @@ class TestErrorHandling:
     async def test_timeout_returns_failed_result(self):
         # A sub-agent with a tiny timeout against a slow LLM times out
         # cleanly instead of hanging or raising.
-        import asyncio
-
         class _SlowLLM:
             model = "slow"
 
@@ -281,6 +306,29 @@ class TestErrorHandling:
         result = await sa.run("task")
         assert result.success is False
         assert "Timed out" in result.error
+
+    @pytest.mark.parametrize("attended", [True, False])
+    async def test_timeout_leaves_out_a_tools_question_somebody_can_answer(
+        self, attended
+    ):
+        class _AskingTool(_EchoTool):
+            async def _execute(self, args, **kwargs):
+                with waiting_for_person(attended):
+                    await asyncio.sleep(1.5)
+                return ToolResult(output="allowed")
+
+        sa = SubAgent(
+            SubAgentConfig(name="x", tools=["echo"], max_turns=3, timeout=1),
+            _registry(_AskingTool()),
+            ScriptedLLM([_bracket_call("echo", text="hi"), "finished"]),
+            tool_format="bracket",
+        )
+        result = await sa.run("task")
+        assert result.success is attended
+        if attended:
+            assert result.output == "finished"
+        else:
+            assert "Timed out" in result.error
 
 
 class _NativeToolCall:
@@ -679,6 +727,25 @@ class TestNativeMode:
         assert result.success is True
         assert llm.request_tools[0] == ["echo"]
 
+        class _Hides(BasePlugin):
+            name = "hides"
+
+            def get_tool_visibility(self, context):
+                return ToolVisibility(hidden_tools=frozenset({"echo", "absent"}))
+
+        hiding = PluginManager()
+        hiding.register(_Hides())
+        llm = _CaptureLLM()
+        sa = SubAgent(
+            SubAgentConfig(name="x", tools=["echo", "failtool"], max_turns=5),
+            _registry(echo, fail),
+            llm,
+            tool_format="native",
+            plugin_manager=hiding,
+        )
+        await sa.run("native task")
+        assert llm.request_tools[0] == ["failtool"]
+
     async def test_native_same_name_tool_calls_keep_own_results(self):
         # Regression: several calls to the SAME tool in one turn must each
         # receive their own result and preview; the old first-prefix-match
@@ -777,6 +844,32 @@ class TestTokenAccounting:
 
 
 class TestSessionStorePersistence:
+    async def test_model_calls_read_images_beside_the_parents_session(self, tmp_path):
+        seen = []
+
+        class _LLM(ScriptedLLM):
+            async def chat(self, messages, **kwargs):
+                seen.append(current_media_session_path())
+                async for chunk in super().chat(messages, **kwargs):
+                    yield chunk
+
+        store = SessionStore(str(tmp_path / "s.kohakutr"))
+        try:
+            for snapshot, expected in (
+                (None, Path(store.path)),
+                (_snapshot(session_path="other.kohakutr"), Path("other.kohakutr")),
+                (_snapshot(), Path(store.path)),
+            ):
+                llm = _LLM(["done"])
+                config = SubAgentConfig(name="x", max_turns=1)
+                sa = SubAgent(config, _registry(), llm, snapshot=snapshot)
+                sa._session_store, sa._parent_name = store, "root"
+                assert (await sa.run("look")).success
+                assert seen.pop() == expected and not seen
+        finally:
+            store.close()
+        assert current_media_session_path() is None
+
     async def test_conversation_saved_to_session_store_on_success(self):
         saved: list[dict] = []
 
@@ -1056,3 +1149,72 @@ class TestParserFormatResolution:
         assert SubAgent._resolve_parser_format("native") is BRACKET_FORMAT
         assert SubAgent._resolve_parser_format(None) is BRACKET_FORMAT
         assert SubAgent._resolve_parser_format("unknown") is BRACKET_FORMAT
+
+
+class TestContextWindow:
+    def _agent(self, llm, **compact):
+        config = SubAgentConfig(
+            name="x", tools=["echo"], max_turns=0, compact=compact or None
+        )
+        return SubAgent(
+            config,
+            _registry(_EchoTool()),
+            llm,
+            tool_format="bracket",
+            compact_manager=build_compact_manager(config, llm),
+        )
+
+    async def test_oversized_history_is_compacted_before_the_request(self):
+        steps = [_bracket_call("echo", text="y" * 3500) for _ in range(6)]
+        llm = ScriptedLLM([*steps, "done"])
+        sa = self._agent(llm, max_tokens=4000, keep_recent_turns=2, cooldown=0)
+        summarizer = ScriptedLLM(["S"] * 10)
+        sa.compact_manager._llm = summarizer
+        result = await sa.run("the task")
+        assert result.success
+        assert summarizer.call_count >= 1
+        for sent in llm.call_log:
+            assert sum(len(m["content"]) for m in sent) / 3.5 <= 4000
+
+    async def test_provider_drop_reaches_the_conversation(self):
+        class _Provider(ScriptedLLM):
+            def __init__(self, script):
+                super().__init__(script)
+                self._emergency_drop_callbacks = []
+
+            def on_emergency_drop(self, callback):
+                self._emergency_drop_callbacks.append(callback)
+
+        llm = _Provider(["done"])
+        sa = self._agent(llm)
+        await sa.run("the task")
+        kept = sa.conversation.to_messages()[:2]
+        llm._emergency_drop_callbacks[0](kept)
+        assert sa.conversation.to_messages() == kept
+
+        # A provider that already serves a host keeps reporting to that host only.
+        self._agent(llm)
+        assert len(llm._emergency_drop_callbacks) == 1
+
+    async def test_provider_overflow_compacts_an_opted_in_sub_agent(self):
+        class _Provider(ScriptedLLM):
+            _overflow_rescue = None
+
+            def __init__(self, script):
+                super().__init__(script)
+                self._emergency_drop_callbacks = []
+
+            def on_emergency_drop(self, callback):
+                self._emergency_drop_callbacks.append(callback)
+
+        llm = _Provider(["done"])
+        sa = self._agent(llm, max_tokens=4000, keep_recent_turns=1)
+        sa.compact_manager._llm = ScriptedLLM(["S"])
+        sa.conversation.append("system", "sys")
+        for index in range(6):
+            sa.conversation.append("user", f"u{index}")
+            sa.conversation.append("assistant", f"a{index}")
+        rescued = await llm._overflow_rescue()
+        assert len(rescued) < 13
+        assert rescued == sa.conversation.to_messages()
+        assert rescued[-2]["content"] == "u5"

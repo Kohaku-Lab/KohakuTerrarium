@@ -613,7 +613,7 @@ class TestDeferredOnMissingKey:
         agen = provider.chat([])
         import pytest
 
-        with pytest.raises(RuntimeError, match="no usable LLM provider"):
+        with pytest.raises(RuntimeError, match="no usable model"):
             async for _ in agen:
                 pass
 
@@ -623,7 +623,7 @@ class TestDeferredOnMissingKey:
         provider = DeferredLLMProvider(reason="no profile")
         import pytest
 
-        with pytest.raises(RuntimeError, match="no usable LLM provider"):
+        with pytest.raises(RuntimeError, match="no usable model"):
             await provider.chat_complete([])
 
     async def test_agent_init_substitutes_deferred_on_missing_key(
@@ -647,6 +647,7 @@ class TestDeferredOnMissingKey:
         # construction re-raises (covered below).
         class _Stub:
             _init_llm = ai_mod.AgentInitMixin._init_llm
+            _resolve_configured_llm = ai_mod.AgentInitMixin._resolve_configured_llm
             _strict = False
 
         stub = _Stub()

@@ -29,7 +29,7 @@ tags:
 
 ## 終端機指令
 
-已安裝的應用程式可以把 `kt`、`kt-cli` 與 `kt-tui` 放到你的 PATH 上。預設關閉；請見[終端機指令](../../en/guides/terminal-commands.md)（英文）。首次執行卡片上也有同一個開關，剛裝好時不用到設定頁找就能打開。
+已安裝的應用程式可以把 `kt`、`kt-cli` 與 `kt-tui` 放到你的 PATH 上。預設關閉；請見[終端機指令](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)（英文）。首次執行卡片上也有同一個開關，剛裝好時不用到設定頁找就能打開。
 
 ## 系統匣與提醒
 

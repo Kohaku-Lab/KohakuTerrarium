@@ -82,7 +82,7 @@ What we're still learning is the idiom: when to prefer wiring vs.
 channels, how to express conditional branches without hand-rolled
 channel plumbing, how to surface wiring activity in the UI on par
 with channel traffic. Those open questions live in the
-[ROADMAP](../../../ROADMAP.md).
+[ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
 
 Use terrarium where you genuinely want different creatures
 cooperating. Use sub-agents when the task decomposes naturally inside

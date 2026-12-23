@@ -101,7 +101,8 @@ include `tool_name`, `tool` (the tool instance) and, in the main agent,
 Fire-and-forget callbacks (no return value, no ability to modify):
 
 - `on_agent_start`, `on_agent_stop`
-- `on_event`, `on_interrupt`, `on_task_promoted`
+- `on_event`, `on_turn_end`, `on_interrupt`, `on_task_promoted`
+- `on_session_attach`
 - `on_compact_start`, `on_compact_end`
 
 You can also declare a cheap static gate with `applies_to = {agent_names: [...], model_patterns: [...]}`.
@@ -253,6 +254,15 @@ plugins:
 ```
 
 Raising `PluginBlockError` aborts the operation; the message becomes the tool result.
+The model reads it and the turn goes on, even when every call of the round was
+blocked. `repeat_guard`, on by default, ends the turn after the same call was
+refused 10 times with no successful call in between (option `repeat_refusals`).
+A model that changes the arguments every time is not stopped by it; set
+`max_iterations` or `termination.max_turns` for that.
+
+A plugin can end the turn itself: return `StopTurn(reason)` from `on_call_end`.
+The user reads the reason and the agent waits for the next input. See the
+[hook reference](../reference/plugin-hooks.md#tool-hooks).
 
 ## Example: token accounting
 
@@ -284,7 +294,8 @@ your own plugins do. Full reference:
 |---|---|---|---|
 | `sandbox` | plugin | `pre_tool_execute`, `runtime_services` | Hard capability gate: filesystem read / write scope, network allowlist, subprocess syscall level. Capability profile (`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`) plus per-axis overrides. Hot-reconfigurable. |
 | `budget` | plugin | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Multi-axis budget accounting and enforcement (turns, tool calls, walltime). Configure axes under `options`. |
-| `repeat_guard` | plugin | `pre_tool_execute`, `post_tool_execute`, `on_event` | On by default. Blocks a tool call after it failed 3 times in a row (option `repeat_failures`) with the same arguments and the same error, until the arguments change or a new turn opens. |
+| `repeat_guard` | plugin | `pre_tool_execute`, `post_tool_execute`, `on_call_end`, `on_event` | On by default. Ends the turn after the same call was refused 10 times (option `repeat_refusals`). Blocks a tool call after it failed 3 times in a row (option `repeat_failures`) with the same arguments and the same error, until the arguments change or a new turn opens. |
+| `persistent` | plugin | `contribute_tools`, `contribute_user_commands`, `get_prompt_content`, `on_turn_end` | On by default. `/persistent on` keeps the agent on its task until it is done: the model schedules its own wakes with `wake_later`, and the plugin wakes it when background work runs with nothing scheduled. See the [reference](../reference/builtin-plugins.md#persistent). |
 | `permgate` | plugin | `pre_tool_execute`, `on_load` | Interactive user approval for tool calls; emits a confirmation prompt to the output bus and waits on the reply. |
 | `compact.auto` | plugin | `post_llm_call`, `on_load` | Trigger context compaction after high-token LLM calls. |
 | `ui.apps` | plugin | `contribute_tools`, `presentation_contribution` | Adds `show_app`: the agent can show interactive HTML apps in the web UI. See [Chat widgets](chat-widgets.md). |
@@ -521,7 +532,7 @@ assert any("Blocked" in act[1] for act in env.output.activities)
 
 ## See also
 
-- [examples/plugins/](../../examples/plugins/): one example per hook category.
+- [examples/plugins/](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/plugins): one example per hook category.
 - [Custom Modules](custom-modules.md): writing the modules plugins hook around.
 - [Reference / plugin hooks](../reference/plugin-hooks.md): every hook signature.
 - [Concepts / plugin](../concepts/modules/plugin.md): design rationale.

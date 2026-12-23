@@ -1,12 +1,11 @@
 """First run: the focused creature has no model it can use (no provider set up, no key), so
-before the first message is typed ktui offers to set one up here: sign in to Codex (a
-ChatGPT subscription), add a provider with an API key, or pick another model, each with the
-dialogs Settings uses. Skipped, it stays a notice; Settings and /login do the same later.
+ktui offers to set one up here, as a question waiting above the input: sign in to Codex (a
+ChatGPT subscription), give a provider's API key, or pick another model, each with the
+dialogs Settings uses. Settings and /login do the same; the offer goes once there is a model.
 """
 
+import asyncio
 from typing import TYPE_CHECKING
-
-from kohakutui.ui import Picker
 
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 
@@ -15,18 +14,28 @@ if TYPE_CHECKING:
 
 CHOICES = [
     {
+        "id": "codex",
         "label": "sign in with Codex",
-        "detail": "a ChatGPT subscription",
-        "value": "codex",
+        "description": "a ChatGPT subscription",
     },
     {
-        "label": "add a provider",
-        "detail": "an API key (OpenAI, Anthropic, ...)",
-        "value": "provider",
+        "id": "provider",
+        "label": "use an API key",
+        "description": "OpenAI, Anthropic, Gemini, ... or a server of your own",
     },
-    {"label": "pick a model", "detail": "one that is already set up", "value": "model"},
-    {"label": "later", "detail": "Settings or /login any time", "value": "later"},
+    {
+        "id": "model",
+        "label": "pick a model",
+        "description": "one that is already set up",
+    },
+    {
+        "id": "later",
+        "label": "later",
+        "description": "Settings or /login any time",
+    },
 ]
+# how often the offer checks whether a model was set up another way
+CHECK_SECONDS = 1.0
 
 
 def needs_model(shell: "KtuiShell") -> str | None:
@@ -35,7 +44,8 @@ def needs_model(shell: "KtuiShell") -> str | None:
         return None  # a server's creature: its model is the server's
     llm = getattr(shell.focused.agent, "llm", None)
     if isinstance(llm, DeferredLLMProvider):
-        return llm.reason or "no model is set up"
+        # its first sentence: what follows names commands, which the offer replaces
+        return llm.reason.partition(". ")[0].rstrip(".") or "no model is set up"
     return None
 
 
@@ -44,17 +54,25 @@ async def first_run(shell: "KtuiShell") -> None:
     reason = needs_model(shell)
     if reason is None:
         return
-    choice = await shell.app.run_dialog_async(
-        Picker(items=CHOICES, title=f"No model yet · {reason}"[:120])
+    offer = asyncio.create_task(
+        shell.interactions.ask(f"No model yet · {reason}", CHOICES)
     )
+    try:
+        while not offer.done() and needs_model(shell) is not None:
+            await asyncio.wait({offer}, timeout=CHECK_SECONDS)
+        if not offer.done():
+            return
+        choice = offer.result()
+    finally:
+        offer.cancel()
     entry = shell.focused
     match choice:
         case "codex":
-            await shell.config_edit.login("codex")
-            await shell.settings.pick_model(entry)
+            if await shell.sign_in.provider("codex"):
+                await shell.settings.pick_model(entry)
         case "provider":
-            await shell.config_edit.act("provider:")
-            await shell.settings.pick_model(entry)
+            if await shell.sign_in.choose():
+                await shell.settings.pick_model(entry)
         case "model":
             await shell.settings.pick_model(entry)
         case _:

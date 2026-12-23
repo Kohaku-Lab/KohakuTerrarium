@@ -247,3 +247,30 @@ def test_prefix_events_are_detached_copies_that_share_one_path_copy():
     # The caller's events are untouched by edits to the returned copies.
     assert events[1]["nested"] == {"values": [1]}
     assert lineage == [[1, 1]]
+
+
+def test_a_reading_caller_gets_the_given_events_themselves():
+    events = [
+        {
+            "event_id": 1,
+            "type": "text",
+            "content": "a",
+            "turn_index": 1,
+            "branch_id": 1,
+        },
+        {
+            "event_id": 2,
+            "type": "user_message",
+            "content": ["b"],
+            "turn_index": 2,
+            "branch_id": 1,
+        },
+    ]
+    selector = UserMessageSelector(2, 2, 1)
+    shared = select_raw_history_prefix(events, selector=selector, copy=False)
+    detached = select_raw_history_prefix(events, selector=selector)
+    assert shared == detached
+    assert shared.events[0] is events[0]
+    assert detached.events[0] is not events[0]
+    # The target is adopted by callers, so it is always a copy.
+    assert shared.target["content"] is not events[1]["content"]

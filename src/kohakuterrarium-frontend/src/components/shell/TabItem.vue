@@ -4,7 +4,7 @@
     <InlineName v-if="isSession" class="truncate max-w-32" :value="sessionLabel" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @editing="editingName = $event" />
     <span v-else class="truncate max-w-32">{{ label }}</span>
     <span v-if="tab.kind === 'inspector'">· {{ t("shell.tab.suffix.watch") }}</span>
-    <span v-if="badge" class="text-xs font-bold" :title="badge === '!' ? 'pending attention' : 'completed attention'">{{ badge }}</span>
+    <span v-if="badge" class="text-xs font-bold" :title="badge === '!' ? t('shell.tab.waiting') : t('shell.tab.finished')">{{ badge }}</span>
     <button class="i-carbon-renew ml-1 hover-only-action hover:text-iolite" :title="t('shell.tab.refreshTip')" @click.stop="onRefresh" />
     <button v-if="!isDashboard" :disabled="editingName" class="i-carbon-close hover-only-action hover:text-warm-700" :title="t('shell.tab.closeTab')" @click.stop="close" />
   </div>
@@ -19,6 +19,7 @@ import InlineName from "@/components/common/InlineName.vue"
 import { useSessionTitle } from "@/composables/useSessionTitle"
 import TabContextMenu from "@/components/shell/TabContextMenu.vue"
 import { tabMenuItems } from "@/components/shell/tabMenu"
+import { tabTitle } from "@/components/shell/tabs/tabTitle"
 import { runActionMenuId } from "@/ext/actions"
 import { nativeMenuSupported, showNativeMenu } from "@/utils/nativeMenu"
 import { dragOutPosition, endedOutsideWindow, moveTabToWindow } from "@/composables/useDesktopPopout"
@@ -192,7 +193,7 @@ const iconClass = computed(
       graph: "i-carbon-network-3",
     })[props.tab.kind] ??
     extensionTabMeta(props.tab.kind)?.icon ??
-    "i-carbon-circle",
+    "i-carbon-circle-outline",
 )
 
 const sessionLabel = computed(() => {
@@ -200,39 +201,5 @@ const sessionLabel = computed(() => {
   if (props.tab.kind === "session-viewer") return props.tab.config_name || props.tab.name || "session"
   return props.tab.config_name ?? props.tab.target ?? (props.tab.kind === "inspector" ? "agent" : "attach")
 })
-const label = computed(() => {
-  // Tab labels mix UI chrome ("Dashboard", "Catalog", section
-  // suffixes like "watch" / "creature") with user data (config_name,
-  // session name, entity slug). The chrome bits go through i18n; the
-  // user data stays raw because translating "alice" makes no sense.
-  const tab = props.tab
-  switch (tab.kind) {
-    case "dashboard":
-      return t("lab.rail.lab")
-    case "attach":
-      return tab.config_name ?? tab.target ?? "attach"
-    case "inspector":
-      return `${tab.config_name ?? tab.target ?? "agent"} · ${t("shell.tab.suffix.watch")}`
-    case "session-viewer":
-      return tab.config_name || tab.name || "session"
-    case "saved-sessions":
-      return t("lab.history.title")
-    case "studio-editor":
-      if (tab.entityKind === "creature") return `${tab.entity} · ${t("shell.tab.suffix.creature")}`
-      if (tab.entityKind === "module") return `${tab.entity} · ${t("shell.tab.suffix.module")}`
-      if (tab.entityKind === "workspace") return `${tab.workspace} · ${t("shell.tab.suffix.workspace")}`
-      return t("shell.quick.studio")
-    case "catalog":
-    case "extensions":
-      return t("lab.library.title")
-    case "settings":
-      return t("shell.quick.settings")
-    case "code-editor":
-      return tab.slug ?? "editor"
-    case "graph":
-      return tab.config_name ? `${tab.config_name} · ${t("graph.tab.suffix")}` : t("graph.tab.title")
-    default:
-      return extensionTabMeta(tab.kind)?.label ?? tab.label ?? tab.kind
-  }
-})
+const label = computed(() => tabTitle(props.tab, t))
 </script>

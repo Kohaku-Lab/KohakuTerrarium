@@ -46,8 +46,14 @@ from kohakuterrarium.session.resume.build import (
     build_conversation as _build_conversation,
 )
 from kohakuterrarium.session.resume.checkpoint import prepare_clean_checkpoint
+from kohakuterrarium.session.resume.prompt import (
+    rebuild_system_prompt,
+    with_system_prompt,
+)
+from kohakuterrarium.session.resume.skills import restore_skill_toggles
 from kohakuterrarium.session.resume.window import read_resume_window
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.snapshot import holds_checkpoints
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -122,7 +128,7 @@ def _load_conversation_result(
     if prepared:
         return _LoadedConversation(prepared["messages"])
     try:
-        if store.state.get(f"{agent_name}:branch_snapshots"):
+        if holds_checkpoints(store, agent_name):
             branch_view = (
                 load_persisted_branch_view(store, agent_name) if events else None
             )
@@ -364,7 +370,8 @@ def _reapply_options(agent: Any, agent_name: str, attribute: str) -> None:
 
 
 def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
-    """Restore identity, conversation, branch state, scratchpad, and pending work."""
+    """Restore identity, conversation, prompt, branch, scratchpad and pending work."""
+    built_prompt = agent.controller.conversation.get_system_message()
     align_agent_name(agent, agent_name)
     prepared = prepare_clean_checkpoint(agent, store, agent_name)
     clean_checkpoint = prepared is not None
@@ -401,7 +408,9 @@ def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
     saved_messages = loaded.messages
     installed = None
     if saved_messages is not None:
-        installed = _build_conversation(saved_messages)
+        installed = _build_conversation(
+            with_system_prompt(saved_messages, built_prompt)
+        )
         agent.controller.conversation = installed
         _apply_restore_elision(agent)
         logger.info(
@@ -439,7 +448,9 @@ def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
                 store, agent_name, events, branch_view=replay_view
             )
             if replayed:
-                agent.controller.conversation = _build_conversation(replayed)
+                agent.controller.conversation = _build_conversation(
+                    with_system_prompt(replayed, built_prompt)
+                )
                 _apply_restore_elision(agent)
 
     pad_data = store.load_scratchpad(agent_name)
@@ -456,6 +467,7 @@ def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
             agent.session.scratchpad.set(k, v)
             visible_count += 1
         logger.info("Scratchpad restored", agent=agent_name, keys=visible_count)
+    restore_skill_toggles(agent, pad_data)
 
     _reapply_options(agent, agent_name, "native_tool_options")
     _reapply_options(agent, agent_name, "tool_options")
@@ -487,6 +499,7 @@ def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
         restore_selections(agent, store)
     except Exception:  # pragma: no cover - resume continues without selections
         logger.warning("selection restore failed", agent=agent_name, exc_info=True)
+    rebuild_system_prompt(agent, store)
 
     stage_resume_compact_state(agent, store, agent_name, prepared)
 

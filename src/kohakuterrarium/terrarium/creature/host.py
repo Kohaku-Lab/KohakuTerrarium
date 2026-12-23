@@ -44,6 +44,12 @@ from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
 from kohakuterrarium.terrarium.creature.ids import _safe_creature_id
+from kohakuterrarium.terrarium.creature.naming import set_record_key
+from kohakuterrarium.terrarium.engine.cli.terminal_input import (
+    TERMINAL_INPUT_TYPES,
+    reads_terminal,
+    replace_input,
+)
 from kohakuterrarium.terrarium.output_log import LogEntry, OutputLogCapture
 from kohakuterrarium.utils.logging import get_logger
 
@@ -94,6 +100,7 @@ class Creature:
     """
 
     creature_id: str
+    # What users and models see; ``record_key`` is what records are kept under.
     name: str
     agent: Agent
     graph_id: str = ""
@@ -122,6 +129,13 @@ class Creature:
     # Creature_id of the privileged root created by the same recipe; None
     # for that root itself and for creatures not made by a rooted recipe.
     recipe_root_id: str | None = None
+    # Names shown before a rename, oldest first; they still resolve to this
+    # creature while no other one is called by them.
+    former_names: list[str] = field(default_factory=list)
+    # Ids the creature had in earlier runs; they mean it only in its own graph.
+    former_ids: tuple[str, ...] = ()
+    # The session file that was created when this creature was added, if any.
+    created_session: str | None = None
 
     # Internal queue for chat() output streaming.  Created lazily so
     # the dataclass stays trivially constructible.
@@ -162,7 +176,7 @@ class Creature:
     # lifecycle
     # ------------------------------------------------------------------
 
-    def turn_status(self) -> dict[str, str | None] | None:
+    def turn_status(self) -> dict[str, Any] | None:
         if self._turn_observer is None:
             return None
         try:
@@ -384,6 +398,14 @@ class Creature:
         creature is alive and message-eligible (``status`` is ``"idle"`` or
         ``"busy"``).  ``status`` is authoritative; this is derived from it."""
         return self.status in ("idle", "busy")
+
+    @property
+    def input_finished(self) -> bool:
+        """Whether the configured input asked to exit and its last turn is over."""
+        task = self._input_task
+        if task is None or not task.done():
+            return False
+        return bool(getattr(self.agent.input, "exit_requested", False))
 
     @property
     def stop_requested(self) -> bool:
@@ -789,51 +811,17 @@ def _build_provenance(
 
 
 def apply_creature_name(creature: "Creature", name: str) -> None:
-    """Push a display-name change onto every nested object that caches it.
+    """Name a creature that has no history yet: its record key and what is shown.
 
-    Setting ``creature.name`` alone is not enough: the executor (and its
-    ToolContexts) keep emitting channel messages under the original
-    config name, the trigger manager logs with the old name, the compact
-    manager too. ``engine.add_creature`` uses this to apply a spawn-time
-    ``name`` override consistently; ``studio.sessions.lifecycle`` calls it
-    for post-spawn renames.
+    ``engine.add_creature`` applies a spawn-time ``name`` with it. A creature
+    that already runs is renamed by ``creature.naming.rename_creature``, which
+    leaves the record key alone.
     """
     creature.name = name
-    agent = getattr(creature, "agent", None)
-    if agent is None:
-        if getattr(creature, "config", None) is not None:
-            creature.config.name = name
-        return
-    if getattr(agent, "config", None) is not None:
-        agent.config.name = name
-    if getattr(creature, "config", None) is not None:
-        creature.config.name = name
-    executor = getattr(agent, "executor", None)
+    set_record_key(creature, name)
+    executor = getattr(getattr(creature, "agent", None), "executor", None)
     if executor is not None and hasattr(executor, "_agent_name"):
         executor._agent_name = name
-    trigger_manager = getattr(agent, "trigger_manager", None)
-    if trigger_manager is not None and hasattr(trigger_manager, "_agent_name"):
-        trigger_manager._agent_name = name
-        if callable(getattr(trigger_manager, "bind_hosts", None)):
-            trigger_manager.bind_hosts()
-    compact_manager = getattr(agent, "compact_manager", None)
-    if compact_manager is not None and hasattr(compact_manager, "_agent_name"):
-        compact_manager._agent_name = name
-    subagent_manager = getattr(agent, "subagent_manager", None)
-    if subagent_manager is not None and hasattr(subagent_manager, "_parent_name"):
-        subagent_manager._parent_name = name
-    # A SessionOutput attached BEFORE the rename keeps recording events
-    # under the old name — but the history/read side resolves events by
-    # the creature's display name, so the rename must follow it onto the
-    # recorder. Only retarget the prefix when it still equals the old
-    # name: attached-agent recorders use custom ``<host>:attached:...``
-    # prefixes that a rename must not clobber.
-    session_output = getattr(agent, "_session_output", None)
-    if session_output is not None:
-        old = getattr(session_output, "_agent_name", None)
-        session_output._agent_name = name
-        if getattr(session_output, "_event_key_prefix", None) == old:
-            session_output._event_key_prefix = name
 
 
 def build_creature(
@@ -844,7 +832,7 @@ def build_creature(
     pwd: str | None = None,
     llm: Any = None,
     environment: Environment | None = None,
-    io: str = "config",
+    io: str | None = None,
     strict: bool = True,
     tools: list[Any] | None = None,
     plugins: list[Any] | None = None,
@@ -865,10 +853,12 @@ def build_creature(
     - ``CreatureConfig`` — in-recipe creature dict.  Loaded via
       ``build_agent_config(config_data, base_dir)`` then ``Agent(...)``.
 
-    ``io`` selects how much of the config's I/O boots:
+    ``io`` selects how much of the config's I/O boots; the default is
+    ``"none"`` for a ``CreatureConfig`` and ``"config"`` for the others:
 
     - ``"config"`` — the config's input + output run as declared (the
-      standalone ``kt run`` path).
+      standalone ``kt run`` path).  A ``CreatureConfig`` whose input
+      reads the terminal gets :class:`NoneInput` instead.
     - ``"none"`` — input forced to :class:`NoneInput`; config output
       still boots.  A creature managed by the Studio / Lab layer is
       driven entirely through the attach WebSocket — it must NEVER
@@ -883,6 +873,8 @@ def build_creature(
 
     ``fallback_llm`` selects the model when neither ``llm`` nor the config does.
     """
+    if io is None:
+        io = "none" if isinstance(config, CreatureConfig) else "config"
     if io not in ("config", "none", "headless"):
         raise ValueError(f"io= must be 'config', 'none', or 'headless' — got {io!r}")
     with package_snapshot():
@@ -987,12 +979,12 @@ def _build_creature_from_config(
             build_agent_config(config.config_data, config.base_dir)
         )
         llm = _effective_llm(llm, fallback_llm, agent_config)
-        # CreatureConfig (in-recipe / hot-plug) is always engine-managed
-        # and channel-driven — its input is suppressed unconditionally;
-        # ``io="headless"`` additionally silences the default output.
+        # One terminal cannot serve a whole team.
+        if agent_config.input.type in TERMINAL_INPUT_TYPES:
+            _io_override = NoneInput()
         agent = Agent(
             agent_config,
-            input_module=NoneInput(),
+            input_module=_io_override,
             output_module=_out_override,
             session=environment.get_session(config.name) if environment else None,
             environment=environment,
@@ -1002,6 +994,9 @@ def _build_creature_from_config(
             tools=tools,
             plugins=plugins,
         )
+        # An input that fails to load falls back to the terminal.
+        if reads_terminal(agent.input):
+            replace_input(agent)
         cid = creature_id or _safe_creature_id(config.name)
         return Creature(
             creature_id=cid,

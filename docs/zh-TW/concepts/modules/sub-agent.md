@@ -35,11 +35,12 @@ tags:
 - 它的結果會以父層上的 `subagent_output` 事件送達，
   或在 `output_to: external` 時直接串流給使用者。
 
-有三種重要型態：
+有兩種重要型態：
 
 - **One-shot**（預設）：派生後執行到完成，只回傳一次。
 - **輸出型子代理**（`output_to: external`）：它的文字會和控制器的文字並行（或取而代之）串流到父生物的 `OutputRouter`。你可以把它想成：控制器在背後默默協調；真正讓使用者讀到的是子代理。
-- **互動型**（`interactive: true`）：跨多輪持續存在，會接收上下文更新，也能被餵入新提示。適合那些能從對話連續性中受益的專家（持續運作的 reviewer、長駐 planner）。
+
+兩種子代理在執行期間都能接收訊息：在網頁的子代理面板中送出，子代理會在下一次模型呼叫之前讀到。
 
 ## 我們怎麼實作它
 
@@ -49,13 +50,12 @@ tags:
 
 執行期預算由統一的 `budget` 外掛執行，並透過 `plugins[].options` 設定 `turn_budget`、`tool_call_budget` 以及可選的 `walltime_budget`。自動壓縮另外透過 `auto-compact` 外掛包啟用（它展開為 `compact.auto`）。舊式共享 iteration budget 在派生時解析：`budget_allocation` 優先，否則 `budget_inherit: true` 會在存在父級預算時複用同一個預算物件。
 
-內建子代理（位於 `kt-biome` + framework）：`worker`、`plan`、`explore`、`critic`、`response`、`research`、`summarize`、`memory_read`、`memory_write`、`coordinator`。
+內建的任務型子代理：`explore` 與 `critic`；`fork` 預設啟用，從父代理上下文的快照開始。服務型 preset：`response`、`summarize`、`memory_read`、`memory_write`。
 
 ## 因此你可以做什麼
 
 - **規劃 / 實作 / 審查。** 一個父生物配三個子代理。父生物負責協調；每個子代理專注在單一階段。
 - **靜默控制器。** 父生物對 `response` 子代理使用 `output_to: external`。控制器本身不輸出文字；只有子代理的回覆會到達使用者。這就是多數 kt-biome 聊天型生物的工作方式。
-- **常駐專家。** 一個 `interactive: true` 的 reviewer，看見每一輪，只有在它有話要說時才開口。
 - **巢狀生態瓶。** 子代理可以透過 `group_add_node`（若它是特權節點）把額外的生物生成到圖裡。底層基礎設施不在乎。
 - **縱向包在橫向裡。** 一個生態瓶中的生物本身還會使用子代理，混合兩種多代理軸向。
 

@@ -1,6 +1,8 @@
 """Conversation snapshots, per-agent runtime state and turn rollups."""
 
 import json
+import threading
+from copy import deepcopy
 from typing import Any
 
 from kohakuterrarium.session.store.records.rollup import (
@@ -9,6 +11,9 @@ from kohakuterrarium.session.store.records.rollup import (
     save_turn_rollup,
 )
 from kohakuterrarium.session.store.records.snapshot import (
+    SavedCheckpoint,
+    branch_path,
+    clear_checkpoints,
     load_branch_snapshot,
     save_branch_snapshot,
 )
@@ -22,16 +27,28 @@ class ConversationRecordsMixin:
     conversation: Any
     turn_rollup: Any
 
+    def _init_conversation(self) -> None:
+        # Held over a whole save, so a record names what the file holds.
+        self._checkpoint_lock = threading.Lock()
+        self._saved_checkpoints: dict[str, SavedCheckpoint] = {}
+
+    def checkpoints_replaced(self) -> None:
+        """Say that checkpoint rows were written other than by a save here."""
+        with self._checkpoint_lock:
+            self._saved_checkpoints.clear()
+
     def save_conversation(self, agent: str, messages: list[dict] | str) -> None:
         """Save a conversation snapshot (overwritten each time).
 
         Accepts either a list of message dicts (preferred, stored via msgpack)
         or a JSON string (legacy, stored as-is).
         """
-        self._resume_candidate = None
-        self._resume_point = None
-        self.state[f"{agent}:branch_snapshots"] = []
-        self.conversation[agent] = messages
+        with self._checkpoint_lock:
+            self._resume_candidate = None
+            self._resume_point = None
+            self._saved_checkpoints.pop(agent, None)
+            clear_checkpoints(self, agent)
+            self.conversation[agent] = messages
 
     def save_branch_snapshot(
         self,
@@ -42,18 +59,44 @@ class ConversationRecordsMixin:
         watermark: int,
         compact_state: dict | None = None,
         preserve_other_paths: bool = False,
+        sequence: int | None = None,
     ) -> None:
-        """Save a branch-local checkpoint alongside the latest conversation."""
-        save_branch_snapshot(
-            self,
-            agent,
-            messages,
-            branch=branch,
-            watermark=watermark,
-            compact_state=compact_state,
-            preserve_other_paths=preserve_other_paths,
-        )
-        self.persist_digest(agent)
+        """Save a branch-local checkpoint alongside the latest conversation.
+
+        ``sequence`` is ``content_sequence(agent)`` from when ``messages`` were
+        taken; a state already saved at that sequence is not written again.
+        """
+        with self._checkpoint_lock:
+            # A checkpoint ahead of its event log is not trusted on resume.
+            self._flush_events_cache()
+            saved = self._saved_checkpoints.pop(agent, None)
+            if (
+                saved is not None
+                and sequence is not None
+                and saved.holds(messages, branch, compact_state, sequence)
+            ):
+                saved.renew(self, agent, watermark)
+                self._saved_checkpoints[agent] = saved
+                return
+            written = save_branch_snapshot(
+                self,
+                agent,
+                messages,
+                branch=branch,
+                watermark=watermark,
+                compact_state=compact_state,
+                preserve_other_paths=preserve_other_paths,
+            )
+            self.persist_digest(agent)
+            if (
+                sequence is not None
+                and compact_state is not None
+                and not preserve_other_paths
+                and branch_path(branch)
+            ):
+                self._saved_checkpoints[agent] = SavedCheckpoint(
+                    written, deepcopy(branch), dict(compact_state), sequence
+                )
 
     def load_branch_snapshot(
         self, agent: str, branch_view: dict[int, int]
@@ -97,16 +140,16 @@ class ConversationRecordsMixin:
         compact_count: int | None = None,
     ) -> None:
         """Save per-agent runtime state."""
-        if scratchpad is not None:
-            self.state[f"{agent}:scratchpad"] = scratchpad
-        if turn_count is not None:
-            self.state[f"{agent}:turn_count"] = turn_count
-        if token_usage is not None:
-            self.state[f"{agent}:token_usage"] = token_usage
-        if triggers is not None:
-            self.state[f"{agent}:triggers"] = triggers
-        if compact_count is not None:
-            self.state[f"{agent}:compact_count"] = compact_count
+        values = {
+            "scratchpad": scratchpad,
+            "turn_count": turn_count,
+            "token_usage": token_usage,
+            "triggers": triggers,
+            "compact_count": compact_count,
+        }
+        self.state.update(
+            {f"{agent}:{k}": v for k, v in values.items() if v is not None}
+        )
 
     def load_scratchpad(self, agent: str) -> dict[str, str]:
         """Load scratchpad for an agent."""

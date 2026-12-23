@@ -49,7 +49,7 @@ describe("LibraryModules", () => {
     await w.find('[data-test="module-kind-tool"]').trigger("click")
     expect(w.findAll("li").map((li) => li.attributes("data-test"))).toEqual(["module-grep_plus"])
     await w.setProps({ query: "nothing-like-this" })
-    expect(w.find('[data-test="modules-empty"]').text()).toBe("lab.library.noModuleMatch")
+    expect(w.find('[data-test="modules-empty"]').text()).toBe("library.noModuleMatch")
   })
 
   it("shows a load failure, recovers on reload, and drops an older reply", async () => {

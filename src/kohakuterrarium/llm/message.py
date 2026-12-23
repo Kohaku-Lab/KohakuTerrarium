@@ -219,6 +219,27 @@ ASSISTANT_STATE_KEYS = (
 )
 
 
+_IMMUTABLE = frozenset({str, int, float, bool, type(None)})
+
+
+def _detached(value: Any, memo: dict[int, Any]) -> Any:
+    """A deep copy of ``value``; plain JSON-shaped data needs no generic walk."""
+    kind = type(value)
+    if kind in _IMMUTABLE:
+        return value
+    if kind is not dict and kind is not list:
+        return deepcopy(value, memo)
+    copied = memo.get(id(value))
+    if copied is None:
+        copied = memo[id(value)] = kind()
+        if kind is dict:
+            for key, item in value.items():
+                copied[key] = _detached(item, memo)
+        else:
+            copied.extend([_detached(item, memo) for item in value])
+    return copied
+
+
 @dataclass
 class Message:
     """Conversation message with multimodal content and provider-owned extra fields."""
@@ -230,6 +251,15 @@ class Message:
     tool_calls: list[dict[str, Any]] | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     extra_fields: dict[str, Any] = field(default_factory=dict)
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> "Message":
+        """A copy that shares no mutable value with this message."""
+        result = object.__new__(type(self))
+        memo[id(self)] = result
+        result.__dict__.update(
+            (name, _detached(value, memo)) for name, value in self.__dict__.items()
+        )
+        return result
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to OpenAI API format dict."""

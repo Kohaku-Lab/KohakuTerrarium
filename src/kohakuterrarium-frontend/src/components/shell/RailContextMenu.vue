@@ -18,7 +18,7 @@
       </button>
       <div class="border-t border-warm-200 dark:border-warm-700 my-1" />
       <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" :disabled="!chatOpen && !inspectorOpen" :class="{ 'opacity-50 cursor-not-allowed': !chatOpen && !inspectorOpen }" @click="emitAndClose('detach')">
-        <span class="i-carbon-disconnect" />
+        <span class="i-carbon-connection-signal-off" />
         {{ t("shell.rail.detachAll") }}
       </button>
       <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2 text-coral" @click="emitAndClose('end')">

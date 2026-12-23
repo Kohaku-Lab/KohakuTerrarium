@@ -16,7 +16,7 @@
           <code class="flex-1 font-mono text-[12px] text-warm-700 dark:text-warm-300 truncate select-all">
             {{ deviceUrl }}
           </code>
-          <el-button size="small" :title="t('codexLogin.copy')" @click="copyText(deviceUrl, 'url')">
+          <el-button size="small" :title="t('codexLogin.copy')" @click="copyValue(deviceUrl, 'url')">
             <span class="i-carbon-copy text-[11px] mr-1" aria-hidden="true" />
             {{ copyState === "url" ? t("codexLogin.copied") : t("codexLogin.copy") }}
           </el-button>
@@ -35,7 +35,7 @@
           <code class="flex-1 font-mono text-xl tracking-[0.18em] font-bold text-iolite dark:text-iolite-light text-center select-all">
             {{ userCode }}
           </code>
-          <el-button size="small" :title="t('codexLogin.copy')" @click="copyText(userCode, 'code')">
+          <el-button size="small" :title="t('codexLogin.copy')" @click="copyValue(userCode, 'code')">
             <span class="i-carbon-copy text-[11px] mr-1" aria-hidden="true" />
             {{ copyState === "code" ? t("codexLogin.copied") : t("codexLogin.copy") }}
           </el-button>
@@ -89,6 +89,8 @@
 import { computed, onUnmounted, ref, watch } from "vue"
 
 import { useHostsStore } from "@/stores/hosts"
+import { copyText } from "@/public/chat/clipboard"
+import { hostHeaders } from "@/utils/hostHeaders"
 import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
@@ -138,10 +140,7 @@ async function start() {
   abortController = new AbortController()
   try {
     const active = hosts.activeHost
-    const headers = { "Content-Type": "application/json" }
-    if (active && active.token) {
-      headers.Authorization = `Bearer ${active.token}`
-    }
+    const headers = { "Content-Type": "application/json", ...hostHeaders(active) }
     const resp = await fetch(buildLoginUrl(), {
       method: "POST",
       headers,
@@ -207,9 +206,9 @@ function onCancel() {
   emit("close")
 }
 
-async function copyText(value, kind) {
+async function copyValue(value, kind) {
   try {
-    await navigator.clipboard.writeText(value)
+    await copyText(value)
     copyState.value = kind
     setTimeout(() => {
       if (copyState.value === kind) copyState.value = ""

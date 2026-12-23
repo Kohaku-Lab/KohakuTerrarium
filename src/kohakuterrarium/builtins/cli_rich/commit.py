@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from prompt_toolkit.application import run_in_terminal
 from rich.console import Console
+from rich.markup import escape
 from rich.rule import Rule
 from rich.text import Text
 
@@ -381,6 +382,13 @@ class SessionReplay:
                     completion_tokens=data.get("completion_tokens", 0),
                 )
             self._committer.block_renderable(block.to_committed())
+            return
+
+        if etype == "processing_error":
+            self._flush_text_buffer()
+            label = escape(str(data.get("error_type") or "Error"))
+            error = escape(str(data.get("error", "")))
+            self._committer.text(f"[red]✗ {label}:[/red] {error}")
             return
 
     def _flush_text_buffer(self) -> None:

@@ -12,13 +12,20 @@ from kohakuterrarium.errors import (
 
 import kohakuterrarium.terrarium.graph.manifest as _manifest
 import kohakuterrarium.terrarium.graph.snapshot as _topo_snap
-from kohakuterrarium.terrarium.session.successor import publish_successors
+from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
+from kohakuterrarium.terrarium.session.successor import (
+    publish_successors,
+    save_idle_branches,
+)
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
 
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
+
+logger = get_logger(__name__)
 
 _locks: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 _dirty: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
@@ -74,12 +81,36 @@ async def preflight_add(
     )
 
 
+async def save_beside(engine: "Terrarium", graph_id: str) -> None:
+    """Do a coming checkpoint's large writes on the session's own thread.
+
+    For a caller that may wait before :func:`checkpoint`; a failure is left for
+    the checkpoint to meet again and report.
+    """
+    try:
+        await save_idle_branches(engine, graph_id)
+    except Exception as exc:
+        logger.warning(
+            "Saving a graph ahead of its checkpoint failed",
+            extra={"graph_id": graph_id, "error": str(exc)},
+            exc_info=True,
+        )
+
+
 async def checkpoint(engine: "Terrarium", graph_id: str) -> bool:
     """Persist one graph manifest when the graph owns a live session."""
-    dirty = dirty_graphs(engine)
     if _suppression.get(engine, 0):
-        dirty.add(graph_id)
+        dirty_graphs(engine).add(graph_id)
         return False
+    try:
+        return await _save(engine, graph_id)
+    finally:
+        if isinstance(engine._session_stores, ObservingSessionStores):
+            engine._session_stores.announce_save(graph_id)
+
+
+async def _save(engine: "Terrarium", graph_id: str) -> bool:
+    dirty = dirty_graphs(engine)
     store = engine._session_stores.get(graph_id)
     graph = engine._topology.graphs.get(graph_id)
     if store is None:

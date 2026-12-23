@@ -24,7 +24,9 @@ from kohakuterrarium.modules.output.widgets.legacy import (
     LEGACY_KINDS,
     LegacyWidgetsMixin,
 )
+from kohakuterrarium.modules.output.widgets.question import summarize_question
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.work_clock import waiting_for_person
 
 logger = get_logger(__name__)
 
@@ -136,10 +138,15 @@ class WidgetRegistry:
                     del self._records[wid]
 
     def has_waiter(self) -> bool:
-        return any(
-            not record.closed and any(c.once for c in record.consumers)
+        return bool(self.waiting())
+
+    def waiting(self) -> list[WidgetRecord]:
+        """The open widgets whose sender waits for one message, oldest first."""
+        return [
+            record
             for record in self._records.copy().values()
-        )
+            if not record.closed and any(c.once for c in record.consumers)
+        ]
 
     def __contains__(self, widget_id: object) -> bool:
         return widget_id in self._records
@@ -232,9 +239,8 @@ class WidgetHandle:
         consumer = self._service._add_consumer(self.id, names, once=True)
         try:
             await self._service._set_awaiting(self.id, True)
-            if timeout_s is None:
-                return await consumer.queue.get()
-            return await asyncio.wait_for(consumer.queue.get(), timeout=timeout_s)
+            with waiting_for_person(self._service.attended):
+                return await asyncio.wait_for(consumer.queue.get(), timeout=timeout_s)
         except asyncio.TimeoutError:
             return consumer.take_ready()
         finally:
@@ -282,11 +288,30 @@ class WidgetService(LegacyWidgetsMixin):
     def agent(self) -> Any:
         return self._agent_ref() if self._agent_ref else None
 
+    @property
+    def attended(self) -> bool:
+        """Whether a person can answer what these widgets ask."""
+        return bool(getattr(self._router, "attended", False))
+
     def has_pending_reply(self) -> bool:
         return (
             any(not reply.done() for reply in self.pending_replies.copy().values())
             or self.registry.has_waiter()
         )
+
+    def pending_question(self) -> dict[str, Any] | None:
+        """The oldest question that waits for the user, in short, with the
+        ``count`` of all that wait, or ``None``."""
+        replies = self.pending_replies.copy().items()
+        ids = [event_id for event_id, reply in replies if not reply.done()]
+        ids += [record.widget_id for record in self.registry.waiting()]
+        ids = list(dict.fromkeys(ids))
+        for widget_id in ids:
+            record = self.registry.get(widget_id)
+            if record is not None:
+                question = summarize_question(widget_id, record.spec, record.title)
+                return {**question, "count": len(ids)}
+        return None
 
     async def open(
         self,
@@ -349,9 +374,8 @@ class WidgetService(LegacyWidgetsMixin):
             await self._router.emit_widget(event)
             if consumer.queue.empty():
                 await self._set_awaiting(widget_id, True)
-            if timeout_s is None:
-                return await consumer.queue.get()
-            return await asyncio.wait_for(consumer.queue.get(), timeout=timeout_s)
+            with waiting_for_person(self.attended):
+                return await asyncio.wait_for(consumer.queue.get(), timeout=timeout_s)
         except asyncio.TimeoutError:
             return consumer.take_ready()
         finally:

@@ -23,13 +23,12 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
  **`bash`**：执行 shell 命令。所有平台默认使用 `bash`（Windows 上使用 Git Bash）。可通过 `type="..."` 选择其他 shell：`bash`、`zsh`、`sh`、`fish`、`pwsh` 或 `powershell`。会捕获 stdout 与 stderr，并在达到上限时截断。直接执行。
 
-- 参数：`command`（str）、`working_dir`（str，可选）、
-  `timeout`（float，可选）。
+- 参数：`command`（必填）、`type`（shell，默认 `bash`）、`timeout`（秒）、
+  `allow_concurrent`（不等一次一个的锁）。
 
- **`python`**：执行 Python 子进程。遵守 `working_dir` 与
-`timeout`。直接执行。
+ **`python`**：执行 Python 子进程。在 Creature 的工作目录执行。直接执行。
 
-- 参数：`code`（str）、`working_dir`、`timeout`。
+- 参数：`code`（必填）、`timeout`（秒）。
 
 ### 文件操作
 
@@ -38,48 +37,46 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 - 参数：`path`（str）、`offset`（int，可选）、`limit`（int，可选）。
 
- **`write`**：创建或覆盖文件。会创建父目录。除非先读取过文件（或指定 `new`），否则会阻止覆盖。直接执行。
+ **`write`**：创建或覆盖文件。会创建父目录。除非先读取过文件，否则会阻止覆盖。直接执行。
 
-- 参数：`path`、`content`、`new`（bool，可选）。
+- 参数：`path`（必填）、`content`（必填）。
 
  **`edit`**：自动检测 unified diff（`@@`）或搜索／替换形式。不接受二进制文件。直接执行。
 
-- 参数：`path`、`old_text`/`new_text` 或 `diff`、`replace_all`（bool）。
+- 参数：`path`（必填）、`old`、`new`、`replace_all`（默认 false），
+  或改用 `diff`（unified diff）。
 
- **`multi_edit`**：对单一文件依序应用一串编辑。以文件为单位保持原子性。模式有：`strict`（每个编辑都必须成功应用）、`best_effort`（跳过失败项目）、默认（部分应用并附报告）。直接执行。
+ **`multi_edit`**：对单一文件依序应用一串编辑。以文件为单位保持原子性。`strict`（默认）要每个编辑都成功才写入；`strict=false` 写入第一个失败之前的编辑；`best_effort` 跳过失败项目。直接执行。
 
-- 参数：`path`、`edits: list[{old, new}]`、`mode`。
+- 参数：`path`（必填）、`edits`（必填，`{old, new, replace_all}` 列表）、
+  `strict`（默认 true）、`best_effort`（需要 `strict=false`）。
 
  **`glob`**：依修改时间排序的 glob。遵守 `.gitignore`。会提前终止。直接执行。
 
-- 参数：`pattern`、`root`（可选）、`limit`（可选）。
+- 参数：`pattern`（必填）、`path`、`limit`（默认 100）、
+  `gitignore`（默认 true）。
 
  **`grep`**：跨文件进行正则表达式搜索。支持 `ignore_case`。会跳过二进制文件。直接执行。
 
-- 参数：`pattern`、`path`（可选）、`ignore_case`（bool）、
-  `max_matches`。
+- 参数：`pattern`（必填）、`path`、`glob`（限定文件）、`limit`（默认 50）、
+  `ignore_case`、`gitignore`（默认 true）。
 
  **`tree`**：目录列表，并为 Markdown 文件附上 YAML frontmatter 摘要。直接执行。
 
-- 参数：`path`、`depth`。
+- 参数：`path`、`depth`（默认 3）、`limit`（默认 100）、`hidden`、
+  `gitignore`（默认 true）。
 
  **`notebook_read`**：将 Jupyter notebook (`.ipynb`) 读取为紧凑 Markdown 摘要、指定 cell 或原始 JSON。直接执行。
 
-- 参数：`path`、`cell`、`include_outputs`、`mode`。
+- 参数：`path`（必填）、`cell_id`、`offset`、`limit`、
+  `include_outputs`（`none`、`summary` 或 `all`）、`include_metadata`、
+  `max_source_chars`、`max_output_chars`。
 
  **`notebook_edit`**：替换、插入、删除或追加 Jupyter notebook cell，并保留 notebook metadata。直接执行。
 
-- 参数：`path`、`cell`、`source`、`cell_type`、`action`。
-
-### 结构化数据
-
- **`json_read`**：以 dot-path 读取 JSON 文件。直接执行。
-
-- 参数：`path`、`query`（dot-path）。
-
- **`json_write`**：在 dot-path 指派值。必要时会创建嵌套对象。直接执行。
-
-- 参数：`path`、`query`、`value`。
+- 参数：`path`（必填）、`cell_id`、`new_source`、`cell_type`、
+  `edit_mode`（`replace`、`insert` 或 `delete`）、`insert_location`、
+  `clear_outputs`、`edits`（一次多个编辑）、`strict`、`best_effort`。
 
 ### Web
 
@@ -94,9 +91,9 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 配置。`fallback: duckduckgo` 仅处理临时故障。后端独立于 Creature 主模型。
 直连结果保留来源 URL，不标记为模型验证过的引用。
 
-- 参数：`query`、`max_results`（兼容 `limit`）；直连另支持 `need_content`、
-  `ori_question`。直连 query 为 1–128 字符，结果数为 1–50；
-  `localization` 运行时配置填写 IP。
+- 参数：`query`（必填）、`max_results`（兼容 `limit`）；直连另支持
+  `need_content`、`ori_question`。
+- 直连 query 为 1–128 字符，结果数为 1–50；`localization` 运行时配置填写 IP。
 
 ### Browser
 
@@ -156,11 +153,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
  **`ask_user`**：通过 stdin 向用户提问（仅限 CLI 或 TUI）。
 有状态。
 
-- 参数：`question`。
-
- **`think`**：不做任何事；只是把推理保留为工具事件，写进事件日志。直接执行。
-
-- 参数：`thought`。
+- 参数：`question`（必填）、`placeholder`、`multiline`、
+  `timeout_s`（默认不限）、`surface`（`chat` 或 `modal`）。
 
  **`scratchpad`**：以 session 为范围的 KV 存储。由同一个 session 中的各 agent 共享。
 
@@ -168,29 +162,30 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
  **`search_memory`**：对 session 已索引事件进行 FTS／semantic／auto 搜索。可依 agent 过滤。
 
-- 参数：`query`、`mode`（`auto`/`fts`/`semantic`/`hybrid`）、`k`、
-  `agent`。
+- 参数：`query`（或 `anchor`）、`anchor`、`before`、`after`、`offset`、
+  `scope`（`selected` 或 `raw`）、
+  `mode`（`auto`、`fts`、`semantic` 或 `hybrid`）、`k`（默认 5）、`agent`。
 
 ### 通信
 
  **`send_message`**：向某个 channel 发送消息。会先解析 creature 本地 channel，再解析环境中的共享 channel。直接执行。
 
-- 参数：`channel`、`content`、`sender`（可选）。
+- 参数：`channel`（必填）、`message`（必填）、`reply_to`。
 
 ### 内省
 
  **`info`**：按需加载任一工具或子代理的文件。会委派到
 `src/kohakuterrarium/builtin_skills/` 下面的 skill manifest，以及各 agent 的覆盖配置。直接执行。
 
-- 参数：`target`（工具或子代理名称）。
+- 参数：`name`（必填，工具或子代理名称）。
 
  **`skill`**：浏览、搜索或载入过程式 skill。省略 `name` 时浏览，传入 `query` 时按名称与描述搜索模型可发现的 skill（不加载正文）；传入 `name` 与可选 `arguments` 时调用。直接执行。
 
 - 参数：`name`、`arguments`、`query`、`offset`（默认 0）、`limit`（默认 10，最大 50）。
 
- **`stop_task`**：依 id 取消正在执行的后台任务或 trigger。直接执行。
+ **`stop_task`**：依 id 取消正在执行的后台作业。移除 trigger 用 `delete_trigger`。直接执行。
 
-- 参数：`job_id`（任一工具调用返回的 job id；或 `add_timer`/`watch_channel`/`add_schedule` 返回的 trigger ID）。
+- 参数：`job_id`（必填，由启动它的调用返回）。
 
 ### 可安装的 trigger（以 `type: trigger` 形式暴露为工具）
 
@@ -222,11 +217,11 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 （例如 `group_send` 会对非特权呼叫者强制「目标必须是特权 Creature」
 规则）：
 
-- **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。参数：
-  `channel`、`content`。
+- **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。
+  参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
 - **`group_send`**：直接点对点送给图中另一只 Creature（绕过频道）。
   非特权呼叫者只能指定特权目标（工人向主管回报，不能向同侪工人送）。
-  参数：`target_creature_id`、`content`。
+  参数：`to`（必填）、`message`（必填）。
 
 **特权**：仅注册在
 [特权节点](../concepts/glossary.md#privileged-node--特权节点)上：
@@ -238,15 +233,19 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
   桥，可能触发[自动分裂](../concepts/glossary.md#auto-split--auto-merge--自动分裂--自动合并)。参数：`creature_id`。
 - **`group_start_node`** / **`group_stop_node`**：在不移除的前提下启
   动 / 停止 Creature。参数：`creature_id`。
-- **`group_channel`**：频道与 per-creature 接线的 CRUD。参数：
-  `action` ∈ `create` | `delete` | `wire` | `unwire`、`channel`、可选
-  `creature_id` 与 `direction`。跨图的 wire 会路由到
+- **`group_channel`**：频道与 per-creature 接线的 CRUD。
+  参数：`action`（`create`、`delete`、`wire` 或 `unwire`）、
+  `channel`（必填）、`description`、`creature_id`、`creature_ids`、
+  `direction`（`send`、`listen` 或 `both`）。跨图的 wire 会路由到
   `Terrarium.connect` 并可能自动合并。
-- **`group_wire`**：输出接线边的 CRUD。参数：`action` ∈ `add` |
-  `remove`，加边规格（`from`、`to`、可选 `with_content`、`prompt`）。
+- **`group_wire`**：输出接线边的 CRUD。
+  参数：`action`（`add` 或 `remove`）、`from`（默认为呼叫者）、`to`、
+  `edge_id`（`remove` 用）、`with_content`、`prompt`、`prompt_format`、
+  `allow_self_trigger`。
 - **`group_status`**：呼叫者图的快照：Creature（连同 status、特权、
   父）、频道（连同 history pointer、连接的 Creature）、输出接线、可
-  生成的 catalog。无参数。
+  生成的 catalog。
+  参数：`include_history`、`history_limit`、`include_spawnable`。
 
 ---
 
@@ -256,16 +255,15 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 `src/kohakuterrarium/builtins/subagents/`。在 creature 配置中的 `subagents:`
 下面，以名称引用即可。
 
-所有内置子代理都会加载 `default_plugins: ["auto-compact"]`，并配置统一的 `budget` 插件作为最小运行时预算：turn 软/硬限制 `40/60`、工具调用软/硬限制 `75/100`，且没有 walltime 预算。
+内置的 `worker`、`plan`、`research`、`coordinator` 已移除：旧配置引用它们时，会记一条警告并跳过，严格启动也一样。请更新 kt-biome 或该配置；自定义子代理仍可使用。
+
+`explore`、`critic` 与 `fork` 用 `budget` 插件限制：模型调用软/硬限制 `8/12`、工具调用 `24/40`，`max_turns: 14`，整次执行 `timeout: 600` 秒，且不自动压缩。其余内置子代理加载 `auto-compact`，turn 限制 `40/60`、工具调用 `75/100`。
 
 | 名称 | 工具 | 用途 |
 |---|---|---|
-| `worker` | `read`, `write`, `bash`, `glob`, `grep`, `edit`, `multi_edit` | 修 bug、重构、执行验证。 |
-| `coordinator` | `send_message`, `scratchpad` | 拆解 → 分派 → 汇整。 |
-| `explore` | `glob`, `grep`, `read`, `tree`, `bash` | 只读探索。 |
-| `plan` | `explore` 的工具 + `think` | 只读规划。 |
-| `research` | `web_search`, `web_fetch`, `read`, `write`, `think`, `scratchpad` | 对外研究。 |
-| `critic` | `read`, `glob`, `grep`, `tree`, `bash` | 代码审查。 |
+| `explore` | `glob`, `grep`, `read`, `tree` | 范围有限的工作区查询，附上证据。 |
+| `critic` | `read`, `glob`, `grep`, `tree` | 范围有限的独立审查；不修改，也不跑测试套件。 |
+| `fork` | `read`, `glob`, `grep`, `tree` | 带着父代理上下文快照的小型支线任务，默认启用。不能写入、不能用 shell、不能协调图，也不能再往下委派。 |
 | `response` | `read` | 面向用户的文案产生器。通常设置为 `output_to: external`。 |
 | `memory_read` | 在 memory 目录上使用 `tree`、`read`、`grep` | 从 agent 记忆中回想内容。 |
 | `memory_write` | `tree`, `read`, `write` | 将发现持久化到记忆中。 |
@@ -328,7 +326,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 | `/compact` | | 手动压缩上下文。 |
 | `/regen` | `/regenerate`, `/retry` | 将上一轮 assistant 回应作为 sibling branch 重新执行。 |
 | `/edit <message_index> <new content>` | （无） | 编辑过去的 user message，并从该点作为新 branch 重跑。 |
-| `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出或切换 regen/edit alternatives 的 live branch。 |
+| `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出或切换 regen/edit alternatives 的 live branch。新消息与恢复会话都会接着所选分支。 |
 | `/fork [event_id] [--name name]` | （无） | 将当前 session 复制成新的 `.kohakutr` 文件，用于探索替代路线。 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 查看或切换 plugin。 |
 | `/exit` | `/quit`, `/q` | 优雅退出。在 web 上可能需要 force 旗标。 |
@@ -366,7 +364,7 @@ LLM 可输出的内嵌指令，可替换工具调用。它们会直接与框架�
 | `kimi-code` | `anthropic` | Kimi Code Anthropic-compatible endpoint | API-key 验证 (`KIMI_CODE_API_KEY`)。 |
 | `glm-coding` | `anthropic` | GLM Coding Plan Anthropic-compatible endpoint | API-key 验证 (`GLM_CODING_API_KEY`)，使用 Bearer token。 |
 
-规范 backend type 值是 `openai`、`anthropic` 与 `codex`。旧的 `codex-oauth` backend type 值会在读取时默默迁移 (见 [配置参考](configuration.md#llm-profiles-kohakuterrariumllm_profilesyaml))。
+规范 backend type 值是 `openai`、`anthropic` 与 `codex`。旧的 `codex-oauth` backend type 值会在读取时默默迁移 (见 [配置参考](configuration.md#llm-profile-kohakuterrariumllm_profilesyaml))。
 
 使用者定义的 provider 若暴露 OpenAI-compatible `/chat/completions` API，请用 `backend_type: openai`；若暴露 Anthropic-compatible `/v1/messages` API，请用 `backend_type: anthropic`。
 
@@ -403,20 +401,39 @@ LLM 可输出的内嵌指令，可替换工具调用。它们会直接与框架�
 
 走原生 Anthropic-compatible Messages API。Effort 通过 `extra_body.output_config.effort`。
 
-- `claude-opus-4.7` (别名：`claude-opus`、`opus`)
-- `claude-opus-4.6` (旧别名：`claude-opus-4.6-direct`)
-- `claude-sonnet-4.6` (别名：`claude`、`claude-sonnet`、`sonnet`；旧：`claude-sonnet-4.6-direct`)
-- `claude-haiku-4.5` (别名：`claude-haiku`、`haiku`；旧：`claude-haiku-4.5-direct`)
+- `claude-fable-5.2` (别名：`claude-fable`、`fable`)
+- `claude-fable-5.1`
+- `claude-fable-5`
+- `claude-opus-5.6` (别名：`claude-opus`、`opus`)
+- `claude-opus-5.5`
+- `claude-opus-5`
+- `claude-opus-4.8` (旧：`claude-opus-4.6`、`claude-opus-4.6-direct`)
+- `claude-opus-4.7`
+- `claude-sonnet-5.6` (别名：`claude`、`claude-sonnet`、`sonnet`；Anthropic 的隐式默认模型)
+- `claude-sonnet-5.5`
+- `claude-sonnet-5` (旧：`claude-sonnet-4.6`、`claude-sonnet-4.6-direct`)
+- `claude-haiku-5.5` (别名：`claude-haiku`、`haiku`)
+- `claude-haiku-4.5` (旧：`claude-haiku-4.5-direct`)
+
+短名称指向该系列最新的版本。Creature 配置、`--llm` 或 `default_model` 里写 `opus`，会使用当前安装的 KT 版本所对应的模型。运行中选过模型的 session 会保留当时选的那个模型。要固定在某个模型，请写全名：`anthropic/claude-opus-5.5`。
+
+`claude-opus-5.6` 要求 Anthropic 组织或 workspace 启用 30 天数据保留。使用标准保留设置的组织已经符合。使用零数据保留的组织会收到 “your organization or workspace must have data retention enabled” 错误，除非 Anthropic 已将该组织列为符合资格。这种情况请使用 `anthropic/claude-opus-5.5`；它和 `claude-sonnet-5.6` 都没有这项要求。
 
 ### Anthropic Claude via OpenRouter (`-or` 后缀)
 
+- `claude-fable-5.2-or`
+- `claude-fable-5.1-or`
+- `claude-fable-5-or`
+- `claude-opus-5.6-or`
+- `claude-opus-5.5-or`
+- `claude-opus-5-or`
+- `claude-opus-4.8-or` (旧：`claude-opus-4.6-or`)
 - `claude-opus-4.7-or`
-- `claude-opus-4.6-or`
-- `claude-sonnet-4.6-or`
-- `claude-sonnet-4.5-or`
+- `claude-sonnet-5.6-or`
+- `claude-sonnet-5.5-or`
+- `claude-sonnet-5-or` (旧：`claude-sonnet-4.6-or`)
+- `claude-haiku-5.5-or`
 - `claude-haiku-4.5-or`
-- `claude-sonnet-4-or` (旧别名：`claude-sonnet-4`)
-- `claude-opus-4-or` (旧别名：`claude-opus-4`)
 
 ### Google Gemini Direct (OpenAI-compat)
 
@@ -535,7 +552,7 @@ Variation group 让一个 preset 可以暴露多个旋钮而不必重复条目�
 
 | Preset | Group | Options |
 |---|---|---|
-| `gpt-6-sol` | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max`、`ultra` |
+| `gpt-6-sol` | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max` |
 | `gpt-6-sol` | `speed` | `normal`、`fast` (映射到 `service_tier: priority`) |
 
 ### OpenAI：Direct API (`-api` 后缀)
@@ -560,19 +577,22 @@ Patch `extra_body.reasoning.effort`。
 
 | Preset | Group | Options |
 |---|---|---|
-| `claude-opus-4.7` | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max` |
-| `claude-opus-4.6`、`claude-sonnet-4.6` | `reasoning` | `low`、`medium`、`high`、`max` |
+| 除 `claude-haiku-4.5` 外的所有直连 Claude preset | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max` |
+| 所有直连 Claude preset | `cache` | `5m`、`1h` |
 
-Haiku 4.5 使用较旧的 extended-thinking (`budget_tokens`)，没有 variation group。
+没有选择档位时，`claude-opus-5.6` 与 `claude-sonnet-5.6` 使用 `medium`，`claude-sonnet-5.5` 使用 `high`。
+
+Haiku 4.5 使用较旧的 extended-thinking (`budget_tokens`)，没有 `reasoning` group。
 
 ### Anthropic：OpenRouter (`-or` 后缀)
 
-Patch `extra_body.reasoning.effort`。`xhigh` 只有 Opus 4.7 会认。
+Patch `extra_body.reasoning.effort`。
 
 | Preset | Group | Options |
 |---|---|---|
-| `claude-opus-4.7-or` | `reasoning` | `minimal`、`low`、`medium`、`high`、`xhigh` |
-| `claude-opus-4.6-or`、`claude-sonnet-4.6-or`、`claude-sonnet-4.5-or`、`claude-opus-4-or`、`claude-sonnet-4-or` | `reasoning` | `minimal`、`low`、`medium`、`high` |
+| `claude-fable-5.2-or`、`claude-fable-5.1-or`、`claude-opus-5.6-or`、`claude-opus-5.5-or`、`claude-opus-5-or`、`claude-sonnet-5.6-or`、`claude-sonnet-5.5-or` | `reasoning` | `low`、`medium`、`high`、`xhigh`、`max` |
+| `claude-fable-5-or`、`claude-opus-4.8-or`、`claude-opus-4.7-or`、`claude-sonnet-5-or` | `reasoning` | `minimal`、`low`、`medium`、`high`、`xhigh` |
+| `claude-haiku-5.5-or` | `reasoning` | `off`、`low`、`medium`、`high`、`xhigh`、`max` |
 | `claude-haiku-4.5-or` | `reasoning` | `off`、`low`、`medium`、`high` |
 
 ### Google Gemini：Direct
@@ -651,6 +671,8 @@ Runnable 方法：`.map(f)` (后处理输出)、`.contramap(f)` (前处理输入
 
 - `mcp_list`：有界的 server 概览、单服务器工具摘要、关键词搜索，或查看单个工具的参数与 server instructions。
 - `mcp_call`：调用某个 server 上的某个工具。
+- `mcp_list_resources`：列出某个 server 的资源与资源模板。
+- `mcp_read_resource`：在该 server 已打开的会话上按 URI 读取一个资源。
 - `mcp_connect`：连线到 config 里宣告的某个 server。
 - `mcp_disconnect`：切断连线。
 

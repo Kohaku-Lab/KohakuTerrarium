@@ -14,7 +14,12 @@ from kohakuterrarium.core.controller.controller import (
     ControllerContext,
     _merge_text_and_parts,
 )
-from kohakuterrarium.errors import InvalidRequestError, LLMError, ResponseStreamError
+from kohakuterrarium.errors import (
+    InvalidRequestError,
+    LLMError,
+    ResponseStreamError,
+    UnusableResponseError,
+)
 from kohakuterrarium.core.conversation.elide import (
     ELISION_MARKER,
     TOOL_FEEDBACK_KIND,
@@ -517,6 +522,37 @@ class TestErrorRecovery:
         assert caught.value is error
         assert controller.conversation.get_last_assistant_message() is None
         assert controller._completed_assistant_message is None
+
+    @pytest.mark.parametrize("tool_format", ["native", "bracket", "xml"])
+    @pytest.mark.parametrize("keep_text", [True, False])
+    async def test_text_of_an_unusable_answer_is_kept_when_the_error_says_so(
+        self, tool_format, keep_text
+    ):
+        error = UnusableResponseError("no", reason="refusal", keep_text=keep_text)
+
+        class _DecliningLLM(ScriptedLLM):
+            async def chat(self, messages, **kwargs):
+                yield "partial answer"
+                raise error
+
+        controller = Controller(
+            _DecliningLLM(), ControllerConfig(tool_format=tool_format)
+        )
+        await controller.push_event(create_user_input_event("request"))
+        with pytest.raises(UnusableResponseError):
+            async for _ in controller.run_once():
+                pass
+        kept = controller.conversation.get_last_assistant_message()
+        if not keep_text:
+            assert kept is None
+            return
+        assert kept.get_text_content() == "partial answer"
+        assert kept.metadata["response_outcome"] == {
+            "code": "response_unusable",
+            "outcome": "unusable",
+            "reason": "refusal",
+            "retry_safety": "no_retry",
+        }
 
     @pytest.mark.parametrize("tool_format", ["bracket", "xml"])
     async def test_closing_failed_text_stream_cannot_append_after_flush(
@@ -2608,3 +2644,21 @@ class TestResolveMessageFilesIdentity:
         assert p0.read_bytes() == b"AAA-BYTES"
         assert p1.read_bytes() == b"BBB-BYTES"
         assert p0 != p1
+
+
+class TestFitContext:
+    async def test_history_is_fitted_before_the_request_is_built(self):
+        env = TestAgentBuilder().with_llm_script(["r1", "r2"]).build()
+        await env.inject("first")
+        fitted = []
+
+        async def fit():
+            conversation = env.controller.conversation
+            fitted.append(conversation.get_last_message().content)
+            conversation._messages[1:-1] = []
+
+        env.controller.fit_context = fit
+        await env.inject("second")
+        assert fitted == ["second"]
+        sent = [m["content"] for m in env.llm.last_messages if m["role"] != "system"]
+        assert sent == ["second"]

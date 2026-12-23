@@ -16,7 +16,11 @@ from kohakuterrarium.core.agent.tools.dispatch import (
     _make_job_label,
     _TurnResult,
 )
-from kohakuterrarium.core.tools.dispatch import tool_background_handle
+from kohakuterrarium.core.tools.dispatch import (
+    ToolDispatchBlocked,
+    failed_tool_task,
+    tool_background_handle,
+)
 from kohakuterrarium.core.jobs.backgroundify import BackgroundifyHandle, backgroundify
 from kohakuterrarium.core.budget import BudgetExhausted
 from kohakuterrarium.core.controller.controller import Controller
@@ -30,6 +34,7 @@ from kohakuterrarium.core.pending_input import stamp_pending_id
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import ExecutionMode
 from kohakuterrarium.parsing import (
     CommandResultEvent,
@@ -227,6 +232,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         self._interrupt_requested = False
         controller._interrupted = False
         self._last_turn_text = []
+        self._turn_stopped = ""
         # Fresh turn — forget the previous turn's backgrounded jobs so the
         # output-wiring guard only defers on work THIS turn spawns.
         self._turn_dispatched_bg = set()
@@ -253,6 +259,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 self.output_router.notify_activity(
                     "interrupt", "[system] Processing interrupted"
                 )
+                break
+
+            if await self._stopped_by_plugin(controller):
                 break
 
             self._reset_output_state()
@@ -360,17 +369,28 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
     ) -> None:
         """Handle a ToolCallEvent: wrap in backgroundify and track."""
         # Plugins may rewrite or veto the call before any execution is scheduled.
-        parse_event = await run_pre_tool_dispatch(self, parse_event, controller)
-        if parse_event is None:
-            return
+        vetoed = None
+        try:
+            parse_event = await run_pre_tool_dispatch(self, parse_event)
+        except ToolDispatchBlocked as block:
+            parse_event = block.event
+            vetoed = f"[{block.plugin_name}] {block}"
 
         tool_call_id = parse_event.args.pop("_tool_call_id", None)
         run_bg = parse_event.args.pop("run_in_background", False)
-        if not self.config.background_jobs:
+        if vetoed is not None or not self.config.background_jobs:
             run_bg = False
 
-        job_id, task, is_direct = await self._start_tool_async(parse_event)
+        # Nothing below yields before the start is announced, so the session log
+        # queues the call ahead of the tool's first step.
+        await self._flush_output()
+        job_id, task, is_direct = (
+            await self._start_tool_async(parse_event)
+            if vetoed is None
+            else failed_tool_task(parse_event.name, vetoed)
+        )
         self._record_job_spawn_turn(job_id, task)
+        self._open_call(job_id, "tool", parse_event.name, parse_event.args)
         # A tool the executor submitted as background (is_direct=False at
         # submit time) gets its completion delivered by the executor's own
         # ``_on_complete`` callback. The backgroundify handle below must
@@ -458,7 +478,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             direct=is_direct,
         )
 
-        await self._flush_output()
         self._notify_tool_start(
             parse_event, job_id, is_direct, tool_call_id=tool_call_id
         )
@@ -475,13 +494,22 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         """Handle a SubAgentCallEvent: wrap in backgroundify and track."""
         if not self.config.background_jobs:
             parse_event.args["run_in_background"] = False
-        parse_event = await run_pre_subagent_dispatch(self, parse_event, controller)
-        if parse_event is None:
-            return
+        vetoed = None
+        try:
+            parse_event = await run_pre_subagent_dispatch(self, parse_event)
+        except PluginBlockError as block:
+            vetoed = str(block) or "blocked by a plugin"
         sa_tool_call_id = parse_event.args.pop("_tool_call_id", None)
         full_task = parse_event.args.get("task", "")
-        job_id, is_bg = await self._start_subagent_async(parse_event)
+        # Announced below without yielding, as for a tool.
+        await self._flush_output()
+        job_id, is_bg = (
+            await self._start_subagent_async(parse_event)
+            if vetoed is None
+            else (self.subagent_manager.fail_start(parse_event.name, vetoed), False)
+        )
         self._record_job_spawn_turn(job_id, None)
+        self._open_call(job_id, "subagent", parse_event.name, parse_event.args)
         cfg = self.subagent_manager._configs.get(parse_event.name)
         notify_controller_on_background_complete = True
         if cfg is not None:
@@ -505,12 +533,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         if handle and handle.promoted:
             self._active_handles[job_id] = handle
             # A deliverable background sub-agent defers this turn's output
-            # wire until it reports. INTERACTIVE sub-agents (persistent,
-            # receive context updates, may never "complete") and notify=False
-            # ones do NOT — deferring on them would strand the wire.
-            if notify_controller_on_background_complete and not (
-                cfg is not None and getattr(cfg, "interactive", False)
-            ):
+            # wire until it reports. notify=False ones do NOT — deferring on
+            # them would strand the wire.
+            if notify_controller_on_background_complete:
                 self._turn_dispatched_bg.add(job_id)
                 self._awaited_background.add(job_id)
             if sa_tool_call_id:
@@ -539,7 +564,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             if sa_tool_call_id and native_tool_call_ids is not None:
                 native_tool_call_ids[job_id] = sa_tool_call_id
 
-        await self._flush_output()
         _, label = _make_job_label(job_id)
         subagent = self.subagent_manager.get_live_subagent(job_id)
         provider = getattr(subagent, "llm", None)
@@ -782,6 +806,13 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                     f"{accum.get('completion_tokens', 0)} out"
                 ),
                 metadata=turn_usage,
+            )
+
+        if self.plugins is not None:
+            await self.plugins.notify(
+                "on_turn_end",
+                event=event,
+                interrupted=bool((event.context or {}).get("interrupted_by_user")),
             )
 
         await self.output_router.emit(OutputEvent(type="processing_end"))

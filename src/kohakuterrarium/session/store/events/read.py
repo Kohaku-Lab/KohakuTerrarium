@@ -1,6 +1,6 @@
 """Event reads and agent discovery for ``SessionStore``."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from kohakuterrarium.session.store.events.key_index import EventKeyIndex
@@ -15,6 +15,7 @@ from kohakuterrarium.session.history.replay import (
 from kohakuterrarium.session.store.events.discovery import (
     discover_agents,
     discover_attached_agents,
+    discover_namespaces,
 )
 from kohakuterrarium.session.store.events.values import _iter_event_rows
 from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
@@ -26,6 +27,7 @@ class EventReadMixin:
     # Owned by the events append part.
     _event_keys: EventKeyIndex
     global_max_event_id: int
+    written_namespaces: Callable[[], list[str] | None]
     events: Any
 
     def get_events(self, agent: str, since_event_id: int | None = None) -> list[dict]:
@@ -45,6 +47,8 @@ class EventReadMixin:
         recorded payloads or the repeated branch paths.
         """
         shared: dict[tuple, tuple] = {}
+        # Per field, the list of the previous event and its shared tuple.
+        latest: dict[str, tuple[list, Any]] = {}
         rows = []
         for evt in self._iter_events(agent):
             if not isinstance(evt, dict):
@@ -55,11 +59,15 @@ class EventReadMixin:
                     continue
                 value = evt[name]
                 if isinstance(value, list):
-                    try:
-                        frozen = freeze_path(value)
-                        value = shared.setdefault(frozen, frozen)
-                    except TypeError:
-                        pass
+                    given, stand_in = latest.get(name, (None, None))
+                    if given is not value:
+                        try:
+                            frozen = freeze_path(value)
+                            stand_in = shared.setdefault(frozen, frozen)
+                        except TypeError:
+                            stand_in = value
+                        latest[name] = (value, stand_in)
+                    value = stand_in
                 row[name] = value
             rows.append(row)
         return rows
@@ -135,16 +143,23 @@ class EventReadMixin:
         return all_events
 
     def discover_agents_from_events(self) -> list[str]:
-        """Scan event keys, returning agent names in first-seen order.
+        """Return the names of agents that recorded events, in key order.
 
         Framework namespaces and attached-agent namespaces are excluded so
         resume does not rebuild them as standalone creatures.
         """
-        return discover_agents(self._event_key_names())
+        return discover_agents(self.event_namespaces())
 
     def discover_attached_agents(self) -> list[dict[str, Any]]:
-        """Return attached-agent namespaces from events in first-seen order."""
-        return discover_attached_agents(self._event_key_names())
+        """Return the attached agents that recorded events, in key order."""
+        return discover_attached_agents(self.event_namespaces())
+
+    def event_namespaces(self) -> list[str]:
+        """Return every namespace that recorded events, in key order."""
+        written = self.written_namespaces()
+        if written is None:
+            return discover_namespaces(self._event_key_names())
+        return written
 
     def _event_key_names(self) -> list[str]:
         """Event keys as text; buffered keys are flushed so they are visible."""

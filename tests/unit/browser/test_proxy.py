@@ -1,6 +1,7 @@
 """Unit tests for kohakuterrarium.browser.proxy, driven over real loopback sockets."""
 
 import asyncio
+import errno
 import hashlib
 import os
 import socket
@@ -1049,7 +1050,7 @@ async def test_head_timeout_closes(make_proxy):
 
 
 async def test_upstream_connect_failure_is_502(make_proxy):
-    seams = Seams({"public.test": [PUBLIC]})
+    seams = Seams({"public.test": [PUBLIC], PUBLIC: [PUBLIC]})
     proxy = await make_proxy(seams=seams)
     status, headers, body = await exchange(
         proxy, get("http://public.test/", "public.test")
@@ -1059,7 +1060,46 @@ async def test_upstream_connect_failure_is_502(make_proxy):
     assert seams.dialed == [(PUBLIC, 80)]
     record = proxy.recent()[-1]
     assert (record.blocked, record.code) == (False, "upstream")
+    assert record.detail == "the connection was refused"
     assert proxy.drain_blocked() == []
+
+
+async def test_a_dial_without_a_local_port_is_repeated(servers, make_proxy):
+    upstream = await servers()
+    seams = Seams({"public.test": [PUBLIC]}, {PUBLIC: upstream})
+    short = [OSError(errno.ENOBUFS, "no ports"), OSError(errno.EADDRINUSE, "in use")]
+
+    async def dial(host, port):
+        if short:
+            seams.dialed.append((host, port))
+            raise short.pop()
+        return await seams.dial(host, port)
+
+    proxy = await make_proxy(seams=seams, dialer=dial)
+    status, _, _ = await exchange(proxy, get("http://public.test/", "public.test"))
+    assert status == 200
+    assert seams.dialed == [(PUBLIC, 80)] * 3
+    assert upstream.connections == 1
+    assert [record.code for record in proxy.recent()] == ["ok"]
+
+
+async def test_a_lasting_shortage_of_local_ports_is_told(make_proxy):
+    dialed = []
+
+    async def dial(host, port):
+        dialed.append(host)
+        if host == PUBLIC_2:
+            raise ConnectionRefusedError("refused")
+        raise OSError(errno.ENOBUFS, "no ports")
+
+    seams = Seams({"public.test": [PUBLIC, PUBLIC_2]})
+    proxy = await make_proxy(seams=seams, dialer=dial)
+    status, headers, _ = await exchange(
+        proxy, get("http://public.test/", "public.test")
+    )
+    assert (status, headers[BLOCKED]) == (502, "upstream")
+    assert dialed == [PUBLIC, PUBLIC_2, PUBLIC, PUBLIC]
+    assert proxy.recent()[-1].detail == "this computer had no free network port"
 
 
 async def test_resolve_failure_is_502(make_proxy):

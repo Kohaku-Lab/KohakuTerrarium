@@ -15,7 +15,7 @@
       <option v-for="g in groupModes" :key="g" :value="g">{{ t(`graph.groupBy.${g}`) }}</option>
     </select>
 
-    <div v-if="layerDefs.length" class="flex items-center gap-1">
+    <div v-if="layerDefs.length" class="flex flex-wrap items-center gap-1">
       <div ref="linksEl" class="relative">
         <button class="kt-graph-chip" :class="linksOpen ? 'kt-graph-chip--on' : ''" :aria-expanded="linksOpen" aria-haspopup="menu" :title="t('graph.toolbar.linksHint')" @click="linksOpen = !linksOpen">
           <span class="i-carbon-connect" />{{ t("graph.toolbar.links") }}

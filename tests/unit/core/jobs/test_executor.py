@@ -25,6 +25,7 @@ from kohakuterrarium.modules.tool.base import (
 from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.parsing.events import ToolCallEvent
+from kohakuterrarium.utils.work_clock import waiting_for_person
 
 # ── tool fixtures ────────────────────────────────────────────────
 
@@ -89,6 +90,7 @@ class _UnsafeTool(BaseTool):
         self.name = name
         self.gate = gate
         self.starts: list[float] = []
+        self.calls: list[dict] = []
         self.active = 0
         self.max_active = 0
 
@@ -102,6 +104,7 @@ class _UnsafeTool(BaseTool):
 
     async def _execute(self, args, **kwargs):
         self.starts.append(asyncio.get_event_loop().time())
+        self.calls.append(dict(args))
         self.active += 1
         self.max_active = max(self.max_active, self.active)
         try:
@@ -821,6 +824,43 @@ class TestSerialLock:
         assert result.metadata["command_started"] is False
         assert len(tool.starts) == 1
 
+    @pytest.mark.parametrize("holder", ["bash", "unsafe"])
+    async def test_lock_wait_leaves_out_the_holders_question(self, holder):
+        class _Asking(_UnsafeTool):
+            async def _execute(self, args, **kwargs):
+                with waiting_for_person():
+                    return await super()._execute(args, **kwargs)
+
+        ex = Executor()
+        answered = asyncio.Event()
+        ex.register_tool(_Asking(name=holder, gate=answered))
+        first = await ex.submit(holder, {})
+        await asyncio.sleep(0.01)
+        waiting = _UnsafeTool(hold_seconds=0, name="bash")
+        ex.register_tool(waiting)
+        blocked = await ex.submit("bash", {"timeout": 0.3})
+        assert await ex.wait_for(blocked, timeout=0.5) is None, "gave up on the lock"
+        answered.set()
+        result = await ex.wait_for(blocked, timeout=5.0)
+        assert result.error is None and result.output == "ok"
+        assert (await ex.wait_for(first, timeout=5.0)).error is None
+        assert not ex._serial_lock.locked()
+
+    async def test_cancelled_lock_wait_leaves_the_lock_usable(self):
+        ex = Executor()
+        gate = asyncio.Event()
+        ex.register_tool(_UnsafeTool(name="bash", gate=gate))
+        first = await ex.submit("bash", {})
+        await asyncio.sleep(0.01)
+        blocked = await ex.submit("bash", {"timeout": 30})
+        await asyncio.sleep(0.01)
+        await ex.cancel(blocked)
+        gate.set()
+        await ex.wait_for(first, timeout=5.0)
+        last = await ex.wait_for(await ex.submit("bash", {}), timeout=5.0)
+        assert last.error is None
+        assert not ex._serial_lock.locked()
+
     async def test_bash_timeout_budget_is_forwarded_after_lock(self):
         ex = Executor()
         tool = _UnsafeTool(hold_seconds=0.01, timeout=0.2, name="bash")
@@ -831,6 +871,29 @@ class TestSerialLock:
         await ex.wait_for(second, timeout=1.0)
 
         assert len(tool.starts) == 2
+
+    @pytest.mark.parametrize("args", [{"timeout": 60}, {"timeout": 0.5}, {}])
+    async def test_bash_timeout_is_passed_as_asked_without_a_wait(self, args):
+        # Approval cards and other plugins show these arguments to the user.
+        ex = Executor()
+        tool = _UnsafeTool(hold_seconds=0, name="bash")
+        ex.register_tool(tool)
+        await ex.wait_for(await ex.submit("bash", dict(args)), timeout=1.0)
+
+        assert tool.calls == [args]
+
+    async def test_bash_timeout_after_a_wait_is_a_round_number(self):
+        ex = Executor()
+        tool = _UnsafeTool(hold_seconds=0.25, name="bash")
+        ex.register_tool(tool)
+        await ex.submit("bash", {})
+        await asyncio.sleep(0)
+        blocked = await ex.submit("bash", {"timeout": 60})
+        await ex.wait_for(blocked, timeout=5.0)
+
+        passed = tool.calls[1]["timeout"]
+        assert 55 < passed < 60
+        assert passed == round(passed, 1)
 
     async def test_bash_timeout_rejects_negative_values(self):
         ex = Executor()

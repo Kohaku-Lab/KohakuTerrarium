@@ -4,6 +4,7 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import Future
+from functools import cache
 from pathlib import Path
 
 from kohakuterrarium.session.store import SessionStore
@@ -22,12 +23,14 @@ logger = get_logger(__name__)
 def _snapshot_entry(store: SessionStore) -> SessionIndexEntry:
     """Capture store-owned data before passing it to the index writer."""
     meta = store.load_meta()
+    # The preview and the exchange usually come from the same conversation.
+    conversation = cache(store.load_conversation)
     return SessionIndexEntry.from_meta(
         path=Path(store._path),
         meta=meta,
-        preview=_listing_preview(store, meta),
+        preview=_listing_preview(store, meta, conversation),
         has_vector_index=_has_vector_index(store),
-        exchange=_listing_exchange(store.conversation.get, meta),
+        exchange=_listing_exchange(conversation, meta),
     )
 
 

@@ -58,6 +58,7 @@ Known limits in this release:
 - Studio rejects inline edit of user messages that contain part types other than text, image, and file.
 - A user message with more than one text part can still be rerun, but Studio does not rewrite those texts as a single merged field.
 - Actual history switching, edit/regenerate, and rewind are rejected while a turn or compaction is active, or background work has not settled. Ordinary same-branch input keeps its existing queueing behavior; it does not become a history switch.
+- `/branch <turn> <branch_id>` and `/branch latest` are history switches too. The selected branch is saved with the session: the next message continues it, and reopening the session shows and restores it. Context removed by `/clear` stays removed.
 - Snapshots restore stored messages and references, not missing artifact files, processes, or external side effects. Archive the session file together with its artifacts directory. Required missing local images fail request preparation instead of silently disappearing; remote URL availability is not guaranteed.
 - These guarantees cover the framework's existing text/image/file representations and the selected provider's capabilities. They do not promise lossless visual summaries or cross-provider history migration.
 
@@ -313,6 +314,26 @@ What resume does:
 
 This means small config drift is fine (swapping an LLM, changing a prompt). Structural drift (renaming the creature, removing a tool it was actively using) can cause replay errors; pin a session to its original config if you need perfect fidelity.
 
+### Ids after resuming
+
+Every creature id is unique in an engine; names are not. Two teams started from
+one recipe both have a creature named `coder`, with the ids `coder` and
+`coder_2`. A resumed creature gets:
+
+1. the id it was saved with, when no live creature has it;
+2. otherwise an id it had in an earlier run, when one of those is free;
+3. otherwise a new one, numbered after its name (`coder_3`).
+
+The session is saved with the ids it has now, so closing and resuming it again
+keeps them, also when the plain id has become free. Drives, output wiring,
+parents, and channel connections follow the creature to its new id, and its
+history stays under its name.
+
+Inside its session a creature is still found by its name and by the ids it had
+before. Outside, an id only means the live creature that has it. The graph id
+follows the same idea: it is kept when free and replaced otherwise, which lets a
+fork or a copy open beside its source.
+
 ## Open conversations in the web UI
 
 The Conversations rail lists only conversations whose runtime is currently
@@ -397,6 +418,8 @@ endpoints and the `project` filter of `GET /api/sessions`.
 History target endpoints return one bounded page, with a default and maximum
 `limit` of 400 records. Clients upgrading from full-history responses must
 retain `history_page` alongside the records; a response is not the complete log.
+Pages leave out `plugin_hook_timing` records; the trace viewer's
+`GET /api/sessions/{session_name}/events` returns them.
 
 - Live creature: `GET /api/sessions/{session_id}/creatures/{creature_id}/history`.
 - Saved target: `GET /api/sessions/{session_name}/history/{target}`.

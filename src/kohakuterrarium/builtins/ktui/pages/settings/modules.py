@@ -1,0 +1,193 @@
+"""A creature's modules (plugins, native tools, tools) for the Settings page: their inventory,
+switching one on or off, and its options in a form. Works on a local engine and on a session
+in a server alike.
+"""
+
+from typing import TYPE_CHECKING, Any
+
+from kohakutui.ui import Picker
+
+from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.pages.settings.options import (
+    NO_VALUE,
+    field,
+    parse,
+    plain,
+)
+from kohakuterrarium.builtins.ktui.pages.settings.rows import Row
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
+
+logger = get_logger(__name__)
+
+LOADING = Row("loading…", faint=True)
+PLUGIN = "plugin"
+TOOLS = ("native_tool", "tool")
+# the one field of a module that keeps values it has no schema for
+ALL_OPTIONS = "options"
+
+
+def module_service(shell: "KtuiShell") -> Any:
+    """The four module calls (list, options, set options, toggle) for the shell's engine."""
+    remote = getattr(shell.engine, "remote_service", None)
+    return remote if remote is not None else LocalTerrariumService(shell.engine)
+
+
+def _about(module: dict) -> str:
+    """Where a tool comes from, and what the module does."""
+    origin = module.get("origin")
+    label = origin.get("label", "") if isinstance(origin, dict) else ""
+    description = plain(module.get("description"), 300)
+    return " · ".join(part for part in (label, description) if part)
+
+
+class Modules:
+    def __init__(self, shell: "KtuiShell"):
+        self.shell = shell
+        # what was read, by creature
+        self.loaded: dict[str, list[dict]] = {}
+        self._loading: set[str] = set()
+
+    def known(self, entry: "Entry") -> bool:
+        return entry.creature.creature_id in self.loaded
+
+    def rows(self, entry: "Entry", kinds: tuple[str, ...]) -> list[Row]:
+        """The modules of ``kinds`` (read in the background the first time)."""
+        cid = entry.creature.creature_id
+        if cid not in self.loaded:
+            if cid not in self._loading:
+                self._loading.add(cid)
+                self.shell.spawn(self.load(cid))
+            return [LOADING]
+        return [
+            Row(
+                label=m["name"],
+                detail=_about(m),
+                action=f"module:{m['type']}:{m['name']}",
+                enter="options" if m.get("schema") or m.get("options") else "",
+                on=m.get("enabled"),
+            )
+            for kind in kinds
+            for m in self.loaded[cid]
+            if m["type"] == kind
+        ]
+
+    async def load(self, cid: str) -> None:
+        try:
+            self.loaded[cid] = list(await module_service(self.shell).list_modules(cid))
+        except Exception as exc:
+            logger.debug("modules not listed", error=str(exc))
+            self.loaded[cid] = []
+        finally:
+            self._loading.discard(cid)
+        self.shell.chrome.pages.settings.reload()
+
+    def _find(self, cid: str, what: str) -> dict | None:
+        kind, _, name = what.partition(":")
+        found = (
+            m
+            for m in self.loaded.get(cid, [])
+            if m["type"] == kind and m["name"] == name
+        )
+        return next(found, None)
+
+    # -- actions, on ``<type>:<name>`` -----------------------------------
+
+    async def menu(self, entry: "Entry", what: str) -> None:
+        """What can be done with a module, in a list (where no page shows its switch)."""
+        module = self._find(entry.creature.creature_id, what)
+        if module is None:
+            return
+        actions = []
+        if module.get("enabled") is not None:
+            verb = "switch off" if module["enabled"] else "switch on"
+            actions.append({"label": verb, "value": "toggle"})
+        if module.get("schema") or module.get("options"):
+            actions.append({"label": "edit options…", "value": "options"})
+        if not actions:
+            self.shell.app.notify(f"{module['name']} has nothing to set", "info")
+            return
+        title = f"{module['type']} · {module['name']}"
+        match await self.shell.panel(Picker(items=actions, title=title)):
+            case "toggle":
+                await self.toggle(entry, what)
+            case "options":
+                await self.options(entry, what)
+
+    async def toggle(self, entry: "Entry", what: str) -> None:
+        shell, cid = self.shell, entry.creature.creature_id
+        kind, _, name = what.partition(":")
+        try:
+            result = await module_service(shell).toggle_module(cid, kind, name) or {}
+        except Exception as exc:
+            shell.app.notify(f"{name}: {one_line(str(exc), 120)}", "error")
+        else:
+            state = "on" if result.get("enabled") else "off"
+            shell.app.notify(f"{name}: {state} for {entry.view.name}", "success")
+            if result.get("warning"):
+                shell.app.notify(one_line(result["warning"], 120), "warning")
+        await self.load(cid)
+
+    async def options(self, entry: "Entry", what: str) -> None:
+        """The module's options as typed fields; a value it does not take stays in the form,
+        with the reason beside it."""
+        shell, cid = self.shell, entry.creature.creature_id
+        kind, _, name = what.partition(":")
+        service = module_service(shell)
+        current = await service.get_module_options(cid, kind, name)
+        values = dict(current.get("options") or {})
+        schema = dict(current.get("schema") or {})
+        if not schema and values:
+            schema, values = {ALL_OPTIONS: {"type": "dict"}}, {ALL_OPTIONS: values}
+        if not schema:
+            shell.app.notify(f"{name} has no options", "info")
+            return
+        fields = [field(key, spec, values.get(key)) for key, spec in schema.items()]
+
+        async def save(answers: dict[str, str]) -> dict[str, str]:
+            changed, wrong = _changed(schema, fields, answers)
+            if wrong or not changed:
+                return wrong
+            sent = changed.get(ALL_OPTIONS) if ALL_OPTIONS in schema else None
+            try:
+                await service.set_module_options(cid, kind, name, sent or changed)
+            except Exception as exc:
+                return _blame(str(exc), schema)
+            shell.app.notify(f"{name}: saved for {entry.view.name}", "success")
+            return {}
+
+        title = f"{name} · options for {entry.view.name}"
+        if await shell.forms.ask(title, fields, save) is not None:
+            await self.load(cid)
+
+
+def _changed(
+    schema: dict, fields: list[dict], answers: dict[str, str]
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """The answers that differ from what the form opened with, as values; and why some are
+    not taken. An untouched option is not sent, so it keeps following its default."""
+    changed: dict[str, Any] = {}
+    wrong: dict[str, str] = {}
+    for f in fields:
+        key, answer = f["name"], str(answers.get(f["name"], ""))
+        if answer == f["value"]:
+            continue
+        try:
+            value = parse(schema[key], answer)
+        except ValueError as exc:
+            wrong[key] = str(exc)
+            continue
+        if value is NO_VALUE:
+            wrong[key] = "needs a value"
+        else:
+            changed[key] = value
+    return changed, wrong
+
+
+def _blame(error: str, schema: dict) -> dict[str, str]:
+    """A refusal of the module, beside the option it names."""
+    named = next((key for key in schema if f"'{key}'" in error), "")
+    return {named: one_line(error, 160)}

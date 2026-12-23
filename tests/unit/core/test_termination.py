@@ -14,6 +14,7 @@ from kohakuterrarium.core.termination import (
     TerminationContext,
     TerminationDecision,
 )
+from kohakuterrarium.utils.work_clock import WaitGroup
 
 # ── helpers ─────────────────────────────────────────────────────────
 
@@ -121,6 +122,32 @@ class TestMaxDuration:
         clock.tick(1.0)  # elapsed = 5.0
         assert c.should_terminate() is True
         assert "Max duration reached" in c.reason
+
+    def test_waits_for_a_person_do_not_count(self, clock):
+        seen: list[float] = []
+
+        def record(ctx):
+            seen.append(ctx.elapsed)
+
+        waits = WaitGroup()
+        c = TerminationChecker(TerminationConfig(max_duration=5.0))
+        c.attach_plugins(_StubManager([("p", record)]))
+        c.attach_waits(waits)
+        c.start()
+        clock.tick(4.0)
+        waits.pause()
+        clock.tick(3600.0)
+        waits.resume()
+        assert c.should_terminate() is False
+        assert c.elapsed == 4.0 and seen == [4.0]
+        clock.tick(1.0)
+        assert c.should_terminate() is True
+
+        c.start()  # a second run begins at zero and still follows the waits
+        waits.pause()
+        clock.tick(3600.0)
+        waits.resume()
+        assert c.should_terminate() is False and c.elapsed == 0.0
 
 
 class TestIdleTimeout:

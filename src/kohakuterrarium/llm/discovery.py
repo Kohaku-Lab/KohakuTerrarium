@@ -3,6 +3,7 @@
 import asyncio
 import re
 from dataclasses import dataclass, replace
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
@@ -15,6 +16,7 @@ from kohakuterrarium.llm.catalog_endpoints import (
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.codex.auth import valid_subscription_tokens
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
+from kohakuterrarium.llm.codex.effort import CODEX_CLIENT_MODES
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.model_registry import (
@@ -227,6 +229,13 @@ def _reasoning_level(value) -> str:
 
 _LEVEL_NAME = re.compile(r"[a-z0-9_-]+")
 
+
+def _codex_level(value: Any) -> str:
+    """A Codex catalog effort as a level; empty for a Codex client mode."""
+    level = _reasoning_level(value)
+    return "" if level in CODEX_CLIENT_MODES else level
+
+
 # The catalog's context_window is the client's budget; the model's total
 # window is the max_context_window ceiling plus this output reservation
 # (872k + 128k = 1M = CODEX_CONTEXT_WINDOW).
@@ -257,11 +266,11 @@ async def _fetch_catalog(client, kind, base_url):
                 ),
                 input_modalities=_strings(row.get("input_modalities")),
                 reasoning_levels=tuple(
-                    _reasoning_level(level.get("effort"))
+                    _codex_level(level.get("effort"))
                     for level in row.get("supported_reasoning_levels") or []
-                    if isinstance(level, dict) and _reasoning_level(level.get("effort"))
+                    if isinstance(level, dict) and _codex_level(level.get("effort"))
                 ),
-                default_reasoning_level=_reasoning_level(
+                default_reasoning_level=_codex_level(
                     row.get("default_reasoning_level")
                 ),
             )

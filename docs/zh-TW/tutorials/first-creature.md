@@ -19,7 +19,7 @@ tags:
 
 ## 步驟 1：安裝預設套件
 
-目標：把隨附的生物（swe、general、reviewer、root、……）裝到你的機器上，這樣你就能透過 `@kt-biome/...` 參照它們。
+目標：把隨附的生物（general、swe、researcher）裝到你的機器上，這樣你就能透過 `@kt-biome/...` 參照它們。
 
 ```bash
 kt install https://github.com/Kohaku-Lab/kt-biome.git
@@ -33,7 +33,7 @@ kt install https://github.com/Kohaku-Lab/kt-biome.git
 kt list
 ```
 
-你應該會看到 `kt-biome` 以及其中包含的生物（`swe`、`general`、`reviewer`、`root`、`researcher`、`ops`、`creative`）。
+你應該會看到 `kt-biome` 以及其中包含的生物（`general`、`swe`、`researcher`）。
 
 ## 步驟 2：驗證 LLM
 

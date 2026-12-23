@@ -12,8 +12,8 @@ tags:
 
 ## 它是什么
 
-**特权节点**（privileged node）是位于[图](../glossary.md#graph)中的一只
-生物，被授予了变更所属图所需的[组工具](../glossary.md#group-tools)：生
+**特权节点**（privileged node）是位于[图](../glossary.md#graph--图)中的一只
+生物，被授予了变更所属图所需的[组工具](../glossary.md#group-tools--组工具)：生
 成或移除其他生物、绘制或删除频道、启动或停止成员、查询图的状态。从结
 构上说，它就只是另一只生物：同样的配置、同样的模块、同样的生命周
 期。让它「特权」的，是运行时的旗标（`creature.is_privileged = True`）以

@@ -1,7 +1,7 @@
 """Versioned reconstruction manifests for live Terrarium graphs."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.load import AgentConfig
@@ -12,10 +12,12 @@ from kohakuterrarium.errors import (
     GraphManifestVersionError,
     SessionNotResumableError,
 )
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.vault.io import read_values
+from kohakuterrarium.terrarium.creature.naming import is_renamed, record_key
 from kohakuterrarium.terrarium.graph.topology import is_legacy_direct_channel
 
 if TYPE_CHECKING:
-    from kohakuterrarium.session.store import SessionStore
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 MANIFEST_KEY = "live_graph_manifest"
@@ -28,6 +30,7 @@ class ManifestCreature:
     """Declarative reconstruction data for one graph member."""
 
     creature_id: str
+    # The record key; ``display_name`` is set when the creature is shown as another.
     name: str
     config_snapshot: dict[str, Any]
     source_ref: str | None
@@ -37,6 +40,9 @@ class ManifestCreature:
     config_name: str = ""
     config_ref: str | None = None
     member_group: str | None = None
+    display_name: str | None = None
+    # Ids of earlier runs, which still address the creature in its session.
+    former_ids: tuple[str, ...] = ()
 
     def unpack_config(self) -> AgentConfig:
         """Recreate the resolved agent config stored in this record."""
@@ -114,6 +120,9 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
     privileged = _required(data, "is_privileged")
     if not isinstance(privileged, bool):
         raise _error("expected a boolean", f"{prefix}.is_privileged")
+    former_ids = data.get("former_ids") or ()
+    if not isinstance(former_ids, (list, tuple)):
+        raise _error("expected an array", f"{prefix}.former_ids")
 
     return ManifestCreature(
         creature_id=_string(_required(data, "creature_id"), f"{prefix}.creature_id"),
@@ -134,6 +143,12 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
         ),
         member_group=_optional_string(
             data.get("member_group"), f"{prefix}.member_group"
+        ),
+        display_name=_optional_string(
+            data.get("display_name"), f"{prefix}.display_name"
+        ),
+        former_ids=tuple(
+            _string(value, f"{prefix}.former_ids") for value in former_ids
         ),
     )
 
@@ -177,6 +192,10 @@ def _creature_dict(creature: ManifestCreature) -> dict[str, Any]:
     }
     if creature.member_group is not None:
         out["member_group"] = creature.member_group
+    if creature.display_name is not None:
+        out["display_name"] = creature.display_name
+    if creature.former_ids:
+        out["former_ids"] = list(creature.former_ids)
     return out
 
 
@@ -247,7 +266,7 @@ def _validate_edges(
 
 
 def parse_manifest(raw: object) -> GraphManifest:
-    """Validate raw metadata and return a canonically ordered manifest."""
+    """Validate raw metadata; creatures keep their order, the rest is sorted."""
     data = _mapping(raw, "root")
     kind = _required(data, "kind")
     if kind != MANIFEST_KIND:
@@ -265,13 +284,7 @@ def parse_manifest(raw: object) -> GraphManifest:
     if not creature_values:
         raise _error("at least one creature is required", "creatures")
     creatures = tuple(
-        sorted(
-            (
-                _parse_creature(value, index)
-                for index, value in enumerate(creature_values)
-            ),
-            key=lambda creature: creature.creature_id,
-        )
+        _parse_creature(value, index) for index, value in enumerate(creature_values)
     )
     creature_names = {creature.name for creature in creatures}
     channels = tuple(
@@ -399,7 +412,8 @@ def capture_manifest(
         creatures.append(
             {
                 "creature_id": creature_id,
-                "name": creature.name,
+                "name": record_key(creature),
+                "display_name": creature.name if is_renamed(creature) else None,
                 "config_snapshot": snapshot,
                 "source_ref": getattr(creature, "source_ref", None),
                 "config_name": getattr(creature, "config_name", "")
@@ -410,6 +424,7 @@ def capture_manifest(
                 "is_privileged": creature.is_privileged,
                 "parent_creature_id": parent_id,
                 "member_group": graph.member_groups.get(creature_id),
+                "former_ids": list(getattr(creature, "former_ids", ())),
             }
         )
 
@@ -438,9 +453,17 @@ def _store_path(store: Any) -> str:
     return str(getattr(store, "_path", "<session>"))
 
 
+def _stored_manifest(store: Any) -> Mapping[str, Any]:
+    """The part of the store's metadata that holds the manifest."""
+    if isinstance(store, SessionStore):
+        rows = read_values(store.meta, [MANIFEST_KEY], what="meta key")
+        return store.joined.meta(dict(rows))
+    return store.load_meta() if hasattr(store, "load_meta") else store.meta
+
+
 def _raw_from_store(store: Any) -> tuple[bool, object]:
     try:
-        meta = store.load_meta() if hasattr(store, "load_meta") else store.meta
+        meta = _stored_manifest(store)
         # A stored None is the checkpoint tombstone ("manifest invalidated,
         # fall back to legacy resume"), not a manifest.
         if MANIFEST_KEY not in meta or meta[MANIFEST_KEY] is None:
@@ -463,6 +486,71 @@ def load_manifest(store: "SessionStore") -> GraphManifest | None:
     if not present:
         return None
     return parse_manifest(raw)
+
+
+def with_creature_ids(manifest: GraphManifest, ids: Mapping[str, str]) -> GraphManifest:
+    """The same graph with each saved creature id replaced by ``ids[saved id]``.
+
+    Records stay under the creatures' names. Output wiring that says a replaced
+    id follows it, unless the id is also what its creature is called.
+    """
+    changed = {old: new for old, new in ids.items() if old != new}
+    if not changed:
+        return manifest
+    shown = {c.creature_id: c.display_name or c.name for c in manifest.creatures}
+    wired = {old: new for old, new in changed.items() if shown[old] != old}
+    return replace(
+        manifest,
+        creatures=tuple(
+            replace(
+                item,
+                creature_id=ids[item.creature_id],
+                parent_creature_id=ids.get(item.parent_creature_id),
+                config_snapshot=_rewire(item.config_snapshot, wired),
+                former_ids=tuple(
+                    old
+                    for old in dict.fromkeys((*item.former_ids, item.creature_id))
+                    if old != ids[item.creature_id]
+                ),
+            )
+            for item in manifest.creatures
+        ),
+        listen=tuple((ids[cid], channel) for cid, channel in manifest.listen),
+        send=tuple((ids[cid], channel) for cid, channel in manifest.send),
+    )
+
+
+def _rewire(snapshot: dict[str, Any], ids: Mapping[str, str]) -> dict[str, Any]:
+    entries = snapshot.get("output_wiring")
+    if not ids or not isinstance(entries, (list, tuple)):
+        return snapshot
+    return {
+        **snapshot,
+        "output_wiring": [
+            (
+                {**entry, "to": ids.get(entry.get("to"), entry.get("to"))}
+                if isinstance(entry, Mapping)
+                else entry
+            )
+            for entry in entries
+        ],
+    }
+
+
+def save_display_name(store: "SessionStore", creature_id: str, name: str) -> None:
+    """Record what one saved creature is shown as, leaving the rest as it is."""
+    manifest = load_manifest(store)
+    if manifest is None:
+        return
+    creatures = tuple(
+        (
+            replace(item, display_name=None if name == item.name else name)
+            if item.creature_id == creature_id
+            else item
+        )
+        for item in manifest.creatures
+    )
+    save_manifest(store, replace(manifest, creatures=creatures))
 
 
 def save_manifest(store: "SessionStore", manifest: GraphManifest) -> None:
@@ -507,4 +595,5 @@ __all__ = [
     "manifest_to_dict",
     "parse_manifest",
     "save_manifest",
+    "with_creature_ids",
 ]

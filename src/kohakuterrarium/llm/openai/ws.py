@@ -16,11 +16,12 @@ from kohakuterrarium.llm.codex.format import (
     to_responses_input,
 )
 from kohakuterrarium.llm.openai.sanitize import strip_kt_extras, strip_surrogates
+from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.responses.tools import function_tool
 from kohakuterrarium.llm.responses.usage import responses_usage
 from kohakuterrarium.llm.responses.ws import ResponsesWSSession
-from kohakuterrarium.llm.responses.ws_recovery import WSRecovery
+from kohakuterrarium.llm.responses.ws_recovery import ResponsesWSError, WSRecovery
 from kohakuterrarium.llm.responses.ws_options import FRAMEWORK_KNOBS
 
 
@@ -124,52 +125,64 @@ async def stream_ws_turn(
     collected: list[NativeToolCall] = []
     output_text: list[str] = []
     reasoning = ResponsesReasoningCollector()
+    outcome = ResponsesOutcome()
+    limit = base_event.get("max_output_tokens")
+    ending: Any = None
     recovery = kwargs.get("_ws_recovery") or WSRecovery(provider._retry_policy)
 
     def reset_attempt() -> None:
-        nonlocal reasoning
+        nonlocal reasoning, outcome
         collected.clear()
         output_text.clear()
         reasoning = ResponsesReasoningCollector()
+        outcome = ResponsesOutcome()
         provider._last_usage = {}
         provider._last_tool_calls = []
         provider._last_assistant_extra_fields = {}
 
-    async with aclosing(
-        session.stream_turn(
-            base_event,
-            items,
-            fix_tool_call_pairing,
-            recovery=recovery,
-            reset_attempt=reset_attempt,
-        )
-    ) as stream:
-        async for event in stream:
-            reasoning.consume(event)
-            etype = getattr(event, "type", "")
-            if etype == "response.output_text.delta":
-                piece = strip_surrogates(event.delta)
-                output_text.append(piece)
-                reasoning.consume_output_text(piece)
-                if piece:
-                    recovery.delivered = True
-                yield piece
-            elif etype == "response.output_item.done":
-                item = event.item
-                if getattr(item, "type", "") == "function_call":
-                    call_id = getattr(item, "call_id", "")
-                    reasoning.consume_function_call(call_id)
-                    collected.append(
-                        NativeToolCall(
-                            id=call_id,
-                            name=getattr(item, "name", "") or "",
-                            arguments=getattr(item, "arguments", ""),
+    try:
+        async with aclosing(
+            session.stream_turn(
+                base_event,
+                items,
+                fix_tool_call_pairing,
+                recovery=recovery,
+                reset_attempt=reset_attempt,
+            )
+        ) as stream:
+            async for event in stream:
+                reasoning.consume(event)
+                outcome.consume(event)
+                etype = getattr(event, "type", "")
+                if etype == "response.output_text.delta":
+                    piece = strip_surrogates(event.delta)
+                    output_text.append(piece)
+                    reasoning.consume_output_text(piece)
+                    if piece:
+                        recovery.delivered = True
+                    yield piece
+                elif etype == "response.output_item.done":
+                    item = event.item
+                    if getattr(item, "type", "") == "function_call":
+                        call_id = getattr(item, "call_id", "")
+                        reasoning.consume_function_call(call_id)
+                        collected.append(
+                            NativeToolCall(
+                                id=call_id,
+                                name=getattr(item, "name", "") or "",
+                                arguments=getattr(item, "arguments", ""),
+                            )
                         )
-                    )
-            elif etype == "response.completed":
-                usage = getattr(getattr(event, "response", None), "usage", None)
-                if usage:
-                    provider._last_usage = responses_usage(usage)
+                elif etype == "response.completed":
+                    ending = event
+                    usage = getattr(getattr(event, "response", None), "usage", None)
+                    if usage:
+                        provider._last_usage = responses_usage(usage)
+    except ResponsesWSError as exc:
+        if exc.raw_event is not None:
+            outcome.ensure_usable(exc.raw_event, model, limit)
+        raise
+    outcome.ensure_usable(ending, model, limit)
     provider._last_tool_calls = collected
     provider._last_assistant_extra_fields = reasoning.fields()
     record_ws_assistant_echo(

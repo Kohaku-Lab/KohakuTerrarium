@@ -16,6 +16,11 @@ Provider-specific image generation for xAI models.
 | prompt | string | yes | What to produce |
 | action | string | no | `generate` (default) or `edit` |
 | image_url | string | for edit | Source image: HTTP(S), data URL, local `file://` reference, or session artifact URL |
+| n | integer | no | How many images, 1 to 10 |
+| aspect_ratio | string | no | `auto`, or a ratio such as `1:1`, `16:9`, `9:16` |
+| resolution | string | no | `1k` or `2k` |
+| quality | string | no | `low` or `medium` |
+| model | string | no | xAI image model; omit for the configured one |
 
 ## Behavior
 

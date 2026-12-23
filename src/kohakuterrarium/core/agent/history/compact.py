@@ -3,7 +3,6 @@
 Agent compaction helpers for overflow recovery and dedicated LLM selection.
 """
 
-import asyncio
 from dataclasses import dataclass
 from typing import Any
 from weakref import ReferenceType, ref
@@ -18,6 +17,7 @@ from kohakuterrarium.core.conversation.continuation import (
     load_persisted_branch_view,
 )
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
+from kohakuterrarium.core.compact.window import rescue_overflow
 from kohakuterrarium.core.conversation.snapshot import (
     prepare_snapshot,
     replayed_compact_state,
@@ -27,7 +27,10 @@ from kohakuterrarium.llm.profiles.resolve import (
     profile_to_identifier,
     resolve_controller_llm,
 )
-from kohakuterrarium.session.store.records.snapshot import load_branch_snapshot
+from kohakuterrarium.session.store.records.snapshot import (
+    load_branch_snapshot,
+    records_checkpoints,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -68,7 +71,7 @@ def stage_resume_compact_state(
     try:
         if prepared is not None:
             compact = prepared["compact_state"]
-        elif f"{namespace}:branch_snapshots" in store.state:
+        elif records_checkpoints(store, namespace):
             matched = _matching_compact_snapshot(agent, store, namespace)
             compact = (
                 matched["compact_state"]
@@ -102,6 +105,25 @@ def stage_resume_compact_state(
     manager = getattr(agent, "compact_manager", None)
     if manager is not None:
         restore_resume_compact_state(manager, store, namespace)
+
+
+def stage_live_compact_state(agent: Any, store: Any, namespace: str) -> None:
+    """Keep the running manager's compact state when its store is replaced."""
+    manager = getattr(agent, "compact_manager", None)
+    conversation = getattr(getattr(agent, "controller", None), "conversation", None)
+    if manager is None or conversation is None:
+        return
+    agent._resume_compact_state = _ResumeCompactState(
+        ref(store),
+        namespace,
+        ref(conversation),
+        live_branch_path(agent),
+        load_persisted_branch_view(store, namespace),
+        getattr(agent, "_context_cutoff_event_id", 0),
+        manager._compact_count,
+        manager._last_compact_time,
+        ref(manager),
+    )
 
 
 def restore_resume_compact_state(
@@ -172,25 +194,7 @@ class AgentCompactMixin:
         manager = getattr(self, "compact_manager", None)
         if manager is None:
             return None
-        # An overflowing request carries no usage, so usage-driven auto-compact
-        # never starts; the rescue itself must.
-        if not manager.is_compacting:
-            # Like auto-compact, the rescue honours compact.enabled=false.
-            if not manager.config.enabled or not manager.trigger_compact():
-                return None
-        # When the compactor fell back to the ACTIVE provider, an
-        # overflow inside the summarization call fires this hook from
-        # within the compact task itself — waiting would deadlock on
-        # our own task. Let the emergency drop handle it instead.
-        if getattr(manager, "_compact_task", None) is asyncio.current_task():
-            return None
-        await manager.wait_for_current()
-        controller = getattr(self, "controller", None)
-        if controller is None:
-            return None
-        messages = controller.conversation.to_messages()
-        pins = getattr(controller, "pinned", None)
-        return pins.apply(messages) if pins is not None else messages
+        return await rescue_overflow(manager, getattr(self, "controller", None))
 
     def _build_compact_llm(self, compact_cfg: CompactConfig) -> Any:
         """Build an isolated LLM instance for compaction.
@@ -240,7 +244,7 @@ def restore_compact_state_from_session(
     if state is None:
         return
     try:
-        if f"{agent_name}:branch_snapshots" in state:
+        if records_checkpoints(session_store, agent_name):
             agent = manager._agent
             record = _matching_compact_snapshot(agent, session_store, agent_name)
             if record is None:

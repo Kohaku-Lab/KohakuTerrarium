@@ -16,7 +16,9 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.engine import engine as engine_mod
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.testing.terrarium import _FakeAgent, TestTerrariumBuilder
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.modules.trigger.base import BaseTrigger
@@ -303,6 +305,30 @@ class TestAddCreatureBranches:
             assert registered == [c.agent]
         finally:
             await t.shutdown()
+
+    async def test_joining_a_watched_graph_makes_a_creature_watched(self):
+        """A worker added while its team's page is closed still has somebody to ask."""
+
+        def routed(cid: str) -> Creature:
+            creature = _creature(cid)
+            creature.agent.output_router = OutputRouter(OutputRecorder())
+            return creature
+
+        lead, worker, stranger = routed("lead"), routed("worker"), routed("stranger")
+        async with Terrarium() as engine:
+            await engine.add_creature(lead)
+            lead.agent.output_router.note_answer()
+            await engine.add_creature(worker, graph=lead.graph_id)
+            await engine.add_creature(stranger)
+            assert worker.agent.output_router.attended is True
+            assert stranger.agent.output_router.attended is False
+
+            # Somebody opens the stranger's page after its worker has joined.
+            late = routed("late")
+            await engine.add_creature(late, graph=stranger.graph_id)
+            assert late.agent.output_router.attended is False
+            stranger.agent.output_router.note_answer()
+            assert late.agent.output_router.attended is True
 
     async def test_parent_creature_id_assigned(self):
         c = _creature("child")

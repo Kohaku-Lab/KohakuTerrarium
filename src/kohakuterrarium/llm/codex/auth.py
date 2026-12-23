@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from threading import Event as ThreadEvent
 from threading import Thread
 from typing import Any
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -25,6 +26,7 @@ import httpx
 
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -40,6 +42,10 @@ DEVICE_VERIFY_URL = f"{ISSUER}/codex/device"
 CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"
 REDIRECT_PORT = 1455
 REDIRECT_URI = f"http://localhost:{REDIRECT_PORT}/auth/callback"
+CALLBACK_THREAD = "codex-login-callback"
+# how soon the callback server notices that the sign-in was left
+CALLBACK_POLL_SECONDS = 0.25
+LOGIN_TIMEOUT_SECONDS = 300
 DEVICE_REDIRECT_URI = f"{ISSUER}/deviceauth/callback"
 SCOPE = "openid email profile offline_access"
 AUDIENCE = "https://api.openai.com/v1"
@@ -97,8 +103,8 @@ class CodexTokens:
     def save(self, path: Path | None = None) -> None:
         """Persist tokens to disk."""
         p = path or _default_token_path()
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(
+        write_private_text(
+            p,
             json.dumps(
                 {
                     "access_token": self.access_token,
@@ -107,7 +113,7 @@ class CodexTokens:
                     "id_token": self.id_token,
                     "account_id": self.account_id,
                 }
-            )
+            ),
         )
         logger.debug("Tokens saved", path=str(p))
 
@@ -129,6 +135,8 @@ class CodexTokens:
             candidates = [_default_token_path(), codex_cli_token_path()]
         for p in candidates:
             if p and p.exists():
+                if p == _default_token_path():
+                    restrict_to_owner(p)
                 try:
                     data = json.loads(p.read_text())
                     tokens = cls._from_dict(data)
@@ -211,10 +219,17 @@ def _is_headless() -> bool:
 class _OAuthCallbackHandler(BaseHTTPRequestHandler):
     """Capture the localhost OAuth redirect parameters."""
 
+    # a connection opened ahead and never used gives way to the next one
+    timeout = 5
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         qs = parse_qs(parsed.query)
         server: Any = self.server
+        if not qs.keys() & {"code", "state", "error"}:
+            self.send_error(404)
+            return
+        server.answered = True
         server.auth_code = qs.get("code", [None])[0]
         server.callback_state = qs.get("state", [None])[0]
         self.send_response(200)
@@ -231,8 +246,13 @@ class _OAuthCallbackHandler(BaseHTTPRequestHandler):
         pass
 
 
-async def _browser_flow(open_browser: bool = True) -> CodexTokens:
-    """Run PKCE login through a localhost callback, optionally opening a browser."""
+async def _browser_flow(
+    open_browser: bool = True, on_browser_url: "callable | None" = None
+) -> CodexTokens:
+    """Run PKCE login through a localhost callback, optionally opening a browser.
+
+    ``on_browser_url`` gets the address to visit, which is printed without it.
+    """
     code_verifier, code_challenge = _generate_pkce()
     state = secrets.token_urlsafe(32)
     auth_url = _build_auth_url(code_challenge, state)
@@ -240,32 +260,35 @@ async def _browser_flow(open_browser: bool = True) -> CodexTokens:
     server = HTTPServer(("127.0.0.1", REDIRECT_PORT), _OAuthCallbackHandler)
     server.auth_code = None  # type: ignore[attr-defined]
     server.callback_state = None  # type: ignore[attr-defined]
-    server.timeout = 300
+    server.answered = False  # type: ignore[attr-defined]
+    server.timeout = CALLBACK_POLL_SECONDS
 
     received = asyncio.Event()
-
-    def _serve_once() -> None:
-        server.handle_request()
-        received._loop.call_soon_threadsafe(received.set)  # type: ignore[attr-defined]
-
+    left = ThreadEvent()
     loop = asyncio.get_running_loop()
-    received._loop = loop  # type: ignore[attr-defined]
 
-    thread = Thread(target=_serve_once, daemon=True)
-    thread.start()
-
-    print("[Browser] Authentication URL:")
-    print(auth_url)
-    print()
-    if open_browser:
-        webbrowser.open(auth_url)
+    def _serve() -> None:
+        with server:
+            while not (left.is_set() or server.answered):  # type: ignore[attr-defined]
+                server.handle_request()
+        if not left.is_set():
+            loop.call_soon_threadsafe(received.set)
 
     try:
-        await asyncio.wait_for(received.wait(), timeout=300)
+        Thread(target=_serve, name=CALLBACK_THREAD, daemon=True).start()
+        if on_browser_url is not None:
+            on_browser_url(auth_url)
+        else:
+            print("[Browser] Authentication URL:")
+            print(auth_url)
+            print()
+        if open_browser:
+            webbrowser.open(auth_url)
+        await asyncio.wait_for(received.wait(), timeout=LOGIN_TIMEOUT_SECONDS)
     except asyncio.TimeoutError:
-        raise RuntimeError("OAuth login timed out (300s)")
+        raise RuntimeError(f"OAuth login timed out ({LOGIN_TIMEOUT_SECONDS}s)")
     finally:
-        server.server_close()
+        left.set()
 
     if server.callback_state != state:  # type: ignore[attr-defined]
         raise RuntimeError("OAuth state mismatch")
@@ -419,39 +442,47 @@ async def _exchange_code(
 async def oauth_login(
     on_device_code: "callable | None" = None,
     open_browser: bool = True,
+    on_browser_url: "callable | None" = None,
 ) -> CodexTokens:
-    """Race browser and device-code flows, returning the first successful login."""
-    browser_task = asyncio.create_task(_browser_flow_safe(open_browser=open_browser))
+    """Race browser and device-code flows, returning the first successful login.
+
+    Cancelling it ends both.
+    """
+    browser_task = asyncio.create_task(
+        _browser_flow_safe(open_browser=open_browser, on_browser_url=on_browser_url)
+    )
     device_task = asyncio.create_task(_device_code_flow(on_device_code=on_device_code))
 
     tasks = {browser_task, device_task}
     last_error: Exception | None = None
 
-    while tasks:
-        done, tasks = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-        for task in done:
-            try:
-                tokens = task.result()
-                # A successful flow makes the alternate login path unnecessary.
-                for remaining in tasks:
-                    remaining.cancel()
-                    try:
-                        await remaining
-                    except (asyncio.CancelledError, Exception):
-                        pass
-                return tokens
-            except Exception as e:
-                logger.warning("Auth flow failed", error=str(e))
-                last_error = e
-                # One unavailable flow must not prevent the alternate flow from succeeding.
+    try:
+        while tasks:
+            done, tasks = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                try:
+                    return task.result()
+                except Exception as e:
+                    logger.warning("Auth flow failed", error=str(e))
+                    last_error = e
+                    # One unavailable flow must not prevent the alternate flow from succeeding.
+    finally:
+        # A flow that succeeded, or a cancelled login, leaves nothing for the other to do.
+        for flow in (browser_task, device_task):
+            flow.cancel()
+        await asyncio.gather(browser_task, device_task, return_exceptions=True)
 
     raise RuntimeError(f"All authentication flows failed: {last_error}")
 
 
-async def _browser_flow_safe(open_browser: bool = True) -> CodexTokens:
+async def _browser_flow_safe(
+    open_browser: bool = True, on_browser_url: "callable | None" = None
+) -> CodexTokens:
     """Translate local browser setup failures into an unavailable-flow error."""
     try:
-        return await _browser_flow(open_browser=open_browser)
+        return await _browser_flow(
+            open_browser=open_browser, on_browser_url=on_browser_url
+        )
     except OSError as e:
         # Binding may fail when the callback port is occupied or reserved.
         logger.debug("Browser flow unavailable", error=str(e))

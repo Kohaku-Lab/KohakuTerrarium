@@ -31,6 +31,11 @@ pytest tests/unit/core/jobs/test_executor.py::TestSerialLock -n 0
 `pytest` is configured in `pyproject.toml` with `asyncio_mode = "auto"`
 (no `@pytest.mark.asyncio` needed) and a per-test timeout.
 
+On Windows a test over its time limit ends its whole process. Under xdist the
+failure then reads `Timed out after 60 s: <test>` with the place where every
+thread waited; `worker 'gwN' crashed` means that the process ended for another
+reason.
+
 ### Parallel runs
 
 Every run is parallel through pytest-xdist (`addopts = "-n auto --dist
@@ -48,6 +53,10 @@ What keeps tests independent across workers:
   and `KT_CONFIG_DIR` points into the test's `tmp_path`. Child processes
   inherit all of it. The operator's real home is only readable through
   `tests/helpers/kt_biome.real_home()` (captured before redirection).
+- Home is a temporary folder before KT is imported, so a path computed at
+  import stays out of the real one. A write of the test process into the real
+  `~/.kohakuterrarium`, `~/.codex`, `~/.grok` or OpenCode folder raises
+  `PermissionError` before it happens (`tests/helpers/real_config_guard.py`).
 - Tests that share one real resource carry `@pytest.mark.xdist_group(...)`
   and run in order on one worker: `ports` (probe-a-free-port-then-reuse),
   `mcp-subprocess` (real `mcp-serve` children), `browser` (real Chromium:
@@ -55,6 +64,10 @@ What keeps tests independent across workers:
   the Chromium probe tests in `tests/unit/browser/test_hidden.py`),
   and the whole e2e tier (`e2e`, added automatically). Everything else is
   distributed per test.
+- On Windows every event loop uses two of the machine's 16,000 temporary TCP
+  ports. `tests/helpers/windows_runs.py` closes them so that they are free at
+  once; otherwise several runs together use them all up, and a new loop waits
+  for ever.
 - "The event loop was not blocked" is witnessed by
   `tests/helpers/loop_witness.py` (the loop runs a callback while the
   operation is in flight), never by wall-clock gaps. Ordering and
@@ -88,7 +101,8 @@ Chromium with its system libraries and runs `tests/unit/browser/` and
 driver in `tests/helpers/browser_driver.py` and needs no browser.
 
 **CI policy (`.github/workflows/ci.yml`).** Unit and integration tiers
-run on the full OS × Python matrix (3.12+ on Linux / macOS / Windows).
+run on the full OS × Python matrix (3.12+ on Linux / Windows; macOS on
+3.13 for pull requests and `main`, on every version in the daily run).
 **The e2e tier is NOT run in CI.** It spins up real WebSocket-backed
 lab clusters, subprocess workers, multi-node session mirrors, and
 Vue-frontend-style HTTP/WS journeys; the resulting timing depends on
@@ -97,6 +111,41 @@ gate every PR on. E2E is the developer surface for reproducing real
 user behavior locally; run it before shipping anything that touches
 the multi-node / Studio / serving stack. Bug anchoring and regression
 protection on `main` come from the unit + integration tiers.
+
+### Commands in the documentation
+
+`tests/unit/cli/documented/` reads every `kt` command line in `README*`,
+`docs/` and `examples/` (code blocks, inline code, comments of example
+files) and checks its words against the parser; nothing is run. It also
+checks that each language's `reference/cli.md` covers every command and flag.
+
+A line that shows something else on purpose, such as a command of an older
+version, takes the words `kt-docs: skip` and a reason, in a comment at its end
+or alone on the line before it (before a code block it covers the block):
+
+```markdown
+<!-- kt-docs: skip: a command of the old version -->
+```
+
+A marker that no wrong command needs fails the test too.
+
+### Links in the documentation
+
+`tests/unit/docs/links/` reads every link in `README*`, `docs/`, `examples/`
+and the READMEs under `src/`, offline: the file must be in the repository
+(upper and lower case count) and the heading must exist, by GitHub's anchor
+rule. Links to this repository on GitHub (`…/blob/main/…`) are checked too.
+
+The docs site turns a relative link into a page only when it names a `.md`
+file of the same language. So under `docs/<language>/`, a link to anything
+else in the repository is written as its full GitHub address.
+
+A link that is wrong on purpose takes `docs-link: skip` and a reason, in the
+same places as the marker above:
+
+```markdown
+<!-- docs-link: skip: a page of the next release -->
+```
 
 ## The three tiers: what each one actually is
 
@@ -147,12 +196,21 @@ protection on `main` come from the unit + integration tiers.
    constructing a real provider raises `RealProviderBlocked`: a test
    that drives a provider class against a fake transport marks itself
    `@pytest.mark.real_llm_provider`, or wraps just that construction in
-   `with real_llm_providers():`. Non-loopback sockets are blocked
-   (`@pytest.mark.allow_network` lifts it) and HOME, CODEX_HOME and
-   KT_CONFIG_DIR point at tmp), the filesystem (`tmp_path`), the
-   network. **Never invent a method on a fake that the real class does
-   not have**; that bakes a bug in as the expected behavior. Use the
-   real engine, real `SessionStore`, real `InProcTransport`, real
+   `with real_llm_providers():`. Non-loopback sockets are blocked, and so
+   are ports 8001 and 8100, where the operator's own KT server may listen:
+   a test server binds port 0, a lab host gets `lab_bind="127.0.0.1:0"`
+   (`@pytest.mark.allow_network` lifts both). HOME, CODEX_HOME and
+   KT_CONFIG_DIR point at tmp. A test that starts a KT **process** sets
+   `KT_TEST_LLM_SCRIPT` to a `{"script": ["reply", ...]}` file: every `kt`
+   entry and the server processes it starts then answer from that file and
+   cannot build a real provider, and an unusable file ends the process.
+   The variable is about models only: a paid tool that calls a service
+   itself, such as web search or image generation, is not replaced, so
+   start the process without API keys in its environment),
+   the filesystem (`tmp_path`), the network. **Never invent a method on a
+   fake that the real class does not have**; that bakes a bug in as the
+   expected behavior. Use the real engine, real `SessionStore`, real
+   `InProcTransport`, real
    `TestClient`.
 
 3. **Integration tests must mirror how the codebase actually uses the

@@ -10,10 +10,21 @@
   <ConversationMessage v-else-if="message.role === 'compact'" :message="message" :render-text="renderSharedText" />
 
   <!-- Background result delivered -->
-  <div v-else-if="message.role === 'bg_result'" class="flex items-center gap-2 py-0.5">
-    <div class="flex-1 border-t border-iolite/20 dark:border-iolite/25 border-dashed" />
-    <span class="text-xs text-iolite/80 dark:text-iolite-light/80 shrink-0"> <span class="i-carbon-arrow-down-left text-[10px] mr-0.5" />{{ message.kind === "subagent" ? t("chat.bgResultSubagent", { label: message.label }) : t("chat.bgResultTool", { label: message.label }) }} </span>
-    <div class="flex-1 border-t border-iolite/20 dark:border-iolite/25 border-dashed" />
+  <div v-else-if="message.role === 'bg_result'" class="py-0.5 min-w-0">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="flex-1 min-w-3 border-t border-iolite/20 dark:border-iolite/25 border-dashed" />
+      <span v-if="bgResultLabels.length <= 1" class="text-xs text-iolite/80 dark:text-iolite-light/80 min-w-0 break-words text-center"> <span class="i-carbon-arrow-down-left text-[10px] mr-0.5" />{{ message.kind === "subagent" ? t("chat.bgResultSubagent", { label: message.label }) : t("chat.bgResultTool", { label: message.label }) }} </span>
+      <button v-else type="button" data-test="bg-result-toggle" :aria-expanded="!!expandedTools['bgres_' + message.id]" class="text-xs text-iolite/80 dark:text-iolite-light/80 min-w-0 text-center bg-transparent border-none p-0 cursor-pointer select-none" @click="toggleTool('bgres_' + message.id)">
+        <span class="i-carbon-arrow-down-left text-[10px] mr-0.5" />{{ t("chat.bgResultMany", { count: bgResultLabels.length }) }}
+        <span v-for="group in bgResultGroups.shown" :key="group.name" class="ml-1.5 whitespace-nowrap">{{ group.name }} ×{{ group.count }}</span>
+        <span v-if="bgResultGroups.more" class="ml-1.5 whitespace-nowrap">+{{ bgResultGroups.more }}</span>
+        <span class="i-carbon-chevron-down text-[10px] ml-1 transition-transform" :class="{ 'rotate-180': expandedTools['bgres_' + message.id] }" />
+      </button>
+      <div class="flex-1 min-w-3 border-t border-iolite/20 dark:border-iolite/25 border-dashed" />
+    </div>
+    <div v-if="bgResultLabels.length > 1 && expandedTools['bgres_' + message.id]" data-test="bg-result-list" class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-0.5 text-xs font-mono text-iolite/70 dark:text-iolite-light/70">
+      <span v-for="(label, index) in bgResultLabels" :key="index" class="break-all">{{ label }}</span>
+    </div>
   </div>
 
   <!-- Trigger fired (expandable if has message content) -->
@@ -25,12 +36,13 @@
     <div :role="message.preview ? 'button' : undefined" :tabindex="message.preview ? 0 : undefined" :aria-expanded="message.preview ? !!expandedTools['wire_' + message.id] : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="message.preview ? 'cursor-pointer select-none' : ''" @click="message.preview && toggleTool('wire_' + message.id)" @keydown.enter="message.preview && toggleTool('wire_' + message.id)" @keydown.space.prevent="message.preview && toggleTool('wire_' + message.id)">
       <span class="i-carbon-connect text-iolite dark:text-iolite-light text-xs shrink-0" />
       <span class="text-xs text-iolite-shadow dark:text-iolite-light flex-1">
-        Inbound from <span class="font-semibold">{{ message.from }}</span>
+        {{ inboundText.before }}<span class="font-semibold">{{ message.from }}</span
+        >{{ inboundText.after }}
         <span v-if="message.crossNode" class="ml-1 inline-flex items-center gap-0.5 px-1 py-px rounded text-[9px] uppercase tracking-wider bg-aquamarine/20 text-aquamarine-shadow dark:text-aquamarine-light" :title="t('cluster.graphEditor.crossSiteEdge')">
           <span class="i-carbon-network-3 w-2.5 h-2.5" />
           {{ t("cluster.chat.crossSiteBadge") }}
         </span>
-        <span v-if="!message.withContent" class="opacity-60"> · ping (no content)</span>
+        <span v-if="!message.withContent" class="opacity-60"> {{ t("chat.row.ping") }}</span>
       </span>
       <span v-if="message.preview" class="i-carbon-chevron-down text-iolite/50 text-[10px] transition-transform" :class="{ 'rotate-180': expandedTools['wire_' + message.id] }" />
     </div>
@@ -43,7 +55,8 @@
     <div :role="message.triggerContent ? 'button' : undefined" :tabindex="message.triggerContent ? 0 : undefined" :aria-expanded="message.triggerContent ? !!expandedTools['trig_' + message.id] : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="message.triggerContent ? 'cursor-pointer select-none' : ''" @click="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.enter="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.space.prevent="message.triggerContent && toggleTool('trig_' + message.id)">
       <span class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
       <span class="text-xs text-amber-shadow dark:text-amber-light flex-1">
-        Triggered by <span class="font-semibold">{{ message.content }}</span>
+        {{ triggerText.before }}<span class="font-semibold">{{ message.content }}</span
+        >{{ triggerText.after }}
       </span>
       <span v-if="message.triggerContent" class="i-carbon-chevron-down text-amber/50 text-[10px] transition-transform" :class="{ 'rotate-180': expandedTools['trig_' + message.id] }" />
     </div>
@@ -57,8 +70,8 @@
     <MessageDecorators position="header" :message="messageInfo" />
     <div class="kt-conversation-user-bubble chat-cv" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing }">
       <div class="text-xs text-warm-400 mb-1 flex items-center gap-1.5">
-        <span>You</span>
-        <span v-if="message.queued" class="px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber/15 text-amber leading-none">Queued</span>
+        <span>{{ t("chat.you") }}</span>
+        <span v-if="message.queued" class="px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber/15 text-amber leading-none">{{ t("chat.row.queued") }}</span>
       </div>
       <!-- Edit mode -->
       <div v-if="editing" class="message-edit-form flex flex-col gap-2.5">
@@ -80,21 +93,31 @@
           <input ref="editImageInputEl" data-edit-role="add-image" type="file" accept="image/*" class="hidden" @change="(e) => onEditFileChange(e, 'image')" />
           <input ref="editFileInputEl" data-edit-role="add-file" type="file" class="hidden" @change="(e) => onEditFileChange(e, 'file')" />
           <div class="message-edit-attach flex items-center gap-0 shrink-0 mb-0.5">
-            <button class="w-10 h-10 sm:w-7 sm:h-7 flex items-center justify-center rounded-md transition-colors shrink-0 text-warm-400 hover:text-aquamarine dark:hover:text-aquamarine hover:bg-aquamarine/10 disabled:opacity-50" title="Attach file" aria-label="Attach file" :disabled="editSaving" @click="editFileInputEl?.click()">
+            <button class="w-10 h-10 sm:w-7 sm:h-7 flex items-center justify-center rounded-md transition-colors shrink-0 text-warm-400 hover:text-aquamarine dark:hover:text-aquamarine hover:bg-aquamarine/10 disabled:opacity-50" :title="t('chat.attachFile')" :aria-label="t('chat.attachFile')" :disabled="editSaving" @click="editFileInputEl?.click()">
               <span class="i-carbon-add text-sm sm:text-xs" />
             </button>
-            <button class="w-10 h-10 sm:w-7 sm:h-7 flex items-center justify-center rounded-md transition-colors shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10 disabled:opacity-50" title="Attach image" aria-label="Attach image" :disabled="editSaving" @click="editImageInputEl?.click()">
+            <button class="w-10 h-10 sm:w-7 sm:h-7 flex items-center justify-center rounded-md transition-colors shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10 disabled:opacity-50" :title="t('chat.attachImage')" :aria-label="t('chat.attachImage')" :disabled="editSaving" @click="editImageInputEl?.click()">
               <span class="i-carbon-image text-sm sm:text-xs" />
             </button>
           </div>
           <textarea ref="editTextareaEl" v-model="editText" class="message-edit-textarea message-edit-inline" :rows="Math.min(16, Math.max(6, editText.split('\n').length))" :disabled="editSaving" :readonly="editTextRestricted" @keydown.meta.enter="confirmEdit" @keydown.ctrl.enter="confirmEdit" @keydown.esc="cancelEdit" />
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <span class="text-warm-400 dark:text-warm-500 mr-auto">Ctrl/Cmd+Enter to rerun · Esc to cancel</span>
-          <button class="px-2.5 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="editSaving" @click="cancelEdit">Cancel</button>
-          <button class="px-2.5 py-1 rounded bg-sapphire text-white hover:bg-sapphire-shadow disabled:opacity-60" aria-label="Save and rerun" :disabled="editSaving || branchOperationBusy || (!editText.trim() && editAttachments.length === 0 && !editTextRestricted)" @click="confirmEdit">
-            {{ editSaving ? "Starting..." : "Save & Rerun" }}
+          <span class="text-warm-400 dark:text-warm-500 mr-auto">{{ t("chat.row.editHint") }}</span>
+          <button class="px-2.5 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="editSaving" @click="cancelEdit">{{ t("common.cancel") }}</button>
+          <button class="px-2.5 py-1 rounded bg-sapphire text-white hover:bg-sapphire-shadow disabled:opacity-60" :aria-label="t('chat.row.saveRerunLabel')" :disabled="editSaving || branchOperationBusy || (!editText.trim() && editAttachments.length === 0 && !editTextRestricted)" @click="confirmEdit">
+            {{ editSaving ? t("chat.row.starting") : t("chat.row.saveRerun") }}
           </button>
+        </div>
+      </div>
+      <div v-else-if="skillTurn" data-test="skill-turn">
+        <div class="whitespace-pre-wrap break-words">{{ skillTurn.line }}</div>
+        <button type="button" class="mt-1 flex items-center gap-1 text-xs text-warm-500 dark:text-warm-400 bg-transparent border-none p-0 cursor-pointer" :aria-expanded="!!expandedTools['skill_' + message.id]" @click="toggleTool('skill_' + message.id)">
+          <span class="i-carbon-chevron-down text-[10px] transition-transform" :class="{ 'rotate-180': expandedTools['skill_' + message.id] }" />
+          {{ t("chat.skillInstructions") }}
+        </button>
+        <div v-if="expandedTools['skill_' + message.id]" class="mt-1 max-h-64 overflow-y-auto text-xs">
+          <MarkdownRenderer :content="skillTurn.instructions" :breaks="true" :origin="markdownOrigin" />
         </div>
       </div>
       <ConversationMessage v-else :message="message" :render-text="renderSharedText" :render-content-part="renderSharedContentPart" bare />
@@ -111,18 +134,18 @@
            has multiple distinct user contents (i.e. an edit produced
            a sibling branch at this divergence point). -->
       <div v-if="hasUserGroups" class="flex items-center gap-0.5 mr-1 select-none">
-        <button class="msg-action-btn" title="Previous edit" aria-label="Previous user edit" :disabled="branchOperationBusy || !hasPrevUserGroup" :aria-busy="branchOperationBusy" @click="goToPrevUserGroup">
+        <button class="msg-action-btn" :title="t('chat.row.prevEdit')" :aria-label="t('chat.row.prevUserEdit')" :disabled="branchOperationBusy || !hasPrevUserGroup" :aria-busy="branchOperationBusy" @click="goToPrevUserGroup">
           <span class="i-carbon-chevron-left text-xs" />
         </button>
         <span class="text-[10px] tabular-nums text-warm-500 px-1">{{ message.currentUserGroupIdx + 1 }}/{{ message.userGroupCount }}</span>
-        <button class="msg-action-btn" title="Next edit" aria-label="Next user edit" :disabled="branchOperationBusy || !hasNextUserGroup" :aria-busy="branchOperationBusy" @click="goToNextUserGroup">
+        <button class="msg-action-btn" :title="t('chat.row.nextEdit')" :aria-label="t('chat.row.nextUserEdit')" :disabled="branchOperationBusy || !hasNextUserGroup" :aria-busy="branchOperationBusy" @click="goToNextUserGroup">
           <span class="i-carbon-chevron-right text-xs" />
         </button>
       </div>
-      <button class="msg-action-btn" title="Copy" aria-label="Copy message" @click="copyMessage">
+      <button class="msg-action-btn" :title="t('chat.copy')" :aria-label="t('chat.copyMessage')" @click="copyMessage">
         <span class="i-carbon-copy text-xs" />
       </button>
-      <button v-if="historyEditSupported" class="msg-action-btn" title="Edit & rerun" aria-label="Edit and rerun message" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="startEdit">
+      <button v-if="historyEditSupported" class="msg-action-btn" :title="t('chat.row.edit')" :aria-label="t('chat.row.editLabel')" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="startEdit">
         <span class="i-carbon-edit text-xs" />
       </button>
       <ActionButtons target="message" role="user" :context="actionContext" button-class="msg-action-btn" />
@@ -136,15 +159,22 @@
        keyed on the first tool's id so streaming new tools into an
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
   <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="max-w-[90%] group relative">
-    <div v-if="message.role === 'error'" class="kt-conversation-banner is-error overflow-hidden chat-cv">
-      <div role="button" tabindex="0" :aria-expanded="errorExpanded" class="flex items-center gap-2 py-2 px-3 cursor-pointer select-none hover:bg-coral/12 dark:hover:bg-coral/18" @click="errorExpanded = !errorExpanded" @keydown.enter="errorExpanded = !errorExpanded" @keydown.space.prevent="errorExpanded = !errorExpanded">
-        <span class="text-coral font-bold text-sm">&#x2717;</span>
-        <span class="text-coral dark:text-coral-light font-semibold text-xs flex-1">{{ message.errorType || "Processing Error" }}</span>
-        <span v-if="errorFirstLine" class="text-xs text-coral-shadow dark:text-coral-light/70 font-mono truncate max-w-[60%]">{{ errorFirstLine }}</span>
-        <span class="i-carbon-chevron-down text-coral/60 transition-transform text-[10px]" :class="{ 'rotate-180': errorExpanded }" />
+    <div v-if="message.role === 'error'" class="kt-conversation-banner overflow-hidden chat-cv" :class="message.stopped ? 'is-stopped' : 'is-error'">
+      <div v-if="!errorHasMore" class="flex items-baseline gap-2 py-2 px-3" data-test="error-row">
+        <span v-if="message.stopped" class="i-carbon-stop-outline text-sm shrink-0 self-center" />
+        <span v-else class="font-bold text-sm">&#x2717;</span>
+        <span class="font-semibold text-xs shrink-0">{{ errorTitle(t, message) }}</span>
+        <span v-if="errorFirstLine" class="ml-auto min-w-0 text-xs font-mono break-words" :class="errorDetailTone">{{ errorFirstLine }}</span>
       </div>
-      <div v-if="errorExpanded" class="px-3 pb-2 text-xs text-coral-shadow dark:text-coral-light/80 font-mono whitespace-pre-wrap border-t border-coral/20">
-        {{ message.content }}
+      <div v-else role="button" tabindex="0" :aria-expanded="errorExpanded" class="flex items-center gap-2 py-2 px-3 cursor-pointer select-none" data-test="error-row" @click="errorExpanded = !errorExpanded" @keydown.enter="errorExpanded = !errorExpanded" @keydown.space.prevent="errorExpanded = !errorExpanded">
+        <span v-if="message.stopped" class="i-carbon-stop-outline text-sm shrink-0 self-center" />
+        <span v-else class="font-bold text-sm">&#x2717;</span>
+        <span class="font-semibold text-xs flex-1">{{ errorTitle(t, message) }}</span>
+        <span v-if="errorFirstLine" class="text-xs font-mono truncate max-w-[60%]" :class="errorDetailTone">{{ errorFirstLine }}</span>
+        <span class="i-carbon-chevron-down opacity-60 transition-transform text-[10px]" :class="{ 'rotate-180': errorExpanded }" />
+      </div>
+      <div v-if="errorHasMore && errorExpanded" class="px-3 pb-2 text-xs font-mono whitespace-pre-wrap" :class="errorDetailTone">
+        {{ errorText }}
       </div>
     </div>
     <template v-else>
@@ -161,15 +191,15 @@
            alternative. Edit-only branching does NOT light this up —
            that's the user-side navigator's job. -->
       <div v-if="hasAssistantBranches" class="flex items-center gap-0.5 mr-1 select-none">
-        <button class="msg-action-btn" title="Previous regen" aria-label="Previous regen" :disabled="branchOperationBusy || !hasPrevAssistantBranch" :aria-busy="branchOperationBusy" @click="goToPrevAssistantBranch">
+        <button class="msg-action-btn" :title="t('chat.row.prevRegen')" :aria-label="t('chat.row.prevRegen')" :disabled="branchOperationBusy || !hasPrevAssistantBranch" :aria-busy="branchOperationBusy" @click="goToPrevAssistantBranch">
           <span class="i-carbon-chevron-left text-xs" />
         </button>
         <span class="text-[10px] tabular-nums text-warm-500 px-1">{{ message.currentAssistantIdx + 1 }}/{{ message.assistantBranchCount }}</span>
-        <button class="msg-action-btn" title="Next regen" aria-label="Next regen" :disabled="branchOperationBusy || !hasNextAssistantBranch" :aria-busy="branchOperationBusy" @click="goToNextAssistantBranch">
+        <button class="msg-action-btn" :title="t('chat.row.nextRegen')" :aria-label="t('chat.row.nextRegen')" :disabled="branchOperationBusy || !hasNextAssistantBranch" :aria-busy="branchOperationBusy" @click="goToNextAssistantBranch">
           <span class="i-carbon-chevron-right text-xs" />
         </button>
       </div>
-      <button class="msg-action-btn" title="Copy" aria-label="Copy response" @click="copyAssistantText">
+      <button class="msg-action-btn" :title="t('chat.copy')" :aria-label="t('chat.copyResponse')" @click="copyAssistantText">
         <span class="i-carbon-copy text-xs" />
       </button>
       <!-- Regenerate: opens a new branch of this turn. Always visible
@@ -177,7 +207,7 @@
            button was identical and only hid the affordance when an
            interrupt left the turn in a non-"last" state. Hidden when
            the tab's creature cannot mutate history (harness creatures). -->
-      <button v-if="historyEditSupported" class="msg-action-btn" title="Regenerate" aria-label="Regenerate response" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="regenerate">
+      <button v-if="historyEditSupported" class="msg-action-btn" :title="t('chat.row.regenerate')" :aria-label="t('chat.row.regenerateLabel')" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="regenerate">
         <span class="i-carbon-renew text-xs" />
       </button>
       <ActionButtons v-if="message.role === 'assistant'" target="message" role="assistant" :context="actionContext" button-class="msg-action-btn" />
@@ -202,7 +232,7 @@
         <div class="flex flex-col gap-2">
           <template v-for="(part, i) in message.contentParts" :key="i">
             <MarkdownRenderer v-if="part.type === 'text'" :content="part.text || ''" :breaks="true" :origin="markdownOrigin" />
-            <MediaImage v-else-if="part.type === 'image_url'" :src="part.image_url?.url" :name="part.meta?.source_name || part.file?.name || ''" :alt="part.meta?.source_name || 'generated image'" />
+            <MediaImage v-else-if="part.type === 'image_url'" :src="part.image_url?.url" :name="part.meta?.source_name || part.file?.name || ''" :alt="part.meta?.source_name || t('chat.row.generatedImage')" />
             <VideoFilePreview v-else-if="part.type === 'file' && part.file?.mime?.startsWith('video/')" :file="part.file" />
             <div v-else-if="part.type === 'file'" class="px-3 py-2 rounded-lg border border-aquamarine/20 bg-aquamarine/5 text-xs text-warm-600 dark:text-warm-300">
               <span class="i-carbon-document mr-1 text-aquamarine" />
@@ -219,12 +249,18 @@
   <ConversationMessage v-else-if="message.role === 'ui_event'" :message="message" :render-ui-event="renderSharedUIEvent" @reply="onUIEventReply" />
 
   <!-- Widgets (renderer looked up in the widget registry) -->
-  <WidgetBlock v-else-if="message.role === 'widget'" :widget="widgetView" :host="widgetHost" />
+  <template v-else-if="message.role === 'widget'">
+    <WidgetBlock v-if="!canvasPearl" :widget="widgetView" :host="widgetHost" />
+    <PearlCard v-else-if="unrecordedVersion" :tab="messageTab" :pearl-id="canvasPearl.pearl_id" :version-id="unrecordedVersion.version_id" />
+  </template>
+
+  <PearlCard v-else-if="message.role === 'pearl'" :tab="messageTab" :pearl-id="message.pearlId" :version-id="message.versionId" :kind="message.kind" :title="message.title" :surface="message.surface" :change="message.change" />
 </template>
 
 <script setup>
-import { computed, h, inject, reactive, ref } from "vue"
+import { computed, h, inject, provide, reactive, ref } from "vue"
 
+import { errorTitle, stopReason } from "./messageError.js"
 import AssistantText from "./AssistantText.vue"
 import CommandResultMessage from "../CommandResultMessage.vue"
 import ConversationMessage from "./ConversationMessage.js"
@@ -232,10 +268,13 @@ import ToolCallBatch from "../ToolCallBatch.vue"
 import ToolCallBlock from "../ToolCallBlock.vue"
 import VideoFilePreview from "../VideoFilePreview.vue"
 import UIEventBlock from "../UIEventBlock.vue"
+import PearlCard from "../pearls/PearlCard.vue"
+import { usePearlHost } from "../pearls/pearlHost.js"
 import WidgetBlock from "../widgets/WidgetBlock.vue"
 import { sayToChat } from "../widgets/ktui/sayMessage.js"
 import { makeWidgetHost } from "../widgets/widgetHost.js"
 import { widgetFromMessage } from "../widgets/widgetModel.js"
+import { copyText } from "../../../public/chat/clipboard.js"
 import MarkdownRenderer from "../../../public/chat/MarkdownRenderer.vue"
 import { MediaImage } from "../../../public/chat/MediaPreview.js"
 import { useMessageActions } from "../../../public/chat/messageActions.js"
@@ -244,8 +283,11 @@ import ActionButtons from "@/ext/ActionButtons.vue"
 import MessageDecorators from "@/ext/MessageDecorators.vue"
 import { useCanvasStore } from "@/stores/canvas"
 import { useChatStore } from "@/stores/chat"
+import { MAX_BANNER_GROUPS, deliveryGroups, deliveryLabels } from "@/utils/backgroundResult"
 import { GEM } from "@/utils/colors"
 import { useI18n } from "@/utils/i18n"
+import { around } from "@/utils/i18n/around"
+import { readSkillTurn } from "@/utils/skillTurn"
 
 const { t } = useI18n()
 
@@ -254,7 +296,7 @@ const { t } = useI18n()
 // browser defaults, so the Dashboard leaves it uninstalled and the VS Code
 // webview installs the Host-backed implementations.
 const hostActions = useMessageActions()
-const writeClipboard = hostActions?.writeClipboard || ((text) => navigator.clipboard.writeText(text))
+const writeClipboard = hostActions?.writeClipboard || copyText
 const markdownOrigin = hostActions?.markdownOrigin ?? null
 const renderSiteChip = hostActions?.renderSiteChip || null
 const resolveHomeNode = hostActions?.resolveHomeNode || (() => "")
@@ -285,12 +327,25 @@ const props = defineProps({
 })
 
 const expandedTools = reactive({})
+const inboundText = computed(() => around(t, "chat.row.inboundFrom"))
+const triggerText = computed(() => around(t, "chat.row.triggeredBy"))
+
+const bgResultLabels = computed(() => (props.message.role === "bg_result" ? deliveryLabels(props.message) : []))
+const bgResultGroups = computed(() => {
+  const groups = props.message.groups || deliveryGroups(bgResultLabels.value)
+  return {
+    shown: groups.slice(0, MAX_BANNER_GROUPS),
+    more: Math.max(groups.length - MAX_BANNER_GROUPS, 0),
+  }
+})
 const errorExpanded = ref(false)
 
+const errorText = computed(() => (props.message.role === "error" ? (stopReason(t, props.message) || contentToText(props.message.content)).trim() : ""))
+// The row itself shows a short one-line error whole; only a longer one opens.
+const errorDetailTone = computed(() => (props.message.stopped ? "text-amber-shadow dark:text-amber" : "text-coral-shadow dark:text-coral-light/80"))
+const errorHasMore = computed(() => errorText.value !== errorFirstLine.value)
 const errorFirstLine = computed(() => {
-  if (props.message.role !== "error") return ""
-  const content = contentToText(props.message.content)
-  const firstLine = content.split("\n")[0] || ""
+  const firstLine = errorText.value.split("\n")[0]
   return firstLine.length > 80 ? firstLine.slice(0, 80) + "…" : firstLine
 })
 
@@ -339,7 +394,7 @@ function renderSharedContentPart(part) {
   if (part.type === "image_url") {
     return h(MediaImage, {
       src: part.image_url?.url,
-      alt: part.meta?.source_name || "generated image",
+      alt: part.meta?.source_name || t("chat.row.generatedImage"),
       name: part.meta?.source_name || part.file?.name || "",
     })
   }
@@ -355,6 +410,7 @@ function renderSharedContentPart(part) {
 const chat = inject("chatStore", null) || useChatStore()
 const canvasStore = inject("canvasStore", null) || useCanvasStore()
 const messageTab = computed(() => props.tabId || chat.activeTab)
+provide("messageTab", messageTab)
 // History-mutating affordances (Edit & rerun, Regenerate) require a creature
 // whose backend can edit its conversation history; read-only branch
 // navigation below stays visible either way.
@@ -376,6 +432,14 @@ function onUIEventReply({ actionId, values }) {
 // Widget transport: a renderer's messages and state go to the creature that
 // opened the widget, through the chat store.
 const widgetView = computed(() => (props.message.role === "widget" ? widgetFromMessage(props.message) : null))
+// An app on the canvas is shown by the cards of its versions. The versions an older session
+// made without a card of their own share one, for the last of them.
+const pearlHost = usePearlHost()
+const canvasPearl = computed(() => {
+  if (!pearlHost || props.message.role !== "widget" || widgetView.value.surface !== "canvas") return null
+  return pearlHost.store.find(pearlHost.creatureOf(messageTab.value), props.message.eventId)
+})
+const unrecordedVersion = computed(() => canvasPearl.value?.versions.filter((version) => !version.recorded).pop() || null)
 const widgetHost = makeWidgetHost({
   store: chat,
   tab: () => messageTab.value,
@@ -390,7 +454,7 @@ function sendUiMessage(text) {
 }
 
 function openUiInCanvas({ source, title }) {
-  canvasStore.pinUi?.({ source, title })
+  canvasStore.pinUi?.({ source, title, tab: messageTab.value })
 }
 
 const showSenderHeader = computed(() => {
@@ -418,6 +482,7 @@ const messageInfo = computed(() => {
   }
 })
 const actionContext = () => messageInfo.value
+const skillTurn = computed(() => (props.message.role === "user" ? readSkillTurn(messageInfo.value.text) : null))
 
 const senderGemColor = computed(() => _gemForSender(props.message.sender))
 

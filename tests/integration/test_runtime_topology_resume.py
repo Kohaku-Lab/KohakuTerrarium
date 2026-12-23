@@ -25,6 +25,7 @@ from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.graph import checkpoint as graph_checkpoint
@@ -206,6 +207,26 @@ class TestRuntimeTopologyResume:
 
         monkeypatch.setattr(_bootstrap_llm, "create_llm_provider", profiled_llm)
         monkeypatch.setattr(_agent_init, "create_llm_provider", profiled_llm)
+        for name in ("mute-first", "mute-later"):
+            skill = Path.home() / ".claude/skills" / name / "SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text(
+                f"---\nname: {name}\ndescription: {name}\n---\nbody", encoding="utf-8"
+            )
+
+        def muted(engine, creature):
+            """Skills ``creature`` has off; its prompt must list all the others."""
+            agent = engine.get_creature(creature).agent
+            off = {skill.name for skill in agent.skills.all() if not skill.enabled}
+            agent.refresh_system_prompt()
+            listed = {
+                name
+                for name in agent.skills.names()
+                if f"- `{name}`" in agent.get_system_prompt()
+            }
+            assert listed == set(agent.skills.names()) - off
+            return off
+
         recipe_path = _write_recipe(tmp_path)
         recipe = load_terrarium_config(str(recipe_path))
         sess_dir = tmp_path / "sessions"
@@ -296,6 +317,17 @@ class TestRuntimeTopologyResume:
         assert "renamed_chat" in info_alice.send_channels
         assert "renamed_chat" in info_bob.listen_channels
 
+        # A skill switched off in one creature, persisted in the session state
+        # snapshot that resume reads.
+        toggled = await service.execute_command("alice", "skill", "disable mute-first")
+        assert not toggled.get("error"), toggled
+        alice_agent = engine1.get_creature("alice").agent
+        await store.run(
+            store.save_state,
+            "alice",
+            scratchpad=alice_agent.session.scratchpad.to_dict(),
+        )
+
         store.flush()
         await engine1.shutdown()
         store.close()
@@ -331,6 +363,16 @@ class TestRuntimeTopologyResume:
         assert all(
             row["data"].get("channel_name") != "manual_chat"
             for row in engine2._session_stores[sid].load_triggers("bob")
+        )
+        assert muted(engine2, "alice") == {"mute-first"}
+        assert muted(engine2, "bob") == set()
+        alice2 = engine2.get_creature("alice").agent
+        alice2.skills.disable("mute-later")
+        store2 = engine2._session_stores[sid]
+        await store2.run(
+            store2.save_state,
+            "alice",
+            scratchpad=alice2.session.scratchpad.to_dict(),
         )
         await engine2.shutdown()
 
@@ -375,6 +417,8 @@ class TestRuntimeTopologyResume:
             assert restored.llm_identifier() == selector
             assert restored.llm.reasoning_effort == "medium"
             assert restored.compact_manager.config.max_tokens == 400000
+        assert muted(engine3, "alice") == {"mute-first", "mute-later"}
+        assert muted(engine3, "bob") == set()
 
         await engine3.shutdown()
 
@@ -410,6 +454,7 @@ class TestRuntimeTopologyResume:
                 assert restored.llm_identifier() == temporary_selector
                 assert restored.compact_manager.config.max_tokens == 1000000
             assert _saved_model_selectors(store_path) == saved_selectors
+            assert muted(engine4, "alice") == {"mute-first", "mute-later"}
 
             service4 = LocalTerrariumService(engine4)
             await service4.add_channel(
@@ -456,11 +501,15 @@ class TestRuntimeTopologyResume:
                 agents=["alice"],
             )
             standalone.state["alice:llm_profile"] = selector
+            standalone.save_state(
+                "alice", scratchpad={SCRATCHPAD_ENABLED_KEY: '{"mute-later": false}'}
+            )
             standalone.close(update_status=False)
             async with Terrarium() as resumed:
                 await resumed.adopt_session(agent_path, llm=override)
                 (creature,) = resumed.list_creatures()
                 assert creature.agent.llm_identifier() == (override or selector)
+                assert muted(resumed, creature.creature_id) == {"mute-later"}
                 assert list(_saved_model_selectors(agent_path).values()) == [expected]
 
         for override in (temporary_selector, ScriptedLLM(["ack"])):
@@ -474,6 +523,8 @@ class TestRuntimeTopologyResume:
                         assert creature.agent.llm_identifier() == override
                     else:
                         assert creature.agent.llm is override
+                assert muted(resumed, "alice") == {"mute-first", "mute-later"}
+                assert muted(resumed, "bob") == set()
                 assert list(_saved_model_selectors(store_path).values()) == [
                     "codex/gpt-6-astra",
                     "codex/gpt-6-astra",

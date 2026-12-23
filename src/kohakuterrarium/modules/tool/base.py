@@ -2,6 +2,7 @@
 
 import traceback
 from abc import abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -59,6 +60,8 @@ class ToolContext:
     path_guard: Any = None
     runtime_services: dict[str, Any] = field(default_factory=dict)
     creature_id: str = ""
+    # a tool whose command writes to a file tells which one, so its output can be read live
+    report_output_file: Callable[[Path], None] | None = None
 
     @property
     def channels(self) -> Any:
@@ -97,7 +100,9 @@ def has_interactive_responder(router: Any) -> bool:
     if default is not None and getattr(default, "supports_interactive", True):
         return True
     return any(
-        getattr(out, "on_supersede", None) is not None
+        getattr(
+            out, "supports_interactive", getattr(out, "on_supersede", None) is not None
+        )
         for out in getattr(router, "_secondary_outputs", [])
     )
 
@@ -133,6 +138,11 @@ class ToolResult:
     def is_multimodal(self) -> bool:
         """Check if result uses multimodal format."""
         return isinstance(self.output, list)
+
+
+def refusal_metadata(error: Exception) -> dict[str, Any]:
+    """The mark of a result whose call a plugin refused; empty for other errors."""
+    return {"refused": True} if getattr(error, "refused", False) else {}
 
 
 @runtime_checkable
@@ -275,7 +285,7 @@ class BaseTool(UIOwnerMixin):
                 return ToolResult(output=result, exit_code=0)
             return result
         except Exception as e:
-            return ToolResult(error=str(e))
+            return ToolResult(error=str(e), metadata=refusal_metadata(e))
 
     @abstractmethod
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:

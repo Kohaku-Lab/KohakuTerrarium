@@ -26,6 +26,7 @@ from kohakuterrarium.terrarium.creature.ids import (
     _clean_creature_name,
     _decode_creature_name,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
     default_registrations,
@@ -109,8 +110,14 @@ def _result_to_settlement(result: Any) -> Settlement:
         # Stops and interrupts are transient, so they must not consume the hard
         # failure budget.
         return Settlement(SettlementStatus.INTERRUPTED, detail)
+    # A turn a plugin stopped counts as a failed attempt, like an error or a timeout.
     detail["error"] = getattr(result, "error", None) or status
     return Settlement(SettlementStatus.ERROR, detail)
+
+
+# A user turn waits this long, in short polls, for an interrupted delivery to settle.
+_SETTLE_POLL_S = 0.05
+_SETTLE_POLLS = 100
 
 
 class _EngineDriveSink:
@@ -156,6 +163,14 @@ class _EngineDriveSink:
 
         settlement: SettlementSource = _settle
         return DeliveryOutcome.accepted(settlement)
+
+    def holds_delivery(self, creature_id: str) -> bool:
+        """Whether the creature is running or still queues a Drive delivery."""
+        creature = self._engine._creatures.get(creature_id)
+        if creature is None:
+            return False
+        probe = getattr(creature.agent, "holds_event_type", None)
+        return bool(probe("drive_")) if callable(probe) else False
 
     def has_queued_foreign_work(self, creature_id: str) -> bool:
         creature = self._engine._creatures.get(creature_id)
@@ -291,7 +306,9 @@ class DriveRuntime:
             self._started = True
             await self._registry.start_all()
         self._registry.manager_for(creature.graph_id)
-        await install_drive_runtime(creature.agent, self)
+        await install_drive_runtime(
+            creature.agent, self, creature_id=creature.creature_id
+        )
 
     async def bind_graph_store(self, graph_id: str, store: Any) -> None:
         """Recover pending splits before binding a graph's persistent store."""
@@ -370,28 +387,40 @@ class DriveRuntime:
             return
 
     async def _remap_resumed_assignees(self, graph_id: str) -> None:
-        """Remap persisted assignees to resumed creature IDs when unambiguous."""
+        """Remap persisted assignees and owners to the ids of resumed creatures."""
         manager = self._registry.peek(graph_id)
         graph = self._engine._topology.graphs.get(graph_id)
         if manager is None or graph is None:
             return
         live_ids = set(graph.creature_ids)
         by_name: dict[str, list[str]] = {}
+        resumed_as: dict[str, str] = {}
         for cid in live_ids:
             creature = self._engine._creatures.get(cid)
             if creature is None:
                 continue
-            by_name.setdefault(_clean_creature_name(creature.name), []).append(cid)
+            for former in getattr(creature, "former_ids", ()):
+                if former not in live_ids:
+                    resumed_as[former] = cid
+            by_name.setdefault(_clean_creature_name(record_key(creature)), []).append(
+                cid
+            )
         # Filtering by the current graph ID would omit persisted rows that still
         # carry the pre-resume graph identity.
         for record in await manager.list_drives(DriveQuery(include_terminal=False)):
+            if record.owner.kind == "creature" and record.owner.identity in resumed_as:
+                record = await manager.remap_owner(record.drive_id, resumed_as)
             assignment = await manager.get_assignment(record.drive_id)
             if assignment is None or assignment.assignee_creature_id is None:
                 continue
             old_id = assignment.assignee_creature_id
             if old_id in live_ids:
                 continue
-            candidates = by_name.get(_decode_creature_name(old_id), [])
+            candidates = (
+                [resumed_as[old_id]]
+                if old_id in resumed_as
+                else by_name.get(_decode_creature_name(old_id), [])
+            )
             if len(candidates) == 1:
                 await manager.remap_assignee(
                     record.drive_id, candidates[0], graph_id=graph_id
@@ -413,6 +442,25 @@ class DriveRuntime:
             # Repository closure is a quiescence signal, not an error: the
             # graph's drive repo may already be closed (Windows closes a
             # session-backed repo's sqlite connection with its store).
+            return
+
+    async def on_user_turn(self, creature_id: str) -> None:
+        """Resume the drives a user interrupt paused, now that the user is back."""
+        manager = self._manager_for_creature(creature_id)
+        if manager is None:
+            return
+        try:
+            # An interrupted delivery pauses its drive only once it settles; one
+            # the creature still holds cannot settle before this turn ends.
+            for _ in range(_SETTLE_POLLS):
+                if self._sink.holds_delivery(creature_id):
+                    break
+                if await manager.dispatcher.wait_settled(
+                    creature_id, timeout=_SETTLE_POLL_S
+                ):
+                    break
+            await manager.resume_user_interrupted(creature_id)
+        except DriveRepositoryClosedError:
             return
 
     async def on_creature_removed(

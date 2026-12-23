@@ -45,7 +45,7 @@ class AgentInterruptMixin:
         loops — so any events still queued on the inbox process as the next
         fresh turn (no explicit re-fire needed). Queued Drive deliveries
         are dropped WITHOUT running and settle as user-interrupted, so the
-        dispatcher pauses their drive instead of redelivering."""
+        dispatcher pauses their drive until the user's next turn."""
         active = getattr(self, "_active_event_run", None)
         if active:
             active[0].event.context["interrupted_by_user"] = True

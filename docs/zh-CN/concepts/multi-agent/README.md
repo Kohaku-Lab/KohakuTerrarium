@@ -51,7 +51,7 @@ CrewAI、AutoGen、MetaGPT 瞄准的就是这个轴。
 
 我们把Terrarium定位为横向多 Agent的 **一种提议架构。** 各块拼图今天都可以组在一起用：频道处理选用/条件性的流量 **，输出接线 (output wiring)** 处理确定性的 pipeline 边 (框架层级的配置，会自动把Creature回合结束的文字推进目标的事件队列，不用 `send_message`)，再加上热插拔、观察、以及对 root 的生命周期通报。kt-biome 的 `auto_research`、`deep_research`、`swe_team`、`pair_programming` Terrarium把这些东西完整走过一遍。
 
-我们还在摸索的是 **习惯**：什么时候该用连线、什么时候该用频道；条件分支不手刻频道拼装怎么表达；怎么让 UI 对连线活动的显示和频道流量一样清楚。这些没结论的问题放在 [ROADMAP](../../../ROADMAP.md)。
+我们还在摸索的是 **习惯**：什么时候该用连线、什么时候该用频道；条件分支不手刻频道拼装怎么表达；怎么让 UI 对连线活动的显示和频道流量一样清楚。这些没结论的问题放在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 当你真的要让不同Creature合作时用Terrarium。当任务在一个 Creature内部可以自然拆解时用子 Agent：对多数「我需要上下文隔离」的直觉而言，纵向比较简单。框架不替你挑，你自己看情况。
 

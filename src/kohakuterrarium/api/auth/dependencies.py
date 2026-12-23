@@ -7,7 +7,7 @@ WebSocket connections, preferring browser sessions over bearer API tokens.
 
 import secrets
 
-from fastapi import Header, HTTPException, Request
+from fastapi import Depends, Header, HTTPException
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
@@ -17,10 +17,14 @@ from kohakuterrarium.api.auth.sessions import (
     get_session_user,
     touch_last_seen,
 )
+from kohakuterrarium.api.auth.socket_ticket import ticket_of
 from kohakuterrarium.api.auth.tokens import get_token_user
 
 # Login and dependency code must use the same cookie name.
 SESSION_COOKIE_NAME = "kt_session"
+
+# ASGI scope entry holding the user the login gate resolved for this connection.
+USER_SCOPE_KEY = "kohakuterrarium.user"
 
 
 def get_auth_config(conn_info: HTTPConnection) -> AuthConfig:
@@ -34,30 +38,21 @@ def get_auth_config(conn_info: HTTPConnection) -> AuthConfig:
     return load_auth_config()
 
 
-def verify_admin_token(
-    request: Request,
-    x_admin_token: str = Header(default=""),
-) -> None:
-    """Require the independent admin secret for configuration mutations.
+def admin_token_matches(cfg: AuthConfig, supplied: str) -> bool:
+    """Whether ``supplied`` is the configured admin token; never without one."""
+    return bool(
+        cfg.admin_token_enabled
+        and supplied
+        and _constant_time_match(supplied, cfg.admin_token)
+    )
 
-    An empty configured secret disables this gate; enabled comparisons use constant
-    time and return a distinct challenge from user authentication.
-    """
-    cfg = get_auth_config(request)
-    if not cfg.admin_token_enabled:
-        return  # An empty configured token explicitly disables this gate.
-    if not x_admin_token or not _constant_time_match(x_admin_token, cfg.admin_token):
-        raise HTTPException(
-            status_code=401,
-            detail={
-                "error": "admin_required",
-                "message": "admin token required for this operation",
-            },
-            headers={
-                # Distinguish administrative authorization from a user-login challenge.
-                "X-Auth-Required": "admin",
-            },
-        )
+
+def holds_admin_token(conn_info: HTTPConnection) -> bool:
+    """Whether a request, or the one that got a socket its ticket, had the admin token."""
+    ticket = ticket_of(conn_info.scope)
+    return (ticket is not None and ticket.admin_token) or admin_token_matches(
+        get_auth_config(conn_info), conn_info.headers.get("x-admin-token", "")
+    )
 
 
 def _constant_time_match(supplied: str, expected: str) -> bool:
@@ -97,6 +92,9 @@ def get_optional_user(
     if not cfg.multi_user_enabled:
         return None  # Disabled user auth has no user identity to resolve.
 
+    if USER_SCOPE_KEY in conn_info.scope:
+        return conn_info.scope[USER_SCOPE_KEY]
+
     session_id = conn_info.cookies.get(SESSION_COOKIE_NAME, "")
 
     with connection() as conn:
@@ -119,6 +117,82 @@ def get_optional_user(
     return None
 
 
+def login_required_error() -> HTTPException:
+    """The 401 every anonymous caller of a host with required accounts gets."""
+    return HTTPException(
+        status_code=401,
+        detail={
+            "error": "auth_required",
+            "message": "user authentication required",
+        },
+        headers={"X-Auth-Required": "user"},
+    )
+
+
+def refuse_anonymous(conn_info: HTTPConnection, user: User | None) -> None:
+    """Raise :func:`login_required_error` when accounts are required."""
+    if user is None and get_auth_config(conn_info).multi_user == "required":
+        raise login_required_error()
+
+
+def _admin_token_required_error() -> HTTPException:
+    return HTTPException(
+        status_code=401,
+        detail={
+            "error": "admin_required",
+            "message": "admin token required for this operation",
+        },
+        headers={
+            # Distinguish administrative authorization from a user-login challenge.
+            "X-Auth-Required": "admin",
+        },
+    )
+
+
+def _refuse_non_admin(user: User | None) -> None:
+    """Ask an anonymous caller to log in and refuse a user without the admin role."""
+    if user is None:
+        raise login_required_error()
+    if user.role != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail={"error": "admin_only", "message": "admin role required"},
+        )
+
+
+def verify_admin_token(
+    conn_info: HTTPConnection,
+    user: User | None = Depends(get_optional_user),
+) -> None:
+    """Gate a change of the host's configuration.
+
+    A configured admin token is always required. Without one, a host with user
+    accounts requires the admin role, and a host without accounts is open.
+    """
+    cfg = get_auth_config(conn_info)
+    if cfg.admin_token_enabled:
+        if not holds_admin_token(conn_info):
+            raise _admin_token_required_error()
+    elif cfg.multi_user_enabled:
+        _refuse_non_admin(user)
+
+
+def require_operator(
+    conn_info: HTTPConnection,
+    user: User | None = Depends(get_optional_user),
+) -> None:
+    """Gate an action on the whole host: the admin role or a valid admin token.
+
+    A host without user accounts is not gated.
+    """
+    cfg = get_auth_config(conn_info)
+    if not cfg.multi_user_enabled or holds_admin_token(conn_info):
+        return
+    if user is not None and user.role != "admin" and cfg.admin_token_enabled:
+        raise _admin_token_required_error()
+    _refuse_non_admin(user)
+
+
 def get_current_user(
     conn_info: HTTPConnection,
     authorization: str | None = Header(default=None),
@@ -128,14 +202,7 @@ def get_current_user(
     if user is None:
         cfg = get_auth_config(conn_info)
         if cfg.multi_user_enabled:
-            raise HTTPException(
-                status_code=401,
-                detail={
-                    "error": "auth_required",
-                    "message": "user authentication required",
-                },
-                headers={"X-Auth-Required": "user"},
-            )
+            raise login_required_error()
         # User-specific endpoints remain unavailable when accounts are disabled.
         raise HTTPException(
             status_code=401,
@@ -149,8 +216,14 @@ def get_current_user(
 
 __all__ = [
     "SESSION_COOKIE_NAME",
+    "USER_SCOPE_KEY",
+    "admin_token_matches",
     "get_auth_config",
     "get_current_user",
     "get_optional_user",
+    "holds_admin_token",
+    "login_required_error",
+    "refuse_anonymous",
+    "require_operator",
     "verify_admin_token",
 ]

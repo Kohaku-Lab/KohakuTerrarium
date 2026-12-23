@@ -10,11 +10,11 @@
     </div>
     <div class="flex items-center gap-3 text-xs text-warm-500 mt-1">
       <span v-if="model">{{ model }}</span>
-      <span v-if="contextPercent > 0">{{ contextPercent }}% ctx</span>
-      <span v-if="tokenCount > 0">{{ tokenCount.toLocaleString() }} tok</span>
-      <span v-if="costLine">${{ costLine }} spent</span>
-      <span v-if="jobCount > 0" :title="jobTitle">{{ jobCount }} job{{ jobCount === 1 ? "" : "s" }} running</span>
-      <span v-if="scratchpadCount > 0">{{ scratchpadCount }} scratchpad</span>
+      <span v-if="contextPercent > 0">{{ t("shell.watch.context", { n: contextPercent }) }}</span>
+      <span v-if="tokenCount > 0">{{ t("shell.watch.tokens", { n: tokenCount.toLocaleString() }) }}</span>
+      <span v-if="costLine">{{ t("shell.watch.cost", { n: costLine }) }}</span>
+      <span v-if="jobCount > 0" :title="jobTitle">{{ t("shell.watch.jobs", { n: jobCount }) }}</span>
+      <span v-if="scratchpadCount > 0">{{ t("shell.watch.notes", { n: scratchpadCount }) }}</span>
       <span v-if="age">{{ age }}</span>
     </div>
   </header>
@@ -24,9 +24,11 @@
 import { computed } from "vue"
 
 import { percentOf } from "@/components/session-v2/model/status/statusModel"
+import { useNow } from "@/composables/useNow"
 import { useChatStore } from "@/stores/chat"
 import { useSessionDetailStore } from "@/stores/sessionDetail"
 import { useStatusStore } from "@/stores/status"
+import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
   target: { type: String, required: true },
@@ -38,6 +40,7 @@ const props = defineProps({
   sessionName: { type: String, default: "" },
 })
 
+const { t, statusLabel: statusWord } = useI18n()
 const status = useStatusStore()
 const chat = useChatStore()
 // Prefer the backend graph total (all creatures + their sub-agents) from
@@ -47,8 +50,8 @@ const chat = useChatStore()
 // total until the first summary poll lands.
 const detail = useSessionDetailStore(props.sessionName || props.instance?.session_id || props.target)
 const tokenCount = computed(() => {
-  const t = detail.summary?.totals?.tokens
-  if (t) return (Number(t.prompt) || 0) + (Number(t.completion) || 0)
+  const used = detail.summary?.totals?.tokens
+  if (used) return (Number(used.prompt) || 0) + (Number(used.completion) || 0)
   return chat.sessionTokenTotals.prompt + chat.sessionTokenTotals.completion
 })
 const scratchpadCount = computed(() => Object.keys(status.scratchpad || {}).length)
@@ -56,7 +59,7 @@ const jobTitle = computed(() => status.runningJobs.map((j) => j.name).join(", ")
 
 const name = computed(() => props.instance?.config_name ?? props.target)
 const kind = computed(() => props.instance?.type ?? "agent")
-const statusLabel = computed(() => props.instance?.status ?? "unknown")
+const statusLabel = computed(() => statusWord(props.instance?.status ?? "unknown"))
 const statusColor = computed(
   () =>
     ({
@@ -86,10 +89,11 @@ const costLine = computed(() => {
 
 const jobCount = computed(() => status.runningJobs.length)
 
+const now = useNow(5000)
 const age = computed(() => {
   const start = props.instance?.created_at ? new Date(props.instance.created_at).getTime() : null
   if (!start) return ""
-  const sec = Math.floor((Date.now() - start) / 1000)
+  const sec = Math.floor((now.value - start) / 1000)
   if (sec < 60) return `${sec}s ago`
   const m = Math.floor(sec / 60)
   if (m < 60) return `${m}m ago`

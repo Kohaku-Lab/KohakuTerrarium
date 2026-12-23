@@ -39,10 +39,14 @@ from kohakuterrarium.core.conversation.continuation import (
     encode_branch_view,
     selected_branch_view,
 )
+from kohakuterrarium.core.jobs.output import job_output
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.replay import project_branch_metadata
+from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
+from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
@@ -495,7 +499,7 @@ def wire_creature_on_engine(
     if creature_id == "root":
         graph = engine.get_graph(graph_id)
         privileged: list = []
-        for cid in sorted(graph.creature_ids):
+        for cid in graph.creature_ids:
             try:
                 c = engine.get_creature(cid)
             except KeyError:
@@ -531,7 +535,7 @@ def wire_creature_on_engine(
             )
             _channels.inject_channel_trigger(
                 creature.agent,
-                subscriber_id=creature.name,
+                subscriber_id=record_key(creature),
                 channel_name=channel,
                 registry=registry,
                 ignore_sender=creature.name,
@@ -542,7 +546,7 @@ def wire_creature_on_engine(
         else:
             _channels.remove_channel_trigger(
                 creature.agent,
-                subscriber_id=creature.name,
+                subscriber_id=record_key(creature),
                 channel_name=channel,
             )
             if channel in creature.listen_channels:
@@ -582,6 +586,21 @@ def agent_command_inventory(agent: Any) -> dict[str, Any]:
     return build_command_inventory(agent).to_dict()
 
 
+def find_user_command(agent: Any, name: str) -> Any | None:
+    """Return the command a name or alias means on ``agent``.
+
+    The agent's live registry is first, so a declared override of a built-in holds.
+    """
+    lister = getattr(agent, "list_user_commands", None)
+    registry = lister() if callable(lister) else {}
+    if name in registry:
+        return registry[name]
+    for candidate in registry.values():
+        if name in (getattr(candidate, "aliases", None) or []):
+            return candidate
+    return get_builtin_user_command(name)
+
+
 async def agent_execute_command(
     agent: Any,
     command: str,
@@ -595,7 +614,7 @@ async def agent_execute_command(
 ) -> dict[str, Any]:
     """Run a slash command against ``agent`` with a trusted context.
 
-    Resolves a built-in first, then the agent's LIVE aggregated registry so
+    The agent's LIVE aggregated registry decides what a name means, so
     plugin-contributed commands (e.g. ``/goal``) are reachable over web/Lab.
     The trusted context DTO (service / engine / focused creature / principal /
     operator) rides in ``UserCommandContext.extra`` so Drive-aware commands can
@@ -603,23 +622,16 @@ async def agent_execute_command(
     context and MUST pass ``is_operator`` explicitly; omission means unprivileged.
     Raises ``ValueError`` for an unknown command name.
     """
-    cmd = get_builtin_user_command(command)
-    if cmd is None:
-        lister = getattr(agent, "list_user_commands", None)
-        registry = lister() if callable(lister) else {}
-        cmd = registry.get(command)
-        if cmd is None:
-            cmd = next(
-                (
-                    candidate
-                    for candidate in registry.values()
-                    if command in (getattr(candidate, "aliases", None) or [])
-                ),
-                None,
-            )
+    cmd = find_user_command(agent, command)
     if cmd is None:
         raise ValueError(f"Unknown command: /{command}")
-    extra: dict[str, Any] = {"principal": principal, "is_operator": is_operator}
+    lister = getattr(agent, "list_user_commands", None)
+    extra: dict[str, Any] = {
+        "principal": principal,
+        "is_operator": is_operator,
+        "command_registry": lister() if callable(lister) else {},
+        "terminal": False,
+    }
     if service is not None:
         extra["service"] = service
     if engine is not None:
@@ -646,15 +658,30 @@ async def agent_execute_command(
 # ---------------------------------------------------------------------------
 
 
+def _read_resumable(store: Any, name: str, live_jobs: set[str]) -> list[dict[str, Any]]:
+    return store.get_resumable_events(name, live_job_ids=live_jobs)
+
+
 def _resumable_events(
     store: Any, name: str, live_jobs: set[str]
 ) -> list[dict[str, Any]]:
     if store is None:
         return []
     try:
-        return store.get_resumable_events(name, live_job_ids=live_jobs)
+        return _read_resumable(store, name, live_jobs)
     except Exception:
         return []
+
+
+async def agent_job_output(
+    agent: Any, job_id: str, after: int | None = None
+) -> dict[str, Any] | None:
+    """:func:`job_output` of a tool or sub-agent job; None when the agent knows no such job."""
+    for owner in (agent.executor, agent.subagent_manager):
+        found = await asyncio.to_thread(job_output, owner.job_store, job_id, after)
+        if found is not None:
+            return found
+    return None
 
 
 def agent_live_job_ids(agent: Any) -> set[str]:
@@ -703,11 +730,11 @@ def chat_history_for(engine: Terrarium, creature_id: str) -> dict[str, Any]:
     # store (``_session_stores[graph_id]``) is the fallback for agents
     # that never got an agent-level attach (older terrarium recipes).
     events = _resumable_events(
-        getattr(agent, "session_store", None), creature.name, live_jobs
+        getattr(agent, "session_store", None), record_key(creature), live_jobs
     )
     if not events:
-        fallback = engine._session_stores.get(creature.graph_id)
-        events = _resumable_events(fallback, creature.name, live_jobs)
+        fallback = readable_store(engine, creature.graph_id)
+        events = _resumable_events(fallback, record_key(creature), live_jobs)
     return {
         "creature_id": creature_id,
         "session_id": creature.graph_id,
@@ -721,12 +748,11 @@ def chat_history_for(engine: Terrarium, creature_id: str) -> dict[str, Any]:
 async def _resumable_events_off_loop(
     store: Any, name: str, live_jobs: set[str]
 ) -> list[dict[str, Any]]:
-    """Read resumable events on the store's own thread when it has one."""
-    run = getattr(store, "run", None)
-    if run is None:
+    """Read resumable events beside the store's own work when it has a worker."""
+    if getattr(store, "run", None) is None:
         return _resumable_events(store, name, live_jobs)
     try:
-        return await run(_resumable_events, store, name, live_jobs)
+        return await read_beside(store, _read_resumable, name, live_jobs)
     except Exception:
         return []
 
@@ -746,11 +772,13 @@ async def chat_branches_for(
     agent = creature.agent
     live_jobs = agent_live_job_ids(agent)
     events = await _resumable_events_off_loop(
-        getattr(agent, "session_store", None), creature.name, live_jobs
+        getattr(agent, "session_store", None), record_key(creature), live_jobs
     )
     if not events:
-        fallback = engine._session_stores.get(creature.graph_id)
-        events = await _resumable_events_off_loop(fallback, creature.name, live_jobs)
+        fallback = readable_store(engine, creature.graph_id)
+        events = await _resumable_events_off_loop(
+            fallback, record_key(creature), live_jobs
+        )
     return await asyncio.to_thread(_branch_rows, events)
 
 
@@ -866,13 +894,13 @@ def _creatures_for_graph(engine: Terrarium, graph: GraphTopology) -> list[dict]:
 
     With multiple privileged creatures possible (post-merge, post-hot-plug),
     pick the one with ``creature_id == "root"`` first, then ``name == "root"``,
-    then the lowest-sorted privileged id.  Mirrors the legacy graph-editor
-    shape so ``api/routes/runtime_graph._creatures_for_graph`` can be removed.
+    then the first privileged creature of the graph.  Mirrors the legacy
+    graph-editor shape so ``api/routes/runtime_graph._creatures_for_graph`` can be removed.
     """
     creatures: list[dict[str, Any]] = []
     privileged_ids: list[str] = []
     raw: list[tuple[str, Any]] = []
-    for creature_id in sorted(graph.creature_ids):
+    for creature_id in graph.creature_ids:
         try:
             creature = engine.get_creature(creature_id)
         except KeyError:

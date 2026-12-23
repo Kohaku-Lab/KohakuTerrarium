@@ -49,7 +49,9 @@ class _MockAgent:
         self.plugin_manager = None
         self.workspace = SimpleNamespace(get=lambda: "/wd", set=lambda p: p)
         self.executor = SimpleNamespace(
-            get_running_jobs=lambda: [SimpleNamespace(to_dict=lambda: {"id": "j1"})],
+            get_running_jobs=lambda: [
+                SimpleNamespace(job_id="j1", to_dict=lambda: {"id": "j1"})
+            ],
             cancel=AsyncMock(return_value=True),
             _working_dir="/wd",
         )
@@ -97,6 +99,7 @@ class _MockCreature:
 
 def _build_service():
     engine = MagicMock()
+    engine.wake_for_rerun = AsyncMock()
     engine.list_output_wiring = MagicMock(return_value=[])
     engine.wire_output = AsyncMock(return_value="edge-1")
     engine.unwire_output = AsyncMock(return_value=True)

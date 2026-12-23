@@ -21,12 +21,9 @@ _GPT56_REASONING_GROUP: dict[str, dict[str, Any]] = {
     "max": {"reasoning_effort": "max"},
 }
 
-# GPT-6 adds ultra on top — a real wire value (Codex's ``ReasoningEffort``
-# serializes it) that also triggers server-side task delegation.
-_GPT6_REASONING_GROUP: dict[str, dict[str, Any]] = {
-    **_GPT56_REASONING_GROUP,
-    "ultra": {"reasoning_effort": "ultra"},
-}
+# GPT-6 shares the 5.6 scale. Codex's catalog also lists ultra and persistent,
+# which are client modes: its client sends another effort plus instructions.
+_GPT6_REASONING_GROUP: dict[str, dict[str, Any]] = dict(_GPT56_REASONING_GROUP)
 
 # Full Codex window for the 5.6 / GPT-6 line, recorded as ``context_window``.
 # Codex's catalog reports 872k because it subtracts the 128k output reservation,
@@ -134,7 +131,7 @@ _OR_REASONING_TOGGLE_GROUP: dict[str, dict[str, Any]] = {
 # ``thinking`` and ``output_config`` are passed through from ``extra_body``.
 # Effort availability by model (2026-07 docs):
 #   - Opus 4.6 / Sonnet 4.6:                  low / medium / high / max
-#   - Opus 4.7 / 4.8, Sonnet 5, Fable 5:      low / medium / high / xhigh / max
+#   - Opus 4.7+, Sonnet 5+, Haiku 5.5, Fable: low / medium / high / xhigh / max
 # Fast mode (Opus 4.7/4.8) requires beta headers and is not enabled here.
 _ANTHROPIC_EFFORT_46_GROUP: dict[str, dict[str, Any]] = {
     "low": {"extra_body.output_config.effort": "low"},

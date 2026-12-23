@@ -5,10 +5,13 @@ calls, and event-per-line JSONL. Every format is returned as text.
 """
 
 import html as _html_lib
-import json
 from typing import Any
 
+from kohakuterrarium.core.conversation.continuation import (
+    load_persisted_branch_view,
+)
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.session.history.record_json import RecordEncoder
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
 
@@ -54,6 +57,15 @@ def _agents_for(meta: dict[str, Any], requested: str | None) -> list[str]:
     return [requested]
 
 
+def _conversation(store: SessionStore, agent: str) -> list[dict[str, Any]]:
+    """The agent's messages in the versions chosen with ``/branch``, else the latest ones."""
+    events = store.get_events(agent)
+    if not events:
+        return []
+    view = load_persisted_branch_view(store, agent)
+    return replay_conversation(events, branch_view=view)
+
+
 def _render_markdown(store: SessionStore, session_name: str, agent: str | None) -> str:
     meta = store.load_meta()
     agents = _agents_for(meta, agent)
@@ -73,8 +85,7 @@ def _render_markdown(store: SessionStore, session_name: str, agent: str | None) 
     for ag in agents:
         lines.append(f"## Agent: `{ag}`")
         lines.append("")
-        events = store.get_events(ag)
-        messages = replay_conversation(events) if events else []
+        messages = _conversation(store, ag)
         if not messages:
             lines.append("_(no recorded conversation)_")
             lines.append("")
@@ -171,8 +182,7 @@ def _render_html(store: SessionStore, session_name: str, agent: str | None) -> s
 
     for ag in agents:
         out.append(f"<h2>Agent: <code>{_esc(ag)}</code></h2>")
-        events = store.get_events(ag)
-        messages = replay_conversation(events) if events else []
+        messages = _conversation(store, ag)
         if not messages:
             out.append("<p><em>(no recorded conversation)</em></p>")
             continue
@@ -207,11 +217,12 @@ def _render_jsonl(store: SessionStore, session_name: str, agent: str | None) -> 
     meta = store.load_meta()
     agents = _agents_for(meta, agent)
     out: list[str] = []
+    encoder = RecordEncoder(ensure_ascii=False)
     for ag in agents:
         for evt in store.get_events(ag):
             payload = dict(evt)
             payload.setdefault("agent", ag)
-            out.append(json.dumps(payload, ensure_ascii=False))
+            out.append(encoder.encode(payload))
     return "\n".join(out) + ("\n" if out else "")
 
 

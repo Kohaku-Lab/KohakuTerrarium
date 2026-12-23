@@ -7,11 +7,13 @@ adapt the same session model for older clients.
 
 import asyncio
 from pathlib import Path
+from urllib.parse import quote
 
 import yaml
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     conversation_coordination_key,
@@ -26,14 +28,20 @@ from kohakuterrarium.api.schemas import (
     RenameRequest,
     TerrariumCreate,
 )
+from kohakuterrarium.api.session_folders import get_session_owner
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.sessions import lifecycle, remote_meta
+from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.recipe_merge import apply_recipe_to_session
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.config import CreatureConfig
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
+
+# Workers that did not answer the list: percent-encoded names, comma-separated.
+UNANSWERED_NODES_HEADER = "X-KT-Unanswered-Nodes"
 
 
 class CreaturePayload(BaseModel):
@@ -86,7 +94,9 @@ async def _run_lifecycle_action(
 @router.post("/creature")
 @detachable
 async def create_creature_session(
-    req: CreaturePayload, service: TerrariumService = Depends(get_service)
+    req: CreaturePayload,
+    service: TerrariumService = Depends(get_service),
+    owner: str = Depends(get_session_owner),
 ):
     """Start a single-creature session on the host or a selected worker.
 
@@ -101,6 +111,7 @@ async def create_creature_session(
             name=req.name,
             on_node=req.on_node or "_host",
         )
+        await record_owner(service, session, owner)
         return {**session.to_dict(), "status": "running"}
     except (ValueError, KeyError, FileNotFoundError) as e:
         raise HTTPException(400, str(e))
@@ -109,7 +120,9 @@ async def create_creature_session(
 @router.post("/terrarium")
 @detachable
 async def create_terrarium_session(
-    req: TerrariumCreate, service: TerrariumService = Depends(get_service)
+    req: TerrariumCreate,
+    service: TerrariumService = Depends(get_service),
+    owner: str = Depends(get_session_owner),
 ):
     """Start the complete recipe on the explicitly selected runtime node."""
     try:
@@ -121,6 +134,7 @@ async def create_terrarium_session(
             llm=req.llm,
             on_node=req.on_node or "_host",
         )
+        await record_owner(service, session, owner)
         return {**session.to_dict(), "status": "running"}
     except (ValueError, KeyError, FileNotFoundError) as e:
         raise HTTPException(400, str(e))
@@ -133,7 +147,9 @@ async def create_terrarium_session(
 @router.post("/agents")
 @detachable
 async def create_agent_compat(
-    req: AgentCreate, service: TerrariumService = Depends(get_service)
+    req: AgentCreate,
+    service: TerrariumService = Depends(get_service),
+    owner: str = Depends(get_session_owner),
 ):
     try:
         session = await lifecycle.start_creature(
@@ -144,6 +160,7 @@ async def create_agent_compat(
             name=req.name,
             on_node=req.on_node or "_host",
         )
+        await record_owner(service, session, owner)
         creature_id = (
             session.creatures[0].get("creature_id") if session.creatures else ""
         )
@@ -159,7 +176,9 @@ async def create_agent_compat(
 @router.post("/terrariums")
 @detachable
 async def create_terrarium_compat(
-    req: TerrariumCreate, service: TerrariumService = Depends(get_service)
+    req: TerrariumCreate,
+    service: TerrariumService = Depends(get_service),
+    owner: str = Depends(get_session_owner),
 ):
     try:
         session = await lifecycle.start_terrarium(
@@ -170,6 +189,7 @@ async def create_terrarium_compat(
             llm=req.llm,
             on_node=req.on_node or "_host",
         )
+        await record_owner(service, session, owner)
         return {"terrarium_id": session.session_id, "status": "running"}
     except (ValueError, KeyError, FileNotFoundError) as e:
         raise HTTPException(400, str(e))
@@ -332,9 +352,8 @@ async def get_terrarium_session(
     return _session_legacy_terrarium_response(sess)
 
 
-@router.get("")
-async def list_active_sessions(service: TerrariumService = Depends(get_service)):
-    """Return every active session in the unified shape.
+async def active_session_rows(service: TerrariumService) -> list[dict]:
+    """Every active session; those of a silent worker as last known.
 
     Refresh remote metadata first so model changes made directly on workers are
     visible on the next read.
@@ -346,16 +365,36 @@ async def list_active_sessions(service: TerrariumService = Depends(get_service))
     return [s.to_dict() for s in sessions]
 
 
+async def active_session_row(service: TerrariumService, session_id: str) -> dict:
+    """One session by graph or creature identifier; ``KeyError`` when there is none."""
+    return (await _resolve_session(service, session_id)).to_dict()
+
+
+@router.get("")
+async def list_active_sessions(
+    response: Response, service: TerrariumService = Depends(get_service)
+):
+    """Return every active session in the unified shape.
+
+    Sessions of a worker that did not answer are listed as last known, and
+    ``X-KT-Unanswered-Nodes`` names the worker.
+    """
+    rows = await active_session_rows(service)
+    if isinstance(service, MultiNodeTerrariumService):
+        if silent := sorted(service.unanswered_nodes()):
+            response.headers[UNANSWERED_NODES_HEADER] = ",".join(map(quote, silent))
+    return rows
+
+
 @router.get("/{session_id}")
 async def get_active_session(
     session_id: str, service: TerrariumService = Depends(get_service)
 ):
     """Return one unified session by graph or creature identifier."""
     try:
-        sess = await _resolve_session(service, session_id)
+        return await active_session_row(service, session_id)
     except KeyError as e:
         raise HTTPException(404, str(e))
-    return sess.to_dict()
 
 
 @router.post("/{session_id}/end")
@@ -412,7 +451,10 @@ async def list_session_creatures(
 @router.post("/{session_id}/creatures")
 @detachable
 async def add_session_creature(
-    session_id: str, req: CreatureAdd, service: TerrariumService = Depends(get_service)
+    session_id: str,
+    req: CreatureAdd,
+    service: TerrariumService = Depends(get_service),
+    paths: HostPaths = Depends(get_host_paths),
 ):
     # A path source becomes base_config so it resolves like a recipe entry;
     # an inline document is the creature's own config data.
@@ -432,6 +474,7 @@ async def add_session_creature(
             )
         data = {**inline, "name": req.name}
     pwd = session_pwd(service, session_id)
+    await asyncio.to_thread(paths.check_values, data, base=Path(pwd) if pwd else None)
     cfg = CreatureConfig(
         name=req.name,
         config_data=data,
@@ -452,8 +495,14 @@ async def add_session_creature(
 @router.post("/{session_id}/recipes")
 @detachable
 async def apply_session_recipe(
-    session_id: str, req: RecipeApply, service: TerrariumService = Depends(get_service)
+    session_id: str,
+    req: RecipeApply,
+    service: TerrariumService = Depends(get_service),
+    paths: HostPaths = Depends(get_host_paths),
 ):
+    pwd = session_pwd(service, session_id)
+    named = {"config_path": req.config_path}
+    await asyncio.to_thread(paths.check_values, named, base=Path(pwd) if pwd else None)
     try:
         created = await apply_recipe_to_session(
             service, session_id, config_path=req.config_path
@@ -470,7 +519,7 @@ async def apply_session_recipe(
 async def remove_session_creature(
     session_id: str, creature_id: str, service: TerrariumService = Depends(get_service)
 ):
-    cid = await resolve_creature_id(service, creature_id, session_id)
+    cid = await resolve_creature_id(service, creature_id, session_id, by_id=True)
     try:
         removed = await lifecycle.remove_creature(service, session_id, cid)
     except KeyError as e:

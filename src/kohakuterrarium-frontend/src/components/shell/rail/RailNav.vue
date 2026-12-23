@@ -12,16 +12,14 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import NewSessionDialog from "@/components/shell/newSession/NewSessionDialog.vue"
-import { useAppMode } from "@/components/shell/rail/useAppMode"
+import { NewSessionDialog } from "@/components/shell/newSession/lazyDialog"
 import { useGoToApp } from "@/components/shell/rail/useOpenStudio"
 import { useTabsStore } from "@/stores/tabs"
 import { useI18n } from "@/utils/i18n"
 
-/** The sidebar's way in: start a session, then the lab (back in Terrarium mode), history and library. */
+/** The Terrarium sidebar's way in: start a session, then the lab (back in Terrarium mode), history and library. */
 const tabs = useTabsStore()
 const { t } = useI18n()
-const { appMode } = useAppMode()
 const goTo = useGoToApp()
 const newOpen = ref(false)
 
@@ -37,6 +35,6 @@ const items = computed(() => [
 ])
 
 function isActive(item) {
-  return tabs.activeId === item.tab.id && (item.id !== "lab" || appMode.value === "terrarium")
+  return tabs.activeId === item.tab.id
 }
 </script>

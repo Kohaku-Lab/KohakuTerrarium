@@ -78,8 +78,7 @@ A `BasePlugin` subclass with any of these hooks:
   `on_compact_end`.
 
 A `pre_*` hook can raise `PluginBlockError("message")` to abort the
-operation; the message becomes the tool result or a blocked
-`tool_complete` event. `post_llm_call` rewrites are special: when a
+operation; the message becomes the call's result, and the turn goes on. `post_llm_call` rewrites are special: when a
 plugin changes the final assistant text, the runtime emits an
 `assistant_message_edited` activity marker so UIs can show that the text
 was modified after generation.

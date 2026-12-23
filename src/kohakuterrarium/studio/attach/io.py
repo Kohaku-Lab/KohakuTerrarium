@@ -7,6 +7,7 @@ channel history and live messages through the same websocket.
 
 import asyncio
 import time
+from dataclasses import asdict
 from functools import partial
 from typing import Any
 
@@ -27,20 +28,30 @@ from kohakuterrarium.studio.attach.input_ops import (
     _normalize_input_content,
     _process_input,
     _resolve_target,
+    addressed_name,
 )
 from kohakuterrarium.studio.attach.io_cluster import attach_io_cluster
+from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.attach.widget_frames import (
     WIDGET_CLIENT_FRAMES,
     apply_client_hello,
     handle_widget_frame,
 )
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
-from kohakuterrarium.studio.sessions.lifecycle import find_creature
+from kohakuterrarium.studio.sessions.find import find_addressed
 from kohakuterrarium.terrarium import TerrariumService
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.creature.typed_input import (
+    is_typed_command,
+    run_typed_command,
+)
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# Sent inputs remembered so their broadcast copy is not shown to the sender twice.
+MAX_OWN_INPUTS = 512
 
 
 def _handle_ui_reply(
@@ -54,8 +65,8 @@ def _handle_ui_reply(
 
     Interactive prompts may originate from a sibling rather than the creature bound
     to this connection, so replies follow the frame's ``target``. Misrouting leaves
-    the sibling's pending reply unresolved. The acknowledgement uses the resolved
-    creature name and is emitted even when the event is unknown or superseded.
+    the sibling's pending reply unresolved. The acknowledgement uses the name
+    the client addressed and is emitted even when the event is unknown or superseded.
     """
     event_id = data.get("event_id")
     if not isinstance(event_id, str) or not event_id:
@@ -90,7 +101,7 @@ def _handle_ui_reply(
         "type": "ui_reply_ack",
         "event_id": event_id,
         "status": ack_status,
-        "source": target.name,
+        "source": addressed_name(target, data.get("target")),
         "ts": time.time(),
     }
     try:
@@ -121,7 +132,7 @@ def _handle_widget_frame(
         data,
         target.agent,
         outputs.get(id(target.agent)),
-        target.name,
+        addressed_name(target, data.get("target")),
         queue.put_nowait,
     )
 
@@ -218,6 +229,7 @@ async def _attach_io_remote(
     service: "TerrariumService",
     creature_info: Any,
     session_id: str,
+    authority: CommandAuthority = CommandAuthority(),
 ) -> None:
     """Proxy a full-fidelity attachment to the creature's remote worker.
 
@@ -234,7 +246,7 @@ async def _attach_io_remote(
         demux=service.demux,
         target_node=home,
         namespace="terrarium.attach",
-        body={"creature_id": cid, "session_id": session_id},
+        body={"creature_id": cid, "session_id": session_id, **asdict(authority)},
     )
 
 
@@ -259,8 +271,12 @@ async def attach_io(
     service: "TerrariumService",
     session_id: str,
     creature_id: str,
+    *,
+    authority: CommandAuthority = CommandAuthority(),
 ) -> None:
     """Run a local or proxied creature attachment until disconnection.
+
+    A typed command runs with ``authority``; no client frame can change it.
 
     Local creatures receive secondary output sinks directly. Remote creatures are
     attached through their worker because the controller has no local agent router.
@@ -271,7 +287,7 @@ async def attach_io(
     creature = None
     if engine is not None:
         try:
-            creature = find_creature(engine, session_id, creature_id)
+            creature = find_addressed(engine, session_id, creature_id)
         except KeyError:
             creature = None
     if creature is None:
@@ -285,32 +301,27 @@ async def attach_io(
                 break
         if primary is not None:
             try:
-                await attach_io_cluster(websocket, service, primary, creature_id)
+                await attach_io_cluster(
+                    websocket, service, primary, creature_id, authority
+                )
                 return
             except KeyError:
                 # A stale cluster view degrades to a single-worker attachment.
                 pass
-        # Service lookup locates remote creatures when no host-local instance exists.
-        info = await service.get_creature_info(creature_id)
-        if info is None:
-            # Client routes may carry a display name, while direct service lookup is
-            # ID-only; the cluster-wide listing supplies the equivalent name lookup.
-            try:
-                for candidate in await service.list_creatures():
-                    if candidate.name == creature_id:
-                        info = candidate
-                        break
-            except Exception:  # pragma: no cover - remote listing failure is handled
-                info = None
+        info = await find_session_creature(service, session_id, creature_id)
         if info is None:
             raise KeyError(creature_id)
-        await _attach_io_remote(websocket, service, info, session_id)
+        await _attach_io_remote(websocket, service, info, session_id, authority)
         return
     agent = creature.agent
 
     queue: asyncio.Queue = asyncio.Queue()
     log = get_event_log(f"{session_id}:{creature.creature_id}")
-    out_module = StreamOutput(creature.name, queue, log, agent=agent)
+    own_inputs: set[str] = set()
+    bound_name = addressed_name(creature, creature_id)
+    out_module = StreamOutput(
+        bound_name, queue, log, agent=agent, own_inputs=own_inputs
+    )
     agent.output_router.add_secondary(out_module)
     out_module.put_open_text()
     sibling_modules: dict[str, tuple[Any, StreamOutput]] = {}
@@ -350,7 +361,13 @@ async def attach_io(
             if cid in sibling_modules:
                 continue
             try:
-                module = StreamOutput(sibling.name, queue, log, agent=sibling.agent)
+                module = StreamOutput(
+                    sibling.name,
+                    queue,
+                    log,
+                    agent=sibling.agent,
+                    own_inputs=own_inputs,
+                )
                 module.set_client_renderers(out_module.ui_renderers())
                 sibling.agent.output_router.add_secondary(module)
                 module.put_open_text()
@@ -395,7 +412,9 @@ async def attach_io(
 
         # Initialization events predate attachment, so each tab needs a fresh model-state
         # frame before live forwarding begins.
-        await websocket.send_json(_session_info_frame(creature))
+        await websocket.send_json(
+            {**_session_info_frame(creature), "source": bound_name}
+        )
         for sibling in siblings:
             # One sibling's failed frame must not block attachment.
             try:
@@ -448,7 +467,7 @@ async def attach_io(
             target_agent = agent
             if target_name and target_name != creature.name:
                 try:
-                    target_creature = find_creature(
+                    target_creature = find_addressed(
                         engine, creature.graph_id or session_id, target_name
                     )
                     target_agent = target_creature.agent
@@ -465,6 +484,16 @@ async def attach_io(
                         }
                     )
                     continue
+            module = (
+                out_module
+                if target_creature is creature
+                else sibling_modules.get(target_creature.creature_id, (None, None))[1]
+            )
+            source_name = addressed_name(
+                target_creature, target_name, module.source if module else ""
+            )
+            if module is not None:
+                module.source = source_name
             workspace = getattr(target_agent, "workspace", None)
             if workspace is not None and not (
                 isinstance(content, str) and content.strip() == "/status"
@@ -475,7 +504,7 @@ async def attach_io(
                     queue.put_nowait(
                         {
                             "type": "error",
-                            "source": target_creature.name,
+                            "source": source_name,
                             "content": str(exc),
                             "code": exc.code,
                             "status": 409,
@@ -487,12 +516,15 @@ async def attach_io(
             pending_id = (data.get("event_id") or "").strip() or new_pending_id()
             user_evt = {
                 "type": "user_input",
-                "source": target_creature.name,
+                "source": source_name,
                 "content": content,
                 "event_id": pending_id,
                 "pending_id": pending_id,
                 "ts": time.time(),
             }
+            if len(own_inputs) >= MAX_OWN_INPUTS:
+                own_inputs.clear()
+            own_inputs.add(pending_id)
             log.append(user_evt)
             await queue.put(user_evt)
             # Do not block delivery of replies that the injected turn may await.
@@ -501,10 +533,23 @@ async def attach_io(
                     target_agent,
                     content,
                     queue,
-                    target_creature.name,
+                    source_name,
                     pending_id,
                     branch_view=data.get("branch_view"),
                     wake=partial(engine.wake, target_creature),
+                    command=(
+                        partial(
+                            run_typed_command,
+                            target_agent,
+                            content,
+                            creature_id=target_creature.creature_id,
+                            authority=authority,
+                            service=service,
+                            engine=engine,
+                        )
+                        if is_typed_command(target_agent, content)
+                        else None
+                    ),
                 )
             )
             input_tasks.append(task)

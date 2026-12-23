@@ -16,6 +16,7 @@ from kohakuterrarium.session.occupancy.mutation import (
 )
 from kohakuterrarium.terrarium.graph import checkpoint as graph_checkpoint
 from kohakuterrarium.terrarium.channels.channels import remove_channel_trigger
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -71,7 +72,7 @@ async def discard_recipe_graph(
             try:
                 remove_channel_trigger(
                     creature.agent,
-                    subscriber_id=creature.name,
+                    subscriber_id=record_key(creature),
                     channel_name=channel_name,
                 )
             except BaseException:

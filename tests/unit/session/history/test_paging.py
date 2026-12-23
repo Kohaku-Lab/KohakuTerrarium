@@ -5,6 +5,7 @@ import json
 import pytest
 
 from kohakuterrarium.session.history import paging as hp
+from kohakuterrarium.session.history import records
 from kohakuterrarium.session.history.paging import (
     HistoryPagingError,
     decode_cursor,
@@ -574,3 +575,180 @@ def test_pages_list_keys_from_the_sequence_index_not_a_table_scan(store):
         assert scans == []
     finally:
         store.events = table
+
+
+def test_page_work_does_not_grow_with_the_length_of_the_log(store, monkeypatch):
+    """A page encodes and reads its own records, never every ref in the log."""
+    _events(store, [f"c{i}" for i in range(300)])
+    encoded = []
+    read = []
+    original = hp._canonical_json
+
+    def counting(record):
+        encoded.append(record)
+        return original(record)
+
+    monkeypatch.setattr(hp, "_canonical_json", counting)
+    refs = hp._ordered_event_refs(store, "ag")
+    first = hp._page(
+        refs,
+        lambda ref: read.append(ref) or store.events[ref],
+        stream="events",
+        target="ag",
+        session_id="g",
+        limit=3,
+    )
+    # One more read tells whether anything is older.
+    assert len(first["items"]) == 3 and len(read) == 4
+    assert len(encoded) < 40
+    encoded.clear()
+    read.clear()
+    older = hp._page(
+        refs,
+        lambda ref: read.append(ref) or store.events[ref],
+        stream="events",
+        target="ag",
+        session_id="g",
+        limit=3,
+        before=first["history_page"]["before"],
+    )
+    assert [item["content"] for item in older["items"]] == ["c294", "c295", "c296"]
+    # The three records of the page, the cursor's own record, and one each way.
+    assert len(read) == 6 and len(encoded) < 40
+
+
+def test_initial_events_page_uses_the_ref_index_not_a_key_scan(store, monkeypatch):
+    _events(store, ["c0", "c1"])
+
+    def scanned(*args, **kwargs):
+        pytest.fail("scanned every key")
+
+    monkeypatch.setattr(hp, "physical_refs", scanned)
+    monkeypatch.setattr(records, "physical_refs", scanned, raising=False)
+    page = records.history_page(store, "ag", session_id="g", limit=5)
+    assert [item["content"] for item in page["events"]] == ["c0", "c1"]
+    # An agent with no event still falls back to its snapshot.
+    empty = records.history_page(
+        store, "nobody", session_id="g", limit=5, snapshot=[{"role": "user"}]
+    )
+    assert empty["history_page"]["stream"] == "snapshot"
+
+
+def test_each_record_of_a_page_is_encoded_once(store, monkeypatch):
+    for turn in range(40):
+        store.append_event(
+            "ag", "text", {"content": f"c{turn}"}, turn_index=turn, branch_id=1
+        )
+    encoded = []
+    original = hp._canonical_json
+
+    def counting(record):
+        if "content" in record:
+            encoded.append(record["content"])
+        return original(record)
+
+    monkeypatch.setattr(hp, "_canonical_json", counting)
+    page = page_events(store, "ag", session_id="g", limit=20)
+    assert [item["content"] for item in page["items"]] == [
+        f"c{turn}" for turn in range(20, 40)
+    ]
+    assert sorted(set(encoded)) == sorted(encoded)
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        {},
+        {"a": 1},
+        {"zz": [1, {"b": None}], "_a": "é"},
+        {"_history_key": "older", "a": 1},
+        {1: "a", "b": 2},
+    ],
+)
+def test_keyed_size_is_the_encoded_length(record):
+    try:
+        size = len(hp._canonical_json(record))
+    except TypeError:
+        # Mixed key types have no canonical order; the page skips such a record.
+        return
+    keyed = {**record, "_history_key": "events:ag:ag:e000001"}
+    assert hp._keyed_size(record, size, "events:ag:ag:e000001") == len(
+        hp._canonical_json(keyed)
+    )
+
+
+def _hooks(store, count):
+    for _ in range(count):
+        store.append_event("ag", "plugin_hook_timing", {"duration_ms": 1.5})
+
+
+@pytest.mark.parametrize("limit", [1, 2, 400])
+def test_hook_timings_are_passed_over_in_both_directions(store, limit):
+    _hooks(store, 3)
+    _events(store, ["c0"])
+    _hooks(store, 2)
+    _events(store, ["c1", "c2"])
+    _hooks(store, 4)
+    shown = ["ag:e000003", "ag:e000006", "ag:e000007"]
+
+    page = page_events(store, "ag", session_id="g", limit=limit)
+    assert page["history_page"]["has_newer"] is False
+    assert len(page["items"]) == min(limit, 3)
+    refs = []
+    while True:
+        meta = page["history_page"]
+        refs = [item["_history_key"].split(":", 2)[2] for item in page["items"]] + refs
+        assert meta["has_older"] is (len(refs) < 3)
+        if not meta["has_older"]:
+            break
+        page = page_events(
+            store, "ag", session_id="g", limit=limit, before=meta["before"]
+        )
+    assert refs == shown
+
+    after = encode_cursor_of(store, "ag:e000003")
+    page = page_events(store, "ag", session_id="g", limit=limit, after=after)
+    assert page["items"][0]["content"] == "c1"
+    assert page["history_page"]["has_newer"] is (limit == 1)
+
+
+def encode_cursor_of(store, ref):
+    """The cursor the page that shows ``ref`` alone gives for it."""
+    page = page_events(store, "ag", session_id="g", limit=400)
+    identity = page["history_page"]["history_id"]
+    fingerprint = hp._record_fingerprint(store.events[ref])
+    return encode_cursor(hp.PageCursor("events", "ag", ref, fingerprint, identity))
+
+
+def test_new_hook_timings_leave_a_newest_page_current(store):
+    _events(store, ["c0"])
+    after = page_events(store, "ag", session_id="g")["history_page"]["after"]
+    _hooks(store, 3)
+    page = page_events(store, "ag", session_id="g", after=after)
+    assert page["items"] == []
+    assert page["history_page"]["has_newer"] is False
+    assert page["history_page"]["reset_required"] is False
+
+
+def test_a_log_of_hook_timings_only_has_nothing_to_page(store):
+    _hooks(store, 3)
+    page = page_events(store, "ag", session_id="g")
+    assert page["items"] == []
+    assert page["history_page"]["has_older"] is False
+
+
+def test_hook_timings_are_read_once_and_never_encoded(store, monkeypatch):
+    _events(store, ["c0"])
+    _hooks(store, 50)
+    _events(store, ["c1"])
+    encoded = []
+    canonical = hp._canonical_json
+    monkeypatch.setattr(
+        hp, "_canonical_json", lambda value: encoded.append(value) or canonical(value)
+    )
+    page = page_events(store, "ag", session_id="g", limit=2)
+    assert [item["content"] for item in page["items"]] == ["c0", "c1"]
+    assert not any(
+        isinstance(value, dict) and value.get("type") == "plugin_hook_timing"
+        for value in encoded
+    )

@@ -23,12 +23,14 @@ import httpx
 from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake
 
+from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
 from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteCreature,
     RemoteEngine,
     server_token,
 )
+from kohakuterrarium.core.conversation.continuation import normalize_branch_view
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
 
@@ -41,10 +43,6 @@ HISTORY_PAGES = 25
 MEDIA_MAX_BYTES = 8 * 1024 * 1024
 RETRY_PAUSES = (1.0, 2.0, 4.0, 8.0, 15.0)
 POLL_SECONDS = 5.0
-
-
-class RemoteError(RuntimeError):
-    pass
 
 
 class RemoteSession(FrameDispatch):
@@ -83,10 +81,31 @@ class RemoteSession(FrameDispatch):
     # -- REST -----------------------------------------------------------
 
     async def _call(
-        self, method: str, path: str, body: Any = None, timeout: Any = 30
+        self,
+        method: str,
+        path: str,
+        body: Any = None,
+        timeout: Any = 30,
+        params: dict[str, str] | None = None,
     ) -> Any:
+        response = await self._request(method, path, body, timeout, params)
         try:
-            response = await self.http.request(method, path, json=body, timeout=timeout)
+            return response.json()
+        except ValueError:
+            return None
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        body: Any = None,
+        timeout: Any = 30,
+        params: dict[str, str] | None = None,
+    ) -> httpx.Response:
+        try:
+            response = await self.http.request(
+                method, path, json=body, timeout=timeout, params=params
+            )
         except httpx.HTTPError as exc:
             raise RemoteError(f"server not reachable: {exc}") from exc
         if response.status_code >= 400:
@@ -94,26 +113,41 @@ class RemoteSession(FrameDispatch):
                 detail = response.json().get("detail")
             except Exception:
                 detail = response.text
-            raise RemoteError(f"{response.status_code}: {detail}")
-        try:
-            return response.json()
-        except ValueError:
-            return None
+            if isinstance(detail, dict):
+                detail = detail.get("message") or detail
+            raise RemoteError(str(detail), response.status_code)
+        return response
 
     async def get(self, path: str, **params: Any) -> Any:
         if params:
             path = f"{path}?{httpx.QueryParams(params)}"
         return await self._call("GET", path)
 
-    async def post(self, path: str, body: Any = None, timeout: Any = 30) -> Any:
+    async def export(self, agent: str, fmt: str) -> str:
+        """The full recorded conversation of one creature, as the server's viewer saves it."""
+        query = httpx.QueryParams({"format": fmt, "agent": agent})
+        path = f"/api/sessions/{self.session_id}/export?{query}"
+        return (await self._request("GET", path, timeout=120)).text
+
+    async def post(
+        self,
+        path: str,
+        body: Any = None,
+        timeout: Any = 30,
+        params: dict[str, str] | None = None,
+    ) -> Any:
         """``timeout=None`` for calls that last a whole turn (a re-run)."""
-        return await self._call("POST", path, body if body is not None else {}, timeout)
+        body = body if body is not None else {}
+        return await self._call("POST", path, body, timeout, params)
 
     async def put(self, path: str, body: Any = None) -> Any:
         return await self._call("PUT", path, body)
 
-    async def delete(self, path: str) -> Any:
-        return await self._call("DELETE", path)
+    async def patch(self, path: str, body: Any = None) -> Any:
+        return await self._call("PATCH", path, body)
+
+    async def delete(self, path: str, body: Any = None) -> Any:
+        return await self._call("DELETE", path, body)
 
     def spawn(self, coro: Any) -> asyncio.Task:
         task = asyncio.get_running_loop().create_task(self._quiet(coro))
@@ -189,6 +223,7 @@ class RemoteSession(FrameDispatch):
             f"/api/sessions/{self.session_id}/creatures/{creature.creature_id}/history"
         )
         pages: list[list[dict]] = []
+        branch_view: dict[int, int] = {}
         before: str | None = None
         try:
             for _ in range(HISTORY_PAGES):
@@ -197,6 +232,8 @@ class RemoteSession(FrameDispatch):
                     params["before"] = before
                 body = await self.get(path, **params) or {}
                 pages.append(list(body.get("events") or []))
+                if before is None:
+                    branch_view = normalize_branch_view(body.get("branch_view")) or {}
                 page = body.get("history_page") or {}
                 before = page.get("before")
                 if not page.get("has_older") or not before:
@@ -212,6 +249,7 @@ class RemoteSession(FrameDispatch):
                 data["output"] = await self.inline_parts(data["output"])
         # kept for what reads the history again (versions, redraws)
         creature.agent.session_store.events = events
+        creature.agent._branch_view = branch_view
         return events
 
     def events(self, event_filter: Any = None) -> AsyncIterator[EngineEvent]:

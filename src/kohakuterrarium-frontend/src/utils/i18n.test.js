@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import { LOCALE_DISPLAY_NAMES } from "@/stores/locale"
 
-import { conflictCodeText } from "./i18n/locales/messageActions"
-
 import {
+  conflictCodeText,
   translate,
   translateDriveRegistrationDescription,
   translatePanelDescription,
@@ -69,12 +68,13 @@ describe("i18n helpers", () => {
   })
 
   it("falls back to english for unknown locale", () => {
-    expect(translate("fr", "common.home")).toBe("Home")
+    expect(translate("fr", "common.settings")).toBe("Settings")
   })
 
   it("supports german translations and english fallback for missing german keys", () => {
     expect(translate("de", "common.settings")).toBe("Einstellungen")
-    expect(translate("de", "chat.sendMessage")).toBe("Send message")
+    expect(translate("de", "chat.sendMessage")).toBe("Nachricht senden")
+    expect(translate("de", "sessionViewer.tabs.trace")).toBe("Trace")
   })
 
   it("uses stable locale display names for the language selector", () => {
@@ -159,7 +159,7 @@ describe("i18n helpers", () => {
         "generic",
         "Opaque-spec drive with manual terminal proposals.",
       ),
-    ).toBe("不透明规格的 Drive，需手动提交终态提议。")
+    ).toBe("不透明规格的驱动，需手动提交终态提议。")
     expect(
       translateDriveRegistrationDescription("zh-TW", "goal", "Durable objective pursuit policy."),
     ).toBe("持久目標推進策略。")
@@ -201,7 +201,7 @@ describe("i18n helpers", () => {
         null,
         "Ask a context-aware side question",
       ),
-    ).toBe("Ask a context-aware side question")
+    ).toBe("今のコンテキストについて別の会話で質問（--continue/--open/--stop JOB_ID）")
     expect(
       translateSlashCommandDescription("zh-CN", "no-such-command", "builtin", null, "Server text"),
     ).toBe("Server text")

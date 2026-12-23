@@ -13,11 +13,15 @@ from kohakuterrarium.core.events import (
     create_user_input_event,
 )
 from kohakuterrarium.modules.plugin.base import PluginBlockError
+from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
 from kohakuterrarium.modules.tool.base import ToolResult
 
 _ERR = "the conversation holds only 0 image(s); 1 requested"
 _ARGS = {"prompt": "a lake", "num_last_images_to_include": 1}
+
+
+DEFAULTS = {"repeat_failures": 3, "repeat_refusals": 10}
 
 
 async def _call(
@@ -48,6 +52,7 @@ class TestCallKey:
         bare = call_key("t", {"a": 1})
         assert call_key("t", {"a": 1, "run_in_background": True}) == bare
         assert call_key("t", {"allow_concurrent": "true", "a": 1}) == bare
+        assert call_key("t", {"_tool_call_id": "c1", "a": 1}) == bare
 
     def test_tool_name_and_values_are_part_of_the_key(self):
         assert call_key("t", {"a": 1}) != call_key("u", {"a": 1})
@@ -245,7 +250,9 @@ class TestOptions:
         assert spec["type"] == "int"
         assert spec["default"] == 3
         assert spec["min"] == 0
-        assert RepeatGuardPlugin().get_options() == {"repeat_failures": 3}
+        refusals = RepeatGuardPlugin.option_schema()["repeat_refusals"]
+        assert (refusals["default"], refusals["min"]) == (10, 0)
+        assert RepeatGuardPlugin().get_options() == DEFAULTS
 
     async def test_zero_disables_the_guard(self):
         plugin = RepeatGuardPlugin(repeat_failures=0)
@@ -274,19 +281,21 @@ class TestOptions:
         with pytest.raises(PluginBlockError, match="failed 2 times"):
             await plugin.pre_tool_execute(_ARGS, tool_name="image_gen")
 
+    @pytest.mark.parametrize("option", list(DEFAULTS))
     @pytest.mark.parametrize("bad", [-1, "many", True])
-    def test_invalid_values_are_rejected(self, bad):
+    def test_invalid_values_are_rejected(self, bad, option):
         with pytest.raises(PluginOptionError):
-            RepeatGuardPlugin(repeat_failures=bad)
+            RepeatGuardPlugin(options={option: bad})
         plugin = RepeatGuardPlugin()
         with pytest.raises(PluginOptionError):
-            plugin.set_options({"repeat_failures": bad})
-        assert plugin.get_options() == {"repeat_failures": 3}
+            plugin.set_options({option: bad})
+        assert plugin.get_options() == DEFAULTS
 
-    def test_none_restores_the_default(self):
-        plugin = RepeatGuardPlugin(repeat_failures=5)
-        plugin.set_options({"repeat_failures": None})
-        assert plugin.get_options() == {"repeat_failures": 3}
+    @pytest.mark.parametrize("option", list(DEFAULTS))
+    def test_none_restores_the_default(self, option):
+        plugin = RepeatGuardPlugin(options={option: 5})
+        plugin.set_options({option: None})
+        assert plugin.get_options() == DEFAULTS
 
 
 class TestIsolation:
@@ -303,3 +312,53 @@ class TestIsolation:
 
     def test_adds_no_prompt_text(self):
         assert RepeatGuardPlugin().get_prompt_content(None) is None
+
+
+def _refused(name="bash", **args) -> CallEnd:
+    return CallEnd("tool", name, args, ran=False, success=False, error="no")
+
+
+class TestRefusals:
+    async def _feed(self, plugin, *calls):
+        return [await plugin.on_call_end(call) for call in calls]
+
+    async def test_the_last_allowed_refusal_ends_the_turn_and_starts_over(self):
+        plugin = RepeatGuardPlugin(options={"repeat_refusals": 3})
+        answers = await self._feed(plugin, *[_refused(a=1)] * 4)
+        assert answers == [
+            None,
+            None,
+            StopTurn(
+                "the same call was refused 3 times (bash)",
+                parts={"code": "repeat_refused", "count": 3, "tool": "bash"},
+            ),
+            None,
+        ]
+
+    async def test_two_calls_in_turn_are_counted_each(self):
+        plugin = RepeatGuardPlugin(options={"repeat_refusals": 3})
+        answers = await self._feed(plugin, *[_refused(a=1), _refused(a=2)] * 3)
+        assert [a is not None for a in answers] == [False] * 4 + [True, False]
+
+    async def test_many_different_refused_calls_never_end_it(self):
+        plugin = RepeatGuardPlugin(options={"repeat_refusals": 3})
+        assert not any(await self._feed(plugin, *[_refused(a=i) for i in range(50)]))
+
+    async def test_success_and_a_new_turn_start_over_but_a_failure_does_not(self):
+        plugin = RepeatGuardPlugin(options={"repeat_refusals": 2})
+        works = CallEnd("tool", "read", {})
+        failed = CallEnd("tool", "read", {}, success=False, error="gone")
+        assert not any(await self._feed(plugin, _refused(), works, _refused()))
+        await plugin.on_event(create_tool_complete_event("j", "x"))
+        assert plugin._refused
+        await plugin.on_event(create_user_input_event("hi"))
+        assert (await self._feed(plugin, _refused(), failed, _refused()))[-1]
+
+    async def test_a_tool_and_a_subagent_of_one_name_are_two_calls(self):
+        plugin = RepeatGuardPlugin(options={"repeat_refusals": 2})
+        child = CallEnd("subagent", "bash", {}, ran=False, success=False)
+        assert not any(await self._feed(plugin, _refused(), child))
+
+    async def test_zero_never_ends_the_turn(self):
+        plugin = RepeatGuardPlugin(options={"repeat_refusals": 0})
+        assert not any(await self._feed(plugin, *[_refused()] * 30))

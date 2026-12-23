@@ -5,41 +5,41 @@
            ``$event.stopPropagation()`` on each button so clicking
            Update / Uninstall doesn't also toggle the expand state. -->
       <template #title>
-        <div class="flex items-center gap-2 w-full pr-2">
+        <div class="flex items-center gap-2 w-full pr-2 max-sm:flex-wrap max-sm:gap-y-0">
           <div class="w-7 h-7 rounded-md flex items-center justify-center shrink-0 bg-gradient-to-br" :class="gradientFor(pkg)">
             <span class="i-carbon-cube text-white text-[12px]" aria-hidden="true" />
           </div>
 
-          <div class="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
+          <div class="flex-1 min-w-0 flex items-center gap-2 flex-wrap max-sm:basis-[calc(100%-2.25rem)]">
             <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-200 truncate">
               {{ pkg.name }}
             </span>
             <span class="text-[10px] font-mono text-warm-500 dark:text-warm-400">
               {{ pkg.version || "?" }}
             </span>
-            <span v-if="pkg.editable" class="chip-iolite !text-[9px]" title="Editable install (.link pointer)">editable</span>
-            <span v-if="hasUpdate(pkg)" class="chip-aqua !text-[9px]" :title="`Marketplace has ${latestFor(pkg)}`">
+            <span v-if="pkg.editable" class="chip-iolite !text-[9px]" :title="t('library.editable.hint')">{{ t("library.editable") }}</span>
+            <span v-if="hasUpdate(pkg)" class="chip-aqua !text-[9px]" :title="t('library.update.available', { version: latestFor(pkg) })">
               <span class="i-carbon-arrow-up text-[8px] mr-0.5" />
-              update to {{ latestFor(pkg) }}
+              {{ t("library.update.to", { version: latestFor(pkg) }) }}
             </span>
-            <span v-if="pkg.manifest_name && pkg.manifest_name !== pkg.name" class="text-[10px] text-warm-500 dark:text-warm-400 truncate" :title="`manifest declares name=${pkg.manifest_name}`"> ({{ pkg.manifest_name }}) </span>
-            <span v-if="uiRecord(pkg)" class="chip-iolite !text-[9px]" data-test="ui-chip" :title="uiTitle(uiRecord(pkg))">contributes UI</span>
+            <span v-if="pkg.manifest_name && pkg.manifest_name !== pkg.name" class="text-[10px] text-warm-500 dark:text-warm-400 truncate" :title="t('library.manifest', { name: pkg.manifest_name })"> ({{ pkg.manifest_name }}) </span>
+            <span v-if="uiRecord(pkg)" class="chip-iolite !text-[9px]" data-test="ui-chip" :title="uiTitle(uiRecord(pkg))">{{ t("library.ui.chip") }}</span>
             <span v-if="uiProblem(uiRecord(pkg))" class="text-[10px] text-coral truncate" data-test="ui-problem" :title="uiProblem(uiRecord(pkg))">
               <span class="i-carbon-warning-alt text-[9px] mr-0.5" />
               {{ uiProblem(uiRecord(pkg)) }}
             </span>
           </div>
 
-          <div class="flex items-center gap-1 shrink-0" @click.stop>
-            <el-switch v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="`Allow ${pkg.name} to add dashboard UI`" @change="(value) => toggleUi(pkg, value)" />
-            <button type="button" class="btn-ghost !text-[11px]" :title="`Edit files in ${pkg.name}`" @click="$emit('edit-files', pkg)">
+          <div class="flex items-center gap-1 shrink-0 max-sm:w-full max-sm:pl-7" @click.stop>
+            <el-switch v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="t('library.ui.allow', { name: pkg.name })" @change="(value) => toggleUi(pkg, value)" />
+            <button type="button" class="btn-ghost !text-[11px]" :title="t('library.editFiles', { name: pkg.name })" @click="$emit('edit-files', pkg)">
               <span class="i-carbon-edit text-[11px]" />
             </button>
-            <button v-if="canUpdate(pkg)" type="button" class="btn-primary !py-0.5 !px-1.5 !text-[10px]" :disabled="updatingSet.has(pkg.name)" :title="hasUpdate(pkg) ? `Update to ${latestFor(pkg)}` : 'Pull latest changes'" @click="$emit('update', pkg)">
+            <button v-if="canUpdate(pkg)" type="button" class="btn-primary !py-0.5 !px-1.5 !text-[10px]" :disabled="updatingSet.has(pkg.name)" :title="hasUpdate(pkg) ? t('library.update.toDo', { version: latestFor(pkg) }) : t('library.update.pull')" @click="$emit('update', pkg)">
               <span :class="updatingSet.has(pkg.name) ? 'i-carbon-renew kohaku-pulse' : 'i-carbon-arrow-up'" class="text-[10px] mr-1" />
-              Update
+              {{ t("library.update") }}
             </button>
-            <button type="button" class="btn-ghost !text-[11px] text-coral" :title="`Uninstall ${pkg.name}`" @click="$emit('uninstall', pkg)">
+            <button type="button" class="btn-ghost !text-[11px] text-coral" :title="t('library.uninstall.of', { name: pkg.name })" @click="$emit('uninstall', pkg)">
               <span class="i-carbon-trash-can text-[11px]" />
             </button>
           </div>
@@ -61,7 +61,7 @@
         <div v-for="slot in nonEmptySlots(pkg)" :key="slot.key" class="flex flex-col gap-1">
           <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-warm-500 dark:text-warm-400">
             <span :class="slot.icon" class="text-[11px]" aria-hidden="true" />
-            <span>{{ slot.label }}</span>
+            <span>{{ t(`library.part.${slot.key}`) }}</span>
             <span class="text-warm-400 dark:text-warm-500 normal-case tracking-normal">({{ slot.items.length }})</span>
           </div>
           <ul class="flex flex-col gap-0.5 pl-5">
@@ -75,7 +75,7 @@
           </ul>
         </div>
 
-        <div v-if="!hasAnyContribution(pkg)" class="text-[11px] text-warm-400 italic text-center py-2">This package declares no creatures, terrariums, tools, plugins, or other manifest contributions.</div>
+        <div v-if="!hasAnyContribution(pkg)" class="text-[11px] text-warm-400 italic text-center py-2">{{ t("library.noParts") }}</div>
       </div>
     </el-collapse-item>
   </el-collapse>
@@ -87,6 +87,7 @@ import { ElMessage } from "element-plus"
 
 import { setUiExtensionEnabled } from "@/ext/loader"
 import { findPackage } from "@/ext/state"
+import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
   packages: { type: Array, required: true },
@@ -97,6 +98,8 @@ const props = defineProps({
 
 defineEmits(["update", "uninstall", "edit-files"])
 
+const { t } = useI18n()
+
 // Empty array — accordion starts fully collapsed.  Multi-open mode is
 // the default for el-collapse without :accordion="true", so users can
 // have several packages open at once for side-by-side comparison.
@@ -106,17 +109,17 @@ const expanded = ref([])
 // most often care about.  ``key`` matches the field in the package
 // dict returned by ``packages.walk.list_packages``.
 const SLOTS = [
-  { key: "creatures", label: "Creatures", icon: "i-carbon-bot" },
-  { key: "terrariums", label: "Terrariums", icon: "i-carbon-network-3" },
-  { key: "tools", label: "Tools", icon: "i-carbon-tools" },
-  { key: "plugins", label: "Plugins", icon: "i-carbon-plug" },
-  { key: "llm_presets", label: "LLM presets", icon: "i-carbon-machine-learning-model" },
-  { key: "io", label: "I/O modules", icon: "i-carbon-arrows-horizontal" },
-  { key: "triggers", label: "Triggers", icon: "i-carbon-event" },
-  { key: "skills", label: "Skills", icon: "i-carbon-book" },
-  { key: "commands", label: "Controller commands", icon: "i-carbon-terminal" },
-  { key: "user_commands", label: "User slash commands", icon: "i-carbon-cursor-1" },
-  { key: "prompts", label: "Prompt fragments", icon: "i-carbon-text-paragraph" },
+  { key: "creatures", icon: "i-carbon-bot" },
+  { key: "terrariums", icon: "i-carbon-network-3" },
+  { key: "tools", icon: "i-carbon-tools" },
+  { key: "plugins", icon: "i-carbon-plug" },
+  { key: "llm_presets", icon: "i-carbon-machine-learning-model" },
+  { key: "io", icon: "i-carbon-arrows-horizontal" },
+  { key: "triggers", icon: "i-carbon-event" },
+  { key: "skills", icon: "i-carbon-book" },
+  { key: "commands", icon: "i-carbon-terminal" },
+  { key: "user_commands", icon: "i-carbon-cursor-1" },
+  { key: "prompts", icon: "i-carbon-paragraph" },
 ]
 
 function nonEmptySlots(pkg) {
@@ -181,7 +184,7 @@ function uiRecord(pkg) {
 }
 function uiTitle(record) {
   const kinds = (record.contributes || []).map((c) => `${c.kind}: ${c.label}`)
-  return kinds.length ? kinds.join("\n") : "Dashboard UI"
+  return kinds.length ? kinds.join("\n") : t("library.ui.title")
 }
 function uiProblem(record) {
   if (!record) return ""
@@ -193,7 +196,7 @@ async function toggleUi(pkg, value) {
   try {
     await setUiExtensionEnabled(pkg.name, value)
   } catch (err) {
-    ElMessage.error(err?.response?.data?.detail?.message || err?.message || "Failed to change UI setting")
+    ElMessage.error(err?.response?.data?.detail?.message || err?.message || t("library.ui.failed"))
   } finally {
     uiBusy.delete(pkg.name)
   }
@@ -215,10 +218,6 @@ function gradientFor(pkg) {
   padding: 0.4rem 0.6rem;
   line-height: 1.3;
   font-size: 12px;
-  border-color: rgb(var(--color-warm-200) / 0.6);
-}
-.installed-pkg-collapse :deep(.el-collapse-item__wrap) {
-  border-color: rgb(var(--color-warm-200) / 0.6);
 }
 .installed-pkg-collapse :deep(.el-collapse-item__content) {
   padding: 0.5rem 1rem 0.75rem 2.5rem;

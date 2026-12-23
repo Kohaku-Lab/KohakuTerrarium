@@ -95,7 +95,8 @@ channels for conditional / broadcast / observation traffic. Full:
 
 The `TriggerEvent` type the framework emits for each `output_wiring`
 entry at turn-end. Context carries `source`, `target`, `with_content`,
-`source_event_type`, and a per-source-creature `turn_index`. Plugins
+`source_event_type`, and a per-source-creature `turn_index`, plus a `note`
+when the source did not finish its turn. Plugins
 on the receiving creature see it through the normal `on_event` hook.
 
 ## Session
@@ -314,7 +315,7 @@ and Terrarium are designed to not notice the Lab is there. Full:
 
 ## Host
 
-The process running `kt serve --mode lab-host`. Owns Studio + the
+The process running `kt serve start --mode lab-host`. Owns Studio + the
 HostEngine (the Lab's server side). Accepts worker connections; runs
 **no creatures by default** in lab-host mode (recipes may use the
 coordination engine).

@@ -26,6 +26,7 @@ from kohakuterrarium.builtins.tui.widgets.ui_event_modals import (
     BusConfirmModal,
     BusSelectionModal,
 )
+from kohakuterrarium.core.jobs.label import delivery_labels, delivery_summary
 from kohakuterrarium.core.session import get_session
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
@@ -41,6 +42,9 @@ RESUME_MOUNT_TIMEOUT = 10.0
 
 class TUIOutput(TUIKtUiMixin, BaseOutputModule):
     """Render streamed output, activities, history, and interactive events in Textual."""
+
+    # A person at this output can answer questions.
+    supports_interactive: bool = True
 
     def __init__(self, session_key: str | None = None, **options: Any):
         super().__init__()
@@ -496,10 +500,14 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
             case "compact_start" | "compact_complete" | "compact_skipped":
                 self._handle_compact_activity(activity_type, t, metadata)
             case "background_result":
-                label = metadata.get("label") or metadata.get("job_id", "")
+                labels = delivery_labels(metadata)
                 kind = metadata.get("kind", "tool")
+                prefix = "" if kind == "mixed" else f"{kind} "
+                noun = "result" if len(labels) <= 1 else f"results ({len(labels)})"
                 self._tui.add_trigger_message(
-                    f"background {kind} result delivered: {label}", "", target=t
+                    f"background {prefix}{noun} delivered: {delivery_summary(labels)}",
+                    "",
+                    target=t,
                 )
             case "session_info":
                 self._handle_session_info(metadata)

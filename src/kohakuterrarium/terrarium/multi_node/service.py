@@ -32,6 +32,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from kohakuterrarium.errors import ChannelRenameError
+from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.streams import StreamDemux
 from kohakuterrarium.terrarium.drive.multi_node.homes import DriveRouteCache
@@ -64,6 +65,7 @@ from kohakuterrarium.terrarium.multi_node.replication import (
     local_broadcast_adapter,
     record_cross_sub,
 )
+from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
     MultiNodeRuntimeOptionsMixin,
 )
@@ -71,6 +73,7 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     creature_graph_id,
     list_creatures_fanout,
     purge_node_caches,
+    resolve_cluster_target,
     resolve_graph_home,
     resolve_home,
     route_per_creature,
@@ -84,6 +87,7 @@ from kohakuterrarium.terrarium.service.service import (
     TerrariumService,
 )
 from kohakuterrarium.terrarium.service.dto import BranchMutationResult
+from kohakuterrarium.terrarium.service.pearls import MultiNodePearlServiceMixin
 from kohakuterrarium.terrarium.service.subagent import MultiNodeSubagentServiceMixin
 from kohakuterrarium.terrarium.graph.topology import (
     ChannelInfo,
@@ -103,6 +107,7 @@ class CrossNodeNotSupportedError(RuntimeError):
 
 class MultiNodeTerrariumService(
     MultiNodeHistoryServiceMixin,
+    MultiNodePearlServiceMixin,
     MultiNodeSubagentServiceMixin,
     MultiNodeDriveServiceMixin,
     MultiNodeRuntimeOptionsMixin,
@@ -124,6 +129,8 @@ class MultiNodeTerrariumService(
         self._host = host
         self._coordination_engine = coordination_engine
         self._demux = StreamDemux(host)
+        # Per worker, why it did not answer the last creature list.
+        self._unanswered: dict[str, str] = {}
         self._remotes: dict[str, RemoteTerrariumService] = {}
         self._membership_epoch = 0
         self._home: dict[str, str] = {}  # creature_id → node_id
@@ -133,6 +140,8 @@ class MultiNodeTerrariumService(
         # :class:`TerrariumOutputWireAdapter` target resolver to route
         # cross-node output-wiring emits without an async hop.
         self._creature_name_cache: dict[str, set[tuple[str, str, str]]] = {}
+        # The starts and resumes now running, with the creature ids they claim.
+        self._id_claims: list[IdClaim] = []
         # Cross-node subscription bookkeeping — keyed by
         # ``(my_node, peer_node, graph_id, channel)`` to a refcount.
         self._cross_subs: dict[tuple[str, str, str, str], int] = {}
@@ -257,6 +266,10 @@ class MultiNodeTerrariumService(
         """
         return tuple(self._remotes.keys())
 
+    def unanswered_nodes(self) -> dict[str, str]:
+        """Connected workers that did not answer the last creature list, and why."""
+        return dict(self._unanswered)
+
     def service_for(self, node_id: str) -> TerrariumService:
         """Resolve a connected worker's service.
 
@@ -323,8 +336,11 @@ class MultiNodeTerrariumService(
 
     async def get_graph(self, graph_id: str) -> GraphTopology | None:
         # Ask each connected worker — the host hosts no graphs.
-        for svc in self._remotes.values():
-            g = await svc.get_graph(graph_id)
+        for svc in list(self._remotes.values()):
+            try:
+                g = await svc.get_graph(graph_id)
+            except ServiceNotAvailableError:
+                continue
             if g is not None:
                 return g
         return None
@@ -588,6 +604,13 @@ class MultiNodeTerrariumService(
             creature_id, lambda svc: svc.promote_job(creature_id, job_id)
         )
 
+    async def job_output(
+        self, creature_id: str, job_id: str, after: int | None = None
+    ) -> dict[str, Any] | None:
+        return await self._route_per_creature(
+            creature_id, lambda svc: svc.job_output(creature_id, job_id, after)
+        )
+
     # ------------------------------------------------------------------
     # Per-creature chat / state / mutation / wiring — all route by home.
     # ------------------------------------------------------------------
@@ -707,9 +730,26 @@ class MultiNodeTerrariumService(
         self,
         creature_id: str,
         target: str | dict[str, Any],
+        *,
+        cluster_target: bool = False,
     ) -> dict[str, Any]:
+        """Wire to a creature of the same graph or cluster.
+
+        The home node resolves targets in its own graph; one in another graph
+        of the cluster is resolved here and sent as an exact creature id.
+        """
+        entry = dict(target) if isinstance(target, dict) else {"to": str(target)}
+        if not cluster_target:
+            peer_id = await resolve_cluster_target(
+                self, creature_id, str(entry.get("to", ""))
+            )
+            if peer_id is not None:
+                entry["to"], cluster_target = peer_id, True
         return await self._route_per_creature(
-            creature_id, lambda svc: svc.wire_output(creature_id, target)
+            creature_id,
+            lambda svc: svc.wire_output(
+                creature_id, entry, cluster_target=cluster_target
+            ),
         )
 
     async def unwire_output(self, creature_id: str, edge_id: str) -> bool:

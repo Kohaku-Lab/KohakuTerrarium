@@ -56,7 +56,7 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 发送历史给 provider 前，移除孤立的 tool-call / tool-result 片段。 |
 | `pwd_guard` | str | `"warn"` | 否 | 工作目录之外的文件访问：`warn` (对某路径的第一次尝试会被拒绝并给出警告，重试则放行)、`block` (一律拒绝) 或 `off` (不检查)。工作目录只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
 | `tool_format` | str \| dict | `"bracket"` | 否 | `bracket`、`xml`、`native`，或自定义 dict 格式。`native` 需要所配置的 LLM provider 支持结构化 tool calling。 |
-| `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#Creature-config-里的-mcp-server)。 |
+| `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#creature-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | Lifecycle 插件。见 [插件](#插件)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成 **替换** 而非合并的 key。例如 `[tools, subagents]`。 |
 | `memory` | dict | `{}` | 否 | `memory.embedding.{provider,model}`。见 [记忆](#记忆)。 |
@@ -140,15 +140,24 @@ codex/gpt-6.1-sol@context=500000                # 同一个预算
 
 | Provider | 标准路径 | 说明 |
 |---|---|---|
-| Codex (ChatGPT-OAuth) | 顶层 `reasoning_effort`、`service_tier` | GPT-6 Sol 档位：`low\|medium\|high\|xhigh\|max\|ultra`。Fast 模式：使用 `codex/gpt-6-sol` 的 `speed=fast` variation，它会映射到 `service_tier: priority`。直接设 `service_tier: fast` 会被 OpenAI API 拒绝。 |
+| Codex (ChatGPT-OAuth) | 顶层 `reasoning_effort`、`service_tier` | GPT-6 Sol 档位：`low\|medium\|high\|xhigh\|max`。Fast 模式：使用 `codex/gpt-6-sol` 的 `speed=fast` variation，它会映射到 `service_tier: priority`。直接设 `service_tier: fast` 会被 OpenAI API 拒绝。 |
 | OpenAI direct (`-api` preset) | `extra_body.reasoning.effort` | 全量级 `none\|low\|medium\|high\|xhigh`。 |
 | OpenRouter (`-or` preset) | `extra_body.reasoning.effort` | 统一量级 `minimal\|low\|medium\|high`；`xhigh` 只有少数模型 (Opus 4.7、GPT-5.x) 会认。 |
-| Anthropic direct | `extra_body.output_config.effort` | Compat endpoint 会默默丢掉顶层的 `reasoning_effort` / `service_tier`。Opus 4.7: `low\|medium\|high\|xhigh\|max`；Opus 4.6 / Sonnet 4.6: `low\|medium\|high\|max`。Haiku 4.5 使用较旧的 `thinking.budget_tokens`。 |
+| Anthropic direct | `extra_body.output_config.effort` | Compat endpoint 会默默丢掉顶层的 `reasoning_effort` / `service_tier`。Opus 4.7、Sonnet 5、Haiku 5.5 起的所有 Claude preset：`low\|medium\|high\|xhigh\|max`。Haiku 4.5 使用较旧的 `thinking.budget_tokens`。 |
 | Gemini direct | `extra_body.google.thinking_config.thinking_level` | `LOW\|MEDIUM\|HIGH` (Pro) 或 `MINIMAL\|LOW\|MEDIUM\|HIGH` (Flash / Flash-Lite)。 |
 
 Anthropic-via-OpenRouter (`claude-*-or`) preset 出厂就带有 `extra_body.cache_control: {type: ephemeral}`；你写在 `controller.extra_body` 的行内设定会深度合并在它上面，可以关掉或替换。
 
-原生 Anthropic provider 默认请求五分钟的提示缓存。设置 `extra_body.prompt_cache_ttl: 1h`，或在直连 Anthropic 的 preset 上选择 `cache=1h`（例如 `claude-opus-5.5@cache=1h`），即可改为请求一小时的缓存。一小时缓存的写入计费比五分钟的高，所以适合经常闲置超过五分钟后才继续的 creature，不适合连续调用的 creature。
+原生 Anthropic provider 默认请求五分钟的提示缓存。设置 `extra_body.prompt_cache_ttl: 1h`，或在直连 Anthropic 的 preset 上选择 `cache=1h`（例如 `claude-opus-5.6@cache=1h`），即可改为请求一小时的缓存。一小时缓存的写入计费比五分钟的高，所以适合经常闲置超过五分钟后才继续的 creature，不适合连续调用的 creature。
+
+各个 Claude 模型接受的设置不同，原生 provider 会按模型调整请求：
+
+- Opus 4.7、Sonnet 5、Haiku 5.5 及之后的版本，以及 Fable 和 Mythos，不会收到 `temperature`、`top_p`、`top_k`。
+- 模型不接受的 `thinking.type` 会改以 `adaptive` 发送。Opus 5.5、Opus 5.6、Sonnet 5.6、Fable 和 Mythos 无法关闭 thinking（`disabled`、`between_tools`）；没有设置 `output_config.effort` 时，effort 会改为 `low`。Preset 本身会设置它，所以请同时选择 `@reasoning=low`。
+
+无论使用哪个 provider，只要模型或内容过滤器拒绝请求，或整个输出上限都用在 thinking 上，该轮就会以 `UnusableResponseError` 结束。使用 Claude 时，输出始终不符合通过 `extra_body` 设置的 schema 也是如此。这类响应里的原生工具调用一律不会执行，请求也不会重发。被拒绝的请求再发一次通常还是会被拒绝，请编辑消息或改用其他模型。除了原生 Anthropic provider，在拒绝之前已收到的文字会保留在对话中。使用文本 `tool_format` 时，在那之前已完整输出的调用已经开始执行。
+
+只有文档中列明的值才算拒绝：`finish_reason: content_filter`、`refusal` 消息或内容部分、Responses 的 `incomplete` 状态且原因为 `content_filter`，以及 OpenAI、Azure OpenAI 或 OpenRouter 的政策类错误码。`finish_reason` 未知的回答会照常使用。
 
 ### Input
 
@@ -215,7 +224,7 @@ tools:
 | `description` | str | （无） | 父代理 prompt 里用到的描述。 |
 | `tools` | list[str] | `[]` | 子代理被允许使用的工具。 |
 | `can_modify` | bool | `false` | 子代理能不能做会改东西的操作。 |
-| `interactive` | bool | `false` | 跨回合持续活着、接收 context update。 |
+| `interactive` | bool | `false` | 没有作用。旧配置中写 `true` 仍可加载，会记录一条警告，子代理按普通子代理运行。 |
 | `options` | dict | `{}` | 子代理专属选项。 |
 
 简写：裸字符串会被视为内置子代理名称：
@@ -296,6 +305,8 @@ subagents:
 
 模板变数 (两种格式都有)：`source`、`target`、`content`、`turn_index`、`source_event_type`、`with_content`。
 
+来源的回合被插件停止或被中断时，不论用哪个模板，结果后面都会接一行说明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常结束的回合没有这行。
+
 简写形式中，裸字符串等同于 `{to: <str>, with_content: true}`：
 
 ```yaml
@@ -323,7 +334,7 @@ output_wiring:
 |---|---|---|---|
 | `max_turns` | int | `0` | |
 | `max_tokens` | int | `0` | |
-| `max_duration` | float | `0` | 秒。 |
+| `max_duration` | float | `0` | 秒，不含等待人回答的时间。 |
 | `idle_timeout` | float | `0` | 无事件秒数。 |
 | `keywords` | list[str] | `[]` | 区分大小写的 substring 比对。 |
 
@@ -402,7 +413,7 @@ tools:
 base_config: "@kt-biome/creatures/general"
 no_inherit: [tools]
 tools:
-  - { name: think, type: builtin }
+  - { name: read, type: builtin }
 ```
 
 为特殊人格完全替换 prompt：
@@ -818,6 +829,8 @@ anthropic: sk-ant-...
 ```
 
 解析顺序：存储的文件 → 环境变数 (`api_key_env`) → 空。
+
+在 Linux 与 macOS 上，存放密钥的文件（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml` 与 `auth.db`）只有所有者能读写（权限 `0600`）；已有文件若权限更宽，KT 下次读取时会收紧。在 Windows 上，它们沿用用户资料夹的访问规则。
 
 ---
 

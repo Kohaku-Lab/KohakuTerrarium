@@ -22,12 +22,15 @@ For task-oriented use, see
 
 ## Server configuration
 
-- Default host: `0.0.0.0`.
+- Default host: `127.0.0.1` under `kt web` and `kt serve`; `0.0.0.0` (every
+  network interface) under `python -m kohakuterrarium.api.main`, which warns
+  when no login is set.
 - Default port: `8001` (auto-increments if busy under `kt web`).
 - Override via `python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`.
 - `KT_SESSION_DIR` overrides the default session directory.
 - CORS is wide open: `allow_origins=["*"]`, all methods, all headers.
-- No authentication. Treat the server as trusted-local.
+- No login by default: anyone who can reach the server can run commands on its
+  computer. See [Authentication](../guides/authentication.md).
 - Version string: `0.1.0`. No `/v1/` URL prefix.
 - FastAPI auto-docs: `/docs` (Swagger UI), `/redoc` (ReDoc).
 
@@ -427,7 +430,14 @@ The Conversations rail: live runtimes plus saved conversations still marked
 open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
-(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`).
+(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`). A live
+row also has `turn` (`state`, `started_at`, `ended_at`, `creature`, and `job`,
+the name of the tool or sub-agent it runs now, or `null`; the whole is `null`
+when unknown), `waiting`, the names of its creatures that wait for an answer
+from the user, and `asks`, the question of each: `creature`, `id`, `tool` and
+`subagent` (empty when it is not a tool approval), and `text`, the first line of
+the call or of the question, at most 200 characters. It is the oldest open
+question of that creature; `count` is how many it has.
 
 ### `DELETE /api/sessions/{session_name}`
 
@@ -494,7 +504,8 @@ tools such as `image_gen`.
 
 A module is a runtime-configurable part of a live creature: a plugin, a
 provider-native tool (`native_tool`), or an ordinary tool (`tool`).
-`{creature_id}` accepts the creature id or its display name.
+`{creature_id}` accepts the creature id, its display name, or an id the creature
+had before its session was resumed.
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 
@@ -534,6 +545,37 @@ exists (a provider-native tool must use `native_tool`).
 
 Read `{"type", "name", "schema", "options"}`, or apply
 `{"values": {...}}`. A tool without runtime options has an empty `schema`.
+
+### Live creature jobs
+
+#### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
+
+What a running or finished job has written:
+`{"job_id", "text", "start", "cursor", "live", "running", "state", "error", "duration"}`.
+Without `after` it is the last 2,000 lines at most; pass the last `cursor` as `after`
+to read on. `start` and `cursor` are byte positions, and a `start` beyond `after` means
+output in between was left out. `live` is false for a job whose output appears only
+when it ends (a sandboxed command, a tool that is no command). 404 for an unknown job.
+
+---
+
+### Pearls: what a creature made, with versions
+
+A pearl is a page (`show_app`) or an image (`canvas_image`) a creature made.
+Every change is a version, kept in the session. The base path is
+`/api/sessions/{session_id}/creatures/{creature_id}/pearls`.
+
+| Method + path | Purpose |
+|---|---|
+| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`, oldest version first. `recorded` is `false` for a creature without a session. Query `branch_view`: a JSON object `{"<turn>": <branch>}`; without it the creature's selected branch. |
+| `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`. |
+| `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
+| `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
+
+A version has `version_id`, `number`, `title`, `media_type`, `size`, `made_by`
+(`creature` or `user`), `made_at` and `change` (`kind`: `made`, `edited`,
+`replaced`, `updated`, `data` or `restored`). An unknown version is `404`.
+Attached clients get a `pearl_version` frame for each new version.
 
 ---
 
@@ -634,7 +676,8 @@ Bodies and semantics:
   also `409`.
 - Detail/response shapes are the service `DriveView` serialization
   (record + assignment + derived `availability`/`durability` +
-  actor-scoped `allowed_actions`).
+  actor-scoped `allowed_actions`). `pending_proposal_id` names the
+  terminal proposal that waits for an approver, or is null.
 - `propose` returns the updated detail when policy accepts immediately,
   or `{"proposal_id": ..., "target_status": ..., "pending": true}` when
   a verifier or a distinct approver must finalize — then call `approve`
@@ -697,9 +740,24 @@ medium is left out, and one that has not answered yet is still listed. With
 
 Read a text file.
 
-- Query params: `path` (required).
+- Query params: `path` (required), `session` and `creature` (optional, together).
 - Response: `{"path", "content", "size", "modified", "language"}`.
 - Errors: binary files, permission denied → `400`; missing → `404`.
+
+With `session` and `creature` the read is confined to that creature: `path` may
+be relative to its working directory, or be an artifact URL of its session, and
+anything outside (through `..`, links, network shares or URLs) is refused. The
+creature is looked up in the requesting user's own engine. Errors then carry
+`{"code", "detail"}`: `outside`, `denied` → `403`; `missing`, `not_running` →
+`404`; `remote` (the creature runs on another machine) → `409`; `too_large`
+(over 2 MB) → `413`; `binary` → `415`; `invalid`, `directory` → `400`.
+
+### `GET /api/files/raw`
+
+A file's bytes with its media type. Same query params, confinement and errors as
+`GET /api/files/read`, with a 32 MB limit when confined. Responses carry
+`X-Content-Type-Options: nosniff`; HTML, SVG and XML also carry a sandboxing
+`Content-Security-Policy`, and a confined read returns HTML as `text/plain`.
 
 ### `POST /api/files/write`
 
@@ -725,6 +783,55 @@ Recursive mkdir.
 
 - Body: `FileMkdir` (`path`).
 - Response: `{"success": true}`.
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/changes`
+
+Files in the creature's working directory that differ from the last commit,
+staged or not, new files included. Read on the machine that runs the creature;
+nothing in the repository is changed, and no program its configuration names is
+run.
+
+Query params: `root` (optional): another repository from `repos`.
+
+```json
+{
+  "working_dir": "/work", "root": "/work",
+  "base": {"commit": "1a2b…", "branch": "main"}, "reason": null,
+  "files": [{"path": "src/a.py", "status": "modified", "kind": "file",
+             "added": 3, "removed": 1, "binary": false}],
+  "truncated": false,
+  "repos": [{"root": "/work", "kind": "main", "branch": "main"}]
+}
+```
+
+- `status`: `added`, `deleted`, `modified`, `renamed` (with `old_path`) or
+  `conflicted`. `kind`: `file`, `symlink` or `submodule`.
+- `added` / `removed` are `null` for binary files and files over 5 MB.
+- `mode_changed: true`: the file's mode changed. `readable: false`: the name is
+  not valid text, so `diff` cannot be asked for it.
+- `repos` also lists linked worktrees, submodules and nested repositories
+  (`kind`: `main`, `worktree`, `submodule`, `nested`).
+- When there is nothing to compare with, `base` is `null` and `reason` is
+  `not_a_repository`, `no_git`, `no_working_dir`, `timeout`, `unsupported` or
+  `failed`.
+- Errors: a `root` outside the workspace → `400`; unknown creature → `404`.
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/diff`
+
+One file's change, line by line.
+
+Query params: `path` (required, relative to `root`), `old_path` (a renamed
+file's earlier name), `root`, `context` (default `3`: unchanged lines around a
+change).
+
+Response: `{"path", "root", "reason", "status", "kind", "added", "removed",
+"binary", "truncated", "hunks"}`. A hunk is `{"old_start", "old_lines",
+"new_start", "new_lines", "header", "lines"}`, and a line
+`{"kind": "context"|"added"|"removed", "old", "new", "text"}`, where `old` and
+`new` are line numbers. A line may also carry `cr` (it ends in CRLF),
+`no_newline` (the file ends without one) or `cut` (over 2000 characters). At most
+5000 lines are sent; `truncated` says more were left out. `status` is `null` for
+a file without changes. `reason` can also be `too_large`.
 
 ---
 
@@ -988,6 +1095,20 @@ Outbound:
   `node_modules`, `__pycache__`, `.venv`, `.mypy_cache`, …) are
   filtered.
 - `{"type": "error", "text"}`.
+
+### `WS /ws/changes`
+
+Says that one of the lists a page shows changed, so the page asks its normal
+route again instead of polling it. No content is sent.
+
+- Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
+  `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
+  `session:<id>`, `drives:<id>`. Unknown kinds are left out of the answer.
+- Outbound: `{type: "watching", kinds}` once the kinds are watched, and
+  again when a list that was slow to read joins them,
+  `{type: "changed", kinds}` at most once every 4 seconds, `{type: "alive"}`
+  after 20 seconds without another frame.
+- The lists are read as the connected user, with the same access as the routes.
 
 ### `WS /ws/logs`
 

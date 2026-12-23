@@ -3,9 +3,11 @@
  * source, and the title the user gave it. Pure.
  */
 
+import { plainLine } from "@/utils/plainText"
+
 /** Card digest from a `/sessions/{name}/exchanges` payload. */
 export function sessionDigest(payload) {
-  const summary = (payload?.summary || "").trim()
+  const summary = plainLine(payload?.summary)
   return {
     summary,
     summaryFrom: summary ? payload?.summary_source || "" : "",

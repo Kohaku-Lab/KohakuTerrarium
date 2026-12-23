@@ -36,7 +36,9 @@ end — mirroring the REST+WS call sequences the Vue frontend
 
 import asyncio
 import base64
+import json
 import os
+import shutil
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -57,20 +59,24 @@ from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
 from kohakuterrarium.session.occupancy.gate import GATE, acquire_legacy, try_fast
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.api.routes.catalog import _deps as _catalog_deps
+from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.memory.embedding import NullEmbedder
+from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.studio.catalog.packages import packages as _catalog_packages_ops
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.memory import build as _memory_build
 from kohakuterrarium.studio.sessions.memory import search as _memory_search
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium.creature.host import apply_creature_name
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.testing.mcp_http import bearer_mcp_server
 from tests.helpers.fake_drives import FakeDrives
+from tests.helpers.git_tree import Tree
 from tests.helpers.kt_biome import find_kt_biome_source
 from tests.helpers.pet_archive import pet_archive
 from tests.helpers.resume_metadata_contention import resume_with_metadata_contention
@@ -195,6 +201,22 @@ def workspace_dir(tmp_path: Path, creature_dir: Path) -> Path:
     root = tmp_path / "workspace"
     root.mkdir()
     return root
+
+
+def _addressed_turn(ws, message: str, target: str) -> tuple[str, set[str]]:
+    """Send one input to ``target``; return the reply and the frames' sources."""
+    ws.send_json({"type": "input", "content": message, "target": target})
+    text, sources = "", set()
+    while True:
+        frame = ws.receive_json()
+        if frame.get("type") == "error":
+            raise AssertionError(f"WS chat error frame: {frame!r}")
+        if frame.get("source"):
+            sources.add(frame["source"])
+        if frame.get("type") == "text":
+            text += frame["content"]
+        elif frame.get("type") == "idle":
+            return text, sources
 
 
 def _stream_turn(ws, message: str) -> str:
@@ -1053,13 +1075,62 @@ class TestApiIntegration:
         assert body["status"] == "completed"
         assert isinstance(body["turn_index"], int) and body["turn_index"] >= 1
         assert isinstance(body["branch_id"], int) and body["branch_id"] >= 1
+
+        # Pearls: the creature makes two versions of one picture, the client
+        # sees each arrive, lists them, reads one and brings the first back.
+        live = get_service_legacy().engine.get_creature(creature_id)
+
+        async def make_picture(body: bytes) -> None:
+            rel = f"canvas_images/{body.decode()}/chart.png"
+            live.agent.session_store.write_artifact(rel, body)
+            await publish_version(
+                live.agent,
+                new_version("i_1", "image", "chart.png", rel, media_type="image/png"),
+            )
+
+        assert client.get(f"{base}/pearls").json() == {"recorded": True, "pearls": []}
+        with client.websocket_connect(ws_url) as viewer:
+            for picture in (b"first", b"second"):
+                client.portal.call(make_picture, picture)
+                frame = viewer.receive_json()
+                while frame.get("type") != "pearl_version":
+                    frame = viewer.receive_json()
+                assert frame["pearl_id"] == "i_1" and frame["title"] == "chart.png"
+        (pearl,) = client.get(f"{base}/pearls").json()["pearls"]
+        assert [v["number"] for v in pearl["versions"]] == [1, 2]
+        first_url = f"{base}/pearls/i_1/versions/{pearl['versions'][0]['version_id']}"
+        resp = client.get(f"{first_url}/content")
+        assert resp.content == b"first"
+        assert resp.headers["content-type"] == "image/png"
+        assert "immutable" in resp.headers["cache-control"]
+        assert client.get(first_url).json()["kind"] == "image"
+        (pearl,) = client.post(f"{first_url}/restore").json()["pearls"]
+        newest = pearl["versions"][-1]
+        assert newest["number"] == 3 and newest["made_by"] == "user"
+        assert newest["change"] == {"kind": "restored", "number": 1}
+        newest_url = f"{base}/pearls/i_1/versions/{newest['version_id']}"
+        assert client.get(f"{newest_url}/content").content == b"first"
+        assert client.post(f"{newest_url}/restore").status_code == 409
+        missing = f"{base}/pearls/i_1/versions/v_none"
+        assert client.get(missing).status_code == 404
+        assert client.get(f"{missing}/content").status_code == 404
+        bad_view = client.get(f"{base}/pearls", params={"branch_view": "[1]"})
+        assert bad_view.status_code == 400
+
         # Edit the first user message in place and re-run from there.
+        # A stopped creature is started by the edit, as by a message.
+        assert client.post(f"{base}/stop").status_code == 200
         resp = client.post(
             f"{base}/messages/0/edit",
             json={"content": "edited first turn", "user_position": 0},
         )
-        assert resp.status_code == 200
+        assert resp.status_code == 200, resp.text
         assert resp.json()["status"] == "completed"
+        # The new branch of turn one never saw the picture; the old one still has it.
+        assert client.get(f"{base}/pearls").json()["pearls"] == []
+        old_branch = {"branch_view": json.dumps({"1": 1, "2": body["branch_id"]})}
+        (pearl,) = client.get(f"{base}/pearls", params=old_branch).json()["pearls"]
+        assert len(pearl["versions"]) == 3
         # Editing a target that isn't a user message conflicts with the
         # selected conversation branch.
         resp = client.post(
@@ -1096,6 +1167,26 @@ class TestApiIntegration:
                 },
             },
         ]
+        # Two clients on one session: the second sees what the first sent,
+        # and the first is not shown its own message twice.
+        with (
+            client.websocket_connect(ws_url) as sender,
+            client.websocket_connect(ws_url) as watcher,
+        ):
+            sender.send_json({"type": "input", "content": "from the first client"})
+            sent_frames, seen_frames = [], []
+            for ws_end, frames, last in (
+                (sender, sent_frames, "idle"),
+                (watcher, seen_frames, "processing_end"),
+            ):
+                while not frames or frames[-1].get("type") != last:
+                    frames.append(ws_end.receive_json())
+            (echo,) = [f for f in sent_frames if f.get("type") == "user_input"]
+            (shared,) = [f for f in seen_frames if f.get("type") == "user_input"]
+            assert shared["content"] == echo["content"] == "from the first client"
+            assert shared["pending_id"] == echo["pending_id"]
+            assert shared["turn_index"] >= 1
+
         original_events = client.get(f"{base}/history").json()["events"]
         with client.websocket_connect(ws_url) as ws:
             ws.receive_json()
@@ -1347,6 +1438,55 @@ class TestApiIntegration:
         assert resp.status_code == 200
         assert Path(resp.json()["pwd"]) == creature_dir.resolve()
 
+        # Files named in chat: read inside the working directory, refused
+        # outside it, and never run as a page of this origin.
+        (creature_dir / "notes").mkdir()
+        (creature_dir / "notes/a b.html").write_text("<script>1</script>", "utf-8")
+        (creature_dir / "notes/logo.svg").write_text("<svg/>", "utf-8")
+        (tmp_path / "outside.txt").write_text("OUTSIDE", "utf-8")
+        scope = {"session": session_id, "creature": creature_id}
+
+        def read_scoped(path, route="read", **params):
+            return client.get(
+                f"/api/files/{route}", params={"path": path, **scope, **params}
+            )
+
+        resp = read_scoped("notes/a b.html")
+        assert resp.status_code == 200
+        assert resp.json()["content"] == "<script>1</script>"
+        assert resp.json()["language"] == "html"
+        resp = read_scoped("notes/a b.html", "raw")
+        assert resp.headers["content-type"].startswith("text/plain")
+        assert resp.headers["x-content-type-options"] == "nosniff"
+        resp = read_scoped("notes/logo.svg", "raw")
+        assert resp.headers["content-type"].startswith("image/svg+xml")
+        assert "sandbox" in resp.headers["content-security-policy"]
+        for route in ("read", "raw"):
+            for bad, status, code in (
+                ("../outside.txt", 403, "outside"),
+                (str(tmp_path / "outside.txt"), 403, "outside"),
+                ("//evil.example/share/x", 403, "outside"),
+                ("file:///etc/passwd", 400, "invalid"),
+                ("notes/none.md", 404, "missing"),
+            ):
+                resp = read_scoped(bad, route)
+                assert (resp.status_code, resp.json()["code"]) == (status, code), bad
+                assert "OUTSIDE" not in resp.text
+            resp = read_scoped("notes/a b.html", route, creature="ghost")
+            assert (resp.status_code, resp.json()["code"]) == (404, "not_running")
+            # Half a scope is an error, not an unscoped read.
+            for half in ({"session": session_id}, {"creature": creature_id}):
+                resp = client.get(
+                    f"/api/files/{route}",
+                    params={"path": str(tmp_path / "outside.txt"), **half},
+                )
+                assert resp.status_code == 400
+        # The unscoped raw route sandboxes documents too.
+        resp = client.get(
+            "/api/files/raw", params={"path": str(creature_dir / "notes/a b.html")}
+        )
+        assert "sandbox" in resp.headers["content-security-policy"]
+
         # Setting the working dir to a path that does not exist is a
         # documented 400; an unknown creature 404s on both verbs.
         resp = client.put(
@@ -1360,6 +1500,36 @@ class TestApiIntegration:
             json={"path": str(creature_dir)},
         )
         assert resp.status_code == 404
+        # --- what changed where the creature works, read-only ------------
+        project = Tree(tmp_path / "project")
+        project.commit(**{"src/a.py": "one\ntwo\n"})
+        resp = client.put(f"{base}/working-dir", json={"path": str(project.root)})
+        assert resp.status_code == 200
+        assert client.get(f"{base}/changes").json()["files"] == []
+        project.write("src/a.py", "one\n2\n")
+        project.write("src/new.py", "x\n")
+        changes = client.get(f"{base}/changes").json()
+        assert changes["base"]["branch"] == "main"
+        assert {(r["path"], r["status"]) for r in changes["files"]} == {
+            ("src/a.py", "modified"),
+            ("src/new.py", "added"),
+        }
+        diff = client.get(f"{base}/diff", params={"path": "src/a.py"}).json()
+        assert [
+            (x["kind"], x["old"], x["new"], x["text"])
+            for x in diff["hunks"][0]["lines"]
+        ] == [
+            ("context", 1, 1, "one"),
+            ("removed", 2, None, "two"),
+            ("added", None, 2, "2"),
+        ]
+        for query in ({"path": "../x"}, {"path": "a", "root": str(tmp_path)}):
+            assert client.get(f"{base}/diff", params=query).status_code == 400
+        ghost = f"/api/sessions/{session_id}/creatures/ghost"
+        assert client.get(f"{ghost}/changes").status_code == 404
+        resp = client.put(f"{base}/working-dir", json={"path": str(creature_dir)})
+        assert resp.status_code == 200
+        # env / triggers / system-prompt on an unknown creature → 404.
         # env / triggers / system-prompt on an unknown creature → 404.
         assert (
             client.get(f"/api/sessions/{session_id}/creatures/ghost/env").status_code
@@ -2552,11 +2722,158 @@ terrarium:
         # store was minted during the resume rebuild.
         assert sorted(f.name for f in session_dir.glob("*.kohakutr")) == files_before
 
-        # Tear down: stop the resumed instance, delete the saved file.
+        # Recipe members have their names as ids. After sam becomes "max" and
+        # rex takes "sam", a conversation with "sam" is one with rex.
+        for member, shown in (("sam", "max"), ("rex", "sam")):
+            renamed = client.post(
+                f"/api/sessions/active/{live_id}/creatures/{member}/rename",
+                json={"name": shown},
+            )
+            assert renamed.status_code == 200, renamed.text
+        reply = client.post(
+            f"/api/sessions/{live_id}/creatures/sam/chat",
+            json={"message": "for the one called sam"},
+        )
+        assert reply.status_code == 200, reply.text
+        chat_url = f"/ws/sessions/{live_id}/creatures/sam/chat"
+        with client.websocket_connect(chat_url) as ws:
+            for text, target in (("sam again", "sam"), ("and max", "max")):
+                assert _addressed_turn(ws, text, target)[0] == _REPLY_TWO
+        for target, heard in (
+            ("sam", ["for the one called sam", "sam again"]),
+            ("max", ["and max"]),
+        ):
+            page = client.get(
+                f"/api/sessions/{live_id}/creatures/{target}/history",
+                params={"stream": "snapshot"},
+            )
+            texts = [
+                m["content"] for m in page.json()["messages"] if m["role"] == "user"
+            ]
+            assert texts == heard
+        edges = client.post(
+            f"/api/sessions/wiring/{live_id}/creatures/rex/outputs", json={"to": "sam"}
+        )
+        assert edges.status_code == 200, edges.text
+        listed = client.get(
+            f"/api/sessions/wiring/{live_id}/creatures/rex/outputs"
+        ).json()
+        assert "sam" in str(listed)
+
+        # Tear down: stop the resumed instance, then delete the saved session
+        # as an upgrade leaves it: a bare file plus a used ``.v3`` archive.
         resp = client.delete(f"/api/sessions/active/{live_id}")
         assert resp.status_code == 200
+        bare = session_dir / f"{terra_b}.kohakutr"
+        upgraded = session_dir / f"{terra_b}.kohakutr.v3"
+        shutil.copyfile(bare, upgraded)
+        SessionStore(upgraded, writer_lock=True).close(update_status=False)
+        assert (session_dir / f"{terra_b}.kohakutr.v3.lock").exists()
         resp = client.delete(f"/api/sessions/{terra_b}")
-        assert resp.status_code == 200
+        assert resp.status_code == 200, resp.text
+        assert not bare.exists() and not upgraded.exists()
+        assert client.delete(f"/api/sessions/{terra_b}").status_code == 404
+
+        # ── Renames change what is shown, never what is recorded ──────
+        def start_alice() -> tuple[str, str]:
+            started = client.post(
+                "/api/sessions/active/agents", json={"config_path": str(creature_dir)}
+            )
+            assert started.status_code == 200
+            return started.json()["session_id"], started.json()["agent_id"]
+
+        def rename(sid: str, cid: str, name: str) -> None:
+            url = f"/api/sessions/active/{sid}/creatures/{cid}/rename"
+            assert client.post(url, json={"name": name}).status_code == 200
+
+        def asked(sid: str, target: str) -> list[str]:
+            page = client.get(
+                f"/api/sessions/{sid}/creatures/{target}/history",
+                params={"stream": "snapshot"},
+            )
+            assert page.status_code == 200, page.text
+            return [
+                m["content"] for m in page.json()["messages"] if m["role"] == "user"
+            ]
+
+        def say(sid: str, target: str, text: str) -> None:
+            url = f"/api/sessions/{sid}/creatures/{target}/chat"
+            reply = client.post(url, json={"message": text})
+            assert reply.status_code == 200, reply.text
+            assert reply.json() == {"response": _REPLY_TWO}
+
+        def stop_and_resume(sid: str, saved: str) -> tuple[str, str, str]:
+            assert client.delete(f"/api/sessions/active/{sid}").status_code == 200
+            back = client.post(f"/api/sessions/{saved}/resume")
+            assert back.status_code == 200, back.text
+            live = back.json()["instance_id"]
+            shown = client.get(f"/api/sessions/active/{live}").json()["creatures"]
+            return live, shown[0]["creature_id"], shown[0]["name"]
+
+        sid, cid = start_alice()
+        said = ["before the rename", "to the old name", "to the new name"]
+        with client.websocket_connect(f"/ws/sessions/{sid}/creatures/alice/chat") as ws:
+            assert _addressed_turn(ws, said[0], "alice") == (_REPLY_TWO, {"alice"})
+            rename(sid, cid, "scout")
+            # A tab that has not heard of the rename keeps its conversation;
+            # one that has gets every frame under the new name.
+            assert _addressed_turn(ws, said[1], "alice") == (_REPLY_TWO, {"alice"})
+            assert _addressed_turn(ws, said[2], "scout") == (_REPLY_TWO, {"scout"})
+        rename(sid, cid, "ranger")
+        said.append("reconnected by a former name")
+        with client.websocket_connect(f"/ws/sessions/{sid}/creatures/scout/chat") as ws:
+            assert _addressed_turn(ws, said[-1], "scout") == (_REPLY_TWO, {"scout"})
+        for target in ("ranger", "alice", cid):
+            said.append(f"over http to {target}")
+            say(sid, target, said[-1])
+        assert asked(sid, "ranger") == said
+        for target in ("ranger", "alice"):
+            for verb in ("stop", "start"):
+                url = f"/api/sessions/{sid}/creatures/{target}/{verb}"
+                assert client.post(url).status_code == 200
+            said.append(f"restarted as {target}")
+            say(sid, target, said[-1])
+        assert asked(sid, "ranger") == said
+        for round_no in range(2):
+            sid, cid, shown_name = stop_and_resume(sid, cid)
+            assert shown_name == "ranger"
+            assert asked(sid, "ranger") == said
+            said.append(f"after cold resume {round_no}")
+            say(sid, "ranger", said[-1])
+        found = client.get(
+            f"/api/sessions/{sid}/memory/search", params={"q": "rename", "mode": "fts"}
+        )
+        assert any(said[0] in hit["content"] for hit in found.json()["results"])
+        # Back to the first name: still one history.
+        rename(sid, cid, "alice")
+        said.append("called alice again")
+        say(sid, "alice", said[-1])
+        sid, cid, shown_name = stop_and_resume(sid, cid)
+        assert (shown_name, asked(sid, "alice")) == ("alice", said)
+        assert client.delete(f"/api/sessions/active/{sid}").status_code == 200
+
+        # A session saved by a release that moved the records along with the
+        # name: its history lies under two names and opens as one.
+        sid, cid = start_alice()
+        engine = get_service_legacy().engine
+        split = ["recorded as alice", "recorded as gamma", "still gamma"]
+        say(sid, cid, split[0])
+        apply_creature_name(engine.get_creature(cid), "gamma")
+        for text in split[1:]:
+            say(sid, cid, text)
+        assert client.delete(f"/api/sessions/active/{sid}").status_code == 200
+        viewer = client.get(f"/api/sessions/{cid}/history")
+        assert viewer.json()["targets"] == ["alice"]
+        on_disk = str(client.get(f"/api/sessions/{cid}/history/alice").json())
+        assert all(text in on_disk for text in split)
+        for round_no in range(2):
+            back = client.post(f"/api/sessions/{cid}/resume")
+            assert back.status_code == 200, back.text
+            sid = back.json()["instance_id"]
+            assert asked(sid, "gamma") == split
+            split.append(f"after joining {round_no}")
+            say(sid, "gamma", split[-1])
+            assert client.delete(f"/api/sessions/active/{sid}").status_code == 200
 
         quarantined_path = session_dir / "quarantined.kohakutr"
         quarantined = SessionStore(quarantined_path)
@@ -2578,11 +2895,15 @@ terrarium:
         assert client.post("/api/sessions/absent/resume/preflight").status_code == 404
 
     def test_terrarium_hotplug_and_runtime_graph_workflow(
-        self, client: TestClient, creature_dir: Path, scripted_llm: ScriptedLLM
+        self,
+        client: TestClient,
+        creature_dir: Path,
+        scripted_llm: ScriptedLLM,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Hot-plug a creature → declare + wire + send to a shared
         channel → output-wiring CRUD → runtime-graph snapshot over HTTP
-        and over four WS streams (graph / observer / logs / files) →
+        and over five WS streams (graph / changes / observer / logs / files) →
         lab-only ``/api/nodes`` 404s in standalone mode.
 
         Mirrors the graph editor's data layer: ``runtimeGraphAPI`` plus
@@ -2947,6 +3268,26 @@ terrarium:
             else:
                 raise AssertionError("no channel_message frame on /ws/runtime/graph")
 
+        # Change WS: a page watching its lists hears that a rename touched
+        # them, then finds the new name on the normal routes.
+        monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 0.2)
+        kinds = ["active_sessions", "open_sessions", f"session:{session_id}"]
+        with client.websocket_connect("/ws/changes") as ws:
+            ws.send_json({"watch": kinds})
+            assert ws.receive_json() == {"type": "watching", "kinds": kinds}
+            resp = client.post(
+                f"/api/sessions/active/terrariums/{session_id}/rename",
+                json={"name": "renamed team"},
+            )
+            assert resp.status_code == 200, resp.text
+            heard: set[str] = set()
+            while heard != set(kinds):
+                frame = ws.receive_json()
+                assert frame["type"] == "changed"
+                assert set(frame) == {"type", "kinds"}
+                heard |= set(frame["kinds"])
+        assert "renamed team" in client.get("/api/sessions/active").text
+
         # Channel-observer WS: subscribing to a real session opens the
         # stream; a bogus session id gets an explicit error frame.
         with client.websocket_connect(f"/ws/sessions/{session_id}/observer") as ws:
@@ -3199,10 +3540,66 @@ terrarium:
         assert [s["session_id"] for s in client.get("/api/sessions/active").json()] == [
             cd_sid
         ]
+        # Another session merges into this one. Its old id then names nothing:
+        # stopping it is a 404 and leaves the merged session running.
+        resp = client.post(
+            "/api/sessions/active/agents",
+            json={"config_path": str(creature_dir), "name": "dave"},
+        )
+        assert resp.status_code == 200
+        dave_sid = resp.json()["session_id"]
+        resp = client.post(f"/api/sessions/topology/{cd_sid}/merge/{dave_sid}")
+        assert resp.status_code == 200
+        merged_sid = resp.json()["session_id"]
+        gone = ({cd_sid, dave_sid} - {merged_sid}).pop()
+        resp = client.delete(f"/api/sessions/active/{gone}")
+        assert resp.status_code == 404, resp.text
+        resp = client.get(f"/api/sessions/active/{merged_sid}/creatures")
+        assert {c["name"] for c in resp.json()} == {"alice", "carol", "dave"}
+
+        # Whole-log reads of the running session answer what its file answers
+        # once it has stopped.
+        resp = client.post(
+            f"/api/sessions/{merged_sid}/creatures/{cd_alice}/chat",
+            json={"message": "after the merge"},
+        )
+        assert resp.status_code == 200
+        whole_log = {
+            "turns": {"agent": "alice"},
+            "timeline": {"agent": "alice"},
+            "events": {"agent": "alice", "limit": 200},
+            "export": {"format": "jsonl", "agent": "alice"},
+        }
+        live_reads = {
+            route: client.get(f"/api/sessions/{merged_sid}/{route}", params=params)
+            for route, params in whole_log.items()
+        }
+        assert "after the merge" in live_reads["export"].text
+        resp = client.get(f"/api/sessions/{merged_sid}/summary")
+        assert resp.status_code == 200
+        assert set(resp.json()["agents"]) == {"alice", "carol", "dave"}
+        resp = client.get(f"/api/sessions/{merged_sid}/creatures/{cd_alice}/branches")
+        assert resp.status_code == 200
+        assert resp.json()[-1]["branches"] != []
+
         # Tear the isolated session(s) down.
         for s in client.get("/api/sessions/active").json():
             client.delete(f"/api/sessions/active/{s['session_id']}")
         assert client.get("/api/sessions/active").json() == []
+        for route, params in whole_log.items():
+            saved = client.get(f"/api/sessions/{merged_sid}/{route}", params=params)
+            assert saved.status_code == live_reads[route].status_code == 200
+            if route == "export":
+                assert saved.text.startswith(live_reads[route].text)
+            elif route == "events":
+                seen = live_reads[route].json()["events"]
+                assert seen and saved.json()["events"][: len(seen)] == seen
+            elif route == "turns":
+                # Stopping adds events after the turn, which moves its end time.
+                rows, seen = saved.json()["turns"], live_reads[route].json()["turns"]
+                assert seen and [r["turn_index"] for r in rows] == [
+                    r["turn_index"] for r in seen
+                ]
 
 
 def test_session_dir_env_isolation(client: TestClient, tmp_path: Path) -> None:
@@ -3508,7 +3905,9 @@ class TestMultiNodeApiIntegration:
 
         dispatched: list[str] = []
 
-        async def _fake_remote(websocket, service, creature_info, session_id):
+        async def _fake_remote(
+            websocket, service, creature_info, session_id, authority
+        ):
             dispatched.append(creature_info.creature_id)
             await websocket.send_json({"type": "idle", "source": "test"})
 

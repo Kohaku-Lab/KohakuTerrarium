@@ -39,6 +39,7 @@ from kohakuterrarium.terrarium.drive.repository.repository import (
     require_revision,
 )
 from kohakuterrarium.terrarium.drive.requests import (
+    DriveQuery,
     DriveTransitionProposal,
 )
 from kohakuterrarium.utils.logging import get_logger
@@ -113,8 +114,8 @@ class DriveManagerOps:
     async def _on_delivery_user_interrupted(self, drive_id: str) -> None:
         """Pause a drive whose turn the user interrupted.
 
-        Stop means stop: pursuit resumes only through an explicit resume or
-        wake, never through the next readiness scan.
+        No readiness scan re-arms it: pursuit resumes with the user's next
+        turn on the assignee, or through an explicit resume or wake.
         """
         record = await self._repo.get(drive_id)
         if record is None or record.status not in _USER_INTERRUPT_PAUSABLE:
@@ -143,6 +144,46 @@ class DriveManagerOps:
                 "reason": USER_INTERRUPTED_REASON,
             },
         )
+
+    async def resume_user_interrupted(self, creature_id: str) -> tuple[str, ...]:
+        """Reactivate and redeliver the drives a user interrupt paused.
+
+        Covers the drives assigned to ``creature_id``; a pause with any other
+        reason stays paused. Returns the resumed drive ids.
+        """
+        resumed: list[str] = []
+        query = DriveQuery(
+            statuses=frozenset({DriveStatus.PAUSED}), assignee_creature_id=creature_id
+        )
+        for record in await self._repo.list_drives(query):
+            if record.status_reason != USER_INTERRUPTED_REASON:
+                continue
+            try:
+                active = await self._repo.transition_drive(
+                    record.drive_id,
+                    DriveStatus.ACTIVE,
+                    expected_revision=record.revision,
+                    actor=SYSTEM_ACTOR,
+                    operation="user_turn_resume",
+                )
+            except DriveError as exc:
+                logger.warning(
+                    "user-turn resume failed", drive_id=record.drive_id, error=str(exc)
+                )
+                continue
+            self._emit(
+                "drive_status_changed",
+                record.drive_id,
+                {
+                    "status": active.status.value,
+                    "revision": active.revision,
+                    "reason": "user_turn",
+                },
+            )
+            await self._ensure_wake_generation(active)
+            await self._maybe_enqueue(active, "resume", manual=True)
+            resumed.append(record.drive_id)
+        return tuple(resumed)
 
     async def _run_mutation(
         self,
@@ -360,6 +401,18 @@ class DriveManagerOps:
         if stored is not None:
             return stored
         return self._pending_proposals.get(proposal_id)
+
+    def pending_proposal_id(self, record: DriveRecord) -> str | None:
+        """The newest proposal awaiting approval at the record's current revision."""
+        waiting = [
+            proposal
+            for proposal in self._pending_proposals.values()
+            if proposal.drive_id == record.drive_id
+            and proposal.lifecycle_epoch == record.lifecycle_epoch
+            and proposal.expected_revision == record.revision
+        ]
+        newest = max(waiting, key=lambda proposal: proposal.created_at, default=None)
+        return newest.proposal_id if newest is not None else None
 
     async def approve_proposal(
         self,

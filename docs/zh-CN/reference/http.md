@@ -15,12 +15,12 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 
 ## Server 配置
 
-- 默认 host：`0.0.0.0`。
+- 默认 host：`kt web` 和 `kt serve` 为 `127.0.0.1`；`python -m kohakuterrarium.api.main` 为 `0.0.0.0` (所有网络接口)，没有设置登录时会给出警告。
 - 默认 port：`8001` (`kt web` 下面被占用会自动递增)。
 - 覆盖：`python -m kohakuterrarium.api.main --host 127.0.0.1 --port 8080 [--reload]`。
 - `KT_SESSION_DIR` 覆盖默认会话目录。
 - CORS 全开：`allow_origins=["*"]`、所有方法、所有 header。
-- 没有验证。把这个 server 当成被信任的本机服务处理。
+- 默认不需要登录：能连到这个 server 的人都可以在它的电脑上执行命令。请参见 [身份验证](../guides/authentication.md)。
 - 版本字符串：`0.1.0`。没有 `/v1/` URL prefix。
 - FastAPI auto-docs：`/docs` (Swagger UI)、`/redoc` (ReDoc)。
 
@@ -383,7 +383,11 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 会话栏：正在运行的 runtime，加上仍标记为打开的已存对话。返回 JSON 数组；每行有
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
-（`{"id", "name"}` 或 `null`，规则与 `GET /api/sessions` 相同）。
+（`{"id", "name"}` 或 `null`，规则与 `GET /api/sessions` 相同）。运行中的行另有 `turn`（`state`、
+`started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
+`null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
+`creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
+最多 200 个字符）。所列是该生物最早的一个未答问题，`count` 是它未答问题的总数。
 
 ### `DELETE /api/sessions/{session_name}`
 
@@ -430,7 +434,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 ### 运行中 creature 的模块
 
 模块是运行中 creature 可在运行时配置的部分：插件、provider 原生工具（`native_tool`）或一般工具（`tool`）。
-`{creature_id}` 接受 creature id 或其显示名称。
+`{creature_id}` 接受 creature id、其显示名称，或该生物在会话恢复之前用过的 id。
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 
@@ -465,6 +469,37 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options`
 
 读取 `{"type", "name", "schema", "options"}`，或套用 `{"values": {...}}`。没有运行时选项的工具，其 `schema` 为空。
+
+### 运行中 creature 的 job
+
+#### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
+
+一个运行中或已结束的 job 写出的内容：
+`{"job_id", "text", "start", "cursor", "live", "running", "state", "error", "duration"}`。
+不带 `after` 时最多返回最后 2,000 行；把上一次的 `cursor` 作为 `after` 就能接着读。
+`start` 和 `cursor` 是字节位置；`start` 大于 `after` 表示中间有内容被略过。
+输出只在结束时才出现的 job（在 sandbox 中执行的命令、不是命令的工具），`live` 为 false。
+job 不存在时返回 404。
+
+---
+
+### 珍珠：creature 做出来的东西，带版本
+
+珍珠是 creature 做的网页（`show_app`）或图片（`canvas_image`）。每次改动都是一个
+版本，保存在会话里。基础路径是
+`/api/sessions/{session_id}/creatures/{creature_id}/pearls`。
+
+| 方法 + 路径 | 用途 |
+|---|---|
+| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，旧版本在前。creature 没有会话时 `recorded` 为 `false`。Query `branch_view`：JSON 对象 `{"<turn>": <branch>}`；不给则用 creature 当前选中的分支。 |
+| `GET {base}/{pearl_id}/versions/{version_id}` | 一个版本。网页带有 `html`、`data`、`allowed_hosts` 和 `state`。 |
+| `GET {base}/{pearl_id}/versions/{version_id}/content` | 内容文件。内容不会改变，可以缓存。 |
+| `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把该版本追加为最新版本，返回更新后的列表。已经是最新版本时返回 `409`。 |
+
+版本包含 `version_id`、`number`、`title`、`media_type`、`size`、`made_by`
+（`creature` 或 `user`）、`made_at` 和 `change`（`kind`：`made`、`edited`、
+`replaced`、`updated`、`data` 或 `restored`）。未知版本返回 `404`。每有新版本，
+已连接的客户端会收到一个 `pearl_version` 帧。
 
 ---
 
@@ -555,7 +590,8 @@ Body 与语义：
   配不同内容也是 `409`。
 - detail/响应形状是 service 的 `DriveView` 序列化（record + assignment
   + 派生的 `availability`/`durability` + 按 actor 限定的
-  `allowed_actions`）。
+  `allowed_actions`）。`pending_proposal_id` 是正在等待审批的终态
+  提案，没有则为 null。
 - `propose` 在策略立即接受时返回更新后的 detail，或在需要验证器/另一个
   审批者定案时返回 `{"proposal_id": ..., "target_status": ..., "pending": true}`——
   然后用那个 `proposal_id` 调用 `approve`。
@@ -611,9 +647,21 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 读一个文本档。
 
-- Query 参数：`path` (必填)。
+- Query 参数：`path` (必填)、`session` 与 `creature` (可选，须同时提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
 - 错误：binary 档、权限不足 → `400`；不存在 → `404`。
+
+提供 `session` 与 `creature` 时，读取范围限于该 creature：`path` 可以相对于其工作目录，
+也可以是该会话的 artifact URL；范围外的路径（经由 `..`、链接、网络共享或 URL）一律拒绝。
+creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{"code", "detail"}`：
+`outside`、`denied` → `403`；`missing`、`not_running` → `404`；`remote`（creature 在另一台机器上）→ `409`；
+`too_large`（超过 2 MB）→ `413`；`binary` → `415`；`invalid`、`directory` → `400`。
+
+### `GET /api/files/raw`
+
+返回文件的原始字节与 media type。Query 参数、范围与错误同 `GET /api/files/read`，限定范围时上限为 32 MB。
+响应带有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另带沙箱化的 `Content-Security-Policy`，
+限定范围时 HTML 以 `text/plain` 返回。
 
 ### `POST /api/files/write`
 
@@ -639,6 +687,46 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 - Body：`FileMkdir` (`path`)。
 - Response：`{"success": true}`。
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/changes`
+
+列出 creature 工作目录中与最近一次提交不同的文件，不论是否已暂存，也包含新文件。
+在运行该 creature 的机器上读取；不会改动仓库，也不会执行仓库配置里指定的任何程序。
+
+Query 参数：`root` (选用)：`repos` 中的另一个仓库。
+
+```json
+{
+  "working_dir": "/work", "root": "/work",
+  "base": {"commit": "1a2b…", "branch": "main"}, "reason": null,
+  "files": [{"path": "src/a.py", "status": "modified", "kind": "file",
+             "added": 3, "removed": 1, "binary": false}],
+  "truncated": false,
+  "repos": [{"root": "/work", "kind": "main", "branch": "main"}]
+}
+```
+
+- `status`：`added`、`deleted`、`modified`、`renamed` (附 `old_path`) 或 `conflicted`。
+  `kind`：`file`、`symlink` 或 `submodule`。
+- 二进制文件与超过 5 MB 的文件，`added` / `removed` 为 `null`。
+- `mode_changed: true`：文件模式有变。`readable: false`：文件名不是有效文字，无法用 `diff` 查询。
+- `repos` 也列出关联的 worktree、submodule 与嵌套仓库 (`kind`：`main`、`worktree`、`submodule`、`nested`)。
+- 没有可比较的对象时，`base` 为 `null`，`reason` 为 `not_a_repository`、`no_git`、
+  `no_working_dir`、`timeout`、`unsupported` 或 `failed`。
+- 错误：`root` 在工作区之外 → `400`；未知 creature → `404`。
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/diff`
+
+逐行列出单个文件的改动。
+
+Query 参数：`path` (必填，相对于 `root`)、`old_path` (重命名前的名称)、`root`、
+`context` (默认 `3`：改动前后保留的未改动行数)。
+
+Response：`{"path", "root", "reason", "status", "kind", "added", "removed", "binary", "truncated", "hunks"}`。
+每个 hunk 为 `{"old_start", "old_lines", "new_start", "new_lines", "header", "lines"}`，每行为
+`{"kind": "context"|"added"|"removed", "old", "new", "text"}`，其中 `old`、`new` 是行号。
+行上还可能有 `cr` (以 CRLF 结尾)、`no_newline` (文件末尾没有换行) 或 `cut` (超过 2000 个字符)。
+最多返回 5000 行，`truncated` 表示有省略。没有改动的文件 `status` 为 `null`。`reason` 还可能是 `too_large`。
 
 ---
 
@@ -867,6 +955,17 @@ Terrarium的只读频道 feed。
 - `{"type": "ready", "root"}`：watcher 已启动。
 - `{"type": "change", "changes": [{"path", "abs_path", "action": "added"|"modified"|"deleted"}]}`：每秒批次一次。隐藏 / 被忽略的目录 (`.git`、`node_modules`、`__pycache__`、`.venv`、`.mypy_cache` 等) 会被过滤。
 - `{"type": "error", "text"}`。
+
+### `WS /ws/changes`
+
+告知页面所显示的某个列表已变化，页面随后重新请求对应的普通路由，不必轮询。不发送任何内容。
+
+- 送入：`{watch: [kind, ...]}`，替换当前关注的集合。kind 有
+  `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
+  `session:<id>`、`drives:<id>`。未知的 kind 不会出现在应答中。
+- 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
+  `{type: "changed", kinds}`，最多每 4 秒一次；20 秒没有其他帧时发送 `{type: "alive"}`。
+- 列表以连接用户的身份读取，访问范围与各路由相同。
 
 ### `WS /ws/logs`
 

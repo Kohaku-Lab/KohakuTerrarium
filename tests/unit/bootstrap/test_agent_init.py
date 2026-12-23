@@ -71,8 +71,9 @@ class TestInitLLM:
 
         monkeypatch.setattr(ai_mod, "create_llm_provider", fake_create)
         cfg = AgentConfig(name="a")
-        fake = SimpleNamespace(config=cfg, _llm_spec="prof-x")
-        AgentInitMixin._init_llm(fake)
+        fake = AgentInitMixin()
+        fake.config, fake._llm_spec = cfg, "prof-x"
+        fake._init_llm()
         # The created provider is stored as self.llm and the override flows through.
         assert fake.llm is built
         assert captured["override"] == "prof-x"
@@ -336,9 +337,8 @@ class TestInitSubagents:
 
         captured = {}
 
-        def fake_init_subagents(config, mgr, registry, loader):
+        def fake_init_subagents(config, mgr, loader):
             captured["mgr"] = mgr
-            captured["registry"] = registry
 
         monkeypatch.setattr(ai_mod, "init_subagents", fake_init_subagents)
         registry = Registry()
@@ -358,7 +358,7 @@ class TestInitSubagents:
         assert fake.subagent_manager._parent_executor is executor
         assert fake.subagent_manager._capture_context == fake.capture_context
         assert fake.subagent_manager._parent_plugins is fake.plugins
-        assert captured["registry"] is registry
+        assert captured["mgr"].parent_registry is registry
 
 
 # ── _init_input / _init_output ──────────────────────────────────

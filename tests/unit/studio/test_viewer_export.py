@@ -56,6 +56,32 @@ class TestAgentsFor:
             ex_mod._agents_for({"agents": ["alice"]}, "ghost")
 
 
+# ── the conversation written ─────────────────────────────────
+
+
+@pytest.mark.parametrize("fmt", ["md", "html"])
+def test_the_chosen_version_and_what_followed_it_are_written(tmp_path, fmt):
+    store = SessionStore(tmp_path / "branches.kohakutr")
+    try:
+        store.init_meta("s", "agent", "p", "/w", ["alice"])
+
+        def say(turn, branch, asked, answered, path=()):
+            at = {"turn_index": turn, "branch_id": branch, "parent_branch_path": path}
+            store.append_event("alice", "user_message", {"content": asked}, **at)
+            store.append_event("alice", "text_chunk", {"content": answered}, **at)
+
+        say(1, 1, "hello", "first answer")
+        say(1, 2, "hello", "second answer")
+        assert "second answer" in ex_mod.build_export(store, "s", fmt, "alice")[1]
+        store.state["alice:branch_view"] = {"1": 1}
+        say(2, 1, "go on", "after the first", [(1, 1)])
+        body = ex_mod.build_export(store, "s", fmt, "alice")[1]
+        assert "first answer" in body and "after the first" in body, body
+        assert "second answer" not in body
+    finally:
+        store.close()
+
+
 # ── render_* functions via build_export ─────────────────────
 
 

@@ -21,6 +21,9 @@ from kohakuterrarium.utils.drive_migration_lock import (
     _MIGRATE_LOCK_TIMEOUT_S,
     _MIGRATE_POLL_S,
 )
+from kohakuterrarium.utils.drive_migration_lock import (
+    drive_sidecar_path as drive_sidecar_path,
+)
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -59,15 +62,6 @@ CREATE TABLE IF NOT EXISTS drive_proposals (
     proposal_id TEXT PRIMARY KEY, drive_id TEXT NOT NULL, blob TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_proposals_drive ON drive_proposals(drive_id);
 """
-
-
-def drive_sidecar_path(session_path: str | Path) -> str:
-    """Return the dedicated Drive sidecar path paired with a session file.
-
-    Keeping Drive storage separate prevents session and dispatcher writes from
-    contending on the same SQLite file.
-    """
-    return str(session_path) + ".drives"
 
 
 # Session deletion includes the sidecar's WAL and shared-memory companions.

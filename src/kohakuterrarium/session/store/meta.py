@@ -8,6 +8,7 @@ from kohakuterrarium.session.store.identity import (
     legacy_conversation_id,
     new_conversation_id,
 )
+from kohakuterrarium.session.store.joined.names import JoinedNames
 from kohakuterrarium.session.vault.io import key_text, read_prefix
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 
@@ -18,6 +19,8 @@ class StoreMetaMixin:
     # Owned by the handle part.
     _path: str
     meta: Any
+    # Owned by the joined part.
+    joined: JoinedNames
 
     def init_meta(
         self,
@@ -43,28 +46,31 @@ class StoreMetaMixin:
 
         now = datetime.now(timezone.utc).isoformat()
 
-        self.meta["session_id"] = session_id
-        self.meta["format_version"] = FORMAT_VERSION
-        self.meta["config_type"] = config_type
-        self.meta["config_path"] = config_path
-        self.meta["config_snapshot"] = config_snapshot or {}
-        self.meta["pwd"] = pwd
-        self.meta["created_at"] = now
-        self.meta["last_active"] = now
-        self.meta["status"] = "running"
-        self.meta["conversation_open"] = True
+        values = {
+            "session_id": session_id,
+            "format_version": FORMAT_VERSION,
+            "config_type": config_type,
+            "config_path": config_path,
+            "config_snapshot": config_snapshot or {},
+            "pwd": pwd,
+            "created_at": now,
+            "last_active": now,
+            "status": "running",
+            "conversation_open": True,
+            "agents": agents,
+            "hostname": platform.node(),
+            "python_version": platform.python_version(),
+        }
         if not self.meta.get("conversation_id"):
-            self.meta["conversation_id"] = new_conversation_id()
-        self.meta["agents"] = agents
-        self.meta["hostname"] = platform.node()
-        self.meta["python_version"] = platform.python_version()
-
+            values["conversation_id"] = new_conversation_id()
         if terrarium_name:
-            self.meta["terrarium_name"] = terrarium_name
+            values["terrarium_name"] = terrarium_name
         if terrarium_channels:
-            self.meta["terrarium_channels"] = terrarium_channels
+            values["terrarium_channels"] = terrarium_channels
         if terrarium_creatures:
-            self.meta["terrarium_creatures"] = terrarium_creatures
+            values["terrarium_creatures"] = terrarium_creatures
+        # One commit: every commit rewrites whole pages.
+        self.meta.update(values)
 
     def update_status(self, status: str) -> None:
         """Update session status (running, paused, completed, crashed)."""
@@ -126,4 +132,4 @@ class StoreMetaMixin:
             if name not in known:
                 known.append(name)
         result["agents"] = known
-        return result
+        return self.joined.meta(result)

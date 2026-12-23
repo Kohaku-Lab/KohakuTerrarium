@@ -136,6 +136,9 @@ class _FakeService:
     async def stop_job(self, cid, jid):
         return True
 
+    async def job_output(self, cid, jid, after=None):
+        return {"job_id": jid, "start": after}
+
     async def promote_job(self, cid, jid):
         return False
 
@@ -210,6 +213,12 @@ class _FakeService:
     async def set_working_dir(self, cid, new_path):
         return new_path
 
+    async def workspace_changes(self, cid, root=None):
+        return {"root": root}
+
+    async def workspace_diff(self, cid, path, **options):
+        return {"path": path, **options}
+
     async def native_tool_inventory(self, cid):
         return []
 
@@ -255,6 +264,7 @@ def _make_service(remote_specs=None) -> MultiNodeTerrariumService:
     svc._remotes = {}
     svc._home = {}
     svc._creature_name_cache = {}
+    svc._unanswered = {}
     svc._cross_subs = {}
     svc._cluster_links = set()
     svc._runtime_graph_meta_lookup = None
@@ -581,6 +591,7 @@ class TestPerCreatureRoutes:
         assert await svc.list_jobs("c1") == [{"id": "j1"}]
         assert await svc.stop_job("c1", "j1") is True
         assert await svc.promote_job("c1", "j1") is False
+        assert await svc.job_output("c1", "j1", 5) == {"job_id": "j1", "start": 5}
         assert (await svc.chat_history("c1"))["messages"] == []
         assert await svc.chat_branches("c1") == [{"t": 1}]
         assert (await svc.regenerate("c1"))["status"] == "completed"
@@ -593,6 +604,13 @@ class TestPerCreatureRoutes:
         assert (await svc.get_system_prompt("c1"))["text"] == "sys"
         assert await svc.get_working_dir("c1") == "/cwd"
         assert await svc.set_working_dir("c1", "/new") == "/new"
+        assert await svc.workspace_changes("c1", "/r") == {"root": "/r"}
+        assert await svc.workspace_diff("c1", "a", old_path="b", context=1) == {
+            "path": "a",
+            "old_path": "b",
+            "root": None,
+            "context": 1,
+        }
         assert await svc.native_tool_inventory("c1") == []
         assert await svc.get_native_tool_options("c1") == {}
         assert await svc.set_native_tool_options("c1", "t", {}) == {}

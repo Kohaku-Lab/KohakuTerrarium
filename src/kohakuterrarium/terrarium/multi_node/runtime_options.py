@@ -50,6 +50,29 @@ class MultiNodeRuntimeOptionsMixin:
             creature_id, lambda svc: svc.set_working_dir(creature_id, new_path)
         )
 
+    async def workspace_changes(
+        self, creature_id: str, root: str | None = None
+    ) -> dict[str, Any]:
+        return await self._route_per_creature(
+            creature_id, lambda svc: svc.workspace_changes(creature_id, root)
+        )
+
+    async def workspace_diff(
+        self,
+        creature_id: str,
+        path: str,
+        *,
+        old_path: str | None = None,
+        root: str | None = None,
+        context: int = 3,
+    ) -> dict[str, Any]:
+        return await self._route_per_creature(
+            creature_id,
+            lambda svc: svc.workspace_diff(
+                creature_id, path, old_path=old_path, root=root, context=context
+            ),
+        )
+
     async def native_tool_inventory(self, creature_id: str) -> list[dict[str, Any]]:
         return await self._route_per_creature(
             creature_id, lambda svc: svc.native_tool_inventory(creature_id)

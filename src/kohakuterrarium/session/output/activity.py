@@ -389,6 +389,7 @@ class SessionActivityMixin:
                 "job_id": metadata.get("job_id", ""),
                 "kind": metadata.get("kind", "tool"),
                 "label": metadata.get("label", ""),
+                "labels": list(metadata.get("labels") or ()),
             },
         )
 
@@ -419,6 +420,12 @@ class SessionActivityMixin:
             {
                 "error_type": metadata.get("error_type", "Error"),
                 "error": metadata.get("error", detail),
+                **({"stopped": True} if metadata.get("stopped") else {}),
+                **(
+                    {"stop_parts": metadata["stop_parts"]}
+                    if isinstance(metadata.get("stop_parts"), dict)
+                    else {}
+                ),
                 **(
                     {"response_outcome": metadata["response_outcome"]}
                     if isinstance(metadata.get("response_outcome"), dict)

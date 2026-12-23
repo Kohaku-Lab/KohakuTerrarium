@@ -13,6 +13,7 @@ from kohakuterrarium.errors import (
     ShutdownIncompleteError,
 )
 from kohakuterrarium.core.asyncio_compat import request_cancellation
+from kohakuterrarium.core.agent.restore_hold import RestoreHold
 from kohakuterrarium.core.agent.shutdown import (
     FORCE_SETTLE_SECONDS,
     JOIN_SLACK_SECONDS,
@@ -101,9 +102,28 @@ class AgentLifecycleMixin:
         self._paused = False
         self.trigger_manager.resume_all()
         # One wake releases the gate and lets the consumer claim the full queued batch.
-        self._consumer_resume.set()
-        self._event_inbox.wake()
+        if self._restore_hold is None:
+            self._consumer_resume.set()
+            self._event_inbox.wake()
         logger.info("Agent resumed", agent_name=self.config.name)
+
+    def hold_turns(self, store: Any) -> None:
+        """Queue every event until :meth:`release_turns`; ``store`` attaches later.
+
+        Meanwhile plugins read their state from ``store`` and their writes wait.
+        """
+        self._restore_hold = RestoreHold(store)
+        self._consumer_resume.clear()
+
+    def release_turns(self) -> None:
+        """Store the held plugin state and process the queued events."""
+        hold, self._restore_hold = self._restore_hold, None
+        if hold is None:
+            return
+        hold.commit()
+        if not self._paused:
+            self._consumer_resume.set()
+            self._event_inbox.wake()
 
     async def stop(
         self, *, grace: float | None = None, force: bool = False
@@ -529,7 +549,7 @@ class AgentLifecycleMixin:
         await self._join_work(state, labelled, "jobs")
 
     async def _cancel_subagents(self, state: ShutdownState) -> None:
-        """Request cancellation of sub-agents once, join them, stop interactives."""
+        """Request cancellation of sub-agents once, join them."""
         manager = self.subagent_manager
         request_all = getattr(manager, "request_cancel_all", None)
         if not callable(request_all):
@@ -540,6 +560,3 @@ class AgentLifecycleMixin:
         }
         if labelled:
             await self._join_work(state, labelled, "subagents")
-        await self._run_stage(
-            state, "interactive_subagents", manager.stop_all_interactive()
-        )

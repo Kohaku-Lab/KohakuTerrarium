@@ -112,6 +112,13 @@ Blank preset**. Choose the same provider, enter a different preset name and
 the model ID from the catalog, then save. You can now switch between the two
 names in **Saved presets**.
 
+In `kt-ui`, `/model` lists both: a provider's saved presets, and next to them a
+group with every model the provider itself reports (for example `codex · all`).
+Selecting a model there saves its preset when it has none, brings a saved one up
+to date with the provider's present limits (the row says `updates <name>`), and
+switches the creature. In a session that runs in a server, the lists and the
+saved presets are the server's.
+
 In `kt-cli` or `kt-tui`, open `/config`, choose **Browse provider models**,
 filter the provider’s catalog, and confirm the preset. Open `/model` to select it.
 
@@ -153,7 +160,7 @@ applies are its own operating limits and are not imposed here; `context=<size>`
 (for example `context=872k` or `context=272000`) picks any smaller budget for
 KT's compaction threshold. The presets record the 1M window as
 `context_window`.
-GPT-6 Sol and GPT-6.1 Sol expose low through ultra reasoning; Luna stops at max.
+GPT-6 presets expose low through max reasoning.
 These are subscription controls, separate from direct OpenAI API settings.
 
 Existing aliases such as `sol` continue to resolve to their previous models;
@@ -196,6 +203,7 @@ tools:
   - name: my_tool
     type: custom
     module: ./tools/my_tool.py
+    class: MyTool
 ```
 
 Scalars override; `controller`/`input`/`output` merge; lists extend and dedup by `name`. To replace a list instead of extending:
@@ -336,7 +344,6 @@ subagents:
     type: custom
     module: ./subagents/critic.py
     config: CRITIC_CONFIG
-    interactive: true       # stays alive across parent turns
     can_modify: true
     options:
       budget_inherit: true
@@ -488,7 +495,7 @@ plugins:
       deny_patterns: ["rm -rf", "dd if="]
 ```
 
-See [Plugins](plugins.md) for writing the plugin class and [examples/plugins/tool_guard.py](../../examples/plugins/tool_guard.py) for a reference implementation.
+See [Plugins](plugins.md) for writing the plugin class and [examples/plugins/tool_guard.py](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/plugins/tool_guard.py) for a reference implementation.
 
 ## How do I register MCP servers?
 
@@ -662,10 +669,12 @@ See [Memory](memory.md).
 ## How do I pin a creature to a specific working directory?
 
 ```bash
-kt run path/to/creature --pwd /path/to/project
+cd /path/to/project
+kt run /path/to/creature
 ```
 
-`pwd` is passed to every tool's `ToolContext`.
+The folder `kt run` starts in is the working directory: it is passed to every tool's
+`ToolContext` as `pwd`. `kt resume --pwd <path>` changes it for a saved session.
 
 ## Troubleshooting
 

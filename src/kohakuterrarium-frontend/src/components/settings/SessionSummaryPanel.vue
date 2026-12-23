@@ -5,20 +5,20 @@
       <div class="text-xs text-warm-500 mt-1">{{ t("settings.sessionSummary.hint") }}</div>
     </div>
     <div v-if="override" class="text-xs px-3 py-2 rounded bg-amber/10 text-amber-shadow dark:text-amber-light" data-test="session-summary-override">{{ t("settings.sessionSummary.override", { value: override }) }}</div>
-    <label class="flex items-center justify-between gap-4">
+    <label class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
       <span class="text-sm text-warm-700 dark:text-warm-200">{{ t("settings.sessionSummary.source") }}</span>
-      <el-select v-model="form.source" class="!w-72" data-test="session-summary-source" @change="save">
+      <el-select v-model="form.source" class="!w-72 !max-w-full" data-test="session-summary-source" @change="save">
         <el-option v-for="s in sources" :key="s" :value="s" :label="t(`settings.sessionSummary.source.${s}`)" />
       </el-select>
     </label>
-    <label class="flex items-center justify-between gap-4">
+    <label class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
       <span class="text-sm text-warm-700 dark:text-warm-200">{{ t("settings.sessionSummary.every") }}</span>
       <el-input-number v-model="form.every_n_turns" :min="1" :max="100" data-test="session-summary-every" @change="save" />
     </label>
-    <label class="flex items-start justify-between gap-4">
+    <label class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
       <span class="text-sm text-warm-700 dark:text-warm-200 pt-1">{{ t("settings.sessionSummary.model") }}</span>
-      <span class="flex flex-col gap-1 items-end">
-        <el-input v-model="form.model" class="!w-72" placeholder="provider/model" clearable data-test="session-summary-model" @change="save" />
+      <span class="flex flex-col gap-1 items-end max-w-full">
+        <el-input v-model="form.model" class="!w-72 !max-w-full" placeholder="provider/model" clearable data-test="session-summary-model" @change="save" />
         <span class="text-[11px] text-warm-500">{{ t("settings.sessionSummary.modelHint") }}</span>
       </span>
     </label>

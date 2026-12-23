@@ -79,8 +79,8 @@ subagents:
 ```
 
 The `plugins` list replaces the preset's list. Keep a reporting allowance between
-the hard model-call budget and the absolute loop cap. `timeout` is the whole-run
-deadline. The budget plugin's current `walltime_budget` measures time around LLM
+the hard model-call budget and the absolute loop cap. `timeout` limits
+the whole run, without the time the run waits for a person's answer. The budget plugin's current `walltime_budget` measures time around LLM
 calls, not total elapsed time including tools; do not use it as a whole-run timer.
 
 ## Context forks and `/btw`
@@ -100,17 +100,7 @@ an absolute 14-call cap, a 600-second timeout, no automatic compaction, and no
 shared parent iteration budget. Inherited tool inventories are background, not
 capabilities granted to the child.
 
-Context forks inherit only opted-in parent pre-tool authorization guards, checked
-against the live enabled/applicable plugins after child argument transformations.
-This is not blanket plugin inheritance: parent budgets, context hooks, and
-lifecycle hooks are not shared. The builtin `sandbox` and `permgate` opt in;
-new permission approvals made in a child remain private to that child. Custom
-plugins opt in with `inherit_fork_policy = True` and may implement
-`fork_tool_policy()` to create a validation-only guard with child-private state.
-If parent policy identities or options change during an async approval, the tool
-invocation is blocked for retry. These are known-tool authorization guards, not
-an OS sandbox or automatic containment of arbitrary custom tool code.
-See [fork authorization policies](../reference/plugin-hooks.md#fork-authorization-policies).
+Like every sub-agent, a context fork [follows the parent's policies](#the-parents-policies).
 
 Disable the builtin and user side conversations at the creature level:
 
@@ -213,6 +203,40 @@ Inline entries support `SubAgentConfig` fields such as prompts, tools, output
 routing, models, plugins, compaction, `max_turns`, and `timeout`. Runtime budget
 axes live under the budget plugin's `options`, not directly on `SubAgentConfig`.
 Use module-backed configs when an application needs shared Python definitions.
+
+## The parent's policies
+
+Every sub-agent follows the authorization policies its parent runs: builtin and
+custom ones, context forks and `/btw`, and those that plugins or slash commands
+start. The builtin `sandbox` and `permgate` are such policies.
+They are checked live, for each tool call, after the sub-agent's own plugins have
+seen it; the sub-agent's own plugins still apply and can only add limits. Parent
+budgets, context hooks and lifecycle hooks are not shared.
+
+With `permgate` on the parent:
+
+- The question appears where the parent's own questions appear and names the
+  sub-agent: `Allow tool: write? (sub-agent worker)`.
+- A tool the user has already set to "Always allow" on the parent is not asked
+  about again. "Always allow in this run" on a sub-agent's question counts for that
+  run only, not for the parent or for other sub-agents.
+- A background sub-agent waits for the answer while the parent goes on. Without
+  an answer it waits until `timeout_s` passes (the call is then denied) or until
+  the job is stopped; its own `timeout` stands still while a question of the run
+  is open. Where nobody can answer (`kt run --task`, a script without a UI) the
+  `timeout` keeps running and ends the wait; set `timeout_s` or an `allowlist`
+  there.
+- `permgate` in `default_plugins` stays with the parent; sub-agents follow it
+  there and get no copy of their own. A `permgate` in a sub-agent's own `plugins:`
+  has nobody to ask: it refuses every tool it gates, and the log says so when the
+  sub-agent starts. Set it on the parent instead.
+
+If the parent's policies or their options change while a question is open, that
+call is blocked and can be tried again. Custom plugins opt in with
+`inherit_fork_policy = True`; see
+[authorization policies for sub-agents](../reference/plugin-hooks.md#authorization-policies-for-sub-agents).
+These are authorization checks for known tools, not an OS sandbox for arbitrary
+custom tool code.
 
 ## Parent budgets and compaction
 

@@ -11,6 +11,7 @@ import kohakuterrarium.terrarium.graph.identity_engine as _identity
 import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
 from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
@@ -18,6 +19,7 @@ from kohakuterrarium.terrarium.creature.host import (
     apply_creature_name,
     build_creature,
 )
+from kohakuterrarium.terrarium.creature.naming import claim_record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 
 if TYPE_CHECKING:
@@ -37,7 +39,7 @@ async def add_creature(
     start: bool = True,
     is_privileged: bool = False,
     parent_creature_id: str | None = None,
-    io: str = "config",
+    io: str | None = None,
     strict: bool = True,
     session: bool | str | Path | SessionStore | None = None,
     name: str | None = None,
@@ -85,6 +87,7 @@ async def add_creature(
                 will_persist=session is not False
                 and (session is not None or engine._session_dir is not None),
             )
+            claim_record_key(engine, creature, graph_id)
         gid = _topo.add_creature(
             engine._topology, creature.creature_id, graph_id=graph_id
         )
@@ -113,6 +116,7 @@ async def add_creature(
     _channels.bind_creature_to_environment(creature, graph_env)
     _channels.register_engine_handle(graph_env, engine)
     engine._creatures[creature.creature_id] = creature
+    _share_attendance(engine, creature)
     _wiring.install_output_wiring_resolver(engine)
 
     if register_basic is not None:
@@ -129,25 +133,36 @@ async def add_creature(
             graph_id=gid,
         )
     )
+    minted = None
     try:
+        minted = await _autosession.mint_for_new_creature(
+            engine, creature, config=config, session=session
+        )
+        if engine._creatures.get(creature.creature_id) is not creature:
+            raise KeyError(f"creature {creature.creature_id!r} was removed")
         if start:
             await creature.start()
+        minted, opened = None, minted
         await _autosession.attach_for_new_creature(
-            engine, creature, config=config, session=session
+            engine, creature, session=session, minted=opened
         )
         if start:
             engine._emit(
                 EngineEvent(
                     kind=EventKind.CREATURE_STARTED,
                     creature_id=creature.creature_id,
-                    graph_id=gid,
+                    graph_id=creature.graph_id,
                 )
             )
             if engine._drive_runtime is not None:
                 engine._drive_runtime.schedule_reconcile(creature)
-        await _checkpoint.checkpoint(engine, gid)
+        await _checkpoint.checkpoint(engine, creature.graph_id)
         return creature
     except BaseException:
+        if minted is not None:
+            await minted.discard()
+        if engine._creatures.get(creature.creature_id) is not creature:
+            raise
         cleanup = asyncio.create_task(engine.remove_creature(creature.creature_id))
         try:
             await asyncio.shield(cleanup)
@@ -157,6 +172,27 @@ async def add_creature(
         raise
 
 
+def _share_attendance(engine: "Terrarium", creature: Creature) -> None:
+    """A creature in a graph where a person watches any member is watched too."""
+    router = getattr(creature.agent, "output_router", None)
+    if not isinstance(router, OutputRouter):
+        return
+
+    def watched() -> bool:
+        graph = engine._topology.graphs.get(creature.graph_id)
+        routers = [
+            getattr(engine._creatures[member].agent, "output_router", None)
+            for member in (graph.creature_ids if graph is not None else ())
+            if member in engine._creatures
+        ]
+        return any(isinstance(r, OutputRouter) and r.attended_directly for r in routers)
+
+    if watched():
+        router.note_answer()
+    else:
+        router.look_nearby(watched)
+
+
 def _prepare_creature(
     engine: "Terrarium",
     config: CreatureBuildInput | Creature,
@@ -164,7 +200,7 @@ def _prepare_creature(
     creature_id: str | None,
     llm: Any,
     pwd: str | None,
-    io: str,
+    io: str | None,
     strict: bool,
     name: str | None,
     tools: list[Any] | None,

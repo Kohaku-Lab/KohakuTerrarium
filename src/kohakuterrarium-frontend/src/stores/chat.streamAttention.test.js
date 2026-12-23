@@ -53,3 +53,32 @@ describe("chat store attention while a reply streams", () => {
     expect(chat.attentionByTab.main.background).toBe(true)
   })
 })
+
+describe("work noted for a creature the store heard nothing of", () => {
+  beforeEach(() => setActivePinia(createPinia()))
+  const jobs = () => ({ python_1: { name: "python", type: "tool", startedAt: Date.now() - 3000 } })
+
+  it("counts it as working until its own end arrives", () => {
+    const chat = streamingStore()
+    chat.noteWork("scout", jobs())
+    expect(chat.processingByTab.scout).toBe(true)
+    expect(chat.runningJobs.python_1.tab).toBe("scout")
+    chat._onMessage({
+      type: "activity",
+      activity_type: "tool_done",
+      source: "scout",
+      name: "python",
+      job_id: "python_1",
+    })
+    chat._onMessage({ type: "processing_end", source: "scout" })
+    expect([chat.processingByTab.scout, chat.runningJobs]).toEqual([false, {}])
+  })
+
+  it("does not speak over what the store already knows", () => {
+    const chat = streamingStore()
+    chat._onMessage({ type: "processing_start", source: "scout" })
+    chat._onMessage({ type: "processing_end", source: "scout" })
+    chat.noteWork("scout", jobs())
+    expect([chat.processingByTab.scout, chat.runningJobs]).toEqual([false, {}])
+  })
+})

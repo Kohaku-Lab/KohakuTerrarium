@@ -15,7 +15,11 @@ import httpx
 AsyncOpenAI = None
 HAS_OPENAI = importlib.util.find_spec("openai") is not None
 
-from kohakuterrarium.errors import ResponseStreamError
+from kohakuterrarium.errors import (
+    LLMNotConfiguredError,
+    ResponseStreamError,
+    UnusableResponseError,
+)
 from kohakuterrarium.llm.responses import ws_options
 from kohakuterrarium.llm.base import (
     BaseLLMProvider,
@@ -25,7 +29,8 @@ from kohakuterrarium.llm.base import (
     OverflowRecoveryState,
     ToolSchema,
 )
-from kohakuterrarium.llm.codex.auth import CodexTokens, oauth_login, refresh_tokens
+from kohakuterrarium.llm.codex.auth import CodexTokens, refresh_tokens
+from kohakuterrarium.llm.codex.effort import wire_effort
 from kohakuterrarium.llm.codex.format import (
     extract_instructions,
     fix_tool_call_pairing,
@@ -42,15 +47,19 @@ from kohakuterrarium.llm.codex.rate_limits import (
 )
 from kohakuterrarium.llm.codex.stream import process_codex_event, stream_codex_ws_turn
 from kohakuterrarium.llm.codex.ws import CodexWSMixin
+from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.recovery.errors import (
+    ErrorClass,
     RetryPolicy,
     backoff_delay,
     classify_openai_error,
 )
+from kohakuterrarium.llm.recovery.outcome import declined_by_error
 from kohakuterrarium.llm.responses.ws import ResponsesWSError, ResponsesWSSession
 from kohakuterrarium.llm.stream.replay import ReplayFilter
 from kohakuterrarium.llm.responses.ws_recovery import (
+    STATUS_EVENTS,
     WSRecovery,
     fresh_recovery,
     server_rejected,
@@ -60,6 +69,8 @@ from kohakuterrarium.modules.tool.request_replay import tool_request_replay
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+SIGN_IN_HINT = "Sign in with 'kt login codex' or in the web UI's settings."
 
 
 class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
@@ -85,7 +96,13 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
     ):
         super().__init__(LLMConfig(model=model, retry_policy=retry_policy))
         self.model = model
-        self.reasoning_effort = reasoning_effort  # Codex effort wire value.
+        self.reasoning_effort = wire_effort(reasoning_effort)
+        if self.reasoning_effort != reasoning_effort:
+            logger.warning(
+                "Codex client mode is not a reasoning effort; using another",
+                configured=reasoning_effort,
+                sent=self.reasoning_effort or "model default",
+            )
         self.service_tier = service_tier  # Optional Responses API service tier.
         self.timeout = timeout
         self.max_retries = max_retries
@@ -111,6 +128,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         self._last_assistant_parts: list[Any] = []
         self._last_assistant_extra_fields: dict[str, Any] = {}
         self._reasoning = ResponsesReasoningCollector()
+        self._outcome = ResponsesOutcome()
         self.prompt_cache_key: str | None = None
 
     @property
@@ -118,12 +136,23 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         """``(base_url, api_key)`` for image requests; both ``None`` on the ChatGPT login."""
         return self._base_url, self._api_key
 
+    def check_credentials(self) -> None:
+        """Raise :class:`LLMNotConfiguredError` when nobody is signed in."""
+        if not self._api_key and CodexTokens.load() is None:
+            raise LLMNotConfiguredError(f"Not signed in to Codex. {SIGN_IN_HINT}")
+
     async def ensure_authenticated(self) -> None:
-        """Build the client from an API key or a valid OAuth token set."""
+        """Build the client from an API key or a valid OAuth token set.
+
+        Raises:
+            LLMNotConfiguredError: Nobody is signed in, or the sign-in ran out
+                and could not be renewed. Only an explicit login signs in.
+        """
         if self._api_key:
             self._rebuild_client()
             return
 
+        self.check_credentials()
         self._tokens = CodexTokens.load()
 
         if self._tokens and self._tokens.is_expired():
@@ -132,9 +161,10 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             except Exception as e:
                 logger.warning("Token refresh failed", error=str(e))
                 self._tokens = None
-
-        if not self._tokens:
-            self._tokens = await oauth_login()
+                raise LLMNotConfiguredError(
+                    f"The Codex sign-in has expired and could not be renewed ({e}). "
+                    f"{SIGN_IN_HINT}"
+                ) from e
 
         self._rebuild_client()
 
@@ -308,7 +338,12 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                                 yield text
                     return
                 except Exception as exc:
-                    if isinstance(exc, ResponseStreamError):
+                    if isinstance(exc, UnusableResponseError):
+                        raise
+                    if declined := declined_by_error(exc, self.model):
+                        raise declined from exc
+                    refused = isinstance(exc, ResponseStreamError)
+                    if refused and not exc.context_overflow:
                         raise
                     limit = reported_image_limit(exc, self._request_image_limit)
                     if (
@@ -325,7 +360,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
                             continue
                     if recovery is not None and recovery.delivered:
                         raise
-                    cls = classify_openai_error(exc)
+                    cls = ErrorClass.OVERFLOW if refused else classify_openai_error(exc)
                     if not emitted and server_rejected(exc):
                         replacement = await self._recover_context(
                             cls, exc, current, overflow_state
@@ -393,6 +428,7 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         self._last_assistant_parts = []
         self._last_assistant_extra_fields = {}
         self._reasoning = ResponsesReasoningCollector()
+        self._outcome = ResponsesOutcome()
         await self._ensure_valid_token()
 
         if not self._client:
@@ -523,13 +559,20 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
             logger.error("Codex API request failed", error=str(e))
             raise
 
+        output_started = False
         try:
             async for event in stream:
                 if recovery is not None:
                     await recovery.status(None)
                 piece = process_codex_event(
-                    self, event, collected_tool_calls, validate_outcome=True
+                    self,
+                    event,
+                    collected_tool_calls,
+                    validate_outcome=True,
+                    output_started=output_started,
                 )
+                if getattr(event, "type", "") not in STATUS_EVENTS:
+                    output_started = True
                 if piece is not None:
                     yield piece
                 if getattr(event, "type", "") == "response.completed":

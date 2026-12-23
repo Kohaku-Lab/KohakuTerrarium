@@ -16,9 +16,21 @@ from kohakuvault import KVault
 from kohakuterrarium.session.errors import SessionNotReadyError, SessionViewClosedError
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.occupancy.gate import ResourceLease, acquire_legacy
+from kohakuterrarium.session.store.events.discovery import (
+    discover_agents as find_agents,
+    discover_namespaces,
+)
 from kohakuterrarium.session.store.events.path_codec import coded_events
+from kohakuterrarium.session.store.joined.chains import live_creatures
+from kohakuterrarium.session.store.joined.names import (
+    JOINED_KEY,
+    MANIFEST_KEY,
+    JoinedNames,
+    has_messages,
+    resolve_joined,
+)
 from kohakuterrarium.session.vault.handles import dispose
-from kohakuterrarium.session.vault.io import key_text, read_prefix
+from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
 from kohakuterrarium.session.vault.read import AbsentTable, open_read_table
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
@@ -42,6 +54,7 @@ class SessionReadView:
     def __init__(self, path: str | Path) -> None:
         self._source = coerce_fs_path(path).expanduser().resolve(strict=True)
         self._handles: dict[str, KVault | None] = {}
+        self._joined: JoinedNames | None = None
         self._closed = False
         self._resource_lease: ResourceLease | None = acquire_legacy(
             self._source, "read_view"
@@ -73,7 +86,35 @@ class SessionReadView:
             self._handles[table] = open_read_table(self._source, table, snapshot=True)
             if table == "events" and self._handles[table] is not None:
                 self._handles[table] = self._with_paths(self._handles[table])
+                joined = self._joined_names()
+                if joined:
+                    self._handles[table] = joined.events(self._handles[table])
         return self._handles[table]
+
+    def _joined_names(self) -> JoinedNames:
+        """The creatures of this file whose history lies under several names."""
+        if self._joined is None:
+            self._joined = JoinedNames({})
+            self._joined = self._find_joined()
+        return self._joined
+
+    def _find_joined(self) -> JoinedNames:
+        events = self._table("events")
+        live = live_creatures(self.get("meta", MANIFEST_KEY))
+        if events is None or not live:
+            return JoinedNames({})
+        saved = self._table("conversation")
+        known = {*(self.get("meta", "agents") or [])}
+        known.update(() if saved is None else map(key_text, scan_keys(saved)))
+        # Event keys are listed only when the file names a creature it no longer has.
+        if self.get("meta", JOINED_KEY) is None and not known - set(live):
+            return JoinedNames({})
+        return resolve_joined(
+            lambda key: self.get("meta", key),
+            events,
+            {key.rsplit(":e", 1)[0] for key in self._event_keys() if ":e" in key},
+            lambda name: has_messages(self.get("conversation", name)),
+        )
 
     def _with_paths(self, events: KVault) -> Any:
         """``events`` decoding branch paths through the file's node table."""
@@ -131,19 +172,24 @@ class SessionReadView:
         meta = dict(self.items("meta"))
         known = list(meta.get("agents") or [])
         if discover_agents:
-            for raw_key in self._event_keys():
-                parts = raw_key.rsplit(":e", 1)
-                if len(parts) != 2:
-                    continue
-                agent = parts[0]
-                if (
-                    agent != "terrarium"
-                    and ":attached:" not in agent
-                    and agent not in known
-                ):
-                    known.append(agent)
+            found = find_agents(self._namespaces())
+            known += [name for name in found if name not in known]
         meta["agents"] = known
-        return meta
+        return self._joined_names().meta(meta)
+
+    def _namespaces(self) -> list[str]:
+        """Every event namespace; a store writing the file here knows them already."""
+        self._check_open()
+        live = live_store_for(self._source)
+        if live is not None and live.is_ready:
+            try:
+                written = live.written_namespaces()
+            except Exception as exc:
+                logger.debug("The live store is closing", error=str(exc))
+            else:
+                if written is not None:
+                    return written
+        return discover_namespaces(self._event_keys())
 
     def _event_keys(self) -> Iterator[str]:
         """Event keys in order; namespace discovery reads keys, never payloads."""

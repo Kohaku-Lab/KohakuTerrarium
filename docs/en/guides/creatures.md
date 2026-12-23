@@ -60,6 +60,7 @@ tools:
   - name: my_tool          # new tool, appended
     type: custom
     module: ./tools/my_tool.py
+    class: MyTool
 ```
 
 Rules (one unified model across all fields):
@@ -76,7 +77,7 @@ Two directives opt out of defaults:
 # 1. Drop an inherited field entirely, then redefine from scratch
 no_inherit: [tools, plugins]
 tools:
-  - { name: think, type: builtin }
+  - { name: read, type: builtin }
 
 # 2. Replace the inherited prompt chain (sugar for
 #    no_inherit: [system_prompt, system_prompt_file])
@@ -101,7 +102,7 @@ subagents:
 # terrarium creature that re-purposes an OOTB creature as a team specialist
 creatures:
   - name: reviewer
-    base_config: "@kt-biome/creatures/critic"
+    base_config: "@kt-biome/creatures/swe"
     prompt_mode: replace
     system_prompt: |
       You are the team's lead reviewer. Speak only to approve or reject, with one-line reasoning.
@@ -258,7 +259,6 @@ subagents:
     type: custom
     module: ./subagents/specialist.py
     config: SPECIALIST_CONFIG
-    interactive: true                 # stays alive across parent turns
     can_modify: true
     options:
       budget_inherit: true

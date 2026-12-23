@@ -425,6 +425,60 @@ def test_prepare_snapshot_cleared_exact_empty_accepted(store: SessionStore) -> N
     assert outcome["messages"] == []
 
 
+@pytest.mark.parametrize(("clear_at", "kept"), [(2, True), (3, False)])
+def test_clear_covers_only_a_background_turn_opened_after_it(
+    store: SessionStore, clear_at: int, kept: bool
+) -> None:
+    background = {
+        **_EVENTS[3],
+        "event_id": 3,
+        "content": "background",
+        "parent_branch_path": [[1, 1]],
+    }
+    events = [*copy.deepcopy(_EVENTS[:2]), background]
+    store.save_branch_snapshot(
+        "alice",
+        _EMPTY_SYSTEM,
+        branch={
+            "turn_index": 1,
+            "branch_id": 1,
+            "parent_branch_path": [],
+            "context_cutoff_event_id": clear_at,
+        },
+        watermark=clear_at,
+    )
+    outcome = _prepare(store, events, {1: 1, 2: 1})
+    if kept:
+        assert [m["content"] for m in outcome["messages"][1:]] == ["background"]
+        assert outcome["context_cutoff_event_id"] == clear_at
+    else:
+        assert outcome is None
+
+
+def test_clear_covers_a_history_without_user_messages(store: SessionStore) -> None:
+    background = {
+        **_EVENTS[3],
+        "event_id": 1,
+        "turn_index": 1,
+        "content": "background",
+        "parent_branch_path": [],
+    }
+    asked = {**_EVENTS[2], "event_id": 2, "parent_branch_path": [[1, 1]]}
+    store.save_branch_snapshot(
+        "alice",
+        _EMPTY_SYSTEM,
+        branch={
+            "turn_index": 1,
+            "branch_id": 1,
+            "parent_branch_path": [],
+            "context_cutoff_event_id": 1,
+        },
+        watermark=1,
+    )
+    outcome = _prepare(store, [background, asked], {1: 1, 2: 1})
+    assert [m["content"] for m in outcome["messages"][1:]] == [asked["content"]]
+
+
 def test_prepare_snapshot_cleared_foreign_message_rejected(store: SessionStore) -> None:
     foreign = _EMPTY_SYSTEM + [
         {
@@ -770,3 +824,53 @@ def test_checkpoint_keeps_only_results_its_summary_replaced(
         m["content"] for m in restored["messages"]
     ] == [m["content"] for m in checkpoint]
     assert unchanged is kept
+
+
+def test_only_the_checkpoint_that_wins_is_checked_against_the_log(tmp_path):
+    """Older checkpoints that fit too cost no pass over the whole log."""
+    events = []
+    records = []
+    for turn in range(1, 7):
+        path = [[t, 1] for t in range(1, turn)]
+        for kind, text in (("user_message", f"u{turn}"), ("text", f"a{turn}")):
+            events.append(
+                {
+                    "event_id": len(events) + 1,
+                    "type": kind,
+                    "content": text,
+                    "turn_index": turn,
+                    "branch_id": 1,
+                    "parent_branch_path": path,
+                }
+            )
+        records.append(
+            {
+                "path": [*path, [turn, 1]],
+                "watermark": len(events),
+                "messages": replay_with_settled_tools(events, include_metadata=True),
+                "compact_state": {"compact_count": turn, "last_compact_time": 0.0},
+            }
+        )
+    checked = []
+
+    def needs_replay(*args, **kwargs):
+        checked.append(args)
+        return snapshot_needs_settled_tool_replay(*args, **kwargs)
+
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        prepared = prepare_snapshot(
+            store,
+            "alice",
+            events,
+            {turn: 1 for turn in range(1, 7)},
+            replay=replay_with_settled_tools,
+            needs_replay=needs_replay,
+            # The stored order of the records does not matter.
+            records=records[3:] + records[:3],
+        )
+    finally:
+        store.close()
+    assert prepared["compact_state"]["compact_count"] == 6
+    assert [m["content"] for m in prepared["messages"]][-2:] == ["u6", "a6"]
+    assert len(checked) == 1

@@ -72,6 +72,7 @@ tools:
   - name: my_tool
     type: custom
     module: ./tools/my_tool.py
+    class: MyTool
 ```
 
 纯量会覆盖；`controller`/`input`/`output` 是浅层合并；列表会延伸、并依 `name` 去重。如果要取代整个列表而不是延伸：
@@ -173,13 +174,18 @@ subagents:
     type: custom
     module: ./subagents/critic.py
     config: CRITIC_CONFIG
-    interactive: true       # 跨父回合持续活著
     can_modify: true
 ```
 
-内置：`worker`、`coordinator`、`explore`、`plan`、`research`、`critic`、`response`、`memory_read`、`memory_write`、`summarize`。
+内置：`explore`、`critic`、`fork`、`response`、`memory_read`、`memory_write`、`summarize`。`worker`、`coordinator`、`plan`、`research` 这些旧条目会产生警告并被跳过；这类工作请用自定义子代理或图中的 Creature。
 
-内置子代理已经启用 `default_plugins: ["auto-compact"]`，并配置统一的 `budget` 插件作为最小预算：`turn_budget: [40, 60]`、`tool_call_budget: [75, 100]`，且没有 walltime 限制。专家需要更多空间时，请覆盖 `budget` 插件的 `options`。
+即使没有 `subagents:` 列表，也会自动加入 `fork`。它用父代理上下文的快照处理范围明确的侧边任务；`explore` 与 `critic` 仍从新的上下文开始。名为 `fork` 的明确条目会覆盖隐含的 preset。要停用上下文 fork 并拒绝 `/btw` 侧边提问：
+
+```yaml
+fork_enabled: false
+```
+
+三个检查型子代理使用 `read`、`glob`、`grep` 与 `tree`，模型调用的软/硬预算是 8/12，工具调用是 24/40，绝对上限 14 次调用，timeout 600 秒，不自动压缩。服务型 preset 使用 `default_plugins: ["auto-compact"]`、`turn_budget: [40, 60]` 与 `tool_call_budget: [75, 100]`。限制与 `/btw` 命令见[子代理指南](sub-agents.md)。
 
 对于纯 YAML 专家，使用不带 `module`/`config` 的 `type: custom`，并把 `SubAgentConfig` 字段直接写在条目里：
 
@@ -229,7 +235,7 @@ triggers:
     prompt: "Context changed, re-plan if needed."
 ```
 
-内置：`timer`、`context`、`channel`、`custom`、`package`。触发器触发时 `prompt` 会塞进 `TriggerEvent.prompt_override`。若要时钟对齐的排程器，请改以 setup 工具的形式暴露 `SchedulerTrigger`，见 [怎么加工具？](#怎么加工具)，以及 [reference/builtins](../reference/builtins.md#setup-able-triggers-exposed-as-tools-via-type-trigger) 里的 `add_schedule` 条目。
+内置：`timer`、`context`、`channel`、`custom`、`package`。触发器触发时 `prompt` 会塞进 `TriggerEvent.prompt_override`。若要时钟对齐的排程器，请改以 setup 工具的形式暴露 `SchedulerTrigger`，见 [怎么加工具？](#怎么加工具)，以及 [reference/builtins](../reference/builtins.md#可安装的-trigger以-type-trigger-形式暴露为工具) 里的 `add_schedule` 条目。
 
 ## 怎么设置压缩？
 
@@ -292,7 +298,7 @@ plugins:
       deny_patterns: ["rm -rf", "dd if="]
 ```
 
-插件类别怎么写请看 [插件指南](plugins.md)，参考实作在 [examples/plugins/tool_guard.py](../../examples/plugins/tool_guard.py)。
+插件类别怎么写请看 [插件指南](plugins.md)，参考实作在 [examples/plugins/tool_guard.py](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/plugins/tool_guard.py)。
 
 ## 怎么注册 MCP server？
 
@@ -399,10 +405,11 @@ memory:
 ## 怎么把Creature固定在特定工作目录？
 
 ```bash
-kt run path/to/creature --pwd /path/to/project
+cd /path/to/project
+kt run /path/to/creature
 ```
 
-`pwd` 会传进每个工具的 `ToolContext`。
+执行 `kt run` 时所在的目录就是工作目录，会作为 `pwd` 传进每个工具的 `ToolContext`。已保存的会话用 `kt resume --pwd <path>` 更改。
 
 ## 疑难排解
 

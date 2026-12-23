@@ -36,8 +36,10 @@ from kohakuterrarium.api.routes.persistence.live_paths import (
     live_store_for,
     live_store_path,
 )
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.session.errors import SessionViewClosedError
+from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.store import resolve_session_path_default
 from kohakuterrarium.studio.persistence.viewer.diff import (
     _load_messages,
     build_diff_payload,
@@ -62,30 +64,29 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 router = APIRouter()
 
 
-async def _resolve_or_404(session_name: str, service: TerrariumService | None = None):
+async def _resolve_or_404(
+    session_name: str, service: TerrariumService, folders: SessionFolders
+) -> Path:
     """Resolve a session path off-loop or raise 404 when it is unavailable.
 
     Live graph IDs resolve through the attached store because their on-disk
     filenames use creature IDs and cannot be found by graph-ID lookup.
     """
-    if service is not None:
-        live = live_store_path(service, session_name)
-        if live is not None:
-            return live
-    path = await asyncio.to_thread(resolve_session_path_default, session_name)
+    live = live_store_path(service, session_name)
+    if live is not None:
+        return live
+    path = await asyncio.to_thread(folders.find, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
     return path
 
 
 def _resolve_cluster_paths(
-    session_name: str, service: TerrariumService
+    session_name: str, service: TerrariumService, folders: SessionFolders
 ) -> list[tuple[str, Path]]:
     """Resolve the available store paths for a standalone or clustered session.
 
-    The module-level ``resolve_session_path_default`` binding is intentional:
-    callers may replace this route-local resolution seam independently of the
-    Studio helper. Standalone sessions produce one entry, while an unknown
+    Standalone sessions produce one entry, while an unknown
     session produces none. Cluster members without a materialized mirror are
     omitted so available members remain viewable.
 
@@ -99,7 +100,7 @@ def _resolve_cluster_paths(
     members = cluster_fold.cluster_groups(service).get(primary, {session_name})
     out: list[tuple[str, Path]] = []
     for member_sid in sorted(members):
-        path = resolve_session_path_default(member_sid)
+        path = folders.find(member_sid)
         if path is None:
             continue
         out.append((member_sid, path))
@@ -107,10 +108,12 @@ def _resolve_cluster_paths(
 
 
 async def _resolve_cluster_or_404(
-    session_name: str, service: TerrariumService
+    session_name: str, service: TerrariumService, folders: SessionFolders
 ) -> list[tuple[str, Path]]:
     """Resolve cluster paths off-loop or raise 404 when no member is available."""
-    members = await asyncio.to_thread(_resolve_cluster_paths, session_name, service)
+    members = await asyncio.to_thread(
+        _resolve_cluster_paths, session_name, service, folders
+    )
     if not members:
         raise HTTPException(404, f"Session not found: {session_name}")
     return members
@@ -134,18 +137,27 @@ async def _build_single(
     session_name: str,
     path: Path,
     builder: Callable[[SessionStore, str], Any],
+    *,
+    whole_log: bool = False,
 ) -> Any:
     """Build one session payload, reusing an attached live store when possible.
 
     Opening a second connection to an actively written store can raise
     ``SQLITE_IOERR`` on POSIX. Live reads reuse the engine-owned store on its
     affinity thread, while saved-store reads run as an off-loop open/build/close
-    unit.
+    unit. A ``whole_log`` build of a live session reads the log beside the
+    session's own store work instead of holding it up.
     """
     store = live_store_for(service, session_name)
     if store is not None and str(getattr(store, "_path", "")) == str(path):
         name = normalize_session_stem(path)
-        return await store.run(builder, store, name)
+        if not whole_log:
+            return await store.run(builder, store, name)
+        try:
+            return await read_beside(store, builder, name)
+        except SessionViewClosedError:
+            # The session stopped during the read; its file is complete.
+            pass
     return await asyncio.to_thread(_run_with_store, path, builder)
 
 
@@ -173,8 +185,9 @@ def _run_per_member(
 async def get_session_tree(
     session_name: str,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    members = await _resolve_cluster_or_404(session_name, service)
+    members = await _resolve_cluster_or_404(session_name, service, folders)
     if len(members) == 1:
         # A standalone session needs no cross-store merge.
         return await _build_single(
@@ -189,14 +202,17 @@ async def get_session_summary(
     session_name: str,
     agent: str | None = None,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    members = await _resolve_cluster_or_404(session_name, service)
+    members = await _resolve_cluster_or_404(session_name, service, folders)
 
     def _build(store: SessionStore, canonical: str) -> dict[str, Any]:
         return build_summary_payload(store, canonical, agent)
 
     if len(members) == 1:
-        return await _build_single(service, members[0][0], members[0][1], _build)
+        return await _build_single(
+            service, members[0][0], members[0][1], _build, whole_log=True
+        )
     per_member = await asyncio.to_thread(_run_per_member, members, _build)
     return merge_summary(per_member, session_name)
 
@@ -207,12 +223,13 @@ async def get_session_exchanges(
     agent: str | None = None,
     limit: int = 3,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """The last ``limit`` quoted exchanges of the primary (or given) agent.
 
     A cluster reads its first resolved member, which holds the primary agent.
     """
-    members = await _resolve_cluster_or_404(session_name, service)
+    members = await _resolve_cluster_or_404(session_name, service, folders)
 
     def _build(store: SessionStore, canonical: str) -> dict[str, Any]:
         return build_exchanges_payload(store, canonical, agent=agent, limit=limit)
@@ -230,8 +247,9 @@ async def get_session_turns(
     offset: int = 0,
     aggregate: bool = False,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    members = await _resolve_cluster_or_404(session_name, service)
+    members = await _resolve_cluster_or_404(session_name, service, folders)
     clamped_limit = max(1, min(limit, 1000))
     clamped_offset = max(0, offset)
     # Cluster members have independent agent lists. Aggregate member payloads
@@ -260,7 +278,9 @@ async def get_session_turns(
         )
 
     if len(members) == 1:
-        return await _build_single(service, members[0][0], members[0][1], _build)
+        return await _build_single(
+            service, members[0][0], members[0][1], _build, whole_log=True
+        )
     per_member = await asyncio.to_thread(_run_per_member, members, _build)
     return merge_turns(
         per_member,
@@ -278,19 +298,22 @@ async def get_session_export(
     format: str = "md",
     agent: str | None = None,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> Response:
     """Stream a session transcript in ``md``, ``html``, or ``jsonl``.
 
     Cluster exports contain only the first resolved member. Combining members
     requires format-specific framing rather than raw concatenation.
     """
-    members = await _resolve_cluster_or_404(session_name, service)
+    members = await _resolve_cluster_or_404(session_name, service, folders)
     path = members[0][1]
 
     def _build(store: SessionStore, canonical: str) -> tuple[str, bytes | str]:
         return build_export(store, canonical, format.lower(), agent)
 
-    content_type, body = await _build_single(service, members[0][0], path, _build)
+    content_type, body = await _build_single(
+        service, members[0][0], path, _build, whole_log=True
+    )
     ext = "md" if format == "md" else format.lower()
     filename = f"{normalize_session_stem(path)}.{ext}"
     return Response(
@@ -306,6 +329,7 @@ async def get_session_diff(
     other: str,
     agent: str | None = None,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """Return a structured diff against another saved session.
 
@@ -313,12 +337,12 @@ async def get_session_diff(
     multi-member diff requires an explicit member-pair selection policy.
     """
     a_store = live_store_for(service, session_name)
-    a_path = await _resolve_or_404(session_name, service)
+    a_path = await _resolve_or_404(session_name, service, folders)
     b_store = live_store_for(service, other)
     if b_store is not None:
         b_path = Path(getattr(b_store, "_path"))
     else:
-        b_path = await asyncio.to_thread(resolve_session_path_default, other)
+        b_path = await asyncio.to_thread(folders.find, other)
         if b_path is None:
             raise HTTPException(404, f"Other session not found: {other}")
     if a_store is None and b_store is None:
@@ -347,9 +371,10 @@ async def get_session_timeline(
     agent: str | None = None,
     limit: int = 20000,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """Compact per-event timing spans for the trace-tab lane overview."""
-    members = await _resolve_cluster_or_404(session_name, service)
+    members = await _resolve_cluster_or_404(session_name, service, folders)
     clamped_limit = max(1, min(limit, 50000))
 
     def _build(store: SessionStore, canonical: str) -> dict[str, Any]:
@@ -358,7 +383,9 @@ async def get_session_timeline(
         )
 
     if len(members) == 1:
-        return await _build_single(service, members[0][0], members[0][1], _build)
+        return await _build_single(
+            service, members[0][0], members[0][1], _build, whole_log=True
+        )
     per_member = await asyncio.to_thread(_run_per_member, members, _build)
     return merge_timeline_payloads(per_member, session_name, limit=clamped_limit)
 
@@ -374,8 +401,9 @@ async def get_session_events(
     limit: int = 200,
     cursor: int | None = None,
     service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    members = await _resolve_cluster_or_404(session_name, service)
+    members = await _resolve_cluster_or_404(session_name, service, folders)
     clamped_limit = max(1, min(limit, 1000))
 
     def _build(store: SessionStore, canonical: str) -> dict[str, Any]:
@@ -392,7 +420,9 @@ async def get_session_events(
         )
 
     if len(members) == 1:
-        return await _build_single(service, members[0][0], members[0][1], _build)
+        return await _build_single(
+            service, members[0][0], members[0][1], _build, whole_log=True
+        )
 
     # Agent defaults are member-local, so one member may reject an agent that
     # is valid elsewhere. Member isolation keeps the remaining cluster view

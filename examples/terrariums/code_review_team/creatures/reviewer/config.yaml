@@ -1,4 +1,4 @@
-base_config: "@kt-biome/creatures/reviewer"
+base_config: "@kt-biome/creatures/swe"
 
 name: reviewer
 
@@ -9,5 +9,4 @@ tools:
   - { name: glob, type: builtin }
   - { name: grep, type: builtin }
   - { name: bash, type: builtin }
-  - { name: think, type: builtin }
   - { name: send_message, type: builtin }

@@ -14,13 +14,14 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 和其他外掛一樣的 `plugins:` 區塊來啟用。
 
 關於框架 / 外掛邊界的設計意圖，以及 sandbox 外掛的逐步示範，請見
-[guides/plugins：工作範例](../guides/plugins.md#worked-example-why-sandbox-is-a-plugin-not-a-framework-feature)。
+[guides/plugins：工作範例（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/plugins.md#worked-example-why-sandbox-is-a-plugin-not-a-framework-feature)。
 
 | 名稱 | Priority | Hooks | 實作 |
 |------|----------|-------|------|
 | [`sandbox`](#sandbox) | 1 | `pre_tool_execute`、`runtime_services`、`on_load` | 檔案 / 網路 / 子行程能力閘門。 |
 | [`budget`](#budget) | 5 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 回合 / 工具呼叫 / 牆鐘預算記帳。 |
-| [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_event` | 阻擋一直以同樣方式失敗的工具呼叫。 |
+| [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 阻擋一直以同樣方式失敗的工具呼叫；結束反覆發出被拒絕呼叫的回合。 |
+| [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：讓 agent 持續處理任務、自行喚醒，直到任務完成的模式。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 token LLM 呼叫之後觸發 context 壓縮。 |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互動式使用者批准工具呼叫。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出檢視修改，由使用者套用（渲染器 `kt.view`）。預設關閉。 |
@@ -28,7 +29,8 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 
 `pre_*` hook 在低 priority 先跑。上面列的順序是預設註冊順序。
 
-`repeat_guard` **預設開啟**（`ui.apps`、`ui.declarative` 也是），其他外掛預設關閉。
+`repeat_guard` **預設開啟**（`persistent`、`ui.apps`、`ui.declarative` 也是），其他外掛預設關閉。
+`persistent` 只有在使用者用 `/persistent on` 開啟模式後才會增加提示詞與工具。
 `repeat_guard` 不增加提示詞，也不增加工具。在 `plugins:` 中加一項即可關閉：
 
 ```yaml
@@ -171,7 +173,7 @@ plugins:
 |--------|------|------|------|
 | `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 回合數上限。soft = 警告；hard = 阻擋。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 總工具呼叫數上限。 |
-| `walltime_budget` | `[soft, hard]` 秒 或 null | null | 牆鐘秒數上限。 |
+| `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型呼叫所花秒數的上限；不含工具與等待審批的時間。 |
 | `subagent_turn_budget` | `[soft, hard]` ints 或 null | null | 單一子 agent 執行的回合數上限。 |
 | `inject_alert` | bool | true | 越過 soft 閾值時把警告注入下一則 system / user 訊息。 |
 
@@ -200,14 +202,15 @@ plugins:
 
 ## `repeat_guard`
 
-阻止模型反覆發出一直失敗的同一個工具呼叫。預設開啟。
+阻止模型反覆發出一直失敗的同一個工具呼叫，並結束反覆發出被拒絕呼叫的回合。預設開啟。
 實作：`src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`。
 
 ### Options
 
 | Option | 類型 | 預設 | 用途 |
 |--------|------|------|------|
-| `repeat_failures` | int ≥ 0 | 3 | 同一個呼叫以相同參數、相同錯誤連續失敗這麼多次後，阻擋下一次相同呼叫。`0` 表示關閉。 |
+| `repeat_failures` | int ≥ 0 | 3 | 同一個呼叫以相同參數、相同錯誤連續失敗這麼多次後，阻擋下一次相同呼叫。`0` 表示關閉這項阻擋。 |
+| `repeat_refusals` | int ≥ 0 | 10 | 同一個呼叫被拒絕這麼多次、且其間沒有任何成功的呼叫時，結束該回合。`0` 表示永不結束。 |
 
 ### 行為
 
@@ -230,7 +233,19 @@ plugins:
   改變任何一個參數的呼叫照常執行。
 - **範圍**：計數屬於外掛實例。每個 agent、每次子 agent 執行都有自己的實例，
   共用同一個工具也不會互相影響。被其他外掛（`sandbox`、`budget`、`permgate`）
-  阻擋的呼叫沒有執行，不計入。計數不隨 session 保存。
+  阻擋的呼叫沒有執行，不算失敗，而算拒絕；`sandbox`
+  在 `bash` 內部拒絕啟動的指令則兩者都算。計數不隨 session 保存。
+- **拒絕**：沒有執行的工具或子 agent 呼叫：被外掛阻擋（包含本外掛）、工具不存在或已
+  關閉，或子 agent 無法啟動。拒絕按呼叫分別計數：兩個被拒絕的呼叫交替出現時，各自都會
+  達到上限；使用者拒絕多個不同的請求則不會結束回合。任何成功的呼叫、每個新回合都會把
+  全部計數歸零；執行了但失敗的呼叫不會。
+- **結束回合**：達到 `repeat_refusals` 時不再請求模型。使用者會看到
+  `Stopped: the same call was refused 10 times (bash)`，`agent.run()` 回傳
+  `status == "stopped"` 的結果，agent 等待下一個輸入。模型會連同該輸入一起讀到被拒絕的
+  結果。子 agent 會結束該次執行，父 agent 會讀到原因。`/persistent` 會暫停到使用者的
+  下一則訊息。
+- **不涵蓋**：每次都改變參數的模型（請設定 `max_iterations`），以及迴圈在
+  外部程式中執行的 agent。
 
 ### 範例
 
@@ -238,7 +253,54 @@ plugins:
 plugins:
   - name: repeat_guard
     options:
-      repeat_failures: 5   # 0 表示關閉；`enabled: false` 移除外掛
+      repeat_failures: 5   # 0 表示關閉這項阻擋
+      repeat_refusals: 20  # 0 表示永不結束回合；`enabled: false` 移除外掛
+```
+
+## `persistent`
+
+Persistent 模式：agent 會跨回合持續處理任務直到完成，而不是每次回覆後就停下。
+外掛本身預設開啟；模式要等使用者下指令才會啟動。
+實作：`src/kohakuterrarium/builtins/plugins/persistent/`。
+
+### 指令
+
+| 指令 | 作用 |
+|------|------|
+| `/persistent on` | 對目前聚焦的 creature 開啟模式。 |
+| `/persistent off` | 關閉模式，並清除所有待觸發的喚醒。 |
+| `/persistent` 或 `/persistent status` | 顯示是否開啟、是否暫停，以及目前排了什麼。 |
+
+模式沒有選項，沒有時間上限，也沒有回合上限。只作用在收到指令的那個
+creature，並隨 session 一起保存。
+
+### 行為
+
+- **關閉時**：不增加提示詞，`wake_later` 對模型隱藏。
+- **開啟時**：系統提示詞多出 `## Persistent mode` 段落，模型可以用
+  `wake_later(seconds, note)` 替自己排一次性喚醒，可同時排多個。
+- **喚醒**：到期時開啟一個新回合。不會打斷進行中的回合，而是等它結束。
+  使用者發訊息不會取消待觸發的喚醒。
+- **執行期提示**：每次喚醒訊息都會寫出現在時間、模式已開啟多久、距離上一回合
+  結束多久、所有待觸發的喚醒，以及每個執行中的背景工作與其已執行時間。
+  context 壓縮之後，同樣的狀態會被釘選在 context 開頭。
+- **保底喚醒**：回合結束時若還有背景工作在跑，且沒有排任何喚醒，外掛會在
+  30 分鐘後喚醒 agent，請它確認工作仍有進展。間隔固定。不會自動停掉任何東西，
+  由 agent 判斷。
+- **完成確認**：回合結束時若沒有排喚醒，也沒有背景工作，會問 agent 一次任務
+  是否完成。它沒有呼叫工具就回答，之後就不再排任何東西，直到下一個回合。
+  它繼續做事的話，那段工作結束時會再問一次。
+- **中斷**：中斷 agent 會暫停模式，外掛結束的回合也一樣（見 [`repeat_guard`](#repeat_guard)）。待觸發的喚醒會保留，但在使用者下一則訊息
+  之前不會觸發；下一則訊息會恢復模式。這與 [goal](../guides/goal.md) 的規則相同。
+- **Resume**：resume 之後模式維持原狀。session 關閉期間到期的喚醒，會在 agent
+  開始執行後觸發，訊息中會寫明逾期多久。
+
+### 範例
+
+```yaml
+plugins:
+  - name: persistent
+    enabled: false   # 這個 creature 不提供該指令與工具
 ```
 
 ## `compact.auto`
@@ -250,7 +312,7 @@ plugins:
 
 這個外掛沒有外掛專屬 options。請透過 host 的
 [`compact:` 設定區塊](configuration.md#壓縮)設定 manager；SubAgent 的內聯
-寫法見 [SubAgent 指南](../guides/sub-agents.md#子代理自動壓縮)。
+寫法見 [SubAgent 指南](../guides/sub-agents.md#父代理預算與壓縮)。
 
 ### 行為
 
@@ -290,7 +352,11 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 ### 行為
 
 `pre_tool_execute` 在設定的 `surface` 上發出可互動的 `confirm` 輸出
-事件，寫明工具名並摘要其參數，然後等待回覆。選項為 `allow_once`、
+事件，然後等待回覆。內容寫明工具（`tool`）、提問的子代理（`subagent`，生物本身時為空）、執行的資料夾（`cwd`）與每一個
+參數：`detail` 是文字，`args` 是 `{name, value}` 的清單。看不見的字元與控制
+字元會寫成跳脫序列。超過 64 KB 的值會截斷：該項帶有 `truncated: true` 與
+`size`（整個值的位元組數），`detail` 在那個值的最後一行寫明，整份內容的
+`truncated` 也為 true。選項為 `allow_once`、
 `allow_session`（「Always allow」）與 `deny`。`allow_session` 在這個外掛
 實例存續期間不再詢問該工具，不會持久化。其他任何結果（拒絕、取消、
 `timeout_s` 內沒有回應、bus 錯誤）都會拋 `PluginBlockError`，讓 agent
@@ -298,8 +364,19 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 
 例外只有一種：外掛沒有可以顯示提示的宿主 agent 時，受管的呼叫會不經詢問
 直接放行。這發生在它的 `on_load` 執行之前，以及不帶 agent 載入外掛的宿主
-（例如 MCP 工具伺服器）裡。fork 的工具策略比較嚴格：父 agent 沒有 output
-router 時會拒絕該呼叫。
+（例如 MCP 工具伺服器）裡。
+
+子代理遵循父 agent 的把關：問題在父 agent 的輸出上出現，並寫明是哪個子代理。
+父 agent 沒有 output router 時會拒絕該呼叫。見
+[父代理的策略](../guides/sub-agents.md#父代理的策略)。
+
+由帶 permgate 的 creature 衍生出來的 creature（`group_add_node`、
+`group_spawn_child`）也執行 permgate，它再衍生的也一樣。它以衍生當下衍生者的
+選項為起點，即使自身設定沒有啟用 permgate。自身設定只能更嚴格：只有兩邊都放行
+的工具才不詢問，`timeout_s` 取較短的一方。「Always allow」不會傳下去。問題出現在
+衍生的 creature 自己的輸出上，creature 清單會顯示它在等待。沒有人能回答時，呼叫
+會等到 `timeout_s` 到時為止。沒有 permgate 的衍生者不傳遞任何設定。由使用者啟動的
+creature 不受影響。
 
 網頁 UI 與 TUI 把批准渲染成輸出流上的內聯 prompt；CLI 也透過同一個
 output bus 出場，並經由 input loop 回覆。沒有使用者介面的無頭部署應該

@@ -257,8 +257,8 @@ class TestStartTerrarium:
         cfg = TerrariumConfig(name="test-terra", creatures=[], channels=[])
         seen_apply_kwargs: dict = {}
 
-        async def _apply(c, pwd=None, llm=None, strict=True, session=None, start=True):
-            seen_apply_kwargs.update(strict=strict, session=session)
+        async def _apply(c, **kwargs):
+            seen_apply_kwargs.update(kwargs)
             return SimpleNamespace(graph_id="g-new", creature_ids=set())
 
         engine.apply_recipe = _apply
@@ -277,6 +277,7 @@ class TestStartTerrarium:
             # this call or the same ``<gid>.kohakutr`` gets a second
             # live handle (leak; Windows file lock on saved delete).
             assert seen_apply_kwargs["session"] is False
+            assert seen_apply_kwargs["io"] == "none"
         finally:
             await engine.shutdown()
 
@@ -376,30 +377,29 @@ class TestListGetSession:
             await t.shutdown()
 
 
-# ── _apply_creature_name ─────────────────────────────────────
-
-
-class TestApplyCreatureName:
-    async def test_renames_executor_trigger_compact(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            c = t.get_creature("alice")
-            c.agent.executor = SimpleNamespace(_agent_name="alice")
-            c.agent.trigger_manager._agent_name = "alice"
-            c.agent.compact_manager = SimpleNamespace(_agent_name="alice")
-            lifecycle._apply_creature_name(c, "renamed")
-            assert c.name == "renamed"
-            assert c.agent.executor._agent_name == "renamed"
-            assert c.agent.trigger_manager._agent_name == "renamed"
-            assert c.agent.compact_manager._agent_name == "renamed"
-        finally:
-            await t.shutdown()
-
-
 # ── rename_session / rename_creature ─────────────────────────
 
 
 class TestRename:
+    async def test_rename_changes_the_shown_name_only(self):
+        t = await TestTerrariumBuilder().with_creature("alice").build()
+        svc = LocalTerrariumService(t)
+        try:
+            c = t.get_creature("alice")
+            c.agent.executor = SimpleNamespace(_agent_name="alice", _working_dir=".")
+            c.agent.trigger_manager._agent_name = "alice"
+            c.agent.compact_manager = SimpleNamespace(_agent_name="alice")
+            lifecycle.rename_creature(svc, "alice", "renamed")
+            assert c.name == "renamed"
+            assert c.agent.executor._agent_name == "renamed"
+            assert c.agent.config.name == "alice"
+            assert c.agent.trigger_manager._agent_name == "alice"
+            assert c.agent.compact_manager._agent_name == "alice"
+            for name in ("renamed", "alice"):
+                assert lifecycle.find_creature(t, c.graph_id, name) is c
+        finally:
+            await t.shutdown()
+
     async def test_rename_session_empty_raises(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
         svc = LocalTerrariumService(t)

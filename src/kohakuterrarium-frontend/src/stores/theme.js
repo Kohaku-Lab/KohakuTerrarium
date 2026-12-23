@@ -3,6 +3,7 @@ import {
   getHybridPrefSync,
   readLocalPref,
   setHybridPref,
+  writeLocalPref,
 } from "@/utils/uiPrefs"
 
 export const MIN_UI_ZOOM = 0.6
@@ -10,6 +11,7 @@ export const MAX_UI_ZOOM = 2
 export const DEFAULT_DESKTOP_ZOOM = 1
 export const DEFAULT_MOBILE_ZOOM = 1
 export const DEFAULT_READING_SIZE = "default"
+const THEMES = ["light", "dark"]
 export const READING_SIZES = ["smaller", DEFAULT_READING_SIZE, "larger"]
 // Stored values of an earlier scale, whose "large" is today's default.
 const LEGACY_READING_SIZES = { large: DEFAULT_READING_SIZE }
@@ -46,8 +48,11 @@ export const useThemeStore = defineStore("theme", {
   },
 
   actions: {
+    /** Switch light / dark; from then on the choice is kept instead of the system's. A phone keeps its own. */
     toggle() {
       this.dark = !this.dark
+      const save = this._isMobile ? writeLocalPref : setHybridPref
+      save("theme", this.dark ? "dark" : "light")
       this.apply()
     },
 
@@ -108,14 +113,22 @@ export const useThemeStore = defineStore("theme", {
 
     apply() {
       document.documentElement.classList.toggle("dark", this.dark)
-      setHybridPref("theme", this.dark ? "dark" : "light")
+    },
+
+    /** Take the system's light / dark setting until the user has chosen one. */
+    followSystem() {
+      const system = window.matchMedia("(prefers-color-scheme: dark)")
+      const follow = () => {
+        if (THEMES.includes(getHybridPrefSync("theme", "system"))) return
+        this.dark = system.matches
+        this.apply()
+      }
+      follow()
+      system.addEventListener?.("change", follow)
     },
 
     init() {
-      const storedTheme = getHybridPrefSync("theme", "system")
-      this.dark =
-        storedTheme === "dark" ||
-        (storedTheme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches)
+      this.dark = getHybridPrefSync("theme", "system") === "dark"
       this.desktopZoom = clampZoom(
         getHybridPrefSync("kt-desktop-zoom", DEFAULT_DESKTOP_ZOOM),
         DEFAULT_DESKTOP_ZOOM,
@@ -145,10 +158,8 @@ export const useThemeStore = defineStore("theme", {
           this.applyReadingSize()
         })
       }
-      if (storedTheme !== "system") {
-        setHybridPref("theme", this.dark ? "dark" : "light")
-      }
       this.apply()
+      this.followSystem()
       this.applyZoom()
       this.applyReadingSize()
     },

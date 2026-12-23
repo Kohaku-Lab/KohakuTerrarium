@@ -7,26 +7,34 @@
  *   LeafNode  = { type: "leaf", panelId: string }
  */
 
-import ChatPanelContainer from "@/components/chat/ChatPanelContainer.vue"
-import EditorMain from "@/components/editor/EditorMain.vue"
-import EditorStatus from "@/components/editor/EditorStatus.vue"
-import FileTree from "@/components/editor/FileTree.vue"
-import CanvasPanel from "@/components/panels/CanvasPanel.vue"
-import CreaturesPanel from "@/components/panels/CreaturesPanel.vue"
-import GraphPanel from "@/components/graph/GraphPanel.vue"
-import DebugPanel from "@/components/panels/DebugPanel.vue"
-import DrivesPanel from "@/components/panels/DrivesPanel.vue"
-import FilesPanel from "@/components/panels/FilesPanel.vue"
-import ActivityPanel from "@/components/panels/ActivityPanel.vue"
-import SettingsPanel from "@/components/panels/SettingsPanel.vue"
-import StatePanel from "@/components/panels/StatePanel.vue"
-import TerminalPanel from "@/components/panels/TerminalPanel.vue"
-import WidgetsPanel from "@/components/panels/WidgetsPanel.vue"
-import ModulesPanel from "@/components/panels/modules/ModulesPanel.vue"
-import StatusDashboard from "@/components/status/StatusDashboard.vue"
-import StatusDashboardTab from "@/components/status/StatusDashboardTab.vue"
-
+import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { useLayoutStore } from "@/stores/layout"
+import { lazyView } from "@/utils/lazyView"
+
+/** A panel of the workbench shell; loaded ahead only where that shell is in use. */
+const panelView = (loader) =>
+  lazyView(loader, { prefetch: () => useUiVersion().uiVersion.value === "v1" })
+
+const ChatPanelContainer = panelView(() => import("@/components/chat/ChatPanelContainer.vue"))
+const EditorMain = panelView(() => import("@/components/editor/EditorMain.vue"))
+const EditorStatus = panelView(() => import("@/components/editor/EditorStatus.vue"))
+const FileTree = panelView(() => import("@/components/editor/FileTree.vue"))
+const CanvasPanel = panelView(() => import("@/components/panels/CanvasPanel.vue"))
+const CreaturesPanel = panelView(() => import("@/components/panels/CreaturesPanel.vue"))
+const GraphPanel = panelView(() => import("@/components/graph/GraphPanel.vue"))
+const DebugPanel = panelView(() => import("@/components/panels/DebugPanel.vue"))
+const DrivesPanel = panelView(() => import("@/components/panels/DrivesPanel.vue"))
+const FilesPanel = panelView(() => import("@/components/panels/FilesPanel.vue"))
+const ActivityPanel = panelView(() => import("@/components/panels/ActivityPanel.vue"))
+const SettingsPanel = panelView(() => import("@/components/panels/SettingsPanel.vue"))
+const StatePanel = panelView(() => import("@/components/panels/StatePanel.vue"))
+const TerminalPanel = lazyView(() => import("@/components/panels/TerminalPanel.vue"), {
+  prefetch: false,
+})
+const WidgetsPanel = panelView(() => import("@/components/panels/WidgetsPanel.vue"))
+const ModulesPanel = panelView(() => import("@/components/panels/modules/ModulesPanel.vue"))
+const StatusDashboard = panelView(() => import("@/components/status/StatusDashboard.vue"))
+const StatusDashboardTab = panelView(() => import("@/components/status/StatusDashboardTab.vue"))
 
 // ─── Helper to build tree nodes concisely ────────────────────────
 

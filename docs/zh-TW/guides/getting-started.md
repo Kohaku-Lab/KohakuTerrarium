@@ -11,18 +11,37 @@ tags:
 
 給從未執行過 KohakuTerrarium、但想在幾分鐘內於自己電腦上跑起一個可用 agent 的讀者。
 
-KohakuTerrarium 提供核心框架，以及可重用的生物／外掛套件安裝路徑。官方套件 `kt-biome` 提供可直接使用的 SWE agent、reviewer、researcher，以及幾個生態瓶。你不需要自己寫任何東西就能試用。
+KohakuTerrarium 提供核心框架，以及可重用的生物／外掛套件安裝路徑。官方套件 `kt-biome` 提供可直接使用的軟體工程師、研究員、通用助手，以及三個團隊。你不需要自己寫任何東西就能試用。
 
 概念預習：[什麼是生物](../concepts/foundations/what-is-an-agent.md)、[為什麼是這個框架](../concepts/foundations/why-kohakuterrarium.md)。
 
 ## 1. 安裝
 
-### 從 PyPI 安裝（建議）
+### 一行指令安裝（建議）
+
+一行指令，只裝給目前的使用者，不需要系統管理員權限，也不需要先裝 Python（下載約 200 MB，占用約 800 MB 磁碟空間）：
+
+```bash
+# Linux / macOS
+curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+```
+
+```powershell
+# Windows PowerShell
+irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+```
+
+裝完如果找不到 `kt`，請開一個新的終端機；Linux 與 macOS 上若仍然找不到，執行安裝程式印出的那行 `export PATH=...`。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令（英文）](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/terminal-commands.md)。
+
+目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 晶片的 macOS、Windows x64。其他平台請用 pip。
+
+### 用 pip 安裝（要在自己的 Python 程式裡使用 KT）
+
+要把 KohakuTerrarium 當 Python 函式庫用，或已經有自己管理的環境？用 pip 安裝（建議 Python 3.12 以上；CI 驗證 3.12+，3.10 與 3.11 屬於 best-effort 支援）：
 
 ```bash
 pip install kohakuterrarium
-# 或安裝選用 browser/demo/heavy-embedding 依賴
-pip install "kohakuterrarium[full]"
+# 選用附加：pip install "kohakuterrarium[full]"；kt-ui 終端介面："kohakuterrarium[ktui]"
 ```
 
 這會提供 `kt` 指令。請確認：
@@ -50,10 +69,10 @@ npm run build --prefix src/kohakuterrarium-frontend
 
 ## 2. 安裝預設生物套件
 
-`kt-biome` 內含開箱即用（OOTB）的生物（`swe`、`reviewer`、`researcher`、`ops`、`creative`、`general`、`root`）與幾個生態瓶。
+`kt-biome` 內含生物 `general`、`swe`、`researcher`，以及團隊（生態瓶）`swe_team`、`deep_research`、`adaptive_team`。
 
 ```bash
-kt install https://github.com/Kohaku-Lab/kt-biome.git
+kt install @kt-biome
 kt list
 ```
 
@@ -147,6 +166,8 @@ kt serve stop
 - **`kt web` 沒有提供內容／`/` 回傳 404。** 前端尚未建置。執行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。從 PyPI 安裝時通常已內建建置好的資產。
 - **寫入 `~/.kohakuterrarium/` 時出現 `Permission denied`。** 框架會在首次執行時建立該目錄。若它已存在但屬於其他使用者（常見於 `sudo pip install` 之後），請修正權限：`chown -R $USER ~/.kohakuterrarium`。
 - **`kt run` 顯示 "no model set"。** 你跳過了第 3 步。請執行 `kt model default <name>` 或傳入 `--llm <name>`。
+- **生物說沒有可用的模型，或說你沒有登入 Codex。** 設定好 key 或執行 `kt login codex`，再送出一次訊息：已經開啟的工作階段會直接用上，對話會保留。
+- **不確定模型能不能用。** `kt doctor` 檢查憑證是否存在；`kt doctor --ping` 會用它們發出一次真實請求。
 - **`ModuleNotFoundError: pywebview`。** `pywebview` 是核心 PyPI 依賴的一部分；如果缺少它，請重新安裝/升級 `kohakuterrarium`，或改用 `kt web`。
 
 ## 另請參見

@@ -1,6 +1,6 @@
 /**
- * Keep a drives store live for one session: the initial load, a periodic
- * reconcile poller, and the runtime-graph WebSocket whose Drive EngineEvents
+ * Keep a drives store live for one session: the initial load, a reconcile
+ * poller, and the runtime-graph WebSocket whose Drive EngineEvents
  * fold into the store. The poller is the reliable backstop when the socket is
  * down or an event is missed.
  *
@@ -12,8 +12,8 @@
 
 import { onBeforeUnmount, onMounted, watch } from "vue"
 
-import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
-import { wsUrl } from "@/utils/wsUrl"
+import { createChangePoller, driveKind } from "@/utils/serverChanges/poller"
+import { openSocket } from "@/utils/wsUrl"
 
 export function useDrivesLive(sessionId, store, { intervalMs = 6000, onStart = null } = {}) {
   let poller = null
@@ -24,7 +24,11 @@ export function useDrivesLive(sessionId, store, { intervalMs = 6000, onStart = n
   function start() {
     store.load(sessionId.value)
     if (onStart) onStart()
-    poller = createVisibilityInterval(() => store.reconcile(), intervalMs)
+    poller = createChangePoller(
+      () => driveKind(store.sessionId),
+      () => store.reconcile(),
+      intervalMs,
+    )
     poller.start()
     startLive()
   }
@@ -49,7 +53,7 @@ export function useDrivesLive(sessionId, store, { intervalMs = 6000, onStart = n
     if (typeof WebSocket === "undefined") return
     wsClosedByUs = false
     try {
-      ws = new WebSocket(wsUrl("/ws/runtime/graph"))
+      ws = openSocket("/ws/runtime/graph")
       ws.onmessage = (event) => {
         let data
         try {

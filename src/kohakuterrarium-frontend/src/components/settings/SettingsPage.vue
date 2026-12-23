@@ -1,6 +1,6 @@
 <template>
   <div class="kt-v2 settings-page">
-    <SettingsLayout :groups="groups" :model-value="activeTab" :reveal-request="revealRequest" @update:model-value="selectSection">
+    <SettingsLayout :groups="groups" :model-value="activeTab" :reveal-request="revealRequest" device @update:model-value="selectSection">
       <template v-for="section in activeSections" :key="section.id">
         <!-- ════════════════════════ Registered (non-inline) sections ════════════════════════ -->
         <SectionShell v-if="!section.inline" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
@@ -375,14 +375,14 @@ function runCodexLogin() {
 
 async function runCodexLoginRemote(node) {
   codexLoggingIn.value = true
-  ElMessage.info(`Codex OAuth started on ${node} — complete the flow in the browser that opens on that worker.`)
+  ElMessage.info(t("settings.codex.started", { node }))
   try {
     await settingsAPI.codexLogin(node)
-    ElMessage.success(`Codex login successful on ${node}`)
+    ElMessage.success(t("settings.codex.doneOn", { node }))
     await loadKeys()
     await loadBackends()
   } catch (err) {
-    ElMessage.error(err.response?.data?.detail || "Codex login failed")
+    ElMessage.error(err.response?.data?.detail || t("settings.codex.failed"))
   } finally {
     codexLoggingIn.value = false
   }
@@ -390,7 +390,7 @@ async function runCodexLoginRemote(node) {
 
 async function onCodexLoginDone() {
   invalidateProviderModels()
-  ElMessage.success("Codex login successful")
+  ElMessage.success(t("settings.codex.done"))
   await loadKeys()
   await loadBackends()
 }
@@ -538,24 +538,24 @@ async function saveBackend() {
       provider_native_tools: Array.from(nativeTools),
       ...(backendForm.backend_type === "openai" ? { api_dialect: backendForm.api_dialect } : savedBackend?.backend_type === "openai" ? { api_dialect: null } : {}),
     })
-    ElMessage.success(`Saved provider: ${backendName}`)
+    ElMessage.success(t("settings.provider.saved", { name: backendName }))
     closeBackendForm()
     await loadBackends()
     await loadKeys()
   } catch (err) {
-    ElMessage.error(err.response?.data?.detail || "Failed to save provider")
+    ElMessage.error(err.response?.data?.detail || t("settings.provider.saveFailed"))
   }
 }
 
 async function deleteBackend(name) {
   try {
     await settingsAPI.deleteBackend(name)
-    ElMessage.success(`Deleted provider: ${name}`)
+    ElMessage.success(t("settings.provider.deleted", { name }))
     if (editingBackendName.value === name) closeBackendForm()
     await loadBackends()
     await loadKeys()
   } catch (err) {
-    ElMessage.error(err.response?.data?.detail || "Failed to delete provider")
+    ElMessage.error(err.response?.data?.detail || t("settings.provider.deleteFailed"))
   }
 }
 
@@ -636,7 +636,7 @@ onMounted(async () => {
 // The Drives *record* panel lives in a workspace, not in global Settings.
 // Point the operator there rather than force a cross-context navigation.
 function onOpenDrives() {
-  ElMessage.info("Open a running creature or terrarium workspace and use its Drives panel to review active records.")
+  ElMessage.info(t("settings.drive.openPanel"))
 }
 </script>
 

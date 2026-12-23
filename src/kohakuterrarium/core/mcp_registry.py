@@ -12,6 +12,7 @@ from typing import Any
 import yaml
 
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.private import restrict_to_owner
 
 
 def mcp_config_path() -> Path:
@@ -24,6 +25,7 @@ def load_global_mcp_servers() -> list[dict[str, Any]]:
     path = mcp_config_path()
     if not path.exists():
         return []
+    restrict_to_owner(path)
     try:
         with open(path, encoding="utf-8") as f:
             data = yaml.safe_load(f)

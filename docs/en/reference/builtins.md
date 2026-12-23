@@ -30,13 +30,13 @@ config under `tools:` by bare name.
 `bash`, `zsh`, `sh`, `fish`, `pwsh`, or `powershell`. Captures stdout and
 stderr, truncated to a cap. Direct execution.
 
-- Args: `command` (str), `working_dir` (str, optional),
-  `timeout` (float, optional).
+- Args: `command` (required), `type` (shell, default `bash`),
+  `timeout` (seconds), `allow_concurrent` (skip the one-at-a-time lock).
 
-**`python`**: Run a Python subprocess. Respects `working_dir` and
-`timeout`. Direct.
+**`python`**: Run a Python subprocess in the creature's working directory.
+Direct.
 
-- Args: `code` (str), `working_dir`, `timeout`.
+- Args: `code` (required), `timeout` (seconds).
 
 ### File operations
 
@@ -47,57 +47,56 @@ file. Images are returned as `base64` data URLs. PDF support requires
 - Args: `path` (str), `offset` (int, optional), `limit` (int, optional).
 
 **`write`**: Create or overwrite a file. Creates parent directories.
-Blocks overwrites unless the file was read first (unless `new`). Direct.
+Blocks overwrites unless the file was read first. Direct.
 
-- Args: `path`, `content`, `new` (bool, optional).
+- Args: `path` (required), `content` (required).
 
 **`edit`**: Auto-detects unified-diff (`@@`) or search/replace form.
 Refuses binary files. Direct.
 
-- Args: `path`, `old_text`/`new_text` or `diff`, `replace_all` (bool).
+- Args: `path` (required), `old`, `new`, `replace_all` (default false), or
+  `diff` (a unified diff) instead.
 
 **`multi_edit`**: Apply an ordered list of edits to one file. Atomic
-per file. Modes: `strict` (every edit must apply), `best_effort` (skip
-failures), default (partial apply with report). Direct.
+per file. `strict` (default) writes nothing unless every edit applies;
+`strict=false` writes the edits before the first failure; `best_effort`
+skips failures. Direct.
 
-- Args: `path`, `edits: list[{old, new}]`, `mode`.
+- Args: `path` (required),
+  `edits` (required, a list of `{old, new, replace_all}`),
+  `strict` (default true), `best_effort` (needs `strict=false`).
 
 **`glob`**: mtime-sorted glob. Respects `.gitignore`. Early-terminates.
 Direct.
 
-- Args: `pattern`, `root` (optional), `limit` (optional).
+- Args: `pattern` (required), `path`, `limit` (default 100),
+  `gitignore` (default true).
 
 **`grep`**: Regex search across files. Supports `ignore_case`. Skips
 binaries. Direct.
 
-- Args: `pattern`, `path` (optional), `ignore_case` (bool),
-  `max_matches`.
+- Args: `pattern` (required), `path`, `glob` (which files),
+  `limit` (default 50), `ignore_case`, `gitignore` (default true).
 
 **`tree`**: Directory listing with YAML-frontmatter summaries for
 markdown files. Direct.
 
-- Args: `path`, `depth`.
+- Args: `path`, `depth` (default 3), `limit` (default 100), `hidden`,
+  `gitignore` (default true).
 
 **`notebook_read`**: Read Jupyter notebooks (`.ipynb`) as compact markdown
 summaries, selected cells, or raw JSON. Direct.
 
-- Args: `path`, `cell`, `include_outputs`, `mode`.
+- Args: `path` (required), `cell_id`, `offset`, `limit`,
+  `include_outputs` (`none`, `summary` or `all`), `include_metadata`,
+  `max_source_chars`, `max_output_chars`.
 
 **`notebook_edit`**: Edit Jupyter notebooks by replacing, inserting, deleting,
 or appending cells while preserving notebook metadata. Direct.
 
-- Args: `path`, `cell`, `source`, `cell_type`, `action`.
-
-### Structured data
-
-**`json_read`**: Read a JSON document by dot-path. Direct.
-
-- Args: `path`, `query` (dot-path).
-
-**`json_write`**: Assign a value at a dot-path. Creates nested objects
-as needed. Direct.
-
-- Args: `path`, `query`, `value`.
+- Args: `path` (required), `cell_id`, `new_source`, `cell_type`,
+  `edit_mode` (`replace`, `insert` or `delete`), `insert_location`,
+  `clear_outputs`, `edits` (several edits at once), `strict`, `best_effort`.
 
 ### Web
 
@@ -114,9 +113,10 @@ with `kt config key set deepseek`. `fallback: duckduckgo` permits fallback only
 after transient failures. Search results retain their source URLs; they are not
 model-verified citations. Search is independent of the creature's active model.
 
-- Args: `query`, `max_results` (legacy alias `limit`); `need_content` and
-  `ori_question` for `deepseek_api`. Direct Search accepts 1–128 query characters
-  and 1–50 results. The optional `localization` runtime setting is an IP address.
+- Args: `query` (required), `max_results` (legacy alias `limit`),
+  `need_content` and `ori_question` (both for `deepseek_api`).
+- Direct Search accepts 1–128 query characters and 1–50 results. The optional
+  `localization` runtime setting is an IP address.
 
 ### Browser
 
@@ -212,12 +212,8 @@ the generated file into the session artifacts dir.
 **`ask_user`**: Prompt the user over stdin (CLI or TUI only).
 Stateful.
 
-- Args: `question`.
-
-**`think`**: No-op; preserves reasoning as a tool event for the event
-log. Direct.
-
-- Args: `thought`.
+- Args: `question` (required), `placeholder`, `multiline`,
+  `timeout_s` (default: no limit), `surface` (`chat` or `modal`).
 
 **`scratchpad`**: Session-scoped KV store. Shared across agents in a
 session.
@@ -227,15 +223,16 @@ session.
 **`search_memory`**: FTS / semantic / auto search over the session's
 indexed events. Per-agent filter.
 
-- Args: `query`, `mode` (`auto`/`fts`/`semantic`/`hybrid`), `k`,
-  `agent`.
+- Args: `query` (or `anchor`), `anchor`, `before`, `after`, `offset`,
+  `scope` (`selected` or `raw`),
+  `mode` (`auto`, `fts`, `semantic` or `hybrid`), `k` (default 5), `agent`.
 
 ### Communication
 
 **`send_message`**: Emit a message to a channel. Resolves creature-
 local channels first, then the environment's shared channels. Direct.
 
-- Args: `channel`, `content`, `sender` (optional).
+- Args: `channel` (required), `message` (required), `reply_to`.
 
 ### Introspection
 
@@ -243,7 +240,7 @@ local channels first, then the environment's shared channels. Direct.
 Delegates to skill manifests under
 `src/kohakuterrarium/builtin_skills/` and per-agent overrides. Direct.
 
-- Args: `target` (tool or sub-agent name).
+- Args: `name` (required, a tool or sub-agent name).
 
 **`skill`**: Browse, search, or load a procedural skill. Omit `name` to browse
 or pass `query` to search model-discoverable names and descriptions without
@@ -252,9 +249,10 @@ loading bodies; pass `name` with optional `arguments` to invoke. Direct.
 - Args: `name`, `arguments`, `query`, `offset` (default 0), `limit` (default 10,
   maximum 50).
 
-**`stop_task`**: Cancel a running background task or trigger by id. Direct.
+**`stop_task`**: Cancel a running background job by id. `delete_trigger` removes
+a trigger. Direct.
 
-- Args: `job_id` (job id from any tool call; or the trigger id returned by `add_timer`/`watch_channel`/`add_schedule`).
+- Args: `job_id` (required, from the call that started it).
 
 ### Setup-able triggers (exposed as tools via `type: trigger`)
 
@@ -289,11 +287,13 @@ gates per-call (e.g., `group_send` enforces the privileged-recipient
 rule for non-privileged callers):
 
 - **`send_channel`**: Broadcast a message to a channel the caller is
-  wired to send on. Args: `channel`, `content`.
+  wired to send on.
+  Args: `channel` (required), `message` (required), `reply_to`, `metadata`.
 - **`group_send`**: Direct point-to-point send to another creature in
   the caller's graph (bypasses channels). Non-privileged callers can
   only target privileged recipients (workers report to supervisors,
-  not peer-workers). Args: `target_creature_id`, `content`.
+  not peer-workers).
+  Args: `to` (required), `message` (required).
 
 **Privileged**: registered ONLY on
 [privileged nodes](../concepts/glossary.md#privileged-node):
@@ -307,16 +307,19 @@ rule for non-privileged callers):
 - **`group_start_node`** / **`group_stop_node`**: Start or stop a
   creature without removing it. Args: `creature_id`.
 - **`group_channel`**: CRUD on channels and per-creature wiring.
-  Args: `action` ∈ `create` | `delete` | `wire` | `unwire`,
-  `channel`, optional `creature_id` and `direction`. Cross-graph
+  Args: `action` (`create`, `delete`, `wire` or `unwire`),
+  `channel` (required), `description`, `creature_id`, `creature_ids`,
+  `direction` (`send`, `listen` or `both`). Cross-graph
   wires route through `Terrarium.connect` and may auto-merge.
-- **`group_wire`**: CRUD on output-wiring edges. Args: `action` ∈
-  `add` | `remove`, plus an edge spec (`from`, `to`, optional
-  `with_content`, `prompt`).
+- **`group_wire`**: CRUD on output-wiring edges.
+  Args: `action` (`add` or `remove`), `from` (default: the caller), `to`,
+  `edge_id` (for `remove`), `with_content`, `prompt`, `prompt_format`,
+  `allow_self_trigger`.
 - **`group_status`**: Snapshot the caller's graph: creatures (with
   status, privilege, parent), channels (with history pointers,
   connected creatures), output wires, and the available catalog to
-  spawn from. Args: none.
+  spawn from.
+  Args: `include_history`, `history_limit`, `include_spawnable`.
 
 ---
 
@@ -420,7 +423,7 @@ Slash commands available inside input modules. Under
 | `/compact` | | Manual context compaction. |
 | `/regen` | `/regenerate`, `/retry` | Re-run the last assistant turn as a sibling branch. |
 | `/edit <message_index> <new content>` | (none) | Edit a past user message and re-run from that point as a new branch. |
-| `/branch [<turn> <branch_id>\|latest]` | `/br` | List or switch the live branch for regen/edit alternatives. |
+| `/branch [<turn> <branch_id>\|latest]` | `/br` | List or switch the live branch for regen/edit alternatives. New messages and resume continue the selected branch. |
 | `/fork [event_id] [--name name]` | (none) | Copy the current session into a new `.kohakutr` file for alternate exploration (unchanged). |
 | `/btw QUESTION` | (none) | Start a private user-facing context fork; neither question nor answer enters the parent LLM input. |
 | `/btw --continue JOB_ID QUESTION` | (none) | Continue the retained side transcript in the same run after completion or stopping. |
@@ -510,20 +513,48 @@ Naming convention (post-2026-04 refactor):
 Routed through the native Anthropic-compatible Messages API. Effort via
 `extra_body.output_config.effort`.
 
-- `claude-opus-4.7` (aliases: `claude-opus`, `opus`)
-- `claude-opus-4.6` (legacy alias: `claude-opus-4.6-direct`)
-- `claude-sonnet-4.6` (aliases: `claude`, `claude-sonnet`, `sonnet`; legacy: `claude-sonnet-4.6-direct`)
-- `claude-haiku-4.5` (aliases: `claude-haiku`, `haiku`; legacy: `claude-haiku-4.5-direct`)
+- `claude-fable-5.2` (aliases: `claude-fable`, `fable`)
+- `claude-fable-5.1`
+- `claude-fable-5`
+- `claude-opus-5.6` (aliases: `claude-opus`, `opus`)
+- `claude-opus-5.5`
+- `claude-opus-5`
+- `claude-opus-4.8` (legacy: `claude-opus-4.6`, `claude-opus-4.6-direct`)
+- `claude-opus-4.7`
+- `claude-sonnet-5.6` (aliases: `claude`, `claude-sonnet`, `sonnet`; the
+  implicit default for Anthropic)
+- `claude-sonnet-5.5`
+- `claude-sonnet-5` (legacy: `claude-sonnet-4.6`, `claude-sonnet-4.6-direct`)
+- `claude-haiku-5.5` (aliases: `claude-haiku`, `haiku`)
+- `claude-haiku-4.5` (legacy: `claude-haiku-4.5-direct`)
+
+The short names follow the newest release of their family. A creature config,
+`--llm` value or `default_model` that says `opus` runs the model the installed
+version of KT maps it to. A session whose model was picked while it ran keeps
+that exact model. To stay on one model, name it: `anthropic/claude-opus-5.5`.
+
+`claude-opus-5.6` needs 30-day data retention on the Anthropic organization or
+workspace. Organizations with standard retention already have it. With zero data
+retention the API answers "your organization or workspace must have data retention
+enabled", unless Anthropic made the organization eligible. Use
+`anthropic/claude-opus-5.5` there; it and `claude-sonnet-5.6` have no such
+requirement.
 
 ### Anthropic Claude via OpenRouter (`-or` suffix)
 
+- `claude-fable-5.2-or`
+- `claude-fable-5.1-or`
+- `claude-fable-5-or`
+- `claude-opus-5.6-or`
+- `claude-opus-5.5-or`
+- `claude-opus-5-or`
+- `claude-opus-4.8-or` (legacy: `claude-opus-4.6-or`)
 - `claude-opus-4.7-or`
-- `claude-opus-4.6-or`
-- `claude-sonnet-4.6-or`
-- `claude-sonnet-4.5-or`
+- `claude-sonnet-5.6-or`
+- `claude-sonnet-5.5-or`
+- `claude-sonnet-5-or` (legacy: `claude-sonnet-4.6-or`)
+- `claude-haiku-5.5-or`
 - `claude-haiku-4.5-or`
-- `claude-sonnet-4-or` (legacy alias: `claude-sonnet-4`)
-- `claude-opus-4-or` (legacy alias: `claude-opus-4`)
 
 ### Google Gemini Direct (OpenAI-compat)
 
@@ -666,7 +697,7 @@ fixed.
 
 | Preset | Group | Options |
 |---|---|---|
-| `gpt-6-sol` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra` |
+| `gpt-6-sol` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max` |
 | `gpt-6-sol` | `speed` | `normal`, `fast` (maps to `service_tier: priority`) |
 
 ### OpenAI: Direct API (`-api` suffix)
@@ -691,21 +722,24 @@ Patches `extra_body.output_config.effort` via the compat layer.
 
 | Preset | Group | Options |
 |---|---|---|
-| `claude-opus-4.7` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max` |
-| `claude-opus-4.6`, `claude-sonnet-4.6` | `reasoning` | `low`, `medium`, `high`, `max` |
+| All direct Claude presets except `claude-haiku-4.5` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max` |
+| All direct Claude presets | `cache` | `5m`, `1h` |
+
+`claude-opus-5.6` and `claude-sonnet-5.6` run at effort `medium` unless a level is
+selected; `claude-sonnet-5.5` runs at `high`.
 
 Haiku 4.5 uses the older extended-thinking (`budget_tokens`) and has
-no variation group.
+no `reasoning` group.
 
 ### Anthropic: OpenRouter (`-or` suffix)
 
-Patches `extra_body.reasoning.effort`. `xhigh` is only honoured by
-Opus 4.7.
+Patches `extra_body.reasoning.effort`.
 
 | Preset | Group | Options |
 |---|---|---|
-| `claude-opus-4.7-or` | `reasoning` | `minimal`, `low`, `medium`, `high`, `xhigh` |
-| `claude-opus-4.6-or`, `claude-sonnet-4.6-or`, `claude-sonnet-4.5-or`, `claude-opus-4-or`, `claude-sonnet-4-or` | `reasoning` | `minimal`, `low`, `medium`, `high` |
+| `claude-fable-5.2-or`, `claude-fable-5.1-or`, `claude-opus-5.6-or`, `claude-opus-5.5-or`, `claude-opus-5-or`, `claude-sonnet-5.6-or`, `claude-sonnet-5.5-or` | `reasoning` | `low`, `medium`, `high`, `xhigh`, `max` |
+| `claude-fable-5-or`, `claude-opus-4.8-or`, `claude-opus-4.7-or`, `claude-sonnet-5-or` | `reasoning` | `minimal`, `low`, `medium`, `high`, `xhigh` |
+| `claude-haiku-5.5-or` | `reasoning` | `off`, `low`, `medium`, `high`, `xhigh`, `max` |
 | `claude-haiku-4.5-or` | `reasoning` | `off`, `low`, `medium`, `high` |
 
 ### Google Gemini: Direct
@@ -805,6 +839,8 @@ Built-in MCP meta-tools (exposed when `mcp_servers` is configured):
 
 - `mcp_list`: bounded server overview, per-server tool summaries, keyword search, or one tool's parameters and server instructions.
 - `mcp_call`: invoke a tool on a specific server.
+- `mcp_list_resources`: list the resources and resource templates of one server.
+- `mcp_read_resource`: read one resource by URI on the server's open session.
 - `mcp_connect`: connect to a server declared in config.
 - `mcp_disconnect`: tear down a connection.
 

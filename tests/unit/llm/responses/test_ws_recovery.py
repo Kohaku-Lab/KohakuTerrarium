@@ -466,7 +466,8 @@ async def test_terminal_response_preserves_structured_reason(provider, kind):
             else {"incomplete_details": {"reason": "max_output_tokens"}}
         ),
     )
-    connection.scripts = [[Ev(type="response.created"), event]]
+    text = Ev(type="response.output_text.delta", delta="half")
+    connection.scripts = [[Ev(type="response.created"), text, event]]
     with pytest.raises(ResponsesWSError) as caught:
         _ = [chunk async for chunk in provider.chat(MESSAGES)]
     assert caught.value.raw_event is event
@@ -476,3 +477,66 @@ async def test_terminal_response_preserves_structured_reason(provider, kind):
     )
     assert caught.value.status_code == (400 if kind == "failed" else None)
     assert len(connection.sent) == 1
+
+
+_OVERFLOW = {"code": "context_length_exceeded", "message": "too long"}
+
+
+@pytest.mark.parametrize("shape", ["response.failed", "error"])
+@pytest.mark.parametrize(
+    ("before", "recovers"),
+    [
+        ([], True),
+        (["response.created", "response.in_progress"], True),
+        (["response.queued", "codex.rate_limits"], True),
+        (["response.created", "response.reasoning_text.delta"], False),
+        (["response.created", "response.output_item.added"], False),
+        (["response.future_frame"], False),
+    ],
+)
+async def test_overflow_recovers_until_output_starts(provider, shape, before, recovers):
+    failure = (
+        Ev(type=shape, status=400, error=_OVERFLOW)
+        if shape == "error"
+        else Ev(type=shape, response=Ev(error=_OVERFLOW))
+    )
+    connection = provider._client.responses.connection
+    connection.scripts = [
+        [*(Ev(type=kind, delta="d") for kind in before), failure],
+        [Ev(type="response.output_text.delta", delta="answer"), completed("ok")],
+    ]
+    rescues = []
+
+    async def rescue():
+        rescues.append(1)
+        return MESSAGES
+
+    provider._overflow_rescue = rescue
+    history = [MESSAGES[0], {"role": "user", "content": "old"}, *MESSAGES[1:]]
+    if not recovers:
+        with pytest.raises(ResponsesWSError):
+            _ = [chunk async for chunk in provider.chat(history)]
+        assert rescues == []
+        assert len(connection.sent) == 1
+        return
+    assert [chunk async for chunk in provider.chat(history)] == ["answer"]
+    assert rescues == [1]
+    assert len(connection.sent) == 2
+    assert "old" not in str(connection.sent[1]["input"])
+
+
+async def test_transport_loss_after_status_frames_is_not_an_overflow(provider):
+    connection = provider._client.responses.connection
+    connection.scripts = [
+        [Ev(type="response.created"), ConnectionError("context_length_exceeded")]
+    ] * 4
+    rescues = []
+
+    async def rescue():
+        rescues.append(1)
+        return MESSAGES[:1]
+
+    provider._overflow_rescue = rescue
+    with pytest.raises(ResponsesWSError):
+        _ = [chunk async for chunk in provider.chat(MESSAGES)]
+    assert rescues == []

@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from kohakuterrarium.core.agent.turn.call_ends import AgentCallEndsMixin
 from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
 from kohakuterrarium.core.agent.tools.runtime_tools import (
     AgentRuntimeToolsMixin,
@@ -48,16 +49,22 @@ class _Router:
 class _Mgr:
     def __init__(self):
         self.spawn = AsyncMock(return_value=("agent_123", True))
+        self.failed = []
 
     async def spawn_from_event(self, event):
         return await self.spawn(event)
 
+    def fail_start(self, name, error):
+        self.failed.append((name, error))
+        return f"agent_{name}_failed"
+
 
 def _make_mixin(*, running=True, notify_meta=None):
-    class _Agent(AgentRuntimeToolsMixin, AgentEventLoopMixin):
+    class _Agent(AgentRuntimeToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
         pass
 
     a = _Agent()
+    a._init_call_ends_state()
     a._direct_job_meta = dict(notify_meta or {})
     a._bg_controller_notify = {}
     a.output_router = _Router()
@@ -304,8 +311,9 @@ class TestStartSubagentAsync:
         a.subagent_manager.spawn.side_effect = ValueError("not registered")
         evt = SubAgentCallEvent(name="ghost", args={"task": "x"}, raw="")
         job_id, is_bg = await a._start_subagent_async(evt)
-        assert job_id == "error_ghost"
-        assert is_bg is True
+        assert job_id == "agent_ghost_failed"
+        assert a.subagent_manager.failed == [("ghost", "not registered")]
+        assert is_bg is False
 
 
 # ── _should_notify_controller_on_background_complete ─────────────

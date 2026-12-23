@@ -155,6 +155,7 @@ import { ElMessage, ElMessageBox } from "element-plus"
 
 import LoginPane from "@/components/auth/LoginPane.vue"
 import QrScanner from "@/components/host-picker/QrScanner.vue"
+import { useBackClose } from "@/composables/useBackClose"
 import { useConnectIntent } from "@/composables/useConnectIntent"
 import { useAuthStore } from "@/stores/auth"
 import { useHostsStore } from "@/stores/hosts"
@@ -164,6 +165,10 @@ const props = defineProps({
   open: { type: Boolean, default: false },
 })
 const emit = defineEmits(["close"])
+useBackClose(
+  () => emit("close"),
+  () => props.open,
+)
 
 const hosts = useHostsStore()
 const auth = useAuthStore()

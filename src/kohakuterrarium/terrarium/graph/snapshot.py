@@ -38,6 +38,7 @@ import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.graph.topology as _topo
 from kohakuterrarium.errors import ChannelRenameError
 from kohakuterrarium.terrarium.channels.rename import rename_live_channel
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.graph.leftovers import (
     distribute_leftovers,
     merge_into,
@@ -266,7 +267,7 @@ async def _replay_into(
                         )
                         _channels.inject_channel_trigger(
                             creature.agent,
-                            subscriber_id=creature.name,
+                            subscriber_id=record_key(creature),
                             channel_name=chan,
                             registry=registry,
                             ignore_sender=creature.name,

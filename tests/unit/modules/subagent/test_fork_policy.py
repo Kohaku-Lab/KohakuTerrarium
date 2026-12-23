@@ -1,5 +1,7 @@
-"""Fork children retain parent policy without sharing parent plugin lifecycle."""
+"""Every sub-agent keeps the parent's policy without sharing its plugin lifecycle."""
 
+import logging
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -11,7 +13,9 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.file.guard import FileReadState
+from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.tools.files.read import ReadTool
+from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginBlockError,
@@ -35,9 +39,7 @@ class ForkableScript(ScriptedLLM):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("forked", [True, False])
 @pytest.mark.parametrize("policy_kind", ["sandbox", "permgate"])
-async def test_fork_read_obeys_parent_policy_without_changing_isolated_runs(
-    tmp_path, forked, policy_kind
-):
+async def test_every_child_read_obeys_parent_policy(tmp_path, forked, policy_kind):
     secret = tmp_path / "secret.txt"
     secret.write_text("private-fork-policy-canary", encoding="utf-8")
     registry = Registry()
@@ -78,15 +80,13 @@ async def test_fork_read_obeys_parent_policy_without_changing_isolated_runs(
     )
     child = manager._jobs[job_id].subagent
     transcript = child.conversation.to_json()
-    if forked:
-        assert "private-fork-policy-canary" not in transcript
-        assert (
-            "SandboxViolation" if policy_kind == "sandbox" else "blocked by user"
-        ) in transcript
-        assert ledger.get(str(secret)) is None
-        assert child._build_tool_context().file_read_state.get(str(secret)) is None
-    else:
-        assert "private-fork-policy-canary" in transcript
+    assert "private-fork-policy-canary" not in transcript
+    assert (
+        "SandboxViolation" if policy_kind == "sandbox" else "blocked by user"
+    ) in transcript
+    assert ledger.get(str(secret)) is None
+    if policy_kind == "permgate":
+        assert "sub-agent child" in router.events[0].payload["prompt"]
     assert conversation.to_json() == before
     assert llm.call_count == 0
     assert parent.is_enabled(policy_kind)
@@ -338,3 +338,140 @@ async def test_parent_policy_change_during_approval_blocks_execution(tmp_path, e
     with pytest.raises(PluginBlockError):
         await execute({"path": "secret.txt"}, context=context)
     assert ledger.get(str(tmp_path / "secret.txt")) is None
+
+
+def _host(tmp_path, *policies, router=None, llm=None):
+    """A manager whose parent runs ``policies`` and answers through ``router``."""
+    registry = Registry()
+    registry.register_tool(WriteTool())
+    parent = PluginManager()
+    for policy in policies:
+        parent.register(policy)
+    manager = SubAgentManager(registry, llm, working_dir=tmp_path)
+    manager._parent_plugins = parent
+    context = ToolContext("parent", None, tmp_path, file_read_state=FileReadState())
+    manager._parent_executor = SimpleNamespace(_build_tool_context=lambda: context)
+    host = SimpleNamespace(output_router=router)
+    return manager, parent, PluginContext(working_dir=tmp_path, _host_agent=host)
+
+
+def _write(path, text="hello"):
+    return f"[/write]\n@@path={path}\n{text}\n[write/]"
+
+
+@pytest.mark.asyncio
+async def test_parent_always_allow_covers_children_and_one_answer_is_enough(tmp_path):
+    router = ReplyRouter("allow_once")
+    gate = PermGatePlugin()
+    target = tmp_path / "x.txt"
+    manager, parent, context = _host(
+        tmp_path, gate, router=router, llm=ForkableScript([_write(target), "done"])
+    )
+    await parent.load_all(context)
+    manager.register(SubAgentConfig(name="writer", tools=["write"]))
+    await manager.spawn("writer", "write", background=False)
+    assert target.read_text(encoding="utf-8").strip() == "hello"
+    assert len(router.events) == 1
+
+    target.unlink()
+    gate._session_approvals.add("write")
+    await manager.spawn("writer", "write", background=False)
+    assert target.exists()
+    assert len(router.events) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_default_policy_is_checked_only_through_the_parent(tmp_path, enabled):
+    router = ReplyRouter("allow_once")
+    target = tmp_path / "x.txt"
+    manager, parent, context = _host(
+        tmp_path,
+        PermGatePlugin(),
+        router=router,
+        llm=ForkableScript([_write(target), "done"]),
+    )
+    manager._default_plugin_specs = resolve_plugin_specs(["permgate"])
+    await parent.load_all(context)
+    if not enabled:
+        parent.disable("permgate")
+    manager.register(SubAgentConfig(name="writer", tools=["write"]))
+    await manager.spawn("writer", "write", background=False)
+    assert target.exists()
+    assert len(router.events) == int(enabled)
+
+
+@pytest.mark.asyncio
+async def test_own_child_policy_still_applies_beside_the_parents(tmp_path):
+    outside = tmp_path / "outside.txt"
+    manager, parent, context = _host(
+        tmp_path,
+        SandboxPlugin(fs_write="broad"),
+        llm=ForkableScript([_write(outside), "done"]),
+    )
+    await parent.load_all(context)
+    manager.register(
+        SubAgentConfig(
+            name="writer",
+            tools=["write"],
+            plugins=[
+                {
+                    "name": "sandbox",
+                    "module": "kohakuterrarium.builtins.plugins.sandbox.plugin",
+                    "class": "SandboxPlugin",
+                    "options": {"fs_write": "deny"},
+                }
+            ],
+        )
+    )
+    await manager.spawn("writer", "write", background=False)
+    assert not outside.exists()
+
+
+@pytest.mark.asyncio
+async def test_background_child_waits_for_an_answer_and_stops_when_cancelled(tmp_path):
+    asked = asyncio.Event()
+
+    class Silent(ReplyRouter):
+        async def emit_and_wait(self, event, timeout_s=None):
+            self.events.append(event)
+            asked.set()
+            await asyncio.Event().wait()
+
+    target = tmp_path / "x.txt"
+    manager, parent, context = _host(
+        tmp_path,
+        PermGatePlugin(),
+        router=Silent(""),
+        llm=ForkableScript([_write(target), "done"]),
+    )
+    await parent.load_all(context)
+    manager.register(SubAgentConfig(name="writer", tools=["write"]))
+    job = await manager.spawn("writer", "write")
+    await asyncio.wait_for(asked.wait(), 5)
+    assert not target.exists()
+    await manager.cancel(job)
+    result = await manager.wait_for(job, timeout=5)
+    assert result.cancelled
+    assert not target.exists()
+
+
+@pytest.mark.asyncio
+async def test_permgate_without_an_output_says_once_that_it_refuses(caplog):
+    child = SimpleNamespace(controller=object())
+    with_output = SimpleNamespace(output_router=ReplyRouter("deny"))
+    logger = logging.getLogger("kohakuterrarium")
+    logger.addHandler(caplog.handler)
+    try:
+        await PermGatePlugin().on_load(PluginContext(_host_agent=with_output))
+        assert caplog.records == []
+        gate = PermGatePlugin()
+        await gate.on_load(PluginContext(agent_name="worker", _host_agent=child))
+        for _ in range(2):
+            with pytest.raises(PluginBlockError):
+                await gate.pre_tool_execute({}, tool_name="read")
+    finally:
+        logger.removeHandler(caplog.handler)
+    (warning,) = caplog.records
+    assert warning.levelno == logging.WARNING
+    assert "set it on the parent" in warning.getMessage()

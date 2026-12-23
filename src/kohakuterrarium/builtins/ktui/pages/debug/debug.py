@@ -1,0 +1,378 @@
+"""The Debug page, with four views on one row:
+
+* **logs**: KT's log, warnings and stray output; attached to a server on this machine, the
+  server's log file too.
+* **events**: what the session recorded for a creature, calls with their results.
+* **prompt**: its system prompt as the model sees it now, by heading.
+* **trace**: its tool calls only.
+
+Each is a list, the newest at the end, and the record it is on in full beside it.
+"""
+
+import time
+from itertools import islice
+from typing import TYPE_CHECKING, Any
+
+from kohakutui.ui import KV, Code, Picker, TabStrip, Text
+
+from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.frame.look import FRAME
+from kohakuterrarium.builtins.ktui.frame.widths import record_columns
+from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
+from kohakuterrarium.builtins.ktui.logtail import LogTail
+from kohakuterrarium.builtins.ktui.pages.debug.records import (
+    Record,
+    call_records,
+    event_records,
+    log_records,
+    prompt_records,
+)
+from kohakuterrarium.builtins.ktui.pages.frame import HEAD, ListDetail
+from kohakuterrarium.builtins.ktui.palette.entry import Entry as ListEntry
+from kohakuterrarium.builtins.ktui.servers import server_log, tail
+from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
+
+logger = get_logger(__name__)
+
+DEBUG = "debug"
+LOGS, EVENTS, PROMPT, TRACE = VIEWS = ("logs", "events", "prompt", "trace")
+# views of one creature
+OF_A_CREATURE = (EVENTS, PROMPT, TRACE)
+STEPS = {"up": -1, "down": 1}
+LOG_SHOWN = 400
+# the newest events that are read
+EVENTS_READ = 1000
+READ_EVERY = 1.0
+BODY_MAX = 40_000
+KIND = 7
+
+Groups = list[tuple[str, list[Record]]]
+
+
+class DebugPage:
+    def __init__(self, shell: "KtuiShell", logs: LogTail):
+        self.shell = shell
+        self.logs = logs
+        views = TabStrip(tabs=_tabs(), active=0, look="page", background=FRAME)
+        self.frame = ListDetail(shell, record_columns, views)
+        self.view = LOGS
+        self.target = ""
+        # the record each view is on; none: the newest, also when newer ones come
+        self._at: dict[str, str] = {}
+        self._as_json = False
+        self._groups: Groups = []
+        self._version: Any = None
+        self._read_at = 0.0
+        # the record that is drawn beside the list, and how
+        self._drawn: tuple | None = None
+
+    # -- showing --------------------------------------------------------
+
+    def show(self, place: Place) -> None:
+        """The view of ``place``, else the one shown last."""
+        if not self.frame.shown:
+            self.target = self.shell.focus_id
+            self._version = None
+            self._read_history()
+        if place.item in VIEWS and place.item != self.view:
+            self.view, self._as_json, self._version = place.item, False, None
+        self._lay_out(inside=place.area == DETAIL and self.frame.narrow)
+
+    def hide(self) -> None:
+        if self.frame.shown:
+            self._drawn = None
+            self.frame.hide()
+
+    def place(self) -> Place:
+        area = DETAIL if self.frame.inside else MAIN
+        return Place(page=DEBUG, area=area, item=self.view)
+
+    def focus(self) -> None:
+        self.frame.focus()
+
+    def resized(self) -> None:
+        if self.frame.shown:
+            self._lay_out(self.frame.inside and self.frame.narrow)
+
+    def refresh(self) -> None:
+        if self.frame.shown and self._read():
+            self._draw()
+
+    def _lay_out(self, inside: bool) -> None:
+        with self.shell.app.batch():
+            self._drawn = None
+            self._read(now=True)
+            self.frame.show(inside)
+            self._draw()
+
+    # -- reading --------------------------------------------------------
+
+    def entry(self) -> "Entry":
+        return self.shell.entries.get(self.target) or self.shell.focused
+
+    def _read_history(self) -> None:
+        """A session in a server: its events are the ones last asked for."""
+        ask = getattr(self.entry().agent, "refresh_events", None)
+        if ask is not None:
+            self.shell.spawn(self._asked(ask))
+
+    async def _asked(self, ask: Any) -> None:
+        try:
+            await ask()
+        except Exception as exc:
+            logger.debug("events not read", error=str(exc))
+            return
+        self._version = None
+        self.refresh()
+
+    def _read(self, now: bool = False) -> bool:
+        """Reads the view again when it has something new; False when it has not."""
+        since = time.monotonic() - self._read_at
+        if not now and self.view in OF_A_CREATURE and since < READ_EVERY:
+            return False
+        self._read_at = time.monotonic()
+        try:
+            version = self._newest()
+            if version == self._version:
+                return False
+            groups = self._records()
+        except Exception as exc:
+            logger.debug("debug view not read", view=self.view, error=str(exc))
+            why = f"unavailable: {one_line(str(exc), 200)}"
+            version, groups = None, [(self._heading(), [Record("none", text=why)])]
+        self._version, self._groups = version, groups
+        return True
+
+    def _newest(self) -> Any:
+        """Changes when the view has something new."""
+        agent = self.entry().agent
+        match self.view:
+            case "logs":
+                path = self._server_log()
+                return self.view, self.logs.count, _changed_at(path)
+            case "prompt":
+                return self.view, id(agent), agent.get_system_prompt()
+        store = agent.session_store
+        newest = getattr(store, "agent_max_event_id", None)
+        if newest is not None:
+            return self.view, id(agent), newest(agent.config.name)
+        events = store.get_events(agent.config.name) if store is not None else []
+        return self.view, id(agent), len(events), events[-1:]
+
+    def _records(self) -> Groups:
+        match self.view:
+            case "logs":
+                return self._logs()
+            case "prompt":
+                records = prompt_records(self.entry().agent.get_system_prompt())
+            case "events":
+                records = event_records(self._events())
+            case _:
+                records = call_records(self._events())
+        empty = {EVENTS: "no events recorded", TRACE: "no tool calls yet"}
+        return [
+            (
+                self._heading(),
+                records or [Record("none", text=empty.get(self.view, "it is empty"))],
+            )
+        ]
+
+    def _heading(self) -> str:
+        return self.entry().view.name if self.view in OF_A_CREATURE else "this terminal"
+
+    def _logs(self) -> Groups:
+        self.logs.unseen = 0
+        lines, first = self.logs.numbered(LOG_SHOWN)
+        own = log_records(lines, first) or [Record("none", text="no log lines yet")]
+        groups = [("this terminal", own)]
+        path = self._server_log()
+        if path is not None:
+            lines = tail(path, LOG_SHOWN)
+            theirs = log_records(lines, 0, "server")
+            # what this terminal says about the session comes last, nearest to the newest
+            groups.insert(0, (f"the KT server · {path}", theirs))
+        return groups
+
+    def _server_log(self) -> Any:
+        """Attached to a server on this machine: its log file."""
+        if not getattr(self.shell.engine, "keeps_running", False):
+            return None
+        return server_log(self.shell.engine.session.base_url)
+
+    def _events(self) -> list[dict]:
+        agent = self.entry().agent
+        store, name = agent.session_store, agent.config.name
+        if store is None:
+            return []
+        backwards = getattr(store, "iter_events_reversed", None)
+        if backwards is None:
+            return store.get_events(name)[-EVENTS_READ:]
+        return list(islice(backwards(name), EVENTS_READ))[::-1]
+
+    def _all(self) -> list[Record]:
+        return [r for _, records in self._groups for r in records]
+
+    def record(self) -> Record:
+        """The one the list is on."""
+        records = self._all()
+        at = self._at.get(self.view)
+        newest = records[0] if self.view == PROMPT else records[-1]
+        return next((r for r in records if r.id == at), newest)
+
+    # -- drawing --------------------------------------------------------
+
+    def _draw(self) -> None:
+        record = self.record()
+        self.frame.head(active=VIEWS.index(self.view))
+        self.frame.rows(
+            [(title, [_row(r) for r in records]) for title, records in self._groups],
+            record.id,
+        )
+        if not self.frame.reading:
+            self._drawn = None
+            self.frame.detail(None)
+            return
+        drawn = (self.view, record, self._as_json)
+        if drawn == self._drawn:
+            return
+        self._drawn = drawn
+        doc = self.shell.app.add_document()
+        doc.add(Text(record.title, bold=True, tone=record.tone))
+        if self._as_json and record.raw is not None:
+            doc.add(Code(value=_cut(record.as_json()), lang="json"))
+        else:
+            if record.fields:
+                rows = [
+                    {"label": k, "value": one_line(v, 400)} for k, v in record.fields
+                ]
+                doc.add(KV(fields=rows))
+            if record.body and record.body != record.title:
+                doc.add(Text(_cut(record.body)))
+        self.frame.detail(doc)
+
+    # -- keys -----------------------------------------------------------
+
+    def can(self) -> frozenset[str]:
+        """What the keys do: ``view`` ``find`` ``whose`` ``scroll`` ``enter:<word>``."""
+        can = {"view", "find"}
+        if self.shell.multi and self.view in OF_A_CREATURE:
+            can.add("whose")
+        if not self.frame.reading:
+            can.add("enter:read")
+        else:
+            can.add("scroll")
+            if self.record().raw is not None and self.view in (EVENTS, TRACE):
+                can.add("enter:as text" if self._as_json else "enter:as JSON")
+        return frozenset(can)
+
+    def owns(self, node_id: int) -> bool:
+        return self.frame.is_list(node_id) or self.frame.is_head(node_id)
+
+    def picked(self, node_id: int, value: str) -> None:
+        """A click on a view or a row; enter on the row the list is on."""
+        if self.frame.is_head(node_id):
+            self._turn_to(value)
+        elif value == self.record().id:
+            self._enter()
+        elif value.startswith(HEAD):
+            self.frame.show(inside=False)
+            self._draw()
+        else:
+            self._go(value)
+            if self.frame.narrow:
+                self._inside()
+
+    def key(self, name: str) -> None:
+        match name:
+            case "up" | "down":
+                ids = [r.id for r in self._all()]
+                at = ids.index(self.record().id) + STEPS[name]
+                self._go(ids[max(0, min(at, len(ids) - 1))])
+            case "left" | "right":
+                at = VIEWS.index(self.view) + (1 if name == "right" else -1)
+                self._turn_to(VIEWS[at % len(VIEWS)])
+            case "find":
+                self.shell.spawn(self._find())
+            case "whose" if "whose" in self.can():
+                cids = list(self.shell.entries)
+                at = cids.index(self.entry().creature.creature_id)
+                self.target = cids[(at + 1) % len(cids)]
+                for view in OF_A_CREATURE:
+                    self._at.pop(view, None)
+                self._read_history()
+                self._again()
+
+    def _go(self, record_id: str) -> None:
+        records = self._all()
+        if record_id == records[-1].id and self.view != PROMPT:
+            # from the newest on it follows what comes
+            self._at.pop(self.view, None)
+        else:
+            self._at[self.view] = record_id
+        self._draw()
+        self.shell.refresh()
+
+    def _turn_to(self, view: str) -> None:
+        if view in VIEWS and view != self.view:
+            self.view, self._as_json = view, False
+            self.frame.inside = False
+            self._again()
+
+    def _again(self) -> None:
+        self._version = None
+        self._lay_out(self.frame.inside and self.frame.narrow)
+        self.shell.refresh()
+
+    def _enter(self) -> None:
+        if not self.frame.reading:
+            self._inside()
+        elif any(c.startswith("enter:") for c in self.can()):
+            self._as_json = not self._as_json
+            self._draw()
+            self.shell.refresh()
+
+    def _inside(self) -> None:
+        self.shell.chrome.go(Place(page=DEBUG, area=DETAIL, item=self.view))
+
+    async def _find(self) -> None:
+        items = [
+            {
+                "label": one_line(f"{r.time} {r.kind} {r.text}".strip(), 240),
+                "value": r.id,
+            }
+            for r in reversed(self._all())
+        ]
+        rows = max(6, self.shell.size[1] // 2 - 2)
+        title = f"Find in {self.view}"
+        found = await self.shell.panel(
+            Picker(items=items, title=title, max_visible=rows)
+        )
+        if found and self.frame.shown and any(r.id == found for r in self._all()):
+            self._go(str(found))
+            if self.frame.narrow and not self.frame.inside:
+                self._inside()
+
+
+def _tabs() -> list[dict]:
+    return [{"label": view, "value": view} for view in VIEWS]
+
+
+def _row(record: Record) -> ListEntry:
+    kind = f"{record.kind:<{KIND}} " if record.kind else ""
+    name = f"{record.time}  {kind}{record.text}" if record.time else record.text
+    return ListEntry(name, action=record.id, icon=record.icon, tone=record.tone)
+
+
+def _cut(text: str) -> str:
+    left = len(text) - BODY_MAX
+    return f"{text[:BODY_MAX]}\n… {left} more characters" if left > 0 else text
+
+
+def _changed_at(path: Any) -> float:
+    try:
+        return path.stat().st_mtime if path is not None else 0.0
+    except OSError:
+        return 0.0

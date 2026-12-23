@@ -31,7 +31,8 @@ class TurnResult:
     """Describe one complete turn, including output, activity, usage, and failure.
 
     ``correlation_id`` lets out-of-band callers match settlement to the event that
-    initiated the turn. ``rejected`` means the event never ran.
+    initiated the turn. ``rejected`` means the event never ran, and ``stopped``
+    that a plugin ended the turn; ``error`` then says why.
     """
 
     status: str
@@ -71,6 +72,7 @@ class TurnCapture(BaseOutputModule):
         self.chunks: list[str] = []
         self.activities: list[Activity] = []
         self.error: str | None = None
+        self.stopped = False
         self._queue = queue
 
     async def write(self, content: str) -> None:
@@ -103,6 +105,7 @@ class TurnCapture(BaseOutputModule):
         self.activities.append(activity)
         if activity.kind in _ERROR_KINDS and self.error is None:
             self.error = activity.detail or activity.kind
+            self.stopped = bool(activity.metadata.get("stopped"))
         if self._queue is not None:
             self._queue.put_nowait(activity)
 
@@ -113,7 +116,7 @@ class TurnCapture(BaseOutputModule):
     def build_result(self, status: str, *, duration_s: float = 0.0) -> TurnResult:
         """Assemble the :class:`TurnResult` for the captured turn."""
         if status == "ok" and self.error is not None:
-            status = "error"
+            status = "stopped" if self.stopped else "error"
         usage: dict[str, Any] | None = None
         for activity in reversed(self.activities):
             meta = activity.metadata

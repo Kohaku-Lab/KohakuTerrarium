@@ -19,13 +19,20 @@
 
 ---
 
-## See it run (60 seconds)
+## See it run
 
 ```bash
-pip install kohakuterrarium                 # install
+# install (no Python needed)
+curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
 kt login codex                              # authenticate a provider
 kt install @kt-biome                        # get the official creature pack
 kt run @kt-biome/creatures/swe --mode cli   # run a full coding agent
+```
+
+No Python needed: the installer brings its own. On Windows (PowerShell), replace the first line with:
+
+```powershell
+irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
 That's an interactive shell with a complete coding agent: file tools, shell access, web search, sub-agents, resumable sessions. `Ctrl+D` exits; `kt resume --last` picks back up exactly where you stopped.
@@ -101,20 +108,38 @@ A terrarium composes multiple creatures horizontally through channels, lifecycle
 
 ## Quick start
 
-> **Recommended Python version**: 3.12 or newer. CI validates 3.12+; 3.10 and 3.11 still install and run (`requires-python = ">=3.10"`) but are supported best-effort.
-
 ### 1. Install KohakuTerrarium
 
 > Installed the desktop app (Windows installer or macOS `.dmg`)? The terminal commands
 > `kt`, `kt-cli` and `kt-tui` come with the app but stay off until you flip one switch —
 > see [Desktop app](#desktop-app) below.
 
-```bash
-# From PyPI
-pip install kohakuterrarium
-# Optional extras: pip install "kohakuterrarium[full]"
+One line, for your user only, no administrator rights and no Python of your own needed (it downloads about 200 MB and uses about 800 MB on disk):
 
-# Or from source (for development; uv is the project convention)
+```bash
+# Linux / macOS
+curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+```
+
+```powershell
+# Windows PowerShell
+irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+```
+
+If `kt` is not found afterwards, open a new terminal; on Linux and macOS, if it is still not found, run the `export PATH=...` line the installer printed. Update with `kt self-update`, remove with `kt self-uninstall`; details in [Terminal commands](docs/en/guides/terminal-commands.md).
+
+Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04, RHEL 8 or later; not Alpine), macOS on Apple silicon, and Windows x64. On anything else, use pip.
+
+Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (Python 3.12 or newer recommended; CI validates 3.12+, 3.10 and 3.11 are best-effort):
+
+```bash
+pip install kohakuterrarium
+# optional extras: pip install "kohakuterrarium[full]"; the kt-ui terminal front end: "kohakuterrarium[ktui]"
+```
+
+Contributors install from source (uv is the project convention):
+
+```bash
 git clone https://github.com/Kohaku-Lab/KohakuTerrarium.git
 cd KohakuTerrarium
 uv pip install -e ".[dev]"
@@ -149,7 +174,7 @@ Supports Codex OAuth, OpenRouter/OpenAI, native Anthropic, Google Gemini, Kimi C
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli       # single creature
-kt terrarium run @kt-biome/terrariums/swe_team  # multi-agent team
+kt run @kt-biome/terrariums/swe_team --mode tui # multi-agent team
 kt serve start                                  # web dashboard
 kt app                                          # native desktop
 kt doctor                                       # check your setup
@@ -477,7 +502,7 @@ Run installed configs with package references, and use them from Python:
 
 ```bash
 kt run @cool-creatures/creatures/my-agent
-kt terrarium run @cool-creatures/terrariums/my-team
+kt run @cool-creatures/terrariums/my-team --mode tui
 ```
 
 ```python
@@ -582,7 +607,7 @@ Responsibilities stay separated: creatures own reasoning and tools, the engine o
 ### Installation & Setup
 
 **What Python version is required?**
-Python 3.10 or higher; **3.12+ is recommended** (that's what CI validates). Install via `pip install kohakuterrarium`.
+None with the one-line installer, which brings its own Python. For `pip install kohakuterrarium`: 3.10 or higher, **3.12+ recommended** (that's what CI validates).
 
 **Which LLM providers are supported?**
 Codex OAuth, OpenAI/OpenRouter-style providers, native Anthropic, Google Gemini, Kimi Code, GLM Coding Plan, local OpenAI-compatible servers (Ollama, vLLM), and other OpenAI-compatible cloud providers. Configure with `kt login`, `kt config llm add`, or provider API keys. `kt doctor` verifies the setup.
@@ -618,7 +643,7 @@ Use Terrarium recipes / channels / output wiring for horizontal teams. Use `comp
 Run `kt doctor` first. It checks provider auth, profile resolution, and config validity in one shot. Then check network connectivity and API key validity.
 
 **How do I debug agent behavior?**
-Use `kt run --verbose` for detailed logs. Resume or inspect prior work with `kt resume`, search it with `kt search`, replay it with `SessionReader`, or use the Studio session viewer in the web/desktop UI.
+Use `kt run --log-level DEBUG` for detailed logs. Resume or inspect prior work with `kt resume`, search it with `kt search`, replay it with `SessionReader`, or use the Studio session viewer in the web/desktop UI.
 
 **Where can I get help?**
 - QQ Group: 1097666427

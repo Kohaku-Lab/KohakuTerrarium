@@ -5,10 +5,12 @@ import os
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session import run_state
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions import live as _live
+from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.utils.logging import get_logger
 
@@ -16,10 +18,17 @@ logger = get_logger(__name__)
 
 
 def persist_cluster_members_to_mirror(
-    service, session_id: str, mirror_dir: Path
+    service, session_id: str, mirror_dir: Path, meta: dict[str, dict[str, Any]]
 ) -> None:
     """Persist cluster membership before live service links disappear."""
-    cluster_fold.persist_cluster_members_to_mirror(service, session_id, mirror_dir)
+    saved_paths = {
+        sid: Path(entry["resumed_from"])
+        for sid, entry in meta.items()
+        if entry.get("resumed_from") and entry.get("remote_session_path")
+    }
+    cluster_fold.persist_cluster_members_to_mirror(
+        service, session_id, mirror_dir, saved_paths
+    )
 
 
 def _set_store_lifecycle(store: SessionStore, *, is_open: bool, status: str) -> None:
@@ -263,7 +272,7 @@ async def stop_session(
     Lifecycle is synchronized before runtime teardown. A failed remote marker write
     therefore leaves the runtime intact and lets the caller retry safely.
     """
-    persist_cluster_members_to_mirror(service, session_id, mirror_dir)
+    persist_cluster_members_to_mirror(service, session_id, mirror_dir, meta)
     cluster_session_ids = _cluster_session_ids(service, session_id)
     try:
         engine = host_engine_or_none(service)
@@ -282,6 +291,10 @@ async def stop_session(
         store = engine_stores.get(session_id) or store
     entry = meta.get(session_id)
     if graph is None and entry is not None:
+        if "on_node" not in entry and cluster_session_ids == [session_id]:
+            # A session of this process whose graph was merged into another.
+            meta.pop(session_id, None)
+            raise KeyError(f"session {session_id!r} not found")
         _remote_unload_targets(cluster_session_ids, meta)
         await _remote_creature_ids(
             service,
@@ -345,6 +358,9 @@ async def stop_session(
             )
         raise
 
+    # Unloading stops every creature; that must not read as the user stopping them.
+    if store is not None:
+        run_state.freeze(store)
     try:
         if graph is not None:
             await unload_session_graph(engine, session_id)
@@ -357,6 +373,8 @@ async def stop_session(
         # durable dormant marker until a retry confirms all members are stopped.
         if graph is None:
             raise
+        if store is not None:
+            run_state.thaw(store)
         if store is not None and original_store_lifecycle is not None:
             _set_store_lifecycle(
                 store,
@@ -375,6 +393,7 @@ async def stop_session(
         _live.untrack_store(store)
     for member_id in cluster_session_ids:
         meta.pop(member_id, None)
+    forget_graphs(service, cluster_session_ids)
     session_stores.pop(session_id, None)
     if isinstance(engine_stores, dict):
         engine_stores.pop(session_id, None)

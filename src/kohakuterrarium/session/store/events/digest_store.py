@@ -21,7 +21,7 @@ DIGEST_SUFFIX = ":event_digest"
 # Namespaces shorter than this are cheap to fold again, so they are not persisted.
 PERSIST_MIN_EVENTS = 2048
 BUILD_LOG_EVERY = 50_000
-_TABLES = ("marks", "nodes", "pairs", "users", "jobs", "compacts")
+_TABLES = ("marks", "nodes", "pairs", "users", "jobs", "compacts", "pearls")
 _FOLDED_FIELDS = (
     "event_id",
     "turn_index",
@@ -30,6 +30,9 @@ _FOLDED_FIELDS = (
     "type",
     "call_id",
     "job_id",
+    "renderer",
+    "widget_id",
+    "canvas_preview",
 )
 
 
@@ -100,6 +103,16 @@ class EventDigestMixin:
         keys = [key for _, key in rows]
         for key, event in read_values(self.events, keys, what="event"):
             yield seq_of[key], event
+
+    def iter_events(
+        self, agent: str, start: int, stop: int
+    ) -> Iterator[tuple[int, dict]]:
+        """``(seq, event)`` for ``start <= seq < stop`` among committed rows."""
+        return self._seq_events(agent, start, stop)
+
+    def event_seqs(self, agent: str, start: int, stop: int) -> list[int]:
+        """The sequence numbers in ``start <= seq < stop`` that have a row."""
+        return [seq for seq, _ in self._seq_index.rows(self.events, agent, start, stop)]
 
     def _stored_digest(self, agent: str) -> EventDigest | None:
         try:
@@ -229,6 +242,7 @@ class EventDigestMixin:
                 "users": digest.users,
                 "jobs": digest.jobs,
                 "compacts": digest.compacts,
+                "pearls": digest.pearls,
             }
             writes: list[tuple[str, Any]] = []
             for table, rows in tables.items():

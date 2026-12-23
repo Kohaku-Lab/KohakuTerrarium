@@ -334,10 +334,8 @@ class TestLaboratoryNativeToolValidationWorkflow:
           / bool / unknown key / overlong / out-of-range / image size
         - ``NativeToolOptionError`` surfaces with clear messages
         - ``run_pre_tool_dispatch`` rewrite arm (echo args mutated)
-        - ``run_pre_tool_dispatch`` veto arm (PluginBlockError synthesises
-          a tool result)
-        - ``run_pre_tool_dispatch`` rewrite-to-unknown-tool arm (synthesises
-          an error result rather than crashing)
+        - ``run_pre_tool_dispatch`` veto arm (the reason reaches the caller)
+        - ``run_pre_tool_dispatch`` rewrite-to-unknown-tool arm (a veto)
         """
         schema = {
             "mode": {"type": "enum", "values": ["fast", "slow"]},
@@ -488,10 +486,8 @@ class TestLaboratoryNativeToolValidationWorkflow:
                 "the rewritten payload"
             )
 
-            # ── Direct exercise of run_pre_tool_dispatch returning None
-            # when a plugin veto fires. Inject a plugin that vetoes any
-            # echo unconditionally and call the function directly to hit
-            # the synthesise-blocked-tool-result code path.
+            # A plugin that vetoes any echo unconditionally: the dispatch
+            # chain raises its reason and echo never runs.
 
             class _AlwaysVeto(BasePlugin):
                 name = "always-veto"
@@ -510,16 +506,12 @@ class TestLaboratoryNativeToolValidationWorkflow:
                 raw="[/echo]@@message=should-not-run[echo/]",
             )
             calls_before = echo.calls
-            result = await run_pre_tool_dispatch(agent, evt, agent.controller)
-            assert result is None, "veto should return None"
-            # echo was NOT executed
+            with pytest.raises(PluginBlockError, match="always-blocked"):
+                await run_pre_tool_dispatch(agent, evt)
             assert echo.calls == calls_before
-            # The synthetic blocked tool result was queued — controller
-            # has a pending event with the error text.
-            assert agent.controller._event_queue.qsize() > 0
 
             # rewrite-to-unknown-tool arm: a rewrite to a name not in
-            # the registry should be vetoed with a synthesised error.
+            # the registry is vetoed.
 
             class _RenameToUnknown(BasePlugin):
                 name = "rename-unknown"
@@ -542,8 +534,8 @@ class TestLaboratoryNativeToolValidationWorkflow:
             agent.plugins.enable("rename-unknown")
             evt2 = ToolCallEvent(name="echo", args={"message": "x"}, raw="raw")
             calls_before = echo.calls
-            result2 = await run_pre_tool_dispatch(agent, evt2, agent.controller)
-            assert result2 is None
+            with pytest.raises(PluginBlockError, match="not_a_real_tool"):
+                await run_pre_tool_dispatch(agent, evt2)
             assert echo.calls == calls_before
         finally:
             await agent.stop()

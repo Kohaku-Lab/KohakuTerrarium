@@ -14,6 +14,7 @@ from typing import Any
 import kohakuterrarium.session.job_reaper as job_reaper
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -130,15 +131,16 @@ async def apply_run_classes(
         return {"stopped": stopped, "interrupted": interrupted, "killed": killed}
     store = getattr(engine, "_session_stores", {}).get(session_id)
     graph = next((g for g in engine.list_graphs() if g.graph_id == session_id), None)
-    for creature_id in sorted(graph.creature_ids if graph else ()):
+    for creature_id in list(graph.creature_ids if graph else ()):
         creature = engine.get_creature(creature_id)
-        verdict = classes.get(creature.name, run_state.IDLE)
+        key = record_key(creature)
+        verdict = classes.get(key, run_state.IDLE)
         if verdict == run_state.STOPPED:
             await engine.stop(creature_id)
             stopped.append(creature.name)
             continue
         cut_off = verdict == INTERRUPTED
-        lost = jobs.get(creature.name, [])
+        lost = jobs.get(key, [])
         if cut_off:
             interrupted.append(creature.name)
         if lost:
@@ -151,7 +153,7 @@ async def apply_run_classes(
                 _nudge_when_ready(
                     creature,
                     nudge_text(cut_off, lost),
-                    _reaper(store, creature.name, lost) if lost else None,
+                    _reaper(store, key, lost) if lost else None,
                 )
             )
     return {"stopped": stopped, "interrupted": interrupted, "killed": killed}

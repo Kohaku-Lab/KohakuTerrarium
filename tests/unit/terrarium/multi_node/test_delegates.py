@@ -8,6 +8,7 @@ with the expected arguments.
 
 import pytest
 
+from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
 from kohakuterrarium.terrarium.multi_node import service as mns_mod
 from kohakuterrarium.terrarium.multi_node.service import (
     HOST_NODE,
@@ -19,6 +20,28 @@ from tests.unit.terrarium.multi_node.test_service import (
     _info,
     _make_service,
 )
+
+
+def _cluster_service(extra=()):
+    """Graph g1 on w1 linked with g2 on w2; g3 on w2 stands alone."""
+    svc = _make_service(
+        remote_specs={
+            "w1": [
+                _info("c1", "caller", "g1"),
+                _info("c2", "mate", "g1"),
+                _info("c5", "shared", "g1"),
+            ],
+            "w2": [
+                _info("c3", "peer", "g2"),
+                _info("c7", "shared", "g2"),
+                _info("c4", "stranger", "g3"),
+                *extra,
+            ],
+        }
+    )
+    svc._cluster_links.add(frozenset({("w1", "g1"), ("w2", "g2")}))
+    return svc
+
 
 # ── Per-creature delegates — exercise each routing pass-through ──
 
@@ -227,15 +250,39 @@ class TestOutputWiringRouting:
         out = await svc.list_output_wiring("c1")
         assert out == [{"edge_id": "e1"}]
 
-    async def test_wire_output(self):
-        svc = _make_service(remote_specs={"w1": [_info("c1")]})
+    @pytest.mark.parametrize(
+        "target,sent,cluster_target",
+        [
+            ("root", "root", False),
+            ("mate", "mate", False),
+            ("nobody", "nobody", False),
+            # Known to the cluster, but not a member of this one.
+            ("stranger", "stranger", False),
+            ("peer", "c3", True),
+            ("c3", "c3", True),
+            # The caller's own graph wins over a peer with the same name.
+            ("shared", "shared", False),
+        ],
+    )
+    async def test_wire_output_resolves_targets_in_the_cluster(
+        self, target, sent, cluster_target
+    ):
+        svc = _cluster_service()
+        calls = []
 
-        async def _wire(cid, target):
+        async def _wire(cid, entry, *, cluster_target=False):
+            calls.append((cid, entry, cluster_target))
             return {"edge_id": "new"}
 
         svc._remotes["w1"].wire_output = _wire
-        out = await svc.wire_output("c1", "target-name")
+        out = await svc.wire_output("c1", {"to": target, "with_content": False})
         assert out == {"edge_id": "new"}
+        assert calls == [("c1", {"to": sent, "with_content": False}, cluster_target)]
+
+    async def test_wire_output_refuses_a_name_two_peers_share(self):
+        svc = _cluster_service(extra=[_info("c6", "peer", "g2")])
+        with pytest.raises(AmbiguousTargetError):
+            await svc.wire_output("c1", "peer")
 
     async def test_unwire_output(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})

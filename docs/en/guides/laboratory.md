@@ -1,6 +1,6 @@
 ---
 title: Laboratory (multi-node)
-summary: Run KohakuTerrarium across two or more machines. Covers kt lab-host + kt lab-client, per-worker credentials, programmatic usage, multi-node terrariums, and resume.
+summary: Run KohakuTerrarium across two or more machines. Covers `kt host` + `kt lab-client`, per-worker credentials, programmatic usage, multi-node terrariums, and resume.
 tags:
   - guides
   - laboratory
@@ -177,7 +177,7 @@ curl -X POST http://localhost:8001/api/sessions/active/creature \
 There are TWO different programmatic surfaces; pick the one that
 matches what you're building:
 
-#### A) You're INSIDE the running `kt serve --mode lab-host`
+#### A) You're INSIDE the running `kt serve start --mode lab-host`
 
 For example: a custom HTTP route, a plugin, or a background task
 spawned from the same process. Use FastAPI's dependency injection
@@ -333,7 +333,9 @@ A *terrarium* (multi-creature graph) can span workers via cross-node
 channels. Recipe files don't (yet) include per-creature node
 targeting. Studio's **Run on** selector (or `apply_recipe(...,
 on_node="worker-1")`) deploys the complete recipe to one connected
-worker, which also owns its session persistence. To split one
+worker, which also owns its session persistence. The same recipe can run
+on several workers: a creature id is in use on one worker at a time, so the
+second team gets numbered ids (`coder_2`). To split one
 terrarium across multiple workers, build the topology imperatively:
 
 ```python
@@ -426,7 +428,7 @@ The host can't share Codex tokens with workers. Log in on the worker:
 
 ### Two laptops, shared session
 
-Both laptops connect to a third box running `kt serve --mode
+Both laptops connect to a third box running `kt serve start --mode
 lab-host`. Either laptop's dashboard sees the same session list,
 the same creatures, and chats with them through the host's mirror
 of the worker's session file. (The session file lives on whichever

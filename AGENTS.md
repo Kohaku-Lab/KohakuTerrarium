@@ -275,7 +275,7 @@ Facts that prevent design mistakes:
 - Sub-agents are *vertical* (private, inside one creature); channels are
   *horizontal* (peer creatures). Never mix the two levels.
 
-Run: `kt terrarium run ./my-team/` or programmatically
+Run: `kt run ./my-team/ --mode tui` or programmatically
 `await Terrarium.from_recipe("./my-team/")`.
 
 ### 1.6 Packaging and sharing

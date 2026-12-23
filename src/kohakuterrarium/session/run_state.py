@@ -166,6 +166,13 @@ def mark_shutdown(store: Any) -> None:
     freeze(store)
 
 
+def clear_stopped(store: Any, agent: str) -> dict | None:
+    """Turn ``agent``'s ``stopped`` record back to ``idle``; other records are kept."""
+    if (read_run(store, agent) or {}).get("state") != STOPPED:
+        return None
+    return write_run(store, agent, IDLE)
+
+
 class RunTracker:
     """Per-agent writer used by the session output sink.
 
@@ -181,6 +188,11 @@ class RunTracker:
         self._submit = submit
         self._in_turn = False
         self._last_beat = 0.0
+
+    def rebind(self, store: Any, agent: str) -> None:
+        """Write later records to ``store`` as ``agent``'s."""
+        self._store = store
+        self._agent = agent
 
     def _write(self, state: str, **kwargs: Any) -> None:
         self._submit(write_run, self._store, self._agent, state, **kwargs)
@@ -206,3 +218,7 @@ class RunTracker:
     def stopped(self) -> None:
         self._in_turn = False
         self._write(STOPPED)
+
+    def started(self) -> None:
+        """The creature runs again: it no longer counts as stopped."""
+        self._submit(clear_stopped, self._store, self._agent)

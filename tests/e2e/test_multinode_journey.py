@@ -336,6 +336,12 @@ class TestMultinodeJourney:
                     ),
                     match="please remove bravo",
                 ),
+                # One entry per reply: each answers once in a creature's life.
+                *(
+                    ScriptEntry(response=f"team {n} here", match=f"to team {n}")
+                    for n in ("one", "two")
+                    for _ in range(3)
+                ),
                 # Generic filler responses for the many unscripted turns.
                 ScriptEntry(response="a1"),
                 ScriptEntry(response="a2"),
@@ -2736,6 +2742,111 @@ async def _drive_journey(
             f"{rr2.status_code} {rr2.text[:300]}",
         )
 
+    # === 29b3. the same recipe on two workers ======================
+    # Both teams run and answer side by side; one is stopped and resumed
+    # while the other works on.
+    async with bugs.step("29b3 same recipe on two workers"):
+
+        async def start_team(node: str) -> dict:
+            rr = await asyncio.wait_for(
+                host.http.post(
+                    "/api/sessions/active/terrarium",
+                    json={"config_path": str(recipe_path), "on_node": node},
+                ),
+                timeout=OP_TIMEOUT * 4,
+            )
+            assert rr.status_code == 200, f"{node}: {rr.status_code} {rr.text[:600]}"
+            return rr.json()
+
+        def ids_of(session: dict) -> dict[str, str]:
+            return {c["name"]: c["creature_id"] for c in session["creatures"]}
+
+        async def say(session: dict, message: str) -> tuple[str, set]:
+            """The reply of the team's intake, and who sent it."""
+            url = (
+                f"/ws/sessions/{session['session_id']}"
+                f"/creatures/{ids_of(session)['intake']}/chat"
+            )
+            async with host.api_ws(url) as ws:
+                text, frames = await _drain_chat(ws, message)
+            return text, {f.get("source") for f in frames if f.get("type") == "text"}
+
+        def heard(worker, session: dict) -> list[str]:
+            """What the user said to the team's intake, from its worker's file."""
+            store = worker.engine._session_stores[session["session_id"]]
+            return [
+                e["content"]
+                for e in store.get_events("intake")
+                if e.get("type") == "user_input"
+            ]
+
+        one, two = await asyncio.gather(start_team("w1"), start_team("w2"))
+        ids = [*ids_of(one).values(), *ids_of(two).values()]
+        bugs.check("29b3 every creature has its own id", len(set(ids)) == 4, str(ids))
+        replies = await asyncio.gather(
+            say(one, "to team one: hello"), say(two, "to team two: hello")
+        )
+        bugs.check(
+            "29b3 both teams answer at the same time",
+            replies
+            == [
+                ("team one here", {"intake"}),
+                ("team two here", {"intake"}),
+            ],
+            str(replies),
+        )
+        said = [heard(w1, one), heard(w2, two)]
+        bugs.check(
+            "29b3 each worker has only its own team's message",
+            said == [["to team one: hello"], ["to team two: hello"]],
+            str(said),
+        )
+
+        stopped = await asyncio.wait_for(
+            host.http.delete(f"/api/sessions/active/{two['session_id']}"),
+            timeout=OP_TIMEOUT,
+        )
+        assert stopped.status_code == 200, stopped.text
+        reply = await say(one, "to team one: still there?")
+        bugs.check(
+            "29b3 the other team works on after the stop",
+            reply == ("team one here", {"intake"}),
+            str(reply),
+        )
+        resumed = await asyncio.wait_for(
+            host.http.post(
+                f"/api/sessions/{two['session_id']}/resume", json={"on_node": "w2"}
+            ),
+            timeout=OP_TIMEOUT * 4,
+        )
+        assert resumed.status_code == 200, resumed.text
+        two = resumed.json()["session"]
+        ids = [*ids_of(one).values(), *ids_of(two).values()]
+        bugs.check("29b3 ids stay apart after resume", len(set(ids)) == 4, str(ids))
+        replies = await asyncio.gather(
+            say(one, "to team one: again"), say(two, "to team two: again")
+        )
+        bugs.check(
+            "29b3 both teams answer after the resume",
+            replies
+            == [
+                ("team one here", {"intake"}),
+                ("team two here", {"intake"}),
+            ],
+            str(replies),
+        )
+        said = heard(w2, two)
+        bugs.check(
+            "29b3 the resumed team goes on in its own conversation",
+            said == ["to team two: hello", "to team two: again"],
+            str(said),
+        )
+        for team in (one, two):
+            closed = await host.http.delete(
+                f"/api/sessions/active/{team['session_id']}"
+            )
+            assert closed.status_code == 200, closed.text
+
     # === 29c2. LLM-driven privileged tool: spawn charlie ============
     # Alpha (privileged) emits a ``group_add_node`` tool call when
     # the user types "please spawn charlie".  Exercises
@@ -3082,17 +3193,18 @@ async def _drive_journey(
     # === 30. user stops bravo; alpha keeps running ==============
     async with bugs.step("30 stop bravo, alpha continues"):
         rr = await asyncio.wait_for(
-            host.http.delete(f"/api/sessions/active/agents/{b_id}"),
+            host.http.post(f"/api/sessions/{graph_a}/creatures/{b_id}/stop"),
             timeout=OP_TIMEOUT,
         )
         bugs.check(
-            "30 stop bravo 200/204",
-            rr.status_code in (200, 204),
+            "30 stop bravo 200",
+            rr.status_code == 200,
             f"{rr.status_code} {rr.text[:300]}",
         )
+        frames = []
         try:
             async with host.api_ws(chat_url_a) as ws:
-                text, _ = await asyncio.wait_for(
+                text, frames = await asyncio.wait_for(
                     _drain_chat(ws, "alpha after bravo gone"),
                     timeout=OP_TIMEOUT * 2,
                 )
@@ -3107,6 +3219,13 @@ async def _drive_journey(
             bool(text) and "ERROR:" not in text,
             f"reply={text!r}",
         )
+        # Other sessions live on the same workers; none of them may answer here.
+        sources = {f.get("source") for f in frames if f.get("type") == "text"}
+        bugs.check(
+            "30 only alpha answers alpha's message",
+            sources == {"alpha"},
+            f"sources={sources!r}",
+        )
 
     # === 31. user closes the session, then resumes it via /sessions ==
     async with bugs.step("31 close alpha session"):
@@ -3118,9 +3237,29 @@ async def _drive_journey(
         )
         bugs.check(
             "31 close alpha session returns 200/204",
-            dd.status_code in (200, 204, 404),
+            dd.status_code in (200, 204),
             f"{dd.status_code} {dd.text[:300]}",
         )
+        # Bravo belonged to the same cluster, so it closed with alpha.
+        rr = await asyncio.wait_for(
+            host.http.delete(f"/api/sessions/active/agents/{b_id}"),
+            timeout=OP_TIMEOUT,
+        )
+        bugs.check(
+            "31 bravo closed with alpha",
+            rr.status_code == 404,
+            f"{rr.status_code} {rr.text[:300]}",
+        )
+        for label, url in (("alpha", chat_url_a), ("bravo", chat_url_b)):
+            async with host.api_ws(url) as ws:
+                text, _ = await asyncio.wait_for(
+                    _drain_chat(ws, f"to closed {label}"), timeout=OP_TIMEOUT
+                )
+            bugs.check(
+                f"31 a message to closed {label} gets a clear error",
+                text.startswith("<ERROR:creature") and "not found" in text,
+                f"reply={text!r}",
+            )
 
     # === 32. saved-sessions list + persistence viewer + resume + fork ===
     # This is the persistence layer's user surface: the "Saved" tab in
@@ -3280,12 +3419,6 @@ async def _drive_journey(
             has_primary and has_peer,
             f"saved sids={sid_set!r}; primary={primary_sid!r} peer={peer_sid!r}",
         )
-        # Snapshot _cluster_links on the live host service before the
-        # resume — it should be empty after both members were closed
-        # (the link set lives only in memory and the engine graphs are
-        # gone), and the resume must repopulate it.
-        svc = get_service()
-        pre_links = len(getattr(svc, "_cluster_links", set()))
         # POST resume with the full member list — this is the CF-6
         # API surface. Before CF-6 the route ignored ``members`` and
         # only pushed the primary's .kohakutr to ``on_node`` (w1),
@@ -3321,10 +3454,28 @@ async def _drive_journey(
             )
             # Behavior: _cluster_links repopulated post-resume — the
             # cluster is a cluster again, not two singletons. Pre-CF-6
-            # this was always 0 after a close/resume cycle.
-            post_links = len(getattr(svc, "_cluster_links", set()))
+            # this was always 0 after a close/resume cycle. Other clusters have
+            # links too, so look for the resumed pair itself.
+            links = get_service()._cluster_links
             bugs.check(
                 "CF-6: _cluster_links repopulated after cluster resume",
-                post_links > pre_links or post_links > 0,
-                f"pre={pre_links} post={post_links}",
+                frozenset((m.get("on_node"), m.get("sid")) for m in cm) in links,
+                f"cluster_members={cm!r} links={links!r}",
+            )
+            # The conversation is back on its worker after two closes and
+            # resumes: the last message alpha got before step 31 is there once.
+            resumed_sid = body["session"]["session_id"]
+            rh = await asyncio.wait_for(
+                host.http.get(
+                    f"/api/sessions/{resumed_sid}/creatures/alpha/history",
+                    params={"stream": "snapshot"},
+                ),
+                timeout=OP_TIMEOUT,
+            )
+            messages = rh.json().get("messages", []) if rh.status_code == 200 else []
+            bugs.check(
+                "CF-6: alpha's conversation survives close and cluster resume",
+                [m.get("content") for m in messages].count("alpha after bravo gone")
+                == 1,
+                f"{rh.status_code} {rh.text[:400]}",
             )

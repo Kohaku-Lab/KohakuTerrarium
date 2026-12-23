@@ -1,8 +1,8 @@
 """In-process LLM seam for tests: every provider factory returns a test double.
 
 ``LLM_FACTORY_TARGETS`` lists each ``(module, attribute)`` through which the
-framework builds a provider; :func:`install_llm_seam` replaces all of them,
-and :mod:`kohakuterrarium.testing.subprocess_seam` patches the same list.
+framework builds a provider; :func:`install_llm_seam` replaces all of them.
+A whole process is switched by :mod:`kohakuterrarium.llm.scripted_model`.
 :func:`forbid_real_providers` makes ``BaseLLMProvider`` construction raise so
 a factory missing from the list fails loudly instead of building a real
 provider.
@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from kohakuterrarium.llm.base import BaseLLMProvider
+from kohakuterrarium.llm.scripted_model import RealProviderBlocked
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 LLM_FACTORY_TARGETS: tuple[tuple[str, str], ...] = (
@@ -30,10 +31,6 @@ LLM_FACTORY_TARGETS: tuple[tuple[str, str], ...] = (
     ("kohakuterrarium.modules.subagent.model_resolve", "_create_from_profile"),
     ("kohakuterrarium.validate", "_create_from_profile"),
 )
-
-
-class RealProviderBlocked(RuntimeError):
-    """A real LLM provider was constructed while the test seam forbids it."""
 
 
 class LLMSeam:

@@ -4,10 +4,17 @@ Modify past messages, regenerate responses, and replay conversation branches.
 """
 
 import asyncio
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import partial
+from typing import Any, TypeVar
 
 from kohakuterrarium.core.agent.lifecycle import wait_for_turn_completion
+from kohakuterrarium.core.agent.history.beside import (
+    HistoryMovedError,
+    look_up_beside,
+    prepare_beside,
+)
 from kohakuterrarium.core.agent.history.message_history import (
     live_user_turns as _live_user_turns,
     max_branch_id_for_turn as _max_branch_id_for_turn,
@@ -26,6 +33,8 @@ from kohakuterrarium.core.conversation.continuation import (
     persist_branch_view,
     require_no_active_compact,
     require_no_running_jobs,
+    require_switch_admissible,
+    select_branch,
 )
 from kohakuterrarium.core.compact.branch import (
     compact_source_path_from_event,
@@ -38,7 +47,10 @@ from kohakuterrarium.core.conversation.source import (
     PreparedHistorySource,
     prepare_branch_source,
 )
-from kohakuterrarium.core.conversation.settled_refresh import prepare_mutation_prefix
+from kohakuterrarium.core.conversation.settled_refresh import (
+    needs_saved_results,
+    prepare_mutation_prefix,
+)
 from kohakuterrarium.errors import (
     ConflictError,
     HistoryMutationConflictError,
@@ -54,6 +66,22 @@ from kohakuterrarium.session.history.raw import (
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_T = TypeVar("_T")
+
+
+def _prepare_selected_branch(
+    agent: Any,
+    source: PreparedHistorySource,
+    branch_view: dict[int, int],
+    **stored: Any,
+) -> PreparedHistorySource:
+    """The history of ``branch_view``, built with ``source``'s prompts and limits."""
+    prepared = _reload_branch_view(
+        agent, branch_view, replay=replay_conversation, apply=False, **stored
+    )
+    return prepare_branch_source(agent, source, prepared)
+
 
 _ON_BUSY_MODES = frozenset({"reject", "clear"})
 
@@ -186,8 +214,77 @@ class AgentMessagesMixin:
             )
         await self._finish_rerun(staged)
 
-    def _prepare_changed_summary_inputs(
-        self, source: PreparedHistorySource, turn_index: int | None, branch_id: int
+    async def _on_steady_history(self, mutate: Callable[..., Awaitable[bool]]) -> bool:
+        """Run an admitted mutation again when history moved while it prepared.
+
+        The last attempt prepares on the event loop, where nothing can move."""
+        for in_place in (False, False):
+            try:
+                return await mutate(in_place=in_place)
+            except HistoryMovedError:
+                logger.info("History moved; preparing the rerun again")
+        return await mutate(in_place=True)
+
+    async def _prepare(
+        self,
+        captured: PreparedHistorySource,
+        in_place: bool,
+        prepare: Callable[..., _T],
+        *args: Any,
+        **kwargs: Any,
+    ) -> _T:
+        """Run ``prepare`` on this agent; it is still admissible afterwards."""
+        if in_place:
+            return prepare(self, *args, **kwargs)
+        prepared = await prepare_beside(self, captured, prepare, *args, **kwargs)
+        self._ensure_still_admissible()
+        return prepared
+
+    def _ensure_still_admissible(self) -> None:
+        """Refuse a mutation overtaken while it prepared; new input waits behind it."""
+        self._ensure_history_mutation_idle(tolerate_queued_input=True)
+        self._ensure_rerun_available(allow_running_jobs=True)
+
+    async def _recorded_content(
+        self,
+        captured: PreparedHistorySource,
+        in_place: bool,
+        source: PreparedHistorySource,
+    ) -> Any:
+        """The user content recorded for the last turn of ``source``."""
+        look_up = partial(
+            self._user_message_content_for_turn,
+            source.turn_index,
+            branch_view=source.view,
+        )
+        if in_place:
+            return look_up()
+        content = await look_up_beside(self, captured, look_up)
+        self._ensure_still_admissible()
+        return content
+
+    async def _with_saved_results(
+        self,
+        captured: PreparedHistorySource,
+        in_place: bool,
+        source: PreparedHistorySource,
+        index: int,
+    ) -> tuple[PreparedHistorySource, int]:
+        """``source`` with the finished results its messages before ``index`` await."""
+        if not needs_saved_results(self, source, index):
+            return source, index
+        return await self._prepare(
+            captured, in_place, prepare_mutation_prefix, source, index
+        )
+
+    async def _prepare_changed_summary_inputs(
+        self,
+        source: PreparedHistorySource,
+        turn_index: int | None,
+        branch_id: int,
+        *,
+        captured: PreparedHistorySource,
+        in_place: bool,
     ) -> PreparedHistorySource:
         """Prepare a reconstructed source when a mutation changes summary inputs."""
         if not any(
@@ -207,8 +304,10 @@ class AgentMessagesMixin:
         )
         if len(targets) != 1:
             raise ConflictError("Cannot identify the summarized turn to mutate")
-        return prepare_raw_prefix_for_target(
-            self,
+        return await self._prepare(
+            captured,
+            in_place,
+            prepare_raw_prefix_for_target,
             UserMessageSelector(targets[0]["event_id"], turn_index, branch_id),
             branch_view=source.view,
             source=source,
@@ -219,20 +318,31 @@ class AgentMessagesMixin:
     ) -> bool:
         """Commit a sibling branch of the current tail, then return whether to rerun."""
         await self._admit_history_mutation(tolerate_queued_input=tolerate_queued_input)
-        source = PreparedHistorySource.capture(self)
-        source = self._prepare_changed_summary_inputs(
-            source, source.turn_index, source.branch_id
+        return await self._on_steady_history(
+            partial(self._branch_from_tail, request_id=request_id)
+        )
+
+    async def _branch_from_tail(
+        self, *, request_id: str | None, in_place: bool
+    ) -> bool:
+        captured = PreparedHistorySource.capture(self)
+        source = await self._prepare_changed_summary_inputs(
+            captured,
+            captured.turn_index,
+            captured.branch_id,
+            captured=captured,
+            in_place=in_place,
         )
         last_user = source.conversation.find_last_user_index()
         if last_user < 0:
             logger.warning("No user message to regenerate from")
             return False
-        source, last_user = prepare_mutation_prefix(self, source, last_user)
-        next_branch = self._max_branch_id_for_turn(source.turn_index) + 1
-        prev_content = self._user_message_content_for_turn(
-            source.turn_index, branch_view=source.view
+        source, last_user = await self._with_saved_results(
+            captured, in_place, source, last_user
         )
-        conv = source.adopt(self)
+        prev_content = await self._recorded_content(captured, in_place, source)
+        next_branch = self._max_branch_id_for_turn(source.turn_index) + 1
+        conv = source.adopt(self, copy=False)
         removed = conv.truncate_from(last_user + 1)
         self._branch_id = next_branch
         conv.get_messages()[last_user].metadata.update(
@@ -400,18 +510,47 @@ class AgentMessagesMixin:
         Accepts canonical targets, turn/user coordinates, or a legacy message index.
         """
         await self._admit_history_mutation(tolerate_queued_input=tolerate_queued_input)
-        source = PreparedHistorySource.capture(self)
+        return await self._on_steady_history(
+            partial(
+                self._branch_from_edit,
+                message_idx,
+                new_content,
+                turn_index=turn_index,
+                user_position=user_position,
+                branch_view=branch_view,
+                request_id=request_id,
+                target=target,
+            )
+        )
+
+    async def _branch_from_edit(
+        self,
+        message_idx: int,
+        new_content: str,
+        *,
+        turn_index: int | None,
+        user_position: int | None,
+        branch_view: dict[int, int] | None,
+        request_id: str | None,
+        target: UserMessageSelector | None,
+        in_place: bool,
+    ) -> bool:
+        captured = source = PreparedHistorySource.capture(self)
         if target is not None:
-            source = prepare_raw_prefix_for_target(
-                self, target, branch_view=branch_view, source=source
+            source = await self._prepare(
+                captured,
+                in_place,
+                prepare_raw_prefix_for_target,
+                target,
+                branch_view=branch_view,
+                source=source,
             )
             turn_index = target.turn_index
             user_position = None
         elif branch_view and self.session_store is not None:
-            prepared = self._reload_conversation_under_branch_view(
-                branch_view, apply=False
+            source = await self._prepare(
+                captured, in_place, _prepare_selected_branch, source, branch_view
             )
-            source = prepare_branch_source(self, source, prepared)
 
         conv = source.conversation
         msgs = conv.get_messages()
@@ -430,7 +569,9 @@ class AgentMessagesMixin:
                 user_position=user_position,
             )
             return False
-        source, resolved_idx = prepare_mutation_prefix(self, source, resolved_idx)
+        source, resolved_idx = await self._with_saved_results(
+            captured, in_place, source, resolved_idx
+        )
         msgs = source.conversation.get_messages()
         target = msgs[resolved_idx]
         if not is_user_turn_message(target):
@@ -453,15 +594,19 @@ class AgentMessagesMixin:
         resolved_branch = target.metadata.get("branch_id") or (branch_view or {}).get(
             resolved_turn, source.branch_id
         )
-        reconstructed = self._prepare_changed_summary_inputs(
-            source, resolved_turn, resolved_branch
+        reconstructed = await self._prepare_changed_summary_inputs(
+            source,
+            resolved_turn,
+            resolved_branch,
+            captured=captured,
+            in_place=in_place,
         )
         if reconstructed is not source:
             resolved_idx = reconstructed.conversation.find_last_user_index()
             if resolved_idx < 0:
                 raise ConflictError("Prepared history has no mutation target")
-            source, resolved_idx = prepare_mutation_prefix(
-                self, reconstructed, resolved_idx
+            source, resolved_idx = await self._with_saved_results(
+                captured, in_place, reconstructed, resolved_idx
             )
         turn_index = resolved_turn
         target_turn_index = turn_index
@@ -481,7 +626,7 @@ class AgentMessagesMixin:
             if target_turn_index is not None and self.session_store is not None
             else max(source.branch_id, 1) + 1
         )
-        conv = source.adopt(self)
+        conv = source.adopt(self, copy=False)
         conv.truncate_from(resolved_idx)
         if target_turn_index is not None:
             self._turn_index = target_turn_index
@@ -551,6 +696,57 @@ class AgentMessagesMixin:
                         error=str(e),
                         exc_info=True,
                     )
+
+    async def select_branch(
+        self, turn_index: int | None = None, branch_id: int | None = None
+    ) -> int:
+        """Make a recorded branch the live history that new input continues.
+
+        Without arguments every turn returns to its latest branch. The choice is
+        saved with the session; effects of tools that already ran stay. Input
+        arriving during the switch runs after it. Returns the number of messages
+        in the selected history; raises ``HistoryMutationConflictError`` while a
+        turn, compaction or job is running.
+        """
+        if self.session_store is None:
+            raise ConflictError("Cannot select a branch without a session store")
+        async with self._get_message_mutation_lock():
+            await self._wait_for_history_finalization()
+            self._ensure_history_mutation_idle()
+            require_no_running_jobs(self)
+            self._ensure_no_claimed_input()
+            self._acquire_consumer_hold()
+            try:
+                return await select_branch(self, turn_index, branch_id)
+            finally:
+                self._release_consumer_hold()
+
+    async def _switch_to_branch(self, path: dict[int, int]) -> None:
+        """Install and persist the history of ``path`` for the input that asked.
+
+        The caller has found the agent idle. Input arriving meanwhile stays
+        queued; a refusal or failure leaves the live history as it was.
+        """
+        async with self._get_message_mutation_lock():
+            self._ensure_no_claimed_input()
+            self._acquire_consumer_hold()
+            try:
+                await self._on_steady_history(partial(self._install_branch, path))
+            finally:
+                self._release_consumer_hold()
+
+    async def _install_branch(self, path: dict[int, int], *, in_place: bool) -> bool:
+        captured = PreparedHistorySource.capture(self)
+        if in_place:
+            source = _prepare_selected_branch(self, captured, path)
+        else:
+            source = await prepare_beside(
+                self, captured, _prepare_selected_branch, captured, path
+            )
+            require_switch_admissible(self, tolerate_queued_input=True)
+        persist_branch_view(self.session_store, self.config.name, path)
+        source.adopt(self, copy=False)
+        return True
 
     def _get_message_mutation_lock(self) -> asyncio.Lock:
         """Return the per-agent lock guarding destructive history mutations."""

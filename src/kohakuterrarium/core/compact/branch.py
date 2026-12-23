@@ -6,13 +6,17 @@ covers, and compute the event-id range from the event log.
 
 import asyncio
 from collections.abc import Iterable, Mapping, Sequence
+from concurrent.futures import Future
 from copy import deepcopy
 from dataclasses import dataclass
 from functools import partial
 from types import EllipsisType, SimpleNamespace
 from typing import Any, NamedTuple
 
-from kohakuterrarium.core.compact.splice import is_real_user_message
+from kohakuterrarium.core.compact.splice import (
+    is_real_user_message,
+    latest_user_index,
+)
 from kohakuterrarium.session.store.records.snapshot import snapshot_tag
 from kohakuterrarium.utils.logging import get_logger
 
@@ -289,8 +293,10 @@ async def capture_compact_metadata(
     keep_count: int,
     compact_round: int,
 ) -> dict:
-    """Capture replacement coverage and summary inputs before generation."""
-    messages = deepcopy(messages)
+    """Capture replacement coverage and summary inputs before generation.
+
+    ``messages`` are detached copies: they are read on the store's thread.
+    """
     captured_agent = SimpleNamespace(
         _turn_index=getattr(agent, "_turn_index", None),
         _branch_id=getattr(agent, "_branch_id", None),
@@ -380,7 +386,10 @@ def live_turn_window(
     keep_count: int,
 ) -> int:
     """Count retained user turns, including a reattached partial turn."""
-    if boundary <= preferred_boundary:
+    if (
+        boundary <= preferred_boundary
+        and (latest_user_index(messages) or 0) >= boundary
+    ):
         return keep_count
     retained = sum(1 for msg in messages[boundary:] if is_real_user_message(msg))
     return retained + int(
@@ -419,7 +428,7 @@ def persist_compacted(
     compact_count: int,
     last_compact_time: float,
     *,
-    captured: tuple[list[dict], dict, int] | None = None,
+    captured: tuple[list[dict], dict, int | Future] | None = None,
 ) -> None:
     """Persist a compacted conversation and its matching branch checkpoint.
 
@@ -433,6 +442,8 @@ def persist_compacted(
             snapshot_tag(agent),
             _agent_watermark(store, agent_name),
         )
+        if isinstance(watermark, Future):
+            watermark = watermark.result()
         saver = getattr(store, "save_branch_snapshot", None)
         if callable(saver):
             saver(
@@ -468,15 +479,20 @@ async def persist_compacted_async(
 ) -> None:
     """Persist one captured checkpoint on the store's affinity thread.
 
+    The watermark covers every event queued before the capture, written or not.
     Raises ``ConversationSealedError`` without writing when the conversation
     is sealed now or by the time the queued write runs.
     """
     conversation.check_writable()
-    captured = (
-        deepcopy(conversation.snapshot_messages(preserve_pending_tail=True)),
-        snapshot_tag(agent),
-        _agent_watermark(store, agent_name),
+    messages = deepcopy(conversation.snapshot_messages(preserve_pending_tail=True))
+    tag = snapshot_tag(agent)
+    submit = getattr(store, "submit", None)
+    watermark = (
+        submit(_agent_watermark, store, agent_name)
+        if callable(submit)
+        else _agent_watermark(store, agent_name)
     )
+    captured = (messages, tag, watermark)
     run = getattr(store, "run", None)
     if callable(run):
         await run(

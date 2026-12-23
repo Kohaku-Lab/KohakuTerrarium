@@ -8,7 +8,9 @@ The synchronous hooks keep their signatures for producers that cannot await.
 """
 
 import asyncio
+import itertools
 import threading
+import time
 from concurrent.futures import Future
 from typing import Any, Callable
 
@@ -35,6 +37,10 @@ from kohakuterrarium.modules.output.event import OutputEvent
 
 logger = get_logger(__name__)
 
+# Shared by every session output and started from the clock, so the numbers of a
+# replacement output or a restarted process keep going upwards.
+_POSITIONS = itertools.count(time.time_ns() // 1000)
+
 
 class SessionOutput(
     AssistantOutputMixin, SessionActivityMixin, SessionWidgetsMixin, OutputModule
@@ -46,6 +52,9 @@ class SessionOutput(
     Activity is recorded immediately when enabled, and each processing cycle
     saves the conversation snapshot and agent state.
     """
+
+    # A record of the questions, not a place to answer them.
+    supports_interactive: bool = False
 
     def __init__(
         self,
@@ -69,6 +78,8 @@ class SessionOutput(
         )
         self._recovered_open_text: bool = False
         self._chunk_seq: int = 0
+        # Number of the latest routed output handled here; see ``live_tail``.
+        self.position: int = 0
         # Ids of display-only widgets whose updates and close are not recorded.
         self._unrecorded_widgets: dict[str, None] = {}
         # Retain tasks for child runs that lack SubAgentManager persistence.
@@ -118,6 +129,7 @@ class SessionOutput(
         A routed non-text event defines a segment boundary, so buffered text
         must be persisted first to preserve event order.
         """
+        self.position = next(_POSITIONS)
         if event_type == "processing_start":
             self._checkpoint_turn_ok = True
         elif event_type in {"processing_error", "activity:interrupt"}:
@@ -227,6 +239,10 @@ class SessionOutput(
         except (KeyError, TypeError):
             pass
 
+    def mark_running(self) -> None:
+        """The agent was started: a stopped run record becomes idle again."""
+        self._run.started()
+
     async def start(self) -> None:
         await self.drain()
         self._ensure_token_totals_restored()
@@ -251,12 +267,28 @@ class SessionOutput(
         """
         self._recover_open_text()
         if chunk:
+            self.position = next(_POSITIONS)
             self._run.touch()
             self._open_text.append(chunk)
 
     def open_text(self) -> str:
         """Streamed text of the segment still being written, not yet an event."""
         return self._open_text.peek()
+
+    def live_tail(self) -> dict[str, Any]:
+        """What a log read queued now leaves out: the text still being written.
+
+        ``position`` is the latest output the log and that text cover. Live
+        frames carry the same numbering, so a viewer that joins a log read to
+        its stream shows only the frames after it.
+        """
+        turn_index, branch_id = self._current_turn_branch()
+        return {
+            "position": self.position,
+            "text": self.open_text(),
+            "turn_index": turn_index,
+            "branch_id": branch_id,
+        }
 
     def _recover_open_text(self) -> None:
         """Flush a segment orphaned by a crashed process, exactly once.
@@ -317,6 +349,26 @@ class SessionOutput(
                 self._checkpoint_turn_ok = False
                 self._store._resume_candidate = None
                 logger.warning("Session record failed", error=str(exc), exc_info=True)
+
+    def rebind(
+        self,
+        store: Any,
+        event_id: Callable[[int], int | None] | None,
+        *,
+        prefix: str | None = None,
+    ) -> None:
+        """Continue every open round, run and counter in the copy of the session.
+
+        ``event_id`` gives the copy's id of a recorded event, ``prefix`` the
+        namespace when it changes. Call it after :meth:`flush_sync`, before the
+        previous store takes further writes.
+        """
+        self._store = store
+        if prefix is not None:
+            self._event_key_prefix = prefix
+        self._open_text.rebind(store, self._event_key_prefix)
+        self._run.rebind(store, self._event_key_prefix)
+        self._rebind_assistant_round(event_id)
 
     async def on_processing_start(self, *, request_id: str | None = None) -> None:
         # Sequence numbers are local to one assistant response.
@@ -452,6 +504,10 @@ class SessionOutput(
             if messages is None:
                 events = self._store.get_events(self._event_key_prefix)
                 messages = replay_conversation(events, include_metadata=True)
+            sequence_of = getattr(self._store, "content_sequence", None)
+            sequence = (
+                sequence_of(self._event_key_prefix) if callable(sequence_of) else None
+            )
             try:
                 last_event_id = self._store.max_event_id(self._event_key_prefix)
             except AttributeError:
@@ -463,25 +519,24 @@ class SessionOutput(
                         last_event_id = eid
             saver = getattr(self._store, "save_branch_snapshot", None)
             if callable(saver):
+                position = {} if sequence is None else {"sequence": sequence}
                 saver(
                     self._event_key_prefix,
                     messages,
                     branch=branch_tag,
                     watermark=last_event_id,
                     compact_state=saved_compact_state,
+                    **position,
                 )
             else:
                 self._store.save_conversation(self._event_key_prefix, messages)
             try:
-                self._store.state[f"{self._event_key_prefix}:snapshot_event_id"] = (
-                    last_event_id
-                )
-                snapshot_saved = True
+                marks = {f"{self._event_key_prefix}:snapshot_event_id": last_event_id}
                 if branch_tag is not None:
-                    self._store.state[f"{self._event_key_prefix}:snapshot_branch"] = (
-                        branch_tag
-                    )
-                else:
+                    marks[f"{self._event_key_prefix}:snapshot_branch"] = branch_tag
+                self._store.state.update(marks)
+                snapshot_saved = True
+                if branch_tag is None:
                     # The snapshot was rewritten but the agent's branch state
                     # is missing/invalid; clear any stale tag from a prior
                     # run so resume does not trust a branch that no longer
@@ -551,6 +606,7 @@ class SessionOutput(
             )
 
     def on_activity(self, activity_type: str, detail: str) -> None:
+        self.position = next(_POSITIONS)
         if not self._capture_activity:
             return
         name, info = _parse_detail(detail)
@@ -585,6 +641,7 @@ class SessionOutput(
     def on_activity_with_metadata(
         self, activity_type: str, detail: str, metadata: dict
     ) -> None:
+        self.position = next(_POSITIONS)
         if not self._capture_activity:
             return
         name, info = _parse_detail(detail)
@@ -629,6 +686,7 @@ class SessionOutput(
                 # Replay batches are consumed by readers, not persisted again.
                 pass
             case _:
+                self.position = next(_POSITIONS)
                 if not self._capture_activity:
                     return
                 detail = event.content if isinstance(event.content, str) else ""

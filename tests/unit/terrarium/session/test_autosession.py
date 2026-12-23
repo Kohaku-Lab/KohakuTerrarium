@@ -24,6 +24,7 @@ from kohakuterrarium.terrarium.drive.config import (
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import _FakeAgent
+from tests.helpers.loop_witness import LoopWitness
 
 
 def _prebuilt(name="alice"):
@@ -507,3 +508,107 @@ class TestSessionReplacement:
             await t.shutdown()
             if not minted:
                 candidate.close(update_status=False)
+
+
+class TestStoresOpenAndCloseOffTheLoop:
+    async def test_add_attach_and_shutdown_keep_the_loop_running(
+        self, tmp_path, monkeypatch
+    ):
+        opened = LoopWitness(asyncio.get_running_loop())
+        closed = LoopWitness(asyncio.get_running_loop())
+        mint, close = autosession.mint_store, SessionStore.close
+
+        def observed_mint(*args, **kwargs):
+            opened.observe()
+            return mint(*args, **kwargs)
+
+        def observed_close(store, *args, **kwargs):
+            closed.observe()
+            return close(store, *args, **kwargs)
+
+        monkeypatch.setattr(autosession, "mint_store", observed_mint)
+        monkeypatch.setattr(SessionStore, "close", observed_close)
+        t = Terrarium(session_dir=tmp_path / "sessions")
+        await t.add_creature(_prebuilt("alice"), start=False)
+        bob = await t.add_creature(_prebuilt("bob"), start=False, session=False)
+        await t.attach_session(bob.graph_id, tmp_path / "bob.kohakutr")
+        await t.shutdown()
+        assert len(opened.results) == 2 and opened.never_blocked
+        assert len(closed.results) == 2 and closed.never_blocked
+
+    async def test_a_creature_starts_only_once_its_store_is_open(
+        self, tmp_path, monkeypatch
+    ):
+        order = []
+        mint = autosession.mint_store
+
+        def recorded(*args, **kwargs):
+            store = mint(*args, **kwargs)
+            order.append("opened")
+            return store
+
+        monkeypatch.setattr(autosession, "mint_store", recorded)
+        creature = _prebuilt("alice")
+        start = creature.agent.start
+
+        async def started():
+            order.append("started")
+            await start()
+
+        creature.agent.start = started
+        async with Terrarium(session_dir=tmp_path) as t:
+            await t.add_creature(creature)
+            assert order == ["opened", "started"]
+
+    @pytest.mark.parametrize("existing", [False, True])
+    async def test_a_failed_start_removes_only_a_file_it_created(
+        self, tmp_path, existing
+    ):
+        target = tmp_path / "run.kohakutr"
+        if existing:
+            SessionStore(target).close()
+        creature = _prebuilt("alice")
+
+        async def broken():
+            raise RuntimeError("no start")
+
+        creature.agent.start = broken
+        async with Terrarium() as t:
+            with pytest.raises(RuntimeError, match="no start"):
+                await t.add_creature(creature, session=target)
+            assert t.list_creatures() == []
+        assert target.exists() is existing
+
+    async def test_a_creature_merged_while_starting_joins_that_session(self, tmp_path):
+        async with Terrarium(session_dir=tmp_path) as t:
+            await t.add_creature(_prebuilt("alice"), start=False)
+            bob = _prebuilt("bob")
+            start = bob.agent.start
+
+            async def merged_meanwhile():
+                await t.connect("alice", "bob", channel="c")
+                await start()
+
+            bob.agent.start = merged_meanwhile
+            await t.add_creature(bob)
+            [store] = {id(s): s for s in t._session_stores.values()}.values()
+            assert store.path == t.get_creature("alice").agent.session_store.path
+            assert bob.agent.session_store is store
+            assert sorted(store.meta["agents"]) == ["alice", "bob"]
+            assert not (tmp_path / "bob.kohakutr").exists()
+
+
+async def test_a_failed_start_keeps_a_file_it_cannot_read(tmp_path, monkeypatch):
+    path = tmp_path / "new.kohakutr"
+    engine = Terrarium()
+    store = SessionStore(path, writer_lock=True)
+    engine._session_stores["gone"] = store
+
+    def unreadable(_store):
+        raise OSError("disk error")
+
+    monkeypatch.setattr(SessionStore, "discover_agents_from_events", unreadable)
+    await autosession.end_failed_session(engine, "gone", [str(path)], ["new"])
+    assert path.exists() and not engine._session_stores
+    # The lock is free again.
+    SessionStore(path, writer_lock=True).close()

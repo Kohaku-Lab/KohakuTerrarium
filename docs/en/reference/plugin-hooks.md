@@ -90,6 +90,8 @@ category, so each plugin can only narrow the catalog.
 
 - `allowed_tools: frozenset[str] | None` — `None` means unrestricted.
 - `allowed_subagents: frozenset[str] | None` — `None` means unrestricted.
+- `hidden_tools: frozenset[str]`: tools to hide by name. Unlike `allowed_tools`
+  it leaves every other tool alone, so use it to hide a plugin's own tool.
 
 The resulting catalog is intersected with renderer availability (tools
 declaring `requires_renderers` are hidden while no attached output reports
@@ -115,21 +117,32 @@ refresh.
 | `pre_tool_dispatch` | `async pre_tool_dispatch(call: ToolCallEvent, context: PluginContext) -> ToolCallEvent \| None` | After parsing, before executor submission. | `None` keeps the call; a returned event rewrites tool name/args. May raise `PluginBlockError`. |
 | `pre_tool_execute` | `async pre_tool_execute(args: dict, **kwargs) -> dict \| None` | Just before tool execution. | `None` keeps `args`; a new dict replaces them. May raise `PluginBlockError`. `kwargs` include `tool_name`, `job_id`. |
 | `post_tool_execute` | `async post_tool_execute(result: ToolResult, **kwargs) -> ToolResult \| None` | After a tool completes (including error results). | `None` keeps the result; a new `ToolResult` replaces it. `kwargs` include `tool_name`, `job_id`, `args`. |
+| `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | A tool or sub-agent call is over, refused ones included; before the next request to the model. | `None` changes nothing. `StopTurn(reason)` ends the turn: the model is not asked again, the user reads `Stopped: <reason>`, and the agent waits for the next input. |
+
+`CallEnd` and `StopTurn` come from `kohakuterrarium.modules.plugin`. A `CallEnd`
+has `kind` (`"tool"` or `"subagent"`), `name`, `args`, `ran` (false when the call
+was refused or could not start), `success` and `error`. A cancelled call is not
+reported. When new input from outside joined the turn, a `StopTurn` is ignored so
+that the input is answered. In a sub-agent the hook ends the run, and the parent
+reads the reason in the result. `StopTurn(reason, parts={"code": ..., ...})` also
+sends what the reason is made of; the web page says it in the user's language
+when it has a text for the `code`, and shows `reason` otherwise.
 
 ---
 
-### Fork authorization policies
+### Authorization policies for sub-agents
 
 Parent plugins do not automatically become child plugins. A plugin may set
 `inherit_fork_policy = True` (default: `False`) to contribute a pre-tool
-authorization guard to context forks. `fork_tool_policy() -> Callable[..., Any]`
-returns the guard for one child; the default implementation returns
+authorization guard to every sub-agent. `fork_tool_policy() -> Callable[..., Any]`
+returns the guard for one sub-agent run; the default implementation returns
 `self.pre_tool_execute`. Stateful policies should override this factory to
 allocate child-private state rather than mutate the parent.
 
 The runtime checks the parent's live enabled/applicable plugin set for every
 child tool call, after the child's argument transformations. The guard receives
-`args`, `tool_name`, and execution keyword arguments and may be sync or async.
+`args`, `tool_name`, `subagent` (the sub-agent's name), and execution keyword
+arguments, and may be sync or async.
 Return `None` or unchanged arguments to allow execution; raise `PluginBlockError`
 to deny it. Argument mutations, rewritten return values, and unexpected guard
 exceptions block the call. These inherited guards authorize, not transform.
@@ -139,8 +152,20 @@ executed under stale approval. Parent budget accounting, context hooks, and
 lifecycle hooks are not inherited.
 
 The builtin `sandbox` and `permgate` opt in. `permgate` honors live parent policy
-and existing parent approvals, but new approvals granted within a fork stay
-private to that child; they do not approve tools for the parent or sibling forks.
+and existing parent approvals, but new approvals granted in a sub-agent run stay
+private to that run; they do not approve tools for the parent or for siblings.
+
+`copied_to_subagents = False` (default: `True`) keeps a plugin listed in the
+parent's `default_plugins` from being instantiated again in each sub-agent.
+`permgate` sets it, because only the parent has an output to ask on.
+
+A creature spawned with `group_add_node` or `group_spawn_child` has plugins of
+its own. `options_for_child(configured, working_dir, *, active) -> dict | None`
+returns the options it must run this plugin with, applied before it starts and
+saved in its session; `configured` is what the child's config sets, `active`
+whether that config runs the plugin. The default `None` passes nothing on.
+`sandbox` and `permgate` implement it.
+
 This is an authorization contract for tools the guards understand, not an
 OS-level sandbox or automatic containment of arbitrary custom tool code.
 
@@ -164,7 +189,9 @@ All callbacks are fire-and-forget. Their return value is ignored.
 | `on_agent_start` | `async on_agent_start() -> None` | `agent.start()` completed. |
 | `on_agent_stop` | `async on_agent_stop() -> None` | `agent.stop()` begins. |
 | `on_event` | `async on_event(event: TriggerEvent) -> None` | Any event is injected into the controller. |
+| `on_turn_end` | `async on_turn_end(event: TriggerEvent, interrupted: bool) -> None` | The turn `event` opened has finished, before `processing_end` is emitted. `interrupted` is true when the user cut it short. |
 | `on_interrupt` | `async on_interrupt() -> None` | The user interrupts the agent. |
+| `on_session_attach` | `async on_session_attach() -> None` | A session store is attached while the event loop runs (the engine may attach one after `start()`). |
 | `on_task_promoted` | `async on_task_promoted(job_id: str, tool_name: str) -> None` | A direct task is promoted to background. |
 | `on_compact_start` | `async on_compact_start(context_length: int) -> bool \| None` | Before compaction. Return `False` to veto this compaction cycle. |
 | `on_compact_end` | `async on_compact_end(summary: str, messages_removed: int) -> None` | After compaction finishes. |

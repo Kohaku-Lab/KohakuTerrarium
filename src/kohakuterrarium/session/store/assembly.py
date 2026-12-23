@@ -12,6 +12,7 @@ from kohakuterrarium.session.store.derived import StoreDerivedMixin
 from kohakuterrarium.session.store.events.append import EventAppendMixin
 from kohakuterrarium.session.store.events.digest_store import EventDigestMixin
 from kohakuterrarium.session.store.events.read import EventReadMixin
+from kohakuterrarium.session.store.joined.store import JoinedNamesMixin
 from kohakuterrarium.session.store.lifecycle.affinity import StoreAffinityMixin
 from kohakuterrarium.session.store.lifecycle.handle import StoreHandleMixin
 from kohakuterrarium.session.store.lifecycle.resources import StoreResourceMixin
@@ -41,6 +42,7 @@ class SessionStore(
     SubagentRecordsMixin,
     JobRecordsMixin,
     StoreMetaMixin,
+    JoinedNamesMixin,
     StoreDerivedMixin,
     BranchIndexMixin,
 ):
@@ -70,8 +72,10 @@ class SessionStore(
         )
         self._init_events(flush_every_n_events, flush_every_n_seconds)
         self._init_digest()
+        self._init_conversation()
         self._init_channels()
         self._init_subagents()
+        self._init_joined()
 
         # Construction failures must not strand tables or the writer lock.
         try:
@@ -87,6 +91,8 @@ class SessionStore(
     def _restore_counters(self) -> None:
         """Restore every sequence counter from the opened tables."""
         self._restore_event_counters()
+        if self._join_names():
+            self._restore_event_counters()
         self._restore_channel_counters()
         self._restore_subagent_counters()
 

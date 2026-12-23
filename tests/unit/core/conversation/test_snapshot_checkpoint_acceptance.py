@@ -713,3 +713,251 @@ def test_mid_turn_batch_delivery_is_recognised() -> None:
     assert delivered_jobs([batch, mixed]) == {"bg", "other", "late"}
     # A message the user typed is never read as a tool delivery.
     assert result_identities(typed) == set()
+
+
+def _round(eid: int, call: str, *, result: bool = True, parent=None) -> list[dict]:
+    """Events of one native round: start, text, call, reply, and maybe the result."""
+    message = _reply(call)
+    events = [
+        _event(eid, "assistant_round_start", 1),
+        _event(eid + 1, "text_chunk", 1, content=f"step {call}"),
+        _event(eid + 2, "tool_call", 1, call_id=call, tool_call_id=call, name="t"),
+        _event(
+            eid + 3, "assistant_message", 1, round_start_event_id=eid, message=message
+        ),
+    ]
+    if result:
+        output = {"call_id": call, "tool_call_id": call, "name": "t"}
+        events.append(_event(eid + 4, "tool_result", 1, output=f"out {call}", **output))
+    return events
+
+
+def _reply(call: str) -> dict:
+    function = {"name": "t", "arguments": "{}"}
+    calls = [{"id": call, "type": "function", "function": function}]
+    return {"role": "assistant", "content": f"step {call}", "tool_calls": calls}
+
+
+def _result(call: str) -> dict:
+    return {
+        "role": "tool",
+        "content": f"out {call}",
+        "tool_call_id": call,
+        "name": "t",
+        "metadata": {"tool_result_phase": "final", "job_id": call},
+    }
+
+
+@pytest.mark.parametrize(
+    ("watermark", "saved"),
+    [
+        # The compaction ran between two rounds.
+        (15, ["b"]),
+        # It landed while round "c" streamed: the reply is not in it yet.
+        (17, ["b"]),
+        # The reply is in the checkpoint, its event was still queued.
+        (18, ["b", "c"]),
+        # The summary covers every finished round.
+        (15, []),
+    ],
+)
+def test_checkpoint_saved_mid_turn_keeps_its_summary(store, watermark, saved):
+    events = [_event(1, "user_message", 1, content="go")]
+    for eid, call in ((6, "a"), (11, "b"), (16, "c"), (21, "d")):
+        events += _round(eid, call)
+    messages = [_SUMMARY, _user("go", 1)]
+    for call in saved:
+        messages += [_reply(call), _result(call)]
+    if watermark == 18:
+        messages.pop()
+    store.save_branch_snapshot(
+        "alice",
+        copy.deepcopy(messages),
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=watermark,
+    )
+
+    prepared = _prepare(store, events, {1: 1})
+
+    assert prepared is not None
+    calls = [
+        call["id"] for m in prepared["messages"] for call in m.get("tool_calls") or []
+    ]
+    results = [m["tool_call_id"] for m in prepared["messages"] if m["role"] == "tool"]
+    assert calls == results == (["b", "c", "d"] if saved else ["c", "d"])
+    assert prepared["messages"][:2] == messages[:2]
+
+
+def test_mid_turn_checkpoint_without_round_starts_is_replayed(store):
+    events = [
+        _event(1, "user_message", 1, content="go"),
+        _event(2, "text", 1, content="first"),
+        _event(3, "text", 1, content="second"),
+    ]
+    store.save_branch_snapshot(
+        "alice",
+        [_SUMMARY, _user("go", 1)],
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=2,
+    )
+    assert _prepare(store, events, {1: 1}) is None
+
+
+@pytest.mark.parametrize("finished", [True, False])
+def test_repeated_replies_do_not_move_the_cut(store, finished):
+    """Text-format rounds carry no call ids, so equal replies look alike."""
+    reply = {"role": "assistant", "content": "again"}
+    feedback = {"kind": "tool_results", "turn_index": 1, "branch_id": 1}
+    events = [_event(1, "user_message", 1, content="go")]
+    for eid in (2, 5, 8):
+        events += [
+            _event(eid, "assistant_round_start", 1),
+            _event(eid + 1, "text_chunk", 1, content="again"),
+            _event(
+                eid + 2, "assistant_message", 1, round_start_event_id=eid, message=reply
+            ),
+        ]
+    results = [
+        {"role": "user", "content": f"result {n}", "metadata": dict(feedback)}
+        for n in (1, 2)
+    ]
+    messages = [_SUMMARY, _user("go", 1), reply, results[0]]
+    if finished:
+        messages += [reply, results[1]]
+    store.save_branch_snapshot(
+        "alice",
+        copy.deepcopy(messages),
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=7 if finished else 6,
+    )
+
+    prepared = _prepare(store, events, {1: 1})
+
+    contents = [m["content"] for m in prepared["messages"]]
+    assert contents[:4] == [_SUMMARY["content"], "go", "again", "result 1"]
+    assert contents.count("again") == 3
+
+
+def _mid_turn(store, messages, watermark, events):
+    store.save_branch_snapshot(
+        "alice",
+        copy.deepcopy(messages),
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=watermark,
+    )
+    prepared = _prepare(store, events, {1: 1})
+    assert prepared is not None
+    return prepared["messages"]
+
+
+def _calls(messages: list[dict]) -> list[str]:
+    return [call["id"] for m in messages for call in m.get("tool_calls") or []]
+
+
+@pytest.mark.parametrize("answered", [False, True])
+@pytest.mark.parametrize("reused_ids", [False, True])
+def test_checkpoint_ahead_of_its_watermark_repeats_no_round(
+    store, answered, reused_ids
+):
+    """The messages hold round "c", the watermark ends before it began."""
+    events = [_event(1, "user_message", 1, content="go")]
+    for eid, call in ((6, "a"), (11, "b"), (16, "c"), (21, "d")):
+        events += _round(eid, call)
+    messages = [_SUMMARY, _user("go", 1), _reply("b"), _result("b"), _reply("c")]
+    if answered:
+        messages.append(_result("c"))
+    watermark = 15
+    if reused_ids:
+        # Every round calls "a" again, so only the covered round may match.
+        events = [_event(1, "user_message", 1, content="go")]
+        for eid in (6, 11, 16):
+            events += _round(eid, "a")
+        messages = [_SUMMARY, _user("go", 1), _reply("a"), _result("a")]
+        watermark = 10
+
+    resumed = _mid_turn(store, messages, watermark, events)
+
+    assert _calls(resumed) == (["a"] * 3 if reused_ids else ["b", "c", "d"])
+    assert [m["tool_call_id"] for m in resumed if m["role"] == "tool"] == _calls(
+        resumed
+    )
+
+
+@pytest.mark.parametrize("recorded", [[], ["c"]])
+def test_reply_held_by_the_checkpoint_keeps_calls_the_log_lost(store, recorded):
+    """A process killed while it dispatched the round's two calls."""
+    events = [_event(1, "user_message", 1, content="go"), *_round(6, "b")]
+    events += [
+        _event(11, "assistant_round_start", 1),
+        _event(12, "text_chunk", 1, content="step c"),
+    ]
+    for call in recorded:
+        ids = {"call_id": call, "tool_call_id": call}
+        events.append(_event(13, "tool_call", 1, name="t", args={}, **ids))
+    reply = _reply("c")
+    reply["tool_calls"] += _reply("d")["tool_calls"]
+    messages = [_SUMMARY, _user("go", 1), _reply("b"), _result("b"), reply]
+
+    resumed = _mid_turn(store, messages, 11, events)
+
+    assert [m["content"] for m in resumed].count("step c") == 1
+    assert _calls(resumed) == ["b", "c", "d"]
+    results = [m["tool_call_id"] for m in resumed if m["role"] == "tool"]
+    assert results == ["b", *recorded]
+
+
+def test_text_reply_held_by_the_checkpoint_is_not_repeated(store):
+    events = [
+        _event(1, "user_message", 1, content="go"),
+        *_round(6, "b"),
+        _event(11, "assistant_round_start", 1),
+        _event(12, "text_chunk", 1, content="all done"),
+    ]
+    messages = [_SUMMARY, _user("go", 1), _reply("b"), _result("b")]
+    messages.append({"role": "assistant", "content": "all done"})
+    resumed = _mid_turn(store, messages, 11, events)
+    assert [m["content"] for m in resumed].count("all done") == 1
+
+
+@pytest.mark.parametrize("finished", [True, False])
+def test_background_placeholder_after_the_reply_repeats_no_round(store, finished):
+    """The call's acknowledgment is in the checkpoint before its round ended."""
+    events = [_event(1, "user_message", 1, content="go"), *_round(6, "b")]
+    events += _round(11, "c", result=False)[: None if finished else -1]
+    pending = {"tool_result_phase": "pending", "job_id": "c"}
+    messages = [_SUMMARY, _user("go", 1), _reply("b"), _result("b"), _reply("c")]
+    messages.append({**_result("c"), "content": "running", "metadata": pending})
+
+    resumed = _mid_turn(store, messages, 12, events)
+
+    assert _calls(resumed) == ["b", "c"]
+    assert [m["tool_call_id"] for m in resumed if m["role"] == "tool"] == ["b", "c"]
+
+
+@pytest.mark.parametrize("answered", [True, False])
+@pytest.mark.parametrize("held", [True, False])
+def test_input_recorded_before_the_checkpoint_is_kept_once(store, answered, held):
+    """The compaction finished as a turn began: its input may not be in it yet."""
+    parent = [(1, 1)]
+    events = [_event(1, "user_message", 1, content="go"), *_round(6, "b")]
+    events.append(_event(20, "user_message", 2, parent=parent, content="next"))
+    if answered:
+        events += [
+            {**event, "turn_index": 2, "parent_branch_path": parent}
+            for event in _round(21, "c")
+        ]
+    messages = [_SUMMARY, _user("go", 1), _reply("b"), _result("b")]
+    if held:
+        messages.append(_user("next", 2))
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={"turn_index": 2, "branch_id": 1, "parent_branch_path": parent},
+        watermark=20,
+    )
+
+    prepared = _prepare(store, events, {1: 1, 2: 1})
+
+    asked = [m["content"] for m in prepared["messages"] if m["role"] == "user"]
+    assert asked == ["go", "next"]
+    assert _calls(prepared["messages"]) == (["b", "c"] if answered else ["b"])

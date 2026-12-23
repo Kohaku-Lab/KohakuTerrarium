@@ -12,12 +12,14 @@ from typing import TYPE_CHECKING, Any, Callable
 from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
+from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.option_validation import (
     validate_plugin_options,
 )
 from kohakuterrarium.plugins_context import (
     spawn_child_agent as _default_spawn_child_agent_helper,
 )
+from kohakuterrarium.session.store.records.plugin_state import PLUGIN_STATE_PREFIX
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -33,11 +35,12 @@ if TYPE_CHECKING:
 
 
 logger = get_logger(__name__)
-_CREATURE_PLUGIN_STATE_PREFIX = "plugin-state:"
 
 
 class PluginBlockError(Exception):
     """Block a tool or sub-agent call and expose the reason as its result."""
+
+    refused = True
 
 
 class PluginLockedError(ValueError):
@@ -50,19 +53,26 @@ class ToolVisibility:
 
     ``None`` means the category stays unrestricted; an empty ``frozenset``
     hides every member of that category from the current request.
+    ``hidden_tools`` hides the named tools and nothing else.
     """
 
     allowed_tools: frozenset[str] | None = None
     allowed_subagents: frozenset[str] | None = None
+    hidden_tools: frozenset[str] = frozenset()
 
     def is_unrestricted(self) -> bool:
         """Return True when neither tool nor sub-agent names are restricted."""
-        return self.allowed_tools is None and self.allowed_subagents is None
+        return (
+            self.allowed_tools is None
+            and self.allowed_subagents is None
+            and not self.hidden_tools
+        )
 
-
-def plugin_state_prefix(agent_name: str) -> str:
-    """Return the persisted key prefix for one creature's plugin state."""
-    return f"{_CREATURE_PLUGIN_STATE_PREFIX}[{json.dumps(agent_name)},"
+    def allows_tool(self, name: str) -> bool:
+        """Whether the tool ``name`` stays visible under this restriction."""
+        if name in self.hidden_tools:
+            return False
+        return self.allowed_tools is None or name in self.allowed_tools
 
 
 class PluginContext:
@@ -239,24 +249,33 @@ class PluginContext:
         identity = json.dumps(
             [self.agent_name, self._plugin_name, key], separators=(",", ":")
         )
-        return f"{_CREATURE_PLUGIN_STATE_PREFIX}{identity}"
+        return f"{PLUGIN_STATE_PREFIX}{identity}"
+
+    @property
+    def _saved_state(self) -> Any:
+        """The mapping that holds plugin state, or None without a session."""
+        hold = getattr(self._host_agent, "_restore_hold", None)
+        if hold is not None:
+            return hold
+        store = self.session_store
+        return None if store is None else store.state
 
     def get_state(self, key: str) -> Any:
         """Read creature/plugin state, falling back to an unmigrated legacy key."""
-        store = self.session_store
-        if store is None:
+        state = self._saved_state
+        if state is None:
             return None
         try:
-            return store.state[self._state_key(key)]
+            return state[self._state_key(key)]
         except KeyError:
-            return store.state.get(f"plugin:{self._plugin_name}:{key}")
+            return state.get(f"plugin:{self._plugin_name}:{key}")
 
     def set_state(self, key: str, value: Any) -> None:
         """Write private creature/plugin state without changing legacy records."""
-        store = self.session_store
-        if store is None:
+        state = self._saved_state
+        if state is None:
             return
-        store.state[self._state_key(key)] = value
+        state[self._state_key(key)] = value
 
     def spawn_child_agent(
         self,
@@ -274,6 +293,8 @@ class BasePlugin(UIOwnerMixin):
     name: str = "unnamed"
     priority: int = 50
     inherit_fork_policy: bool = False
+    # Whether a parent's default plugins give each sub-agent an instance of its own.
+    copied_to_subagents: bool = True
 
     # An empty applicability filter enables the plugin for every context.
     applies_to: dict[str, list[str]] = {}
@@ -299,7 +320,7 @@ class BasePlugin(UIOwnerMixin):
         self.options: dict[str, Any] = {}
 
     def fork_tool_policy(self) -> Callable[..., Any]:
-        """Return a validation-only pre-tool hook for one context-fork child.
+        """Return a validation-only pre-tool hook for one sub-agent run.
 
         Opted-in hooks must not mutate parent state or transform arguments.
         Stateful policies override this factory to allocate child-private state.
@@ -353,13 +374,14 @@ class BasePlugin(UIOwnerMixin):
         return False
 
     def options_for_child(
-        self, configured: dict[str, Any], working_dir: str
+        self, configured: dict[str, Any], working_dir: str, *, active: bool
     ) -> dict[str, Any] | None:
         """Options a creature spawned by this plugin's host must run it with.
 
         ``configured`` holds what the child's own config sets for this plugin,
-        ``working_dir`` the absolute directory the child works in. ``None``
-        passes nothing on and leaves the child as its config made it.
+        ``active`` whether that config runs it, ``working_dir`` the absolute
+        directory the child works in. ``None`` passes nothing on and leaves
+        the child as its config made it.
         """
         return None
 
@@ -490,6 +512,13 @@ class BasePlugin(UIOwnerMixin):
         """Optionally transform a completed sub-agent result."""
         return None
 
+    async def on_call_end(self, call: CallEnd) -> StopTurn | None:
+        """Called for each finished call, refused ones included, before the next round.
+
+        Returning ``StopTurn`` ends the turn instead of asking the model again.
+        """
+        return None
+
     async def on_agent_start(self) -> None:
         """Called after agent.start() completes."""
 
@@ -498,6 +527,18 @@ class BasePlugin(UIOwnerMixin):
 
     async def on_event(self, event: Any) -> None:
         """Called on incoming trigger event. Observation only."""
+
+    async def on_session_attach(self) -> None:
+        """Called when a session store is attached while the event loop runs.
+
+        A store attached before the loop exists is visible from ``on_load``.
+        """
+
+    async def on_turn_end(self, event: Any, interrupted: bool) -> None:
+        """Called when the turn ``event`` opened has finished, before it is closed.
+
+        ``interrupted`` is true when the user cut the turn short.
+        """
 
     async def on_interrupt(self) -> None:
         """Called when user interrupts the agent."""

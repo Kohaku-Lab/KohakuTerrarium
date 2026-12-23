@@ -13,6 +13,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import cache, partial
 from pathlib import Path
 from typing import Any
 
@@ -102,11 +103,13 @@ def _listing_exchange(get_conversation: Callable[[str], Any], meta: dict) -> dic
         return dict(EMPTY_EXCHANGE)
 
 
-def _listing_preview(store: SessionStore, meta: dict) -> str:
+def _listing_preview(
+    store: SessionStore, meta: dict, get_conversation: Callable[[str], Any]
+) -> str:
     agent = (meta.get("agents") or [""])[0]
     if agent:
         try:
-            preview = _snapshot_user_preview(store.conversation.get(agent))
+            preview = _snapshot_user_preview(get_conversation(agent))
             if preview is not None:
                 return preview
         except Exception as exc:  # noqa: BLE001
@@ -178,11 +181,8 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
         with SessionReadView(path) as reader:
             meta = reader.load_meta()
             agent = (meta.get("agents") or [""])[0]
-            preview = (
-                _snapshot_user_preview(reader.get("conversation", agent))
-                if agent
-                else ""
-            )
+            conversation = cache(partial(reader.get, "conversation"))
+            preview = _snapshot_user_preview(conversation(agent)) if agent else ""
             if agent and preview is None:
                 preview = ""
                 for _, event in reader.items("events", prefix=f"{agent}:e"):
@@ -198,9 +198,7 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
                 has_vector_index=isinstance(dimensions, int) and dimensions > 0,
                 file_mtime=pre_mtime,
                 file_size=pre_size,
-                exchange=_listing_exchange(
-                    lambda name: reader.get("conversation", name), meta
-                ),
+                exchange=_listing_exchange(conversation, meta),
             )
     except SessionNotReadyError:
         logger.debug("session still opening; retry later", path=str(path))

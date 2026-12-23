@@ -10,13 +10,20 @@ const REF = '/api/sessions/graph_1/artifacts/generated_videos/clip.mp4'
 const REF_DIR = '/api/sessions/graph_1/artifacts/generated_videos'
 const TOKEN = 'host-secret-token'
 const tick = () => new Promise((resolve) => setImmediate(resolve))
-// Poll until a predicate holds; bounded so a regression fails instead of hanging.
-const waitFor = async (predicate, attempts = 800) => {
-  for (let i = 0; i < attempts; i++) {
-    if (predicate()) return true
-    await tick()
+// Poll until a predicate holds; bounded in time so a regression fails instead of hanging.
+const waitFor = async (predicate, timeoutMs = 10_000) => {
+  const deadline = Date.now() + timeoutMs
+  while (!predicate()) {
+    if (Date.now() >= deadline) return false
+    await new Promise((resolve) => setTimeout(resolve, 1))
   }
-  return predicate()
+  return true
+}
+// Start every request; cleanup may reject the pending ones without hiding a failed assertion.
+const prepareAll = (spool, names) => {
+  const all = Promise.all(names.map((name) => spool.prepare(`${REF_DIR}/${name}.mp4`, { name: `${name}.mp4` })))
+  all.catch(() => {})
+  return all
 }
 const lastSegment = (url) => url.slice(url.lastIndexOf('/') + 1)
 
@@ -182,7 +189,7 @@ test('requests beyond maxConcurrent queue and all eventually succeed without a r
   const spool = await makeSpool({ limits: { maxConcurrent: 2 }, fetchImpl: gatedFetch(state) })
   try {
     const names = ['a', 'b', 'c', 'd', 'e']
-    const attempts = names.map((name) => spool.prepare(`${REF_DIR}/${name}.mp4`, { name: `${name}.mp4` }))
+    const attempts = prepareAll(spool, names)
     assert.equal(await waitFor(() => state.started.length === 2), true, 'only maxConcurrent buffers are active')
     assert.equal(state.started.length, 2)
     for (let index = 0; index < names.length; index++) {
@@ -190,7 +197,7 @@ test('requests beyond maxConcurrent queue and all eventually succeed without a r
       state.gates[index]()
       if (index < names.length - 1) await waitFor(() => state.started.length > index + 1)
     }
-    const resources = await Promise.all(attempts)
+    const resources = await attempts
     assert.equal(resources.length, 5)
     assert.equal(state.started.length, 5)
     assert.ok(state.peak <= 2, `active buffers never exceed maxConcurrent (peak ${state.peak})`)
@@ -211,14 +218,14 @@ test('queued requests are granted in FIFO order', async () => {
   const spool = await makeSpool({ limits: { maxConcurrent: 1 }, fetchImpl: gatedFetch(state) })
   try {
     const names = ['x', 'y', 'z']
-    const attempts = names.map((name) => spool.prepare(`${REF_DIR}/${name}.mp4`, { name: `${name}.mp4` }))
+    const attempts = prepareAll(spool, names)
     await waitFor(() => state.started.length === 1)
     for (let index = 0; index < names.length; index++) {
       assert.equal(await waitFor(() => state.gates.length > index), true)
       state.gates[index]()
       if (index < names.length - 1) await waitFor(() => state.started.length > index + 1)
     }
-    await Promise.all(attempts)
+    await attempts
     assert.deepEqual(state.started.map(lastSegment), ['x.mp4', 'y.mp4', 'z.mp4'])
     assert.equal(state.peak, 1)
   } finally {

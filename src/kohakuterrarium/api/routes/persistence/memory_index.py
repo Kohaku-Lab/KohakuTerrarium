@@ -7,13 +7,13 @@ Mounting under ``/api/sessions`` preserves the existing
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
-from kohakuterrarium.studio.persistence.store import resolve_session_path_default
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.sessions.memory.build import (
     build_index as _build_index,
     index_status as _index_status,
@@ -40,9 +40,11 @@ class MemoryStatus(BaseModel):
 
 
 @router.get("/{session_name}/memory/status", response_model=MemoryStatus)
-async def get_memory_status(session_name: str) -> MemoryStatus:
+async def get_memory_status(
+    session_name: str, folders: SessionFolders = Depends(get_session_folders)
+) -> MemoryStatus:
     """Return the current vector-index state for a saved session."""
-    path = await run_in_persistence_executor(resolve_session_path_default, session_name)
+    path = await run_in_persistence_executor(folders.find, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
     payload = await run_in_persistence_executor(_index_status, path)
@@ -51,14 +53,16 @@ async def get_memory_status(session_name: str) -> MemoryStatus:
 
 @router.post("/{session_name}/memory/build")
 async def post_memory_build(
-    session_name: str, body: BuildIndexRequest
+    session_name: str,
+    body: BuildIndexRequest,
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """Validate a build request and return its progress WebSocket path.
 
     The WebSocket performs the build and receives request options through its
     query string, avoiding a separate ticket or claim handshake.
     """
-    path = await run_in_persistence_executor(resolve_session_path_default, session_name)
+    path = await run_in_persistence_executor(folders.find, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")
     return {
@@ -69,6 +73,7 @@ async def post_memory_build(
 
 def run_build_sync(
     session_name: str,
+    folders: SessionFolders,
     *,
     embedder: str,
     model: str | None,
@@ -82,7 +87,7 @@ def run_build_sync(
     frame. The synchronous boundary allows the complete build to run in a
     worker thread.
     """
-    path = resolve_session_path_default(session_name)
+    path = folders.find(session_name)
     if path is None:
         raise LookupError(f"Session not found: {session_name}")
     return _build_index(

@@ -21,6 +21,8 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
 
+from tests.unit.api.routes.persistence.resume.lookup import patch_session_lookup
+
 
 @pytest.fixture(autouse=True)
 def _workspace_resume_boundaries(monkeypatch):
@@ -28,6 +30,10 @@ def _workspace_resume_boundaries(monkeypatch):
         return {"legacy": False, "ready": True, "members": [], "gaps": []}
 
     monkeypatch.setattr(resume_mod, "_worker_workspace_preflight", ready)
+    for module in (resume_mod, cluster_mod):
+        monkeypatch.setattr(
+            module, "choose_for_saved", lambda path: lambda _taken: {path.stem}
+        )
     canonical = resume_mod.canonical_resume_path
     # Transport fixtures use opaque bytes; retain real missing-file handling.
     monkeypatch.setattr(
@@ -126,9 +132,7 @@ class TestRemoteWritePath:
     def test_file_read_error(self, monkeypatch, tmp_path):
         # The request-scoped resolver returns a path that doesn't exist.
         ghost = tmp_path / "missing.kohakutr"
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: ghost
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: ghost)
         svc = _Svc(_FakeHost())
         client = TestClient(_app(session_dir=tmp_path, service=svc))
         resp = client.post("/sessions/x/resume", json={"on_node": "w1"})
@@ -137,9 +141,7 @@ class TestRemoteWritePath:
     def test_write_response_error(self, monkeypatch, tmp_path):
         p = tmp_path / "x.kohakutr"
         p.write_bytes(b"data")
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: p
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: p)
         host = _FakeHost(
             responses={"terrarium.files:stat": {"error": {"message": "no write"}}}
         )
@@ -150,9 +152,7 @@ class TestRemoteWritePath:
     def test_resume_response_error(self, monkeypatch, tmp_path):
         p = tmp_path / "x.kohakutr"
         p.write_bytes(b"data")
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: p
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: p)
         host = _FakeHost(
             responses={
                 "terrarium.files:stat": {
@@ -170,9 +170,7 @@ class TestRemoteWritePath:
         # route must surface a clean 502, not propagate the error.
         p = tmp_path / "x.kohakutr"
         p.write_bytes(b"data")
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: p
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: p)
         host = _FakeHost(
             raises={"terrarium.files:write_begin": RuntimeError("transport down")}
         )
@@ -183,9 +181,7 @@ class TestRemoteWritePath:
     def test_remote_success(self, monkeypatch, tmp_path):
         p = tmp_path / "x.kohakutr"
         p.write_bytes(b"data")
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: p
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: p)
         host = _FakeHost(
             responses={
                 "terrarium.files:stat": {
@@ -258,9 +254,7 @@ class TestRemoteWritePath:
     def test_pwd_override_threads_to_worker(self, monkeypatch, tmp_path):
         p = tmp_path / "x.kohakutr"
         p.write_bytes(b"data")
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: p
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: p)
         host = _FakeHost(
             responses={
                 "terrarium.files:stat": {
@@ -288,9 +282,7 @@ class TestRemoteWritePath:
     ):
         p = tmp_path / "x.kohakutr"
         p.write_bytes(b"data")
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda n, _session_dir: p
-        )
+        patch_session_lookup(monkeypatch, lambda n, _session_dir: p)
         host = _FakeHost(
             responses={
                 "terrarium.files:stat": {
@@ -327,9 +319,7 @@ class TestRemoteWritePath:
         # missing dir must win.
         p = tmp_path / "x.kohakutr"
         p.write_bytes(b"data")
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: p
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: p)
         host = _FakeHost(
             responses={
                 "terrarium.files:stat": {
@@ -352,9 +342,7 @@ class TestRemoteWritePath:
     ):
         p = tmp_path / "x.kohakutr"
         p.write_bytes(b"data")
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: p
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: p)
 
         class _FailingHost(_FakeHost):
             async def request(self, *, to_node, namespace, type, body, timeout):
@@ -406,9 +394,7 @@ class TestRemoteWritePath:
     def test_remote_no_session_id_502(self, monkeypatch, tmp_path):
         p = tmp_path / "x.kohakutr"
         p.write_bytes(b"data")
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: p
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: p)
         host = _FakeHost(
             responses={
                 "terrarium.files:stat": {
@@ -448,9 +434,7 @@ class TestRemoteWritePath:
     ):
         p = tmp_path / "x.kohakutr"
         p.write_bytes(b"data")
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: p
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: p)
         host = _FakeHost(
             responses={
                 "terrarium.files:stat": {"ok": True},
@@ -540,9 +524,8 @@ class TestClusterResume:
         pa.write_bytes(b"alpha")
         pb.write_bytes(b"bravo")
         paths = {sid_a: pa, sid_b: pb}
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: paths.get(name),
         )
         # Worker resume RPCs each return a fresh new sid + meta carrying
@@ -640,9 +623,8 @@ class TestClusterResume:
             "_read_saved_cluster_members",
             cluster_mod.read_saved_cluster_members,
         )
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: paths.get(name),
         )
 
@@ -686,9 +668,8 @@ class TestClusterResume:
     ):
         path = tmp_path / "sid-a.kohakutr"
         path.write_bytes(b"not a session database")
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: path,
         )
         monkeypatch.setattr(
@@ -714,9 +695,8 @@ class TestClusterResume:
         sid_a, sid_b = "sid-a", "sid-b"
         pa = tmp_path / f"{sid_a}.kohakutr"
         pa.write_bytes(b"alpha")
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: pa,
         )
         host = _FakeHost()
@@ -745,9 +725,8 @@ class TestClusterResume:
     ):
         path = tmp_path / "sid-a.kohakutr"
         path.write_bytes(b"saved")
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: path,
         )
         host = _FakeHost()
@@ -772,9 +751,7 @@ class TestClusterResume:
     ):
         path = tmp_path / "sid-a.kohakutr"
         path.write_bytes(b"saved")
-        monkeypatch.setattr(
-            resume_mod, "resolve_session_path_in", lambda name, session_dir: path
-        )
+        patch_session_lookup(monkeypatch, lambda name, session_dir: path)
         monkeypatch.setattr(
             resume_mod,
             "_read_saved_cluster_members",
@@ -808,9 +785,8 @@ class TestClusterResume:
         }
         for path in paths.values():
             path.write_bytes(b"saved")
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: paths.get(name),
         )
 
@@ -894,9 +870,8 @@ class TestClusterResume:
         }
         for path in paths.values():
             path.write_bytes(b"saved")
-        monkeypatch.setattr(
-            resume_mod,
-            "resolve_session_path_in",
+        patch_session_lookup(
+            monkeypatch,
             lambda name, session_dir: paths.get(name),
         )
         per_node_resume = {

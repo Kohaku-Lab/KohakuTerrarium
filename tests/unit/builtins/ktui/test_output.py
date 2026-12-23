@@ -1,0 +1,109 @@
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.output`."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from kohakuterrarium.builtins.ktui.output import KtuiOutput
+
+
+class _View:
+    def __init__(self):
+        self.jobs = {"bash_6ebd80": object(), "read_fbce44": object(), "keep_1": 1}
+        self.rendered = []
+
+    def end_job(self, job_id, status, output=""):
+        return self.jobs.pop(job_id, None)
+
+    def render(self, *args):
+        self.rendered.append(args)
+
+
+def test_background_results_clear_every_delivered_job_and_show_counts():
+    view = _View()
+    output = KtuiOutput(SimpleNamespace(), view)
+    labels = ["bash[6ebd80]", "read[fbce44]", "read[0e88b3]"]
+    output.on_activity_with_metadata(
+        "background_result",
+        "",
+        {
+            "job_id": "bash_6ebd80",
+            "labels": labels,
+            "jobs": [{"job_id": "bash_6ebd80"}, {"job_id": "read_fbce44"}],
+        },
+    )
+    assert view.jobs == {"keep_1": 1}
+    assert view.rendered == [
+        (
+            "notice",
+            "↙ background 3 results delivered · read ×2 · bash ×1",
+            "accent",
+            None,
+        )
+    ]
+    view.rendered.clear()
+    output.on_activity_with_metadata(
+        "background_result", "", {"job_id": "bash_1", "label": "bash[6ebd80]"}
+    )
+    assert view.rendered == [
+        ("notice", "↙ background result delivered · bash", "accent", None)
+    ]
+
+
+def test_a_sub_agent_goes_by_its_name_not_by_its_jobs():
+    view = _View()
+    ended = []
+    view.traces = SimpleNamespace(end=lambda *args: ended.append(args))
+    output = KtuiOutput(SimpleNamespace(), view)
+    md = {"job_id": "agent_explore_1", "result": "found"}
+    output.on_activity_with_metadata("subagent_done", "[agent_explore[1a]] found", md)
+    assert view.rendered[0][:3] == ("subagent_end", "agent_explore_1", "explore")
+    assert ended[0][0] == "agent_explore_1"
+
+
+@pytest.mark.parametrize(
+    ("agent", "shown", "version"),
+    [
+        (SimpleNamespace(_turn_index=1, _branch_id=1), "old", (1, 2)),
+        (SimpleNamespace(_branch_view={1: 1}), "old", (1, 2)),
+        (SimpleNamespace(_branch_view={}), "new", (2, 2)),
+        (None, "new", (2, 2)),
+    ],
+    ids=["local agent", "remote proxy", "remote proxy on latest", "no agent"],
+)
+async def test_resumed_history_shows_the_selected_version(agent, shown, version):
+    view = _View()
+    view.usage = SimpleNamespace()
+    output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view, agent)
+    events = [
+        {
+            "type": "user_input",
+            "content": content,
+            "event_id": branch,
+            "turn_index": 1,
+            "branch_id": branch,
+        }
+        for branch, content in ((1, "old"), (2, "new"))
+    ]
+    await output.on_resume(events)
+    users = [args[1] for args in view.rendered if args[0] == "user_message"]
+    assert (users, view.versions) == ([shown], {1: version})
+
+
+async def test_resumed_history_shows_how_a_turn_failed():
+    view = _View()
+    view.usage = SimpleNamespace()
+    output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view, None)
+    events = [
+        {"type": "user_input", "content": "go"},
+        {"type": "text", "content": "trying"},
+        {
+            "type": "processing_error",
+            "error_type": "Stopped",
+            "error": "refused [10] times",
+        },
+        {"type": "processing_end"},
+    ]
+    await output.on_resume(events)
+    drawn = [args[:2] for args in view.rendered if args[0] in ("text", "error")]
+    assert drawn == [("text", "trying"), ("error", "Stopped: refused [10] times")]

@@ -1,6 +1,6 @@
 """Transactional mechanics for applying a resolved terrarium recipe."""
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.terrarium.channels.channels as _channels
@@ -9,6 +9,7 @@ import kohakuterrarium.terrarium.wiring.wiring as _wiring
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
 from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.recipe.transaction import (
     RecipeApplyTransaction,
     rollback_shielded,
@@ -37,6 +38,7 @@ async def apply_resolved_recipe(
     use_default_builder: bool,
     created_ids: list[str] | None,
     transaction: RecipeApplyTransaction | None = None,
+    before_start: Callable[[GraphTopology], Awaitable[None]] | None = None,
 ) -> GraphTopology:
     """Apply a validated recipe and roll back every owned mutation on failure."""
     transaction = transaction or RecipeApplyTransaction(engine)
@@ -53,6 +55,7 @@ async def apply_resolved_recipe(
             builder=builder,
             use_default_builder=use_default_builder,
             transaction=transaction,
+            before_start=before_start,
         )
     except BaseException:
         await rollback_shielded(transaction)
@@ -79,6 +82,7 @@ async def _apply(
     builder: CreatureBuilder,
     use_default_builder: bool,
     transaction: RecipeApplyTransaction,
+    before_start: Callable[[GraphTopology], Awaitable[None]] | None,
 ) -> GraphTopology:
     graph_id, graph_obj = _prepare_graph(engine, graph, transaction)
     transaction.snapshot_existing_members(graph_id)
@@ -101,6 +105,8 @@ async def _apply(
     )
     await _wire_members(engine, config, runtime_ids, root_creature, environment)
 
+    if before_start is not None:
+        await before_start(graph_obj)
     if start:
         for creature_id in transaction.created_creature_ids:
             creature = engine.get_creature(creature_id)
@@ -266,7 +272,7 @@ async def _wire_members(
                 continue
             _channels.inject_channel_trigger(
                 creature.agent,
-                subscriber_id=creature.name,
+                subscriber_id=record_key(creature),
                 channel_name=channel_name,
                 registry=environment.shared_channels,
                 ignore_sender_id=creature.creature_id,

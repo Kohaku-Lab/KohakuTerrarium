@@ -6,9 +6,11 @@ import pytest
 
 import kohakuterrarium.session.store.events.digest as digest_mod
 import kohakuterrarium.session.store.events.digest_store as digest_store
+from kohakuterrarium.core.agent.history.message_history import indexed_live_path
 from kohakuterrarium.core.compact.branch import compute_replaced_range
 from kohakuterrarium.session.history.replay import (
     index_parent_paths,
+    resolve_live_path,
     resolve_selected_branches,
     select_live_event_ids,
 )
@@ -72,6 +74,41 @@ def test_select_matches_replay_selection_on_branched_logs(tmp_path, seed):
             views.append(dict(rng.sample(pairs, k=min(len(pairs), rng.randint(1, 3)))))
         for view in views:
             assert digest.select(view) == resolve_selected_branches(events, paths, view)
+            live = select_live_event_ids(events, branch_view=view)
+            assert digest.live_user_turns(view) == sorted(
+                e["turn_index"]
+                for e in events
+                if e["type"] == "user_message" and e["event_id"] in live
+            )
+    finally:
+        store.close()
+
+
+def _outcome(resolve, *args):
+    try:
+        return resolve(*args)
+    except ValueError as exc:
+        return str(exc)
+
+
+@pytest.mark.parametrize("seed", range(25))
+def test_a_requested_path_resolves_as_the_whole_log_does(tmp_path, seed):
+    rng = random.Random(seed)
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        _branched(store, rng)
+        events = store.get_events("a")
+        pairs = sorted(store.event_digest("a").pairs)
+        live = resolve_live_path(events, None)
+        views = [live, {1: 99}, *({t: b} for t, b in pairs)]
+        for pool in [sorted(live.items()), pairs] * 12:
+            size = min(len(pool), rng.randint(1, 4))
+            views.append(dict(rng.sample(pool, k=size)))
+        found = [_outcome(indexed_live_path, store, "a", view) for view in views]
+        assert found == [_outcome(resolve_live_path, events, view) for view in views]
+        assert found[0] == live
+        assert any(isinstance(path, dict) and path != live for path in found)
+        assert "does not exist" in found[1]
     finally:
         store.close()
 
@@ -117,6 +154,31 @@ def test_legacy_events_without_lineage_inherit_the_latest_branches(tmp_path):
             assert digest.select(view) == resolve_selected_branches(
                 events, index_parent_paths(events), view
             )
+            live = select_live_event_ids(events, branch_view=view)
+            assert digest.live_user_turns(view) == sorted(
+                e["turn_index"] for e in events if e["event_id"] in live
+            )
+    finally:
+        store.close()
+
+
+def test_selection_events_carry_the_recorded_lineage(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        _branched(store, random.Random(3))
+        recorded = {
+            e["event_id"]: [list(pair) for pair in e.get("parent_branch_path") or []]
+            for e in store.get_events("a")
+            if e["type"] == "user_message"
+        }
+        outline = store.event_digest("a").selection_events()
+        carried = {
+            e["event_id"]: e["parent_branch_path"]
+            for e in outline
+            if e["type"] == "user_message"
+        }
+        assert carried == recorded
+        assert any(len(path) > 3 for path in carried.values())
     finally:
         store.close()
 
@@ -194,6 +256,39 @@ def _fill(store, turns=40):
             "a", "tool_call", {"call_id": f"j{turn}"}, turn_index=turn, branch_id=1
         )
         lineage.append((turn, 1))
+    for kind, data in PEARL_EVENTS:
+        store.append_event("a", kind, data, turn_index=turns, branch_id=1)
+
+
+APP = {"widget_id": "w1", "renderer": "kt.app"}
+PEARL_EVENTS = [
+    ("widget", APP),
+    ("widget", {"widget_id": "w2", "renderer": "kt.ui"}),
+    ("widget_update", {"widget_id": "w1", "patch": {}}),
+    ("widget_update", {"widget_id": "w2", "patch": {}}),
+    ("widget_state", {"widget_id": "w1", "state": {"n": 1}}),
+    ("widget_state", {"widget_id": "w1", "state": {"n": 2}}),
+    ("widget_state", {"widget_id": "w2", "state": {}}),
+    ("tool_result", {"call_id": "p1", "canvas_preview": {"kind": "image"}}),
+    ("pearl_version", {"pearl_id": "w1", "version_id": "v1"}),
+]
+
+
+def test_pearl_events_are_found_without_reading_the_log(tmp_path):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    try:
+        _fill(store, turns=3)
+        found = store.get_events_at_seqs("a", store.event_digest("a").pearl_seqs())
+        kinds = [(e["type"], e.get("state")) for _, e in sorted(found.items())]
+        assert kinds == [
+            ("widget", None),
+            ("widget_update", None),
+            ("widget_state", {"n": 2}),
+            ("tool_result", None),
+            ("pearl_version", None),
+        ]
+    finally:
+        store.close()
 
 
 def _state(digest: EventDigest) -> tuple:
@@ -205,6 +300,8 @@ def _state(digest: EventDigest) -> tuple:
         digest.users,
         digest.jobs,
         digest.compacts,
+        digest.pearls,
+        digest.apps,
         digest.calls,
         digest.maxima,
     )
@@ -321,7 +418,7 @@ def test_short_namespaces_are_not_persisted_and_readonly_never_writes(tmp_path):
     store.close()
     reader = SessionStore.open_readonly(path)
     try:
-        assert reader.event_digest("a").count == 25
+        assert reader.event_digest("a").count == 25 + len(PEARL_EVENTS)
         reader.persist_digests()
         assert reader.state.get(digest_key("a")) is None
     finally:

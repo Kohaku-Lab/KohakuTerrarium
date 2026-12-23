@@ -31,11 +31,14 @@ exact streamed string, or an observable side effect (a file written,
 a port bound, a snapshot field).
 """
 
+import argparse
 import json
+import logging
 import os
 import socket
 import subprocess
 import sys
+import threading
 import time
 
 import httpx
@@ -43,6 +46,7 @@ import pytest
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
+from kohakuterrarium.cli import serve
 from kohakuterrarium.core import metrics_hook as _metrics_hook_mod
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import (
@@ -52,6 +56,8 @@ from kohakuterrarium.core.config.types import (
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.serving.events import ChannelEvent, OutputEvent
+from kohakuterrarium.serving import loop_watchdog
+from kohakuterrarium.serving.loop_watchdog import LoopWatchdog, WatchdogSettings
 from kohakuterrarium.serving.process_metrics import (
     ProcessMetrics,
     get_aggregator,
@@ -65,10 +71,48 @@ from kohakuterrarium.serving.web import (
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.utils.process_identity import match
 
 # ---------------------------------------------------------------------------
 # Deterministic tool stubs — real BaseTool subclasses, no faked methods.
 # ---------------------------------------------------------------------------
+
+
+class _StallLog(logging.Handler):
+    """Collects what is logged and tells when a record names the blocking tool."""
+
+    def __init__(self):
+        super().__init__()
+        self.text = ""
+        self.named = threading.Event()
+
+    def emit(self, record):
+        self.text += str(vars(record))
+        if "test_serving.py" in self.text and "_execute" in self.text:
+            self.named.set()
+
+
+class _BlockingTool(BaseTool):
+    """Direct tool that holds the event loop until the log names it."""
+
+    def __init__(self):
+        super().__init__()
+        self.log = _StallLog()
+
+    @property
+    def tool_name(self) -> str:
+        return "blocking"
+
+    @property
+    def description(self) -> str:
+        return "Block the loop"
+
+    @property
+    def execution_mode(self) -> ExecutionMode:
+        return ExecutionMode.DIRECT
+
+    async def _execute(self, args, **kwargs) -> ToolResult:
+        return ToolResult(output=f"named: {self.log.named.wait(20)}")
 
 
 class _EchoTool(BaseTool):
@@ -382,6 +426,36 @@ class TestServingIntegration:
         assert llm_hist["5m"]["n"] == 3
         assert llm_hist["5m"]["p50_ms"] >= 0.0
 
+        # --- 4. A tool that never awaits holds every session's loop. The
+        # watchdog the server runs names it in the log while it still runs.
+        blocking = _BlockingTool()
+        agent = _make_agent(
+            scripted_llm,
+            tmp_path / "blocked",
+            script=[
+                ScriptEntry("[/blocking]secret-argument[blocking/]", match="block"),
+                ScriptEntry("block handled", match="named: True"),
+            ],
+        )
+        agent.registry.register_tool(blocking)
+        agent.executor.register_tool(blocking)
+        loop_watchdog.logger.addHandler(blocking.log)
+        watchdog = LoopWatchdog(WatchdogSettings(threshold=0.05, log_every=0))
+        watchdog.start()
+        try:
+            async with Terrarium() as engine:
+                await engine.add_creature(
+                    Creature(creature_id="blocked", name="blocked", agent=agent)
+                )
+                out3 = await _drain_chat(
+                    engine.get_creature("blocked"), "now block the loop"
+                )
+        finally:
+            watchdog.stop()
+            loop_watchdog.logger.removeHandler(blocking.log)
+        assert "block handled" in out3
+        assert "secret-argument" not in blocking.log.text
+
     async def test_metrics_capture_tool_failure_and_error_double_count(
         self, scripted_llm, fresh_metrics, tmp_path
     ):
@@ -667,6 +741,63 @@ class TestServingIntegration:
                 if process.poll() is None:
                     process.terminate()
                     process.wait(timeout=10)
+
+    def test_background_server_lifecycle_ends_only_its_own_process(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        """``kt serve`` start, status, restart and stop with real servers.
+
+        One server is stopped from the state file of a release that recorded no
+        process identity. At the end a leftover file names a running stranger.
+        """
+        monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+        parser = argparse.ArgumentParser()
+        serve.add_serve_subparser(parser.add_subparsers(dest="command"))
+        port = str(find_free_port(start=18600))
+
+        def kt_serve(*argv):
+            code = serve.serve_cli(parser.parse_args(["serve", *argv]))
+            return code, capsys.readouterr().out
+
+        def answers(url):
+            try:
+                return httpx.get(f"{url}/healthz", timeout=10).status_code == 200
+            except httpx.HTTPError:
+                return False
+
+        try:
+            assert kt_serve("start", "--dev", "--port", port)[0] == 0
+            first = serve._load_state()
+            assert answers(first["url"])
+            assert "daemon: running" in kt_serve("status")[1]
+
+            assert kt_serve("restart", "--dev", "--port", port)[0] == 0
+            second = serve._load_state()
+            assert second["process"] != first["process"]
+            assert match(first["pid"], first["process"], None).ended
+            assert answers(second["url"])
+
+            serve._save_state({k: v for k, v in second.items() if k != "process"})
+            code, out = kt_serve("stop")
+            assert code == 0 and f"Stopped daemon pid {second['pid']}" in out
+            assert match(second["pid"], second["process"], None).ended
+            assert not answers(second["url"])
+        finally:
+            kt_serve("stop")
+
+        stranger = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(120)"]
+        )
+        try:
+            serve._save_state({**second, "pid": stranger.pid})
+            code, out = kt_serve("stop")
+            assert code == 0 and "left alone" in out
+            assert stranger.poll() is None and "stopped" in kt_serve("status")[1]
+        finally:
+            stranger.kill()
+            stranger.wait()
 
     def test_web_resolve_config_dirs_discovers_local_project_layout(
         self, tmp_path, monkeypatch

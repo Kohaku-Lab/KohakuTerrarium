@@ -15,10 +15,25 @@ contract under test:
 """
 
 import errno
+import os
+from functools import partial
 
 import pytest
 
 from kohakuterrarium.studio.persistence.viewer import paths as p
+
+
+@pytest.mark.parametrize("sep", ["/"] + (["\\"] if os.name == "nt" else []))
+def test_a_name_with_a_folder_part_names_no_session(tmp_path, sep):
+    mine, theirs = tmp_path / "mine", tmp_path / "theirs"
+    for folder in (mine, theirs):
+        folder.mkdir()
+        (folder / "s.kohakutr").touch()
+        (folder / "t.kohakutr.v2").touch()
+    assert p.resolve_session_path("s", mine) == mine / "s.kohakutr"
+    for name in ("s", "t"):
+        for asked in (f"..{sep}theirs{sep}{name}", str(theirs / name)):
+            assert p.resolve_session_path(asked, mine) is None, asked
 
 
 class TestIsSessionFileName:
@@ -30,7 +45,19 @@ class TestIsSessionFileName:
 
     @pytest.mark.parametrize(
         "name",
-        ["a.txt", "a.kohakutr-wal", "a.kohakutr-shm", "a.artifacts", "kohakutr"],
+        [
+            "a.txt",
+            "a.kohakutr-wal",
+            "a.kohakutr-shm",
+            "a.artifacts",
+            "kohakutr",
+            "a.kohakutr.v3-wal",
+            "a.kohakutr.v3.lock",
+            "a.kohakutr.v3.drives",
+            "a.kohakutr.v3.drives.migrate-lock",
+            "a.kohakutr.v",
+            "a.kohakutr.vnext",
+        ],
     )
     def test_rejects_sidecars_and_unrelated_names(self, name):
         assert not p.is_session_file_name(name)
@@ -115,6 +142,13 @@ class TestResolveSessionPath:
         resolved = p.resolve_session_path("alice", tmp_path)
         assert resolved.name == "my-alice-run.kohakutr"
 
+    def test_exact_lookup_takes_no_part_of_a_name(self, tmp_path):
+        path = tmp_path / "alice-in-wonderland.kohakutr"
+        path.write_bytes(b"x")
+        find = partial(p.resolve_session_path, session_dir=tmp_path, partial=False)
+        assert find("wonderland") is None
+        assert find("alice-in-wonderland") == path
+
     def test_ambiguous_fuzzy_returns_none(self, tmp_path):
         (tmp_path / "alice-one.kohakutr").write_bytes(b"x")
         (tmp_path / "alice-two.kohakutr").write_bytes(b"x")
@@ -125,17 +159,15 @@ class TestResolveSessionPath:
         (tmp_path / "bob.kohakutr").write_bytes(b"x")
         assert p.resolve_session_path("alice", tmp_path) is None
 
-    def test_multiple_stem_matches_returns_a_path(self, tmp_path):
-        # Two files normalize to "alice" but neither is the exact
-        # "alice.kohakutr" / "alice.kt" form, and their version tails
-        # are non-numeric so the versioned-glob branch is bypassed too.
-        # The stem-match branch then resolves to one of them (highest
-        # _version_rank) rather than returning None.
-        (tmp_path / "alice.kohakutr.vx").write_bytes(b"x")
-        (tmp_path / "alice.kohakutr.vbeta").write_bytes(b"x")
+    def test_multiple_stem_matches_prefer_highest_version(self, tmp_path):
+        # Mirrored files miss the exact-name lookups in the main directory,
+        # so the stem-match branch has to choose between them.
+        mirror = tmp_path / "mirror"
+        mirror.mkdir()
+        for suffix in ("", ".v2", ".v10", ".v3"):
+            (mirror / f"alice.kohakutr{suffix}").write_bytes(b"x")
         resolved = p.resolve_session_path("alice", tmp_path)
-        assert resolved is not None
-        assert p.normalize_session_stem(resolved) == "alice"
+        assert resolved == mirror / "alice.kohakutr.v10"
 
     def test_no_fuzzy_match_returns_none(self, tmp_path):
         # A name that is neither an exact file, a unique stem, nor a
@@ -151,6 +183,12 @@ class TestAllVersionsForSession:
         (tmp_path / "bob.kohakutr").write_bytes(b"x")
         versions = {f.name for f in p.all_versions_for_session("alice", tmp_path)}
         assert versions == {"alice.kohakutr", "alice.kohakutr.v2"}
+
+    def test_companions_of_a_versioned_file_are_not_versions(self, tmp_path):
+        for suffix in ("", ".lock", ".drives", ".drives.migrate-lock", "-wal"):
+            (tmp_path / f"alice.kohakutr.v3{suffix}").write_bytes(b"x")
+        versions = [f.name for f in p.all_versions_for_session("alice", tmp_path)]
+        assert versions == ["alice.kohakutr.v3"]
 
 
 class TestPickCanonicalPerSession:

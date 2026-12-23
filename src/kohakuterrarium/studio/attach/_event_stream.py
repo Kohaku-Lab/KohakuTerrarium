@@ -130,19 +130,34 @@ class StreamOutput(OutputModule):
     their originating branch even if the viewer switches branches mid-turn.
     """
 
+    # A person at this output can answer questions.
+    supports_interactive: bool = True
+
     def __init__(
         self,
         source: str,
         queue: asyncio.Queue,
         log: deque,
         agent: Any | None = None,
+        own_inputs: set[str] | None = None,
     ):
         self._src = source
         self._q = queue
         self._log = log
+        # Pending ids of inputs this client sent and was already shown.
+        self._own_inputs = own_inputs if own_inputs is not None else set()
         self._n = 0
         self._agent = agent
         self._client_renderers: dict[str, int] = {}
+
+    @property
+    def source(self) -> str:
+        """The name this client's frames carry for the creature."""
+        return self._src
+
+    @source.setter
+    def source(self, name: str) -> None:
+        self._src = name
 
     def ui_renderers(self) -> dict[str, int]:
         """Renderers the attached client announced in its ``client_hello``."""
@@ -194,6 +209,10 @@ class StreamOutput(OutputModule):
                 )
             case "inline_ui_state":
                 self._put({"type": "inline_ui_state", **dict(event.payload)})
+            case "pearl_version":
+                # The page's data stays in the session; clients read it by version.
+                record = {k: v for k, v in event.payload.items() if k != "data"}
+                self._put({"type": "pearl_version", **record})
 
     def on_widget_close(self, event: OutputEvent) -> None:
         """Send ``widget_close``, with the reason a legacy interaction ended."""
@@ -223,9 +242,19 @@ class StreamOutput(OutputModule):
             msg["turn_index"] = ti
         if bi is not None and "branch_id" not in msg:
             msg["branch_id"] = bi
+        if msg.get("type") in TRANSIENT_FRAMES:
+            self._q.put_nowait(msg)
+            return
+        self._stamp_position(msg)
         self._q.put_nowait(msg)
-        if msg.get("type") not in TRANSIENT_FRAMES:
-            self._log.append(msg)
+        self._log.append(msg)
+
+    def _stamp_position(self, msg: dict) -> None:
+        """Number a frame like the session log, so a viewer can join the two."""
+        output = getattr(self._agent, "_session_output", None)
+        position = getattr(output, "position", None)
+        if isinstance(position, int):
+            msg["log_position"] = position
 
     def put_open_text(self) -> None:
         """Send the text streamed before this viewer attached.
@@ -246,6 +275,7 @@ class StreamOutput(OutputModule):
             frame["turn_index"] = ti
         if bi is not None:
             frame["branch_id"] = bi
+        self._stamp_position(frame)
         self._q.put_nowait(frame)
 
     async def start(self) -> None:
@@ -393,7 +423,10 @@ class StreamOutput(OutputModule):
                 # not bypass the awaiting_background flag.
                 await self.on_processing_end()
             case "user_input":
-                if event.payload.get("request_id"):
+                pending_id = event.payload.get("pending_id")
+                if pending_id in self._own_inputs:
+                    self._own_inputs.discard(pending_id)
+                elif event.payload.get("request_id") or pending_id:
                     self._put(
                         {
                             "type": "user_input",
@@ -462,6 +495,9 @@ _STREAM_METADATA_KEYS = (
     "context_window",
     "compact_threshold",
     "error_type",
+    "command",
+    "stopped",
+    "stop_parts",
     "error",
     "messages_cleared",
     "background",

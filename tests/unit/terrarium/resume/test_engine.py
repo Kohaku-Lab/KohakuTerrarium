@@ -300,8 +300,8 @@ class TestResumeIntoEngine:
 
         # Stub apply_recipe to build a fake creature directly.
 
-        async def _fake_apply_recipe(config, pwd=None, **_):
-            assert pwd == "."
+        async def _fake_apply_recipe(config, pwd=None, io="config", **_):
+            assert (pwd, io) == (".", "none")
             t = engine_holder["t"]
             agent = _FakeAgent(name="alice")
             agent.config = SimpleNamespace(name="alice")

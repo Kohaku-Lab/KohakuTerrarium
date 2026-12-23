@@ -342,9 +342,15 @@ class TestBootstrapIntegration:
         # the entries are ``skill`` (auto-registered by _init_controller
         # because skill discovery always produces a registry) and the
         # default-on ``ui.apps`` plugin's ``show_app``, which the model does
-        # not see while no client draws ``kt.app``.
-        assert sorted(agent.registry.list_tools()) == ["show_app", "skill"]
+        # not see while no client draws ``kt.app``, and the default-on
+        # ``persistent`` plugin's ``wake_later``, hidden while the mode is off.
+        assert sorted(agent.registry.list_tools()) == [
+            "show_app",
+            "skill",
+            "wake_later",
+        ]
         assert "show_app" not in agent.get_system_prompt()
+        assert "wake_later" not in agent.get_system_prompt()
 
         # _init_executor -> executor + session wired off the registry.
         assert agent.executor is not None
@@ -881,7 +887,12 @@ class TestBootstrapIntegration:
         # Same wiring guarantees as the from_path path. The config
         # declared ``read``; ``skill`` is the auto-registered extra.
         assert isinstance(agent.llm, ScriptedLLM)
-        assert set(agent.registry.list_tools()) == {"read", "skill", "show_app"}
+        assert set(agent.registry.list_tools()) == {
+            "read",
+            "skill",
+            "show_app",
+            "wake_later",
+        }
         assert "read" in agent.executor._tools
         # Both sub-agents wired: a builtin and an inline custom one.
         assert "critic" in agent.subagent_manager.list_subagents()

@@ -22,7 +22,8 @@ of the sandbox plugin, see
 |---|---|---|---|
 | [`sandbox`](#sandbox) | 1 | `pre_tool_execute`, `runtime_services`, `on_load` | Filesystem / network / subprocess capability gating. |
 | [`budget`](#budget) | 5 | `pre_llm_call`, `post_llm_call`, `pre_tool_execute`, `pre_subagent_run`, `get_prompt_content` | Turn / tool-call / walltime budget accounting. |
-| [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`, `post_tool_execute`, `on_event` | Blocks a tool call that keeps failing the same way. |
+| [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`, `post_tool_execute`, `on_call_end`, `on_event` | Blocks a tool call that keeps failing the same way; ends a turn that repeats a refused call. |
+| [`persistent`](#persistent) | 50 | `contribute_tools`, `contribute_user_commands`, `get_prompt_content`, `get_tool_visibility`, `on_event`, `on_turn_end`, `on_interrupt`, `on_compact_end` | `/persistent`: a mode that keeps the agent on its task, waking itself, until the task is done. |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`, `on_load` | Trigger eager context compaction after high-token LLM calls. |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`, `on_load` | Interactive user approval for tool calls. |
 | [`ui.apps`](#uiapps) | 50 | `contribute_tools`, `presentation_contribution` | Adds `show_app`: model-written HTML apps in the web UI. |
@@ -33,8 +34,10 @@ of the sandbox plugin, see
 Lower priority runs earlier on `pre_*` hooks. The order above is the
 default registration order.
 
-`repeat_guard`, `ui.apps` and `ui.declarative` are **on by default**; every
-other plugin starts off. `repeat_guard` adds no prompt text and no tool; the
+`persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on by
+default**; every other plugin starts off. `persistent` adds its prompt text
+and its tool only while the user has switched the mode on with `/persistent on`.
+`repeat_guard` adds no prompt text and no tool; the
 `ui.*` pair adds nothing until an attached client draws their renderer, so a
 headless creature gets no prompt or tool from them. Turn one off with an entry
 in `plugins:`:
@@ -264,7 +267,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/budget/plugin.py`.
 |---|---|---|---|
 | `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. |
 | `tool_call_budget` | `[soft, hard]` ints or null | null | Cap on total tool calls. |
-| `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on wall-clock seconds. |
+| `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on the seconds spent in model calls; tools and waits for approval do not count. |
 | `subagent_turn_budget` | `[soft, hard]` ints or null | null | Per-sub-agent run turn cap. |
 | `inject_alert` | bool | true | Inject a soft-limit alert into the next system / user message when the soft threshold is crossed. |
 
@@ -297,14 +300,16 @@ To stop one tool call that keeps failing, see [`repeat_guard`](#repeat_guard).
 
 ## `repeat_guard`
 
-Stops a model that repeats a tool call that keeps failing. On by default.
+Stops a model that repeats a tool call that keeps failing, and ends a turn that
+repeats a refused call. On by default.
 Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
 
 ### Options
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
-| `repeat_failures` | int ≥ 0 | 3 | Block a call after it failed this many times in a row with the same arguments and the same error. `0` turns the guard off. |
+| `repeat_failures` | int ≥ 0 | 3 | Block a call after it failed this many times in a row with the same arguments and the same error. `0` turns this block off. |
+| `repeat_refusals` | int ≥ 0 | 10 | End the turn after the same call was refused this many times with no successful call in between. `0` never ends it. |
 
 ### Behaviour
 
@@ -333,8 +338,23 @@ Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
 - **Scope**: the streaks belong to the plugin instance. Every agent and every
   sub-agent run has its own instance, so one agent's failures never block
   another agent that shares the same tool. A call that another plugin blocks
-  (`sandbox`, `budget`, `permgate`) never runs, so it is not counted. Streaks
-  are not saved with the session.
+  (`sandbox`, `budget`, `permgate`) never runs, so it is not a failure; it
+  counts as a refusal. A command that `sandbox` refuses to start from inside
+  `bash` counts as both. Counts are not saved with the session.
+- **Refusal**: a tool or sub-agent call that was not run, because a plugin
+  blocked it (this one included), the tool is unknown or turned off, or the
+  sub-agent could not start. Refusals are counted per call, so two refused calls
+  made in turn each reach the limit, while a user who denies several different
+  requests never ends the turn. Any successful call and every new turn set all
+  counts to 0; a call that ran and failed does not.
+- **End of the turn**: at `repeat_refusals` the model is not asked again. The
+  user reads `Stopped: the same call was refused 10 times (bash)`, `agent.run()`
+  returns a result with `status == "stopped"`, and the agent waits for the next
+  input. The model reads the refused results together with that input. A
+  sub-agent ends its run, and its parent reads the reason. `/persistent` pauses
+  until the user's next message.
+- **Not covered**: a model that changes the arguments every time (set
+  `max_iterations` for that), and agents whose loop runs in an external program.
 
 ### Example
 
@@ -342,7 +362,63 @@ Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
 plugins:
   - name: repeat_guard
     options:
-      repeat_failures: 5   # 0 turns it off; `enabled: false` removes it
+      repeat_failures: 5   # 0 turns the block off
+      repeat_refusals: 20  # 0 never ends the turn; `enabled: false` removes both
+```
+
+## `persistent`
+
+Persistent mode: the agent stays on its task across turns until the task is
+done, instead of stopping after each reply. On by default as a plugin; the
+mode itself is off until the user switches it on.
+Implementation: `src/kohakuterrarium/builtins/plugins/persistent/`.
+
+### Command
+
+| Command | Effect |
+|---|---|
+| `/persistent on` | Switch the mode on for the focused creature. |
+| `/persistent off` | Switch it off and drop every pending wake. |
+| `/persistent` or `/persistent status` | Show whether it is on, whether it is paused, and what is scheduled. |
+
+The mode has no option, no time limit and no turn limit. It applies only to
+the creature that received the command, and it is saved with the session.
+
+### Behaviour
+
+- **While off**: no prompt text, and `wake_later` is hidden from the model.
+- **While on**: a `## Persistent mode` section joins the system prompt and the
+  model gets `wake_later(seconds, note)`, a one-shot wake it schedules for
+  itself. Any number of wakes can be pending.
+- **A wake** opens a turn when it is due. It never cuts into a running turn:
+  it waits for the turn to end. A message from the user does not cancel
+  pending wakes.
+- **Runtime hint**: every wake message states the current time, how long the
+  mode has been on, the time since the last turn ended, every pending wake,
+  and each running background job with its running time. After a context
+  compaction the same status is pinned at the top of the context.
+- **Fallback wake**: when a turn ends with a background job still running and
+  no wake scheduled, the plugin wakes the agent after 30 minutes to check that
+  the work is still making progress. The interval is fixed. Nothing is stopped
+  automatically; the agent decides.
+- **Confirmation**: when a turn ends with no wake scheduled and no background
+  job running, the agent is asked once whether the task is finished. If it
+  answers without calling a tool, nothing more is scheduled until the next
+  turn. If it keeps working, it is asked again when that work ends.
+- **Interrupt**: interrupting the agent pauses the mode, and so does a turn that a
+  plugin ended (see [`repeat_guard`](#repeat_guard)). Pending wakes are
+  kept and nothing fires until the user's next message, which resumes it. This
+  is the same rule a [goal](../guides/goal.md) follows.
+- **Resume**: on a resumed session the mode comes back as it was. A wake that
+  became due while the session was closed fires once the agent is running, and
+  its message says by how much it is overdue.
+
+### Example
+
+```yaml
+plugins:
+  - name: persistent
+    enabled: false   # removes the command and the tool for this creature
 ```
 
 ## `compact.auto`
@@ -355,7 +431,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/compact/auto.py`.
 
 This plugin has no plugin-specific options. Configure its host manager through
 the [`compact:` block](configuration.md#compact); see the
-[sub-agent guide](../guides/sub-agents.md#auto-compaction-for-sub-agents) for the inline
+[sub-agent guide](../guides/sub-agents.md#parent-budgets-and-compaction) for the inline
 sub-agent form.
 
 ### Behaviour
@@ -399,8 +475,13 @@ Implementation: `src/kohakuterrarium/builtins/plugins/permgate/plugin.py`.
 ### Behaviour
 
 `pre_tool_execute` emits an interactive `confirm` output event on the
-configured `surface`, naming the tool and summarising its arguments, and
-waits for the reply. The choices are `allow_once`, `allow_session`
+configured `surface` and waits for the reply. Its payload names the `tool`,
+the sub-agent that asks (`subagent`, empty for the creature itself),
+the folder it runs in (`cwd`) and every argument: as text in `detail`, and
+as `args`, a list of `{name, value}`. Invisible and control characters are
+written as escapes. A value over 64 KB is cut: its entry then has
+`truncated: true` and `size`, the bytes of the whole value, `detail` says so
+at the end of that value, and the payload's own `truncated` is true. The choices are `allow_once`, `allow_session`
 ("Always allow") and `deny`. `allow_session` stops asking about that tool
 for the life of the plugin instance; it is not persisted. Any other
 outcome (deny, cancellation, no answer within `timeout_s`, a bus error)
@@ -409,8 +490,21 @@ raises `PluginBlockError`, so the agent sees the rejection as a tool failure.
 One exception lets a gated call through without asking: when the plugin has
 no host agent to show the prompt on. That is the case before its `on_load`
 has run, and in a host that loads plugins without an agent, such as the MCP
-tool server. A fork's tool policy is stricter: with no output router on the
-parent it denies the call.
+tool server.
+
+Sub-agents follow the parent's gate: the question goes out on the parent's
+output and names the sub-agent. With no output router on the parent the call is
+denied. See [the parent's policies](../guides/sub-agents.md#the-parents-policies).
+
+A creature spawned by a creature with permgate (`group_add_node`,
+`group_spawn_child`) runs permgate too, and so do the ones it spawns. It starts
+from the spawner's options at that moment, even when its own config leaves
+permgate off. What its own config sets can only make it stricter: a tool passes
+unasked only where both let it pass, and the shorter `timeout_s` counts. "Always
+allow" is not passed on. The question appears on the spawned creature's own
+output, and lists of creatures show that creature as waiting. Where nobody can
+answer, the call waits until `timeout_s` passes. A spawner without permgate passes
+nothing on. Creatures started by a user are not affected.
 
 The web UI and TUI render the approval as an inline prompt on the
 output stream; CLI surfaces it via the same output bus and replies

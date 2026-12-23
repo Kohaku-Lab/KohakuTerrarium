@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terrarium.creature.naming import find_called, graph_members
 from kohakuterrarium.terrarium.creature.ops import saved_session_name
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -83,12 +84,12 @@ def _creatures_for_graph(
 
     ``is_privileged`` is canonical and may be true for multiple creatures.
     Legacy ``is_root`` is assigned to at most one privileged creature, preferring
-    ID ``root``, then name ``root``, then the first sorted privileged ID.
+    ID ``root``, then name ``root``, then the first privileged creature.
     """
     creatures: list[dict[str, Any]] = []
     privileged_ids: list[str] = []
     raw_creatures: list = []
-    for creature_id in sorted(graph.creature_ids):
+    for creature_id in graph.creature_ids:
         try:
             creature = engine.get_creature(creature_id)
         except KeyError:
@@ -189,10 +190,16 @@ def _output_edges_for_graph(
             edge_dict["from_name"] = creature.get("name", "")
             edge_dict["to_creature_id"] = _resolve_target_creature_id(
                 graph, creatures, target
-            )
+            ) or _renamed_target_id(engine, graph, target)
             edge_dict["graph_id"] = graph.graph_id
             edges.append(edge_dict)
     return edges
+
+
+def _renamed_target_id(engine: Terrarium, graph: GraphTopology, target: str) -> str:
+    """The id of the creature an output target names by an earlier name."""
+    owner = find_called(graph_members(engine, graph.graph_id), target)
+    return owner.creature_id if owner is not None else ""
 
 
 def _resolve_target_creature_id(

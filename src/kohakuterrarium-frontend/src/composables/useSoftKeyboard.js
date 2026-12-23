@@ -1,102 +1,106 @@
 /**
- * useSoftKeyboard — reactive soft-keyboard state for mobile shells.
+ * useSoftKeyboard: whether an on-screen keyboard is up, and how much of the
+ * page it covers.
  *
- * Two signal sources in priority order:
- *   1. ``window.KohakuBridge.addKeyboardListener`` — the Briefcase
- *      Android shell's JS bridge.  Uses Android's WindowInsets +
- *      IME-insets reporting for accurate height + show/hide
- *      timing.  Only present in the Android APK.
- *   2. ``window.visualViewport`` resize — the web (and older
- *      Android WebView) fallback that infers keyboard state from
- *      viewport-height shrinkage.
+ * Chrome on Android makes the page itself lower (`interactive-widget` in
+ * index.html), so there it covers nothing. Safari and older web views lay it
+ * over the page: `covered` is then its height in CSS pixels, also set as the
+ * `--kt-keyboard` property for the shell and the sheets to stay above it.
+ * The Android app reports open and closed through `window.KohakuBridge`.
  *
- * Reactive cells:
- *   - isOpen: boolean — is the keyboard currently visible?
- *   - height: number — height in CSS pixels (0 when closed)
- *
- * Single shared instance; the chrome subscribes once and every
- * input field gets viewport adjustment automatically via CSS
- * variables the App.vue sets from this composable.
+ * A keyboard put away leaves its field focused, and Android shows it again at
+ * a tap on anything that keeps that focus: such a tap ends the focus first.
  */
 
-import { onScopeDispose, ref } from "vue"
+import { ref } from "vue"
 
-const hasWindow = typeof window !== "undefined"
+// Smaller changes are browser bars coming and going.
+const KEYBOARD_MIN = 120
+const TYPED = "input, textarea, select, [contenteditable='true'], [contenteditable='']"
+const UNTYPED = ["button", "checkbox", "radio", "range", "color", "file", "submit", "reset"]
 
-const _isOpen = ref(false)
-const _height = ref(0)
+const isOpen = ref(false)
+const covered = ref(0)
 
-let _initialized = false
-let _unsubs = []
+let initialized = false
+let tallest = { width: 0, height: 0 }
+let bridged = false
+// The field that kept the focus when its keyboard was put away.
+let putAway = null
+let undo = []
 
-async function _initialize() {
-  if (_initialized) return
-  _initialized = true
-  if (!hasWindow) return
+const isTouch = () => Boolean(window.matchMedia?.("(pointer: coarse)").matches)
 
-  // Soft-keyboard signal sources, in priority order:
-  //   1. KohakuBridge.addKeyboardListener — Java-side ViewTreeObserver
-  //      with proper IME-insets reporting (Android 11+ has
-  //      WindowInsets.Type.ime() which is the only reliable signal).
-  //   2. ``window.visualViewport`` resize — the web fallback that
-  //      also works on older Android WebViews.
-  // No Capacitor SDK in tree — Android shell is Briefcase +
-  // native WebView, bridge installed via ``addJavascriptInterface``.
-  let bridgeAttached = false
-  const bridge = typeof window !== "undefined" ? window.KohakuBridge : null
-  if (bridge && typeof bridge.addKeyboardListener === "function") {
+function isTyping() {
+  const el = document.activeElement
+  return Boolean(el?.matches?.(TYPED)) && !UNTYPED.includes(el.type)
+}
+
+function setOpen(open) {
+  if (open || !isTyping()) putAway = null
+  else if (isOpen.value) putAway = document.activeElement
+  isOpen.value = open
+}
+
+function onPress(event) {
+  if (!putAway || putAway !== document.activeElement || putAway.contains(event.target)) return
+  putAway.blur()
+}
+
+function measure() {
+  const view = window.visualViewport
+  const visible = view ? view.height * view.scale : window.innerHeight
+  if (window.innerWidth !== tallest.width) tallest = { width: window.innerWidth, height: 0 }
+  tallest.height = Math.max(tallest.height, visible, window.innerHeight)
+
+  const hidden = window.innerHeight - visible
+  covered.value = isTouch() && isTyping() && hidden > KEYBOARD_MIN ? Math.round(hidden) : 0
+  document.documentElement.style.setProperty("--kt-keyboard", `${covered.value}px`)
+  // Safari scrolls the page to the field; the shell has already made room for it.
+  if (covered.value && (view.offsetTop || window.scrollY)) window.scrollTo(0, 0)
+  if (!bridged) setOpen(isTouch() && isTyping() && tallest.height - visible > KEYBOARD_MIN)
+}
+
+function on(target, type) {
+  target.addEventListener(type, measure)
+  undo.push(() => target.removeEventListener(type, measure))
+}
+
+function initialize() {
+  if (initialized || typeof window === "undefined") return
+  initialized = true
+  const bridge = window.KohakuBridge
+  if (typeof bridge?.addKeyboardListener === "function") {
     try {
-      const unsub = bridge.addKeyboardListener((open, height) => {
-        _isOpen.value = Boolean(open)
-        _height.value = Number(height) || 0
-      })
-      _unsubs.push(typeof unsub === "function" ? unsub : () => {})
-      bridgeAttached = true
-    } catch (_err) {
-      // Bridge present but errored — fall back to visualViewport.
+      const stop = bridge.addKeyboardListener((open) => setOpen(Boolean(open)))
+      if (typeof stop === "function") undo.push(stop)
+      bridged = true
+    } catch {
+      bridged = false
     }
   }
-
-  if (!bridgeAttached && window.visualViewport) {
-    // Web fallback — visualViewport shrinks when an OSK opens.
-    const baselineHeight = window.visualViewport.height
-    const handler = () => {
-      const vh = window.visualViewport.height
-      const delta = baselineHeight - vh
-      if (delta > 100) {
-        _isOpen.value = true
-        _height.value = delta
-      } else {
-        _isOpen.value = false
-        _height.value = 0
-      }
-    }
-    window.visualViewport.addEventListener("resize", handler)
-    _unsubs.push(() => window.visualViewport.removeEventListener("resize", handler))
+  on(window, "resize")
+  on(document, "focusin")
+  on(document, "focusout")
+  document.addEventListener("pointerdown", onPress, true)
+  undo.push(() => document.removeEventListener("pointerdown", onPress, true))
+  if (window.visualViewport) {
+    on(window.visualViewport, "resize")
+    on(window.visualViewport, "scroll")
   }
+  measure()
 }
 
 export function useSoftKeyboard() {
-  _initialize()
-  onScopeDispose(() => {
-    // Singleton — don't tear down on per-consumer dispose.
-  })
-  return {
-    isOpen: _isOpen,
-    height: _height,
-  }
+  initialize()
+  return { isOpen, covered }
 }
 
 export function _resetSoftKeyboardForTests() {
-  _initialized = false
-  _isOpen.value = false
-  _height.value = 0
-  for (const u of _unsubs) {
-    try {
-      u()
-    } catch (_err) {
-      /* best-effort */
-    }
-  }
-  _unsubs = []
+  for (const stop of undo) stop()
+  undo = []
+  initialized = bridged = isOpen.value = false
+  covered.value = 0
+  putAway = null
+  tallest = { width: 0, height: 0 }
 }

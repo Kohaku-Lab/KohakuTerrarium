@@ -89,9 +89,7 @@ def visible_catalog(
 
 def is_tool_visible(name: str, visibility: ToolVisibility | None) -> bool:
     """Check a tool name against a catalog restriction."""
-    if visibility is None or visibility.allowed_tools is None:
-        return True
-    return name in visibility.allowed_tools
+    return visibility is None or visibility.allows_tool(name)
 
 
 def is_subagent_visible(name: str, visibility: ToolVisibility | None) -> bool:

@@ -16,7 +16,8 @@ Rules followed throughout:
 
 - ``tuple`` → ``list`` on the wire; re-tupled on receive where the
   Python API exposes ``tuple`` (e.g. :class:`CreatureInfo.listen_channels`).
-- ``set`` → sorted ``list`` on the wire (msgpack has no set type).
+- ``set`` → sorted ``list`` on the wire (msgpack has no set type); a graph's
+  ``creature_ids`` keep their order.
 - ``Path`` → ``str``.
 - ``Enum`` → its ``.value`` (string).
 - ``None`` stays ``None``.
@@ -72,6 +73,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     GraphTopology,
     TopologyDelta,
 )
+from kohakuterrarium.utils.ordered_set import OrderedSet
 
 
 class RemoteAddCreatureError(ValueError):
@@ -101,6 +103,8 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "model": c.model,
         "llm_name": c.llm_name,
         "config_name": c.config_name,
+        "former_names": list(c.former_names),
+        "former_ids": list(c.former_ids),
         "token_usage": dict(c.token_usage),
         "context_tokens": c.context_tokens,
         "turn": c.turn,
@@ -126,6 +130,9 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         llm_name=str(d.get("llm_name", "") or ""),
         # Graph-local name resolution accepts the original config alias too.
         config_name=str(d.get("config_name", "") or ""),
+        # Older workers omit earlier names and ids.
+        former_names=tuple(str(name) for name in d.get("former_names") or ()),
+        former_ids=tuple(str(item) for item in d.get("former_ids") or ()),
         # Older workers omit running usage; they decode as zero.
         token_usage={
             str(k): int(v or 0) for k, v in (d.get("token_usage") or {}).items()
@@ -163,7 +170,7 @@ def unpack_channel_info(d: dict[str, Any]) -> ChannelInfo:
 def pack_graph_topology(g: GraphTopology) -> dict[str, Any]:
     return {
         "graph_id": g.graph_id,
-        "creature_ids": sorted(g.creature_ids),
+        "creature_ids": list(g.creature_ids),
         "channels": {
             name: pack_channel_info(info) for name, info in g.channels.items()
         },
@@ -177,7 +184,7 @@ def pack_graph_topology(g: GraphTopology) -> dict[str, Any]:
 def unpack_graph_topology(d: dict[str, Any]) -> GraphTopology:
     return GraphTopology(
         graph_id=d["graph_id"],
-        creature_ids=set(d.get("creature_ids", [])),
+        creature_ids=OrderedSet(d.get("creature_ids", [])),
         channels={
             name: unpack_channel_info(c) for name, c in d.get("channels", {}).items()
         },

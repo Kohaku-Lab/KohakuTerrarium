@@ -20,6 +20,15 @@ class ExitCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        if not context.in_terminal:
+            return UserCommandResult(
+                output=(
+                    "There is no terminal to leave here. The session runs on the "
+                    "server and goes on when you close this page; stop it from the "
+                    "session list."
+                )
+            )
+
         # Interactive terminal modules own their exit flag and do not require confirmation.
         if context.input_module and hasattr(context.input_module, "_exit_requested"):
             context.input_module._exit_requested = True

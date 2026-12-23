@@ -8,15 +8,24 @@ a fake `LabRegistrar`, and `creature.agent` stubbed per-op where the
 test-builder's `_FakeAgent` lacks the production agent surface.
 """
 
+from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 
+from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
+from kohakuterrarium.laboratory.identity_cache import IdentityCache
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.graph.identity import GraphIdentityError
+from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
+from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 
@@ -89,6 +98,38 @@ class TestMutationOps:
             # Setter path is taken — config is NOT mutated directly.
             assert switched == ["new"]
             assert creature.agent.config.model == "old"
+        finally:
+            await adapter._engine.shutdown()
+
+    async def test_switch_model_asks_the_host_for_its_present_preset(self):
+        """A preset changed on the host is not served from the worker's cache."""
+        host = {"provider": "acme", "name": "m", "model": "m", "max_context": 1000}
+        cache = IdentityCache(None)
+
+        async def request(op, body):
+            return {"profile": dict(host)} if op == "get_profile" else {}
+
+        cache._request = request
+        adapter = await _make_adapter()
+        adapter._identity_cache = cache
+        seen = []
+        adapter._stash_remote_preset = lambda name, profile: seen.append(
+            (name, profile["max_context"])
+        )
+        try:
+            creature = adapter._engine.get_creature("alice")
+            creature.agent = SimpleNamespace(
+                is_running=False,
+                switch_model=lambda m: m,
+                config=SimpleNamespace(model="old"),
+            )
+            message = _msg(
+                "switch_model", {"creature_id": "alice", "model": "acme/m@speed=fast"}
+            )
+            await adapter._dispatch(message)
+            host["max_context"] = 9000
+            await adapter._dispatch(message)
+            assert seen == [("acme/m", 1000), ("acme/m", 9000)]
         finally:
             await adapter._engine.shutdown()
 
@@ -378,10 +419,10 @@ class TestModuleCatalogOps:
             creature = adapter._engine.get_creature("alice")
             seen = {}
             creature.agent = SimpleNamespace(is_running=False)
-            import kohakuterrarium.laboratory.adapters.terrarium.runtime as mod
+            import kohakuterrarium.terrarium.service.service as mod
 
-            orig = mod.agent_get_module_options
-            mod.agent_get_module_options = lambda ag, mt, mn: seen.update(
+            orig = mod._agent_get_module_options
+            mod._agent_get_module_options = lambda ag, mt, mn: seen.update(
                 {"type": mt, "name": mn}
             ) or {"options": {}}
             try:
@@ -396,7 +437,7 @@ class TestModuleCatalogOps:
                     )
                 )
             finally:
-                mod.agent_get_module_options = orig
+                mod._agent_get_module_options = orig
             assert out == {"options": {}}
             assert seen == {"type": "trigger", "name": "timer"}
         finally:
@@ -408,10 +449,10 @@ class TestModuleCatalogOps:
             creature = adapter._engine.get_creature("alice")
             seen = {}
             creature.agent = SimpleNamespace(is_running=False)
-            import kohakuterrarium.laboratory.adapters.terrarium.runtime as mod
+            import kohakuterrarium.terrarium.service.service as mod
 
-            orig = mod.agent_set_module_options
-            mod.agent_set_module_options = lambda ag, mt, mn, v: seen.update(
+            orig = mod._agent_set_module_options
+            mod._agent_set_module_options = lambda ag, mt, mn, v: seen.update(
                 {"type": mt, "name": mn, "values": v}
             ) or {"ok": True}
             try:
@@ -427,7 +468,7 @@ class TestModuleCatalogOps:
                     )
                 )
             finally:
-                mod.agent_set_module_options = orig
+                mod._agent_set_module_options = orig
             assert out == {"ok": True}
             assert seen == {
                 "type": "trigger",
@@ -442,13 +483,13 @@ class TestModuleCatalogOps:
         try:
             creature = adapter._engine.get_creature("alice")
             creature.agent = SimpleNamespace(is_running=False)
-            import kohakuterrarium.laboratory.adapters.terrarium.runtime as mod
+            import kohakuterrarium.terrarium.service.service as mod
 
             async def _toggle(ag, mt, mn):
                 return {"enabled": False, "module": mn}
 
-            orig = mod.agent_toggle_module
-            mod.agent_toggle_module = _toggle
+            orig = mod._agent_toggle_module
+            mod._agent_toggle_module = _toggle
             try:
                 out = await adapter._dispatch(
                     _msg(
@@ -461,7 +502,7 @@ class TestModuleCatalogOps:
                     )
                 )
             finally:
-                mod.agent_toggle_module = orig
+                mod._agent_toggle_module = orig
             assert out == {"enabled": False, "module": "timer"}
         finally:
             await adapter._engine.shutdown()
@@ -576,3 +617,100 @@ class TestPrewarmIdentity:
             await adapter._prewarm_identity(config)
         finally:
             await adapter._engine.shutdown()
+
+
+# ── one behaviour for in-process and worker creatures ───────────
+
+
+def _saved_config(name, folder):
+    return AgentConfig(
+        name=name,
+        llm_profile="test/scripted",
+        model="scripted-model",
+        provider="test",
+        agent_path=folder,
+        system_prompt=f"You are {name}.",
+        input=InputConfig(type="none"),
+        output=OutputConfig(type="none"),
+        tools=[],
+    )
+
+
+class _AdapterClient:
+    """A real remote service whose requests go straight to the adapter."""
+
+    def __init__(self, engine):
+        self._adapter = TerrariumRuntimeAdapter(engine, _FakeNode("w1"))
+
+    async def request(self, *, to_node, namespace, type, body, timeout=None):
+        return await self._adapter._dispatch(_msg(type, body))
+
+
+class TestSameAsTheLocalService:
+    """A mutation leaves a worker's creature as the in-process service does."""
+
+    @pytest.fixture(params=["local", "worker"])
+    async def saved_pair(self, request, tmp_path):
+        """(service, engine) with alice and bob in one saved graph."""
+        async with Terrarium(session_dir=tmp_path / "sessions") as engine:
+            alice = await engine.add_creature(
+                _saved_config("alice", tmp_path), io="none", pwd=str(tmp_path)
+            )
+            bob = await engine.add_creature(
+                _saved_config("bob", tmp_path), io="none", pwd=str(tmp_path)
+            )
+            await engine.connect(alice, bob, channel="chat")
+            await engine.add_channel(alice.graph_id, "news")
+            if request.param == "local":
+                service = LocalTerrariumService(engine)
+            else:
+                service = RemoteTerrariumService(
+                    _AdapterClient(engine), "w1", demux=None
+                )
+            yield service, engine, alice, bob
+
+    @staticmethod
+    def _saved(engine, creature):
+        """The manifest on disk and this creature's row in it."""
+        manifest = engine._session_stores[creature.graph_id].meta[MANIFEST_KEY]
+        row = next(
+            row
+            for row in manifest["creatures"]
+            if row["creature_id"] == creature.creature_id
+        )
+        return manifest, row
+
+    async def test_working_dir_moves_the_saved_workspace(self, saved_pair, tmp_path):
+        service, engine, alice, _bob = saved_pair
+        target = tmp_path / "moved"
+        target.mkdir()
+        applied = await service.set_working_dir(alice.creature_id, str(target))
+        assert Path(applied) == target.resolve()
+        assert Path(alice.build_pwd) == target.resolve()
+        assert Path(self._saved(engine, alice)[1]["pwd"]) == target.resolve()
+
+    async def test_channel_wire_is_saved(self, saved_pair):
+        service, engine, alice, _bob = saved_pair
+        await service.wire_creature(alice.graph_id, alice.creature_id, "news", "listen")
+        manifest, _row = self._saved(engine, alice)
+        assert [alice.creature_id, "news"] in manifest["listen"]
+
+    async def test_output_wire_is_stored_under_the_exact_id(self, saved_pair):
+        service, engine, alice, bob = saved_pair
+        await service.wire_output(alice.creature_id, "bob")
+        (edge,) = await service.list_output_wiring(alice.creature_id)
+        assert edge["to"] == bob.creature_id
+
+    async def test_output_wire_to_nobody_is_refused(self, saved_pair):
+        service, _engine, alice, _bob = saved_pair
+        with pytest.raises((ValueError, GraphIdentityError), match="nobody"):
+            await service.wire_output(alice.creature_id, "nobody")
+        assert await service.list_output_wiring(alice.creature_id) == []
+
+    async def test_output_wire_to_a_cluster_peer_is_kept(self, saved_pair):
+        service, _engine, alice, _bob = saved_pair
+        await service.wire_output(
+            alice.creature_id, {"to": "peer_id"}, cluster_target=True
+        )
+        (edge,) = await service.list_output_wiring(alice.creature_id)
+        assert edge["to"] == "peer_id"

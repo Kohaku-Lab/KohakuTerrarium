@@ -20,6 +20,7 @@ from kohakuterrarium.modules.tool.base import (
     ExecutionMode,
     ToolConfig,
     ToolResult,
+    refusal_metadata,
 )
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import (
@@ -136,6 +137,10 @@ def _create_output_file() -> tuple[Path, Any]:
 
 def _read_output_file(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
+
+
+def _has_output(path: Path | None) -> bool:
+    return path is not None and path.exists() and path.stat().st_size > 0
 
 
 def _remove_output_file(path: Path | None) -> None:
@@ -386,6 +391,7 @@ class ShellTool(BaseTool):
         process = None
         output_path = None
         output_handle = None
+        report = getattr(context, "report_output_file", None)
         try:
             runner = _subprocess_runner(context)
             if runner is not None and hasattr(runner, "run_subprocess_exec"):
@@ -411,6 +417,8 @@ class ShellTool(BaseTool):
                     )
             else:
                 output_path, output_handle = _create_output_file()
+                if report is not None:
+                    report(output_path)
 
                 popen_kwargs: dict[str, Any] = {
                     "stdout": output_handle,
@@ -516,7 +524,9 @@ class ShellTool(BaseTool):
             if output_handle is not None:
                 output_handle.close()
                 output_handle = None
-            _remove_output_file(output_path)
+            # what a stopped command had written stays readable through its job
+            if report is None or not _has_output(output_path):
+                _remove_output_file(output_path)
             output_path = None
             logger.info("Command cancelled", shell=shell_type, command=command[:100])
             raise
@@ -534,7 +544,8 @@ class ShellTool(BaseTool):
                 error=str(e),
                 metadata=_shell_metadata(
                     output_path, shell_type, resolved_exe, env, timeout
-                ),
+                )
+                | refusal_metadata(e),
             )
         finally:
             if output_handle is not None:

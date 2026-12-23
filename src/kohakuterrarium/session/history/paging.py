@@ -12,6 +12,8 @@ from kohakuterrarium.session.vault.io import scan_keys
 DEFAULT_LIMIT = 400
 MAX_LIMIT = 400
 MAX_PAGE_BYTES = 4 * 1024 * 1024
+# Diagnostics recorded beside a conversation; the trace viewer reads them.
+UNPAGED_TYPES = frozenset({"plugin_hook_timing"})
 
 
 class HistoryPagingError(ValueError):
@@ -45,7 +47,11 @@ def _canonical_json(record: Any) -> bytes:
 
 
 def _record_fingerprint(record: Any) -> str:
-    return hashlib.sha256(_canonical_json(record)).hexdigest()[:16]
+    return _text_fingerprint(_canonical_json(record))
+
+
+def _text_fingerprint(text: bytes) -> str:
+    return hashlib.sha256(text).hexdigest()[:16]
 
 
 def _unavailable_fingerprint(ref: str) -> str:
@@ -128,14 +134,35 @@ def _history_key(stream: str, target: str, ref: str) -> str:
     return f"{stream}:{target}:{ref}"
 
 
-def _try_get(get_record: Callable, ref: str) -> tuple[Any, str]:
+def _read(get_record: Callable, ref: str) -> dict | None:
+    """The record at ``ref``, or None when it cannot be read."""
     try:
         record = get_record(ref)
-        if isinstance(record, dict):
-            return record, _record_fingerprint(record)
     except Exception:
-        pass
-    return None, _unavailable_fingerprint(ref)
+        return None
+    return record if isinstance(record, dict) else None
+
+
+def _identify(record: dict | None, ref: str) -> tuple[dict | None, str, int]:
+    """A record, its fingerprint, and the length of its canonical JSON."""
+    if record is not None:
+        try:
+            text = _canonical_json(record)
+            return record, _text_fingerprint(text), len(text)
+        except Exception:
+            pass
+    return None, _unavailable_fingerprint(ref), 0
+
+
+def _keyed_size(record: dict, size: int, key: str) -> int:
+    """Canonical length of ``record`` once ``_history_key`` names it ``key``.
+
+    ``size`` is the canonical length of ``record`` itself.
+    """
+    if "_history_key" in record or any(type(name) is not str for name in record):
+        return len(_canonical_json({**record, "_history_key": key}))
+    added = len(_canonical_json({"_history_key": key})) - 2
+    return size + added + (1 if record else 0)
 
 
 def _preview_value(value: Any, depth: int = 0) -> Any:
@@ -198,11 +225,13 @@ def _page(
     envelope: dict | None = None,
     revision: str | None = None,
     whole_turns: bool = False,
+    unpaged: frozenset[str] = frozenset(),
 ) -> dict:
     """Read one bounded page of ``refs``.
 
     With ``whole_turns`` a page runs past ``limit``, by at most ``limit`` more,
-    so that it ends on a turn boundary in the direction it was read.
+    so that it ends on a turn boundary in the direction it was read. Records
+    of an ``unpaged`` type are passed over, and do not count as older or newer.
     """
     limit = _clamp_limit(limit)
     most = limit * 2 if whole_turns else limit
@@ -219,11 +248,12 @@ def _page(
             raise HistoryPagingError("cursor stream or target does not match")
         if cursor.history_id and cursor.history_id != identity:
             reset = True
-        if cursor.ref not in refs:
+        try:
+            index = refs.index(cursor.ref)
+        except ValueError:
             reset = True
         else:
-            index = refs.index(cursor.ref)
-            _, fingerprint = _try_get(get_record, cursor.ref)
+            _, fingerprint, _ = _identify(_read(get_record, cursor.ref), cursor.ref)
             reset |= fingerprint != cursor.fingerprint
     meta = dict(
         version=1,
@@ -242,7 +272,8 @@ def _page(
         live_job_ids=list(live_job_ids),
     )
     reserve = dict(result)
-    longest = max(refs, key=lambda ref: len(_canonical_json(ref)), default="0")
+    # One stream's refs share a prefix, so the longest ref encodes longest.
+    longest = max(refs, key=len, default="0")
     placeholder = encode_cursor(
         PageCursor(stream, target, longest, "u:" + "f" * 16, identity)
     )
@@ -259,6 +290,13 @@ def _page(
         if after is not None and index is not None
         else range((index if index is not None else len(refs)) - 1, -1, -1)
     )
+
+    def passed_over(record: dict | None) -> bool:
+        return record is not None and record.get("type") in unpaged
+
+    def any_paged(rest: range) -> bool:
+        return any(not passed_over(_read(get_record, refs[idx])) for idx in rest)
+
     consumed = []
     total = 0
     edge: Any = None
@@ -266,7 +304,10 @@ def _page(
         if len(consumed) == most:
             break
         ref = refs[idx]
-        record, fingerprint = _try_get(get_record, ref)
+        record = _read(get_record, ref)
+        if passed_over(record):
+            continue
+        record, fingerprint, size = _identify(record, ref)
         if len(consumed) >= limit and not _same_turn(record, edge):
             break
         edge = record
@@ -276,11 +317,13 @@ def _page(
             item = dict(
                 _history_key=key, _history_unavailable=True, _history_detail=token
             )
+            size = len(_canonical_json(item))
         else:
             item = {**record, "_history_key": key}
-            if len(_canonical_json(item)) > budget:
+            size = _keyed_size(record, size, key)
+            if size > budget:
                 item = _bounded_preview(item, token, budget)
-        size = len(_canonical_json(item))
+                size = len(_canonical_json(item))
         if total + size > budget:
             if not consumed:
                 raise HistoryPagingError("record identity exceeds page byte budget")
@@ -293,15 +336,15 @@ def _page(
         meta.update(
             before=consumed[0][1],
             after=consumed[-1][1],
-            has_older=consumed[0][0] > 0,
-            has_newer=consumed[-1][0] < len(refs) - 1,
+            has_older=any_paged(range(consumed[0][0] - 1, -1, -1)),
+            has_newer=any_paged(range(consumed[-1][0] + 1, len(refs))),
         )
     result["items"] = [entry[2] for entry in consumed]
     return result
 
 
 def page_events(store: Any, agent: str, *, session_id: str, **kwargs) -> dict:
-    """Page an agent's exact physical event records."""
+    """Page an agent's physical event records, leaving out diagnostics."""
     return _page(
         _ordered_event_refs(store, agent),
         lambda ref: store.events[ref],
@@ -309,6 +352,7 @@ def page_events(store: Any, agent: str, *, session_id: str, **kwargs) -> dict:
         target=agent,
         session_id=session_id,
         whole_turns=True,
+        unpaged=UNPAGED_TYPES,
         **kwargs,
     )
 

@@ -9,12 +9,12 @@ import { computed, watch } from "vue"
 
 import ModelSwitcherShared from "@/components/chrome/ModelSwitcherShared.vue"
 import { provideModelSwitcherContext } from "@/components/chrome/modelSwitcherContext"
-import { creatureNameFor, tabKeyFor } from "@/components/session-v2/model/creatureKeys"
+import { creatureNameFor } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { switchCreatureModel } from "@/components/session-v2/phone/switchCreatureModel"
 import { useModelInventory } from "@/composables/useModelInventory"
 import { useHostsStore } from "@/stores/hosts"
-import { terrariumAPI } from "@/utils/api"
 import { onLayoutEvent, LAYOUT_EVENTS } from "@/utils/layoutEvents"
 import { accessOf } from "@/utils/modelAccess"
 
@@ -23,12 +23,13 @@ import { accessOf } from "@/utils/modelAccess"
  * whose conversation is open. A channel conversation has no single model,
  * so the pill is disabled there.
  */
+const props = defineProps({ tabKey: { type: String, default: null } })
 const t = useV2T()
 const session = useSessionV2()
 const chat = session.chat
 const hosts = useHostsStore()
 
-const tab = computed(() => chat.activeTab || "")
+const tab = computed(() => props.tabKey || "")
 const channel = computed(() => tab.value.startsWith("ch:"))
 const creatureName = computed(() => (tab.value && !channel.value ? creatureNameFor(tab.value, chat._rootSourceName) : ""))
 const creature = computed(() => (session.instance.value?.creatures || []).find((c) => c.name === creatureName.value) || null)
@@ -43,16 +44,8 @@ const currentMaxContext = computed(() => liveInfo.value.maxContext || creature.v
 const currentContextWindow = computed(() => liveInfo.value.contextWindow || creature.value?.context_window || null)
 
 async function switchModel({ selector }) {
-  const sid = session.sessionId.value
-  const name = creatureName.value
-  if (!sid || !creature.value) throw Error("Open a creature's chat first")
-  const res = await terrariumAPI.switchCreatureModel(sid, name, selector)
-  const canonical = res?.model || selector
-  for (const key of new Set([name, tabKeyFor(name, chat._rootSourceName)])) {
-    chat.modelByTab[key] = { ...(chat.modelByTab[key] || {}), model: canonical, llmName: canonical }
-  }
-  await session.refresh()
-  return canonical
+  if (!session.sessionId.value || !creature.value) throw Error("Open a creature's chat first")
+  return switchCreatureModel(session, creatureName.value, selector)
 }
 
 provideModelSwitcherContext({
@@ -68,7 +61,7 @@ provideModelSwitcherContext({
   switchModel,
   inventory: useModelInventory(),
   onHostChange: (callback) => watch(() => hosts.activeHostId, callback),
-  onOpenRequest: (callback) => onLayoutEvent(LAYOUT_EVENTS.MODEL_CONFIG_OPEN, callback),
+  onOpenRequest: (callback) => onLayoutEvent(LAYOUT_EVENTS.MODEL_CONFIG_OPEN, (event) => tab.value === chat.activeTab && callback(event)),
 })
 </script>
 

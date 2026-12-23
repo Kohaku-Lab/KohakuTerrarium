@@ -3,15 +3,15 @@
 import uvicorn
 
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.serving.web import _resolve_config_dirs
-from kohakuterrarium.testing.subprocess_seam import maybe_install_test_llm_seam
+from kohakuterrarium.serving.interpreter import tune_server_interpreter
+from kohakuterrarium.serving.web import _resolve_config_dirs, server_address_lines
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 from kohakuterrarium.modules.sandbox.host_api import announce as announce_host_api
 
 configure_utf8_stdio(log=True)
 raise_fd_limit(log=True)
-maybe_install_test_llm_seam()
+tune_server_interpreter()
 
 _creatures_dirs, _terrariums_dirs = _resolve_config_dirs()
 
@@ -33,6 +33,8 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
 
+    url, *notes = server_address_lines(app, args.host, args.port)
+    print(f"KohakuTerrarium API server: {url}", *notes, sep="\n  ", flush=True)
     announce_host_api(args.port)
     uvicorn.run(
         "kohakuterrarium.api.main:app",

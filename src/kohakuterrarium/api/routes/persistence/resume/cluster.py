@@ -16,6 +16,7 @@ from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
+from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 
@@ -106,7 +107,27 @@ def read_saved_cluster_members(path: Path) -> list[ClusterMember] | None:
                 f"Persisted cluster member at index {index} requires sid and on_node"
             )
         members.append(ClusterMember(sid=sid, on_node=node))
-    return members
+    return _saved_members(path, members)
+
+
+def _saved_members(path: Path, members: list[ClusterMember]) -> list[ClusterMember]:
+    """The members by saved session, also where the file names their live graphs.
+
+    A live graph's mirror carries the id of the session it was resumed from.
+    """
+    own_id = read_saved_session_id(path)
+    if not own_id or own_id in {member.sid for member in members}:
+        return members
+    saved = [
+        member.model_copy(
+            update={
+                "sid": read_saved_session_id(path.with_name(f"{member.sid}.kohakutr"))
+                or member.sid
+            }
+        )
+        for member in members
+    ]
+    return saved if own_id in {member.sid for member in saved} else members
 
 
 def _corrupt_cluster_members(message: str) -> HTTPException:
@@ -128,6 +149,7 @@ def read_saved_session_id(path: Path) -> str:
 
 async def resume_cluster(
     service: TerrariumService,
+    claim: IdClaim,
     request: Request,
     host,
     members: list[ClusterMember],
@@ -236,8 +258,10 @@ async def resume_cluster(
     connected_pairs: list[tuple[str, str]] = []
     mirror_snapshots: list[Any] = []
     controller_snapshots = []
+    resumed_ids: set[str] = set()
     try:
         for member in ordered:
+            choose = await asyncio.to_thread(choose_for_saved, paths[member.sid])
             (
                 new_sid,
                 new_meta,
@@ -255,6 +279,12 @@ async def resume_cluster(
                     member.sid
                 ),
                 member_id=member.sid,
+                taken_ids=resumed_ids | await claim.take(member.on_node, choose),
+            )
+            resumed_ids.update(
+                str(item["creature_id"])
+                for item in worker_creatures
+                if item.get("creature_id")
             )
             resumed[member.sid] = (new_sid, new_meta, member.on_node)
             remote_paths[member.sid] = remote_session_path
@@ -262,8 +292,9 @@ async def resume_cluster(
         new_session_ids = [new_sid for new_sid, _meta, _node in resumed.values()]
         if len(set(new_session_ids)) != len(new_session_ids):
             raise RuntimeError("workers returned duplicate resumed session ids")
+        # Membership names the saved sessions, which is what a later resume reads.
         durable_members = [
-            {"sid": resumed[item.sid][0], "on_node": item.on_node} for item in ordered
+            {"sid": item.sid, "on_node": item.on_node} for item in ordered
         ]
         for member in ordered:
             _sid, new_meta, node = resumed[member.sid]

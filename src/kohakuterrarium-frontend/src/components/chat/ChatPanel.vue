@@ -124,11 +124,13 @@ import { createChatHistoryExpander, captureSemanticAnchor, CHAT_AUTO_EXPAND_TOP_
 import { createChatScrollScheduler } from "@/components/chat/chatScrollScheduler"
 import SlashCommandMenu from "@/components/chat/SlashCommandMenu.vue"
 import { toolArgsProgressLabel } from "@/components/chat/toolArgsProgress"
+import { isOpenQuestion } from "@/components/chat/widgets/widgetModel"
 import ModelSwitcher from "@/components/chrome/ModelSwitcher.vue"
 import SiteChip from "@/components/cluster/SiteChip.vue"
 import { useDensity } from "@/composables/useDensity"
 import { useSlashCommandCompletion } from "@/composables/useSlashCommandCompletion"
 import { _parseSlashCommand, useChatStore } from "@/stores/chat"
+import { runsAsCommand } from "@/stores/chatCommandResults"
 import { useConversationsStore } from "@/stores/conversations"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
 import { useChatTabDrag } from "@/composables/useChatTabDrag"
@@ -136,6 +138,7 @@ import { appendDroppedPaths, useDesktopFileDrop } from "@/composables/useDesktop
 import { useI18n } from "@/utils/i18n"
 import { terrariumAPI, agentAPI } from "@/utils/api"
 import { buildMessageParts, formatBytes, MAX_ATTACHMENT_BYTES, MAX_IMAGE_BYTES } from "@/utils/chatAttachments"
+import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 import { shouldSendOnEnter } from "@/utils/chatInput"
 import { handleSlashKeydown } from "@kohakuterrarium/chat-ui"
@@ -171,6 +174,7 @@ useDesktopFileDrop(bubbleEl, {
   },
 })
 const attachments = ref([])
+registerUnsaved("attachments", () => attachments.value.length > 0)
 const queueExpanded = ref(false)
 const dragOver = ref(false)
 let fileDragDepth = 0
@@ -383,7 +387,7 @@ const pendingCount = computed(() => {
   const tab = viewActiveTab.value
   if (!tab) return 0
   const list = chat.messagesByTab?.[tab] || []
-  return list.filter((m) => m.role === "ui_event" && m.interactive && !m.replied && !m.superseded && !m.timedOut).length
+  return list.filter(isOpenQuestion).length
 })
 
 const showPendingBanner = computed(() => pendingCount.value > 0 && inputText.value.length > 0)
@@ -459,7 +463,7 @@ async function scrollToPending() {
   const tab = viewActiveTab.value
   if (!tab) return
   const list = chat.messagesByTab?.[tab] || []
-  const target = list.filter((m) => m.role === "ui_event" && m.interactive && !m.replied && !m.superseded && !m.timedOut).pop()
+  const target = list.filter(isOpenQuestion).pop()
   if (!target) return
   const targetIdx = list.indexOf(target)
   scrollScheduler.suppress()
@@ -898,6 +902,11 @@ function renameClipboardBlob(file, kind) {
 async function send() {
   if (submitInFlight.value || props.readOnly || movePending.value || (!inputText.value.trim() && attachments.value.length === 0)) return
   submitInFlight.value = true
+  let holding = true
+  const release = () => {
+    if (holding) submitInFlight.value = false
+    holding = false
+  }
   try {
     const sendTab = viewActiveTab.value
     if (!sendTab) {
@@ -960,7 +969,7 @@ async function send() {
       return
     }
     const parsedCommand = _parseSlashCommand(parts)
-    const inlineCommand = parsedCommand?.command === "goal" && (!slashTarget || (slashTarget.type === "command" && slashTarget.name.toLowerCase() === "goal"))
+    const inlineCommand = !isBtw && runsAsCommand(parsedCommand, slashTarget)
     if (!parsedCommand && slashTarget) clearOwnedSlashTarget()
     const resultContext = inlineCommand ? chat.registerCommandResultContext(sendTab) : null
     if (contextChanged()) {
@@ -1008,7 +1017,11 @@ async function send() {
         scrollScheduler.resume()
         scheduleScrollToBottom(true)
       }
-      if (canUseHttp) outcome = await outcomePromise
+      if (canUseHttp) {
+        // The next message need not wait for a command that runs a turn.
+        release()
+        outcome = await outcomePromise
+      }
       if (outcome?.handled === "command") {
         if (commandContextChanged()) {
           chat.releaseCommandResultContext(commandTarget.tabKey, commandTarget.resultContext)
@@ -1053,7 +1066,7 @@ async function send() {
       }
     }
   } finally {
-    submitInFlight.value = false
+    release()
   }
 }
 
@@ -1073,7 +1086,8 @@ async function triggerCompact() {
 
 async function surfaceCommandResult(response, target = null) {
   if (!response) return
-  if (target?.inline) {
+  const asks = response.data?.type === "confirm" && !response.error
+  if (target?.inline && !asks) {
     chat.addCommandResult(target.tabKey, target.commandText, response, target.resultContext)
     if (viewActiveTab.value === target.tabKey) scheduleScrollToBottom(true)
     return
@@ -1101,12 +1115,13 @@ async function surfaceCommandResult(response, target = null) {
         cancelButtonText: t("common.cancel"),
       })
     } catch {
+      if (target?.inline) chat.releaseCommandResultContext(target.tabKey, target.resultContext)
       return
     }
     const sid = target?.sessionId || chat._instanceGraphId || chat._instanceId
     const tab = target?.creatureId || viewActiveTab.value || "root"
     const confirmed = await terrariumAPI.executeCreatureCommand(sid, tab, payload.action, payload.action_args || "")
-    await surfaceCommandResult(confirmed, { sessionId: sid, creatureId: tab })
+    await surfaceCommandResult(confirmed, { ...target, sessionId: sid, creatureId: tab })
     return
   }
   if (response.output) {

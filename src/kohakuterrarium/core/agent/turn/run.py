@@ -20,6 +20,7 @@ from kohakuterrarium.core.turn import (
     TurnResult,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.work_clock import WorkClock, within
 
 logger = get_logger(__name__)
 
@@ -63,9 +64,10 @@ class AgentTurnMixin:
 
         Args:
             content: User input (str or multimodal content parts).
-            timeout: Seconds including queue wait. Expiry withdraws this
-                request, interrupting it only if active. ``None`` = no limit.
-                Active cleanup may take up to ten additional seconds.
+            timeout: Seconds including queue wait, but not the time the
+                running turn waits for a person's answer. Expiry withdraws
+                this request, interrupting it only if active. ``None`` = no
+                limit. Active cleanup may take up to ten additional seconds.
             source: Recorded as the input's source tag.
             raise_on_error: Raise :class:`TurnError` /
                 :class:`TurnTimeoutError` on failure (default).  Pass
@@ -337,13 +339,16 @@ class AgentTurnMixin:
         env = None
         try:
             env = self._enqueue_awaiting(event, capture)
+            clock = WorkClock()
             if timeout is None:
-                outcome = await asyncio.shield(env.future)
+                with self._turn_waits.followed():
+                    outcome = await asyncio.shield(env.future)
             else:
                 try:
-                    outcome = await asyncio.wait_for(
-                        asyncio.shield(env.future), timeout=timeout
-                    )
+                    with self._turn_waits.followed(clock):
+                        outcome = await within(
+                            asyncio.shield(env.future), timeout, clock=clock
+                        )
                 except asyncio.TimeoutError:
                     if env.future.done():
                         outcome = env.future.result()

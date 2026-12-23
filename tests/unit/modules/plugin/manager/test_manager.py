@@ -1039,6 +1039,36 @@ class TestSyncPluginMethods:
         # override it — notify still runs without error.
         await mgr.notify("on_task_promoted", job_id="j1", tool_name="bash")
 
+    async def test_notify_times_only_plugins_that_implement_the_callback(self):
+        class _Ends(BasePlugin):
+            name = "ends"
+
+            def __init__(self):
+                super().__init__()
+                self.seen = []
+
+            async def on_turn_end(self, event, interrupted):
+                self.seen.append((event, interrupted))
+
+        class _Duck:
+            name = "duck"
+            priority = 50
+            seen = 0
+
+            async def on_turn_end(self, event, interrupted):
+                type(self).seen += 1
+
+        mgr = PluginManager()
+        ends = _Ends()
+        mgr.register(_CallbackPlugin("idle"))
+        mgr.register(ends)
+        mgr.register(_Duck())
+        timed = []
+        mgr.set_hook_timing_callback(lambda h, n, d, b: timed.append((h, n)))
+        await mgr.notify("on_turn_end", event="evt", interrupted=True)
+        assert ends.seen == [("evt", True)] and _Duck.seen == 1
+        assert sorted(timed) == [("on_turn_end", "duck"), ("on_turn_end", "ends")]
+
     async def test_should_proceed_skips_plugins_without_callback(self):
         # _CallbackPlugin doesn't define on_compact_start → no veto.
         mgr = PluginManager()

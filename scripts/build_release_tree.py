@@ -35,15 +35,31 @@ machine's tags (useful for smoke).
 import argparse
 import hashlib
 import json
+import os
 import platform as _platform
+import re
 import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+# The oldest glibc a Linux tree runs on (MIN_GLIBC in packaging/terminal/install.sh).
+GLIBC_FLOOR = (2, 28)
+
+# Compiled packages the framework cannot do without; importing them loads their libraries.
+NATIVE_MODULES = (
+    "bcrypt",
+    "pymupdf",
+    "jiter",
+    "kohakuvault",
+    "PIL._imaging",
+    "tokenizers",
+)
 
 
 def current_platform_tag() -> str:
@@ -147,6 +163,57 @@ def default_build_id() -> str:
     return f"{ts}-{git_short_sha()}"
 
 
+def glibc_pip_env(scratch: Path) -> dict[str, str]:
+    """Return an environment in which pip refuses wheels built for a newer glibc.
+
+    ``_manylinux`` is the module installers consult for this (PEP 600).
+    """
+    major, minor = GLIBC_FLOOR
+    (scratch / "_manylinux.py").write_text(
+        "def manylinux_compatible(major, minor, arch):\n"
+        f"    return (major, minor) <= ({major}, {minor})\n",
+        encoding="utf-8",
+    )
+    path = [str(scratch), *filter(None, [os.environ.get("PYTHONPATH")])]
+    return {**os.environ, "PYTHONPATH": os.pathsep.join(path)}
+
+
+def newer_glibc_users(site: Path) -> dict[str, str]:
+    """Return the libraries under ``site`` that need a glibc above the floor."""
+    found = {}
+    for path in sorted(site.rglob("*.so*")):
+        if not path.is_file() or path.is_symlink():
+            continue
+        needed = [
+            tuple(int(part) for part in version.split(b"."))
+            for version in re.findall(rb"\0GLIBC_(\d+\.\d+)", path.read_bytes())
+        ]
+        if needed and max(needed) > GLIBC_FLOOR:
+            newest = ".".join(str(part) for part in max(needed))
+            found[path.relative_to(site).as_posix()] = newest
+    return found
+
+
+def check_tree(site: Path) -> None:
+    """Fail the build when the installed tree would not start where it is offered."""
+    if sys.platform.startswith("linux"):
+        newer = newer_glibc_users(site)
+        if newer:
+            floor = ".".join(str(part) for part in GLIBC_FLOOR)
+            listing = "\n".join(f"  {name}: glibc {v}" for name, v in newer.items())
+            raise SystemExit(
+                f"[release-tree] these need a glibc newer than {floor}:\n{listing}"
+            )
+    code = (
+        "import importlib, sys\nfor name in sys.argv[1:]: importlib.import_module(name)"
+    )
+    subprocess.run(
+        [sys.executable, "-c", code, "kohakuterrarium.cli", *NATIVE_MODULES],
+        check=True,
+        env={**os.environ, "PYTHONPATH": str(site), "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+
+
 def _pip_install_to(target: Path, source: str, extras: str) -> None:
     """Install the release source and selected extras into a target tree."""
     spec = source
@@ -163,7 +230,9 @@ def _pip_install_to(target: Path, source: str, extras: str) -> None:
         spec,
     ]
     print(f"[release-tree] $ {' '.join(cmd)}", flush=True)
-    subprocess.run(cmd, check=True)
+    with tempfile.TemporaryDirectory() as scratch:
+        env = glibc_pip_env(Path(scratch)) if sys.platform.startswith("linux") else None
+        subprocess.run(cmd, check=True, env=env)
 
 
 def _write_manifest(root: Path, info: dict) -> None:
@@ -224,6 +293,7 @@ def main() -> int:
     site.mkdir(parents=True, exist_ok=True)
 
     _pip_install_to(site, args.source, args.extras)
+    check_tree(site)
 
     info = {
         "schema": 1,

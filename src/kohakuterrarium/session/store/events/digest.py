@@ -5,9 +5,10 @@ events (which turn/branch pairs exist, their lineage, their user messages,
 where they sit in the log) so those events need not be read again.
 """
 
+import math
 from typing import Any
 
-VERSION = 2
+VERSION = 3
 MARK_EVERY = 256
 CHUNK_ROWS = 1024
 STUB_TYPE = "digest_stub"
@@ -16,6 +17,8 @@ USER_TYPES = ("user_message", "user_input")
 CALL_TYPES = ("tool_call", "subagent_call")
 RESULT_TYPES = ("tool_result", "subagent_result", "background_result")
 COMPACT_TYPES = ("compact_replace", "compact_complete")
+PEARL_TYPE = "pearl_version"
+APP_RENDERER = "kt.app"
 
 ROOT = -1
 
@@ -64,6 +67,10 @@ class EventDigest:
         self.calls: dict[str, int] = {}
         # [seq, event id] of every compaction summary.
         self.compacts: list[list[int]] = []
+        # [seq, app widget id or ""] of every event a pearl is read from.
+        self.pearls: list[list[Any]] = []
+        # App widget id -> sequence of its newest recorded state, 0 without one.
+        self.apps: dict[str, int] = {}
         self.dirty_pairs: set[int] = set()
         self._pair_order: dict[tuple[int, int], int] = {}
 
@@ -89,6 +96,17 @@ class EventDigest:
             node = parent
         out.reverse()
         return out
+
+    def _shared_path(self, node: int, known: dict[int, list]) -> list[list[int]]:
+        """``path_of(node)`` as lists, extending the ancestors' paths in ``known``."""
+        chain = []
+        while node != ROOT and node not in known:
+            chain.append(node)
+            node = self.nodes[node][0]
+        path = known[node] if node != ROOT else []
+        for step in reversed(chain):
+            path = known[step] = [*path, self.nodes[step][1:]]
+        return path
 
     def _lineage(self, event: dict, turn: int) -> int:
         explicit = _pairs(event.get("parent_branch_path"))
@@ -116,6 +134,7 @@ class EventDigest:
         kind = event.get("type")
         if kind in COMPACT_TYPES:
             self.compacts.append([seq, eid if type(eid) is int else 0])
+        self._fold_pearl(seq, kind, event)
         turn, branch = event.get("turn_index"), event.get("branch_id")
         paired = isinstance(turn, int) and isinstance(branch, int)
         if kind in CALL_TYPES or kind in RESULT_TYPES:
@@ -148,6 +167,27 @@ class EventDigest:
             )
         if branch > self.maxima.get(turn, 0):
             self.maxima[turn] = branch
+
+    def _fold_pearl(self, seq: int, kind: Any, event: dict) -> None:
+        """Note an event that makes, changes or carries the state of a pearl."""
+        match kind:
+            case "widget" if event.get("renderer") == APP_RENDERER:
+                widget_id = str(event.get("widget_id") or "")
+                self.apps.setdefault(widget_id, 0)
+                self.pearls.append([seq, widget_id])
+            case "widget_update" if event.get("widget_id") in self.apps:
+                self.pearls.append([seq, event["widget_id"]])
+            case "widget_state" if event.get("widget_id") in self.apps:
+                self.apps[event["widget_id"]] = seq
+            case "tool_result" if event.get("canvas_preview"):
+                self.pearls.append([seq, ""])
+            case kind if kind == PEARL_TYPE:
+                self.pearls.append([seq, ""])
+
+    def pearl_seqs(self) -> list[int]:
+        """Sequences of every event the pearls are read from, ascending."""
+        states = {seq for seq in self.apps.values() if seq}
+        return sorted({seq for seq, _ in self.pearls} | states)
 
     def unreplaced_jobs(
         self, floor: int, replaced: set[tuple[int, int]] | None
@@ -275,6 +315,25 @@ class EventDigest:
             selected[turn] = max(candidates)
         return selected
 
+    def live_user_turns(self, branch_view: dict[int, int] | None) -> list[int]:
+        """The turns whose user message is live under ``branch_view``, ascending."""
+        selected = self.select(branch_view)
+        # The earliest turn at which each lineage leaves the selection.
+        leaves: list[float] = []
+        for parent, turn, branch in self.nodes:
+            conflict = selected.get(turn, branch) != branch
+            own = turn if conflict else math.inf
+            leaves.append(own if parent == ROOT else min(own, leaves[parent]))
+        return sorted(
+            {
+                turn
+                for _, _, kind, turn, branch, node in self.users
+                if kind == "user_message"
+                and selected.get(turn) == branch
+                and (node == ROOT or leaves[node] >= turn)
+            }
+        )
+
     def stubs(self, below_seq: int, selected: dict[int, int]) -> list[tuple[int, dict]]:
         """``(seq, stand-in)`` for the folded events below ``below_seq``.
 
@@ -333,14 +392,12 @@ class EventDigest:
             }
         paths: dict[int, list[list[int]]] = {}
         for seq, eid, kind, turn, branch, node in self.users:
-            if node not in paths:
-                paths[node] = [list(pair) for pair in self.path_of(node)]
             rows[seq] = {
                 "type": kind,
                 "event_id": eid,
                 "turn_index": turn,
                 "branch_id": branch,
-                "parent_branch_path": paths[node],
+                "parent_branch_path": self._shared_path(node, paths),
                 STUB_FLAG: True,
             }
         return [rows[seq] for seq in sorted(rows)]
@@ -361,6 +418,8 @@ class EventDigest:
             "users": len(self.users),
             "jobs": len(self.jobs),
             "compacts": len(self.compacts),
+            "pearls": len(self.pearls),
+            "apps": dict(self.apps),
         }
 
     def pair_rows(self) -> list[list[int]]:
@@ -377,6 +436,7 @@ class EventDigest:
         users: list,
         jobs: list,
         compacts: list,
+        pearls: list,
     ) -> "EventDigest":
         """Rebuild a digest from its persisted head record and row tables."""
         digest = cls()
@@ -401,4 +461,6 @@ class EventDigest:
             if not is_result and job:
                 digest.calls.setdefault(job, seq)
         digest.compacts = [list(row) for row in compacts]
+        digest.pearls = [list(row) for row in pearls]
+        digest.apps = dict(header["apps"])
         return digest

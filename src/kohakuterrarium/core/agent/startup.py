@@ -53,6 +53,9 @@ class AgentStartupMixin:
         self._paused = False
         self._stopped = False
         self._shutdown_event.clear()
+        session_output = getattr(self, "_session_output", None)
+        if session_output is not None:
+            session_output.mark_running()
         # Fresh run: the startup trigger has not settled yet.
         self._startup_settled.clear()
 
@@ -68,13 +71,15 @@ class AgentStartupMixin:
 
         # The single event consumer starts last: events queued while the
         # modules above were loading are processed with every module ready.
-        self._consumer_resume.set()
+        if self._restore_hold is None:
+            self._consumer_resume.set()
         self._consumer_quiescent.set()
         self._consumer_task = asyncio.create_task(
             self._run_event_consumer(), name=f"event_consumer_{self.config.name}"
         )
 
         if self._termination_checker:
+            self._termination_checker.attach_waits(self._turn_waits)
             self._termination_checker.start()
 
     def _configure_tui_tabs(self) -> None:
@@ -187,6 +192,7 @@ class AgentStartupMixin:
         self.compact_manager._output_router = self.output_router
         self.compact_manager._agent_name = self.config.name
         self._wire_overflow_rescue()
+        self.controller.fit_context = self.compact_manager.ensure_fits
         if self.session_store:
             self.compact_manager._session_store = self.session_store
             restore_compact_state_from_session(

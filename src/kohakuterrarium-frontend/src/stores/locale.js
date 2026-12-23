@@ -1,7 +1,9 @@
+import { LANGUAGES } from "@/utils/i18n/languages"
+import { loadLocale, localeReady } from "@/utils/i18n/locales"
 import { getHybridPrefSync, setHybridPref } from "@/utils/uiPrefs"
 
 export const DEFAULT_LOCALE = "en"
-export const SUPPORTED_LOCALES = ["en", "zh-TW", "zh-CN", "ja", "de", "ko"]
+export const SUPPORTED_LOCALES = LANGUAGES
 export const LOCALE_DISPLAY_NAMES = {
   en: "English",
   "zh-TW": "繁體中文",
@@ -24,9 +26,18 @@ function normalizeLocale(value) {
   return SUPPORTED_LOCALES.find((code) => code.toLowerCase() === primary) ?? DEFAULT_LOCALE
 }
 
+const preferred = () => normalizeLocale(getHybridPrefSync(LOCALE_PREF_KEY, DEFAULT_LOCALE))
+
+/** Load the language the user chose, so the first screen is drawn in it. */
+export function loadPreferredLocale() {
+  return loadLocale(preferred()).catch((err) => console.error("Failed to load the language:", err))
+}
+
+let latestSwitch = 0
+
 export const useLocaleStore = defineStore("locale", {
   state: () => ({
-    locale: normalizeLocale(getHybridPrefSync(LOCALE_PREF_KEY, DEFAULT_LOCALE)),
+    locale: preferred(),
   }),
 
   getters: {
@@ -43,9 +54,9 @@ export const useLocaleStore = defineStore("locale", {
 
   actions: {
     setLocale(value) {
-      this.locale = normalizeLocale(value)
-      setHybridPref(LOCALE_PREF_KEY, this.locale)
-      this.apply()
+      const locale = normalizeLocale(value)
+      setHybridPref(LOCALE_PREF_KEY, locale)
+      return this._show(locale)
     },
 
     /** Rotate to the next supported locale. Invoked by the rail
@@ -56,6 +67,20 @@ export const useLocaleStore = defineStore("locale", {
       this.setLocale(next)
     },
 
+    /** Switch the screen to `locale`, once its texts are here. */
+    _show(locale) {
+      const switching = ++latestSwitch
+      const show = () => {
+        if (switching !== latestSwitch) return
+        this.locale = locale
+        this.apply()
+      }
+      if (localeReady(locale)) return show()
+      return loadLocale(locale)
+        .catch((err) => console.error("Failed to load the language:", err))
+        .then(show)
+    },
+
     apply() {
       if (typeof document !== "undefined") {
         document.documentElement.lang = this.locale
@@ -63,8 +88,7 @@ export const useLocaleStore = defineStore("locale", {
     },
 
     init() {
-      this.locale = normalizeLocale(getHybridPrefSync(LOCALE_PREF_KEY, DEFAULT_LOCALE))
-      this.apply()
+      return this._show(preferred())
     },
   },
 })

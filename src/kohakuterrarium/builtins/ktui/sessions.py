@@ -1,5 +1,5 @@
-"""Session commands: ``/resume`` (a picker of recent sessions; the chosen one replaces this
-one), ``/rename <title>`` and ``/export [md|html|jsonl] [path]``.
+"""Session commands: ``/resume`` (the saved sessions, found by the words said in them; the
+chosen one replaces this one), ``/rename <title>`` and ``/export [md|html|jsonl] [path]``.
 
 A resume cannot happen inside the running engine: the picker records the choice and leaves
 the shell, and the launcher (``terrarium/engine/cli/ktui.py``) resumes it in a new engine.
@@ -10,10 +10,12 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from kohakutui.ui import Picker
-
 from kohakuterrarium.builtins.ktui.format import one_line
-from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.builtins.ktui.palette.entry import Entry
+from kohakuterrarium.studio.persistence.session_index.entry import SessionIndexEntry
+from kohakuterrarium.studio.persistence.session_index.reconcile import (
+    read_entry_from_disk,
+)
 from kohakuterrarium.studio.persistence.viewer.export import (
     SUPPORTED_FORMATS,
     build_export,
@@ -29,7 +31,6 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 RECENT = 60
-META_KEYS = ("name", "config_path", "config_type", "last_active", "pwd")
 
 
 def session_dir() -> Path:
@@ -39,8 +40,9 @@ def session_dir() -> Path:
     return coerce_fs_path(explicit) if explicit else config_dir() / "sessions"
 
 
-def recent_sessions(limit: int = RECENT) -> list[dict]:
-    """The newest sessions as picker items: title (or file name), config, age."""
+def saved_sessions(limit: int = RECENT) -> list[Entry]:
+    """The newest sessions, read from their files: what each is about, who and how far, when.
+    Blocking."""
     root = session_dir()
     if not root.exists():
         return []
@@ -49,25 +51,36 @@ def recent_sessions(limit: int = RECENT) -> list[dict]:
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )[:limit]
-    out = []
     now = time.time()
-    for path in files:
-        try:
-            meta = read_session_meta(path, keys=META_KEYS)
-        except Exception:
-            meta = {}
-        config = Path(str(meta.get("config_path") or "")).name or "?"
-        title = str(meta.get("name") or "") or path.stem
-        age = _age(now - path.stat().st_mtime)
-        out.append(
-            {
-                "label": one_line(title, 60),
-                "detail": f"{config} · {age}",
-                "value": str(path),
-                "group": _bucket(now - path.stat().st_mtime),
-            }
-        )
-    return out
+    return [_entry(p, read_entry_from_disk(p), now - p.stat().st_mtime) for p in files]
+
+
+def _entry(path: Path, saved: SessionIndexEntry | None, seconds: float) -> Entry:
+    if saved is None:
+        return Entry(name=path.stem, kind=_age(seconds), action=str(path))
+    said = (saved.title, saved.summary, saved.last_user, saved.preview)
+    about = next((text for text in said if text.strip()), "")
+    who = saved.terrarium_name or ", ".join(saved.agents[:3])
+    turns = f"{saved.turn_count} turn{'s' if saved.turn_count != 1 else ''}"
+    return Entry(
+        name=one_line(about, 60) or path.stem,
+        about=" · ".join(p for p in (who, turns if about else "nothing said yet") if p),
+        kind=_age(seconds),
+        action=str(path),
+        words=" ".join((*said, saved.last_reply, saved.config_path, saved.pwd)),
+    )
+
+
+def recent_sessions() -> list[dict]:
+    """:func:`saved_sessions` as picker items (the launcher). Blocking."""
+    return [
+        {
+            "label": e.name,
+            "detail": " · ".join(p for p in (e.about, e.kind) if p),
+            "value": e.action,
+        }
+        for e in saved_sessions()
+    ]
 
 
 def _age(seconds: float) -> str:
@@ -75,14 +88,6 @@ def _age(seconds: float) -> str:
         if seconds >= size:
             return f"{int(seconds // size)}{unit} ago"
     return "just now"
-
-
-def _bucket(seconds: float) -> str:
-    if seconds < 86400:
-        return "today"
-    if seconds < 7 * 86400:
-        return "this week"
-    return "older"
 
 
 class Sessions:
@@ -94,23 +99,14 @@ class Sessions:
 
     async def resume(self) -> None:
         shell = self.shell
-        items = recent_sessions()
-        current = getattr(self._store(), "path", None)
-        for item in items:
-            item["current"] = current is not None and item["value"] == str(current)
-        if not items:
-            shell.app.notify("no saved sessions yet", "info")
-            return
-        picked = await shell.panel(
-            Picker(
-                items=items,
-                title="Resume a session · this one is saved first",
-                placeholder="type to search by title or config",
-                sidebar=True,
-                max_visible=12,
-            )
-        )
-        if not picked or (current is not None and str(picked) == str(current)):
+        current = str(getattr(self._store(), "path", None) or "")
+
+        def others() -> list[Entry]:
+            return [e for e in saved_sessions() if e.action != current]
+
+        hint = "words from a session · this one is saved first"
+        picked = await shell.palette.pick(hint, "reading the saved sessions…", others)
+        if not picked:
             return
         shell.next_session = str(picked)
         shell.exit()
@@ -138,10 +134,15 @@ class Sessions:
         parts = args.split(None, 1)
         fmt = parts[0] if parts and parts[0] in SUPPORTED_FORMATS else "md"
         rest = parts[1] if parts and parts[0] in SUPPORTED_FORMATS else args
+        source = shell.focused.agent
+        agent = source.config.name
         name = Path(str(getattr(store, "path", "session"))).stem
-        agent = shell.focused.agent.config.name
         try:
-            _, body = await store.run(build_export, store, name, fmt, agent)
+            if getattr(shell.engine, "keeps_running", False):
+                name = source.session.session_id
+                body = await source.export(fmt)
+            else:
+                _, body = await store.run(build_export, store, name, fmt, agent)
         except Exception as exc:
             shell.app.notify(f"export failed: {exc}", "error")
             return

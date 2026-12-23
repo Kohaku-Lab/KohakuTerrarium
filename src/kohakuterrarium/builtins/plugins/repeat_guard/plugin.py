@@ -1,9 +1,13 @@
-"""Stop a tool call that keeps failing the same way with the same arguments.
+"""Stop a call that keeps failing the same way, and a turn that repeats refused calls.
 
 A call is keyed by tool name plus its canonical arguments. When the same key
 fails ``repeat_failures`` times in a row with the same error and output, the
 next identical call is blocked with a message the model reads as the tool
 result. Streaks are per plugin instance and end when a new turn opens.
+
+A call that is not run at all (refused by a plugin, unknown, or unable to start)
+is counted by the same key, whatever other refused calls come between. The
+``repeat_refusals``-th one ends the turn; any call that succeeds starts over.
 """
 
 import hashlib
@@ -13,13 +17,15 @@ from typing import Any
 
 from kohakuterrarium.core.events import EventType
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
+from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.option_validation import validate_plugin_options
 from kohakuterrarium.modules.tool.base import ToolResult
 
 DEFAULT_REPEAT_FAILURES = 3
+DEFAULT_REPEAT_REFUSALS = 10
 
 # Call-control arguments that do not change what the tool does.
-_CONTROL_KEYS = frozenset({"run_in_background", "allow_concurrent"})
+_CONTROL_KEYS = frozenset({"run_in_background", "allow_concurrent", "_tool_call_id"})
 # Events produced by the agent's own work; every other event opens a new turn.
 _SAME_TURN_EVENTS = frozenset({EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT})
 _ERROR_PREVIEW_CHARS = 200
@@ -48,11 +54,12 @@ class _Streak:
 
 
 class RepeatGuardPlugin(BasePlugin):
-    """Blocks the next identical call after K identical failures in one turn."""
+    """Blocks a call that keeps failing and ends a turn that repeats refused calls."""
 
     name = "repeat_guard"
     description = (
-        "Stops a tool call that keeps failing the same way with the same arguments."
+        "Stops a tool call that keeps failing the same way with the same arguments, "
+        "and ends a turn that keeps repeating a refused call."
     )
     # After sandbox / budget, before permgate asks the user about a doomed call.
     priority = 10
@@ -67,7 +74,16 @@ class RepeatGuardPlugin(BasePlugin):
                 "doc": (
                     "Block a tool call after it failed this many times in a "
                     "row with the same arguments and the same error. "
-                    "0 turns the guard off."
+                    "0 turns this block off."
+                ),
+            },
+            "repeat_refusals": {
+                "type": "int",
+                "default": DEFAULT_REPEAT_REFUSALS,
+                "min": 0,
+                "doc": (
+                    "End the turn after the same call was refused this many "
+                    "times with no successful call in between. 0 never ends it."
                 ),
             },
         }
@@ -76,14 +92,21 @@ class RepeatGuardPlugin(BasePlugin):
         self,
         *,
         repeat_failures: Any = None,
+        repeat_refusals: Any = None,
         options: dict[str, Any] | None = None,
     ) -> None:
         super().__init__()
         opts: dict[str, Any] = dict(options or {})
         if repeat_failures is not None:
             opts.setdefault("repeat_failures", repeat_failures)
+        if repeat_refusals is not None:
+            opts.setdefault("repeat_refusals", repeat_refusals)
         cleaned = validate_plugin_options(self.name, opts, self.option_schema())
-        self.options = {"repeat_failures": cleaned.get("repeat_failures")}
+        self.options = {
+            "repeat_failures": cleaned.get("repeat_failures"),
+            "repeat_refusals": cleaned.get("repeat_refusals"),
+        }
+        self._refused: dict[str, int] = {}
         self._streaks: dict[str, _Streak] = {}
         self._pending: dict[str, str] = {}
         self.refresh_options()
@@ -97,6 +120,8 @@ class RepeatGuardPlugin(BasePlugin):
         """Fill the default and drop all state when the guard is turned off."""
         if self.options.get("repeat_failures") is None:
             self.options["repeat_failures"] = DEFAULT_REPEAT_FAILURES
+        if self.options.get("repeat_refusals") is None:
+            self.options["repeat_refusals"] = DEFAULT_REPEAT_REFUSALS
         if self.limit == 0:
             self._reset()
 
@@ -112,6 +137,24 @@ class RepeatGuardPlugin(BasePlugin):
     async def on_event(self, event: Any) -> None:
         if event is not None and getattr(event, "type", None) not in _SAME_TURN_EVENTS:
             self._reset()
+            self._refused.clear()
+
+    async def on_call_end(self, call: CallEnd) -> StopTurn | None:
+        limit = int(self.options["repeat_refusals"])
+        if call.success:
+            self._refused.clear()
+            return None
+        if call.ran or limit == 0:
+            return None
+        key = call_key(f"{call.kind}:{call.name}", call.args)
+        self._refused[key] = times = self._refused.get(key, 0) + 1
+        if times < limit:
+            return None
+        self._refused.clear()
+        return StopTurn(
+            f"the same call was refused {times} times ({call.name})",
+            parts={"code": "repeat_refused", "count": times, "tool": call.name},
+        )
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> None:
         if self.limit == 0:

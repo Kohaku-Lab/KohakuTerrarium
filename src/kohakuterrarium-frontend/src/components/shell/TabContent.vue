@@ -24,15 +24,17 @@ import { tabKindRegistry } from "@/stores/tabKindRegistry"
 
 // Optional ``groupId``: when set, this content renders the active tab
 // of THAT tab-group (macro split layout). When omitted, it renders the
-// global focused-group active tab (CompactShell / legacy callers).
+// global focused-group active tab (the touch shell). ``tab`` renders
+// that tab instead, whatever is active.
 const props = defineProps({
   groupId: { type: String, default: null },
+  tab: { type: Object, default: null },
 })
 
 const tabs = useTabsStore()
 const { density } = useDensity()
 
-const activeTab = computed(() => (props.groupId ? tabs.groupActiveTab(props.groupId) : tabs.activeTab))
+const activeTab = computed(() => props.tab || (props.groupId ? tabs.groupActiveTab(props.groupId) : tabs.activeTab))
 
 const ActiveComp = computed(() => {
   const t = activeTab.value

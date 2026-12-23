@@ -17,7 +17,7 @@ its entire job is to make the rest of the framework *not notice* that
 the network is there.
 
 This document covers the design end-to-end. For day-to-day operator
-tasks (running `kt serve --mode lab-host`, adding workers, picking
+tasks (running `kt serve start --mode lab-host`, adding workers, picking
 node-targeted credentials) see the [Laboratory guide](../guides/laboratory.md).
 
 ## Two hierarchies, one mental model
@@ -110,7 +110,7 @@ gRPC, raw TCP, or QUIC. Three reasons:
    reinvent message boundaries on top of a byte stream.
 
 WebSocket is not load-bearing on the design: the
-[transport layer](#l1-transport) is a small Protocol that
+[transport layer](#four-layers) is a small Protocol that
 `InProcTransport` also implements (used by every test). Swapping in
 QUIC or a Unix socket would mean writing a new `_internal/transport_*.py`.
 
@@ -170,6 +170,23 @@ Almost everything Studio and Terrarium do over the wire is an
 the namespace), and a msgpack body. Both ends register *extension
 handlers* per namespace; the dispatch table is the only thing they
 need to agree on.
+
+A request for a namespace or type the receiver does not have is answered at
+once, and the caller gets `ServiceNotAvailableError` (HTTP 502). The answer is
+not remembered: a handler registered a moment later serves the next request.
+Messages without a request id are never answered.
+
+Other requests that get no result also end before their timeout, each with a
+subclass of `RequestEndedError` (HTTP 502): `RequestFailedError` when the handler
+raised, which names the operation and leaves the traceback in the log of the
+node where it happened; `RequestAbortedError` when the other node is not
+connected or leaves; `RequestRefusedError` when a worker asks another worker for
+something only the host may ask for.
+
+`GET /api/nodes` gives the
+reason next to a worker's `unreachable` status, and the response header
+`X-KT-Unanswered-Nodes` of `GET /api/sessions/active` names the workers whose
+sessions are listed as last known.
 
 ## Transparency goal 1: Studio sees one system
 
@@ -246,6 +263,8 @@ At the moment the worker attaches the store, it also installs a
 3. Pumps every event over an APP message on namespace
    `terrarium.session.sync` (type `meta` for the snapshot, type
    `event` for each append), addressed to the host.
+4. Sends the `meta` keys that changed after each graph checkpoint, so
+   members and channels added later come back on resume.
 
 The host runs a **`SessionMirrorWriter`** that receives those
 messages and writes them into a **mirror store** under its own session
@@ -262,11 +281,28 @@ through ten thousand events doesn't round-trip per page.
 - The tee uses a per-session outbound asyncio queue. Events are
   delivered in append order to the host. If the link drops, the
   pump retries with bounded backoff; events are buffered, not
-  lost.
+  lost. Events the queue has no room for are read from the worker's
+  file and sent before newer ones.
+- When graphs on a worker merge or split, the tee first sends what the
+  new session file holds and the mirror does not, so the mirror of
+  every resulting graph has the whole history.
 - The mirror writer applies meta keys first (so `config_path` /
   `config_snapshot` land before any event), then appends events as
   they arrive. Per-key writes are isolated: a single failing key
   doesn't abort the rest.
+- A session resumed from a saved file outside the mirror folder is
+  mirrored into that same file. `mirror/continued.json` lists these
+  files, so this also holds after the host restarts.
+- When a start fails and the worker deletes the new session file, it
+  asks the host to delete the mirror too.
+- When a session ends, the tee still sends what is waiting. A worker
+  that shuts down waits up to three seconds for this. What is left is
+  sent at its next start: `mirrored-<worker>.json` in the worker's
+  session folder lists the sessions to check, and the host answers
+  what its mirror holds. A mirror that was deleted, or continued
+  elsewhere, is left alone.
+- When a merge absorbs a session, its mirror is closed and leads to
+  the mirror of the merged session on resume, as on a single host.
 - The host's mirror file is best-effort. The worker's local file is
   always the source of truth for resume.
 
@@ -551,7 +587,7 @@ fold happens in two places:
 | Term | Meaning |
 |------|---------|
 | **Lab / Laboratory** | the `kohakuterrarium.laboratory` package; the network layer. |
-| **Host** | the process running `kt serve --mode lab-host`. Owns Studio + `HostEngine`. May also host agents via a coordination engine. |
+| **Host** | the process running `kt serve start --mode lab-host`. Owns Studio + `HostEngine`. May also host agents via a coordination engine. |
 | **Worker** | a process running `kt lab-client`. Hosts creatures, exposes them over Lab adapters. |
 | **Node** | a host or a worker; anyone speaking the Lab protocol. Addressed by `node_id` (`_host` or the client's `--name`). |
 | **Adapter** | a class implementing one or more APP namespaces (e.g. `TerrariumRuntimeAdapter` serves the `terrarium.runtime` namespace). |

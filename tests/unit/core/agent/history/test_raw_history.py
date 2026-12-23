@@ -169,7 +169,7 @@ def test_reload_restores_native_tool_announcement_before_result():
     assert messages[tool_index].tool_call_id == "bash_replay_1"
 
 
-def test_reload_does_not_duplicate_a_persisted_system_prompt():
+def test_reload_uses_the_runtime_prompt_over_a_persisted_one():
     events = [
         _event(1, "system_prompt_set", content="persisted prompt"),
         _event(2, "user_message", turn=1, content="target"),
@@ -183,7 +183,7 @@ def test_reload_does_not_duplicate_a_persisted_system_prompt():
 
     messages = agent.controller.conversation.get_messages()
     assert [(message.role, message.content) for message in messages] == [
-        ("system", "persisted prompt"),
+        ("system", "current runtime prompt"),
         ("user", "target"),
     ]
 

@@ -17,7 +17,7 @@ A `terrarium.yaml` config is a **recipe**: a sequence of "add these creatures, d
 
 Concept primer: [terrarium](../concepts/multi-agent/terrarium.md), [privileged node](../concepts/multi-agent/privileged-node.md), [dynamic graph](../concepts/multi-agent/dynamic-graph.md), [channel](../concepts/modules/channel.md).
 
-We treat terrarium as a **proposed architecture** for horizontal multi-agent: the pieces work together (wiring + channels + hot-plug + observation + lifecycle pings to root), and kt-biome's four terrariums exercise them end to end. What we're still learning is the idiom; see [position, honestly](#position-honestly) below and the [ROADMAP](../../ROADMAP.md).
+We treat terrarium as a **proposed architecture** for horizontal multi-agent: the pieces work together (wiring + channels + hot-plug + observation + lifecycle pings to root), and kt-biome's four terrariums exercise them end to end. What we're still learning is the idiom; see [position, honestly](#position-honestly) below and the [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
 
 ## Config anatomy
 
@@ -53,6 +53,27 @@ terrarium:
 - **`root`**: optional user-facing creature promoted to manage the graph; see below. kt-biome does not ship a standalone `root` creature; each terrarium brings its own `prompts/root.md`.
 
 Field reference: [reference/configuration](../reference/configuration.md).
+
+### Inputs of the creatures
+
+A creature in a recipe uses the `input` its config declares, inherited or its
+own, so a webhook or a chat bot can start the team. An input that reads the
+terminal (`cli`, `tui`, or none declared) is left out: one terminal cannot serve
+a whole team, and `kt run` decides who takes what you type (see `--mode` in the
+[CLI reference](../reference/cli.md)). Sessions that Studio and `kt serve` start,
+and resumed sessions, run no declared input; their messages come from the
+connected clients.
+
+To use a creature with an input of its own as a plain member, take the input
+out in the recipe:
+
+```yaml
+creatures:
+  - name: triage
+    base_config: ./creatures/webhook_bot
+    no_inherit: [input]
+    input: { type: none }
+```
 
 ## Recipes stay graph-only
 
@@ -107,12 +128,12 @@ You do not need to declare these.
 
 For each creature, for each `listen:` entry, the runtime registers a `ChannelTrigger` that fires the controller when a message arrives. The system prompt receives a short topology paragraph telling the creature which channels it listens to and which it can send to.
 
-The `send_message` tool is auto-added; the creature sends by calling it with `channel` and `content` args. In the default bracket format that looks like:
+The `send_message` tool is auto-added; the creature sends by calling it with `channel` and `message` args. In the default bracket format that looks like:
 
 ```
 [/send_message]
 @@channel=review
-@@content=...
+@@message=...
 [send_message/]
 ```
 
@@ -121,25 +142,27 @@ If your creature uses `tool_format: xml` or `native`, the call looks different; 
 ## Running a terrarium
 
 ```bash
-kt terrarium run @kt-biome/terrariums/swe_team
+kt run @kt-biome/terrariums/swe_team --mode tui
 ```
 
-Flags:
+`kt run` takes a recipe wherever it takes a creature: a folder with a
+`terrarium.yaml`, the recipe file itself, or a package reference.
 
-- `--mode tui|cli|plain` (default `tui`)
-- `--seed "Fix the auth bug."`: inject a starter message on the seed channel
-- `--seed-channel tasks`: override which channel receives the seed
-- `--observe tasks review status` / `--no-observe`: channel observation
+- `--mode tui|cli|ktui`: the interface. Give one to see and
+  talk to the whole team. Without `--mode`, typed lines go to the root, and only
+  in a terminal when no member has a trigger or a startup prompt; a team woken by
+  a Discord bot or a timer can run without a terminal
 - `--llm <profile>`: override for every creature
 - `--session <path>` / `--no-session`: persistence
+- `--add <creature>` / `--channel <name>`: add members and channels to the
+  recipe's graph for this run
 
-In TUI mode you get a multi-tab view: root (if any), each creature, and observed channels. In CLI mode the first creature (or the root) mounts with RichCLI.
-
-Terrarium info without running:
-
-```bash
-kt terrarium info @kt-biome/terrariums/swe_team
-```
+With `--mode tui` you get one tab per creature (the root, or else the first
+creature, opens first) and one `#channel` tab per channel. A channel tab shows
+the traffic live, and what you type there is sent on that channel as `human`:
+that is how you hand a team without a root its first task. `/channels` lists
+what the focused creature listens to and can send to. `--mode cli` mounts the
+root, or the first creature, in the inline CLI.
 
 ## Privileged node (`root:`) pattern
 
@@ -182,7 +205,7 @@ async with Terrarium() as engine:
     # result.delta_kind == "merge"
 ```
 
-Cross-graph `connect()` merges the two graphs: environments union, attached session stores merge into one (with `parent_session_ids` recording lineage), the new listener gets a `ChannelTrigger` injected. `disconnect()` may split a graph back apart and copy the parent session into each side. See [`examples/code/terrarium_hotplug.py`](../../examples/code/terrarium_hotplug.py).
+Cross-graph `connect()` merges the two graphs: environments union, attached session stores merge into one (with `parent_session_ids` recording lineage), the new listener gets a `ChannelTrigger` injected. `disconnect()` may split a graph back apart and copy the parent session into each side. See [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py).
 
 Routing operations such as channel wiring, group messaging, and output wiring resolve targets inside the caller's current logical graph. Prefer an exact runtime creature ID. A display or config name is accepted only when it is unique in that graph; ambiguous, stale, and foreign-graph targets are rejected. These operations never merge disconnected graphs implicitly: call `connect()` first with exact endpoints.
 
@@ -221,7 +244,7 @@ async def main():
 asyncio.run(main())
 ```
 
-For more patterns (event subscription, hot-plug, solo + recipe coexistence) see [Programmatic Usage](programmatic-usage.md) and the runnable scripts in [`examples/code/`](../../examples/code/) (`terrarium_solo.py`, `terrarium_recipe.py`, `terrarium_hotplug.py`).
+For more patterns (event subscription, hot-plug, solo + recipe coexistence) see [Programmatic Usage](programmatic-usage.md) and the runnable scripts in [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) (`terrarium_solo.py`, `terrarium_recipe.py`, `terrarium_hotplug.py`).
 
 For management tasks above the runtime engine (packages, active-session handles, saved-session persistence, attach policies, and editor flows), use [`Studio`](studio.md).
 
@@ -274,7 +297,7 @@ The event lands in the target creature's event queue and goes through the same `
 
 Two cooperation mechanisms are enough to cover most teams today: channels (tool + trigger, voluntary) and output wiring (framework-level, automatic). The kt-biome terrariums exercise both: wiring for the deterministic pipeline edges, channels for the conditional branches and group-chat traffic.
 
-What we're still learning is the idiom. The observer panel and TUI rendering of wiring events is thinner than channel-traffic rendering. Conditional edges still need channels because wiring can't branch; a small `when:` filter is something we want to understand through use rather than design up front. Content modes (`last_round` vs. `all_rounds` vs. summary) may become useful for pipelines that want scratch reasoning included; not clear yet. See the [ROADMAP](../../ROADMAP.md) for the full set of open questions.
+What we're still learning is the idiom. The observer panel and TUI rendering of wiring events is thinner than channel-traffic rendering. Conditional edges still need channels because wiring can't branch; a small `when:` filter is something we want to understand through use rather than design up front. Content modes (`last_round` vs. `all_rounds` vs. summary) may become useful for pipelines that want scratch reasoning included; not clear yet. See the [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md) for the full set of open questions.
 
 Prefer **sub-agents** (vertical delegation inside one creature) when a single parent can do the decomposition itself; it's the simpler answer for most "I need context isolation" instincts. Reach for a terrarium when you genuinely want different creatures cooperating and want the individual creatures to stay portable as standalone configs.
 
@@ -283,8 +306,8 @@ Prefer **sub-agents** (vertical delegation inside one creature) when a single pa
 - **Team stalls, no messages moving.** Most common cause: the sender relied on `send_message` and the LLM forgot. Two fixes:
   - Add `output_wiring:` for the deterministic pipeline edge; the framework can't forget.
   - Strengthen the sender's prompt about the channel obligation (for conditional edges that must remain channel-based).
-  Use `--observe` to see channel traffic live.
-- **Creature doesn't react to a channel message.** Confirm `listen` contains the channel name and the `ChannelTrigger` registered (`kt terrarium info` prints the wiring).
+  Open the `#channel` tab (`--mode tui`) or the web UI's channel view to see the traffic live.
+- **Creature doesn't react to a channel message.** Confirm `listen` contains the channel name and the `ChannelTrigger` registered (`/channels` in its tab prints the wiring).
 - **Root can't see what creatures are doing.** The `report_to_root` channel is auto-wired when `root:` is declared, so every creature can already report into it. If you've spawned creatures imperatively, ensure they're in root's graph (cross-graph creates leave them invisible until you `connect()`). For lifecycle pings independent of `send_message`, add `{to: root, with_content: false}` to `output_wiring`.
 - **Wiring target doesn't receive anything.** Check that the target creature exists in the same terrarium and is running. Wiring resolves by creature name (or the magic `root` token); unknown / stopped targets are logged and skipped.
 - **Slow startup with many creatures.** Each creature starts its own LLM provider and trigger manager; expect roughly linear startup time.

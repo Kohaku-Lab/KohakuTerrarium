@@ -1,17 +1,26 @@
 """Regression tests for the suite-level real-config pollution guard."""
 
-import hashlib
+import builtins
+import io
 import os
+import sqlite3
 from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP, get_api_key
+from kohakuterrarium.cli import run as run_module
+from kohakuterrarium.llm.profiles.api_keys import (
+    KT_DIR,
+    PROVIDER_KEY_MAP,
+    get_api_key,
+)
+from kohakuterrarium.utils.logging import DEFAULT_LOG_DIR
 from tests.helpers import real_config_guard
 
 
 def _assert_no_real_config_leaks(
-    before: dict[str, str | None], after: dict[str, str | None]
+    before: dict[str, real_config_guard.Stamp],
+    after: dict[str, real_config_guard.Stamp],
 ) -> None:
     leaks = real_config_guard.find_leaks(before, after)
     daemon = real_config_guard.running_daemon_pid()
@@ -29,49 +38,66 @@ def _assert_no_real_config_leaks(
     )
 
 
-def test_snapshot_hashes_regular_files_and_tracks_sessions_by_path(
-    tmp_path, monkeypatch
-):
-    config_dir = tmp_path / "config"
-    session_dir = config_dir / "sessions"
-    session_dir.mkdir(parents=True)
-    regular = config_dir / "settings.json"
-    session = session_dir / "large.kohakutr"
-    regular.write_bytes(b"settings")
-    session.write_bytes(b"session contents")
-    monkeypatch.setattr(real_config_guard, "REAL_CONFIG_DIR", config_dir)
-    monkeypatch.setattr(real_config_guard, "HASH_CHUNK_SIZE", 3)
-
-    snapshot = real_config_guard.snapshot()
-
-    assert snapshot[str(regular)] == hashlib.sha256(b"settings").hexdigest()
-    assert snapshot[str(session)] is None
+@pytest.fixture
+def config_dir(tmp_path, monkeypatch):
+    root = tmp_path / "config"
+    for name in ("settings.json", "sessions/s.kohakutr", "packages/a/kohaku.yaml"):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_bytes(b"before")
+        # Older than any clock tick, as the operator's files are.
+        os.utime(root / name, (1_000_000_000, 1_000_000_000))
+    monkeypatch.setattr(real_config_guard, "REAL_CONFIG_DIR", root)
+    return root
 
 
-def test_session_content_changes_are_ignored_but_new_files_are_detected(
-    tmp_path, monkeypatch
-):
-    config_dir = tmp_path / "config"
-    session_dir = config_dir / "sessions"
-    session_dir.mkdir(parents=True)
-    existing = session_dir / "existing.kohakutr"
-    regular = config_dir / "settings.json"
-    existing.write_bytes(b"before")
-    regular.write_bytes(b"before")
-    monkeypatch.setattr(real_config_guard, "REAL_CONFIG_DIR", config_dir)
+def test_a_snapshot_opens_no_file(config_dir, monkeypatch):
+    for name in ("run/web.pid", "sessions/mirror/m.kohakutr", "a/__pycache__/x.pyc"):
+        (config_dir / name).parent.mkdir(parents=True, exist_ok=True)
+        (config_dir / name).write_bytes(b"runtime state")
 
+    def refuse(*args, **kwargs):
+        raise AssertionError("the guard opened a file")
+
+    with monkeypatch.context() as patch:
+        for owner, name in ((io, "open"), (builtins, "open"), (os, "open")):
+            patch.setattr(owner, name, refuse)
+        snapshot = real_config_guard.snapshot()
+    assert {Path(p).relative_to(config_dir).as_posix() for p in snapshot} == {
+        "settings.json",
+        "sessions/s.kohakutr",
+        "packages/a/kohaku.yaml",
+    }
+    assert snapshot[str(config_dir / "sessions" / "s.kohakutr")] is None
+
+
+def test_new_deleted_and_rewritten_files_are_leaks(config_dir):
+    settings = config_dir / "settings.json"
+    manifest = config_dir / "packages" / "a" / "kohaku.yaml"
+    session = config_dir / "sessions" / "s.kohakutr"
     before = real_config_guard.snapshot()
-    existing.write_bytes(b"after")
-    regular.write_bytes(b"after")
-    with pytest.raises(AssertionError, match="CONTENT-CHANGED:"):
-        _assert_no_real_config_leaks(before, real_config_guard.snapshot())
+    _assert_no_real_config_leaks(before, real_config_guard.snapshot())
 
-    regular.write_bytes(b"before")
-    assert _assert_no_real_config_leaks(before, real_config_guard.snapshot()) is None
+    # A running KT appends to its sessions; only new and deleted ones count.
+    session.write_bytes(b"one more turn")
+    assert real_config_guard.find_leaks(before, real_config_guard.snapshot()) == []
 
-    new_session = session_dir / "new.kohakutr"
-    new_session.write_bytes(b"new")
-    with pytest.raises(AssertionError, match="NEW:"):
+    settings.write_bytes(b"after!")
+    assert settings.stat().st_size == len(b"before")
+    manifest.unlink()
+    session.unlink()
+    (config_dir / "sessions" / "new.kohakutr").write_bytes(b"new")
+    (config_dir / "new.json").write_bytes(b"new")
+    leaks = real_config_guard.find_leaks(before, real_config_guard.snapshot())
+    assert sorted(leaks) == sorted(
+        [
+            f"WRITTEN: {settings}",
+            f"DELETED: {manifest}",
+            f"DELETED: {session}",
+            f"NEW: {config_dir / 'sessions' / 'new.kohakutr'}",
+            f"NEW: {config_dir / 'new.json'}",
+        ]
+    )
+    with pytest.raises(AssertionError, match="WRITTEN:"):
         _assert_no_real_config_leaks(before, real_config_guard.snapshot())
 
 
@@ -100,11 +126,9 @@ def test_daemon_probe_ignores_a_missing_or_dead_pid(tmp_path, monkeypatch):
 
 async def test_a_test_cannot_start_a_real_provider_login():
     from kohakuterrarium.llm.codex import auth as codex_auth
-    from kohakuterrarium.llm.codex import provider as codex_provider
 
-    for module in (codex_auth, codex_provider):
-        with pytest.raises(AssertionError, match="real provider login"):
-            await module.oauth_login()
+    with pytest.raises(AssertionError, match="real provider login"):
+        await codex_auth.oauth_login()
 
 
 def test_operator_provider_keys_are_not_visible_to_tests():
@@ -112,3 +136,44 @@ def test_operator_provider_keys_are_not_visible_to_tests():
     assert inherited == []
     for provider in PROVIDER_KEY_MAP:
         assert get_api_key(provider) == ""
+
+
+@pytest.fixture
+def operator_home(tmp_path, monkeypatch):
+    """A folder the guard treats as the operator's real configuration."""
+    root = tmp_path / "operator" / ".kohakuterrarium"
+    (root / "run").mkdir(parents=True)
+    (root / "run" / "web.pid").write_text("4711", encoding="utf-8")
+    monkeypatch.setattr(real_config_guard, "PROTECTED", (root,))
+    return root
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda run: (run / "web.pid").write_text("7", encoding="utf-8"),
+        lambda run: (run / "web.pid").unlink(),
+        lambda run: (run / "web.pid").replace(run.parents[1] / "moved"),
+        lambda run: (run / "new").mkdir(),
+        lambda run: os.close(os.open(run / "web.json", os.O_CREAT | os.O_WRONLY)),
+        lambda run: sqlite3.connect(run / "x.db"),
+    ],
+    ids=["write", "delete", "move", "mkdir", "os-open", "sqlite"],
+)
+def test_a_write_into_the_real_home_is_refused_before_it_happens(operator_home, change):
+    run = operator_home / "run"
+    with pytest.raises(PermissionError, match="real home"):
+        change(run)
+    assert [path.name for path in run.iterdir()] == ["web.pid"]
+    assert (run / "web.pid").read_text(encoding="utf-8") == "4711"
+
+
+def test_the_real_folders_are_the_protected_ones():
+    home = real_config_guard.REAL_HOME
+    assert home / ".kohakuterrarium" in real_config_guard.PROTECTED
+    assert home / ".codex" in real_config_guard.PROTECTED
+
+
+def test_paths_computed_at_import_stay_out_of_the_real_home():
+    for path in (KT_DIR, run_module._SESSION_DIR, DEFAULT_LOG_DIR):
+        assert not path.is_relative_to(real_config_guard.REAL_CONFIG_DIR), path

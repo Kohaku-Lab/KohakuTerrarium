@@ -376,3 +376,32 @@ async def test_tui_reports_kt_ui_and_draws_it_as_card_blocks(monkeypatch):
     on_action(event_id, "c0")
     assert handle.state == {"n": 2}
     assert len(tui.cards) == 2
+
+
+class TriggerTUI(FakeTUI):
+    def __init__(self):
+        super().__init__()
+        self.triggers = []
+
+    def add_trigger_message(self, text: str, content: str, target: str = "") -> None:
+        self.triggers.append((text, target))
+
+
+def test_background_results_are_summarised_by_tool_count():
+    tui = TriggerTUI()
+    output = TUIOutput()
+    output._tui = tui
+    output._default_target = "alice"
+    labels = ["bash[6ebd80]", "read[fbce44]", "read[0e88b3]"]
+    output.on_activity_with_metadata(
+        "background_result",
+        "",
+        {"labels": labels, "label": ", ".join(labels), "kind": "mixed", "count": 3},
+    )
+    output.on_activity_with_metadata(
+        "background_result", "", {"label": "bash[6ebd80]", "kind": "tool"}
+    )
+    assert tui.triggers == [
+        ("background results (3) delivered: read ×2 · bash ×1", "alice"),
+        ("background tool result delivered: bash[6ebd80]", "alice"),
+    ]

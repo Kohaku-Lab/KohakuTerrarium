@@ -5,6 +5,11 @@ capture, load_prompt resolution order, to_dict round-trip, SubAgentInfo
 derivation + prompt line formatting.
 """
 
+import copy
+import dataclasses
+
+import pytest
+
 from kohakuterrarium.modules.subagent.config import (
     ContextUpdateMode,
     OutputTarget,
@@ -19,18 +24,15 @@ class TestFromDict:
         assert cfg.name == "explore"
         assert cfg.stateless is True
         assert cfg.output_to is OutputTarget.CONTROLLER
-        assert cfg.context_mode is ContextUpdateMode.INTERRUPT_RESTART
 
     def test_string_enums_coerced(self):
         cfg = SubAgentConfig.from_dict(
             {
                 "name": "writer",
                 "output_to": "external",
-                "context_mode": "queue_append",
             }
         )
         assert cfg.output_to is OutputTarget.EXTERNAL
-        assert cfg.context_mode is ContextUpdateMode.QUEUE_APPEND
 
     def test_modifying_tools_list_coerced_to_set(self):
         cfg = SubAgentConfig.from_dict(
@@ -103,16 +105,50 @@ class TestLoadPrompt:
         assert cfg.load_prompt(tmp_path) == "You are a x sub-agent."
 
 
+class TestInteractiveSetting:
+    @pytest.mark.parametrize(
+        "build",
+        [
+            lambda: SubAgentConfig(
+                name="chat",
+                interactive=True,
+                context_mode=ContextUpdateMode.QUEUE_APPEND,
+            ),
+            lambda: SubAgentConfig.from_dict(
+                {"name": "chat", "interactive": True, "context_mode": "anything"}
+            ),
+        ],
+    )
+    def test_one_warning_and_a_normal_config(self, build, caplog):
+        cfg = build()
+        assert caplog.text.count("sets interactive, which has no effect") == 1
+        assert "'chat'" in caplog.text
+        assert cfg == SubAgentConfig(name="chat")
+        assert cfg.extra == {}
+        # Copies of the config do not repeat the warning.
+        copy.deepcopy(cfg)
+        dataclasses.replace(cfg, max_turns=2)
+        SubAgentConfig.from_dict(cfg.to_dict())
+        assert caplog.text.count("sets interactive, which has no effect") == 1
+
+    def test_config_modules_that_turn_it_off_stay_silent(self, caplog):
+        cfg = SubAgentConfig(
+            name="x",
+            interactive=False,
+            context_mode=ContextUpdateMode.INTERRUPT_RESTART,
+        )
+        assert caplog.text == ""
+        assert not {"interactive", "context_mode"} & set(cfg.to_dict())
+
+
 class TestToDict:
     def test_enums_serialized_to_values(self):
         cfg = SubAgentConfig(
             name="x",
             output_to=OutputTarget.EXTERNAL,
-            context_mode=ContextUpdateMode.FLUSH_REPLACE,
         )
         data = cfg.to_dict()
         assert data["output_to"] == "external"
-        assert data["context_mode"] == "flush_replace"
 
     def test_modifying_tools_set_serialized_as_sorted_list(self):
         cfg = SubAgentConfig(name="x", modifying_tools={"write", "edit"})
@@ -138,7 +174,6 @@ class TestSubAgentInfo:
             name="explore",
             description="finds code",
             can_modify=True,
-            interactive=False,
         )
         info = SubAgentInfo.from_config(cfg)
         assert info.name == "explore"
@@ -148,10 +183,6 @@ class TestSubAgentInfo:
     def test_prompt_line_marks_can_modify(self):
         info = SubAgentInfo(name="editor", description="edits", can_modify=True)
         assert info.to_prompt_line() == "- editor: edits [can modify files]"
-
-    def test_prompt_line_marks_interactive(self):
-        info = SubAgentInfo(name="chat", description="talks", interactive=True)
-        assert info.to_prompt_line() == "- chat: talks [interactive]"
 
     def test_prompt_line_plain_when_neither(self):
         info = SubAgentInfo(name="plan", description="plans")

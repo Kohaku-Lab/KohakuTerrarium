@@ -71,15 +71,17 @@ kt serve stop --timeout 30
 kt serve restart                # 先 stop 再 start
 ```
 
-狀態檔：
+狀態檔（設定了 `KT_CONFIG_DIR` 時位於該目錄下；`--home-dir` 只移動伺服器的資料，不移動這些檔案）：
 
 ```
 ~/.kohakuterrarium/run/web.pid    # process id
-~/.kohakuterrarium/run/web.json   # url、host、port、started_at、git commit、version
+~/.kohakuterrarium/run/web.json   # 程序識別、url、host、port、started_at、git commit、version
 ~/.kohakuterrarium/run/web.log    # stdout + stderr
 ```
 
-如果 PID 檔存在，但程序已不存在，`kt serve status` 會回報 `stale`。你可以手動刪除 `rm ~/.kohakuterrarium/run/web.*`，或讓 `kt serve start` 自動清理。
+如果這些檔案是已經結束的 server 留下的 (例如當機或重新開機之後)，`kt serve status` 會回報 `stale`。`kt serve start`、`stop` 與 `restart` 會清理它們。
+
+這時系統可能已經把舊的 process id 分配給別的程式。`kt serve` 會比對程序的建立時間，不會結束不是自己 server 的程式。無法判斷時，`status` 會回報 `unknown`，`stop`、`start` 與 `restart` 則不動那個程序，只印出它的 id 與手動結束它的指令。
 
 ### Dev daemon
 
@@ -95,7 +97,7 @@ npm run dev --prefix src/kohakuterrarium-frontend
 - SSH session 常常斷線：用 `kt serve start` 跑著，再透過 `ssh -L 8001:localhost:8001` 重連。
 - 遠端機器上，你不想一直保留一個開著的終端機。
 - 長期監控型 agent，不該因為終端機消失就被殺掉。
-- 多個使用者要連同一個實例（可綁 `--host 0.0.0.0`，但請搭配有驗證的 reverse proxy；API 本身沒有內建 auth）。
+- 多個使用者要連同一個實例（請先開啟登入，見[身份驗證](authentication.md)，再綁 `--host 0.0.0.0`）。
 
 ## API 本身
 
@@ -106,13 +108,33 @@ npm run dev --prefix src/kohakuterrarium-frontend
 
 完整端點列表請看：[參考 / HTTP API](../reference/http.md)。
 
+## 伺服器停止回應時
+
+伺服器裡的所有工作階段共用一個事件迴圈，所以一段不讓出控制權的程式碼會卡住所有工作階段。伺服器行程（`kt web`、`kt serve`、`kt app`、lab worker）會監看自己的事件迴圈。迴圈超過 500 毫秒沒有回應時，會向 `~/.kohakuterrarium/logs/kt.log` 和伺服器的 stderr（`kt serve logs`）寫一筆警告：
+
+```
+Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, stalled_ms=530, gc_pause_ms=0, busy_threads=kt-io_2: kohakuterrarium/session/history/replay.py:312:dedupe_adjacent_duplicate_events, stalls_not_logged=0]
+```
+
+- `loop_stack`：迴圈卡在哪裡，最後一項是正在執行的程式碼。
+- `busy_threads`：其他正在執行的執行緒。它們大量使用 CPU 時會拖慢迴圈。
+- `gc_pause_ms`：停頓期間最長的一次垃圾回收。
+- `stalls_not_logged`：上一筆記錄之後沒有記錄的停頓次數。
+
+持續的停頓每 10 秒再記錄一次，`Event loop responds again` 給出總時長。`Event loop did not respond for a while` 表示監看執行緒也被停住了：垃圾回收、一直佔用直譯器鎖的 C 程式碼呼叫，或者機器曾經休眠。此時造成停頓的程式碼可能已經執行完了。
+
+記錄只包含檔名、行號、函式名稱、執行緒名稱和時長，不包含訊息、參數或金鑰。回報伺服器卡死的問題時，請附上這些記錄。
+
+`KT_LOOP_STALL_MS` 設定門檻（`0` 表示關閉），`KT_LOOP_STALL_LOG_SECONDS` 設定兩筆記錄之間的最短間隔。監看約使用一個 CPU 核心的 0.2%。
+
 ## 疑難排解
 
 - **`kt web` 印出 "frontend not built"。** 請先做上面的 build，或用 `kt web --dev` 並另外跑 `vite dev`。
-- **`kt serve status` 顯示 `stale`。** 通常是被 `kill -9` 後留下的 stale PID 檔。再跑一次 `kt serve start`（它會清理），或手動刪除 `~/.kohakuterrarium/run/web.*`。
+- **`kt serve status` 顯示 `stale`。** server 沒有清理就結束了 (當機、`kill -9`、重新開機)。再跑一次 `kt serve start`，它會刪除舊檔案。
+- **`kt serve status` 顯示 `unknown`。** 記錄的 process id 正在使用中，但 `kt serve` 無法判斷那是不是它的 server。照印出的訊息處理：是 server 就手動結束它，不是就刪除 `~/.kohakuterrarium/run/web.json`。
 - **兩個實例在搶 port 8001。** `kt web` 會自動遞增；`kt serve` 若設定的 port 被占用則會失敗。請改用 `--port`。
 - **`kt web` 沒有自動開瀏覽器。** 它只會印出 URL，請自己打開。
-- **從另一台主機連不到 daemon。** 你綁的是 `127.0.0.1`。請用 `--host 0.0.0.0` 重啟，並放在 proxy 後面。
+- **從另一台主機連不到 daemon。** 你綁的是 `127.0.0.1`。請先設定登入（見[身份驗證](authentication.md)），再用 `--host 0.0.0.0` 重啟。啟動訊息會列出其他裝置可用的位址；未設定登入時會警告：能連到伺服器的任何人都能在這台電腦上執行命令。
 - **`kt app` 一開就崩。** 如果缺少 `pywebview`，請重新安裝/升級 `kohakuterrarium`；否則可退回用 `kt web`。
 
 ## 延伸閱讀
@@ -120,4 +142,4 @@ npm run dev --prefix src/kohakuterrarium-frontend
 - [前端版面](frontend-layout.md)：UI 裡有哪些 panel 與 preset。
 - [參考 / HTTP API](../reference/http.md)：REST + WebSocket 端點。
 - [參考 / CLI](../reference/cli.md)：`kt web`、`kt app`、`kt serve` 的旗標。
-- [ROADMAP](../../ROADMAP.md)：規劃中的 daemon 驅動工作流程。
+- [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)：規劃中的 daemon 驅動工作流程。

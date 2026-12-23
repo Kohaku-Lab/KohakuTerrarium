@@ -24,6 +24,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.laboratory.ws_proxy import proxy_ws_to_lab
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.attach.pty.router import pty_session, session_cwd
+from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.sessions.lifecycle import find_creature
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
@@ -54,13 +55,13 @@ async def session_pty_ws(
             creature = None
     if creature is None:
         try:
-            info = await service.get_creature_info(cid)
+            info = await find_session_creature(service, sid, cid)
         except Exception:
             info = None
         if info is not None:
             # The hosting worker must create the shell so its process inherits
             # the creature's remote working directory and filesystem context.
-            home = await _resolve_creature_home(service, cid)
+            home = await _resolve_creature_home(service, info.creature_id)
             if home is None or home == "_host":
                 await websocket.send_json(
                     {"type": "error", "data": f"creature {cid!r} home unresolved"}
@@ -74,7 +75,7 @@ async def session_pty_ws(
                     demux=service.demux,
                     target_node=home,
                     namespace="terrarium.pty",
-                    body={"creature_id": cid},
+                    body={"creature_id": info.creature_id},
                 )
             except WebSocketDisconnect:
                 pass

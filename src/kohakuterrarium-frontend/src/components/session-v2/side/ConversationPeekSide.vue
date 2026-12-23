@@ -22,6 +22,7 @@ import ChatMessage from "@/components/chat/ChatMessage.vue"
 import { useChatRenderWindow } from "@/components/chat/chatRenderWindow"
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { tabLabel } from "@/components/session-v2/model/creatureKeys"
+import { SenderFiles, provideConversationFiles } from "@/components/session-v2/model/files/conversationFiles"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 
@@ -33,6 +34,7 @@ const t = useV2T()
 provide("chatStore", ctx.chat)
 
 const key = computed(() => props.payload.key || "")
+provideConversationFiles(ctx, () => key.value, { inSide: true })
 const isChannel = computed(() => key.value.startsWith("ch:"))
 const label = computed(() => (isChannel.value ? key.value.slice(3) : tabLabel(key.value, ctx.chat._rootSourceName)))
 const isOpen = computed(() => (ctx.chat.tabs || []).includes(key.value))
@@ -42,7 +44,7 @@ const { windowMessages, windowStart, enterHistoryAt, expandHistory, leaveHistory
 let viewport = null
 
 function renderMessage(message, context) {
-  return h(ChatMessage, {
+  const row = h(ChatMessage, {
     message,
     prevMessage: context.previousMessage,
     isFirst: context.isFirst,
@@ -50,6 +52,7 @@ function renderMessage(message, context) {
     isLastAssistant: context.isLastAssistant,
     tabId: key.value,
   })
+  return message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row
 }
 
 function nearBottom() {
@@ -73,6 +76,7 @@ function showEarlier() {
 function openInChat() {
   ctx.chat.openTab(key.value)
   ctx.closeSide()
+  ctx.setTab("chat")
 }
 
 watch(

@@ -6,20 +6,31 @@
 import { computed } from "vue"
 
 import "./legacy.css"
+import { useI18n } from "../../../../utils/i18n"
 
-/** Reactive resolution flags of a legacy widget (answered / elsewhere / timed out). */
+/** The label of the option with this id, or the id when no option has it. */
+export function optionLabel(options, id) {
+  const option = (options || []).find((o) => o.id === id)
+  return option?.label || String(id ?? "")
+}
+
+/** Reactive resolution flags of a legacy widget (answered / elsewhere / timed out / cancelled) and the answer given. */
 export function useResolution(props) {
+  const { t } = useI18n()
   const resolution = computed(() => props.widget.resolution || {})
   const isResolved = computed(
     () =>
       resolution.value.replied === true ||
       resolution.value.superseded === true ||
-      resolution.value.timedOut === true,
+      resolution.value.timedOut === true ||
+      resolution.value.cancelled === true,
   )
   const resolvedLabel = computed(() => {
-    if (resolution.value.timedOut) return "timed out"
-    if (resolution.value.superseded) return "answered elsewhere"
-    if (resolution.value.replied) return "answered"
+    if (resolution.value.timedOut) return t("interaction.timedOut")
+    if (resolution.value.cancelled || resolution.value.repliedActionId === "cancel")
+      return t("interaction.cancelled")
+    if (resolution.value.superseded) return t("interaction.answeredElsewhere")
+    if (resolution.value.replied) return t("interaction.answered")
     return ""
   })
   const repliedActionId = computed(() => resolution.value.repliedActionId || "")
@@ -51,24 +62,24 @@ export function progressPercent(spec) {
   return Math.max(0, Math.min(100, Math.round((v * 100) / m)))
 }
 
-/** Minimized-chrome icon and one-line summary for each legacy renderer id. */
+/** Minimized-chrome icon and one-line summary ``(widget, t)`` for each legacy renderer id. */
 export const LEGACY_CHROME = {
   "kt.ask_text": {
     icon: () => "i-carbon-chat text-iolite",
-    summary: (w) => w.spec?.prompt || "Input requested",
+    summary: (w, t) => w.spec?.prompt || t("chat.widget.inputRequested"),
   },
   "kt.confirm": {
     icon: () => "i-carbon-warning-alt text-amber",
-    summary: (w) => w.spec?.prompt || "Confirm",
+    summary: (w, t) => w.spec?.prompt || t("chat.widget.confirm"),
   },
   "kt.selection": {
     icon: () => "i-carbon-list-checked text-iolite",
-    summary: (w) => w.spec?.prompt || "Selection",
+    summary: (w, t) => w.spec?.prompt || t("chat.widget.selection"),
   },
   "kt.progress": {
     icon: (w) =>
       w.spec?.complete ? "i-carbon-checkmark text-aquamarine" : "i-carbon-time text-iolite",
-    summary: (w) => w.spec?.label || "Progress",
+    summary: (w, t) => w.spec?.label || t("chat.widget.progress"),
   },
   "kt.notification": {
     icon: (w) => notificationIconClass(w.spec?.level),
@@ -76,6 +87,6 @@ export const LEGACY_CHROME = {
   },
   "kt.card": {
     icon: () => "i-carbon-document text-warm-500",
-    summary: (w) => w.spec?.title || "Card",
+    summary: (w, t) => w.spec?.title || t("chat.widget.card"),
   },
 }

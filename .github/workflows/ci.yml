@@ -5,8 +5,48 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # The full macOS matrix. Ends before the 05:00 check of auto-patch-release.yml,
+  # which reads the newest run of the commit.
+  schedule:
+    - cron: "23 1 * * *"
+  workflow_dispatch:
+
+# A new push to a pull request cancels the run of the previous one. Every other
+# run is a group of its own: each commit on main keeps its result.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
+  # One macOS test job on pull requests and main, all of them on the schedule;
+  # see scripts/ci_matrix.py.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ steps.matrix.outputs.tests }}
+      shells: ${{ steps.matrix.outputs.shells }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: List the files a pull request changes
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files?per_page=100" \
+            --jq '.[].filename' > changed.txt || rm -f changed.txt
+      - name: Choose the matrices
+        id: matrix
+        run: >-
+          python3 scripts/ci_matrix.py
+          --event "${GITHUB_EVENT_NAME}"
+          --changed-files changed.txt
+          --github-output "${GITHUB_OUTPUT}"
+
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -19,24 +59,20 @@ jobs:
       - run: black --check src/ tests/
 
   test:
+    needs: [plan]
     runs-on: ${{ matrix.os }}
     # ``-n auto`` (pyproject addopts) resolves to one xdist worker per vCPU on
     # hosted runners; plans/ci-parallel-tests/00-plan.md has the measurements.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
         # CI validates 3.12+ only.  ``requires-python`` in pyproject
         # still allows 3.10/3.11 so installs don't break for users
         # on older runtimes, but those Pythons exhibit asyncio +
         # kohakuvault-daemon-thread contention that pushes the
         # integration suite past 180s on hosted runners.  See README
         # "Supported Python versions" for the recommended baseline.
-        python-version: ["3.12", "3.13", "3.14"]
-        exclude:
-          # pythonnet (pywebview Windows backend) has no 3.14 wheel
-          - os: windows-latest
-            python-version: "3.14"
+        include: ${{ fromJSON(needs.plan.outputs.tests) }}
     steps:
       # The suite creates many small files (per-test roots, SQLite + sidecars);
       # real-time scanning and NTFS dominate Windows wall time.
@@ -142,10 +178,11 @@ jobs:
         run: pytest tests/unit/test_dep_graph_lint.py -n 0 -v --tb=short
 
   desktop-shell:
+    needs: [plan]
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-22.04, ubuntu-22.04-arm]
+        os: ${{ fromJSON(needs.plan.outputs.shells) }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:

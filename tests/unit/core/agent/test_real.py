@@ -18,11 +18,16 @@ and using a `OutputRecorder` as the default output module.
 
 import asyncio
 import json
+from contextlib import closing
 from unittest.mock import Mock
 
 import pytest
 
-from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.errors import (
+    ConflictError,
+    ResponseStreamError,
+    UnusableResponseError,
+)
 from kohakuterrarium.parsing import SubAgentCallEvent
 from kohakuterrarium.bootstrap import llm as bootstrap_llm
 from kohakuterrarium.core.agent import Agent
@@ -39,6 +44,7 @@ from kohakuterrarium.core.events import (
 )
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.core.turn import TurnCapture
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY, Skill
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -649,6 +655,23 @@ class TestAgentAccessors:
         assert agent.has_pending_mid_turn_inputs is True
         agent._event_inbox.drain_all()
         assert agent.has_pending_mid_turn_inputs is False
+
+    async def test_holds_event_type_covers_the_inbox_and_the_running_turn(
+        self, make_agent
+    ):
+        from kohakuterrarium.core.event_inbox import EventEnvelope
+
+        agent = make_agent()
+        queued = EventEnvelope(TriggerEvent(type="drive_ready", content="go"))
+        assert agent.holds_event_type("drive_") is False
+        agent._event_inbox.put(queued)
+        assert agent.holds_event_type("drive_") is True
+        assert agent.holds_event_type("user_") is False
+        agent._event_inbox.drain_all()
+        agent._active_event_run = [queued]
+        assert agent.holds_event_type("drive_") is True
+        agent._active_event_run = None
+        assert agent.holds_event_type("drive_") is False
 
 
 class _TurnInputProbeTool(BaseTool):
@@ -1469,6 +1492,59 @@ class TestAttachSessionStore:
         # Second attach with same store doesn't duplicate.
         agent.attach_session_store(store)
 
+    async def test_attach_tells_plugins_once_a_loop_runs(self, make_agent, tmp_path):
+        class _Attached(BasePlugin):
+            name = "attached"
+            stores: list = []
+
+            async def on_session_attach(self):
+                self.stores.append(self.host.session_store)
+
+        agent = make_agent()
+        plugin = _Attached()
+        plugin.host = agent
+        agent.plugins.register(plugin)
+        assert agent._session_attach_notice is None
+        with closing(SessionStore(str(tmp_path / "a.kohakutr"))) as store:
+            agent.attach_session_store(store)
+            await agent._session_attach_notice
+            assert plugin.stores == [store]
+            # Attaching the same store again, or detaching, announces nothing.
+            agent._session_attach_notice = None
+            agent.attach_session_store(store)
+            agent.attach_session_store(None)
+            assert agent._session_attach_notice is None
+            # Another store is announced, and so is the first one when it returns.
+            with closing(SessionStore(str(tmp_path / "b.kohakutr"))) as other:
+                for attached in (other, store):
+                    agent.attach_session_store(attached)
+                    await agent._session_attach_notice
+            assert plugin.stores == [store, other, store]
+
+    def test_attach_without_a_loop_leaves_the_notice_for_the_next_attach(
+        self, make_agent, tmp_path
+    ):
+        class _Attached(BasePlugin):
+            name = "attached"
+            calls = 0
+
+            async def on_session_attach(self):
+                self.calls += 1
+
+        agent = make_agent()
+        plugin = _Attached()
+        agent.plugins.register(plugin)
+
+        async def attach_again():
+            agent.attach_session_store(store)
+            await agent._session_attach_notice
+
+        with closing(SessionStore(str(tmp_path / "a.kohakutr"))) as store:
+            agent.attach_session_store(store)
+            assert agent._session_attach_notice is None
+            asyncio.run(attach_again())
+            assert plugin.calls == 1
+
     async def test_skill_toggle_without_session_store_is_safe(self, make_agent):
         agent = make_agent()
         agent.skills.add(Skill("alpha", "", ""))
@@ -2282,7 +2358,17 @@ class TestRestoreTriggers:
 
 
 class TestOutputWiringEmit:
-    async def test_failed_response_does_not_publish_content(self, make_agent):
+    @pytest.mark.parametrize(
+        "error",
+        [
+            ResponseStreamError(),
+            UnusableResponseError("declined", reason="refusal"),
+            UnusableResponseError("declined", reason="refusal", keep_text=True),
+        ],
+    )
+    async def test_failed_or_unusable_response_does_not_publish_content(
+        self, make_agent, error
+    ):
         agent = make_agent()
         llm = InterruptedResponseLLM(
             [
@@ -2292,6 +2378,7 @@ class TestOutputWiringEmit:
                 ScriptEntry("", match="incomplete response"),
             ]
         )
+        llm.error = error
         agent.llm = agent.controller.llm = llm
         content = OutputWiringEntry(to="receiver")
         ping = OutputWiringEntry(to="observer", with_content=False)
@@ -2424,9 +2511,8 @@ class TestOutputWiringEmit:
 
     async def test_emit_not_stranded_by_unrelated_or_persistent_job(self, make_agent):
         # Critic Failure A: a running job that THIS turn did NOT dispatch as
-        # deliverable background work (a persistent stateful tool, an
-        # interactive sub-agent, or work from a prior turn) must NOT strand
-        # the wire — otherwise the creator gets NO output at all.
+        # deliverable background work (a persistent stateful tool, or work
+        # from a prior turn) must NOT strand the wire — otherwise the creator gets NO output at all.
         from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobType
         from kohakuterrarium.core.output_wiring import OutputWiringEntry
 
@@ -2798,13 +2884,9 @@ class TestPluginVeto:
         try:
             await agent._process_event(create_user_input_event("hi"))
             assert tool.calls == []
-            queue = agent.controller._event_queue
-            queued = []
-            while not queue.empty():
-                queued.append(queue.get_nowait())
-            assert [(e.type, e.content) for e in queued] == [
-                ("tool_complete", "[veto] vetoed by policy")
-            ]
+            assert not agent.controller.has_pending_events()
+            assert agent.llm.call_count == 2
+            assert "[veto] vetoed by policy" in str(agent.llm.call_log[1][-1])
         finally:
             await agent.stop()
 
@@ -4230,11 +4312,14 @@ class TestDispatchSubAgentEventDirect:
         mgr.register(_VetoSA())
         agent.plugins = mgr
         evt = SubAgentCallEvent(name="explore", args={"task": "x"}, raw="")
+        handles = {}
         await agent.start()
         try:
             await agent._dispatch_subagent_event(
-                evt, agent.controller, {}, [], {}, False
+                evt, agent.controller, handles, [], {}, False
             )
+            (handle,) = handles.values()
+            assert (await handle.wait()).error == "blocked"
         finally:
             await agent.stop()
 
@@ -5640,9 +5725,16 @@ class TestAttachSessionStoreReplacesSecondary:
         agent = make_agent()
         agent.attach_session_store(store1)
         old_output = agent._session_output
+        viewer = OutputRecorder()
+        agent.output_router.add_secondary(viewer)
         # Attach a different store — old secondary should be removed.
         agent.attach_session_store(store2)
         assert agent._session_output is not old_output
+        # The replacement still hears each output before the viewers do.
+        assert agent.output_router._secondary_outputs == [
+            agent._session_output,
+            viewer,
+        ]
 
 
 # ── attach_session_store with compact_count saved (lines 826-832) ──

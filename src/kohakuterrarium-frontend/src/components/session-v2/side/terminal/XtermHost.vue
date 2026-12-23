@@ -13,7 +13,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links"
 import "@xterm/xterm/css/xterm.css"
 
 import { useThemeStore } from "@/stores/theme"
-import { wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 /**
  * An xterm bound to one creature's pty WebSocket (`path`, a /ws/... path).
@@ -44,7 +44,7 @@ function send(msg) {
 
 function connect() {
   if (!props.path || ws || disposed) return
-  const socket = new WebSocket(wsUrl(props.path))
+  const socket = openSocket(props.path)
   ws = socket
   emit("state", "connecting")
   socket.onopen = () => {

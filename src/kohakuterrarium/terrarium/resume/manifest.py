@@ -2,6 +2,7 @@
 
 import os
 from copy import deepcopy
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.terrarium.channels.channels as _channels
@@ -9,10 +10,7 @@ import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.manifest as _manifest
 import kohakuterrarium.terrarium.graph.topology as _topology
 import kohakuterrarium.terrarium.resume.workspace as _workspace
-from kohakuterrarium.errors import (
-    GraphManifestCollisionError,
-    SessionNotResumableError,
-)
+from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
 from kohakuterrarium.session.resume.images import (
@@ -25,6 +23,7 @@ from kohakuterrarium.terrarium.creature.host import (
     Creature,
     apply_creature_name,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key, show_name
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -62,14 +61,22 @@ async def resume_manifest_into_engine(
     io: str = "none",
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
+    graph_id: str | None = None,
 ) -> str | None:
     """Reserve identities, revalidate the writer view, then restore a manifest.
+
+    Saved creature and graph ids are kept unless a live one has them.
+    ``graph_id`` replaces the saved graph id unless another live graph has it.
 
     ``None`` means the manifest was tombstoned after the read-only preflight;
     the caller may continue through the legacy resume path.
     """
-    runtime_ids = [item.creature_id for item in workspace_plan.manifest.creatures]
-    async with engine._recipe_identities.reserve_exact(engine, runtime_ids):
+    members = workspace_plan.manifest.creatures
+    async with engine._recipe_identities.reserve_saved(
+        engine,
+        {item.creature_id: item.name for item in members},
+        {item.creature_id: item.former_ids for item in members},
+    ) as ids:
         store = await open_owned_store(
             _open_store_with_migration, path, writer_lock=True
         )
@@ -96,10 +103,13 @@ async def resume_manifest_into_engine(
         except BaseException:
             store.close(update_status=False)
             raise
+        manifest = _manifest.with_creature_ids(locked_plan.manifest, ids)
+        if graph_id and graph_id not in engine._topology.graphs:
+            manifest = replace(manifest, graph_id=graph_id)
         return await _resume_reserved_manifest(
             engine,
             path,
-            locked_plan.manifest,
+            manifest,
             llm=llm,
             store=store,
             io=io,
@@ -119,18 +129,7 @@ async def _resume_reserved_manifest(
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
 ) -> str:
-    """Restore a graph while all persisted creature identities are reserved."""
-    if manifest.graph_id in engine._topology.graphs:
-        store.close(update_status=False)
-        raise GraphManifestCollisionError("graph_id", manifest.graph_id)
-    for item in manifest.creatures:
-        if (
-            item.creature_id in engine._creatures
-            or item.creature_id in engine._topology.creature_to_graph
-        ):
-            store.close(update_status=False)
-            raise GraphManifestCollisionError("creature_id", item.creature_id)
-
+    """Restore a graph while the ids of its creatures are reserved."""
     try:
         await store.run(
             apply_resume_image_policy,
@@ -143,13 +142,17 @@ async def _resume_reserved_manifest(
         raise
 
     created: list[Creature] = []
+    saved = {item.creature_id: item for item in manifest.creatures}
     workspace_persisted = False
     original_manifest = _manifest.parse_manifest(store.meta[_manifest.MANIFEST_KEY])
     original_meta = {}
     for key in _ROLLBACK_META_KEYS:
         value = store.meta.get(key, _MISSING)
         original_meta[key] = _MISSING if value is _MISSING else deepcopy(value)
+    if manifest.graph_id in engine._topology.graphs:
+        manifest = replace(manifest, graph_id=_topology.new_graph_id())
     engine._create_restore_graph(manifest.graph_id)
+    engine._restoring_stores[manifest.graph_id] = store
     try:
         for item in manifest.creatures:
             creature = await engine.add_creature(
@@ -172,6 +175,7 @@ async def _resume_reserved_manifest(
             creature.config_ref = item.config_ref
             creature.source_ref = item.source_ref
             creature.injected_runtime = ()
+            creature.former_ids = item.former_ids
             created.append(creature)
 
         graph = engine._topology.graphs[manifest.graph_id]
@@ -215,26 +219,34 @@ async def _resume_reserved_manifest(
             for channel_name in creature.listen_channels:
                 _channels.inject_channel_trigger(
                     creature.agent,
-                    subscriber_id=creature.name,
+                    subscriber_id=saved[creature.creature_id].name,
                     channel_name=channel_name,
                     registry=environment.shared_channels,
                     ignore_sender_id=creature.creature_id,
                 )
 
         for creature in created:
-            await inject_saved_state_async(creature.agent, store, creature.name)
-            apply_creature_name(creature, creature.name)
+            item = saved[creature.creature_id]
+            await inject_saved_state_async(creature.agent, store, item.name)
+            apply_creature_name(creature, item.name)
+            if item.display_name is not None:
+                show_name(creature, item.display_name)
+            hold_turns = getattr(creature.agent, "hold_turns", None)
+            if hold_turns is not None:
+                hold_turns(store)
             await creature.start()
 
         # Keep the authoritative store detached until every synchronous start
         # succeeds so a failed resume cannot append startup state or events.
         with _checkpoint.suppress(engine):
             await engine.attach_session(manifest.graph_id, store)
+        engine._restoring_stores.pop(manifest.graph_id, None)
         engine._owned_sessions.add(manifest.graph_id)
         for creature in created:
             schedule_drive_reconcile(engine, creature)
         workspace_persisted = True
         store.meta["pwd"] = _legacy_pwd_projection(manifest)
+        await _checkpoint.save_beside(engine, manifest.graph_id)
         if not await _checkpoint.checkpoint(engine, manifest.graph_id):
             raise SessionNotResumableError(
                 "Workspace resume checkpoint did not persist a valid graph manifest"
@@ -244,6 +256,10 @@ async def _resume_reserved_manifest(
             setter(True)
         store.update_status("running")
         store.checkpoint()
+        for creature in created:
+            release_turns = getattr(creature.agent, "release_turns", None)
+            if release_turns is not None:
+                release_turns()
         return manifest.graph_id
     except BaseException as exc:
         if workspace_persisted:
@@ -268,6 +284,7 @@ async def _resume_reserved_manifest(
                     "Workspace resume checkpoint failed and rollback was incomplete",
                     extra={"session_path": str(path)},
                 )
+        engine._restoring_stores.pop(manifest.graph_id, None)
         environment = engine._environments.get(manifest.graph_id)
         for creature in reversed(created):
             try:
@@ -279,7 +296,7 @@ async def _resume_reserved_manifest(
                         registry.get(channel_name) if registry is not None else None
                     )
                     if channel is not None:
-                        channel.unsubscribe(creature.name)
+                        channel.unsubscribe(record_key(creature))
             except BaseException:
                 pass
             engine._creatures.pop(creature.creature_id, None)

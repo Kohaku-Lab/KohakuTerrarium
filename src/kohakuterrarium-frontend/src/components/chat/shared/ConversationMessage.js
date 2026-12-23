@@ -5,6 +5,7 @@ import TextPart from "./ConversationTextPart"
 
 import { triggerRenderers } from "../../../ext/renderers.js"
 import { widgetHidden } from "../../../ext/widgets.js"
+import { deliverySummary } from "../../../utils/backgroundResult.js"
 
 import { MediaImage } from "../../../public/chat/MediaPreview.js"
 import { computeRenderGroups } from "../../../public/chat/chatToolGrouping.js"
@@ -13,7 +14,9 @@ import ToolCallBlock from "../ToolCallBlock.vue"
 import VideoFilePreview from "../VideoFilePreview.vue"
 import UIEventBlock from "../UIEventBlock.vue"
 import WidgetBlock from "../widgets/WidgetBlock.vue"
+import { useSharedT } from "@/utils/i18n/sharedT"
 import { widgetFromMessage } from "../widgets/widgetModel.js"
+import { errorTitle, stopReason } from "./messageError.js"
 
 function plainText(content) {
   return h("div", { class: "kt-conversation-text" }, content || "")
@@ -24,12 +27,12 @@ function renderedText(renderer, content, breaks = false, options = null) {
   return renderer ? renderer(content, breaks, options) : plainText(content)
 }
 
-function compactLabel(message) {
-  if (message.status === "running") return "Compacting context..."
+function compactLabel(t, message) {
+  if (message.status === "running") return t("chat.row.compacting")
   if (message.status === "skipped") {
-    return `Compaction skipped${message.reason ? ` (${message.reason})` : ""}`
+    return `${t("chat.row.compactSkipped")}${message.reason ? ` (${message.reason})` : ""}`
   }
-  return `Context Compacted (round ${message.round || "?"})`
+  return t("chat.row.compacted", { round: message.round || "?" })
 }
 
 let compactSummaryId = 0
@@ -46,6 +49,7 @@ export default defineComponent({
   },
   emits: ["reply", "widget-message", "widget-state"],
   setup(props, { emit }) {
+    const t = useSharedT()
     const compactExpanded = ref(false)
     const expandedReasoning = reactive(new Set())
     // Per-message tool/batch disclosure. The Dashboard injects its own
@@ -144,7 +148,7 @@ export default defineComponent({
                 },
                 [
                   h("span", [
-                    "Thinking",
+                    t("chat.row.thinking"),
                     part.source
                       ? h("span", { class: "reasoning-source" }, ` · ${part.source}`)
                       : null,
@@ -184,7 +188,7 @@ export default defineComponent({
         // resolver (browser direct URL or Host-spooled webview URI).
         content = h(MediaImage, {
           src: part.image_url.url,
-          alt: part.meta?.source_name || "generated image",
+          alt: part.meta?.source_name || t("chat.row.generatedImage"),
           name: part.meta?.source_name || part.file?.name || "",
         })
       } else if (!content && part.type === "file") {
@@ -261,14 +265,14 @@ export default defineComponent({
         content = props.bare
           ? userContent
           : h("div", { class: "kt-conversation-user-bubble" }, [
-              h("div", { class: "kt-conversation-author" }, "You"),
+              h("div", { class: "kt-conversation-author" }, t("chat.you")),
               userContent,
             ])
       } else if (role === "clear") {
         content = h("div", { class: "kt-conversation-divider" }, [
           h(
             "span",
-            `Context Cleared${message.messagesCleared ? ` — ${message.messagesCleared} messages` : ""}`,
+            `${t("chat.row.cleared")}${message.messagesCleared ? ` — ${t("chat.row.messagesCleared", { count: message.messagesCleared })}` : ""}`,
           ),
         ])
       } else if (role === "compact") {
@@ -290,12 +294,12 @@ export default defineComponent({
               message.status === "running"
                 ? h("span", { class: "kt-conversation-compact__status", "aria-hidden": "true" })
                 : null,
-              h("strong", { class: "kt-conversation-compact__label" }, compactLabel(message)),
+              h("strong", { class: "kt-conversation-compact__label" }, compactLabel(t, message)),
               message.messagesCompacted
                 ? h(
                     "span",
                     { class: "kt-conversation-compact__metadata" },
-                    `${message.messagesCompacted} messages summarized`,
+                    t("chat.row.messagesCompacted", { count: message.messagesCompacted }),
                   )
                 : null,
               h("span", { class: "kt-conversation-compact__spacer" }),
@@ -319,10 +323,14 @@ export default defineComponent({
             : null,
         ])
       } else if (role === "error") {
-        content = h("section", { class: "kt-conversation-banner is-error" }, [
-          h("strong", message.errorType || "Processing Error"),
-          h("pre", message.content || ""),
-        ])
+        content = h(
+          "section",
+          { class: ["kt-conversation-banner", message.stopped ? "is-stopped" : "is-error"] },
+          [
+            h("strong", errorTitle(t, message)),
+            h("pre", stopReason(t, message) || message.content || ""),
+          ],
+        )
       } else if (role === "channel") {
         const channelContent = message.contentParts?.length
           ? h(
@@ -346,7 +354,7 @@ export default defineComponent({
           (message.triggerUiName && triggerRenderers.get(message.triggerUiName)) ||
           null
         content = h("section", { class: "kt-conversation-banner is-compact" }, [
-          h("strong", `Triggered by ${message.content || "event"}`),
+          h("strong", t("chat.row.triggeredBy", { name: message.content || "event" })),
           renderer
             ? h(renderer.component, { event: message })
             : message.triggerContent
@@ -357,7 +365,9 @@ export default defineComponent({
         content = h("div", { class: "kt-conversation-divider" }, [
           h(
             "span",
-            `${message.kind === "subagent" ? "Sub-agent" : "Tool"} result · ${message.label || "background"}`,
+            t(message.kind === "subagent" ? "chat.row.subagentResult" : "chat.row.toolResult", {
+              label: deliverySummary(message),
+            }),
           ),
         ])
       } else {

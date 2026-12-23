@@ -12,6 +12,7 @@ import pytest
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.jobs.job import JobState, JobType
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.subagent.manager import SubAgentManager
 from kohakuterrarium.modules.subagent.result import SubAgentResult
@@ -107,7 +108,7 @@ class TestSpawn:
         assert status.job_type is JobType.SUBAGENT
 
     async def test_post_hook_updates_persisted_canonical_metadata(self, tmp_path):
-        class _Plugins:
+        class _Plugins(PluginManager):
             async def run_pre_hooks(self, hook, result, **kwargs):
                 assert hook == "post_subagent_run"
                 return SubAgentResult(
@@ -227,11 +228,11 @@ class TestSubAgentConversationRead:
         assert mgr.get_subagent_conversation(job_id) is None
 
 
-class TestInteractiveModelResolution:
+class TestChildModelResolution:
     @pytest.mark.parametrize(
         "model,expected", [("raw-explicit", "raw-explicit"), ("inherit", "raw-local")]
     )
-    async def test_start_interactive_resolves_child_model(self, model, expected):
+    async def test_spawn_resolves_child_model(self, model, expected):
         seen = []
 
         class Parent(ScriptedLLM):
@@ -240,13 +241,10 @@ class TestInteractiveModelResolution:
                 return ScriptedLLM(["child"])
 
         mgr = _manager(Parent(["parent"]), subagent_models={"chat": "raw-local"})
-        mgr.register(SubAgentConfig(name="chat", interactive=True, model=model))
-        agent = await mgr.start_interactive("chat")
-        try:
-            assert agent.llm is not mgr.llm
-            assert seen == [expected]
-        finally:
-            await mgr.stop_interactive("chat")
+        mgr.register(SubAgentConfig(name="chat", max_turns=1, model=model))
+        job_id = await mgr.spawn("chat", "task", background=False)
+        assert mgr.get_result(job_id).output == "child"
+        assert seen == [expected]
 
 
 class TestChildBudget:

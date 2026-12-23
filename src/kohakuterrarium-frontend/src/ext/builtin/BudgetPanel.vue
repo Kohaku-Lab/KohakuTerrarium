@@ -1,6 +1,6 @@
 <template>
   <div class="p-3 flex flex-col gap-2 text-xs" data-test="budget-panel">
-    <div v-if="!owner.state.value?.configured" class="text-warm-400">The budget plugin has no limits configured on this creature.</div>
+    <div v-if="!owner.state.value?.configured" class="text-warm-400">{{ t("budget.noLimits") }}</div>
     <template v-else>
       <div v-for="axis in axes" :key="axis.name" class="flex flex-col gap-1" :data-axis="axis.name">
         <div class="flex items-center justify-between">
@@ -9,7 +9,7 @@
         </div>
         <el-progress :percentage="percent(axis)" :status="axis.last_alarm === 'hard' || axis.last_alarm === 'crash' ? 'exception' : axis.last_alarm === 'soft' ? 'warning' : ''" :show-text="false" />
       </div>
-      <div v-if="owner.state.value.hard_walled" class="text-coral">Hard wall reached: tools are blocked.</div>
+      <div v-if="owner.state.value.hard_walled" class="text-coral">{{ t("budget.blocked") }}</div>
     </template>
   </div>
 </template>
@@ -18,7 +18,9 @@
 import { computed } from "vue"
 
 import { useOwner } from "@/ext/sdk/index"
+import { useI18n } from "@/utils/i18n"
 
+const { t } = useI18n()
 const owner = useOwner()
 
 const axes = computed(() => Object.values(owner.state.value?.axes || {}))

@@ -30,3 +30,24 @@ def make_job_label(job_id: str) -> tuple[str, str]:
     short_id = job_id.rsplit("_", 1)[-1][:6] if "_" in job_id else ""
     label = f"{tool_name}[{short_id}]" if short_id else tool_name
     return tool_name, label
+
+
+def delivery_labels(metadata: dict) -> list[str]:
+    """Display labels of every job a ``background_result`` activity delivered."""
+    labels = [str(label) for label in metadata.get("labels") or () if label]
+    if labels:
+        return labels
+    label = str(metadata.get("label") or metadata.get("job_id") or "")
+    return [part for part in label.split(", ") if part]
+
+
+def delivery_summary(labels: list[str]) -> str:
+    """One job as its label, several as ``read ×5 · bash ×1``, most frequent first."""
+    if len(labels) <= 1:
+        return labels[0] if labels else ""
+    counts: dict[str, int] = {}
+    for label in labels:
+        name = canonical_tool_name(label)
+        counts[name] = counts.get(name, 0) + 1
+    ranked = sorted(counts.items(), key=lambda item: -item[1])
+    return " · ".join(f"{name} ×{count}" for name, count in ranked)

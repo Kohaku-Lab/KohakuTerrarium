@@ -19,13 +19,20 @@
 
 ---
 
-## 跑起来看看（60 秒）
+## 跑起来看看
 
 ```bash
-pip install kohakuterrarium                 # 安装
+# 安装（不需要 Python）
+curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
 kt login codex                              # 认证一个模型提供商
 kt install @kt-biome                        # 安装官方生物包
 kt run @kt-biome/creatures/swe --mode cli   # 运行一个完整的编程 Agent
+```
+
+不需要先装 Python，安装程序会自带一份。Windows（PowerShell）请把第一行换成：
+
+```powershell
+irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
 你会得到一个交互式终端，里面是一个完整的编程 Agent：文件工具、Shell 访问、网页搜索、子代理、可恢复的会话，一应俱全。`Ctrl+D` 退出；`kt resume --last` 从你停下的地方原样接着干。
@@ -100,24 +107,42 @@ KohakuTerrarium 把这套底层收拢到一处。于是下一种 Agent 形态的
 
 ## 快速开始
 
-> **推荐 Python 版本**：3.12 或更新。CI 验证 3.12+；3.10 和 3.11 仍可安装运行（`requires-python = ">=3.10"`），但仅尽力支持。
-
 ### 1. 安装 KohakuTerrarium
 
 > 已安装桌面应用（Windows 安装包或 macOS `.dmg`）？终端命令 `kt`、`kt-cli` 和 `kt-tui`
 > 随应用一起提供，但默认关闭，需要手动打开一个开关——见下文[桌面应用](#桌面应用)。
 
-```bash
-# From PyPI
-pip install kohakuterrarium
-# Optional extras: pip install "kohakuterrarium[full]"
+一行命令，只装给当前用户，不需要管理员权限，也不需要先装 Python（下载约 200 MB，占用约 800 MB 磁盘空间）：
 
-# Or from source (for development; uv is the project convention)
+```bash
+# Linux / macOS
+curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.sh | sh
+```
+
+```powershell
+# Windows PowerShell
+irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
+```
+
+装完如果找不到 `kt`，请打开一个新的终端；Linux 和 macOS 上如果仍然找不到，执行安装程序打印的那行 `export PATH=...`。用 `kt self-update` 更新，用 `kt self-uninstall` 卸载；细节见[终端命令（英文）](docs/en/guides/terminal-commands.md)。
+
+目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
+
+要把 KohakuTerrarium 当 Python 库用，或者已经有自己管理的环境？用 pip 安装（推荐 Python 3.12 或更新；CI 验证 3.12+，3.10 和 3.11 仅尽力支持）：
+
+```bash
+pip install kohakuterrarium
+# 可选附加：pip install "kohakuterrarium[full]"；kt-ui 终端界面："kohakuterrarium[ktui]"
+```
+
+要参与开发，从源码安装（项目惯例使用 uv）：
+
+```bash
 git clone https://github.com/Kohaku-Lab/KohakuTerrarium.git
 cd KohakuTerrarium
 uv pip install -e ".[dev]"
 
-# Build the web frontend (required for `kt web` / `kt app` from source)
+# 构建网页前端（从源码跑 `kt web` / `kt app` 需要）
 npm install --prefix src/kohakuterrarium-frontend
 npm run build --prefix src/kohakuterrarium-frontend
 ```
@@ -147,7 +172,7 @@ kt model default codex/gpt-6-sol
 
 ```bash
 kt run @kt-biome/creatures/swe --mode cli       # 单个生物
-kt terrarium run @kt-biome/terrariums/swe_team  # 多 Agent 团队
+kt run @kt-biome/terrariums/swe_team --mode tui # 多 Agent 团队
 kt serve start                                  # Web 仪表盘
 kt app                                          # 原生桌面应用
 kt doctor                                       # 体检你的环境
@@ -471,7 +496,7 @@ kt update --all
 
 ```bash
 kt run @cool-creatures/creatures/my-agent
-kt terrarium run @cool-creatures/terrariums/my-team
+kt run @cool-creatures/terrariums/my-team --mode tui
 ```
 
 ```python
@@ -576,7 +601,7 @@ Copyright 2024-2026 Shih-Ying Yeh (KohakuBlueLeaf) and contributors.
 ### 安装与设置
 
 **需要什么 Python 版本？**
-Python 3.10 或更高；**推荐 3.12+**（CI 验证的就是这些版本）。通过 `pip install kohakuterrarium` 安装。
+用一行命令安装时不需要，安装程序自带 Python。用 `pip install kohakuterrarium` 安装时需要 3.10 或更高，**推荐 3.12+**（CI 验证的就是这些版本）。
 
 **支持哪些 LLM 提供商？**
 Codex OAuth、OpenAI/OpenRouter 风格的提供商、Anthropic 原生、Google Gemini、Kimi Code、GLM Coding Plan、本地 OpenAI 兼容服务器（Ollama、vLLM），以及其他 OpenAI 兼容的云提供商。用 `kt login`、`kt config llm add` 或提供商 API key 配置。`kt doctor` 可以验证配置。
@@ -612,7 +637,7 @@ Codex OAuth、OpenAI/OpenRouter 风格的提供商、Anthropic 原生、Google G
 先跑 `kt doctor`，它会一次性检查提供商认证、profile 解析和配置有效性。再检查网络连通性和 API key 是否有效。
 
 **怎么调试 Agent 行为？**
-用 `kt run --verbose` 看详细日志。用 `kt resume` 恢复或检查之前的工作，用 `kt search` 搜索，用 `SessionReader` 重放，或在 Web/桌面 UI 里用 Studio 会话查看器。
+用 `kt run --log-level DEBUG` 看详细日志。用 `kt resume` 恢复或检查之前的工作，用 `kt search` 搜索，用 `SessionReader` 重放，或在 Web/桌面 UI 里用 Studio 会话查看器。
 
 **去哪里求助？**
 - QQ 群：1097666427

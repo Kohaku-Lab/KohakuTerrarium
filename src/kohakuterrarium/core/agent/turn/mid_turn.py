@@ -52,6 +52,13 @@ class AgentMidTurnMixin:
         inbox representation."""
         return bool(self._event_inbox)
 
+    def holds_event_type(self, prefix: str) -> bool:
+        """Whether the running turn or the inbox holds an event type starting with ``prefix``."""
+        active = getattr(self, "_active_event_run", None) or []
+        if any(env.event.type.startswith(prefix) for env in active):
+            return True
+        return self._event_inbox.has_event(lambda ev: ev.type.startswith(prefix))
+
     def admit_ready_events(self, events: list[TriggerEvent]) -> int:
         """Stash drained trigger events for ordered admission after the primary.
 
@@ -127,6 +134,7 @@ class AgentMidTurnMixin:
                     owed.discard(getattr(evt, "job_id", "") or "")
         if not pairs:
             return 0
+        self._note_turn_events([evt for evt, _ in pairs])
 
         combined = coalesce_user_contents([c for _, c in pairs])
         # A single completion arriving while siblings still run reads

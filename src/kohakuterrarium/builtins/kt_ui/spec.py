@@ -7,6 +7,7 @@ its JSON path, so a model can fix the spec in one more call.
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -23,10 +24,13 @@ from kohakuterrarium.builtins.kt_ui.expr import (
     template_expressions,
 )
 from kohakuterrarium.builtins.kt_ui.shapes import (
+    FILE_PROBLEM,
+    IMAGE_SRC_PROBLEM,
     ITEM_SHAPES,
     NODE_CHECKS,
     NODE_ITEM_SHAPES,
     NODE_LIST_CHECKS,
+    is_file_path,
     is_outward_url,
     is_safe_src,
     state_name_problem,
@@ -76,10 +80,19 @@ class _Checker:
         self.base_scope = state_keys | computed_keys
         self.send_names: set[str] = set()
         self.nodes = 0
+        # the first problem of every wrong component, by its path, as a reader is told it
+        self.broken: dict[str, str] = {}
+        self._inside: list[str] = []
 
-    def error(self, path: str, message: str) -> None:
+    def error(self, path: str, message: str, reads: str | None = None) -> None:
         if len(self.errors) < MAX_ERRORS:
             self.errors.append((path, message))
+        if self._inside:
+            node = self._inside[-1]
+            named = path[len(node) :].lstrip(".")
+            joined = " " if message.startswith(("must ", "is ")) else ": "
+            said = f"{named}{joined}{message}" if named else message
+            self.broken.setdefault(node, reads or said)
 
     def expression(self, path: str, text: str, scope: set[str]) -> None:
         try:
@@ -133,17 +146,22 @@ class _Checker:
                 self._number(path, spec, value, scope)
             case "enum":
                 if value not in spec.choices:
-                    self.error(path, f"must be one of {', '.join(spec.choices)}")
+                    known = ", ".join(spec.choices)
+                    reads = f"{name} cannot be “{value}” ({known})"
+                    self.error(path, f"must be one of {known}", reads)
             case "var":
                 if not isinstance(value, str) or value not in self.state_keys:
-                    self.error(path, f"{value!r} is not a key of 'state'")
+                    reads = f"this block has no state named “{value}”"
+                    self.error(path, f"{value!r} is not a key of 'state'", reads)
             case "name":
                 if not isinstance(value, str) or not MESSAGE_NAME.fullmatch(value):
                     self.error(path, "must be a message name ([A-Za-z0-9_.:-], 1-64)")
                 else:
                     self.send_names.add(value)
             case "src":
-                self._src(path, value, scope)
+                self._src(path, value, scope, is_safe_src, IMAGE_SRC_PROBLEM)
+            case "file":
+                self._src(path, value, scope, is_file_path, FILE_PROBLEM)
             case "url":
                 self._url(path, value, scope)
             case "list" | "map":
@@ -164,11 +182,20 @@ class _Checker:
         if spec.high is not None and value > spec.high:
             self.error(path, f"must be <= {spec.high:g}")
 
-    def _src(self, path: str, value: Any, scope: set) -> None:
+    def _src(
+        self,
+        path: str,
+        value: Any,
+        scope: set,
+        accepts: Callable[[Any], bool],
+        problem: str,
+    ) -> None:
         if self.dynamic(path, value, scope):
             return
-        if not is_safe_src(value):
-            self.error(path, "must be a data:image/ URL or a same-origin path")
+        if not accepts(value):
+            self.error(path, problem)
+            return
+        self.templates(path, value, scope)
 
     def _url(self, path: str, value: Any, scope: set) -> None:
         if self.dynamic(path, value, scope):
@@ -222,6 +249,13 @@ class _Checker:
                 self.expression(f"{path}.{key}", expr, scope)
 
     def node(self, path: str, node: Any, scope: set[str], depth: int) -> None:
+        self._inside.append(path)
+        try:
+            self._node(path, node, scope, depth)
+        finally:
+            self._inside.pop()
+
+    def _node(self, path: str, node: Any, scope: set[str], depth: int) -> None:
         self.nodes += 1
         if self.nodes > MAX_NODES:
             if self.nodes == MAX_NODES + 1:
@@ -236,12 +270,14 @@ class _Checker:
         node_type = node.get("type")
         component = COMPONENTS.get(node_type) if isinstance(node_type, str) else None
         if component is None:
-            self.error(f"{path}.type", f"unknown component {node_type!r}")
+            reads = "there is no such component"
+            self.error(f"{path}.type", f"unknown component {node_type!r}", reads)
             return
         props = {**COMMON_PROPS, **component.props}
         for key in node:
             if key not in props:
-                self.error(f"{path}.{key}", f"unknown prop for {node_type}")
+                reads = f"it has no “{key}”"
+                self.error(f"{path}.{key}", f"unknown prop for {node_type}", reads)
         check = NODE_CHECKS.get(node_type)
         for key, problem in check(node) if check is not None else ():
             self.error(f"{path}.{key}", problem)
@@ -274,7 +310,9 @@ class _Checker:
             if spec.kind == "tabs" and (
                 not isinstance(child, dict) or child.get("type") != "tab"
             ):
+                self._inside.append(f"{path}[{i}]")
                 self.error(f"{path}[{i}]", "tabs may only contain 'tab' nodes")
+                self._inside.pop()
                 continue
             self.node(f"{path}[{i}]", child, scope, depth + 1)
 
@@ -327,6 +365,17 @@ def _computed_order(
 
 def validate_spec(spec: Any) -> ValidatedSpec:
     """Validate ``spec``; raise :class:`SpecError` with every problem found."""
+    validated, errors, _ = examine(spec)
+    if errors:
+        raise SpecError(errors)
+    return validated
+
+
+def examine(
+    spec: Any,
+) -> tuple[ValidatedSpec, list[tuple[str, str]], dict[str, str]]:
+    """``spec`` with every problem found in it, and what is wrong with each wrong component
+    by its path; raises :class:`SpecError` when it is no spec at all."""
     errors: list[tuple[str, str]] = []
     if not isinstance(spec, dict):
         raise SpecError([("spec", "must be an object")])
@@ -377,12 +426,13 @@ def validate_spec(spec: Any) -> ValidatedSpec:
         checker.templates("title", spec["title"], checker.base_scope)
 
     errors.extend(checker.errors)
-    if errors:
+    if checker.nodes > MAX_NODES or "root" not in spec:
         raise SpecError(errors[:MAX_ERRORS])
     clean = {"version": SPEC_VERSION, "layout": "inline", **spec}
-    return ValidatedSpec(
+    validated = ValidatedSpec(
         spec=clean, send_names=checker.send_names, computed_order=order
     )
+    return validated, errors[:MAX_ERRORS], checker.broken
 
 
 def build_scope(
@@ -405,7 +455,7 @@ def build_scope(
 def _prop_schema(prop: Prop) -> dict[str, Any]:
     template = {"type": "string", "pattern": r"^\s*\{\{.*\}\}\s*$"}
     match prop.kind:
-        case "text" | "literal" | "expr" | "var" | "src" | "url":
+        case "text" | "literal" | "expr" | "var" | "src" | "file" | "url":
             return {"type": "string"}
         case "name":
             return {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,64}$"}
@@ -475,6 +525,7 @@ __all__ = [
     "SpecError",
     "ValidatedSpec",
     "build_scope",
+    "examine",
     "json_schema",
     "validate_spec",
 ]

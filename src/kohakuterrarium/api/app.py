@@ -10,7 +10,6 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
@@ -18,17 +17,27 @@ from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
 from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
+from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
 from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
+from kohakuterrarium.api.auth.host_paths import HostPathMiddleware
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
+from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
+from kohakuterrarium.api.auth.socket_ticket import (
+    SocketTicketMiddleware,
+    SocketTickets,
+)
+from kohakuterrarium.api.compression import JsonCompressionMiddleware
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
+from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.errors import (
     ConflictError,
     KTError,
     NotFoundError,
+    WorkspaceFileError,
     WorkspaceMoveError,
 )
 from kohakuterrarium.terrarium.drive.errors import (
@@ -42,10 +51,11 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveTransitionError,
 )
 from kohakuterrarium.laboratory._internal.client import (
-    RequestAbortedError,
+    RequestEndedError,
     RequestTimeoutError,
 )
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
+from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.utils.logging import get_logger
@@ -144,6 +154,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     modules as sessions_creatures_modules,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    pearls as sessions_creatures_pearls,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
     plugins as sessions_creatures_plugins,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
@@ -154,6 +167,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 )
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
 from kohakuterrarium.api.ws import files as ws_files
 from kohakuterrarium.api.ws import io as ws_io
@@ -175,6 +189,8 @@ async def lifespan(app: FastAPI):
     """
     # Subscribe before requests can start turns so the first emitted event is captured.
     get_aggregator()
+    watchdog = LoopWatchdog()
+    watchdog.start()
 
     # The schema must be ready before any auth handler runs. Migration is
     # idempotent and remains required when user auth is enabled after startup.
@@ -198,6 +214,12 @@ async def lifespan(app: FastAPI):
     mirror_writer = None
 
     if lab_mode == "lab-host":
+        if app.state.auth_config.multi_user_enabled:
+            logger.warning(
+                "User accounts do not separate users in lab-host mode: every "
+                "signed-in user can see and control all sessions on this host",
+                multi_user=app.state.auth_config.multi_user,
+            )
         from kohakuterrarium.laboratory import HostConfig
         from kohakuterrarium.laboratory._internal.host import HostEngine
         from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -364,11 +386,23 @@ async def lifespan(app: FastAPI):
             except Exception:  # pragma: no cover - defensive
                 logger.exception("host_engine.stop failed")
 
+        watchdog.stop()
         # Close the session index last because earlier shutdown work may still read it.
         try:
             close_session_index()
         except Exception:  # pragma: no cover - defensive
             logger.exception("close_session_index failed")
+
+
+_FILE_ERROR_STATUS = {
+    "outside": 403,
+    "denied": 403,
+    "missing": 404,
+    "not_running": 404,
+    "remote": 409,
+    "too_large": 413,
+    "binary": 415,
+}
 
 
 def kt_error_status(exc: KTError) -> int:
@@ -379,6 +413,8 @@ def kt_error_status(exc: KTError) -> int:
     """
     if isinstance(exc, (NotFoundError, FileNotFoundError)):
         return 404
+    if isinstance(exc, WorkspaceFileError):
+        return _FILE_ERROR_STATUS.get(exc.code, 400)
     if isinstance(exc, ConflictError):
         return 409
     if isinstance(exc, ValueError):
@@ -390,7 +426,9 @@ async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
     """Return a :class:`KTError` using the API's stable ``detail`` body shape."""
     _ = request
     content = (
-        exc.payload() if isinstance(exc, WorkspaceMoveError) else {"detail": str(exc)}
+        exc.payload()
+        if isinstance(exc, (WorkspaceFileError, WorkspaceMoveError))
+        else {"detail": str(exc)}
     )
     return JSONResponse(status_code=kt_error_status(exc), content=content)
 
@@ -434,10 +472,10 @@ async def lab_transport_error_handler(
     request: Request, exc: TimeoutError
 ) -> JSONResponse:
     """Map Laboratory transport failures onto gateway statuses: a
-    worker that vanished mid-request is 502, a deadline expiry 504 —
+    request known to get no result is 502, a deadline expiry 504 —
     neither is an internal server error."""
     _ = request
-    status = 502 if isinstance(exc, RequestAbortedError) else 504
+    status = 502 if isinstance(exc, RequestEndedError) else 504
     return JSONResponse(
         status_code=status,
         content={"detail": str(exc) or type(exc).__name__},
@@ -535,7 +573,7 @@ def create_app(
     # Drive errors need 403/422/429 beyond the generic table; Starlette picks
     # the most specific handler by MRO, so this wins for every ``DriveError``.
     app.add_exception_handler(DriveError, drive_error_handler)
-    # RequestAbortedError subclasses RequestTimeoutError, so this one
+    # RequestEndedError subclasses RequestTimeoutError, so this one
     # registration covers both (Starlette dispatches by MRO).
     app.add_exception_handler(RequestTimeoutError, lab_transport_error_handler)
 
@@ -550,6 +588,12 @@ def create_app(
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
 
+    app.add_middleware(JsonCompressionMiddleware)
+
+    # Refuses paths of the host's own data (no-op without accounts). Inside, so
+    # the login gate decides first whether the caller may ask at all.
+    app.add_middleware(HostPathMiddleware)
+
     # User-authenticated requests receive isolated Terrarium instances; other
     # modes bypass this pool. Each engine resolves a fresh immutable snapshot of
     # the operator's shared Drive policy.
@@ -559,11 +603,16 @@ def create_app(
         admin_resolver=user_is_admin,
     )
 
+    # L4 — login gate (no-op unless accounts are ``required``). It sits inside CORS,
+    # which answers preflights and lets pages of other origins read the refusal.
+    app.add_middleware(UserLoginMiddleware)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=[sessions_active.UNANSWERED_NODES_HEADER],
     )
 
     # L2 — host token gate (no-op when ``auth.host_token`` empty).
@@ -572,6 +621,14 @@ def create_app(
     # Authorization headers; the browser sends the real request only
     # after preflight succeeds).
     app.add_middleware(HostTokenMiddleware)
+
+    # Logs in a socket that brings a ticket, so it runs before every login check.
+    app.state.socket_tickets = SocketTickets()
+    app.add_middleware(
+        SocketTicketMiddleware,
+        tickets=app.state.socket_tickets,
+        user_scope_key=USER_SCOPE_KEY,
+    )
 
     # Desktop shells set a per-launch token; outermost so nothing runs before it.
     launch_gate = LaunchGate.from_env()
@@ -725,6 +782,7 @@ def create_app(
     )
 
     # WebSocket routes
+    app.include_router(ws_changes.router, tags=["ws"])
     app.include_router(ws_daemon_logs.router, tags=["ws"])
     app.include_router(ws_files.router, tags=["ws"])
     app.include_router(ws_io.router, tags=["ws"])
@@ -877,6 +935,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
         sessions_creatures_model.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
+        sessions_creatures_pearls.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
         sessions_creatures_command.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
@@ -939,7 +1000,7 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
     # Serve hashed build assets (JS, CSS, images)
     assets_dir = static_dir / "assets"
     if assets_dir.is_dir():
-        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+        app.mount("/assets", HashedAssets(directory=assets_dir), name="assets")
 
     index_html = static_dir / "index.html"
     index_headers = {"Cache-Control": "no-cache"}

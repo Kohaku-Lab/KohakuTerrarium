@@ -64,6 +64,15 @@ describe("models and cost", () => {
     expect(
       estimateCost("anthropic/claude-opus-4-6", { prompt: 1_000_000, completion: 1_000_000 }),
     ).toBeCloseTo(30)
+    // 1M prompt fully cached plus 1M output on Opus 5.6: 0.2 + 20
+    expect(
+      estimateCost("anthropic/claude-opus-5.6@reasoning=high", {
+        prompt: 1_000_000,
+        cached: 1_000_000,
+        completion: 1_000_000,
+      }),
+    ).toBeCloseTo(20.2)
+    expect(priceFor("anthropic/claude-sonnet-5.6").prefix).toBe("claude-sonnet-5-6")
   })
 
   it("formats tokens and errors", () => {

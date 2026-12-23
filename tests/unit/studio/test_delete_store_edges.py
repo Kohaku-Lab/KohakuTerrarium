@@ -7,13 +7,16 @@ raises. Lines that require a production hash-race or a magic empty
 ``last_exc`` after a PermissionError loop are named in the closest docstring.
 """
 
+import shutil
 from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence import store as store_mod
+from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.sessions.live import live_sessions
+from kohakuterrarium.utils.drive_migration_lock import drive_migration_guard
 
 
 def _closed_store(tmp_path, name: str = "alice") -> Path:
@@ -118,6 +121,30 @@ class TestUnlinkRetrySeam:
         assert path.exists()
 
 
+class TestDeleteVersionedFamily:
+    def test_removes_data_and_keeps_only_first_level_locks(self, tmp_path, monkeypatch):
+        bare = _closed_store(tmp_path)
+        versioned = bare.with_name(f"{bare.name}.v3")
+        shutil.copyfile(bare, versioned)
+        SessionStore(str(versioned), writer_lock=True).close(update_status=False)
+        drives = versioned.with_name(f"{versioned.name}.drives")
+        drives.write_bytes(b"drives")
+        with drive_migration_guard(versioned):
+            pass
+        monkeypatch.setattr(store_mod, "_SESSION_DIR", tmp_path)
+
+        deleted = store_mod.delete_session_files("alice")
+
+        assert {bare, versioned, drives} <= set(deleted)
+        assert {f.name for f in tmp_path.glob("alice*")} == {
+            "alice.kohakutr.lock",
+            "alice.kohakutr.drives.migrate-lock",
+            "alice.kohakutr.v3.lock",
+            "alice.kohakutr.v3.drives.migrate-lock",
+        }
+        assert store_mod.delete_session_files("alice") == []
+
+
 class TestDiskUsageListingErrors:
     def test_artifacts_dir_stat_oserror_is_skipped(self, tmp_path, monkeypatch):
         session = _closed_store(tmp_path, "alice")
@@ -153,6 +180,22 @@ class TestDiskUsageListingErrors:
         other.mkdir()
         assert store_mod.resolve_session_path_in("alice", tmp_path) == path
         assert store_mod.resolve_session_path_in("alice", other) is None
+
+    def test_delete_and_usage_of_an_explicit_directory(self, tmp_path, monkeypatch):
+        default, other = tmp_path / "default", tmp_path / "other"
+        for folder in (default, other):
+            folder.mkdir()
+            _closed_store(folder, "alice")
+        monkeypatch.setattr(store_mod, "_SESSION_DIR", default)
+        index = get_session_index_default(other)
+        assert [row["name"] for row in index.iter_entries()] == ["alice"]
+        # A part of the name finds the session in that directory only.
+        assert store_mod.delete_session_files("ali", other)
+        assert not (other / "alice.kohakutr").exists()
+        assert (default / "alice.kohakutr").exists()
+        assert list(index.iter_entries()) == []
+        assert store_mod.disk_usage(other)["count"] == 0
+        assert store_mod.disk_usage()["count"] == 1
 
 
 class TestSessionTargetsAndHistory:

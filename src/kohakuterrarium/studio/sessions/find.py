@@ -1,33 +1,35 @@
-"""Resolve creatures and apply consistent display-name changes.
-
-Studio accepts engine IDs and user-facing names, while several nested runtime
-objects cache the display name. These helpers centralize both behaviors without
-introducing a lifecycle import cycle.
-"""
+"""Resolve the creature a client addresses by engine id or by name."""
 
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.studio._runtime import as_engine
-from kohakuterrarium.terrarium.creature.host import (
-    apply_creature_name as _engine_apply_creature_name,
-)
+from kohakuterrarium.terrarium.creature.naming import graph_members
+from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
 
 
-def apply_creature_name(creature, name: str) -> None:
-    """Push a display-name change onto every nested object that caches it.
+def find_addressed(service: "TerrariumService", session_id: str, name: str):
+    """Resolve what a conversation client calls ``name``.
 
-    Delegates to the engine's canonical implementation
-    (:func:`kohakuterrarium.terrarium.creature.host.apply_creature_name`)
-    so studio renames and engine spawn-time renames stay byte-identical.
-    This used to be a hand-maintained duplicate; it drifted when the
-    canonical copy learned to retarget the live ``SessionOutput`` event
-    recorder — a studio rename then kept recording events under the OLD
-    name while history reads used the new display name.
+    Such a client keys its tabs by shown names, so the creature shown as
+    ``name`` comes before one that has it as its id and was once called that.
     """
-    _engine_apply_creature_name(creature, name)
+    engine = as_engine(service)
+    topology = getattr(engine, "_topology", None)
+    if topology is not None:
+        members = graph_members(engine, session_id)
+        shown = [c for c in members if c.name == name]
+        gave_up = any(
+            c.creature_id == name
+            and c.name != name
+            and name in creature_name_aliases(c)
+            for c in members
+        )
+        if gave_up and len(shown) == 1:
+            return shown[0]
+    return find_creature(engine, session_id, name)
 
 
 def find_creature(service: "TerrariumService", session_id: str, name_or_id: str):
@@ -36,8 +38,8 @@ def find_creature(service: "TerrariumService", session_id: str, name_or_id: str)
     The engine's namespace is creature_id (``alice_abc12345``), but the
     frontend often sends display names (``alice``, ``root``) because
     those are what users + tab labels see.  This helper tries the
-    engine's exact-id lookup first, then falls back to matching
-    ``creature.name`` within the given session, and finally — when the
+    engine's exact-id lookup first, then matches ``creature.name`` within the
+    given session, then a name or id the creature had earlier, and finally — when the
     caller asks for the literal string ``"root"`` — falls back to the
     creature flagged ``is_privileged=True`` in the target session.
 
@@ -69,6 +71,7 @@ def find_creature(service: "TerrariumService", session_id: str, name_or_id: str)
                 if graph.graph_id == session_id:
                     candidates = list(graph.creature_ids)
                     break
+    earlier = []
     for cid in candidates:
         try:
             cand = engine.get_creature(cid)
@@ -76,6 +79,17 @@ def find_creature(service: "TerrariumService", session_id: str, name_or_id: str)
             continue
         if cand.name == name_or_id:
             return cand
+        if name_or_id in creature_name_aliases(cand):
+            earlier.append(cand)
+    # A client that has not seen a rename still addresses the earlier name.
+    if len(earlier) == 1:
+        return earlier[0]
+    # An id of an earlier run means a creature only within its own session.
+    if not earlier and session_id != "_":
+        members = [c for c in engine.list_creatures() if c.creature_id in candidates]
+        had = [c for c in members if name_or_id in getattr(c, "former_ids", ())]
+        if len(had) == 1:
+            return had[0]
 
     # The UI uses ``root`` as a stable alias. If several privileged creatures
     # share a graph, prefer the conventional ID, then the display name, then ID order.

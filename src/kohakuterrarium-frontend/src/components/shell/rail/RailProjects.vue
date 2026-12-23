@@ -16,8 +16,9 @@
     <!-- Blank space remains a project drop target without changing session drops. -->
     <div v-if="!empty" class="relative flex-1 min-h-[16px]" data-test="projects-tail-dropzone" @dragleave="dragLeaveTail" @dragover.stop="dragOverTail" @drop.stop="dropOnTail" />
 
-    <DirectoryPickerDialog v-model="pickerOpen" @pick="onPick" />
-    <NewSessionDialog v-if="newPwd !== null" :key="newPwd" :initial-pwd="newPwd" @close="newPwd = null" />
+    <FolderSheet v-if="isCompact && pickerOpen" :depth="1" :title="t('lab.rail.projects.add')" @close="pickerOpen = false" @pick="onFolder" />
+    <DirectoryPickerDialog v-else-if="!isCompact" v-model="pickerOpen" @pick="onPick" />
+    <NewSession v-if="newPwd !== null" :key="newPwd" :initial-pwd="newPwd" @close="newPwd = null" />
   </div>
 </template>
 
@@ -28,7 +29,9 @@ import { ElMessage } from "element-plus"
 import DirectoryPickerDialog from "@/components/common/DirectoryPickerDialog.vue"
 import RailProjectRow from "@/components/shell/rail/RailProjectRow.vue"
 import { projectRowsFromCache, sessionOrderAtDrop, sessionSavedName } from "@/components/shell/rail/projectSessions"
-import NewSessionDialog from "@/components/shell/newSession/NewSessionDialog.vue"
+import NewSession from "@/components/shell/newSession/NewSession.vue"
+import { FolderSheet } from "@/components/shell/touch/lazyParts"
+import { useDensity } from "@/composables/useDensity"
 import { useConversationsStore } from "@/stores/conversations"
 import { projectNode, useProjectsStore } from "@/stores/projects"
 import { getRuntimeScope } from "@/stores/runtimeScope"
@@ -44,6 +47,7 @@ import { useI18n } from "@/utils/i18n"
 const { t } = useI18n()
 const projects = useProjectsStore()
 const conversations = useConversationsStore()
+const { isCompact } = useDensity()
 const pickerOpen = ref(false)
 const newPwd = ref(null)
 const drag = ref(null)
@@ -271,6 +275,11 @@ function startIn(project) {
 
 async function onPick(path) {
   if (path) await projects.add(path)
+}
+
+function onFolder(path) {
+  pickerOpen.value = false
+  return onPick(path)
 }
 
 watch(

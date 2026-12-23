@@ -16,6 +16,7 @@ Discipline rules — every test in any tier must follow these:
 These rules are how we earn the right to claim "covered."
 """
 
+import asyncio
 import ipaddress
 import os
 import subprocess
@@ -52,6 +53,10 @@ _SESSION_CONFIG_DIR = Path(tempfile.mkdtemp(prefix="kt-test-session-config-"))
 os.environ["KT_CONFIG_DIR"] = str(_SESSION_CONFIG_DIR)
 # The operator's home, captured before any fixture redirects HOME; read-only.
 os.environ.setdefault("KT_TEST_REAL_HOME", str(Path.home()))
+# Paths that modules compute from the home folder while they are imported.
+_SESSION_HOME = Path(tempfile.mkdtemp(prefix="kt-test-session-home-"))
+for _name in ("HOME", "USERPROFILE"):
+    os.environ[_name] = str(_SESSION_HOME)
 # LiteLLM reads its bundled cost map instead of retrying a blocked download.
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 
@@ -74,11 +79,17 @@ from kohakuterrarium.testing.llm_seam import (  # noqa: E402
     forbid_real_providers,
     install_llm_seam,
 )
-from tests.helpers import real_config_guard, resume_shadow  # noqa: E402
+from tests.helpers import (  # noqa: E402
+    real_config_guard,
+    resume_shadow,
+    windows_runs,
+)
 from tests.helpers.browser_site import enforce_browser  # noqa: E402
 
 _LOOPBACK_NAMES = {"localhost", "localhost.localdomain", "ip6-localhost", ""}
 _NETWORK_GUARD = {"blocked": False}
+# The HTTP and the lab port of a KT server started without options.
+_KT_DEFAULT_PORTS = (8001, 8100)
 
 
 def _is_loopback(host) -> bool:
@@ -96,17 +107,25 @@ def _is_loopback(host) -> bool:
 
 
 def _network_audit(event, args):
-    """Refuse non-loopback connects and lookups while a test blocks the network."""
+    """Refuse non-loopback connects and lookups, and the operator's own server,
+    while a test blocks the network."""
     if not _NETWORK_GUARD["blocked"]:
         return
-    if event == "socket.connect":
+    if event in ("socket.connect", "socket.bind"):
         address = args[1]
-        host = address[0] if isinstance(address, tuple) and address else None
+        if not isinstance(address, tuple) or len(address) < 2:
+            return
+        host, port = address[:2]
     elif event == "socket.getaddrinfo":
-        host = args[0]
+        host, port = args[0], None
     else:
         return
-    if not _is_loopback(host):
+    if port in _KT_DEFAULT_PORTS and _is_loopback(host):
+        raise OSError(
+            f"port {port} is refused in tests: the operator's own KT server may "
+            "use it; let the test bind port 0"
+        )
+    if event != "socket.bind" and not _is_loopback(host):
         raise OSError(
             f"network is blocked in tests (to {host!r}); "
             "mark the test @pytest.mark.allow_network if it must reach out"
@@ -114,8 +133,19 @@ def _network_audit(event, args):
 
 
 sys.addaudithook(_network_audit)
+sys.addaudithook(real_config_guard.refuse_writes)
 
-_REAL_CONFIG_SNAPSHOT: dict[str, str | None] | None = None
+if sys.platform == "win32":
+    # Windows event loops connect without raising the audit event.
+    _proactor_connect = asyncio.IocpProactor.connect
+
+    def _proactor_connect_audited(self, conn, address):
+        _network_audit("socket.connect", (conn, address))
+        return _proactor_connect(self, conn, address)
+
+    asyncio.IocpProactor.connect = _proactor_connect_audited
+
+_REAL_CONFIG_SNAPSHOT: dict[str, real_config_guard.Stamp] | None = None
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -287,6 +317,7 @@ def pytest_configure(config):
     suite still runs.  The pyproject default stays at ``thread`` so
     nothing changes for explicit ``--timeout-method`` overrides.
     """
+    windows_runs.install(config)
     if sys.platform != "win32":
         try:
             config.option.timeout_method = "signal"
@@ -340,6 +371,7 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     # ``KT_CONFIG_DIR`` could itself point at the real config and
     # bypass the autouse intent.
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "kt-config-isolated"))
+    monkeypatch.delenv("KT_SERVER_RUN_DIR", raising=False)
     # Summaries default to the llm source, which would consume ScriptedLLM entries.
     monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "heuristic")
     yield
@@ -381,17 +413,12 @@ def _isolated_home(tmp_path_factory, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_real_provider_login(monkeypatch):
-    """Make a test fail loudly instead of opening a real provider login.
-
-    A provider built without credentials falls back to the browser OAuth flow.
-    A test that exercises that path replaces ``oauth_login`` itself.
-    """
+    """Make a test fail loudly instead of opening a real provider login."""
 
     async def _refuse(*args, **kwargs):
         raise AssertionError("a test tried to start a real provider login")
 
     monkeypatch.setattr("kohakuterrarium.llm.codex.auth.oauth_login", _refuse)
-    monkeypatch.setattr("kohakuterrarium.llm.codex.provider.oauth_login", _refuse)
 
 
 @pytest.fixture(autouse=True)
@@ -462,7 +489,8 @@ def native_image_gen(monkeypatch):
         translate_image_gen_tool,
     )
 
-    tool_catalog.get_builtin_tool("bash")
+    # Importing the shipped tool registers it, so that has to come first.
+    tool_catalog.get_builtin_tool("image_gen")
     monkeypatch.setitem(tool_catalog._BUILTIN_TOOLS, "image_gen", NativeImageGenTool)
     monkeypatch.setattr(
         CodexOAuthProvider,

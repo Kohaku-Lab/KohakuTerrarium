@@ -209,6 +209,8 @@ input:
 - `async on_processing_start()`、`async on_processing_end()`
 - `def on_activity(activity_type: str, detail: str)`：工具/子代理事件
 - 选用：`async on_user_input(text)`、`async on_resume(events)`
+- 类别属性 `supports_interactive`：有人能在这个输出上回答问题（审批、`ask_user`）时设为
+  `True`；问题等待回答期间，时间限制暂停计时。`False` 表示没有人能回答
 
 ```python
 # outputs/discord.py
@@ -328,7 +330,6 @@ SPECIALIST_CONFIG = SubAgentConfig(
     description="Does niche analysis.",
     system_prompt="You analyze X. Return a short summary.",
     tools=["read", "grep"],
-    interactive=False,
     can_modify=False,
     model="subagent-default",
     default_plugins=["auto-compact"],

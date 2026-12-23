@@ -393,7 +393,7 @@ describe("paged history consumers", () => {
       vi.mocked(terrariumAPI.getHistoryPage).mockResolvedValueOnce(page(prompts, { older: false }))
       await chat.initHistoryPage("root")
       await nextTick()
-      expect(wrapper.find('[title="pending attention"]').text()).toBe("!")
+      expect(wrapper.find('[title="Waiting for you"]').text()).toBe("!")
       expect(decodeURIComponent(favicon.href)).toContain("#dc2626")
 
       chat._ws = { readyState: WebSocket.OPEN, send: vi.fn() }
@@ -410,7 +410,7 @@ describe("paged history consumers", () => {
         closes.push(event(73 + index, "widget_close", { widget_id: widgetId, reason }))
         expect(chat.attentionSummary("root").pending).toBe(1 - index)
         await nextTick()
-        expect(wrapper.find('[title="pending attention"]').exists()).toBe(index === 0)
+        expect(wrapper.find('[title="Waiting for you"]').exists()).toBe(index === 0)
         if (index === 0) expect(decodeURIComponent(favicon.href)).toContain("#dc2626")
       }
       expect(chat.messagesByTab.root[0].replied).toBe(true)
@@ -423,7 +423,7 @@ describe("paged history consumers", () => {
       await chat.initHistoryPage("root")
       await nextTick()
       expect(chat.attentionSummary("root").pending).toBe(0)
-      expect(wrapper.find('[title="pending attention"]').exists()).toBe(false)
+      expect(wrapper.find('[title="Waiting for you"]').exists()).toBe(false)
       expect(favicon.getAttribute("href")).toBe("/favicon.ico")
     } finally {
       wrapper.unmount()
@@ -737,12 +737,210 @@ describe("paged history consumers", () => {
       .mockResolvedValueOnce(page([event(10)], { before: "b10", older: false }))
     await chat._loadHistory("root")
     chat._onMessage({ type: "text", source: "root", content: "live" })
-    // Rows that never came from history give the merge nothing to line up with.
-    for (const message of chat.messagesByTab.root) delete message._historyKeys
+    // The history row on screen is not among the rows the longer history gives.
+    chat.messagesByTab.root[0]._historyKeys = ["e:other"]
+    chat.messagesByTab.root[0].id = "other"
     const before = [...chat.messagesByTab.root]
     await chat.prefetchOlderHistory("root")
     expect(chat.materializeOlderHistory("root").applied).toBe(false)
     expect(chat.messagesByTab.root).toEqual(before)
+  })
+
+  it("puts older rows above live output when no row on screen came from history", async () => {
+    const turn = { turn_index: 9, branch_id: 0 }
+    vi.spyOn(terrariumAPI, "getHistoryPage")
+      .mockResolvedValueOnce(page([event(20, "plugin_hook_timing", turn)], { is_processing: true }))
+      .mockResolvedValueOnce(
+        page([event(10), event(18, "user_message", turn), event(19, "text", turn)], {
+          before: "b10",
+          older: false,
+        }),
+      )
+    await chat._loadHistory("root")
+    expect(chat.messagesByTab.root).toEqual([])
+    chat._onMessage({ type: "text", source: "root", content: " live", ...turn })
+    const live = chat.messagesByTab.root[0]
+    await chat.prefetchOlderHistory("root")
+    expect(chat.materializeOlderHistory("root").applied).toBe(true)
+    expect(chat.messagesByTab.root.map((row) => row.role)).toEqual(["user", "user", "assistant"])
+    expect(content(chat)).toEqual(["10", "18", "19 live"])
+    expect(chat.messagesByTab.root[2]).toBe(live)
+  })
+
+  it("shows a running turn the same whole or cut into pages at any record", async () => {
+    const turn = { turn_index: 5, branch_id: 1 }
+    let id = 10
+    const add = (type, extra) => event(id++, type, { ...turn, content: undefined, ...extra })
+    const say = (content) => add("text_chunk", { content, chunk_seq: 0 })
+    const call = (job) => add("tool_call", { name: "read", call_id: job, args: { path: job } })
+    const done = (job) => add("tool_result", { name: "read", call_id: job, output: `out ${job}` })
+    const child = (activity, detail) =>
+      add("subagent_tool", {
+        subagent: "explore",
+        job_id: "s",
+        tool_name: "grep",
+        activity,
+        detail,
+      })
+    const records = [
+      event(5, "user_message", { turn_index: 4, branch_id: 1, content: "before" }),
+      add("user_message", { content: "go" }),
+      add("processing_start"),
+      say("one "),
+      say("two "),
+      call("a"),
+      call("b"),
+      done("b"),
+      done("a"),
+      say("three "),
+      add("subagent_call", { name: "explore", job_id: "s", task: "look" }),
+      child("tool_start", "first"),
+      child("tool_done", "found"),
+      child("tool_start", "second"),
+      add("subagent_result", { name: "explore", job_id: "s", output: "done" }),
+      call("c"),
+      say("four "),
+      done("c"),
+    ]
+    const parts = (list) =>
+      list.map((part) =>
+        part.type === "text"
+          ? part.content
+          : [part.kind, part.name, part.jobId, part.args, part.status, part.result].concat(
+              part.children?.length ? [parts(part.children)] : [],
+            ),
+      )
+    const shown = () =>
+      chat.messagesByTab.root.map((row) => [row.role, row.parts ? parts(row.parts) : row.content])
+    const read = vi.spyOn(terrariumAPI, "getHistoryPage")
+    const busy = { is_processing: true, live: { position: 9, text: "five", ...turn } }
+
+    read.mockResolvedValueOnce(page(records, { older: false, ...busy }))
+    await chat.initHistoryPage("root")
+    const whole = shown()
+    expect(whole).toHaveLength(3)
+    for (let cut = 1; cut < records.length; cut += 1) {
+      for (const lower of [0, Math.max(0, cut - 3)]) {
+        chat.messagesByTab.root = []
+        read.mockReset()
+        read.mockResolvedValueOnce(page(records.slice(cut), { before: "b2", ...busy }))
+        read.mockResolvedValueOnce(
+          page(records.slice(lower, cut), { before: "b1", older: lower > 0 }),
+        )
+        if (lower > 0) read.mockResolvedValueOnce(page(records.slice(0, lower), { older: false }))
+        await chat.initHistoryPage("root")
+        while (chat.historyPageByTab.root.hasOlder) {
+          await chat.prefetchOlderHistory("root")
+          expect(chat.materializeOlderHistory("root").applied).toBe(true)
+        }
+        expect([cut, lower, shown()]).toEqual([cut, lower, whole])
+      }
+    }
+  })
+
+  describe("joining a history read to the live stream", () => {
+    const turn = { turn_index: 5, branch_id: 1 }
+    const live = (position, text = "") => ({ live: { position, text, ...turn } })
+    const text = (content, log_position) => ({
+      type: "text",
+      source: "root",
+      content,
+      log_position,
+      ...turn,
+    })
+    const tool = (kind, job_id, log_position) => ({
+      type: "activity",
+      activity_type: kind,
+      source: "root",
+      name: "read",
+      job_id,
+      log_position,
+      ...turn,
+    })
+    const shown = () =>
+      chat.messagesByTab.root.map((row) =>
+        row.parts ? row.parts.map((part) => part.content ?? `#${part.jobId}`) : row.content,
+      )
+    const stored = (extra) =>
+      page(
+        [
+          event(20, "user_message", turn),
+          event(21, "text_chunk", { ...turn, content: "one", chunk_seq: 0 }),
+          event(22, "tool_call", { ...turn, name: "read", call_id: "a", args: {} }),
+        ],
+        { is_processing: true, live_job_ids: ["a"], ...extra },
+      )
+
+    it("drops the frames the read already holds and continues the open reply", async () => {
+      vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValueOnce(stored(live(30, "two ")))
+      await chat._loadHistory("root")
+      expect(shown()).toEqual(["20", ["one", "#a", "two "]])
+      // Sent before the read, delivered after it.
+      for (const frame of [text("one", 27), tool("tool_start", "a", 28), text("two ", 30)])
+        chat._onMessage(frame)
+      expect(shown()).toEqual(["20", ["one", "#a", "two "]])
+      chat._onMessage(text("three", 31))
+      chat._onMessage(tool("tool_start", "b", 32))
+      chat._onMessage(text("four", 33))
+      expect(shown()).toEqual(["20", ["one", "#a", "two three", "#b", "four"]])
+    })
+
+    it("shows a reply once after a reconnect while its first text is still unstored", async () => {
+      const head = [
+        event(20, "user_message", turn),
+        event(21, "assistant_round_start", { ...turn, content: undefined }),
+      ]
+      const busy = { is_processing: true }
+      vi.spyOn(terrariumAPI, "getHistoryPage")
+        .mockResolvedValueOnce(page(head, { ...busy, ...live(30, "one ") }))
+        .mockResolvedValueOnce(page([], { ...busy, ...live(40, "one two three ") }))
+      await chat._loadHistory("root")
+      chat._onMessage(text("two ", 31))
+      expect(shown()).toEqual(["20", ["one two "]])
+      // The socket dropped here; the new one starts with the whole open text.
+      await chat._loadHistory("root")
+      chat._onMessage(text("one two three ", 39))
+      chat._onMessage(text("four", 41))
+      expect(shown()).toEqual(["20", ["one two three four"]])
+    })
+
+    it("shows every frame when the server sends no position", async () => {
+      vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValueOnce(stored())
+      await chat._loadHistory("root")
+      chat._onMessage(text("two", undefined))
+      expect(shown()).toEqual(["20", ["one", "#a", "two"]])
+    })
+
+    it("still ends the turn from a frame the read already covers", async () => {
+      vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValueOnce(stored(live(30)))
+      await chat._loadHistory("root")
+      chat._onMessage({ type: "processing_end", source: "root", log_position: 30, ...turn })
+      expect(chat.processingByTab.root).toBe(false)
+    })
+
+    it("leaves unstored text of another branch than the one shown out", async () => {
+      vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValueOnce(
+        stored({ live: { position: 30, text: "other", turn_index: 5, branch_id: 2 } }),
+      )
+      chat.branchViewByTab.root = { 5: 1 }
+      await chat._loadHistory("root")
+      expect(shown()).toEqual(["20", ["one", "#a"]])
+    })
+
+    it("tells whether the running turn is loaded from its start", async () => {
+      const read = vi.spyOn(terrariumAPI, "getHistoryPage")
+      read.mockResolvedValueOnce(page([event(21, "text", turn)], { is_processing: true }))
+      await chat.initHistoryPage("root")
+      expect(chat.historyHoldsNewestTurn("root")).toBe(false)
+      read.mockResolvedValueOnce(
+        page([event(19, "user_message", turn), event(20, "processing_start", turn)], {
+          before: "b19",
+        }),
+      )
+      await chat.prefetchOlderHistory("root")
+      chat.materializeOlderHistory("root")
+      expect(chat.historyHoldsNewestTurn("root")).toBe(true)
+    })
   })
 
   it("treats live job ids as authoritative and retains result-first tools across page boundaries", async () => {

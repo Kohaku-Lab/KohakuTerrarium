@@ -26,6 +26,7 @@ from kohakuterrarium.llm.recovery.request_budget import (
     effective_target,
     fit_request,
 )
+from kohakuterrarium.llm.scripted_model import refuse_real_provider
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -205,6 +206,7 @@ class BaseLLMProvider:
     provider_native_tools: frozenset[str] = frozenset()
 
     def __init__(self, config: LLMConfig | None = None):
+        refuse_real_provider(self)
         self.config = config or LLMConfig(model="")
         self._last_tool_calls: list[NativeToolCall] = []
         self._emergency_drop_callbacks: list[Callable[[list[dict[str, Any]]], None]] = (
@@ -217,6 +219,9 @@ class BaseLLMProvider:
 
     async def close(self) -> None:
         """No-op cleanup for providers without persistent resources."""
+
+    def check_credentials(self) -> None:
+        """Raise when credentials looked up only at request time are missing."""
 
     def fork(self) -> "BaseLLMProvider":
         """Return a sibling for an independent conversation.

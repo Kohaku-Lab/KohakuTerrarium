@@ -14,7 +14,7 @@ User-facing docs:
 
 - Concept (4-layer wire stack, L4 verbs, session sync, resume,
   identity, cluster fold): `docs/en/concepts/laboratory.md`.
-- Operator guide (`kt serve --mode lab-host`, `kt lab-client`,
+- Operator guide (`kt serve start --mode lab-host`, `kt lab-client`,
   programmatic embedding): `docs/en/guides/laboratory.md`.
 
 ## Public API surface (L4)

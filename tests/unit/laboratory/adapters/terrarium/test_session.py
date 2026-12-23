@@ -16,12 +16,14 @@ from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
+from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.graph.manifest import (
     GraphManifest,
     ManifestCreature,
     save_manifest,
 )
+from kohakuterrarium.terrarium.recipe.identity import RecipeIdentityReservations
 
 
 class _FakeNode:
@@ -42,6 +44,7 @@ class _FakeEngine:
 
     def __init__(self):
         self._session_stores: dict[str, SessionStore] = {}
+        self._recipe_identities = RecipeIdentityReservations()
         self._adopt_result: str | None = None
         self._adopt_calls: list[dict] = []
         self._creatures: dict[str, object] = {}
@@ -166,6 +169,27 @@ async def test_unload_retry_requires_matching_saved_graph(_adapter, _engine, tmp
         else:
             assert result == {"ok": True, "removed": ["c1"]}
     assert not _engine._removed
+
+
+async def test_add_owner_names_who_started_a_live_session(_adapter, _engine, tmp_path):
+    store = _store_with_events(tmp_path, "live", "worker", 1)
+    _engine._session_stores["graph"] = store
+    heard = []
+    observe_session_stores(
+        _engine,
+        lambda *_: None,
+        saved=lambda sid, saved: heard.append((sid, saved.load_meta()["owners"])),
+    )
+
+    async def add(**body):
+        return await _adapter._dispatch(_msg("add_owner", body))
+
+    assert await add(session_id="graph", owner="7") == {"ok": True, "owners": ["7"]}
+    assert store.load_meta()["owners"] == ["7"]
+    # The mirror is sent the metadata as after a checkpoint.
+    assert heard == [("graph", ["7"])]
+    assert (await add(session_id="graph"))["error"]["kind"] == "invalid"
+    assert (await add(session_id="gone", owner="7"))["error"]["kind"] == "not_found"
 
 
 class TestConstruction:

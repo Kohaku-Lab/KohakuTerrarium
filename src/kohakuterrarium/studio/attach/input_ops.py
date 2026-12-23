@@ -9,18 +9,23 @@ from kohakuterrarium.llm.message import (
     content_parts_to_dicts,
     normalize_content_parts,
 )
-from kohakuterrarium.studio.sessions.lifecycle import find_creature
+from kohakuterrarium.studio.sessions.find import find_addressed
+from kohakuterrarium.terrarium.creature.typed_input import typed_text
+from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 
 def _normalize_input_content(data: dict[str, Any]) -> str | list[dict[str, Any]]:
-    """Return a canonical text or content-part payload from a websocket frame."""
+    """Return a canonical text or content-part payload from a websocket frame.
+
+    A slash line is a string, also when the client sent it as one text part.
+    """
     content = data.get("content")
     if isinstance(content, list):
         parts = normalize_content_parts(content) or []
-        return content_parts_to_dicts(parts)
+        return typed_text(content_parts_to_dicts(parts))
     if isinstance(content, str):
         return content
     message = data.get("message", "")
@@ -37,7 +42,17 @@ def _resolve_target(engine: Any, creature: Any, session_id: str, data: dict) -> 
     target_name = (data.get("target") or "").strip()
     if not target_name or target_name == creature.name:
         return creature
-    return find_creature(engine, creature.graph_id or session_id, target_name)
+    return find_addressed(engine, creature.graph_id or session_id, target_name)
+
+
+def addressed_name(target: Any, name: Any, default: str = "") -> str:
+    """The name a client that calls ``target`` ``name`` expects in its frames.
+
+    A client keys its view by the name it knows, so an earlier name is echoed
+    back. An id, an alias or no name reads as ``default`` or the current name.
+    """
+    known = isinstance(name, str) and name.strip() in creature_name_aliases(target)
+    return name.strip() if known else default or target.name
 
 
 def _handle_pending_op(
@@ -83,7 +98,7 @@ def _handle_pending_op(
             "type": ack_type,
             "event_id": event_id,
             "status": status,
-            "source": target.name,
+            "source": addressed_name(target, data.get("target")),
             "ts": time.time(),
         }
     )
@@ -97,10 +112,13 @@ async def _process_input(
     pending_id: str,
     branch_view: dict | None = None,
     wake: Callable[[], Awaitable[Any]] | None = None,
+    command: Callable[[], Awaitable[dict[str, Any]]] | None = None,
 ) -> None:
     """Inject input without blocking the websocket receive loop.
 
     ``wake`` runs first and starts the target creature when it is stopped.
+    ``command`` runs in place of a turn and returns the frame that answers it,
+    which only this client gets.
 
     Errors and terminal notices use the outbound queue so this task does not need
     direct access to the websocket and inbound frames such as ``ui_reply`` remain
@@ -112,6 +130,11 @@ async def _process_input(
     acknowledgement exposes ``pending_id`` for later edit or cancellation.
     """
     try:
+        if command is not None:
+            answer = await command()
+            queue.put_nowait({**answer, "source": source_name, "ts": time.time()})
+            _release_client(agent, queue, source_name)
+            return
         if wake is not None:
             await wake()
         options = {"branch_view": branch_view} if branch_view is not None else {}
@@ -153,7 +176,12 @@ async def _process_input(
         except asyncio.QueueFull:
             logger.debug("input_queued frame dropped — queue full")
         return
-    # A queued turn can start before this older input coroutine resumes.
+    _release_client(agent, queue, source_name)
+
+
+def _release_client(agent: Any, queue: asyncio.Queue, source_name: str) -> None:
+    """Tell the client that nothing runs, unless a turn of the creature does."""
+    # A queued turn can start before an older input coroutine resumes.
     if agent.is_processing:
         return
     try:

@@ -49,6 +49,9 @@ describe("mediaSourceUrl", () => {
     expect(mediaSourceUrl(raw)).toBe(raw)
     expect(mediaSourceUrl("/api/files/raw?path=%2Ftmp%2Fa.mp4&x=1")).toBe("")
     expect(mediaSourceUrl("/api/files/raw?path=")).toBe("")
+    for (const share of ["//evil/s/a.png", "\\\\evil\\s\\a.png"])
+      expect(mediaSourceUrl(`/api/files/raw?path=${encodeURIComponent(share)}`)).toBe("")
+    expect(mediaSourceUrl("file:////evil/s/a.png")).toBe("")
   })
 })
 

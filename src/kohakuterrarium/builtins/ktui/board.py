@@ -1,10 +1,10 @@
-"""The board behind the active-items row (↓ from the input, ctrl+b, ``/agents``).
+"""The board (ctrl+b, ``/agents``; inline also ↓ from the input, the active-items row).
 
 A picker docked at the input with a section per kind: creatures, sub-agents (running and
-recently finished), jobs and approvals. Enter on a creature focuses it; on a sub-agent it opens
-its trace, which follows a running sub-agent live (``s`` stops it, ``e`` lists or groups its
-calls, esc goes back to the input); on a job, its Stop / Background card; on an approval, the
-approval itself.
+recently finished), jobs and approvals. Enter on a creature focuses it; on an approval it opens
+the approval. Full screen shows a sub-agent or a job on the Work page; inline docks it at the
+input: a trace that follows a running sub-agent live (``s`` stops it, ``e`` lists or groups its
+calls, esc goes back to the input), a job's Stop / Background card.
 """
 
 import shutil
@@ -37,7 +37,7 @@ class Board:
         shell = self.shell
         match section:
             case "approvals":
-                shell.interactions.show_next()
+                shell.interactions.open_current()
                 return
             case "queued":
                 shell.app.notify("ctrl+x cancels the newest queued message", "info")
@@ -59,14 +59,12 @@ class Board:
 
         kind, _, rest = str(choice).partition(":")
         match kind:
+            case "trace" | "job" if shell.mode == "fullscreen":
+                shell.chrome.choose(str(choice))
             case "creature":
                 shell.focus(rest)
             case "ask":
-                pending = next(
-                    (p for p in shell.interactions.items if p.id == rest), None
-                )
-                shell.interactions.hide()
-                shell.interactions.show(pending)
+                shell.interactions.open(shell.interactions.find(rest))
             case "trace":
                 cid, _, job_id = rest.partition(":")
                 await self.trace(cid, job_id)
@@ -151,7 +149,7 @@ class Board:
         if queued:
             segments.append({"label": f"⋯ {queued} queued", "value": "queued"})
         if shell.interactions.count:
-            label = f"! {shell.interactions.count} waiting · alt+j"
+            label = f"! {shell.interactions.count} waiting · F2"
             segments.append({"label": label, "value": "approvals"})
         return segments
 

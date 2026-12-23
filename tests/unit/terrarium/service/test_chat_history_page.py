@@ -8,13 +8,18 @@ genuine.
 """
 
 import asyncio
+import random
 import threading
 from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.history.paging import HistoryPagingError
+from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.attach._event_stream import StreamOutput
+from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.service import history as history_service
 
@@ -163,3 +168,108 @@ async def test_live_reads_follow_accepted_writes_off_loop(
         release.set()
         await reading
         await asyncio.to_thread(other.close)
+
+
+async def test_follow_up_event_pages_do_not_copy_the_live_conversation(
+    store, monkeypatch
+):
+    _events(store, ["c0", "c1", "c2", "c3", "c4"])
+    service = LocalTerrariumService(_fake_engine(store))
+    taken = []
+    original = history_service._chat_snapshot
+
+    def counting(agent):
+        taken.append(agent)
+        return original(agent)
+
+    monkeypatch.setattr(history_service, "_chat_snapshot", counting)
+    first = await service.chat_history_page("ag", stream="events", limit=2)
+    assert len(taken) == 1
+    hp = first["history_page"]
+    older = await service.chat_history_page(
+        "ag", stream="events", limit=2, before=hp["before"], history_id=hp["history_id"]
+    )
+    assert [item["content"] for item in older["events"]] == ["c1", "c2"]
+    assert len(taken) == 1
+    # A snapshot page always reads the live conversation, cursor or not.
+    snap = await service.chat_history_page("ag", stream="snapshot", limit=1)
+    assert [item["content"] for item in snap["messages"]] == ["snap"]
+    assert len(taken) == 2
+
+
+def _said(records):
+    """Text and tool starts of stored records or live frames, in order."""
+    said = []
+    for record in records:
+        if record["type"] in ("text", "text_chunk"):
+            said.append(record["content"])
+        elif record["type"] == "tool_call":
+            said.append(f"<{record['call_id']}>")
+        elif record["type"] == "activity":
+            said.append(f"<{record['job_id']}>")
+    return "".join(said)
+
+
+async def test_a_head_read_and_the_later_frames_make_one_whole_reply(store):
+    engine = _fake_engine(store)
+    agent = engine.get_creature("ag").agent
+    agent._turn_index, agent._branch_id = 1, 1
+    router = OutputRouter(OutputRecorder())
+    queue: asyncio.Queue = asyncio.Queue()
+    # The viewer is attached before the session output, as after a store swap.
+    router.add_secondary(StreamOutput("ag", queue, [], agent=agent))
+    agent._session_output = SessionOutput("ag", store, agent)
+    router.add_secondary(agent._session_output, first=True)
+    service = LocalTerrariumService(engine)
+    choose = random.Random(7)
+
+    async def reply():
+        for step in range(300):
+            if choose.random() < 0.2:
+                router.notify_activity(
+                    "tool_start", "[read] x", {"job_id": f"j{step}", "args": {}}
+                )
+            else:
+                for output in router._secondary_outputs:
+                    await output.write_stream(f"{step} ")
+            if choose.random() < 0.3:
+                await asyncio.sleep(0.001)
+
+    reads = []
+    writing = asyncio.create_task(reply())
+    while not writing.done():
+        reads.append(await service.chat_history_page("ag", limit=400))
+    await writing
+    await agent._session_output.flush()
+    frames = [queue.get_nowait() for _ in range(queue.qsize())]
+    whole = _said(frames)
+    assert whole.count("<") > 30
+    assert sum(bool(page["live"]["text"]) for page in reads) > 1
+    for page in reads:
+        later = [f for f in frames if f["log_position"] > page["live"]["position"]]
+        assert _said(page["events"]) + page["live"]["text"] + _said(later) == whole
+
+
+async def test_only_a_head_read_describes_the_live_tail(store):
+    _events(store, ["c0", "c1", "c2"])
+    engine = _fake_engine(store)
+    agent = engine.get_creature("ag").agent
+    service = LocalTerrariumService(engine)
+    head = await service.chat_history_page("ag", stream="events", limit=1)
+    assert "live" not in head, "an agent without a session output has no live tail"
+    agent._turn_index, agent._branch_id = 4, 2
+    agent._session_output = SessionOutput("ag", store, agent)
+    await agent._session_output.write_stream("so far")
+    head = await service.chat_history_page("ag", stream="events", limit=1)
+    assert head["live"] == {
+        "position": agent._session_output.position,
+        "text": "so far",
+        "turn_index": 4,
+        "branch_id": 2,
+    }
+    hp = head["history_page"]
+    cursor = {"stream": "events", "limit": 1, "history_id": hp["history_id"]}
+    older = await service.chat_history_page("ag", before=hp["before"], **cursor)
+    assert "live" not in older
+    newer = await service.chat_history_page("ag", after=hp["after"], **cursor)
+    assert newer["live"] == head["live"]

@@ -13,7 +13,8 @@ from kohakuterrarium.llm.base import NativeToolCall
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.core.compact.manager import CompactManager
-from kohakuterrarium.core.agent.history import message_history
+from kohakuterrarium.core.agent.history import beside, message_history
+from kohakuterrarium.core.agent.history import messages as history_messages
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.conversation.continuation import (
     continue_on_branch,
@@ -22,12 +23,14 @@ from kohakuterrarium.core.conversation.continuation import (
     persist_branch_view,
     require_no_running_jobs,
     selected_branch_view,
+    selected_history,
 )
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.job import JobState
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.session.resume.resume import resume_agent
+from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
 
 import tests.helpers.history_protocol as history_protocol
 import tests.helpers.two_job_protocol as two_job_protocol
@@ -1216,9 +1219,9 @@ async def test_reload_read_failure_never_generates_wrong_branch(tmp_path, monkey
         await agent.regenerate_last_response()
         before = _snapshot(agent, provider)
         monkeypatch.setattr(
-            agent.session_store,
-            "get_events",
-            lambda name: (_ for _ in ()).throw(OSError("history unavailable")),
+            beside,
+            "_read_events",
+            lambda reader, name: (_ for _ in ()).throw(OSError("history unavailable")),
         )
         with pytest.raises(OSError):
             await agent.inject_input("continue-original", branch_view={1: 1})
@@ -1247,9 +1250,7 @@ async def test_persist_failure_keeps_live_agent_on_current_branch(
         def boom(*_args, **_kwargs):
             raise OSError("cannot persist branch view")
 
-        monkeypatch.setattr(
-            "kohakuterrarium.core.conversation.continuation.persist_branch_view", boom
-        )
+        monkeypatch.setattr(history_messages, "persist_branch_view", boom)
         with pytest.raises(OSError):
             await agent.inject_input("continue-original", branch_view={1: 1})
         assert _snapshot(agent, provider)["conv"] == before["conv"]
@@ -1391,6 +1392,8 @@ async def test_running_job_keeps_same_view_and_rejects_history_change(
                 await agent.regenerate_last_response()
             with pytest.raises(ConflictError, match="running"):
                 await agent.edit_and_rerun(1, "edit after cancel request")
+            with pytest.raises(ConflictError, match="running"):
+                await agent.select_branch(1, 1)
             assert not task.done()
             assert _snapshot(agent, provider) == before
 
@@ -1448,4 +1451,386 @@ async def test_running_job_keeps_same_view_and_rejects_history_change(
         ]
     finally:
         tool.release.set()
+        await engine.__aexit__(None, None, None)
+
+
+async def _record_background_turn(agent, text="BG"):
+    """Record and install a reply whose turn has no user message."""
+    await agent._session_output.drain()
+    parents = sorted(live_branch_path(agent).items())
+    turn = max(live_branch_path(agent), default=0) + 1
+    recorded = agent.session_store.get_events("alice")
+    branch = 1 + max(
+        (e["branch_id"] for e in recorded if e.get("turn_index") == turn), default=0
+    )
+    agent.session_store.append_event(
+        "alice",
+        "text_chunk",
+        {"content": text, "chunk_seq": 0},
+        turn_index=turn,
+        branch_id=branch,
+        parent_branch_path=[list(pair) for pair in parents],
+    )
+    agent.controller.conversation.append("assistant", text)
+    agent._parent_branch_path = parents
+    agent._turn_index, agent._branch_id = turn, branch
+
+
+async def _clear(agent):
+    result = await agent._try_slash_command_text("/clear --force")
+    assert not result.error
+
+
+async def _reopened(engine, agent, provider):
+    """Close the session and return its conversation and path as reopened."""
+    path = agent.session_store.path
+    await engine.__aexit__(None, None, None)
+    resumed, store = resume_agent(path, io_mode="plain", llm=provider)
+    try:
+        return _non_system(resumed), live_branch_path(resumed)
+    finally:
+        store.close(update_status=False)
+
+
+@pytest.mark.parametrize("talk", [False, True])
+async def test_selected_branch_is_what_new_input_and_reopening_continue(tmp_path, talk):
+    engine, creature, agent, provider = await _started(tmp_path, ["A1", "A1b", "A2"])
+    await creature.run("U1", timeout=8)
+    await agent.regenerate_last_response()
+
+    assert await agent.select_branch(1, 1) == 2
+
+    expected = [("user", "U1"), ("assistant", "A1")]
+    path = {1: 1}
+    assert _non_system(agent) == expected
+    assert live_branch_path(agent) == selected_branch_view(agent) == path
+    if talk:
+        await creature.run("U2", timeout=8)
+        assert _non_system_prefix(provider.call_log[-1]) == [*expected, ("user", "U2")]
+        sent = agent.session_store.get_events("alice")
+        assert [
+            event["parent_branch_path"]
+            for event in sent
+            if event["type"] == "user_message" and event["content"] == "U2"
+        ] == [[[1, 1]]]
+        expected += [("user", "U2"), ("assistant", "A2")]
+        path = {1: 1, 2: 1}
+    assert await _reopened(engine, agent, provider) == (expected, path)
+
+
+async def test_select_ancestor_reselect_descendant_and_latest(tmp_path):
+    engine, creature, agent, provider = await _started(
+        tmp_path, ["A1", "A2", "A2b", "A1b", "A2c"]
+    )
+    await creature.run("U1", timeout=8)
+    await creature.run("U2", timeout=8)
+    await agent.regenerate_last_response()
+    await agent.regenerate_last_response(turn_index=1)
+    await creature.run("U2 again", timeout=8)
+    assert live_branch_path(agent) == {1: 2, 2: 3}
+
+    old_first = [("user", "U1"), ("assistant", "A1"), ("user", "U2")]
+    latest = [
+        ("user", "U1"),
+        ("assistant", "A1b"),
+        ("user", "U2 again"),
+        ("assistant", "A2c"),
+    ]
+    steps = [
+        # An ancestor brings its latest descendant.
+        ((1, 1), {1: 1, 2: 2}, [*old_first, ("assistant", "A2b")]),
+        ((2, 1), {1: 1, 2: 1}, [*old_first, ("assistant", "A2")]),
+        # Reselecting a live ancestor keeps the chosen descendant.
+        ((1, 1), {1: 1, 2: 1}, [*old_first, ("assistant", "A2")]),
+        ((), {1: 2, 2: 3}, latest),
+        # A turn of another branch brings its own ancestors.
+        ((2, 1), {1: 1, 2: 1}, [*old_first, ("assistant", "A2")]),
+        ((1, 2), {1: 2, 2: 3}, latest),
+    ]
+    for target, path, messages in steps:
+        await agent.select_branch(*target)
+        assert (live_branch_path(agent), _non_system(agent)) == (path, messages)
+        assert load_persisted_branch_view(agent.session_store, "alice") == path
+    assert await _reopened(engine, agent, provider) == (latest, {1: 2, 2: 3})
+
+
+@pytest.mark.parametrize("select", ["latest", "reselect", "input"])
+async def test_background_turn_at_the_end_stays_in_the_path(tmp_path, select):
+    engine, creature, agent, provider = await _started(tmp_path, ["A1", "A3"])
+    await creature.run("U1", timeout=8)
+    await _record_background_turn(agent)
+    path = {1: 1, 2: 1}
+
+    if select == "input":
+        await agent.inject_input("U3", branch_view={1: 1})
+    else:
+        await agent.select_branch(*(() if select == "latest" else (1, 1)))
+        assert live_branch_path(agent) == path
+        await creature.run("U3", timeout=8)
+
+    expected = [("user", "U1"), ("assistant", "A1"), ("assistant", "BG")]
+    assert _non_system_prefix(provider.call_log[-1]) == [*expected, ("user", "U3")]
+    expected += [("user", "U3"), ("assistant", "A3")]
+    assert await _reopened(engine, agent, provider) == (expected, {**path, 3: 1})
+
+
+@pytest.mark.parametrize("order", ["clear first", "background first"])
+@pytest.mark.parametrize("select", [True, False])
+async def test_cleared_context_stays_cleared_around_a_background_turn(
+    tmp_path, order, select
+):
+    engine, creature, agent, provider = await _started(tmp_path, ["A1", "A3"])
+    await creature.run("U1", timeout=8)
+    if order == "clear first":
+        await _clear(agent)
+        await _record_background_turn(agent)
+        kept = [("assistant", "BG")]
+    else:
+        await _record_background_turn(agent)
+        await _clear(agent)
+        kept = []
+
+    if select:
+        assert await agent.select_branch() == len(kept)
+        assert _non_system(agent) == kept
+        await creature.run("U3", timeout=8)
+        assert _non_system_prefix(provider.call_log[-1]) == [*kept, ("user", "U3")]
+        kept += [("user", "U3"), ("assistant", "A3")]
+
+    path = {1: 1, 2: 1, 3: 1} if select else {1: 1, 2: 1}
+    assert await _reopened(engine, agent, provider) == (kept, path)
+
+
+@pytest.mark.parametrize("select", ["command", "input"])
+async def test_background_turn_beside_a_user_turn_of_a_newer_branch(tmp_path, select):
+    engine, creature, agent, provider = await _started(
+        tmp_path, ["A1", "A1b", "A2", "A3"]
+    )
+    await creature.run("U1", timeout=8)
+    await _record_background_turn(agent)
+    await agent.regenerate_last_response(turn_index=1)
+    await creature.run("U2", timeout=8)
+    assert live_branch_path(agent) == {1: 2, 2: 2}
+
+    if select == "command":
+        await agent.select_branch(1, 1)
+        assert live_branch_path(agent) == {1: 1, 2: 1}
+        await creature.run("U3", timeout=8)
+    else:
+        await agent.inject_input("U3", branch_view={1: 1})
+
+    expected = [
+        ("user", "U1"),
+        ("assistant", "A1"),
+        ("assistant", "BG"),
+        ("user", "U3"),
+    ]
+    assert _non_system_prefix(provider.call_log[-1]) == expected
+    assert await _reopened(engine, agent, provider) == (
+        [*expected, ("assistant", "A3")],
+        {1: 1, 2: 1, 3: 1},
+    )
+
+
+async def test_background_turn_beside_a_user_turn_of_an_older_branch(tmp_path):
+    engine, creature, agent, provider = await _started(
+        tmp_path, ["A1", "A2", "A1b", "A3"]
+    )
+    await creature.run("U1", timeout=8)
+    await creature.run("U2", timeout=8)
+    await agent.regenerate_last_response(turn_index=1)
+    await _record_background_turn(agent)
+
+    await agent.select_branch(1, 1)
+    assert live_branch_path(agent) == {1: 1, 2: 1}
+    await agent.select_branch()
+    assert live_branch_path(agent) == {1: 2, 2: 2}
+    await creature.run("U3", timeout=8)
+
+    assert await _reopened(engine, agent, provider) == (
+        [
+            ("user", "U1"),
+            ("assistant", "A1b"),
+            ("assistant", "BG"),
+            ("user", "U3"),
+            ("assistant", "A3"),
+        ],
+        {1: 2, 2: 2, 3: 1},
+    )
+
+
+async def test_clearing_a_history_of_background_turns_only(tmp_path):
+    engine, creature, agent, provider = await _started(tmp_path, ["A2"])
+    await _record_background_turn(agent)
+    await _clear(agent)
+
+    assert await agent.select_branch() == 0
+    await creature.run("U2", timeout=8)
+
+    assert await _reopened(engine, agent, provider) == (
+        [("user", "U2"), ("assistant", "A2")],
+        {1: 1, 2: 1},
+    )
+
+
+async def test_clearing_a_selected_branch_leaves_its_sibling(tmp_path):
+    engine, creature, agent, provider = await _started(tmp_path, ["A1", "A1b"])
+    await creature.run("U1", timeout=8)
+    await agent.regenerate_last_response()
+    await agent.select_branch(1, 1)
+    await _clear(agent)
+
+    assert await agent.select_branch(1, 2) == 2
+    assert _non_system(agent) == [("user", "U1"), ("assistant", "A1b")]
+    assert await agent.select_branch(1, 1) == 0
+    assert await _reopened(engine, agent, provider) == ([], {1: 1})
+
+
+async def test_selecting_does_not_bring_back_a_rewound_turn(tmp_path):
+    engine, creature, agent, provider = await _started(tmp_path, ["A1", "A2", "A3"])
+    await creature.run("U1", timeout=8)
+    await creature.run("U2", timeout=8)
+    messages = agent.controller.conversation.get_messages()
+    await agent.rewind_to(max(i for i, m in enumerate(messages) if m.role == "user"))
+    kept = [("user", "U1"), ("assistant", "A1")]
+
+    for target in ((), (1, 1)):
+        assert await agent.select_branch(*target) == 2
+        assert _non_system(agent) == kept
+    await creature.run("U3", timeout=8)
+
+    assert await _reopened(engine, agent, provider) == (
+        [*kept, ("user", "U3"), ("assistant", "A3")],
+        {1: 1, 2: 1, 3: 1},
+    )
+
+
+async def test_selecting_keeps_a_compacted_branch_compacted(tmp_path):
+    engine, creature, agent, provider = await _started(tmp_path, ["A1", "A2", "A2b"])
+    await creature.run("U1", timeout=8)
+    await creature.run("U2", timeout=8)
+    conversation = agent.controller.conversation
+    summary = "[Previous context summary (compact round 1)]\nearlier work"
+    users = [m for m in conversation.get_messages() if m.role == "user"]
+    tail = conversation.get_messages()[conversation.get_messages().index(users[1]) :]
+    kept = [m for m in conversation.get_messages() if m.role == "system"]
+    conversation._messages = kept
+    conversation.append(
+        "assistant",
+        summary,
+        metadata={"compact_summary": True, "compact_source_path": [[1, 1]]},
+    )
+    conversation._messages.extend(tail)
+    agent.compact_manager._compact_count = 1
+    await agent._session_output.drain()
+    save_agent_snapshot(
+        agent.session_store, "alice", agent, conversation.snapshot_messages()
+    )
+    compacted = _non_system(agent)
+    assert compacted[0] == ("assistant", summary)
+    await agent.regenerate_last_response()
+
+    await agent.select_branch(2, 1)
+
+    assert _non_system(agent) == compacted
+    assert agent.compact_manager._compact_count == 1
+    assert await _reopened(engine, agent, provider) == (compacted, {1: 1, 2: 1})
+
+
+async def test_input_sent_during_a_switch_runs_after_it(tmp_path, monkeypatch):
+    engine, creature, agent, provider = await _started(tmp_path, ["A1", "A1b", "A2"])
+    try:
+        await creature.run("U1", timeout=8)
+        await agent.regenerate_last_response()
+        entered, release = asyncio.Event(), asyncio.Event()
+        drain = agent._session_output.drain
+
+        async def held_drain():
+            entered.set()
+            await release.wait()
+            await drain()
+
+        monkeypatch.setattr(agent._session_output, "drain", held_drain)
+        switching = asyncio.create_task(agent.select_branch(1, 1))
+        await asyncio.wait_for(entered.wait(), 5)
+        sent = asyncio.create_task(agent.inject_input("U2"))
+        await asyncio.sleep(0.05)
+        assert provider.call_count == 2
+        monkeypatch.setattr(agent._session_output, "drain", drain)
+        release.set()
+        await asyncio.wait_for(asyncio.gather(switching, sent), 8)
+        await wait_until(lambda: provider.call_count == 3, timeout=8, what="U2 to run")
+        assert _non_system_prefix(provider.call_log[-1]) == [
+            ("user", "U1"),
+            ("assistant", "A1"),
+            ("user", "U2"),
+        ]
+    finally:
+        await engine.__aexit__(None, None, None)
+
+
+async def test_refused_switch_changes_nothing_and_frees_the_input_queue(
+    tmp_path, monkeypatch
+):
+    engine, creature, agent, provider = await _started(
+        tmp_path, ["A1", "A2", "A3"], barrier_on_call=2
+    )
+    try:
+        await creature.run("U1", timeout=8)
+        with pytest.raises(ValueError, match="branch 9 does not exist for turn 1"):
+            await agent.select_branch(1, 9)
+        before = _snapshot(agent, provider)
+        with monkeypatch.context() as patched:
+            patched.setattr(type(agent.compact_manager), "is_compacting", True)
+            with pytest.raises(ConflictError, match="compaction"):
+                await agent.select_branch(1, 1)
+        assert _snapshot(agent, provider) == before
+        assert agent._consumer_hold is None
+
+        turn = asyncio.create_task(creature.run("U2", timeout=8))
+        await asyncio.wait_for(provider.entered.wait(), 5)
+        with pytest.raises(ConflictError, match="turn is active"):
+            await agent.select_branch(1, 1)
+        provider.release.set()
+        await turn
+        await creature.run("U3", timeout=8)
+        assert ("assistant", "A3") in _non_system(agent)
+    finally:
+        provider.release.set()
+        await engine.__aexit__(None, None, None)
+
+
+async def test_select_branch_needs_a_session_store():
+    async with Terrarium() as engine:
+        creature = await engine.add_creature(
+            AgentConfig(name="alice", system_prompt="plain"),
+            llm=ScriptedLLM(["A1"]),
+            io="headless",
+            session=False,
+            start=True,
+        )
+        with pytest.raises(ConflictError, match="session store"):
+            await creature.agent.select_branch(1, 1)
+
+
+async def test_transcript_shows_the_selected_branch(tmp_path):
+    engine, creature, agent, _ = await _started(tmp_path, ["A1", "A1b"])
+    try:
+        await creature.run("U1", timeout=8)
+        await agent.regenerate_last_response()
+        await agent._session_output.drain()
+        events = [
+            *agent.session_store.get_events("alice"),
+            {"type": "user_input", "content": "unnumbered"},
+        ]
+
+        def branches():
+            shown = selected_history(agent, events)
+            assert shown[-1]["content"] == "unnumbered"
+            return {e["branch_id"] for e in shown if e.get("turn_index") == 1}
+
+        assert branches() == {2}
+        await agent.select_branch(1, 1)
+        assert branches() == {1}
+    finally:
         await engine.__aexit__(None, None, None)

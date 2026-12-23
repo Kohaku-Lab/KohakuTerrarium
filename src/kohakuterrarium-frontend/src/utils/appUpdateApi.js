@@ -13,7 +13,8 @@ import axios from "axios"
 
 import { useHostsStore } from "@/stores/hosts"
 import { SLOW_READ_TIMEOUT_MS } from "@/utils/apiDeadlines"
-import { wsUrl } from "@/utils/wsUrl"
+import { hostHeaders } from "@/utils/hostHeaders"
+import { openSocket } from "@/utils/wsUrl"
 
 // Same dynamic-baseURL treatment as utils/api.js — the launcher-
 // aware endpoints live under ``/api/app`` on the active host (or
@@ -35,10 +36,7 @@ api.interceptors.request.use((config) => {
   const apiPath = path.startsWith("/") ? `/api/app${path}` : `/api/app/${path}`
   if (active) {
     config.url = `${active.url}${apiPath}`
-    if (active.token && !(config.headers && config.headers.Authorization)) {
-      config.headers = config.headers || {}
-      config.headers.Authorization = `Bearer ${active.token}`
-    }
+    config.headers = Object.assign(config.headers || {}, hostHeaders(active))
   } else {
     config.url = apiPath
   }
@@ -95,7 +93,7 @@ export const appUpdateAPI = {
    * frames. Returns the WebSocket so the caller can close on cancel.
    */
   openProgressStream({ onFrame, onClose }) {
-    const ws = new WebSocket(wsUrl("/ws/app/update"))
+    const ws = openSocket("/ws/app/update")
     ws.onmessage = (ev) => {
       try {
         onFrame && onFrame(JSON.parse(ev.data))

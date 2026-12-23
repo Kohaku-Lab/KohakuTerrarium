@@ -1,0 +1,21 @@
+import { computed } from "vue"
+
+import { useShellKind } from "@/composables/useShellKind"
+import { HOME, pageLevel } from "@/nav/stack"
+import { backOnePage } from "@/nav/touchHistory"
+import { useTabsStore } from "@/stores/tabs"
+
+/**
+ * Back from a button on the page: to the page behind this one, or the Lab when
+ * there is none. Beside the left column a session or main page is `alone`:
+ * nothing is behind it that is not already on the screen.
+ */
+export function useTouchBack() {
+  const tabs = useTabsStore()
+  const { columns } = useShellKind()
+  const alone = computed(() => columns.value === 2 && pageLevel(tabs.activeId || HOME) < 3)
+  function back() {
+    if (!backOnePage()) tabs.openTab({ kind: HOME, id: HOME })
+  }
+  return { back, alone }
+}
