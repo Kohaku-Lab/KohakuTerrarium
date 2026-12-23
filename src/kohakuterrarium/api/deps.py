@@ -130,6 +130,18 @@ def get_command_authority(
     return CommandAuthority(f"user:{user.id}", user.role == "admin", work.by_machine())
 
 
+def get_present_service(
+    conn_info: HTTPConnection,
+    user: User | None = Depends(get_optional_user),
+) -> TerrariumService | None:
+    """The service of a connection when it was made already."""
+    refuse_anonymous(conn_info, user)
+    if not has_accounts(conn_info.app.state):
+        return _service
+    node = conn_info.app.state.scopes.peek(user.id if user is not None else None)
+    return None if node is None else node.service
+
+
 def get_service_factory(
     conn_info: HTTPConnection,
     user: User | None = Depends(get_optional_user),

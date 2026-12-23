@@ -110,6 +110,9 @@ class _Svc:
     def connected_nodes(self):
         return tuple(self._nodes)
 
+    async def list_creatures(self):
+        return ()
+
 
 class TestRemoteWritePath:
     @pytest.mark.asyncio
