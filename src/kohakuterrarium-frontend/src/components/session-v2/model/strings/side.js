@@ -110,7 +110,7 @@ export default {
     "side.drive.loading": "正在加载驱动…",
     "side.terminal.connect": "连接",
     "side.terminal.disconnected": "已断开",
-    "side.terminal.none": "没有可打开终端的智能体。",
+    "side.terminal.none": "没有可打开终端的生物。",
     "side.terminal.limited": "你的账号在这台服务器上受限，没有终端。",
     "side.terminal.state.open": "已连接",
     "side.terminal.state.connecting": "连接中…",

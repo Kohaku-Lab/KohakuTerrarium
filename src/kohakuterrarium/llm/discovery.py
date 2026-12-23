@@ -6,8 +6,6 @@ from dataclasses import dataclass, replace
 from typing import Any
 from urllib.parse import urlsplit
 
-import httpx
-
 from kohakuterrarium import __version__
 from kohakuterrarium.llm.catalog_endpoints import (
     catalog_kind,
@@ -34,7 +32,10 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     package_backend,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
+
+httpx = deferred_module("httpx")
 
 
 class ModelDiscoveryError(ValueError):
@@ -480,7 +481,7 @@ def _skips_registry(base_url: str) -> bool:
 
 async def _fill_codex_speed_from_registry(
     models: list[DiscoveredModel],
-    transport: httpx.AsyncBaseTransport | None,
+    transport: "httpx.AsyncBaseTransport | None",
     *,
     refresh: bool = False,
 ) -> list[DiscoveredModel]:
@@ -510,7 +511,7 @@ async def _fill_codex_speed_from_registry(
 
 async def _fill_from_registry(
     models: list[DiscoveredModel],
-    transport: httpx.AsyncBaseTransport | None,
+    transport: "httpx.AsyncBaseTransport | None",
     *,
     refresh: bool = False,
 ) -> list[DiscoveredModel]:
@@ -594,8 +595,8 @@ def _needs_registry(kind: str, base_url: str) -> bool:
 async def discover_models(
     backend_name: str,
     *,
-    transport: httpx.AsyncBaseTransport | None = None,
-    registry_transport: httpx.AsyncBaseTransport | None = None,
+    transport: "httpx.AsyncBaseTransport | None" = None,
+    registry_transport: "httpx.AsyncBaseTransport | None" = None,
     registry_refresh: bool = False,
 ) -> list[DiscoveredModel]:
     """Read one catalog without sending a prompt or modifying a profile.

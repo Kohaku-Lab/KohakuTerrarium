@@ -76,8 +76,8 @@ describe("ChatComposerBar", () => {
     })
     const events = wrapper.findAll("[data-testid='waiting-event']")
     expect(events.map((row) => row.text())).toEqual([
-      "boblook herewaiting",
-      "#team · carolnewswaiting",
+      "boblook herequeued",
+      "#team · carolnewsqueued",
     ])
     expect(events.some((row) => row.find("button").exists())).toBe(false)
     const text = wrapper.text()

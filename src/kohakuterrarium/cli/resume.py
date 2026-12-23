@@ -10,29 +10,41 @@ mounts the full-screen TUI.
 import asyncio
 import os
 import sys
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-from kohakuterrarium.cli.run import _resolve_session, _session_dir
-from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.resume.announce import announce_migration_if_needed
-from kohakuterrarium.session.resume.images import (
-    MissingImagesPolicy,
-    MissingResumeImagesError,
-)
-from kohakuterrarium.session.resume.target import resolve_resume_path
+from kohakuterrarium.cli.session_file import resolve_session, session_dir
 from kohakuterrarium.studio.hooks import register_group_hooks
-from kohakuterrarium.studio.identity.drive_settings.settings import resolve_drive_kwargs
-from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
     set_level,
 )
+from kohakuterrarium.utils.startup_trace import mark as mark_startup
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     ktui_unavailable,
     resume_note,
     take_next_session,
+)
+
+if TYPE_CHECKING:
+    from kohakuterrarium.session.resume.images import MissingImagesPolicy
+    from kohakuterrarium.terrarium.engine.engine import Terrarium
+
+_engine = deferred_module("kohakuterrarium.terrarium.engine.engine")
+_images = deferred_module("kohakuterrarium.session.resume.images")
+announce_migration_if_needed = deferred(
+    "kohakuterrarium.session.resume.announce:announce_migration_if_needed"
+)
+read_session_meta = deferred(
+    "kohakuterrarium.session.readonly.metadata:read_session_meta"
+)
+resolve_drive_kwargs = deferred(
+    "kohakuterrarium.studio.identity.drive_settings.settings:resolve_drive_kwargs"
+)
+resolve_resume_path = deferred(
+    "kohakuterrarium.session.resume.target:resolve_resume_path"
 )
 
 
@@ -64,7 +76,7 @@ def resume_cli(
     io_mode: str | None = None,
     llm: str | None = None,
     log_stderr: str = "auto",
-    missing_images: MissingImagesPolicy | None = None,
+    missing_images: "MissingImagesPolicy | None" = None,
 ) -> int:
     """Resume an agent or terrarium session via the engine.
 
@@ -83,7 +95,7 @@ def resume_cli(
         print(reason, file=sys.stderr)
         return 1
 
-    path = _resolve_session(query, last=last)
+    path = resolve_session(query, last=last)
     if path is None:
         if query:
             print(f"No session found matching: {query}")
@@ -97,6 +109,7 @@ def resume_cli(
         print(f"Error: {exc}")
         return 1
     announce_migration_if_needed(path)
+    mark_startup("session_found", surface=io_mode or "tui")
     resolved_pwd = _resolve_missing_pwd(path, pwd_override)
     if resolved_pwd is False:
         print("Resume cancelled.")
@@ -113,7 +126,7 @@ def resume_cli(
     if result is None:
         return 0
     if result == 0 and path.exists():
-        print(f"\n{resume_note(io_mode, path, _session_dir(), _title(path))}")
+        print(f"\n{resume_note(io_mode, path, session_dir(), _title(path))}")
     # ktui's /resume picked another session: resume it now, in the same surface
     following = take_next_session()
     if following:
@@ -166,14 +179,16 @@ async def _run(
     pwd_override,
     llm,
     io_mode: str | None,
-    missing_images: MissingImagesPolicy | None = None,
+    missing_images: "MissingImagesPolicy | None" = None,
 ) -> int | None:
     """Resume the engine and run the selected interactive surface."""
+    surface = io_mode or "tui"
+    mark_startup("engine_create_begin", surface=surface)
     register_group_hooks()
     confirmation = None
     while True:
         try:
-            engine = await Terrarium.resume(
+            engine = await _engine.Terrarium.resume(
                 str(path),
                 pwd=pwd_override,
                 llm=llm,
@@ -182,7 +197,7 @@ async def _run(
                 **resolve_drive_kwargs(),
             )
             break
-        except MissingResumeImagesError as exc:
+        except _images.MissingResumeImagesError as exc:
             report = exc.report
             print(report.summary(), file=sys.stderr)
             for issue in report.issues[:5]:
@@ -209,6 +224,7 @@ async def _run(
                 return None
             confirmation = report.confirmation
     async with engine:
+        mark_startup("engine_entered", surface=surface)
         graph_id = next(iter(engine._topology.graphs.keys()), None)
         if graph_id is None:
             print("Resume produced no graphs; session is empty.")
@@ -228,7 +244,7 @@ async def _run(
         return 0
 
 
-def _pick_focus(engine: Terrarium, graph_id: str) -> str:
+def _pick_focus(engine: "Terrarium", graph_id: str) -> str:
     """Select the privileged creature, or the first available fallback."""
     graph = engine.get_graph(graph_id)
     privileged: list[str] = []

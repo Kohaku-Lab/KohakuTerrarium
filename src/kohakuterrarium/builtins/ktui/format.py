@@ -97,10 +97,10 @@ def waiting_line(item: dict) -> tuple[str, str]:
         case "channel":
             source = f"#{item.get('channel', '')} · {sender}"
         case "job":
-            return f"  waiting · result of {said}", "faint"
+            return f"  queued · result of {said}", "faint"
         case kind:
             source = sender or str(kind or "event")
-    return f"  waiting · {source}: {said}", "faint"
+    return f"  queued · {source}: {said}", "faint"
 
 
 def trigger_line(data: dict, name: str = "") -> str:

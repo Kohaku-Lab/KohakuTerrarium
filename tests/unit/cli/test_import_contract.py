@@ -12,7 +12,8 @@ SRC = ROOT / "src"
 
 def _loaded_modules(code: str) -> set[str]:
     env = os.environ.copy()
-    env["PYTHONPATH"] = str(SRC)
+    others = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = os.pathsep.join([str(SRC), *([others] if others else [])])
     result = subprocess.run(
         [sys.executable, "-c", code],
         cwd=ROOT,
@@ -70,24 +71,65 @@ HEAVY = (
 )
 
 
-@pytest.mark.parametrize(
-    "argv", [["--help"], ["--version"], ["list"], ["run", "--help"], ["mcp", "--help"]]
+SHORT = (
+    "--help",
+    "--version",
+    "config backend list",
+    "config key list",
+    "config llm list",
+    "config login --help",
+    "config mcp list",
+    "config show",
+    "extension list",
+    "history --help",
+    "list",
+    "mcp --help",
+    "model list",
+    "model show no-such-model",
+    "resume --help",
+    "resume no-such-session",
+    "run --help",
 )
-def test_a_short_command_loads_no_heavy_module(tmp_path, monkeypatch, argv):
+
+
+@pytest.mark.parametrize("line", SHORT)
+def test_a_short_command_loads_no_heavy_module(tmp_path, monkeypatch, line):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
     loaded = _loaded_modules(
         "import contextlib, io, json, sys; from kohakuterrarium import cli; "
-        f"sys.argv = ['kt', *{argv!r}]; said = io.StringIO()"
+        f"sys.argv = ['kt', *{line.split()!r}]; said = io.StringIO()"
         "\ntry:\n  with contextlib.redirect_stdout(said): cli.main()"
         "\nexcept SystemExit: pass"
         "\nassert said.getvalue(); print(json.dumps(sorted(sys.modules)))"
     )
-    found = [
+    assert _heavy(loaded) == []
+
+
+def _heavy(loaded: set[str]) -> list[str]:
+    return [
         name
-        for name in loaded
+        for name in sorted(loaded)
         if any(name == heavy or name.startswith(f"{heavy}.") for heavy in HEAVY)
     ]
-    assert found == []
+
+
+def test_a_resume_loads_the_engine_only_once_the_session_is_known():
+    loaded = _loaded_modules(
+        "import json, sys; import kohakuterrarium.cli.resume; "
+        "print(json.dumps(sorted(sys.modules)))"
+    )
+    assert _heavy(loaded) == []
+
+
+def test_a_terminal_surface_opens_without_the_http_client_and_pydantic():
+    loaded = _loaded_modules(
+        "import json, sys; import kohakuterrarium.builtins.ktui.shell; "
+        "import kohakuterrarium.session.resume.images; "
+        "print(json.dumps(sorted(sys.modules)))"
+    )
+    assert "kohakuterrarium.core.agent" in loaded
+    for name in ("httpx", "openai", "pydantic", "ruamel.yaml"):
+        assert name not in loaded, name
 
 
 def test_the_packaged_app_opened_by_its_icon_shows_its_window():
