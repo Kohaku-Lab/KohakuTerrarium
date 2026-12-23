@@ -118,7 +118,8 @@ export function useComposerSend({
     if (guest.value) return t("guests.placeholder", { name: tab })
     const pointing = attachments.value.find((one) => one.kind === "pointing")
     if (pointing) return t(pointedFile(pointing.existingPart) ? "reference.ask" : "pearl.point.ask")
-    if (chat.awayMachine) return t("machine.composer", { machine: chat.awayMachine })
+    const machine = chat.machineAwayAt(tab)
+    if (machine) return t("machine.composer", { machine })
     return t("chat.messagePlaceholder")
   })
   const labels = computed(() => ({
@@ -296,7 +297,12 @@ export function useComposerSend({
         resultContext,
       }
       const viaHttp = isChannel || inline || isBtw
-      if (!viaHttp && chat._ws?.readyState !== WebSocket.OPEN && !chat.machineMissing) {
+      if (
+        !viaHttp &&
+        chat._ws?.readyState !== WebSocket.OPEN &&
+        !chat.machineMissing &&
+        !chat.machineAwayAt(sendTab)
+      ) {
         if (inline) chat.releaseCommandResultContext(sendTab, resultContext)
         clearOwnedSlashTarget()
         ElMessage.error(v2t("composer.notConnected"))

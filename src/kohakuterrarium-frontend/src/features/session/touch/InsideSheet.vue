@@ -21,7 +21,7 @@
           <CreatureMark v-else :state="creatureState(row.status, row.busy)" />
         </span>
         <span class="flex-1 min-w-0">
-          <span class="flex items-center gap-1.5 text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100"
+          <span class="flex items-center gap-1.5 text-[15.5px] leading-[21px]" :class="row.status === 'away' ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'"
             ><span class="truncate" :class="row.active ? 'font-semibold' : ''">{{ row.name }}</span
             ><span v-if="row.privileged" class="i-carbon-security text-iolite/80 text-sm shrink-0" :title="vt('privileged')" /><GuestMark v-if="row.guest" class="text-sm"
           /></span>
@@ -67,6 +67,7 @@ import { computed, onBeforeUnmount, onMounted } from "vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
+import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { buildSessions } from "@/features/lab/model/labSessions"
 import LabMiniGraph from "@/features/lab/shared/LabMiniGraph.vue"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
@@ -104,6 +105,7 @@ const ctx = useSessionV2()
 const chat = ctx.chat
 const vt = useV2T()
 const { t } = useI18n()
+const { absentLine } = useMachineTexts()
 const access = useAccessStore()
 const { asks } = useSessionWaits(ctx)
 const canvas = useSessionCanvas()
@@ -139,7 +141,7 @@ const actions = computed(() => [{ id: "compact", icon: "i-carbon-collapse-all", 
 function doing(row) {
   if (row.waits) return t("touch.ask.waits")
   if (row.status === "stopped") return t("touch.session.stopped")
-  if (row.status === "away") return t("machine.awayShort")
+  if (row.status === "away") return absentLine(row.creature)
   const job = shownJob(Object.fromEntries(Object.entries(chat.runningJobs || {}).filter(([, j]) => j.tab === row.key)))
   return [job?.name || t(row.busy ? "touch.session.busy" : "touch.session.idle"), row.detail].filter(Boolean).join(" · ")
 }

@@ -122,7 +122,7 @@ const queue = computed(() => waitingRows(props.chat.queuedMessagesByTab[props.ta
 const visibleQueue = computed(() => (queueExpanded.value ? queue.value : queue.value.slice(0, QUEUE_VISIBLE)))
 
 // A message that waits for its machine, or that a machine now away has queued, cannot be changed there.
-const reachable = (qm) => !qm.waitsFor && !props.chat.awayMachine
+const reachable = (qm) => !qm.waitsFor && !props.chat.machineAwayAt(props.tabKey)
 
 const pending = computed(() => {
   const list = props.tabKey ? props.chat.messagesByTab?.[props.tabKey] || [] : []

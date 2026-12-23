@@ -57,7 +57,7 @@ const chat = useChatStore()
 provide("chatStore", chat)
 const ctx = provideSessionV2(
   createSessionV2({
-    instance: computed(() => (props.machine && !props.machine.silent ? awayInstance(props.instance) : props.instance)),
+    instance: computed(() => (props.machine && !props.machine.silent ? awayInstance(props.instance, props.machine) : props.instance)),
     instanceId: toRef(props, "instanceId"),
     chat,
     focused: toRef(props, "focused"),

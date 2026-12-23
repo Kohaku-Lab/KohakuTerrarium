@@ -20,6 +20,19 @@ describe("graph context menus", () => {
     ).toMatchObject({ id: "remove", danger: true })
   })
 
+  it.each([
+    [{}, ["stop"]],
+    [{ held: "pause" }, ["stop"]],
+    [{ held: "stop" }, ["start"]],
+    [{ held: "kill" }, ["start"]],
+    [{ running: false }, []],
+  ])("of one whose machine is away with %o it offers %o, and to remove it", (now, offered) => {
+    const item = { status: "away", ...now }
+    const shown = ids(menuItemsFor({ kind: "creature", item }, view(), t))
+    expect(shown.filter((id) => ["start", "stop"].includes(id))).toEqual(offered)
+    expect(shown).toContain("remove")
+  })
+
   it("does not offer to start or stop an agent outside KT, but can remove it", () => {
     const own = ids(
       menuItemsFor({ kind: "creature", item: { status: "idle", guest: {} } }, view(), t),

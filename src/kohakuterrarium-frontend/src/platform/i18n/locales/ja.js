@@ -599,6 +599,7 @@ export default {
   "graph.status.paused": "一時停止中",
   "graph.status.stopped": "停止",
   "graph.status.error": "エラー",
+  "graph.status.away": "未接続",
   "graph.node.privileged": "特権ノード",
   "graph.node.tools": "登録済みのツール",
   "graph.node.toolCount": "ツール {count}",

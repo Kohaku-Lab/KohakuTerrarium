@@ -588,6 +588,7 @@ export default {
   "graph.status.paused": "일시 중지됨",
   "graph.status.stopped": "중지됨",
   "graph.status.error": "오류",
+  "graph.status.away": "연결 끊김",
   "graph.node.privileged": "특권 노드",
   "graph.node.tools": "등록된 도구",
   "graph.node.toolCount": "도구 {count}개",
