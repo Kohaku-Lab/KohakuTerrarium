@@ -2,10 +2,10 @@ import { flushPromises, mount, shallowMount } from "@vue/test-utils"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { nextTick, reactive, ref } from "vue"
 
-const density = vi.hoisted(() => ({ compact: false }))
+const density = vi.hoisted(() => ({ compact: false, finger: false }))
 vi.mock("@/platform/device/useDensity", async () => {
   const { ref } = await import("vue")
-  return { useDensity: () => ({ isCompact: ref(density.compact) }) }
+  return { useDensity: () => ({ isCompact: ref(density.compact), byFinger: ref(density.finger) }) }
 })
 vi.mock("@/platform/i18n/locale", async (importOriginal) => ({
   ...(await importOriginal()),
@@ -234,6 +234,26 @@ async function clickCancel(wrapper, index = 0) {
   await flushPromises()
   await nextTick()
 }
+
+describe("Enter in the phone layout", () => {
+  afterEach(() => Object.assign(density, { compact: false, finger: false }))
+
+  function pressEnter(finger, init = {}) {
+    Object.assign(density, { compact: true, finger })
+    const composer = { ...makeComposer(), send: vi.fn() }
+    const { wrapper } = mountBar({ chat: queuedChat([]), composer })
+    const event = new KeyboardEvent("keydown", { key: "Enter", cancelable: true, ...init })
+    wrapper.findComponent({ name: "ChatComposer" }).vm.$emit("keydown", event)
+    wrapper.unmount()
+    return [composer.send.mock.calls.length, event.defaultPrevented]
+  }
+
+  it("sends in a narrow window and makes a new line under a finger", () => {
+    expect(pressEnter(false)).toEqual([1, true])
+    expect(pressEnter(false, { shiftKey: true })).toEqual([0, false])
+    expect(pressEnter(true)).toEqual([0, false])
+  })
+})
 
 describe("what can be added to a message on a phone", () => {
   afterEach(() => (density.compact = false))

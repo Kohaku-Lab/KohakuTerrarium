@@ -170,7 +170,7 @@ const chat = injectedChat || useChatStore(props.instance?.id || props.instance?.
 provide("chatStore", chat)
 provideMediaResolver(createBrowserMediaResolver(() => ({ session: chat._instanceGraphId || chat._instanceId, creature: creatureNameFor(chat.activeTab, chat._rootSourceName) })))
 const { t } = useI18n()
-const { isCompact } = useDensity()
+const { isCompact, byFinger } = useDensity()
 const inputText = ref("")
 const composerRevision = ref(0)
 const submitInFlight = ref(false)
@@ -526,7 +526,7 @@ function onInputKeydown(e) {
     })
   )
     return
-  if (shouldSendOnEnter(e, { isCompact: isCompact.value })) {
+  if (shouldSendOnEnter(e, { isTouch: byFinger.value })) {
     e.preventDefault()
     send()
   }

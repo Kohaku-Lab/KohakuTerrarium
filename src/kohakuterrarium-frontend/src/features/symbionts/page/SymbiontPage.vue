@@ -60,7 +60,7 @@ const props = defineProps({ id: { type: String, required: true } })
 const emit = defineEmits(["gone"])
 
 const { t } = useI18n()
-const { isCompact } = useDensity()
+const { isCompact, byFinger } = useDensity()
 const tabs = useTabsStore()
 const conversations = useConversationsStore()
 const { symbiont, entries, more, work, loaded, error, older, act } = useSymbiont(props.id)
@@ -104,7 +104,7 @@ async function send() {
   sending.value = false
 }
 function enter(event) {
-  if (event.isComposing || isCompact.value) return
+  if (event.isComposing || byFinger.value) return
   event.preventDefault()
   send()
 }
