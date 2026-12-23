@@ -122,6 +122,7 @@ def test_a_resume_loads_the_engine_only_once_the_session_is_known():
 
 
 def test_a_terminal_surface_opens_without_the_http_client_and_pydantic():
+    pytest.importorskip("kohakutui")
     loaded = _loaded_modules(
         "import json, sys; import kohakuterrarium.builtins.ktui.shell; "
         "import kohakuterrarium.session.resume.images; "
