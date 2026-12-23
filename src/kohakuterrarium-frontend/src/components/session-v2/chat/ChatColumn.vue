@@ -47,13 +47,15 @@ import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { useI18n } from "@/utils/i18n"
 
 /**
- * The session's one chat column: the transcript of the active
- * conversation in a centered reading column and the composer under it;
+ * One chat column of the session: the transcript of the active
+ * conversation (or, as `second`, of the one beside it) in a centered reading column and the composer under it;
  * an empty conversation shows a greeting with the composer centered.
  * `narrow` fits it to the Workspace tab's side column; `strip` shows the
  * conversation chips above it where no rail lists them.
  */
-defineProps({
+const props = defineProps({
+  // The conversation beside the active one instead of the active one.
+  second: { type: Boolean, default: false },
   narrow: { type: Boolean, default: false },
   strip: { type: Boolean, default: true },
   // Keeps the right lane free for an open floating widget.
@@ -64,7 +66,8 @@ const ctx = useSessionV2()
 const chat = ctx.chat
 const { t: it } = useI18n()
 const t = useV2T()
-const tabKey = computed(() => chat.activeTab || null)
+const tabKey = computed(() => (props.second ? chat.secondTab : chat.activeTab) || null)
+const column = props.second ? ctx.secondColumn : ctx.column
 const instanceId = computed(() => ctx.instance.value?.id || chat._instanceId || null)
 provideConversationFiles(ctx, () => tabKey.value)
 
@@ -74,9 +77,9 @@ watch(
   { immediate: true },
 )
 
-const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: ctx.column.scrollPositions })
+const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: ctx.column.attachments, movePending, onSent: () => viewport.followAfterSend() })
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, onSent: () => viewport.followAfterSend() })
 
 const columnEl = ref(null)
 const composerAreaEl = ref(null)
@@ -123,7 +126,7 @@ async function jumpToLatest() {
 const runningJobs = computed(() => chat.runningJobCountForTab(tabKey.value))
 const recovery = computed(() => chat.modelRecoveryForTab?.(tabKey.value))
 const toolArgs = computed(() => chat.toolArgsProgressForTab?.(tabKey.value) || null)
-const streaming = computed(() => chat.processing && chat.viewingRunningBranch)
+const streaming = computed(() => viewport.processing.value && chat.viewsRunningBranch(tabKey.value))
 const showProcessing = computed(() => !!recovery.value || runningJobs.value > 0 || streaming.value)
 const processingLabel = computed(() => {
   const n = runningJobs.value
@@ -208,17 +211,17 @@ useDesktopFileDrop(columnEl, {
 })
 
 function onGlobalKeydown(e) {
-  if (!e.defaultPrevented && e.key === "Escape" && ctx.focused.value && viewport.processing.value) chat.interrupt(tabKey.value)
+  if (!e.defaultPrevented && e.key === "Escape" && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) chat.interrupt(tabKey.value)
 }
 // The shown column's compact / clear serve the phone session menu.
 const columnActions = { compact: () => composer.compact(), clear: () => composer.clear() }
 const listen = () => {
   window.addEventListener("keydown", onGlobalKeydown)
-  ctx.column.actions.value = columnActions
+  column.actions.value = columnActions
 }
 const unlisten = () => {
   window.removeEventListener("keydown", onGlobalKeydown)
-  if (ctx.column.actions.value === columnActions) ctx.column.actions.value = null
+  if (column.actions.value === columnActions) column.actions.value = null
 }
 onMounted(listen)
 onActivated(listen)

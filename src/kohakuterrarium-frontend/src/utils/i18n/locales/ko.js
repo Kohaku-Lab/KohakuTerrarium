@@ -160,6 +160,7 @@ export default {
 
   "extensions.none": "확장을 찾을 수 없습니다. 패키지를 설치해 추가하세요.",
   "extensions.editable": "편집 가능",
+  "extensions.panelAbsent": "열려 있는 대화의 크리처는 이 플러그인을 사용하지 않습니다.",
 
   "settings.languageHint": "웹 UI에 표시할 언어를 선택하세요.",
   "settings.sessionSummary.title": "세션 요약",
@@ -1934,6 +1935,7 @@ export default {
   "lab.rail.turn.waiting": "확인 대기 중",
   "lab.rail.turn.completed": "턴 완료",
   "lab.rail.turn.failed": "턴 실패",
+  "lab.rail.turn.stopped": "턴 중지됨",
   "lab.rail.turn.interrupted": "중단됨",
   "lab.rail.turn.idle": "대기 중",
   "lab.rail.turn.actions": "세션 작업",

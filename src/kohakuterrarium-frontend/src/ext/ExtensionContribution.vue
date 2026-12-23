@@ -1,5 +1,5 @@
 <template>
-  <div v-if="hidden" class="hidden" data-test="ext-owner-absent" :data-ext="key" />
+  <div v-if="absent" class="kt-ext-notice" data-test="ext-owner-absent" :data-ext="key"><span class="i-carbon-plug" />{{ t("extensions.panelAbsent") }}</div>
   <div v-else class="kt-ext-contribution kt-v2" :class="inline ? 'min-w-0' : 'h-full w-full overflow-auto'" :data-ext="key">
     <FrameHost v-if="contribution.isolation === 'frame'" :pkg="pkg" :contribution="contribution" :owner="owner" :inline="inline" />
     <div v-else-if="failure" class="kt-ext-notice !text-coral" data-test="ext-error">
@@ -28,6 +28,7 @@ import { createOwnerClient } from "@/ext/ownerClient"
 import { useOwnerScope } from "@/ext/ownerScope"
 import { EXTENSION_INJECT_KEY, OWNER_INJECT_KEY } from "@/ext/sdk/keys"
 import { contributionComponents, contributionKey, findPackage, runtime } from "@/ext/state"
+import { useI18n } from "@/utils/i18n"
 
 defineOptions({ inheritAttrs: false })
 
@@ -36,6 +37,7 @@ const props = defineProps({
   contribution: { type: Object, required: true },
 })
 
+const { t } = useI18n()
 const key = computed(() => contributionKey(props.pkg, props.contribution.id))
 const component = computed(() => contributionComponents.get(key.value) || null)
 const renderError = ref("")
@@ -47,10 +49,10 @@ const inline = computed(() => INLINE_KINDS.includes(props.contribution.kind))
 const owner = createOwnerClient(props.contribution.owner || `package:${props.pkg}`, useOwnerScope())
 provide(OWNER_INJECT_KEY, owner)
 
-// A plugin's side panel exists only while the focused creature has that plugin loaded.
+// A plugin's side panel shows its content only while the focused creature has that plugin loaded.
 const ownerGated = props.contribution.kind === "panel"
 if (ownerGated) owner.start()
-const hidden = computed(() => ownerGated && owner.status.value === "absent")
+const absent = computed(() => ownerGated && owner.status.value === "absent")
 const waitingForOwner = computed(() => ownerGated && owner.status.value !== "ready" && owner.status.value !== "error")
 
 // Forwards to the package's ``kt`` handle, which exists once its entry has loaded.

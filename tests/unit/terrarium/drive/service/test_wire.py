@@ -41,6 +41,7 @@ def _view(**over) -> DriveView:
         availability="available",
         durability="persistent",
         allowed_actions=("read", "update", "transition"),
+        pending_proposal_id="p1",
     )
     base.update(over)
     return DriveView(**base)

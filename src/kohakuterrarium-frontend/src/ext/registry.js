@@ -215,15 +215,14 @@ export function registerContribution(pkg, contribution, record = null) {
         description: contribution.description || "",
         component: host,
       })
-      if (contribution.dock) {
-        registerDockPanel({
-          key,
-          label: contribution.label,
-          icon: contribution.icon,
-          order: contribution.order,
-          component: host,
-        })
-      }
+      registerDockPanel({
+        key,
+        label: contribution.label,
+        icon: contribution.icon,
+        order: contribution.order,
+        component: host,
+        button: contribution.dock === true,
+      })
       break
     case "rail":
       registerRailGroup({ id: key, component: host, order: contribution.order ?? 100 })

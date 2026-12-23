@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { dockPanelComponent, dockPanelList, dockPanelTitle, isDockPanel } from "@/ext/dockPanels"
+import { dockPanelComponent, dockPanelList, dockPanelTitle } from "@/ext/dockPanels"
 import {
   provideContributionComponent,
   registerPackageContributions,
@@ -24,15 +24,18 @@ describe("dock panels", () => {
     unregisterAllContributions()
   })
 
-  it("docks only the panels that ask for it, in order, and keeps them in the layout store", () => {
+  it("docks every panel in order, a button only for the ones that ask, and keeps them in the layout store", () => {
     declare([
       { kind: "panel", id: "b", label: "B", owner: "plugin:p", order: 2, dock: true },
       { kind: "panel", id: "a", label: "A", owner: "plugin:p", order: 1, dock: true, icon: "i-a" },
       { kind: "panel", id: "side", label: "Side", owner: "plugin:p" },
     ])
-    expect(dockPanelList().map((p) => p.label)).toEqual(["A", "B"])
+    expect(dockPanelList().map((p) => [p.label, p.button])).toEqual([
+      ["A", true],
+      ["B", true],
+      ["Side", false],
+    ])
     expect(dockPanelList()[0].icon).toBe("i-a")
-    expect(isDockPanel("ext:alpha/side")).toBe(false)
     expect(useLayoutStore().getPanel("ext:alpha/side").label).toBe("Side")
     expect(useLayoutStore().getPanel("ext:alpha/a").label).toBe("A")
 
@@ -51,6 +54,6 @@ describe("dock panels", () => {
   it("docks an undeclared panel registered from code with dock: true", () => {
     extState.packages = [{ package: "alpha", enabled: true, status: "idle", contributes: [] }]
     provideContributionComponent("alpha", "panel", "p", C, { owner: "plugin:q", dock: true })
-    expect(isDockPanel("ext:alpha/p")).toBe(true)
+    expect(dockPanelList().map((p) => [p.key, p.button])).toEqual([["ext:alpha/p", true]])
   })
 })

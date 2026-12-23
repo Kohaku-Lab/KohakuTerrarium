@@ -1,21 +1,4 @@
 {
-  "zh-TW zh-CN ja ko de": [
-    "shortcuts.chat",
-    "shortcuts.editLayout",
-    "shortcuts.global",
-    "shortcuts.help",
-    "shortcuts.interrupt",
-    "shortcuts.layout",
-    "shortcuts.newline",
-    "shortcuts.palette",
-    "shortcuts.preset",
-    "shortcuts.send",
-    "shortcuts.title",
-    "shortcuts.zoom",
-    "shortcuts.zoomIn",
-    "shortcuts.zoomOut",
-    "shortcuts.zoomReset"
-  ],
   "v1: de": [
     "layout.panel.creatureState",
     "layout.panel.drives",
@@ -71,7 +54,9 @@
     "status.startCreature",
     "status.stopCreature"
   ],
-  "v1: ja ko de": ["appHeader.openGraph"],
+  "v1: ja ko de": [
+    "appHeader.openGraph"
+  ],
   "v1: zh-TW ja ko de": [
     "sessionViewer.trace.filters.search",
     "sessionViewer.trace.timeline.clearFocus",

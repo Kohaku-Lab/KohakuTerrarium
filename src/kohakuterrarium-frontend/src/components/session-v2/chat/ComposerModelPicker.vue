@@ -23,12 +23,13 @@ import { accessOf } from "@/utils/modelAccess"
  * whose conversation is open. A channel conversation has no single model,
  * so the pill is disabled there.
  */
+const props = defineProps({ tabKey: { type: String, default: null } })
 const t = useV2T()
 const session = useSessionV2()
 const chat = session.chat
 const hosts = useHostsStore()
 
-const tab = computed(() => chat.activeTab || "")
+const tab = computed(() => props.tabKey || "")
 const channel = computed(() => tab.value.startsWith("ch:"))
 const creatureName = computed(() => (tab.value && !channel.value ? creatureNameFor(tab.value, chat._rootSourceName) : ""))
 const creature = computed(() => (session.instance.value?.creatures || []).find((c) => c.name === creatureName.value) || null)
@@ -68,7 +69,7 @@ provideModelSwitcherContext({
   switchModel,
   inventory: useModelInventory(),
   onHostChange: (callback) => watch(() => hosts.activeHostId, callback),
-  onOpenRequest: (callback) => onLayoutEvent(LAYOUT_EVENTS.MODEL_CONFIG_OPEN, callback),
+  onOpenRequest: (callback) => onLayoutEvent(LAYOUT_EVENTS.MODEL_CONFIG_OPEN, (event) => tab.value === chat.activeTab && callback(event)),
 })
 </script>
 

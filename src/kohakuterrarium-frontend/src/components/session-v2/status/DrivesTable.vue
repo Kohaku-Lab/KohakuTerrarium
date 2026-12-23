@@ -1,5 +1,6 @@
 <template>
   <StatusSection id="drives" :title="t('status.drives')" icon="i-carbon-task" :count="rows.length" :empty="!rows.length" :empty-label="t('status.none.drives')">
+    <template #actions><NewDrive /></template>
     <div v-if="isCompact">
       <button v-for="row in rows" :key="row.drive_id" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`status-drive-${row.drive_id}`" @click="ctx.openSide('drive', { driveId: row.drive_id })">
         <span :class="[statusDisplay(row.status).icon, TONE_TEXT[statusDisplay(row.status).tone]]" class="shrink-0" />
@@ -38,6 +39,7 @@
 <script setup>
 import { computed } from "vue"
 
+import NewDrive from "@/components/session-v2/drives/NewDrive.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import { useV2T } from "@/components/session-v2/model/v2Strings"

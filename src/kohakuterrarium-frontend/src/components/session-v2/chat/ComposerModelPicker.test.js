@@ -55,7 +55,7 @@ function mountPicker(chat, instance) {
       provideSessionV2(
         createSessionV2({ instance: ref(instance), instanceId: ref("g1"), chat, refresh }),
       )
-      return () => h(ComposerModelPicker)
+      return () => h(ComposerModelPicker, { tabKey: chat.activeTab })
     },
   })
   return { wrapper: mount(Host, { global: { stubs: STUBS } }), refresh }

@@ -21,6 +21,7 @@ import ChatTab from "@/components/session-v2/chat/ChatTab.vue"
 import { provideSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"
 import { TABS } from "@/components/session-v2/model/registry"
 import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { useSessionCommands } from "@/components/session-v2/model/useSessionCommands"
 import { useUnseenWork } from "@/components/session-v2/model/useUnseenWork"
 import PhoneHeader from "@/components/session-v2/phone/PhoneHeader.vue"
 import PhoneOverlays from "@/components/session-v2/phone/PhoneOverlays.vue"
@@ -61,6 +62,7 @@ const ctx = provideSessionV2(
 )
 provideSessionCanvas(ctx, { phone: isCompact })
 useUnseenWork(ctx)
+useSessionCommands(ctx, { phone: isCompact })
 const current = computed(() => (ctx.tab.value === "chat" ? ChatTab : TABS[ctx.tab.value]))
 const kept = computed(() => (ctx.tab.value === "workspace" ? ALWAYS_KEPT : ["ChatTab", ...ALWAYS_KEPT]))
 </script>

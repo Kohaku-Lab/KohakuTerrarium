@@ -164,6 +164,7 @@ export default {
 
   "extensions.none": "拡張機能が見つかりません。パッケージをインストールしてください。",
   "extensions.editable": "編集可能",
+  "extensions.panelAbsent": "開いている会話のクリーチャーは、このプラグインを使っていません。",
 
   "settings.languageHint": "Web UI の表示言語を選択します。",
   "settings.sessionSummary.title": "セッションの要約",
@@ -1965,6 +1966,7 @@ export default {
   "lab.rail.turn.waiting": "確認待ち",
   "lab.rail.turn.completed": "ターン完了",
   "lab.rail.turn.failed": "ターン失敗",
+  "lab.rail.turn.stopped": "ターン停止",
   "lab.rail.turn.interrupted": "中断",
   "lab.rail.turn.idle": "待機中",
   "lab.rail.turn.actions": "セッションの操作",

@@ -1195,6 +1195,7 @@ export default {
 
   "extensions.none": "未找到扩展。安装一个包以添加扩展。",
   "extensions.editable": "可编辑",
+  "extensions.panelAbsent": "当前对话的生物没有加载这个插件。",
   "shell.quick.studio": "Studio",
   "shell.quick.settings": "设置",
 

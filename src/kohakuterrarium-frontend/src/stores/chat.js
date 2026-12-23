@@ -5,6 +5,7 @@ import { extractReasoning, mergeReasoningSegments } from "@/utils/chatReasoning"
 import { reduceModelRecovery } from "./chatRecovery"
 import { inlineUiActions } from "./chatInlineUi"
 import { chatNameActions } from "./chatNames"
+import { secondTabActions } from "./chatSecondTab"
 import {
   ackLiveWidget,
   closeAllLiveWidgets,
@@ -1656,6 +1657,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
             id: stableId("err_"),
             role: "error",
             errorType: evt.error_type || "Error",
+            ...(evt.stopped ? { stopped: true } : {}),
             content: evt.error || evt.detail || "Unknown error",
             timestamp: "",
             ...(typeof evt.turn_index === "number" ? { turnIndex: evt.turn_index } : {}),
@@ -1971,6 +1973,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           id: stableId("err_"),
           role: "error",
           errorType: evt.error_type || "Error",
+          ...(evt.stopped ? { stopped: true } : {}),
           content: evt.error || "",
           timestamp: "",
           ...(typeof evt.turn_index === "number" ? { turnIndex: evt.turn_index } : {}),
@@ -2408,6 +2411,9 @@ const _chatStoreOptions = {
     inlineUiStateByTab: {},
     /** @type {string | null} */
     activeTab: null,
+    /** @type {string | null} The conversation beside the active one, see chatSecondTab.js. */
+    secondTab: null,
+    secondTabShown: false,
     /** @type {string[]} */
     tabs: [],
     /**
@@ -2684,6 +2690,9 @@ const _chatStoreOptions = {
      * ``chat.processingByTab[tab]`` directly.
      */
     processing: (state) => (state.activeTab ? !!state.processingByTab[state.activeTab] : false),
+    /** The conversations on screen: the active one and the one beside it. */
+    visibleTabs: (state) =>
+      [state.activeTab, state.secondTabShown ? state.secondTab : null].filter(Boolean),
     /** True when any tab is currently streaming. */
     anyProcessing: (state) => Object.values(state.processingByTab).some(Boolean),
     /**
@@ -2710,8 +2719,11 @@ const _chatStoreOptions = {
      * Defaults to plain ``processing`` when no streaming-branch target
      * is set (legacy bursts, tail regens that don't carry branch info).
      */
-    viewingRunningBranch: (state) => {
-      const tab = state.activeTab
+    viewingRunningBranch() {
+      return this.viewsRunningBranch(this.activeTab)
+    },
+    /** `viewingRunningBranch` of any tab. */
+    viewsRunningBranch: (state) => (tab) => {
       if (!tab || !state.processingByTab[tab]) return false
       const target = state._streamingBranchByTab[tab]
       if (!target) return true
@@ -2794,6 +2806,7 @@ const _chatStoreOptions = {
   actions: {
     ...inlineUiActions,
     ...chatNameActions,
+    ...secondTabActions,
     isWorkspaceMovePending(runtimeId) {
       return useConversationsStore().isPwdChangePending(
         runtimeId,
@@ -3030,6 +3043,7 @@ const _chatStoreOptions = {
           this.setGroupActiveTab(targetId, tabKey)
         }
       }
+      this._keepSecondTabApart(tabKey)
       this.activeTab = tabKey
       this._saveTabs()
       this.ensureVisibleHistory(tabKey)
@@ -3077,6 +3091,7 @@ const _chatStoreOptions = {
       if (this.activeTab === tab) {
         this.setActiveTab(this.tabs[Math.min(idx, this.tabs.length - 1)] || null)
       }
+      if (this.secondTab === tab) this.secondTab = null
       this._saveTabs()
       // Mirror removal into groups when active. ``pruneTab`` already
       // syncs legacy state — we've done that ourselves above, so call
@@ -3099,6 +3114,7 @@ const _chatStoreOptions = {
     },
 
     setActiveTab(tab) {
+      this._keepSecondTabApart(tab)
       this.activeTab = tab
       if (tab) delete this.unreadCounts[tab]
       this._saveTabs()
@@ -3259,11 +3275,11 @@ const _chatStoreOptions = {
       return skill ? { type: "skill", name: skill.name } : null
     },
 
-    async send(text) {
-      if (!this.activeTab) return
+    /** Send `text` (a string or content parts) to `tab`, the active conversation by default. */
+    async send(text, { tab = this.activeTab } = {}) {
+      if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
-      const tab = this.activeTab
       const slashCommand = _parseSlashCommand(text)
       if (slashCommand && !tab.startsWith("ch:")) {
         const tabInfo = this.tabs[tab]
@@ -4709,6 +4725,7 @@ const _chatStoreOptions = {
           id: "err_" + Date.now(),
           role: "error",
           errorType,
+          ...(data.stopped ? { stopped: true } : {}),
           content: errorMsg,
           isResponse: _errorOwnsResponse(msgs, msgs.length, data.turn_index, data.branch_id),
           timestamp: new Date().toISOString(),
@@ -4905,7 +4922,7 @@ const _chatStoreOptions = {
         this.runningJobs[jobId].promotable = false
       }
       try {
-        const target = this.activeTab
+        const target = this.runningJobs[jobId]?.tab || this.activeTab
         if (!target || target.startsWith("ch:")) return
         const { terrariumAPI } = await import("@/utils/api")
         await terrariumAPI.promoteCreatureTask(this._instanceGraphId, target, jobId)
@@ -6696,7 +6713,7 @@ const _chatStoreOptions = {
         }
         existing.push(pushed)
         this._indexMessage(tabKey, pushed)
-        if (this.activeTab !== tabKey) {
+        if (!this.visibleTabs.includes(tabKey)) {
           this.unreadCounts[tabKey] = (this.unreadCounts[tabKey] || 0) + 1
         }
       }
@@ -7114,6 +7131,7 @@ const _chatStoreOptions = {
 
     _cleanup() {
       this.activeTab = null
+      this.secondTab = null
       this._historyLoaded = false
       this._wsBuffer = []
       this._heldFramesByTab = {}
@@ -7175,6 +7193,7 @@ const _chatStoreOptions = {
       writeLocalJsonPref(key, {
         tabs: this.tabs,
         activeTab: this.activeTab,
+        ...(this.secondTab ? { secondTab: this.secondTab } : {}),
       })
     },
 
@@ -7189,6 +7208,7 @@ const _chatStoreOptions = {
         if (saved.activeTab && this.tabs.includes(saved.activeTab)) {
           this.activeTab = saved.activeTab
         }
+        if (this.tabs.includes(saved.secondTab)) this.secondTab = saved.secondTab
       }
     },
 

@@ -110,6 +110,7 @@ def _result_to_settlement(result: Any) -> Settlement:
         # Stops and interrupts are transient, so they must not consume the hard
         # failure budget.
         return Settlement(SettlementStatus.INTERRUPTED, detail)
+    # A turn a plugin stopped counts as a failed attempt, like an error or a timeout.
     detail["error"] = getattr(result, "error", None) or status
     return Settlement(SettlementStatus.ERROR, detail)
 

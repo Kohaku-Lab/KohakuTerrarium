@@ -75,7 +75,7 @@
             <span class="flex-1" />
             <span class="i-carbon-chevron-down text-[10px] transition-transform shrink-0" :class="{ 'rotate-180': convOpen }" />
           </button>
-          <SubagentConversationPanel v-if="convOpen" class="m-2" :session-id="conversationSessionId" :parent="chat.activeTab || ''" :job-id="tc.jobId || ''" :name="tc.name" :run="tc.run" :status="tc.status" :depth="depth" :live="conversationLive" />
+          <SubagentConversationPanel v-if="convOpen" class="m-2" :session-id="conversationSessionId" :parent="messageTab || chat.activeTab || ''" :job-id="tc.jobId || ''" :name="tc.name" :run="tc.run" :status="tc.status" :depth="depth" :live="conversationLive" />
         </div>
       </template>
       <!-- A UI extension owning this tool renders its body. -->
@@ -140,6 +140,8 @@ const props = defineProps({
 
 const emit = defineEmits(["toggle"])
 const chat = inject("chatStore", null) || useChatStore()
+// The conversation this call belongs to; the active one where no message row says.
+const messageTab = inject("messageTab", null)
 const toolRenderer = computed(() => toolRenderers.get(props.tc.name) || builtinToolBody(props.tc))
 const { t } = useI18n()
 const openFile = useFileLinks()

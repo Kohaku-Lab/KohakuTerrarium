@@ -91,13 +91,14 @@ modified until explicitly saved.
 
 | Shortcut | Action |
 |----------|--------|
-| Ctrl+1..6 | Switch to preset (when chat or tabs are split into groups, the digits that match a group focus that group instead) |
-| Ctrl+Shift+L | Toggle edit mode |
+| Ctrl+1..6 | Go to a session's Chat, Graph, Status, Workspace, Debug or Settings tab; in the v1 shell, switch to a preset (when tabs are split into groups and no session has the focus, the digits that match a group focus that group instead) |
+| Ctrl+Shift+L | Toggle edit mode (v1 shell) |
 | Ctrl+K | Open command palette |
 | Esc | Exit edit mode |
 
-Ctrl+K always fires even when an input is focused. Preset shortcuts are
-blocked inside text inputs/textareas.
+Ctrl+K and the session tab keys also work while an input is focused; a terminal
+keeps Ctrl and a digit for itself. Preset shortcuts are blocked inside text
+inputs/textareas. **?** outside an input lists the keys that work on the page.
 
 ## Command palette
 
