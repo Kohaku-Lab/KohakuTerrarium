@@ -16,6 +16,7 @@ from kohakuterrarium.core.conversation.slips import (
     slips_message,
     summary_slips,
 )
+from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.memory.compaction import without_notes
 from kohakuterrarium.llm.message import content_display_text
 
@@ -178,6 +179,30 @@ def what_follows(messages: list) -> str:
 
 
 EARLIER_SUMMARY_PREFIX = "[Summary of the earlier part of this conversation]\n"
+
+
+def summary_input_tokens(window: int, answer: int) -> int:
+    """The text that fits one request to a model with ``window`` tokens of context.
+
+    Beside it go the instructions, an answer of ``answer`` tokens and the summary of
+    the text before, with what was carried over into it.
+    """
+    beside = text_tokens(summary_prompt(answer)) + answer + answer * 5 // 4
+    return max(window - beside, window // 4)
+
+
+def pieces_for_summary(text: str, tokens: int) -> list[str]:
+    """``text`` in pieces of at most ``tokens``, cut at line breaks where there are any."""
+    pieces = []
+    while (size := text_tokens(text)) > tokens:
+        cut = max(1, len(text) * tokens // size)
+        while text_tokens(text[:cut]) > tokens and cut > 1:
+            cut = cut * 9 // 10
+        line = text.rfind("\n", cut // 2, cut)
+        cut = line if line > 0 else cut
+        pieces.append(text[:cut])
+        text = text[cut:]
+    return [*pieces, text]
 
 
 def split_for_summary(text: str) -> tuple[str, str]:

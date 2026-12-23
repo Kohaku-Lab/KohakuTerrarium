@@ -41,6 +41,7 @@ ROUTES = {
     "/api/settings/computer": "computer-places",
     "/api/settings/config-files": "config-files",
     "/api/settings/default-model": "models",
+    "/api/settings/compact-model": "compaction-model",
     "/api/settings/drives": "drives",
     "/api/settings/keys": "keys",
     "/api/settings/logs": "logs",

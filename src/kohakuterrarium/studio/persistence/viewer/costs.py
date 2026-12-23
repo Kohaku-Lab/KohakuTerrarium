@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from functools import cache
 from typing import Any
 
+from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
 from kohakuterrarium.llm.cost import cost_fields, estimated_cost, provider_of
 from kohakuterrarium.llm.profiles.backends import is_subscription
 
@@ -50,6 +51,9 @@ def _with_names(
             used = current if kind in _OWN else _model_of(event)
             if used == _UNKNOWN:
                 used = children.get(job, _UNKNOWN)
+        elif kind in COMPACTION_ENDS and "prompt_tokens" in event:
+            used = _model_of(event)
+            used = current if used == _UNKNOWN else used
         yield event, used
 
 

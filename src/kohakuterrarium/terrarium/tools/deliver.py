@@ -3,12 +3,24 @@
 from typing import Any
 
 from kohakuterrarium.core.events import create_creature_output_event
+from kohakuterrarium.core.known_files.handover import message_note, with_note
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.wiring.output import inbound_notice
 
 # The kind of the first task of a creature.
 SPAWN_KIND = "group_add_node"
+
+
+def explained(source: Any, message: Any, *, to: Any = None, machine: str = "") -> Any:
+    """``message`` with a line on where the files are that it names, when one helps.
+
+    ``to`` is the receiver; one that runs elsewhere is None, and ``machine`` names the
+    machine of ``source``.
+    """
+    executor = getattr(getattr(to, "agent", None), "executor", None)
+    folder = getattr(executor, "_working_dir", None)
+    return with_note(message, message_note(source, message, folder, machine))
 
 
 def deliver_direct(

@@ -22,6 +22,7 @@ from kohakuterrarium.laboratory.adapters.studio.lending import LOGIN_REQUESTS
 from kohakuterrarium.laboratory.identity_cache import IdentityCache
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles import api_keys
+from kohakuterrarium.llm.profiles.compact_model import set_compact_model
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 from kohakuterrarium.studio.identity.api_keys import get_existing_key, set_key
 from kohakuterrarium.studio.sessions.remote_terrarium import start_remote_terrarium
@@ -352,6 +353,33 @@ async def test_the_host_manages_the_logins_of_a_worker():
         )
         assert answer["status"] == "saved"
         assert get_existing_key("openai") == "from-the-host"
+
+
+async def test_a_worker_gets_the_login_of_the_model_for_compactions():
+    """Once the host has it run something, also when the model is chosen later."""
+    async with laboratory("worker") as (host, worker):
+        StudioIdentityAdapter(host)
+        cache = IdentityCache(worker)
+        set_compact_model("deepseek/mine")
+        assert await cache.get_compact_model() == "deepseek/mine"
+        assert await ask(worker, "get_api_key", provider="deepseek") == "refused"
+
+        async def build(_message):
+            return {"model": await cache.get_compact_model()}
+
+        worker.register_app_extension("terrarium.runtime", build)
+        await host.request(
+            to_node="worker",
+            namespace="terrarium.runtime",
+            type="add_creature",
+            body={"config": {}},
+        )
+        set_compact_model("openai/gpt-6")
+        for provider, answer in (
+            ("openai", KEYS["openai"]),
+            ("anthropic", "refused"),
+        ):
+            assert await ask(worker, "get_api_key", provider=provider) == answer
 
 
 def tokens(access: str, *, valid: bool = True) -> CodexTokens:

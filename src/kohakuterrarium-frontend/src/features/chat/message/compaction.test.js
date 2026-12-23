@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { SKIP_REASONS, readSummary, rowFor, skippedReason } from "./compaction"
+import {
+  SKIP_REASONS,
+  readSummary,
+  rowFor,
+  skippedReason,
+  writerOf,
+  writerWords,
+} from "./compaction"
 import { translate } from "@/platform/i18n/i18n"
 
 const NOTES = "\n\n[Your memory at this point: your notes.]\n\n## plan\nSTEP\n\n[End of memory]"
@@ -33,6 +40,16 @@ describe("compaction rows", () => {
       expect(translate(locale, key)).not.toBe(key)
     }
     expect(translate(locale, "chat.row.memoryKept")).not.toBe("chat.row.memoryKept")
+  })
+
+  it("says who wrote the summary and who could not", () => {
+    const t = (key, words) => translate("en", key, words)
+    const said = (event) => writerWords(t, writerOf(event))
+    const failed = { failed_model: { model: "acme/cheap", error: "no key" } }
+    expect(said({ llm_name: "acme/org/cheap@reasoning=low" })).toBe("by org/cheap")
+    expect(said({ model: "big", ...failed })).toBe("cheap failed (no key); big wrote the summary")
+    expect(said(failed)).toBe("cheap failed (no key)")
+    expect(said({})).toBe("")
   })
 
   it("keeps a reason it does not know", () => {

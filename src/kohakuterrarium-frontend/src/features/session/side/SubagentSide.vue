@@ -8,6 +8,7 @@
       <span v-if="loading" class="i-carbon-circle-dash animate-spin" />
       <button class="i-carbon-renew hover:text-iolite" @click="load(false)" />
     </div>
+    <div v-if="call?.prompt_tokens" class="shrink-0 px-4 py-1.5 border-b kt-v2-line font-mono text-warm-500" :class="bare ? 'text-[13px]' : 'text-[11px]'"><SubagentUsage :call="call" /></div>
     <div v-if="error" class="px-4 py-3 text-xs text-coral">{{ error }}</div>
     <div v-else-if="loading && !blocks.length" class="px-4 py-3 text-xs text-warm-400">{{ t("side.subagent.loading") }}</div>
     <div v-else class="flex-1 min-h-0 overflow-y-auto px-4 py-3 flex flex-col gap-3">
@@ -35,6 +36,7 @@ import { computed, h, onActivated, onBeforeUnmount, onDeactivated, ref, watch } 
 
 import { ConversationMessage, MarkdownRenderer } from "@kohakuterrarium/chat-ui"
 import AssistantText from "@/features/chat/message/row/AssistantText.vue"
+import SubagentUsage from "@/features/chat/tools/SubagentUsage.vue"
 import { tabLabel } from "@/features/session/model/creatureKeys"
 import { provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -68,6 +70,18 @@ let hidden = false
 const blocks = computed(() => subagentBlocks(messages.value))
 // Running while its job is still in the chat store's running list.
 const running = computed(() => !!(props.payload.jobId && ctx.chat.runningJobs?.[props.payload.jobId]))
+
+// The run as a call of the chat, which knows what it has used.
+const call = computed(() => {
+  const { jobId, parent } = props.payload
+  if (!jobId) return null
+  const messages = ctx.chat.messagesByTab?.[parent || "root"] || []
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const part = messages[i].parts?.find((p) => p.type === "tool" && p.jobId === jobId)
+    if (part) return part
+  }
+  return null
+})
 
 function renderText(content, breaks = false, options = null) {
   if (options?.assistant) {

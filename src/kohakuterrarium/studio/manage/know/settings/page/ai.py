@@ -4,6 +4,7 @@ from collections import defaultdict
 from typing import Any
 from urllib.parse import urlsplit
 
+from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import list_all
 from kohakuterrarium.studio.identity.api_keys import key_provider_names
 from kohakuterrarium.studio.identity.llm.backends import list_backends
@@ -87,6 +88,17 @@ def _models(here: Here) -> str:
     return f"default {default}; {works} of {len(rows)} usable, {own} saved by the user"
 
 
+def _compactions(here: Here) -> str:
+    model = get_compact_model()
+    if not model:
+        return "the creature's own model"
+    rows = {f"{row['provider']}/{row['name']}": row for row in list_all()}
+    row = rows.get(model.partition("@")[0])
+    if row is None:
+        return f"{model} (no preset has this name)"
+    return f"{model} ({'usable' if row['available'] else _why_not(row)})"
+
+
 def _why_not(row: dict[str, Any]) -> str:
     if row.get("provider_missing"):
         return f"not usable: provider {row['provider']} does not exist"
@@ -166,6 +178,16 @@ ENTRIES = (
         words=("default model", "preset", "add a model"),
         matters_in=("cost", "creatures"),
         write=running.MODELS,
+    ),
+    setting(
+        "models",
+        "compaction-model",
+        "The model that summarizes older messages when a conversation gets long. A "
+        "creature may name another one.",
+        _compactions,
+        "cost",
+        words=("compact", "summary", "cheap", "context"),
+        matters_in=("cost",),
     ),
     setting(
         "mcp",

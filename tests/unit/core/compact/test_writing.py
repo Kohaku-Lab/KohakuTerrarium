@@ -1,0 +1,62 @@
+"""The model that writes a summary when it reads less than the creature's own."""
+
+import types
+
+import pytest
+
+from kohakuterrarium.core.compact import writing
+from kohakuterrarium.core.compact.writing import SummaryWriting
+from kohakuterrarium.core.conversation.text_size import text_tokens
+
+
+class _Model:
+    """Refuses a request over ``window`` tokens, as a provider does."""
+
+    def __init__(self, model: str, window: int):
+        self.model, self.provider_name = model, "acme"
+        self._profile_max_context = window
+        self.config = types.SimpleNamespace(max_tokens=None)
+        self.last_usage: dict[str, int] = {}
+        self.asked: list[str] = []
+
+    async def chat(self, messages, *, max_tokens, **_):
+        text = messages[1]["content"]
+        self.asked.append(text)
+        sent = sum(text_tokens(m["content"]) for m in messages)
+        if sent + max_tokens > self._profile_max_context:
+            raise RuntimeError("prompt is too long: 9 tokens > 5")
+        self.last_usage = {"prompt_tokens": sent, "completion_tokens": 7}
+        yield f"<{len(self.asked)}>"
+
+
+@pytest.fixture
+def cheap(monkeypatch):
+    model = _Model("cheap", 32_000)
+    monkeypatch.setattr(writing, "create_llm_from_profile_name", lambda name: model)
+    return model
+
+
+async def test_a_window_thirty_times_smaller_reads_everything_unrefused(cheap):
+    own = _Model("big", 1_000_000)
+    lines = [f"line {i:05d} " + "word " * 12 for i in range(40_000)]
+    written = SummaryWriting(own, 16_000, 1_000_000)
+    summary = await written.write("\n".join(lines), "acme/cheap")
+    assert summary.startswith(f"<{len(cheap.asked)}>") and not written.failed
+    asked = "\n".join(cheap.asked)
+    assert [asked.count(line[:10]) for line in lines] == [1] * len(lines)
+    assert written.used["completion_tokens"] == 7 * len(cheap.asked) and not own.asked
+
+
+async def test_the_creatures_own_model_is_not_asked_twice(cheap):
+    cheap._profile_max_context = 1
+    own = _Model("cheap", 32_000)
+    with pytest.raises(RuntimeError, match="too long"):
+        await SummaryWriting(own, 500, 1).write("a", "acme/cheap")
+    assert len(cheap.asked) == 1 and not own.asked
+    # Another model of its own does write.
+    own.model = "big"
+    written = SummaryWriting(own, 500, 1)
+    assert await written.write("a", "acme/cheap") == "<1>"
+    assert written.told()["failed_model"]["model"] == "acme/cheap"
+    assert await SummaryWriting(own, 500, 1).write("a", "inherit") == "<2>"
+    assert len(cheap.asked) == 2

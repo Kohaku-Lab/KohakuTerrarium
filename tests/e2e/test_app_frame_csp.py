@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.browser_site import browsers_env
+
 ROOT = Path(__file__).resolve().parents[2]
 APP_DOCUMENT = (
     ROOT / "src/kohakuterrarium-frontend/src/features/chat/widgets/app/appDocument.js"
@@ -118,7 +120,9 @@ def _probes(srcdoc: str) -> list[list[str]]:
             browser.close()
 
 
-def test_app_frame_blocks_network_parent_and_storage():
+def test_app_frame_blocks_network_parent_and_storage(monkeypatch):
+    for name, value in browsers_env().items():
+        monkeypatch.setenv(name, value)
     probes = _probes(_srcdoc(["cdn.jsdelivr.net"]))
     seen = {key: value for key, value in probes if key not in ("violation", "resize")}
     heights = [value for key, value in probes if key == "resize"]
