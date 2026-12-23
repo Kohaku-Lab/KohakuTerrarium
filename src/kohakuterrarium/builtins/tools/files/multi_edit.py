@@ -10,6 +10,7 @@ from kohakuterrarium.builtins.tools.files.edit import (
     check_edit_guards,
     update_edit_read_state,
 )
+from kohakuterrarium.builtins.tools.files.missing import file_not_found
 from kohakuterrarium.builtins.tools.media.canvas_preview import build_canvas_preview
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
@@ -175,7 +176,7 @@ class MultiEditTool(BaseTool):
             return guard
 
         if not file_path.exists():
-            return ToolResult(error=f"File not found: {path}")
+            return ToolResult(error=await file_not_found(path, file_path, context))
         if not file_path.is_file():
             return ToolResult(error=f"Not a file: {path}")
 

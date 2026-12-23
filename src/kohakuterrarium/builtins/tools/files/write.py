@@ -9,6 +9,7 @@ from typing import Any
 
 import aiofiles
 
+from kohakuterrarium.builtins.tools.files.missing import other_files
 from kohakuterrarium.builtins.tools.media.canvas_preview import build_canvas_preview
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
@@ -105,8 +106,9 @@ class WriteTool(BaseTool):
                     str(file_path), mtime_ns, False, time.time()
                 )
 
+            said = f"{action} {file_path} ({lines} lines, {bytes_written} bytes)"
             return ToolResult(
-                output=f"{action} {file_path} ({lines} lines, {bytes_written} bytes)",
+                output=said + ("" if exists else other_files(path, file_path, context)),
                 exit_code=0,
                 metadata={
                     # Inline content lets the canvas reflect the write without a

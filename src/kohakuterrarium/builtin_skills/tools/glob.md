@@ -28,6 +28,8 @@ time, newest first.
   Excluded parents must be re-included before their children can be searched.
 - Ancestor rules are loaded up to the nearest repository root. Outside a
   repository, rules start at the requested search directory.
+- Paths start in the working directory, or are absolute outside it: use them as
+  they stand.
 - `gitignore=false` disables only `.gitignore` filtering. Recursive traversal
   still skips dot-prefixed entries and built-in dependency/cache directories.
 - Git's index, global excludes and `.git/info/exclude` are not consulted.
@@ -35,3 +37,15 @@ time, newest first.
 ## Limits
 
 - Matches paths only. Finding text inside files is `grep`.
+
+## Reference
+
+### Output format
+
+One path per line. A long list from one deep folder names that folder once, in its first line, and every
+path below starts with `.../` in its place:
+
+```
+.../ = packages/app/src/components/settings/
+.../dialogs/reset.py
+```

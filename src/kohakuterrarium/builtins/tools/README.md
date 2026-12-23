@@ -17,7 +17,7 @@ stay at the top level.
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `__init__.py`                | Imports all tools (triggers registration), re-exports catalog API                                                 |
 | `registry.py`                | Backward-compatible re-exports from `builtins.tool_catalog`                                                       |
-| `files/`                     | `read`, `write`, `edit` (guard rails; exports `check_edit_guards` / `build_result_diff`), `multi_edit` (atomic or policy-driven batch of ordered edits), `glob`, `grep` (ripgrep-backed), `tree` (.gitignore-aware) |
+| `files/`                     | `read`, `write`, `edit` (guard rails; exports `check_edit_guards` / `build_result_diff`), `multi_edit` (atomic or policy-driven batch of ordered edits), `glob`, `grep` (ripgrep-backed), `tree` (.gitignore-aware), `missing` (what they say about a path that is not there) |
 | `bash/`                      | `bash` (shell commands) and its Windows backend                                                                   |
 | `notebook/`                  | `notebook_read` / `notebook_edit` (cell-aware Jupyter `.ipynb`), shared parsing and mutation `utils`              |
 | `web/`                       | `web_fetch` (extractor chain or direct DeepSeek Fetch), `web_search` (DuckDuckGo, Codex subscription, DeepSeek Search / legacy Responses), the DeepSeek adapter |

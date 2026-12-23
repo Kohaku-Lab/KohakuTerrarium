@@ -24,6 +24,7 @@ per-page text plus rendered images for PDFs.
   otherwise, and refuse again if the file changed since you read it.
 - Text is capped at 200KB, images at 20MB. Use offset/limit past that.
 - PDFs over 20 pages require an explicit offset/limit range.
+- A path that is not there is answered with the files of that name.
 - Binary files are rejected; inspect them through `bash` instead.
 
 ## Limits

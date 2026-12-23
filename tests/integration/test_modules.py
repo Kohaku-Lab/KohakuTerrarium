@@ -2269,7 +2269,7 @@ class TestModulesIntegration:
                     "[/grep]@@pattern=MATCH\n@@path=grep.txt\n@@limit=5\n[grep/]",
                     match="search the text",
                 ),
-                ScriptEntry("search complete", match="Showing 5 matches from 1 files"),
+                ScriptEntry("search complete", match="Showing 5 matches from grep.txt"),
                 ScriptEntry(
                     "[/grep]@@pattern=MATCH\n@@glob=src\\**\\*.txt\n"
                     "@@limit=1\n[grep/]",
@@ -2418,9 +2418,9 @@ class TestModulesIntegration:
                 m.get_text_content()
                 for m in agent.controller.conversation.get_messages()
             )
-            assert ".:5: MATCH" in convo_text
-            assert ".:6: MATCH" not in convo_text
-            assert "Showing 5 matches from 1 files; more may exist" in convo_text
+            assert "\n5: MATCH" in convo_text
+            assert "\n6: MATCH" not in convo_text
+            assert "Showing 5 matches from grep.txt; more may exist" in convo_text
             last = agent.controller.conversation.get_last_assistant_message()
             assert last.get_text_content() == "search complete"
             search_dir = tmp_path / "src" / "nested"
@@ -2442,7 +2442,46 @@ class TestModulesIntegration:
                 for message in reversed(agent.controller.conversation.get_messages())
                 if "## glob_" in message.get_text_content()
             )
-            assert f"\n{(search_dir / 'a.txt').relative_to(tmp_path)}" in glob_output
+            named = (search_dir / "a.txt").relative_to(tmp_path).as_posix()
+            assert f"\n{named}" in glob_output
+
+            # A search in one folder prints paths that the next call can use, a long
+            # list names its folder once, and no match says where it looked.
+            async def call(tool_name, **args):
+                job = await agent.executor.submit(tool_name, args, is_direct=True)
+                return await agent.executor.wait_for(job)
+
+            inside = await call("glob", pattern="**/a.txt", path="src")
+            assert named in inside.output.splitlines()
+            assert (
+                f"{named}:2: MATCH"
+                in (await call("grep", pattern="MATCH", path="src")).output
+            )
+            for tool_name in ("glob", "grep"):
+                nothing = await call(tool_name, pattern="nowhere*.x", path="src")
+                assert f"src in the working folder {tmp_path.as_posix()}" in (
+                    nothing.output
+                )
+            deep = tmp_path / "packages" / "application" / "components" / "all"
+            deep.mkdir(parents=True)
+            for number in range(80):
+                (deep / f"part{number}.vue").write_text("x", encoding="utf-8")
+            first, *rows = (await call("glob", pattern="**/*.vue")).output.splitlines()
+            assert first == ".../ = packages/application/components/all/"
+            assert sorted(rows) == sorted(f".../part{n}.vue" for n in range(80))
+
+            # A miss names the files the conversation knows, else what a short look finds.
+            agent.registry.register_tool(ReadTool())
+            agent.executor.register_tool(ReadTool())
+            assert (
+                "Known files of that name: " + named
+                in (await call("read", path="a.txt")).error
+            )
+            (deep / "unseen.md").write_text("x", encoding="utf-8")
+            found = (await call("read", path="unseen.md")).error
+            assert found.endswith(": packages/application/components/all/unseen.md")
+            nowhere = (await call("read", path="nowhere.md")).error
+            assert "There is no file of that name below the working folder" in nowhere
 
             # Shared recursive matching must also work through both real tools.
             for tool_name, args in (

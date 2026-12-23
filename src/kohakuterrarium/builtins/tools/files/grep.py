@@ -7,6 +7,7 @@ from typing import Any
 
 import aiofiles
 
+from kohakuterrarium.builtins.tools.files.missing import file_not_found
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -15,6 +16,7 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.file.guard import is_binary_file
+from kohakuterrarium.utils.file.listing import fold_paths, shown_folder, shown_path
 from kohakuterrarium.utils.file.walk import iter_matching_files
 from kohakuterrarium.utils.logging import get_logger
 
@@ -63,7 +65,9 @@ class GrepTool(BaseTool):
                 return ToolResult(error=msg)
 
         if not base.exists():
-            return ToolResult(error=f"Path not found: {base_path}")
+            return ToolResult(
+                error=await file_not_found(base_path, base, context, "Path")
+            )
 
         file_pattern = args.get("glob", "**/*")
         limit_arg = args.get("limit", 50)
@@ -88,6 +92,7 @@ class GrepTool(BaseTool):
         except re.error as e:
             return ToolResult(error=f"Invalid regex: {e}")
 
+        folder = context.working_dir.resolve() if context else None
         try:
             matches: list[dict[str, Any]] = []
             total_matches = 0
@@ -120,7 +125,7 @@ class GrepTool(BaseTool):
                 files_searched += 1
 
                 file_matches = await _search_single_file(
-                    file_path, regex, base, limit - len(matches)
+                    file_path, regex, folder, limit - len(matches)
                 )
                 for m in file_matches:
                     total_matches += 1
@@ -133,22 +138,28 @@ class GrepTool(BaseTool):
                     hit_cap = True
                     break
 
-            output_lines = []
-            for match in matches:
-                output_lines.append(
-                    f"{match['file']}:{match['line']}: {match['content']}"
-                )
+            lines = [f"{match['line']}: {match['content']}" for match in matches]
+            searched = f"{files_searched} files"
+            if base.is_file():
+                # The one file is named once, below its matches.
+                searched = shown_path(base, folder)
+            else:
+                first, files = fold_paths([match["file"] for match in matches])
+                lines = [f"{file}:{line}" for file, line in zip(files, lines)]
+                lines = [first, *lines] if first else lines
+                if not matches:
+                    searched += f" below {shown_folder(base, folder)}"
 
-            output = "\n".join(output_lines)
+            output = "\n".join(lines)
 
             if hit_cap:
                 output += (
                     f"\n\n(Showing {len(matches)} matches from "
-                    f"{files_searched} files; more may exist. "
+                    f"{searched}; more may exist. "
                     "Narrow your pattern or glob to refine.)"
                 )
             else:
-                output += f"\n\n({total_matches} matches in {files_searched} files)"
+                output += f"\n\n({total_matches} matches in {searched})"
 
             logger.debug(
                 "Grep search",
@@ -157,7 +168,7 @@ class GrepTool(BaseTool):
                 files=files_searched,
             )
 
-            return ToolResult(output=output or "(no matches)", exit_code=0)
+            return ToolResult(output=output, exit_code=0)
 
         except Exception as e:
             logger.error("Grep failed", error=str(e))
@@ -167,7 +178,7 @@ class GrepTool(BaseTool):
 async def _search_single_file(
     path: Path,
     regex: re.Pattern[str],
-    base: Path,
+    folder: Path | None,
     remaining_limit: int,
 ) -> list[dict[str, Any]]:
     """Return line-oriented regex matches from one text file."""
@@ -175,11 +186,7 @@ async def _search_single_file(
     if remaining_limit <= 0:
         return matches
     try:
-        try:
-            rel_path = path.relative_to(base)
-        except ValueError:
-            rel_path = path
-        display_path = str(rel_path)
+        display_path = shown_path(path, folder)
         async with aiofiles.open(path, encoding="utf-8", errors="replace") as f:
             line_num = 0
             while lines := await f.readlines(_READ_BATCH_SIZE):
