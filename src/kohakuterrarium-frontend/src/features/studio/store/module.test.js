@@ -14,6 +14,7 @@ vi.mock("@/features/studio/api/api", () => ({
 }))
 
 import { moduleAPI } from "@/features/studio/api/api"
+import { useStudioWorkspaceStore } from "./workspace.js"
 import { useStudioModuleStore } from "./module.js"
 
 const FIXTURE = {
@@ -56,6 +57,7 @@ function makeLocalStorageStub() {
 beforeEach(() => {
   vi.stubGlobal("localStorage", makeLocalStorageStub())
   setActivePinia(createPinia())
+  useStudioWorkspaceStore().root = "/ws"
   vi.clearAllMocks()
 })
 
@@ -282,7 +284,7 @@ describe("module store — draft persistence", () => {
       ...FIXTURE,
       form: { ...FIXTURE.form, description: "offline edit" },
     }
-    localStorage.setItem("studio:draft:module:tools:my_tool", JSON.stringify(offlineDraft))
+    localStorage.setItem("studio:draft:module:/ws:tools:my_tool", JSON.stringify(offlineDraft))
 
     moduleAPI.load.mockResolvedValueOnce(FIXTURE)
     const s = useStudioModuleStore()
@@ -294,13 +296,13 @@ describe("module store — draft persistence", () => {
   })
 
   it("drops the draft when it matches saved", async () => {
-    localStorage.setItem("studio:draft:module:tools:my_tool", JSON.stringify(FIXTURE))
+    localStorage.setItem("studio:draft:module:/ws:tools:my_tool", JSON.stringify(FIXTURE))
 
     moduleAPI.load.mockResolvedValueOnce(FIXTURE)
     const s = useStudioModuleStore()
     await s.load("tools", "my_tool")
 
     expect(s.dirty).toBe(false)
-    expect(localStorage.getItem("studio:draft:module:tools:my_tool")).toBeNull()
+    expect(localStorage.getItem("studio:draft:module:/ws:tools:my_tool")).toBeNull()
   })
 })

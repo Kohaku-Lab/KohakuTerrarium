@@ -5,6 +5,7 @@ updates. ``LocalWorkspace`` resolves workspace-native or manifest-declared paths
 before delegating here.
 """
 
+import shutil
 from pathlib import Path
 
 from kohakuterrarium.studio.editors.codegen.contract import (
@@ -127,6 +128,14 @@ def save_module(
 def save_module_doc(py_path: Path, content: str) -> None:
     """Write a module's Markdown documentation sidecar."""
     save_sidecar_doc(py_path, content)
+
+
+def copy_module(path: Path, kind_dir: Path, name: str) -> None:
+    """Copy the module file ``path`` in as ``name``, with what is kept beside it."""
+    kind_dir.mkdir(parents=True, exist_ok=True)
+    for file in path.parent.glob("*"):
+        if file.is_file() and file.name.startswith(f"{path.stem}."):
+            shutil.copyfile(file, kind_dir / f"{name}{file.name[len(path.stem):]}")
 
 
 def delete_module(kind: str, name: str, path: Path | None) -> None:

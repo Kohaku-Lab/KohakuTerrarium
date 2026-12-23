@@ -15,10 +15,13 @@ import pytest
 
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages import install as install_mod
+from kohakuterrarium.packages import locations
 from kohakuterrarium.packages.marketplace.types import (
     MarketplaceEntry,
     MarketplaceVersion,
 )
+
+_INSTALLED = ("market", "cloned", "copied")
 
 
 def _pkg(tmp_path, name="demo", **info):
@@ -212,6 +215,24 @@ class TestChangedFiles:
         (tmp_path / "copied").mkdir()
         assert install_mod.changes_on_update("copied") == ""
         assert install_mod.changes_on_update("none") == ""
+
+
+def test_an_agent_is_told_whose_file_it_changed(tmp_path, monkeypatch):
+    packages, own = tmp_path / "packages", tmp_path / "own"
+    for root in (packages, own):
+        root.mkdir()
+    monkeypatch.setattr(locations, "PACKAGES_DIR", packages)
+    for name, info in (("market", {"spec": "@market"}), ("cloned", {})):
+        _pkg(packages, name, **{"ref": None, **info})
+    (packages / "copied").mkdir()
+    locations.write_link("linked", own)
+
+    said = {n: install_mod.note_on_change(packages / n / "a.md") for n in _INSTALLED}
+    assert all(f"package {name}" in note for name, note in said.items())
+    assert [n for n, note in said.items() if "overwrites" in note] == ["market"]
+    assert [n for n, note in said.items() if "cannot be updated" in note] == ["cloned"]
+    for path in (own / "a.md", packages / "linked.link", tmp_path / "a.md"):
+        assert install_mod.note_on_change(path) == ""
 
 
 class TestPreconditions:

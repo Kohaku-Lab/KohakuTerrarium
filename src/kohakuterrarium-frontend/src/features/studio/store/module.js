@@ -2,6 +2,7 @@ import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
 import { moduleAPI } from "@/features/studio/api/api"
+import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 
 /**
  * Studio module editor store.
@@ -44,13 +45,17 @@ function content(env) {
   }
 }
 
-function draftKeyFor(kind, name) {
-  return `${DRAFT_PREFIX}${kind}:${name}`
+// By workspace: a package and the user's project may each have a module of this name.
+function draftKeyFor(root, kind, name) {
+  return `${DRAFT_PREFIX}${root}:${kind}:${name}`
 }
 
 export const useStudioModuleStore = defineStore("studio-module", () => {
+  const workspace = useStudioWorkspaceStore()
   const kind = ref("")
   const name = ref("")
+  // The workspace the module was loaded from.
+  let root = ""
   const loading = ref(false)
   const saving = ref(false)
   const error = ref(null)
@@ -94,11 +99,21 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
       if (!dirty.value) return clearLocalDraft()
       try {
         const kept = { ...draft.value, base: saved.value.raw_source }
-        localStorage.setItem(draftKeyFor(kind.value, name.value), JSON.stringify(kept))
+        localStorage.setItem(draftKeyFor(root, kind.value, name.value), JSON.stringify(kept))
       } catch {
         /* noop — storage full / private mode */
       }
     }, AUTOSAVE_DEBOUNCE_MS)
+  }
+
+  /** Leave the unsaved edits for a copy `{root, kind, name}`, which has them when it opens. */
+  function leaveDraft(made) {
+    const kept = { ...draft.value, name: made.name, path: made.path, base: saved.value.raw_source }
+    try {
+      localStorage.setItem(draftKeyFor(made.root, made.kind, made.name), JSON.stringify(kept))
+    } catch {
+      /* noop — storage full / private mode */
+    }
   }
 
   function clearLocalDraft(k = kind.value, n = name.value) {
@@ -108,7 +123,7 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
     }
     if (!k || !n) return
     try {
-      localStorage.removeItem(draftKeyFor(k, n))
+      localStorage.removeItem(draftKeyFor(root, k, n))
     } catch {
       /* noop */
     }
@@ -118,7 +133,11 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
     if (!saved.value || !kind.value || !name.value) return
     let raw = null
     try {
-      raw = localStorage.getItem(draftKeyFor(kind.value, name.value))
+      raw = localStorage.getItem(draftKeyFor(root, kind.value, name.value))
+      // One that is kept without its workspace.
+      const old = `${DRAFT_PREFIX}${kind.value}:${name.value}`
+      raw ??= localStorage.getItem(old)
+      localStorage.removeItem(old)
     } catch {
       return
     }
@@ -144,6 +163,7 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
     if (!moduleKind || !moduleName) return
     kind.value = moduleKind
     name.value = moduleName
+    root = workspace.root || ""
     loading.value = true
     error.value = null
     refusal.value = null
@@ -346,6 +366,7 @@ export const useStudioModuleStore = defineStore("studio-module", () => {
     path,
     // actions
     load,
+    leaveDraft,
     close,
     setMode,
     patchForm,

@@ -167,7 +167,7 @@ TEXTS: dict[str, str] = {
     "start.own.title": "Eigene von Grund auf entwerfen",
     "start.own.detail": "Du bekommst eine schlichte Kreatur und formst sie selbst. kt-biome kannst du später hinzufügen.",
     "approvals.title": "Sollen Kreaturen fragen, bevor sie etwas ändern?",
-    "approvals.detail": "Das gilt für jede Sitzung, die du öffnest. In den Einstellungen kannst du es jederzeit ändern.",
+    "approvals.detail": "Das gilt für Befehle und für Änderungen an Dateien, in jeder Sitzung, die du öffnest. In den Einstellungen kannst du es jederzeit ändern.",
     "approvals.ask.title": "Ja, zuerst fragen (empfohlen)",
     "approvals.ask.detail": "Bevor ein Befehl läuft oder eine Datei sich ändert, siehst und erlaubst du es. Lesen geht ohne Frage.",
     "approvals.free.title": "Nein, nie fragen",

@@ -14,6 +14,7 @@
  *   virtual:kt-texts/settings/<language> the topics that only Settings shows
  *   virtual:kt-texts/gems/<language>     the topics that only Gems show
  *   virtual:kt-texts/accounts/<language> the topics that only the pages about accounts show
+ *   virtual:kt-texts/studio/<language>   the topics that only the Studio app shows
  *   virtual:kt-texts/deletion/<language> the topics that only the question before a deletion shows
  *   virtual:kt-texts/loaders             language → loader of all of them and Element Plus's own texts, without English
  *   virtual:kt-texts/app-all             language → texts of the app, for a host with one file
@@ -37,10 +38,11 @@ const TOPICS = {
   settings: `${LOCALES}/settings`,
   gems: `${LOCALES}/gems`,
   accounts: `${LOCALES}/accounts`,
+  studio: `${LOCALES}/studio`,
   deletion: `${LOCALES}/deletion`,
 }
 /** Topics whose English comes with their page; another language has them from its start. */
-const LATER = ["settings", "gems", "accounts", "deletion"]
+const LATER = ["settings", "gems", "accounts", "studio", "deletion"]
 
 const PREFIX = "virtual:kt-texts/"
 const PART = /\?(?:.*&)?texts=([\w-]+)/
