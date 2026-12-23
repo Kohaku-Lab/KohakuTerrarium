@@ -1780,6 +1780,8 @@ class TestKtuiWorkflow:
             ScriptEntry(
                 "[/ask_user]\n@@question=Favourite colour?\n[ask_user/]", match="ask"
             ),
+            ScriptEntry("one moment " * 12, delay_per_chunk=0.3),
+            ScriptEntry("all of it"),
             ScriptEntry("you said blue"),
             ScriptEntry("said while away", match="meanwhile"),
             ScriptEntry("back again", match="again"),
@@ -1884,6 +1886,10 @@ class TestKtuiWorkflow:
         await _type(app, "hello")
         await _until(lambda: "served answer" in screen(), "the served reply")
 
+        def said() -> list[str]:
+            shown = shell.focused.view.messages.values()
+            return [m.text for m in shown if m.kind == "user"]
+
         # a re-run made in the server: the transcript shows the new version
         def replies() -> list[int]:
             shown = shell.focused.view.messages.items()
@@ -1901,6 +1907,16 @@ class TestKtuiWorkflow:
         await _type(app, "ask me")
         # the question is only announced; F2 opens it and the draft waits meanwhile
         await _until(lambda: "F2 to answer" in screen(), "the question")
+        # what is sent while the question waits joins at once, what is sent into a reply
+        # waits for its end; the same words three times stand there three times
+        await _type(app, "hurry please")
+        await _until(lambda: "hurry please" in screen(), "the first taken")
+        await _type(app, "hurry please")
+        await _type(app, "hurry please")
+        assert screen().count("queued · hurry please") == 2
+        await _until(lambda: "all of it" in screen(), "the reply to the others")
+        assert said().count("hurry please") == screen().count("hurry please") == 3
+        assert "queued" not in screen()
         app.inject({"text": "red then"})
         await _until(lambda: "red then" in screen(), "the draft")
         await asyncio.sleep(0.5)
@@ -1932,8 +1948,8 @@ class TestKtuiWorkflow:
         await session.post(chat, {"message": "meanwhile"}, timeout=30)
         await _until(lambda: bool(redrawn) and session.connected, "the reconnect")
         await _until(lambda: "said while away" in screen(), "what it missed")
-        said = [m.text for m in shell.focused.view.messages.values()]
-        assert (said.count("ask me"), said.count("meanwhile")) == (1, 1)
+        once = [said().count(w) for w in ("ask me", "meanwhile", "hurry please")]
+        assert once == [1, 1, 3]
         assert shell.focused.view.doc is shown and "served again" not in screen()
 
         # nor is anything drawn twice when a creature joins; one that is gone cannot be
