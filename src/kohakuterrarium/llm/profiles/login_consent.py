@@ -19,6 +19,7 @@ from typing import Any
 
 import yaml
 
+from kohakuterrarium.llm.profiles import changes
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.saved_sessions import any_saved_session
@@ -169,6 +170,7 @@ def _store(answers: dict[str, str]) -> None:
             os.replace(staging, path)
         finally:
             Path(staging).unlink(missing_ok=True)
+        changes.note()
     except OSError as e:
         logger.warning("Login consents could not be saved", error=str(e))
 
