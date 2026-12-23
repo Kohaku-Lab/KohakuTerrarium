@@ -405,6 +405,12 @@ def _words(app: App, words: tuple[str, ...]) -> list[str]:
     return [word for word in words if word in screen]
 
 
+def _key_line(app: App) -> str:
+    """The lowest row with text. Inline, rows below it stay empty after the row that says a
+    turn runs is gone."""
+    return next((row for row in reversed(app.screen()) if row.strip()), "")
+
+
 def _page(app: App) -> list:
     """The rows above the notices, which come and go by themselves."""
     return app.screen_cells()[:20]
@@ -783,8 +789,8 @@ class TestKtuiWorkflow:
             )
             # the block has the keys: the key line names them, and how to leave
             await _until(
-                lambda: "esc leave " in app.screen()[-1]
-                and "←→ change" in app.screen()[-1],
+                lambda: "esc leave " in _key_line(app)
+                and "←→ change" in _key_line(app),
                 "the block's keys",
             )
             app.inject({"key": "down"}, {"key": "enter"})
@@ -1752,10 +1758,15 @@ class TestKtuiWorkflow:
                 view.render("user_message", f"question {i}.")
                 view.render("text", f"answer {i}.")
                 view.render("assistant_end")
+            await _until(
+                lambda: "answer 99." in "\n".join(app.screen()), "the last turn"
+            )
             app.inject({"key": "ctrl+t"})
-            await _until(lambda: "answer 99." in _seen(app), "the recent part inline")
+            await _until(
+                lambda: "older turns not shown" in _seen(app), "the recent part inline"
+            )
             written = _seen(app)
-            assert "older turns not shown" in written and "/older" in written
+            assert "/older" in written and "answer 99." in written
             assert "question 98." in written and "question 50." not in written
             app.inject({"key": "ctrl+t"})
             await _until(lambda: shell.mode == "fullscreen", "full screen again")
