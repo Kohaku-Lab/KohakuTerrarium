@@ -43,7 +43,11 @@ async def join(
 
 @asynccontextmanager
 async def laboratory(
-    *names: str, bind_host: str = "127.0.0.1", token: str = TOKEN, beat: float = 5.0
+    *names: str,
+    bind_host: str = "127.0.0.1",
+    token: str = TOKEN,
+    beat: float = 5.0,
+    lost_after: float = 15.0,
 ):
     """A running host, then one connected worker per name."""
     config = HostConfig(
@@ -51,6 +55,7 @@ async def laboratory(
         bind_port=0,
         token=token,
         heartbeat_interval_seconds=beat,
+        heartbeat_timeout_seconds=lost_after,
     )
     host = HostEngine(config, WebSocketTransport())
     await host.start()
