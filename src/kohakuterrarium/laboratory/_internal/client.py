@@ -484,6 +484,7 @@ class ClientConnector:
             token=self._config.token,
             capabilities=self._config.capabilities,
             instance=self._instance,
+            private=conn.is_private,
         )
         try:
             await conn.send_frame(build_hello(hello).encode())
@@ -521,6 +522,12 @@ class ClientConnector:
                     host_protocol=welcome.protocol_version,
                     host_framework_version=welcome.framework_version,
                 )
+                if self._link == 1 and not conn.is_private:
+                    _log.warning(
+                        "connected without encryption: others on the network between "
+                        "can read conversations and logins; wss:// prevents it",
+                        host_url=self._config.host_url,
+                    )
                 self._read_task = asyncio.create_task(self._read_loop(conn))
                 self._write_task = asyncio.create_task(self._write_loop(conn))
                 self._heartbeat_task = asyncio.create_task(self._heartbeat_loop(conn))
@@ -537,7 +544,8 @@ class ClientConnector:
                         raise AuthFailedError(reject.detail or "auth failed")
                     case "protocol_mismatch":
                         raise ProtocolMismatchError(
-                            reject.detail or "protocol mismatch"
+                            "the host is older than this machine: update "
+                            f"KohakuTerrarium on the host ({reject.detail})"
                         )
                     case "invalid_name":
                         raise InvalidNameError(reject.detail or "invalid name")

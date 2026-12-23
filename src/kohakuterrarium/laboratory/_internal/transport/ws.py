@@ -1,6 +1,7 @@
 """Implement Laboratory framed transport over binary WebSocket messages."""
 
 import asyncio
+import ipaddress
 import time
 
 from websockets.asyncio.client import connect as _ws_connect
@@ -42,6 +43,16 @@ def _parse_bind_addr(addr: str) -> tuple[str, int]:
     return host, port
 
 
+def on_one_computer(local: str, peer: str) -> bool:
+    """Whether a connection between these addresses never leaves the computer."""
+    if local == peer:
+        return True
+    try:
+        return ipaddress.ip_address(peer).is_loopback
+    except ValueError:
+        return False
+
+
 class _HeardConnection(_WSServerConnection):
     """A server's connection that notes when bytes arrive, also those of a part."""
 
@@ -67,6 +78,13 @@ class WebSocketConnection:
     @property
     def heard_at(self) -> float:
         return getattr(self._ws, "heard_at", 0.0)
+
+    @property
+    def is_private(self) -> bool:
+        if self._ws.transport.get_extra_info("ssl_object") is not None:
+            return True
+        ends = self._ws.local_address, self._ws.remote_address
+        return all(ends) and on_one_computer(ends[0][0], ends[1][0])
 
     async def send_frame(self, data: bytes) -> None:
         if self._closed_event.is_set():
