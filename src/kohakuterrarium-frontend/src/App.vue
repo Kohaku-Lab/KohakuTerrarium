@@ -12,6 +12,7 @@
     <DesktopFirstRun v-if="desktop" />
     <DesktopBackendBanner />
     <AddressClosedBar />
+    <ServerSilentBar />
     <UpdateBar />
     <UpdateProgress />
     <DeepLinkInstallDialog />
@@ -31,6 +32,7 @@ import { onBeforeUnmount, ref, watch } from "vue"
 import AuthGate from "@/features/accounts/auth/AuthGate.vue"
 import { step } from "@/features/pointing/pointing"
 import AddressClosedBar from "@/features/shell/macro/AddressClosedBar.vue"
+import ServerSilentBar from "@/features/shell/macro/ServerSilentBar.vue"
 import CommandPalette from "@/features/shell/palette/CommandPalette.vue"
 import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.vue"
 import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"

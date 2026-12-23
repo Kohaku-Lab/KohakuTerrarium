@@ -1,6 +1,7 @@
 /** What a device or page from outside is told by its server; it can hear it anywhere. */
 export default {
   en: {
+    "remote.silent": "KT does not answer. This page tries again.",
     "remote.addressClosed":
       "This address was closed. To go on, open “Use from outside” at the computer again. If it shows another address then, scan the new code.",
     "remote.refused.unknownPage":
@@ -8,6 +9,7 @@ export default {
     "remote.refused.foreignPage": "The request came from another page and was refused.",
   },
   "zh-TW": {
+    "remote.silent": "KT 沒有回應，這一頁會再試。",
     "remote.addressClosed":
       "這個網址已關閉。要繼續使用，請在電腦上重新開啟「在外面使用」；如果網址變了，請掃描新的 QR code。",
     "remote.refused.unknownPage":
@@ -15,6 +17,7 @@ export default {
     "remote.refused.foreignPage": "這個請求來自其他網頁，已被拒絕。",
   },
   "zh-CN": {
+    "remote.silent": "KT 没有回应，这一页会再试。",
     "remote.addressClosed":
       "这个网址已关闭。要继续使用，请在电脑上重新打开“在外面使用”；如果网址变了，请扫描新的二维码。",
     "remote.refused.unknownPage":
@@ -22,6 +25,7 @@ export default {
     "remote.refused.foreignPage": "这个请求来自其他网页，已被拒绝。",
   },
   ja: {
+    "remote.silent": "KT が応答しません。このページはもう一度試します。",
     "remote.addressClosed":
       "このアドレスは閉じられました。続けるには、コンピューターで「外出先で使う」をもう一度開いてください。アドレスが変わった場合は、新しい QR コードを読み取ってください。",
     "remote.refused.unknownPage":
@@ -29,6 +33,7 @@ export default {
     "remote.refused.foreignPage": "別のページからの要求だったため拒否されました。",
   },
   ko: {
+    "remote.silent": "KT가 응답하지 않습니다. 이 페이지가 다시 시도합니다.",
     "remote.addressClosed":
       "이 주소는 닫혔습니다. 계속하려면 컴퓨터에서 ‘밖에서 사용’을 다시 여세요. 주소가 바뀌면 새 QR 코드를 스캔하세요.",
     "remote.refused.unknownPage":
@@ -36,6 +41,7 @@ export default {
     "remote.refused.foreignPage": "다른 페이지에서 온 요청이라 거부되었습니다.",
   },
   de: {
+    "remote.silent": "KT antwortet nicht. Diese Seite versucht es wieder.",
     "remote.addressClosed":
       "Diese Adresse wurde geschlossen. Öffne am Computer „Von außen nutzen“ wieder, um weiterzumachen. Zeigt es dann eine andere Adresse, scanne den neuen Code.",
     "remote.refused.unknownPage":
