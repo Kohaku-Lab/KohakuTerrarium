@@ -12,6 +12,7 @@ from pathlib import Path
 import httpx
 
 from kohakuterrarium.llm.grok import auth as grok_auth
+from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.identity.grok.account import BILLING_URL
 
 BILLING_HOST = "cli-chat-proxy.grok.com"
@@ -49,6 +50,7 @@ def install_grok_home(root: Path, monkeypatch, *, executable: bool = True) -> Pa
     monkeypatch.setenv("GROK_HOME", str(grok_home))
     monkeypatch.setenv("OPENCODE_AUTH_FILE", str(root / "opencode-missing.json"))
     grok_auth._grok_version_cache.clear()
+    login_consent.allow(login_consent.GROK_CLI)
     return grok_home
 
 

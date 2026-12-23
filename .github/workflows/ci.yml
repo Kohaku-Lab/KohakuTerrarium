@@ -319,6 +319,8 @@ jobs:
           npm run build
       - name: Verify frontend build output
         run: test -f src/kohakuterrarium/web_dist/index.html
+      - name: Bundle the starter packages
+        run: python scripts/bundle_packages.py
       - name: Build wheel
         run: |
           pip install build

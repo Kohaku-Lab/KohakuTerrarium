@@ -75,7 +75,7 @@ def _config_ref(ref: str) -> tuple[str, bool]:
 def start_session(url: str, ref: str, llm: str | None) -> str:
     """Starts ``ref`` in the server; its session id."""
     config_path, recipe = _config_ref(ref)
-    body = {"config_path": config_path, "pwd": str(Path.cwd())}
+    body = {"config_path": config_path, "pwd": str(Path.cwd()), "watched": True}
     if llm:
         body["llm"] = llm
     kind = "terrarium" if recipe else "creature"

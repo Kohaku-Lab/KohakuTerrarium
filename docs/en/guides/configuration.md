@@ -334,6 +334,20 @@ disable_provider_tools:
 If you want to keep the tool but override its knobs, wire it
 explicitly under `tools:`; the explicit entry wins over auto-injection.
 
+### Asking before changes
+
+On a new install, a session that a person watches asks before a tool runs a
+command or changes something: `kt run` with `--mode cli`, `tui` or `ktui`, the
+web page, the desktop app and the VS Code extension. Reading, searching, notes
+and messages inside the team need no answer. `kt run --task`, a creature that
+uses its configured input and output, and the Python API never ask because of this.
+
+It is the [`permgate`](../reference/builtin-plugins.md#permgate) entry of the
+defaults for new sessions (see above), decided once. An install that already has saved sessions, or its own
+`permgate` default, keeps what it has. Turn it on or off, or change which tools
+need no answer, under **Tools & Plugins**. A creature whose own config lists
+`permgate` keeps its own choice.
+
 ## How do I add a sub-agent?
 
 ```yaml
