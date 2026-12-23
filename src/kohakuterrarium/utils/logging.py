@@ -280,6 +280,12 @@ def configure_utf8_stdio(*, log: bool = False) -> None:
         )
 
 
+# The names that ``_make_log_filename`` gives.
+LOG_NAME = re.compile(
+    r"\d{4}-\d{2}-\d{2}_\d{6}_pid(?P<pid>\d+)_[0-9a-f]{8}\.log", re.ASCII
+)
+
+
 def _make_log_filename() -> str:
     """Build a unique log filename: YYYY-MM-DD_HHMMSS_pid<N>_<pwdhash>.log.
 

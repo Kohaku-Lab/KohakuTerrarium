@@ -21,6 +21,7 @@ from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.utils import host_api
+from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
@@ -71,6 +72,7 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     watchdog = LoopWatchdog()
     watchdog.start()
     parts.stops_with("watchdog", watchdog.stop)
+    keep_log_folder_small()
 
     # Accounts can be turned on while the server runs, so the database is always there.
     try:

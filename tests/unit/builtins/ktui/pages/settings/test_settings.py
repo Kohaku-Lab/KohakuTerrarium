@@ -28,6 +28,7 @@ from kohakuterrarium.llm.profiles.resolve import (
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.spawn.settings import SpawnSettings, load_settings
+from kohakuterrarium.utils import log_files
 from tests.helpers.ktui_settings import hosted, inside
 
 SECRET = "sk-proj-0123456789abcdefghij"
@@ -233,6 +234,32 @@ async def test_the_room_for_spawned_creatures_is_set_in_a_form(tmp_path):
         assert asked == [{"first": "16", "ratio": "0.5"}]
         assert load_settings() == SpawnSettings(8, 0.25)
         assert page.row().detail == "8, 2, 0"
+    finally:
+        await engine.shutdown()
+
+
+async def test_how_long_log_files_are_kept_is_set_in_a_form(tmp_path):
+    engine, shell, page = await _shown(tmp_path, inside("logs"))
+    typed = iter(["soon", "0"])
+    refused = []
+
+    async def ask(title, fields, save=None):
+        assert fields[0]["value"] == "30"
+        for text in typed:
+            wrong = await save({"keep_days": text})
+            if not wrong:
+                return {"keep_days": text}
+            refused.append(wrong)
+
+    shell.forms = SimpleNamespace(ask=ask, is_open=False)
+    try:
+        assert page.frame.values["logs"] == "30 days"
+        page.picked(page._tree.id, page.row().key)
+        await shell.settle()
+        assert refused == [{"keep_days": "is a whole number of days, or 0"}]
+        assert log_files.load_settings().keep_days == 0
+        assert page.frame.values["logs"] == "all kept"
+        assert page.row().detail == "all are kept"
     finally:
         await engine.shutdown()
 
