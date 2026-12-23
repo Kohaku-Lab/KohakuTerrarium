@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Component, Node, Prompt
 
-from kohakuterrarium.cli.setup.attempt import has_browser
+from kohakuterrarium.llm.sign_in.browser import has_browser
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.texts import text
 
@@ -14,8 +14,14 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 
+BY_CODE = {"type": "by_code"}
+
+
 class AttemptCard:
-    """Lists the checks as they pass and shows the page of a sign-in; esc stops it."""
+    """Lists the checks as they pass and shows the page of a sign-in; esc stops it.
+
+    A sign-in in the browser can go on with a code instead: ``BY_CODE``.
+    """
 
     def __init__(self, shell: "KtuiShell", attempt: Attempt, lang: str) -> None:
         self._shell = shell
@@ -25,11 +31,15 @@ class AttemptCard:
         self._running = False
         self._url = ""
         self._pastes = False
+        self._code_instead = False
         self._changed = asyncio.Event()
         self._node: Node | None = None
 
     async def run(self) -> dict[str, Any] | None:
-        """The last event, ``done``, ``problem`` or ``models``; None when stopped."""
+        """The last event, ``done``, ``problem`` or ``models``, or ``BY_CODE``.
+
+        None when stopped.
+        """
         reading = asyncio.create_task(self._read())
         try:
             while not reading.done():
@@ -50,6 +60,8 @@ class AttemptCard:
                         await asyncio.wait({panel})
                 if panel.cancelled() or reading.done():
                     continue
+                if panel.result() == "code" and self._code_instead:
+                    return BY_CODE
                 if not self._answered(panel.result()):
                     return None
             return await reading
@@ -93,6 +105,7 @@ class AttemptCard:
         else:
             self._line(self._text("sign_in.waiting"))
         self._pastes = bool(event.get("paste"))
+        self._code_instead = not self._pastes and not event.get("code")
         if has_browser():
             self._shell.app.open_url(self._url)
         self._changed.set()
@@ -124,6 +137,9 @@ class AttemptCard:
         if self._url:
             copy = {"id": "copy", "label": self._text("ktui.copy")}
             actions.insert(0, copy)
+        if self._code_instead:
+            by_code = {"id": "code", "label": self._text("ktui.by_code")}
+            actions.insert(1, by_code)
         return Card(
             title=self._text("ktui.connecting"), body=self._body(), actions=actions
         )
@@ -135,4 +151,4 @@ class AttemptCard:
         return text(key, self._lang)
 
 
-__all__ = ["AttemptCard"]
+__all__ = ["BY_CODE", "AttemptCard"]

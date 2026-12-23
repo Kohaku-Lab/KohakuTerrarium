@@ -47,6 +47,7 @@ from kohakuterrarium.api.deps import (
 )
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
+from kohakuterrarium.api.routes.persistence import saved as saved_sessions
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat, waiting
@@ -55,7 +56,7 @@ from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.session.sync import SessionEventTee, SessionMirrorWriter
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.persistence.resume import resume_session
@@ -645,6 +646,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app.include_router(persistence_resume.router, prefix="/sessions")
     app.include_router(open_sessions.router, prefix="/sessions")
     app.include_router(summary_edit.router, prefix="/sessions")
+    app.include_router(saved_sessions.router, prefix="/sessions")
     app.include_router(active.router, prefix="/active")
     app.include_router(chat.router, prefix="/active")
     app.include_router(waiting.router, prefix="/active")
@@ -655,7 +657,9 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         client = await _start_client(name, port=3)
         folder = str(tmp_path / name)
         engine = Terrarium(session_dir=folder) if autosession else Terrarium()
-        attacher = WorkerSessionAttacher(engine, client, session_dir=folder)
+        attacher = WorkerSessionAttacher(
+            engine, client, session_dir=folder, worker_name=name
+        )
         TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
         TerrariumNodeAdapter(engine, client)
         sessions_of[name] = TerrariumSessionAdapter(
@@ -671,6 +675,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         )
         for sender in adapters[name]:
             sender.keep_on(attacher.shelf)
+        attacher.catch_up()
         await wait_until(lambda: name in cluster.service.connected_nodes())
         workers[name] = (client, engine, attacher)
 
@@ -693,6 +698,10 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         for name in list(workers):
             await stop_worker(name)
         await stop_host()
+
+
+async def _never_sent(self, wire_type, body):
+    await asyncio.Event().wait()
 
 
 def _users(events):
@@ -865,6 +874,16 @@ class TestWorkerSessionResume:
                 assert workers["w1"][1].get_creature(creature_id).name == "Other"
                 assert lifecycle.get_session(service, graph_id).name == "Other"
                 await lifecycle.stop_session(service, graph_id)
+
+            # Deleted, it leaves nothing on the worker, and the others stay.
+            staged = tmp_path / "config" / "resume"
+            sent = {path.stem for path in staged.glob("*/*.kohakutr")}
+            assert sid in sent and set(saved()) == {*pair, sid}
+            gone = await http.delete(f"/sessions/{sid}?artifacts=true")
+            assert (gone.json()["node"], gone.json()["node_waits"]) == ("w1", False)
+            left = {path.stem for path in staged.glob("*/*.kohakutr")}
+            assert left == sent - {sid}
+            assert set(saved()) == set(pair)
 
     async def test_this_computer_works_beside_its_workers(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
@@ -1421,7 +1440,11 @@ class TestWorkerSessionResume:
             sent = await use(SendChannelTool(), channel="team", message=f"all {number}")
             assert json.loads(sent)["held_for"] == ["w3"]
         assert (await creature.run("finish a turn", timeout=5)).ok
-        await agent_change_memory(creature.agent, "alone", "A", where="team")
+        # Its process ends before the host has the last thing it recorded.
+        with monkeypatch.context() as unsent:
+            unsent.setattr(SessionEventTee, "_send_item", _never_sent)
+            await agent_change_memory(creature.agent, "alone", "A", where="team")
+            await asyncio.sleep(0.05)
         seen = await use(GroupStatusTool(), include_spawnable=False)
         waits = f"2 for {bravo} on w3, 2 for channel team on w3."
         assert f"Your messages that wait for a machine: {waits}" in seen

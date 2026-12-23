@@ -1,18 +1,9 @@
 /**
- * Regression: two creatures of the same config_name must NOT share
- * Pinia state under the v2 macro shell.
+ * Two creatures of the same config_name must NOT share Pinia state.
  *
- * Pre-refactor symptom: opening attach tabs for two ``general``
- * creatures showed the SAME chat history in both tabs because the
- * chat / status / editor / layout stores were Pinia singletons keyed
- * implicitly by the most-recent ``initForInstance`` call. The
- * collision was masked in v1 (only one ``/instances/:id`` route at a
- * time) but breaks immediately under v2's many-attach-tabs model.
- *
- * Post-refactor: each store is a per-scope Pinia factory; AttachTab
- * provides ``kt:scope`` and the descendants land on a per-instance
- * store. These tests instantiate stores with explicit scopes (the
- * test path) and prove they do NOT share state.
+ * Each store is a per-scope Pinia factory; AttachTab provides
+ * ``kt:scope`` and the descendants land on a per-instance store. These
+ * tests instantiate stores with explicit scopes.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -29,7 +20,6 @@ import { useMessagesStore } from "@/stores/messages"
 import { useStatusStore } from "@/stores/status"
 import { useEditorStore } from "@/stores/editor"
 import { useEventStreamStore } from "@/stores/eventStream"
-import { useLayoutStore } from "@/stores/layout"
 import { useCanvasStore } from "@/stores/canvas"
 import { useDrivesStore } from "@/stores/drives"
 import { useTurnRollupStore } from "@/stores/turnRollup"
@@ -67,7 +57,7 @@ describe("per-scope chat store", () => {
     expect(b.messagesByTab.general[0].content).toBe("hi from B")
   })
 
-  it("default scope is shared (v1 back-compat)", () => {
+  it("default scope is shared", () => {
     const a = useChatStore() // no scope, no Vue setup → default
     const b = useChatStore() // same default
     a.messagesByTab.test = [{ role: "user", content: "x" }]
@@ -110,7 +100,7 @@ describe("scope propagation across cross-store actions", () => {
     expect(statusA.runningJobs.map((j) => j.jobId)).toEqual(["j1"])
     statusA._clearElapsedTimer()
 
-    // Default (v1 singleton) status store stays untouched.
+    // Default status store stays untouched.
     const statusDefault = useStatusStore()
     expect(statusDefault.runningJobs).toEqual([])
 
@@ -119,7 +109,7 @@ describe("scope propagation across cross-store actions", () => {
     expect(statusB.runningJobs).toEqual([])
   })
 
-  it("chat._handleActivity in DEFAULT scope routes to default status (v1 back-compat)", () => {
+  it("chat._handleActivity in DEFAULT scope routes to default status", () => {
     const chatDefault = useChatStore()
     chatDefault._handleActivity("creature_x", {
       activity_type: "token_usage",
@@ -134,13 +124,6 @@ describe("scope propagation across cross-store actions", () => {
     expect(statusOther.recentEvents).toEqual([])
   })
 })
-
-// editor + layout intentionally remain singletons in this round —
-// they don't carry the per-attach state that caused the user's
-// reported bug, and scoping layout would require teasing apart its
-// per-scope state from the shared panel-component registry. If users
-// later report cross-attach editor/layout collisions, repeat the
-// chat/status/messages factory pattern for those stores.
 
 describe("per-scope messages store", () => {
   it("channel messages don't bleed between scopes", () => {
@@ -170,7 +153,6 @@ describe("scope ref-counting + disposers", () => {
       useMessagesStore,
       useStatusStore,
       useEventStreamStore,
-      useLayoutStore,
       useCanvasStore,
       useDrivesStore,
       useTurnRollupStore,

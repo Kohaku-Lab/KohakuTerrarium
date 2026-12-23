@@ -7,10 +7,7 @@ import { marketplaceAPI } from "@/utils/marketplaceApi"
  * Marketplace browse + source-list state.
  *
  * Single source of truth for the in-app "Browse" view of the
- * TerrariumMarket-backed registry.  Mirrors the standalone
- * TerrariumMarket site's stores/registry.js shape so the two
- * code paths feel the same (the API is /api/catalog/marketplace
- * instead of raw GitHub).
+ * TerrariumMarket-backed registry (``/api/catalog/marketplace``).
  *
  * The store does NOT cache aggressively — the backend caches via
  * packages/marketplace.py's disk cache (1h TTL, ETag-conditional),

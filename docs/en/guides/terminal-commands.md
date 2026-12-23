@@ -96,6 +96,7 @@ The launcher lists, in one picker:
 
 - **running**: sessions in the background KT server; pick one to attach to it or stop it.
 - **recent**: saved sessions (type to search); resume, rename or delete one.
+  Its pictures, videos and other files are deleted only when you choose that.
 - each package's **creatures and terrariums**, to start.
 
 `--inline`, `--hybrid` and `--fullscreen` pick the layout for one run; otherwise the

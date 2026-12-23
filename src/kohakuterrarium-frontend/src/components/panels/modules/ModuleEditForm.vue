@@ -80,7 +80,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue"
  * info-dot icons next to each label, so the form stays compact in the
  * narrow panel slot.
  *
- * Type-agnostic: parent (``ModulesPanel.vue``) supplies a ``submitFn``
+ * Type-agnostic: parent (``ModuleSettings.vue``) supplies a ``submitFn``
  * that routes the save call to ``moduleAPI.setOptions(sessionId,
  * creatureId, type, name, values)``.
  */

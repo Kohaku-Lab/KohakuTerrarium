@@ -59,7 +59,6 @@ import { SUPPORTED_LOCALES, useLocaleStore } from "@/stores/locale"
 const SOURCES = import.meta.glob(
   [
     "/src/components/drives/*.vue",
-    "/src/components/panels/DrivesPanel.vue",
     "/src/components/panels/catalog/*.vue",
     "/src/components/sessions/tabs/DrivesTab.vue",
     "/src/composables/useDriveActions.js",

@@ -14,9 +14,9 @@ import asyncio
 from pathlib import Path
 
 from kohakutui import App
-from kohakutui.ui import Confirm, Picker, Prompt
+from kohakutui.ui import Card, Confirm, Picker, Prompt
 
-from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.format import literal, one_line, size_text
 from kohakuterrarium.builtins.ktui.servers import (
     running_sessions,
     server_url,
@@ -25,7 +25,10 @@ from kohakuterrarium.builtins.ktui.servers import (
 from kohakuterrarium.builtins.ktui.sessions import recent_sessions
 from kohakuterrarium.cli.select.select import enumerate_runnables
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.store import delete_session_files
+from kohakuterrarium.studio.persistence.deletion import (
+    delete_saved,
+    describe_deletion,
+)
 from kohakuterrarium.studio.sessions.summary.edit import reindex, set_title
 from kohakuterrarium.utils.logging import get_logger
 
@@ -120,13 +123,43 @@ async def _saved(app: App, path: str) -> tuple[str, str] | None:
                     await asyncio.to_thread(store.close, update_status=False)
                 app.notify(f"renamed: {str(title).strip()}", "success")
         case "delete":
-            sure = await app.run_dialog_async(
-                Confirm(question=f"Delete {name} and its files? This cannot be undone.")
-            )
-            if sure:
-                removed = await asyncio.to_thread(delete_session_files, name)
-                app.notify(f"deleted {len(removed)} file(s)", "success")
+            await _delete(app, name)
     return None
+
+
+async def _delete(app: App, name: str) -> None:
+    """Delete a session once confirmed; its pictures and other files only when chosen."""
+    about = await asyncio.to_thread(describe_deletion, name)
+    if about is None:
+        app.notify(f"{name} is not there any more", "warning")
+        return
+    lines = ["This cannot be undone."]
+    actions = [{"id": "keep", "label": "Delete"}, {"id": "back", "label": "Back"}]
+    if about["files"] and about["shown_elsewhere"]:
+        lines.append(
+            "Another session may show its pictures and other files: they stay."
+        )
+    elif about["files"]:
+        size = size_text(about["bytes"])
+        lines.append(
+            f"Its pictures, videos and other files: {about['files']} ({size})."
+        )
+        actions[0]["label"] = "Delete, keep these files"
+        actions.insert(1, {"id": "all", "label": "Delete with these files"})
+    if about["pearls"]:
+        lines.append("Its pearls go with the session; a fork keeps its own.")
+    if about["node"]:
+        lines.append(
+            f"The copy on {literal(about['node'])} is deleted when it next connects."
+        )
+    title, body = f"Delete {name}?", "\n\n".join(lines)
+    choice = await app.run_dialog_async(
+        Card(title=title, body=body, actions=actions, default="back")
+    )
+    if choice in ("keep", "all"):
+        done = await asyncio.to_thread(delete_saved, name, artifacts=choice == "all")
+        kept = "; its files stay" if done.artifacts == "kept" else ""
+        app.notify(f"deleted {name}{kept}", "success")
 
 
 async def _running(app: App, value: str) -> tuple[str, str] | str | None:

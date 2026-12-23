@@ -43,6 +43,7 @@ from kohakuterrarium.api.routes.persistence.resume.cluster import (
     resume_cluster as _resume_cluster_impl,
     validate_cluster_member_selection as _validate_cluster_member_selection,
     with_saved_files,
+    without_deleted,
     workers_of,
 )
 from kohakuterrarium.api.routes.persistence.resume.here import (
@@ -66,6 +67,7 @@ from kohakuterrarium.api.routes.persistence.resume.request import (
     partial_dirty as _partial_dirty,
     resume_intent as _resume_intent,
 )
+from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.api.routes.persistence.resume.running import (
     Running,
     answer_running,
@@ -163,6 +165,13 @@ async def preflight_resume(
     primary_sid = await asyncio.to_thread(
         _read_saved_session_id, path
     ) or normalize_session_stem(path)
+    requested_members, saved_members = await asyncio.to_thread(
+        without_deleted,
+        requested_members,
+        saved_members,
+        primary_sid=primary_sid,
+        find=lambda name: resolve_session_path_in(name, session_dir),
+    )
     _validate_cluster_member_selection(
         requested_members,
         saved_members,
@@ -331,7 +340,7 @@ async def _resume_session(
             status_code=409, detail="Session successor changed; retry resume"
         )
 
-    requested, saved, primary_sid = await _team_of(path, req, on_node)
+    requested, saved, primary_sid = await _team_of(path, req, on_node, session_dir)
     alone_here = on_node == HOST_NODE and not requested and not saved
     # A resume of one session here allocates no engine before its folders are checked.
     service = None if alone_here else service_factory()
@@ -383,7 +392,7 @@ async def _resume_session(
 
 
 async def _team_of(
-    path: Path, req: ResumeRequest, on_node: str
+    path: Path, req: ResumeRequest, on_node: str, session_dir: Path
 ) -> tuple[list[ClusterMember] | None, list[ClusterMember] | None, str]:
     """The members a resume names, those the file names, and its own session id."""
     requested = req.members or None
@@ -391,6 +400,13 @@ async def _team_of(
     primary_sid = await asyncio.to_thread(
         _read_saved_session_id, path
     ) or normalize_session_stem(path)
+    requested, saved = await asyncio.to_thread(
+        without_deleted,
+        requested,
+        saved,
+        primary_sid=primary_sid,
+        find=lambda name: resolve_session_path_in(name, session_dir),
+    )
     _validate_cluster_member_selection(
         requested,
         saved,
@@ -424,14 +440,16 @@ async def _resume_alone_here(
     chosen: ResumeFolders,
     work: WorkFolders,
 ) -> dict[str, Any]:
-    session = await resume_here(
-        service,
-        request,
-        path,
-        chosen,
-        work=work,
-        image_repair_confirmation=req.image_repair_confirmation,
-    )
+    with claim_ids(service) as claim:
+        claim.resumes.add(normalize_session_stem(path))
+        session = await resume_here(
+            service,
+            request,
+            path,
+            chosen,
+            work=work,
+            image_repair_confirmation=req.image_repair_confirmation,
+        )
     return {
         "instance_id": session.session_id,
         "type": "terrarium" if len(session.creatures) > 1 else "agent",
@@ -498,6 +516,7 @@ async def _resume_with_workers(
             running=running,
         )
 
+    await wait_for_the_rest(service, path)
     chosen = await limit_resume(
         work,
         path,

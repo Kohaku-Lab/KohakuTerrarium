@@ -6,9 +6,6 @@ import {
   conflictCodeText,
   translate,
   translateDriveRegistrationDescription,
-  translatePanelDescription,
-  translatePanelLabel,
-  translatePresetLabel,
   translateSkillDescription,
   translateSlashCommandDescription,
   translateStarterText,
@@ -84,54 +81,6 @@ describe("i18n helpers", () => {
     expect(LOCALE_DISPLAY_NAMES.ja).toBe("日本語")
     expect(LOCALE_DISPLAY_NAMES.de).toBe("Deutsch")
     expect(LOCALE_DISPLAY_NAMES.ko).toBe("한국어")
-  })
-
-  it("translates registered panel and preset labels", () => {
-    expect(translatePanelLabel("zh-CN", "chat")).toBe("聊天")
-    expect(translatePresetLabel("zh-CN", "chat-focus")).toBe("聊天聚焦")
-    expect(translatePanelLabel("ja", "chat")).toBe("チャット")
-    expect(translatePanelLabel("ko", "chat")).toBe("채팅")
-  })
-
-  it("keeps the two status panels and the two activity panels apart in every locale", () => {
-    for (const locale of ["en", "zh-CN", "zh-TW", "ja", "ko"]) {
-      expect(translatePanelLabel(locale, "status-dashboard")).not.toBe(
-        translatePanelLabel(locale, "status-tab"),
-      )
-      expect(translatePanelLabel(locale, "activity")).not.toBe(
-        translatePanelLabel(locale, "editor-status"),
-      )
-    }
-    expect(translatePanelLabel("en", "status-dashboard")).toBe("Overview")
-    expect(translatePanelLabel("en", "activity")).toBe("Jobs")
-    expect(translatePanelLabel("en", "state")).toBe("Creature State")
-  })
-
-  it("describes every user-facing panel in every locale", () => {
-    const ids = [
-      "chat",
-      "status-dashboard",
-      "status-tab",
-      "monaco-editor",
-      "files",
-      "activity",
-      "settings",
-      "state",
-      "creatures",
-      "graph",
-      "canvas",
-      "debug",
-      "terminal",
-      "modules",
-      "drives",
-    ]
-    for (const locale of ["en", "zh-CN", "zh-TW", "ja", "ko"]) {
-      for (const id of ids) {
-        expect(translatePanelDescription(locale, id), `${locale}/${id}`).toBeTruthy()
-      }
-    }
-    // Hidden aliases carry no description.
-    expect(translatePanelDescription("en", "file-tree", "")).toBe("")
   })
 
   it("translates starter labels and summaries and falls back to server text when missing", () => {

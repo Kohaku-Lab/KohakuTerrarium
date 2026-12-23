@@ -17,7 +17,7 @@
  * **Per-scope** (scope = attach target). Two attach tabs each have
  * their own artifact list, active selection, and dismissed flag — no
  * race over a shared "currentScope" pointer. Outside a provider, the
- * default scope keeps the v1 singleton behaviour.
+ * default scope is used.
  */
 
 import { defineStore } from "pinia"

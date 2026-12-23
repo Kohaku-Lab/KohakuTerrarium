@@ -18,6 +18,7 @@ from kohakuterrarium.api.routes.persistence.resume.limits import (
     ask_for_legacy_folder,
     limit_resume,
 )
+from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -145,6 +146,7 @@ async def resume_here(
     team.
     """
     mirror = getattr(service, "mirror", None)
+    await wait_for_the_rest(service, path)
     await bringing_pictures(service, mirror, work, path, HOST_NODE)()
     if mirror is not None:
         saved_id = normalize_session_stem(path)

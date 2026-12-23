@@ -80,6 +80,7 @@ ROUTES: dict[tuple[str, str], dict] = {
     ("POST", "/summary/refresh"): {},
     ("PUT", "/project"): {"json": {"project_id": "{project}"}},
     ("POST", "/fork"): {},
+    ("GET", "/deletion"): {},
     ("DELETE", ""): {},
 }
 # The sessions of this test lack what these need, so their own answer is an error.

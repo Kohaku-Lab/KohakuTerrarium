@@ -136,6 +136,10 @@ class MessagesToWorkers:
         self._restored = True
         self._held.keep_on(self._line)
 
+    def try_now(self) -> None:
+        """Try again at once what waits: a creature is somewhere else now."""
+        self._held.try_now()
+
     def keep(self, message: Message) -> None:
         """Have a message on disk before it is sent, or again after a change."""
         self.restore()

@@ -3,7 +3,6 @@ import { ElMessageBox } from "element-plus"
 import { createPinia } from "pinia"
 import { startDesktopContext } from "@/ext/desktopContext"
 import { createRouter, createWebHistory } from "vue-router"
-import { routes } from "vue-router/auto-routes"
 import App from "./App.vue"
 
 import { startUiExtensions } from "@/ext/loader"
@@ -12,9 +11,8 @@ import { registerHud } from "@/ext/hud"
 import { overlayKeyFromSearch, startOverlayWindows } from "@/ext/overlayWindows"
 import { installSharedModules } from "@/ext/shared"
 import { initializeAttentionPrefs } from "@/stores/attentionPrefs"
-import { addressesOf } from "@/nav/addresses"
+import { ADDRESSES, isRetired } from "@/nav/addresses"
 import { useAuthStore } from "@/stores/auth"
-import { registerBuiltinPanels } from "@/stores/layoutPanels"
 import { installChatLabels } from "@/public/chat/chatLabels"
 import { loadPreferredLocale, useLocaleStore } from "@/stores/locale"
 import { useI18n } from "@/utils/i18n"
@@ -46,31 +44,8 @@ import "./components/session-v2/surfaces.css"
 const invitation = takeInvitation()
 takeConnectLink()
 
-const router = createRouter({
-  history: createWebHistory(),
-  routes: addressesOf(routes),
-})
-
-// Backward-compat guard for bookmarks to retired URLs. v1's NavRail
-// page-per-route tree (`/instances/<id>`, `/sessions`, `/settings`,
-// `/registry`, `/studio/*`, `/new`) and the `/mobile/*` mobile page
-// tree are gone — anyone hitting those gets quietly sent to "/" so
-// MacroShell can take over and restore tabs from persistence.
-const RETIRED_PREFIXES = [
-  "/mobile",
-  "/instances",
-  "/sessions",
-  "/settings",
-  "/registry",
-  "/studio",
-  "/new",
-]
-router.beforeEach((to) => {
-  if (RETIRED_PREFIXES.some((p) => to.path === p || to.path.startsWith(p + "/"))) {
-    return "/"
-  }
-  return undefined
-})
+const router = createRouter({ history: createWebHistory(), routes: ADDRESSES })
+router.beforeEach((to) => (isRetired(to.path) ? "/" : undefined))
 
 async function bootstrap() {
   const overlayKey = overlayKeyFromSearch(location.search)
@@ -112,7 +87,6 @@ async function bootstrap() {
   installChatLabels(app, (key) => useI18n().t(key))
   app.use(router)
 
-  registerBuiltinPanels()
   registerViewWidgetRenderer()
   registerHud()
   installSharedModules()

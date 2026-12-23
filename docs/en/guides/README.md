@@ -63,7 +63,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Reverse-proxy deployment](deployment-reverse-proxy.md): nginx and Cloudflare Tunnel patterns for TLS termination.
 - [Desktop app](desktop-app.md): the installed app and `kt app`, the terminal command, how the local server is protected, first-run approval.
 - [App update](app-update.md): how the desktop app self-updates via its managed venv (no installer re-download).
-- [Frontend Layout](frontend-layout.md): web dashboard panels and presets.
+- [Frontend Layout](frontend-layout.md): the pages of a session in the web dashboard.
 - [Chat widgets](chat-widgets.md): instant apps (`show_app`), what the canvas shows, and widget renderers for packages.
 
 ## Learn from code

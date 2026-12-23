@@ -341,6 +341,9 @@ Delete all versions of a saved session:
 deleted_paths = studio.persistence.delete("alice")
 ```
 
+With `artifacts=True` its pictures, videos and other files go too, unless another
+saved session may show them; `describe_deletion("alice")` tells how many there are.
+
 Viewer helpers build the payloads used by the web session viewer:
 
 ```python

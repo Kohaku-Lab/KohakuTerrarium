@@ -419,7 +419,13 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 ### `DELETE /api/sessions/{session_name}`
 
-刪掉一個工作階段檔。Response：`{"status": "deleted", "name"}`。接受 stem 或完整檔名。
+刪掉一個工作階段。接受 stem 或完整檔名。加上 `?artifacts=true` 時，圖片、影片與其他檔案也會刪除，除非另一個已儲存的工作階段可能還要顯示它們；預設保留。執行過該工作階段的機器上的副本也會刪除，其檔案遵循同一規則：立即刪除，或在該機器回來後刪除。
+
+Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_waits"}`。`artifacts` 是 `none`（沒有這類檔案）、`kept` 或 `deleted`；`node` 是有副本的機器名稱（沒有則為空），`node_waits` 表示它尚未刪除。
+
+### `GET /api/sessions/{session_name}/deletion`
+
+刪除工作階段會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個已儲存的工作階段可能還要顯示它們，因此會保留）、`pearls`、`node` 與 `node_away`。
 
 ### `POST /api/sessions/{session_name}/resume`
 
@@ -889,7 +895,15 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `POST /api/settings/codex-login`
 
-在 server 端跑 Codex OAuth 流程 (server 必須是本機)。Response：`{"status": "ok", "expires_at"}`。
+在執行 server 的電腦上登入 Codex，完成後才回應；登入頁或代碼只會在那台電腦上顯示。Response：`{"status": "ok", "expires_at"}`。
+
+#### `POST /api/settings/codex-login-stream`
+
+登入 Codex，並告訴使用者該做什麼；每行一個 JSON 物件。
+
+- Query：`way` = `code` (預設) 或 `browser`；`node` = 某個 worker，worker 一律使用代碼。`browser` 用於與 server 在同一台電腦上的頁面，因為登入頁會回到那裡的 1455 或 1457 埠；兩個都被占用時會改給代碼。
+- 事件：`{"event": "browser_url", "url"}` 或 `{"event": "device_code", "verification_url", "user_code", "expires_in"}`，等待期間有 `{"event": "ping"}`，最後是 `{"event": "completed", "expires_at"}` 或 `{"event": "error", "message"}`。
+- 關閉連線會結束登入；worker 例外，代碼會一直有效，直到過期或開始新的登入。
 
 #### `GET /api/settings/codex-status`
 

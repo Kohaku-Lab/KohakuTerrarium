@@ -5,23 +5,19 @@ import base64
 import hashlib
 import secrets
 from collections.abc import Awaitable, Callable
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import urlencode
 
-
+from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.studio.setup.problems import problem
-from kohakuterrarium.utils.deferred import deferred_module
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 
 httpx = deferred_module("httpx")
+Callback = deferred("kohakuterrarium.llm.sign_in.callback:Callback")
 
 AUTH_URL = "https://openrouter.ai/auth"
 EXCHANGE_URL = "https://openrouter.ai/api/v1/auth/keys"
 LIFETIME = 600
-
-_PAGE = (
-    b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
-    b"Connection: close\r\n\r\n<!doctype html><title>KohakuTerrarium</title>"
-    b"<p>Done. You can close this page and return to KohakuTerrarium.</p>"
-)
+SERVICE = "OpenRouter"
 
 
 async def sign_in(
@@ -45,44 +41,32 @@ async def sign_in(
     }
     try:
         if same_computer:
-            code = await _code_from_browser(show, query)
-        else:
-            await show(f"{AUTH_URL}?{urlencode(query)}", True)
-            code = await asyncio.wait_for(pasted, LIFETIME)
-    except asyncio.TimeoutError:
+            return await _with_browser(show, query, verifier)
+        await show(f"{AUTH_URL}?{urlencode(query)}", True)
+        code = await asyncio.wait_for(pasted, LIFETIME)
+        return await _exchange(code.strip(), verifier)
+    except (TimeoutError, asyncio.TimeoutError):
         raise problem("code_expired", "new_code", "other_way") from None
-    return await _exchange(code.strip(), verifier)
+    except SignInFailed as failed:
+        raise problem(
+            "sign_in_failed", "retry", "other_way", detail=str(failed)
+        ) from failed
 
 
-async def _code_from_browser(
-    show: Callable[[str, bool], Awaitable[None]], query: dict[str, str]
+async def _with_browser(
+    show: Callable[[str, bool], Awaitable[None]], query: dict[str, str], verifier: str
 ) -> str:
     state = secrets.token_urlsafe(24)
-    received: asyncio.Future[str] = asyncio.get_running_loop().create_future()
 
-    async def answer(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
-        try:
-            line = (await asyncio.wait_for(reader.readline(), 10)).decode("latin-1")
-            values = parse_qs(urlsplit(line.split(" ")[1]).query)
-            writer.write(_PAGE)
-            await writer.drain()
-            code = values.get("code", [""])[0]
-            if code and values.get("state") == [state] and not received.done():
-                received.set_result(code)
-        except (OSError, IndexError, asyncio.TimeoutError):
-            return
-        finally:
-            writer.close()
+    async def present(back: str) -> None:
+        address = urlencode({"callback_url": back, "state": state, **query})
+        await show(f"{AUTH_URL}?{address}", False)
 
-    server = await asyncio.start_server(answer, "127.0.0.1", 0)
-    async with server:
-        port = server.sockets[0].getsockname()[1]
-        back = f"http://localhost:{port}/callback"
-        await show(
-            f"{AUTH_URL}?{urlencode({'callback_url': back, 'state': state, **query})}",
-            False,
-        )
-        return await asyncio.wait_for(received, LIFETIME)
+    async def exchange(code: str, _: str) -> str:
+        return await _exchange(code, verifier)
+
+    callback = Callback(SERVICE, state, host="localhost")
+    return await callback.complete(present, exchange, LIFETIME)
 
 
 async def _exchange(code: str, verifier: str) -> str:

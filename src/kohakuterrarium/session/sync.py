@@ -10,7 +10,7 @@ import base64
 import json
 import shutil
 from collections import deque
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
@@ -114,6 +114,10 @@ class SessionEventTee:
         self._final: tuple[dict[str, int], dict[str, Any]] | None = None
         self._last_meta: dict[str, Any] | None = None
         self._artifacts: ArtifactTee | None = None
+        # Set once the mirror has every record of a session that has ended.
+        self.records_sent = asyncio.Event()
+        # Whether the controller has all artifacts as well.
+        self.artifacts_sent = True
         # What the metadata said of the session's run before it ran here.
         self.lifecycle_before: dict[str, Any] = {}
 
@@ -267,8 +271,9 @@ class SessionEventTee:
                 except LinkLostError:
                     await self._continue_over_new_link()
             if wire_type == "end":
+                self.records_sent.set()
                 if self._artifacts is not None:
-                    await self._artifacts.finish()
+                    self.artifacts_sent = await self._artifacts.finish()
                 return
 
     async def _send_item(self, wire_type: str, body: dict[str, Any]) -> None:
@@ -394,9 +399,11 @@ class SessionEventTee:
             ended = {LIFECYCLE_KEY: lifecycle | {"live": False, "stop_reason": reason}}
         await self._send_last_meta(self._retirement(meta) | ended)
         if self._link is not None:
+            await mirror_ends(self._node, self._session_id, target_node=self._target)
+            self.records_sent.set()
             artifacts = self._send_artifacts()
             try:
-                await artifacts.finish()
+                self.artifacts_sent = await artifacts.finish()
             finally:
                 artifacts.stop()
 
@@ -570,24 +577,30 @@ async def complete_mirror(
     path: str | Path,
     *,
     session_at: SessionAt | None = None,
-) -> None:
+    records_sent: asyncio.Event | None = None,
+) -> bool:
     """Bring the mirror of a session that no longer runs up to date from its file.
 
     A mirror that holds anything the file does not was continued elsewhere and
-    is left alone. Raises when the controller does not answer.
+    is left alone. ``records_sent`` is set when only artifacts are still to come.
+    False when some of those were not taken. Raises when the controller does not
+    answer.
     """
     ends = await mirror_ends(node, session_id)
     if ends is None:
-        return
+        return True
     store = await asyncio.to_thread(SessionStore.open_readonly, path)
     try:
         if not await store.run(_continues, store, ends):
             logger.warning("session-sync: %r was continued elsewhere", session_id)
-            return
+            return True
         held = {name: count for name, (count, *_last) in ends.items()}
         tee = SessionEventTee(session_id, store, node, held=held, session_at=session_at)
+        if records_sent is not None:
+            tee.records_sent = records_sent
         await tee.send_rest()
         await mirror_ends(node, session_id)
+        return tee.artifacts_sent
     finally:
         await asyncio.to_thread(store.close, update_status=False)
 
@@ -634,7 +647,7 @@ def _continues(store: SessionStore, ends: Mapping[str, list[Any]]) -> bool:
 DEFAULT_MIRROR_MAX_OPEN_STORES = 64
 
 # In the mirror directory: the saved files that sessions are mirrored into.
-_SAVED_PATHS_FILE = "continued.json"
+SAVED_PATHS_FILE = "continued.json"
 
 
 class SessionMirrorWriter:
@@ -664,7 +677,9 @@ class SessionMirrorWriter:
         self._is_here = is_here
         self._stores: dict[str, SessionStore] = {}
         # Saved files outside ``mirror_dir`` that a worker continues.
-        self._saved_paths = PathList(self._mirror_dir / _SAVED_PATHS_FILE)
+        self._saved_paths = PathList(self._mirror_dir / SAVED_PATHS_FILE)
+        # Sessions deleted here, which nothing brings back but a new resume.
+        self._deleted: set[str] = set()
         # Sessions being resumed, whose metadata does not name their worker yet.
         self._handed_to: dict[str, tuple[str, object]] = {}
         # Per session, the workers whose messages about it were refused.
@@ -676,6 +691,11 @@ class SessionMirrorWriter:
             lambda session_id: artifacts_folder(self.path_of(session_id))
         )
         lab_node.register_app_extension(NAMESPACE, self._dispatch)
+
+    @property
+    def folder(self) -> Path:
+        """The folder of the mirrors, below that of the saved sessions."""
+        return self._mirror_dir
 
     def close(self) -> None:
         """Idempotently unregister and close every cached mirror store."""
@@ -734,6 +754,8 @@ class SessionMirrorWriter:
 
     def _may_write(self, session_id: str, sender: str) -> bool:
         """Whether ``sender`` has the session, or is the first to send it."""
+        if session_id in self._deleted:
+            return False
         owner = self.owner_of(session_id)
         if owner in ("", sender):
             return True
@@ -749,6 +771,7 @@ class SessionMirrorWriter:
 
     def hand_over(self, session_id: str, node: str, *, by: object) -> None:
         """Take a session from ``node`` only, while ``by`` has it resumed there."""
+        self._deleted.discard(session_id)
         self._handed_to[session_id] = (node, by)
         self._refused.discard((session_id, node))
 
@@ -759,6 +782,16 @@ class SessionMirrorWriter:
             for session_id, handed in self._handed_to.items()
             if handed[1] is not by
         }
+
+    def drop(self, session_ids: Iterable[str]) -> None:
+        """Let go of the mirrors of sessions that are deleted, and take no more."""
+        for session_id in session_ids:
+            self._deleted.add(session_id)
+            self.release(session_id)
+
+    def take_again(self, session_ids: Iterable[str]) -> None:
+        """Undo :meth:`drop` for sessions whose files could not be deleted."""
+        self._deleted.difference_update(session_ids)
 
     def release(self, session_id: str) -> None:
         """Close the mirror of a session, with everything written that came for it."""
@@ -779,6 +812,7 @@ class SessionMirrorWriter:
         the next event, so records another writer added meanwhile are kept.
         """
         self.release(session_id)
+        self._deleted.discard(session_id)
         self._saved_paths.add(session_id, path)
 
     def path_of(self, session_id: str) -> Path:

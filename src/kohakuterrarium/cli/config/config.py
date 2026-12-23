@@ -138,7 +138,9 @@ def config_cli(args):
         case "key":
             return _dispatch_key(args)
         case "login":
-            return login_cli(getattr(args, "provider", ""))
+            return login_cli(
+                getattr(args, "provider", ""), getattr(args, "device_auth", False)
+            )
         case "mcp":
             return _dispatch_mcp(args)
         case "drive":

@@ -14,10 +14,9 @@ export const LATER = {
   chat: /\/src\/components\/chat\/(?:[^/]+\.vue|(?:pearls|shared|toolBodies)\/)/,
   session: /\/src\/components\/(?:session-v2\/.*\.vue|sessions\/)/,
   studio: /\/src\/components\/studio\/(?!app\/[^/]+\.js)/,
-  "panel workbench": /\/src\/components\/(?:layout|panels|editor|status|subagents)\//,
+  "editor and library": /\/src\/components\/(?:panels|editor|subagents)\//,
   "folder picker": /\/DirectoryPickerDialog\.vue/,
   "desktop and overlay settings": /\/(?:DesktopFirstRun|OverlaysSettings)\.vue/,
-  "router pages": /\/src\/pages\//,
   "other languages": /\/src\/utils\/i18n\/locales\/.*(?:zh-CN|zh-TW|ja|ko|de)\b/,
   "Element Plus part": new RegExp(
     `/element-plus/es/components/(?:${parts("autocomplete checkbox collapse date-picker date-picker-panel dialog drawer dropdown input-number popover popper progress radio select select-v2 slider switch table tabs tag time-picker tooltip virtual-list")})/`,

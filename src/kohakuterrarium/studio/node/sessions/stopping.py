@@ -72,6 +72,13 @@ async def stop_session(
     )
 
 
+@node_op("sessions.records_sent")
+async def records_sent(service: Any, *, session_id: str) -> None:
+    """Return once the host has every record of a session that ended on this node."""
+    if (wait := service.engine._records_sent) is not None:
+        await wait(session_id)
+
+
 async def _leave_lists(session_id: str) -> None:
     """Write the last state of the session's row and stop following the session."""
     hook = index_hooks.registry().pop(session_id, None)
