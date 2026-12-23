@@ -188,6 +188,15 @@ class TerrariumRuntimeAdapter:
         if prov:
             await cache.prefetch_for_provider(prov)
 
+    async def prepare_model(self, selector: str) -> None:
+        """Get what building a model needs from the controller, if it has it."""
+        if self._identity_cache is None:
+            return
+        await self._prewarm_profile_by_selector(selector)
+        provider, sep, _name = selector.partition("/")
+        if sep:
+            await self._identity_cache.prefetch_for_provider(provider)
+
     async def _prewarm_profile_by_selector(self, selector: str) -> None:
         """Preload a selected host profile before switching a worker model."""
         cache = self._identity_cache

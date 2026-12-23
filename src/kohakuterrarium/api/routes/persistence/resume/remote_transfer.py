@@ -28,12 +28,14 @@ async def push_and_resume_member(
     member_id: str | None = None,
     taken_ids: Collection[str] = (),
     closed_members: Collection[str] = (),
+    models: Collection[str] = (),
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Transfer one saved store and return its adopted worker identity.
 
     The worker's graph takes the saved session's name, so what it records next
     is mirrored into the same saved file, and only from that worker. ``taken_ids``
     are creature ids in use on other workers, which this one then does not give out.
+    ``models`` are the selectors of its creatures, whose logins the worker may need.
     """
     saved_id = normalize_session_stem(path)
     mirror = getattr(request.app.state, "session_mirror", None)
@@ -94,6 +96,7 @@ async def push_and_resume_member(
                 "graph_id": saved_id,
                 "taken_ids": sorted(taken_ids),
                 "closed_members": sorted(closed_members),
+                "models": list(models),
             },
         )
         worker_response = await host.request(

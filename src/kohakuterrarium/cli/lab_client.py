@@ -214,7 +214,7 @@ async def _run_worker(args: argparse.Namespace) -> None:
     # intentionally isolated OAuth store.
     register_codex_resolver(identity_cache.sync_codex_tokens)
     register_codex_lender(identity_cache.renew_codex_tokens)
-    TerrariumRuntimeAdapter(
+    runtime_adapter = TerrariumRuntimeAdapter(
         engine,
         client,
         session_attacher=session_attacher,
@@ -233,7 +233,12 @@ async def _run_worker(args: argparse.Namespace) -> None:
     # ``terrarium.files`` namespace twice.
     files_adapter = TerrariumFilesAdapter(engine, client)
     StudioDeployAdapter(engine, client, files_adapter=files_adapter)
-    TerrariumSessionAdapter(engine, client, session_attacher=session_attacher)
+    TerrariumSessionAdapter(
+        engine,
+        client,
+        session_attacher=session_attacher,
+        prepare_model=runtime_adapter.prepare_model,
+    )
     StudioCatalogAdapter(client)
     # Identity remains node-local because OAuth tokens and provider credentials
     # may be process- or machine-specific.

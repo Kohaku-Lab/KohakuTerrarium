@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.routes import health as health_route
 from kohakuterrarium.api.routes import lab_status as lab_status_route
+from kohakuterrarium.terrarium.multi_node.record import HostRecord
 
 
 def _mini_app(*, lab_mode: str = "standalone", with_engine: bool = False) -> FastAPI:
@@ -86,7 +87,20 @@ class TestLabStatus:
         body = r.json()
         assert body["mode"] == "standalone"
         assert body["lab_bind"] is None
-        assert body["clients"] == []
+        assert body["clients"] == body["away"] == []
+
+    def test_a_worker_that_left_is_listed_as_away(self):
+        app = _mini_app(lab_mode="lab-host", with_engine=True)
+        app.state.lab_host_engine.alive_clients = lambda: {"w2"}
+        app.state.lab_record = HostRecord(
+            away={"cat": ("w1", "g1"), "g1": ("w1", "g1")}, left={"w1": 12.5}
+        )
+        with TestClient(app) as c:
+            body = c.get("/api/lab/status").json()
+        assert [one["node_id"] for one in body["clients"]] == ["w2"]
+        assert body["away"] == [
+            {"node_id": "w1", "last_seen": 12.5, "sessions": ["g1"]}
+        ]
 
     def test_lab_host_lab_status_reports_bind(self):
         with TestClient(_mini_app(lab_mode="lab-host")) as c:

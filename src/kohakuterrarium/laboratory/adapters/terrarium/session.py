@@ -7,7 +7,9 @@ The adapter supports history, search, store discovery, and adoption of a
 import asyncio
 import os
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -19,10 +21,14 @@ from kohakuterrarium.session.occupancy.mutation import (
     await_mutation,
     run_admitted_mutation,
 )
+from kohakuterrarium.session.readonly.ends import has_more_than
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import MissingResumeImagesError
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.fork import new_child_id
+from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store.owners import add_owners
+from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
 from kohakuterrarium.terrarium.session.observers import ObservingSessionStores
@@ -84,6 +90,7 @@ class TerrariumSessionAdapter:
     """Worker-side ``terrarium.session`` APP extension.
 
     ``session_attacher`` mirrors the engine's sessions to the controller.
+    ``prepare_model`` gets what a model selector needs before a resume builds it.
     """
 
     NAMESPACE = "terrarium.session"
@@ -94,8 +101,10 @@ class TerrariumSessionAdapter:
         lab_node: LabRegistrar,
         *,
         session_attacher: Any = None,
+        prepare_model: Callable[[str], Awaitable[None]] | None = None,
     ) -> None:
         self._engine = engine
+        self._prepare_model = prepare_model
         self._session_attacher = session_attacher
         self._node = lab_node
         self._resume_tokens: dict[str, tuple[str, str, float]] = {}
@@ -136,6 +145,8 @@ class TerrariumSessionAdapter:
                 return self._op_add_owner(msg.body)
             case "unload":
                 return await self._op_unload(msg.body)
+            case "set_aside":
+                return await self._op_set_aside(msg.body)
             case "rollback_resume":
                 return await self._op_rollback_resume(msg.body)
             case "delete_transfer":
@@ -264,6 +275,44 @@ class TerrariumSessionAdapter:
             store.close(update_status=False)
         self._forget_graph_tokens(graph_id)
         return {"ok": True, "removed": list(removed)}
+
+    async def _op_set_aside(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Stop a session that was resumed on another worker.
+
+        ``known`` counts the events that worker started with. What this copy has
+        beyond them becomes a saved session of its own, named after ``label``.
+        """
+        graph_id = str(body.get("graph_id") or "")
+        store = self._engine._session_stores.get(graph_id)
+        await self._op_unload({"graph_id": graph_id})
+        if store is None or self._session_attacher is None:
+            return {"ok": True, "saved_as": None}
+        known = body.get("known")
+        if known is not None and not await asyncio.to_thread(
+            has_more_than, store.path, known
+        ):
+            return {"ok": True, "saved_as": None}
+        meta = await asyncio.to_thread(read_session_meta, store.path)
+        copy_id = new_child_id(graph_id)
+        now = datetime.now(timezone.utc).isoformat()
+        name = name_in_meta(meta, graph_id)
+        changes = {
+            "session_id": copy_id,
+            "conversation_id": new_conversation_id(),
+            "name": f"{name} ({body.get('label') or 'copy'})",
+            "status": "paused",
+            "conversation_open": False,
+            "lineage": {
+                **(meta.get("lineage") or {}),
+                "fork": {
+                    "parent_session_id": graph_id,
+                    "fork_point": None,
+                    "fork_created_at": now,
+                },
+            },
+        }
+        await self._session_attacher.send_copy(store.path, copy_id, changes)
+        return {"ok": True, "saved_as": copy_id}
 
     def _reject_active_transfer(self, path: Path) -> None:
         stores = getattr(self._engine, "_session_stores", {}) or {}
@@ -479,6 +528,9 @@ class TerrariumSessionAdapter:
             raise ValueError("graph_id must be a string")
         if not local.exists():
             raise FileNotFoundError(f"no .kohakutr at {str(local)!r}")
+        if self._prepare_model is not None:
+            for selector in dict.fromkeys(body.get("models") or ()):
+                await self._prepare_model(selector)
         ids = self._engine._recipe_identities
         try:
             with ids.avoiding(body.get("taken_ids", [])):

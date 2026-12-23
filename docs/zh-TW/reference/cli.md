@@ -667,6 +667,23 @@ kt serve logs [--follow] [--lines 80]
 | `--follow` | flag |（無）| Tail log。 |
 | `--lines` | int | `80` | 一開始印的行數。 |
 
+#### `kt serve tunnel`
+
+用手機使用執行中的伺服器，見[在外面使用](../guides/use-from-outside.md)。不加動作時會開啟網址、印出 QR code，並詢問是否允許裝置。
+
+```
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way>]
+```
+
+| 參數 | 說明 |
+|---|---|
+| `status` | 網址與已配對的裝置。 |
+| `close` | 關閉網址。在家中網路配對的裝置會留在清單中，臨時網址的裝置會移除。 |
+| `remove <id>` | 移除已配對的裝置並中斷它的連線。 |
+| `forget <way>` | 忘記 `cloudflare-fixed` 或 `ngrok` 的設定與它的裝置。已經建立的東西會留在你在該公司的帳號裡。 |
+| `--way` | 裝置如何連到這台電腦。`home`：家中網路。`cloudflare-quick`：透過 Cloudflare 的臨時網址（實驗功能），下載 `cloudflared` 前會先詢問。`cloudflare-fixed`：Cloudflare 上你自己網域的名稱。`ngrok`：你的 ngrok 帳號的網址。後兩種第一次使用時會詢問設定。 |
+| `--home-dir` | 伺服器以 `--home-dir` 啟動時，它的設定資料夾。 |
+
 ---
 
 ## 多台機器
