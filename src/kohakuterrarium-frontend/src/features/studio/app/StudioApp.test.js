@@ -43,6 +43,7 @@ vi.mock("@/features/studio/app/create/StudioCreate.vue", () => ({
 
 import StudioApp from "./StudioApp.vue"
 import { _resetStudioRouteForTests, goStudio, useStudioRoute } from "./useStudioRoute"
+import { useStudioWorkspace } from "./useStudioWorkspace"
 
 const SUMMARY = (root, extra = {}) => ({
   root,
@@ -70,7 +71,7 @@ describe("StudioApp", () => {
     const w = mount(StudioApp)
     expect(w.find("[data-test='studio-opening']").exists()).toBe(true)
     await flushPromises()
-    expect(api.workspaceAPI.open).toHaveBeenCalledWith("@")
+    expect(api.workspaceAPI.open).toHaveBeenCalledWith("@", { unlessOpen: true })
     expect(w.find("[data-test='studio-overview']").exists()).toBe(true)
   })
 
@@ -96,6 +97,59 @@ describe("StudioApp", () => {
     expect(api.workspaceAPI.open.mock.calls.map((c) => c[0])).toEqual(["/gone", "@"])
     expect(JSON.parse(localStorage.getItem("kt.studio.workspace"))).toBe("@")
     expect(w.find("[data-test='studio-overview']").exists()).toBe(true)
+  })
+
+  /** A server that keeps one folder open and answers when the test says so. */
+  function slowServer({ gone = [] } = {}) {
+    const server = { open: null, waiting: [] }
+    const reached = (act) =>
+      new Promise((done, fail) => {
+        server.waiting.push(() => {
+          try {
+            done(act())
+          } catch (err) {
+            fail(err)
+          }
+        })
+      })
+    api.workspaceAPI.get.mockImplementation(async () => {
+      if (!server.open) throw conflict()
+      return SUMMARY(server.open)
+    })
+    api.workspaceAPI.open.mockImplementation((path, { unlessOpen = false } = {}) =>
+      reached(() => {
+        if (unlessOpen && server.open) return SUMMARY(server.open)
+        if (gone.includes(path)) throw new Error("not found")
+        server.open = path === "@" ? "/proj" : path
+        return SUMMARY(server.open, { is_project: path === "@" })
+      }),
+    )
+    /** Let the request that is number `i` of the waiting ones reach the server and answer. */
+    server.answer = async (i = 0) => {
+      server.waiting.splice(i, 1)[0]()
+      await flushPromises()
+    }
+    return server
+  }
+
+  it.each([
+    ["the project, asked first", "@", [0, 0]],
+    ["the project, asked last", "@", [1, 0]],
+    ["a folder that is gone, asked last", "/gone", [1, 0]],
+  ])("keeps the folder the user picks while Studio opens %s", async (_name, own, order) => {
+    localStorage.setItem("kt.studio.workspace", JSON.stringify(own))
+    _resetStudioRouteForTests()
+    const server = slowServer({ gone: ["/gone"] })
+    const w = mount(StudioApp)
+    await flushPromises()
+    const picked = useStudioWorkspace().openWorkspace("/picked")
+    await flushPromises()
+    for (const i of order) await server.answer(i)
+    await picked
+    expect(server.waiting).toEqual([])
+    expect(server.open).toBe("/picked")
+    expect(w.find("[data-test='studio-overview']").text()).toContain("/picked")
+    expect(JSON.parse(localStorage.getItem("kt.studio.workspace"))).toBe("/picked")
   })
 
   it("says why when even the local project cannot open, and retries", async () => {
