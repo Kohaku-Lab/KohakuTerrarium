@@ -23,6 +23,7 @@ export default {
     "machine.wait": "Wait until it is back, or resume the session on another machine.",
     "machine.waitOnly": "Wait until it is back. No other machine is connected now.",
     "machine.readSaved": "Read what was saved",
+    "machine.readConversation": "Read the conversation",
     "machine.silent": "{machine} does not answer right now.",
     "machine.silentHint":
       "You see what it said last. Wait: if it stays silent it soon counts as away, and the session can be resumed on another machine.",
@@ -72,6 +73,7 @@ export default {
     "machine.wait": "可以等它回來，或在另一台機器上繼續這個工作階段。",
     "machine.waitOnly": "請等它回來，目前沒有其他機器連線。",
     "machine.readSaved": "閱讀已儲存的內容",
+    "machine.readConversation": "閱讀對話",
     "machine.silent": "{machine} 目前沒有回應。",
     "machine.silentHint":
       "你看到的是它最後回報的內容。可以先等等；如果一直沒有回應，它很快會被視為不在線，屆時就能在另一台機器上繼續。",
@@ -121,6 +123,7 @@ export default {
     "machine.wait": "可以等它回来，或在另一台机器上继续这个会话。",
     "machine.waitOnly": "请等它回来，目前没有其他机器连接。",
     "machine.readSaved": "阅读已保存的内容",
+    "machine.readConversation": "阅读对话",
     "machine.silent": "{machine} 目前没有回应。",
     "machine.silentHint":
       "你看到的是它最后报告的内容。可以先等等；如果一直没有回应，它很快会被视为不在线，到时就能在另一台机器上继续。",
@@ -173,6 +176,7 @@ export default {
     "machine.wait": "戻るまで待つか、別のマシンでこのセッションを再開できます。",
     "machine.waitOnly": "戻るまでお待ちください。いま接続中の別のマシンはありません。",
     "machine.readSaved": "保存された内容を読む",
+    "machine.readConversation": "会話を読む",
     "machine.silent": "{machine} はいま応答していません。",
     "machine.silentHint":
       "表示しているのは最後に届いた内容です。しばらくお待ちください。応答がないままならまもなく未接続として扱われ、別のマシンで再開できます。",
@@ -227,6 +231,7 @@ export default {
     "machine.wait": "돌아올 때까지 기다리거나 다른 기기에서 이 세션을 이어갈 수 있습니다.",
     "machine.waitOnly": "돌아올 때까지 기다려 주세요. 지금 연결된 다른 기기가 없습니다.",
     "machine.readSaved": "저장된 내용 읽기",
+    "machine.readConversation": "대화 읽기",
     "machine.silent": "{machine}이(가) 지금 응답하지 않습니다.",
     "machine.silentHint":
       "마지막으로 받은 내용입니다. 잠시 기다려 주세요. 계속 응답이 없으면 곧 연결이 끊긴 것으로 처리되며, 그때 다른 기기에서 이어갈 수 있습니다.",
@@ -282,6 +287,7 @@ export default {
       "Warte, bis sie zurück ist, oder setze die Sitzung auf einer anderen Maschine fort.",
     "machine.waitOnly": "Warte, bis sie zurück ist. Zurzeit ist keine andere Maschine verbunden.",
     "machine.readSaved": "Gespeichertes lesen",
+    "machine.readConversation": "Das Gespräch lesen",
     "machine.silent": "{machine} antwortet gerade nicht.",
     "machine.silentHint":
       "Du siehst, was sie zuletzt gemeldet hat. Warte: Schweigt sie weiter, gilt sie bald als nicht verbunden, und die Sitzung lässt sich auf einer anderen Maschine fortsetzen.",

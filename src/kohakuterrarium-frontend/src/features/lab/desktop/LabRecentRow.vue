@@ -6,6 +6,7 @@
         <p class="m-0 text-[13px] leading-[18px] text-warm-800 dark:text-warm-100 break-words" :class="open ? 'whitespace-pre-wrap' : 'line-clamp-2'" :title="open ? '' : headline" data-test="lab-recent-headline">
           {{ headline }}<span v-if="open && row.summary && row.summaryFrom" class="text-[11px] text-warm-400"> · {{ t(`lab.history.summary.${row.summaryFrom}`) }}</span>
         </p>
+        <p v-if="row.asked && !open" class="m-0 truncate text-[11px] leading-4 text-warm-500" data-test="lab-recent-asked">{{ row.asked }}</p>
         <div v-if="title || STATUS_CHIP[row.status] || row.keptFrom" class="mt-0.5 flex items-center gap-1.5 min-w-0">
           <span v-if="STATUS_CHIP[row.status]" class="shrink-0 text-[10px] px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[row.status]" :title="t(`lab.history.status.${row.status}Hint`)" :data-test="`lab-recent-status-${row.status}`"><span class="w-1.5 h-1.5 rounded-full bg-current" />{{ t(`lab.history.status.${row.status}`) }}</span>
           <KeptFromChip v-if="row.keptFrom" :machine="row.keptFrom" />
@@ -37,7 +38,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 
 /**
  * One saved session in the Recent panel: what it was about (its summary,
- * else its label), a cut-off marker and the title the user gave it, and
+ * else its label and what was asked first), a cut-off marker and the title the user gave it, and
  * when; hover offers Resume (Open when the session runs). Open, it shows the whole summary and quotes the
  * latest messages, with View history / Resume.
  */

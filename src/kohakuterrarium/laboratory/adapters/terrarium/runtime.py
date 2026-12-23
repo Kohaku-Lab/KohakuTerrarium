@@ -626,6 +626,7 @@ class TerrariumRuntimeAdapter:
                 | "save_pearl"
                 | "report_page_errors"
                 | "make_pearl"
+                | "delete_pearl"
             ):
                 body = dict(msg.body)
                 cid = body.pop("creature_id")

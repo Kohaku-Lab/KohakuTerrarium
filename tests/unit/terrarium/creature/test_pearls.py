@@ -14,6 +14,7 @@ from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.pearls import (
     creature_pearls,
+    delete_pearl,
     make_pearl,
     pearl_content,
     pearl_version,
@@ -61,7 +62,7 @@ async def _versions(creature, store):
 
 async def test_without_a_session_nothing_is_recorded(creature):
     listed = await creature_pearls(creature, None)
-    assert listed == {"recorded": False, "pearls": []}
+    assert listed == {"recorded": False, "pearls": [], "deleted": {}}
 
 
 async def test_a_page_restores_as_the_newest_version_and_the_running_app(
@@ -287,3 +288,39 @@ async def test_what_cannot_be_kept_is_refused(creature, store):
     assert (await creature_pearls(creature, store))["pearls"] == []
     unseen = await make_pearl(creature, store, "page", "T", "<b>")
     assert len(unseen["pearls"]) == 1, "a page waits for a client that draws it"
+
+
+async def test_a_deleted_pearl_leaves_only_files_that_something_else_shows(
+    creature, store, tmp_path
+):
+    tool, ctx, wid = await _app(creature, tmp_path)
+    store.init_meta("s", "agent", "", str(tmp_path), ["alice", "bob"])
+    shared = f"apps/docs/{hashlib.sha256(FIRST.encode()).hexdigest()}.html"
+    theirs = new_version("w9", "page", "Theirs", shared, media_type="text/html")
+    store.append_event("bob", "pearl_version", theirs)
+    picture = f"generated_images/{'0' * 64}/cat.png"
+    store.write_artifact(picture, b"cat")
+    cat = new_version("i_1", "image", "cat", picture, media_type="image/png")
+    await publish_version(creature.agent, cat)
+    newest = (await creature_pearls(creature, store))["pearls"][0]["versions"][-1]
+    await save_pearl(creature, store, wid, newest["version_id"], "<h1>mine</h1>")
+
+    left = await delete_pearl(creature, store, wid)
+    assert [(one["title"], one["in_chat"]) for one in left["pearls"]] == [("cat", True)]
+    await delete_pearl(creature, store, "i_1")
+    files = [file for file in store.artifacts_dir.rglob("*") if file.stat().st_size]
+    kept = {file for file in files if file.is_file()}
+    assert kept == {store.artifacts_dir / shared, store.artifacts_dir / picture}
+
+    # The deletion is told instead of the change before it, on any branch.
+    agent = creature.agent
+    agent.at(1, branch=2)
+    agent.controller.conversation.append("user", "hello")
+    told = {slip.key: slip.text for slip in agent.place_slips()}
+    assert told[wid] == f'[canvas] The user deleted page {wid} "Plan"'
+    edit = {"action": "edit", "pearl": wid, "content": "<h1>late</h1>"}
+    for call in (edit, {"action": "read", "pearl": wid}):
+        refused = await tool._execute(call, ctx)
+        assert "the user deleted" in refused.error
+    refused = await tool._execute({"action": "read", "pearl": "w_no"}, ctx)
+    assert "no pearl" in refused.error

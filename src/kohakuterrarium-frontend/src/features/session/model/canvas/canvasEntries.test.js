@@ -70,6 +70,16 @@ describe("canvasEntries", () => {
     ])
   })
 
+  it("does not bring back what the user deleted, though the conversation still holds it", () => {
+    const deleted = { ids: new Set(["w9"]), artifacts: ["generated_images/a b.png"] }
+    const url = "/api/sessions/s/artifacts/generated_images/a%20b.png"
+    const held = [local("m1:image:0", url, "image"), local("widget:w9", "w9", "widget")]
+    // An older session recorded no document of its page.
+    const old = () => ({ renderer: "kt.app", spec: {} })
+    expect(keys({ deleted, locals: held, recorded: true, widget: old })).toEqual([])
+    expect(keys({ locals: held, recorded: true, widget: old })).toHaveLength(2)
+  })
+
   it("keeps everything the conversation holds when the creature has no session", () => {
     expect(keys({ locals, recorded: false, widget })).toHaveLength(locals.length)
   })

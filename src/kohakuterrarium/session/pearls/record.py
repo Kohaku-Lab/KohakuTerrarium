@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+from collections.abc import Iterable
 from typing import Any, Literal
 
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -19,6 +20,11 @@ IMAGE_TYPES = {
 
 Kind = Literal["page", "doc", "code", "image"]
 Maker = Literal["creature", "user"]
+
+DELETED = "deleted"
+
+# Folders of a session's artifacts that hold nothing but pearls.
+_OWN_FOLDERS = ("apps/docs/", "pearls/", "canvas_images/")
 
 
 def image_pearl_id(file_path: str) -> str:
@@ -63,6 +69,40 @@ def new_version(
     if kind == "page" or surface != "canvas":
         version["surface"] = surface
     return version
+
+
+def own_file(artifact: str) -> bool:
+    """Whether a pearl's file is its own, not a picture of a message in the chat."""
+    return artifact.startswith(_OWN_FOLDERS)
+
+
+def deletion_of(
+    pearl_id: str, kind: Kind, title: str, artifacts: Iterable[str]
+) -> dict[str, Any]:
+    """The record of the user deleting a pearl: a version without content.
+
+    ``artifacts`` are the contents that its versions had on any branch.
+    """
+    record = new_version(
+        pearl_id,
+        kind,
+        title,
+        "",
+        media_type="",
+        made_by="user",
+        change={"kind": DELETED},
+    )
+    return {**record, "artifacts": sorted(artifacts)}
+
+
+def is_deletion(event: dict[str, Any]) -> bool:
+    """Whether a session event records that the user deleted a pearl."""
+    change = event.get("change")
+    return (
+        event.get("type", EVENT_TYPE) == EVENT_TYPE
+        and isinstance(change, dict)
+        and change.get("kind") == DELETED
+    )
 
 
 async def publish_version(agent: Any, version: dict[str, Any]) -> None:

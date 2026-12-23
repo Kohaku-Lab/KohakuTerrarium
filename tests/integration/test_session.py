@@ -60,6 +60,7 @@ from kohakuterrarium.session.migrations import (
     migration_marker,
     path_for_version,
 )
+from kohakuterrarium.session.pearls.deletion import delete_saved_pearl
 from kohakuterrarium.session.pearls.read import (
     find_version,
     list_pearls,
@@ -2492,6 +2493,17 @@ class TestSessionIntegration:
                 ] == [*expected_users, "child continuation"]
             finally:
                 restored_store.close()
+
+        # A fork from before the user deleted a pearl has neither it nor its files.
+        delete_saved_pearl(store, "brancher", "i_1")
+        late_path = str(tmp_path / "late-fork.kohakutr.v2")
+        late = store.fork(late_path, at_event_id=fork_point_id)
+        assert list_pearls(late, "brancher") == []
+        late.close()
+        child = SessionStore.open_readonly(fork_path)
+        (kept,) = list_pearls(child, "brancher")
+        assert version_content(child, kept["versions"][-1]) == b"before the fork"
+        child.close()
 
         # Forking onto an existing path is refused (no silent overwrite).
         with pytest.raises(FileExistsError):

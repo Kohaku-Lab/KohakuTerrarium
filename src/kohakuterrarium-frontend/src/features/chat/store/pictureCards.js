@@ -3,6 +3,9 @@
  * name each other: the two hold the same stored file.
  */
 
+/** Whether this event is the user deleting a pearl, which is no version of it. */
+export const isPearlDeletion = (evt) => evt.change?.kind === "deleted"
+
 /** Where a pearl's card shows its picture: "chat" when the message itself does. */
 export function cardSurface(evt) {
   const generated = String(evt.artifact || "").startsWith("generated_images/")
