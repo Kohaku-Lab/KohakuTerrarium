@@ -128,7 +128,7 @@ Python 模組用點分路徑解析 (`my_pack.tools.my_tool:MyTool`)。設定檔�
 `python_dependencies` (加上 `requirements.txt`，若存在的話) 由
 `kt install` 透過 `sys.executable -m pip` 安裝，也就是裝進
 KohakuTerrarium 自己所在的環境。在 launcher 管理的安裝（桌面應用）
-裡，如果解譯器的 site-packages 不可寫，會改裝進 KohakuTerrarium
+裡，如果解譯器的 site-packages 不可寫或屬於 macOS 應用程式，會改裝進 KohakuTerrarium
 私有的按 ABI 劃分的目錄（設定目錄下的 `runtime/package-deps/<abi>`），
 並以目前 release 自帶的套件庫版本作為約束。傳 `--no-deps` 可以跳過；
 依賴安裝失敗會拋 `PackageError`，不會降級成警告。
@@ -309,7 +309,7 @@ for pkg in packages.list_packages():
 依賴政策：安裝函式都吃 `deps="auto" | "never"`
 (`"auto"` 是預設，用 `sys.executable -m pip` 安裝；`"never"`
 跳過 Python 依賴，等同 `--no-deps`)。launcher 管理的安裝裡，如果
-解譯器的 site-packages 不可寫，會改裝進私有的按 ABI 劃分的目錄，
+解譯器的 site-packages 不可寫或屬於 macOS 應用程式，會改裝進私有的按 ABI 劃分的目錄，
 並約束到 release 自帶的版本。失敗拋出 `PackageError` 家族的
 型別化錯誤 (`PackageRefError`、`PackageNotInstalledError`、
 `PackagePathNotFoundError`)，為了方便也從這個門面 re-export。
@@ -447,7 +447,7 @@ triggers:
 
 - **`@my-pack/...` 解析失敗。** 先 `kt list` 確認套件有裝。Editable 安裝的話，檢查 `.link` 檔指向的目錄還存在。
 - **`kt update my-pack` 說 "skipped"。** Editable 和非 git 的套件不能透過 `kt update` 更新。Editable 直接改原始目錄，複製安裝就重裝。
-- **`python_dependencies` 沒裝起來。** 確認 `kt install` 在目前環境有安裝套件的權限 (用 virtualenv 或 `pip install --user`)。在 launcher 管理的安裝裡，如果解譯器的 site-packages 不可寫，依賴會裝進設定目錄下的 `runtime/package-deps/<abi>`，確認該設定目錄可寫。套件要求的版本和 release 自帶的套件庫版本衝突時，會拋出附衝突說明的 `PackageError`。
+- **`python_dependencies` 沒裝起來。** 確認 `kt install` 在目前環境有安裝套件的權限 (用 virtualenv 或 `pip install --user`)。在 launcher 管理的安裝裡，如果解譯器的 site-packages 不可寫或屬於 macOS 應用程式，依賴會裝進設定目錄下的 `runtime/package-deps/<abi>`，確認該設定目錄可寫。套件要求的版本和 release 自帶的套件庫版本衝突時，會拋出附衝突說明的 `PackageError`。
 - **套件工具被內建工具遮蔽。** 內建工具優先解析。想讓你的版本勝出，就改名。
 
 ## 另見
