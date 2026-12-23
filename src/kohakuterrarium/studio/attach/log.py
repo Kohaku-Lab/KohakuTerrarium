@@ -8,10 +8,11 @@ import asyncio
 import os
 import re
 from pathlib import Path
+from typing import TextIO
 
 from fastapi import WebSocket, WebSocketDisconnect
 
-from kohakuterrarium.utils.logging import current_log_path, get_logger
+from kohakuterrarium.utils.logging import current_log_path, get_logger, is_open_at
 
 logger = get_logger(__name__)
 
@@ -38,36 +39,45 @@ def _parse_line(raw: str) -> dict[str, str]:
 async def _tail_file(path: Path, websocket: WebSocket) -> None:
     """Send recent context and then follow new log lines until disconnection.
 
-    The file is made at the first line of the process; until then nothing is sent.
+    The file is made at the first line of the process; until then nothing is sent. When
+    it is deleted, the one that the process makes next is followed.
     """
-    while not path.exists():
-        await asyncio.sleep(0.5)
+    while True:
+        try:
+            fh = open(path, "r", encoding="utf-8", errors="replace")
+        except FileNotFoundError:
+            await asyncio.sleep(0.5)
+            continue
+        with fh:
+            await _follow_open(fh, path, websocket)
 
-    fh = open(path, "r", encoding="utf-8", errors="replace")
-    try:
-        # Recent context is bounded so attachment cost does not scale with log age.
-        fh.seek(0, os.SEEK_END)
-        size = fh.tell()
-        tail_chunk = 32_768 if size > 32_768 else size
-        fh.seek(size - tail_chunk)
-        # A chunk starting mid-file usually begins inside a partial line.
-        if size > tail_chunk:
-            fh.readline()
-        for line in fh.readlines()[-200:]:
-            if not line.strip():
-                continue
-            await websocket.send_json({"type": "line", **_parse_line(line)})
 
-        # EOF is temporary because the process continues appending to the file.
-        while True:
-            line = fh.readline()
-            if line:
-                if line.strip():
-                    await websocket.send_json({"type": "line", **_parse_line(line)})
-                continue
-            await asyncio.sleep(0.25)
-    finally:
-        fh.close()
+async def _follow_open(fh: TextIO, path: Path, websocket: WebSocket) -> None:
+    """Send what ``fh`` holds and gets, until another file lies at ``path``."""
+    # Recent context is bounded so attachment cost does not scale with log age.
+    fh.seek(0, os.SEEK_END)
+    size = fh.tell()
+    tail_chunk = 32_768 if size > 32_768 else size
+    fh.seek(size - tail_chunk)
+    # A chunk starting mid-file usually begins inside a partial line.
+    if size > tail_chunk:
+        fh.readline()
+    for line in fh.readlines()[-200:]:
+        if not line.strip():
+            continue
+        await websocket.send_json({"type": "line", **_parse_line(line)})
+
+    # EOF is temporary because the process continues appending to the file.
+    while True:
+        line = fh.readline()
+        if line:
+            if line.strip():
+                await websocket.send_json({"type": "line", **_parse_line(line)})
+            continue
+        taken_away = not is_open_at(fh, path)
+        await asyncio.sleep(0.25)
+        if taken_away:
+            return
 
 
 async def run_log_attach(websocket: WebSocket) -> None:

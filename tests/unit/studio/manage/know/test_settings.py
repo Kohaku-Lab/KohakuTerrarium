@@ -1,5 +1,6 @@
 """``studio/manage/know/settings``: every group of settings, with its value now."""
 
+import json
 import re
 from pathlib import Path
 
@@ -7,20 +8,34 @@ import pytest
 
 import kohakuterrarium
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.studio.identity.llm.backends import save_backend_record
-from kohakuterrarium.studio.identity.mcp.servers import save_servers
-from kohakuterrarium.studio.identity.ui_prefs import save_prefs
+from kohakuterrarium.studio.identity.llm.profiles import save_profile_record
+from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
+from kohakuterrarium.studio.identity.ui_prefs import (
+    load_prefs,
+    save_prefs,
+    set_everywhere,
+)
+from kohakuterrarium.studio.manage.adjust import adjust
 from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.manage.hosts import _Place
 from kohakuterrarium.studio.manage.know import guide
 from kohakuterrarium.studio.manage.know.look import know
-from kohakuterrarium.studio.manage.know.settings.entry import Here
+from kohakuterrarium.studio.manage.know.settings.entry import ACCESS, NOTHING, Here
 from kohakuterrarium.studio.manage.know.settings.show import ENTRIES, show, visible
+from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.utils import log_files
+from kohakuterrarium.utils.file.scope import FolderScope
 
 FRONTEND = Path(kohakuterrarium.__file__).parents[1] / "kohakuterrarium-frontend/src"
 SECTIONS = FRONTEND / "features/settings/builtinSections.js"
+CHANGED = FRONTEND / "features/settings/changed/changedText.js"
+# Their values are named by what the user calls them: a plugin, a package, a server.
+NAMED_BY_THINGS = {
+    *("modules", "packages", "mcp", "marketplaces", "drives", "creatures", "gems")
+}
 CARD = re.compile(r'(?<!:)\bdata-place="([^"]+)"')
 IDS = [entry.id for entry in ENTRIES]
 
@@ -34,6 +49,7 @@ ROUTES = {
     "/api/settings/computer": "computer-places",
     "/api/settings/config-files": "config-files",
     "/api/settings/default-model": "models",
+    "/api/settings/compact-model": "compaction-model",
     "/api/settings/drives": "drives",
     "/api/settings/keys": "keys",
     "/api/settings/logs": "logs",
@@ -85,6 +101,10 @@ class _Node:
     """The operations of the node that belong to other modules."""
 
     node_id = "_host"
+
+    @property
+    def engine(self):
+        return self
 
     async def node_call(self, name, args, *, node):
         if name == "computer.settings":
@@ -299,6 +319,257 @@ async def test_one_entry_a_section_and_a_search(tmp_path):
     assert "No setting fits" in await show(here, search="zebra")
     with pytest.raises(NotFoundError, match="there are: account"):
         await show(here, "nothing")
+
+
+def test_every_entry_says_whether_a_manager_changes_it():
+    for entry in ENTRIES:
+        assert (entry.write is None) == bool(entry.by_user), entry.id
+    # Keys, logins, who gets in, and the files that hold them: only the user.
+    assert {e.id for e in ENTRIES if e.by_user == ACCESS} == {
+        *("account", "logins", "subscriptions", "keys", "first-model", "config-files"),
+        *("own-providers", "package-providers", "chat-apps", "outside-agents"),
+        *("ways", "devices", "public-requests", "machines", "audit"),
+    }
+    nothing = {e.id for e in ENTRIES if e.by_user.startswith(NOTHING)}
+    assert nothing == {
+        *("usage", "details", "spent", "server", "version", "learn", "sessions")
+    }
+
+
+def test_the_page_has_words_for_every_value_a_manager_changes(tmp_path):
+    here = _here(tmp_path)
+    labels = re.findall(
+        r'^  "([a-z_.-]+)": "[\w.]+",$', CHANGED.read_text("utf-8"), re.M
+    )
+    assert sorted(labels) == sorted(
+        f"{entry.id}.{name}"
+        for entry in ENTRIES
+        if entry.write and entry.id not in NAMED_BY_THINGS
+        for name in entry.write.takes(here)
+    )
+
+
+# A value each writer takes, and one that it refuses.
+CHANGES = {
+    "look": ({"theme": "Light", "language": "de"}, {"theme": "pink"}),
+    "display": ({"zoom": "120%", "text_size": "larger"}, {"zoom": 9}),
+    "notifications": ({"sound": "on"}, {"sound": "maybe"}),
+    "spawn": ({"first": 4, "ratio": 0.25}, {"ratio": "x"}),
+    "image-context": ({"count": 7}, {"count": 0}),
+    "session-summary": ({"source": "off"}, {"source": "tea"}),
+    "models": (None, {"default": "no/such"}),
+    "compaction-model": ({"model": "acme/cheap"}, {"model": "no/such"}),
+    "modules": ({"name": "permgate", "on": False}, {"name": "nothing", "on": True}),
+    "mcp": ({"add": {"name": "files", "command": "srv"}}, {"add": {"name": "x"}}),
+    "packages": (None, {"remove": "nothing"}),
+    "approvals": ({"ask": False}, {"ask": "perhaps"}),
+    "logs": ({"keep_days": 3}, {"keep_days": 1.5}),
+    "open-file": ({"tell": "off"}, {"tell": "sometimes"}),
+    "tray": (
+        {"tray": "on", "keep_awake": "never", "shortcut": "Ctrl+Alt+K"},
+        {"keep_awake": "always"},
+    ),
+    "node": ({"process": "separate"}, {"process": "elsewhere"}),
+    "updates": (
+        {"at_start": "manual", "stay_on": "3.0.1", "source": "https://mirror.example"},
+        {"source": "http://mirror.example"},
+    ),
+    "computer-places": (
+        {"places": ["linux.docker"], "network": "off"},
+        {"places": ["the moon"]},
+    ),
+    "drives": (
+        {"name": "goal", "on": "off", "runtime": {"retry": {"max_attempts": 9}}},
+        {"name": "goal", "runtime": {"speed": 1}},
+    ),
+    "marketplaces": ({"add": "https://shelf.example/registry.yaml"}, {"remove": "x"}),
+    "creatures": ({"creature": "@tmp", "model": "acme/cheap"}, {"creature": "nobody"}),
+    "gems": (None, {"gem": "nobody", "purpose": "x"}),
+}
+
+
+async def test_a_change_tells_the_old_value_and_the_call_it_gives_undoes_it(tmp_path):
+    here = _here(tmp_path)
+    assert set(CHANGES) == {entry.id for entry in ENTRIES if entry.write}
+    approvals.choose(True)
+    save_prefs({"kt-locale": "en"})
+    save_backend_record(
+        name="acme",
+        backend_type="openai",
+        base_url="https://acme.example/v1",
+        api_key_env="",
+    )
+    save_profile_record("cheap", "acme-small", "acme")
+    folder = tmp_path / "scribe"
+    folder.mkdir()
+    (folder / "config.yaml").write_text("name: scribe\n", "utf-8")
+
+    async def change(name, values):
+        if (values or {}).get("creature") == "@tmp":
+            values = {**values, "creature": str(folder)}
+        args = {"setting": name, "values": values}
+        return await adjust(here.service, here.reach, args)
+
+    async def seen(name):
+        one = f"creatures/{folder}" if name == "creatures" else name
+        return await show(_here(tmp_path), one)
+
+    for name, (good, bad) in CHANGES.items():
+        with pytest.raises((InvalidRequestError, NotFoundError, ValueError)):
+            await change(name, bad)
+        with pytest.raises(InvalidRequestError, match="'values' is an object"):
+            await change(name, None)
+        if good is None:
+            continue
+        before = await seen(name)
+        done = await change(name, good)
+        assert done.did["do"] == "set" and done.did["setting"] == name
+        assert (
+            " → " in done.did["text"] and done.did["text"].split("; ")[0] in done.text
+        )
+        assert done.did["page"]
+        assert [
+            f"{c['name']}: {c['was']} → {c['now']}" for c in done.did["changes"]
+        ] == (done.did["text"].split("; "))
+        assert (await change(name, good)).did is None, "it is so already"
+        assert await seen(name) != before, name
+        for back in re.findall(
+            r"^Back: kt_set\(.*, values=(\{.*\})\)$", done.text, re.M
+        ):
+            await change(name, json.loads(back))
+        assert await seen(name) == before, name
+
+
+async def test_what_is_in_the_hands_of_the_user_gets_the_way_there(tmp_path):
+    here = _here(tmp_path)
+    for name in ("keys", "own-providers", "config-files"):
+        answer = await adjust(here.service, here.reach, {"setting": name, "values": {}})
+        assert answer.did is None and "(/?open=settings/" in answer.text
+    # Two groups of one section: it has to say which.
+    with pytest.raises(InvalidRequestError, match="look, display"):
+        await adjust(here.service, here.reach, {"setting": "appearance"})
+
+
+async def test_an_account_changes_what_its_page_changes(tmp_path):
+    bob = _here(tmp_path, user_id=2, runs_host=False, changes_host=False)
+    look = {"setting": "look", "values": {"theme": "light"}}
+    assert (await adjust(bob.service, bob.reach, look)).did
+    assert load_prefs(2)["theme"] == "light" and load_prefs()["theme"] == "system"
+    with pytest.raises(NotFoundError):
+        await adjust(bob.service, bob.reach, {"setting": "logs", "values": {}})
+    # One who runs it, where the page asks for the admin token.
+    owner = _here(tmp_path, runs_host=True, changes_host=False)
+    assert "[kt_set]" not in _line(await show(owner), "logs")
+    assert "[kt_set]" in _line(await show(owner), "look")
+    kept = {"setting": "logs", "values": {"keep_days": 1}}
+    refused = await adjust(owner.service, owner.reach, kept)
+    assert refused.did is None and "admin token" in refused.text
+    assert log_files.load_settings().keep_days != 1
+
+
+def _line(text, name):
+    return next(x for x in text.splitlines() if x.startswith(f"{name}: "))
+
+
+async def test_what_a_browser_chose_is_no_order_for_the_others(tmp_path):
+    save_prefs({"theme": "dark"})
+    assert not set_everywhere(load_prefs())
+    here = _here(tmp_path)
+    change = {"setting": "look", "values": {"theme": "light"}}
+    await adjust(here.service, here.reach, change)
+    first = set_everywhere(load_prefs())
+    assert list(first) == ["theme"]
+    save_prefs({"theme": "dark"})
+    assert set_everywhere(load_prefs()) == first
+    await adjust(here.service, here.reach, change)
+    assert set_everywhere(load_prefs())["theme"] > first["theme"]
+
+
+async def test_a_key_given_to_an_mcp_server_is_not_repeated(tmp_path):
+    here, secret = _here(tmp_path), "sk-Zebra4711Quagga"
+    server = {"name": "s", "command": f"srv --key {secret}", "env": {"K": secret}}
+    args = {"setting": "mcp", "values": {"add": server}}
+    done = await adjust(here.service, here.reach, args)
+    assert load_servers()[0]["env"] == {"K": secret}
+    server["connect_timeout"] = secret
+    with pytest.raises(InvalidRequestError) as wrong:
+        await adjust(here.service, here.reach, args)
+    gone = {"setting": "mcp", "values": {"remove": "s"}}
+    removed = await adjust(here.service, here.reach, gone)
+    told = f"{done.text}{done.did}{wrong.value}{removed.text}{removed.did}"
+    assert secret not in told and "1 variables or headers set" in told
+
+
+async def test_a_creature_is_changed_in_its_file_and_a_key_in_it_is_not_told(tmp_path):
+    here, secret = _here(tmp_path), "sk-Zebra4711Quagga"
+    file = tmp_path / "scribe" / "config.yaml"
+    file.parent.mkdir()
+    file.write_text(
+        "name: scribe  # mine\ncontroller:\n  llm: a/b\n  max_tokens: 5\n"
+        f"mcp_servers:\n  - name: x\n    env: {{K: {secret}}}\n",
+        "utf-8",
+    )
+    name = str(file.parent)
+
+    async def change(**values):
+        args = {"setting": "creatures", "values": {"creature": name, **values}}
+        return await adjust(here.service, here.reach, args)
+
+    done = await change(config={"controller": {"max_tokens": 9}}, description="Writes.")
+    assert "controller.max_tokens: 5 → 9" in done.text
+    assert "description: not there → Writes." in done.text
+    text = file.read_text("utf-8")
+    assert "# mine" in text and "llm: a/b" in text and secret in text
+    gone = await change(config={"mcp_servers": None})
+    assert secret not in file.read_text("utf-8")
+    assert "Back:" not in gone.text and "held a key" in gone.text
+    with pytest.raises(InvalidRequestError, match="may hold a key") as wrong:
+        await change(config={"controller": {"api_key": secret}})
+    told = done.text + gone.text + str(gone.did) + str(wrong.value)
+    assert secret not in told + await show(here, f"creatures/{name}")
+
+
+async def test_a_user_of_an_account_changes_only_creatures_of_their_own(tmp_path):
+    for name in ("own", "shared"):
+        (tmp_path / name / "scribe").mkdir(parents=True)
+        (tmp_path / name / "scribe" / "config.yaml").write_text("name: s\n", "utf-8")
+    scope = FolderScope([tmp_path / "own"], readable=[tmp_path / "shared"])
+    account = {
+        "session_dir": str(tmp_path),
+        "user_id": 2,
+        "folders": scope.given,
+    }
+    reach = await _Place().reach(account)
+
+    async def describe(name):
+        values = {"creature": str(tmp_path / name / "scribe"), "description": "x"}
+        await adjust(_Node(), reach, {"setting": "creatures", "values": values})
+
+    await describe("own")
+    with pytest.raises(InvalidRequestError, match="for everybody"):
+        await describe("shared")
+    told = [
+        (tmp_path / n / "scribe" / "config.yaml").read_text() for n in ("own", "shared")
+    ]
+    assert "description: x" in told[0] and told[1] == "name: s\n"
+
+
+async def test_an_address_with_a_key_in_it_is_not_told(tmp_path):
+    here, secret = _here(tmp_path), "sk-Zebra4711Quagga"
+    feed = {"source": f"https://mirror.example/?key={secret}"}
+    shelf = {"add": f"https://me:{secret}@shelf.example/r.yaml"}
+    told = ""
+    for setting, values in (
+        ("updates", feed),
+        ("updates", {"source": "github"}),
+        ("marketplaces", shelf),
+        ("marketplaces", {"remove": "shelf.example"}),
+    ):
+        args = {"setting": setting, "values": values}
+        done = await adjust(here.service, here.reach, args)
+        told += f"{done.text}{done.did}{await show(here, setting)}"
+    assert "mirror.example" in told and "shelf.example" in told
+    assert secret not in told
 
 
 async def test_nothing_secret_is_ever_told(tmp_path):

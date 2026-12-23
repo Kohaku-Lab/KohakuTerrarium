@@ -23,6 +23,7 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * Global session-summary settings: who writes the one-line summaries, how
@@ -51,11 +52,13 @@ async function save() {
   }
 }
 
-onMounted(async () => {
+async function load() {
   try {
     apply(await settingsAPI.getSessionSummary())
   } catch {
     /* defaults stay shown */
   }
-})
+}
+onMounted(load)
+useServerChanged(["settings"], load)
 </script>

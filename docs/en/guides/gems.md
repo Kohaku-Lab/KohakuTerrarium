@@ -71,10 +71,11 @@ lets it sleep until the next morning.
 
 ## What it can do
 
-A Gem has five tools for the whole KT: `kt_look` (what runs, what is saved, what
+A Gem has six tools for the whole KT: `kt_look` (what runs, what is saved, what
 waits for an answer, the documentation, the settings, and the tokens used), `kt_start` (start or continue a session), `kt_send` (write
 to a creature, a channel or you), `kt_change` (interrupt, stop, end, rename, add
-creatures, channels and wires), and `kt_work` (its list and its next time).
+creatures, channels and wires), `kt_set` (change a setting you asked for), and
+`kt_work` (its list and its next time).
 Besides them it has the tools of the creature it is made from.
 
 Nothing in a Gem waits for you. Tool approval is off in its own session and in
@@ -93,6 +94,19 @@ phone": a Gem looks it up in the documentation of your version, sees what is set
 at the moment, and answers with both. Where you set something, it gives a link that
 opens the settings at that very place; in ktui and in chat apps it names the place.
 Keys, tokens and passwords it only knows as set or not set.
+
+Tell it to change a setting, and it does: theme, language, zoom, notifications, the
+default model, the model for compaction, who writes summaries, how long log files stay,
+options of tools and plugins, asking before changes, how many creatures a team may have,
+packages and the libraries they come from, MCP servers, drives, the places for computer
+use, updates, the process the creatures run in, the desktop app, whether messages name the
+open file, the config of your creatures, and a Gem itself. Every open page and ktui follow
+within seconds; the desktop app takes over its own settings when its window is open. When
+something needs a restart of KT, it says so. It tells you what it was, what
+it is now and how to change it back, and its diary keeps both values. With accounts, it
+changes what you could change on the page yourself. Keys, logins, use from outside,
+accounts, removing machines and devices, and the config files that hold keys stay with you;
+there it gives you the link. Saved sessions are deleted on the page only.
 
 An [agent from outside](symbionts.md#the-whole-kt) that manages the whole KT does the same.
 

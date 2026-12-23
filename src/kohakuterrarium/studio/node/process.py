@@ -1,11 +1,21 @@
 """What concerns the process of a node: its numbers and the settings it has read."""
 
+import asyncio
+from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as drive_settings
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.spawn import settings as spawn
 from kohakuterrarium.terrarium.tools.group import sync_group_tools
+from kohakuterrarium.utils.file.look import stat_of
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+LOOKS_EVERY = 3.0
 
 
 @node_op("node.metrics")
@@ -26,6 +36,31 @@ async def spawn_settings_changed(service: Any) -> None:
     service.engine.spawn_settings_changed()
 
 
+async def follow_settings(engine: Any) -> None:
+    """Take up what another process set: the spawn limits, and that nobody asks."""
+    limits, answer = spawn.settings_path(), asking.host_file()
+    seen = await asyncio.to_thread(_stamps, limits, answer)
+    while True:
+        await asyncio.sleep(LOOKS_EVERY)
+        now = await asyncio.to_thread(_stamps, limits, answer)
+        try:
+            if now[limits] != seen[limits]:
+                engine.spawn_settings_changed()
+            if now[answer] != seen[answer]:
+                asking.let_through()
+        except Exception:
+            logger.exception("a changed setting was not taken up")
+        seen = now
+
+
+def _stamps(*paths: Path) -> dict[Path, tuple[int, int] | None]:
+    found = {path: stat_of(path) for path in paths}
+    return {
+        path: None if stat is None else (stat.st_mtime_ns, stat.st_size)
+        for path, stat in found.items()
+    }
+
+
 def know_peers(engine: Any, has_peers: bool) -> None:
     """Whether creatures of other machines can belong to the teams of ``engine``."""
     engine._output_wire_adapter.set_has_peers(lambda: has_peers)
@@ -39,6 +74,7 @@ async def set_peers(service: Any, *, has_peers: bool) -> None:
 
 
 __all__ = [
+    "follow_settings",
     "know_peers",
     "set_peers",
     "apply_drive_settings",

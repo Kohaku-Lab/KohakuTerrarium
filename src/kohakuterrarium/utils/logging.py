@@ -21,7 +21,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, cast
+from typing import IO, Any, cast
 
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.kt_logger import KTLogger
@@ -319,11 +319,22 @@ def _note_file_logging_off(error: OSError) -> None:
     )
 
 
+def is_open_at(file: IO[str], path: str | Path) -> bool:
+    """Whether ``file`` is still what lies at ``path``; Windows never lets it go."""
+    if sys.platform == "win32":
+        return True
+    try:
+        return os.path.samestat(os.fstat(file.fileno()), os.stat(path))
+    except OSError:
+        return False
+
+
 class _ProcessLogFile(logging.FileHandler):
     """The log file of this process, made when its first line is written.
 
-    Until then it follows the config directory. Where the file cannot be made (a
-    read-only config directory, a sandbox) the process runs without one.
+    Until then it follows the config directory. One that was deleted or moved away is
+    made again with the next line. Where the file cannot be made (a read-only config
+    directory, a sandbox) the process runs without one.
     """
 
     def __init__(self) -> None:
@@ -336,6 +347,7 @@ class _ProcessLogFile(logging.FileHandler):
         try:
             if self._refused:
                 return None
+            self._leave_lost()
             if self.stream is None:
                 self._follow()
             return Path(self.baseFilename)
@@ -348,9 +360,16 @@ class _ProcessLogFile(logging.FileHandler):
         return path is not None and self._fits(path)
 
     def emit(self, record: logging.LogRecord) -> None:
+        self._leave_lost()
         if self.stream is None and not self._start():
             return
         super().emit(record)
+
+    def _leave_lost(self) -> None:
+        """Close the file when it is no longer at its path."""
+        if self.stream and not is_open_at(self.stream, self.baseFilename):
+            self.stream.close()
+            self.stream = None
 
     def _start(self) -> bool:
         """Make the file; say once on stderr when that is refused."""

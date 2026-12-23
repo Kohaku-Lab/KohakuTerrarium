@@ -18,6 +18,7 @@ from kohakuterrarium.core.conversation.elide import (
     elide_stale_tool_results,
     estimate_tokens,
 )
+from kohakuterrarium.core.known_files.record import read_known_files
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
@@ -469,6 +470,7 @@ def _apply_restore_elision(agent: Any) -> None:
     if compact_max and estimate_tokens(controller.conversation) >= int(
         compact_max * compact.config.threshold
     ):
+        read_known_files(agent)
         elide_stale_tool_results(controller.conversation)
 
 

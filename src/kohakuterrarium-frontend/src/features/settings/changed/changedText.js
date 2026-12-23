@@ -1,0 +1,119 @@
+/** What a manager changed in the settings, in the words the page has for it. */
+
+import { LOCALE_DISPLAY_NAMES } from "@/platform/i18n/locale"
+import "@/platform/i18n/settingsTexts"
+
+// `group.value` as `kt_set` names them. What is missing here is a name itself: a
+// package, a plugin, a creature.
+export const LABELS = {
+  "look.theme": "common.theme",
+  "look.language": "common.language",
+  "display.zoom": "settings.prefs.desktopZoom",
+  "display.phone_zoom": "settings.prefs.mobileZoom",
+  "display.text_size": "settings.prefs.readingSize",
+  "notifications.notifications": "settings.prefs.systemNotifications",
+  "notifications.notify_waiting": "settings.prefs.notifyWaiting",
+  "notifications.notify_done": "settings.prefs.notifyCompletion",
+  "notifications.notify_words": "settings.prefs.notificationPreview",
+  "notifications.sound": "settings.prefs.attentionSound",
+  "notifications.sound_waiting": "settings.prefs.soundWaiting",
+  "notifications.sound_done": "settings.prefs.soundCompletion",
+  "notifications.title": "settings.prefs.dynamicTitle",
+  "notifications.badge_done": "settings.prefs.completionBadge",
+  "notifications.badge_waiting": "settings.prefs.inputRequiredBadge",
+  "notifications.badge_icon": "settings.prefs.faviconBadge",
+  "notifications.window": "settings.prefs.desktopAttention",
+  "models.default": "settings.changed.defaultModel",
+  "compaction-model.model": "compactModel.title",
+  "session-summary.source": "settings.sessionSummary.source",
+  "session-summary.every_n_turns": "settings.sessionSummary.every",
+  "session-summary.model": "settings.sessionSummary.model",
+  "image-context.count": "settings.imageContext.title",
+  "spawn.first": "settings.spawn.first",
+  "spawn.ratio": "settings.spawn.ratio",
+  "approvals.ask": "settings.changed.approvals",
+  "logs.keep_days": "settings.logs.keep",
+  "open-file.tell": "settings.workspace.openFile",
+  "node.process": "settings.node.title",
+  "updates.at_start": "software.mode.title",
+  "updates.channel": "software.channel.title",
+  "updates.stay_on": "software.pin.title",
+  "updates.source": "software.source.title",
+  "computer-places.places": "computer.places.title",
+  "computer-places.network": "computer.new.network",
+  "computer-places.project_folder": "computer.new.project_folder",
+  "tray.tray": "settings.desktop.trayTitle",
+  "tray.start_at_login": "settings.desktop.autostartTitle",
+  "tray.start_hidden": "settings.desktop.startHiddenTitle",
+  "tray.shortcut": "settings.desktop.summonTitle",
+  "tray.keep_awake": "settings.desktop.keepAwakeTitle",
+  "tray.reopen_windows": "settings.desktop.restoreTitle",
+  "tray.answer_from_notifications": "settings.desktop.notifyActionsTitle",
+  "tray.window_material": "settings.desktop.materialTitle",
+  "tray.explorer_menu": "settings.desktop.explorerTitle",
+}
+
+const VALUES = {
+  on: "settings.changed.on",
+  off: "settings.changed.off",
+  none: "settings.changed.none",
+  "not there": "settings.changed.absent",
+}
+
+const VALUES_OF = {
+  "look.theme": {
+    dark: "common.dark",
+    light: "common.light",
+    system: "settings.changed.system",
+  },
+  "display.text_size": {
+    default: "settings.prefs.readingSize.default",
+    smaller: "settings.prefs.readingSize.smaller",
+    larger: "settings.prefs.readingSize.larger",
+  },
+  "session-summary.source": {
+    llm: "settings.sessionSummary.source.llm",
+    compaction: "settings.sessionSummary.source.compaction",
+    heuristic: "settings.sessionSummary.source.heuristic",
+  },
+  "node.process": { same: "settings.node.same", separate: "settings.node.separate" },
+  "updates.at_start": {
+    manual: "software.mode.manual",
+    "notify-on-launch": "software.mode.notify-on-launch",
+    "auto-on-launch": "software.mode.auto-on-launch",
+  },
+  "updates.channel": {
+    stable: "software.channel.stable",
+    beta: "software.channel.beta",
+    nightly: "software.channel.nightly",
+  },
+  "tray.keep_awake": {
+    never: "settings.desktop.keepAwakeNever",
+    running: "settings.desktop.keepAwakeRunning",
+    "running-on-ac": "settings.desktop.keepAwakeAc",
+  },
+  "tray.window_material": {
+    none: "settings.desktop.material.none",
+    auto: "settings.desktop.material.auto",
+    mica: "settings.desktop.material.mica",
+    acrylic: "settings.desktop.material.acrylic",
+  },
+}
+
+function valueText(id, value, t) {
+  if (id === "look.language") return LOCALE_DISPLAY_NAMES[value] || value
+  const key = VALUES_OF[id]?.[value] || VALUES[value]
+  return key ? t(key) : value
+}
+
+/** One `set` entry of a diary or a timeline, `label: old → new` for each value. */
+export function changedText(entry, t) {
+  if (!entry.changes) return entry.text
+  return entry.changes
+    .map(({ name, was, now }) => {
+      const id = `${entry.setting}.${name}`
+      const label = LABELS[id] ? t(LABELS[id]) : name
+      return `${label}: ${valueText(id, was, t)} → ${valueText(id, now, t)}`
+    })
+    .join("; ")
+}

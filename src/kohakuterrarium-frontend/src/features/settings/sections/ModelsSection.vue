@@ -4,8 +4,9 @@
       <h2 class="kt-section-title text-lg font-semibold text-warm-800 dark:text-warm-100">{{ title }}</h2>
       <p v-if="hint" class="mt-1 text-sm text-warm-500 leading-relaxed">{{ hint }}</p>
     </header>
-    <div class="flex-1 min-h-0" :class="page ? '' : 'px-8 pb-6 max-md:px-3 max-md:pb-3 max-md:pt-3'">
-      <div class="h-full flex overflow-hidden" :class="page ? '' : 'kt-v2-card'">
+    <div class="flex-1 min-h-0 flex flex-col gap-3" :class="page ? '' : 'px-8 pb-6 max-md:px-3 max-md:pb-3 max-md:pt-3'">
+      <CompactModel v-if="!page" :backends="backends" class="shrink-0" />
+      <div class="flex-1 min-h-0 flex overflow-hidden" :class="page ? '' : 'kt-v2-card'">
         <aside v-if="!isCompact || !models.open.value" class="kt-v2-edge min-h-0" :class="isCompact ? 'w-full' : 'w-80 shrink-0 border-r'">
           <ModelList v-model:query="models.query.value" v-model:filter="models.filter.value" :groups="models.groups.value" :total="models.presets.value.length" :shown-count="models.shownCount.value" :selected-key="models.selectedKey.value" @select="models.select" @discover="discoveryOpen = true" @new-blank="models.startBlank" @new-existing="pickerOpen = true" @clone="(preset) => models.startFrom(preset)" @set-default="models.setDefault" @delete="models.remove" />
         </aside>
@@ -35,6 +36,7 @@
 import { computed, onMounted, ref, watch } from "vue"
 
 import KButton from "@/design/ActionButton.vue"
+import CompactModel from "@/features/settings/models/CompactModel.vue"
 import DiscoveryPicker from "@/features/settings/models/DiscoveryPicker.vue"
 import ExistingPicker from "@/features/settings/models/ExistingPicker.vue"
 import ModelEditor from "@/features/settings/models/ModelEditor.vue"
@@ -43,6 +45,7 @@ import { useModelPresets } from "@/features/settings/models/useModelPresets"
 import { useInnerPage } from "@/features/settings/layout/innerPage"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Settings → Models: the preset list and the editor of the open preset, as a split view (a list-then-page flow on phones). */
 const props = defineProps({
@@ -62,6 +65,7 @@ const page = computed(() => isCompact.value && models.open.value)
 useInnerPage({ back: models.back, isOpen: page })
 
 onMounted(models.load)
+useServerChanged(["settings", "packages"], models.load)
 // A key saved or removed changes which presets are ready.
 watch(() => props.backends, models.load)
 

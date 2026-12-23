@@ -867,6 +867,15 @@ Response：`{"status": "deleted", "name"}`。
 - Body：`DefaultModelRequest` (`name`)。
 - Response：`{"status": "set", "default_model"}`。
 
+#### `GET /api/settings/compact-model`
+
+`{"compact_model"}`。空字符串表示每只生物自己的模型。
+
+#### `POST /api/settings/compact-model`
+
+- Body：`DefaultModelRequest` (`name`；空的表示生物自己的模型)。
+- Response：`{"status": "set", "compact_model"}`。
+
 #### `GET /api/settings/models`
 
 同 `GET /api/catalog/models`。
@@ -925,7 +934,7 @@ KT 几天后删除[自己的日志文件](configuration.md#日志文件-logsjson
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`。
+`{"values": {...}}`。`kt.everywhere` 记录 Gem 或外部 Agent 为用户的每个浏览器设置了哪些值：键，以及设置的时间（毫秒）。
 
 #### `POST /api/settings/ui-prefs`
 
@@ -1021,7 +1030,8 @@ Response：`{"status": "removed", "name"}`。
 客户端发送：
 
 - `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`：消息或 slash 命令。`event_id`
-  是你自己给它的 id。Slash 命令以 `language` 的语言回答，与 [`SlashCommand`](#slashcommand) 相同。
+  是你自己给它的 id，每条消息都用新的。如果连接在你收到对应的 `user_input` 之前断开，就用同一个 id 再发一次：同一个 id，creature
+  只会收下一次。Slash 命令以 `language` 的语言回答，与 [`SlashCommand`](#slashcommand) 相同。
 - `{"type": "input_edit", "event_id", "content"}` 与 `{"type": "input_cancel", "event_id"}`：修改或收回还在等待的
   消息。回答（`input_edit_ack`、`input_cancel_ack`）的 `status` 是 `edited`、`cancelled` 或 `already_sent`。
 - `{"type": "input_send", "event_id"}`：发送等待列表里带有 `unsent: true` 的消息。KT 在它被处理之前就停止了。
@@ -1085,7 +1095,7 @@ Response：`{"status": "removed", "name"}`。
 
 - 送入：`{watch: [kind, ...]}`，替换当前关注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`。未知的 kind 不会出现在应答中。
+  `session:<id>`、`drives:<id>`、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`packages`（已安装的套件）。未知的 kind 不会出现在应答中。
 - 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
   `{type: "changed", kinds}`，最多每 4 秒一次；20 秒没有其他帧时发送 `{type: "alive"}`。
 - 列表以连接用户的身份读取，访问范围与各路由相同。

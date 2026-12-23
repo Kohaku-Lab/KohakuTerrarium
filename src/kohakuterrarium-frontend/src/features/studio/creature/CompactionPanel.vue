@@ -11,15 +11,18 @@
             <KInput :model-value="numStr(compact?.max_tokens)" type="number" placeholder="auto" @update:model-value="onNum('max_tokens', $event)" />
           </KField>
           <KField :label="t('studio.compact.threshold')" :hint="t('studio.compact.thresholdHint')">
-            <KInput :model-value="numStr(compact?.threshold)" type="number" placeholder="0.75" @update:model-value="onNum('threshold', $event)" />
+            <KInput :model-value="numStr(compact?.threshold)" type="number" placeholder="0.8" @update:model-value="onNum('threshold', $event)" />
           </KField>
           <KField :label="t('studio.compact.target')" :hint="t('studio.compact.targetHint')">
             <KInput :model-value="numStr(compact?.target)" type="number" placeholder="0.5" @update:model-value="onNum('target', $event)" />
           </KField>
           <KField :label="t('studio.compact.keepRecentTurns')">
-            <KInput :model-value="numStr(compact?.keep_recent_turns)" type="number" placeholder="6" @update:model-value="onNum('keep_recent_turns', $event)" />
+            <KInput :model-value="numStr(compact?.keep_recent_turns)" type="number" placeholder="8" @update:model-value="onNum('keep_recent_turns', $event)" />
           </KField>
         </div>
+        <KField :label="t('compactModel.title')" :hint="t('compactModel.hint')">
+          <ModelChoice :value="compact?.compact_model || ''" :options="modelOptions" :save="onModel" :label="t('compactModel.title')" />
+        </KField>
       </template>
     </div>
   </FoldOut>
@@ -28,6 +31,7 @@
 <script setup>
 import { computed } from "vue"
 
+import ModelChoice from "@/features/models/choice/ModelChoice.vue"
 import KCheckbox from "@/features/studio/common/KCheckbox.vue"
 import KField from "@/features/studio/common/KField.vue"
 import KInput from "@/features/studio/common/KInput.vue"
@@ -45,6 +49,16 @@ const emit = defineEmits(["patch"])
 
 const enabled = computed(() => props.compact != null)
 const active = computed(() => props.compact && Object.keys(props.compact).length > 0)
+
+const modelOptions = computed(() => [
+  { value: "", label: t("compactModel.asInSettings") },
+  { value: "inherit", label: t("compactModel.own") },
+])
+
+function onModel(model) {
+  emit("patch", "compact_model", model || undefined)
+  return model
+}
 
 function numStr(v) {
   if (v == null) return ""

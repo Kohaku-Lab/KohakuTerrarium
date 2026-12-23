@@ -28,8 +28,8 @@
   --kc-aquamarine: var(--kt-color-aquamarine, #4c9989);
   --kc-coral: var(--kt-color-coral, #d46b6b);
   --kc-text: var(--kt-color-warm-800, #3a3632);
-  --kc-placeholder: var(--kt-color-warm-400, #a09a92);
-  --kc-idle: var(--kg-muted, #655e57);
+  --kc-placeholder: var(--kg-muted);
+  --kc-idle: var(--kg-muted);
   --kc-disabled: var(--kt-color-warm-300, #c5bfb7);
   --kc-surface: var(--kt-color-warm-50, #f7f5f2);
   --kc-border: var(--kt-color-warm-200, #e0dbd4);

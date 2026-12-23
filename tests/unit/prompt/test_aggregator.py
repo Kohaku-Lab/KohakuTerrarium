@@ -568,6 +568,24 @@ class TestCatalogVisibility:
         )
         assert "app guidance" not in hidden and "app guidance" in shown
 
+    def test_working_folder_is_told_where_a_tool_works_in_it(self):
+        read = _tool("read", "Read")
+        read.path_arguments = ("path",)
+        reg = _registry(read, _tool("info", "Info"))
+        line = "Working folder: C:/work. Relative paths start there."
+
+        def prompt(base="base", registry=reg, **kwargs):
+            return aggregate_system_prompt(
+                base, registry, working_folder="C:/work", **kwargs
+            )
+
+        assert prompt().endswith(line)
+        assert line not in prompt("You work in C:/work, always.")
+        assert line not in prompt(registry=_registry(_tool("info", "Info")))
+        assert line not in prompt(include_hints=False)
+        hidden = ToolVisibility(allowed_tools=frozenset({"info"}))
+        assert line not in prompt(visibility=hidden)
+
     def test_plugin_visibility_applies_to_text_format_prompts(self):
         visibility = ToolVisibility(
             allowed_tools=frozenset({"canvas"}), allowed_subagents=frozenset()

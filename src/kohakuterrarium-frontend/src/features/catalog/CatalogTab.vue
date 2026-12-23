@@ -129,6 +129,7 @@ import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useStudioWorkspace } from "@/features/shell/rail/useOpenStudio"
 import { packagesAPI, registryAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { relativeTime } from "@/platform/time/relativeTime"
 
 // ``tabRequest`` counts how often ``initialTab`` was asked for again.
@@ -389,4 +390,7 @@ onMounted(() => {
   marketplace.fetch().catch(() => {})
   loadInstalled()
 })
+useServerChanged(["packages"], loadInstalled)
+// The list of libraries is one of the settings.
+useServerChanged(["settings"], () => marketplace.fetch())
 </script>

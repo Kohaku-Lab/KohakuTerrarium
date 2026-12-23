@@ -34,12 +34,14 @@ const DEEDS = {
   denied: "i-carbon-close-outline",
   noted: "i-carbon-list",
   finished: "i-carbon-list-checked",
+  set: "i-carbon-settings-adjust",
 }
 
 /**
- * `{side, icon, label, who, text, session, title}`. `side` is `user` and `told` for words
+ * `{side, icon, label, who, text, session, title, page}`. `side` is `user` and `told` for words
  * between the user and it, `line` for everything it did or heard. `label` is a key of
- * `symbionts.*`, given `who`; `text` are words as they were written.
+ * `symbionts.*`, given `who`; `text` are words as they were written; `page` is the place of
+ * a setting it changed.
  */
 export function shown(entry) {
   const choices = (entry.choices || []).join(" | ")
@@ -55,7 +57,8 @@ export function shown(entry) {
   if (!(entry.do in DEEDS)) return { ...base, icon: "i-carbon-edit", label: "did.changed" }
   // The title of a started session stands on its link.
   const words = entry.do === "started" || entry.do === "continued" ? "" : text
-  return { ...base, icon: DEEDS[entry.do], label: `did.${entry.do}`, text: words }
+  const page = entry.do === "set" ? entry.page : ""
+  return { ...base, icon: DEEDS[entry.do], label: `did.${entry.do}`, text: words, page }
 }
 
 /** `9:05` of a server time, which is seconds since 1970. */

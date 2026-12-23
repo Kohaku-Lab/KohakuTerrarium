@@ -20,6 +20,7 @@ tags:
 | 看已保存会话每一轮的 token | **历史** → **查看** → **Cost** | | |
 | 看 Codex 或 Grok 订阅还剩多少 | 设置 → **账户** | | |
 | 换便宜一点的模型 | [模型与密钥](models-and-keys.md) | `/model` | `kt model default <name>` |
+| 压缩改用便宜的模型 | 设置 → **自定义模型** → **压缩用的模型** | 全屏的 Settings → **Model for compaction** | |
 | 会话摘要由谁撰写 | 设置 → **生物运行** → **会话摘要** | | |
 | 让生物在上限停下来 | 会话的设置 → **工具与插件** → **插件** → `budget` | `/plugin` → `budget` | `plugins:` 底下的 [`budget`](../reference/builtin-plugins.md#budget) |
 
@@ -33,7 +34,7 @@ tags:
 
 KT 没有把所有会话加总的页面。可以问 [Gem](gems.md)，或管理这个 KT 的外部 agent：它能说出今天与最近几天用了多少，按会话、生物与模型分开，以及 Codex 或 Grok 订阅还剩多少。
 
-子代理也算在内：计入总计，并且自成一行。图片、视频与撰写摘要的请求不在金额里。实际金额以提供者的账单为准。
+子代理也算在内：计入总计，并且自成一行。压缩按撰写摘要的模型的价格计算。图片、视频与一行的会话摘要不在金额里。实际金额以提供者的账单为准。
 
 自己加的提供者如果是固定月费：在 [`llm_profiles.yaml`](../reference/configuration.md) 的 `backends:` 底下，为它加上 `subscription: true`。
 
@@ -47,7 +48,7 @@ KT 没有把所有会话加总的页面。可以问 [Gem](gems.md)，或管理�
 
 ## 少花一点
 
-- 给帮手便宜的模型：[子代理](sub-agents.md#覆盖提示词限制或模型)的 `model`、[压缩](sessions.md#压缩)的 `compact_model`。
+- 给帮手便宜的模型：[子代理](sub-agents.md#覆盖提示词限制或模型)的 `model`、所有生物[压缩](sessions.md#压缩)时用的**压缩用的模型**。
 - 选低一点的推理强度，它是模型的一种变体。
 - 新的工作开新的会话；长的会话用 `/compact`。
 

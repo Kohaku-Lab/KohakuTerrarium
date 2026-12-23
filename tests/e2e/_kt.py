@@ -53,13 +53,15 @@ class Kt:
             "NO_COLOR": "1",
         }
 
-    def run(self, *args: str, limit: float = 120) -> subprocess.CompletedProcess:
-        """Run one command to its end, without a terminal."""
+    def run(
+        self, *args: str, limit: float = 120, lines: str = ""
+    ) -> subprocess.CompletedProcess:
+        """Run one command to its end, without a terminal; ``lines`` are its input."""
         return subprocess.run(
             [sys.executable, "-m", "kohakuterrarium", *args],
             env=self.env,
             cwd=self.work,
-            stdin=subprocess.DEVNULL,
+            input=lines,
             capture_output=True,
             encoding="utf-8",
             errors="replace",

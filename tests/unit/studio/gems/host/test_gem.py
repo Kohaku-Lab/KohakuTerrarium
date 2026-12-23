@@ -6,6 +6,7 @@ from collections import deque
 import pytest
 
 from kohakuterrarium.core.tools.gate import visible_tool_names
+from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.gems.rhythm.plan import GIVEN
@@ -212,21 +213,52 @@ async def test_a_letter_goes_into_the_turn_it_is_in(life, ruby):
     (wake,) = life.wakes(start)
     assert wake["reasons"][-1] == "a creature wrote to you meanwhile"
 
-    # A failed turn may not have read it: it is told again.
-    start = life.clock.now() + 1
-    await life.pass_time(2)
-    await _hang(life, ruby)
+
+class _Gate(BasePlugin):
+    """Holds a turn that is opening until ``open`` is set."""
+
+    name = "gate"
+
+    def __init__(self):
+        super().__init__()
+        self.reached, self.open = asyncio.Event(), asyncio.Event()
+
+    async def on_event(self, event):
+        self.reached.set()
+        await self.open.wait()
+
+
+@pytest.mark.parametrize("comes", ["as the turn opens", "while it thinks"])
+@pytest.mark.parametrize("back", ["at once", "later"])
+async def test_a_letter_in_a_failed_wake_does_not_hurry_the_next(
+    life, ruby, comes, back
+):
+    creature, gate = await life.creature("helper", "Mine"), _Gate()
+    start = life.clock.now()
+    if comes == "as the turn opens":
+        ruby.session.creature.agent.plugins.register(gate)
+        ruby.wake_now()
+        await gate.reached.wait()
+    else:
+        await _hang(life, ruby)
+        await wait_until(lambda: life.minds.held)
     letters.deliver(life.engine, creature, "Ruby", "once more")
     await wait_until(lambda: ruby.gem.state.news_handed)
-    life.minds.down = True
-    life.minds.release()
-    await life.settled()
-    life.minds.down = False
-    await life.pass_time(10 * 60)
-    assert life.wakes(start)[0]["outcome"] == "failed"
-    told = [text for text in life.minds.read if '> "once more"' in text]
-    assert told and "Mine writes to you" in told[-1]
-    assert life.wakes()[-1]["outcome"] == "done"
+    life.minds.fails = 1 if back == "at once" else 100
+    gate.open.set()
+    if life.minds.hold:
+        life.minds.release()
+    await life.pass_time(4 * 60)
+    assert [wake["outcome"] for wake in life.wakes(start)] == ["failed"]
+
+    life.minds.fails = 0
+    await life.pass_time(60)
+    assert [wake["outcome"] for wake in life.wakes(start)] == ["failed", "done"]
+    # With the model back at once, the letter had a turn of its own that read it.
+    was_read = (comes, back) == ("while it thinks", "at once")
+    assert ('Mine writes to you > "once more"' in life.minds.read[-1]) != was_read
+    handed = sum(text.count("[direct from Mine") for text in life.minds.read)
+    assert handed == 1, "it was handed over once"
 
 
 async def test_joined_with_a_session_of_the_user_it_stays_itself(life, ruby):

@@ -97,7 +97,6 @@ async def _agent() -> Agent:
             compact={
                 "cooldown_seconds": 0,
                 "keep_recent_turns": 1,
-                "compact_model": "test-compact",
             },
         ),
         llm=_TurnLLM(),

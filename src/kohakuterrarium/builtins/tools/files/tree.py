@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.builtins.tools.files.missing import folder_not_found
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -228,7 +229,7 @@ class TreeTool(BaseTool):
                 return ToolResult(error=msg)
 
         if not path.exists():
-            return ToolResult(error=f"Path not found: {path_str}")
+            return ToolResult(error=folder_not_found(path_str, context))
 
         if not path.is_dir():
             return ToolResult(error=f"Not a directory: {path_str}")

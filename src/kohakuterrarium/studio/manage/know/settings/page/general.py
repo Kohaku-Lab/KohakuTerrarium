@@ -2,12 +2,14 @@
 
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.studio.manage.know.settings.entry import (
+    ACCESS,
     NOT_KNOWN,
     Here,
     counted,
     on_off,
     setting,
 )
+from kohakuterrarium.studio.manage.know.settings.write import page
 
 WAYS = {
     "home": "home network",
@@ -31,7 +33,7 @@ def _display(here: Here) -> str:
 
 
 def _open_file(here: Here) -> str:
-    return on_off(here.prefs.get("kt.workspace.tellOpenFile", "1") != "0")
+    return on_off(here.prefs.get(page.OPEN_FILE_KEY, "1") != "0")
 
 
 def _attention(here: Here) -> str:
@@ -55,7 +57,16 @@ def _attention(here: Here) -> str:
 
 def _desktop(here: Here) -> str:
     place = "system keychain" if secret_store.active() else "key file"
-    return f"API keys are in the {place}; the rest shows only on the page of the app"
+    told = any(key.startswith(page.DESKTOP_KEY) for key in here.prefs)
+    rest = "the app has told its values" if told else "the app has not told its values"
+    return f"API keys are in the {place}; {rest}"
+
+
+def _desktop_values(here: Here) -> list[str]:
+    return [
+        "Where API keys are kept is set by the user on the page. For `kt` in a terminal: "
+        "`kt shims install`, `kt shims uninstall`."
+    ]
 
 
 def _outside(here: Here) -> str:
@@ -92,6 +103,8 @@ ENTRIES = (
         "settings",
         host=False,
         words=("dark", "light", "translation"),
+        write=page.LOOK,
+        own=True,
     ),
     setting(
         "appearance",
@@ -101,6 +114,8 @@ ENTRIES = (
         "settings",
         host=False,
         words=("font", "bigger", "smaller", "compact"),
+        write=page.DISPLAY,
+        own=True,
     ),
     setting(
         "appearance",
@@ -111,6 +126,8 @@ ENTRIES = (
         "settings",
         host=False,
         words=("workspace", "editor", "selection", "lines"),
+        write=page.OPEN_FILE,
+        own=True,
     ),
     setting(
         "notifications",
@@ -122,6 +139,8 @@ ENTRIES = (
         host=False,
         words=("sound", "alert", "badge", "ring"),
         cards=("badges", "sound", "window-attention"),
+        write=page.NOTIFICATIONS,
+        own=True,
     ),
     setting(
         "desktop",
@@ -132,7 +151,10 @@ ENTRIES = (
         "desktop-app",
         host=False,
         words=("autostart", "hotkey", "shortcut", "keychain", "awake"),
+        more=_desktop_values,
         cards=("startup", "shortcuts", "app-updates", "backend", "integration"),
+        write=page.DESKTOP,
+        own=True,
     ),
     setting(
         "remote",
@@ -153,6 +175,7 @@ ENTRIES = (
             "ngrok",
         ),
         cards=("pairing",),
+        by_user=ACCESS,
     ),
     setting(
         "remote",
@@ -162,6 +185,7 @@ ENTRIES = (
         "use-from-outside",
         words=("phone", "paired"),
         cards=("this-device",),
+        by_user=ACCESS,
     ),
     setting(
         "remote",
@@ -171,6 +195,7 @@ ENTRIES = (
         "use-from-outside",
         words=("security",),
         cards=("other-pages",),
+        by_user=ACCESS,
     ),
 )
 

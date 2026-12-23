@@ -50,7 +50,8 @@ studio/
 │   ├── yaml/                  creature, manifest
 │   └── creatures_crud.py  modules_crud.py  templates.py  validators.py  ...
 ├── setup/                     setup and tutorial for every screen (see setup/README.md)
-├── manage/                    operations on the whole KT for a manager: look, start, send, change/; its
+├── manage/                    operations on the whole KT for a manager: look, start, send, change/,
+│                              adjust (settings; know/settings/write says how each is changed); its
 │                              list (record/), what it hears (watch/), letters
 ├── gems/                      creatures that look after the whole KT (see gems/README.md)
 ├── symbionts/                 agents outside KT that manage it (see symbionts/README.md)

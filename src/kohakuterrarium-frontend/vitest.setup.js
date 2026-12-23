@@ -19,6 +19,10 @@ const [{ LANGUAGES }, { loadLocale }] = await Promise.all([
 ])
 await Promise.all(LANGUAGES.map(loadLocale))
 
+// Vue ignores a click in the millisecond in which its listener was attached. A test that
+// opens something and clicks in it at once is that fast.
+globalThis.window?.addEventListener("click", (event) => (event._vts = Infinity), true)
+
 // No test reaches a network. A request that a test did not answer itself fails within
 // that test, and a socket never opens, so nothing arrives after the test file has ended.
 const noNetwork = (what) => new TypeError(`No network in tests: ${what}`)

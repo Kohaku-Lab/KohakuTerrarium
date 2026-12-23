@@ -375,7 +375,7 @@ compact:
   threshold: 0.8             # 达到 max_tokens 的这个比例时触发
   target: 0.5                # 压缩后的目标
   keep_recent_turns: 5
-  compact_model: gpt-4o-mini  # 摘要用的模型
+  compact_model: gpt-4o-mini  # 摘要用的模型；`inherit` 是它自己的模型
 ```
 
 压缩在后台运行，不会挡住控制器。见[会话](sessions.md)与 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)。

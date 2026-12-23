@@ -23,6 +23,9 @@ export const tellsOpenFile = computed({
   },
 })
 
+/** Show in the switch what was set for every page of the user. */
+export const readTellsOpenFile = () => (chosen.value = getHybridPrefSync(PREF, "1") !== "0")
+
 const keyOf = ({ path, machine = "" }) => `${machine}\u0000${path}`
 
 export function createViewing(ctx) {

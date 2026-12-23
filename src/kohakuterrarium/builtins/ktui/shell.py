@@ -25,6 +25,7 @@ from kohakuterrarium.builtins.ktui.frame.chrome import Chrome
 from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
+from kohakuterrarium.builtins.ktui.everywhere import Everywhere
 from kohakuterrarium.builtins.ktui.forms import Forms
 from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.frame.widths import is_narrow
@@ -113,6 +114,8 @@ class KtuiShell(ShellInput):
         self.next_folder = ""
         # what setup types into the input box at the start, or leaves for that creature
         self.draft = ""
+        # another session of this run stands above in the scrollback
+        self.follows_another = False
         self.setup = Setup(self)
         self.attention = Attention(self)
         # what was typed in earlier runs, by the creature ktui starts on
@@ -125,6 +128,8 @@ class KtuiShell(ShellInput):
         # turns started from here run to completion or interrupt, never get cancelled by us
         self._turns: set[asyncio.Task] = set()
         self._sending: dict[str, int] = {}
+        # the last messages as they were typed, by their id in the queue
+        self._typed: dict[str, str] = {}
         self._picker_open = False
         # the dialogs open now
         self._dialogs: list[asyncio.Task] = []
@@ -133,6 +138,8 @@ class KtuiShell(ShellInput):
         self.models = ModelBook(self, self._models_read)
         # columns and rows, as the app last reported them
         self.size: tuple[int, int] = tuple(shutil.get_terminal_size((100, 30)))
+        # on screen: a conversation can be drawn
+        self.mounted = asyncio.Event()
         self._done = asyncio.Event()
 
     def _models_read(self) -> None:
@@ -155,6 +162,7 @@ class KtuiShell(ShellInput):
             focused=cid == self.focus_id,
             row=self.chrome.live,
         )
+        view.headed = self.follows_another and view.focused
         view.usage.model = model_id(creature.agent)
         store = getattr(creature.agent, "session_store", None)
         view.saved = store is not None
@@ -313,6 +321,7 @@ class KtuiShell(ShellInput):
             # nothing may print over the UI from here on: it goes to the Logs tab
             self.chrome.capture()
             self._mount()
+            self.mounted.set()
             if resume_events:
                 await self.focused.output.on_resume(resume_events)
             self.spawn(update_notice(self.app))
@@ -320,10 +329,12 @@ class KtuiShell(ShellInput):
             consumer = asyncio.create_task(self._consume())
             watcher = asyncio.create_task(self._watch_engine())
             ticker = asyncio.create_task(self._tick())
+            follower = asyncio.create_task(Everywhere(self).follow())
             await self._done.wait()
             consumer.cancel()
             watcher.cancel()
             ticker.cancel()
+            follower.cancel()
         finally:
             # a session in a server keeps running when ktui leaves it
             if not getattr(self.engine, "keeps_running", False):
