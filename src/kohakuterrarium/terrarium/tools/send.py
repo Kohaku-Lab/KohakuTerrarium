@@ -16,6 +16,7 @@ rejection message.
 import uuid
 from typing import Any
 
+import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.modules.tool.base import (
@@ -89,6 +90,8 @@ class GroupSendTool(BaseTool):
             return err("'to' and 'message' are required")
         target, target_error = resolve_target_or_error(gctx, to_id)
         if target_error is not None:
+            if group_hooks.write_outside(gctx.engine, gctx.caller, to_id, message):
+                return ok({"delivered": True, "to": to_id})
             return target_error
         if target.creature_id == gctx.caller.creature_id:
             return err("group_send cannot target the caller itself")

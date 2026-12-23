@@ -27,6 +27,9 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
     histories = [c for c in snapshot["channels"] if "history" in c]
     if histories:
         sections.append(_messages(histories))
+    if snapshot.get("outside"):
+        names = "\n".join(f"- {name}" for name in snapshot["outside"])
+        sections.append(f"## Outside the group, group_send reaches\n{names}")
     if "spawnable" in snapshot:
         sections.append(_spawnable(snapshot["spawnable"]))
     return "\n\n".join(sections)

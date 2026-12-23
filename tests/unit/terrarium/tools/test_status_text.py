@@ -189,3 +189,9 @@ def test_room_generations_and_channel_owner_are_told():
     assert "- a: idle, may grow 1 more generation\n" in text
     assert "- b: idle, cannot spawn\n" in text
     assert "- inbox (closed, made by a): (none) → a" in text
+
+
+def test_names_outside_the_group_only_when_there_are_any():
+    assert "Outside" not in render_group_status(_snapshot(outside=[]))
+    text = render_group_status(_snapshot(outside=["Ruby", "Opal"]))
+    assert text.endswith("## Outside the group, group_send reaches\n- Ruby\n- Opal")
