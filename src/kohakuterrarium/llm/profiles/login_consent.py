@@ -9,7 +9,7 @@ holds the answers. Until then the loaders act as if the file did not exist, and
 import json
 import os
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
@@ -20,6 +20,7 @@ import yaml
 
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.saved_sessions import any_saved_session
 
 logger = get_logger(__name__)
 
@@ -37,21 +38,37 @@ SOURCES: dict[str, str] = {
 _trial: ContextVar[frozenset[str]] = ContextVar(
     "login_consent_trial", default=frozenset()
 )
-_paths: dict[str, Callable[[], Path]] = {}
 
 
-def register_path(source: str, path: Callable[[], Path]) -> None:
-    """Name the function that returns where ``source`` keeps its login."""
-    _paths[source] = path
+def login_path(source: str) -> Path:
+    """Where the application behind ``source`` keeps its login."""
+    match source:
+        case "codex-cli":
+            home = os.environ.get("CODEX_HOME") or "~/.codex"
+            path = Path(home) / "auth.json"
+        case "grok-cli":
+            path = Path(os.environ.get("GROK_HOME", "~/.grok")) / "auth.json"
+        case _:
+            override = os.environ.get("OPENCODE_AUTH_FILE")
+            path = Path(override or "~/.local/share/opencode/auth.json")
+    return path.expanduser()
 
 
 def found(source: str) -> bool:
     """Whether the login file of ``source`` exists. The file is not opened."""
-    path = _paths.get(source)
     try:
-        return path is not None and path().is_file()
+        return login_path(source).is_file()
     except OSError:
         return False
+
+
+def shown_path(source: str) -> str:
+    """Where the login of ``source`` is, with the home folder as ``~``."""
+    path = login_path(source)
+    try:
+        return f"~/{path.relative_to(Path.home()).as_posix()}"
+    except ValueError:
+        return str(path)
 
 
 def allowed(source: str) -> bool:
@@ -140,7 +157,7 @@ def _store(answers: dict[str, str]) -> None:
 def _in_use_before() -> list[str]:
     """Sources an install from before this question keeps: all of them once it has
     a session, else those of its default model."""
-    if _has_sessions():
+    if any_saved_session():
         return list(SOURCES)
     try:
         stored = yaml.safe_load(
@@ -153,17 +170,6 @@ def _in_use_before() -> list[str]:
     return [source for source, name in SOURCES.items() if name == provider]
 
 
-def _has_sessions() -> bool:
-    explicit = os.environ.get("KT_SESSION_DIR")
-    root = config_path()
-    folders = [Path(explicit).expanduser() if explicit else root / "sessions"]
-    try:
-        folders += [user / "sessions" for user in (root / "users").iterdir()]
-    except OSError:
-        pass
-    return any(next(folder.glob("*.kohakutr*"), None) is not None for folder in folders)
-
-
 __all__ = [
     "CODEX_CLI",
     "GROK_CLI",
@@ -173,7 +179,8 @@ __all__ = [
     "allowed",
     "ensure_recorded",
     "found",
-    "register_path",
+    "login_path",
+    "shown_path",
     "trial",
     "unread_hint",
     "withdraw",

@@ -169,25 +169,10 @@ def _grok_home() -> Path:
     return Path(os.environ.get("GROK_HOME", "~/.grok")).expanduser()
 
 
-def _grok_auth_path() -> Path:
-    return _grok_home() / "auth.json"
-
-
-def _opencode_auth_path() -> Path:
-    override = os.environ.get("OPENCODE_AUTH_FILE")
-    if override:
-        return Path(override).expanduser()
-    return Path("~/.local/share/opencode/auth.json").expanduser()
-
-
-login_consent.register_path(login_consent.GROK_CLI, _grok_auth_path)
-login_consent.register_path(login_consent.OPENCODE, _opencode_auth_path)
-
-
 def _load_grok_cli_token() -> GrokToken | None:
     if not login_consent.allowed(login_consent.GROK_CLI):
         return None
-    data = _read_json(_grok_auth_path(), GROK_CLI_SOURCE)
+    data = _read_json(login_consent.login_path(login_consent.GROK_CLI), GROK_CLI_SOURCE)
     if not isinstance(data, dict):
         return None
 
@@ -352,7 +337,7 @@ def _read_grok_cli_executable_version() -> str:
 def _load_opencode_token() -> GrokToken | None:
     if not login_consent.allowed(login_consent.OPENCODE):
         return None
-    data = _read_json(_opencode_auth_path(), OPENCODE_SOURCE)
+    data = _read_json(login_consent.login_path(login_consent.OPENCODE), OPENCODE_SOURCE)
     if not isinstance(data, dict):
         return None
 

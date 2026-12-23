@@ -137,6 +137,12 @@ class CodexOAuthProvider(CodexWSMixin, BaseLLMProvider):
         """``(base_url, api_key)`` for image requests; both ``None`` on the ChatGPT login."""
         return self._base_url, self._api_key
 
+    def stop_retrying(self) -> None:
+        super().stop_retrying()
+        self.max_retries = 0
+        if self._client is not None:
+            self._client = self._client.with_options(max_retries=0)
+
     def check_credentials(self) -> None:
         """Raise :class:`LLMNotConfiguredError` when nobody is signed in."""
         if not self._api_key and CodexTokens.load() is None:

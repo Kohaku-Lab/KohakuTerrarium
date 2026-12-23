@@ -8,7 +8,6 @@ import pytest
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.codex.auth import (
     CodexTokens,
-    codex_cli_token_path,
     valid_subscription_tokens,
 )
 from kohakuterrarium.llm.grok.auth import GrokTokens
@@ -19,7 +18,7 @@ from kohakuterrarium.utils.config_dir import config_dir
 @pytest.fixture
 def logins(tmp_path, monkeypatch):
     """A Codex CLI, a Grok CLI and an OpenCode login on a computer new to KT."""
-    codex = codex_cli_token_path()
+    codex = consent.login_path(consent.CODEX_CLI)
     codex.parent.mkdir(parents=True, exist_ok=True)
     codex.write_text(
         json.dumps({"tokens": {"access_token": "codex-cli", "refresh_token": "r"}})
@@ -51,7 +50,7 @@ def test_a_new_install_finds_the_logins_and_reads_none(logins):
 async def test_the_error_names_the_login_that_waits(logins):
     with pytest.raises(LLMNotConfiguredError, match="kt setup"):
         await valid_subscription_tokens()
-    codex_cli_token_path().unlink()
+    consent.login_path(consent.CODEX_CLI).unlink()
     with pytest.raises(LLMNotConfiguredError) as error:
         await valid_subscription_tokens()
     assert "kt setup" not in str(error.value)
