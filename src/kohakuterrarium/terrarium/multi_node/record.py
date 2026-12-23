@@ -13,10 +13,14 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
 
 if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.multi_node.bridges import Bridge
     from kohakuterrarium.terrarium.multi_node.service import (
         MultiNodeTerrariumService,
     )
     from kohakuterrarium.terrarium.service.dto import CreatureInfo
+
+# The name of this computer among the nodes.
+HOST_NODE = "_host"
 
 # Two worker graphs that are one team, and a channel one worker hears of another.
 Link = frozenset[tuple[str, str]]
@@ -51,6 +55,10 @@ class HostRecord:
     resumed: dict[str, Resumed] = field(default_factory=dict)
     links: dict[Link, int] = field(default_factory=dict)
     subscriptions: dict[Subscription, int] = field(default_factory=dict)
+    # Channels between a worker and a graph of this computer that has to run first.
+    unheard: set["Bridge"] = field(default_factory=set)
+    # Workers that told the teams they had before this host started.
+    told_teams: set[str] = field(default_factory=set)
     # The worker a saved session names, empty when none; asked in a dispute.
     saved_owner: Callable[[str], str] = lambda _graph_id: ""
     # The name the user gave a session, empty when none.
@@ -110,22 +118,26 @@ class HostRecord:
                 service._home.setdefault(one, node)
         for link, refs in list(self.links.items()):
             if any(
-                graph not in reports.get(node, (graph,))
-                or self.is_elsewhere(graph, node)
+                self._is_gone(node, graph, reports) or self.is_elsewhere(graph, node)
                 for node, graph in link
             ):
                 del self.links[link]
-            elif all(node in reports for node, _graph in link):
+            elif all(graph in reports.get(node, ()) for node, graph in link):
                 del self.links[link]
                 service._cluster_links.add(link)
                 service._cluster_link_refs[link] = refs
         for key, count in list(self.subscriptions.items()):
             hearer, sender, graph, _channel = key
-            if graph not in reports.get(sender, (graph,)):
+            if self._is_gone(sender, graph, reports):
                 del self.subscriptions[key]
-            elif hearer in reports and sender in reports:
+            elif hearer in reports and graph in reports.get(sender, ()):
                 service._cross_subs[key] = self.subscriptions.pop(key)
         return back
+
+    @staticmethod
+    def _is_gone(node: str, graph: str, reports: Mapping[str, Collection[str]]) -> bool:
+        """Whether a worker runs a graph no more; one of this computer may come back."""
+        return node != HOST_NODE and graph not in reports.get(node, (graph,))
 
     def holder(self, one: str) -> str | None:
         """The worker that is away with a creature or graph."""
@@ -194,6 +206,11 @@ class HostRecord:
             key: count
             for key, count in self.subscriptions.items()
             if key[2] not in gone
+        }
+        self.unheard = {
+            one
+            for one in self.unheard
+            if not any(graph in gone for _node, graph in one.link)
         }
 
 

@@ -32,6 +32,11 @@ class _Host:
         }
         self.creatures = [c for _node, c in creatures]
         self.facts = facts
+        self.bridges = []
+        self.local = None
+        self._cluster_links = set()
+        self._cluster_link_refs = {}
+        self._cross_subs = {}
         self.silent = 0
         self.asked = []
 
@@ -47,6 +52,10 @@ class _Host:
 
     async def node_call(self, name, *, node):
         self.asked.append((name, node))
+        if name == "sessions.bridges":
+            if isinstance(self.bridges, Exception):
+                raise self.bridges
+            return self.bridges
         if isinstance(self.facts, Exception):
             raise self.facts
         return self.facts
@@ -81,7 +90,53 @@ async def test_a_team_is_entered_under_its_own_name_with_its_leader():
     entry["name"] = "chosen"
     await rejoined.learn_sessions(host, "desk")
     assert meta_for(host)["g1"]["name"] == "chosen"
-    assert len(host.asked) == 1
+    assert [name for name, _node in host.asked] == [
+        "sessions.live_facts",
+        "sessions.bridges",
+    ]
+
+
+def _bridge(peer, peer_graph, channel, *, hears):
+    return {
+        "graph_id": "g1",
+        "peer": peer,
+        "peer_graph_id": peer_graph,
+        "channel": channel,
+        "hears": hears,
+    }
+
+
+async def test_one_worker_is_enough_to_know_a_team_and_is_asked_once():
+    ends = [("desk", _creature("a_1", "g1")), ("lab-pc", _creature("b_2", "g2"))]
+    host = _Host(ends, {})
+    both = frozenset({("desk", "g1"), ("lab-pc", "g2")})
+    host.bridges = [
+        _bridge("lab-pc", "g2", "news", hears=True),
+        _bridge("lab-pc", "g2", "news", hears=False),
+        _bridge("lab-pc", "g2", "more", hears=True),
+    ]
+    await rejoined.learn_sessions(host, "desk")
+    record = host._record
+    assert record.links == {both: 2}
+    assert set(record.subscriptions) == {
+        ("desk", "lab-pc", "g2", "news"),
+        ("lab-pc", "desk", "g1", "news"),
+        ("desk", "lab-pc", "g2", "more"),
+    }
+
+    # A link that was cut while its worker was away stays cut.
+    record.links.clear()
+    record.subscriptions.clear()
+    await rejoined.learn_sessions(host, "desk")
+    assert (record.links, record.subscriptions) == ({}, {})
+
+
+async def test_a_team_whose_session_moved_is_not_joined_again():
+    host = _Host([("desk", _creature("a_1", "g1"))], {})
+    host._record.saved_owner = {"g1": "desk", "g2": "lab-pc"}.get
+    host.bridges = [_bridge("other", "g2", "news", hears=True)]
+    await rejoined.learn_sessions(host, "desk")
+    assert host._record.links == {}
 
 
 async def test_a_session_that_ended_meanwhile_is_not_entered():
@@ -92,6 +147,7 @@ async def test_a_session_that_ended_meanwhile_is_not_entered():
 
 async def test_an_older_worker_is_known_by_its_creatures():
     host = _Host([("desk", _creature("a_1", "g1"))], RuntimeError("unknown operation"))
+    host.bridges = RuntimeError("unknown operation")
     await rejoined.learn_sessions(host, "desk")
     entry = meta_for(host)["g1"]
     assert (entry["name"], entry["on_node"], entry["pwd"]) == ("a", "desk", "")

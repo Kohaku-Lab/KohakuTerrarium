@@ -6,6 +6,7 @@ but are marked so the persistence hook does not broadcast them again.
 """
 
 import asyncio
+from collections.abc import Collection
 from datetime import datetime
 from typing import Any
 
@@ -55,6 +56,8 @@ class TerrariumBroadcastAdapter:
         self._node = lab_node
         self._subs: dict[tuple[str, str], set[str]] = {}
         self._my_subs: dict[tuple[str, str], set[str]] = {}
+        # (own graph, channel, peer) -> the graphs of the peer that hear it.
+        self._heard_in: dict[tuple[str, str, str], set[str]] = {}
         # (peer, peer graph, channel) -> local graph -> its creatures at subscribe time.
         # A ``None`` graph comes from a host that names no target.
         self._targets: dict[tuple[str, str, str], dict[str | None, frozenset[str]]] = {}
@@ -72,6 +75,7 @@ class TerrariumBroadcastAdapter:
         self._held.close()
         self._subs.clear()
         self._my_subs.clear()
+        self._heard_in.clear()
         self._targets.clear()
         logger.info("lab adapter detached", namespace=self.NAMESPACE)
 
@@ -107,6 +111,30 @@ class TerrariumBroadcastAdapter:
             for graph_id, graph in graphs.items()
             if channel in graph.channels and recorded & set(graph.creature_ids)
         }
+
+    def bridges(self) -> list[dict[str, Any]]:
+        """Each channel between a graph here and one of a peer, in one direction.
+
+        ``hears`` says that ``graph_id``, the graph here, is the one that hears.
+        """
+        found = [
+            (graph_id, peer, peer_graph, channel, False)
+            for (graph_id, channel, peer), graphs in self._heard_in.items()
+            for peer_graph in graphs
+        ]
+        found += [
+            (graph_id, peer, peer_graph, channel, True)
+            for (peer, peer_graph, channel), targets in self._targets.items()
+            for graph_id in set().union(
+                *(self._fed(*one, channel) for one in targets.items())
+            )
+        ]
+        names = ("graph_id", "peer", "peer_graph_id", "channel", "hears")
+        return [
+            dict(zip(names, one))
+            for one in sorted(found)
+            if one[0] in self._engine._topology.graphs
+        ]
 
     async def forward_send(
         self,
@@ -187,6 +215,7 @@ class TerrariumBroadcastAdapter:
 
     def _unsubscribe(self, peer: str, graph_id: str, channel: str) -> None:
         """Send a peer no more messages of a channel."""
+        self._heard_in.pop((graph_id, channel, peer), None)
         subs = self._subs.get((graph_id, channel))
         if subs is not None:
             subs.discard(peer)
@@ -236,7 +265,11 @@ class TerrariumBroadcastAdapter:
                 to_node=peer_node,
                 namespace=self.NAMESPACE,
                 type="subscribe",
-                body={"graph_id": graph_id, "channel": channel},
+                body={
+                    "graph_id": graph_id,
+                    "channel": channel,
+                    "heard_in": target_graph_id,
+                },
                 timeout=self.REQUEST_TIMEOUT,
             )
             if isinstance(resp, dict) and "error" in resp:
@@ -352,6 +385,9 @@ class TerrariumBroadcastAdapter:
                 graph_id = msg.body["graph_id"]
                 channel = msg.body["channel"]
                 self._subs.setdefault((graph_id, channel), set()).add(msg.sender_node)
+                if heard_in := msg.body.get("heard_in"):
+                    key = (graph_id, channel, msg.sender_node)
+                    self._heard_in.setdefault(key, set()).add(heard_in)
                 return {"subscribed": True}
             case "unsubscribe":
                 self._unsubscribe(
