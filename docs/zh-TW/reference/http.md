@@ -302,7 +302,8 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 ### `GET /api/configs/server-info`
 
-回 `{"cwd", "platform"}`。
+回 `{"cwd", "workdir", "platform"}`。`workdir` 是沒有選擇其他資料夾時新工作階段開始的位置：
+啟用帳戶時是帳戶自己的工作資料夾，否則與 `cwd` 相同。
 
 ### `GET /api/configs/models`
 
@@ -632,7 +633,7 @@ Response：遞迴物件 `{"name", "path", "type": "directory"|"file", "children"
 
 ### `GET /api/files/browse`
 
-檔案系統 UI 用的目錄瀏覽。
+檔案系統 UI 用的目錄瀏覽。啟用帳戶時，呼叫者自己的工作資料夾排在 `roots` 的第一位。
 
 Query 參數：`path` (選用)。
 
@@ -667,6 +668,14 @@ creature 只在發出請求的使用者自己的 engine 中尋找。錯誤會帶
 - Response：`{"success": true, "size"}`。
 - Side effect：會自動建父層目錄。
 
+### `POST /api/files/upload`
+
+儲存請求本文，也就是一個檔案的位元組。檔案在傳輸完成後才會出現。
+
+- Query 參數：`path` (必填)、`replace` (預設 `false`)。
+- Response：`{"success": true, "size"}`。
+- 錯誤：`path` 已存在且沒有設定 `replace` → `409`；超過 512 MB → `413`。
+
 ### `POST /api/files/rename`
 
 - Body：`FileRename` (`old_path`、`new_path`)。
@@ -674,7 +683,7 @@ creature 只在發出請求的使用者自己的 engine 中尋找。錯誤會帶
 
 ### `POST /api/files/delete`
 
-刪檔或空資料夾。
+刪除一個檔案，或一個資料夾及其全部內容。
 
 - Body：`FileDelete` (`path`)。
 - Response：`{"success": true}`。

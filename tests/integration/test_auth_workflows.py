@@ -60,6 +60,7 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
@@ -126,6 +127,36 @@ def app(tmp_path, monkeypatch):
     yield application
     set_service(None)
     _reset_migration_state_for_tests()
+
+
+def _work_folder_of_an_account(client, headers, me, config):
+    """User ``me`` has a folder to start in and to keep files in, and a Studio project."""
+
+    def ask(method, path, **values):
+        return client.request(method, path, headers=headers, **values)
+
+    own = config / "users" / str(me) / "work"
+    assert ask("GET", "/api/configs/server-info").json()["workdir"] == str(own)
+    files, data = "/api/files", bytes(range(256))
+    assert ask("GET", f"{files}/browse").json()["roots"][0]["path"] == str(own)
+    at = str(own / "pictures")
+    assert ask("POST", f"{files}/mkdir", json={"path": at}).is_success
+    sent = {"path": os.path.join(at, "a.bin")}
+    assert ask("POST", f"{files}/upload", params=sent, content=data).is_success
+    assert ask("POST", f"{files}/upload", params=sent, content=b"").status_code == 409
+    moved = {"path": os.path.join(at, "b.bin")}
+    names = {"old_path": sent["path"], "new_path": moved["path"]}
+    assert ask("POST", f"{files}/rename", json=names).is_success
+    assert ask("GET", f"{files}/raw", params=moved).content == data
+    assert ask("POST", f"{files}/delete", json={"path": at}).is_success
+    assert list(own.iterdir()) == []
+
+    # The open Studio project is the user's own, also when it is a shared folder.
+    studio = "/api/studio/workspace"
+    assert ask("POST", f"{studio}/open", json={"path": "@"}).is_success
+    assert catalog_deps.open_workspace_of(me) is not None
+    assert catalog_deps.open_workspace_of() is None
+    assert ask("POST", f"{studio}/close").status_code == 204
 
 
 def _paths_stay_inside_an_account(app, client, headers, me, other, config):
@@ -502,6 +533,7 @@ class TestAuthIntegration:
             with connection() as conn:
                 carol = create_user(conn, "carol", "x", bcrypt_rounds=_TEST_ROUNDS)
                 carol_token, _row = create_token(conn, carol.id, "test")
+            _work_folder_of_an_account(client2, new_bearer, alice_id, tmp_path)
             _paths_stay_inside_an_account(
                 app, client2, new_bearer, alice_id, carol.id, tmp_path
             )

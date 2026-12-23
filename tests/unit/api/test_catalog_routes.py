@@ -416,7 +416,7 @@ class TestWorkspaceRoute:
             # Open returns the summary of the just-opened workspace.
             assert r.json()["root"] == str(tmp_path)
             # After open, the workspace is the active one.
-            assert catalog_deps.get_workspace_optional() is not None
+            assert catalog_deps.open_workspace_of() is not None
             r2 = client.post(PREFIX + "/close")
             assert r2.status_code == 204
             # After close, no workspace is active → GET 409s.
@@ -461,7 +461,7 @@ class TestWorkspaceRoute:
             assert client.get(PREFIX + "/project").json()["exists"] is True
 
             assert scan_creatures_in_dirs([]) == []
-            ws = catalog_deps.get_workspace()
+            ws = catalog_deps.open_workspace_of()
             ws.scaffold_creature("helper", None)
             assert [c["path"] for c in scan_creatures_in_dirs([])] == [
                 "@/creatures/helper"

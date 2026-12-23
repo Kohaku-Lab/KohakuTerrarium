@@ -10,7 +10,7 @@ class TerrariumCreate(BaseModel):
 
     config_path: str
     llm: str | None = None  # Overrides every creature's configured LLM profile.
-    pwd: str | None = None  # Defaults to the server process working directory.
+    pwd: str | None = None  # Defaults to the account's folder, else the server's.
     name: str | None = None  # Defaults to the recipe name.
     on_node: str | None = None  # Absence selects the Laboratory host.
 
@@ -131,7 +131,7 @@ class AgentCreate(BaseModel):
 
     config_path: str
     llm: str | None = None  # Overrides the configured LLM profile.
-    pwd: str | None = None  # Defaults to the server process working directory.
+    pwd: str | None = None  # Defaults to the account's folder, else the server's.
     name: str | None = None  # Defaults to the creature configuration name.
     on_node: str | None = None  # Absence selects the Laboratory host.
 
