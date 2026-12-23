@@ -3,12 +3,13 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-import httpx
-
 from kohakuterrarium.modules.sandbox.services import NetworkPolicy
+
+if TYPE_CHECKING:
+    import httpx
 
 DEFAULT_PORTS = {"http": 80, "https": 443}
 
@@ -53,7 +54,7 @@ def refusal(url: str) -> str | None:
     return f"{host}:{port}: {reason}" if reason else None
 
 
-async def _check_hop(request: httpx.Request) -> None:
+async def _check_hop(request: "httpx.Request") -> None:
     if reason := refusal(str(request.url)):
         raise HopRefused(reason)
 

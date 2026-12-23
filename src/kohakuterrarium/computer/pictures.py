@@ -2,18 +2,22 @@
 
 import io
 
-from PIL import Image, ImageChops
+from kohakuterrarium.utils.deferred import deferred_module
+
+Image = deferred_module("PIL.Image")
+ImageChops = deferred_module("PIL.ImageChops")
+
 
 # A pixel counts as different from this much in any colour channel.
 DIFFERENT_BY = 24
 JPEG_QUALITIES = (90, 80, 70, 60, 45, 30)
 
 
-def opened(data: bytes) -> Image.Image:
+def opened(data: bytes) -> "Image.Image":
     return Image.open(io.BytesIO(data)).convert("RGB")
 
 
-def share_different(a: Image.Image, b: Image.Image) -> float:
+def share_different(a: "Image.Image", b: "Image.Image") -> float:
     """The part of the pixels that differ, 0 to 1; pictures of two sizes differ wholly."""
     if a.size != b.size:
         return 1.0
