@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.core.notes.model import (
+from kohakuterrarium.core.memory.model import (
     CHANGED_EVENT,
     EARLIER,
     SEEN_EVENT,
@@ -15,7 +15,7 @@ from kohakuterrarium.core.scratchpad import Scratchpad, split_saved
 def _note_events(store: Any, agent: str) -> list[dict]:
     digest = store.event_digest(agent)
     with store.digest_lock:
-        seqs = digest.note_seqs() if digest.complete else None
+        seqs = digest.memory_seqs() if digest.complete else None
     if seqs is None:
         events = store.get_events(agent)
         return [e for e in events if e.get("type") in (CHANGED_EVENT, SEEN_EVENT)]

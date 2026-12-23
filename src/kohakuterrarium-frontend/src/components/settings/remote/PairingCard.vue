@@ -50,10 +50,11 @@ const { t } = useI18n()
 const remote = useRemoteAccessStore()
 
 const code = computed(() => remote.status.code)
+const waiting = computed(() => (remote.status.request?.page ? null : remote.status.request))
 /** A device waits for its answer, which only somebody at the computer can give. */
-const waitsThere = computed(() => remote.status.request && !remote.self.at_computer)
+const waitsThere = computed(() => waiting.value && !remote.self.at_computer)
 /** The same at the computer, once the question was put off. */
-const asks = computed(() => (remote.self.at_computer ? remote.status.request : null))
+const asks = computed(() => (remote.self.at_computer ? waiting.value : null))
 const left = useSecondsLeft((status) => (status?.code ?? status?.request)?.seconds_left)
 const time = computed(() => `${Math.floor((left.value || 0) / 60)}:${String((left.value || 0) % 60).padStart(2, "0")}`)
 </script>

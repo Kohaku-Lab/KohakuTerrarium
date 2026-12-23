@@ -5,9 +5,11 @@ import threading
 import pytest
 import yaml
 
-from kohakuterrarium.core.agent import model as agent_model
+from kohakuterrarium.laboratory._internal.app.app import AppMessage
+from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+    TerrariumRuntimeAdapter,
+)
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
-from kohakuterrarium.llm.profiles.login_consent import ensure_recorded
 from kohakuterrarium.llm.profiles.resolve import set_default_model
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature import model_names
@@ -49,29 +51,47 @@ async def _every_read(service) -> None:
     await service.runtime_graph_snapshot()
 
 
-async def test_no_status_reads_settings_on_the_event_loop(service, monkeypatch):
+async def _asked_by_the_host(service) -> None:
+    """The same questions, as a machine answers them."""
+    adapter = TerrariumRuntimeAdapter(service.engine, _Node())
+    one = {"creature_id": "c0"}
+    for kind, body in (
+        ("list_creatures", {}),
+        ("get_creature_info", one),
+        ("creature_status", one),
+        ("status_snapshot", {}),
+    ):
+        message = AppMessage(
+            namespace=adapter.NAMESPACE,
+            type=kind,
+            body=body,
+            sender_node="host",
+            request_id=None,
+            in_reply_to=None,
+        )
+        assert "error" not in await adapter._dispatch(message)
+
+
+class _Node:
+    client_id = "machine"
+
+    def register_app_extension(self, namespace, handler):
+        pass
+
+
+@pytest.mark.parametrize("read", [_every_read, _asked_by_the_host])
+async def test_no_status_reads_settings_on_the_event_loop(service, monkeypatch, read):
     set_default_model("openrouter/mimo-v2.6-pro")
-    ensure_recorded()
     (config_dir() / "llm_profiles.yaml").write_text("{}", encoding="utf-8")
-    readers, read = [], ParsedFile.read
+    readers, parse = [], ParsedFile.read
 
     def observed(self, path):
         readers.append(threading.get_ident())
-        return read(self, path)
+        return parse(self, path)
 
     monkeypatch.setattr(ParsedFile, "read", observed)
-    await _every_read(service)
+    await read(service)
     assert readers and threading.get_ident() not in readers
-
-
-async def test_without_a_model_only_a_listing_looks_again(service, monkeypatch):
-    ensure_recorded()
-    await service.list_creatures()
-    asked = []
-    monkeypatch.setattr(agent_model, "find_model_name", asked.append)
-    for creature in service.engine.list_creatures():
-        assert creature.agent.llm_identifier() == ""
-    assert asked == []
 
 
 async def test_a_listing_looks_equal_requests_up_once(service, monkeypatch):

@@ -122,7 +122,7 @@ to the session. `memory: false` in a creature's config leaves the tool out.
 - `session/search/index.py`: FTS5 queries and vector search.
 - `session/search/embedding.py`: model2vec / sentence-transformer / API
   providers for embeddings.
-- `core/notes/`: the memory's notes, how they return and what the model is
+- `core/memory/`: the memory's notes, how they return and what the model is
   told about changes; `core/slips/` and `core/conversation/slips.py` place
   text that only the model reads.
 - `core/compact/manager.py`: `CompactManager` with the atomic-splice trick.

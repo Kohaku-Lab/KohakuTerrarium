@@ -32,6 +32,7 @@ import axios from "axios"
 import { defineStore } from "pinia"
 
 import { useHostsStore } from "@/stores/hosts"
+import { hostHeaders } from "@/utils/hostHeaders"
 import { probeHost } from "@/utils/hosts/probe"
 
 /** Default capabilities snapshot — used when no probe has run yet, or
@@ -49,7 +50,8 @@ function _defaultCapabilities() {
 /** The host as requests address it: the page's own server by relative paths. */
 const _addressed = (host) => (host.id === null ? { ...host, url: "" } : host)
 
-const _hostTokenHeader = (host) => (host.token ? { "X-KT-Host-Token": host.token } : {})
+/** What a request needs before a login: the host token, and the key of an allowed page. */
+const _hostTokenHeader = ({ token, pageKey }) => hostHeaders({ token, pageKey })
 
 export const useAuthStore = defineStore("auth", {
   state: () => ({
@@ -121,8 +123,8 @@ export const useAuthStore = defineStore("auth", {
     },
 
     /** What the page needs before it can show anything of the active host:
-     *  ``"token"`` or ``"login"``; for another server also why it cannot be
-     *  used (``"unreachable"``, ``"mixed"``, ``"notKt"``); else ``""``. */
+     *  ``"token"`` or ``"login"``; for another server also ``"page"`` (it does
+     *  not know this website) or why it cannot be used (``"unreachable"``, ``"mixed"``, ``"notKt"``); else ``""``. */
     gate() {
       const status = this.statusByHost[this._activeKey] || "ok"
       if (status === "ok") return ""
@@ -181,6 +183,11 @@ export const useAuthStore = defineStore("auth", {
       if (!active) this.sameOriginUser = user
       else if (user) hosts.setUserSession(active.id, { userToken: active.userToken, user })
       else if (active.userToken) hosts.clearUserSession(active.id)
+    },
+
+    /** The active host refused a request because it does not know this website (any more). */
+    notePageRefused() {
+      if (this._activeKey !== "_same_origin") this._setStatus(this._activeKey, "page")
     },
 
     /** Whoever waits for a login of this host goes on or gives up with it. */

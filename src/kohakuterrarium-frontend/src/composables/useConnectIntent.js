@@ -12,8 +12,10 @@
  * parsed URI as a reactive ref so the host-picker UI can react
  * without polling.
  *
- * On web (no Android deep-link), the composable is inert — the
- * event never fires, the ref stays null.
+ * On the web, the same kind of URI arrives in the address of the page
+ * itself: ``https://<this page>/#connect=<encoded URI>``, the link and QR
+ * code of a server that shows a code for this page. It is taken out of the
+ * address at once.
  *
  * Consumer pattern:
  *
@@ -33,6 +35,22 @@ const hasWindow = typeof window !== "undefined"
 const _pendingUri = ref(null)
 let _initialized = false
 
+const LINK_MARK = "#connect="
+
+/** The URI in the page's own address; the address is left without it. */
+function _takeFromAddress() {
+  const { hash, pathname, search } = window.location
+  if (!hash.startsWith(LINK_MARK)) return
+  window.history.replaceState(window.history.state, "", pathname + search)
+  let uri = ""
+  try {
+    uri = decodeURIComponent(hash.slice(LINK_MARK.length))
+  } catch (_err) {
+    return
+  }
+  if (uri.startsWith("ktconnect://")) _pendingUri.value = uri
+}
+
 function _initialize() {
   if (_initialized) return
   _initialized = true
@@ -45,6 +63,9 @@ function _initialize() {
     _pendingUri.value = window.__KT_PENDING_CONNECT_URI
   }
 
+  _takeFromAddress()
+  window.addEventListener("hashchange", _takeFromAddress)
+
   window.addEventListener("kt-connect-uri", () => {
     const uri = window.__KT_PENDING_CONNECT_URI
     if (typeof uri === "string" && uri.startsWith("ktconnect://")) {
@@ -52,6 +73,9 @@ function _initialize() {
     }
   })
 }
+
+/** Take the link out of the address before the router remembers it. */
+export const takeConnectLink = _initialize
 
 export function useConnectIntent() {
   _initialize()

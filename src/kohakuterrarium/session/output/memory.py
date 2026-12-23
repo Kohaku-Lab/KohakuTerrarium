@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.core.notes.model import (
+from kohakuterrarium.core.memory.model import (
     CHANGED_EVENT,
     SEEN_EVENT,
     NoteChange,
@@ -11,7 +11,7 @@ from kohakuterrarium.core.notes.model import (
 from kohakuterrarium.core.slips.model import SLIP_EVENT, Slip
 
 
-class SessionNotesMixin:
+class SessionMemoryMixin:
     """Write note events under the turn they belong to, or under none."""
 
     def record_note(self, change: NoteChange) -> None:

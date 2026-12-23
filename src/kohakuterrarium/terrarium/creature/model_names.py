@@ -6,8 +6,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from kohakuterrarium.core.agent.model import AgentModelMixin
-from kohakuterrarium.core.agent.model_name import find_model_name
-from kohakuterrarium.llm.profiles import changes
+from kohakuterrarium.core.agent.model_name import find_model_name, nameless
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -30,13 +29,15 @@ async def model_names_read(creatures: Iterable[Any]) -> AsyncIterator[None]:
     if not waiting:
         yield
         return
-    seen = changes.count()
     found = await asyncio.to_thread(_find_all, [request for _, request, _ in waiting])
+    without = []
     for (agent, request, llm), name in zip(waiting, found, strict=True):
         # The agent may have changed its model during the lookup.
         if agent.llm is llm and agent.model_request() == request:
-            agent.name_model(name, seen)
-    yield
+            if not agent.name_model(name):
+                without.append(agent)
+    with nameless(without):
+        yield
 
 
 def _find_all(requests: list[dict[str, Any]]) -> list[str]:

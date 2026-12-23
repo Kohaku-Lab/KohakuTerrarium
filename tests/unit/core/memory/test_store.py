@@ -1,11 +1,11 @@
-"""Unit tests for :mod:`kohakuterrarium.core.notes.store`."""
+"""Unit tests for :mod:`kohakuterrarium.core.memory.store`."""
 
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.notes.model import CODE, CREATURE, EARLIER, USER, NoteChange
-from kohakuterrarium.core.notes.store import (
+from kohakuterrarium.core.memory.model import CODE, CREATURE, EARLIER, USER, NoteChange
+from kohakuterrarium.core.memory.store import (
     NoteConflict,
     Notes,
     NotesHost,

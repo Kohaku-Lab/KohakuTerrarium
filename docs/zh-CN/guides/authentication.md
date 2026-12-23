@@ -93,6 +93,23 @@ systemd ``LoadCredential=`` 指令传递，因此它们永远不会出现在
 refuse_public_without_login = false
 ```
 
+### 其他网站的网页
+
+你电脑上的浏览器不管显示哪个网站，也都能连到 KT。因此在同样的条件下，如果网页的地址
+（``Origin`` 头）是公开的名称或地址，而且不是请求所连的地址，KT 也会拒绝它的请求和
+WebSocket（403，``page_not_allowed``）；没有地址的网页（``Origin: null``）也一样。没有
+``Origin`` 的请求（程序），以及 ``localhost``、家庭网络或 VPN 地址、``my-pc.local`` 这类名称
+的网页，都会得到响应。
+
+另一个 KT 的网页用代码放行，见
+[其他 KohakuTerrarium 的网页](use-from-outside.md#其他-kohakuterrarium-的网页)。之后它会在
+``X-KT-Page-Key`` 头中发送自己的密钥；KT 只存储密钥的哈希值。这把密钥只对那个网站有效。
+
+如果反向代理转发请求时改掉了浏览器中的 ``Host``，KT 自己的网页看起来就像别的网站。请让代理
+保留 ``Host``；如果代理会检查访客，也可以按 **我自己有保护**。
+
+### 隧道后面的主机令牌
+
 ``loopback_bypass`` 也不适用于来自互联网的请求：经由同一台机器上的隧道时，一律需要主机
 令牌。
 

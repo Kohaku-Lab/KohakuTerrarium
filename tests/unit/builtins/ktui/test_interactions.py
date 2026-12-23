@@ -265,13 +265,12 @@ async def test_a_sub_agents_question_is_whole_in_an_80_column_full_screen(monkey
         payload = {"prompt": prompt, "detail": path, "options": options}
         event = OutputEvent(type="confirm", interactive=True, id="q", payload=payload)
         shell.interactions.add(event, _Router(), shell.view)
-        await asyncio.sleep(0.1)
-        screen = "\n".join(app.screen())
-        assert prompt in screen and path in screen and "more line" not in screen
+        await _until(lambda: prompt in _screen(shell), "the question")
+        screen = _screen(shell)
+        assert path in screen and "more line" not in screen
         shell.interactions.open_current()
-        await asyncio.sleep(0.1)
-        screen = "\n".join(app.screen())
-        assert screen.count(prompt) == 2 and "Always allow" in screen
+        await _until(lambda: "Always allow" in _screen(shell), "the answers")
+        assert _screen(shell).count(prompt) == 2
     finally:
         shell.interactions.close()
         app.stop()

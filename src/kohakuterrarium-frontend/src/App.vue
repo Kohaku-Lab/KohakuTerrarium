@@ -160,12 +160,16 @@ if (typeof window !== "undefined") {
   // dead end.
   const uninstallExternalLinkGuard = installExternalLinkGuard()
   const uninstallDeepLinks = installDeepLinks()
-  // Auto-open when an Android ``ktconnect://`` deep-link is
-  // queued — the sheet's own watcher will consume + apply the URI.
+  // Opens for a ``ktconnect://`` link of the Android app or of the page's own
+  // address; the sheet's own watcher takes the link.
   const { pendingUri } = useConnectIntent()
-  watch(pendingUri, (uri) => {
-    if (uri) hostPickerOpen.value = true
-  })
+  watch(
+    pendingUri,
+    (uri) => {
+      if (uri) hostPickerOpen.value = true
+    },
+    { immediate: true },
+  )
   onBeforeUnmount(() => {
     window.removeEventListener("kt-open-host-picker", openHostPicker)
     window.removeEventListener("kt:open-saved-session-history", openSavedSessionHistory)

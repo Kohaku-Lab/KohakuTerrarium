@@ -86,6 +86,7 @@ export default {
   "common.status.done": "完成",
   "common.status.error": "錯誤",
   "common.status.stopped": "已停止",
+  "common.status.away": "不在線",
   "common.status": "狀態",
   "common.stop": "停止",
   "common.stopTask": "停止作業",

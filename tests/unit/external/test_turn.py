@@ -7,9 +7,9 @@ import pytest
 import kohakuterrarium as kt
 from kohakuterrarium.errors import TurnError
 from kohakuterrarium.core.events import TriggerEvent
-from kohakuterrarium.core.notes.model import USER
-from kohakuterrarium.core.notes.render import PLAIN
-from kohakuterrarium.core.notes.store import notes_of
+from kohakuterrarium.core.memory.model import USER
+from kohakuterrarium.core.memory.render import PLAIN
+from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.external.turn import IMAGE_OMITTED
 from kohakuterrarium.modules.plugin.base import BasePlugin

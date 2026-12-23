@@ -34,6 +34,7 @@ kt serve tunnel close            # close it
 kt serve tunnel --way ngrok      # open another way than the home network
 kt serve tunnel allow-public     # let your own tunnel in without a login of KT
 kt serve tunnel refuse-public    # undo that
+kt serve tunnel page             # let the page of another KT use this one
 ```
 
 KT has to be running (`kt serve start` or the desktop app). The commands work when KT asks
@@ -119,6 +120,31 @@ If KT has [user accounts](authentication.md), pairing comes first and the login 
 The list shows each device and when it was here last. **Remove** disconnects it at once. A
 device stays paired until you remove it; one that was not used for 90 days is marked. On the device itself,
 **Settings → Use from outside → Unpair** does the same.
+
+## Pages of another KohakuTerrarium
+
+The page of one KT can use another KT: **Add a server** in its server list. When the page
+comes from the internet, for example `https://kt.example.com`, and the KT you add has no
+login, that KT does not answer it until you allow the page. Otherwise any website you visit
+could use your computer. Pages on your own network need nothing.
+
+1. At the computer of the KT you want to use, open **Settings → Use from outside** and press
+   **Show a code** at **Allow another page** (`kt serve tunnel page` in a terminal).
+2. On the other page, add this KT as a server and enter the code.
+3. The computer asks whether to allow the website. Compare the number and allow it.
+
+If you enter the address of the other page (`kt serve tunnel page https://kt.example.com`), you
+also get a link that opens it with the code filled in, and a QR code when other devices reach
+this KT.
+
+The code works for 5 minutes and for one page. A website never makes the question appear by
+itself: it needs the code. The page is allowed in that browser only and stands under **Paired
+devices**, where **Remove** cuts it off at once. It can do what a paired device can.
+
+The desktop app has no such code: it answers only its own window.
+
+With a [host token or required accounts](authentication.md), or after **I protect it myself**,
+no page needs a code.
 
 ## How it is guarded
 

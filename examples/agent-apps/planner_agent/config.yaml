@@ -1,5 +1,5 @@
 # Planner Agent Configuration
-# Plan-and-execute pattern with scratchpad and review loop
+# Plan-and-execute pattern with memory and review loop
 
 name: planner_agent
 version: "1.0"
@@ -32,7 +32,7 @@ tools:
     type: builtin
   - name: tree
     type: builtin
-  - name: scratchpad
+  - name: memory
     type: builtin
 
 subagents:

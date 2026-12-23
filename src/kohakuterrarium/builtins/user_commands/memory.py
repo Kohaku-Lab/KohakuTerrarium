@@ -3,9 +3,9 @@
 import re
 
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
-from kohakuterrarium.core.notes.model import TOOL_NAME, USER
-from kohakuterrarium.core.notes.render import author_name
-from kohakuterrarium.core.notes.store import Notes, notes_of
+from kohakuterrarium.core.memory.model import TOOL_NAME, USER
+from kohakuterrarium.core.memory.render import author_name
+from kohakuterrarium.core.memory.store import Notes, notes_of
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
     CommandLayer,
