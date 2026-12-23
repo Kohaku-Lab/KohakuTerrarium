@@ -6,6 +6,8 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.core.conversation.slips import loaded_messages
+
 _RECORDS = ":branch_snapshots"
 # State saved with a checkpoint under ``<agent>:<suffix>``, besides its counters.
 CHECKPOINT_STATE = ("snapshot_event_id", "snapshot_branch", "branch_snapshots")
@@ -136,7 +138,9 @@ def load_records(store: Any, agent: str) -> list[dict]:
             or timestamp < 0
         ):
             continue
-        records.append(deepcopy(record))
+        record = deepcopy(record)
+        record["messages"] = loaded_messages(record["messages"])
+        records.append(record)
     return records
 
 

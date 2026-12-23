@@ -12,11 +12,11 @@ from kohakuterrarium.core.agent.turn.budget_recovery import (
     sync_emergency_drop_conversation,
 )
 from kohakuterrarium.core.controller.context import (
-    folded_message_notes,
+    folded_message_slips,
     format_events_for_context,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.conversation.model_notes import WORKING_NOTE, notes_metadata
+from kohakuterrarium.core.conversation.slips import WORKING_SLIP, slips_metadata
 from kohakuterrarium.core.events import (
     create_tool_complete_event,
     create_user_input_event,
@@ -192,12 +192,12 @@ def test_attached_hooks_route_drop_and_repair_to_the_agent_controller():
 
 
 def _noted_conversation():
-    """``_media_conversation`` plus queued messages whose notes only the model reads."""
+    """``_media_conversation`` plus queued messages whose slips only the model reads."""
     conv = _media_conversation()
     conv.append(
         "user",
         "B\n\nC",
-        metadata={"model_notes": [[0, "<1>"], [3, "<2>"]], "origin_known": False},
+        metadata={"slips": [[0, "<1>"], [3, "<2>"]], "origin_known": False},
     )
     conv.append(
         "user",
@@ -207,7 +207,7 @@ def _noted_conversation():
             FilePart(name="d.txt", content="d"),
             TextPart(text="E"),
         ],
-        metadata={"model_notes": [[0, "<1>"], [3, "<2>"]], "turn_index": 2},
+        metadata={"slips": [[0, "<1>"], [3, "<2>"]], "turn_index": 2},
     )
     return conv
 
@@ -219,7 +219,7 @@ def _texts(message):
 @pytest.mark.parametrize("change", [None, "injection", "resolved file"])
 def test_emergency_drop_keeps_notes_out_of_the_conversation_text(change):
     conv = _noted_conversation()
-    request = conv.to_messages(model_notes=True)
+    request = conv.to_messages(slips=True)
     if change == "injection":
         request.insert(1, {"role": "user", "content": "plugin context"})
     elif change:
@@ -229,7 +229,7 @@ def test_emergency_drop_keeps_notes_out_of_the_conversation_text(change):
     text, parts = conv.to_messages()[-2:]
     assert text["content"] == "B\n\nC"
     assert _texts(parts) == ["D", "image_url", "E"]
-    text, parts = conv.to_messages(model_notes=True)[-2:]
+    text, parts = conv.to_messages(slips=True)[-2:]
     assert text["content"] == "<1>B\n\n<2>C"
     assert _texts(parts) == ["<1>", "D", "image_url", "<2>", "E"]
     assert conv.get_messages()[-1].metadata["turn_index"] == 2
@@ -238,13 +238,13 @@ def test_emergency_drop_keeps_notes_out_of_the_conversation_text(change):
 @pytest.mark.parametrize("last", ["C", [TextPart(text="C"), ImagePart(url="u")]])
 def test_emergency_drop_separates_messages_a_workspace_notice_joined(last):
     conv = _media_conversation()
-    conv.append("user", "B", metadata={"model_notes": [[0, "<1>"]]})
+    conv.append("user", "B", metadata={"slips": [[0, "<1>"]]})
     conv.append("user", "moved", metadata={"kind": "workspace_moved"})
-    conv.append("user", last, metadata={"model_notes": [[0, "<2>"]]})
-    _, recovered = drop_last_tool_round(conv.to_messages(model_notes=True))
+    conv.append("user", last, metadata={"slips": [[0, "<2>"]]})
+    _, recovered = drop_last_tool_round(conv.to_messages(slips=True))
     _sync(conv, recovered)
     assert [m.content for m in conv.get_messages()[-3:]] == ["B", "moved", last]
-    request = repr(conv.to_messages(model_notes=True)[-1])
+    request = repr(conv.to_messages(slips=True)[-1])
     assert request.index("<1>B") < request.index("moved") < request.index("<2>")
 
 
@@ -254,7 +254,7 @@ def test_context_repair_moves_notes_with_the_parts_around_a_removed_image():
     plain = conv.to_messages()[-1]
     assert _texts(plain)[:2] == ["D", "E"]
     assert "image(s) removed" in _texts(plain)[2]
-    noted = conv.to_messages(model_notes=True)
+    noted = conv.to_messages(slips=True)
     assert _texts(noted[-1])[:4] == ["<1>", "D", "<2>", "E"]
     assert noted[-2]["content"] == "<1>B\n\n<2>C"
     assert conv.get_messages()[-2].metadata["origin_known"] is False
@@ -278,20 +278,20 @@ def _file_folded_conversation():
         content,
         metadata={
             "origin_known": False,
-            **notes_metadata(folded_message_notes(entries)),
+            **slips_metadata(folded_message_slips(entries)),
         },
     )
     return conv
 
 
 def _assert_working_note_precedes_task_b(conv):
-    message = conv.to_messages(model_notes=True)[-1]
+    message = conv.to_messages(slips=True)[-1]
     texts = _texts(message)
     assert "file" not in texts
-    assert texts.count(WORKING_NOTE + "\n\n") == 1
-    assert texts[texts.index(WORKING_NOTE + "\n\n") + 1] == "TASK B"
+    assert texts.count(WORKING_SLIP + "\n\n") == 1
+    assert texts[texts.index(WORKING_SLIP + "\n\n") + 1] == "TASK B"
     joined = "".join(part.get("text", "") for part in message["content"])
-    assert joined.endswith("\n\n" + WORKING_NOTE + "\n\nTASK B")
+    assert joined.endswith("\n\n" + WORKING_SLIP + "\n\nTASK B")
 
 
 def test_context_repair_keeps_the_working_note_beside_the_user_text_after_a_file():
@@ -302,7 +302,7 @@ def test_context_repair_keeps_the_working_note_beside_the_user_text_after_a_file
 
 def test_emergency_drop_keeps_the_working_note_beside_the_user_text_after_a_file():
     conv = _file_folded_conversation()
-    _, recovered = drop_last_tool_round(conv.to_messages(model_notes=True))
+    _, recovered = drop_last_tool_round(conv.to_messages(slips=True))
     _sync(conv, recovered)
     _assert_working_note_precedes_task_b(conv)
 
