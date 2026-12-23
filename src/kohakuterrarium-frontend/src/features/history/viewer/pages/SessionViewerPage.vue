@@ -7,7 +7,7 @@
         <h1 v-if="!touch" class="text-xl font-bold text-warm-800 dark:text-warm-200 truncate">{{ displayName }}</h1>
         <p class="text-secondary text-xs truncate">
           <template v-if="detail.meta">
-            {{ t(detail.meta.config_type === "terrarium" ? "common.terrarium" : "common.agent") }}<template v-if="!touch"> · v{{ detail.meta.format_version || 1 }} · {{ sessionName }}</template>
+            {{ kind }}<template v-if="!touch"> · v{{ detail.meta.format_version || 1 }} · {{ sessionName }}</template>
             <span v-if="detail.meta.last_active"> · {{ t("sessionViewer.overview.lastActive") }}: {{ formatDate(detail.meta.last_active) }}</span>
           </template>
           <template v-else>—</template>
@@ -33,7 +33,7 @@
       <div class="h-full min-h-0 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-3">
         <!-- Tree pane (collapses on small screens) -->
         <div class="hidden lg:block min-h-0 overflow-hidden">
-          <SessionTreePane :display-name="displayName" />
+          <SessionTreePane :display-name="detail.meta?.name || row.recipe || displayName" />
         </div>
         <!-- Tab content -->
         <div class="min-h-0 overflow-hidden">
@@ -48,6 +48,7 @@
 <script setup>
 import { computed, onUnmounted, provide, ref, watch } from "vue"
 
+import { historyRow } from "@/features/history/list/historyRows"
 import SessionDetail from "@/features/history/viewer/SessionDetail.vue"
 import SessionTreePane from "@/features/history/viewer/SessionTreePane.vue"
 import ResumeBar from "@/features/history/viewer/pages/ResumeBar.vue"
@@ -87,15 +88,27 @@ provideScope(sessionName.value)
 // descendants resolve. (Same-component caveat documented in
 // ``useScope.js``.)
 const detail = useSessionDetailStore(sessionName.value)
+/** The session as History lists it. */
+const row = computed(() => {
+  const meta = detail.meta || {}
+  return historyRow({ ...meta, name: "", title: meta.name, summary: detail.summaryLine, terrarium_name: meta.terrarium_name || meta.config_name })
+})
 const displayName = useSavedSessionTitle(
   () => sessionName.value,
-  () => detail.meta?.name || detail.meta?.config_name || detail.meta?.agents?.[0] || "",
+  () => row.value.label,
   (title) => {
     if (detail.name === sessionName.value && detail.meta) detail.meta.name = title
   },
 )
 
 provide(SAVED_SESSION_TITLE, displayName)
+
+/** What the session is, with the name of its creature or team when the heading is another one. */
+const kind = computed(() => {
+  const word = t(detail.meta?.config_type === "terrarium" ? "common.terrarium" : "common.agent")
+  const { recipe } = row.value
+  return recipe && recipe !== displayName.value ? `${word} ${recipe}` : word
+})
 
 // Only surface the Drives tab when the session actually recorded Drives —
 // a session with none must look byte-identical to today (no new chrome).
