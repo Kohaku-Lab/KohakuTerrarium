@@ -9,6 +9,7 @@ import { portPoint, withPorts } from "@/features/graph/model/ports"
 
 const STUB = 22
 const LANE = 10
+const LEAST = 12
 const LANES = 3
 const CLEAR = 16
 const NEXT_TO = 14
@@ -76,6 +77,14 @@ function routeRight(from, to, boxes, others) {
       if (x >= from.x + CLEAR && x <= to.x - CLEAR)
         candidates.push([from, { x, y: from.y }, { x, y: to.y }, to])
   }
+  // Two ports that nearly touch: straight across, however little room there is.
+  else if (span >= LEAST)
+    candidates.push([
+      from,
+      { x: from.x + span / 2, y: from.y },
+      { x: from.x + span / 2, y: to.y },
+      to,
+    ])
   const rows = new Set([(from.y + to.y) / 2])
   for (const b of boxes)
     for (const l of lanes) rows.add(b.y - CLEAR - l).add(b.y + b.height + CLEAR + l)
@@ -130,11 +139,11 @@ function scorer(from, to, boxes, others) {
   return (points, way, limit) => {
     const segs = segments(points)
     let cost = way
-    for (const s of segs)
+    for (const [i, s] of segs.entries())
       for (const { box, title, mine } of walls) {
         if (!meets(s, box, NEXT_TO)) continue
         if (meets(s, box, -INSIDE)) cost += title ? CLOSE : HIT
-        else if (!title && !mine) cost += CLOSE
+        else if (!title && !(mine && (i === 0 || i === segs.length - 1))) cost += CLOSE
         if (cost >= limit) return cost
       }
     for (const { joined, segs: theirs } of drawn)

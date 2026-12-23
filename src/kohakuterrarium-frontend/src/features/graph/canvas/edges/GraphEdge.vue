@@ -98,7 +98,7 @@ const label = computed(() => {
   const d = props.data
   if (d.label) return d.label
   if (d.count > 1) return `×${d.count}`
-  if (!(props.selected || d.lit)) return ""
+  if (!(props.selected || d.lit) || d.told) return ""
   if (d.kind === "wire") return d.prompt ? "wire · prompt" : d.withContent === false ? "wire · ping" : "wire"
   if (d.kind === "via") return d.labels?.join(", ") || d.channelName || ""
   if (d.kind === "direct") return "direct"

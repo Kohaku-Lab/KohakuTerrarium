@@ -124,10 +124,15 @@ export function buildLayeredGraph(projection, direction, variant = {}) {
     ? [...projection.nodes].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
     : projection.nodes
   const padding = `[top=${GROUP_PAD.top},left=${GROUP_PAD.side},bottom=${GROUP_PAD.bottom},right=${GROUP_PAD.side}]`
+  const options = layeredOptions(direction, variant)
+  const inside = { "elk.padding": padding }
+  // ELK gives a container its own, closer spacing; lines between ports need as much room there as outside.
+  if (projection.ports)
+    for (const [key, value] of Object.entries(options))
+      if (key.includes("spacing.")) inside[key] = value
   const containers = new Map()
   for (const g of projection.groups) {
-    if (!g.collapsed)
-      containers.set(g.id, { id: g.id, layoutOptions: { "elk.padding": padding }, children: [] })
+    if (!g.collapsed) containers.set(g.id, { id: g.id, layoutOptions: inside, children: [] })
   }
   // A container enters the input where its first member does, so model order
   // (and MODEL_ORDER cycle breaking) sees it at its members' rank.
@@ -151,7 +156,6 @@ export function buildLayeredGraph(projection, direction, variant = {}) {
       edge.labels = [{ id: `${e.id}:label`, text: e.layoutLabel, ...labelSize(e.layoutLabel) }]
     edges.push(edge)
   }
-  const options = layeredOptions(direction, variant)
   if (edges.some((e) => e.labels)) {
     // Inline: the label sits on the line, so it can only be read as belonging to that line.
     options["elk.edgeLabels.placement"] = "CENTER"

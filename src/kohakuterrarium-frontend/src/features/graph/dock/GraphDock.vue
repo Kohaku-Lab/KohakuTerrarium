@@ -98,9 +98,15 @@ function requestDelete() {
   pending.value = deleteRequestForSelection(props.view, props.actions, t)
 }
 
+/** Show the question `request` among the details. */
+function ask(request) {
+  activeTab.value = "details"
+  pending.value = request
+}
+
 function showDetails() {
   activeTab.value = "details"
 }
 
-defineExpose({ openChat, requestDelete, showDetails })
+defineExpose({ ask, openChat, requestDelete, showDetails })
 </script>

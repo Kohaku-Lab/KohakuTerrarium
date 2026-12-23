@@ -53,6 +53,7 @@ export function edgeElement(
     lit = false,
     pulseAt = 0,
     label = "",
+    told = false,
     menu = true,
   },
 ) {
@@ -98,6 +99,7 @@ export function edgeElement(
       lit,
       pulseAt,
       label,
+      told,
     },
   }
 }

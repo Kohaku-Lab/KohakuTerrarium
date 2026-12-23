@@ -233,15 +233,18 @@ html.dark .kt-graph-chip {
   outline-offset: 3px;
   opacity: 1;
 }
+.kt-graph-port.is-lit,
 .kt-graph-port.is-target,
 .kt-graph-port.is-source,
 .kt-graph-port.is-snapped {
   opacity: 1;
 }
+.kt-graph-port--send.is-lit,
 .kt-graph-port--send.is-target,
 .kt-graph-port--send.is-snapped {
   background: var(--kt-color-aquamarine);
 }
+.kt-graph-port--wire.is-lit::before,
 .kt-graph-port--wire.is-target::before,
 .kt-graph-port--wire.is-snapped::before {
   background: var(--kg-mark-sapphire);
@@ -320,6 +323,33 @@ html.dark .kt-graph-chip {
   background: var(--kt-graph-panel);
   box-shadow: 0 0 0 1px var(--kg-mark-iolite);
   pointer-events: none;
+}
+
+/* The card of a line, a group or a question. */
+.kt-graph-card {
+  position: absolute;
+  z-index: 30;
+  width: 18rem;
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--kt-graph-panel);
+  border: 1px solid var(--kt-graph-panel-border);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.28);
+}
+.kt-graph-card--ask {
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+}
+.kt-graph-card-close {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+}
+.kt-graph-line-words > :not(:first-child) {
+  color: var(--kt-color-warm-500);
 }
 
 /* An opened node: its head stays as it is, the rest grows out below it. */

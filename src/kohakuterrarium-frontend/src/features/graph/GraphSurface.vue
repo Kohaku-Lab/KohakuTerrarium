@@ -4,8 +4,8 @@
 
     <div class="flex-1 min-h-0 flex relative">
       <div class="flex-1 min-w-0 relative">
-        <BusView v-if="view.view === 'bus'" :view="view" :actions="actions" @open-chat="openChat" @request-delete="requestDelete" @menu="openMenu" />
-        <component :is="canvasView" v-else :key="view.view" ref="canvasEl" :view="view" :actions="actions" :flow-id="`${flowId}-${view.view}`" @open-chat="openChat" @request-delete="requestDelete" @quick-add="onCanvasQuickAdd" @focus-search="toolbarEl?.focusSearch()" @menu="openMenu" />
+        <BusView v-if="view.view === 'bus'" :view="view" :actions="actions" @open-chat="openChat" @request-delete="requestDelete()" @menu="openMenu" />
+        <component :is="canvasView" v-else :key="view.view" ref="canvasEl" :view="view" :actions="actions" :flow-id="`${flowId}-${view.view}`" v-bind="view.view === 'network' ? { inPlace } : {}" @open-chat="openChat" @request-delete="requestDelete()" @quick-add="onCanvasQuickAdd" @focus-search="toolbarEl?.focusSearch()" @menu="openMenu" />
         <button v-if="!dockOpen && !inPlace" class="absolute top-2 right-2 kt-graph-action bg-warm-50 dark:bg-warm-950" :title="t('graph.dock.open')" @click="dockOpen = true"><span class="i-carbon-side-panel-open" /></button>
       </div>
       <div v-if="dockOpen && !inPlace" class="border-l border-warm-200 dark:border-warm-700 min-h-0" :class="isCompact ? 'absolute inset-x-0 bottom-0 h-[65%] border-t z-20 shadow-lg' : 'shrink-0'" :style="isCompact ? null : { width: `${dockWidth}px` }">
@@ -43,7 +43,7 @@ import TiersView from "@/features/graph/views/tiers/TiersView.vue"
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
 import { menuItemsFor } from "@/features/graph/canvas/graphMenus"
 import GraphDock from "@/features/graph/dock/GraphDock.vue"
-import { deleteRequestForSelection } from "@/features/graph/dock/details/deleteRequests"
+import { deleteRequestForSelection, sessionStopRequest } from "@/features/graph/dock/details/deleteRequests"
 import GraphInvite from "@/features/graph/toolbar/GraphInvite.vue"
 import GraphQuickAdd from "@/features/graph/toolbar/GraphQuickAdd.vue"
 import GraphToolbar from "@/features/graph/toolbar/GraphToolbar.vue"
@@ -134,10 +134,18 @@ function openChat() {
   requestAnimationFrame(() => dockEl.value?.openChat())
 }
 
-function requestDelete() {
+function askToStop(session, at) {
+  const request = sessionStopRequest(view, actions, t, session)
+  if (inPlace.value) return canvasEl.value?.showCard(at, { request })
+  dockOpen.value = true
+  requestAnimationFrame(() => dockEl.value?.ask(request))
+}
+
+function requestDelete(at = null) {
   if (inPlace.value) {
     const request = deleteRequestForSelection(view, actions, t)
     if (!request) return
+    if (view.selection.kind === "group") return canvasEl.value?.showCard(at, { id: view.selection.id, request })
     asked.value = { id: view.selection.id, request }
     canvasEl.value?.openNode(view.selection.id, "details")
     return
@@ -174,7 +182,14 @@ function actionTarget(target) {
 // Read-only description of the clicked node or edge handed to extension actions.
 const actionContext = (target) => graphNodeInfo(target.kind, target.item)
 
-function openMenu({ target, ...anchor }) {
+// The one session on the canvas; its own actions are in the menu of the empty canvas.
+const shownSession = computed(() => {
+  const { sessions } = view.model
+  return sessions.find((s) => s.id === view.effectiveSessionId) || (sessions.length === 1 ? sessions[0] : null)
+})
+
+function openMenu({ target: clicked, ...anchor }) {
+  const target = clicked.kind === "pane" ? { ...clicked, item: shownSession.value } : clicked
   const own = menuItemsFor(target, view, t)
   const extra = actionTarget(target) ? actionMenuItems(actionTarget(target)) : []
   const items = extra.length && own.length ? [...own, { id: "ext-divider", divider: true }, ...extra] : [...own, ...extra]
@@ -190,16 +205,21 @@ function openTabFor(target) {
   if (target.kind === "creature") actions.openChatTab(target.item.sessionId, creatureTabKey(target.item))
   else if (target.kind === "channel") actions.openChatTab(target.item.sessionId, `ch:${target.item.name}`)
   else if (target.kind === "group") actions.openChatTab(target.item.key)
+  else if (target.kind === "pane") actions.openChatTab(target.item.id)
 }
 
-function showDetails() {
-  if (inPlace.value && canvasEl.value?.openNode(view.selection?.id, "details")) return
+function showDetails(at) {
+  if (inPlace.value) {
+    if (!canvasEl.value?.openNode(view.selection?.id, "details")) canvasEl.value?.showCard(at, { id: view.selection?.id })
+    return
+  }
   dockOpen.value = true
   requestAnimationFrame(() => dockEl.value?.showDetails())
 }
 
 function onMenuPick(id) {
   const target = menu.value?.target
+  const at = menu.value && { x: menu.value.x, y: menu.value.y }
   menu.value = null
   if (!target) return
   if (isActionMenuId(id)) return runActionMenuId(id, { target: actionTarget(target), ...actionContext(target) })
@@ -210,7 +230,7 @@ function onMenuPick(id) {
     case "open-tab":
       return openTabFor(target)
     case "inspect":
-      return actions.openInspector(item.sessionId)
+      return actions.openInspector(target.kind === "group" ? item.key : target.kind === "pane" ? item.id : item.sessionId)
     case "interrupt":
     case "start":
     case "stop":
@@ -225,14 +245,15 @@ function onMenuPick(id) {
       view.focusMode = true
       return
     case "details":
-      return showDetails()
+      return showDetails(at)
     case "wire-payload":
       return actions.updateWire(item, { withContent: item.withContent === false, prompt: item.prompt || "" })
     case "wire-reverse":
       return actions.reverseWire(item)
     case "remove":
+      return requestDelete(at)
     case "stop-session":
-      return requestDelete()
+      return target.kind === "pane" ? askToStop(item, at) : requestDelete(at)
     case "toggle-collapse":
       return view.toggleCollapse(item.id)
     case "focus-session":

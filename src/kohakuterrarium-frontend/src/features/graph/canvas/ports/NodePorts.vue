@@ -17,6 +17,8 @@ const props = defineProps({
   nodeId: { type: String, required: true },
   kind: { type: String, required: true },
   name: { type: String, required: true },
+  /** The port the line under the pointer ends at. */
+  lit: { type: String, default: "" },
   direction: { type: String, default: "right" },
 })
 
@@ -30,7 +32,7 @@ function placeOf({ out, at }) {
 
 function look(port) {
   const state = pull?.state
-  if (!state?.from) return ""
+  if (!state?.from) return props.lit === port ? "is-lit" : ""
   if (state.to?.node.id === props.nodeId && state.to.port === port) return "is-snapped"
   if (state.targets.get(props.nodeId) === port) return "is-target"
   if (state.from.node.id === props.nodeId && state.from.port === port) return "is-source"

@@ -1,6 +1,6 @@
 <template>
   <div ref="rootEl" class="kt-graph-canvas relative h-full w-full outline-none" tabindex="0" @keydown="onKeydown">
-    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="0.1" :max-zoom="2" :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :elevate-edges-on-select="!inPlace" :elevate-nodes-on-select="!inPlace" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => $emit('hover', node.type === 'group' ? null : node.id)" @node-mouse-leave="$emit('hover', null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="({ edge }) => $emit('hover-edge', edge.id)" @edge-mouse-leave="$emit('hover-edge', null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
+    <VueFlow :id="flowId" :nodes="nodes" :edges="edges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="0.1" :max-zoom="2" :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :elevate-edges-on-select="!inPlace" :elevate-nodes-on-select="!inPlace" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => $emit('hover', node.type === 'group' ? null : node.id)" @node-mouse-leave="$emit('hover', null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="$emit('hover-edge', null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
       <template #zoom-pane><slot name="zoom" /></template>
       <Background :pattern-color="canvasColors.grid" :gap="22" :size="1.2" />
       <Controls position="bottom-left" :show-interactive="false" />
@@ -46,7 +46,7 @@ const props = defineProps({
   inPlace: { type: Boolean, default: false },
   fitMinZoom: { type: Number, default: 0.55 },
 })
-const emit = defineEmits(["request-delete", "quick-add", "open-chat", "focus-search", "menu", "hover", "hover-edge", "pane-click"])
+const emit = defineEmits(["request-delete", "quick-add", "open-chat", "focus-search", "menu", "hover", "hover-edge", "pane-click", "show-card"])
 
 const { t } = useI18n()
 const theme = useThemeStore()
@@ -214,7 +214,9 @@ function onNodeClick({ node, event }) {
   const target = node.data?.target
   if (target) props.view.select(target.kind, target.selectId || node.id)
   rootEl.value?.focus({ preventScroll: true })
-  if (props.inPlace && event.target?.closest?.(".kt-graph-head")) emit("open-chat", node.id)
+  if (!props.inPlace) return
+  if (target?.kind === "group") emit("show-card", pointOf(event))
+  else if (event.target?.closest?.(".kt-graph-head")) emit("open-chat", node.id)
 }
 
 function onPaneClick() {
@@ -238,9 +240,16 @@ function onNodeContextMenu({ event, node }) {
   openMenuFor(event, node.id)
 }
 
-function onEdgeClick({ edge }) {
+const pointOf = (event) => screenToFlowCoordinate({ x: event.clientX, y: event.clientY })
+
+function onEdgePoint({ edge, event }) {
+  emit("hover-edge", edge.id, pointOf(event))
+}
+
+function onEdgeClick({ edge, event }) {
   if (edge.data?.target) props.view.select("edge", edge.id, edge.data.target.item)
   rootEl.value?.focus({ preventScroll: true })
+  if (props.inPlace && edge.data?.target) emit("show-card", pointOf(event))
 }
 
 function onEdgeContextMenu({ event, edge }) {
@@ -259,7 +268,7 @@ function onPaneContextMenu(event) {
 }
 
 function onKeydown(e) {
-  if (["INPUT", "TEXTAREA"].includes(e.target?.tagName) || e.target?.closest?.(".kt-graph-opened")) return
+  if (["INPUT", "TEXTAREA"].includes(e.target?.tagName) || e.target?.closest?.(".kt-graph-opened, .kt-graph-card")) return
   switch (e.key) {
     case "Delete":
     case "Backspace":
