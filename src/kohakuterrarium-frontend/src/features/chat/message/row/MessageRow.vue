@@ -249,6 +249,8 @@ import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import PearlCard from "@/features/canvas/cards/PearlCard.vue"
+import PointingChip from "@/features/canvas/pointing/PointingChip.vue"
+import { isPointing } from "@/features/canvas/pointing/pointing"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost.js"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
 import { sayToChat } from "@/features/chat/widgets/ktui/sayMessage.js"
@@ -378,6 +380,7 @@ function renderSharedContentPart(part) {
       name: part.meta?.source_name || part.file?.name || "",
     })
   }
+  if (isPointing(part)) return h(PointingChip, { part, tab: messageTab.value })
   if (part.type === "file" && part.file?.mime?.startsWith("video/")) {
     return h(VideoFilePreview, { file: part.file })
   }

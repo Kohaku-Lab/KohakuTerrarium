@@ -89,6 +89,14 @@ The creature learns of your change with your next message; the change alone does
 next change is made on your version. Where the two touch the same place, it gets your version and repeats
 its change there.
 
+## Point at a place
+
+With the hand on the canvas you show the creature what you mean. Click an element of a page, or a
+paragraph, heading or cell of a document; drag for an area of a page or a picture, or for lines of the
+source. The place stands above your draft to the creature that made the pearl and goes out with your
+message. The sent message shows it too, and a click on it opens that version. On a phone, tap the
+element; on pictures and drawings a finger marks an area.
+
 ## Keep a code block
 
 A code block in an answer stays in the chat. **Open in canvas** on the block makes it a pearl of that

@@ -1451,6 +1451,12 @@ At least one of `message` or `content` must be provided.
 | `type` | `"file"` | yes |
 | `file` | FilePayload | yes |
 
+A file with the `mime` `application/vnd.kt.pointing+json` is a place the user
+points at on the canvas. Its `content` is the JSON object
+`{"pearl_id", "title", "kind", "version", "place": {"element", "text", "lines": [from, to], "box": [left, top, right, bottom], "of"}}`;
+every field of `place` is optional, and `box` holds shares of the width and height
+from 0 to 1 of what `of` names (`page`, `canvas`, `img` or `video`).
+
 ### `ScratchpadPatch`
 
 | Field | Type | Required |

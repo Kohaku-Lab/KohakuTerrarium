@@ -304,6 +304,9 @@ document. The changes of `write`, `edit` and `multi_edit` show in the tool block
 A user's change of a pearl wakes nobody. With the user's next message the creature reads one line that says
 which pearl changed and how much, with the changed lines when they are short.
 
+The creature reads which pearl and version a place the user points at is in, where the element is in the page,
+its text, and the lines or the area in percent. What comes from the pearl is marked as untrusted.
+
 `##canvas##` / `##artifact##` markers in assistant text are shown too; they are deprecated.
 
 ## For package authors

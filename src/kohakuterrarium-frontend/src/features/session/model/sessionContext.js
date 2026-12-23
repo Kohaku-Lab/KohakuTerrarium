@@ -28,7 +28,7 @@
  *   Workspace each mount their own): composer attachments, per-conversation
  *   scroll offsets (kept with the chat store, so they also survive the shell
  *   remounting on a session switch) and the shown column's `actions`
- *   ({compact, clear, insert(text)}) for what lies over it.
+ *   ({compact, clear, insert(text), focus, composer}) for what lies over it.
  * - `secondColumn`: the same for the conversation beside the active one;
  *   `secondFocused` says whether that one was used last (Esc stops its turn).
  */

@@ -1262,6 +1262,10 @@ Request / response 用到的 Pydantic 模型。
 | `type` | `"file"` | 是 |
 | `file` | FilePayload | 是 |
 
+`mime` 是 `application/vnd.kt.pointing+json` 的檔案，表示使用者在畫布上指著的地方。它的 `content` 是 JSON 物件
+`{"pearl_id", "title", "kind", "version", "place": {"element", "text", "lines": [from, to], "box": [left, top, right, bottom], "of"}}`；
+`place` 的欄位都可以省略，`box` 是占寬和高的比例（0 到 1），以 `of` 指的東西（`page`、`canvas`、`img` 或 `video`）為準。
+
 ### `ScratchpadPatch`
 
 | 欄位 | 型別 | 必要 |

@@ -62,11 +62,15 @@ export function provideSessionCanvas(ctx, { phone }) {
     show(pearl ? pearl.key : localKey(`widget:${widgetId}`))
   }
 
+  /** Whether the session takes messages and changes. */
+  const isLive = computed(() => {
+    const session = ctx.instance.value
+    return !!session && session.state !== "paused" && session.is_live !== false
+  })
+
   /** Whether an earlier version of `pearl` can be made the newest one now. */
   function canRestore(pearl) {
-    const session = ctx.instance.value
-    if (!session || session.state === "paused" || session.is_live === false) return false
-    return !ctx.chat._browsedBranchByTab?.[tabOf(pearl.creature)]
+    return isLive.value && !ctx.chat._browsedBranchByTab?.[tabOf(pearl.creature)]
   }
 
   /**
@@ -96,6 +100,7 @@ export function provideSessionCanvas(ctx, { phone }) {
     select,
     show,
     showWidget,
+    isLive,
     canRestore,
     tabOf,
   }
