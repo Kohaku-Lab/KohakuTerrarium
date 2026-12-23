@@ -116,8 +116,9 @@ now, and `/goal resume` wakes it for the next one. Pass
 `autonomy=continue_when_ready` for a goal that keeps going on its own.
 `/goal list` shows every live goal in the focused creature's graph with
 its assignee, so a goal assigned to another creature is still visible.
-`/goal resume` reactivates a paused, waiting, or blocked goal and then
-wakes it; on an active manual goal it is simply the wake. Setting a new
+`/goal resume` makes a paused, waiting, or blocked goal run again and gives
+it a turn; on an active manual goal it is simply the wake. With its id it
+also starts a cancelled goal again, with everything it had. Setting a new
 goal while others are still live reports those goals; the per-creature
 active-goal limit is enforced by the runtime, and the command tells you
 to pause or cancel one when it is reached.
@@ -156,8 +157,8 @@ completion with evidence rather than assert it.
 ### Autonomy drives continuation (there is no GoalRunner)
 
 - `manual` — the Goal is worked once per wake and then waits; an
-  authorized actor must wake it again (`/goal resume`, or a dependency
-  becoming ready).
+  authorized actor must wake it again (`/goal resume`, "Resume" in an app, or
+  a dependency becoming ready).
 - `continue_when_ready` — after each settled turn the registration's
   readiness re-arms, so the generic Drive dispatcher emits the next
   ordinary Drive event. Continuation is the dispatcher reacting to
@@ -169,21 +170,22 @@ are met. Without those conditions it stays waiting. When the awaited result
 arrives, the assignee can use `drive_transition(status="active")` with the current
 revision. This restores eligibility; delivery still follows the existing autonomy
 and budget rules. A manual Goal that consumed its initial opportunity still
-needs an owner wake such as `/goal resume` for another delivery.
+needs a wake such as `/goal resume` for another delivery.
 
 `continue_when_ready` alone does not override `waiting`. The optional
 [`registrations.goal.unconditional_wake`](../reference/configuration.md#drive-settings-drive-settingsyaml)
 compatibility setting can restore automatic unconditional wake for Goals.
-`paused` and `blocked` still require the owner or privileged authority to
-resume; the assignee's new recovery permission applies only to `waiting`.
-A creature with that authority may also resume a goal you paused: you then see a
-notice in its chat, and it is told to say so.
+
+A goal that is paused, blocked, or cancelled can be made to run again by you, by
+the creature it is assigned to, by a creature above that one in the team, and by
+a privileged one, whoever stopped it. The goal's row says who did it and when,
+its history keeps every change, and you can pause it again at any time.
 
 ## Ownership
 
 Who owns a Goal (and who may fully manage it) depends on the creation
-path. Ownership is not assignment: the assignee pursues the work; the
-owner controls the record.
+path. Ownership is not assignment: the assignee pursues the work and may
+make a stopped goal run again; the owner controls the record.
 
 | Creation path | Default owner | Default assignee | Who may fully manage it |
 |---|---|---|---|
@@ -248,8 +250,8 @@ interrupted turn is settled the same way instead of being retried.
 The pause lasts until you are back. Your next message to that creature
 (or an edit or regenerate) resumes the Goal and delivers it again after
 that turn, so stopping one reply does not silently end the Goal. To keep
-it stopped, pause it yourself with `/goal pause`: an explicit pause is
-never resumed automatically. `/goal resume` (or a
+it stopped, pause it yourself with `/goal pause`: your next message does not
+end an explicit pause. `/goal resume` (or a
 wake through the generic Drive surfaces) also resumes it. Every surface marks the start of a
 drive-triggered turn in the transcript with the Goal id and delivery
 reason, so a turn the creature did not start from user input is never
