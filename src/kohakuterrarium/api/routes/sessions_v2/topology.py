@@ -204,6 +204,7 @@ async def send_session_channel(
 ):
     """Send a message to a channel of the session, wherever it runs.
 
+    ``reply_to`` is the id of the message this one answers.
     ``held_for`` names machines that are away and get the message when they are
     back, ``not_delivered_to`` those that will not get it.
     """
@@ -214,7 +215,12 @@ async def send_session_channel(
     )
     try:
         sent = await topology_lib.send_to_channel(
-            service, session_id, channel, content, req.sender
+            service,
+            session_id,
+            channel,
+            content,
+            req.sender,
+            reply_to=req.reply_to,
         )
         return {**sent.to_dict(), "status": "sent"}
     except KeyError as e:

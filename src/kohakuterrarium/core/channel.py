@@ -10,12 +10,15 @@ Channel types:
 """
 
 import asyncio
+import re
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
+from kohakuterrarium.llm.message import FilePart, ImagePart, normalize_content_parts
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -26,12 +29,75 @@ def generate_message_id() -> str:
     return f"msg_{uuid4().hex[:12]}"
 
 
+SHORT_ID_CHARS = 6
+"""How much of a message id a creature is shown."""
+
+QUOTE_CHARS = 120
+"""How much of an answered message goes along with its answer."""
+
+_UI_BLOCK = re.compile(r"<ui\b.*?(?:</ui>|\Z)", re.DOTALL | re.IGNORECASE)
+
+
+def short_id(message_id: str) -> str:
+    """The form of a message id that creatures read and answer with."""
+    if not message_id.startswith("msg_"):
+        return message_id
+    return message_id.removeprefix("msg_")[:SHORT_ID_CHARS]
+
+
+def is_message(message_id: Any, wanted: str) -> bool:
+    """Whether ``wanted`` is this message id, whole or in its short form."""
+    if not isinstance(message_id, str) or not message_id:
+        return False
+    return wanted in (message_id, short_id(message_id))
+
+
+def _plain(content: Any) -> str:
+    """The text of a message, with pictures and files by name."""
+    parts = normalize_content_parts(content)
+    if parts is None or isinstance(parts, str):
+        return parts or ""
+    words = []
+    for part in parts:
+        if isinstance(part, ImagePart):
+            words.append(
+                f"[image {part.source_name}]" if part.source_name else "[image]"
+            )
+        elif isinstance(part, FilePart):
+            words.append(f"[file {part.name or part.path or ''}]".replace(" ]", "]"))
+        else:
+            words.append(getattr(part, "text", "") or "")
+    return " ".join(words)
+
+
+def quote_of(message: Any) -> dict[str, Any]:
+    """Who wrote a message and how it begins, as carried by an answer to it.
+
+    ``message`` is a ``ChannelMessage`` or its recorded row.
+    """
+
+    def read(name: str) -> Any:
+        if isinstance(message, dict):
+            return message.get(name)
+        return getattr(message, name, None)
+
+    text = " ".join(_UI_BLOCK.sub("[inline UI]", _plain(read("content"))).split())
+    if len(text) > QUOTE_CHARS:
+        text = text[:QUOTE_CHARS].rstrip() + "…"
+    return {
+        "sender": read("sender") or "",
+        "sender_id": read("sender_id"),
+        "text": text,
+    }
+
+
 @dataclass
 class ChannelMessage:
     """A channel message with display and stable routing identities.
 
     ``sender_id`` distinguishes creatures that share a display ``sender``;
     consumers fall back to ``sender`` for messages from older producers.
+    ``quote`` describes the message ``reply_to`` names (see ``quote_of``).
     """
 
     sender: str
@@ -42,6 +108,18 @@ class ChannelMessage:
     reply_to: str | None = None
     channel: str | None = None
     sender_id: str | None = None
+    quote: dict[str, Any] | None = None
+
+    def fields(self) -> dict[str, Any]:
+        """The JSON fields that every view of a message shares, without its time."""
+        return {
+            "message_id": self.message_id,
+            "sender": self.sender,
+            "sender_id": self.sender_id,
+            "content": self.content,
+            "reply_to": self.reply_to,
+            "quote": self.quote,
+        }
 
 
 class BaseChannel(ABC):
@@ -53,6 +131,32 @@ class BaseChannel(ABC):
         self.history: list[ChannelMessage] = []
         self._max_history = max_history
         self._on_send_callbacks: list[Any] = []
+        # Finds a recorded message that is no longer in ``history``.
+        self.find_recorded: Callable[[str], Awaitable[Any]] | None = None
+
+    async def _attach_quote(self, message: ChannelMessage) -> None:
+        """Give an answer the whole id and the quote of the message it answers.
+
+        Of several messages with the same short id the newest is meant.
+        """
+        wanted = (message.reply_to or "").removeprefix("#")
+        if not wanted or message.quote is not None:
+            return
+        found = next(
+            (m for m in reversed(self.history) if is_message(m.message_id, wanted)),
+            None,
+        )
+        if found is None and self.find_recorded is not None:
+            try:
+                found = await self.find_recorded(wanted)
+            except Exception as e:
+                logger.warning("quote lookup failed", error=str(e), exc_info=True)
+        if found is None:
+            return
+        message.quote = quote_of(found)
+        message.reply_to = (
+            found.get("message_id") if isinstance(found, dict) else found.message_id
+        ) or wanted
 
     def on_send(self, callback: Any) -> None:
         """Register a callback fired on every send (before queue consumption).
@@ -115,6 +219,7 @@ class SubAgentChannel(BaseChannel):
         call time — tells the session store the producer blocked.
         """
         message.channel = self.name
+        await self._attach_quote(message)
         self.history.append(message)
         if len(self.history) > self._max_history:
             self.history = self.history[-self._max_history :]
@@ -254,6 +359,7 @@ class AgentChannel(BaseChannel):
     async def send(self, message: ChannelMessage) -> None:
         """Broadcast a message to all subscribers except the sender."""
         message.channel = self.name
+        await self._attach_quote(message)
         self.history.append(message)
         if len(self.history) > self._max_history:
             self.history = self.history[-self._max_history :]

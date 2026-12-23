@@ -24,6 +24,7 @@ import yaml
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.core.agent import model as _agent_model
+from kohakuterrarium.core.channel import short_id
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.skills.registry import SCRATCHPAD_ENABLED_KEY
 from kohakuterrarium.studio.studio import Studio
@@ -53,6 +54,7 @@ from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
+from kohakuterrarium.terrarium.tools.send import SendChannelTool
 from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
 
 pytestmark = pytest.mark.timeout(60)
@@ -336,7 +338,7 @@ class TestRuntimeTopologyResume:
         await service.add_channel(gid, "manual_chat", "user-added at runtime")
         await service.connect("alice", "bob", channel="manual_chat")
 
-        await service.send_channel_message(gid, "manual_chat", "before rename")
+        asked = await service.send_channel_message(gid, "manual_chat", "before rename")
         await service.rename_channel(gid, "manual_chat", "renamed_chat")
         renamed_page = await store.run(
             page_channel_store, store, "renamed_chat", session_id=gid
@@ -346,6 +348,20 @@ class TestRuntimeTopologyResume:
         assert [
             row["content"] for row in await service.channel_history(gid, "renamed_chat")
         ] == ["before rename", "after rename"]
+        # Bob reads the id of a message and answers it; the quote goes along.
+        await service.wire_creature(gid, "bob", "renamed_chat", "send")
+        answered = await SendChannelTool()._execute(
+            {
+                "channel": "renamed_chat",
+                "message": "it is",
+                "reply_to": short_id(asked.message_id),
+            },
+            context=ctx_of(engine1.get_creature("bob")),
+        )
+        assert answered.error is None, answered.error
+        last = (await service.channel_history(gid, "renamed_chat"))[-1]
+        quote = {"sender": "human", "sender_id": None, "text": "before rename"}
+        assert (last["reply_to"], last["quote"]) == (asked.message_id, quote)
 
         # Pre-shutdown sanity: live engine has the wiring.
         info_alice = await service.get_creature_info("alice")
@@ -396,6 +412,24 @@ class TestRuntimeTopologyResume:
         assert [row["content"] for row in resumed_page["items"]] == [
             "before rename",
             "after rename",
+            "it is",
+        ]
+        assert resumed_page["items"][-1]["quote"] == quote
+        # A message from before the restart is found: to answer it, and to show it.
+        await service2.send_channel_message(
+            sid, "renamed_chat", "still?", reply_to=last["message_id"]
+        )
+        [live] = await service2.channel_history(sid, "renamed_chat")
+        assert (live["quote"]["sender"], live["quote"]["text"]) == ("bob", "it is")
+        assert live["quote"]["sender_id"] == last["sender_id"]
+        page = await service2.channel_history_page(
+            sid, "renamed_chat", around=asked.message_id, limit=10
+        )
+        assert [m["content"] for m in page["messages"]] == [
+            "before rename",
+            "after rename",
+            "it is",
+            "still?",
         ]
         assert all(
             row["data"].get("channel_name") != "manual_chat"

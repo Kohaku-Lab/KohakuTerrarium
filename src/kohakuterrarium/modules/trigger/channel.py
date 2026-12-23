@@ -8,6 +8,7 @@ from kohakuterrarium.core.channel import (
     AgentChannel,
     ChannelRegistry,
     ChannelSubscription,
+    short_id,
 )
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.session import get_channel_registry
@@ -39,7 +40,7 @@ class ChannelTrigger(BaseTrigger):
                 "type": "string",
                 "description": (
                     "Prompt injected when a message arrives. Supports "
-                    "{content}, {channel}, {sender}, {message_id}, and "
+                    "{content}, {channel}, {sender}, {message_id}, {short_id}, and "
                     "message metadata placeholders."
                 ),
             },
@@ -53,7 +54,7 @@ class ChannelTrigger(BaseTrigger):
     setup_full_doc = (
         "Installs a ChannelTrigger. The agent wakes up whenever a message is "
         "delivered to `channel_name`. Use `{content}`, `{channel}`, `{sender}`, "
-        "`{message_id}`, or message metadata placeholders inside `prompt` to "
+        "`{message_id}`, `{short_id}`, or message metadata placeholders inside `prompt` to "
         "inline incoming message details. `filter_sender` limits the trigger "
         "to a specific sender. The creature's own name is auto-registered as "
         "the `ignore_sender` to prevent self-triggering."
@@ -234,6 +235,9 @@ class ChannelTrigger(BaseTrigger):
             )
         else:
             content = msg.content if isinstance(msg.content, str) else str(msg.content)
+        answered = self._answered(msg)
+        if answered:
+            content = f"{answered}\n{content}" if content else answered
         event_prompt = self._render_prompt(msg, content)
         if media and event_prompt is None:
             media = [TextPart(text=content), *media] if content else media
@@ -245,12 +249,27 @@ class ChannelTrigger(BaseTrigger):
                 "channel": self.channel_name,
                 "message_id": msg.message_id,
                 "raw_content": msg.content,
+                "reply_to": msg.reply_to or "",
+                "answered": answered,
                 **msg.metadata,
             },
         )
         if event_prompt is not None:
             event.prompt_override = event_prompt
         return event
+
+    def _answered(self, msg: Any) -> str:
+        """One line that says which message this one answers, or ""."""
+        quote = msg.quote
+        if not quote:
+            return ""
+        whose = f"{quote['sender']}'s"
+        writer_id = quote.get("sender_id")
+        if writer_id and writer_id in (self.ignore_sender_id, self.host_creature_id):
+            whose = "your"
+        elif msg.sender == quote["sender"] and msg.sender_id == writer_id:
+            whose = "their own"
+        return f'(in reply to {whose} message: "{quote["text"]}")'
 
     def _render_prompt(self, msg: Any, content: str) -> str | None:
         """Render the prompt template against channel message metadata."""
@@ -263,6 +282,7 @@ class ChannelTrigger(BaseTrigger):
                 "sender": msg.sender,
                 "channel": self.channel_name,
                 "message_id": msg.message_id,
+                "short_id": short_id(msg.message_id),
                 "reply_to": msg.reply_to or "",
                 "sender_id": getattr(msg, "sender_id", None) or "",
             }

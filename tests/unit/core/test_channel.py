@@ -6,6 +6,7 @@ from datetime import datetime
 import pytest
 
 from kohakuterrarium.core.channel import (
+    QUOTE_CHARS,
     AgentChannel,
     Channel,
     ChannelMessage,
@@ -13,6 +14,9 @@ from kohakuterrarium.core.channel import (
     ChannelSubscription,
     SubAgentChannel,
     generate_message_id,
+    is_message,
+    quote_of,
+    short_id,
 )
 
 # ── ChannelMessage / IDs ──────────────────────────────────────────
@@ -308,3 +312,80 @@ class TestChannelRegistry:
 class TestChannelAlias:
     def test_channel_alias_is_subagent(self):
         assert Channel is SubAgentChannel
+
+
+# ── Answers and their quotes ──────────────────────────────────────
+
+
+class TestQuote:
+    async def test_an_answer_carries_who_wrote_the_other_and_its_start(self):
+        ch = AgentChannel("room")
+        first = ChannelMessage(sender="a", sender_id="a_1", content="one\n two  " * 60)
+        await ch.send(first)
+        answer = ChannelMessage(sender="b", content="ok", reply_to=first.message_id)
+        await ch.send(answer)
+        text = answer.quote.pop("text")
+        assert answer.quote == {"sender": "a", "sender_id": "a_1"}
+        assert text.startswith("one two one two") and text.endswith("…")
+        assert QUOTE_CHARS - 5 < len(text) <= QUOTE_CHARS + 1
+        assert first.quote is None
+
+    def test_pictures_and_inline_ui_are_named_not_copied(self):
+        picture = {"type": "image_url", "image_url": {"url": "data:image/png;base64,A"}}
+        parts = [{"type": "text", "text": "see"}, picture]
+        text = quote_of({"sender": "a", "content": parts})["text"]
+        assert text == "see [image]"
+        block = "Pick one <ui>\n<button>Yes</button>\n</ui> now"
+        assert quote_of({"content": block})["text"] == "Pick one [inline UI] now"
+
+    async def test_the_short_id_names_the_newest_message_and_becomes_whole(self):
+        ch = AgentChannel("room")
+        for last, text in (("111111", "old"), ("222222", "new")):
+            await ch.send(ChannelMessage("a", text, message_id=f"msg_abcdef{last}"))
+        for wanted in ("abcdef", "#abcdef", "msg_abcdef222222"):
+            answer = ChannelMessage("b", "ok", reply_to=wanted)
+            await ch.send(answer)
+            assert answer.quote["text"] == "new"
+            assert answer.reply_to == "msg_abcdef222222"
+        first = ChannelMessage("b", "ok", reply_to="msg_abcdef111111")
+        await ch.send(first)
+        assert first.quote["text"] == "old"
+
+    def test_a_piece_of_an_id_is_no_id(self):
+        whole = "msg_abcdef123456"
+        assert short_id(whole) == "abcdef"
+        assert is_message(whole, "abcdef") and is_message(whole, whole)
+        for wrong in ("", "abc", "abcdef1", "msg_abcdef", "bcdef1"):
+            assert not is_message(whole, wrong)
+        assert not is_message(None, "abcdef") and not is_message("", "")
+
+    async def test_an_older_message_is_found_in_the_record(self):
+        ch = AgentChannel("room")
+
+        async def find(message_id):
+            return {"sender": "a", "content": "old"} if message_id == "m1" else None
+
+        ch.find_recorded = find
+        for wanted, text in (("m1", "old"), ("m2", None)):
+            answer = ChannelMessage(sender="b", content="ok", reply_to=wanted)
+            await ch.send(answer)
+            assert answer.reply_to == wanted
+            assert (answer.quote or {}).get("text") == text
+
+    async def test_a_failing_record_does_not_stop_the_message(self):
+        ch = AgentChannel("room")
+
+        async def find(message_id):
+            raise OSError("gone")
+
+        ch.find_recorded = find
+        heard = ch.subscribe("x")
+        await ch.send(ChannelMessage(sender="b", content="ok", reply_to="m1"))
+        assert (await heard.receive(timeout=1)).quote is None
+
+    async def test_a_given_quote_stays(self):
+        ch = AgentChannel("room")
+        await ch.send(ChannelMessage(sender="a", content="here", message_id="m1"))
+        given = {"sender": "a", "sender_id": None, "text": "there"}
+        await ch.send(ChannelMessage("b", "ok", reply_to="m1", quote=given))
+        assert ch.history[-1].quote == given
