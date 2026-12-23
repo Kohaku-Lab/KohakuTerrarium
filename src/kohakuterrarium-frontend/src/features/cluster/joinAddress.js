@@ -1,3 +1,5 @@
+import { isLoopback } from "@/platform/hosts/address"
+
 const DEFAULT_LAB_PORT = "8100"
 
 /**
@@ -11,4 +13,16 @@ const DEFAULT_LAB_PORT = "8100"
 export function labJoinAddress(pageUrl, labBind) {
   const port = /:(\d+)$/.exec(labBind || "")?.[1] || DEFAULT_LAB_PORT
   return `ws://${new URL(pageUrl).hostname}:${port}`
+}
+
+/**
+ * How a worker's connection to an address travels: ``"encrypted"``, ``"unencrypted"``,
+ * or ``""`` on this computer alone and for what is no address yet.
+ * @param {string} address
+ */
+export function joinEncryption(address) {
+  const url = URL.canParse(address) ? new URL(address) : null
+  if (url?.protocol === "wss:") return "encrypted"
+  if (url?.protocol !== "ws:" || !url.hostname || isLoopback(url.hostname)) return ""
+  return "unencrypted"
 }

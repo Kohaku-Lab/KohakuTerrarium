@@ -74,7 +74,8 @@ export default {
   "settings.moduleInfo.plugin.compact.auto":
     "토큰 사용량이 많으면 백그라운드 압축을 시작합니다. 비활성화해도 크리처는 회차 경계에서 확인하지만 하위 에이전트는 자동 실행하지 않습니다.",
   "settings.moduleInfo.plugin.goal": "선택적 /goal 명령과 Drive 기반 목표 안내를 제공합니다.",
-  "settings.moduleInfo.plugin.ui.apps": "크리처가 대화형 HTML 앱을 표시하도록 허용합니다.",
+  "settings.moduleInfo.plugin.ui.apps":
+    "크리처가 페이지, 문서, 코드, 이미지를 채팅 옆 캔버스에 올릴 수 있게 합니다.",
   "settings.moduleInfo.plugin.ui.declarative":
     "응답에 표, 차트, 다이어그램 및 컨트롤을 표시합니다.",
   "settings.moduleInfo.plugin.ui.view":

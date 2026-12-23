@@ -10,9 +10,6 @@
 .ui-event-card .el-button + .el-button {
   margin-left: 0;
 }
-.ui-event-card.ui-event-done {
-  opacity: 0.55;
-}
 .ui-event-header {
   display: flex;
   align-items: center;
@@ -59,6 +56,15 @@
 .ui-event-card.accent-error {
   border-color: color-mix(in srgb, var(--kt-color-coral, #d46b6b) 40%, transparent);
   background: color-mix(in srgb, var(--kt-color-coral, #d46b6b) 6%, transparent);
+}
+/* An answered card steps back: no accent, quiet words that stay readable. */
+.ui-event-card.ui-event-done {
+  border-color: var(--color-border);
+  background: transparent;
+  color: var(--kg-muted);
+}
+.ui-event-done .ui-event-header > * {
+  color: inherit;
 }
 /* A card link action whose target the host cannot resolve: shown, not hidden. */
 .card-link-unavailable {

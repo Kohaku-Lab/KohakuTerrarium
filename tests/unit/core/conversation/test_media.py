@@ -271,6 +271,11 @@ async def test_restored_file_invalidates_confirmation(history_agent):
     assert agent.controller.conversation.snapshot_messages() == before
 
 
+def _without_timings(events):
+    """Events without the hook timings, which are written whenever a hook ends."""
+    return [event for event in events if event["type"] != "plugin_hook_timing"]
+
+
 async def test_repair_reads_event_fields_off_the_event_loop(history_agent, monkeypatch):
     agent = history_agent
     store = agent.session_store
@@ -282,7 +287,7 @@ async def test_repair_reads_event_fields_off_the_event_loop(history_agent, monke
         branch_id=1,
         parent_branch_path=[(1, 1)],
     )
-    whole = store.get_events("media")
+    whole = _without_timings(store.get_events("media"))
     loop_thread = threading.get_ident()
     reads = []
     read_fields = store.get_event_fields
@@ -300,16 +305,13 @@ async def test_repair_reads_event_fields_off_the_event_loop(history_agent, monke
     found, token = await repair_history_images(agent)
     assert [item.turn_index for item in found] == [1]
     assert len(reads) == 1 and reads[0][0] != loop_thread
-    assert all("output" not in row and "content" not in row for row in reads[0][1])
+    read = _without_timings(reads[0][1])
+    assert all("output" not in row and "content" not in row for row in read)
     kept = {"event_id", "type", "turn_index", "branch_id"}
-    assert [{k: v for k, v in row.items() if k in kept} for row in reads[0][1]] == [
+    assert [{k: v for k, v in row.items() if k in kept} for row in read] == [
         {k: v for k, v in event.items() if k in kept} for event in whole
     ]
-    paths = [
-        row["parent_branch_path"]
-        for row in reads[0][1]
-        if row.get("parent_branch_path")
-    ]
+    paths = [row["parent_branch_path"] for row in read if row.get("parent_branch_path")]
     stored = [event for event in whole if event.get("parent_branch_path")]
     assert len(paths) == len(stored) >= 2
     assert all(path == ((1, 1),) for path in paths)

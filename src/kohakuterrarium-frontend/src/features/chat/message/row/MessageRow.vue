@@ -73,7 +73,7 @@
             </button>
           </div>
         </div>
-        <p v-if="editTextRestricted" data-testid="edit-text-restricted" class="text-xs text-warm-500 dark:text-warm-400">{{ t("chat.editMergedTextDisabled") }}</p>
+        <p v-if="editTextRestricted" data-testid="edit-text-restricted" class="text-xs text-warm-500">{{ t("chat.editMergedTextDisabled") }}</p>
         <div class="message-edit-input-row flex gap-2 pl-2 pr-3 py-2 rounded-xl bg-warm-50 dark:bg-warm-800 border border-warm-200 dark:border-warm-700 focus-within:border-iolite/40 transition-colors items-end">
           <input ref="editImageInputEl" data-edit-role="add-image" type="file" accept="image/*" class="hidden" @change="(e) => onEditFileChange(e, 'image')" />
           <input ref="editFileInputEl" data-edit-role="add-file" type="file" class="hidden" @change="(e) => onEditFileChange(e, 'file')" />
@@ -97,7 +97,7 @@
       </div>
       <div v-else-if="skillTurn" data-test="skill-turn">
         <div class="whitespace-pre-wrap break-words">{{ skillTurn.line }}</div>
-        <button type="button" class="mt-1 flex items-center gap-1 text-xs text-warm-500 dark:text-warm-400 bg-transparent border-none p-0 cursor-pointer" :aria-expanded="!!expandedTools['skill_' + message.id]" @click="toggleTool('skill_' + message.id)">
+        <button type="button" class="mt-1 flex items-center gap-1 text-xs text-warm-500 bg-transparent border-none p-0 cursor-pointer" :aria-expanded="!!expandedTools['skill_' + message.id]" @click="toggleTool('skill_' + message.id)">
           <span class="i-carbon-chevron-down text-[10px] transition-transform" :class="{ 'rotate-180': expandedTools['skill_' + message.id] }" />
           {{ t("chat.skillInstructions") }}
         </button>
@@ -107,7 +107,7 @@
       </div>
       <ConversationMessage v-else :message="message" :render-text="renderSharedText" :render-content-part="renderSharedContentPart" bare />
       <p v-if="editError || branchOperationError" class="mt-1 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ editError || branchOperationError }}</p>
-      <p v-else-if="waitingPhaseLabel && ownsBranchOperation" class="mt-1 text-sm text-warm-500 dark:text-warm-400 flex items-center gap-2" data-testid="branch-waiting-phase">
+      <p v-else-if="waitingPhaseLabel && ownsBranchOperation" class="mt-1 text-sm text-warm-500 flex items-center gap-2" data-testid="branch-waiting-phase">
         <span class="i-carbon-circle-dash animate-spin text-xs" />
         <span>{{ waitingPhaseLabel }}</span>
       </p>

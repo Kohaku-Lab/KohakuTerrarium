@@ -20,9 +20,9 @@
           <strong>{{ card.title }}</strong>
           <p v-for="line in card.lines" :key="line" class="m-0 break-words">{{ line }}</p>
         </div>
-        <button type="button" class="w-9 h-9 shrink-0 flex items-center justify-center bg-transparent border-none text-warm-500 dark:text-warm-400" :aria-label="t('common.close')" data-test="lesson-card-close" @click="card = null"><span class="i-carbon-close" /></button>
+        <button type="button" class="w-9 h-9 shrink-0 flex items-center justify-center bg-transparent border-none text-warm-500" :aria-label="t('common.close')" data-test="lesson-card-close" @click="card = null"><span class="i-carbon-close" /></button>
       </div>
-      <p v-if="view.demo_text" class="m-0 text-xs leading-5 text-warm-500 dark:text-warm-400" data-test="lesson-demo">
+      <p v-if="view.demo_text" class="m-0 text-xs leading-5 text-warm-500" data-test="lesson-demo">
         {{ view.demo_text.text }} <button type="button" class="p-0 bg-transparent border-none text-xs text-iolite dark:text-iolite-light hover:underline" data-test="lesson-connect" @click="connectModel">{{ t("setup.connect") }}</button>
       </p>
     </template>

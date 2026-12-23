@@ -1,11 +1,11 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
-const os = require('node:os')
 const path = require('node:path')
 const test = require('node:test')
 
 const { createMediaView } = require('../src/host/mediaView.cjs')
 const { renderWebviewHtml } = require('../src/host/webview.cjs')
+const { tempFolder } = require('./tempFolder.cjs')
 
 const REF = '/api/sessions/graph_1/artifacts/generated_videos/clip.mp4'
 const tick = () => new Promise((resolve) => setImmediate(resolve))
@@ -110,7 +110,7 @@ test('createMediaView scopes a private root, wires the localResourceRoot, and ne
   const { vscode, webview } = fakeEnv()
   assert.equal(createMediaView({ vscode, webview, storageDir: null }), null)
 
-  const storageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-mediaview-'))
+  const storageDir = tempFolder('kt-mediaview-')
   const media = createMediaView({ vscode, webview, storageDir })
   try {
     assert.equal(media.resourceRoot.fsPath, storageDir)
@@ -124,7 +124,7 @@ test('createMediaView scopes a private root, wires the localResourceRoot, and ne
 
 test('open drives a non-text tab and a closed tab reconciles the editor lease', async () => {
   const env = fakeEnv()
-  const storageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-mediaview-'))
+  const storageDir = tempFolder('kt-mediaview-')
   const media = createMediaView({ vscode: env.vscode, webview: env.webview, storageDir })
   try {
     await media.start()
@@ -151,7 +151,7 @@ test('open drives a non-text tab and a closed tab reconciles the editor lease', 
 
 test('releaseView then a later tab close deletes the resource and its spool entry', async () => {
   const env = fakeEnv()
-  const storageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-mediaview-'))
+  const storageDir = tempFolder('kt-mediaview-')
   const media = createMediaView({ vscode: env.vscode, webview: env.webview, storageDir })
   try {
     await media.start()
@@ -181,7 +181,7 @@ test('releaseView then a later tab close deletes the resource and its spool entr
 test('the reconciliation sweep stays idle without editor leases and cleans up on dispose', async () => {
   const env = fakeEnv()
   const fake = fakeTimers()
-  const storageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-mediaview-'))
+  const storageDir = tempFolder('kt-mediaview-')
   const media = createMediaView({ vscode: env.vscode, webview: env.webview, storageDir, timers: fake.timers })
   try {
     await media.start()
@@ -207,7 +207,7 @@ test('the reconciliation sweep stays idle without editor leases and cleans up on
 test('a periodic sweep reclaims an editor lease whose close event was missed', async () => {
   const env = fakeEnv()
   const fake = fakeTimers()
-  const storageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-mediaview-'))
+  const storageDir = tempFolder('kt-mediaview-')
   const media = createMediaView({ vscode: env.vscode, webview: env.webview, storageDir, timers: fake.timers })
   try {
     await media.start()
@@ -236,7 +236,7 @@ test('a periodic sweep reclaims an editor lease whose close event was missed', a
 test('the sweep keeps a lease whose editor tab is still listed in tabGroups.all', async () => {
   const env = fakeEnv()
   const fake = fakeTimers()
-  const storageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-mediaview-'))
+  const storageDir = tempFolder('kt-mediaview-')
   const media = createMediaView({ vscode: env.vscode, webview: env.webview, storageDir, timers: fake.timers })
   try {
     await media.start()
@@ -256,7 +256,7 @@ test('the sweep keeps a lease whose editor tab is still listed in tabGroups.all'
 
 test('setBackend aborts an in-flight prepare when the credentials change on a reused runtime', async () => {
   const env = fakeEnv()
-  const storageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-mediaview-'))
+  const storageDir = tempFolder('kt-mediaview-')
   const media = createMediaView({ vscode: env.vscode, webview: env.webview, storageDir })
   let release
   const gate = new Promise((resolve) => {
@@ -302,7 +302,7 @@ test('setBackend aborts an in-flight prepare when the credentials change on a re
 
 test('setBackend does not abort an in-flight prepare when the backend and token are unchanged', async () => {
   const env = fakeEnv()
-  const storageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-mediaview-'))
+  const storageDir = tempFolder('kt-mediaview-')
   const media = createMediaView({ vscode: env.vscode, webview: env.webview, storageDir })
   let release
   const gate = new Promise((resolve) => {
@@ -350,9 +350,9 @@ test('setBackend does not abort an in-flight prepare when the backend and token 
 })
 
 test('save copies the spooled file through the Save dialog and reports a completed save', async () => {
-  const target = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'kt-save-')), 'clip.mp4')
+  const target = path.join(tempFolder('kt-save-'), 'clip.mp4')
   const env = fakeEnv({ saveTarget: { fsPath: target } })
-  const storageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-mediaview-'))
+  const storageDir = tempFolder('kt-mediaview-')
   const media = createMediaView({ vscode: env.vscode, webview: env.webview, storageDir })
   try {
     await media.start()
@@ -369,7 +369,7 @@ test('save copies the spooled file through the Save dialog and reports a complet
 
 test('a dismissed Save dialog returns a distinguishable cancelled result and copies nothing', async () => {
   const env = fakeEnv({ saveTarget: null })
-  const storageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-mediaview-'))
+  const storageDir = tempFolder('kt-mediaview-')
   const media = createMediaView({ vscode: env.vscode, webview: env.webview, storageDir })
   try {
     await media.start()
@@ -387,7 +387,7 @@ test('a dismissed Save dialog returns a distinguishable cancelled result and cop
 
 test('dispose reclaims the whole root and tears down the tab listener', async () => {
   const env = fakeEnv()
-  const storageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-mediaview-'))
+  const storageDir = tempFolder('kt-mediaview-')
   const media = createMediaView({ vscode: env.vscode, webview: env.webview, storageDir })
   const root = await media.start()
   assert.equal((await fs.readdir(storageDir)).includes(path.basename(root)), true)

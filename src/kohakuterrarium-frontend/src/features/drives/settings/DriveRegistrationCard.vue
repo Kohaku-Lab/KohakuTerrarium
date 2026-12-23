@@ -11,7 +11,7 @@
             {{ stateChip.label }}
           </span>
         </div>
-        <div v-if="description" class="text-[11px] text-warm-500 dark:text-warm-400 mt-1">
+        <div v-if="description" class="text-[11px] text-warm-500 mt-1">
           {{ description }}
         </div>
         <div class="text-[10px] text-warm-400 font-mono mt-1 flex items-center gap-2 flex-wrap">
@@ -48,7 +48,7 @@
     <div class="flex items-start gap-3 border-t border-warm-100 dark:border-warm-800 pt-2 mt-1">
       <div class="flex-1 min-w-0">
         <div class="text-xs text-warm-700 dark:text-warm-300">{{ t("settings.drive.card.autoWake") }}</div>
-        <div class="text-[11px] text-warm-500 dark:text-warm-400 mt-1">{{ t("settings.drive.card.autoWakeHint") }}</div>
+        <div class="text-[11px] text-warm-500 mt-1">{{ t("settings.drive.card.autoWakeHint") }}</div>
       </div>
       <el-switch :model-value="reg.unconditional_wake" :disabled="disabled || !reg.enabled || reg.conflict" :aria-label="t('settings.drive.card.autoWakeAria', { name: reg.name })" @change="$emit('update-wake', reg.name, $event)" />
     </div>
@@ -121,7 +121,7 @@ const stateChip = computed(() => {
     case "load-error":
       return { label: t("settings.drive.card.state.loadError"), icon: "i-carbon-error", class: "bg-coral/15 text-coral-shadow dark:text-coral-light" }
     default:
-      return { label: t("settings.drive.card.state.available"), icon: "i-carbon-circle-dash", class: "bg-warm-200/60 dark:bg-warm-700/60 text-warm-500 dark:text-warm-400" }
+      return { label: t("settings.drive.card.state.available"), icon: "i-carbon-circle-dash", class: "bg-warm-200/60 dark:bg-warm-700/60 text-warm-500" }
   }
 })
 

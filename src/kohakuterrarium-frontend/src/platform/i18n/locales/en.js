@@ -1290,8 +1290,10 @@ export default {
   "cluster.wizard.hostUrl": "Host URL (ws://…)",
   "cluster.wizard.token": "Pairing token",
   "cluster.wizard.tokenPlaceholder": "Paste the freshly-rotated token",
-  "cluster.wizard.tokenHint":
-    "Token is sent over TLS — never paste it in chat or commit it to a repo.",
+  "cluster.wizard.tokenHint": "Never paste it in chat or commit it to a repo.",
+  "cluster.wizard.encrypted": "This connection is encrypted.",
+  "cluster.wizard.unencrypted":
+    "This connection is not encrypted: others on the network between can read the token, conversations and model logins. That is fine in a network of your own or a VPN; otherwise use a wss:// address.",
   "cluster.wizard.workerName": "Worker name",
   "cluster.wizard.command": "Command",
   "cluster.wizard.copy": "Copy",
@@ -1299,8 +1301,6 @@ export default {
   "cluster.wizard.copyFailed": "Clipboard not available — copy the command manually.",
   "cluster.wizard.runHint":
     "Run this on the worker. The worker keeps its own ~/.kohakuterrarium and connects when ready.",
-  "cluster.wizard.atLogin":
-    "To start the worker by itself whenever you log in on that computer, run the command once more with --at-login on at the end (Windows, macOS). On Linux, use kt service install --client.",
 
   // ── Auth — L4 user accounts ─────────────────────────────────────
   "auth.user.menuTitle": ({ username }) => `Logged in as ${username}`,

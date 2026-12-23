@@ -23,7 +23,7 @@ const VALID_DENSITIES = ["compact", "regular", "expansive"]
 const byWidth = (width) => (width < REGULAR_MAX ? "regular" : "expansive")
 
 export function useDensity() {
-  const { compact, automaticCompact, width, override, setOverride } = useShellKind()
+  const { compact, automaticCompact, byFinger, width, override, setOverride } = useShellKind()
   const density = computed(() => {
     if (compact.value) return "compact"
     return VALID_DENSITIES.includes(override.value) ? override.value : byWidth(width.value)
@@ -34,6 +34,7 @@ export function useDensity() {
     override,
     setOverride,
     isCompact: compact,
+    byFinger,
     isRegular: computed(() => density.value === "regular"),
     isExpansive: computed(() => density.value === "expansive"),
   }

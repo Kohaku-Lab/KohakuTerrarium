@@ -415,9 +415,7 @@ API 令牌和邀请由 CSPRNG 生成并以哈希形式存储，DB 泄漏无法�
 
 框架在 1.5.0 中**不**自己终止 TLS。运营者在前面放置反向代理
 （Caddy / nginx / Traefik）来处理 HTTPS。参见
-[反向代理部署](deployment-reverse-proxy.md)。当 ``auth`` 启用
-但主机 URL 为明文 ``http://`` 且非 loopback 时，前端会显示横幅
-*"连接未加密"*。
+[反向代理部署](deployment-reverse-proxy.md)。
 
 ## 参见
 

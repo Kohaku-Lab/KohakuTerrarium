@@ -1,0 +1,177 @@
+"""``kt service --client`` on Windows and macOS."""
+
+import argparse
+import asyncio
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+from kohakuterrarium.cli import lab_client, self_uninstall, service
+from kohakuterrarium.cli.commands import build_parser
+from kohakuterrarium.cli.login_service import login_note
+from kohakuterrarium.serving.at_login import worker
+from kohakuterrarium.serving.at_login.worker import LoginStart, installed
+from tests.helpers.login_starts import SYSTEMS, open_host, use_system
+from tests.helpers.waiting import wait_until
+
+HOST = ("--host-url", "ws://127.0.0.1:18777", "--host-token", "t")
+
+
+@pytest.fixture(params=sorted(SYSTEMS))
+def system(request, monkeypatch):
+    return use_system(monkeypatch, request.param)
+
+
+@pytest.fixture
+def started(monkeypatch):
+    """The folders of the workers that would run now."""
+    homes = []
+    monkeypatch.setattr(LoginStart, "start", lambda start: homes.append(start.home))
+    return homes
+
+
+def _service(command: str, *words: str) -> int:
+    parsed = build_parser().parse_args(["service", command, "--client", *words])
+    return service.service_cli(parsed)
+
+
+def test_install_status_and_uninstall(system, started, tmp_path, capsys):
+    below = ("--home-dir", str(tmp_path / "工作 區"))
+    assert _service("status") == 0
+    assert "No worker of this user starts at login." in capsys.readouterr().out
+
+    assert _service("install", "--name", "a", *below, *HOST) == 0
+    assert _service("install", "--name", "b", *below, *HOST) == 0
+    out = capsys.readouterr().out
+    assert "'a' runs now, and again whenever you log in" in out
+    assert started == [(tmp_path / "工作 區" / name).resolve() for name in "ab"]
+    assert LoginStart(started[0]).settings() == {
+        "host_url": "ws://127.0.0.1:18777",
+        "host_token": "t",
+        "client_name": "a",
+    }
+
+    assert _service("uninstall") == 2
+    assert "name one with --name" in capsys.readouterr().err
+    assert _service("uninstall", "--name", "a") == 0
+    out = capsys.readouterr().out
+    assert "'a' does not start at login any more." in out and str(started[0]) in out
+    assert _service("status") == 0
+    assert capsys.readouterr().out.startswith("b: starts at login, not running")
+    assert [start.worker for start in installed()] == ["b"]
+    assert _service("uninstall") == 0
+    assert installed() == []
+
+
+def test_a_worker_keeps_its_folder_and_another_gets_its_own(system, started):
+    own = Path(os.environ["KT_CONFIG_DIR"]).resolve()
+    assert _service("install", "--name", "a", *HOST) == 0
+    assert _service("install", "--name", "b", *HOST) == 0
+    assert _service("install", "--name", "a", "--host-token", "new") == 0
+    assert started == [own, own.with_name(own.name + "-workers") / "b", own]
+    settings = LoginStart(own).settings()
+    assert (settings["host_token"], settings["host_url"]) == ("new", HOST[1])
+
+
+def test_install_needs_an_address_and_a_token(system, started, tmp_path, capsys):
+    assert _service("install", *HOST[:2]) == 2
+    assert "--host-token is required" in capsys.readouterr().err
+    assert _service("install", "--no-install", *HOST) == 0
+    assert started == [] and installed() == []
+
+
+def test_status_names_what_is_gone(system, started, tmp_path, capsys):
+    assert _service("install", "--name", "a", *HOST) == 0
+    (start,) = installed()
+    gone = str(tmp_path / "old" / "python")
+    system.write(start.name, [gone, system.read(start.name)[1]])
+    capsys.readouterr()
+    assert _service("status", "--name", "a") == 0
+    assert f"points to nothing, {gone} is not there" in capsys.readouterr().out
+    assert gone in login_note("a")
+
+
+def test_a_worker_started_by_hand_hears_of_it_once(system, started):
+    assert "kt service install --client --name gpu" in login_note("gpu")
+    assert login_note("gpu") == ""
+
+
+async def test_the_offer_comes_after_a_join_in_a_terminal(
+    system, tmp_path, monkeypatch, capsys
+):
+    async with open_host(tmp_path / "sessions") as (address, _service, _tokens):
+        words = ["client", "--host", address, "--token", "t", "--name", "gpu"]
+        args = build_parser().parse_args(words)
+        seen = []
+        for terminal in (False, True, True):
+            monkeypatch.setattr(sys.stdout, "isatty", lambda t=terminal: t)
+            running = asyncio.create_task(lab_client._run_worker(args))
+            shown = ""
+            while "connected to" not in shown:
+                assert not running.done(), await running
+                await asyncio.sleep(0.05)
+                shown += capsys.readouterr().out
+            running.cancel()
+            await running
+            seen.append("kt service install" in shown + capsys.readouterr().out)
+    assert seen == [False, True, False]
+
+
+async def test_an_installed_worker_joins_and_an_uninstalled_one_leaves(
+    system, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("KT_CLIENT_NAME", "another")
+    async with open_host(tmp_path / "sessions") as (address, host, tokens):
+        words = ("--name", "gpu", "--home-dir", str(tmp_path / "工作 區"))
+        host_words = ("--host-url", address, "--host-token", "s3cret")
+        try:
+            installing = asyncio.to_thread(_service, "install", *words, *host_words)
+            assert await installing == 0
+            await wait_until(lambda: "gpu" in host.connected_nodes(), timeout=50)
+            assert set(tokens) == {"s3cret"}
+            (start,) = installed()
+            assert start.running() > 0
+        finally:
+            assert await asyncio.to_thread(_service, "uninstall", "--name", "gpu") == 0
+        await wait_until(lambda: "gpu" not in host.connected_nodes(), timeout=20)
+        await wait_until(lambda: start.running() == 0, timeout=10)
+        assert installed() == []
+
+
+def test_self_uninstall_names_the_workers_it_takes_out(
+    system, started, tmp_path, monkeypatch, capsys
+):
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    monkeypatch.setattr(self_uninstall, "_targets", lambda _purge: [runtime])
+    monkeypatch.setattr(self_uninstall, "_remove_later", lambda _paths: None)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    for name in ("mine", "other"):
+        assert _service("install", "--name", name, *HOST) == 0
+    mine = next(start for start in installed() if start.worker == "mine")
+    system.write(mine.name, [str(runtime / "python"), system.read(mine.name)[1]])
+
+    asked = []
+    monkeypatch.setattr(self_uninstall, "_confirm", lambda text: asked.append(text))
+    args = argparse.Namespace(purge=False, yes=False)
+    assert self_uninstall.self_uninstall_cli(args) == 1
+    assert "the start at login of mine" in asked[0] and "other" not in asked[0]
+    assert len(installed()) == 2
+
+    args.yes = True
+    assert self_uninstall.self_uninstall_cli(args) == 0
+    assert f"worker mine ({mine.home}): removed its start" in capsys.readouterr().out
+    assert [start.worker for start in installed()] == ["other"]
+
+
+def test_linux_keeps_its_units(monkeypatch):
+    monkeypatch.setattr(service, "login_entries", lambda: None)
+    asked = []
+    monkeypatch.setattr(service, "_require_linux", lambda: None)
+    monkeypatch.setattr(service, "_systemctl", lambda *words: asked.append(words) or 0)
+    assert _service("status") == 0
+    assert asked == [("status", "kohakuterrarium-client@worker-1.service")]
+    monkeypatch.setattr(worker, "login_entries", lambda: None)
+    assert installed() == []

@@ -3,18 +3,18 @@
     <template v-for="part in parts" :key="part.id">
       <slot v-if="part.id === 'other'" />
       <section class="flex flex-col gap-2">
-        <h3 class="kt-text-caption m-0 uppercase tracking-wider text-warm-500 dark:text-warm-400">{{ part.title }}</h3>
+        <h3 class="kt-text-caption m-0 uppercase tracking-wider text-warm-500">{{ part.title }}</h3>
         <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
           <div v-for="source in part.sources" :key="source.id" :data-test="`setup-source-${source.id}`">
             <button type="button" :class="ROW" :disabled="disabled(source)" :aria-expanded="typed(source) ? open === source.id : undefined" @click="pick(source)">
               <span :class="[ICONS[source.kind] || 'i-carbon-password', disabled(source) ? 'text-warm-400' : 'text-iolite']" class="mt-0.5 shrink-0 text-lg" aria-hidden="true" />
               <span class="flex-1 min-w-0">
-                <span class="block text-sm font-medium" :class="disabled(source) ? 'text-warm-500 dark:text-warm-400' : 'text-warm-800 dark:text-warm-100'">{{ source.title.text }}</span>
-                <span class="block text-[13px] leading-5 text-warm-500 dark:text-warm-400 break-words"
+                <span class="block text-sm font-medium" :class="disabled(source) ? 'text-warm-500' : 'text-warm-800 dark:text-warm-100'">{{ source.title.text }}</span>
+                <span class="block text-[13px] leading-5 text-warm-500 break-words"
                   ><component :is="i % 2 ? 'code' : 'span'" v-for="(piece, i) in source.detail.text.split('`')" :key="i">{{ piece }}</component></span
                 >
                 <span v-if="source.usable" class="block mt-1 text-[13px] leading-5 text-iolite">{{ source.button }}</span>
-                <span v-if="source.usable" class="block text-[13px] leading-5 text-warm-500 dark:text-warm-400">{{ source.terms }}</span>
+                <span v-if="source.usable" class="block text-[13px] leading-5 text-warm-500">{{ source.terms }}</span>
               </span>
               <span v-if="!disabled(source)" :class="typed(source) ? (open === source.id ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down') : 'i-carbon-chevron-right'" class="mt-1 shrink-0 text-warm-400" aria-hidden="true" />
             </button>

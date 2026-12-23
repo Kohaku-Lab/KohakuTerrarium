@@ -90,6 +90,14 @@ describe("useShellKind", () => {
     expect([compact.value, useDensity().density.value]).toEqual([true, "compact"])
   })
 
+  it("tells a finger from a mouse in the phone layout", () => {
+    expect(start(true, 390, 844).byFinger.value).toBe(true)
+    expect(start(false, 390, 844).byFinger.value).toBe(false)
+    const { byFinger, setOverride } = start(true, 1180, 820)
+    setOverride("desktop")
+    expect(byFinger.value).toBe(false)
+  })
+
   it("still tells wide desktops apart when the desktop is chosen", () => {
     start(false, 1440, 900).setOverride("desktop")
     expect(useDensity().density.value).toBe("expansive")

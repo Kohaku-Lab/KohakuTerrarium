@@ -7,7 +7,7 @@
       <div class="flex items-center gap-3 flex-1 min-w-0">
         <div class="i-carbon-folder text-warm-500 text-lg shrink-0" />
         <div class="flex-1 min-w-0">
-          <div class="text-xs text-warm-500 dark:text-warm-500 leading-tight">{{ t("studio.workspace.kind") }}</div>
+          <div class="text-xs text-warm-500 leading-tight">{{ t("studio.workspace.kind") }}</div>
           <div class="font-mono text-sm text-warm-800 dark:text-warm-200 truncate" :title="resolvedRoot">
             {{ resolvedRoot || "—" }}
           </div>
@@ -51,7 +51,7 @@
                 <div class="font-medium text-sm text-warm-800 dark:text-warm-200 truncate">
                   {{ c.name }}
                 </div>
-                <div v-if="c.description" class="text-xs text-warm-500 dark:text-warm-500 line-clamp-2 mt-0.5">
+                <div v-if="c.description" class="text-xs text-warm-500 line-clamp-2 mt-0.5">
                   {{ c.description }}
                 </div>
               </div>
@@ -62,7 +62,7 @@
                 <div class="i-carbon-trash-can text-base sm:text-sm" />
               </button>
             </div>
-            <div v-if="c.base_config" class="text-[11px] text-warm-500 dark:text-warm-500 flex items-center gap-1 mt-2">
+            <div v-if="c.base_config" class="text-[11px] text-warm-500 flex items-center gap-1 mt-2">
               <div class="i-carbon-chevron-right text-[10px]" />
               <span class="font-mono truncate">{{ c.base_config }}</span>
             </div>
@@ -101,7 +101,7 @@
                   <span class="text-sm text-warm-800 dark:text-warm-200 font-mono truncate flex-1">
                     {{ m.name }}
                   </span>
-                  <span v-if="!isEditable(m)" class="text-[10px] font-medium px-1 py-0.5 rounded bg-warm-200/60 dark:bg-warm-800/60 text-warm-500 dark:text-warm-400">
+                  <span v-if="!isEditable(m)" class="text-[10px] font-medium px-1 py-0.5 rounded bg-warm-200/60 dark:bg-warm-800/60 text-warm-500">
                     {{ sourceLabel(m) }}
                   </span>
                 </button>

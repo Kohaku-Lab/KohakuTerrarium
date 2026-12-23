@@ -142,7 +142,7 @@ html.dark {
   --color-surface-alt: #1e1c1a;
   --color-border: #3d3835;
   --color-text: #e8e0d8;
-  --color-text-muted: #8a8078;
+  --color-text-muted: var(--kg-muted);
   --color-text-faint: #5a5550;
 }
 
@@ -639,7 +639,7 @@ html.dark {
   --el-border-color-lighter: #3d3835;
   --el-text-color-primary: #e8e0d8;
   --el-text-color-regular: #e8e0d8;
-  --el-text-color-secondary: #8a8078;
+  --el-text-color-secondary: var(--color-text-muted);
   --el-text-color-placeholder: #5a5550;
   --el-mask-color: rgba(0, 0, 0, 0.7);
 }
