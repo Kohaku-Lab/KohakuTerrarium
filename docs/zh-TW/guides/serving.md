@@ -78,10 +78,12 @@ kt serve start --host 0.0.0.0 --port 8001 --dev --log-level INFO
 kt serve status                 # running/stopped/stale、PID、URL、uptime
 kt serve logs --follow          # 持續 tail daemon log
 kt serve logs --lines 200
-kt serve stop                   # SIGTERM + grace（預設 5s）後再 SIGKILL
-kt serve stop --timeout 30
+kt serve stop                   # 有序結束，30 秒後強制結束
+kt serve stop --timeout 60       # 給它更多時間
 kt serve restart                # 先 stop 再 start
 ```
+
+`stop` 與 `restart` 會讓伺服器儲存工作階段，並結束它們正在執行的東西。有生物在工作時，指令會寫出牠們的名字。超過 `--timeout` 秒，伺服器不管在做什麼都會被結束。原本在執行的工作階段會在下次啟動時回來，回合進行到一半的生物會繼續做完。
 
 狀態檔（設定了 `KT_CONFIG_DIR` 時位於該目錄下；`--home-dir` 只移動伺服器的資料，不移動這些檔案）：
 

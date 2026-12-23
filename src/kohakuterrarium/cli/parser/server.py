@@ -65,7 +65,12 @@ def add_serve_subparser(subparsers) -> None:
     )
 
     stop_parser = serve_sub.add_parser("stop", help="Stop the web daemon")
-    stop_parser.add_argument("--timeout", type=float, default=5.0)
+    stop_parser.add_argument(
+        "--timeout",
+        type=float,
+        default=30.0,
+        help="Seconds it may take to save its sessions before it is ended (default 30)",
+    )
 
     restart_parser = serve_sub.add_parser("restart", help="Restart the web daemon")
     restart_parser.add_argument("--host", default="127.0.0.1")
@@ -76,7 +81,12 @@ def add_serve_subparser(subparsers) -> None:
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
         default="INFO",
     )
-    restart_parser.add_argument("--timeout", type=float, default=5.0)
+    restart_parser.add_argument(
+        "--timeout",
+        type=float,
+        default=30.0,
+        help="Seconds it may take to save its sessions before it is ended (default 30)",
+    )
     restart_parser.add_argument(
         "--mode", choices=["standalone", "lab-host"], default="standalone"
     )

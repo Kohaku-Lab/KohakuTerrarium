@@ -716,22 +716,22 @@ kt serve start [flags]
 
 #### `kt serve stop`
 
-先 SIGTERM，過 grace period 後 SIGKILL。
+伺服器儲存工作階段後結束；有生物在工作時，指令會寫出牠們的名字。超過 `--timeout` 秒，伺服器不管在做什麼都會被結束。
 
 ```
-kt serve stop [--timeout 5.0]
+kt serve stop [--timeout 30]
 ```
 
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
-| `--timeout` | float | `5.0` | 等待 graceful shutdown 的秒數。 |
+| `--timeout` | float | `30` | 有序結束可以用的秒數。 |
 
 #### `kt serve restart`
 
 先 `stop` 再 `start`。接受 `stop` 的 `--timeout` 與 `start` 的所有旗標；執行中 server 的旗標不會被記住，請再給一次。
 
 ```
-kt serve restart [--timeout 5.0] [flags of start]
+kt serve restart [--timeout 30] [flags of start]
 ```
 
 #### `kt serve status`
