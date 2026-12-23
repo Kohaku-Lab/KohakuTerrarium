@@ -488,7 +488,7 @@ class TestStudio:
         parts = ann.get("/api/registry/crew/parts").json()
         assert parts["package"]["writable"] is False
         found = {"kind": "tools", "name": "knock", "path": "crew_code/knocking.py"}
-        assert parts["parts"] == [found]
+        assert parts["parts"] == [{**found, "copy_loads": True}]
 
         assert ann.post(self.OPEN, json={"path": "@crew"}).is_success
         assert ann.get("/api/studio/modules/tools/knock").is_success
@@ -837,6 +837,7 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
         "config_yaml": None,
         "watched": False,
         "with_unused": False,
+        "unless_open": False,
     }
     open_, unused = [], set(NO_FOLDER)
     with TestClient(app):

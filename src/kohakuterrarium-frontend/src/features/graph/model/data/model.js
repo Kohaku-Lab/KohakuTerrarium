@@ -85,7 +85,8 @@ function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
     configName: raw.config_name || "",
     creatureClass: raw.creature_class || null,
     lockedBackend: raw.locked_backend || null,
-    maxContext: raw.max_context || 0,
+    // What its conversation is measured against.
+    contextLimit: raw.context_limit || raw.max_context || 0,
     tokens: Number(raw.token_usage?.total) || 0,
     contextTokens: Number(raw.context_tokens) || 0,
     tools: (raw.tools || []).length,

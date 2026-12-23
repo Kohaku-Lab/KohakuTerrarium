@@ -9,6 +9,7 @@ from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routes.catalog._deps import (
     about_package,
     get_workspace,
+    get_workspace_optional,
     get_workspace_owner,
     set_workspace,
 )
@@ -26,7 +27,10 @@ router = APIRouter()
 
 
 class OpenBody(BaseModel):
+    """The folder to open; ``unless_open`` keeps the one that is open already."""
+
     path: str
+    unless_open: bool = False
 
 
 def _resolve_root(path: str, paths: HostPaths) -> str:
@@ -72,6 +76,9 @@ async def open_workspace(
     owner: int | None = Depends(get_workspace_owner),
     auth: AuthConfig = Depends(get_auth_config),
 ) -> dict:
+    already = get_workspace_optional(paths, owner) if body.unless_open else None
+    if already is not None:
+        return _summary(already, paths, auth)
     root = _resolve_root(body.path, paths)
     if paths.limited:
         paths.check(root)

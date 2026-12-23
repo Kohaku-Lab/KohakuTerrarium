@@ -3,8 +3,8 @@
   <div v-else-if="elsewhere" class="kt-ext-notice" data-test="ext-elsewhere">
     <span class="i-carbon-application-web" />
     <div class="min-w-0 flex flex-col items-start gap-2">
-      <span>{{ t("extensions.inBrowser", { name: contribution.label }) }}</span>
-      <el-button size="small" @click="openExternal(pageOrigin())">{{ t("extensions.openBrowser") }}</el-button>
+      <span>{{ t(ofApp ? "extensions.inApp" : "extensions.inBrowser", { name: contribution.label }) }}</span>
+      <el-button v-if="!ofApp" size="small" @click="openExternal(pageOrigin())">{{ t("extensions.openBrowser") }}</el-button>
     </div>
   </div>
   <div v-else class="kt-ext-contribution kt-v2" :class="inline ? 'min-w-0' : 'h-full w-full overflow-auto'" :data-ext="key">
@@ -35,7 +35,7 @@ import { createOwnerClient } from "@/ext/host/ownerClient"
 import { useOwnerScope } from "@/ext/host/ownerScope"
 import { EXTENSION_INJECT_KEY, OWNER_INJECT_KEY } from "@/ext/sdk/keys"
 import { contributionComponents, contributionKey, findPackage, runtime } from "@/ext/host/state"
-import { inEditor } from "@/platform/desktop/vscode/editor"
+import { editorApp, inEditor } from "@/platform/desktop/vscode/editor"
 import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useI18n } from "@/platform/i18n/i18n"
 import { openExternal } from "@/platform/links/openLinks"
@@ -51,6 +51,8 @@ const { t } = useI18n()
 const key = computed(() => contributionKey(props.pkg, props.contribution.id))
 // The page of a package runs only where the page of KT comes from KT itself.
 const elsewhere = computed(() => inEditor() && !findPackage(props.pkg)?.builtin)
+// The desktop app shows its KT to no browser.
+const ofApp = editorApp() !== ""
 const component = computed(() => contributionComponents.get(key.value) || null)
 const renderError = ref("")
 const loadError = ref("")

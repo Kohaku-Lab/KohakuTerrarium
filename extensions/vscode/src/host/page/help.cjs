@@ -3,6 +3,7 @@
 const os = require('node:os')
 const path = require('node:path')
 
+const { joinReturningApp } = require('../connect/app.cjs')
 const { runFolder } = require('../connect/folders.cjs')
 const { findCommand, installer, start } = require('../connect/program.cjs')
 
@@ -33,16 +34,31 @@ class Help {
     return findCommand({ chosen: this.settings().get('command') || '' })
   }
 
-  /** Whether opening a page may start KT: there is none, and the user asks for no other one. */
+  /**
+   * Whether opening a page may start KT: there is none, and the user asks for no other one.
+   * After the one of the desktop app only a press does, as the app may be starting again.
+   */
   mayStart(error) {
-    return error.code === 'KT_NOT_RUNNING' && !this.finder.given() && this.settings().get('startAutomatically') !== false
+    return (
+      error.code === 'KT_NOT_RUNNING' &&
+      !this.finder.given() &&
+      !this.finder.wasApp() &&
+      this.settings().get('startAutomatically') !== false
+    )
   }
 
-  /** Start KT, once for all pages; false when it is not installed. */
-  start() {
-    this.starting ??= this.command()
-      .then((command) => command && start(command).then(() => true))
-      .finally(() => (this.starting = null))
+  /**
+   * Start KT, once for all pages; false when it is not installed. With `byItself` nobody
+   * pressed for it, and the desktop app goes first when it is only starting again.
+   */
+  start({ byItself = false } = {}) {
+    const run = async () => {
+      if (byItself && (await joinReturningApp())) return true
+      const command = await this.command()
+      if (command) await start(command)
+      return Boolean(command)
+    }
+    this.starting ??= run().finally(() => (this.starting = null))
     return this.starting
   }
 
@@ -76,19 +92,26 @@ class Help {
     const there = place
       ? [t('This window works on {0}, so KohakuTerrarium has to run there. One on your own computer does not reach its files.', place)]
       : []
+    const app = this.finder.wasApp()
+    const why = app
+      ? [
+          t('The KohakuTerrarium app does not answer.'),
+          t('It was closed or is starting again. You can also use KohakuTerrarium without it.'),
+        ]
+      : []
+    const last = app ? again : address
     if (await this.command())
       return {
-        lines: [t('KohakuTerrarium is not running.'), ...there],
-        buttons: [{ id: 'start', text: t('Start KohakuTerrarium') }, address],
+        lines: app ? why : [t('KohakuTerrarium is not running.'), ...there],
+        buttons: [{ id: 'start', text: t('Start KohakuTerrarium') }, last],
       }
     return {
       lines: [
-        t('KohakuTerrarium is not installed yet.'),
-        ...there,
+        ...(app ? why : [t('KohakuTerrarium is not installed yet.'), ...there]),
         t('The button runs this line in a terminal. It installs for your user only.'),
       ],
       detail: installer().line,
-      buttons: [{ id: 'install', text: t('Install KohakuTerrarium') }, { id: 'guide', text: t('Other Ways') }, address],
+      buttons: [{ id: 'install', text: t('Install KohakuTerrarium') }, { id: 'guide', text: t('Other Ways') }, last],
     }
   }
 

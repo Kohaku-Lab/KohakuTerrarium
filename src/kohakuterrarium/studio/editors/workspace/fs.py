@@ -338,6 +338,9 @@ class LocalWorkspace:
     def module_wiring(self, kind: str, name: str) -> dict:
         return workspace_wiring.module_wiring(self, kind, name)
 
+    def loads_as_copy(self, kind: str, name: str) -> bool:
+        return workspace_wiring.loads_as_copy(self, kind, name)
+
     def module_users(self, kind: str, name: str) -> list[str]:
         return workspace_wiring.module_users(self, kind, name)
 
@@ -360,14 +363,22 @@ class LocalWorkspace:
         return self.load_module(kind, free)
 
     def parts(self) -> list[dict]:
-        """What of the workspace can be copied: ``{kind, name, path}``, creatures too."""
+        """What of the workspace can be copied: ``{kind, name, path}``, creatures too.
+
+        A module also says whether its copy loads by itself (``copy_loads``).
+        """
         with package_snapshot():
             creatures = [
                 {"kind": "creatures", "name": Path(c["path"]).name, "path": c["path"]}
                 for c in self.list_creatures()
             ]
             modules = [
-                {"kind": kind, "name": m["name"], "path": self.root_path / m["path"]}
+                {
+                    "kind": kind,
+                    "name": m["name"],
+                    "path": self.root_path / m["path"],
+                    "copy_loads": self.loads_as_copy(kind, m["name"]),
+                }
                 for kind in KNOWN_KINDS
                 for m in modules_summary(self, kind, self.list_modules(kind))
                 if m.get("editable") and m.get("path")

@@ -4,16 +4,19 @@ The desktop shell starts the server with ``KT_DESKTOP_LAUNCH_TOKEN`` set and ope
 ``/?kt_launch=<token>``. The first request that presents the token is redirected to
 the same URL without it and receives an ``HttpOnly; SameSite=Strict`` cookie; every
 other HTTP request and WebSocket handshake must carry that cookie, except those of
-``kt-link``, which bring an invitation or a key of their own. Requests whose
-``Host`` or ``Origin`` is not loopback are refused, which closes DNS-rebinding and
-cross-site access to the loopback port. A request that the entrance for paired devices
+``kt-link``, which bring an invitation or a key of their own, and those of a program
+that joined with a signature (``program_pass.py``). Requests whose ``Host`` or
+``Origin`` is not loopback are refused, which closes DNS-rebinding and cross-site
+access to the loopback port. A request that the entrance for paired devices
 let in passes: it was checked there. With no token configured the middleware is not
 installed.
 
-A server that goes on without its window is shut: no token and no cookie opens it. The
-next window gets a token of its own, which works once like the first.
+A server that goes on without its window is shut: no token and no cookie opens it, and
+only programs that joined go on. The next window gets a token of its own, which works
+once like the first.
 """
 
+import json
 import os
 import secrets
 from http.cookies import SimpleCookie
@@ -23,6 +26,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.entrance_mark import device_of
 from kohakuterrarium.api.auth.link_paths import LINK_PATHS
+from kohakuterrarium.api.auth.program_pass import JOIN_PATH, ProgramPasses
 from kohakuterrarium.utils.desktop_launch import (
     COOKIE_NAME,
     LAUNCH_ENV,
@@ -58,12 +62,12 @@ class LaunchGate:
         return self._session
 
     def shut(self) -> None:
-        """Let nobody in any more, with whatever they were given before."""
+        """Let no window in any more, with whatever it was given before."""
         self._token = None
         self._session = secrets.token_urlsafe(32)
 
     def new_token(self) -> str:
-        """A token for the next window; everything given out before is void."""
+        """A token for the next window; what windows got before is void."""
         self.shut()
         self._token = token = new_launch_token()
         return token
@@ -98,11 +102,17 @@ def _cookie(scope: Scope) -> str:
 
 
 class LaunchTokenMiddleware:
-    """Enforce :class:`LaunchGate` on HTTP requests and WebSocket handshakes."""
+    """Enforce :class:`LaunchGate` on HTTP requests and WebSocket handshakes.
 
-    def __init__(self, app: ASGIApp, gate: LaunchGate):
+    ``programs`` lets other programs of this user in; without it none can join.
+    """
+
+    def __init__(
+        self, app: ASGIApp, gate: LaunchGate, programs: ProgramPasses | None = None
+    ):
         self._app = app
         self._gate = gate
+        self._programs = programs
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in ("http", "websocket"):
@@ -120,6 +130,13 @@ class LaunchTokenMiddleware:
         if self._gate.accepts_cookie(_cookie(scope)):
             await self._app(scope, receive, send)
             return
+        if self._programs is not None:
+            if self._programs.accepts(scope):
+                await self._app(scope, receive, send)
+                return
+            if scope["type"] == "http" and scope.get("path") == JOIN_PATH:
+                await self._join(scope, send)
+                return
         if scope["type"] == "http" and scope.get("method") == "GET":
             session = self._exchange(scope)
             if session is not None:
@@ -169,6 +186,20 @@ class LaunchTokenMiddleware:
         )
         await send({"type": "http.response.body", "body": b""})
 
+    async def _join(self, scope: Scope, send: Send) -> None:
+        given = self._programs.join(scope) if scope["method"] == "POST" else None
+        if given is None:
+            await self._refuse(scope, send, 401, "not signed for this server")
+            return
+        body = json.dumps({"pass": given}).encode("ascii")
+        headers = [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode("ascii")),
+            (b"cache-control", b"no-store"),
+        ]
+        await send({"type": "http.response.start", "status": 200, "headers": headers})
+        await send({"type": "http.response.body", "body": body})
+
     async def _refuse(self, scope: Scope, send: Send, status: int, reason: str) -> None:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 4401, "reason": reason})
@@ -181,6 +212,7 @@ class LaunchTokenMiddleware:
                 "headers": [
                     (b"content-type", b"text/plain; charset=utf-8"),
                     (b"content-length", str(len(body)).encode("ascii")),
+                    *([(b"x-auth-required", b"launch")] if status == 401 else []),
                 ],
             }
         )

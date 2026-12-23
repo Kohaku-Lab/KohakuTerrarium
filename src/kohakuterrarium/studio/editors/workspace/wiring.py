@@ -4,6 +4,7 @@
 functions of :mod:`.wiring`, applied to round-trip YAML so comments survive.
 """
 
+import ast
 from pathlib import Path
 from typing import Any
 
@@ -73,6 +74,24 @@ def module_wiring(ws: Any, kind: str, name: str) -> dict:
         config_var=wiring.detect_config_var(path) if kind == "subagents" else None,
     )
     return {"ref": ref, "name": wired_name, "entry": entry}
+
+
+def loads_as_copy(ws: Any, kind: str, name: str) -> bool:
+    """Whether a copy of the module's file alone loads what the module loads.
+
+    It does not when the file imports its neighbours, or when only the manifest says
+    which class of it is meant. A file with an error in it is not judged.
+    """
+    path = _module_file(ws, kind, name)
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError):
+        return True
+    if any(isinstance(node, ast.ImportFrom) and node.level for node in ast.walk(tree)):
+        return False
+    form = ws.load_module(kind, name).get("form") or {}
+    found = form.get("class_name") or detect_class_name(path, kind)
+    return module_wiring(ws, kind, name)["entry"].get("class") in (None, found)
 
 
 def _creature_configs(ws: Any, names: list[str] | None):

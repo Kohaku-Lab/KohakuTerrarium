@@ -29,5 +29,7 @@
   "Working: {0}": "In Arbeit: {0}",
   "Failed: {0}": "Fehlgeschlagen: {0}",
   "Done, not looked at: {0}": "Fertig, noch nicht angesehen: {0}",
-  "Show": "Anzeigen"
+  "Show": "Anzeigen",
+  "The KohakuTerrarium app does not answer.": "Die KohakuTerrarium-App antwortet nicht.",
+  "It was closed or is starting again. You can also use KohakuTerrarium without it.": "Sie wurde geschlossen oder startet gerade neu. Du kannst KohakuTerrarium auch ohne sie nutzen."
 }

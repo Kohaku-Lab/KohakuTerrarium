@@ -3,6 +3,8 @@ export default {
   en: {
     "extensions.inBrowser":
       "{name} belongs to a package of your KohakuTerrarium. It opens in the browser.",
+    "extensions.inApp":
+      "{name} belongs to a package of your KohakuTerrarium. It opens in the window of the desktop app.",
     "extensions.openBrowser": "Open in the browser",
     "extensions.partFailed": "{name} ({pkg}) failed",
     "extensions.partLoading": "Loading {name}…",
@@ -14,6 +16,7 @@ export default {
   },
   "zh-TW": {
     "extensions.inBrowser": "{name} 是你安裝的套件的頁面，要在瀏覽器裡開。",
+    "extensions.inApp": "{name} 是你安裝的套件的頁面，要在桌面應用程式的視窗裡開。",
     "extensions.openBrowser": "在瀏覽器開啟",
     "extensions.partFailed": "{name}（{pkg}）發生錯誤",
     "extensions.partLoading": "正在載入 {name}…",
@@ -23,6 +26,7 @@ export default {
   },
   "zh-CN": {
     "extensions.inBrowser": "{name} 是你安装的包的页面，要在浏览器里打开。",
+    "extensions.inApp": "{name} 是你安装的包的页面，要在桌面应用的窗口里打开。",
     "extensions.openBrowser": "在浏览器打开",
     "extensions.partFailed": "{name}（{pkg}）出错",
     "extensions.partLoading": "正在加载 {name}…",
@@ -33,6 +37,8 @@ export default {
   ja: {
     "extensions.inBrowser":
       "{name} はインストールしたパッケージのページです。ブラウザーで開きます。",
+    "extensions.inApp":
+      "{name} はインストールしたパッケージのページです。デスクトップアプリのウィンドウで開きます。",
     "extensions.openBrowser": "ブラウザーで開く",
     "extensions.partFailed": "{name}（{pkg}）でエラーが発生しました",
     "extensions.partLoading": "{name} を読み込み中…",
@@ -44,6 +50,7 @@ export default {
   },
   ko: {
     "extensions.inBrowser": "{name}은(는) 설치한 패키지의 페이지입니다. 브라우저에서 열립니다.",
+    "extensions.inApp": "{name}은(는) 설치한 패키지의 페이지입니다. 데스크톱 앱의 창에서 열립니다.",
     "extensions.openBrowser": "브라우저에서 열기",
     "extensions.partFailed": "{name}({pkg})에서 오류가 발생했습니다",
     "extensions.partLoading": "{name} 불러오는 중…",
@@ -54,6 +61,8 @@ export default {
   de: {
     "extensions.inBrowser":
       "{name} gehört zu einem Paket deines KohakuTerrarium und öffnet sich im Browser.",
+    "extensions.inApp":
+      "{name} gehört zu einem Paket deines KohakuTerrarium und öffnet sich im Fenster der Desktop-App.",
     "extensions.openBrowser": "Im Browser öffnen",
     "extensions.partFailed": "{name} ({pkg}) ist fehlgeschlagen",
     "extensions.partLoading": "{name} wird geladen…",

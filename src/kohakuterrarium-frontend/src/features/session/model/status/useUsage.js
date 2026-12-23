@@ -25,6 +25,7 @@ export function useContextFill(ctx, tabKey = () => ctx.chat.activeTab) {
       fallback: {
         maxContext: ctx.instance.value?.max_context || 0,
         compactThreshold: ctx.instance.value?.compact_threshold || 0,
+        contextLimit: ctx.instance.value?.context_limit || 0,
       },
     }),
   )

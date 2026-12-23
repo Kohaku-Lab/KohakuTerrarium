@@ -2,8 +2,8 @@
 
 The ledger is the live source for the ``token_usage`` / ``context_tokens``
 fields carried by creature status, ``session_info`` frames and ``token_usage``
-activity frames. ``context_window`` is the single source for the
-``max_context`` / ``compact_threshold`` pair those payloads report.
+activity frames. ``context_figures`` is the single source for the context sizes
+those payloads report.
 """
 
 from typing import Any
@@ -190,3 +190,20 @@ def context_window(agent: Any) -> tuple[int, int]:
     max_context = _as_int(getattr(llm, "_profile_max_context", 0)) or compact_max
     compact_at = _as_int(getattr(cfg, "starts_at", 0)) if compact_max else 0
     return max_context, compact_at
+
+
+def context_figures(agent: Any) -> dict[str, int | None]:
+    """The context sizes of ``agent`` that its status and its frames carry.
+
+    ``context_limit`` is what its conversation is measured against: ``at_most`` of
+    its compaction where that comes first, else ``max_context``.
+    """
+    max_context, compact_at = context_window(agent)
+    cfg = getattr(getattr(agent, "compact_manager", None), "config", None)
+    kept = compact_at and compact_at < _as_int(getattr(cfg, "window_share", 0))
+    return {
+        "max_context": max_context,
+        "context_window": model_context_window(agent),
+        "compact_threshold": compact_at,
+        "context_limit": compact_at if kept else max_context,
+    }
