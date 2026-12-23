@@ -146,7 +146,7 @@ import { attachmentSaver } from "@/utils/attachmentSaver"
 import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 import { shouldSendOnEnter } from "@/utils/chatInput"
-import { waitingRows } from "@/utils/waitingEvents"
+import { waitingCount, waitingRows } from "@/utils/waitingEvents"
 import { handleSlashKeydown } from "@kohakuterrarium/chat-ui"
 const QUEUE_VISIBLE = 5
 
@@ -304,7 +304,7 @@ const visibleQueued = computed(() => {
   if (queueExpanded.value || queue.length <= QUEUE_VISIBLE) return queue
   return queue.slice(0, QUEUE_VISIBLE)
 })
-const hiddenQueuedCount = computed(() => Math.max(0, activeQueue.value.length - QUEUE_VISIBLE))
+const hiddenQueuedCount = computed(() => waitingCount(activeQueue.value.slice(QUEUE_VISIBLE)))
 
 const editingQueueId = ref(null)
 const editQueueText = ref("")
