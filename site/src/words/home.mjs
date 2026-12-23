@@ -45,7 +45,7 @@ export default {
   'key.idle': ['asleep: idle', '睡著：閒置', '睡着：闲置'],
   'key.working': ['swimming: working', '在游：工作中', '在游：工作中'],
   'key.waiting': ['hand up: waits for you', '舉手：等你', '举手：等你'],
-  'key.fish': ['small fish: a sub-agent', '小魚：子 agent', '小鱼：子 agent'],
+  'key.fish': ['small fish: a sub-agent', '小魚：子代理', '小鱼：子代理'],
   'key.channel': ['channel', '頻道', '频道'],
   'key.wire': ['wire: passes on every answer', '接線：每次回答都往下傳', '接线：每次回答都往下传'],
   'key.jar': ['one terrarium: one session', '一個生態瓶：一個 session', '一个生态瓶：一个 session'],
@@ -121,7 +121,7 @@ export default {
   'fam.triggers': ['Whiskers', '觸鬚', '触须'],
   'fam.triggers.v': ['{n} triggers', '{n} 個觸發器', '{n} 个触发器'],
   'fam.subagents': ['Small fish', '小魚', '小鱼'],
-  'fam.subagents.v': ['{n} sub-agents', '{n} 個子 agent', '{n} 个子 agent'],
+  'fam.subagents.v': ['{n} sub-agents', '{n} 個子代理', '{n} 个子代理'],
   'fam.none.v': ['none', '沒有', '没有'],
   'fam.note': [
     'The picture stops at nine spines. Configs are shortened; `my-swe` is the example from the [guide](/docs/guides/creatures).',
