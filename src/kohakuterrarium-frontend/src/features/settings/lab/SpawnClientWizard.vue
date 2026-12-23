@@ -19,6 +19,11 @@
         <el-input v-model="workerName" size="small" placeholder="worker-1" />
       </div>
 
+      <div>
+        <el-checkbox v-model="atLogin" size="small" data-test="wizard-at-login">{{ t("cluster.login.choose") }}</el-checkbox>
+        <p v-if="atLogin" class="text-[11px] text-warm-400">{{ t("cluster.login.chosen") }}</p>
+      </div>
+
       <div class="rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 p-3">
         <div class="flex items-center justify-between mb-2">
           <span class="text-[11px] text-warm-400 uppercase tracking-wider">{{ t("cluster.wizard.command") }}</span>
@@ -31,7 +36,6 @@
       </div>
 
       <p class="text-[11px] text-warm-400">{{ t("cluster.wizard.runHint") }}</p>
-      <p class="text-[11px] text-warm-400">{{ t("cluster.wizard.atLogin") }}</p>
     </div>
 
     <template #footer>
@@ -65,6 +69,7 @@ const visible = computed({
 const hostUrl = ref("")
 const token = ref("")
 const workerName = ref("worker-1")
+const atLogin = ref(false)
 
 async function fillAddress() {
   const page = hosts.activeHost?.url || window.location.href
@@ -84,6 +89,7 @@ const commandText = computed(() => {
   const t1 = token.value || "<paste-token-here>"
   const u = hostUrl.value || "ws://<host>:8100"
   const n = workerName.value || "worker-1"
+  if (atLogin.value) return `kt service install --client --name ${n} --host-url ${u} --host-token ${t1}`
   return `kt client --host ${u} --token ${t1} --name ${n}`
 })
 

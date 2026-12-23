@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.cli.at_login import keeper
+from kohakuterrarium.serving.at_login import keeper
 
 
 @pytest.fixture

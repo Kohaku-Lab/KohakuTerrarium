@@ -19,12 +19,12 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from kohakuterrarium.cli.at_login.worker import remove_entries_of
 from kohakuterrarium.cli.serve import serve_stop_cli, state_path
 from kohakuterrarium.cli.shell_path import remove_from_path
 from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS, _dest_for, build_plan, is_ours
 from kohakuterrarium.cli.shims import shims_uninstall
 from kohakuterrarium.launcher.paths import config_home, runtime_dir
+from kohakuterrarium.serving.at_login.worker import installed_from
 from kohakuterrarium.utils.user_path import is_on_user_path, remove_from_user_path
 
 
@@ -64,10 +64,12 @@ def _leave_user_path() -> None:
 
 
 def _leave_login(targets: list[Path]) -> None:
-    """Take workers that start at login from this install out of the login."""
+    """Stop the workers that this install starts at login, and their starts."""
     try:
-        if count := remove_entries_of(targets):
-            print(f"removed {count} start(s) of a worker at login")
+        for start in installed_from(targets):
+            start.off()
+            stopped = "stopped it, and " if start.stop() else ""
+            print(f"worker {start.worker} ({start.home}): {stopped}removed its start")
     except OSError as exc:
         print(f"a worker may still be started at login: {exc}")
 
@@ -117,7 +119,8 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
     """Remove the wrappers and the runtime (``--purge``: all KohakuTerrarium data)."""
     targets = [p for p in _targets(args.purge) if p.exists()]
     if not args.yes:
-        what = ", ".join(str(p) for p in targets) or "nothing else"
+        workers = [f"the start at login of {w.worker}" for w in installed_from(targets)]
+        what = ", ".join([*map(str, targets), *workers]) or "nothing else"
         if not _confirm(f"This removes the kt commands and {what}. Continue? [y/N] "):
             print("Cancelled (pass -y to skip the question).")
             return 1

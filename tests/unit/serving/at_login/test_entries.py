@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.cli.at_login.entries import PREFIX, LaunchAgents, RunKey
+from kohakuterrarium.serving.at_login.entries import PREFIX, LaunchAgents, RunKey
 
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 APPROVED = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
@@ -26,6 +26,7 @@ def test_the_run_key_holds_the_quoted_command(login_registry):
     )
     assert key.read(PREFIX + "a") == COMMAND
     assert key.names() == [PREFIX + "a", PREFIX + "b"]
+    key.remove(PREFIX + "a")
     key.remove(PREFIX + "a")
     assert sorted(login_registry.keys[RUN]) == ["OneDrive", PREFIX + "b"]
 
@@ -52,6 +53,8 @@ def test_the_startup_apps_of_windows_are_heard(login_registry, first, off):
     assert not RunKey().switched_off("a")
     login_registry.keys[APPROVED] = {"a": (bytes([first]) + bytes(11), 3)}
     assert RunKey().switched_off("a") is off
+    RunKey().write("a", COMMAND)
+    assert not RunKey().switched_off("a")
 
 
 def test_a_launch_agent_starts_at_login_and_after_a_failure():

@@ -27,7 +27,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from kohakuterrarium.launcher.terminal import TERMINAL_ENV
-from kohakuterrarium.utils.interpreter import is_briefcase_runtime
+from kohakuterrarium.utils.interpreter import (
+    bundled_runtime,
+    drop_verbatim_prefix,
+    is_briefcase_runtime,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -110,22 +114,6 @@ def _wrapper_content(system: str, executable: str, subcmd: str | None) -> str:
     if system == "Windows":
         return f'@echo off\nrem {KT_SHIM_MARKER}\n"{executable}"{sub} %*\n'
     return f'#!/bin/sh\n# {KT_SHIM_MARKER}\nexec "{executable}"{sub} "$@"\n'
-
-
-def bundled_runtime() -> tuple[str, str] | None:
-    """The interpreter and launcher directory a native shell ships, if any."""
-    python = os.environ.get("KT_PYTHON")
-    bootstrap = os.environ.get("KT_BOOTSTRAP_DIR")
-    return (python, bootstrap) if python and bootstrap else None
-
-
-def drop_verbatim_prefix(path: str) -> str:
-    """``\\\\?\\C:\\x`` as ``C:\\x``: cmd.exe cannot run or search a verbatim path."""
-    if path.startswith("\\\\?\\UNC\\"):
-        return "\\\\" + path[8:]
-    if path.startswith("\\\\?\\"):
-        return path[4:]
-    return path
 
 
 def _runtime_wrapper_content(

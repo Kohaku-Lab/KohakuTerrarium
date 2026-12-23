@@ -920,32 +920,34 @@ kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
 | `--session-dir` | path | `<home-dir>/sessions` | Where session files go. |
 | `--heartbeat-interval` | seconds | `5.0` | Time between heartbeats. |
 | `--log-level` | as `kt run` | | |
-| `--at-login` | `on`, `off` or `status` | (none) | Start this worker by itself whenever you log in (Windows, macOS); `status`, also meant by no value, says how it stands. See [Laboratory](../guides/laboratory.md#start-a-worker-when-you-log-in). |
 
 The host, token and name can also come from `KT_HOST_URL`, `KT_HOST_TOKEN` and
 `KT_CLIENT_NAME`, or from `client.yaml` in the config folder.
 
 ### `kt service`
 
-Install and manage systemd units (Linux). See
-[systemd deployment](../guides/deployment-systemd.md).
+On Linux, install and manage systemd units: see
+[systemd deployment](../guides/deployment-systemd.md). On Windows and macOS, `--client`
+keeps workers that
+[start when you log in](../guides/laboratory.md#start-a-worker-when-you-log-in).
 
 ```
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
 
 One role is required: `--host` (lab host), `--client` (worker) or `--all` (both
-in one service). `--name` (default `worker-1`) picks the worker of `--client`.
+in one service). `--name` picks the worker of `--client`: `worker-1` when it is not given, on Windows
+and macOS all of them for `status` and `edit`.
 `install` also takes:
 
 | Flag | Default | Description |
 |---|---|---|
-| `--home-dir` | `/var/lib/kohakuterrarium…` | Config folder. For `--client`: the parent of the workers' folders. |
+| `--home-dir` | `/var/lib/kohakuterrarium…`; Windows, macOS: `~/.kohakuterrarium` | Config folder. For `--client`: the parent of the workers' folders. |
 | `--host-url` | (none) | `--client`: the lab host's WebSocket URL. |
 | `--host-token` | generated for `--host` | Shared token. |
 | `--http-host`, `--http-port` | `0.0.0.0`, `8001` | `--host`: HTTP address. |
 | `--lab-bind` | `0.0.0.0:8100` | `--host`, `--all`: where workers connect. |
-| `--no-install` | (none) | Write the files to the current directory instead of installing them. |
+| `--no-install` | (none) | Write the files to the current directory instead of installing them; Windows, macOS: only say what would be done. |
 
 ---
 

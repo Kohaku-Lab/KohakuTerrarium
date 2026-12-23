@@ -167,11 +167,6 @@ def _load_yaml_layer(path: Path) -> dict[str, Any]:
     return data
 
 
-def env_names(role: str) -> set[str]:
-    """The environment variables that can change the config of ``role``."""
-    return {*_ENV_MAP[role], "KT_CONFIG_FILE"}
-
-
 def _env_overlay(role: str) -> dict[str, Any]:
     """Build a fresh overlay dict from process env per ``_ENV_MAP``."""
     out: dict[str, Any] = {}
@@ -247,5 +242,4 @@ def apply_cli_to_overrides(
 __all__ = [
     "load_layered_config",
     "apply_cli_to_overrides",
-    "env_names",
 ]
