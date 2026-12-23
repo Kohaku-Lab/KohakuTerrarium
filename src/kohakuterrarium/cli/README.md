@@ -18,6 +18,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `parser/`        | The options and help texts of all commands, by topic                                                                     |
 | `run.py`         | `kt run`: launch a creature or recipe through the Terrarium engine (rich CLI / TUI modes)                               |
 | `resume.py`      | `kt resume`: resume an agent or terrarium from a `.kohakutr` session file                                               |
+| `session_file.py` | Which session file `kt resume`, `kt history` and `kt drive` mean: by path, name, part of a name, or picked from a list |
 | `entry/command.py` | `kt run` / `resume` / `attach` / `web` / `app` as called from the table; `kt attach`: ktui on a session running in a KT server (`terrarium/engine/cli/ktui_remote.py`)                       |
 | `doctor.py`      | `kt doctor`: pre-flight environment + config validation (wraps `kohakuterrarium.validate`)                              |
 | `auth.py`        | `kt login`: API key / Codex OAuth flow for a backend                                                                    |
@@ -73,7 +74,8 @@ Nothing inside the framework imports `cli/`; it is the top of the graph.
 - `Command.takes` in `commands.py` names the arguments a handler gets; without
   it the handler gets the parsed `Namespace`.
 - A handler module that needs something heavy on one path only names it with
-  `utils/deferred.py:deferred("package.module:function")` at its top.
+  `utils/deferred.py:deferred("package.module:function")` at its top, or a whole
+  module with `deferred_module("httpx")`.
 - `@package/path` syntax (e.g. `@kt-biome/creatures/swe`) passes through
   the dispatchers verbatim; resolution happens once, inside the config
   loaders (`core/config/load.py:load_agent_config` /

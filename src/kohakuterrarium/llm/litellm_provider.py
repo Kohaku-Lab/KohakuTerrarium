@@ -23,6 +23,7 @@ from kohakuterrarium.llm.openai.helpers import (
 )
 from kohakuterrarium.llm.openai.outcome import ChatOutcome
 from kohakuterrarium.llm.openai.sanitize import strip_internal_message_fields
+from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.stream.segments import TurnSegmentsBuilder
 from kohakuterrarium.utils.logging import get_logger
 
@@ -94,57 +95,58 @@ class LiteLLMProvider(BaseLLMProvider):
 
             pending_tool_calls: dict[int, dict[str, str]] = {}
 
-            async for chunk in response:
-                delta = chunk.choices[0].delta if chunk.choices else None
-                if delta is None:
-                    continue
-                outcome.consume(chunk.choices[0], delta)
+            async with closed_after(response):
+                async for chunk in response:
+                    delta = chunk.choices[0].delta if chunk.choices else None
+                    if delta is None:
+                        continue
+                    outcome.consume(chunk.choices[0], delta)
 
-                if delta_field_present(delta, "reasoning_content"):
-                    reasoning_text_seen = True
-                rc_piece = delta_field(delta, "reasoning_content")
-                if isinstance(rc_piece, str):
-                    reasoning_text += rc_piece
-                    segments.append_reasoning(rc_piece, source="reasoning_content")
-                if delta_field_present(delta, "reasoning_details"):
-                    reasoning_details_seen = True
-                rd_piece = delta_field(delta, "reasoning_details")
-                if isinstance(rd_piece, list):
-                    for entry in rd_piece:
-                        if isinstance(entry, dict):
-                            merge_reasoning_detail_stream(reasoning_details, entry)
-                            segments.append_reasoning(
-                                entry.get("text") or entry.get("thinking") or "",
-                                source="reasoning_details",
-                                key=f"{entry.get('index')}:{entry.get('type')}",
-                                signature=entry.get("signature"),
+                    if delta_field_present(delta, "reasoning_content"):
+                        reasoning_text_seen = True
+                    rc_piece = delta_field(delta, "reasoning_content")
+                    if isinstance(rc_piece, str):
+                        reasoning_text += rc_piece
+                        segments.append_reasoning(rc_piece, source="reasoning_content")
+                    if delta_field_present(delta, "reasoning_details"):
+                        reasoning_details_seen = True
+                    rd_piece = delta_field(delta, "reasoning_details")
+                    if isinstance(rd_piece, list):
+                        for entry in rd_piece:
+                            if isinstance(entry, dict):
+                                merge_reasoning_detail_stream(reasoning_details, entry)
+                                segments.append_reasoning(
+                                    entry.get("text") or entry.get("thinking") or "",
+                                    source="reasoning_details",
+                                    key=f"{entry.get('index')}:{entry.get('type')}",
+                                    signature=entry.get("signature"),
+                                )
+                    if delta_field_present(delta, "reasoning"):
+                        r_piece = delta_field(delta, "reasoning")
+                        if isinstance(r_piece, str):
+                            reasoning_extra["reasoning"] = (
+                                reasoning_extra.get("reasoning", "") + r_piece
                             )
-                if delta_field_present(delta, "reasoning"):
-                    r_piece = delta_field(delta, "reasoning")
-                    if isinstance(r_piece, str):
-                        reasoning_extra["reasoning"] = (
-                            reasoning_extra.get("reasoning", "") + r_piece
-                        )
-                        segments.append_reasoning(r_piece, source="reasoning")
+                            segments.append_reasoning(r_piece, source="reasoning")
 
-                if delta.content:
-                    segments.append_text(delta.content)
-                    yield delta.content
+                    if delta.content:
+                        segments.append_text(delta.content)
+                        yield delta.content
 
-                if delta.tool_calls:
-                    for tc in delta.tool_calls:
-                        idx = tc.index if hasattr(tc, "index") else 0
-                        segments.append_tool_call_ref(tc.id or "", idx)
-                        entry = pending_tool_calls.setdefault(
-                            idx, {"id": "", "name": "", "arguments": ""}
-                        )
-                        if tc.id:
-                            entry["id"] = tc.id
-                        if tc.function:
-                            if tc.function.name:
-                                entry["name"] = tc.function.name
-                            if tc.function.arguments:
-                                entry["arguments"] += tc.function.arguments
+                    if delta.tool_calls:
+                        for tc in delta.tool_calls:
+                            idx = tc.index if hasattr(tc, "index") else 0
+                            segments.append_tool_call_ref(tc.id or "", idx)
+                            entry = pending_tool_calls.setdefault(
+                                idx, {"id": "", "name": "", "arguments": ""}
+                            )
+                            if tc.id:
+                                entry["id"] = tc.id
+                            if tc.function:
+                                if tc.function.name:
+                                    entry["name"] = tc.function.name
+                                if tc.function.arguments:
+                                    entry["arguments"] += tc.function.arguments
 
             outcome.ensure_usable(params["model"], params.get("max_tokens"))
             if (

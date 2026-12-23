@@ -31,6 +31,7 @@ from kohakuterrarium.core.tools.output import (
 from kohakuterrarium.core.tools.text_arguments import decode_tool_call
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
+from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -459,14 +460,14 @@ class SubAgent:
         output_parts: list[str] = []
         tool_calls: list[ToolCallEvent] = []
 
-        async for chunk in self.llm.chat(
-            messages, stream=True, tools=tool_schemas or None
-        ):
-            if self._cancelled:
-                break
-            assistant_content += chunk
-            if chunk:
-                output_parts.append(chunk)
+        stream = self.llm.chat(messages, stream=True, tools=tool_schemas or None)
+        async with closed_after(stream):
+            async for chunk in stream:
+                if self._cancelled:
+                    break
+                assistant_content += chunk
+                if chunk:
+                    output_parts.append(chunk)
 
         native_calls = (
             self.llm.last_tool_calls if hasattr(self.llm, "last_tool_calls") else []
@@ -517,15 +518,16 @@ class SubAgent:
         output_parts: list[str] = []
         tool_calls: list[ToolCallEvent] = []
 
-        async for chunk in self.llm.chat(messages, stream=True):
-            if self._cancelled:
-                break
-            assistant_content += chunk
-            for event in self._parser.feed(chunk):
-                if isinstance(event, ToolCallEvent):
-                    tool_calls.append(decode_tool_call(event, self.registry))
-                elif isinstance(event, TextEvent):
-                    output_parts.append(event.text)
+        async with closed_after(self.llm.chat(messages, stream=True)) as stream:
+            async for chunk in stream:
+                if self._cancelled:
+                    break
+                assistant_content += chunk
+                for event in self._parser.feed(chunk):
+                    if isinstance(event, ToolCallEvent):
+                        tool_calls.append(decode_tool_call(event, self.registry))
+                    elif isinstance(event, TextEvent):
+                        output_parts.append(event.text)
 
         for event in self._parser.flush():
             if isinstance(event, ToolCallEvent):

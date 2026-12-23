@@ -8,7 +8,12 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium
-from kohakuterrarium.utils.deferred import deferred, lazy_exports, load
+from kohakuterrarium.utils.deferred import (
+    deferred,
+    deferred_module,
+    lazy_exports,
+    load,
+)
 
 
 @pytest.fixture
@@ -47,6 +52,27 @@ def test_a_deferred_function_follows_the_name_in_its_module(package, monkeypatch
     assert add(1) == "replaced"
 
 
+def test_a_deferred_module_is_imported_with_the_first_name_from_it(package):
+    part = deferred_module("lazypkg.part")
+    assert "lazypkg.part" not in sys.modules
+    assert repr(part) == "deferred_module('lazypkg.part')"
+    assert "lazypkg.part" not in sys.modules
+    assert part.add(1, b=2) == 3
+    assert part.Box is sys.modules["lazypkg.part"].Box
+    with pytest.raises(AttributeError, match="nothing"):
+        part.nothing
+
+
+def test_a_name_replaced_through_a_deferred_module_is_the_one_of_the_module(package):
+    part = deferred_module("lazypkg.part")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(part, "add", lambda a, b=0: "replaced")
+        patch.setattr(part, "extra", 1, raising=False)
+        real = sys.modules["lazypkg.part"]
+        assert real.add(1) == "replaced" and real.extra == 1
+    assert part.add(1) == 1 and not hasattr(real, "extra")
+
+
 def test_load_reaches_into_a_class(package):
     assert load("lazypkg.part:Box.size")() == 3
 
@@ -70,6 +96,11 @@ TARGETS = {
     for text in TEXTS.values()
     for target in re.findall(r"\bdeferred\(\s*\"(kohakuterrarium\.[^\"]+)\"", text)
 }
+MODULES = {
+    target
+    for text in TEXTS.values()
+    for target in re.findall(r"\bdeferred_module\(\s*\"([^\"]+)\"", text)
+}
 LAZY_PACKAGES = [
     ".".join(("kohakuterrarium", *path.parent.relative_to(SOURCE).parts))
     for path, text in TEXTS.items()
@@ -81,6 +112,9 @@ def test_every_deferred_function_of_the_source_exists():
     assert len(TARGETS) > 30
     for target in TARGETS:
         assert callable(load(target)), target
+    assert "httpx" in MODULES
+    for target in MODULES:
+        assert importlib.import_module(target), target
 
 
 @pytest.mark.parametrize("name", LAZY_PACKAGES)

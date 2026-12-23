@@ -65,7 +65,7 @@ class TestResolveMissingPwd:
         path = _make_store(tmp_path, str(tmp_path / "gone"))
         monkeypatch.setattr(resume_mod, "configure_utf8_stdio", lambda **_k: None)
         monkeypatch.setattr(resume_mod, "set_level", lambda *_a, **_k: None)
-        monkeypatch.setattr(resume_mod, "_resolve_session", lambda *_a, **_k: path)
+        monkeypatch.setattr(resume_mod, "resolve_session", lambda *_a, **_k: path)
         monkeypatch.setattr(
             resume_mod, "announce_migration_if_needed", lambda *_a, **_k: None
         )
@@ -85,7 +85,7 @@ class TestResolveMissingPwd:
         path = _make_store(tmp_path, str(tmp_path))
         monkeypatch.setattr(resume_mod, "configure_utf8_stdio", lambda **_k: None)
         monkeypatch.setattr(resume_mod, "set_level", lambda *_a, **_k: None)
-        monkeypatch.setattr(resume_mod, "_resolve_session", lambda *_a, **_k: path)
+        monkeypatch.setattr(resume_mod, "resolve_session", lambda *_a, **_k: path)
         monkeypatch.setattr(
             resume_mod, "announce_migration_if_needed", lambda *_a, **_k: None
         )
@@ -107,7 +107,7 @@ class TestResolveMissingPwd:
         path = _make_store(tmp_path, str(tmp_path))
         monkeypatch.setattr(resume_mod, "configure_utf8_stdio", lambda **_k: None)
         monkeypatch.setattr(resume_mod, "set_level", lambda *_a, **_k: None)
-        monkeypatch.setattr(resume_mod, "_resolve_session", lambda *_a, **_k: path)
+        monkeypatch.setattr(resume_mod, "resolve_session", lambda *_a, **_k: path)
         monkeypatch.setattr(
             resume_mod, "announce_migration_if_needed", lambda *_a, **_k: None
         )

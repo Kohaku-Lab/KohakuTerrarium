@@ -219,9 +219,12 @@ def restart(store: EndpointStore, *, wait: float = 30) -> dict:
 
 def _stop(store: EndpointStore, *, wait: float, locked: bool = False) -> dict:
     with nullcontext() if locked else lifecycle_command(store.command_lock):
-        if not is_running(store):
-            return status(store)
         snapshot = store.runtime()
+        if not is_running(store):
+            if snapshot.get("state") == "starting" and snapshot.get("run_id"):
+                # Its ``start`` was cut off; it ends as soon as it comes up.
+                write_json(store.stop_path, {"run_id": snapshot["run_id"]})
+            return status(store)
         if not snapshot.get("run_id"):
             raise RuntimeError(
                 "Instance lock is held without a runtime identity; no process was signalled"

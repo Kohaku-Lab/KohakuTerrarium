@@ -16,7 +16,7 @@ def session(tmp_path, monkeypatch):
     store.append_event("alice", "tool_result", {"name": "bash", "output": "needle 1"})
     store.append_event("alice", "tool_result", {"name": "read", "output": "needle 2"})
     store.close(update_status=False)
-    monkeypatch.setattr(history_cli, "_resolve_session", lambda query: path)
+    monkeypatch.setattr(history_cli, "resolve_session", lambda query: path)
 
     def no_model(config):
         raise AssertionError("a session without vectors needs no model")

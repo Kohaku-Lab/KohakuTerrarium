@@ -12,7 +12,6 @@ for a focused single-creature stream.
 
 import asyncio
 import math
-import os
 import sys
 import time
 from pathlib import Path
@@ -22,14 +21,13 @@ from uuid import uuid4
 from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
 from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.cli.recipe_terminal import let_person_talk, person_at_terminal
+from kohakuterrarium.cli.session_file import session_dir
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
-from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
@@ -59,20 +57,6 @@ TASK_TIMED_OUT = 124
 TASK_INTERRUPTED = 130
 # How often a task that waits for background jobs says so.
 TASK_WAIT_NOTICE = 3600.0
-
-_SESSION_DIR = Path.home() / ".kohakuterrarium" / "sessions"
-_IMPORT_SESSION_DIR = _SESSION_DIR
-
-
-def _session_dir() -> Path:
-    """Resolve the CLI session root using the shared configuration rules."""
-    explicit = os.environ.get("KT_SESSION_DIR")
-    if explicit:
-        return coerce_fs_path(explicit)
-    # Replacement is judged against the import-time value, not a HOME read now.
-    if _SESSION_DIR != _IMPORT_SESSION_DIR:
-        return _SESSION_DIR
-    return config_dir() / "sessions"
 
 
 def run_agent_cli(
@@ -461,7 +445,7 @@ async def _run(
                     notes = sys.stderr if task is not None else sys.stdout
                     path = Path(store.path)
                     title = str(store.meta.get("name") or "")
-                    note = resume_note(io_mode, path, _session_dir(), title)
+                    note = resume_note(io_mode, path, session_dir(), title)
                     print(f"\n{note}", file=notes)
         return 0
 
@@ -613,7 +597,7 @@ async def _attach_session_store(
     still needs the recipe type to rebuild topology.
     """
     if session == "__auto__":
-        session_root = _session_dir()
+        session_root = session_dir()
         session_root.mkdir(parents=True, exist_ok=True)
         session_file = session_root / f"{graph_id}_{uuid4().hex[:8]}.kohakutr"
     else:
@@ -626,110 +610,3 @@ async def _attach_session_store(
     if config_type in ("agent", "terrarium"):
         store.meta["config_type"] = config_type
     return store
-
-
-def _resolve_session(query: str | None, last: bool = False) -> Path | None:
-    """Resolve a session query to a file path. Used by ``kt resume``.
-
-    Searches the configured session directory for matching files.
-    Accepts: full path, filename, name prefix, or None (list/pick).
-    """
-    if query and Path(query).exists():
-        return Path(query)
-
-    if query:
-        for ext in (".kohakutr", ".kt"):
-            if query.endswith(ext):
-                query = query[: -len(ext)]
-                break
-
-    session_root = _session_dir()
-    if not session_root.exists():
-        return None
-
-    sessions = sorted(
-        [*session_root.glob("*.kohakutr"), *session_root.glob("*.kt")],
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )
-
-    if not sessions:
-        return None
-
-    if last:
-        return sessions[0]
-
-    if not query:
-        print("Recent sessions:")
-        shown = sessions[:10]
-        for i, s in enumerate(shown, 1):
-            meta = _session_preview(s)
-            print(f"  {i}. {s.name}  {meta}")
-        print()
-        try:
-            choice = input(f"Pick [1-{len(shown)}] or name prefix: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            return None
-        if choice.isdigit():
-            idx = int(choice) - 1
-            if 0 <= idx < len(shown):
-                return shown[idx]
-            return None
-        query = choice
-
-    matches = [s for s in sessions if s.stem.startswith(query) or query in s.stem]
-    if len(matches) == 1:
-        return matches[0]
-    if len(matches) > 1:
-        print(f"Multiple matches for '{query}':")
-        for i, s in enumerate(matches[:10], 1):
-            meta = _session_preview(s)
-            print(f"  {i}. {s.name}  {meta}")
-        print()
-        try:
-            choice = input(f"Pick [1-{len(matches[:10])}]: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            return None
-        if choice.isdigit():
-            idx = int(choice) - 1
-            if 0 <= idx < len(matches[:10]):
-                return matches[idx]
-        return None
-
-    p = Path(query)
-    if p.exists():
-        return p
-    for ext in (".kohakutr", ".kt"):
-        if (session_root / f"{query}{ext}").exists():
-            return session_root / f"{query}{ext}"
-
-    return None
-
-
-def _session_preview(path: Path) -> str:
-    """Get a short preview of session metadata."""
-    store = None
-    try:
-        # Read-only: a plain open+close here used to bump last_active,
-        # corrupting the recency ordering the resume picker sorts by.
-        from kohakuterrarium.session.store import SessionStore
-
-        store = SessionStore.open_readonly(path)
-        meta = store.load_meta()
-        config_type = meta.get("config_type", "?")
-        config_path = meta.get("config_path", "")
-        name = Path(config_path).name if config_path else "?"
-        return f"({config_type}: {name})"
-    except Exception as e:
-        logger.warning("Failed to read session label", error=str(e), exc_info=True)
-        return ""
-    finally:
-        if store is not None:
-            try:
-                store.close()
-            except Exception as e:
-                logger.warning(
-                    "Failed to close session preview store",
-                    error=str(e),
-                    exc_info=True,
-                )
