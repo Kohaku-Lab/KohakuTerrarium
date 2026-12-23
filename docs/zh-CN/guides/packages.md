@@ -412,7 +412,7 @@ kt marketplace info @kt-biome   # detail view for a marketplace entry
 kt edit @my-pack/creatures/researcher
 ```
 
-用 `$EDITOR` 打开 `config.yaml`（回退到 `$VISUAL`，再到 `nano`）。
+用 `$EDITOR` 打开 `config.yaml`（回退到 `$VISUAL`，再到 `nano`；Windows 上是记事本）。
 可编辑安装改的是源；普通安装改的是
 `~/.kohakuterrarium/packages/` 下的副本。
 

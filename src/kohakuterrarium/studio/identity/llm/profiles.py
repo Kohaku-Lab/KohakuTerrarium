@@ -116,7 +116,7 @@ def save_profile_record(
     An omitted ``context_window`` keeps the one the stored or built-in preset has;
     so do its context aliases and a legacy ``context`` group it was folded from.
     An omitted ``api_dialect`` preserves the override; ``None`` clears it.
-    An omitted ``background`` keeps what is saved.
+    An omitted ``background`` or ``provider_native_tools`` keeps what is saved.
     A create-only catalog save conflicts if another client saved a matching alias.
     """
     if not name or not model or not provider:
@@ -132,6 +132,8 @@ def save_profile_record(
     stored = None if create_only else _get_preset_definition(name, provider)
     if context_window is None:
         context_window = stored.context_window if stored else None
+    if provider_native_tools is None and stored is not None:
+        provider_native_tools = stored.provider_native_tools
     preset = LLMPreset(
         name=name,
         model=model,

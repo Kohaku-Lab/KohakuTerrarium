@@ -5,7 +5,6 @@ HTTP and CLI adapters. Functions return plain values so presentation and error
 rendering remain outside the catalog layer.
 """
 
-import os
 from pathlib import Path
 
 import yaml
@@ -211,9 +210,3 @@ def resolve_edit_target(target: str) -> tuple[int, Path | str]:
             return 1, f"No config file found in: {path}"
 
     return 0, config_file
-
-
-def open_in_editor(config_file: Path) -> None:
-    """Replace the current process with the configured editor."""
-    editor = os.environ.get("EDITOR", os.environ.get("VISUAL", "nano"))
-    os.execvp(editor, [editor, str(config_file)])

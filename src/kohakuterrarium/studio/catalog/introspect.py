@@ -356,7 +356,7 @@ def resolve_module_source(workspace_root: Path, module: str) -> str | None:
 
     # Workspace resolution takes precedence over installed modules so local edits
     # describe the configuration surface the workspace will use.
-    if "." in module and not module.endswith(".py"):
+    if not module.endswith(".py"):
         candidate = workspace_root / (module.replace(".", "/") + ".py")
         if candidate.is_file():
             try:

@@ -70,8 +70,10 @@ def clone_repo(url: str, target: Path, ref: str | None = None) -> None:
 
 
 def is_dirty(target: Path) -> bool:
-    """Report whether the working tree has uncommitted changes.
+    """Report whether a file of the repository has uncommitted changes.
 
+    Files that git does not know do not count: a pull leaves them alone, and
+    KohakuTerrarium and Python write some themselves.
     Studio's editors write into installed package directories, so this is the
     common reason a pull would fail; asking first turns git's message into an
     actionable one.
@@ -79,7 +81,7 @@ def is_dirty(target: Path) -> bool:
     if _has_native_git():
         try:
             out = subprocess.run(
-                ["git", "-C", str(target), "status", "--porcelain"],
+                ["git", "-C", str(target), "status", "--porcelain", "-uno"],
                 check=True,
                 capture_output=True,
             )

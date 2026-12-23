@@ -318,7 +318,7 @@ kt update [target] [--all]
 
 ### `kt edit`
 
-用 `$EDITOR` (没有则 `$VISUAL`、最后 `nano`) 打开生物或生态瓶 config。
+用 `$EDITOR` (没有则 `$VISUAL`、最后 `nano`，Windows 上是记事本) 打开生物或生态瓶 config。
 
 ```
 kt edit <target>
@@ -362,7 +362,7 @@ kt config path [name]
 
 ### `kt config edit`
 
-用 `$EDITOR` 打开 config 档。不给名字默认打开 `llm_profiles`。
+用 `kt edit` 的编辑器打开 config 档。不给名字默认打开 `llm_profiles`。
 
 ```
 kt config edit [name]
