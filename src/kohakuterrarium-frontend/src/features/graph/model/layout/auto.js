@@ -17,7 +17,6 @@ import {
 import { flowEndpoints, layeredPlacement } from "@/features/graph/model/layout/place/elk"
 import { networkPlacement } from "@/features/graph/model/layout/place/network"
 import { stackedTree, treePlacement } from "@/features/graph/model/layout/place/tree"
-import { portRoutes, straightRoutes } from "@/features/graph/model/layout/route/ports"
 
 export const DEFAULT_ASPECT = 16 / 10
 const DOCK_ON = 2
@@ -34,12 +33,8 @@ export const CANDIDATES = Object.freeze({
   network: [
     { name: "layered-right", run: layered("RIGHT") },
     { name: "layered-right-bk", run: layered("RIGHT", { placement: "BRANDES_KOEPF" }) },
-    { name: "layered-down", down: true, run: layered("DOWN") },
-    {
-      name: "layered-down-bk",
-      down: true,
-      run: layered("DOWN", { placement: "BRANDES_KOEPF" }),
-    },
+    { name: "layered-down", run: layered("DOWN") },
+    { name: "layered-down-bk", run: layered("DOWN", { placement: "BRANDES_KOEPF" }) },
     { name: "network", run: (p, ctx) => networkPlacement(p, ctx) },
   ],
   flow: [
@@ -73,7 +68,6 @@ function routeList(projection, routes) {
  * memberIds}), the best plain candidates are also re-docked: the group
  * moved on that very layout, and laid out without it, each docked on every
  * side and in the best free slots; all variants compete on the same cost.
- * Edges with `ends` run from port to port, straight where `line` says so.
  * `side` edges are routed by the view after placement and take no part here.
  * Resolves to
  * {boxes, routes, labels, chosen, metrics, tried: [{name, metrics}]}.
@@ -82,26 +76,16 @@ export async function layoutGraph(input, mode = "network", { aspect = DEFAULT_AS
   const projection = input.edges.some((e) => e.side)
     ? { ...input, edges: input.edges.filter((e) => !e.side) }
     : input
-  // Lines between ports leave to the right and enter from the left, so nothing flows downwards.
-  const ported = projection.edges.some((e) => e.ends)
-  const candidates = (CANDIDATES[mode] || CANDIDATES.network).filter((c) => !(ported && c.down))
+  const candidates = CANDIDATES[mode] || CANDIDATES.network
   const ctx = { aspect: aspect > 0 ? aspect : DEFAULT_ASPECT }
-  const straight = ported && input.line === "straight"
   const tried = []
   let best = null
-  const consider = (name, drawn) => {
-    // Placements that know no ports drew their lines to the sides of the nodes.
-    // Straight lines are judged as straight ones: they do not go around a node.
-    const routes = straight
-      ? straightRoutes(projection.edges, drawn.boxes)
-      : portRoutes(projection.edges, drawn.boxes, drawn.routes)
-    const placed = { ...drawn, routes }
+  const consider = (name, placed) => {
     // Every candidate is labelled the same way, so how cleanly it labels is part of its cost.
     const { labels, hits } = labelDrawing(projection, placed)
     const metrics = measureLayout(placed.boxes, routeList(projection, placed.routes), {
       ...ctx,
       labelHits: hits,
-      through: straight,
     })
     tried.push({ name, metrics })
     if (!best || metrics.cost < best.metrics.cost)

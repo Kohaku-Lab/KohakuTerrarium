@@ -19,7 +19,7 @@ import { BaseEdge, EdgeLabelRenderer } from "@vue-flow/core"
 
 import { EDGE_COLOR } from "@/features/graph/graphTheme"
 import { floatingPath, nodeBox } from "@/features/graph/model/layout/route/floating"
-import { arrowHead, arrowSize, curvedPath, straightPath } from "@/features/graph/model/layout/route/lines"
+import { arrowHead, arrowSize, curvedPath, headsOf, straightPath } from "@/features/graph/model/layout/route/lines"
 import { roundedPath, routeMidpoint } from "@/features/graph/model/layout/route/route"
 
 const props = defineProps({
@@ -34,7 +34,6 @@ const props = defineProps({
 
 const PULSE_MS = 900
 const STRAIGHT_WIDTH = 5
-const RIGHT = { x: 1, y: 0 }
 
 // A line between two ports, by its style: right-angled, straight or curved.
 const ported = computed(() => !!props.data.ports)
@@ -43,12 +42,12 @@ const isStraight = computed(() => ported.value && props.data.line === "straight"
 const geometry = computed(() => {
   if (ported.value && props.data.line !== "orthogonal") {
     const [a, b] = props.data.ports
-    return isStraight.value ? straightPath(a, b) : curvedPath(a, b)
+    return isStraight.value ? straightPath(a, b) : curvedPath(a, b, props.data.direction)
   }
   const points = props.data.points
   if (points?.length > 1) {
     const mid = props.data.labelPos || routeMidpoint(points)
-    return { path: roundedPath(points), labelX: mid.x, labelY: mid.y, leaving: { x: -1, y: 0 }, entering: RIGHT }
+    return { path: roundedPath(points), labelX: mid.x, labelY: mid.y, ...headsOf(points) }
   }
   return floatingPath(nodeBox(props.sourceNode), nodeBox(props.targetNode), props.data.bend || 0)
 })

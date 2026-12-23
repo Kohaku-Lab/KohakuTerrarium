@@ -26,7 +26,7 @@ const idle = () => ({
   targets: new Map(),
 })
 
-export function usePortPull({ nodeOf, boxes, edges, flowPoint, zoom, act }) {
+export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, act }) {
   const state = shallowReactive(idle())
   let press = null
 
@@ -49,7 +49,13 @@ export function usePortPull({ nodeOf, boxes, edges, flowPoint, zoom, act }) {
   // A port lies half outside its node, so its reach counts as the node's.
   const covers = (box, { x, y }) => {
     const rim = RIM_PX / zoom()
-    return x >= box.x - rim && x <= box.x + box.width + rim && y >= box.y && y <= box.y + box.height
+    const [across, along] = direction.value === "down" ? [0, rim] : [rim, 0]
+    return (
+      x >= box.x - across &&
+      x <= box.x + box.width + across &&
+      y >= box.y - along &&
+      y <= box.y + box.height + along
+    )
   }
 
   function snapTo(point) {
@@ -59,7 +65,7 @@ export function usePortPull({ nodeOf, boxes, edges, flowPoint, zoom, act }) {
       const box = boxes.value.get(id)
       if (!box) continue
       const node = nodeOf(id)
-      const middle = portPoint(box, { kind: node.kind, port })
+      const middle = portPoint(box, { kind: node.kind, port }, direction.value)
       const distance = covers(box, point) ? 0 : Math.hypot(middle.x - point.x, middle.y - point.y)
       if (distance > bestDistance) continue
       best = { node, port }
@@ -114,7 +120,7 @@ export function usePortPull({ nodeOf, boxes, edges, flowPoint, zoom, act }) {
     const { x, y } = flowPoint(e)
     const { kind } = nodeOf(nodeId)
     const away = (port) => {
-      const p = portPoint(boxes.value.get(nodeId), { kind, port })
+      const p = portPoint(boxes.value.get(nodeId), { kind, port }, direction.value)
       return Math.hypot(p.x - x, p.y - y)
     }
     return Object.keys(PORTS[kind]).reduce((a, b) => (away(b) < away(a) ? b : a), hit)

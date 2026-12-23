@@ -25,6 +25,7 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
   const positions = shallowRef(new Map())
   const routes = shallowRef(new Map())
   const labels = shallowRef(new Map())
+  const chosen = ref("")
   const layoutError = ref("")
   const fitSignal = ref(0)
   let token = 0
@@ -47,6 +48,7 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
       const result = await run(input.value, { aspect })
       if (mine !== token) return
       positions.value = result.boxes
+      chosen.value = result.chosen || ""
       placedFor = target
       kept = false
       routes.value = result.routes || new Map()
@@ -97,5 +99,5 @@ export function useViewLayout({ view, input, structure, run, sizeOf, fitScope, p
     return out
   })
 
-  return { boxes, routes, labels, layoutError, fitSignal, relayout }
+  return { boxes, routes, labels, chosen, layoutError, fitSignal, relayout }
 }

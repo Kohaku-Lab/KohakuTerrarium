@@ -1,6 +1,6 @@
 <template>
   <div class="kt-graph-channel group relative h-full w-full rounded-full transition-opacity duration-150" :class="[frameClass, data.dimmed ? 'opacity-25' : '', pulsing ? 'kt-graph-pulse-node' : '', data.open ? 'is-open' : '']" :title="data.open ? undefined : tooltip">
-    <NodePorts :node-id="id" kind="channel" :name="ch.name" />
+    <NodePorts :node-id="id" kind="channel" :name="ch.name" :direction="data.direction" />
     <div class="kt-graph-head h-full flex items-center gap-1.5 pl-3 pr-2">
       <span class="i-carbon-flow-stream shrink-0" :class="lod === 'far' ? 'text-lg' : 'text-sm'" />
       <span class="font-mono font-semibold truncate" :class="lod === 'far' ? 'text-xl' : 'text-xs'">{{ ch.name }}</span>

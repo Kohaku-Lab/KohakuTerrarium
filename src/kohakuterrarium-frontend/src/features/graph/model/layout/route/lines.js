@@ -21,16 +21,29 @@ export function straightPath(a, b) {
   }
 }
 
-/** A curve that leaves `a` to the right and enters `b` from the left. */
-export function curvedPath(a, b) {
-  const bow = Math.max(LEAST_BOW, Math.abs(b.x - a.x) * BOW)
+/** A curve that leaves `a` and enters `b` in `direction`. */
+export function curvedPath(a, b, direction) {
+  const way = direction === "down" ? { x: 0, y: 1 } : { x: 1, y: 0 }
+  const far = Math.abs((b.x - a.x) * way.x + (b.y - a.y) * way.y)
+  const bow = Math.max(LEAST_BOW, far * BOW)
+  const [c, d] = [
+    { x: a.x + bow * way.x, y: a.y + bow * way.y },
+    { x: b.x - bow * way.x, y: b.y - bow * way.y },
+  ]
   return {
-    path: `M ${a.x} ${a.y} C ${a.x + bow} ${a.y} ${b.x - bow} ${b.y} ${b.x} ${b.y}`,
+    path: `M ${a.x} ${a.y} C ${c.x} ${c.y} ${d.x} ${d.y} ${b.x} ${b.y}`,
     labelX: (a.x + b.x) / 2,
     labelY: (a.y + b.y) / 2,
-    entering: { x: 1, y: 0 },
-    leaving: { x: -1, y: 0 },
+    entering: way,
+    leaving: { x: -way.x, y: -way.y },
   }
+}
+
+/** Where the two heads of the polyline `points` point: along its last and against its first stretch. */
+export function headsOf(points) {
+  const [a, b] = points
+  const [c, d] = points.slice(-2)
+  return { leaving: unit(a.x - b.x, a.y - b.y), entering: unit(d.x - c.x, d.y - c.y) }
 }
 
 /** Length of the head of a line of `width`. */

@@ -1,6 +1,6 @@
 <template>
   <div class="kt-graph-creature group relative h-full w-full rounded-xl border bg-white dark:bg-warm-900 transition-[opacity,box-shadow] duration-150" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '', data.open ? 'is-open' : '']">
-    <NodePorts :node-id="id" kind="creature" :name="c.name" />
+    <NodePorts :node-id="id" kind="creature" :name="c.name" :direction="data.direction" />
 
     <div v-if="lod === 'far'" class="kt-graph-head h-full flex items-center gap-2 px-3 min-w-0">
       <span class="w-3.5 h-3.5 rounded-full shrink-0" :class="status.dot" />

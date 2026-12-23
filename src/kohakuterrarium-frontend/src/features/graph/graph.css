@@ -256,9 +256,6 @@ html.dark .kt-graph-chip {
 }
 .kt-graph-port-word {
   position: absolute;
-  top: 50%;
-  left: calc(100% + 8px);
-  transform: translateY(-50%);
   padding: 0 6px;
   border-radius: 4px;
   font-size: 11px;
@@ -270,15 +267,36 @@ html.dark .kt-graph-chip {
   pointer-events: none;
   opacity: 0;
 }
+.kt-graph-port-word--left,
+.kt-graph-port-word--right {
+  top: 50%;
+  transform: translateY(-50%);
+}
 .kt-graph-port-word--left {
-  left: auto;
   right: calc(100% + 8px);
+}
+.kt-graph-port-word--right {
+  left: calc(100% + 8px);
+}
+.kt-graph-port-word--top,
+.kt-graph-port-word--bottom {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.kt-graph-port-word--top {
+  bottom: calc(100% + 8px);
+}
+.kt-graph-port-word--bottom {
+  top: calc(100% + 8px);
 }
 .kt-graph-port:hover > .kt-graph-port-word,
 .kt-graph-port:focus-visible > .kt-graph-port-word,
-.kt-graph-port.is-target > .kt-graph-port-word,
-.kt-graph-port.is-snapped > .kt-graph-port-word {
+.kt-graph-port.is-target > .kt-graph-port-word {
   opacity: 1;
+}
+/* The words at the pointer say it. */
+.kt-graph-port.is-snapped > .kt-graph-port-word {
+  opacity: 0;
 }
 .kt-graph-pull {
   position: absolute;

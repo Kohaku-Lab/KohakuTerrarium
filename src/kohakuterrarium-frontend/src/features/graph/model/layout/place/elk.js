@@ -7,8 +7,6 @@
 import ElkApi from "elkjs/lib/elk-api.js"
 import elkWorkerUrl from "elkjs/lib/elk-worker.min.js?url"
 
-import { PORTS } from "@/features/graph/model/ports"
-
 export const NODE_SIZE = Object.freeze({
   creature: { width: 208, height: 76 },
   aggregate: { width: 208, height: 76 },
@@ -40,11 +38,9 @@ export async function getElk() {
 
 /**
  * Layout direction of an edge: along message flow (listen edges travel
- * channel → creature), flipped when `layoutReverse` is set. An edge with
- * `ends` runs between those.
+ * channel → creature), flipped when `layoutReverse` is set.
  */
 export function flowEndpoints(edge) {
-  if (edge.ends) return edge.ends.map((end) => end.id)
   const along =
     edge.kind === "channel" && edge.mode === "listen"
       ? [edge.target, edge.source]
@@ -98,20 +94,6 @@ export function layeredOptions(direction, variant = {}) {
   }
 }
 
-const portId = ({ id, port }) => `${id}#${port}`
-
-/** ELK ports of a node, where its card shows them. */
-function elkPorts(node, width) {
-  return Object.entries(PORTS[node.kind]).map(([port, { side, y }]) => ({
-    id: portId({ id: node.id, port }),
-    x: side === "left" ? 0 : width,
-    y,
-    width: 0,
-    height: 0,
-    layoutOptions: { "elk.port.side": side === "left" ? "WEST" : "EAST" },
-  }))
-}
-
 /** Build the ELK input graph for a layered candidate (exported for tests). */
 export function buildLayeredGraph(projection, direction, variant = {}) {
   const parents = new Set(projection.nodes.map((n) => n.parent).filter(Boolean))
@@ -129,7 +111,6 @@ export function buildLayeredGraph(projection, direction, variant = {}) {
   // ELK rejects a FIRST node with an incoming edge and a LAST node with an outgoing one.
   const hasIn = new Set(laid.map((e) => flowEndpoints(e)[1]))
   const hasOut = new Set(laid.map((e) => flowEndpoints(e)[0]))
-  const ported = laid.some((e) => e.ends)
   const leaf = (node) => {
     const size = sizeOf(node)
     const out = { id: node.id, width: size.width, height: size.height }
@@ -137,10 +118,6 @@ export function buildLayeredGraph(projection, direction, variant = {}) {
       out.layoutOptions = { "elk.layered.layering.layerConstraint": "FIRST" }
     else if (node.pin === "last" && !hasOut.has(node.id))
       out.layoutOptions = { "elk.layered.layering.layerConstraint": "LAST" }
-    if (ported) {
-      out.ports = elkPorts(node, size.width)
-      out.layoutOptions = { ...out.layoutOptions, "elk.portConstraints": "FIXED_POS" }
-    }
     return out
   }
   const ordered = variant.modelOrder
@@ -167,7 +144,7 @@ export function buildLayeredGraph(projection, direction, variant = {}) {
 
   const edges = []
   for (const e of laid) {
-    const [source, target] = e.ends ? e.ends.map(portId) : flowEndpoints(e)
+    const [source, target] = flowEndpoints(e)
     const edge = { id: e.id, sources: [source], targets: [target] }
     // Labelled edges reserve room for their label so it never overlaps a node or another label.
     if (e.layoutLabel)

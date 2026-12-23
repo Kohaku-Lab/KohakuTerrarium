@@ -1,79 +1,73 @@
 /**
- * The ports of the graph's nodes and which of them a connection joins. What
- * comes in is on the left, what goes out on the right; a ring is a channel, a
- * diamond is the answer of a turn. Pure.
+ * The ports of the graph's nodes and which of them a connection joins. They
+ * follow the direction of the drawing: "right" has what comes in on the left
+ * side and what goes out on the right, "down" has them on the upper and the
+ * lower edge. A ring is a channel, a diamond the answer of a turn. Pure.
  */
 
-/** Per node kind: port → side, height of its middle in the node (px), form. */
+export const DIRECTIONS = Object.freeze(["right", "down"])
+
+/** Per node kind: port → whether it leads out, its form, and its place along its edge (px) per direction. */
 export const PORTS = Object.freeze({
   creature: {
-    hear: { side: "left", y: 26, form: "ring" },
-    take: { side: "left", y: 53, form: "diamond" },
-    say: { side: "right", y: 26, form: "ring" },
-    give: { side: "right", y: 53, form: "diamond" },
+    hear: { form: "ring", at: { right: 26, down: 104 } },
+    take: { form: "diamond", at: { right: 53, down: 156 } },
+    say: { out: true, form: "ring", at: { right: 26, down: 104 } },
+    give: { out: true, form: "diamond", at: { right: 53, down: 156 } },
   },
   channel: {
-    in: { side: "left", y: 17, form: "ring" },
-    out: { side: "right", y: 17, form: "ring" },
+    in: { form: "ring", at: { right: 17, down: 76 } },
+    out: { out: true, form: "ring", at: { right: 17, down: 76 } },
   },
-  // A folded group shows no ports; its lines meet the middle of its sides.
+  // A folded group shows no ports; its lines meet the middle of its edges.
   aggregate: {
-    in: { side: "left", y: 38 },
-    out: { side: "right", y: 38 },
+    in: { at: { right: 38, down: 104 } },
+    out: { out: true, at: { right: 38, down: 104 } },
   },
 })
 
+/** Edge of the node a port lies on: "left" | "right" | "top" | "bottom". */
+export function portSide(kind, port, direction) {
+  const { out } = PORTS[kind][port]
+  if (direction === "down") return out ? "bottom" : "top"
+  return out ? "right" : "left"
+}
+
 /** Middle of a port on the canvas. */
-export function portPoint(box, { kind, port }) {
-  const { side, y } = PORTS[kind][port]
-  return { x: side === "left" ? box.x : box.x + box.width, y: box.y + y }
+export function portPoint(box, { kind, port }, direction) {
+  const { out, at } = PORTS[kind][port]
+  return direction === "down"
+    ? { x: box.x + at.down, y: out ? box.y + box.height : box.y }
+    : { x: out ? box.x + box.width : box.x, y: box.y + at.right }
 }
 
-/**
- * Channels whose members that both speak and hear are drawn as hearing: those
- * with somebody who only speaks and nobody who only hears.
- */
-function hearingChannels(edges) {
-  const modes = new Map()
-  for (const e of edges)
-    if (e.kind === "channel") {
-      if (!modes.has(e.target)) modes.set(e.target, new Set())
-      modes.get(e.target).add(e.mode)
-    }
-  return new Set([...modes].filter(([, m]) => m.has("send") && !m.has("listen")).map(([id]) => id))
-}
+const middle = (box, direction) =>
+  direction === "down" ? box.y + box.height / 2 : box.x + box.width / 2
 
-function endsOf(edge, kinds, hearing) {
-  const [a, b] = [kinds.get(edge.source), kinds.get(edge.target)]
-  if (!a || !b || edge.kind === "lineage") return null
-  const out = (id, port) => ({
-    id,
-    kind: kinds.get(id),
-    port: PORTS[kinds.get(id)].out ? "out" : port,
-  })
-  const into = (id, port) => ({
-    id,
-    kind: kinds.get(id),
-    port: PORTS[kinds.get(id)].in ? "in" : port,
-  })
-  if (edge.kind === "wire") return [out(edge.source, "give"), into(edge.target, "take")]
+function endsOf(edge, kinds, boxes, direction) {
+  if (!kinds.has(edge.source) || !kinds.has(edge.target) || edge.kind === "lineage") return null
+  const end = (id, port, folded) => {
+    const kind = kinds.get(id)
+    return { id, kind, port: PORTS[kind][port] ? port : folded }
+  }
+  const run = (from, out, to, into) => [end(from, out, "out"), end(to, into, "in")]
+  if (edge.kind === "wire") return run(edge.source, "give", edge.target, "take")
+  // Who both speaks and hears has one line; it runs the way the two lie.
+  const [a, b] = [boxes.get(edge.source), boxes.get(edge.target)]
   const heard =
     edge.kind === "channel" &&
-    (edge.mode === "listen" || (edge.mode === "both" && hearing.has(edge.target)))
+    (edge.mode === "listen" ||
+      (edge.mode === "both" && a && b && middle(a, direction) > middle(b, direction)))
   return heard
-    ? [out(edge.target, "out"), into(edge.source, "hear")]
-    : [out(edge.source, "say"), into(edge.target, "hear")]
+    ? run(edge.target, "out", edge.source, "hear")
+    : run(edge.source, "say", edge.target, "hear")
 }
 
-/** The projection with `ends` ([out, in], each {id, kind, port}) on every edge that joins two ports. */
-export function withPorts(projection) {
-  const kinds = new Map(projection.nodes.map((n) => [n.id, n.kind]))
-  const hearing = hearingChannels(projection.edges)
-  return {
-    ...projection,
-    edges: projection.edges.map((e) => {
-      const ends = endsOf(e, kinds, hearing)
-      return ends ? { ...e, ends } : e
-    }),
-  }
+/** `edges` with `ends` ([out, in], each {id, kind, port}) on every one that joins two ports. */
+export function withPorts({ nodes, edges }, boxes, direction) {
+  const kinds = new Map(nodes.map((n) => [n.id, n.kind]))
+  return edges.map((e) => {
+    const ends = endsOf(e, kinds, boxes, direction)
+    return ends ? { ...e, ends } : e
+  })
 }

@@ -27,7 +27,7 @@ import { sizeOf } from "@/features/graph/model/layout/place/elk"
 import { closedPlace, withRoom } from "@/features/graph/model/layout/place/room"
 import { hoverNeighbourhood } from "@/features/graph/model/layout/route/edges"
 import { curvedPath, straightPath } from "@/features/graph/model/layout/route/lines"
-import { portRoute, portRoutes } from "@/features/graph/model/layout/route/ports"
+import { directionOf, portRoute, portRoutes, throughPorts } from "@/features/graph/model/layout/route/ports"
 import { orthogonalRoute, roundedPath } from "@/features/graph/model/layout/route/route"
 import { joinOf, joinedSessions } from "@/features/graph/model/join"
 import { PORTS, portPoint, withPorts } from "@/features/graph/model/ports"
@@ -53,12 +53,12 @@ const nodeTypes = {
   aggregate: markRaw(AggregateNode),
 }
 
-const projection = computed(() => withPorts(props.view.projection))
+const projection = computed(() => props.view.projection)
 
 // Nodes that come or go are laid out anew; a connection made or cut leaves all where they are.
 const placement = computed(() => {
   const p = projection.value
-  return `${p.groupBy}|${p.nodes.map((n) => `${n.id}@${n.parent || ""}`).join(",")}|${props.view.edgeStyle === "straight"}|${props.view.layoutNonce}`
+  return `${p.groupBy}|${p.nodes.map((n) => `${n.id}@${n.parent || ""}`).join(",")}|${props.view.layoutNonce}`
 })
 const structure = computed(
   () =>
@@ -72,6 +72,7 @@ const fitScope = computed(() => `${props.view.effectiveSessionId || "*"}|${proje
 const {
   boxes: closedBoxes,
   routes,
+  chosen,
   layoutError,
   fitSignal,
 } = useViewLayout({
@@ -79,17 +80,21 @@ const {
   input: projection,
   structure,
   placement,
-  run: (p, ctx) => layoutGraph({ ...p, dock: controlDock(p), line: props.view.edgeStyle }, "network", ctx),
+  run: async (p, ctx) => throughPorts(p, await layoutGraph({ ...p, dock: controlDock(p) }, "network", ctx), ctx),
   sizeOf,
   fitScope,
 })
+
+// Inputs and outputs lie on the edges the layout runs along; the lines join them.
+const direction = computed(() => directionOf(chosen.value))
+const lines = computed(() => withPorts(projection.value, closedBoxes.value, direction.value))
 
 // An opened node is larger than its place; the others make room.
 const places = computed(() => [...closedBoxes.value].map(([id, box]) => ({ id, ...box, open: props.view.opened[id] || null })))
 const heldId = computed(() => Object.keys(props.view.dragPositions)[0] || null)
 const boxes = computed(() => withRoom(places.value, heldId.value))
 
-const hoverLit = computed(() => (hoverId.value ? hoverNeighbourhood(hoverId.value, projection.value) : null))
+const hoverLit = computed(() => (hoverId.value && !pull.state.from ? hoverNeighbourhood(hoverId.value, projection.value) : null))
 const multiHost = computed(() => projection.value.stats.hosts > 1 && projection.value.groupBy !== "host")
 
 function isDim(id) {
@@ -126,7 +131,7 @@ const nodes = computed(() => {
       connectable: false,
       zIndex: props.view.opened[n.id] ? 5 : 1,
     }
-    const common = { dimmed: isDim(n.id), lit: isLit(n.id), open: !!props.view.opened[n.id] }
+    const common = { dimmed: isDim(n.id), lit: isLit(n.id), open: !!props.view.opened[n.id], direction: direction.value }
     if (n.kind === "creature") {
       node.data = { ...common, target: { kind: "creature", item: n.creature }, creature: n.creature, showHost: multiHost.value }
     } else if (n.kind === "channel") {
@@ -140,10 +145,15 @@ const nodes = computed(() => {
 })
 
 // A route laid out with the nodes holds while its two ends lie where they were and nothing lies on it.
-const ways = computed(() => (props.view.edgeStyle === "orthogonal" ? portRoutes(projection.value.edges, boxes.value, routes.value, { all: true }) : new Map()))
+// While a node is dragged only the lines it touches are led anew.
+const ways = computed((before) => {
+  if (props.view.edgeStyle !== "orthogonal") return new Map()
+  const quick = !!heldId.value && !!before?.size
+  return portRoutes(lines.value, boxes.value, quick ? before : routes.value, direction.value, { quick, groups: projection.value.groups })
+})
 
 const edges = computed(() =>
-  projection.value.edges
+  lines.value
     // Vue Flow drops edges whose endpoints are not nodes yet, so only placed endpoints are passed.
     .filter((e) => boxes.value.has(e.source) && boxes.value.has(e.target))
     .map((e) => {
@@ -151,9 +161,10 @@ const edges = computed(() =>
       return edgeElement(e, {
         source,
         target,
-        ports: e.ends?.map((end) => portPoint(boxes.value.get(end.id), end)),
+        ports: e.ends?.map((end) => portPoint(boxes.value.get(end.id), end, direction.value)),
         points: e.ends || props.view.edgeStyle !== "orthogonal" ? ways.value.get(e.id) : orthogonalRoute(boxes.value.get(source), boxes.value.get(target)),
         line: props.view.edgeStyle,
+        direction: direction.value,
         selected: props.view.selection?.id === e.id,
         dimmed: isDim(e.id),
         lit: hoverEdgeId.value === e.id || (!!hoverLit.value && hoverLit.value.has(e.id)),
@@ -177,6 +188,7 @@ const NEW_AT = { say: "send", give: "wire" }
 const pull = usePortPull({
   nodeOf: pullNode,
   boxes,
+  direction,
   edges: computed(() => props.view.model.edges),
   flowPoint: (e) => host.value.toFlow({ x: e.clientX, y: e.clientY }),
   zoom: () => host.value.zoom(),
@@ -190,18 +202,18 @@ const pull = usePortPull({
 })
 provide("ktPortPull", pull)
 
-const middleOf = ({ node, port }) => portPoint(boxes.value.get(node.id), { kind: node.kind, port })
+const middleOf = ({ node, port }) => portPoint(boxes.value.get(node.id), { kind: node.kind, port }, direction.value)
 
 /** The line being pulled, in the shape it will have. */
 const pulled = computed(() => {
   const { from, to, point } = pull.state
   const free = to ? middleOf(to) : point
   if (!from || !free) return ""
-  const outward = PORTS[from.node.kind][from.port].side === "right"
+  const outward = PORTS[from.node.kind][from.port].out
   const [a, b] = outward ? [middleOf(from), free] : [free, middleOf(from)]
   if (props.view.edgeStyle === "straight") return straightPath(a, b).path
-  if (props.view.edgeStyle === "curved") return curvedPath(a, b).path
-  return roundedPath(portRoute(a, b))
+  if (props.view.edgeStyle === "curved") return curvedPath(a, b, direction.value).path
+  return roundedPath(portRoute(a, b, direction.value, to ? [...boxes.value.values()] : []))
 })
 
 const sessionName = (id) => props.view.model.sessions.find((s) => s.id === id)?.name || id
