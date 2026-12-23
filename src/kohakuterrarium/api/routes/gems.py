@@ -126,7 +126,7 @@ async def gem_diary(
 ) -> dict[str, Any]:
     entries = gem.folder.diary.page(limit, before)
     more = bool(entries) and bool(gem.folder.diary.page(1, entries[-1]["seq"]))
-    return {"entries": entries, "more": more}
+    return {"entries": [view.diary_entry(e) for e in entries], "more": more}
 
 
 @router.get("/{gem_id}/work")

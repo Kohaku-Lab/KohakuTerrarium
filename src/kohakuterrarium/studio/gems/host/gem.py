@@ -31,6 +31,7 @@ STOP_PATIENCE_S = 60
 CUT = "KT stopped in the middle of it"
 TOO_LONG = "it took too long and was stopped"
 ASKED = "the user woke you"
+NEWS = "something happened, see below"
 WROTE = "a creature wrote to you meanwhile"
 
 
@@ -214,7 +215,7 @@ class LivingGem:
         reasons = [ASKED] if self._asked else []
         reasons += [c.reason for c in found] + state.unfinished
         if self._has_news():
-            reasons.append("something happened, see below")
+            reasons.append(NEWS)
         for one in found:
             if one.item:
                 self.folder.work.woken(one.item, now + merge)
