@@ -79,6 +79,7 @@ from kohakuterrarium.api.routes.persistence.resume.response import (
 )
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.models import saved_models
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
@@ -568,7 +569,7 @@ async def _resume_with_workers(
             raise _partial_dirty(exc, rollback_errors) from exc
         if isinstance(exc, asyncio.CancelledError):
             raise
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail=error_text(exc)) from exc
 
     resumed_creatures: list[dict] = [
         {**creature, "home_node": on_node} for creature in worker_creatures
@@ -648,7 +649,7 @@ async def _resume_with_workers(
             raise _partial_dirty(exc, rollback_errors) from exc
         if isinstance(exc, (HTTPException, asyncio.CancelledError)):
             raise
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail=error_text(exc)) from exc
 
 
 async def _resume_cluster(*args, **kwargs) -> dict:

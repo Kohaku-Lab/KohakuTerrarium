@@ -75,6 +75,8 @@ class HostRecord:
     unheard: set[Bridge] = field(default_factory=set)
     # Graphs in a team that their workers, started again, do not run yet.
     awaited: set[tuple[str, str]] = field(default_factory=set)
+    # Graph that did not run when its team deleted channels -> name -> who used each.
+    deleted_channels: dict[str, dict[str, set[str]]] = field(default_factory=dict)
     # Worker -> the key of its process when it listed its creatures last.
     processes: dict[str, str] = field(default_factory=dict)
     # Workers that joined and are still asked what they run.
@@ -277,6 +279,8 @@ class HostRecord:
             if key[2] not in gone
         }
         self.awaited = {end for end in self.awaited if end[1] not in gone}
+        for graph_id in gone:
+            self.deleted_channels.pop(graph_id, None)
         self.unheard = {
             one
             for one in self.unheard

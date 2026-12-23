@@ -5,7 +5,8 @@ import dataclasses
 
 import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket
+from websockets.asyncio.client import connect
 
 from kohakuterrarium.api.remote_access.manager import RemoteAccess, Timing
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
@@ -404,3 +405,84 @@ async def test_a_device_can_switch_the_way_it_came_in_through(app, remote_of):
             await asyncio.sleep(0.01)
     await _until(remote, "open")
     assert second.listener.running and not first.listener.running
+
+
+@pytest.mark.parametrize(
+    "reopens, end, code",
+    [
+        (False, "close", 4410),
+        (True, "close", 4410),
+        (True, "switch", 4410),
+        # A fixed address comes back: with the server, or with the lost connection.
+        (False, "shut_down", 4410),
+        (True, "shut_down", 1001),
+        (True, "lost", 1001),
+    ],
+)
+async def test_an_open_page_hears_whether_the_address_comes_back(
+    app, remote_of, reopens, end, code
+):
+    @app.websocket("/ws/news")
+    async def news(socket: WebSocket):
+        await socket.accept()
+        await socket.receive_text()
+
+    way, other = _Way(temporary=not reopens, reopens=reopens), _Way()
+    other.id = "other"
+    remote = remote_of(way, more=[other])
+    await remote.open("fake")
+    await _until(remote, "open")
+    address, cookie = await _pair(remote)
+    url = address.replace("http", "ws") + "/ws/news"
+    async with connect(url, additional_headers=cookie, origin=address) as page:
+        match end:
+            case "switch":
+                await remote.open("other")
+            case "lost":
+                way.line.end("tunnel_ended")
+            case _:
+                await getattr(remote, end)()
+        async with asyncio.timeout(5):
+            await page.wait_closed()
+            while not way.log:
+                await asyncio.sleep(0.01)
+    assert page.close_code == code
+    # It was said while the tunnel still led to the page.
+    assert way.log[0] == ("line closed", True)
+
+
+async def test_nobody_gets_in_while_the_address_closes(remote_of):
+    way = _Way()
+    remote = remote_of(way)
+    await remote.open("fake")
+    await _until(remote, "open")
+    address, cookie = await _pair(remote)
+    way.listener.gate.closing = True
+    async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
+        for headers in (cookie, {}):
+            answer = await phone.get("/api/sessions/active", headers=headers)
+            assert answer.status_code == 503 and not answer.content
+
+
+@pytest.mark.parametrize("trouble", ["hangs", "fails"])
+async def test_the_tunnel_ends_when_the_pages_cannot_be_told(
+    remote_of, monkeypatch, trouble
+):
+    way = _Way()
+    remote = remote_of(way)
+    await remote.open("fake")
+    await _until(remote, "open")
+    end_all = remote.connections.end_all
+
+    async def first_time(code):
+        monkeypatch.setattr(remote.connections, "end_all", end_all)
+        if trouble == "fails":
+            raise OSError("broken")
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(remote.connections, "end_all", first_time)
+    async with asyncio.timeout(5):
+        await remote.close()
+    assert way.log == [("line closed", True)] and not way.listener.running
+    status = remote.status()
+    assert (status["state"], status["address"]) == ("closed", None)

@@ -13,7 +13,6 @@
 
 import asyncio
 import base64
-import mimetypes
 import os
 import tempfile
 from pathlib import Path
@@ -22,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.llm.media.preparation import shrink_image
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.media_types import media_type
 
 try:  # optional: alt+v reads an image from the clipboard
     from PIL import ImageGrab
@@ -114,7 +114,7 @@ def mentioned_files(text: str, root: Path) -> list[Path]:
 def to_part(path: Path) -> Any:
     """A content part for ``path``, as the web builds one."""
     size = path.stat().st_size
-    mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    mime = media_type(path)
     if mime.startswith("image/") and mime != "image/svg+xml":
         raw = path.read_bytes()
         if size > INLINE_IMAGE_BYTES:

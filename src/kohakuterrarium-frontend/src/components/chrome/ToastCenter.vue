@@ -10,6 +10,7 @@
           {{ t.body }}
         </div>
       </div>
+      <button v-for="action in t.actions" :key="action.label" type="button" class="shrink-0 font-medium text-iolite dark:text-iolite-light hover:underline max-sm:min-h-11 max-sm:-my-3.5 max-sm:px-2" data-test="toast-action" @click="act(t, action)">{{ action.label }}</button>
       <button class="text-warm-400 hover:text-warm-600 dark:hover:text-warm-300 shrink-0" :title="i18n.t('toast.dismiss')" @click="notifications.dismiss(t.id)">
         <div class="i-carbon-close text-[11px]" />
       </button>
@@ -23,6 +24,11 @@ import { useI18n } from "@/utils/i18n"
 
 const notifications = useNotificationsStore()
 const i18n = useI18n()
+
+function act(toast, action) {
+  notifications.dismiss(toast.id)
+  action.run()
+}
 
 function levelBorder(l) {
   return (

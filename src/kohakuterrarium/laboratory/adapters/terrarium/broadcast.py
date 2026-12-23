@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage, error_kind
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
@@ -477,12 +478,12 @@ class TerrariumBroadcastAdapter:
         except _NotYetError as e:
             return {"error": {"kind": _NOT_YET, "message": str(e)}}
         except KeyError as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("terrarium.broadcast handler failed: %s", msg.type)
-            return {"error": {"kind": "broadcast", "message": str(e)}}
+            return {"error": {"kind": "broadcast", "message": error_text(e)}}
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         match msg.type:

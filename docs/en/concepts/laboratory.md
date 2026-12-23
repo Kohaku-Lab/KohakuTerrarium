@@ -273,6 +273,9 @@ A graph on one node never asks the host.
 - When a creature is removed while the node of one of its children is away, that
   child goes to the creator above when its node is back, unless the host was
   restarted in between.
+- A channel that you delete yourself is deleted on the nodes that are there. One
+  that is away deletes it when it is back, unless the graph has a new channel of
+  that name by then. A host that is restarted meanwhile no longer knows of it.
 - Without the host a creature still changes the part of its team on its own node.
 - When a node's part of a graph falls apart but creatures elsewhere still connect
   the pieces, they stay one graph.

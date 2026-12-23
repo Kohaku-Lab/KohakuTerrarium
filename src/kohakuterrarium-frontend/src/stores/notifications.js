@@ -3,6 +3,7 @@
  *
  * - push({level, title, body, actions}) adds one. Auto-dismisses
  *   after timeoutMs (default 6s). Level: info | warn | error | ok.
+ *   actions: [{label, run}], the buttons of the toast; each closes it.
  * - dismiss(id) removes a toast (but keeps it in history).
  */
 

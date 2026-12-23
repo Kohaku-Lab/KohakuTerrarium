@@ -2,7 +2,6 @@
 
 import asyncio
 import base64
-import mimetypes
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -17,6 +16,7 @@ from kohakuterrarium.studio.gems.talk.places import places_prompt
 from kohakuterrarium.studio.manage.caller import Outcome, Reach
 from kohakuterrarium.studio.manage.letters import LETTER_CHARS
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.media_types import media_type
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.gems.host.gem import LivingGem
@@ -347,7 +347,7 @@ def _source(result: dict[str, Any]) -> str:
 
 def _part(path: Path) -> dict[str, Any]:
     """A picture as the model sees it, any other file by its path."""
-    mime = mimetypes.guess_type(path.name)[0] or ""
+    mime = media_type(path)
     if mime not in ("image/png", "image/jpeg", "image/gif", "image/webp") or (
         path.stat().st_size > MAX_PICTURE
     ):

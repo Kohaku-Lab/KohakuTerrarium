@@ -13,6 +13,7 @@ from typing import Any
 
 import aiofiles
 
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.file_scopes import (
     ScopeError,
@@ -150,14 +151,14 @@ class TerrariumFilesAdapter:
         except FileNotFoundError as e:
             return {"error": {"kind": "not_found", "message": str(e)}}
         except KeyError as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except PermissionError as e:
             return {"error": {"kind": "denied", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("terrarium.files handler failed: %s", msg.type)
-            return {"error": {"kind": "files", "message": str(e)}}
+            return {"error": {"kind": "files", "message": error_text(e)}}
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         match msg.type:

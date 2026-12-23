@@ -21,6 +21,7 @@ from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.utils.limits import Limits
 from tests.helpers.node_link import WORKER, node_under_test
+from tests.helpers.type_registry import written_types  # noqa: F401
 from tests.helpers.waiting import wait_until
 
 windows_only = pytest.mark.skipif(os.name != "nt", reason="Windows path forms")
@@ -115,6 +116,17 @@ class TestReads:
         assert (await read(world.service, world.g1, "alice", "page.html"))[
             1
         ] == "text/plain"
+
+    async def test_html_is_text_whatever_the_registry_says(
+        self, tmp_path, written_types  # noqa: F811
+    ):
+        (tmp_path / "page.html").write_text("<p>hi</p>", encoding="utf-8")
+        agent = SimpleNamespace(
+            executor=SimpleNamespace(_working_dir=str(tmp_path)), session_store=None
+        )
+        creature = SimpleNamespace(agent=agent)
+        _, kind = conversation.find(creature, "page.html", None, lambda path: None)
+        assert kind == "text/plain"
 
     async def test_a_limited_account_reads_only_its_folders(self, world):
         here = OpenFolders((str(world.root / "src"),))

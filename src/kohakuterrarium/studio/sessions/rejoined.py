@@ -15,6 +15,7 @@ from kohakuterrarium.studio.sessions.registry import (
 )
 from kohakuterrarium.studio.sessions.remote_meta import copy_usage_meta
 from kohakuterrarium.terrarium.multi_node.bridges import learn_bridges
+from kohakuterrarium.terrarium.multi_node.channel_edits import drop_deleted_channels
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
@@ -39,6 +40,8 @@ async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> 
     while node_id in service.connected_nodes():
         creatures = await service.list_creatures()
         if node_id not in service.unanswered_nodes():
+            if await drop_deleted_channels(service):
+                creatures = await service.list_creatures()
             await _enter(service, node_id, creatures)
             await _join_teams(service, node_id)
             return
