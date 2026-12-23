@@ -33,6 +33,7 @@
               <span v-if="unread(o)" class="kt-v2-rail-mark px-1.5 rounded-full bg-amber text-white text-[10px] leading-4 font-bold shrink-0">{{ chat.unreadCounts[o.key] }}</span>
             </template>
           </button>
+          <WaitingLine v-if="!collapsed" marked :asks="waitsOf(o)" :name="o.name" class="max-w-full pl-7 pr-2 pb-1 text-[11px]" @pick="chat.openTab(o.key)" />
           <button v-if="!collapsed && (canPair(o) || o.key === beside)" type="button" class="kt-v2-rail-pair absolute right-1 top-1 w-6 h-6 rounded flex items-center justify-center text-warm-400 hover:text-iolite hover:bg-iolite/10" :title="t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')" :aria-label="`${t(o.key === beside ? 'rail.closeBeside' : 'rail.openBeside')}: ${labelOf(o)}`" :data-test="`beside-${o.key}`" @click="o.key === beside ? emit('close-beside') : emit('open-beside', o.key)"><span :class="o.key === beside ? 'i-carbon-close' : 'i-carbon-split-screen'" /></button>
         </div>
         <button v-if="collapsed && group.id === 'agents'" type="button" class="w-full h-9 flex items-center justify-center" :title="t('add.title')" data-test="rail-add-collapsed" @click="ctx.openAdd('creature')">
@@ -50,13 +51,15 @@ import CreatureMark from "@/components/common/CreatureMark.vue"
 import InlineName from "@/components/common/InlineName.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { conversationOptions, creatureState, isCreatureBusy } from "@/components/session-v2/model/sessionModel"
+import { useSessionWaits } from "@/components/session-v2/model/useSessionWaits"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import WaitingLine from "@/components/shell/WaitingLine.vue"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
 /**
  * The Chat tab's left list of conversations: agents (privileged first)
- * and designed channels, one click each, with busy, status and unread
- * marks; each header's + opens the "Add to session" dialog. A row's button,
+ * and designed channels, one click each, with busy, status, unread and
+ * waiting marks, and under a waiting agent what it asks; each header's + opens the "Add to session" dialog. A row's button,
  * or Ctrl/Cmd+click, opens it beside the active conversation (`beside` is
  * the one there now). Resizable by its grip, or collapsed to an icon column; both choices are remembered.
  */
@@ -132,7 +135,9 @@ function badgeTone(o) {
 }
 // Busy while streaming or while the turn waits on this agent's own background
 // jobs; untagged jobs belong to no single agent in the rail.
-const stateOf = (o) => creatureState(o.status, isCreatureBusy(chat, o.key))
+const { asksBy } = useSessionWaits(ctx)
+const waitsOf = (o) => (o.kind === "creature" ? asksBy(o.name) : [])
+const stateOf = (o) => (waitsOf(o).length ? "waiting" : creatureState(o.status, isCreatureBusy(chat, o.key)))
 const unread = (o) => !!chat.unreadCounts[o.key] && o.key !== chat.activeTab
 </script>
 
