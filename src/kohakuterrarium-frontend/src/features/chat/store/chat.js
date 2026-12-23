@@ -2225,7 +2225,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     }
   }
 
-  for (let i = 0; i < result.length;) {
+  for (let i = 0; i < result.length; ) {
     const anchor = untaggedTurn.get(result[i])
     let at = -1
     if (anchor != null)

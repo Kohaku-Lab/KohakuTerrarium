@@ -1,7 +1,7 @@
 // Texts of the choice of a model for compaction, in Settings and in Studio.
 export default {
   en: {
-    "modelChoice.another": "Another model…",
+    "modelChoice.another": "Another model",
     "compactModel.title": "Model for compaction",
     "compactModel.hint":
       "Writes the summary when a conversation gets long, for example a cheaper model. If it fails, the creature's own model does it.",
@@ -11,7 +11,7 @@ export default {
     "compactModel.savedOwn": "Compactions use the creature's own model from now on",
   },
   "zh-TW": {
-    "modelChoice.another": "另選模型…",
+    "modelChoice.another": "另選模型",
     "compactModel.title": "壓縮用的模型",
     "compactModel.hint":
       "對話變長時由它撰寫摘要，例如選一個比較便宜的模型。它失敗時，改用生物自己的模型。",
@@ -21,7 +21,7 @@ export default {
     "compactModel.savedOwn": "之後的壓縮會使用生物自己的模型",
   },
   "zh-CN": {
-    "modelChoice.another": "另选模型…",
+    "modelChoice.another": "另选模型",
     "compactModel.title": "压缩用的模型",
     "compactModel.hint":
       "对话变长时由它撰写摘要，例如选一个比较便宜的模型。它失败时，改用生物自己的模型。",
@@ -31,7 +31,7 @@ export default {
     "compactModel.savedOwn": "之后的压缩会使用生物自己的模型",
   },
   ja: {
-    "modelChoice.another": "別のモデル…",
+    "modelChoice.another": "別のモデル",
     "compactModel.title": "圧縮に使うモデル",
     "compactModel.hint":
       "会話が長くなったときに要約を書くモデルです。安価なモデルも選べます。失敗したときはクリーチャー自身のモデルが書きます。",
@@ -41,7 +41,7 @@ export default {
     "compactModel.savedOwn": "今後の圧縮にはクリーチャー自身のモデルを使います",
   },
   ko: {
-    "modelChoice.another": "다른 모델…",
+    "modelChoice.another": "다른 모델",
     "compactModel.title": "압축에 쓰는 모델",
     "compactModel.hint":
       "대화가 길어지면 요약을 쓰는 모델입니다. 더 저렴한 모델을 고를 수 있습니다. 실패하면 크리처 자신의 모델이 씁니다.",
@@ -51,7 +51,7 @@ export default {
     "compactModel.savedOwn": "이제부터 압축에 크리처 자신의 모델을 사용합니다",
   },
   de: {
-    "modelChoice.another": "Anderes Modell…",
+    "modelChoice.another": "Anderes Modell",
     "compactModel.title": "Modell für die Verdichtung",
     "compactModel.hint":
       "Schreibt die Zusammenfassung, wenn ein Gespräch lang wird, zum Beispiel ein günstigeres Modell. Schlägt es fehl, übernimmt das Modell der Kreatur.",

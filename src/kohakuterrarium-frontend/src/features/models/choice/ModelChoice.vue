@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-wrap items-center gap-2 min-w-0">
-    <el-select :model-value="shown" size="small" class="!w-64 !max-w-full" :disabled="disabled" :aria-label="label" data-test="model-choice" @change="choose">
+    <el-select :model-value="shown" size="small" class="!w-64 !max-w-full" :disabled="disabled" :empty-values="[undefined]" :aria-label="label" data-test="model-choice" @change="choose">
       <el-option v-for="option in options" :key="option.value" :value="option.value" :label="option.label" />
       <el-option :value="ANOTHER" :label="t('modelChoice.another')" data-test="model-choice-another" />
     </el-select>

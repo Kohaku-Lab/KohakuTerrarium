@@ -429,7 +429,7 @@ compact:
 
 壓縮在背景執行 (見 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md))：控制器照常跑；新摘要好了，再把對話換過去。每次壓縮都會記錄成事件。
 
-寫摘要要付那個模型的完整輸入價格，所以可以為所有生物另選一個便宜的模型：設定 → **模型** → **壓縮用的模型**，或 ktui 的 Settings 頁上的同一項。從下一次壓縮起生效，執行中的生物與 worker 機器上的也一樣。生物自己的 `compact_model` 優先；在那裡寫 `inherit` 表示用生物自己的模型。選定的模型失敗時，由生物自己的模型撰寫摘要，聊天裡那一行會寫出兩者。它的視窗比生物的小也沒關係：文字會分段摘要。
+寫摘要要付那個模型的完整輸入價格，所以可以為所有生物另選一個便宜的模型：設定 → **自訂模型** → **壓縮用的模型**，或 ktui 的 Settings 頁上的同一項。從下一次壓縮起生效，執行中的生物與 worker 機器上的也一樣。生物自己的 `compact_model` 優先；在那裡寫 `inherit` 表示用生物自己的模型。選定的模型失敗時，由生物自己的模型撰寫摘要，聊天裡那一行會寫出兩者。它的視窗比生物的小也沒關係：文字會分段摘要。
 
 手動壓縮：
 
@@ -506,7 +506,7 @@ kt run @kt-biome/creatures/swe --no-session
 
 - **恢復時說有歷史圖片無法使用。** 應用程式與終端在打開對話前檢查本機 `file://` 參照與工作階段產物參照。放回檔案後重試就能保留圖片；所有回報的參照都能安全替換時，也可以確認換成文字註記。Lab worker 檢查自己的檔案系統。終端腳本可以選 `--missing-images=ignore|warn|error`；Python 呼叫端可以把同樣的 `missing_images=` 傳給 `Terrarium.resume`、`adopt_session` 或 `Studio.resume`。Python 預設是 `warn`：歷史不變，下一次模型請求若需要那張圖仍可能失敗。`ignore` 略過檢查；`error` 在接入工作階段前丟出 `MissingResumeImagesError`，例外帶有 `report`，含數量與每一個參照。`inspect_resume_images(path)` 不啟動代理也能回傳這份報告。兩者都在 `kohakuterrarium.session.resume.images`。
 - **恢復之後有圖片不見了。** 在一隻閒置、有持久化工作階段的生物上執行 `/repair-images`，再用 `/repair-images --apply <confirmation>`（或網頁上的確認）確認預覽。它只替換可識別、已完成的較早輪次裡缺少的原圖或工作階段產物。上下文或檔案有變動時需要重新預覽。修復會儲存目前分支的上下文；記錄的事件與其他分支保持完整。被中斷、未完成或無法識別的輪次裡的圖片，請放回或重新附上，不要自動替換。
-- **壓縮跑不完 / OOM。** 摘要由生物自己的重模型撰寫。在設定 → **模型**選一個便宜的**壓縮用的模型**。
+- **壓縮跑不完 / OOM。** 摘要由生物自己的重模型撰寫。在設定 → **自訂模型**選一個便宜的**壓縮用的模型**。
 - **恢復時報 `tool not registered`。** 生物設定變了 (某個工具被移除)，但對話還引用著它。手動編輯 `config.yaml` 把工具加回去，或開新的工作階段。
 - **`kt resume` 找不到我剛剛還看到的工作階段。** 工作階段用前綴比對 `~/.kohakuterrarium/sessions/` 下的檔名。檔案改名或搬走的話，傳完整路徑。
 - **複製工作階段後產生的圖片不見了。** 旁邊的 `<session>.artifacts/` 目錄也要一起複製，不只 `.kohakutr` 檔。

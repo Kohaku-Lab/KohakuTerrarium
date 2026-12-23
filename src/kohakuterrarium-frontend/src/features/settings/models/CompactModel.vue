@@ -1,6 +1,6 @@
 <template>
-  <div class="kt-v2-card px-4 py-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2" data-place="compaction-model" data-test="compact-model">
-    <div class="min-w-0 flex-1 basis-72">
+  <div class="kt-v2-card px-4 py-3 flex flex-col gap-2" data-place="compaction-model" data-test="compact-model">
+    <div>
       <div class="text-sm font-medium text-warm-800 dark:text-warm-100">{{ t("compactModel.title") }}</div>
       <p class="mt-0.5 kt-text-caption text-warm-500">{{ t("compactModel.hint") }}</p>
     </div>
