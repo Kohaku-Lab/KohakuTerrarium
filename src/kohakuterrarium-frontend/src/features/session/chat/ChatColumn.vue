@@ -42,6 +42,9 @@ import RoomActions from "@/features/room/message/RoomActions.vue"
 import RoomPill from "@/features/room/message/RoomPill.vue"
 import { provideRoom } from "@/features/room/model/room"
 import { isMine, messageId } from "@/features/room/model/rows"
+import { provideSymbols } from "@/features/chat/markdown/symbols"
+import { useGemSymbols } from "@/features/gems/store/useGemSymbols"
+import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import SideConversationHost from "@/features/chat/subagent/SideConversationHost.vue"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
@@ -118,6 +121,13 @@ watch(
   () => void chat.ensureVisibleHistory(tabKey.value),
   { immediate: true },
 )
+
+const { keptBy } = useSessionTitle({ target: () => instanceId.value })
+const pictures = useGemSymbols({
+  gem: () => (keptBy.value?.kind === "gem" && keptBy.value.id) || "",
+  count: () => chat.messagesByTab?.[tabKey.value]?.length || 0,
+})
+provideSymbols(pictures)
 
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact })
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions })

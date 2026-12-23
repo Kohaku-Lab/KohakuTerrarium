@@ -19,6 +19,7 @@ import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
 import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.js"
 import { applyMentionRule, mentionTarget, useMentions } from "./mentions.js"
 import { cachedMermaid, hydrateMermaid, mermaidFailure, pageTheme, redrawMermaid, watchPageTheme } from "./mermaidRender.js"
+import { applySymbolRule, useSymbols } from "./symbols.js"
 import { applyTaskListRule } from "./taskList.js"
 import { usePlatformLinkOpener } from "../../../platform/links/platformLink.js"
 import "../message/code-theme.css"
@@ -39,6 +40,7 @@ const rootEl = ref(null)
 const pinHandler = props.canPin ? useCodePin() : null
 const openFile = useFileLinks()
 const mentions = useMentions()
+const symbols = useSymbols()
 const label = useChatLabels()
 
 // A host that owns a backend URL installs a platform link opener (see
@@ -185,6 +187,7 @@ if (typeof katexPlugin === "function") {
 applyExternalLinkRule(md, props.origin)
 if (openFile) applyFileLinkRule(md)
 if (mentions) applyMentionRule(md, mentions)
+if (symbols) applySymbolRule(md, symbols)
 
 function onEnter(e) {
   const file = openFile && fileLinkTarget(e.target)
@@ -411,8 +414,9 @@ watch(
   (content) => scheduleRender(content),
 )
 
-// Code blocks get the colors of a language that has just loaded, and new labels.
-watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas")], () => {
+// Code blocks get the colors of a language that has just loaded, and new labels;
+// names get their pictures.
+watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas"), () => symbols?.value], () => {
   incremental.reset()
   doRender(props.content)
 })
@@ -670,6 +674,29 @@ html.dark .md-content code {
 }
 .md-content .kt-mention[data-mention]:hover {
   text-decoration: underline;
+}
+.md-content .kt-symbol {
+  display: inline-block;
+  width: auto;
+  height: 1.45em;
+  max-width: 6em;
+  max-height: none;
+  margin: 0 0.1em;
+  border-radius: 0;
+  vertical-align: -0.35em;
+  object-fit: contain;
+}
+.md-content .kt-symbol--alone {
+  height: 3rem;
+  max-width: 9rem;
+}
+.md-content .kt-symbol--picture {
+  height: auto;
+  max-width: min(100%, 10rem);
+  max-height: 10rem;
+  margin: 0.25rem 0.25rem 0.25rem 0;
+  border-radius: 8px;
+  vertical-align: bottom;
 }
 .md-content .kt-file-link {
   cursor: pointer;
