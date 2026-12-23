@@ -27,6 +27,7 @@ from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
+from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
@@ -273,14 +274,14 @@ class KtuiOutput(BaseOutputModule):
                 view.render("compact_start", int(md.get("round", 0) or 0))
             case "compact_complete" | "compact_skipped":
                 skipped = (
-                    (md.get("reason") or detail or "skipped")
+                    skipped_words(md.get("reason") or detail)
                     if kind == "compact_skipped"
                     else ""
                 )
                 view.render(
                     "compact_end",
                     int(md.get("round", 0) or 0),
-                    str(md.get("summary", "") or ""),
+                    shown_summary(md),
                     skipped,
                 )
             case "context_cleared":

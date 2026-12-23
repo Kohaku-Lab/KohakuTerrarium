@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 
 URL = "http://127.0.0.1:8001"
 CODE = "aaaa-bbbb-cccc-dddd"
+TEXT = f"Join:\n\nkt-link join {CODE} --at {URL}\n"
 
 
 class _Engine:
@@ -44,13 +45,13 @@ class _Engine:
         self.calls.append(("invite", privileged))
         made = {"guest_id": "i2", "privileged": privileged, "expires_at": time.time()}
         self.open_.append(made)
-        return {**made, "code": CODE}
+        return {**made, "code": CODE, "text": TEXT}
 
     async def invite_manager(self):
         self.calls.append(("invite", "whole KT"))
         made = {"guest_id": "i3", "whole_kt": True, "expires_at": time.time()}
         self.open_.append(made)
-        return {**made, "code": CODE}
+        return {**made, "code": CODE, "text": TEXT}
 
     async def remove_manager(self, guest_id):
         self.calls.append(("remove from KT", guest_id))
@@ -125,7 +126,7 @@ async def test_the_invitation_has_the_rights_that_were_chosen(kind):
     shell = _Shell(f"invite:{kind}", "close")
     await shell.guests.open()
     assert shell.engine.calls == [("invite", kind == "privileged")]
-    assert f"kt-link join {CODE}\n" in shell.asked[1].body
+    assert TEXT in shell.asked[1].body
     assert kind in shell.asked[1].title
 
 
@@ -133,7 +134,7 @@ async def test_one_is_invited_to_manage_the_whole_kt():
     shell = _Shell("invite:whole-kt", "close")
     await shell.guests.open()
     assert shell.engine.calls == [("invite", "whole KT")]
-    assert f"kt-link join {CODE}\n" in shell.asked[1].body
+    assert TEXT in shell.asked[1].body
     assert "manages KT" in shell.asked[1].title
 
 
@@ -154,15 +155,11 @@ async def test_one_that_manages_kt_is_taken_out_of_kt():
     assert not [c for c in shell.engine.calls if c[0] == "remove"]
 
 
-async def test_copying_keeps_the_card_and_takes_the_lines_that_are_shown():
-    shell = _Shell("invite:normal", "copy", "machine", "copy", None)
+async def test_copying_keeps_the_card_and_takes_the_text_that_is_shown():
+    shell = _Shell("invite:normal", "copy", None)
     await shell.guests.open()
-    fetch, run = shell.copied[1].splitlines()
-    assert shell.copied[0] == f"kt-link join {CODE}"
-    assert fetch == f"curl -fsSO {URL}/api/link/kt-link.py"
-    assert run == f"python kt-link.py join {CODE} --at {URL}"
-    assert run in shell.asked[3].body
-    assert len(shell.asked) == 5
+    assert shell.copied == [TEXT]
+    assert len(shell.asked) == 3
 
 
 async def test_the_card_closes_when_the_agent_has_joined():

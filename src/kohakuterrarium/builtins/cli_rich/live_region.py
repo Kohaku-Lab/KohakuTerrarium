@@ -66,6 +66,8 @@ class LiveRegion:
         self._sa_child_counter = 0
         # Injected inputs remain visible here until acknowledged by the agent.
         self._queued_inputs: list[str] = []
+        # Markup to print once the answer being written is complete.
+        self.waiting_notices: list[str] = []
 
     def start_message(self) -> None:
         if self.assistant_msg is None or self.assistant_msg._finished:

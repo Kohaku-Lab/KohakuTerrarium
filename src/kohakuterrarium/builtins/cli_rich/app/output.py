@@ -18,6 +18,7 @@ from rich.markup import escape
 from rich.panel import Panel
 
 from kohakuterrarium.builtins.terminal_attention import set_attention
+from kohakuterrarium.core.compact.shown import skipped_words
 
 
 class AppOutputMixin:
@@ -45,6 +46,7 @@ class AppOutputMixin:
         committed = self.live_region.finish_message()
         if committed is not None:
             self._commit_renderable(committed)
+        self._commit_waiting_notices()
         self._commit_blank_line()
         self._invalidate()
 
@@ -78,6 +80,12 @@ class AppOutputMixin:
         committed = self.live_region.finish_message()
         if committed is not None:
             self._commit_renderable(committed)
+        self._commit_waiting_notices()
+
+    def _commit_waiting_notices(self) -> None:
+        waiting, self.live_region.waiting_notices = self.live_region.waiting_notices, []
+        for markup in waiting:
+            self.committer.text(markup)
 
     def on_tool_done(self, job_id: str, output: str = "", **metadata) -> None:
         committed = self.live_region.update_tool_done(job_id, output, **metadata)
@@ -140,8 +148,21 @@ class AppOutputMixin:
         self.live_region.set_compacting(True)
         self._invalidate()
 
-    def on_compact_end(self) -> None:
+    def on_compact_end(self, messages: int = 0) -> None:
+        """Say in the scrollback that older messages were summarized."""
+        count = f" · {messages} message{'s' if messages != 1 else ''} summarized"
+        self._compact_notice(f"context compacted{count if messages else ''}")
+
+    def on_compact_skipped(self, reason: str) -> None:
+        """Say in the scrollback why nothing was summarized."""
+        self._compact_notice(f"compaction skipped: {skipped_words(reason)}")
+
+    def _compact_notice(self, text: str) -> None:
         self.live_region.set_compacting(False)
+        self.live_region.waiting_notices.append(f"[dim]{escape(text)}[/dim]")
+        message = self.live_region.assistant_msg
+        if message is None or message.is_empty:
+            self._commit_waiting_notices()
         self._invalidate()
 
     def on_session_info(self, model: str = "", max_ctx: int = 0) -> None:

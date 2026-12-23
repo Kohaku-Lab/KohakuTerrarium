@@ -81,7 +81,7 @@ export default {
     "memory.share": "分享給團隊",
     "memory.team.title": "團隊共用",
     "memory.team.hint":
-      "這個 graph 裡的每個生物都有這些筆記，也都能改。有改動時，其他生物會知道是哪一則。",
+      "這個關係圖裡的每個生物都有這些筆記，也都能改。有改動時，其他生物會知道是哪一則。",
     "memory.kept.files": "這些是檔案，在生物執行的那台電腦上。你可以自己打開、複製或刪除：",
     "memory.kept.project": "為這個專案保留：{name}",
     "memory.kept.creature": "為 {name} 保留，每個專案都有",
@@ -125,7 +125,7 @@ export default {
     "memory.share": "分享给团队",
     "memory.team.title": "团队共用",
     "memory.team.hint":
-      "这个 graph 里的每个生物都有这些笔记，也都能改。有改动时，其他生物会知道是哪一条。",
+      "这个关系图里的每个生物都有这些笔记，也都能改。有改动时，其他生物会知道是哪一条。",
     "memory.kept.files": "这些是文件，在生物运行的那台电脑上。你可以自己打开、复制或删除：",
     "memory.kept.project": "为这个项目保留：{name}",
     "memory.kept.creature": "为 {name} 保留，每个项目都有",

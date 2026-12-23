@@ -3,10 +3,12 @@
 import io
 import json
 import tarfile
+from pathlib import PureWindowsPath
 
 import pytest
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenLostError
+from kohakuterrarium.computer.linux.wsl import command as command_module
 from kohakuterrarium.computer.linux.wsl import distribution as distribution_module
 from kohakuterrarium.computer.linux.wsl import place as place_module
 from kohakuterrarium.computer.linux.wsl.command import WslError, inside
@@ -84,7 +86,8 @@ def fake(monkeypatch, tmp_path):
     for module in (place_module, distribution_module):
         monkeypatch.setattr(module, "wsl", fake.wsl)
         monkeypatch.setattr(module, "run_inside", fake.run_inside)
-    monkeypatch.setattr(place_module, "wsl_program", lambda: "wsl.exe")
+    for module in (place_module, command_module):
+        monkeypatch.setattr(module, "wsl_program", lambda: "wsl.exe")
     monkeypatch.setattr(FakeRunning, "started", [])
     monkeypatch.setattr(FakeRunning, "alive", True)
     monkeypatch.setattr(place_module, "_Running", FakeRunning)
@@ -142,6 +145,21 @@ async def test_wsl_itself_is_installed_first(fake):
     assert (await place.state()).status == READY
 
 
+@pytest.mark.parametrize(
+    ("folder", "drive", "inner"),
+    [
+        (r"C:\work, 2\a; b", "C:", "work, 2/a; b"),
+        ("D:\\", "D:", "."),
+        (r"\\server\share\a, b", r"\\server\share", "a, b"),
+        (None, "", "."),
+    ],
+)
+def test_the_drive_and_the_folder_in_it_are_given_apart(folder, drive, inner):
+    path = folder and PureWindowsPath(folder)
+    start = WslPlace()._start_command("desk-1", Desk("s1", "alice", path))
+    assert f"DRIVE={drive}" in start and f"FOLDER={inner}" in start
+
+
 async def test_a_desk_starts_with_nothing_of_the_users_desktop(fake, tmp_path):
     place = await _ready(WslPlace())
     desk = Desk("s1", "alice", folder=tmp_path, network=False)
@@ -149,7 +167,8 @@ async def test_a_desk_starts_with_nothing_of_the_users_desktop(fake, tmp_path):
     (start,) = FakeRunning.started
     name = place.desk_id(desk)
     assert start[-2:] == ["start", name] and entered[-2:] == ["enter", name]
-    assert f"FOLDER={tmp_path}" in start and "NETWORK=no" in start
+    inner = tmp_path.relative_to(tmp_path.anchor).as_posix()
+    assert f"FOLDER={inner}" in start and "NETWORK=no" in start
     for argv in (start, entered):
         # an empty environment: WSL would name the user's own screen in it
         assert argv[argv.index("--exec") + 1 :][:2] == ["env", "-i"]

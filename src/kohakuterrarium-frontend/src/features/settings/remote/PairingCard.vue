@@ -11,11 +11,11 @@
             <li>{{ t("remote.pair.scan") }}</li>
             <li>{{ t(remote.self.at_computer ? "remote.pair.compare" : "remote.pair.compareThere") }}</li>
           </ol>
-          <div class="kt-text-caption text-warm-500">
+          <div class="kt-text-caption text-warm-500 dark:text-warm-400">
             <p>{{ t("remote.pair.link") }}</p>
             <p class="mt-0.5 font-mono break-all select-all text-warm-700 dark:text-warm-200" data-link>{{ code.link }}</p>
           </div>
-          <p class="kt-text-caption text-warm-500" data-left>{{ t("remote.pair.left", { time }) }}</p>
+          <p class="kt-text-caption text-warm-500 dark:text-warm-400" data-left>{{ t("remote.pair.left", { time }) }}</p>
         </template>
         <p v-else-if="waitsThere" class="kt-text-body text-warm-600 dark:text-warm-300" data-waits-there>{{ t("remote.pair.compareThere") }}</p>
         <template v-else-if="asks">
@@ -25,7 +25,7 @@
           </div>
         </template>
         <template v-else>
-          <p v-if="remote.status.code_voided" class="kt-text-body text-coral" role="alert">{{ t("remote.pair.voided") }}</p>
+          <p v-if="remote.status.code_voided" class="kt-text-body text-[var(--kg-ink-coral)]" role="alert">{{ t("remote.pair.voided") }}</p>
           <p v-else class="kt-text-body text-warm-600 dark:text-warm-300">{{ t("remote.pair.another") }}</p>
           <div>
             <KButton variant="primary" :disabled="remote.busy" data-action="code" @click="remote.newCode()">{{ t("remote.pair.show") }}</KButton>

@@ -93,10 +93,6 @@ export default {
   "sessions.buildEmbeddings": "임베딩 빌드",
   "sessions.rebuildEmbeddings": "임베딩 다시 빌드",
 
-  "sessionViewer.find.noIndex":
-    "이 세션에는 벡터 인덱스가 없습니다. 시맨틱 / 하이브리드 검색을 사용하려면 인덱스를 빌드하세요.",
-  "sessionViewer.find.buildEmbeddings": "임베딩 빌드",
-
   "indexBuild.titleBuild": ({ name }) => `임베딩 빌드 — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `임베딩 다시 빌드 — ${name}`,
   "indexBuild.embedderLabel": "임베더",
@@ -524,6 +520,7 @@ export default {
   "chat.selectTab": "탭 선택...",
   "chat.sendToChannel": "{channel} 채널로 보내기...",
   "chat.messagePlaceholder": "메시지 입력...",
+  "chat.creatureGone": "{name}은(는) 더 이상 이 세션에 없습니다",
   "chat.closeTab": "{tab} 탭 닫기",
   "chat.compactContext": "컨텍스트 압축",
   "chat.clearContext": "컨텍스트 지우기",
@@ -1307,8 +1304,6 @@ export default {
   "studio.module.hooks.group.subagent": "하위 에이전트",
   "studio.module.hooks.group.event": "이벤트",
   "studio.module.hooks.group.other": "기타",
-  "sessionViewer.trace.turn.loadMore": "이벤트 더 불러오기",
-  "sessionViewer.detail.title": "이벤트 상세",
 
   // ─── Cluster (lab-host 다중 노드 UI) ─────────────────────────────
   "cluster.pill.hostOnly": "LAB · 호스트만",

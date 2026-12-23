@@ -1,11 +1,14 @@
 import { mount } from "@vue/test-utils"
-import { describe, expect, it } from "vitest"
+import { createPinia, setActivePinia } from "pinia"
+import { beforeEach, describe, expect, it } from "vitest"
 
 import TraceEventRow from "./TraceEventRow.vue"
 
 function row(event) {
   return mount(TraceEventRow, { props: { event } })
 }
+
+beforeEach(() => setActivePinia(createPinia()))
 
 describe("TraceEventRow sub-agent model identity", () => {
   it("shows the canonical selector before the effective model", () => {
@@ -24,5 +27,12 @@ describe("TraceEventRow sub-agent model identity", () => {
       "explore · raw-worker",
     )
     expect(row({ type: "subagent_call", name: "explore" }).text()).toContain("explore")
+  })
+
+  it("says the tokens of an event, and the cached ones only where there are some", () => {
+    const usage = { type: "token_usage", prompt_tokens: 1200, completion_tokens: 30 }
+    expect(row(usage).text()).toContain("1.2k in / 30 out")
+    expect(row(usage).text()).not.toContain("cached")
+    expect(row({ ...usage, cached_tokens: 900 }).text()).toContain("1.2k in / 30 out / 900 cached")
   })
 })

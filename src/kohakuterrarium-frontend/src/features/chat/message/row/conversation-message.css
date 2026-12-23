@@ -282,8 +282,13 @@
   font-size: 0.625rem;
 }
 
-.kt-conversation-compact__spacer {
+.kt-conversation-compact__said {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  min-width: 0;
 }
 
 .kt-conversation-compact__chevron {
@@ -301,7 +306,7 @@
 }
 
 .kt-conversation-compact__summary {
-  max-height: 12rem;
+  max-height: min(60vh, 32rem);
   padding: 0.5rem 0.75rem;
   overflow-y: auto;
   border-top: 1px solid color-mix(in srgb, var(--kt-conversation-accent-tint) 15%, transparent);

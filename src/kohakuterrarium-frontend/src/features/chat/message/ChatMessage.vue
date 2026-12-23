@@ -1,6 +1,6 @@
 <template>
   <RoomMessage v-if="message.role === 'channel'" :message="message" :prev-message="prevMessage" :site="homeNode" />
-  <MessageRow v-else :message="message" :prev-message="prevMessage" :is-first="isFirst" :message-idx="messageIdx" :is-last-assistant="isLastAssistant" :tab-id="tabId" />
+  <MessageRow v-else :message="message" :prev-message="prevMessage" :is-first="isFirst" :message-idx="messageIdx" :is-last-assistant="isLastAssistant" :ends-answer="endsAnswer" :tab-id="tabId" />
 </template>
 
 <script setup>
@@ -18,6 +18,7 @@ const props = defineProps({
   isFirst: { type: Boolean, default: false },
   messageIdx: { type: Number, default: null },
   isLastAssistant: { type: Boolean, default: false },
+  endsAnswer: { type: Boolean, default: true },
   tabId: { type: String, default: "" },
 })
 

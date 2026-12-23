@@ -1,13 +1,12 @@
 """Unit tests for :mod:`kohakuterrarium.link.lines`."""
 
-from kohakuterrarium.link.client import DEFAULT_URL
-from kohakuterrarium.link.lines import join_lines
+from kohakuterrarium.link.lines import invitation_text
 
 
-def test_the_usual_address_is_left_out_only_where_the_program_knows_it():
-    here = join_lines("aa-bb", DEFAULT_URL + "/")
-    assert here.join == "kt-link join aa-bb"
-    assert here.run == f"python kt-link.py join aa-bb --at {DEFAULT_URL}"
-    there = join_lines("aa-bb", "http://box:9/")
-    assert there.join == "kt-link join aa-bb --at http://box:9"
-    assert there.fetch == "curl -fsSO http://box:9/api/link/kt-link.py"
+def test_every_command_names_the_address_the_agent_reaches():
+    lines = invitation_text("aa-bb", "http://box:9/").splitlines()
+    assert "kt-link join aa-bb --at http://box:9" in lines
+    [fetch] = [line for line in lines if line.startswith("python -c")]
+    assert "'http://box:9/api/link/kt-link.py', 'kt-link.py'" in fetch
+    # Without $, backticks or ! the line means the same in every shell.
+    assert not set("$`!%") & set(fetch)

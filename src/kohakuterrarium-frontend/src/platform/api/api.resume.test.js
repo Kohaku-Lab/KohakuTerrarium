@@ -95,7 +95,7 @@ describe("sessionAPI.resume", () => {
       throw Object.assign(new Error("Network Error"), { code: "ERR_NETWORK" })
     }
     const requests = script([running("loading"), ...Array(6).fill(dropped)])
-    const outcome = expect(sessionAPI.resume("s1")).rejects.toThrow("Network Error")
+    const outcome = expect(sessionAPI.resume("s1")).rejects.toThrow("The server cannot be reached.")
     await vi.advanceTimersByTimeAsync(RESUME_POLL_MS * 7)
     await outcome
     expect(requests).toHaveLength(7)

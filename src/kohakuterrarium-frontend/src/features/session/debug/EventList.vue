@@ -19,6 +19,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { scrollTopFor, visibleRange } from "@/features/session/model/debug/windowing"
 import { useDensity } from "@/platform/device/useDensity"
+import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
 /** Windowed list of debug rows: only the rows in view are mounted. `tail` keeps a list that grows downward pinned to its end. */
 const props = defineProps({
@@ -95,7 +96,7 @@ function timeLabel(ts) {
   if (!ts) return "—"
   if (typeof ts === "string" && !/^\d{4}-/.test(ts)) return ts
   const d = new Date(ts)
-  return Number.isNaN(d.getTime()) ? String(ts) : d.toLocaleTimeString()
+  return Number.isNaN(d.getTime()) ? String(ts) : dateText(d, CLOCK_SECONDS)
 }
 
 const KIND_CLASS = {

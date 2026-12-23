@@ -21,7 +21,7 @@
     </nav>
   </div>
 
-  <div v-else class="kt-v2-canvas h-full flex min-h-0" data-settings-layout>
+  <div v-else class="kt-tap kt-v2-canvas h-full flex min-h-0" data-settings-layout>
     <nav class="kt-v2-panel kt-v2-edge w-56 shrink-0 flex flex-col gap-0.5 p-3 border-r overflow-y-auto" :aria-label="t('common.settings')" data-settings-nav>
       <el-input v-model="query" size="small" clearable class="mb-1" :placeholder="t('settings.nav.search')" data-settings-search @keydown.esc="query = ''">
         <template #prefix><span class="i-carbon-search" /></template>

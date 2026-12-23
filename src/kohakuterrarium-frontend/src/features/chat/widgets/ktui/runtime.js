@@ -6,6 +6,8 @@
 
 import { ExprError, evaluate, freeNames, interpolate, parse, toDisplay, truthy } from "./expr.js"
 
+import { dateText as pageDate } from "@/platform/time/dateText"
+
 export const MAX_EACH_ITEMS = 500
 
 /** Computed names in dependency order; names in a cycle are left out. */
@@ -133,12 +135,8 @@ export function tableColumns(columns) {
 export function dateText(value, locale) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString(locale, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    timeZone: /T/.test(value) ? undefined : "UTC",
-  })
+  const timeZone = /T/.test(value) ? undefined : "UTC"
+  return pageDate(date, { year: "numeric", month: "short", day: "numeric", timeZone }, locale)
 }
 
 /** A cell as text in its column's ``format`` (number, percent, currency, date). */

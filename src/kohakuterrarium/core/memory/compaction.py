@@ -96,14 +96,24 @@ def without_notes(messages: list) -> list:
     return [_without(message) for message in messages]
 
 
+def without_block(text: str, added: Any) -> str:
+    """A summary without the ``added`` characters of notes behind it, if they are there."""
+    if type(added) is not int or added <= 0:
+        return text
+    if not text[-added:].startswith(_JOINT + AT_THIS_POINT):
+        return text
+    return text[:-added]
+
+
 def _without(message: Any) -> Any:
     metadata = getattr(message, "metadata", None)
     added = metadata.get(NOTES_CHARS) if isinstance(metadata, Mapping) else None
     content = getattr(message, "content", None)
-    if type(added) is not int or added <= 0 or not isinstance(content, str):
+    if not isinstance(content, str):
         return message
-    if not content[-added:].startswith(_JOINT + AT_THIS_POINT):
+    summary = without_block(content, added)
+    if summary == content:
         return message
     shorter = copy(message)
-    shorter.content = content[:-added]
+    shorter.content = summary
     return shorter

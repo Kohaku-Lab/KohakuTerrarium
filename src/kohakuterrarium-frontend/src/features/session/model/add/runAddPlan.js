@@ -92,9 +92,4 @@ export async function runAddPlan(
   return { done: steps.length, createdId, createdIds }
 }
 
-/** A readable message from an axios / API error. */
-export function errorText(error) {
-  const detail = error?.response?.data?.detail
-  if (Array.isArray(detail)) return detail.map((d) => d?.msg || String(d)).join("; ")
-  return detail || error?.message || String(error)
-}
+export { apiErrorDetail as errorText } from "@/platform/api/apiErrors"

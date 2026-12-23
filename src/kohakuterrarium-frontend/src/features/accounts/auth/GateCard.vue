@@ -4,7 +4,7 @@
       <header class="flex flex-col items-center gap-3 text-center">
         <span class="w-12 h-12 rounded-2xl flex items-center justify-center bg-iolite/12 text-iolite dark:text-iolite-light"><span :class="ICONS[kind] || 'i-carbon-warning-alt'" class="text-2xl" /></span>
         <h1 class="m-0 text-lg leading-6 font-semibold text-warm-800 dark:text-warm-100 text-balance break-words">{{ title }}</h1>
-        <p class="m-0 text-[13px] text-warm-500 break-all" data-test="gate-address">{{ address }}</p>
+        <p class="m-0 text-[13px] text-warm-500 dark:text-warm-400 break-all" data-test="gate-address">{{ address }}</p>
       </header>
 
       <div class="kt-v2-float kt-v2-edge rounded-2xl border p-5">
