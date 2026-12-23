@@ -141,7 +141,7 @@ kt resume                       # interactive picker
 kt resume swe_20240101_1234     # by name prefix
 ```
 
-The agent rebuilds from the saved config, replays conversation, re-registers resumable triggers, and restores scratchpad and channel history. See [Sessions](sessions.md) for the full persistence model.
+The agent rebuilds from the saved config, replays conversation, re-registers resumable triggers, and restores the memory and channel history. See [Sessions](sessions.md) for the full persistence model.
 
 ## 7. Search session history (hint)
 

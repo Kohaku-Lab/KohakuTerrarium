@@ -26,7 +26,7 @@ kt run examples/agent-apps/<name>
 |---|---|---|
 | `swe_agent` | Coding agent | Tool-heavy creature close to `kt-biome/creatures/swe` |
 | `discord_bot` | Group-chat bot | Custom Discord I/O, ephemeral, native tool calling |
-| `planner_agent` | Plan-execute-reflect | Scratchpad state machine + critic sub-agent |
+| `planner_agent` | Plan-execute-reflect | Memory-based state machine + critic sub-agent |
 | `monitor_agent` | Trigger-driven | `input: none` + timer triggers, no user in the loop |
 | `conversational` | Streaming ASR/TTS | Whisper input, TTS output, memory |
 | `rp_agent` | Roleplay | Memory-first design, startup trigger, persona prompt |

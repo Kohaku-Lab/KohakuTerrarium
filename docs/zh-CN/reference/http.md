@@ -490,6 +490,12 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 读取 `{"type", "name", "schema", "options"}`，或套用 `{"values": {...}}`。没有运行时选项的工具，其 `schema` 为空。
 
+#### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
+
+Creature 记忆里的笔记，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或旧会话留下的 `earlier`；`secret` 是 `masked`（密钥已被遮住）或 `maybe`（文本里可能有密码），`after_web` 表示写下它之前读过网络内容。
+
+`PUT` 接受 `{"name", "text", "base"}` 并返回笔记；`text: null` 删除该笔记。带上 `base`（你编辑的那一版的 `change_id`，新笔记用 `""`）时，若笔记在那之后改过就不动它，并放在 `conflict` 返回；不带则一律保存。不能用的名字返回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
+
 #### 由谁建立，以及生成上限
 
 Creature 带有 `parent_creature_id` 与 `spawn`；频道带有 `creator` 与 `closed`。`spawn` 中，

@@ -156,9 +156,10 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 - 参数：`question`（必填）、`placeholder`、`multiline`、
   `timeout_s`（默认不限）、`surface`（`chat` 或 `modal`）。
 
- **`scratchpad`**：以 session 为范围的 KV 存储。由同一个 session 中的各 agent 共享。
+ **`memory`**：Creature 的记忆：有名字的笔记，旧消息被摘要之后一字不差地回来。除非配置写 `memory: false`，每个 Creature 都有。`scratchpad` 是它的旧名；列出 `scratchpad` 的配置会得到旧的工具（`action` 为 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份笔记。
 
-- 参数：`action`（`get` | `set` | `delete` | `list`）、`key`、`value`。
+- 参数：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被替换的文本）。
+- 已知格式的密钥在保存笔记时会被遮住。
 
  **`search_history`**：搜索本会话之前说过、做过的事。每个命中都附带前后的事件；工具事件各占一行。`search_memory` 是它的旧名，在配置和调用中仍然有效。
 

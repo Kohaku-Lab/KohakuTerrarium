@@ -159,9 +159,10 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 - 參數：`question`（必填）、`placeholder`、`multiline`、
   `timeout_s`（預設不限）、`surface`（`chat` 或 `modal`）。
 
-**`scratchpad`**：以 session 為範圍的 KV 儲存。由同一個 session 中的各 agent 共用。
+**`memory`**：生物的記憶：有名字的筆記，舊訊息被摘要之後一字不差地回來。除非設定寫 `memory: false`，每隻生物都有。`scratchpad` 是它的舊名；列出 `scratchpad` 的設定會得到舊的工具（`action` 為 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份筆記。
 
-- 參數：`action`（`get` | `set` | `delete` | `list`）、`key`、`value`。
+- 參數：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被取代的文字）。
+- 已知格式的金鑰在儲存筆記時會被遮住。
 
 **`search_history`**：搜尋本工作階段先前說過、做過的事。每個命中都附帶前後的事件；工具事件各佔一行。`search_memory` 是它的舊名，在設定與呼叫中仍然有效。
 

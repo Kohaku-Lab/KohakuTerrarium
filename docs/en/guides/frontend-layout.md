@@ -139,7 +139,7 @@ Four tabs: Drives (the focused creature's drives with the same
 management as the full Drives panel: pause, resume, wake, cancel,
 complete, progress notes, and a New goal form; a scope toggle shows the
 whole graph, and "Open full panel" opens the Drives panel as a drawer),
-Scratchpad (key-value pairs from the agent's working memory), Memory
+Memory (the creature's notes: read, edit, delete, add), History search
 (FTS5 search over session events), Compaction (history of context
 compactions).
 

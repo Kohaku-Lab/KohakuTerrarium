@@ -92,7 +92,7 @@ Ctrl+K 就算 input 聚焦也会触发。Preset 快捷键在 text input/textarea
 只有模型、context bar 与执行中的作业。Settings preset 使用它。
 
 ### Creature State (分页)
-四个分页：Drives (聚焦 Creature 的驱动，管理能力与完整 Drives 面板相同：暂停、恢复、唤醒、取消、完成、进度记录，以及新建目标表单；范围切换可看整个图，"打开完整面板"会把 Drives 面板以抽屉打开)、Scratchpad (代理工作记忆的 key-value)、Memory (对会话事件做 FTS5 搜索)、Compaction (历次压缩记录)。
+四个分页：Drives (聚焦 Creature 的驱动，管理能力与完整 Drives 面板相同：暂停、恢复、唤醒、取消、完成、进度记录，以及新建目标表单；范围切换可看整个图，"打开完整面板"会把 Drives 面板以抽屉打开)、记忆 (Creature 的笔记：查看、修改、删除、新增)、历史搜索 (对会话事件做 FTS5 搜索)、Compaction (历次压缩记录)。
 
 ### Drives
 会话里的全部驱动，按受派者分组，含完整记录详情。可从面板选择器、标题栏徽章，以及 Creature State 面板的"打开完整面板"进入。
