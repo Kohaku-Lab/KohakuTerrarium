@@ -18,9 +18,9 @@
       <div v-if="!place.everybody" class="flex flex-wrap items-center gap-1.5">
         <span :class="HINT">{{ t("gems.chat.heard") }}</span>
         <span v-for="(name, id) in place.people" :key="id" class="kt-v2-b kt-v2-edge h-7 pl-2.5 pr-1 rounded-full border flex items-center gap-0.5 kt-text-caption text-warm-800 dark:text-warm-100"
-          >{{ name }}<button type="button" class="w-5 h-5 flex items-center justify-center rounded-full text-warm-500 hover:text-warm-800 dark:hover:text-warm-100" :aria-label="t('gems.chat.unhear', { name })" :data-test="`gem-chat-unhear-${id}`" @click="unhear(id)"><span class="i-carbon-close" /></button
+          >{{ name }}<button type="button" class="kt-tap-around w-5 h-5 flex items-center justify-center rounded-full text-warm-500 hover:text-warm-800 dark:hover:text-warm-100" :aria-label="t('gems.chat.unhear', { name })" :data-test="`gem-chat-unhear-${id}`" @click="unhear(id)"><span class="i-carbon-close" /></button
         ></span>
-        <button v-for="(name, id) in place.passers_by" :key="id" type="button" class="kt-v2-b kt-v2-edge h-7 px-2.5 rounded-full border border-dashed flex items-center gap-1 kt-text-caption text-iolite hover:border-iolite/50" :title="t('gems.chat.hear', { name })" :data-test="`gem-chat-hear-${id}`" @click="$emit('change', { people: { ...place.people, [id]: name } })"><span class="i-carbon-add" />{{ name }}</button>
+        <button v-for="(name, id) in place.passers_by" :key="id" type="button" class="kt-tap-around kt-v2-b kt-v2-edge h-7 px-2.5 rounded-full border border-dashed flex items-center gap-1 kt-text-caption text-iolite hover:border-iolite/50" :title="t('gems.chat.hear', { name })" :data-test="`gem-chat-hear-${id}`" @click="$emit('change', { people: { ...place.people, [id]: name } })"><span class="i-carbon-add" />{{ name }}</button>
       </div>
       <span v-if="!place.everybody" :class="HINT">{{ t("gems.chat.heardHint") }}</span>
     </template>

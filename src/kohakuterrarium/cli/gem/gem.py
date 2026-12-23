@@ -20,6 +20,7 @@ from kohakuterrarium.cli.serve_on_demand import ensure_server
 from kohakuterrarium.studio.gems.record.settings import RHYTHMS
 
 WAIT_S = 60
+_SWITCH = {"on": True, "true": True, "off": False, "false": False}
 
 
 def add_gem_subparser(subparsers: Any) -> None:
@@ -135,12 +136,21 @@ def _set(server: httpx.Client, args: argparse.Namespace) -> dict:
     return ask(server, "PATCH", f"/{args.gem}", json={**about, "settings": settings})
 
 
+def _switch(text: str) -> bool:
+    word = text.strip().lower()
+    if word not in _SWITCH:
+        raise Refused(f"{text!r} is not on or off")
+    return _SWITCH[word]
+
+
 def _value(text: str, default: Any) -> Any:
     """``text`` as a value of the kind the setting has."""
     try:
         if isinstance(default, list):
             parts = [part.strip() for part in text.split(",") if part.strip()]
             return [p if ":" in p else float(p) for p in parts]
+        if isinstance(default, bool):
+            return _switch(text)
         if isinstance(default, (int, float)):
             number = float(text)
             return int(number) if number.is_integer() else number

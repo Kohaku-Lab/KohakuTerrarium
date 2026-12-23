@@ -12,14 +12,14 @@
             ><span class="i-carbon-notification shrink-0 text-warm-500" /><span :class="NAME">{{ t("gems.tell.app") }}</span
             ><el-switch v-model="draft.settings.app_notices" data-test="gem-app-notices"
           /></label>
-          <DeviceNotices v-if="draft.settings.app_notices" class="px-3 pb-2.5 -mt-1" />
+          <DeviceNotices v-if="draft.settings.app_notices" class="pl-9.5 pr-3 pb-2.5 -mt-1" />
         </li>
         <li v-if="asksForChat" class="kt-v2-line border-t">
           <label :class="ROW" class="cursor-pointer"
             ><span class="i-carbon-chat shrink-0 text-warm-500" /><span :class="NAME">{{ t("gems.tell.chat") }}</span
             ><el-switch v-model="chat" data-test="gem-wants-chat"
           /></label>
-          <p v-if="chat" class="m-0 px-3 pb-2.5 -mt-1" :class="HINT">{{ t("gems.tell.chatLater") }}</p>
+          <p v-if="chat" class="m-0 pl-9.5 pr-3 pb-2.5 -mt-1" :class="HINT">{{ t("gems.tell.chatLater") }}</p>
         </li>
       </ul>
       <span :class="HINT">{{ t("gems.tell.whereHint") }}</span>

@@ -66,6 +66,13 @@ sees nor answers them.
 Changes it thought of itself go to a branch `gem/<name>`. This is an instruction
 in its prompt, not a lock.
 
+## How it tells you
+
+What a Gem found out always stands in its diary. While KT is open or in the tray, a
+result also rings as a notification of the app on every device that allows them; a
+click opens the Gem. Quiet hours hold results back until they are over. Both are in the
+last step of the setup and in the settings of the Gem, and so are the chat apps.
+
 ## In Discord
 
 *New in 3.0.* A Gem can be reached from Discord, through a bot that is yours. Discord
@@ -129,7 +136,8 @@ answer, files up to 10 MB. Other chat apps can be added by packages, see
 | `steady_minutes` | 60 | Pause between two wakes of `steady`. |
 | `own_ideas` | `branch` | `in_place`: its own changes may go into the project directly. |
 | `worker` | a general one | Creature of the sessions it starts without naming one. |
-| `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. |
+| `app_notices` | `on` | `off`: results ring in no app, only in the chat apps. |
+| `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. The same time twice: no quiet hours. |
 | `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |
 | `collect_seconds` | 10 | How long news of a session is collected before it wakes. |
 | `calm_wakes_per_hour` | 6 | From this many wakes by one session on, the pause doubles each time, |
@@ -145,7 +153,7 @@ answer, files up to 10 MB. Other chat apps can be added by packages, see
 
 A Gem is a folder `gems/<id>/` next to your sessions: `gem.json` (description,
 settings, state), its list, its results and its diary. Its conversation is an
-ordinary session. `kt gem remove` deletes the folder and leaves every session.
+ordinary session, which History shows with the mark of the Gem. `kt gem remove` deletes the folder and leaves every session.
 
 With accounts on, every account has its own Gems. A laboratory host has none yet.
 

@@ -7,11 +7,11 @@
           <h1 v-if="!isCompact" class="m-0 truncate text-base leading-[22px] font-semibold text-warm-800 dark:text-warm-100">{{ gem.name }}</h1>
           <p class="m-0 kt-text-body" :class="gem.state === 'working' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-600 dark:text-warm-400'" data-test="gem-state">{{ stateText }}</p>
         </div>
-        <div v-if="gem.state !== 'elsewhere'" class="flex items-center gap-1 max-md:w-full">
-          <button type="button" :class="[QUIET, 'max-md:flex-1']" :disabled="gem.state === 'working'" data-test="gem-wake" @click="act(gemsAPI.wake(id))"><span class="i-carbon-sunrise" />{{ t("gems.page.wake") }}</button>
-          <button v-if="gem.state === 'resting'" type="button" :class="[QUIET, 'max-md:flex-1']" data-test="gem-end-rest" @click="act(gemsAPI.rest(id, { end: true }))"><span class="i-carbon-sun" />{{ t("gems.page.endRest") }}</button>
-          <button v-else type="button" :class="[QUIET, 'max-md:flex-1']" data-test="gem-rest" @click="act(gemsAPI.rest(id))"><span class="i-carbon-moon" />{{ t("gems.page.rest") }}</button>
-          <button type="button" class="h-9 px-3.5 rounded-lg bg-iolite text-white hover:bg-iolite-shadow flex items-center justify-center gap-1.5 kt-text-body font-medium whitespace-nowrap max-md:flex-1" data-test="gem-talk" @click="talk"><span class="i-carbon-chat" />{{ t("gems.page.talk") }}</button>
+        <div v-if="gem.state !== 'elsewhere'" class="flex items-center gap-1 max-md:w-full max-md:flex-wrap">
+          <button type="button" :class="[QUIET, 'max-md:flex-auto']" :disabled="gem.state === 'working'" data-test="gem-wake" @click="act(gemsAPI.wake(id))"><span class="i-carbon-sunrise shrink-0" />{{ t("gems.page.wake") }}</button>
+          <button v-if="gem.state === 'resting'" type="button" :class="[QUIET, 'max-md:flex-auto']" data-test="gem-end-rest" @click="act(gemsAPI.rest(id, { end: true }))"><span class="i-carbon-sun shrink-0" />{{ t("gems.page.endRest") }}</button>
+          <button v-else type="button" :class="[QUIET, 'max-md:flex-auto']" data-test="gem-rest" @click="act(gemsAPI.rest(id))"><span class="i-carbon-moon shrink-0" />{{ t("gems.page.rest") }}</button>
+          <button type="button" class="h-9 px-3.5 rounded-lg bg-iolite text-white hover:bg-iolite-shadow flex items-center justify-center gap-1.5 kt-text-body font-medium whitespace-nowrap max-md:flex-auto" data-test="gem-talk" @click="talk"><span class="i-carbon-chat shrink-0" />{{ t("gems.page.talk") }}</button>
         </div>
       </div>
       <nav class="mt-2 flex" role="tablist">
@@ -58,7 +58,7 @@ import { useI18n } from "@/utils/i18n"
 const props = defineProps({ id: { type: String, required: true } })
 const emit = defineEmits(["gone"])
 
-const QUIET = "h-9 px-3 rounded-lg flex items-center justify-center gap-1.5 kt-text-body whitespace-nowrap text-warm-700 dark:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 disabled:opacity-50"
+const QUIET = "h-9 px-3 max-md:px-2 rounded-lg flex items-center justify-center gap-1.5 kt-text-body whitespace-nowrap text-warm-700 dark:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 disabled:opacity-50"
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
