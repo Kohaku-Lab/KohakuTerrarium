@@ -244,7 +244,7 @@ Sessions live in a single `.kohakutr` file backed by KohakuVault
 (SQLite). Tables in `session/store.py`: `meta`, `state`, `events`
 (append-only), `channels` (message history), `subagents` (snapshots
 before destruction), `jobs`, `messages` (saved conversations in shared
-segments), `fts` (full-text index). Binary artifacts live beside the DB in
+segments), `history_blocks` (full-text index, built by the first search). Binary artifacts live beside the DB in
 `<session>.artifacts/` and are managed by `session/store/records/artifacts.py`.
 
 Writes happen on:

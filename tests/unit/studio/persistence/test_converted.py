@@ -82,7 +82,7 @@ async def test_who_keeps_the_old_file_keeps_the_session(life, converted):
     store = life.engine._session_stores[session_id]
     paths = [row["path"] for row in live_sessions().rows()]
     assert paths == [store.path]
-    keep(str(old))
+    keep(str(old), {"kind": "test"})
     assert live_sessions().rows() == []
     assert mark_live(life.engine, session_id, store) is None
     release(str(old))

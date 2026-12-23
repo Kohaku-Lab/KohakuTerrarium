@@ -142,12 +142,14 @@ class TestAgentState:
     def test_file_bookkeeping_and_flushed_text_stay_behind(self, stores):
         src, dst = stores
         src.append_event("alice", "user_message", {"content": "hi"})
-        src.state["alice:open_text"] = "already an event"
+        src.state["alice:open_text"] = {"pieces": 1, "tail": "already"}
+        src.state["alice:open_text:0"] = "an event"
         src.state["resume:clean_checkpoint"] = {"alice": 1}
         src.state["embedding_config"] = {"provider": "model2vec"}
         src.state["plugin:legacy:key"] = 1
         _copy(src, dst, ["alice"])
         assert dst.state.get("alice:open_text") is None
+        assert dst.state.get("alice:open_text:0") is None
         assert dst.state.get("resume:clean_checkpoint") is None
         assert dst.state["embedding_config"] == {"provider": "model2vec"}
         # Another creature's plugin would fall back to it.

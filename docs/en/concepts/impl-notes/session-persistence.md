@@ -101,6 +101,21 @@ that no row lists any more is emptied in the same commit. The event log remains
 the second source: a segment that cannot be read costs the snapshots that use it,
 not the history.
 
+### When something reaches the disk
+
+SQLite writes every page a commit touches as a whole, so what a session writes
+depends on the number of commits and the size of a page. Session files have
+pages of 4 KB, and events that come close together share one commit:
+
+- A user message, a tool result and the end of a turn are on disk when they are
+  recorded, together with everything recorded before them.
+- Any other event follows within 0.1 seconds.
+- Text that is still streaming is kept every 0.8 seconds or 512 characters. A
+  long text is kept in pieces, so only its end is written again.
+
+A crash therefore loses at most the last moment of an answer that was cut off
+anyway.
+
 ### Session formats
 
 New sessions are written in format 4. Formats 2 (branch paths in full in every

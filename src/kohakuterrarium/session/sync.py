@@ -660,7 +660,7 @@ class SessionMirrorWriter:
 
     Mirror writes are best-effort because the worker store remains authoritative.
     Open stores are bounded by an insertion-ordered LRU to prevent unbounded
-    SQLite and FTS handles.
+    SQLite handles.
     """
 
     def __init__(

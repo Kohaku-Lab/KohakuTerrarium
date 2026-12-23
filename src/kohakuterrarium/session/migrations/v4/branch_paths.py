@@ -49,8 +49,8 @@ def _worth_rewriting(event: Any) -> bool:
     return _weight(rest, saved * MIN_SAVING) <= saved * MIN_SAVING
 
 
-def rewrite_branch_paths(store: SessionStore) -> int:
-    """Write event rows back with nodes; return roughly how many bytes that freed.
+def rewrite_branch_paths(store: SessionStore) -> None:
+    """Write event rows back with nodes.
 
     A row whose payload dwarfs its path is left as it is: both forms are read.
     """
@@ -58,7 +58,6 @@ def rewrite_branch_paths(store: SessionStore) -> int:
     store.meta["format_version"] = NODE_FORMAT_VERSION
     keys = scan_keys(store.events)
     rewritten = 0
-    freed = 0
     reported = time.monotonic()
     for start in range(0, len(keys), REWRITE_CHUNK):
         chunk = keys[start : start + REWRITE_CHUNK]
@@ -70,7 +69,6 @@ def rewrite_branch_paths(store: SessionStore) -> int:
         # Committed per batch, so rewritten rows never pile up in memory.
         store.events.flush_cache()
         rewritten += len(rows)
-        freed += sum(PAIR_BYTES * len(row[1]["parent_branch_path"]) for row in rows)
         report_progress("migrating", start + len(chunk), len(keys))
         if time.monotonic() - reported >= PROGRESS_SECONDS:
             reported = time.monotonic()
@@ -80,4 +78,3 @@ def rewrite_branch_paths(store: SessionStore) -> int:
                 total=len(keys),
                 rewritten=rewritten,
             )
-    return freed

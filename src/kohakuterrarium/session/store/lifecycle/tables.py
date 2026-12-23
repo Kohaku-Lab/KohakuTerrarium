@@ -4,11 +4,12 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault, TextVault
+from kohakuvault import KVault
 
 from kohakuterrarium.session.store.events.path_codec import coded_events, writes_nodes
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
 from kohakuterrarium.session.store.records.storage import ConversationTable
+from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 
 # Open order; each table is assigned as soon as it opens so a failed open
@@ -34,7 +35,7 @@ def _never() -> bool:
 def open_store_tables(
     store: Any, path: str, *, read_only: bool, policy: dict[str, TablePolicy]
 ) -> None:
-    """Assign every table on ``store``; ``store.fts`` is None when read-only.
+    """Assign every table on ``store``.
 
     Read-only tables never write: a table missing from the file reads as empty.
     """
@@ -46,7 +47,7 @@ def open_store_tables(
                 Path(path), name, snapshot=False, **options
             )
         else:
-            table = KVault(path, table=name, **options)
+            table = KVault(path, table=name, page_size=PAGE_SIZE, **options)
             table.enable_auto_pack()
         setattr(store, name, table)
     store.events = coded_events(
@@ -57,8 +58,3 @@ def open_store_tables(
     store.conversation = ConversationTable(
         store.conversation, store.messages, store.meta
     )
-    if read_only:
-        store.fts = None
-        return
-    store.fts = TextVault(path, table="fts")
-    store.fts.enable_auto_pack()

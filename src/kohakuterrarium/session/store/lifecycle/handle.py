@@ -26,7 +26,7 @@ logger = get_logger(__name__)
 class StoreHandleMixin:
     """The file handle of a store: where it lives, whether it is open, how it closes."""
 
-    # Tables assigned by ``open_store_tables``; ``fts`` is None when read-only.
+    # Tables assigned by ``open_store_tables``.
     meta: Any
     state: Any
     events: Any
@@ -36,7 +36,6 @@ class StoreHandleMixin:
     conversation: Any
     messages: Any
     turn_rollup: Any
-    fts: Any
 
     # Owned by the events part.
     _flush: EventFlushPipeline | None
@@ -87,7 +86,6 @@ class StoreHandleMixin:
         self.events.enable_cache()
         self._flush = EventFlushPipeline(
             self.events,
-            self.fts,
             every_n=self._flush_every_n_events,
             every_seconds=self._flush_every_n_seconds,
         )
@@ -134,7 +132,7 @@ class StoreHandleMixin:
             self._companion_closers.append(closer)
 
     def flush(self) -> None:
-        """Commit buffered events and FTS rows."""
+        """Commit buffered events."""
         self._flush_events_cache()
 
     def checkpoint(self) -> None:

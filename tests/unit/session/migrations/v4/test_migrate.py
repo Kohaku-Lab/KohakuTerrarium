@@ -22,6 +22,7 @@ from kohakuterrarium.session.store.records.snapshot import (
     saved_agents,
 )
 from kohakuterrarium.session.vault.io import read_prefix
+from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
 from kohakuterrarium.studio.persistence.viewer.paths import is_session_file_name
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQuery
@@ -398,30 +399,54 @@ def test_a_disk_that_is_full_leaves_only_the_source(tmp_path, monkeypatch):
     assert _session_files(tmp_path) == [source.name]
 
 
-def test_a_file_that_frees_little_is_not_compacted(tmp_path, monkeypatch):
+def test_a_copy_that_cannot_be_packed_is_used_as_it_is(tmp_path, monkeypatch, caplog):
     source = tmp_path / "s.kohakutr.v2"
     before = _build(source, 2, turns=3)
-    statements = []
     real_connect = sqlite3.connect
 
-    class Watched(sqlite3.Connection):
+    class Full(sqlite3.Connection):
         def execute(self, sql, *args):
-            statements.append(sql)
+            if sql.startswith("VACUUM"):
+                Path(*args[0]).write_bytes(b"half")
+                raise sqlite3.OperationalError("disk is full")
             return super().execute(sql, *args)
 
     def connect(*args, **kwargs):
-        return real_connect(*args, factory=Watched, **kwargs)
+        return real_connect(*args, factory=Full, **kwargs)
 
     monkeypatch.setattr(copying.sqlite3, "connect", connect)
     migrate_v2(str(source), str(tmp_path / "s.kohakutr.v4"))
     monkeypatch.undo()
-    assert "VACUUM" not in statements
-    assert "PRAGMA wal_checkpoint(TRUNCATE)" in statements
+    assert "was not compacted" in caplog.text
+    assert _session_files(tmp_path) == ["s.kohakutr.v2", "s.kohakutr.v4"]
+    assert not list(tmp_path.glob(".*.migrating*"))
     store = SessionStore(tmp_path / "s.kohakutr.v4", read_only=True)
     try:
         assert store.get_events(AGENT) == before["events"]
     finally:
         store.close()
+
+
+@both
+def test_the_new_file_has_small_pages_and_no_search_tables(tmp_path, version):
+    source = tmp_path / "s.kohakutr"
+    _build(source, version, turns=20)
+    with closing(sqlite3.connect(source)) as db:
+        db.execute("CREATE VIRTUAL TABLE fts USING fts5(content, value_ref UNINDEXED)")
+        db.execute("CREATE TABLE fts_values (id INTEGER PRIMARY KEY, value BLOB)")
+        db.execute("INSERT INTO fts VALUES ('some text', 1)")
+        db.execute("CREATE TABLE notes_of_a_plugin (k)")
+        db.commit()
+    before = source.read_bytes()
+    target = Path(ensure_latest_version(source))
+    assert source.read_bytes() == before
+    assert page_size(target) == PAGE_SIZE
+    with closing(sqlite3.connect(target)) as db:
+        names = {row[0] for row in db.execute("SELECT name FROM sqlite_master")}
+        (empty,) = db.execute("PRAGMA freelist_count").fetchone()
+    assert not [name for name in names if name.startswith("fts")]
+    assert "notes_of_a_plugin" in names
+    assert empty == 0
 
 
 def test_a_target_that_appears_meanwhile_is_not_overwritten(tmp_path, monkeypatch):
@@ -430,8 +455,8 @@ def test_a_target_that_appears_meanwhile_is_not_overwritten(tmp_path, monkeypatc
     _build(source, 2, turns=2)
     seal = copying._seal
 
-    def raced(path, freed):
-        seal(path, freed)
+    def raced(path, packed):
+        seal(path, packed)
         target.write_bytes(b"someone else's")
 
     monkeypatch.setattr(copying, "_seal", raced)
@@ -484,13 +509,6 @@ def test_every_conversation_moves_into_segments(tmp_path, version):
         assert len(list(store.messages.keys("c:"))) == 200 * 2 // 32
     finally:
         store.close(update_status=False)
-    # No real share of the file is left as empty pages.
-    with closing(sqlite3.connect(target)) as db:
-        empty, pages = (
-            db.execute(f"PRAGMA {name}").fetchone()[0]
-            for name in ("freelist_count", "page_count")
-        )
-    assert empty * copying.MIN_FREE_SHARE < pages
 
 
 @both

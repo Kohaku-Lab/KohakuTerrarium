@@ -50,7 +50,7 @@ class SessionStore(
 
     One ``.kohakutr`` file contains metadata, per-agent state, append-only
     events, channel history, child-run records, conversation caches, turn
-    rollups, job records, and full-text search data.
+    rollups and job records.
     """
 
     def __init__(
@@ -76,6 +76,7 @@ class SessionStore(
         self._init_channels()
         self._init_subagents()
         self._init_joined()
+        self._init_derived()
 
         # Construction failures must not strand tables or the writer lock.
         try:

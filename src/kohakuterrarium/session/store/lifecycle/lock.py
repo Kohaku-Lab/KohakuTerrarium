@@ -16,8 +16,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# SessionStore KVault table attributes in close order; the FTS TextVault is
-# handled apart.
+# SessionStore table attributes in close order.
 TABLE_ATTRS: tuple[str, ...] = (
     "events",
     "event_paths",
@@ -80,11 +79,10 @@ def release_writer_lock(lock: "FileLock | None") -> None:
 
 def close_tables(
     tables,
-    fts,
     lock: "FileLock | None",
     companion_closers: Iterable[Callable[[], None]] = (),
 ) -> bool:
-    """Close companions (LIFO), then every table and the FTS index; release the lock.
+    """Close companions (LIFO), then every table; release the lock.
 
     A table close failure propagates after the remaining tables were attempted.
     The writer lock is released even if cleanup fails. Return True only when
@@ -99,9 +97,7 @@ def close_tables(
             except Exception:
                 released = False
                 logger.warning("Companion closer failed at close", exc_info=True)
-        for table in (*tables, fts):
-            if table is None:
-                continue
+        for table in tables:
             try:
                 if not dispose(table):
                     released = False

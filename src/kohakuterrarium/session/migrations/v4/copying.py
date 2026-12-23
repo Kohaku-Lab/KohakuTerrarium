@@ -13,6 +13,7 @@ from uuid import uuid4
 from kohakuterrarium.session.migrations.artifacts import copy_artifacts
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.occupancy.registry import live_store_for
+from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import report_progress
@@ -21,19 +22,19 @@ logger = get_logger(__name__)
 
 # Not a session file name, so listings and indexes skip a copy in progress.
 BUILDING_SUFFIX = ".migrating"
-# The copy is compacted when that frees at least one part in this many.
-MIN_FREE_SHARE = 5
+# Tables of a former format that nothing reads any more.
+UNUSED_TABLES = ("fts", "fts_values")
 # A copy in progress untouched for this long belongs to a migration that died.
 ABANDONED_SECONDS = 6 * 3600
 
 
-def migrate_copy(source: Path, target: Path, rewrite: Callable[[Path], int]) -> None:
+def migrate_copy(source: Path, target: Path, rewrite: Callable[[Path], None]) -> None:
     """Place a copy of ``source``, changed by ``rewrite``, at ``target``.
 
     The copy is built under a name no session listing recognizes, with every
     table of the source, and the Drives and artifacts beside it. ``rewrite``
-    changes the copy and returns roughly how many bytes that freed inside its
-    rows. A failure leaves the source as it was and no session at ``target``.
+    changes the copy, which is then packed into pages of the present size. A
+    failure leaves the source as it was and no session at ``target``.
     The caller holds the source, so nothing else builds this ``target``.
     """
     if not source.exists():
@@ -44,14 +45,16 @@ def migrate_copy(source: Path, target: Path, rewrite: Callable[[Path], int]) -> 
     mark = blake2b(target.name.encode(), digest_size=8).hexdigest()
     _discard_abandoned(target.parent, mark)
     building = target.with_name(f".{mark}-{uuid4().hex}{BUILDING_SUFFIX}")
+    packed = Path(f"{building}.packed")
     with ExitStack() as cleanup:
         cleanup.callback(_discard, Path(drive_sidecar_path(building)))
         cleanup.callback(_discard, building)
+        cleanup.callback(_discard, packed)
         report_progress("copying")
         _copy_file(source, building)
-        freed = rewrite(building)
+        rewrite(building)
         report_progress("compacting")
-        _seal(building, freed)
+        _seal(building, packed)
         drives = _copy_drives(source, building)
         copy_artifacts(source, target, Path(f"{building}.artifacts"))
         if target.exists():
@@ -59,7 +62,7 @@ def migrate_copy(source: Path, target: Path, rewrite: Callable[[Path], int]) -> 
         # The session comes last: without it, a copy of its Drives is replaced.
         if drives is not None:
             _place(drives, Path(drive_sidecar_path(target)))
-        _place(building, target)
+        _place(packed if packed.exists() else building, target)
 
 
 def _copy_file(source: Path, target: Path) -> None:
@@ -101,35 +104,32 @@ def _place(copy: Path, target: Path) -> None:
     os.replace(copy, target)
 
 
-def _seal(target: Path, freed: int) -> None:
-    """Compact the copy when that pays and fold its write-ahead data into it.
+def _seal(building: Path, packed: Path) -> None:
+    """Write the finished copy to ``packed``, without free space or unused tables.
 
-    ``freed`` counts the bytes freed inside rows, beside whole free pages.
-    Compaction is best-effort; a write-ahead log that cannot be folded in
-    fails the migration, since the file alone would be incomplete.
+    A copy that cannot be packed is left as the one to use. Its write-ahead
+    data is folded in, or the migration fails, since the file alone would be
+    incomplete.
     """
-    lease = acquire_legacy(target, "migration_seal")
+    lease = acquire_legacy(building, "migration_seal")
     released = False
     try:
-        with closing(sqlite3.connect(target)) as db:
+        with closing(sqlite3.connect(building, isolation_level=None)) as db:
             try:
-                # Compacting rewrites the whole file, so it must free a real share.
-                pages, size = (
-                    db.execute(f"PRAGMA {name}").fetchone()[0]
-                    for name in ("freelist_count", "page_size")
-                )
-                freed += pages * size
-                if freed * MIN_FREE_SHARE >= target.stat().st_size:
-                    db.execute("VACUUM")
+                for table in UNUSED_TABLES:
+                    db.execute(f"DROP TABLE IF EXISTS {table}")
+                db.execute(f"PRAGMA page_size = {PAGE_SIZE}")
+                db.execute("VACUUM INTO ?", (str(packed),))
             except sqlite3.Error as exc:
+                _discard(packed)
                 logger.warning(
                     "Migrated session was not compacted",
-                    path=str(target),
+                    path=str(building),
                     error=str(exc),
                 )
-            busy = db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
-            if busy:
-                raise RuntimeError("migrated session still has write-ahead data")
+                busy = db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+                if busy:
+                    raise RuntimeError("migrated session still has write-ahead data")
         released = True
     finally:
         lease.finish(source_released=released)

@@ -937,11 +937,11 @@ class TestSearch:
             flush_every_n_seconds=0,
         )
         try:
-            s.append_event("a", "user_message", {"content": "unflushed needle text"})
+            s.append_event("a", "text_chunk", {"content": "unflushed needle text"})
             s.save_channel_message("ops", {"sender": "a", "content": "channel needle"})
             assert s._unflushed_event_count == 1
             hits = s.search("needle", k=5)
-            assert {hit["meta"]["type"] for hit in hits} == {"user_message", "channel"}
+            assert {hit["meta"]["type"] for hit in hits} == {"text_chunk", "channel"}
             assert s._unflushed_event_count == 0
         finally:
             s.close()
@@ -1494,18 +1494,16 @@ class TestPartialOpenCleanup:
 
         class RecordingKVault(real_kvault):
             def __init__(self, *args, **kwargs):
+                if kwargs["table"] == TABLE_NAMES[-1]:
+                    raise RuntimeError("last table failed")
                 super().__init__(*args, **kwargs)
                 opened.append(self)
 
-        def _boom(*args, **kwargs):
-            raise RuntimeError("fts open failed")
-
         monkeypatch.setattr(store_tables_mod, "KVault", RecordingKVault)
-        monkeypatch.setattr(store_tables_mod, "TextVault", _boom)
         threads_before = threading.active_count()
         with pytest.raises(RuntimeError):
             SessionStore(tmp_path / "s.kohakutr")
-        assert len(opened) == len(TABLE_NAMES)
+        assert len(opened) == len(TABLE_NAMES) - 1
         assert all(table._closed and table._inner is None for table in opened)
         assert threading.active_count() == threads_before
 

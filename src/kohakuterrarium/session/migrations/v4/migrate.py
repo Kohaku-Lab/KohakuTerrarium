@@ -33,18 +33,16 @@ def _migrate(source_path: str, target_path: str, version: int) -> None:
         "migrator": f"v{version}_to_v{TARGET_VERSION}",
     }
 
-    def rewrite(building: Path) -> int:
+    def rewrite(building: Path) -> None:
         store = SessionStore(str(building))
         try:
-            freed = 0
             if version < NODE_FORMAT_VERSION:
-                freed = rewrite_branch_paths(store)
+                rewrite_branch_paths(store)
             cut_conversations(store)
             _record(store, lineage)
             # The last write: until it, the copy reads as its source's format.
             store.meta["format_version"] = TARGET_VERSION
             store.flush()
-            return freed
         finally:
             store.close(update_status=False)
 

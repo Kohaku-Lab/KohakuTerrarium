@@ -121,7 +121,7 @@ Package 可以在 `kohaku.yaml` 中声明 plugin；`config.plugins[]` 中列出�
 
 ### 2.1 Session 持久化
 
-Session 都保存在单个 `.kohakutr` 文件中，底层是 KohakuVault（SQLite）。`session/store.py` 中定义的表包括：`meta`、`state`、`events`（append-only）、`channels`（消息历史）、`subagents`（销毁前快照）、`jobs`、`messages`（保存的对话，切成共用的段）、`fts`（全文索引）。
+Session 都保存在单个 `.kohakutr` 文件中，底层是 KohakuVault（SQLite）。`session/store.py` 中定义的表包括：`meta`、`state`、`events`（append-only）、`channels`（消息历史）、`subagents`（销毁前快照）、`jobs`、`messages`（保存的对话，切成共用的段）、`history_blocks`（全文索引，由第一次搜索建立）。
 
 写入会发生在以下时机：
 

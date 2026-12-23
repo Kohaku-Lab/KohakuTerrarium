@@ -3,7 +3,7 @@
 from contextlib import closing
 
 import pytest
-from kohakuvault import KVault, TextVault
+from kohakuvault import KVault
 
 import kohakuterrarium.session.vault.read as vault_read
 from kohakuterrarium.session.vault.handles import dispose, is_disposed
@@ -11,7 +11,6 @@ from kohakuterrarium.session.vault.read import (
     AbsentTable,
     open_read_table,
     open_read_table_or_absent,
-    open_read_text,
     wal_path,
 )
 
@@ -142,51 +141,6 @@ class TestOpenReadTable:
             assert vault.reader_pool_stats()["idle_connections"] <= 1
         finally:
             dispose(vault)
-
-
-class TestOpenReadText:
-    def test_checkpointed_file_is_searched_immutably(self, tmp_path):
-        path = tmp_path / "s.kohakutr"
-        fts = TextVault(str(path), table="fts")
-        fts.enable_auto_pack()
-        fts.insert("persisted needle text", {"k": 1})
-        dispose(fts)
-        before = (_family(path), path.read_bytes())
-        reader = open_read_text(path, "fts", snapshot=True)
-        try:
-            assert [meta for _, _, meta in reader.search("needle")] == [{"k": 1}]
-            with pytest.raises(Exception, match="readonly"):
-                reader.insert("written through a reader", {})
-        finally:
-            dispose(reader)
-        assert (_family(path), path.read_bytes()) == before
-
-    def test_live_writer_rows_are_visible(self, tmp_path):
-        path = tmp_path / "live.kohakutr"
-        writer = TextVault(str(path), table="fts")
-        writer.enable_auto_pack()
-        try:
-            writer.insert("first needle", {"k": 1})
-            reader = open_read_text(path, "fts", snapshot=True)
-            try:
-                writer.insert("second needle", {"k": 2})
-                assert sorted(m["k"] for _, _, m in reader.search("needle")) == [1, 2]
-            finally:
-                dispose(reader)
-        finally:
-            dispose(writer)
-
-    def test_missing_table_is_none_and_never_created(self, tmp_path):
-        path = _closed_file(tmp_path / "s.kohakutr")
-        before = path.read_bytes()
-        assert open_read_text(path, "fts", snapshot=True) is None
-        assert path.read_bytes() == before
-
-    def test_other_errors_propagate(self, tmp_path):
-        path = tmp_path / "garbage.kohakutr"
-        path.write_bytes(b"not a database at all")
-        with pytest.raises(Exception, match="not a database"):
-            open_read_text(path, "fts", snapshot=True)
 
 
 class TestAbsentTable:

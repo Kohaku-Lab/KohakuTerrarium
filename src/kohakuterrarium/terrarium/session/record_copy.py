@@ -1,5 +1,6 @@
 """Copy what a session store keeps beside its events for graph split / merge."""
 
+import re
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import replace
@@ -68,7 +69,7 @@ _RULED_TABLES = frozenset(
 # State that describes one file's own event log or its last close.
 _FILE_STATE_KEYS = frozenset({MAX_EVENT_ID_KEY, EXACT_EVENT_ID_KEY, POINT_KEY})
 # Text already flushed into the event log before a copy.
-_FLUSHED_SUFFIX = "open_text"
+_FLUSHED = re.compile(r":open_text(:\d+)?$")
 # State keys that name their agent after one of these.
 _OWNER_PREFIXES = (RUN_PREFIX, REAPED_PREFIX, "attach_seq:")
 # Plugin state without a creature, which any creature's plugin falls back to.
@@ -218,7 +219,7 @@ def _state_rows(
         and not is_digest_key(key)
         and key not in _FILE_STATE_KEYS
         and not is_records_key(key)
-        and not key.endswith(f":{_FLUSHED_SUFFIX}")
+        and not _FLUSHED.search(key)
     }
     return {
         key: owner

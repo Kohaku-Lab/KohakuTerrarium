@@ -59,7 +59,7 @@ Agent 框架里，这等于「控制器卡住，等待 50k token 被浓缩成 2k
 - `messages`：供快速 resume 使用的最新快照，切成共用的段
 - `sub-agents`：子 Agent 的对话快照
 - `jobs`：工具 / 子 Agent 执行纪录
-- `fts`：事件的全文索引
+- `history_blocks`：事件的全文索引，由第一次搜寻建立
 - （向量索引，可选，只有建立 embeddings 时才有）
 
 ### 压缩契约

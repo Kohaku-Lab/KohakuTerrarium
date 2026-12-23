@@ -1,8 +1,7 @@
 # session/store
 
 `SessionStore`: one `.kohakutr` file holding metadata, per-agent state, the
-append-only event log, channel history, sub-agent runs, jobs, turn rollups and
-the full-text index.
+append-only event log, channel history, sub-agent runs, jobs and turn rollups.
 
 `from kohakuterrarium.session.store import SessionStore` is the only import
 path callers need. The class is assembled in `assembly.py` from the parts
@@ -17,6 +16,7 @@ store/
 ├── assembly.py          class SessionStore(<mixins>) + __init__ ordering
 ├── meta.py              StoreMetaMixin          meta table: identity, status
 ├── derived.py           StoreDerivedMixin       search, token usage, fork entry points
+├── text_index.py        TextIndex               keyword search, in memory and built on demand
 ├── fork.py              perform_fork            fork implementation
 ├── protocol.py          SessionStoreLike        structural type for helpers
 ├── identity.py          stable identities for persisted conversations
@@ -43,7 +43,7 @@ store/
 │   ├── former_names.py  current_type            event types under their present names
 │   ├── path_codec.py    BranchPathCodec         branch paths stored once as lineage nodes
 │   ├── counters.py      counter restore + persistence helpers
-│   ├── flush.py         EventFlushPipeline      batched commit of events + FTS rows
+│   ├── flush.py         EventFlushPipeline      batched commit of events
 │   ├── values.py        value iteration over key ranges
 │   └── discovery.py     agent names from event keys
 ├── joined/              one history read from several record names
@@ -92,11 +92,19 @@ beyond assembly (constructor ordering, cross-part glue).
 ## `__init__` order
 
 `_init_affinity` → `_init_handle` (path, enrolment) → `_init_events` →
-`_init_channels` → `_init_subagents` → `_init_joined` → open tables → restore
-counters → join record names (restores the event counters again if it joined any).
+`_init_channels` → `_init_subagents` → `_init_joined` → `_init_derived` → open
+tables → restore counters → join record names (restores the event counters again if it joined any).
 Enrolment precedes any native open; a failed open discards partial handles.
 Writable construction consumes a previous clean continuation record after counter
 restoration; read-only construction does not consume it.
+
+## What a commit costs
+
+Every table is a SQLite connection of its own, and a commit writes each page it
+touches as a whole into the write-ahead log. Files are created with pages of
+4 KB (`session/vault/pages.py`), and `events/flush.py` commits the events of
+0.1 seconds together. The kinds in `WRITTEN_AT_ONCE` (`events/append.py`) are
+committed when they are appended, with everything appended before them.
 
 ## Record names
 
