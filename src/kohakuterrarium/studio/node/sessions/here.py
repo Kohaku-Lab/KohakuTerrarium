@@ -20,6 +20,7 @@ from kohakuterrarium.studio.node.sessions.handles import (
     session_listings,
 )
 from kohakuterrarium.studio.sessions.handles import Session, SessionListing
+from kohakuterrarium.terrarium.graph.topology import successor
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.service.node.calls import follow_job
 from kohakuterrarium.terrarium.service.node.jobs import job_result
@@ -150,6 +151,14 @@ def session_of_creature(service: Any, creature_id: str) -> str | None:
     return here.engine.get_creature(creature_id).graph_id
 
 
+def successor_here(service: Any, session_id: str) -> str | None:
+    """The session on this computer that one which a merge ended is part of now."""
+    if (directory := directory_of(service)) is not None:
+        return successor(directory.went_on, session_id)
+    here = local_service(service)
+    return None if here is None else here.engine.successor_of(session_id)
+
+
 def is_creature_here(service: Any, creature_id: str) -> bool:
     """Whether this computer runs a creature."""
     return session_of_creature(service, creature_id) is not None
@@ -197,6 +206,7 @@ __all__ = [
     "runs_here",
     "session_here",
     "session_of_creature",
+    "successor_here",
     "sessions_here",
     "stores_here",
     "stream_here",

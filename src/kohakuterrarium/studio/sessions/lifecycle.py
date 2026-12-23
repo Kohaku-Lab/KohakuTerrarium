@@ -25,6 +25,7 @@ from kohakuterrarium.studio.node.sessions.here import (
     runs_here,
     session_here,
     session_of_creature,
+    successor_here,
 )
 from kohakuterrarium.studio.sessions import remote_meta, remote_terrarium
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
@@ -55,6 +56,7 @@ from kohakuterrarium.studio.sessions.registry import (  # noqa: F401 — re-expo
     session_pwd,
     stores_for,
 )
+from kohakuterrarium.studio.sessions.rejoined import follow_sessions
 from kohakuterrarium.studio.sessions.stop import remote as _stop
 from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,  # noqa: F401 — re-export
@@ -63,8 +65,10 @@ from kohakuterrarium.studio.sessions.store_attach import mirror_dir
 from kohakuterrarium.studio.setup.approvals import gate_defaults
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
+from kohakuterrarium.terrarium.graph.topology import successor
 from kohakuterrarium.terrarium.multi_node.claims import ids_taken
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -79,10 +83,8 @@ def _build_session_handle(engine, session_id, _meta_registry=None) -> Session:
     return session_handle(engine, session_id)
 
 
-def _fold_session_creatures(service, primary_sid, *, live_creatures=None):
-    return cluster_fold.fold_session_creatures(
-        service, primary_sid, meta_for(service), live_creatures=live_creatures
-    )
+def _fold_session_creatures(service, primary_sid):
+    return cluster_fold.fold_session_creatures(service, primary_sid, meta_for(service))
 
 
 async def start_creature(
@@ -325,7 +327,7 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
                 session_id=sid,
                 name=meta.get("name", sid),
                 running=True,
-                creatures=1,
+                creatures=len(cluster_fold.worker_creatures(service, sid, meta)),
                 node_id=meta.get("on_node", "_host"),
             )
         )
@@ -371,26 +373,10 @@ def get_session(service: "TerrariumService", session_id: str) -> Session:
                 config_path=meta.get("config_path", ""),
                 home_node=home,
             )
-        # Older metadata may lack the worker-side creature identity.
-        cid = meta.get("creature_id") or session_id
         return Session(
             session_id=session_id,
             name=meta.get("name", session_id),
-            creatures=[
-                {
-                    "creature_id": cid,
-                    "name": remote_meta.own_name(meta),
-                    "home_node": home,
-                    # Model metadata is cached at spawn and model switches.
-                    "model": str(meta.get("model", "") or ""),
-                    "llm_name": str(meta.get("llm_name", "") or ""),
-                    "running": bool(meta.get("running", True)),
-                    "is_privileged": bool(meta.get("is_privileged", False)),
-                    "token_usage": dict(meta.get("token_usage") or {}),
-                    "context_tokens": int(meta.get("context_tokens", 0) or 0),
-                    "capabilities": normalize_capabilities(meta.get("capabilities")),
-                }
-            ],
+            creatures=cluster_fold.worker_creatures(service, session_id, meta),
             channels=[],
             # Root presence is a recipe property rather than a privilege flag.
             has_root=bool(meta.get("has_root", False)),
@@ -419,17 +405,14 @@ def update_remote_creature_model_meta(
 async def refresh_remote_creature_meta(
     service: "TerrariumService", session_id: str
 ) -> None:
-    """Delegator — see :func:`remote_meta.refresh_remote_creature_meta`.
-
-    Resolves cluster members via :mod:`cluster_fold` and forwards the
-    list so the remote-meta module stays free of cluster-fold imports.
-    """
-    primary = cluster_fold.sid_to_primary(service).get(session_id)
-    groups = cluster_fold.cluster_groups(service) if primary is not None else {}
-    members: list[str] = list(groups.get(primary, set())) if primary is not None else []
-    await remote_meta.refresh_remote_creature_meta(
-        meta_for(service), service, session_id, cluster_members=members
-    )
+    """Ask the workers of a session, and of its team, what they run now."""
+    known = meta_for(service)
+    nodes = {
+        (known.get(sid) or {}).get("on_node")
+        for sid in session_scope(service, session_id)
+    }
+    if nodes := nodes & set(getattr(service, "connected_nodes", tuple)()):
+        await follow_sessions(service, nodes=nodes)
 
 
 async def get_session_async(service: "TerrariumService", session_id: str) -> Session:
@@ -443,13 +426,6 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
         return session_here(service, session_id)
     await refresh_remote_creature_meta(service, session_id)
     sess = get_session(service, session_id)
-    # Prefer the live cluster roster so newly spawned peers appear before metadata sync.
-    live = await cluster_fold.refresh_cluster_creatures_live(service, session_id)
-    if live:
-        pid = cluster_fold.sid_to_primary(service).get(session_id, session_id)
-        folded = _fold_session_creatures(service, pid, live_creatures=live)
-        if folded:
-            sess.creatures = folded
     # Multi-node clusters have no shared host environment, so channel discovery
     # fans out across members and deduplicates by name.
     primary = cluster_fold.sid_to_primary(service).get(session_id, session_id)
@@ -642,8 +618,7 @@ def list_creatures(service: "TerrariumService", session_id: str) -> list[dict]:
     show a site chip without cross-referencing the runtime graph.
 
     The creatures of a session on this computer are read off its engine.
-    For one on a worker the lifecycle ``_meta`` registry remembers the
-    remote spawn and we synthesise a one-creature listing from it.
+    For one on a worker they are what it told last.
     """
     if is_session_here(service, session_id):
         return creatures_here(service, [session_id])
@@ -654,23 +629,7 @@ def list_creatures(service: "TerrariumService", session_id: str) -> list[dict]:
         home = meta.get("on_node", "_host") or "_host"
         if remote_meta.is_away(service, meta):
             raise KeyError(f"machine {home!r} is not connected")
-        return [
-            {
-                "creature_id": meta.get("creature_id") or session_id,
-                "agent_id": meta.get("creature_id") or session_id,
-                "name": remote_meta.own_name(meta),
-                "graph_id": session_id,
-                "running": bool(meta.get("running", True)),
-                "home_node": home,
-                "is_privileged": bool(meta.get("is_privileged", False)),
-                # Cached model metadata keeps remote creature listings informative.
-                "model": str(meta.get("model", "") or ""),
-                "llm_name": str(meta.get("llm_name", "") or ""),
-                "token_usage": dict(meta.get("token_usage") or {}),
-                "context_tokens": int(meta.get("context_tokens", 0) or 0),
-                "capabilities": normalize_capabilities(meta.get("capabilities")),
-            }
-        ]
+        return cluster_fold.worker_creatures(service, session_id, meta)
     raise KeyError(f"session {session_id!r} not found")
 
 
@@ -706,6 +665,13 @@ async def remove_creature(
         return None
 
 
+def successor_of(service: "TerrariumService", session_id: str) -> str | None:
+    """The running session that one which a merge ended is part of now."""
+    return successor_here(service, session_id) or successor(
+        record_of(service).went_on, session_id
+    )
+
+
 async def find_session_for_creature(
     service: "TerrariumService", creature_id: str
 ) -> str | None:
@@ -714,7 +680,14 @@ async def find_session_for_creature(
     Routes through the :class:`TerrariumService` Protocol — NOT a local
     engine reach-in — so a creature living on a worker node resolves
     just like a host-local one. ``as_engine(service)`` would only ever
-    see the host's own engine and 404 every remote creature.
+    see the host's own engine and 404 every remote creature. A session that a merge
+    or a split on its worker began is known here afterwards.
     """
     info = await service.get_creature_info(creature_id)
-    return info.graph_id if info is not None else None
+    if info is None:
+        return None
+    if info.graph_id not in meta_for(service):
+        node = getattr(service, "home_of", lambda _id: None)(creature_id)
+        if node in getattr(service, "connected_nodes", tuple)():
+            await follow_sessions(service, nodes={node})
+    return info.graph_id

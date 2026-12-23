@@ -141,6 +141,24 @@ describe("tab groups — move + prune", () => {
     tabs.closeTab("attach:y")
     expect(releaseScope).toHaveBeenCalledWith("y")
   })
+
+  it("a session that goes on in another keeps its place, or joins the tab that one has", () => {
+    const tabs = useTabsStore()
+    tabs.openTab({ kind: "dashboard", id: "dashboard" })
+    tabs.openTab({ kind: "attach", id: "attach:x", target: "x" })
+    tabs.openTab({ kind: "code-editor", id: "code-editor:a", slug: "a" })
+    tabs.activateTab("attach:x")
+    tabs.followSession("x", "y", { config_name: "Harbour" })
+    expect(tabs.tabs.map(({ id }) => id)).toEqual(["dashboard", "attach:y", "code-editor:a"])
+    expect(tabs.activeTab).toMatchObject({ target: "y", config_name: "Harbour" })
+    expect([acquireScope.mock.lastCall, releaseScope.mock.lastCall]).toEqual([["y"], ["x"]])
+
+    tabs.openTab({ kind: "attach", id: "attach:z", target: "z" })
+    tabs.followSession("z", "y")
+    expect(tabs.tabs.map(({ id }) => id)).toEqual(["dashboard", "attach:y", "code-editor:a"])
+    expect(tabs.activeId).toBe("attach:y")
+    expect(releaseScope).toHaveBeenLastCalledWith("z")
+  })
 })
 
 describe("tab groups — remove group", () => {
