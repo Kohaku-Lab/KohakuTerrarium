@@ -52,6 +52,15 @@ const DIALECT_PRESET = {
 const dialectField = (wrapper) => wrapper.findComponent({ name: "ApiDialectField" })
 
 describe("ModelEditor", () => {
+  it("says that the provider of a preset is gone", () => {
+    const gone = (preset, mode = "edit") =>
+      mountEditor({ preset, mode }).find("[data-provider-gone]")
+    const orphan = { ...USER, provider: "acme", provider_missing: true }
+    expect(gone(orphan).text()).toBe("deleteProvider.gone:acme")
+    expect(gone(USER).exists()).toBe(false)
+    expect(gone(orphan, "new").exists()).toBe(false)
+  })
+
   it("saves a raw preset dialect, including null for inherit, without saving the effective value", async () => {
     const wrapper = mountEditor({
       preset: DIALECT_PRESET,

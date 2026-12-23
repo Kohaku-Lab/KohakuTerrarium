@@ -98,7 +98,7 @@ const recents = computed(() =>
 
 const keyOf = (m) => buildSelector(providerOf(m), m.name)
 function about(m, withProvider = false) {
-  return [withProvider && providerOf(m), m.model !== m.name && m.model, m.is_default && t("touch.model.default"), !m.available && t("touch.model.noKey")].filter(Boolean).join(" · ")
+  return [withProvider && providerOf(m), m.model !== m.name && m.model, m.is_default && t("touch.model.default"), !m.available && t(m.provider_missing ? "switcher.providerMissing" : "touch.model.noKey")].filter(Boolean).join(" · ")
 }
 
 function use(m) {
