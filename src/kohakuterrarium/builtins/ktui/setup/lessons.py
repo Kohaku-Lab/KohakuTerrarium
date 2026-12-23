@@ -8,6 +8,7 @@ from uuid import uuid4
 from kohakutui.ui import Card
 
 from kohakuterrarium.builtins.ktui.format import literal
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.texts import text
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -20,6 +21,8 @@ if TYPE_CHECKING:
 
 ACT, NEXT, LEAVE = "act", "next", "leave"
 START, CONNECT, STAY = "start", "connect", "stay"
+# what is different where the session ends with the terminal and there is no library page
+_AFTER_HERE = {"phone": "ktui.after.phone", "more": "ktui.after.more"}
 # how often a lesson looks whether it happened
 CHECK_SECONDS = 0.5
 
@@ -57,8 +60,11 @@ class Lessons:
         while (view := await lessons.view(self._lang))["lesson"]:
             choice = await self._offer(lessons, view)
             if choice == ACT:
-                if await self._act(lessons):
-                    return True
+                try:
+                    if await self._act(lessons):
+                        return True
+                except (KTError, OSError) as error:
+                    shell.app.notify(str(error), "error")
             elif choice == NEXT:
                 await asyncio.to_thread(run.go_on)
                 if view["lesson"]["last"]:
@@ -133,7 +139,7 @@ class Lessons:
     async def _after(self, view: dict[str, Any]) -> None:
         """Say where to go from here: the first session of their own, or a model for it."""
         said = [
-            f"**{part['title']['text']}**\n{part['detail']['text']}"
+            f"**{part['title']['text']}**\n{self._way_on(part)}"
             for part in view["after"]
         ]
         creature = await self._flow.first_creature() if self._flow.answers() else ""
@@ -154,6 +160,11 @@ class Lessons:
             self._leave_for(creature)
         elif picked == CONNECT:
             await self._connect()
+
+    def _way_on(self, part: dict[str, Any]) -> str:
+        """What a card after the last lesson says in a terminal."""
+        key = _AFTER_HERE.get(part["id"])
+        return self._text(key) if key else part["detail"]["text"]
 
     def _text(self, key: str, **values: Any) -> str:
         return text(key, self._lang, **values)
