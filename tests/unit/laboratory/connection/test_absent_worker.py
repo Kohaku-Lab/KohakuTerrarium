@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 
 import pytest
 
+from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.laboratory.delivery import held
@@ -14,6 +15,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
 from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.studio.sessions.rejoined import learn_sessions
 from kohakuterrarium.terrarium.multi_node.claims import claim_ids
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.multi_node.record import held_before, resumed_on
@@ -23,6 +25,7 @@ from kohakuterrarium.terrarium.service.wire import pack_creature_info
 from kohakuterrarium.terrarium.tools.send import SendChannelTool
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.lab_sockets import Heard
+from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from tests.helpers.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
 
@@ -58,6 +61,208 @@ async def test_a_team_is_one_again_when_its_absent_worker_is_back():
         await service.come_back()
         await service.list_creatures()
         assert cluster_groups(service) == {}
+
+
+def _context(creature):
+    return ToolContext(
+        agent_name=creature.name,
+        creature_id=creature.creature_id,
+        session=None,
+        working_dir=None,
+        environment=creature.agent.environment,
+    )
+
+
+class TwoPairs:
+    """``b`` and ``c`` on w2 each have a partner on w1; each side can be connected."""
+
+    def __init__(self, service, engines):
+        self.service, self.engines = service, engines
+        self.said = 0
+
+    async def start(self):
+        self.far_b, self.far_c = await self._add("far_b", "w1"), await self._add(
+            "far_c", "w1"
+        )
+        self.b, self.c = await self._add("b", "w2"), await self._add("c", "w2")
+        for far, near in ((self.far_b, self.b), (self.far_c, self.c)):
+            for one, other in ((far, near), (near, far)):
+                await self.service.connect(
+                    one.creature_id, other.creature_id, channel=f"with-{near.name}"
+                )
+
+    async def _add(self, name, node):
+        info = await self.service.add_creature(AgentConfig(name=name), on_node=node)
+        return self.engines[node].get_creature(info.creature_id)
+
+    async def is_back(self):
+        await self.service.come_back()
+        await learn_sessions(self.service, "w1")
+        await self.service.group.kin.settled()
+
+    def teams(self):
+        groups = cluster_groups(self.service).values()
+        creatures = (self.b, self.c, self.far_b, self.far_c)
+        return {
+            frozenset(one.name for one in creatures if one.graph_id in ids)
+            for ids in groups
+        }
+
+    async def are_one_team(self):
+        assert self.teams() == {frozenset({"b", "c", "far_b", "far_c"})}
+        await self._all_talk()
+
+    async def are_two_teams(self):
+        assert self.teams() == {frozenset({"b", "far_b"}), frozenset({"c", "far_c"})}
+        await self._all_talk()
+
+    async def _all_talk(self):
+        """Each hears its partner once, and nobody else does."""
+        await self._talk(self.b, self.far_b, (self.c, self.far_c))
+        await self._talk(self.far_b, self.b, (self.c, self.far_c))
+        await self._talk(self.c, self.far_c, (self.b, self.far_b))
+        await self._talk(self.far_c, self.c, (self.b, self.far_b))
+
+    async def say_all(self):
+        """Each says something; the texts, each with who should hear it."""
+        both = ((self.b, self.far_b), (self.c, self.far_c))
+        ways = [way for pair in both for way in (pair, pair[::-1])]
+        return [
+            (await self.say(one, min(one.name, other.name, key=len)[-1]), other)
+            for one, other in ways
+        ]
+
+    async def have_heard(self, texts):
+        for text, hearer in texts:
+            await wait_until(lambda: text in read_by(hearer), timeout=20, what=text)
+            assert read_by(hearer).count(text) == 1
+        for one in (self.b, self.c, self.far_b, self.far_c):
+            assert "did not reach" not in read_by(one)
+
+    async def _talk(self, sender, hearer, others):
+        text = await self.say(sender, min(sender.name, hearer.name, key=len))
+        await wait_until(lambda: text in read_by(hearer), timeout=10, what=text)
+        assert read_by(hearer).count(text) == 1
+        assert not any(text in read_by(other) for other in others)
+
+    async def say(self, sender, pair):
+        """Send a new text on the channel of a pair."""
+        self.said += 1
+        text = f"{sender.name} says {self.said}."
+        registry = sender.agent.environment.shared_channels
+        await registry.get(f"with-{pair}").send(
+            ChannelMessage(
+                sender=sender.name, sender_id=sender.creature_id, content=text
+            )
+        )
+        return text
+
+
+@pytest.fixture
+def soon(monkeypatch):
+    """What waits for a machine is tried again at once when it is back."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.05)
+
+
+@asynccontextmanager
+async def two_pairs():
+    async with two_workers() as (service, engines, w1, _w2):
+        pairs = TwoPairs(service, engines)
+        pairs.w1 = w1
+        await pairs.start()
+        yield pairs
+
+
+async def _delete_channel(creature, name):
+    args = {"action": "delete", "channel": name}
+    done = await GroupChannelTool()._execute(args, context=_context(creature))
+    assert done.error is None, done.error
+
+
+@pytest.mark.usefixtures("soon")
+@pytest.mark.parametrize("way", ["user", "group tool"])
+async def test_what_the_others_join_and_part_while_a_worker_is_away_holds_for_it(way):
+    async with two_pairs() as pairs:
+        b, c = pairs.b, pairs.c
+
+        async def join():
+            await pairs.service.connect(b.creature_id, c.creature_id, channel="near")
+
+        async def part():
+            if way == "group tool":
+                return await _delete_channel(b, "near")
+            await pairs.service.disconnect(b.creature_id, c.creature_id, channel="near")
+
+        for _round in range(2):
+            await pairs.service.leave()
+            texts = await pairs.say_all()
+            await join()
+            texts += await pairs.say_all()
+            await pairs.is_back()
+            await pairs.have_heard(texts)
+            await pairs.are_one_team()
+
+            await pairs.service.leave()
+            texts = await pairs.say_all()
+            await part()
+            texts += await pairs.say_all()
+            await pairs.is_back()
+            await pairs.have_heard(texts)
+            await pairs.are_two_teams()
+
+        # What w1 heard of graphs that ended or are another team now is over.
+        for far, near in ((pairs.far_b, b), (pairs.far_c, c)):
+            links = [
+                (row["graph_id"], row["peer_graph_id"])
+                for row in await pairs.service.node_call("sessions.bridges", node="w1")
+                if row["channel"] == f"with-{near.name}" and row["hears"]
+            ]
+            assert links == [(far.graph_id, near.graph_id)]
+
+        # A host that starts meanwhile knows of w1 only what w2 tells.
+        await pairs.service.leave()
+        pairs.service = await pairs.service.restart_host()
+        await join()
+        await pairs.is_back()
+        await pairs.are_one_team()
+
+        await pairs.service.leave()
+        pairs.service = await pairs.service.restart_host()
+        await part()
+        await pairs.is_back()
+        await pairs.are_two_teams()
+
+
+@pytest.mark.usefixtures("soon")
+@pytest.mark.parametrize("restarts", [False, True], ids=["same host", "next host"])
+async def test_what_a_worker_joins_and_parts_while_it_is_away_holds_when_it_is_back(
+    restarts,
+):
+    async with two_pairs() as pairs:
+        far_b, far_c, w1 = pairs.far_b, pairs.far_c, pairs.engines["w1"]
+
+        async def leave():
+            await pairs.service.leave()
+            await wait_until(lambda: not pairs.w1.link, timeout=10)
+            if restarts:
+                pairs.service = await pairs.service.restart_host()
+
+        for _round in range(2):
+            await leave()
+            texts = await pairs.say_all()
+            await w1.connect(far_b, far_c, channel="far")
+            texts += await pairs.say_all()
+            await pairs.is_back()
+            await pairs.have_heard(texts)
+            await pairs.are_one_team()
+
+            await leave()
+            texts = await pairs.say_all()
+            await _delete_channel(far_b, "far")
+            texts += await pairs.say_all()
+            await pairs.is_back()
+            await pairs.have_heard(texts)
+            await pairs.are_two_teams()
 
 
 async def test_what_an_absent_worker_runs_stays_its_own_until_the_user_moves_it():

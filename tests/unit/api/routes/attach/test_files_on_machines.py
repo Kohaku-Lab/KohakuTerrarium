@@ -13,7 +13,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from kohakuterrarium.api.app import kt_error_handler
+from kohakuterrarium.api.errors import kt_error_handler
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.routes.attach import files as routes

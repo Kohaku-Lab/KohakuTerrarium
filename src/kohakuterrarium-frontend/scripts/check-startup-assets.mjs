@@ -4,7 +4,8 @@
  * terminal, the styles and Element Plus parts of any of them),
  * loads more than the first screen is allowed, loads anything from another
  * host, or does not end its stylesheets with the utility classes, which must
- * win over component styles.
+ * win over component styles. The code editor may not come with a view either,
+ * only once one opens.
  * Follows static imports from the entry script, so a chunk pulled in by
  * another startup chunk is found too.
  *
@@ -62,9 +63,11 @@ export function startupAssets(dist) {
   )
 }
 
-/** The same for the parts drawn right after it (`soon-…`), which every page loads. */
-export function soonAssets(dist) {
-  const parts = readdirSync(join(dist, "assets")).filter((name) => /^soon-.*\.js$/.test(name))
+/** The same for the chunks called `name`; `soon` is drawn right after, on every page. */
+export function assetsOf(dist, name) {
+  const parts = readdirSync(join(dist, "assets")).filter(
+    (file) => file.startsWith(`${name}-`) && file.endsWith(".js"),
+  )
   return loadedWith(
     dist,
     parts.map((name) => `assets/${name}`),
@@ -93,10 +96,15 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const here = dirname(fileURLToPath(import.meta.url))
   const dist = process.argv[2] || join(here, "../../kohakuterrarium/web_dist")
   const assets = startupAssets(dist)
-  const wrong = lazyAtStartup([...new Set([...assets, ...soonAssets(dist)])])
+  const wrong = lazyAtStartup([...new Set([...assets, ...assetsOf(dist, "soon")])])
   const bytes = assets.reduce((sum, file) => sum + statSync(join(dist, file)).size, 0)
   if (wrong.length) {
     console.error(`startup loads lazy chunks:\n  ${wrong.join("\n  ")}`)
+    process.exit(1)
+  }
+  const editor = assetsOf(dist, "views").filter((file) => file.includes("/monaco-editor-"))
+  if (editor.length) {
+    console.error(`every view loads the code editor:\n  ${editor.join("\n  ")}`)
     process.exit(1)
   }
   const foreign = foreignAssets(dist)

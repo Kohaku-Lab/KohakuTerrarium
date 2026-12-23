@@ -7,8 +7,10 @@ real ``Agent`` on a ``ScriptedLLM`` inside a real ``Terrarium``.
 
 import asyncio
 import json
+import logging
 import re
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -60,6 +62,7 @@ from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup import state as setup_state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
 from kohakuterrarium.studio.setup.start import practice_folder
+from kohakuterrarium.studio.sessions.live.run_classes import read_waiting_inputs
 from kohakuterrarium.studio.setup.tutorial import run as tutorial
 from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -134,8 +137,8 @@ def _printer(folder: Path) -> str:
 
 
 async def _go_on_there(url: str, session_id: str) -> None:
-    """Inline, a session shown after another one begins with the creature's name; the name
-    is not written again when the link comes back."""
+    """Inline, a session shown after another one begins with the creature's name. Nothing
+    was said in it yet: the name is all of it, also when the link comes back."""
     app = App(backend="test", size=(100, 30), interrupt="event", mode="inline")
     session = RemoteSession(url, session_id)
     await session.open()
@@ -160,8 +163,8 @@ async def _go_on_there(url: str, session_id: str) -> None:
         app.sync()
         shown = [line for line in app.history() if line.strip()]
         name = f"── {creature.name} ──"
-        assert name in shown[0], shown
-        assert sum(name in line for line in shown) == 1, shown
+        dividers = [line for line in shown if line.rstrip().endswith(" ──")]
+        assert len(dividers) == 1 and name in dividers[0] == shown[0], shown
     finally:
         shell.exit()
         await asyncio.wait_for(run, 10)
@@ -350,10 +353,13 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     assert "small record" not in "\n".join(app.screen()), "the calls only"
     app.inject({"key": "right"})
     await says("this terminal")
+    # a server is another process, whose lines are not among those of this terminal
+    logging.getLogger("kohakuterrarium").removeHandler(shell.chrome.logs)
+    shell.chrome.logs.add("12:00:00 W earlier: a line before it")
     shell.chrome.logs.add("12:00:00 W probe: one more line")
     await says("from   probe", "one more line")
     app.inject({"key": "up"})
-    await _until(lambda: "from   probe" not in "\n".join(app.screen()), "the one above")
+    await says("from   earlier")
     held = shell.chrome.pages.debug.record()
     shell.chrome.logs.add("12:00:01 W probe: and another")
     await says("warning probe: and")
@@ -470,7 +476,7 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             server.reply = "hello from the server"
             run = asyncio.create_task(shell.run())
             await _until(lambda: "Connect a model · No key" in screen(), "the offer")
-            await _until(lambda: "My own model server" in screen(), "the open list")
+            await _until(lambda: "My own server or" in screen(), "the open list")
             app.inject({"key": "esc"})
             await _until(lambda: "F2 to answer" in screen(), "the waiting line")
             await _type(app, "who are you")
@@ -480,8 +486,8 @@ async def _first_run(monkeypatch, tmp_path) -> None:
 
             await asyncio.sleep(0.6)
             app.inject({"key": "f2"})
-            await _until(lambda: "My own model server" in screen(), "the sources")
-            await _type(app, "own model server")
+            await _until(lambda: "My own server or" in screen(), "the sources")
+            await _type(app, "own server")
             await _until(lambda: "Address of the server" in screen(), "the address")
             app.inject({"key": "esc"})
             await _until(lambda: "F2 to answer" in screen(), "the offer again")
@@ -489,8 +495,8 @@ async def _first_run(monkeypatch, tmp_path) -> None:
 
             await asyncio.sleep(0.6)
             app.inject({"key": "f2"})
-            await _until(lambda: "My own model server" in screen(), "the sources")
-            await _type(app, "own model server")
+            await _until(lambda: "My own server or" in screen(), "the sources")
+            await _type(app, "own server")
             await _until(lambda: "Address of the server" in screen(), "the address")
             await _type(app, "http://127.0.0.1:9/v1")
             await _until(lambda: "Change the address" in screen(), "the problem")
@@ -2159,3 +2165,23 @@ class TestKtuiWorkflow:
         ]
         link.cancel()
         await session.close()
+
+
+async def test_a_message_typed_during_a_turn_outlives_a_killed_ktui(tmp_path):
+    root = Path(__file__).resolve().parents[2]
+    child = subprocess.Popen(
+        [sys.executable, "-m", "tests.helpers.ktui_child", str(tmp_path)],
+        cwd=root,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        said = await asyncio.wait_for(asyncio.to_thread(child.stdout.readline), 60)
+        assert said == "typed\n"
+    finally:
+        child.kill()
+        child.wait()
+        child.stdout.close()
+    session = tmp_path / "alone.kohakutr"
+    left = await asyncio.to_thread(read_waiting_inputs, session)
+    assert "And the pears?" in [one["content"] for one in left.get("alone", [])]

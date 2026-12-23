@@ -1,5 +1,6 @@
 <template>
-  <button v-if="host && !shownInPlace" type="button" class="pearl-card" :class="{ 'pearl-card-old': older }" data-test="pearl-card" @click="host.open(creature, pearlId, version?.version_id || versionId)">
+  <button v-if="host && !shownInPlace" type="button" class="pearl-card" :class="{ 'pearl-card-old': older, 'pearl-card-tall': picture }" data-test="pearl-card" @click="host.open(creature, pearlId, version?.version_id || versionId)">
+    <span v-if="picture" class="pearl-card-picture"><PearlPicture v-if="pearl" :pearl="pearl" :version-id="version?.version_id || versionId" /></span>
     <span class="pearl-card-icon"><span :class="pearlIcon(kind)" /></span>
     <span class="pearl-card-text">
       <b>{{ version?.title || title || t("pearl.name") }}</b>
@@ -12,13 +13,15 @@
 <script setup>
 import { computed } from "vue"
 
+import PearlPicture from "@/features/canvas/cards/PearlPicture.vue"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { changeText, pearlIcon } from "@/features/canvas/cards/pearlText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * One pearl version in the chat: its title, what changed and its number; a
- * click opens it on the canvas. Without `versionId` it is the latest version.
+ * One pearl version in the chat: its title, what changed and its number, and an
+ * image itself unless the chat drew it already (`surface` "chat"). A click opens
+ * it on the canvas. Without `versionId` it is the latest version.
  */
 const props = defineProps({
   tab: { type: String, default: "" },
@@ -41,6 +44,7 @@ const version = computed(() => {
 })
 // An app drawn in the chat itself needs no card for its first version.
 const shownInPlace = computed(() => props.surface === "chat" && (version.value ? version.value.number === 1 : props.change?.kind === "made"))
+const picture = computed(() => props.kind === "image" && props.surface !== "chat" && (version.value?.change || props.change)?.kind !== "renamed")
 const older = computed(() => !!version.value && version.value !== pearl.value.latest)
 const detail = computed(() => {
   const changed = changeText(version.value?.change || props.change, t)
@@ -66,6 +70,25 @@ const detail = computed(() => {
   color: var(--color-text, inherit);
   text-align: left;
   cursor: pointer;
+}
+.pearl-card-tall {
+  flex-wrap: wrap;
+  padding: 0 0.875rem 0.5rem 0.625rem;
+  overflow: hidden;
+}
+/* As high before its picture is there, so that nothing below it moves. */
+.pearl-card-picture {
+  display: grid;
+  place-items: center;
+  width: calc(100% + 1.5rem);
+  height: 14rem;
+  margin: 0 -0.875rem 0 -0.625rem;
+  background: var(--color-surface, transparent);
+}
+.pearl-card-picture > img {
+  max-width: 100%;
+  max-height: 14rem;
+  object-fit: contain;
 }
 .pearl-card:hover {
   border-color: var(--kg-edge-iolite);

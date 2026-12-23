@@ -32,6 +32,7 @@ from kohakuterrarium.builtins.user_commands import (
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.creature.kept_inputs import inject_typed
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.engine.cli.commands import (
     _build_command_aliases,
@@ -384,7 +385,7 @@ async def run_engine_with_tui(
             active_tab = tui.get_active_tab()
             if not active_tab or active_tab == focus_creature_id:
                 tui.set_active_target(focus_creature_id)
-                _spawn_inject(focus.inject_input(text, source="tui"))
+                _spawn_inject(inject_typed(focus_creature, text, "tui"))
             elif active_tab.startswith("#"):
                 await _send_to_channel_tab(tui, env, active_tab, text)
             else:
@@ -397,11 +398,8 @@ async def run_engine_with_tui(
                     # x") turned a model switch into an LLM prompt.
                     _spawn_inject(target_agent.inject_input(text, source="tui"))
                 else:
-                    _spawn_inject(
-                        focus.inject_input(
-                            f"Send this to {active_tab}: {text}", source="tui"
-                        )
-                    )
+                    asked = f"Send this to {active_tab}: {text}"
+                    _spawn_inject(inject_typed(focus_creature, asked, "tui"))
     except (KeyboardInterrupt, asyncio.CancelledError):
         pass
     finally:

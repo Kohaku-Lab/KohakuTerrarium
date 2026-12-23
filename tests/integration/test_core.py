@@ -126,6 +126,7 @@ from kohakuterrarium.testing.output import OutputRecorder
 from tests.helpers.compact_protocol import exercise_compact_trace
 from tests.helpers.waiting import wait_until
 from tests.helpers.history_protocol import exercise_history_trace
+from tests.helpers.leaving import leave_while_a_subagent_works
 from tests.helpers.two_job_protocol import (
     exercise_mid_turn_fold,
     exercise_two_job_trace,
@@ -1983,7 +1984,9 @@ class TestCoreIntegration:
                     "truncated": False,
                     "pearl_id": image_pearl_id(str(image_path.resolve())),
                 }
-                assert completion["canvas_preview"] == expected
+                shown = completion["canvas_preview"]
+                expected["version_id"] = shown["version_id"]
+                assert shown == expected and expected not in expected_previews
                 expected_previews.append(expected)
                 artifact = (
                     agent.session_store.artifacts_dir / url.split("/artifacts/", 1)[1]
@@ -2043,7 +2046,7 @@ class TestCoreIntegration:
         assert eph_creature.is_running is False
 
     async def test_subagent_dispatch_and_result_routing(
-        self, make_creature, monkeypatch
+        self, make_creature, monkeypatch, tmp_path
     ):
         """Controller dispatches a registered sub-agent; the sub-agent
         runs its own LLM loop; its result routes back into the parent
@@ -2278,6 +2281,10 @@ class TestCoreIntegration:
                     closed[frame["event_id"]] = frame["payload"]["reason"]
             assert closed.pop(question) == "cancelled"
             assert set(closed.values()) == {"replied"}
+
+        # --- The creature leaves while its sub-agent works ---
+        for how in ("stop", "remove_creature", "shutdown"):
+            await leave_while_a_subagent_works(tmp_path / how, how)
 
     async def test_compaction_and_termination(self, make_creature, monkeypatch):
         """One workflow exercising context compaction AND a termination
@@ -3188,14 +3195,14 @@ class TestCoreIntegration:
                 assert live_branch_path(cancelled_agent)[1] == 1
                 assert job_id not in str(cancelled_agent.llm.call_log[-1])
                 session_path = cancelled_agent.session_store.path
-                selected = selected_branch_view(cancelled_agent)
+                selected = dict(live_branch_path(cancelled_agent))
 
             resumed_llm = ScriptedLLM(["resumed original"])
             resumed, store = resume_agent(
                 session_path, io_mode="plain", llm=resumed_llm
             )
             try:
-                assert selected_branch_view(resumed) == selected
+                assert live_branch_path(resumed) == selected
                 await resumed.start()
                 await resumed.inject_input("after cancelled-branch resume")
                 assert job_id not in str(resumed_llm.call_log[-1])
@@ -4685,7 +4692,7 @@ class TestCoreIntegration:
                         ("user", "continue sibling"),
                         ("assistant", "sib cont"),
                     ]
-                    saved_view = selected_branch_view(agent)
+                    saved_view = dict(live_branch_path(agent))
                     full_selected = copy.deepcopy(
                         [
                             dict(m.to_dict(), metadata=m.metadata)
@@ -4706,7 +4713,7 @@ class TestCoreIntegration:
             ):
                 restored, store = resume_agent(path, io_mode="plain", llm=llm)
                 try:
-                    assert selected_branch_view(restored) == saved_view
+                    assert live_branch_path(restored) == saved_view
                     assert (
                         prefix(restored.controller.conversation.to_messages())
                         == selected
@@ -4741,7 +4748,7 @@ class TestCoreIntegration:
                         ]
                     )
                     saved_cutoff = restored._context_cutoff_event_id
-                    saved_view = selected_branch_view(restored)
+                    saved_view = dict(live_branch_path(restored))
                     path = store.path
                 finally:
                     await restored.stop()

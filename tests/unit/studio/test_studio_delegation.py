@@ -497,8 +497,7 @@ class TestIdentityLlmDefaultForward:
         self, tmp_path, monkeypatch
     ):
         # Identity stores resolve their on-disk path fresh through
-        # ``config_dir()`` / ``KT_CONFIG_DIR`` — the legacy
-        # ``PROFILES_PATH`` constant is display-only.  Override via env
+        # ``config_dir()`` / ``KT_CONFIG_DIR``.  Override via env
         # so the save lands in tmp instead of the operator's real
         # ``~/.kohakuterrarium/llm_profiles.yaml``.
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))

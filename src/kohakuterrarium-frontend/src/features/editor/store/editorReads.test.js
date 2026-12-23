@@ -7,6 +7,7 @@ import { acquireScope, releaseScope } from "@/platform/scope/useScope"
 vi.mock("@/platform/api/api", () => ({ filesAPI: { readFile: vi.fn(), writeFile: vi.fn() } }))
 let store, reads
 beforeEach(() => {
+  localStorage.clear()
   setActivePinia(createPinia())
   vi.resetAllMocks()
   store = useEditorStore(null)

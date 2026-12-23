@@ -127,3 +127,39 @@ async def save_new_file(
     return await send_upload(
         service, "files.creature_save", args, chunks, creature=found
     )
+
+
+async def undo_changes(
+    service: "TerrariumService",
+    session_id: str,
+    creature_id: str,
+    changes: list[dict[str, Any]],
+    *,
+    again: bool,
+    texts: dict[str, str],
+    private_closed: bool = True,
+    here: "CallerPlaces | None" = None,
+) -> dict[str, Any]:
+    """Take back ``changes`` of a creature on its machine, or make them ``again``."""
+    service, found, is_here = await _addressed(service, session_id, creature_id)
+    args = {
+        "creature_id": found,
+        "changes": changes,
+        "again": again,
+        "texts": texts,
+        "private_closed": private_closed,
+    }
+    if is_here:
+        args["here"] = here
+    with readable_refusals("that machine"):
+        return await service.node_call("files.undo", args, creature=found)
+
+
+async def undone_places(
+    service: "TerrariumService", session_id: str, creature_id: str
+) -> list[str]:
+    """The places of a creature's changes that are taken back now."""
+    service, found, _ = await _addressed(service, session_id, creature_id)
+    with readable_refusals("that machine"):
+        args = {"creature_id": found}
+        return await service.node_call("files.undone", args, creature=found)

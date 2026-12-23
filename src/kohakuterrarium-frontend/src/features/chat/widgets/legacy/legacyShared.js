@@ -6,13 +6,50 @@
 import { computed } from "vue"
 
 import "./legacy.css"
-import { confirmWords } from "@/features/shell/waiting/approval"
+import { approvalOf, confirmWords, promptSummary } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The label of the option with this id, or the id when no option has it. */
 export function optionLabel(options, id) {
   const option = (options || []).find((o) => o.id === id)
   return option?.label || String(id ?? "")
+}
+
+/** What was answered to a confirm prompt, and by whom when it was not the user. */
+export function answerLine(widget, t) {
+  const { repliedActionId, repliedBy } = widget.resolution || {}
+  const answer = optionLabel(confirmWords(widget.spec, t).options, repliedActionId)
+  return [answer, repliedBy].filter(Boolean).join(" · ")
+}
+
+/** How an interaction ended, in words; "" while it is open. */
+function endingLabel(resolution, t) {
+  if (resolution.timedOut) return t("interaction.timedOut")
+  if (resolution.cancelled || resolution.repliedActionId === "cancel")
+    return t("interaction.cancelled")
+  if (resolution.superseded) return t("interaction.answeredElsewhere")
+  return resolution.replied ? t("interaction.answered") : ""
+}
+
+/** The one line an approval leaves behind, `{ icon, name, text, ending }`; null for anything else. */
+function foldedApproval(widget, t) {
+  const message = { uiEventType: "confirm", payload: widget.spec }
+  const approval = approvalOf(message)
+  const resolution = widget.resolution || {}
+  const ending = endingLabel(resolution, t)
+  if (!approval || !ending) return null
+  const answered = resolution.repliedActionId
+  const denied = answered === approval.deny
+  return {
+    icon: !answered
+      ? "i-carbon-time"
+      : denied
+        ? "i-carbon-close text-coral"
+        : "i-carbon-checkmark text-sage",
+    name: approval.subagent ? `${approval.tool} (${approval.subagent})` : approval.tool,
+    text: promptSummary(message),
+    ending: answered ? `→ ${answerLine(widget, t)}` : ending,
+  }
 }
 
 /** Reactive resolution flags of a legacy widget (answered / elsewhere / timed out / cancelled) and the answer given. */
@@ -26,14 +63,7 @@ export function useResolution(props) {
       resolution.value.timedOut === true ||
       resolution.value.cancelled === true,
   )
-  const resolvedLabel = computed(() => {
-    if (resolution.value.timedOut) return t("interaction.timedOut")
-    if (resolution.value.cancelled || resolution.value.repliedActionId === "cancel")
-      return t("interaction.cancelled")
-    if (resolution.value.superseded) return t("interaction.answeredElsewhere")
-    if (resolution.value.replied) return t("interaction.answered")
-    return ""
-  })
+  const resolvedLabel = computed(() => endingLabel(resolution.value, t))
   const repliedActionId = computed(() => resolution.value.repliedActionId || "")
   const repliedValues = computed(() => resolution.value.repliedValues || null)
   return { isResolved, resolvedLabel, repliedActionId, repliedValues }
@@ -63,7 +93,7 @@ export function progressPercent(spec) {
   return Math.max(0, Math.min(100, Math.round((v * 100) / m)))
 }
 
-/** Minimized-chrome icon and one-line summary ``(widget, t)`` for each legacy renderer id. */
+/** Minimized-chrome icon and one-line summary ``(widget, t)`` for each legacy renderer id; `folded` is the line that stands for a finished one. */
 export const LEGACY_CHROME = {
   "kt.ask_text": {
     icon: () => "i-carbon-chat text-iolite",
@@ -72,6 +102,7 @@ export const LEGACY_CHROME = {
   "kt.confirm": {
     icon: () => "i-carbon-warning-alt text-amber",
     summary: (w, t) => confirmWords(w.spec, t).prompt || t("chat.widget.confirm"),
+    folded: foldedApproval,
   },
   "kt.selection": {
     icon: () => "i-carbon-list-checked text-iolite",

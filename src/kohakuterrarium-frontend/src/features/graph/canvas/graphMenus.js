@@ -4,10 +4,12 @@
  * surface dispatches the chosen id. Pure.
  */
 
+import { offeredAction } from "@/features/cluster/away/absent"
+
 const divider = (id) => ({ id, divider: true })
 
-const startOrStop = (c, t) =>
-  c.status === "stopped"
+const startOrStop = (action, t) =>
+  action === "start"
     ? { id: "start", label: t("graph.action.start"), icon: "i-carbon-play" }
     : { id: "stop", label: t("graph.action.stop"), icon: "i-carbon-pause" }
 
@@ -24,8 +26,8 @@ function creatureItems(c, t) {
       label: t("graph.action.interrupt"),
       icon: "i-carbon-stop-outline",
     })
-  // An agent outside KT is not ours to start or stop.
-  if (!c.guest) items.push(startOrStop(c, t))
+  const action = offeredAction(c)
+  if (action) items.push(startOrStop(action, t))
   items.push(
     divider("d2"),
     { id: "new-channel-from", label: t("graph.menu.newChannelFrom"), icon: "i-carbon-flow-stream" },

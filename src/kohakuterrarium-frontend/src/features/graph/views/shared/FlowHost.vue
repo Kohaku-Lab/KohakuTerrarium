@@ -274,7 +274,7 @@ function onKeydown(e) {
   }
 }
 
-const MINIMAP_STATUS = { busy: GEM.aquamarine.main, idle: GEM.amber.light, paused: GEM.amber.main, stopped: "#C5BFB7", error: GEM.coral.main }
+const MINIMAP_STATUS = { busy: GEM.aquamarine.main, idle: GEM.amber.light, paused: GEM.amber.main, stopped: "#C5BFB7", away: "#C5BFB7", error: GEM.coral.main }
 
 function minimapColor(node) {
   const target = node.data?.target

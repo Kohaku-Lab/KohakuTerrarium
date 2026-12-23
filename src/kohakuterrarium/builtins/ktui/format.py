@@ -133,6 +133,12 @@ def trigger_line(data: dict, name: str = "") -> str:
     return f"⚡ {name or 'trigger'}: {said}"
 
 
+def page_line(data: dict) -> str:
+    """The line of what a page sent to the creature."""
+    said = one_line(data.get("content", ""), 100)
+    return f"▤ {data.get('page', '')}" + (f": {said}" if said else "")
+
+
 def delivered_line(data: dict) -> str:
     """The line of background results handed to the creature."""
     names = [canonical_tool_name(label) for label in delivery_labels(data)]

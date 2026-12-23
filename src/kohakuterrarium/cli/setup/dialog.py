@@ -8,6 +8,7 @@ from typing import Any
 from kohakuterrarium.cli.setup.attempt import print_problem, run_attempt
 from kohakuterrarium.cli.setup.prompts import Prompts
 from kohakuterrarium.llm.sign_in.browser import has_browser
+from kohakuterrarium.studio.setup.connect.address import is_near
 from kohakuterrarium.studio.setup.connect.choice import (
     INFORM,
     PAGES,
@@ -115,18 +116,34 @@ class Dialog:
         prompts = self._prompts
         match source["kind"]:
             case "key":
+                width = max(len(page["name"]) for page in source["pages"])
+                for page in source["pages"]:
+                    prompts.say(f"  {page['name']:<{width}}  {page['url']}")
                 key = prompts.secret(prompts.text("cli.key"))
                 return request_for(source, value=key) if key else None
             case "address":
-                address = prompts.line(prompts.text("cli.address"))
-                return request_for(source, value=address)
+                return self._address(source)
             case "grok":
                 prompts.say(source["detail"]["text"])
                 return None
             case "program" if not source["usable"]:
-                prompts.say(source["detail"]["text"])
+                prompts.say(source["how"])
                 return None
         return request_for(source, same_computer=has_browser())
+
+    def _address(self, source: dict[str, Any]) -> ConnectRequest | None:
+        """The address, and for one outside this network its API and its key."""
+        prompts = self._prompts
+        address = prompts.line(prompts.text("cli.address"))
+        if not address:
+            return None
+        api, key = "", ""
+        if not is_near(address):
+            options = source["apis"]["options"]
+            titles = [option["title"] for option in options]
+            api = options[prompts.pick(source["apis"]["title"], titles)]["id"]
+            key = prompts.secret(prompts.text("cli.key_optional"))
+        return request_for(source, value=address, key=key, api=api)
 
     def _attempt(self, request: ConnectRequest) -> dict[str, Any]:
         self._prompts.say()

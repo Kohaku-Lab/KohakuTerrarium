@@ -19,8 +19,10 @@ from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_st
 from kohakuterrarium.studio.sessions.cluster.members import saved_member
 from kohakuterrarium.studio.sessions.handles import SessionListing
 from kohakuterrarium.studio.sessions.remote_meta import is_away, own_name
+from kohakuterrarium.terrarium.multi_node.absent import absent_rows, known_row
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -100,26 +102,7 @@ def worker_creatures(
     node = meta.get("on_node") or "_host"
     lead = meta.get("creature_id") or session_id
     rows = {
-        info.creature_id: {
-            "creature_id": info.creature_id,
-            "agent_id": info.creature_id,
-            "name": info.name,
-            "config_name": info.config_name,
-            "graph_id": session_id,
-            "home_node": node,
-            "running": info.is_running,
-            "is_privileged": info.is_privileged,
-            "parent_creature_id": info.parent_creature_id,
-            "listen_channels": list(info.listen_channels),
-            "send_channels": list(info.send_channels),
-            "model": info.model,
-            "llm_name": info.llm_name,
-            "token_usage": dict(info.token_usage),
-            "context_tokens": info.context_tokens,
-            "capabilities": normalize_capabilities(info.capabilities),
-            "turn": info.turn,
-            "guest": info.guest,
-        }
+        info.creature_id: known_row(info, node)
         for info in record_of(service).creatures.get(node, ())
         if info.graph_id == session_id
     }
@@ -166,6 +149,14 @@ def fold_session_creatures(
                 seen.add(creature["creature_id"])
                 creatures.append(creature)
     return creatures or None
+
+
+def absent_members(service: "TerrariumService", session_id: str) -> list[dict]:
+    """The creatures of a session, or of its team, whose machine is away."""
+    if not isinstance(service, MultiNodeTerrariumService):
+        return []
+    team = record_of(service).team_of(service, session_id)
+    return absent_rows(service, team)
 
 
 def persist_cluster_members_to_mirror(
@@ -286,6 +277,7 @@ def _saved_id(path: Path) -> str:
 
 
 __all__ = [
+    "absent_members",
     "cluster_groups",
     "fold_session_creatures",
     "fold_session_listings",

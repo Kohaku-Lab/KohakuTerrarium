@@ -47,7 +47,7 @@ _MAIN_ARGUMENTS = (
 )
 _PLACE = ("type", "event_id", "ts", "turn_index", "branch_id", "parent_branch_path")
 # Never part of a record, and most of what a log weighs.
-_HEAVY = frozenset({"output", "tool_metadata", "canvas_preview", "summary"})
+_HEAVY = frozenset({"output", "tool_metadata", "canvas_preview", "change", "summary"})
 _READ_TYPES = frozenset(
     {
         "user_message",

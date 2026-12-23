@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ownerView } from "./testing"
 
-const api = vi.hoisted(() => ({ view: vi.fn() }))
+const api = vi.hoisted(() => ({ view: vi.fn(), dismiss: vi.fn(async () => {}) }))
 vi.mock("@/features/setup/setupApi", () => ({ setupAPI: api }))
 vi.mock("./screen/SetupScreen.vue", () => ({
   __esModule: true,
   default: { template: "<div data-test='setup-screen' />" },
 }))
 
+import ConnectLine from "./ConnectLine.vue"
 import LabStart from "./LabStart.vue"
 import { setup } from "./state"
 import { activeSection } from "@/features/settings/store/settingsNav"
@@ -67,5 +68,30 @@ describe("LabStart", () => {
     expect([has(start, "lab-empty"), has(start, "lab-setup")]).toEqual([true, false])
     await start.get('[data-test="lab-quick-c"]').trigger("click")
     expect(start.emitted("new")).toEqual([[{ configPath: "/c", label: "c" }]])
+  })
+})
+
+describe("ConnectLine", () => {
+  it("offers a model while sessions run, until one is connected or it is put off", async () => {
+    api.view.mockResolvedValue(ownerView())
+    const line = mount(ConnectLine)
+    await flushPromises()
+    expect(has(line, "connect-line-go")).toBe(true)
+    for (const other of [
+      { connected: true },
+      { audience: "guest" },
+      { needed: false, fresh: false },
+    ]) {
+      setup.view = ownerView(other)
+      await flushPromises()
+      expect(has(line, "connect-line")).toBe(false)
+    }
+    setup.view = ownerView()
+    await flushPromises()
+    api.view.mockResolvedValue(ownerView({ needed: false, fresh: false }))
+    await line.get('[data-test="connect-line-later"]').trigger("click")
+    await flushPromises()
+    expect(api.dismiss).toHaveBeenCalledOnce()
+    expect(has(line, "connect-line")).toBe(false)
   })
 })

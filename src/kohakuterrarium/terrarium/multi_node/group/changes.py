@@ -14,13 +14,14 @@ from kohakuterrarium.laboratory._internal.client import (
 from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
 from kohakuterrarium.terrarium.multi_node.channel_edits import note_deleted
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
-from kohakuterrarium.terrarium.multi_node.group.settle import Settled, settle
+from kohakuterrarium.terrarium.multi_node.group.settle import Settled, as_known, settle
 from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreature
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.tools.changes import (
     HOLDS,
+    TAKES_BACK,
     ChangeRefused,
     pick_messages,
 )
@@ -45,7 +46,7 @@ class ClusterChanges:
     ) -> None:
         self._group = group
         self._service = group.service
-        self._parts = parts
+        self._parts = as_known(self._service, parts)
         self._gctx = gctx
 
     def out_of_reach(self, creatures: Iterable[Any] = (), channel: str = "") -> str:
@@ -63,7 +64,8 @@ class ClusterChanges:
         """Start, stop, pause, resume or kill a creature.
 
         A machine that is away does what :data:`HOLDS` names once it is back; the
-        creature is then ``waiting``. The other actions need the machine.
+        creature is then ``waiting``. Until then start and resume take that back
+        (``taken_back``); otherwise they need the machine.
         """
         member = self._gctx.engine._creatures[creature_id]
         notes = self._service._record.removed_creatures
@@ -76,9 +78,12 @@ class ClusterChanges:
             else:
                 notes.withdraw(creature_id)
                 return done
-        elif action not in HOLDS:
-            raise ChangeRefused(self.out_of_reach([member]))
         noted = notes.held_back(member.graph_id).get(creature_id)
+        if noted in TAKES_BACK.get(action, ()):
+            notes.withdraw(creature_id)
+            return {"taken_back": noted, "creature_id": creature_id}
+        if action not in HOLDS:
+            raise ChangeRefused(self.out_of_reach([member]))
         if noted in ("stop", "kill"):
             raise ChangeRefused(f"creature {member.name!r} is not running")
         if noted == action:

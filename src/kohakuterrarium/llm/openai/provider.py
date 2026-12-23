@@ -298,13 +298,22 @@ class OpenAIProvider(SdkClientMixin, BaseLLMProvider):
             messages = restore_tool_call_extra(messages)
             messages = move_tool_result_images(messages)
         messages = strip_internal_message_fields(messages)
-        messages = strip_kt_extras(messages)
+        messages = strip_kt_extras(messages, cache_marks=self._takes_cache_marks())
         messages = normalize_stateful_assistant_fields(messages)
         if self.api_dialect != "anthropic":
             return messages
         if self.extra_body.get("disable_prompt_caching"):
             return messages
         return apply_anthropic_cache_markers(messages)
+
+    def _takes_cache_marks(self) -> bool:
+        """Whether the caller's own cache marks may be sent: the model is set to cache
+        by marks, and this provider does not place them itself."""
+        return (
+            self.api_dialect != "anthropic"
+            and bool(self.extra_body.get("cache_control"))
+            and not self.extra_body.get("disable_prompt_caching")
+        )
 
     def _request_messages(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Wire messages with inline images held to the request byte target; blocking."""

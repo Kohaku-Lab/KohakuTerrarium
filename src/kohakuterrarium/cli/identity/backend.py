@@ -15,6 +15,7 @@ from kohakuterrarium.llm.profiles.backends import (
 from kohakuterrarium.llm.profiles.removal import presets_of
 from kohakuterrarium.studio.identity.llm.backends import (
     get_backend,
+    list_backend_types,
     list_backends,
     remove_backend,
     save_backend_record,
@@ -52,7 +53,7 @@ def add_or_update_cli(name: str | None = None) -> int:
         return 1
     backend_type = _prompt_choice(
         "Backend type",
-        ["openai", "codex", "anthropic"],
+        [one["name"] for one in list_backend_types()],
         existing.backend_type if existing else "openai",
     )
     provider_name = _prompt(

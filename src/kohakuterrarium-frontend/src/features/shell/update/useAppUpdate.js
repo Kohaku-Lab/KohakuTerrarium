@@ -5,6 +5,7 @@ import { useUpdateProgressStore } from "@/features/shell/update/store/updateProg
 import { appUpdateAPI } from "@/features/shell/update/appUpdateApi"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 export const UPDATE_CHANNELS = ["stable", "beta", "nightly"]
 export const UPDATE_MODES = ["manual", "notify-on-launch", "auto-on-launch"]
@@ -194,6 +195,8 @@ export function useAppUpdate() {
       error.value = apiErrorDetail(err, t("software.checkFailed"))
     }
   })
+
+  useServerChanged(["settings"], () => busy.value || load())
 
   return {
     form,

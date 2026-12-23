@@ -90,7 +90,7 @@ describe("ChatColumn jump to latest", () => {
     expect(says()).toBe(false)
   })
 
-  it("says that an approval waits for the user, not that the creature writes", async () => {
+  it("says that a question waits for the user, not that the creature writes", async () => {
     const approval = {
       id: 1,
       role: "ui_event",
@@ -105,6 +105,14 @@ describe("ChatColumn jump to latest", () => {
     const label = () =>
       wrapper.findComponent({ name: "ChatTranscriptSection" }).props("processingLabel")
     expect(label()).toBe("chat.processingAsk")
+    const asks = (uiEventType) => ({ ...approval, uiEventType, payload: {} })
+    state.viewport.messages.value = [asks("ask_text")]
+    await flushPromises()
+    expect(label()).toBe("chat.processingAsk")
+    // A card with buttons does not hold the turn.
+    state.viewport.messages.value = [asks("card")]
+    await flushPromises()
+    expect(label()).toBe("chat.processingStreaming")
     state.viewport.messages.value = [{ ...approval, superseded: true }]
     await flushPromises()
     expect(label()).toBe("chat.processingStreaming")

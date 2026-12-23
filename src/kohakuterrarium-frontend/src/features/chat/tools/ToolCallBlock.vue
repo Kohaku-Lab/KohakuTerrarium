@@ -1,10 +1,10 @@
 <template>
   <div class="rounded-lg overflow-hidden min-w-0" :class="tc.kind === 'subagent' ? 'border border-taaffeite/25 dark:border-taaffeite/30' : 'border border-sapphire/20 dark:border-sapphire/25'">
     <!-- Header -->
-    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${tc.name}`" class="flex items-center gap-2 text-xs px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
+    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${name}`" class="flex items-center gap-2 text-xs px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
       <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
       <span class="font-semibold font-mono truncate min-w-0" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
-        {{ tc.kind === "subagent" ? `[sub] ${tc.name}` : tc.name }}
+        {{ tc.kind === "subagent" ? `[sub] ${name}` : name }}
       </span>
       <span class="text-warm-400 dark:text-warm-500 truncate flex-1 font-mono min-w-0">
         <template v-for="(piece, i) in argPieces" :key="i"
@@ -17,7 +17,7 @@
       <span v-if="away" class="text-[10px] text-warm-500 shrink-0">{{ t("machine.awayShort") }}</span>
       <span v-else-if="elapsed" class="text-[10px] text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
       <button v-if="showScreen" type="button" class="i-carbon-screen text-sm shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.screen')" :aria-label="t('chat.call.screen')" data-testid="tool-screen" @click.stop="openScreen()" @keydown.stop />
-      <button v-if="canPromote" class="text-[10px] px-1.5 py-0.5 rounded bg-iolite/15 text-iolite hover:bg-iolite/25 shrink-0 font-mono" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" @click.stop="chat.promoteTask(tc.jobId || tc.id)">→ bg</button>
+      <button v-if="canPromote" type="button" class="i-carbon-send-to-back text-sm shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" data-testid="tool-promote" @click.stop="chat.promoteTask(tc.jobId || tc.id)" @keydown.stop />
       <span v-if="tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running'" class="i-carbon-chevron-down text-warm-400 transition-transform text-[10px] shrink-0" :class="{ 'rotate-180': expanded }" />
     </div>
 
@@ -56,7 +56,7 @@
           </div>
         </div>
         <div v-else-if="tc.status === 'interrupted'" class="px-3 py-2 text-xs text-amber dark:text-amber-light bg-amber/6 dark:bg-amber/10">{{ t("chat.call.interrupted") }}</div>
-        <div v-else-if="tc.status === 'running'" class="px-3 py-2 text-xs text-warm-400 bg-taaffeite/4 dark:bg-taaffeite/6">{{ away ? t("machine.callAway", { machine: chat.awayMachine }) : t("chat.call.running") }}</div>
+        <div v-else-if="tc.status === 'running'" class="px-3 py-2 text-xs text-warm-400 bg-taaffeite/4 dark:bg-taaffeite/6">{{ away ? t("machine.callAway", { machine: awayAt }) : t("chat.call.running") }}</div>
         <!-- Sub-agent stats bar (solid dark strip) -->
         <div v-if="tc.turns || tc.total_tokens || tc.duration || tc.status === 'running'" class="px-3 py-1 text-[10px] text-taaffeite-shadow dark:text-taaffeite-light font-mono border-t border-taaffeite/20 dark:border-taaffeite/25 bg-taaffeite/15 dark:bg-taaffeite/20 flex flex-wrap gap-x-3">
           <span v-if="tc.status !== 'running' && tc.turns">{{ t("chat.call.turns", { count: tc.turns }) }}</span>
@@ -97,7 +97,7 @@
             </div>
           </template>
           <template v-else>
-            {{ tc.result || (away ? t("machine.callAway", { machine: chat.awayMachine }) : t("chat.call.noOutput")) }}
+            {{ tc.result || (away ? t("machine.callAway", { machine: awayAt }) : t("chat.call.noOutput")) }}
           </template>
         </div>
         <div v-if="tc.resultMeta?.truncated" class="px-3 py-1 text-[10px] border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/8 dark:bg-sapphire/10 text-amber-shadow dark:text-amber-light font-mono">
@@ -115,7 +115,7 @@
 </template>
 
 <script setup>
-import { computed, inject } from "vue"
+import { computed, inject, unref } from "vue"
 
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { toolRenderers } from "@/ext/kinds/renderers"
@@ -127,9 +127,12 @@ import { safeArtifactUrl } from "@/features/chat/markdown/mediaRefs.js"
 import { useMediaParts } from "@/features/chat/markdown/mediaResolver.js"
 import { usePlatformOrigin } from "@/platform/links/platformOrigin.js"
 import { useI18n } from "@/platform/i18n/i18n"
+import { holdsTurn } from "@/features/shell/waiting/model"
 import SubagentConversationPanel from "@/features/chat/subagent/SubagentConversationPanel.vue"
 import SubagentUsage from "./SubagentUsage.vue"
 import { builtinToolBody } from "./bodies/builtinToolBodies.js"
+import { isMediaPinned } from "./pinnedMedia.js"
+import { toolName } from "./chatToolGrouping.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
@@ -147,6 +150,7 @@ const emit = defineEmits(["toggle"])
 const chat = inject("chatStore", null) || useChatStore()
 // The conversation this call belongs to; the active one where no message row says.
 const messageTab = inject("messageTab", null)
+const name = computed(() => toolName(props.tc.name))
 const toolRenderer = computed(() => toolRenderers.get(props.tc.name) || builtinToolBody(props.tc))
 const { t } = useI18n()
 const openFile = useFileLinks()
@@ -162,9 +166,7 @@ const argPieces = computed(() => toolArgPieces(props.tc, { carded: Boolean(pearl
 const platformOrigin = usePlatformOrigin()
 const markdownOrigin = computed(() => (platformOrigin !== undefined ? platformOrigin : typeof window !== "undefined" ? window.location.origin : null))
 const mediaParts = computed(() => shownMedia(props.tc.resultParts))
-// The tool's media policy (``session_metadata.media``) decides whether its
-// media is pinned above the fold; absent metadata keeps the pinned default.
-const mediaPinned = computed(() => props.tc.resultMeta?.media?.pinned !== false)
+const mediaPinned = computed(() => isMediaPinned(props.tc, Boolean(pearlHost)))
 const pinnedMediaParts = computed(() => (mediaPinned.value ? mediaParts.value : []))
 const collapsibleMediaParts = computed(() => (mediaPinned.value ? [] : mediaParts.value))
 const detailParts = computed(() => (Array.isArray(props.tc.resultParts) ? props.tc.resultParts : []).filter((part) => part?.type !== "image_url" && !(part?.type === "file" && part.file?.mime?.startsWith("video/"))))
@@ -237,7 +239,8 @@ watch(
 )
 
 // The machine of a running call went away: how the call goes on is not known here.
-const away = computed(() => props.tc.status === "running" && !!chat.awayMachine)
+const awayAt = computed(() => chat.machineAwayAt(messageTab?.value || chat.activeTab))
+const away = computed(() => props.tc.status === "running" && !!awayAt.value)
 const running = computed(() => props.tc.status === "running" && !away.value)
 /** The window of the user's desktop this call works in, unless it waits for the user now. */
 const atWork = computed(() => {
@@ -266,14 +269,17 @@ watch(
   },
 )
 
-// Show "→ bg" button for running direct tasks after 1 second. We
+// The call stands still until the user answers what it asks.
+const asks = computed(() => (chat.messagesByTab?.[unref(messageTab) || chat.activeTab] || []).some((message) => holdsTurn(message) && (message.payload?.tool || "ask_user") === name.value))
+
+// Offer the background to running direct tasks after 1 second. We
 // re-read elapsed.value so this computed is invalidated whenever the
 // store's job tick advances.
 const canPromote = computed(() => {
   if (!running.value) return false
   const jobId = props.tc.jobId || props.tc.id
   const job = chat.runningJobs[jobId]
-  if (!job || !job.promotable) return false
+  if (!job || !job.promotable || asks.value) return false
   void elapsed.value
   return Date.now() - (props.tc.startedAt || 0) > 1000
 })

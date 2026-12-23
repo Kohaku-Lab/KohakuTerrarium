@@ -183,6 +183,9 @@ function takeEverywhere(values) {
   for (const listener of [...listeners]) listener(replaced)
 }
 
+/** When the value of `key` was last set for every browser, as far as this page knows; 0 for never. */
+export const setEverywhereAt = (key) => shown?.[key] || 0
+
 /** Call `listener(keys)` when values of this browser were replaced; returns what ends that. */
 export function onPrefsReplaced(listener) {
   listeners.add(listener)

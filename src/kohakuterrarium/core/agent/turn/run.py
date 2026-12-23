@@ -78,14 +78,9 @@ class AgentTurnMixin:
             commands: Read text that starts with ``/`` as a slash command, as a
                 chat does. One that needs no turn gives an empty result.
         """
-        capture = TurnCapture()
-        result = None
-        if commands:
-            content, result = await self._run_command(content, capture, source)
-        if result is None:
-            result = await self._drive_turn(
-                content, capture, timeout=timeout, source=source
-            )
+        result = await self._take_input(
+            content, TurnCapture(), timeout, source, commands
+        )
         if raise_on_error:
             if result.status == "timeout":
                 raise TurnTimeoutError(
@@ -96,6 +91,21 @@ class AgentTurnMixin:
             if result.status == "error":
                 raise TurnError(result.error or "turn failed")
         return result
+
+    async def _take_input(
+        self,
+        content: Any,
+        capture: TurnCapture,
+        timeout: float | None,
+        source: str,
+        commands: bool,
+    ) -> TurnResult:
+        """Drive the turn ``content`` asks for, or run it as a slash command."""
+        if commands:
+            content, result = await self._run_command(content, capture, source)
+            if result is not None:
+                return result
+        return await self._drive_turn(content, capture, timeout=timeout, source=source)
 
     async def _run_command(
         self, content: Any, capture: TurnCapture, source: str
@@ -119,8 +129,9 @@ class AgentTurnMixin:
         *,
         timeout: float | None = None,
         source: str = "programmatic",
+        commands: bool = False,
     ) -> AsyncIterator[TurnEvent]:
-        """Drive one turn, yielding typed events live.
+        """Drive one turn, yielding typed events live; ``commands`` as for :meth:`run`.
 
         Yields :class:`TextChunk` / :class:`Activity` events as they
         happen and a final ``TurnEnded(result)``.  Errors surface as
@@ -132,12 +143,9 @@ class AgentTurnMixin:
         queue: "asyncio.Queue[TurnEvent]" = asyncio.Queue()
         capture = TurnCapture(queue=queue)
 
-        async def _runner() -> TurnResult:
-            return await self._drive_turn(
-                content, capture, timeout=timeout, source=source
-            )
-
-        task = asyncio.create_task(_runner())
+        task = asyncio.create_task(
+            self._take_input(content, capture, timeout, source, commands)
+        )
         getter = None
         try:
             while True:

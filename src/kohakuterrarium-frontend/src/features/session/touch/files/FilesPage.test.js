@@ -340,7 +340,7 @@ describe("TurnFiles", () => {
     const { wrapper, ctx } = mountInSession(TurnFiles, {
       instance,
       chat: chatWith({ root: messages }),
-      props: { messages, index: 0 },
+      props: { messages, index: 0, creature: "lead" },
     })
     const files = () => wrapper.findAll("[data-test^='turn-file-']").length
     expect(files()).toBe(3)
@@ -356,7 +356,7 @@ describe("TurnFiles", () => {
     const { wrapper } = mountInSession(TurnFiles, {
       instance,
       chat: chatWith({}),
-      props: { messages, index: 0 },
+      props: { messages, index: 0, creature: "lead" },
     })
     expect(find(wrapper, "turn-files").exists()).toBe(false)
   })

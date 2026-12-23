@@ -458,10 +458,9 @@ async def stop_active_session(
 async def list_session_creatures(
     session_id: str, service: TerrariumService = Depends(get_service)
 ):
-    # Refresh worker metadata so out-of-band model switches are visible.
+    """The creatures of a session, those of its team on other machines included."""
     try:
-        await lifecycle.refresh_remote_creature_meta(service, session_id)
-        return await asyncio.to_thread(lifecycle.list_creatures, service, session_id)
+        return (await lifecycle.get_session_async(service, session_id)).creatures
     except KeyError as e:
         raise HTTPException(404, error_text(e))
 

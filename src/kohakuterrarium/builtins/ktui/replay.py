@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
     one_line,
+    page_line,
     trigger_line,
 )
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, child_stats
@@ -54,9 +55,11 @@ def replay(
     ``branch_view`` (the latest of every turn without one). ``until`` = (turn, keep its
     messages) stops at that turn: an edit redraws up to the message it replaces, a retry up to
     and with the message it answers again and those that joined it. ``running``: the last turn
-    goes on, so its reply and its calls stay open."""
+    goes on, so its reply and its calls stay open. ``dividers`` frame what was said, if
+    anything was."""
     if not events:
         return
+    dividers = dividers and any(event.get("type") in SAID_KINDS for event in events)
     events = dedupe_adjacent_duplicate_events(events)
     live = select_live_event_ids(events, branch_view=branch_view)
     view.versions = _versions(events, branch_view)
@@ -104,7 +107,9 @@ SPOKEN_KINDS = (
     "inbound_message",
     "trigger_fired",
     "activity:wire_inbound",
+    "activity:page_message",
 )
+SAID_KINDS = (*SPOKEN_KINDS, "text", "text_chunk")
 # a resumed (or redrawn) history shows its last turns; the older ones load on demand
 RESUME_TURNS = 40
 
@@ -255,6 +260,9 @@ class _Replay:
                 self.flush_text()
                 line = trigger_line(data, str(data.get("trigger_id") or ""))
                 view.render("notice", line, "attention", None)
+            case "activity:page_message":
+                self.flush_text()
+                view.render("notice", page_line(data), "attention", None)
             case "activity:wire_inbound":
                 self.flush_text()
                 view.render("inbound", inbound_of(data))

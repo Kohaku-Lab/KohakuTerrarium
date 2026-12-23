@@ -24,6 +24,15 @@ function splitLines(t, components) {
   ]
 }
 
+/** That those of `creatures` whose machine is away are removed there later. */
+function laterLines(t, creatures) {
+  const away = creatures.filter((c) => c.status === "away")
+  return [...new Set(away.map((c) => c.hostId))].map((machine) => {
+    const names = away.filter((c) => c.hostId === machine).map((c) => c.name)
+    return t("machine.removedLater", { names: names.join(", "), machine })
+  })
+}
+
 /** What may happen to the creatures below one that is removed; empty when there are none. */
 export function removalChoices(model, actions, t, creature) {
   const children = childrenOf(model, creature.id)
@@ -44,6 +53,7 @@ export function removalChoices(model, actions, t, creature) {
       label: t("graph.team.removeAll", { n: below.length }),
       lines: [
         `· ${below.map((c) => c.name).join(", ")}`,
+        ...laterLines(t, below),
         ...splitLines(t, predictRemoval(model, creature.id, { subtree: true })),
       ],
       run: () => actions.removeCreature(creature, { subtree: true }),
@@ -59,6 +69,7 @@ export function creatureDeleteRequest(view, actions, t, creature) {
   ]
   if (creature.status === "busy") lines.push(t("graph.confirm.interruptsTurn"))
   if (creature.privileged) lines.push(t("graph.confirm.privileged"))
+  lines.push(...laterLines(t, [creature]))
   const request = {
     title: t("graph.confirm.removeCreature", { name: creature.name }),
     lines,

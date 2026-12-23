@@ -161,7 +161,12 @@ class SubAgent:
 
         self._running = False
         self._ended_calls: list[CallEnd] = []
+        # What the calls of this round changed in files, by position.
+        self._changes: dict[int, dict[str, Any]] = {}
         self._cancelled = False
+        self.cancel_reason = ""
+        self._tools_used: list[str] = []
+        self._saved = False
         self._start_time: datetime | None = None
         self._turns = 0
 
@@ -273,6 +278,8 @@ class SubAgent:
         """Execute the sub-agent with a task."""
         self._running = True
         self._cancelled = False
+        self.cancel_reason = ""
+        self._saved = False
         self._start_time = datetime.now()
         self._turns = 0
         self._total_tokens = 0
@@ -337,22 +344,13 @@ class SubAgent:
             )
 
         output_parts: list[str] = []
-        tools_used: list[str] = []
+        tools_used = self._tools_used = []
 
         while self.config.max_turns == 0 or self._turns < self.config.max_turns:
             if self._cancelled:
-                return SubAgentResult(
-                    success=False,
-                    error="User manually interrupted this job.",
+                return self._build_partial_result(
+                    self.cancel_reason or "User manually interrupted this job.",
                     interrupted=True,
-                    turns=self._turns,
-                    duration=self._calculate_duration(),
-                    total_tokens=self._total_tokens,
-                    prompt_tokens=self._prompt_tokens,
-                    completion_tokens=self._completion_tokens,
-                    cached_tokens=self._cached_tokens,
-                    cost=dict(self._cost),
-                    metadata={"tools_used": tools_used},
                 )
             # Admit live messages before spending the next model call.
             self._drain_inbox_into_conversation()
@@ -380,18 +378,9 @@ class SubAgent:
                 self.on_checkpoint()
 
             if self._cancelled:
-                return SubAgentResult(
-                    success=False,
-                    error="User manually interrupted this job.",
+                return self._build_partial_result(
+                    self.cancel_reason or "User manually interrupted this job.",
                     interrupted=True,
-                    turns=self._turns,
-                    duration=self._calculate_duration(),
-                    total_tokens=self._total_tokens,
-                    prompt_tokens=self._prompt_tokens,
-                    completion_tokens=self._completion_tokens,
-                    cached_tokens=self._cached_tokens,
-                    cost=dict(self._cost),
-                    metadata={"tools_used": tools_used},
                 )
 
             if tool_calls:
@@ -684,16 +673,18 @@ class SubAgent:
         if self.on_tool_activity:
             # Results are positional: attribute each preview to its own call so
             # several calls to the same tool don't all report the first block.
-            for tc, content in zip(tool_calls, tool_results):
+            for index, (tc, content) in enumerate(zip(tool_calls, tool_results)):
                 result = render_content_text(content)
                 prefix = f"[{tc.name}]"
+                change = self._changes.get(index)
+                extra = [{"change": change}] if change else []
                 if result.startswith(prefix):
                     if result.startswith(f"{prefix} Error:"):
                         error_msg = result.split("Error:", 1)[-1].strip()[:100]
-                        self.on_tool_activity("tool_error", tc.name, error_msg)
+                        self.on_tool_activity("tool_error", tc.name, error_msg, *extra)
                     else:
                         preview = result[len(prefix) :].strip()[:100]
-                        self.on_tool_activity("tool_done", tc.name, preview)
+                        self.on_tool_activity("tool_done", tc.name, preview, *extra)
                 else:
                     self.on_tool_activity("tool_done", tc.name, "")
 
@@ -747,20 +738,19 @@ class SubAgent:
                     )
                 self.conversation.append("user", parts)
 
-    def _build_result(
-        self,
-        output_parts: list[str],
-        tools_used: list[str],
-        *,
-        error: str | None = None,
-        limit_reached: str | None = None,
-    ) -> SubAgentResult:
-        """Build the final SubAgentResult, saving conversation if possible."""
-        final_output = "".join(output_parts).strip()
-        metadata = {"tools_used": tools_used}
-        if limit_reached:
-            metadata["limit_reached"] = limit_reached
+    def keep(self, result: SubAgentResult) -> None:
+        """Save a run that ended early, with the conversation it has so far."""
+        if not self._saved and self.conversation.get_messages():
+            self._save_run(result.output, self._tools_used, result.error, None)
 
+    def _save_run(
+        self,
+        final_output: str,
+        tools_used: list[str],
+        error: str | None,
+        limit_reached: str | None,
+    ) -> None:
+        """Write the conversation and what is known of the run to the session."""
         if self._session_store:
             try:
                 self._session_store.save_subagent(
@@ -783,6 +773,7 @@ class SubAgent:
                     },
                     conv_json=self.conversation.to_json(),
                 )
+                self._saved = True
             except Exception as e:
                 logger.warning(
                     "Failed to save sub-agent conversation",
@@ -791,6 +782,21 @@ class SubAgent:
                     exc_info=True,
                 )
 
+    def _build_result(
+        self,
+        output_parts: list[str],
+        tools_used: list[str],
+        *,
+        error: str | None = None,
+        limit_reached: str | None = None,
+    ) -> SubAgentResult:
+        """Build the final SubAgentResult, saving conversation if possible."""
+        final_output = "".join(output_parts).strip()
+        metadata = {"tools_used": tools_used}
+        if limit_reached:
+            metadata["limit_reached"] = limit_reached
+
+        self._save_run(final_output, tools_used, error, limit_reached)
         return SubAgentResult(
             output=final_output,
             success=error is None,
@@ -828,6 +834,7 @@ class SubAgent:
     ) -> list[str | list[ContentPart]]:
         """Execute tool calls and return one formatted result per call."""
         results: list[str | list[ContentPart]] = []
+        self._changes = {}
 
         for tool_call in tool_calls:
             tool = self.registry.get_tool(tool_call.name)
@@ -902,6 +909,8 @@ class SubAgent:
                 result_metadata = (
                     result.metadata if isinstance(result.metadata, dict) else {}
                 )
+                if change := result_metadata.get("change"):
+                    self._changes[len(results)] = change
                 normalized = normalize_tool_output(
                     result.output,
                     max_output=max_output,
@@ -975,7 +984,6 @@ class SubAgent:
         *,
         interrupted: bool = False,
         cancelled: bool = False,
-        tools_used: list[str] | None = None,
     ) -> SubAgentResult:
         """Build a failed result without dropping tokens spent so far."""
         return SubAgentResult(
@@ -990,7 +998,7 @@ class SubAgent:
             completion_tokens=self._completion_tokens,
             cached_tokens=self._cached_tokens,
             cost=dict(self._cost),
-            metadata={"tools_used": tools_used or []},
+            metadata={"tools_used": list(self._tools_used)},
         )
 
     def _charge_budget_or_fail(self, tools_used: list[str]) -> SubAgentResult | None:
@@ -1053,8 +1061,13 @@ class SubAgent:
     def _inbox_has_pending(self) -> bool:
         return not self._inbox.empty()
 
-    def cancel(self) -> None:
-        """Request cancellation. Checked during LLM streaming and between turns."""
+    def cancel(self, reason: str = "") -> None:
+        """Request cancellation. Checked during LLM streaming and between turns.
+
+        ``reason`` is what its result says when the user did not ask for it.
+        """
+        if not self._cancelled:
+            self.cancel_reason = reason
         self._cancelled = True
         self._running = False
         logger.info("Sub-agent cancel requested", subagent_name=self.config.name)

@@ -102,14 +102,19 @@ Chromium with its system libraries and runs `tests/unit/browser/` and
 `tests/integration/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`. Every other browser test drives the session through the scripted
 driver in `tests/helpers/browser_driver.py` and needs no browser.
 
+The terminal is driven without a terminal: `tests/helpers/screens.py` types into
+and reads the full-screen TUI and the inline CLI of `kt run` and `kt resume`
+(`tests/integration/test_terminal_run.py`), and `tests/helpers/kt_here.py` runs
+the other `kt` commands in the test process and returns what they print
+(`tests/integration/test_settings.py`).
+
 **CI policy (`.github/workflows/ci.yml`).** Unit and integration tiers
 run on the full OS × Python matrix (3.12+ on Linux / Windows; macOS on
 3.13 for pull requests and `main`, on every version in the daily run).
 The e2e tier runs in two Linux jobs (`test-e2e`, Python 3.13): `one machine`
 with the built frontend, Chromium and `KT_TEST_REQUIRE_BROWSER=1`, and `several
-machines` for the files with `multinode` or `cross_node` in their name. For now
-a failure in them does not fail the run. Every test job keeps the seconds of
-each test as an artifact (`test-times-…`, JUnit XML, 30 days). Locally:
+machines` for the files with `multinode` or `cross_node` in their name.
+Every test job keeps the seconds of each test as an artifact (`test-times-…`, JUnit XML, 30 days). Locally:
 
 ```bash
 pytest tests/e2e/ --ignore-glob="*multinode*" --ignore-glob="*cross_node*" -q
@@ -560,7 +565,7 @@ Covered by e2e where possible, manual testing otherwise.
 | `cli/` | argparse + interactive prompts; covered by e2e for the resumable paths |
 | `builtins/cli_rich/`, `builtins/tui/` | Rich / Textual terminal UI; visual |
 | `llm/openai/provider.py`, `llm/codex/`, `llm/litellm_provider.py` | Need a live provider |
-| `terrarium/engine/cli/tui.py`, `terrarium/engine/cli/rich.py`, `terrarium/engine/cli/output.py` | CLI / TTY UI |
+| `terrarium/engine/cli/tui.py`, `terrarium/engine/cli/rich.py` | How it looks; what it does is in `tests/integration/test_terminal_run.py` |
 | `studio/node/attach/pty/posix.py`, `studio/node/attach/pty/windows.py`, `studio/node/attach/pty/router.py` | Platform-specific PTY backends, gated at import |
 | `studio/identity/codex/oauth.py` | 3rd-party OAuth flow |
 | `session/search/embedding.py` (non-deterministic embedders) | 3rd-party model dependency |

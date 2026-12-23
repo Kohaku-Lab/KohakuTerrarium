@@ -144,9 +144,12 @@ describe("SetupScreen", () => {
       [problem("no_answer", [action("choose_model", { models: ["c"] })])],
       [problem("x", [action("other_way")])],
     )
+    await at(screen, "setup-value-api").setValue("anthropic")
+    await at(screen, "setup-value-key").setValue(" k1 ")
     await type(screen, "address", "http://a/v1")
     await click(screen, "setup-act-edit_address")
-    expect(at(screen, "setup-value-address").element.value).toBe("http://a/v1")
+    const kept = ["address", "api", "key"].map((n) => at(screen, `setup-value-${n}`).element.value)
+    expect(kept).toEqual(["http://a/v1", "anthropic", "k1"])
     expect(at(screen, "setup-act-retry").classes()).not.toContain("bg-iolite")
     await type(screen, "address", "http://b/v1")
     await click(screen, "setup-act-choose_provider")
@@ -156,8 +159,14 @@ describe("SetupScreen", () => {
     await type(screen, "model", "typed")
     await click(screen, "setup-act-choose_model")
     await click(screen, "setup-pick-c")
-    const last = { kind: "server", provider: "openai", base_url: "http://b/v1", model: "c" }
-    expect(wire.requests.at(-1)).toEqual(last)
+    expect(wire.requests.at(-1)).toEqual({
+      kind: "server",
+      provider: "openai",
+      base_url: "http://b/v1",
+      api: "anthropic",
+      key: "k1",
+      model: "c",
+    })
     expect(wire.requests.map((r) => r.model)).toEqual([
       undefined,
       undefined,
@@ -204,12 +213,19 @@ describe("SetupScreen", () => {
     expect(at(screen, "setup-source-key").text()).toContain("Schlüssel")
   })
 
-  it("does not offer a login that needs the user outside KT first", async () => {
-    const signedOut = source("program", { id: "p", usable: false })
+  it("does not offer what cannot be used yet, and says what a program needs first", async () => {
+    const command = "x login"
+    const signedOut = source("program", { id: "p", usable: false, here: true, command })
     const screen = await open(
       ownerView({ other: [source("grok"), signedOut, source("server", { models: [] })] }),
     )
-    for (const id of ["grok", "p", "server"])
+    await screen.find('[data-test="setup-source-p"] button').trigger("click")
+    expect(wire.requests).toEqual([])
+    expect(at(screen, "setup-program-steps").text()).toContain("x login")
+    expect(at(screen, "setup-install").exists()).toBe(false)
+    await click(screen, "setup-look")
+    expect(api.detect).toHaveBeenCalledTimes(2)
+    for (const id of ["grok", "server"])
       expect(screen.find(`[data-test="setup-source-${id}"] button`).element.disabled, id).toBe(true)
   })
 

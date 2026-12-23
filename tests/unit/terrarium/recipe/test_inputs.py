@@ -1,6 +1,7 @@
 """Which input the creatures of a recipe run with."""
 
 import asyncio
+import time
 
 import pytest
 import yaml
@@ -75,9 +76,12 @@ async def _heard(creature):
 
 
 async def test_a_declared_input_reaches_its_creature(recipe):
+    """An input that waits for the next message keeps nobody waiting at the end."""
     async with Terrarium() as engine:
         await engine.apply_recipe(recipe(_CUSTOM))
         assert await _heard(engine.get_creature("listener"))
+        started = time.monotonic()
+    assert time.monotonic() - started < 3
 
 
 async def test_the_root_uses_its_declared_input_too(recipe):

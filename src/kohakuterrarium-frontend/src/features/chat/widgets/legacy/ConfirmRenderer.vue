@@ -13,9 +13,9 @@
     <div v-if="spec.truncated" class="mb-2 px-1 text-xs text-coral" data-test="confirm-cut">{{ t("interaction.cut") }}</div>
     <div v-if="spec.cwd && !isResolved" class="mb-2 px-1 text-xs text-warm-500 break-words" data-test="confirm-cwd">{{ t("interaction.runsIn", { path: spec.cwd }) }}</div>
     <div v-if="!isResolved" class="flex gap-2 flex-wrap">
-      <el-button v-for="opt in words.options" :key="opt.id" :type="confirmButtonType(opt.style)" :plain="opt.id !== (spec.default || '')" @click="host.send(opt.id, {})">{{ opt.label || opt.id }}</el-button>
+      <el-button v-for="opt in words.options" :key="opt.id" :type="buttonOf(opt).type" :plain="buttonOf(opt).plain" :class="buttonOf(opt).tone" @click="host.send(opt.id, {})">{{ opt.label || opt.id }}</el-button>
     </div>
-    <div v-else-if="repliedActionId" class="text-sm text-warm-500 italic px-1" data-test="ui-event-answer">→ {{ optionLabel(words.options, repliedActionId) }}</div>
+    <div v-else-if="repliedActionId" class="text-sm text-warm-500 italic px-1" data-test="ui-event-answer">→ {{ answerLine(widget, t) }}</div>
   </div>
 </template>
 
@@ -23,8 +23,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { ElButton } from "element-plus"
 
-import { confirmButtonType, optionLabel, useResolution } from "./legacyShared.js"
-import { confirmWords } from "@/features/shell/waiting/approval"
+import { answerLine, confirmButtonType, useResolution } from "./legacyShared.js"
+import { approvalOf, confirmWords } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -36,6 +36,15 @@ const spec = computed(() => props.widget.spec || {})
 const { isResolved, resolvedLabel, repliedActionId } = useResolution(props)
 const { t } = useI18n()
 const words = computed(() => confirmWords(spec.value, t))
+const approval = computed(() => approvalOf({ uiEventType: "confirm", payload: spec.value }))
+
+/** An approval shows Allow once filled and Deny as a quiet red word; any other prompt shows its default filled. */
+function buttonOf({ id, style }) {
+  if (!approval.value) return { type: confirmButtonType(style), plain: id !== (spec.value.default || ""), tone: "" }
+  if (id === approval.value.allow) return { type: "primary", plain: false, tone: "" }
+  const tone = id === approval.value.deny ? "!border-coral/50 !text-coral-shadow dark:!text-coral-light" : ""
+  return { type: "", plain: true, tone }
+}
 
 // Whether part of the detail lies below the visible box.
 const detailEl = ref(null)

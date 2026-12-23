@@ -7,7 +7,7 @@
 
 import { HOST_SITE, sortHosts } from "@/features/graph/model/data/model"
 
-const STATUS_RANK = { error: 4, busy: 3, paused: 2, idle: 1, stopped: 0 }
+const STATUS_RANK = { error: 5, busy: 4, paused: 3, idle: 2, stopped: 1, away: 0 }
 
 /** Tile geometry (px); `graphLow` is the graph area of a creature alone, `graph` of a team. */
 export const TILE = Object.freeze({
@@ -19,9 +19,10 @@ export const TILE = Object.freeze({
   graphLow: 96,
 })
 
-/** The status a whole session shows: the most urgent of its creatures. */
+/** The status a whole session shows: the most urgent of its creatures, "away" when all are. */
 export function sessionStatus(creatures) {
-  let best = "stopped"
+  if (!creatures.length) return "stopped"
+  let best = "away"
   for (const c of creatures) if ((STATUS_RANK[c.status] ?? 0) > STATUS_RANK[best]) best = c.status
   return best
 }

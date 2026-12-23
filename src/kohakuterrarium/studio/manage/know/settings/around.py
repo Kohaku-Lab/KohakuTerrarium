@@ -13,13 +13,12 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
     NOTHING,
     NOT_KNOWN,
-    ON_THE_PAGE,
     Entry,
     Here,
     counted,
     is_set,
 )
-from kohakuterrarium.studio.manage.know.settings.write import brought
+from kohakuterrarium.studio.manage.know.settings.write import brought, creatures
 from kohakuterrarium.studio.manage.know.usage import in_short
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
@@ -27,6 +26,10 @@ from kohakuterrarium.studio.symbionts.record import SymbiontFolder
 from kohakuterrarium.studio.symbionts.saved import saved_symbionts, symbionts_folder
 
 LINE = 200
+SESSIONS = (
+    f"{NOTHING} kt_change renames a session, stops it or ends it; deleting one is done on "
+    "the page."
+)
 KINDS = {
     "creatures": "creatures",
     "terrariums": "teams",
@@ -149,7 +152,7 @@ ENTRIES = (
         "packages",
         host=False,
         words=("install", "library"),
-        by_user=ON_THE_PAGE,
+        write=brought.MARKETPLACES,
     ),
     Entry(
         "gems",
@@ -158,7 +161,9 @@ ENTRIES = (
         _gems,
         "gems",
         host=False,
-        by_user=ON_THE_PAGE,
+        write=creatures.GEMS,
+        own=True,
+        part=creatures.gem_lines,
     ),
     Entry(
         "chat-apps",
@@ -189,7 +194,7 @@ ENTRIES = (
         "sessions",
         host=False,
         words=("history", "old", "resume", "export"),
-        by_user=ON_THE_PAGE,
+        by_user=SESSIONS,
     ),
     Entry(
         "spent",
@@ -209,7 +214,9 @@ ENTRIES = (
         "creatures",
         host=False,
         words=("prompt", "own creature", "new creature"),
-        by_user=ON_THE_PAGE,
+        write=creatures.CREATURES,
+        own=True,
+        part=creatures.creature_lines,
     ),
     Entry(
         "logins",

@@ -196,6 +196,7 @@ kt setup
 kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
 kt setup --source env --provider openai
 kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
+kt setup --source server --url https://api.example.com/v1 --key-env EXAMPLE_KEY [--api anthropic]
 kt setup --source codex-cli
 kt setup --approvals free
 kt setup --tutorial
@@ -205,7 +206,9 @@ kt setup --check [--json]
 - `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程式的登入（`codex-cli`、`grok-cli`、`opencode`），或自己登入的程式（`claude-code`、`agy`）。寫出某個登入，就是允許 KT 讀取它（`codex-cli` 還允許把更新後的登入寫回 CLI 的檔案）；寫出某個程式，就會安裝它的套件。
 - `--provider`：key 屬於哪一家公司。
 - `--key-env NAME`：放著 key 的環境變數。`key` 會把它複製進 KT；`env` 每次讀取變數，不複製。
-- `--url`：相容 OpenAI 的伺服器位址。
+- `--url`：模型伺服器的位址，或清單裡沒有的供應商的位址；它的 key 從 `--key-env` 取得。
+- `--api`：`--url` 後面是哪一種 API：`openai`（chat completions）、`responses` 或
+  `anthropic`。不寫時從位址判斷，大多數是 `openai`。
 - `--model`：要用的模型。伺服器有好幾個模型時必填。
 - `--start`：`ready` 用 kt-biome 的生物開始，`own` 建立一隻你自己的簡單生物。
 - `--approvals`：`ask` 或 `free`，生物改東西之前是否先詢問；見[改東西前先詢問](../guides/asking-before-changes.md)。
@@ -318,7 +321,7 @@ kt update [target] [--all]
 
 ### `kt edit`
 
-用 `$EDITOR` (沒有則 `$VISUAL`、最後 `nano`) 打開生物或生態瓶 config。
+用 `$EDITOR` (沒有則 `$VISUAL`、最後 `nano`，Windows 上是記事本) 打開生物或生態瓶 config。
 
 ```
 kt edit <target>
@@ -362,7 +365,7 @@ kt config path [name]
 
 ### `kt config edit`
 
-用 `$EDITOR` 打開 config 檔。不給名字預設打開 `llm_profiles`。
+用 `kt edit` 的編輯器打開 config 檔。不給名字預設打開 `llm_profiles`。
 
 ```
 kt config edit [name]

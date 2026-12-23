@@ -9,7 +9,7 @@ arguments — it is purely a transformation from
 ``(engine_graphs, cluster_links)`` to a list of cluster-graph dicts.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -85,6 +85,11 @@ def session_scope(service: "TerrariumService", session_id: str) -> set[str]:
     return {session_id}
 
 
+def is_absent(row: Mapping[str, Any]) -> bool:
+    """Whether the machine of a listed creature or graph could not be asked for it."""
+    return "away_since" in row or bool(row.get("silent"))
+
+
 def fold_clusters(
     engine_graphs: list[dict[str, Any]],
     cluster_links: set[frozenset[tuple[str, str]]],
@@ -158,9 +163,10 @@ def _build_cluster_entry(
     """Build the cluster graph entry from its member engine-graphs.
 
     ``graph_id`` is the lexicographically-smallest member's id so the
-    same cluster keeps a stable identity across snapshots.
+    same cluster keeps a stable identity across snapshots; members whose
+    machine is away or silent come after the others.
     """
-    present.sort()
+    present.sort(key=lambda member: (is_absent(index[member]), member))
     primary_node, primary_gid = present[0]
     seen_creatures: set[str] = set()
     creature_ids: list[str] = []
@@ -247,4 +253,10 @@ def leading_name(graph: dict[str, Any]) -> str:
     return next((name for name in names if name), graph.get("graph_id") or "")
 
 
-__all__ = ["cluster_groups", "fold_clusters", "leading_name", "session_scope"]
+__all__ = [
+    "cluster_groups",
+    "fold_clusters",
+    "is_absent",
+    "leading_name",
+    "session_scope",
+]

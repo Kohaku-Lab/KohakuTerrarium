@@ -68,7 +68,7 @@ class TestAgentConstructorFromConfig:
         try:
             assert isinstance(a, AgentRunnable)
             # The runnable is backed by the real engine creature.
-            assert a._session.agent_id  # a real minted creature id
+            assert a._session.creature.creature_id  # a real minted id
         finally:
             await a.close()
 

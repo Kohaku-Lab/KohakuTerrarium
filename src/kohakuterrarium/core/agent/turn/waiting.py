@@ -41,6 +41,8 @@ def _preview(kind: str, event: TriggerEvent, ctx: dict[str, Any]) -> str:
     if kind == "job":
         return _make_job_label(event.job_id or "")[1]
     raw = ctx.get("raw_content") if kind == "channel" else None
+    if kind == "trigger" and event.notice is not None:
+        raw = event.notice.metadata.get("content")
     text = render_content_text(raw or event.content or event.prompt_override or "")
     if kind == "user" or len(text) <= PREVIEW_CHARS:
         return text
@@ -60,7 +62,8 @@ def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
     if kind in ("message", "wire", "channel"):
         sender = ctx.get("source") or ctx.get("sender") or ""
     elif kind == "trigger" and event.notice is not None:
-        sender = event.notice.metadata.get("trigger_id") or ""
+        told = event.notice.metadata
+        sender = told.get("trigger_id") or told.get("page") or ""
     return {
         "id": str(pending_id or f"event_{env.number}"),
         "kind": kind,

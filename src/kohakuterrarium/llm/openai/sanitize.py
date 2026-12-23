@@ -18,6 +18,9 @@ _OAI_PART_ALLOWED_KEYS: dict[str, frozenset[str]] = {
     "image_url": frozenset({"type", "image_url"}),
 }
 
+# What a text part may also carry for an endpoint that caches by marks.
+_CACHE_MARK = "cache_control"
+
 # Nested image data likewise permits only the documented URL and detail fields.
 _OAI_IMAGE_URL_ALLOWED_KEYS: frozenset[str] = frozenset({"url", "detail"})
 
@@ -47,9 +50,12 @@ def strip_internal_message_fields(
 
 
 def strip_kt_extras(
-    messages: list[dict[str, Any]],
+    messages: list[dict[str, Any]], *, cache_marks: bool = False
 ) -> list[dict[str, Any]]:
-    """Remove internal keys from known parts while preserving identity when unchanged."""
+    """Remove internal keys from known parts while preserving identity when unchanged.
+
+    With ``cache_marks`` a text part keeps its ``cache_control``.
+    """
     out: list[dict[str, Any]] = []
     any_changed = False
     for msg in messages:
@@ -68,6 +74,8 @@ def strip_kt_extras(
             if allowed is None:
                 new_content.append(part)
                 continue
+            if cache_marks and ptype == "text":
+                allowed = allowed | {_CACHE_MARK}
             iu = part.get("image_url")
             iu_extra = (
                 set(iu) - _OAI_IMAGE_URL_ALLOWED_KEYS

@@ -105,7 +105,7 @@ async def _one(here: Here, name: str) -> str:
     group, _, part = name.partition("/")
     for entry in visible(here):
         if part and entry.id == group and entry.part is not None:
-            return "\n".join(await asyncio.to_thread(entry.part, part))
+            return "\n".join(await asyncio.to_thread(entry.part, here, part))
     fitting = find(here, name)
     parts = []
     for entry in fitting:

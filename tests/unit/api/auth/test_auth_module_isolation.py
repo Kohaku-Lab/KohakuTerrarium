@@ -25,8 +25,8 @@ the code).
 import ast
 from pathlib import Path
 
-_REPO_ROOT = Path(__file__).resolve().parents[4]
-_SRC = _REPO_ROOT / "src" / "kohakuterrarium"
+from tests.helpers.source_tree import SOURCE, modules_naming
+
 _AUTH_MOD = "kohakuterrarium.api.auth"
 
 
@@ -56,14 +56,10 @@ _ALLOWED_OUTSIDE_API: dict[str, str] = {
 }
 
 
-def _module_imports_auth(path: Path) -> list[tuple[int, str]]:
+def _module_imports_auth(tree: ast.Module) -> list[tuple[int, str]]:
     """Return ``[(line, module_name), ...]`` for every
-    ``kohakuterrarium.api.auth.*`` import in the file."""
+    ``kohakuterrarium.api.auth.*`` import in the module."""
     hits: list[tuple[int, str]] = []
-    try:
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError):
-        return hits
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):
             mod = node.module or ""
@@ -79,27 +75,22 @@ def _module_imports_auth(path: Path) -> list[tuple[int, str]]:
 def _is_inside_api(path: Path) -> bool:
     """True iff ``path`` lives under ``src/kohakuterrarium/api/``."""
     try:
-        rel = path.relative_to(_SRC)
+        rel = path.relative_to(SOURCE)
     except ValueError:
         return False
     return rel.parts[:1] == ("api",)
 
 
-def _walk_kt_modules() -> list[Path]:
-    """Every ``.py`` file under ``src/kohakuterrarium/``."""
-    return [p for p in _SRC.rglob("*.py") if "__pycache__" not in p.parts]
-
-
 class TestAuthIsolation:
     def test_no_cross_boundary_imports_outside_allowlist(self):
         violations: list[tuple[str, int, str]] = []
-        for path in _walk_kt_modules():
+        for _module, path, tree in modules_naming(_AUTH_MOD):
             if _is_inside_api(path):
                 continue  # api/* may import from api/auth/* freely
-            rel = path.relative_to(_SRC).as_posix()
+            rel = path.relative_to(SOURCE).as_posix()
             if rel in _ALLOWED_OUTSIDE_API:
                 continue  # known carve-out
-            for lineno, mod in _module_imports_auth(path):
+            for lineno, mod in _module_imports_auth(tree):
                 violations.append((rel, lineno, mod))
         assert not violations, (
             "non-api modules import from kohakuterrarium.api.auth.* — "
@@ -113,11 +104,11 @@ class TestAuthIsolation:
         ``api.auth.*`` — otherwise the entry is stale and someone is
         about to accidentally re-introduce a bypass."""
         for rel, reason in _ALLOWED_OUTSIDE_API.items():
-            path = _SRC / rel
+            path = SOURCE / rel
             assert (
                 path.is_file()
             ), f"allowlist entry {rel} doesn't exist on disk; remove the entry"
-            hits = _module_imports_auth(path)
+            hits = _module_imports_auth(ast.parse(path.read_text(encoding="utf-8")))
             assert hits, (
                 f"allowlist entry {rel} no longer imports from "
                 f"kohakuterrarium.api.auth.* — stale entry; remove it.\n"

@@ -4,7 +4,7 @@ import { LOCALE_DISPLAY_NAMES } from "@/platform/i18n/locale"
 import "@/platform/i18n/settingsTexts"
 
 // `group.value` as `kt_set` names them. What is missing here is a name itself: a
-// package, a plugin, an MCP server.
+// package, a plugin, a creature.
 export const LABELS = {
   "look.theme": "common.theme",
   "look.language": "common.language",
@@ -33,6 +33,24 @@ export const LABELS = {
   "spawn.ratio": "settings.spawn.ratio",
   "approvals.ask": "settings.changed.approvals",
   "logs.keep_days": "settings.logs.keep",
+  "open-file.tell": "settings.workspace.openFile",
+  "node.process": "settings.node.title",
+  "updates.at_start": "software.mode.title",
+  "updates.channel": "software.channel.title",
+  "updates.stay_on": "software.pin.title",
+  "updates.source": "software.source.title",
+  "computer-places.places": "computer.places.title",
+  "computer-places.network": "computer.new.network",
+  "computer-places.project_folder": "computer.new.project_folder",
+  "tray.tray": "settings.desktop.trayTitle",
+  "tray.start_at_login": "settings.desktop.autostartTitle",
+  "tray.start_hidden": "settings.desktop.startHiddenTitle",
+  "tray.shortcut": "settings.desktop.summonTitle",
+  "tray.keep_awake": "settings.desktop.keepAwakeTitle",
+  "tray.reopen_windows": "settings.desktop.restoreTitle",
+  "tray.answer_from_notifications": "settings.desktop.notifyActionsTitle",
+  "tray.window_material": "settings.desktop.materialTitle",
+  "tray.explorer_menu": "settings.desktop.explorerTitle",
 }
 
 const VALUES = {
@@ -57,6 +75,28 @@ const VALUES_OF = {
     llm: "settings.sessionSummary.source.llm",
     compaction: "settings.sessionSummary.source.compaction",
     heuristic: "settings.sessionSummary.source.heuristic",
+  },
+  "node.process": { same: "settings.node.same", separate: "settings.node.separate" },
+  "updates.at_start": {
+    manual: "software.mode.manual",
+    "notify-on-launch": "software.mode.notify-on-launch",
+    "auto-on-launch": "software.mode.auto-on-launch",
+  },
+  "updates.channel": {
+    stable: "software.channel.stable",
+    beta: "software.channel.beta",
+    nightly: "software.channel.nightly",
+  },
+  "tray.keep_awake": {
+    never: "settings.desktop.keepAwakeNever",
+    running: "settings.desktop.keepAwakeRunning",
+    "running-on-ac": "settings.desktop.keepAwakeAc",
+  },
+  "tray.window_material": {
+    none: "settings.desktop.material.none",
+    auto: "settings.desktop.material.auto",
+    mica: "settings.desktop.material.mica",
+    acrylic: "settings.desktop.material.acrylic",
   },
 }
 

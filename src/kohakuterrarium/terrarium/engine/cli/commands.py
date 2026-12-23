@@ -13,6 +13,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
     parse_slash_command,
 )
+from kohakuterrarium.terrarium.engine.cli.terminal_input import reads_terminal
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.language import system_language
@@ -36,6 +37,19 @@ def _engine_command_context(
     ctx.extra["principal"] = "user:local"
     ctx.extra["is_operator"] = True
     return ctx
+
+
+def open_engine_commands(engine: Terrarium, creature: Any) -> None:
+    """Let the commands typed at the plain terminal input of ``creature`` reach the engine.
+
+    Nothing happens for another input: who writes there is not the user of this process.
+    """
+    agent = creature.agent
+    if not reads_terminal(agent.input):
+        return
+    trusted = _engine_command_context(agent, engine, creature.creature_id, {}).extra
+    del trusted["command_registry"]
+    agent._user_command_context.extra.update(trusted)
 
 
 def _build_command_aliases(commands: dict) -> dict[str, str]:

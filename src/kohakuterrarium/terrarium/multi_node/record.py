@@ -83,8 +83,12 @@ class HostRecord:
     resumed: dict[str, Resumed] = field(default_factory=dict)
     links: dict[Link, int] = field(default_factory=dict)
     subscriptions: dict[Subscription, int] = field(default_factory=dict)
-    # Channels to pass on again once both graphs run: the process of one has ended.
+    # Channels to pass on once both graphs run: the process of one had ended, or it
+    # was away when they became a team.
     unheard: set[Bridge] = field(default_factory=set)
+    # What a machine may still hear of a graph it is no team with any more, and the
+    # graph that heard it (None: any), ended when both machines are there.
+    unended: dict[Subscription, str | None] = field(default_factory=dict)
     # Graphs in a team that their workers, started again, do not run yet.
     awaited: set[tuple[str, str]] = field(default_factory=set)
     # What graphs that did not run have to delete when they are back.
@@ -185,6 +189,7 @@ class HostRecord:
             hearer, sender, graph, _channel = key
             if self._is_gone(sender, graph, reports):
                 del self.subscriptions[key]
+                self.unended[key] = None
             elif hearer in reports and graph in reports.get(sender, ()):
                 service._cross_subs[key] = self.subscriptions.pop(key)
         return back
@@ -251,15 +256,32 @@ class HostRecord:
         )
 
     def absent_workers(self) -> list[dict[str, Any]]:
-        """The workers that are away: when each was last seen, and its sessions."""
-        return [
-            {
-                "node_id": node,
-                "last_seen": at,
-                "sessions": sorted({g for n, g in self.away.values() if n == node}),
-            }
-            for node, at in sorted(self.left.items())
-        ]
+        """The workers that are away: when each was last seen, and its sessions.
+
+        ``creatures`` maps each of its creatures to what it does to that one once it is
+        back (``stop``, ``kill``, ``pause`` or nothing). ``removed`` are the sessions it
+        still has whose creatures were all removed.
+        """
+        found = []
+        for node, at in sorted(self.left.items()):
+            graphs = {g for n, g in self.away.values() if n == node}
+            there = [o for o in self.creatures.get(node, ()) if o.graph_id in graphs]
+            left = {one.graph_id for one in there}
+            held = self.removed_creatures.held_back
+            removed = (graphs - left) & self.removed_creatures.graphs()
+            found.append(
+                {
+                    "node_id": node,
+                    "last_seen": at,
+                    "sessions": sorted(graphs - removed),
+                    "creatures": {
+                        one.creature_id: held(one.graph_id).get(one.creature_id, "")
+                        for one in there
+                    },
+                    "removed": sorted(removed),
+                }
+            )
+        return found
 
     def is_away(self, name: str, graph_ids: Collection[str]) -> bool:
         """Whether an absent worker runs a creature called ``name`` in those graphs."""

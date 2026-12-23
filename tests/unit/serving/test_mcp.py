@@ -17,7 +17,12 @@ from kohakuterrarium.serving.mcp import probe_public, serve
 
 
 async def test_public_probe_does_not_contact_environment_proxy(monkeypatch):
-    contacted = []
+    contacted, reached = [], []
+
+    async def endpoint(reader, writer):
+        """The public address itself; it hangs up."""
+        reached.append(True)
+        writer.close()
 
     async def proxy(reader, writer):
         contacted.append(await reader.readline())
@@ -27,8 +32,7 @@ async def test_public_probe_does_not_contact_environment_proxy(monkeypatch):
         await writer.wait_closed()
 
     server = await asyncio.start_server(proxy, "127.0.0.1", 0)
-    with socket.socket() as unavailable:
-        unavailable.bind(("127.0.0.1", 0))
+    async with await asyncio.start_server(endpoint, "127.0.0.1", 0) as direct:
         proxy_url = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
         for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
             monkeypatch.delenv(name.lower(), raising=False)
@@ -37,14 +41,14 @@ async def test_public_probe_does_not_contact_environment_proxy(monkeypatch):
         monkeypatch.setenv("NO_PROXY", "")
         record = Endpoint(
             home_dir="home",
-            public_origin=f"https://127.0.0.1:{unavailable.getsockname()[1]}",
+            public_origin=f"https://127.0.0.1:{direct.sockets[0].getsockname()[1]}",
             secret="a" * 43,
         )
         ok, _ = await probe_public(record, "expected")
         assert not ok
         server.close()
         await server.wait_closed()
-        assert contacted == []
+        assert reached and contacted == []
 
 
 async def test_public_probe_explicit_proxy_uses_connect_without_sending_secret():

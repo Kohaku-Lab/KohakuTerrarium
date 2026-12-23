@@ -189,14 +189,6 @@ class TestDeltaFieldPresent:
         obj.reasoning_content = None
         assert delta_field_present(obj, "reasoning_content") is False
 
-    def test_present_in_legacy_fields_set(self):
-        # pydantic v1-style ``__fields_set__`` attribute
-        class _LegacyObj:
-            __fields_set__ = {"reasoning_content"}
-            model_extra = None
-
-        assert delta_field_present(_LegacyObj(), "reasoning_content") is True
-
 
 class TestPackReasoningFields:
     def test_nonempty_text_packed(self):

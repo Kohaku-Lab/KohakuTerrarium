@@ -61,7 +61,7 @@ const filtered = computed(() => {
 })
 
 function openLibrary() {
-  useTabsStore().openTab({ kind: "catalog", id: "catalog" })
+  useTabsStore().openTab({ kind: "catalog", id: "catalog", view: "browse" })
   emit("left")
 }
 
