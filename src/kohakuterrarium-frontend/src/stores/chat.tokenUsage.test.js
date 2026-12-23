@@ -183,3 +183,34 @@ describe("servers without running totals", () => {
     expect(chat.tokenUsage.bob.total).toBe(122)
   })
 })
+
+describe("token updates of work that has no block of its own", () => {
+  it("count in the session total and leave a running sub-agent's figures alone", () => {
+    const update = (job_id, subagent, total_tokens) =>
+      chat._handleActivity("alice", {
+        type: "activity",
+        activity_type: "subagent_token_update",
+        job_id,
+        subagent,
+        total_tokens,
+        prompt_tokens: total_tokens,
+        completion_tokens: 0,
+      })
+    const block = {
+      type: "tool",
+      kind: "subagent",
+      name: "explore",
+      jobId: "j1",
+      status: "running",
+    }
+    chat.messagesByTab = { alice: [{ id: "a1", role: "assistant", parts: [block] }] }
+    const part = chat.messagesByTab.alice[0].parts[0]
+
+    update("j1", "explore", 500)
+    update("usage_1", "memory", 42)
+    update("usage_2", "memory", 8)
+
+    expect(part.total_tokens).toBe(500)
+    expect(chat.sessionTokenTotals.total).toBe(550)
+  })
+})

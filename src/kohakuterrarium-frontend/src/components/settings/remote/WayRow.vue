@@ -1,11 +1,11 @@
 <template>
   <div :data-way="way.id">
     <SettingsRow :title="t(`remote.way.${way.id}`)" :hint="t(`remote.way.${way.id}.hint`)" :status="note" :tone="tone">
-      <template v-if="way.experimental || way.address" #detail>
+      <template v-if="way.experimental || way.address || settled" #detail>
         <span v-if="way.experimental" class="chip-amber mt-1 inline-block" data-experimental>{{ t("remote.experimental") }}</span>
         <div v-if="way.address" class="kt-text-caption mt-1 font-mono break-all select-all text-warm-700 dark:text-warm-200" data-address>{{ way.address }}</div>
+        <KButton v-if="settled && !active" size="sm" variant="ghost" class="mt-1 -ml-2 !h-auto !whitespace-normal text-left" :disabled="remote.busy" data-action="forget" @click="forget">{{ devices ? t("remote.setup.againDevices", { n: devices }) : t("remote.setup.again") }}</KButton>
       </template>
-      <KButton v-if="settled && !active" size="sm" variant="ghost" :disabled="remote.busy" data-action="forget" @click="forget">{{ t("remote.setup.again") }}</KButton>
       <KButton v-if="active" size="sm" :disabled="remote.busy" data-action="close" @click="remote.close()">{{ t("remote.close") }}</KButton>
       <KButton v-else-if="way.download" size="sm" :disabled="remote.busy || downloading" data-action="download" @click="download">{{ t("remote.download") }}</KButton>
       <KButton v-else-if="way.missing === 'setup_needed'" size="sm" :aria-expanded="settingUp" data-action="set-up" @click="settingUp = !settingUp">{{ t("remote.setup.start") }}</KButton>
@@ -43,6 +43,8 @@ const cutsOff = computed(() => remote.self.device && remote.status.state === "op
 const other = computed(() => remote.status.state !== "closed")
 const downloading = computed(() => typeof props.way.download?.done === "number")
 const settled = computed(() => props.way.fixed && !props.way.setup)
+/** How many paired devices go with the address. */
+const devices = computed(() => remote.status.devices.filter((device) => device.place === props.way.address).length)
 const settingUp = ref(false)
 const megabytes = (bytes) => Math.round(bytes / 1e6)
 
@@ -71,11 +73,6 @@ async function download() {
 }
 
 async function forget() {
-  try {
-    await ElMessageBox.confirm(t("remote.setup.againConfirm"), t("remote.setup.again"), { type: "warning", confirmButtonText: t("remote.setup.again"), cancelButtonText: t("common.cancel") })
-  } catch {
-    return
-  }
   settingUp.value = true
   await remote.forgetSetup(props.way.id)
 }

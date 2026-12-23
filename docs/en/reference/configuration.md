@@ -1125,6 +1125,13 @@ routing. These settings do not change credentials or select a native client.
 In Settings, choose **Auto-detect** on a backend or **Inherit** on a preset to
 remove the explicit choice.
 
+Two optional marks say how plugins may use a model beside a creature
+([plugin hooks](plugin-hooks.md)): `background: true` on a preset makes it the
+small model for that work at its provider, and `background: false` rules it out.
+`parallel: false` on a backend says that its server should not get a request
+beside the creature's own; without it, that holds for servers on this machine
+or a private network.
+
 Built-in provider names (`codex`, `openai`, `openrouter`, `anthropic`,
 `gemini`, `mimo`, `kimi-code`, `glm-coding`) cannot be deleted; their
 base URLs and `api_key_env` values are fixed via built-in defaults.

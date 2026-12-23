@@ -11,10 +11,12 @@ from kohakuterrarium.terrarium.creature.host import apply_creature_name
 from kohakuterrarium.terrarium.creature.naming import (
     claim_record_key,
     find_called,
+    first_name,
     graph_members,
     is_renamed,
     record_key,
     rename_creature,
+    saved_first_name,
     set_record_key,
 )
 from kohakuterrarium.terrarium.graph.identity import (
@@ -23,6 +25,41 @@ from kohakuterrarium.terrarium.graph.identity import (
     resolve_local_graph_target,
 )
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+
+
+def _saved(**fields):
+    base = {"creature_id": "bob_1a", "former_ids": (), "created_name": None}
+    return SimpleNamespace(**{**base, "display_name": None, **fields})
+
+
+@pytest.mark.parametrize(
+    ("fields", "name"),
+    [
+        ({"name": "bob"}, "bob"),
+        ({"name": "bob", "display_name": "Al"}, "bob"),
+        ({"name": "bob_1a", "display_name": "bob"}, "bob"),
+        ({"name": "bob_1a_2", "display_name": "bob"}, "bob"),
+        ({"name": "x_9", "former_ids": ("x_9",), "display_name": "x"}, "x"),
+        ({"name": "bob_1a", "display_name": "Al", "created_name": "bob"}, "bob"),
+        ({"name": "bob_1a"}, "bob_1a"),
+    ],
+)
+def test_the_first_name_of_a_saved_creature(fields, name):
+    assert saved_first_name(_saved(**fields)) == name
+
+
+async def test_the_first_name_outlives_renames():
+    engine, alpha, _ = await _pair()
+    assert first_name(alpha) == "alpha"
+
+    rename_creature(engine, alpha, "alpha")
+    rename_creature(engine, alpha, "gamma")
+    rename_creature(engine, alpha, "delta")
+    assert first_name(alpha) == "alpha"
+
+    rename_creature(engine, alpha, "alpha")
+    assert first_name(alpha) == "alpha"
+    await engine.shutdown()
 
 
 async def _pair():

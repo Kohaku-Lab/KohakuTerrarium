@@ -3,9 +3,12 @@
 import asyncio
 
 from kohakuterrarium.studio.gems.host import letters
+from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import mark_live
+from kohakuterrarium.utils.file.scope import FolderScope
+from kohakuterrarium.utils.limits import Limits
 
 from tests.helpers.gem_life import HOUR, call
 from tests.helpers.waiting import wait_until
@@ -176,3 +179,27 @@ async def test_a_fork_of_its_session_and_of_its_work_is_the_users(life, ruby):
             assert mark_live(life.engine, "fork", fork) is not None
         finally:
             fork.close(update_status=False)
+
+
+async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
+    def folders():
+        return FolderScope([life.folder], readable=[OWN_KIND])
+
+    life.engine.set_limits(Limits(folders))
+    life.minds.gem = [call("kt_start", task="sum up", title="Sum"), "Started."]
+    ruby.wake_now()
+    await life.settled()
+    (work,) = ruby.watcher.own_sessions()
+    (worker,) = life.members(work)
+    assert worker.agent.limits is not None
+    assert worker.agent.registry.get_tool("bash") is None
+    own = ruby.session.creature.creature_id
+    await life.end()
+    await life.begin()
+    life.engine.set_limits(Limits(folders))
+    start = life.clock.now()
+    life.ruby.wake_now()
+    await life.settled()
+    assert life.wakes(start)[-1]["outcome"] == "done"
+    creature = life.ruby.session.creature
+    assert creature.creature_id == own and creature.agent.limits is not None

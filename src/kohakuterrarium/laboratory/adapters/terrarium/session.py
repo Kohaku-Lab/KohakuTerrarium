@@ -394,7 +394,7 @@ class TerrariumSessionAdapter:
                 )
         if self._session_attacher is not None:
             # The controller restores its own copy of an undone resume.
-            self._session_attacher.discard_graph(graph_id)
+            await self._session_attacher.undo_graph(graph_id)
         store = stores.get(graph_id)
         session_path = (
             Path(store.path)
