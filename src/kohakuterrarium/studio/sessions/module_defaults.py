@@ -2,7 +2,19 @@
 
 from typing import Any
 
+from kohakuterrarium.studio.identity.module_defaults import load_defaults
+from kohakuterrarium.studio.setup.approvals import decide
 from kohakuterrarium.terrarium.service.service import TerrariumService
+
+
+def session_defaults(watched: bool) -> dict[str, Any]:
+    """The defaults a new session starts with.
+
+    A session that a person sees also gets the approvals of this install.
+    """
+    if watched:
+        decide()
+    return load_defaults(watched=watched)
 
 
 async def initialize_modules(

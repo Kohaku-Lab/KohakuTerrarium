@@ -1,4 +1,4 @@
-"""Define sub-agent capabilities, prompt loading, limits, and output routing."""
+"""Define sub-agent capabilities, prompt loading, and limits."""
 
 from dataclasses import InitVar, dataclass, field
 from enum import Enum
@@ -11,7 +11,7 @@ logger = get_logger(__name__)
 
 
 class OutputTarget(Enum):
-    """Where sub-agent output goes."""
+    """Accepted as ``output_to`` so older config modules load; has no effect."""
 
     CONTROLLER = "controller"
     EXTERNAL = "external"
@@ -34,11 +34,21 @@ def warn_interactive_ignored(name: str) -> None:
     )
 
 
+def warn_output_to_ignored(name: str) -> None:
+    """Report that a config asks for ``output_to``, which has no effect."""
+    logger.warning(
+        f"Sub-agent {name!r} sets output_to or output_module, which have no effect: "
+        "its result goes to its parent. Remove them from its config.",
+        subagent_name=name,
+    )
+
+
 @dataclass
 class SubAgentConfig:
-    """Configure one sub-agent's tools, prompts, limits, plugins, and routing.
+    """Configure one sub-agent's tools, prompts, limits, and plugins.
 
-    ``interactive`` and ``context_mode`` are accepted and not stored.
+    ``interactive``, ``context_mode``, ``output_to`` and ``output_module`` are
+    accepted and not stored.
     """
 
     name: str
@@ -53,8 +63,8 @@ class SubAgentConfig:
     fork_context: bool = False
     interactive: InitVar[bool] = False
     context_mode: InitVar[Any] = None
-    output_to: OutputTarget = OutputTarget.CONTROLLER
-    output_module: str | None = None
+    output_to: InitVar[Any] = None
+    output_module: InitVar[str | None] = None
     return_as_context: bool = False
     max_turns: int = 0
     timeout: float = 0
@@ -73,9 +83,17 @@ class SubAgentConfig:
     budget_allocation: int | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 
-    def __post_init__(self, interactive: bool, context_mode: Any) -> None:
+    def __post_init__(
+        self,
+        interactive: bool,
+        context_mode: Any,
+        output_to: Any,
+        output_module: str | None,
+    ) -> None:
         if interactive:
             warn_interactive_ignored(self.name)
+        if output_to is not None or output_module is not None:
+            warn_output_to_ignored(self.name)
 
     def load_prompt(self, agent_path: Path | None = None) -> str:
         """Load the prompt with inline override, extras, and optional path context."""
@@ -116,9 +134,6 @@ class SubAgentConfig:
         """Create a config from mapping data while preserving unknown fields in extra."""
         # Coercion must not mutate the caller's configuration mapping.
         data = dict(data)
-
-        if "output_to" in data and isinstance(data["output_to"], str):
-            data["output_to"] = OutputTarget(data["output_to"])
 
         if "modifying_tools" in data and isinstance(data["modifying_tools"], list):
             data["modifying_tools"] = set(data["modifying_tools"])
@@ -166,7 +181,6 @@ class SubAgentConfig:
     def to_dict(self) -> dict[str, Any]:
         """Return a plain dict representation for tests and tooling."""
         data = dict(self.__dict__)
-        data["output_to"] = self.output_to.value
         if self.modifying_tools is not None:
             data["modifying_tools"] = sorted(self.modifying_tools)
         return data

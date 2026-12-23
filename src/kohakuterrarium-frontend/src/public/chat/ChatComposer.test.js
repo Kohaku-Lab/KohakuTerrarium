@@ -24,12 +24,17 @@ function file(name, type, content = "x") {
 }
 
 describe("ChatComposer", () => {
-  it("leaves the focus in the text field when Send is pressed, so a phone keyboard stays", () => {
-    const wrapper = mountComposer({ modelValue: "hello" })
-    const send = wrapper.find(".kt-chat-composer__primary").element
-    const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true })
-    send.dispatchEvent(press)
-    expect(press.defaultPrevented).toBe(true)
+  it("leaves the focus in the text field when Send, Stop or the edge of the composer is pressed, so a phone keyboard stays", () => {
+    const wrapper = mountComposer({ modelValue: "hello", processing: true })
+    const press = (target) => {
+      const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true })
+      target.element.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const buttons = wrapper.findAll(".kt-chat-composer__primary")
+    expect(buttons.map(press)).toEqual([true, true])
+    expect(press(wrapper.find(".kt-chat-composer__shell"))).toBe(true)
+    expect(press(wrapper.find("textarea"))).toBe(false)
   })
 
   it("stacks the input above a control row only when a toolbar is given", () => {

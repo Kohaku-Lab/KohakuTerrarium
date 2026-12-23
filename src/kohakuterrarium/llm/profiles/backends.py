@@ -199,6 +199,16 @@ def profile_snapshot(*, for_update: bool = False):
 
 
 @contextmanager
+def profile_trial(data: dict[str, Any]):
+    """Resolve profiles inside the block as if ``data`` were the store."""
+    token = _snapshot.set((data, False))
+    try:
+        yield
+    finally:
+        _snapshot.reset(token)
+
+
+@contextmanager
 def profile_update():
     """Keep the read snapshot and its subsequent write under the same lock."""
     with profile_transaction(), profile_snapshot(for_update=True):

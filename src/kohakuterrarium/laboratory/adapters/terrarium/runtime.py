@@ -370,7 +370,7 @@ class TerrariumRuntimeAdapter:
                     llm=msg.body.get("llm"),
                     pwd=msg.body.get("pwd"),
                     start=start and self._session_attacher is None,
-                    is_privileged=msg.body.get("is_privileged", False),
+                    is_privileged=msg.body.get("is_privileged"),
                     parent_creature_id=msg.body.get("parent_creature_id"),
                     # Studio display names override the packaged config name.
                     name=msg.body.get("name"),
@@ -392,7 +392,15 @@ class TerrariumRuntimeAdapter:
                 cid = msg.body["creature_id"]
                 # Validate routing before mutation so inner failures cannot trigger a retry.
                 self._require_hosted(cid)
-                await self._engine.remove_creature(cid)
+                await self._engine.remove_creature(
+                    cid, subtree=bool(msg.body.get("subtree", False))
+                )
+                return {}
+
+            case "set_spawn_budget":
+                cid = msg.body["creature_id"]
+                self._require_hosted(cid)
+                await self._engine.set_spawn_budget(cid, **msg.body["limits"])
                 return {}
 
             case "start_creature":
@@ -416,6 +424,15 @@ class TerrariumRuntimeAdapter:
                     msg.body["graph_id"],
                     msg.body["name"],
                     msg.body.get("description", ""),
+                )
+                return {"channel": pack_channel_info(info)}
+
+            case "update_channel":
+                info = await self._engine.update_channel(
+                    msg.body["graph_id"],
+                    msg.body["name"],
+                    description=msg.body.get("description"),
+                    closed=msg.body.get("closed"),
                 )
                 return {"channel": pack_channel_info(info)}
 
@@ -489,6 +506,14 @@ class TerrariumRuntimeAdapter:
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
                 return {"promoted": await service.promote_job(cid, msg.body["job_id"])}
+
+            case "job_output":
+                cid = msg.body["creature_id"]
+                self._require_hosted(cid)
+                output = await service.job_output(
+                    cid, msg.body["job_id"], msg.body.get("after")
+                )
+                return {"output": output}
 
             case "capture_context":
                 creature = self._require_hosted(msg.body["creature_id"])
@@ -650,7 +675,12 @@ class TerrariumRuntimeAdapter:
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
                 model = msg.body["model"]
-                # Remote profiles must be registered before synchronous model resolution.
+                # Remote profiles must be registered before synchronous model resolution,
+                # as the host has them now.
+                if self._identity_cache is not None:
+                    self._identity_cache.invalidate(
+                        kind="profile", name=model.partition("@")[0]
+                    )
                 await self._prewarm_profile_by_selector(model)
                 return {"model": await service.switch_model(cid, model)}
 

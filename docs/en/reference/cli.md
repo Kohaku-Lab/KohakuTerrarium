@@ -60,12 +60,13 @@ Flags:
 | `--no-session` | flag | (none) | Disable session persistence entirely. |
 | `--llm` | str | (none) | Override LLM profile, for every creature of a recipe (e.g. `codex/gpt-6-sol`, `anthropic/claude-opus-4.7`). Accepts a variation selector; see [configuration reference](configuration.md#variation-selector). |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | the configured I/O | `cli`: rich CLI in the scrollback. `tui`: full-screen TUI, with a tab per creature and per channel of a recipe. `ktui`: the front end of `kt ui`. Without the flag, or with `none`, no interface is mounted: the creature's own configured input and output drive the run, as bots and listeners need. The creatures of a recipe use their configured input too, unless it reads the terminal. Without the flag, in a terminal, and when no member has a trigger, a startup prompt or such an input, the root (or first creature) takes typed lines, unless its own `input` is not a terminal one; a mode shows the whole team. `none` never reads the terminal. In a terminal, `/exit` or the end of input ends the run. `plain` is not available yet and behaves as without the flag, with a warning. |
-| `--add` | path or package ref | (none) | Spawn one more creature into the same graph, not privileged. Repeatable. |
+| `--add` | path or package ref | (none) | Add one more creature to the same graph, privileged like any creature the user adds. Repeatable. |
 | `--channel` | str | (none) | Create a shared channel that every creature in the graph listens to and can send to. Repeatable. |
-| `--task` | str | (none) | Run one creature on this input for a single turn and exit. See below. |
+| `--task` | str | (none) | Run one creature on this input and exit when its work is done. See below. |
 | `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
-| `--task-timeout` | seconds | (none) | Give up on the task after this long. A question nobody can answer counts too. |
+| `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
+| `--task-background-wait` | seconds | `3600` | Give up when only background jobs have been running for this long. `0` exits after the first turn, `inf` sets no limit. |
 
 Behaviour:
 
@@ -83,18 +84,23 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   --no-session --task-file task.md > result.md
 ```
 
-- The creature runs the input as one turn, tools and sub-agents included,
-  and the process exits when the turn ends.
-- The reply is the only thing written to stdout. Logs, errors and the
-  session hint go to stderr. The creature's configured input and default
+- The creature runs the input as one turn, tools and sub-agents included.
+  A background job that is still running keeps the process alive: its
+  result starts a further turn, and the process exits when no such job is
+  left. While only background jobs are running, their names are printed to
+  stderr; a job that never ends by itself, such as a development server,
+  keeps the process until `--task-background-wait` expires.
+- The last reply that says anything is the only thing written to stdout.
+  Logs, errors and the session hint go to stderr. The creature's configured input and default
   output are not mounted.
-- Exit code: `0` the turn completed, `1` it failed (or the creature could
+- Exit code: `0` the run completed, `1` it failed (or the creature could
   not start, including a model with no credentials), `124` `--task-timeout`
-  expired, `130` interrupted, `2` unusable arguments.
+  or `--task-background-wait` expired, `130` interrupted, `2` unusable
+  arguments.
 - Runs a single creature: not combinable with a recipe or with
   `--mode cli|tui|ktui`.
-- Background jobs still running when the turn ends are stopped with the
-  process.
+- Background jobs still running when a limit expires, or when the run
+  ends with `--task-background-wait 0`, are stopped with the process.
 
 ### `kt resume`
 
@@ -189,6 +195,40 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--url` | str | `kt serve`'s server | KT server to connect to. |
 | `--creature` | str | (none) | Creature to focus first. |
 | `--mode` | `inline\|hybrid\|fullscreen` | the remembered one | Layout for this run. |
+
+### `kt setup`
+
+Connect a model. In a terminal it asks; with `--source` it asks nothing and suits scripts.
+
+```
+kt setup
+kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
+kt setup --source env --provider openai
+kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
+kt setup --source codex-cli --yes
+kt setup --check [--json]
+```
+
+- `--source`: `key`, `env`, `server`, `codex`, `openrouter`, a login of another
+  program (`codex-cli`, `grok-cli`, `opencode`) or a program of its own
+  (`claude-code`, `agy`).
+- `--provider`: the company of the key.
+- `--key-env NAME`: the variable that holds the key. `key` copies it into KT;
+  `env` uses the variable each time and copies nothing.
+- `--url`: address of an OpenAI-compatible server.
+- `--model`: the model to use. Needed when a server offers several.
+- `--start`: `ready` begins with the creatures of kt-biome, `own` creates a
+  plain creature of yours.
+- `--yes`, `-y`: agree to reading the named login or installing its package.
+- `--check`: only say whether a model is connected. Exit code `0` when it is.
+- `--if-needed`: do nothing when KT was set up or used before.
+- `--json`: print the result as JSON.
+- `--forget NAME`: stop using the login of another program.
+- `--lang`: `en`, `zh-TW` or `zh-CN`. Default: the language of the system.
+
+Before anything is saved, KT sends one short request to the model. When no answer
+comes back, nothing is changed. Exit codes: `0` connected, `1` failed or left,
+`2` something is missing.
 
 ### `kt doctor`
 
@@ -658,7 +698,7 @@ kt serve start [flags]
 | `--no-resume` | flag | (none) | Do not restore the sessions that were running when the server last stopped. |
 | `--mode` | `standalone\|lab-host` | `standalone` | `lab-host` also accepts workers on other machines; see [Several machines](#several-machines). |
 | `--lab-bind` | host:port | `127.0.0.1:8100` | `lab-host`: where workers connect. |
-| `--lab-token` | str | (none) | `lab-host`, required: shared token that workers must present. |
+| `--lab-token` | str | made and saved in `<config dir>/host-token` | `lab-host`: shared token that workers must present. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder; sets `KT_CONFIG_DIR`. |
 
 #### `kt serve stop`
@@ -720,7 +760,7 @@ kt host [flags]
 | `--host` | str | `0.0.0.0` | HTTP bind host. |
 | `--port` | int | `8001` | HTTP port. |
 | `--lab-bind` | host:port | `0.0.0.0:8100` | Where workers connect. |
-| `--lab-token` | str | `KT_HOST_TOKEN` | Shared token that workers must present. |
+| `--lab-token` | str | `KT_HOST_TOKEN`, `<config dir>/host-token` | Shared token that workers must present. |
 | `--home-dir` | path | `~/.kohakuterrarium` | Config folder of this host. |
 | `--dev` | flag | (none) | As `kt web`. |
 | `--log-level` | as `kt run` | | |

@@ -10,7 +10,7 @@ from kohakutui.ui import Node
 
 @dataclass
 class Usage:
-    """Token and context figures for the footer."""
+    """Token and context figures of a conversation."""
 
     model: str = ""
     tokens_in: int = 0
@@ -53,7 +53,7 @@ class Message:
 
 @dataclass
 class Job:
-    """A running tool or sub-agent, foreground or background."""
+    """A tool call or sub-agent, foreground or background, running until ``ended``."""
 
     job_id: str
     name: str
@@ -63,3 +63,10 @@ class Job:
     started: float = field(default_factory=time.monotonic)
     # the call's arguments (file tools draw their diff from them)
     args: Any = None
+    ended: float | None = None
+    # ok | error | interrupted, and what the call returned, once it ended
+    status: str = "running"
+    output: str = ""
+
+    def took(self) -> float:
+        return (self.ended or time.monotonic()) - self.started

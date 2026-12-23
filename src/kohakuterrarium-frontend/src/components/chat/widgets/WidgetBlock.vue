@@ -12,27 +12,27 @@
     <span :class="icon" class="text-sm" />
     <span class="text-xs font-medium truncate">{{ summary || widget.renderer }}</span>
     <span class="text-[10px] text-warm-400">{{ stubLabel }}</span>
-    <el-button v-if="canReveal" size="small" link type="primary" data-test="widget-stub-open" @click="reveal">Open</el-button>
+    <el-button v-if="canReveal" size="small" link type="primary" data-test="widget-stub-open" @click="reveal">{{ t("chat.widget.open") }}</el-button>
   </div>
   <div v-else-if="placement !== 'hidden'" class="ui-event-wrapper" :class="{ 'ui-event-collapsed-wrapper': collapsed, 'widget-closed': widget.closed && !isLegacy, 'widget-fill': fill }" :data-widget="widget.renderer">
     <button v-if="canMoveToCanvas" class="widget-to-canvas" :title="t('chat.openInCanvas')" data-test="widget-open-in-canvas" @click="host.openInCanvas()">
       <span class="i-carbon-launch" />
     </button>
-    <button class="ui-event-minimize" :title="collapsed ? 'Expand' : 'Minimize'" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+    <button class="ui-event-minimize" :title="t(collapsed ? 'chat.widget.expand' : 'chat.widget.minimize')" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
       <span :class="collapsed ? 'i-carbon-add' : 'i-carbon-subtract'" />
     </button>
     <div v-if="collapsed" class="ui-event-collapsed-summary">
       <span :class="icon" class="text-xs" />
       <span class="text-xs">{{ summary }}</span>
-      <span v-if="pending" class="text-[10px] text-amber ml-2">pending</span>
+      <span v-if="pending" class="text-[10px] text-amber ml-2">{{ t("chat.widget.pending") }}</span>
     </div>
     <div v-show="!collapsed" class="ui-event-body">
       <div v-if="renderError" class="widget-notice widget-error" data-test="widget-error">
         <div v-if="widget.fallback" class="text-sm whitespace-pre-wrap">{{ widget.fallback }}</div>
-        <div class="text-[11px] text-coral">This widget failed to render: {{ renderError }}</div>
+        <div class="text-[11px] text-coral">{{ t("chat.widget.renderFailed", { error: renderError }) }}</div>
       </div>
       <div v-else-if="!entry" class="widget-notice" data-test="widget-unsupported">
-        <div class="text-sm whitespace-pre-wrap">{{ widget.fallback || `Unsupported widget (${widget.renderer})` }}</div>
+        <div class="text-sm whitespace-pre-wrap">{{ widget.fallback || t("chat.widget.unsupported", { name: widget.renderer }) }}</div>
       </div>
       <el-dialog v-else-if="placement === 'modal'" v-model="dialogOpen" :title="widget.title || summary" width="min(640px, 92vw)" append-to-body data-test="widget-modal">
         <component :is="entry.component" :widget="widget" :host="host" />
@@ -40,9 +40,9 @@
       <component :is="entry.component" v-else :widget="widget" :host="host" />
       <div v-if="placement === 'modal' && !dialogOpen && entry && !renderError" class="widget-stub">
         <span class="text-xs">{{ widget.title || summary }}</span>
-        <el-button size="small" link type="primary" data-test="widget-modal-open" @click="dialogOpen = true">Open</el-button>
+        <el-button size="small" link type="primary" data-test="widget-modal-open" @click="dialogOpen = true">{{ t("chat.widget.open") }}</el-button>
       </div>
-      <div v-if="widget.closed && !isLegacy" class="text-[10px] text-warm-400 px-1" data-test="widget-closed">closed</div>
+      <div v-if="widget.closed && !isLegacy" class="text-[10px] text-warm-400 px-1" data-test="widget-closed">{{ t("chat.widget.closed") }}</div>
     </div>
   </div>
 </template>
@@ -87,9 +87,9 @@ const placement = computed(() => {
 
 const fill = computed(() => props.mode === "inline" && surface.value === "canvas")
 const icon = computed(() => entry.value?.icon?.(props.widget) || "i-carbon-application text-warm-500")
-const summary = computed(() => entry.value?.summary?.(props.widget) || props.widget.title || "")
+const summary = computed(() => entry.value?.summary?.(props.widget, t) || props.widget.title || "")
 const pending = computed(() => props.widget.awaiting === true && !props.widget.closed)
-const stubLabel = computed(() => (surface.value === "canvas" ? "opened in canvas" : "shown in the side panel"))
+const stubLabel = computed(() => t(surface.value === "canvas" ? "chat.widget.inCanvas" : "chat.widget.inSidePanel"))
 const canMoveToCanvas = computed(() => props.mode === "chat" && placement.value === "inline" && !isLegacy.value && !props.widget.closed && (entry.value?.surfaces || []).includes("canvas") && typeof props.host?.openInCanvas === "function")
 const canReveal = computed(() => typeof opener?.open === "function" && (opener.surfaces || []).includes(surface.value))
 

@@ -175,13 +175,16 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
                 if stops and not agent.is_processing:
                     break
                 await asyncio.sleep(0.01)
-            assert [(e["error"], e["stopped"]) for e in stops] == [(line, True)]
+            parts = {"code": "repeat_refused", "count": LIMIT, "tool": name}
+            assert [(e["error"], e["stopped"], e["stop_parts"]) for e in stops] == [
+                (line, True, parts)
+            ]
             shown = [frames.get_nowait() for _ in range(frames.qsize())]
             assert [
-                (f["error"], f["stopped"])
+                (f["error"], f["stopped"], f["stop_parts"])
                 for f in shown
                 if f.get("activity_type") == "processing_error"
-            ] == [(line, True)]
+            ] == [(line, True, parts)]
             assert observer.outcome == "stopped"
             assert len(agent.llm.call_log) == LIMIT
             assert agent.is_running

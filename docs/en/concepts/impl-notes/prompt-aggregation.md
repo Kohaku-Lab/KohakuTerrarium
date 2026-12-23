@@ -81,7 +81,7 @@ provider-side prompt caching sees a stable prefix:
 | 5 | Plugin contributions | a registered plugin returns content |
 | 6 | `## Skills` | the skill registry is non-empty |
 | 7 | `## Working with the group` | the creature is in a graph with channels or wires |
-| 8 | `## Growing the group` | the creature is privileged |
+| 8 | `## Your team` | the creature shares its graph with others |
 | 9 | `## Untrusted content` | `include_hints_in_prompt` |
 | 10 | `## Calling functions` | `tool_format != "native"` |
 | 11 | `## Output format` | `include_hints_in_prompt` and `tool_format != "native"` |

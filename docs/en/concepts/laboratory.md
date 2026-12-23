@@ -238,10 +238,10 @@ a logical multi-creature graph spread across machines. The host's
 name), so the frontend sees one connected component even though
 each worker keeps its own engine graph.
 
-Hot-plug works the same way: `group_add_node` (a tool a privileged
-creature can call) hits the runtime adapter, which either spawns
-locally or routes via the service to another worker depending on
-whether the recipe specified a target node.
+Hot-plug works the same way: the service sends the new creature to the
+node it names. A creature spawned with `group_add_node` always runs on
+the node of the creature that spawned it, and the group tools change only
+the part of the graph on that node.
 
 ## Sessions: mirrored by syncing events
 
@@ -488,12 +488,12 @@ is **local-first**:
 1. The worker's `IdentityCache.sync_api_key(provider)` first reads
    the worker's own `<KT_CONFIG_DIR>/api_keys.yaml` and provider
    env vars.
-2. Only on miss does it fall back to whatever the host most recently
-   pushed via `studio.identity`.
+2. Only on miss does it ask the host over `studio.identity`. The host
+   lends the login of a model while it starts a creature, applies a
+   recipe or switches a model on that worker.
 3. Codex OAuth tokens (`<KT_CONFIG_DIR>/codex-auth.json`) are the
-   same: local first, host second. **Codex tokens MUST be local**
-   because OAuth refresh is process-bound: trying to use the host's
-   token from a worker process always re-prompts the user.
+   same: local first, host second. The host lends only an access
+   token and keeps the refresh token, so it alone renews the login.
 
 The `--home-dir` flag (`kt serve`, `kt lab-client`) sets
 `KT_CONFIG_DIR`, so each worker can carry its own independent

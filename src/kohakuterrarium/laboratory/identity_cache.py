@@ -130,6 +130,16 @@ class IdentityCache:
             account_id=data.get("account_id", ""),
         )
 
+    async def renew_codex_tokens(self) -> CodexTokens | None:
+        """Ask the host again for the Codex login it lent; None when it has none."""
+        self.invalidate(kind="codex")
+        try:
+            await self.get_codex_token()
+        except Exception as exc:
+            logger.warning("the host lends no Codex login", error=str(exc))
+            return None
+        return self.sync_codex_tokens()
+
     async def prefetch_for_codex_if_needed(self) -> None:
         """Warm the Codex token cache, ignoring missing credentials."""
         try:

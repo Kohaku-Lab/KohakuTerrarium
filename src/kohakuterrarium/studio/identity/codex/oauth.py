@@ -26,14 +26,21 @@ logger = get_logger(__name__)
 _EMPTY_RESET_CREDITS: dict[str, Any] = {"available_count": None, "credits": []}
 
 
-async def login_async(on_device_code=None, open_browser: bool = True) -> dict[str, Any]:
+async def login_async(
+    on_device_code=None, open_browser: bool = True, on_browser_url=None
+) -> dict[str, Any]:
     """Run Codex OAuth and return its status and token expiry.
 
     ``on_device_code`` lets streaming callers publish the verification URL and
-    user code as soon as they arrive. Web, Android, and headless callers can
-    disable ``open_browser``; the CLI keeps browser opening enabled by default.
+    user code as soon as they arrive, and ``on_browser_url`` the address of the
+    browser flow. Web, Android, and headless callers can disable ``open_browser``;
+    the CLI keeps browser opening enabled by default. Cancelling it ends the login.
     """
-    tokens = await oauth_login(on_device_code=on_device_code, open_browser=open_browser)
+    tokens = await oauth_login(
+        on_device_code=on_device_code,
+        open_browser=open_browser,
+        on_browser_url=on_browser_url,
+    )
     invalidate_discovery()
     return {"status": "ok", "expires_at": tokens.expires_at}
 

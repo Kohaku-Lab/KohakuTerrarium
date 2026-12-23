@@ -1166,6 +1166,7 @@ class TestLaboratoryMultiNodeService:
                 raise RuntimeError("boom")
 
             w1_client.register_app_extension("user.app", broken)
+            host_engine_lab.rights.allow("worker", "user.app")
             for error, node, namespace in (
                 (RequestRefusedError, "w1", "studio.settings"),
                 (RequestAbortedError, "w-gone", "user.app"),

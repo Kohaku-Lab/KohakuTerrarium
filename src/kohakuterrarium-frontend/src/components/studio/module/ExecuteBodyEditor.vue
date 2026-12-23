@@ -4,7 +4,7 @@
       <div class="i-carbon-function text-sm" />
       <span class="font-mono"> def {{ methodName }}({{ methodSignature }}): </span>
       <div class="flex-1" />
-      <span v-if="readOnly" class="uppercase tracking-wider text-[10px] px-1 rounded bg-warm-200 dark:bg-warm-800">read-only</span>
+      <span v-if="readOnly" class="uppercase tracking-wider text-[10px] px-1 rounded bg-warm-200 dark:bg-warm-800">{{ t("studio.field.readOnly") }}</span>
     </div>
     <div class="flex-1 min-h-0">
       <MonacoEditor language="python" :model-value="displayValue" :read-only="readOnly" :minimal="false" @update:model-value="onChange" @save="$emit('save')" />
@@ -16,6 +16,7 @@
 import { computed } from "vue"
 
 import MonacoEditor from "@/components/studio/code/MonacoEditor.vue"
+import { useI18n } from "@/utils/i18n"
 
 /**
  * Editor scoped to the body of a single function.
@@ -39,6 +40,7 @@ const props = defineProps({
 
 const emit = defineEmits(["update:modelValue", "save"])
 
+const { t } = useI18n()
 const displayValue = computed(() => props.modelValue || "")
 
 function onChange(next) {

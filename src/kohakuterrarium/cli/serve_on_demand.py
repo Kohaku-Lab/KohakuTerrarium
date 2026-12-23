@@ -98,7 +98,7 @@ def ensure_server(idle_exit: float = ON_DEMAND_IDLE_EXIT) -> dict:
         found = _running(_load_state())
         if not found["url"]:
             found["url"] = loopback_url(f"http://{args.host}:{args.port}")
-        # bound is not answering yet on a slow start: wait for it to answer
+        # a slow start may not listen yet: wait for it to answer
         for _ in range(120):
             if _touch(found["url"]):
                 return {**found, "started": True}

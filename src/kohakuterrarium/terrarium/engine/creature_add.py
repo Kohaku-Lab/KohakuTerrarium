@@ -1,6 +1,7 @@
 """Creature construction and insertion helpers for the Terrarium engine."""
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -21,6 +22,10 @@ from kohakuterrarium.terrarium.creature.host import (
 )
 from kohakuterrarium.terrarium.creature.naming import claim_record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.terrarium.spawn.budget import (
+    birth_generations,
+    privileged_by_default,
+)
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -37,8 +42,9 @@ async def add_creature(
     fallback_llm: str | None = None,
     pwd: str | None = None,
     start: bool = True,
-    is_privileged: bool = False,
+    is_privileged: bool | None = None,
     parent_creature_id: str | None = None,
+    generations: int | None = None,
     io: str | None = None,
     strict: bool = True,
     session: bool | str | Path | SessionStore | None = None,
@@ -46,11 +52,15 @@ async def add_creature(
     tools: list[Any] | None = None,
     plugins: list[Any] | None = None,
     builder=build_creature,
-    register_basic=None,
-    register_privileged=None,
+    sync_tools: Callable[[Creature], None] | None = None,
     identity_reserved: bool = False,
+    admit: Callable[[], None] | None = None,
 ) -> Creature:
-    """Build, insert, optionally start, persist, and checkpoint one creature."""
+    """Build, insert, optionally start, persist, and checkpoint one creature.
+
+    ``admit`` raises to refuse the creature; it runs in the loop step that
+    inserts it.
+    """
     creature = _prepare_creature(
         engine,
         config,
@@ -88,6 +98,8 @@ async def add_creature(
                 and (session is not None or engine._session_dir is not None),
             )
             claim_record_key(engine, creature, graph_id)
+        if admit is not None:
+            admit()
         gid = _topo.add_creature(
             engine._topology, creature.creature_id, graph_id=graph_id
         )
@@ -98,14 +110,19 @@ async def add_creature(
     if claimed_identity:
         await engine._recipe_identities.release_exact(creature.creature_id)
     creature.graph_id = gid
-    if is_privileged:
-        creature.is_privileged = True
     if parent_creature_id is not None:
         creature.parent_creature_id = parent_creature_id
+    if is_privileged is None:
+        is_privileged = privileged_by_default(creature.parent_creature_id)
+    if is_privileged:
+        creature.is_privileged = True
     if creature.parent_creature_id is not None:
         _topo.link_parent(
             engine._topology, creature.creature_id, creature.parent_creature_id
         )
+    creature.generations = birth_generations(
+        creature, engine._creatures.get(creature.parent_creature_id or ""), generations
+    )
     # Restore order is free, so children added before this parent link now.
     for other in engine._creatures.values():
         if getattr(other, "parent_creature_id", None) == creature.creature_id:
@@ -119,10 +136,8 @@ async def add_creature(
     _share_attendance(engine, creature)
     _wiring.install_output_wiring_resolver(engine)
 
-    if register_basic is not None:
-        register_basic(creature.agent)
-    if creature.is_privileged and register_privileged is not None:
-        register_privileged(creature.agent)
+    if sync_tools is not None:
+        sync_tools(creature)
     if engine._drive_runtime is not None:
         await engine._drive_runtime.attach_creature(creature, graph_env)
 

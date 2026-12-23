@@ -1,0 +1,430 @@
+"""The sections of the Settings page: their order, what each is about, and how its value and
+rows are read.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any
+
+from kohakuterrarium.builtins.ktui.attach import working_dir
+from kohakuterrarium.builtins.ktui.models.book import Listed
+from kohakuterrarium.builtins.ktui.models.items import (
+    model_id,
+    model_items,
+    selector_of,
+)
+from kohakuterrarium.builtins.ktui.models.lists import ProviderList
+from kohakuterrarium.builtins.ktui.models.offers import (
+    AGAIN,
+    READ_AGAIN,
+    SAVED_AS,
+    group_of,
+    offer_items,
+)
+from kohakuterrarium.builtins.ktui.pages.settings.facts import (
+    cost_rows,
+    env_rows,
+    package_rows,
+)
+from kohakuterrarium.builtins.ktui.pages.settings.modules import (
+    PLUGIN,
+    TOOLS,
+    Modules,
+)
+from kohakuterrarium.builtins.ktui.pages.settings.rows import Choice, Row
+from kohakuterrarium.llm.profiles.resolve import get_default_model
+
+if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
+
+THIS_SESSION = "This session"
+YOUR_KT = "Your KT"
+READ_ONLY = "Read only"
+GROUPS = (THIS_SESSION, YOUR_KT, READ_ONLY)
+
+MODEL = "model"
+PLUGINS = "plugins"
+LOOK = "look"
+KEYS = "keys"
+DEFAULT_MODEL = "default"
+PACKAGES = "packages"
+LAYOUT = "renderer"
+READING = "…"
+NONE = "none"
+
+# what enter does with a row of the kinds ``/config`` lists too
+ENTER = {"key": "set the key", "login": "sign in", "cfg": "actions"}
+ADDS = {"cfg:provider:", "cfg:model:", "cfg:mcp:"}
+
+
+@dataclass(frozen=True)
+class Reading:
+    """What a section says now: its value beside its name, and its rows."""
+
+    value: str = ""
+    rows: list[Row] = field(default_factory=list)
+
+
+class Source:
+    """What sections are read from. What takes a while to read is kept until
+    :meth:`forget`."""
+
+    def __init__(self, shell: "KtuiShell", modules: Modules):
+        self.shell = shell
+        self.modules = modules
+        # installed packages; None until they are read
+        self.packages: list[Any] | None = None
+
+    def forget(self) -> None:
+        self.shell.models.forget()
+
+
+Read = Callable[[Source, "Entry"], Reading]
+
+
+@dataclass(frozen=True)
+class Section:
+    """``listed`` is its group in the ``/config`` list (inline), empty when it has none there.
+    ``whose``: it belongs to one creature. ``seen`` returns what tells that it has to be read
+    again though nothing on the page changed it."""
+
+    id: str
+    title: str
+    about: str
+    group: str
+    read: Read
+    listed: str = ""
+    whose: bool = False
+    seen: Callable[[Source, "Entry"], Any] = lambda source, entry: None
+
+
+def short(model: str) -> str:
+    """A model's own name, without its provider and variations."""
+    return model.split("@", 1)[0].rpartition("/")[2]
+
+
+# -- models -------------------------------------------------------------
+
+
+def _model_rows(listed: Listed, current: str) -> list[Row]:
+    """The variations of the model in use, every model there is a key for, then what each
+    provider itself lists."""
+    items = model_items(listed.presets, current)
+    used = next((i for i in items if i["current"]), None)
+    rows: list[Row] = []
+    if used is not None:
+        rows += [
+            Row(group, choice=Choice(group, tuple(options), used["chosen"][group]))
+            for group, options in used["choices"]
+        ]
+    group = None
+    for item in items:
+        if not (item["available"] or item["current"]):
+            continue
+        if item["group"] != group:
+            group = item["group"]
+            rows.append(Row(str(group or "models"), head=True))
+        rows.append(
+            Row(
+                item["label"],
+                item["detail"] or "",
+                action=f"use:{item['value']}",
+                enter="use it",
+                current=item["current"],
+            )
+        )
+    if listed.why:
+        rows.append(Row(f"not read: {listed.why}", faint=True))
+    locked = sum(not i["available"] for i in items)
+    if locked:
+        more = Row(
+            f"{locked} more need a key",
+            action=f"section:{KEYS}",
+            enter="API keys",
+            faint=True,
+        )
+        rows += [Row("without a key", head=True), more]
+    if listed.no_names:
+        rows.append(Row(f"providers not read: {listed.no_names}", faint=True))
+    for got in listed.lists.values():
+        rows += _listed_rows(got, current)
+    return rows
+
+
+def _listed_rows(got: ProviderList, current: str) -> list[Row]:
+    again = f"{AGAIN}{got.name}"
+    head = Row(group_of(got.name), head=True)
+    if got.rows is None:
+        return [head, Row("reading its list…", action=again, faint=True)]
+    if got.why:
+        return [head, Row(got.why, action=again, enter="read again", faint=True)]
+    rows = []
+    for item in offer_items(got.name, got.rows, current):
+        # only a model saved more than once has choices of its name
+        names = dict(item["choices"]).get(SAVED_AS)
+        detail = f"saved as {', '.join(names)}" if names else item["detail"]
+        rows.append(
+            Row(
+                item["label"],
+                detail or "",
+                action=item["value"],
+                enter="use it",
+                current=item["current"],
+            )
+        )
+    return [head, *rows, Row(READ_AGAIN, action=again, enter="read again", faint=True)]
+
+
+def with_variation(listed: Listed, current: str, group: str, option: str) -> str:
+    """The id of the model ``current`` names, with one of its variations changed."""
+    items = model_items(listed.presets, current)
+    used = next(i for i in items if i["current"])
+    chosen = {**used["chosen"], group: option}
+    return selector_of({"value": used["value"], "choices": chosen})
+
+
+def _model(source: Source, entry: "Entry") -> Reading:
+    current = model_id(entry.agent)
+    value = short(current or entry.view.usage.model) or NONE
+    return Reading(value, _model_rows(source.shell.models.listed(entry), current))
+
+
+def _default_model(source: Source, entry: "Entry") -> Reading:
+    current = get_default_model()
+    rows = _model_rows(source.shell.models.listed(None), current)
+    return Reading(short(current) or NONE, rows)
+
+
+# -- this session -------------------------------------------------------
+
+
+def _plugins(source: Source, entry: "Entry") -> Reading:
+    rows = source.modules.rows(entry, (PLUGIN,))
+    if not source.modules.known(entry):
+        return Reading(READING, rows)
+    on = sum(bool(r.on) for r in rows)
+    return Reading(f"{on} of {len(rows)} on" if rows else NONE, rows)
+
+
+def _tools(source: Source, entry: "Entry") -> Reading:
+    rows = source.modules.rows(entry, TOOLS)
+    if not source.modules.known(entry):
+        return Reading(READING, rows)
+    off = sum(r.on is False for r in rows)
+    return Reading(f"{len(rows)}, {off} off" if off else str(len(rows)), rows)
+
+
+def _folder(source: Source, entry: "Entry") -> Reading:
+    path = working_dir(entry.agent)
+    row = Row("Folder", str(path), action="folder", enter="change it")
+    return Reading(path.name or str(path), [row])
+
+
+def _trigger_rows(source: Source, entry: "Entry") -> list[Row]:
+    manager = getattr(entry.agent, "trigger_manager", None)
+    infos = manager.list() if manager is not None else []
+    return [
+        Row(
+            i.trigger_type,
+            f"{'waits' if i.running else 'stopped'} · {i.trigger_id}"
+            f" · since {i.created_at:%m-%d %H:%M}",
+        )
+        for i in infos
+    ]
+
+
+def _triggers(source: Source, entry: "Entry") -> Reading:
+    rows = _trigger_rows(source, entry)
+    return Reading(str(len(rows)) if rows else NONE, rows)
+
+
+# -- your KT ------------------------------------------------------------
+
+
+def _listed(items: list[dict]) -> list[Row]:
+    """Rows of the entries ``/config`` lists."""
+    rows = []
+    for item in items:
+        action = item["value"]
+        word = ENTER.get(action.partition(":")[0], "")
+        if action in ADDS:
+            word = "add one"
+        elif action == "cfg:catalog:":
+            word = "browse"
+        rows.append(
+            Row(item["label"], item.get("detail") or "", action=action, enter=word)
+        )
+    return rows
+
+
+def _keys(source: Source, entry: "Entry") -> Reading:
+    items = source.shell.settings.items_of(KEYS)
+    known = [bool(item.get("known")) for item in items]
+    rows = [replace(r, current=k) for r, k in zip(_listed(items), known)]
+    return Reading(f"{sum(known)} of {len(items)}", rows)
+
+
+def _list_of(group: str) -> Read:
+    def read(source: Source, entry: "Entry") -> Reading:
+        items = source.shell.settings.items_of(group)
+        own = sum(
+            item["value"] not in ADDS and item["value"] != "cfg:catalog:"
+            for item in items
+        )
+        return Reading(str(own) if own else NONE, _listed(items))
+
+    return read
+
+
+def _look(source: Source, entry: "Entry") -> Reading:
+    rows = []
+    for item in source.shell.settings.items_of("display"):
+        [[name, options]] = item["choices"]
+        now, about = item["chosen"][name], item.get("detail") or ""
+        if name == LAYOUT:
+            # not stepped through: another layout may have no Settings page
+            row = Row(item["label"], now, action=f"pick:{name}", enter="choose")
+        else:
+            choice = Choice(name, tuple(options), now)
+            row = Row(item["label"], about, choice=choice)
+        rows.append(row)
+    return Reading(source.shell.config.theme, rows)
+
+
+# -- read only ----------------------------------------------------------
+
+
+def _environment(source: Source, entry: "Entry") -> Reading:
+    rows = env_rows(entry.agent)
+    return Reading(str(len(rows)), rows)
+
+
+def _cost(source: Source, entry: "Entry") -> Reading:
+    return Reading(*cost_rows(source.shell))
+
+
+def _packages(source: Source, entry: "Entry") -> Reading:
+    if source.packages is None:
+        return Reading(READING, [Row("loading…", faint=True)])
+    rows = package_rows(source.packages)
+    return Reading(str(len(source.packages) or NONE), rows)
+
+
+SECTIONS = (
+    Section(
+        MODEL,
+        "Model",
+        "Changes apply from the next request on.",
+        THIS_SESSION,
+        _model,
+        listed="models",
+        whose=True,
+        seen=lambda source, entry: model_id(entry.agent),
+    ),
+    Section(
+        PLUGINS,
+        "Plugins",
+        "Extra abilities and limits. Changes apply at once.",
+        THIS_SESSION,
+        _plugins,
+        whose=True,
+    ),
+    Section(
+        "tools",
+        "Tools",
+        "What the creature can call. Changes apply at once.",
+        THIS_SESSION,
+        _tools,
+        whose=True,
+    ),
+    Section(
+        "folder",
+        "Folder",
+        "Where its commands run and files are read.",
+        THIS_SESSION,
+        _folder,
+        whose=True,
+        seen=lambda source, entry: working_dir(entry.agent),
+    ),
+    Section(
+        "triggers",
+        "Triggers",
+        "What wakes the creature by itself. The creature sets them.",
+        THIS_SESSION,
+        _triggers,
+        whose=True,
+        seen=_trigger_rows,
+    ),
+    Section(
+        DEFAULT_MODEL,
+        "Default model",
+        "For new creatures that name none.",
+        YOUR_KT,
+        _default_model,
+        listed="models",
+    ),
+    Section(
+        KEYS,
+        "API keys",
+        "Keys and sign-ins, one per provider. Kept on this computer.",
+        YOUR_KT,
+        _keys,
+        listed="keys",
+    ),
+    Section(
+        "providers",
+        "Providers",
+        "Where models are served from.",
+        YOUR_KT,
+        _list_of("providers"),
+        listed="providers",
+    ),
+    Section(
+        "models",
+        "Your models",
+        "Models you added to the built-in ones.",
+        YOUR_KT,
+        _list_of("your models"),
+        listed="your models",
+    ),
+    Section(
+        "mcp",
+        "MCP servers",
+        "Tool servers new sessions can use.",
+        YOUR_KT,
+        _list_of("mcp"),
+        listed="mcp",
+    ),
+    Section(
+        LOOK,
+        "Look",
+        "Layout, colours and notices of this terminal.",
+        YOUR_KT,
+        _look,
+        listed="display",
+    ),
+    Section(
+        "environment",
+        "Environment",
+        "Variables the creature's commands see. Names that look secret are left out.",
+        READ_ONLY,
+        _environment,
+        whose=True,
+    ),
+    Section(
+        "cost",
+        "Cost",
+        "Estimated from list prices, for this session.",
+        READ_ONLY,
+        _cost,
+        seen=lambda source, entry: cost_rows(source.shell),
+    ),
+    Section(
+        PACKAGES,
+        "Packages",
+        "Installed with `kt install`.",
+        READ_ONLY,
+        _packages,
+    ),
+)
+BY_ID = {section.id: section for section in SECTIONS}

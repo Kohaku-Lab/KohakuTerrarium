@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import logging
+import threading
 from pathlib import Path
 
 import pytest
@@ -560,18 +561,21 @@ def _message(type_, body, sender="w1"):
 
 
 class _Link:
-    """Hands every notification to the mirror; closed, it holds them back."""
+    """Hands notifications to the mirror as the host does; closed, it holds them back."""
 
     def __init__(self, mirror):
         self.mirror = mirror
         self.open = asyncio.Event()
         self.metas = []
+        self.running = set()
 
     async def notify(self, *, to_node, namespace, type, body):
         await self.open.wait()
         if type == "meta":
             self.metas.append(body["meta"])
-        await self.mirror._dispatch(_message(type, body))
+        task = asyncio.create_task(self.mirror._dispatch(_message(type, body)))
+        self.running.add(task)
+        task.add_done_callback(self.running.discard)
 
 
 class TestMirrorCatchesUp:
@@ -640,6 +644,58 @@ class TestMirrorCatchesUp:
         finally:
             assert self._said(copy) == expected
         tee.detach()
+
+    async def test_waiting_events_are_written_together_and_in_order(
+        self, pair, monkeypatch
+    ):
+        _, mirror, _ = pair
+        copy = mirror.store_for("s")
+        commits = []
+        commit = copy._flush._commit
+        monkeypatch.setattr(
+            copy._flush, "_commit", lambda: (commits.append(1), commit())
+        )
+
+        def event(n):
+            data = {"type": "note", "content": n, "event_id": n + 1}
+            body = {"session_id": "s", "key": f"a:e{n:06d}", "data": data}
+            return mirror._dispatch(_message("event", body))
+
+        # The writer is busy until every event waits.
+        busy = threading.Event()
+        copy.submit(busy.wait, 10)
+        tasks = [asyncio.create_task(event(n)) for n in range(600)]
+        await asyncio.sleep(0)
+        assert not any(task.done() for task in tasks)
+        busy.set()
+        await asyncio.gather(*tasks)
+        assert self._said(copy) == list(range(600))
+        assert [e["event_id"] for e in copy.get_events("a")] == list(range(1, 601))
+        assert len(commits) <= 10
+
+    async def test_an_answer_counts_the_events_that_waited_before_it(self, pair):
+        _, mirror, _ = pair
+        copy = mirror.store_for("s")
+        tasks = [
+            asyncio.create_task(
+                mirror._dispatch(
+                    _message(
+                        "event",
+                        {
+                            "session_id": "s",
+                            "key": f"a:e{n:06d}",
+                            "data": {"type": "note", "content": n},
+                        },
+                    )
+                )
+            )
+            for n in range(300)
+        ]
+        await asyncio.sleep(0)
+        copy.meta["on_node"] = "w1"
+        answer = await mirror._ends("s", "w1")
+        assert answer["ends"]["a"][0] == 300
+        await asyncio.gather(*tasks)
 
     async def test_saves_while_the_link_is_down_never_fill_the_queue(self, pair):
         store, mirror, link = pair

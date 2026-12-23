@@ -72,6 +72,7 @@ tools:
   - name: my_tool
     type: custom
     module: ./tools/my_tool.py
+    class: MyTool
 ```
 
 纯量会覆盖；`controller`/`input`/`output` 是浅层合并；列表会延伸、并依 `name` 去重。如果要取代整个列表而不是延伸：
@@ -163,6 +164,18 @@ tools:
 
 协定请看 [自定义模块指南](custom-modules.md)。
 
+### 改东西前先询问
+
+新安装的 KohakuTerrarium 里，有人看着的会话会在工具执行命令或改动内容之前先询问：
+`kt run` 的 `--mode cli`、`tui`、`ktui`，网页、桌面应用和 VS Code 扩展。读取、搜索、
+记笔记和队内消息不需要回答。`kt run --task`、使用自己配置的输入输出的生物，以及
+Python API 不会因此询问。
+
+它就是上面所说新会话默认值里的 [`permgate`](../reference/builtin-plugins.md#permgate) 一项，只决定
+一次。已经有保存的会话、或已经设过 `permgate` 默认值的安装保持原样。要开关它，或调整
+哪些工具不需要询问，请到 **Tools & Plugins**。自己的配置里写了 `permgate` 的生物以它
+自己的设置为准。
+
 ## 怎么加子代理？
 
 ```yaml
@@ -176,7 +189,7 @@ subagents:
     can_modify: true
 ```
 
-内置：`explore`、`critic`、`fork`、`response`、`memory_read`、`memory_write`、`summarize`。`worker`、`coordinator`、`plan`、`research` 这些旧条目会产生警告并被跳过；这类工作请用自定义子代理或图中的 Creature。
+内置：`explore`、`critic`、`fork`、`memory_read`、`memory_write`、`summarize`。`worker`、`coordinator`、`plan`、`research`、`response` 这些旧条目会产生警告并被跳过；这类工作请用自定义子代理或图中的 Creature。
 
 即使没有 `subagents:` 列表，也会自动加入 `fork`。它用父代理上下文的快照处理范围明确的侧边任务；`explore` 与 `critic` 仍从新的上下文开始。名为 `fork` 的明确条目会覆盖隐含的 preset。要停用上下文 fork 并拒绝 `/btw` 侧边提问：
 

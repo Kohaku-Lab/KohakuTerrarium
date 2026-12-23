@@ -109,6 +109,8 @@ async def test_execute_command_normalizes_args_and_forwards_trusted_context():
         "service": service,
         "engine": service._engine,
         "creature_id": "creature-one",
+        "command_registry": {"goal": service.agent.command},
+        "terminal": False,
     }
     extra = service.agent.command.context.extra
     assert {key: extra[key] for key in expected} == expected

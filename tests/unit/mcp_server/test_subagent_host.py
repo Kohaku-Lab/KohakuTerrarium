@@ -29,7 +29,13 @@ def test_interactive_configuration_runs_as_a_normal_subagent(tmp_path, caplog):
     path = tmp_path / "subagent.json"
     path.write_text(
         json.dumps(
-            {"name": "worker", "interactive": True, "context_mode": "queue_append"}
+            {
+                "name": "worker",
+                "interactive": True,
+                "context_mode": "queue_append",
+                "output_to": "external",
+                "output_module": "tts",
+            }
         ),
         encoding="utf-8",
     )
@@ -38,6 +44,7 @@ def test_interactive_configuration_runs_as_a_normal_subagent(tmp_path, caplog):
     )
     assert host.config.name == "worker"
     assert caplog.text.count("sets interactive, which has no effect") == 1
+    assert caplog.text.count("sets output_to or output_module") == 1
 
 
 async def test_independent_plugin_and_workspace_without_added_path_boundary(tmp_path):

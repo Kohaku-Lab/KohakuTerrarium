@@ -51,6 +51,7 @@ from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     replace_input,
 )
 from kohakuterrarium.terrarium.output_log import LogEntry, OutputLogCapture
+from kohakuterrarium.terrarium.spawn.budget import generations_left, spawn_limits
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -114,18 +115,15 @@ class Creature:
     listen_channels: list[str] = field(default_factory=list)
     send_channels: list[str] = field(default_factory=list)
     output_log: OutputLogCapture | None = None
-    # Privilege is elevate-only: set once (at creation or via
-    # ``Terrarium.assign_root``) and never demoted thereafter. True
-    # for creatures created by direct user action (solo ``kt run``,
-    # Studio "new creature") and recipe roots elevated by
-    # ``assign_root``. False for recipe non-root creatures and for
-    # workers spawned via ``group_add_node``.
+    # Elevate-only. True for creatures the user adds and for recipe members
+    # marked ``root`` or ``privileged: true``; see ``spawn/budget.py``.
     is_privileged: bool = False
-    # Creature_id of the privileged creature that spawned this one via
-    # ``group_add_node``. None for user-created or recipe-created
-    # creatures. Used by ``group_status`` to surface workers that the
-    # caller spawned but hasn't wired into a graph yet.
+    # The creature that spawned this one, or took it over when its creator was
+    # removed; None for creatures the user or a recipe added.
     parent_creature_id: str | None = None
+    # Generations that may still grow below it; None is unlimited. Read it
+    # through ``spawn.budget.generations_left``.
+    generations: int | None = None
     # Creature_id of the privileged root created by the same recipe; None
     # for that root itself and for creatures not made by a rooted recipe.
     recipe_root_id: str | None = None
@@ -730,6 +728,8 @@ class Creature:
             "send_channels": list(self.send_channels),
             "is_privileged": self.is_privileged,
             "parent_creature_id": self.parent_creature_id,
+            "generations_left": generations_left(self),
+            "spawn": spawn_limits(self),
             "recipe_root_id": self.recipe_root_id,
             "capabilities": creature_capabilities(agent),
             **selection_status(agent),

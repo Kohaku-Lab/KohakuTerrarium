@@ -4,6 +4,7 @@
     <Handle id="out" type="source" :position="Position.Right" class="kt-graph-port kt-graph-port--send" :title="t('graph.channel.dragHint')" />
     <span class="i-carbon-flow-stream shrink-0" :class="lod === 'far' ? 'text-lg' : 'text-sm'" />
     <span class="font-mono font-semibold truncate" :class="lod === 'far' ? 'text-xl' : 'text-xs'">{{ ch.name }}</span>
+    <span v-if="ch.closed && lod !== 'far'" class="i-carbon-locked text-[11px] opacity-80 shrink-0" :title="t('graph.team.closed')" />
     <span class="flex-1" />
     <GraphSlots v-if="lod !== 'far'" variant="badge" kind="channel" :item="ch" />
     <span v-if="lod !== 'far' && ch.messageCount" class="text-[10px] font-mono opacity-80 shrink-0">{{ ch.messageCount }}</span>

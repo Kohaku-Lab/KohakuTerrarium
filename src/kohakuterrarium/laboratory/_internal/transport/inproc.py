@@ -105,6 +105,8 @@ class InProcTransport:
     Callers requiring isolation must use distinct addresses.
     """
 
+    crosses_machines = False
+
     _registry: ClassVar[dict[str, InProcServer]] = {}
 
     async def serve(self, addr: str) -> Server:

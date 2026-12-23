@@ -70,7 +70,10 @@ from kohakuterrarium.terrarium.multi_node.runtime_options import (
     MultiNodeRuntimeOptionsMixin,
 )
 from kohakuterrarium.terrarium.multi_node.routing import (
+    GraphHomeIntegrityError,
+    bind_home,
     creature_graph_id,
+    graph_homes,
     list_creatures_fanout,
     purge_node_caches,
     resolve_cluster_target,
@@ -133,6 +136,8 @@ class MultiNodeTerrariumService(
         self._demux = StreamDemux(host)
         # Per worker, why it did not answer the last creature list.
         self._unanswered: dict[str, str] = {}
+        # (worker, id) of what a worker names although another one runs it.
+        self._disputed: set[tuple[str, str]] = set()
         self._remotes: dict[str, RemoteTerrariumService] = {}
         self._membership_epoch = 0
         self._home: dict[str, str] = {}  # creature_id → node_id
@@ -361,7 +366,7 @@ class MultiNodeTerrariumService(
         *,
         graph_id: str | None = None,
         creature_id: str | None = None,
-        is_privileged: bool = False,
+        is_privileged: bool | None = None,
         parent_creature_id: str | None = None,
         start: bool = True,
         pwd: str | None = None,
@@ -390,7 +395,12 @@ class MultiNodeTerrariumService(
             name=name,
             enroll=enroll,
         )
-        self._home[info.creature_id] = on_node
+        if graph_homes(self).get(info.graph_id, on_node) != on_node:
+            raise GraphHomeIntegrityError(
+                f"{on_node!r} answered with graph {info.graph_id!r} of another worker"
+            )
+        if not bind_home(self, info.creature_id, on_node):
+            return info
         identity = (info.graph_id, on_node, info.creature_id)
         self._creature_name_cache.setdefault(info.creature_id, set()).add(identity)
         self._creature_name_cache.setdefault(info.name, set()).add(identity)
@@ -399,9 +409,9 @@ class MultiNodeTerrariumService(
             self._creature_name_cache.setdefault(config_name, set()).add(identity)
         return info
 
-    async def remove_creature(self, creature_id: str) -> None:
+    async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
         await self._route_per_creature(
-            creature_id, lambda svc: svc.remove_creature(creature_id)
+            creature_id, lambda svc: svc.remove_creature(creature_id, subtree=subtree)
         )
         self._home.pop(creature_id, None)
         # Also purge every name-cache entry whose value's creature_id
@@ -415,6 +425,11 @@ class MultiNodeTerrariumService(
                 self._creature_name_cache[key] = retained
             else:
                 self._creature_name_cache.pop(key, None)
+
+    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None:
+        await self._route_per_creature(
+            creature_id, lambda svc: svc.set_spawn_budget(creature_id, **limits)
+        )
 
     async def start_creature(self, creature_id: str) -> None:
         await self._route_per_creature(
@@ -459,6 +474,19 @@ class MultiNodeTerrariumService(
                 if mixed
                 else "The session is owned by a remote node"
             ),
+        )
+
+    async def update_channel(
+        self,
+        graph_id: str,
+        name: str,
+        *,
+        description: str | None = None,
+        closed: bool | None = None,
+    ) -> ChannelInfo:
+        node_id = await self._resolve_graph_home(graph_id)
+        return await self.service_for(node_id).update_channel(
+            graph_id, name, description=description, closed=closed
         )
 
     async def remove_channel(self, graph_id: str, name: str) -> TopologyDelta:
@@ -604,6 +632,13 @@ class MultiNodeTerrariumService(
     async def promote_job(self, creature_id: str, job_id: str) -> bool:
         return await self._route_per_creature(
             creature_id, lambda svc: svc.promote_job(creature_id, job_id)
+        )
+
+    async def job_output(
+        self, creature_id: str, job_id: str, after: int | None = None
+    ) -> dict[str, Any] | None:
+        return await self._route_per_creature(
+            creature_id, lambda svc: svc.job_output(creature_id, job_id, after)
         )
 
     # ------------------------------------------------------------------

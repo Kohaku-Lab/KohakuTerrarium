@@ -56,6 +56,42 @@ describe("delete requests", () => {
     expect(actions.removeCreature).toHaveBeenCalledWith(b)
   })
 
+  it("asks what happens to the creatures below, and tells what each answer splits", async () => {
+    const line = (id, parent, extra) => creature(id, { parent_creature_id: parent, ...extra })
+    const tree = buildGraphModel({
+      graphs: [
+        {
+          graph_id: "t",
+          creatures: [
+            line("top", null, { send_channels: ["x"] }),
+            line("mid", "top", { listen_channels: ["x"], send_channels: ["y"] }),
+            line("low", "mid", { listen_channels: ["y"], send_channels: ["z"] }),
+            line("leaf", "low", { listen_channels: ["z"] }),
+          ],
+        },
+      ],
+    })
+    const actions = actionsMock()
+    const ask = (id) => {
+      const item = tree.creatures.find((c) => c.id === id)
+      const view = { model: tree, index: indexModel(tree), selected: { kind: "creature", item } }
+      return { item, req: deleteRequestForSelection(view, actions, t) }
+    }
+    const { item: mid, req } = ask("mid")
+    const [keep, subtree] = req.choices
+    expect(keep.label).toBe('graph.team.keepFor:{"n":1,"name":"top"}')
+    expect(keep.lines[0]).toBe('graph.confirm.splits:{"n":2}')
+    expect(subtree.label).toBe('graph.team.removeAll:{"n":2}')
+    expect(subtree.lines).toEqual(["· low, leaf"])
+    await keep.run()
+    expect(actions.removeCreature).toHaveBeenLastCalledWith(mid)
+    await subtree.run()
+    expect(actions.removeCreature).toHaveBeenLastCalledWith(mid, { subtree: true })
+
+    expect(ask("top").req.choices[0].label).toBe('graph.team.keep:{"n":1}')
+    expect(ask("leaf").req.choices).toBeUndefined()
+  })
+
   it("lists the components when removing a channel would split the session", () => {
     const pair = buildGraphModel({
       graphs: [

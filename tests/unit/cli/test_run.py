@@ -6,7 +6,7 @@ import pytest
 
 from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.builtins.inputs.none import NoneInput
-from kohakuterrarium.cli import run
+from kohakuterrarium.cli import approvals, run
 
 
 class _FailingPreviewStore:
@@ -158,6 +158,7 @@ class TestRunStartupTrace:
         monkeypatch.setattr(
             run, "_apply_cli_topology", lambda *_args, **_kwargs: _async_none()
         )
+        monkeypatch.setattr(approvals, "gate_defaults", dict)
         from kohakuterrarium.terrarium.engine.cli import rich as engine_rich_cli
 
         monkeypatch.setattr(engine_rich_cli, "run_engine_with_rich_cli", _run_cli)

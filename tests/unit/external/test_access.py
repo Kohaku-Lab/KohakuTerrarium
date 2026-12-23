@@ -14,7 +14,7 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.external import access
 from kohakuterrarium.llm.profiles.backend_registry import package_backend
-from kohakuterrarium.llm.profiles.resolve import resolve_controller_llm
+from kohakuterrarium.llm.profiles.resolve import list_all, resolve_controller_llm
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 from tests.unit._fakes.package_backend import (
@@ -201,3 +201,24 @@ class TestSelectableEntries:
         external, plain, _ = _setup(kt_home, locked_creature=True)
         assert self._names(external) == ["h-1"]
         assert self._names(plain) == ["h-1", "e", "o"]
+
+
+class TestRowSelectable:
+    @pytest.mark.parametrize("flag", [None, "exclusive_models", "locked_creature"])
+    def test_payloads_give_the_same_answer_as_the_agent(self, kt_home, flag):
+        external, plain, _ = _setup(kt_home, **({flag: True} if flag else {}))
+        rows = list_all()
+        kept = []
+        for agent in (external, plain):
+            status = access.selection_status(agent)
+            by_payload = [r for r in rows if access.row_selectable(r, status)]
+            assert by_payload and by_payload == access.selectable_entries(agent, rows)
+            kept.append(len(by_payload) == len(rows))
+        assert (
+            kept
+            == {
+                None: [True, True],
+                "exclusive_models": [True, False],
+                "locked_creature": [False, True],
+            }[flag]
+        )

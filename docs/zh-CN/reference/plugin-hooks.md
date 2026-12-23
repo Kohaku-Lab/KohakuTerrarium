@@ -71,7 +71,8 @@ tags:
 `kind`（`"tool"` 或 `"subagent"`）、`name`、`args`、`ran`（调用被拒绝或无法启动时为
 false）、`success` 与 `error`。被取消的调用不会通知。有外部新输入加入该轮时会忽略
 `StopTurn`，让该输入得到回答。在子代理中，这个 hook 会结束该次执行，父代理会在结果中
-读到原因。
+读到原因。`StopTurn(reason, parts={"code": ..., ...})` 会一并送出组成原因的各部分：网页有该
+`code` 的文本时，会以用户的语言显示，否则显示 `reason`。
 
 ---
 
@@ -90,7 +91,7 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 
 `copied_to_subagents = False`（默认 `True`）让父代理 `default_plugins` 里的插件不在每个子代理中再建一份。`permgate` 设了它，因为只有父代理有可以提问的输出。
 
-用 `group_add_node` 或 `group_spawn_child` 派生的 creature 有自己的插件。`options_for_child(configured, working_dir, *, active) -> dict | None` 返回它运行此插件时必须使用的选项，在它启动前套用并存进它的 session；`configured` 是子 creature 配置里的设置，`active` 表示该配置是否启用此插件。默认的 `None` 不传递任何设置。`sandbox` 与 `permgate` 实现了它。
+用 `group_add_node` 派生的 creature 有自己的插件。`options_for_child(configured, working_dir, *, active) -> dict | None` 返回它运行此插件时必须使用的选项，在它启动前套用并存进它的 session；`configured` 是子 creature 配置里的设置，`active` 表示该配置是否启用此插件。默认的 `None` 不传递任何设置。`sandbox` 与 `permgate` 实现了它。
 
 ---
 

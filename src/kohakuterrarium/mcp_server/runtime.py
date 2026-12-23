@@ -222,6 +222,7 @@ class ToolRuntime(ToolCatalog):
             await self.executor.wait_all()
         except BaseException as exc:
             errors.append(exc)
+        self.executor.job_store.discard_outputs()
         try:
             await self.plugins.unload_all(strict=True)
         except BaseException as exc:

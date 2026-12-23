@@ -60,6 +60,7 @@ tools:
   - name: my_tool          # 新工具，会附加进去
     type: custom
     module: ./tools/my_tool.py
+    class: MyTool
 ```
 
 规则：所有字段都遵循同一套统一模型。
@@ -86,16 +87,7 @@ system_prompt_file: prompts/brand_new.md
 
 ### 何时使用 `prompt_mode: replace`
 
-这对 **子代理 ** 与 **Terrarium 中的 Creature** 特别有用：它们可能继承同一个基底 persona，但需要完全不同的语气。
-
-```yaml
-# Creature 设置中的子代理项目
-subagents:
-  - name: niche_responder
-    base_config: "@kt-biome/subagents/response"
-    prompt_mode: replace
-    system_prompt_file: prompts/niche_persona.md
-```
+这对 **Terrarium 中的 Creature** 特别有用：它们可能继承同一个基底 persona，但需要完全不同的语气。
 
 ```yaml
 # Terrarium 中的 Creature，把 OOTB Creature重新用途化为团队专家

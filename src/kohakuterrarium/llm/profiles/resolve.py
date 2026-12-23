@@ -3,8 +3,9 @@
 Resolve, persist, and list LLM presets against configured provider backends.
 """
 
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from copy import deepcopy
-from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
@@ -40,6 +41,7 @@ from kohakuterrarium.llm.profiles.backends import (
 from kohakuterrarium.llm.profiles.backends import load_yaml_store as _load_yaml
 from kohakuterrarium.llm.profiles.backends import (
     profile_snapshot,
+    profile_trial,
     profile_update,
     write_yaml_locked as _save_yaml,
 )
@@ -326,6 +328,72 @@ class PresetAlreadyExists(ValueError):
     """A create-only operation collided with a provider-scoped preset."""
 
 
+def _draft_discovered(
+    provider: str, model: DiscoveredModel, catalog: dict, saved: dict
+) -> tuple[LLMPreset, list[str]]:
+    kind = draft_kind(load_backends().get(provider))
+    draft, matches = draft_with_matches(provider, model, kind, catalog, saved)
+    return LLMPreset(**{"max_context": 128000, "max_output": 16384, **draft}), matches
+
+
+def preset_for_model(provider: str, model: DiscoveredModel) -> tuple[LLMPreset, bool]:
+    """The preset that runs ``model`` and whether it still has to be saved."""
+    saved = load_presets()
+    catalog = get_all_presets()
+    preset, matches = _draft_discovered(provider, model, catalog, saved)
+    if not matches:
+        return preset, True
+    key = (provider, matches[0])
+    if key in saved:
+        return saved[key], False
+    return _preset_from_data(matches[0], catalog[key], provider), False
+
+
+def find_preset(name: str, provider: str) -> LLMPreset | None:
+    """The user's or built-in preset ``name`` of ``provider``."""
+    return _all_preset_definitions().get((provider, name)) if name else None
+
+
+def provider_default(provider: str) -> str:
+    """The preset name ``provider`` starts with, or an empty string."""
+    return dict(_PROVIDER_DEFAULT_MODELS).get(provider, "")
+
+
+def _store_with(
+    identifier: str, backend: LLMBackend | None, preset: LLMPreset | None
+) -> dict[str, Any]:
+    backends = load_backends(include_remote=False)
+    if backend is not None:
+        backends[backend.name] = backend
+    presets = load_presets(include_remote=False)
+    if preset is not None:
+        presets[(preset.provider, preset.name)] = preset
+    return _serialize_user_data(
+        presets, backends, identifier, get_subagent_models(), get_child_models()
+    )
+
+
+@contextmanager
+def model_trial(
+    identifier: str,
+    backend: LLMBackend | None = None,
+    preset: LLMPreset | None = None,
+) -> Iterator[None]:
+    """Resolve inside the block as if :func:`adopt_model` had run; writes nothing."""
+    with profile_trial(_store_with(identifier, backend, preset)):
+        yield
+
+
+@profile_update()
+def adopt_model(
+    identifier: str,
+    backend: LLMBackend | None = None,
+    preset: LLMPreset | None = None,
+) -> None:
+    """Save the default model with the provider and preset it needs, in one write."""
+    _save_yaml(_store_with(identifier, backend, preset))
+
+
 @profile_update()
 def create_preset(
     preset: LLMPreset | DiscoveredModel,
@@ -339,9 +407,7 @@ def create_preset(
         catalog = get_all_presets()
         if isinstance(preset, DiscoveredModel):
             model_id = preset.id
-            kind = draft_kind(load_backends().get(provider))
-            draft, matches = draft_with_matches(provider, preset, kind, catalog, saved)
-            preset = LLMPreset(**{"max_context": 128000, "max_output": 16384, **draft})
+            preset, matches = _draft_discovered(provider, preset, catalog, saved)
         else:
             provider, model_id = preset.provider, preset.model
             matches = matching_presets(provider, model_id, catalog, saved)
@@ -715,6 +781,11 @@ def _login_provider_for(profile_or_data: dict[str, Any] | LLMProfile) -> str:
     return profile_or_data.get("provider", "") or _legacy_provider_from_data(
         profile_or_data
     )
+
+
+def provider_available(provider: str) -> bool:
+    """Whether a login or key for ``provider`` is there and may be used."""
+    return _is_available(provider)
 
 
 def _is_available(

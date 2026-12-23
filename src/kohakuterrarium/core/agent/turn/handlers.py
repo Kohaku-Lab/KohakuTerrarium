@@ -231,6 +231,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         """Reset state at the start of a new processing cycle."""
         self._interrupt_requested = False
         controller._interrupted = False
+        self._answered_events = 0
         self._last_turn_text = []
         self._turn_stopped = ""
         # Fresh turn — forget the previous turn's backgrounded jobs so the
@@ -440,7 +441,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             if notify_controller_on_background_complete and (
                 tool is None or tool.execution_mode != ExecutionMode.STATEFUL
             ):
-                self._turn_dispatched_bg.add(job_id)
+                self._expect_background_report(job_id)
             # Already background — add placeholder
             if tool_call_id:
                 controller.conversation.append(
@@ -535,7 +536,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             # wire until it reports. notify=False ones do NOT — deferring on
             # them would strand the wire.
             if notify_controller_on_background_complete:
-                self._turn_dispatched_bg.add(job_id)
+                self._expect_background_report(job_id)
             if sa_tool_call_id:
                 controller.conversation.append(
                     "tool",
@@ -681,7 +682,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 if getattr(
                     promoted_handle, "promoted", False
                 ) and self._bg_controller_notify.get(jid, True):
-                    self._turn_dispatched_bg.add(jid)
+                    self._expect_background_report(jid)
 
         # If promotions happened, the controller must continue so the model
         # sees the placeholder and can proceed working on other tasks.
@@ -700,6 +701,10 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # results are appended (so the native assistant.tool_calls →
         # role=tool pairing stays intact) and BEFORE the next LLM round
         # so the model sees the new input.
+        if not feedback_parts and not native_results_added:
+            # The turn ends here unless another message joins it.
+            active_run = getattr(self, "_active_event_run", None)
+            self._answered_events = len(active_run or ())
         injected_count = await self._drain_mid_turn_pending_inputs(controller)
         if injected_count:
             native_results_added = True

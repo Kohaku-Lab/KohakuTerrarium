@@ -8,7 +8,7 @@ from typing import Any
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.llm.base import LLMConfig, LLMProvider
-from kohakuterrarium.llm.profiles import api_keys as _api_keys
+from kohakuterrarium.llm.profiles import api_keys as _api_keys, login_consent
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, PROVIDER_KEY_MAP
 from kohakuterrarium.llm.profiles.backend_registry import (
     BUILTIN_BACKEND_TYPES,
@@ -81,6 +81,7 @@ def create_llm_provider(
         config: Agent configuration.
         llm: Optional profile, preset, or ``provider/model[@variations]`` selector.
     """
+    login_consent.ensure_recorded()
     controller_data = _extract_controller_data(config)
     profile = resolve_controller_llm(controller_data, llm)
 

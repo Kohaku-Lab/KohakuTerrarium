@@ -68,10 +68,6 @@ events without routing them through the text channel.
 
 ## What you can therefore do
 
-- **Silent controller, streaming sub-agent.** Mark a sub-agent with
-  `output_to: external`: its text streams to the user while the
-  parent controller stays internal. The user sees a coherent reply
-  that was composed by a specialist.
 - **Per-purpose sinks.** Route user-visible answers to stdout, route
   debug notes to a `logs` named output that writes to a file, route
   final artifacts to a Discord webhook.
@@ -91,7 +87,6 @@ is, but it is an option.
 
 ## See also
 
-- [Sub-agent](sub-agent.md): `output_to: external` streams directly through the router.
 - [Controller](controller.md): what actually feeds the router.
 - [Outputs in reference/builtins.md](../../reference/builtins.md): built-in list.
 - [guides/custom-modules.md](../../guides/custom-modules.md): writing your own.

@@ -226,9 +226,9 @@ Studio 永遠不需要知道一隻生物住在行程內還是遠端機器上。
 `list_channels` 按名稱去重），所以前端看到的是一個連通分量，
 即使每個 worker 各自保留自己的引擎圖。
 
-熱插拔的運作方式相同：`group_add_node`（特權生物可以呼叫的
-工具）打到 runtime adapter，依照 recipe 有沒有指定目標節點，
-adapter 要嘛在本地生成，要嘛透過 service 路由到另一個 worker。
+熱插拔的運作方式相同：service 把新生物送到指定的節點。用
+`group_add_node` 生成的生物一定在生成者所在的節點上執行，群組工具也只
+變更圖中位於該節點的那一部分。
 
 ## Session：以事件同步做鏡像
 
@@ -455,12 +455,11 @@ LLM 憑證是 per-process，不是 per-cluster。1.5.x 的預設是
 1. Worker 的 `IdentityCache.sync_api_key(provider)` 首先讀
    worker 自己的 `<KT_CONFIG_DIR>/api_keys.yaml` 與 provider
    環境變數。
-2. 只在 miss 時才回退到主機最近透過 `studio.identity` 推下來
-   的內容。
+2. 只在 miss 時才透過 `studio.identity` 詢問主機。主機只在為該
+   worker 啟動生物、套用 recipe 或切換模型期間借出該模型的登入。
 3. Codex OAuth token（`<KT_CONFIG_DIR>/codex-auth.json`）也一樣：
-   先 local、後 host。**Codex token 必須在本地**，因為 OAuth
-   refresh 是行程綁定的：試圖從一個 worker 行程使用主機的
-   token，永遠會再次向使用者要登入。
+   先 local、後 host。主機只借出 access token，自己保留 refresh
+   token，因此登入只由主機更新。
 
 `--home-dir` 旗標（`kt serve`、`kt lab-client`）會設定
 `KT_CONFIG_DIR`，所以每個 worker 都可以在磁碟上攜帶自己獨立

@@ -76,6 +76,11 @@
   opacity: 0.45;
 }
 
+/* A press on it goes to the shell, which leaves the focus in the text field. */
+.kt-chat-composer__shell > .kt-chat-composer__primary:disabled {
+  pointer-events: none;
+}
+
 /* With a toolbar the textarea takes the first row; every control shares the row below it. */
 .kt-chat-composer__shell.is-stacked {
   flex-wrap: wrap;

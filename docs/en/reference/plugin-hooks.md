@@ -124,7 +124,9 @@ has `kind` (`"tool"` or `"subagent"`), `name`, `args`, `ran` (false when the cal
 was refused or could not start), `success` and `error`. A cancelled call is not
 reported. When new input from outside joined the turn, a `StopTurn` is ignored so
 that the input is answered. In a sub-agent the hook ends the run, and the parent
-reads the reason in the result.
+reads the reason in the result. `StopTurn(reason, parts={"code": ..., ...})` also
+sends what the reason is made of; the web page says it in the user's language
+when it has a text for the `code`, and shows `reason` otherwise.
 
 ---
 
@@ -157,7 +159,7 @@ private to that run; they do not approve tools for the parent or for siblings.
 parent's `default_plugins` from being instantiated again in each sub-agent.
 `permgate` sets it, because only the parent has an output to ask on.
 
-A creature spawned with `group_add_node` or `group_spawn_child` has plugins of
+A creature spawned with `group_add_node` has plugins of
 its own. `options_for_child(configured, working_dir, *, active) -> dict | None`
 returns the options it must run this plugin with, applied before it starts and
 saved in its session; `configured` is what the child's config sets, `active`

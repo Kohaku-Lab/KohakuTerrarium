@@ -1,13 +1,7 @@
-"""Behaviour tests for the privileged ``group_*`` tool surface, driven
-against a *real* :class:`Terrarium` engine via ``TestTerrariumBuilder``.
+"""Behaviour tests for the ``group_*`` tool surface, driven against a
+*real* :class:`Terrarium` engine via ``TestTerrariumBuilder``:
 
-The existing ``test_tools_group_*`` files patch ``resolve_or_error`` and
-``resolve_group_target`` to skip engine wiring — useful for branch
-coverage but they never assert the actual invariants. These tests run
-the tools through a live engine and assert the contract from CLAUDE.md:
-
-- privileged-only ``group_*`` tools are registered only on privileged
-  creatures (and ``send_channel`` / ``group_send`` on every creature);
+- every creature has the group tools, the spawn tool only while it may spawn;
 - ``group_channel`` mutations keep the graph a connected component;
 - ``group_status`` reports the caller's true group membership;
 - ``group_channel(action='wire')`` cross-graph merges the two graphs;
@@ -15,28 +9,31 @@ the tools through a live engine and assert the contract from CLAUDE.md:
 - exact ``EngineEvent`` kinds are emitted per mutation.
 """
 
+import asyncio
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
+from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.tools import group as tg
 from kohakuterrarium.terrarium.tools import channel as channel_mod
-from kohakuterrarium.terrarium.tools import lifecycle as lifecycle_mod
 from kohakuterrarium.terrarium.tools import send as send_mod
+from kohakuterrarium.terrarium.tools import spawn as spawn_mod
 from kohakuterrarium.terrarium.tools import status as status_mod
 from kohakuterrarium.terrarium.events import EventKind
 from kohakuterrarium.core.config.serde import pack_agent_config
-from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
 from kohakuterrarium.terrarium.child_model import resolve_spawn_model
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
+from tests.unit.terrarium.tools.team import family
 
 
 class _RegistryAgent:
-    """Minimal agent-like with a real :class:`Registry` so the
-    ``force_register_*`` helpers actually register tools."""
+    """Minimal agent-like with a real :class:`Registry`."""
 
     def __init__(self):
         self.registry = Registry()
@@ -76,43 +73,54 @@ async def _privileged_pair():
 # ---------------------------------------------------------------------------
 
 
-class TestToolRegistrationTiers:
-    def test_basic_tools_on_every_creature(self):
-        """Every engine creature gets the communication tools and the tools
-        to run a team of its own children; the rest stay privileged."""
-        agent = _RegistryAgent()
-        tg.force_register_basic_tools(agent)
-        names = set(agent.registry.list_tools())
-        assert names == set(tg.ENGINE_BASIC_TOOL_NAMES + tg.TEAM_TOOL_NAMES)
-        assert "group_spawn_child" in names
-        assert not names & {"group_add_node", "group_status", "group_wire"}
-        assert not names & {"group_kill_node", "group_pause_node"}
+def _host(privileged=False, generations=2):
+    return SimpleNamespace(
+        agent=_RegistryAgent(), is_privileged=privileged, generations=generations
+    )
 
-    def test_privileged_tools_only_after_elevation(self):
-        """``force_register_privileged_tools`` adds the full
-        graph-mutating surface."""
-        agent = _RegistryAgent()
-        tg.force_register_privileged_tools(agent)
-        names = set(agent.registry.list_tools())
-        for priv in tg.PRIVILEGED_TOOL_NAMES:
-            assert priv in names
 
-    def test_register_is_idempotent(self):
-        """Re-registering does not duplicate tools in the registry."""
-        agent = _RegistryAgent()
-        tg.force_register_group_tools(agent)
-        first = sorted(agent.registry.list_tools())
-        tg.force_register_group_tools(agent)
-        assert sorted(agent.registry.list_tools()) == first
+class TestToolRegistration:
+    def test_every_creature_gets_every_group_tool(self):
+        for host in (_host(privileged=True), _host()):
+            tg.sync_group_tools(host)
+            assert set(host.agent.registry.list_tools()) == set(tg.GROUP_TOOL_NAMES)
 
-    def test_register_skips_already_present_tool(self):
-        """A tool already in the registry is left untouched."""
-        agent = _RegistryAgent()
+    def test_the_spawn_tool_follows_the_generations_left(self):
+        host = _host(generations=0)
+        tg.sync_group_tools(host)
+        names = set(host.agent.registry.list_tools())
+        assert set(tg.GROUP_TOOL_NAMES) - names == {"group_add_node"}
+        host.generations = 1
+        tg.sync_group_tools(host)
+        assert host.agent.registry.get_tool("group_add_node") is not None
+        host.generations = 0
+        tg.sync_group_tools(host)
+        assert host.agent.registry.get_tool("group_add_node") is None
+        host.is_privileged = True
+        tg.sync_group_tools(host)
+        assert host.agent.registry.get_tool("group_add_node") is not None
+
+    def test_the_prompt_is_rebuilt_only_when_the_tools_change(self):
+        host = _host()
+        rebuilt = []
+        host.agent.refresh_system_prompt = lambda: rebuilt.append(1)
+        tg.sync_group_tools(host)
+        tg.sync_group_tools(host)
+        assert rebuilt == [1]
+        host.generations = 0
+        tg.sync_group_tools(host)
+        tg.sync_group_tools(host)
+        assert rebuilt == [1, 1]
+
+    def test_a_tool_the_agent_already_has_is_kept(self):
+        host = _host()
         pre = get_builtin_tool("send_channel")
-        agent.registry.register_tool(pre)
-        tg.force_register_basic_tools(agent)
-        # Still the same instance — not replaced.
-        assert agent.registry.get_tool("send_channel") is pre
+        host.agent.registry.register_tool(pre)
+        tg.sync_group_tools(host)
+        assert host.agent.registry.get_tool("send_channel") is pre
+
+    def test_the_merged_tools_former_name_still_resolves(self):
+        assert get_builtin_tool("group_spawn_child").tool_name == "group_add_node"
 
     def test_register_named_noop_without_registry(self):
         """A bare object with no ``registry`` is silently skipped."""
@@ -122,7 +130,7 @@ class TestToolRegistrationTiers:
             executor = None
 
         # Must not raise.
-        tg._register_named(_Bare(), tg.ENGINE_BASIC_TOOL_NAMES)
+        tg._register_named(_Bare(), tg.GROUP_TOOL_NAMES)
 
     def test_register_named_noop_when_register_not_callable(self):
         class _Reg:
@@ -132,7 +140,7 @@ class TestToolRegistrationTiers:
             registry = _Reg()
             executor = None
 
-        tg._register_named(_Agent(), tg.ENGINE_BASIC_TOOL_NAMES)
+        tg._register_named(_Agent(), tg.GROUP_TOOL_NAMES)
 
 
 # ---------------------------------------------------------------------------
@@ -148,7 +156,10 @@ class TestGroupStatusBehaviour:
             tool = status_mod.GroupStatusTool()
             result = await tool._execute({}, context=_ctx_for(t, root))
             head, members = result.output.split("\n\n")[:2]
-            assert head == f"Group {root.graph_id}. You are root (privileged)."
+            assert head == (
+                f"Group {root.graph_id}. You are root (privileged). "
+                "Spawned in your line: 0 of 20."
+            )
             # Both creatures share the graph → both in the snapshot.
             assert members.splitlines()[0] == "## Members (2)"
             assert "- root (you): idle, privileged" in members
@@ -189,16 +200,47 @@ class TestGroupStatusBehaviour:
         finally:
             await t.shutdown()
 
-    async def test_status_rejects_non_privileged_caller(self):
-        """``group_status`` requires a privileged caller — a worker
-        gets a clean error, not a snapshot."""
-        t = await _privileged_pair()
+    async def test_any_member_sees_the_group_but_only_its_own_messages(self):
+        t = await family()
         try:
-            bob = t.get_creature("bob")  # not privileged
-            tool = status_mod.GroupStatusTool()
-            result = await tool._execute({}, context=_ctx_for(t, bob))
-            assert result.error
-            assert "privileged" in result.error
+            env = t._environments[t.get_creature("root").graph_id]
+            await env.shared_channels.get("shared").send(
+                ChannelMessage(sender="root", content="hello all")
+            )
+            await t.add_channel(
+                t.get_creature("lead").graph_id, "team", creator="lead", closed=True
+            )
+            t.get_graph(t.get_creature("lead").graph_id).max_creatures = 9
+            t.get_creature("kid").generations = 0
+
+            async def status(name):
+                result = await status_mod.GroupStatusTool()._execute(
+                    {"include_history": True}, context=_ctx_for(t, t.get_creature(name))
+                )
+                return result.output
+
+            seen = await status("lead")
+            assert "Spawned in your line: 2 of 20. Group: 6 of 9." in seen
+            assert "- lead (you): idle, child of root, may grow 2 more generations" in (
+                seen.replace("not_started", "idle")
+            )
+            assert "child of you, cannot spawn" in seen
+            assert "- team (closed, made by lead): (none) → (none)" in seen
+            assert "- shared: root → " in seen
+            assert "hello all" not in seen
+            assert "hello all" in await status("stranger")
+        finally:
+            await t.shutdown()
+
+    async def test_a_creature_that_may_not_spawn_gets_no_list_of_configs(self):
+        t = await family()
+        try:
+            for left, listed in ((1, True), (0, False)):
+                t.get_creature("kid").generations = left
+                result = await status_mod.GroupStatusTool()._execute(
+                    {}, context=_ctx_for(t, t.get_creature("kid"))
+                )
+                assert ("## Spawnable" in result.output) is listed
         finally:
             await t.shutdown()
 
@@ -228,9 +270,6 @@ class TestGroupStatusBehaviour:
         t.get_creature("root").is_privileged = True
         try:
             root = t.get_creature("root")
-            # Push a message through the live channel.
-            from kohakuterrarium.core.channel import ChannelMessage
-
             env = t._environments[root.graph_id]
             ch = env.shared_channels.get("chat")
             await ch.send(ChannelMessage(sender="root", content="你好，世界"))
@@ -316,8 +355,6 @@ class TestGroupChannelWire:
             t._subscribers.clear()
 
             # Subscribe before the mutation to capture the emit.
-            import asyncio
-
             async def _collect():
                 async for ev in t.subscribe():
                     events.append(ev)
@@ -656,20 +693,20 @@ class TestGroupChannelWire:
 
 
 class TestSpawnChildChannels:
-    """``group_spawn_child(channels=[...])`` against a real engine."""
+    """``group_add_node(channels=[...])`` against a real engine."""
 
     def _stub_spawn(self, monkeypatch, engine, seen_at_delivery, spawner="root"):
         """Let the tool add a fake-agent child through the real engine."""
 
-        deliver = lifecycle_mod._deliver_initial_task
+        deliver = spawn_mod.deliver_direct
 
-        def record_then_deliver(caller, child, task):
+        def record_then_deliver(caller, child, task, kind):
             seen_at_delivery.append(
                 (sorted(child.listen_channels), sorted(child.send_channels))
             )
-            return deliver(caller, child, task)
+            return deliver(caller, child, task, kind)
 
-        monkeypatch.setattr(lifecycle_mod, "_deliver_initial_task", record_then_deliver)
+        monkeypatch.setattr(spawn_mod, "deliver_direct", record_then_deliver)
         real_add = engine.add_creature
 
         async def add_creature(_config, *, graph, parent_creature_id, **_kw):
@@ -684,6 +721,9 @@ class TestSpawnChildChannels:
                 ),
                 graph=graph,
                 parent_creature_id=parent_creature_id,
+                is_privileged=_kw["is_privileged"],
+                generations=_kw["generations"],
+                _admit=_kw["_admit"],
             )
 
         async def attach(*_args, **_kw):
@@ -693,20 +733,18 @@ class TestSpawnChildChannels:
         monkeypatch.setattr(caller.agent, "config", AgentConfig(name=spawner))
         monkeypatch.setattr(engine, "add_creature", add_creature)
         monkeypatch.setattr(
-            lifecycle_mod, "load_agent_config", lambda _ref: AgentConfig(name="kid")
+            spawn_mod, "load_agent_config", lambda _ref: AgentConfig(name="kid")
         )
         monkeypatch.setattr(
-            lifecycle_mod,
+            spawn_mod,
             "resolve_spawn_model",
             lambda loaded, llm, caller, **_kw: resolve_spawn_model(
                 loaded, llm, None, **_kw
             ),
         )
-        monkeypatch.setattr(lifecycle_mod.group_hooks, "attach_session_store", attach)
+        monkeypatch.setattr(spawn_mod.group_hooks, "attach_session_store", attach)
 
     async def test_child_is_wired_both_ways_before_its_task_arrives(self, monkeypatch):
-        import asyncio
-
         t = await (
             TestTerrariumBuilder()
             .with_creature("root")
@@ -719,8 +757,8 @@ class TestSpawnChildChannels:
             root = t.get_creature("root")
             seen: list = []
             self._stub_spawn(monkeypatch, t, seen)
-            result = await lifecycle_mod.GroupSpawnChildTool()._execute(
-                {"config_ref": "./kid", "task": "go", "channels": ["team", "ops"]},
+            result = await spawn_mod.GroupAddNodeTool()._execute(
+                {"config_path": "./kid", "task": "go", "channels": ["team", "ops"]},
                 context=_ctx_for(t, root),
             )
             await asyncio.sleep(0.05)
@@ -746,8 +784,8 @@ class TestSpawnChildChannels:
         try:
             root = t.get_creature("root")
             self._stub_spawn(monkeypatch, t, [])
-            result = await lifecycle_mod.GroupSpawnChildTool()._execute(
-                {"config_ref": "./kid", "task": "go", "channels": ["team", "typo"]},
+            result = await spawn_mod.GroupAddNodeTool()._execute(
+                {"config_path": "./kid", "task": "go", "channels": ["team", "typo"]},
                 context=_ctx_for(t, root),
             )
             assert "'typo' does not exist" in result.error
@@ -756,170 +794,11 @@ class TestSpawnChildChannels:
             await t.shutdown()
 
 
-async def _family():
-    """root (privileged) -> lead -> kid, plus a stranger and a shared channel."""
-    t = await (
-        TestTerrariumBuilder()
-        .with_creature("root")
-        .with_creature("lead")
-        .with_creature("kid")
-        .with_creature("stranger")
-        .with_channel("shared")
-        .with_connection("root", "stranger", channel="shared")
-        .build()
-    )
-    t.get_creature("root").is_privileged = True
-    for child, parent in (("lead", "root"), ("kid", "lead")):
-        t.get_creature(child).parent_creature_id = parent
-        t.get_graph(t.get_creature(child).graph_id).parent_links[child] = parent
-    return t
-
-
-class TestTeamAuthority:
-    """A non-privileged creature runs its own descendants and nothing else."""
-
-    async def _channel(self, t, caller, **args):
-        return await channel_mod.GroupChannelTool()._execute(
-            args, context=_ctx_for(t, t.get_creature(caller))
-        )
-
-    async def test_lead_wires_its_team_on_a_channel_it_created(self):
-        t = await _family()
-        try:
-            created = await self._channel(t, "lead", action="create", channel="team")
-            assert _parse(created)["created"] == "team"
-            wired = await self._channel(
-                t,
-                "lead",
-                action="wire",
-                channel="team",
-                creature_ids=["lead", "kid"],
-                direction="both",
-            )
-            assert not wired.error, wired.error
-            assert t.get_creature("kid").listen_channels == ["team"]
-            assert t.get_creature("lead").send_channels == ["team"]
-        finally:
-            await t.shutdown()
-
-    async def test_lead_cannot_wire_a_creature_outside_its_team(self):
-        t = await _family()
-        try:
-            await self._channel(t, "lead", action="create", channel="team")
-            for outsider in ("stranger", "root"):
-                result = await self._channel(
-                    t,
-                    "lead",
-                    action="wire",
-                    channel="team",
-                    creature_ids=["kid", outsider],
-                    direction="listen",
-                )
-                assert "you can only wire yourself" in result.error
-            assert t.get_creature("kid").listen_channels == []
-            assert "team" not in t.get_creature("stranger").listen_channels
-        finally:
-            await t.shutdown()
-
-    async def test_lead_cannot_reach_into_a_channel_of_another_branch(self):
-        t = await _family()
-        try:
-            wired = await self._channel(
-                t,
-                "lead",
-                action="wire",
-                channel="shared",
-                creature_id="kid",
-                direction="both",
-            )
-            assert "belongs to ['root', 'stranger']" in wired.error
-            deleted = await self._channel(t, "lead", action="delete", channel="shared")
-            assert "cannot delete 'shared'" in deleted.error
-            graph = t.get_graph(t.get_creature("root").graph_id)
-            assert "shared" in graph.channels
-            assert t.get_creature("kid").send_channels == []
-        finally:
-            await t.shutdown()
-
-    async def test_lead_extends_a_channel_it_is_on_to_its_team(self):
-        t = await _family()
-        try:
-            await self._channel(
-                t,
-                "root",
-                action="wire",
-                channel="shared",
-                creature_id="lead",
-                direction="listen",
-            )
-            wired = await self._channel(
-                t,
-                "lead",
-                action="wire",
-                channel="shared",
-                creature_id="kid",
-                direction="listen",
-            )
-            assert not wired.error, wired.error
-            assert t.get_creature("kid").listen_channels == ["shared"]
-        finally:
-            await t.shutdown()
-
-    async def test_lead_deletes_a_channel_only_its_team_uses(self):
-        t = await _family()
-        try:
-            await self._channel(t, "lead", action="create", channel="team")
-            await self._channel(
-                t,
-                "lead",
-                action="wire",
-                channel="team",
-                creature_id="kid",
-                direction="both",
-            )
-            deleted = await self._channel(t, "lead", action="delete", channel="team")
-            assert _parse(deleted)["deleted"] == "team"
-            assert t.get_creature("kid").listen_channels == []
-        finally:
-            await t.shutdown()
-
-    async def test_lead_removes_and_stops_only_its_own_descendants(self):
-        t = await _family()
-        try:
-            lead = _ctx_for(t, t.get_creature("lead"))
-            remove = lifecycle_mod.GroupRemoveNodeTool()
-            stop = lifecycle_mod.GroupStopNodeTool()
-            for tool, verb in ((remove, "remove"), (stop, "stop")):
-                refused = await tool._execute({"creature_id": "stranger"}, context=lead)
-                assert f"you can only {verb} creatures you spawned" in refused.error
-            removed = await remove._execute({"creature_id": "kid"}, context=lead)
-            assert _parse(removed)["removed"] == "kid"
-            assert {c.creature_id for c in t.list_creatures()} == {
-                "root",
-                "lead",
-                "stranger",
-            }
-        finally:
-            await t.shutdown()
-
-    async def test_a_member_with_children_is_not_removed_from_under_them(self):
-        """root's child ``lead`` still parents ``kid``; a non-privileged
-        grandparent must clear the children first."""
-        t = await _family()
-        try:
-            root = t.get_creature("root")
-            root.is_privileged = False
-            result = await lifecycle_mod.GroupRemoveNodeTool()._execute(
-                {"creature_id": "lead"}, context=_ctx_for(t, root)
-            )
-            assert "still has children ['kid']" in result.error
-            assert len(t.list_graphs()) == 1
-            assert "lead" in {c.creature_id for c in t.list_creatures()}
-        finally:
-            await t.shutdown()
+class TestTeamSpawning:
+    """A creature grows its own team within its generations and its room."""
 
     async def test_group_send_runs_along_the_parent_line_only(self):
-        t = await _family()
+        t = await family()
         try:
             send = send_mod.GroupSendTool()
 
@@ -941,28 +820,88 @@ class TestTeamAuthority:
         finally:
             await t.shutdown()
 
-    async def test_a_non_privileged_creature_spawns_a_child_of_its_own(
+    async def _spawn(self, t, caller, **args):
+        result = await spawn_mod.GroupAddNodeTool()._execute(
+            {"config_path": "./kid", **args},
+            context=_ctx_for(t, t.get_creature(caller)),
+        )
+        return (None, result.error) if result.error else (_parse(result), None)
+
+    async def test_a_child_joins_open_channels_and_has_one_generation_less(
         self, monkeypatch
     ):
-        t = await _family()
+        t = await family()
         try:
-            lead = t.get_creature("lead")
             TestSpawnChildChannels()._stub_spawn(monkeypatch, t, [], spawner="lead")
-            await self._channel(t, "lead", action="create", channel="team")
-            refused = await lifecycle_mod.GroupSpawnChildTool()._execute(
-                {"config_ref": "./kid", "channels": ["shared"]},
-                context=_ctx_for(t, lead),
-            )
-            assert "belongs to ['root', 'stranger']" in refused.error
-            result = await lifecycle_mod.GroupSpawnChildTool()._execute(
-                {"config_ref": "./kid", "name": "kid2", "channels": ["team"]},
-                context=_ctx_for(t, lead),
-            )
-            assert not result.error, result.error
-            child = t.get_creature(_parse(result)["creature_id"])
+            graph_id = t.get_creature("root").graph_id
+            await t.add_channel(graph_id, "secret", creator="root", closed=True)
+            _, error = await self._spawn(t, "lead", channels=["secret"])
+            assert "Channel `secret` is closed. Ask `root`" in error
+            body, error = await self._spawn(t, "lead", name="kid2", channels=["shared"])
+            assert error is None
+            assert body["generations_left"] == 1
+            assert body["team_size"] == "3 of 20"
+            child = t.get_creature("kid2")
             assert child.parent_creature_id == "lead"
             assert child.is_privileged is False
-            assert child.listen_channels == ["team"]
+            assert child.listen_channels == ["shared"]
+        finally:
+            await t.shutdown()
+
+    async def test_generations_run_out_and_are_only_ever_lowered(self, monkeypatch):
+        t = await family()
+        try:
+            TestSpawnChildChannels()._stub_spawn(monkeypatch, t, [], spawner="lead")
+            t.get_creature("kid").agent.config = AgentConfig(name="kid")
+            _, error = await self._spawn(t, "lead", name="x", generations=2)
+            assert error == "A child of yours gets at most 1 generations, not 2."
+            for bad in (-1, "many"):
+                _, error = await self._spawn(t, "lead", name="x", generations=bad)
+                assert "whole number" in error
+            body, _ = await self._spawn(t, "lead", name="leaf", generations=0)
+            assert body["generations_left"] == 0
+            body, _ = await self._spawn(t, "kid", name="last")
+            assert body["generations_left"] == 0
+            _, error = await self._spawn(t, "last", name="more")
+            assert "You may not spawn" in error and "Ask `kid`" in error
+        finally:
+            await t.shutdown()
+
+    async def test_the_line_and_the_group_have_a_maximum(self, monkeypatch):
+        t = await family()
+        try:
+            TestSpawnChildChannels()._stub_spawn(monkeypatch, t, [], spawner="lead")
+            root = t.get_creature("root")
+            root.agent.config = AgentConfig(name="root", spawn=SpawnConfig(total=3))
+            assert (await self._spawn(t, "lead", name="a"))[1] is None
+            _, error = await self._spawn(t, "lead", name="b")
+            assert error.startswith("No room: 3 of 3 creatures.")
+            await t.remove_creature("a")
+            graph = t.get_graph(root.graph_id)
+            graph.max_creatures = len(graph.creature_ids)
+            _, error = await self._spawn(t, "lead", name="b")
+            assert error.startswith("No room: 6 of 6 creatures in the group.")
+            graph.max_creatures += 1
+            assert (await self._spawn(t, "lead", name="b"))[1] is None
+        finally:
+            await t.shutdown()
+
+    async def test_spawns_at_once_cannot_pass_the_maximum(self, monkeypatch):
+        """All see room when they start; the insertion decides."""
+        t = await family()
+        try:
+            TestSpawnChildChannels()._stub_spawn(monkeypatch, t, [], spawner="lead")
+            t.get_creature("root").agent.config = AgentConfig(
+                name="root", spawn=SpawnConfig(total=4)
+            )
+            results = await asyncio.gather(
+                *(self._spawn(t, "lead", name=f"n{i}") for i in range(5))
+            )
+            errors = [error for _, error in results if error]
+            assert len(errors) == 3
+            assert all("No room: 4 of 4" in error for error in errors)
+            line = [c for c in t.list_creatures() if c.name.startswith("n")]
+            assert len(line) == 2
         finally:
             await t.shutdown()
 

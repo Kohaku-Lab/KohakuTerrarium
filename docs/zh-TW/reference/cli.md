@@ -51,12 +51,13 @@ Positional：
 | `--no-session` | flag |（無）| 完全不做持久化。 |
 | `--llm` | str |（無）| 覆寫 LLM profile，recipe 的每隻生物都適用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。接受 variation selector，見 [configuration 參考](configuration.md#variation-selector)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 設定的 I/O | `cli`：在捲動區裡的 rich CLI。`tui`：全螢幕 TUI，recipe 的每隻生物與每條頻道各有一個分頁。`ktui`：`kt ui` 的前端。不給這個旗標或給 `none` 時不掛任何介面，由生物自己設定的輸入與輸出驅動，bot 與監聽器需要這樣。recipe 裡的生物同樣使用自己設定的輸入，讀終端機的輸入除外。不給旗標、在終端機裡、且沒有任何成員帶觸發器、啟動提示或這樣的輸入時，由 root（或第一隻生物）接收輸入的文字，除非牠自己的 `input` 不是終端機類；要看整個團隊就給模式。`none` 從不讀終端機。在終端機裡，`/exit` 或輸入結束會結束執行。`plain` 尚未提供，行為同不給旗標，並印出警告。 |
-| `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多生成一隻非特權生物。可重複。 |
+| `--add` | 路徑或套件參照 |（無）| 在同一個圖裡多加一隻生物；和使用者加入的其他生物一樣是特權。可重複。 |
 | `--channel` | str |（無）| 建立共享頻道，圖裡每隻生物都 listen 也都能送。可重複。 |
-| `--task` | str |（無）| 讓一個 creature 對這段輸入執行單一回合後結束。見下文。 |
+| `--task` | str |（無）| 讓一個 creature 處理這段輸入，工作完成後結束。見下文。 |
 | `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。 |
 | `--task-foreground` | flag |（無）| 搭配 `--task`：所有工具與子代理呼叫都在前景執行，不向模型提供背景執行。等同於在 creature 設定裡寫 `background_jobs: false`。 |
-| `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務。沒有人能回答的問題也計入時間。 |
+| `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務，背景工作及其後續回合也計入。沒有人能回答的問題也計入時間。 |
+| `--task-background-wait` | 秒 | `3600` | 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一個回合結束後就結束，`inf` 表示沒有上限。 |
 
 行為：
 
@@ -72,13 +73,18 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   --no-session --task-file task.md > result.md
 ```
 
-- creature 把輸入當作一個回合執行（包含工具與子代理），回合結束後行程結束。
-- stdout 只輸出回覆。日誌、錯誤與工作階段提示輸出到 stderr。creature 設定的輸入與
+- creature 把輸入當作一個回合執行（包含工具與子代理）。仍在執行的背景工作會讓
+  行程繼續等待：工作的結果會開啟新的回合，沒有這類工作後行程才結束。只剩背景
+  工作在執行時，stderr 會列出它們的名字；自己不會結束的工作（例如開發伺服器）
+  會讓行程一直等到 `--task-background-wait` 到期。
+- stdout 只輸出最後一段有內容的回覆。日誌、錯誤與工作階段提示輸出到 stderr。creature 設定的輸入與
   預設輸出不會掛載。
-- 結束碼：`0` 回合完成；`1` 回合失敗（或 creature 無法啟動，包括模型沒有憑證）；
-  `124` `--task-timeout` 逾時；`130` 被中斷；`2` 參數不可用。
+- 結束碼：`0` 執行完成；`1` 執行失敗（或 creature 無法啟動，包括模型沒有憑證）；
+  `124` `--task-timeout` 或 `--task-background-wait` 逾時；`130` 被中斷；
+  `2` 參數不可用。
 - 只執行單一 creature：不能與 recipe 或 `--mode cli|tui|ktui` 一起使用。
-- 回合結束時仍在執行的背景工作會隨行程一起停止。
+- 超過時限時，或以 `--task-background-wait 0` 結束執行時，仍在執行的背景工作會
+  隨行程一起停止。
 
 ### `kt resume`
 
@@ -166,6 +172,34 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | `--url` | str | `kt serve` 的 server | 要連線的 KT server。 |
 | `--creature` | str |（無）| 先聚焦的生物。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次記住的 | 這次執行的版面。 |
+
+### `kt setup`
+
+接上模型。在終端機裡會提問；加上 `--source` 就不提問，適合腳本。
+
+```
+kt setup
+kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
+kt setup --source env --provider openai
+kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
+kt setup --source codex-cli --yes
+kt setup --check [--json]
+```
+
+- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程式的登入（`codex-cli`、`grok-cli`、`opencode`），或自己登入的程式（`claude-code`、`agy`）。
+- `--provider`：key 屬於哪一家公司。
+- `--key-env NAME`：放著 key 的環境變數。`key` 會把它複製進 KT；`env` 每次讀取變數，不複製。
+- `--url`：相容 OpenAI 的伺服器位址。
+- `--model`：要用的模型。伺服器有好幾個模型時必填。
+- `--start`：`ready` 用 kt-biome 的生物開始，`own` 建立一隻你自己的簡單生物。
+- `--yes`、`-y`：同意讀取指定的登入，或安裝它的套件。
+- `--check`：只說明是否已接上模型。已接上時結束代碼為 `0`。
+- `--if-needed`：KT 已經設定過或用過時，什麼都不做。
+- `--json`：以 JSON 印出結果。
+- `--forget NAME`：不再使用另一個程式的登入。
+- `--lang`：`en`、`zh-TW` 或 `zh-CN`。預設為系統語言。
+
+儲存之前，KT 會送一個簡短的請求給模型；沒有得到回答，就什麼都不改。結束代碼：`0` 已接上，`1` 失敗或離開，`2` 缺少資訊。
 
 ### `kt doctor`
 
@@ -588,7 +622,7 @@ kt serve start [flags]
 | `--no-resume` | flag |（無）| 不還原 server 上次停止時正在執行的工作階段。 |
 | `--mode` | `standalone\|lab-host` | `standalone` | `lab-host` 另外接受其他機器上的 worker；見[多台機器](#多台機器)。 |
 | `--lab-bind` | host:port | `127.0.0.1:8100` | `lab-host`：worker 連線的位址。 |
-| `--lab-token` | str |（無）| `lab-host` 必填：worker 必須出示的共享 token。 |
+| `--lab-token` | str | 自動產生並存在 `<config dir>/host-token` | `lab-host`：worker 必須出示的共享 token。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 設定目錄；會設定 `KT_CONFIG_DIR`。 |
 
 #### `kt serve stop`
@@ -647,7 +681,7 @@ kt host [flags]
 | `--host` | str | `0.0.0.0` | HTTP 綁定 host。 |
 | `--port` | int | `8001` | HTTP port。 |
 | `--lab-bind` | host:port | `0.0.0.0:8100` | worker 連線的位址。 |
-| `--lab-token` | str | `KT_HOST_TOKEN` | worker 必須出示的共享 token。 |
+| `--lab-token` | str | `KT_HOST_TOKEN`, `<config dir>/host-token` | worker 必須出示的共享 token。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 這個 host 的設定目錄。 |
 | `--dev` | flag |（無）| 同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |

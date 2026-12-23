@@ -9,6 +9,10 @@ import yaml
 from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.cli import run
 
+pytest.importorskip("kohakutui")
+
+from kohakuterrarium.terrarium.engine.cli import ktui  # noqa: E402
+
 TIMER = [{"type": "timer", "options": {"interval": 3600}, "prompt": "tick"}]
 
 
@@ -64,15 +68,16 @@ def _recipe(folder, *, root=None, worker=None):
     return str(folder)
 
 
-async def _run(path, *, io_mode=None, seconds=20.0):
+async def _run(path, *, io_mode=None, seconds=20.0, extra=(), task=None):
     """Runs the recipe; None when it was still running after ``seconds``."""
     coroutine = run._run(
         path,
         session=None,
         llm=None,
         io_mode=io_mode,
-        extra_creatures=[],
+        extra_creatures=list(extra),
         extra_channels=[],
+        task=task,
     )
     try:
         return await asyncio.wait_for(coroutine, seconds)
@@ -182,3 +187,29 @@ async def test_a_recipe_with_an_input_of_its_own_runs_as_it_is(
     out = capsys.readouterr()
     assert "OK" in out.out and keyboard.readers == []
     assert "--mode" not in out.err
+
+
+async def test_a_screen_that_shows_questions_asks_and_a_task_does_not(
+    tmp_path, monkeypatch
+):
+    gates = {}
+
+    async def screen(engine, *_args):
+        for member in engine.list_creatures():
+            gates[member.name] = member.agent.plugins.is_enabled("permgate")
+
+    async def task(agent, *_args):
+        gates["task"] = agent.plugins.is_enabled("permgate")
+        return 0
+
+    monkeypatch.setattr(ktui, "run_engine_with_ktui", screen)
+    monkeypatch.setattr(run, "_run_task", task)
+    team = _recipe(tmp_path / "team", root={}, worker={"triggers": TIMER})
+    solo = tmp_path / "solo"
+    solo.mkdir()
+    (solo / "config.yaml").write_text(yaml.safe_dump(_creature("solo")))
+
+    assert await _run(team, io_mode="ktui") == 0
+    assert await _run(str(solo), io_mode="ktui", extra=[str(solo)]) == 0
+    assert await _run(str(solo), task="work") == 0
+    assert gates == {"root": True, "worker": True, "solo": True, "task": False}

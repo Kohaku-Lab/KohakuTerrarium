@@ -42,6 +42,8 @@ import {
 } from "@/components/chat/readingAnchor"
 
 const NEAR_BOTTOM_PX = 80
+// A reader who scrolls up is at the end again only this close to it (a bounce at the end returns there).
+const AT_END_PX = 2
 // Frames the end must hold still before the view counts as having reached it.
 const TAIL_STILL_FRAMES = 3
 const TAIL_MAX_FRAMES = 20
@@ -109,25 +111,28 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     return !!el && shown && el.clientHeight > 0 && el.scrollHeight < FILL_VIEWS * el.clientHeight
   }
 
-  // The view as last seen: its offset, the largest offset it could have, and the first mounted row.
+  // The view as last seen: its offset, the largest it could have, its height, and the first mounted row.
   let lastScrollTop = 0
   let lastMaxTop = 0
+  let lastHeight = 0
   let lastWindowStart = 0
   let gestureUpAt = -Infinity
   function remember(el) {
     lastScrollTop = el.scrollTop
     lastMaxTop = el.scrollHeight - el.clientHeight
+    lastHeight = el.clientHeight
     lastWindowStart = windowStart.value
   }
 
   /**
    * Whether the layout alone explains that a view at the end now has a smaller
-   * offset: rows left the render window above it, or the content got shorter
-   * (or the view taller) by at least as much. Never right after an upward gesture.
+   * offset: rows left the render window above it, the view got another height,
+   * or the content got shorter by at least as much. Never right after an upward
+   * gesture.
    */
   function movedByLayout(el) {
     if (performance.now() - gestureUpAt < GESTURE_MS) return false
-    if (windowStart.value !== lastWindowStart) return true
+    if (windowStart.value !== lastWindowStart || el.clientHeight !== lastHeight) return true
     return lastMaxTop - (el.scrollHeight - el.clientHeight) >= lastScrollTop - el.scrollTop
   }
 
@@ -230,6 +235,12 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     readingAnchor = isNearBottom.value ? null : captureReadingAnchor(el)
   }
 
+  function letGo(el) {
+    isNearBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight <= AT_END_PX
+    remember(el)
+    readingAnchor = isNearBottom.value ? null : captureReadingAnchor(el)
+  }
+
   let tailFrame = null
   function cancelTailFrame() {
     if (tailFrame !== null) cancelAnimationFrame(tailFrame)
@@ -325,7 +336,9 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
       const width = viewport.clientWidth
       const height = viewport.clientHeight
       if (!shown || !width || !height) return
-      const wasAtEnd = viewport.scrollHeight - viewport.scrollTop - viewportHeight < NEAR_BOTTOM_PX
+      const wasAtEnd =
+        isNearBottom.value ||
+        viewport.scrollHeight - viewport.scrollTop - viewportHeight < NEAR_BOTTOM_PX
       const resized = height !== viewportHeight
       viewportHeight = height
       if (Math.abs(width - viewportWidth) < 1) {
@@ -435,7 +448,8 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
         scrollFrame = null
         // The end can move on before the event of a scroll to it arrives: only an upward scroll ends the following.
         const follows = isNearBottom.value && followGrowth && !isHistoryMode.value
-        if (follows && viewportEl.value && shown) remember(viewportEl.value)
+        if (scrolledUp && el) letGo(el)
+        else if (follows && viewportEl.value && shown) remember(viewportEl.value)
         else updateNearBottom()
         if (isNearBottom.value) {
           leaveHistory()

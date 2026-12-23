@@ -29,7 +29,7 @@ class SubagentHost:
         if not isinstance(raw, dict):
             raise ValueError("Subagent configuration must be an object")
         known = {item.name for item in fields(SubAgentConfig)}
-        known |= {"llm", "interactive", "context_mode"}
+        known |= {"llm", "interactive", "context_mode", "output_to", "output_module"}
         if set(raw) - known:
             raise ValueError(f"Unknown subagent settings: {sorted(set(raw) - known)}")
         data = dict(raw)

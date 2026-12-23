@@ -84,6 +84,19 @@ def selectable_entries(agent: Any, entries: list[dict]) -> list[dict]:
     return kept
 
 
+def row_selectable(row: dict[str, Any], status: dict[str, Any]) -> bool:
+    """Whether the creature of ``status`` (:func:`selection_status`) may select ``row``.
+
+    The rule for a client that has only payloads: ``row`` carries ``exclusive_to`` and
+    ``backend_type``, as preset and backend listings do.
+    """
+    owner = row.get("exclusive_to")
+    if owner and owner != status.get("creature_class"):
+        return False
+    locked = status.get("locked_backend")
+    return not locked or row.get("backend_type") == locked
+
+
 def check_model_selection(agent: Any, profile: LLMProfile) -> None:
     """Refuse ``profile`` when a backend flag forbids it for ``agent``.
 

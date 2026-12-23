@@ -633,7 +633,7 @@ class TestCompactOverflowRescue:
         )
         a.compact_manager = manager
         a.controller = types.SimpleNamespace(
-            conversation=types.SimpleNamespace(to_messages=lambda: spliced)
+            conversation=types.SimpleNamespace(to_messages=lambda **_: spliced)
         )
         assert await a._compact_overflow_rescue() == spliced
         assert calls == ["trigger", "wait"]
@@ -696,7 +696,7 @@ class TestCompactOverflowRescue:
             is_compacting=True, wait_for_current=wait
         )
         a.controller = types.SimpleNamespace(
-            conversation=types.SimpleNamespace(to_messages=lambda: spliced)
+            conversation=types.SimpleNamespace(to_messages=lambda **_: spliced)
         )
         assert await a._compact_overflow_rescue() == spliced
         assert waited == [True]
@@ -715,7 +715,7 @@ class TestCompactOverflowRescue:
         a.controller = types.SimpleNamespace(
             pinned=pins,
             conversation=types.SimpleNamespace(
-                to_messages=lambda: [
+                to_messages=lambda **_: [
                     {"role": "system", "content": "s"},
                     {"role": "user", "content": "summary"},
                 ]
@@ -723,6 +723,25 @@ class TestCompactOverflowRescue:
         )
         retried = await a._compact_overflow_rescue()
         assert [m["content"] for m in retried] == ["s", "PIN", "summary"]
+
+    async def test_rescue_retry_carries_the_notes_for_the_model(self):
+        a = self._agent()
+
+        async def wait():
+            return None
+
+        conversation = Conversation()
+        conversation.append("system", "s")
+        conversation.append(
+            "user", "also this", metadata={"model_notes": [[0, "<note>"]]}
+        )
+        a.compact_manager = types.SimpleNamespace(
+            is_compacting=True, wait_for_current=wait
+        )
+        a.controller = types.SimpleNamespace(conversation=conversation)
+        retried = await a._compact_overflow_rescue()
+        assert [m["content"] for m in retried] == ["s", "<note>also this"]
+        assert conversation.get_messages()[1].content == "also this"
 
     def test_wire_overflow_rescue_attaches_hook(self):
         a = self._agent()

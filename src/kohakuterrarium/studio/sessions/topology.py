@@ -36,11 +36,35 @@ async def add_channel(
     """
     _ = channel_type
     info = await service.add_channel(session_id, name, description=description)
+    return _channel_dict(info)
+
+
+def _channel_dict(info: Any) -> dict[str, Any]:
+    """The JSON fields of one graph channel."""
     return {
         "name": info.name,
         "type": "broadcast",
-        "description": getattr(info, "description", description),
+        "description": info.description,
+        "scope": "shared",
+        "direct": info.direct,
+        "creator": info.creator,
+        "closed": info.closed,
     }
+
+
+async def update_channel(
+    service: "TerrariumService",
+    session_id: str,
+    name: str,
+    *,
+    description: str | None = None,
+    closed: bool | None = None,
+) -> dict[str, Any]:
+    """Change a channel's description or close or open it; None keeps one."""
+    info = await service.update_channel(
+        session_id, name, description=description, closed=closed
+    )
+    return _channel_dict(info)
 
 
 async def rename_channel(
@@ -73,15 +97,7 @@ async def list_channels(
 ) -> list[dict[str, Any]]:
     """List shared channels through the service that owns the session graph."""
     channels = await service.list_channels(session_id)
-    return [
-        {
-            "name": c.name,
-            "type": "broadcast",
-            "description": c.description,
-            "scope": "shared",
-        }
-        for c in channels
-    ]
+    return [_channel_dict(channel) for channel in channels]
 
 
 async def channel_info(
@@ -120,13 +136,7 @@ async def channel_info(
             exc_info=True,
         )
         history = []
-    return {
-        "name": target.name,
-        "type": "broadcast",
-        "description": target.description,
-        "scope": "shared",
-        "history": history,
-    }
+    return {**_channel_dict(target), "history": history}
 
 
 async def send_to_channel(

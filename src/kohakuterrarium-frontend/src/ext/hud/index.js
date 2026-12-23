@@ -1,6 +1,7 @@
 import HudOverlay from "@/ext/hud/HudOverlay.vue"
 import { HUD_KEY } from "@/ext/hud/hudModel"
 import { registerOverlay, toggleOverlay } from "@/ext/overlays"
+import { useI18n } from "@/utils/i18n"
 
 /** Add the agents HUD to the overlay registry: a desktop window where the shell has them, else in the app. */
 export function registerHud() {
@@ -8,7 +9,7 @@ export function registerHud() {
     key: HUD_KEY,
     pkg: "KohakuTerrarium",
     id: "hud",
-    label: "Agents",
+    label: () => useI18n().t("hud.title"),
     component: HudOverlay,
     options: {
       surface: "window",
