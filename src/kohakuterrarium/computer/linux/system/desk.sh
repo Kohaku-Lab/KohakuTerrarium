@@ -1,7 +1,7 @@
 #!/bin/sh
 # Desks inside one WSL distribution; runs as root in it. Each desk is a layer over
 # the distribution with its own processes, few devices and no rights over the rest.
-#   start ID (NAME, FOLDER and NETWORK in the environment)   enter ID
+#   start ID (NAME, DRIVE, FOLDER in it and NETWORK in the environment)   enter ID
 #   stop ID   remove ID   list (one line each: id, running, bytes, created, name)
 DESKS=/var/lib/kt-desks
 CAPS=-all,+chown,+dac_override,+fowner,+fsetid,+kill,+setgid,+setuid,+setpcap
@@ -49,9 +49,12 @@ inside() {
     echo desktop > "$ROOT/etc/hostname"
     printf '127.0.0.1 localhost desktop\n::1 localhost\n' > "$ROOT/etc/hosts"
     hostname desktop
-    if [ -n "$FOLDER" ]; then
+    if [ -n "$DRIVE" ]; then
         mkdir -p "$ROOT/work"
-        mount -t drvfs "$FOLDER" "$ROOT/work" -o "uid=$(id -u kt),gid=$(id -g kt)"
+        # a mount of the folder itself fails when its name has a comma or semicolon
+        mount -t drvfs "$DRIVE" /mnt -o "uid=$(id -u kt),gid=$(id -g kt)"
+        mount --bind "/mnt/$FOLDER" "$ROOT/work"
+        umount /mnt
     fi
     [ "$NETWORK" = no ] && ip link set lo up
     mkdir -p "$ROOT/.old"
@@ -67,7 +70,7 @@ inside() {
     rmdir /.old
     echo "$PID" >&3
     exec 3>&-
-    unset FOLDER NETWORK
+    unset DRIVE FOLDER NETWORK
     exec setpriv --bounding-set "$CAPS" --inh-caps=-all sh /opt/kt-system/desktop.sh
 }
 
