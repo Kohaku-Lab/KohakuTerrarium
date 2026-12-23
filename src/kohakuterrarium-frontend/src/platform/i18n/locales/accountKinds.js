@@ -134,7 +134,7 @@ export default {
     "kinds.limitedHint":
       "Der eigene Arbeitsordner und die Ordner, die du nennst. Keine Befehle, kein Terminal.",
     "kinds.admin": "Verwaltung",
-    "kinds.user": "Benutzer",
+    "kinds.user": "Nutzer",
     "kinds.folders": "Ordner, die das Konto nutzen darf",
     "kinds.foldersHint":
       "Einer pro Zeile. Für einen Ordner auf einem verbundenen Rechner stelle dessen Namen und einen Doppelpunkt voran. Das Konto kann darin alles lesen, ändern und löschen.",
