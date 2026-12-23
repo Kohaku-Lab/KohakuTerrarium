@@ -7,13 +7,20 @@ answers are about them.
 from dataclasses import dataclass, field
 from typing import Any
 
-from kohakuterrarium.llm.demo.script import en, zh_cn, zh_tw
+from kohakuterrarium.llm.demo.script import de, en, ja, ko, zh_cn, zh_tw
 
 CHANNEL = "review"
 CHECK_TOOL = "practice_check"
 CHECK_DONE = "practice_check: no problem found"
 
-_WORDS = {"en": en.WORDS, "zh-CN": zh_cn.WORDS, "zh-TW": zh_tw.WORDS}
+_WORDS = {
+    "en": en.WORDS,
+    "zh-CN": zh_cn.WORDS,
+    "zh-TW": zh_tw.WORDS,
+    "ja": ja.WORDS,
+    "ko": ko.WORDS,
+    "de": de.WORDS,
+}
 
 
 @dataclass(frozen=True)

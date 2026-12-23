@@ -124,14 +124,32 @@ async def test_a_place_that_cannot_start_is_said_and_the_panel_stays(place, sess
         await client.until(state(running=True))
 
 
-async def test_the_picture_comes_back_after_the_desktop_was_lost(place, session):
+async def test_a_lost_desktop_stays_off_until_somebody_starts_it(place, session):
     await session.look()
     async with opened(session) as client:
+        client.say(type="take")
+        await client.until(state(holder="user"))
         await client.until(lambda frame: frame["type"] == "frame")
+        connections = len(place.screens)
         place.desktop.lost = True
-        await asyncio.sleep(0.03)
-        place.desktop.lost = False
+        await client.until(state(running=False, holder="user"))
+        client.say(type="input", step={"do": "move", "x": 5, "y": 5})
+        await asyncio.sleep(0.05)
+        assert len(place.screens) == connections
         seen = client.pictures()
+        client.say(type="start")
+        await client.until(state(running=True))
         async with asyncio.timeout(5):
             while client.pictures() == seen:
                 await asyncio.sleep(0.005)
+
+
+async def test_closing_a_second_panel_takes_nothing_from_the_first(session, place):
+    await session.look()
+    async with opened(session) as computer:
+        computer.say(type="take")
+        await computer.until(state(holder="user"))
+        async with opened(session) as phone:
+            await phone.until(state(holder="user"))
+        assert session.control.holder == control.USER
+    assert session.control.holder == control.CREATURE

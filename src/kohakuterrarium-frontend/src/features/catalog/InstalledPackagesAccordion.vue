@@ -1,6 +1,6 @@
 <template>
   <el-collapse v-model="expanded" class="installed-pkg-collapse">
-    <el-collapse-item v-for="pkg in packages" :key="pkg.name" :name="pkg.name">
+    <el-collapse-item v-for="pkg in packages" :key="pkg.path || pkg.name" :name="pkg.path || pkg.name">
       <!-- Header row — name, version, badges, action buttons.
            ``$event.stopPropagation()`` on each button so clicking
            Update / Uninstall doesn't also toggle the expand state. -->
@@ -12,17 +12,17 @@
 
           <div class="flex-1 min-w-0 flex items-center gap-2 flex-wrap max-sm:basis-[calc(100%-2.25rem)]">
             <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-200 truncate">
-              {{ pkg.name }}
+              {{ packageName(pkg, t) }}
             </span>
             <span class="text-[10px] font-mono text-warm-500 dark:text-warm-400">
               {{ pkg.version || "?" }}
             </span>
-            <span v-if="pkg.editable" class="chip-iolite !text-[9px]" :title="t('library.editable.hint')">{{ t("library.editable") }}</span>
+            <span v-if="pkg.editable && !pkg.local" class="chip-iolite !text-[9px]" :title="t('library.editable.hint')">{{ t("library.editable") }}</span>
             <span v-if="hasUpdate(pkg)" class="chip-aqua !text-[9px]" :title="t('library.update.available', { version: latestFor(pkg) })">
               <span class="i-carbon-arrow-up text-[8px] mr-0.5" />
               {{ t("library.update.to", { version: latestFor(pkg) }) }}
             </span>
-            <span v-if="pkg.manifest_name && pkg.manifest_name !== pkg.name" class="text-[10px] text-warm-500 dark:text-warm-400 truncate" :title="t('library.manifest', { name: pkg.manifest_name })"> ({{ pkg.manifest_name }}) </span>
+            <span v-if="!pkg.local && pkg.manifest_name && pkg.manifest_name !== pkg.name" class="text-[10px] text-warm-500 dark:text-warm-400 truncate" :title="t('library.manifest', { name: pkg.manifest_name })"> ({{ pkg.manifest_name }}) </span>
             <span v-if="uiRecord(pkg)" class="chip-iolite !text-[9px]" data-test="ui-chip" :title="uiTitle(uiRecord(pkg))">{{ t("library.ui.chip") }}</span>
             <span v-if="uiProblem(uiRecord(pkg))" class="text-[10px] text-coral truncate" data-test="ui-problem" :title="uiProblem(uiRecord(pkg))">
               <span class="i-carbon-warning-alt text-[9px] mr-0.5" />
@@ -32,14 +32,18 @@
 
           <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0 max-sm:w-full max-sm:pl-7" @click.stop>
             <el-switch v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="t('library.ui.allow', { name: pkg.name })" @change="(value) => toggleUi(pkg, value)" />
-            <button type="button" class="btn-ghost !text-[11px]" :title="t('library.editFiles', { name: pkg.name })" @click="$emit('edit-files', pkg)">
+            <button v-if="pkg.editable && !compact" type="button" class="btn-ghost !text-[11px]" data-test="open-studio" @click="$emit('open-studio', pkg)">
+              <span class="i-carbon-tool-box text-[11px] mr-1" />
+              {{ t("library.openStudio") }}
+            </button>
+            <button v-if="!pkg.editable" type="button" class="btn-ghost !text-[11px]" data-test="edit-files" :title="t('library.editFiles', { name: pkg.name })" @click="$emit('edit-files', pkg)">
               <span class="i-carbon-edit text-[11px]" />
             </button>
             <button v-if="canUpdate(pkg)" type="button" class="btn-primary !py-0.5 !px-1.5 !text-[10px]" :disabled="updatingSet.has(pkg.name)" :title="hasUpdate(pkg) ? t('library.update.toDo', { version: latestFor(pkg) }) : t('library.update.pull')" @click="$emit('update', pkg)">
               <span :class="updatingSet.has(pkg.name) ? 'i-carbon-renew kohaku-pulse' : 'i-carbon-arrow-up'" class="text-[10px] mr-1" />
               {{ t("library.update") }}
             </button>
-            <button type="button" class="btn-ghost !text-[11px] text-coral" :title="t('library.uninstall.of', { name: pkg.name })" @click="$emit('uninstall', pkg)">
+            <button v-if="!pkg.local" type="button" class="btn-ghost !text-[11px] text-coral" data-test="uninstall" :title="t('library.uninstall.of', { name: pkg.name })" @click="$emit('uninstall', pkg)">
               <span class="i-carbon-trash-can text-[11px]" />
             </button>
           </div>
@@ -87,6 +91,8 @@ import { ElMessage } from "element-plus"
 
 import { setUiExtensionEnabled } from "@/ext/host/loader"
 import { findPackage } from "@/ext/host/state"
+import { packageName } from "@/features/catalog/packageName"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -97,9 +103,11 @@ const props = defineProps({
   updatingSet: { type: Object, required: true }, // Set<string>
 })
 
-defineEmits(["update", "uninstall", "edit-files"])
+defineEmits(["update", "uninstall", "edit-files", "open-studio"])
 
 const auth = useAuthStore()
+// The compact shell has no Studio.
+const { compact } = useShellKind()
 const { t } = useI18n()
 
 // Empty array — accordion starts fully collapsed.  Multi-open mode is

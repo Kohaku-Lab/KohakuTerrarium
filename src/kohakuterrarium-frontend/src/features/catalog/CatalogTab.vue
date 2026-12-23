@@ -91,7 +91,7 @@
           {{ t("library.installedTitle") }}
           <span class="text-[10px] font-normal text-warm-500 dark:text-warm-400"> ({{ currentList.length }}) </span>
         </h2>
-        <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" />
+        <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" @open-studio="onOpenStudio" />
       </div>
     </div>
 
@@ -122,8 +122,11 @@ import InstalledPackagesAccordion from "@/features/catalog/InstalledPackagesAcco
 import LibraryModules from "@/features/catalog/LibraryModules.vue"
 import SourceListSettings from "@/features/catalog/SourceListSettings.vue"
 import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
+import { packageName } from "@/features/catalog/packageName"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
+import { setAppMode } from "@/features/shell/rail/useAppMode"
+import { useStudioWorkspace } from "@/features/studio/app/useStudioWorkspace"
 import { packagesAPI, registryAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { relativeTime } from "@/platform/time/relativeTime"
@@ -133,6 +136,7 @@ const props = defineProps({ initialTab: { type: String, default: "browse" } })
 const { t, locale } = useI18n()
 const auth = useAuthStore()
 const marketplace = useMarketplaceStore()
+const { openWorkspace } = useStudioWorkspace()
 
 const activeTab = ref(["browse", "installed", "modules", "pearls"].includes(props.initialTab) ? props.initialTab : "browse")
 const modulesEl = ref(null)
@@ -206,7 +210,7 @@ const currentList = computed(() => {
   const q = query.value.trim().toLowerCase()
   return installed.value.filter((pkg) => {
     if (!q) return true
-    return (pkg.name || "").toLowerCase().includes(q) || (pkg.description || "").toLowerCase().includes(q)
+    return (packageName(pkg, t) || "").toLowerCase().includes(q) || (pkg.description || "").toLowerCase().includes(q)
   })
 })
 
@@ -347,6 +351,16 @@ async function onUpdateAll() {
 function onEditFiles(pkg) {
   filesTarget.value = pkg.name
   filesOpen.value = true
+}
+
+/** Shows the folder of a linked package, or the local project, in Studio. */
+async function onOpenStudio(pkg) {
+  try {
+    await openWorkspace(`@${pkg.name}`)
+  } catch {
+    return
+  }
+  setAppMode("studio")
 }
 
 function onTagClick(tag) {

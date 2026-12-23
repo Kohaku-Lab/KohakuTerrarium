@@ -13,8 +13,10 @@ import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 const SEEN_KEY = "kt.audit.seen"
 
 const keyOf = (finding) => `${finding.id}@${finding.node}`
-// What follows from the creatures that happen to run comes and goes with them; a note is nothing open.
-const lasts = (finding) => finding.level !== "note" && !finding.items.some((item) => item.creature)
+// What follows from the creatures that happen to run comes and goes with them; nobody is told of a note or of what the settings chose.
+const QUIET = ["note", "chosen"]
+const lasts = (finding) =>
+  !QUIET.includes(finding.level) && !finding.items.some((item) => item.creature)
 
 export const useAuditStore = defineStore("audit", {
   state: () => ({

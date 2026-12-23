@@ -11,7 +11,7 @@
           <h3 class="kt-text-body font-medium text-warm-800 dark:text-warm-100">
             {{ say(finding, "title") }}<span v-if="finding.node" class="ml-2 chip-iolite">{{ finding.node }}</span>
           </h3>
-          <p class="kt-text-caption mt-0.5 text-warm-500">{{ say(finding, "meaning") }}</p>
+          <p class="kt-text-caption mt-0.5 text-warm-500 dark:text-warm-400">{{ say(finding, "meaning") }}</p>
           <ul v-if="finding.items.length" class="mt-2 flex flex-col gap-1">
             <li v-for="item in shownItems(finding)" :key="item.device || `${item.creature}/${item.label}`" class="flex items-center gap-2 min-h-7 kt-text-caption text-warm-700 dark:text-warm-200">
               <span class="min-w-0 truncate font-mono">{{ item.label }}</span>
@@ -54,7 +54,8 @@ defineProps({
 })
 
 const FEW = 6
-const DOTS = { others: "bg-coral", owner: "bg-amber", note: "bg-warm-300 dark:bg-warm-600" }
+const QUIET = "bg-warm-300 dark:bg-warm-600"
+const DOTS = { others: "bg-coral", owner: "bg-amber", note: QUIET, chosen: QUIET }
 const GUIDES = "https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs"
 // The section about unencrypted lines, by the name its heading has in each language.
 const ENCRYPTION = {
@@ -72,7 +73,7 @@ const loaded = ref(false)
 const error = ref("")
 const opened = reactive(new Set())
 
-const others = computed(() => audit.findings.some((finding) => finding.level === "others"))
+const others = computed(() => audit.findings.some((finding) => ["others", "chosen"].includes(finding.level)))
 const shownItems = (finding) => (opened.has(finding.id) ? finding.items : finding.items.slice(0, FEW))
 
 /** The words for a finding; the host's own English for one this page does not know. */

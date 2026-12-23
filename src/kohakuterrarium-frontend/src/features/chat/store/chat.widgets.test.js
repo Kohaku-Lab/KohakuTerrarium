@@ -172,9 +172,38 @@ describe("chat store: legacy kinds as widget frames", () => {
       kind: "message",
       status: "unknown",
     })
-    expect(msg.timedOut).toBe(true)
-    expect(msg.replied).toBe(false)
+    // Nobody waits for the answer any more, so nobody got it.
+    expect(msg).toMatchObject({ cancelled: true, replied: false, repliedActionId: "" })
   })
+
+  it.each([
+    ["cancelled", { cancelled: true, timedOut: false }],
+    ["timeout", { cancelled: false, timedOut: true }],
+  ])(
+    "an answer too late for a question that ended by %s is not shown as given",
+    (reason, ended) => {
+      const { chat } = store()
+      chat._onMessage(legacyConfirm)
+      const [msg] = chat.messagesByTab.main
+      chat.submitUIReply("main", "w_c1", "allow", {})
+      chat._onMessage({
+        type: "widget_close",
+        source: "main",
+        event_id: "w_c1",
+        payload: { reason },
+      })
+      for (const type of ["widget_ack", "ui_reply_ack"]) {
+        chat._onMessage({ type, source: "main", event_id: "w_c1", status: "unknown" })
+        expect(msg).toMatchObject({
+          replied: false,
+          superseded: false,
+          repliedActionId: "",
+          ...ended,
+        })
+      }
+      expect(isOpenQuestion(msg)).toBe(false)
+    },
+  )
 
   it("a superseded ack does not undo our own answer", () => {
     const { chat } = store()
@@ -595,6 +624,32 @@ describe("history replay: old and new widget rows", () => {
       "main",
     )
     expect(messages[0]).toMatchObject({ replied: false, repliedActionId: "", ...flags })
+  })
+
+  it("a question of an ended process stays closed, also on a branch that repeats it", () => {
+    const row = { ...promptRow("kt.ask_text", { prompt: "?" }), event_id: 1 }
+    const close = { type: "widget_close", widget_id: "w_p", reason: "cancelled", event_id: 2 }
+    const at = (evt, branch, id) => ({ ...evt, event_id: id, turn_index: 1, branch_id: branch })
+    const events = [at(row, 1, 1), close, { ...at(row, 2, 3), carried: true }]
+    for (const branch of [1, 2]) {
+      const { messages } = _replayEvents([], events, { 1: branch }, "main")
+      expect(messages).toHaveLength(1)
+      expect(messages[0].cancelled).toBe(true)
+      expect(isOpenQuestion(messages[0])).toBe(false)
+    }
+  })
+
+  it("a close also ends a question recorded before questions were widgets", () => {
+    const { messages } = _replayEvents(
+      [],
+      [
+        { type: "ask_text", ui_event_id: "old", interactive: true, payload: { prompt: "?" } },
+        { type: "widget_close", widget_id: "old", reason: "cancelled" },
+      ],
+      null,
+      "main",
+    )
+    expect(messages[0].cancelled).toBe(true)
   })
 
   it("ignores rows for widgets it never saw opened", () => {

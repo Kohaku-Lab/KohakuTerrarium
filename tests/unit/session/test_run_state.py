@@ -83,6 +83,15 @@ def test_lifecycle_tells_user_stop_shutdown_and_crash_apart(store):
     assert rs.stop_reason({"live": False}) == rs.STOP_USER
 
 
+def test_a_session_in_a_node_process_is_live_while_that_process_runs():
+    lifecycle = {"live": True, "boot_id": rs.new_node_boot(), "stop_reason": None}
+    assert rs.stop_reason(lifecycle) is None
+    assert rs.saved_stop_reason({"lifecycle": lifecycle}) is None
+    rs.end_node_boot(lifecycle["boot_id"])
+    assert rs.stop_reason(lifecycle) == rs.STOP_CRASH
+    assert rs.is_this_boot(lifecycle["boot_id"])
+
+
 def test_only_its_machine_tells_what_became_of_a_session_that_ran_elsewhere():
     elsewhere = {"live": True, "boot_id": "another", "stop_reason": None}
 

@@ -39,6 +39,7 @@ class Panel:
 
     async def run(self) -> None:
         """Serve the panel until its connection ends."""
+        self._session.control.come()
         jobs = {asyncio.create_task(self._show()), asyncio.create_task(self._listen())}
         try:
             done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
@@ -93,7 +94,7 @@ class Panel:
                 control.give_back()
             case "keep":
                 control.touch()
-            case "input" if control.holder == USER:
+            case "input" if control.holder == USER and self._session.running:
                 control.touch()
                 await self._input(message.get("step"))
 

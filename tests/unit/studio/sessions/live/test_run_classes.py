@@ -4,6 +4,7 @@ import asyncio
 
 import kohakuterrarium.session.job_reaper as job_reaper
 import kohakuterrarium.session.run_state as rs
+from kohakuterrarium.session.history.inbound import RESTARTED, as_shown
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.live.run_classes import (
     CONTINUE_NUDGE,
@@ -69,10 +70,10 @@ def test_a_cut_off_turn_left_to_the_user_stays_so_until_the_next_one(
 
 
 async def test_apply_stops_stopped_creatures_and_nudges_interrupted_ones(
-    scripted, creature_dir
+    scripted, creature_dir, tmp_path
 ):
     scripted["script"] = ["Continuing."]
-    engine = Terrarium()
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
     try:
         keep = await engine.add_creature(str(creature_dir), name="keep", io="none")
         halt = await engine.add_creature(str(creature_dir), name="halt", io="none")
@@ -104,6 +105,12 @@ async def test_apply_stops_stopped_creatures_and_nudges_interrupted_ones(
         )
         assert users == [CONTINUE_NUDGE]
         assert keep.is_running is True
+        # The user did not write it: clients show it as a notice.
+        rows = await wait_until(lambda: _rows(keep, "trigger_fired"))
+        assert [(row["trigger_id"], row["content"]) for row in rows] == [
+            (RESTARTED, CONTINUE_NUDGE)
+        ]
+        assert not _rows(keep, "user_input")
         assert not keep.turn_status().get("cut_off") and not keep.go_on()
         empty = {"stopped": [], "interrupted": [], "killed": {}}
         assert await apply_run_classes(None, "x", {}, nudge=True) == empty
@@ -113,6 +120,31 @@ async def test_apply_stops_stopped_creatures_and_nudges_interrupted_ones(
             )
             == empty
         )
+    finally:
+        await engine.shutdown()
+
+
+def _rows(creature, kind):
+    events = creature.agent.session_store.get_events("keep")
+    return [row for row in map(as_shown, events) if row["type"] == kind]
+
+
+async def test_inputs_are_not_sent_to_a_creature_that_was_stopped(
+    scripted, creature_dir
+):
+    engine = Terrarium()
+    try:
+        creature = await engine.add_creature(str(creature_dir), name="halt", io="none")
+        waiting = [{"id": "p1", "content": "hello", "boot_id": "before", "ts": 1.0}]
+        inputs = {"halt": waiting}
+        sid = creature.graph_id
+        await apply_run_classes(
+            engine, sid, {"halt": "stopped"}, nudge=True, inputs=inputs
+        )
+        await asyncio.sleep(0.05)
+        assert not creature.is_running and _user_messages(creature) == []
+        (shown,) = creature.agent.waiting_events
+        assert shown["unsent"] and shown["preview"] == "hello"
     finally:
         await engine.shutdown()
 

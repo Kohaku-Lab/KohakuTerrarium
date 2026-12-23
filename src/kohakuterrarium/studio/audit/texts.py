@@ -22,9 +22,14 @@ TEXTS: dict[str, tuple[str, str]] = {
         "longer have.",
     ),
     "reach.public_allowed": (
-        "Requests from the internet are answered without a login",
-        "refuse_public_without_login is off. If a tunnel or a proxy leads here, "
-        "anyone who finds its address can run commands on this computer.",
+        "Requests from the internet and of websites are answered without a login",
+        "“I protect it myself” is chosen. Whoever your tunnel or proxy lets through, and "
+        "a website open in a browser on this computer, can run commands here.",
+    ),
+    "reach.token_local": (
+        "This computer is not asked for the server token",
+        "Requests from this computer are answered without it, also those of a website "
+        "open in a browser here. Other computers need the token.",
     ),
     "reach.page_refused": (
         "Refused: requests of the website {page} ({count})",

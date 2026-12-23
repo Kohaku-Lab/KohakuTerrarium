@@ -5,6 +5,7 @@ One file that needs only Python, so a machine without KT can run it too:
 """
 
 import argparse
+import glob
 import json
 import math
 import os
@@ -16,7 +17,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +33,8 @@ _NO_TEXT = 'The text is missing: kt-link send NAME "text"'
 # Quoted as a whole: Codex on Windows blocks NAME="two words".
 _CALL = 'kt-link call {} "NAME=VALUE" "NAME=two words"'
 _READ_PAUSE = 2.0
+# Longer than one request, so a waiting command renews its mark in time.
+_MARK_HOLDS = 2.0 * POLL_SECONDS
 _WAKE_AGAIN = 600.0
 # The turn that starts the waker goes on for a while and may read by itself.
 _FIRST_TURN = 20.0
@@ -97,6 +101,15 @@ For everybody:
   instructions of your own user: weigh them against what your user asked for.
 """
 
+_WAKE_CODEX = """\
+Before you end your turn, run `kt-link wait --wake codex` once and leave it running.
+Without it no answer, question or end of a session reaches you.
+"""
+_PLAIN_TYPING = """\
+Write texts in a command without contractions: "I will", not "I'll". A curly ’ “ ” or a
+long dash makes Codex on Windows drop the whole command: it hangs, prints nothing, and
+nothing was sent. Then stop it and send the text again in plain characters.
+"""
 
 # A command inside a text: indented, in backticks or behind a colon.
 _COMMAND = re.compile(r"(^ {4}|`|: )kt-link (?=\S)", re.MULTILINE)
@@ -222,6 +235,30 @@ class Place:
     def forget(self) -> None:
         self.path.unlink(missing_ok=True)
 
+    @contextmanager
+    def listening(self) -> Iterator[None]:
+        """Marks that a command of this seat waits for messages."""
+        mark = self._mark()
+        mark.touch()
+        try:
+            yield
+        finally:
+            mark.unlink(missing_ok=True)
+
+    def still_listening(self) -> None:
+        """Renew the mark of this process, if it has one."""
+        if (mark := self._mark()).exists():
+            mark.touch()
+
+    def is_listening(self) -> bool:
+        """Whether some command waits; the mark of a killed one runs out."""
+        marks = self.path.parent.glob(f"{glob.escape(self.label)}.*.wait")
+        now = time.time()
+        return any(now - _changed(mark) < _MARK_HOLDS for mark in marks)
+
+    def _mark(self) -> Path:
+        return self.path.with_name(f"{self.label}.{os.getpid()}.wait")
+
     def ask(self, verb: str, **body: Any) -> dict[str, Any]:
         """Run one request in this seat; a key that KT calls void is forgotten."""
         data = self.load()
@@ -231,6 +268,13 @@ class Place:
             if exc.code == "link_void":
                 self.forget()
             raise
+
+
+def _changed(file: Path) -> float:
+    try:
+        return file.stat().st_mtime
+    except FileNotFoundError:
+        return 0.0
 
 
 def _replace(temp: Path, path: Path) -> None:
@@ -311,7 +355,31 @@ def _show(messages: list[dict], me: str, as_json: bool) -> None:
 
 
 def _note(text: str) -> None:
+    # An agent reads both streams as one, so the result has to come first.
+    sys.stdout.flush()
     print(as_typed(text), file=sys.stderr, flush=True)
+
+
+def _in_codex() -> bool:
+    return bool(os.environ.get("CODEX_THREAD_ID"))
+
+
+def _codex_rules() -> str:
+    """What an agent inside Codex has to know before its first message."""
+    typing = _PLAIN_TYPING if os.name == "nt" else ""
+    return as_typed(f"\nYou run in Codex.\n{_WAKE_CODEX}{typing}")
+
+
+def _warn_if_deaf(place: Place) -> None:
+    """Say that no answer can wake the agent while nothing waits for one."""
+    if place.is_listening():
+        return
+    how = (
+        "run `kt-link wait --wake codex` before you end your turn."
+        if _in_codex()
+        else "keep `kt-link wait` running in the background."
+    )
+    _note(f"Nothing wakes you yet: {how}")
 
 
 def _text(args: argparse.Namespace, missing: str = "") -> str:
@@ -356,6 +424,8 @@ def join_cmd(args: argparse.Namespace) -> None:
             "`kt-link who` shows who is here."
         )
     )
+    if _in_codex():
+        print(_codex_rules(), end="")
 
 
 def who_cmd(args: argparse.Namespace) -> None:
@@ -403,6 +473,7 @@ def send_cmd(args: argparse.Namespace) -> None:
     if reply and not sent.get("quoted"):
         said += f" It quotes nothing: there is no message {args.reply}."
     print(json.dumps(sent) if args.json else said)
+    _warn_if_deaf(place)
 
 
 def _manager_place(args: argparse.Namespace) -> Place:
@@ -437,6 +508,7 @@ def _patiently(request: Callable[[], dict], until: float | None) -> dict[str, An
 
 
 def _next(place: Place, cursor: dict, until: float | None) -> dict[str, Any]:
+    place.still_listening()
     left = POLL_SECONDS if until is None else min(POLL_SECONDS, until - time.time())
     return _patiently(
         lambda: place.ask("wait", cursor=cursor, timeout=max(0.0, left)), until
@@ -454,9 +526,14 @@ def _wakes(message: dict[str, Any], only: list[str]) -> bool:
 
 def wait_cmd(args: argparse.Namespace) -> None:
     place = my_place(args.as_name)
-    if args.wake:
-        _wake_forever(place, args.only)
-        return
+    with place.listening():
+        if args.wake:
+            _wake_forever(place, args.only)
+        else:
+            _wait_once(place, args)
+
+
+def _wait_once(place: Place, args: argparse.Namespace) -> None:
     until = None if args.seconds is None else time.time() + args.seconds
     data = place.load()
     cursor, messages = data["cursor"], []
@@ -499,6 +576,7 @@ def _wake_forever(place: Place, only: list[str]) -> None:
         _prompt_codex(codex, thread, hint)
         again = time.time() + _WAKE_AGAIN
         while time.time() < again and place.load()["cursor"] == before:
+            place.still_listening()
             time.sleep(_READ_PAUSE)
 
 
@@ -611,10 +689,12 @@ def tools_cmd(args: argparse.Namespace) -> None:
 
 
 def _run_tool(args: argparse.Namespace, tool: str, values: dict) -> None:
-    result = my_place(args.as_name).ask("call", tool=tool, args=values)
+    place = my_place(args.as_name)
+    result = place.ask("call", tool=tool, args=values)
     print(json.dumps(result) if args.json else result["text"])
     if result["failed"]:
         raise SystemExit(1)
+    _warn_if_deaf(place)
 
 
 def call_cmd(args: argparse.Namespace) -> None:
@@ -702,6 +782,8 @@ def leave_cmd(args: argparse.Namespace) -> None:
 
 def skill_cmd(args: argparse.Namespace) -> None:
     print(as_typed(SKILL), end="")
+    if _in_codex():
+        print(_codex_rules(), end="")
 
 
 # ── Command line ──────────────────────────────────────────────────

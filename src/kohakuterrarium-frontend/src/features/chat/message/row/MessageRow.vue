@@ -35,7 +35,8 @@
     <div :role="message.triggerContent ? 'button' : undefined" :tabindex="message.triggerContent ? 0 : undefined" :aria-expanded="message.triggerContent ? !!expandedTools['trig_' + message.id] : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="message.triggerContent ? 'cursor-pointer select-none' : ''" @click="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.enter="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.space.prevent="message.triggerContent && toggleTool('trig_' + message.id)">
       <span class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
       <span class="text-xs text-amber-shadow dark:text-amber-light flex-1">
-        <WakeWords v-if="message.why" :why="message.why" />
+        <template v-if="message.triggerName === RESTARTED">{{ t("chat.row.serverRestarted") }}</template>
+        <WakeWords v-else-if="message.why" :why="message.why" />
         <template v-else-if="message.content"
           >{{ triggerText.before }}<span class="font-semibold">{{ message.content }}</span
           >{{ triggerText.after }}</template
@@ -255,7 +256,7 @@ import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import PearlCard from "@/features/canvas/cards/PearlCard.vue"
 import PointingChip from "@/features/canvas/pointing/PointingChip.vue"
 import { isPointing } from "@/features/canvas/pointing/pointing"
-import { WakeWords } from "@/features/gems/lazy"
+import { WakeWords } from "@/features/gems/diary/lazyWakeWords"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost.js"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
 import { sayToChat } from "@/features/chat/widgets/ktui/sayMessage.js"
@@ -275,6 +276,7 @@ import { GEM } from "@/design/format/colors"
 import { useI18n } from "@/platform/i18n/i18n"
 import { around } from "@/platform/i18n/around"
 import { inboundOf } from "@/features/chat/store/inbound/inboundGroups"
+import { RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { clockOf } from "@/features/room/model/rows"
 import { readSkillTurn } from "@/features/chat/message/skillTurn"
 

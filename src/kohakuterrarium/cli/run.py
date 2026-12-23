@@ -21,6 +21,7 @@ from uuid import uuid4
 from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
 from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.cli.recipe_terminal import let_person_talk, person_at_terminal
+from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
@@ -35,10 +36,7 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
-from kohakuterrarium.terrarium.engine.cli.ktui_support import (
-    ktui_unavailable,
-    resume_note,
-)
+from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
 from kohakuterrarium.terrarium.engine.cli.terminal_input import (
     reads_terminal,
     replace_input,
@@ -304,7 +302,11 @@ async def _run(
     drive_kwargs = drive_settings.resolve_drive_kwargs()
     surface = io_mode or "configured"
     mark_startup("engine_create_begin", surface=surface)
-    async with Terrarium(pwd=pwd, **drive_kwargs) as engine:
+    notes = sys.stderr if task is not None else sys.stdout
+    async with (
+        RunEnd(io_mode, notes) as run_end,
+        Terrarium(pwd=pwd, **drive_kwargs) as engine,
+    ):
         mark_startup("engine_entered", surface=surface)
         store: SessionStore | None = None
         focus_creature_id = ""
@@ -389,6 +391,9 @@ async def _run(
             extra_channels=extra_channels,
             approvals=approvals,
         )
+        if store is not None:
+            run_end.ready(engine, graph_id)
+        waiting = False
 
         try:
             if task is not None:
@@ -415,7 +420,7 @@ async def _run(
                     surface="ktui",
                     creature_id=focus_creature_id,
                 )
-                await run_engine_with_ktui(engine, focus_creature_id, store)
+                waiting = await run_engine_with_ktui(engine, focus_creature_id, store)
             elif io_mode == "tui":
                 from kohakuterrarium.terrarium.engine.cli.tui import run_engine_with_tui
 
@@ -441,12 +446,8 @@ async def _run(
                     await asyncio.sleep(1)
         finally:
             if store is not None:
-                if session is not None:
-                    notes = sys.stderr if task is not None else sys.stdout
-                    path = Path(store.path)
-                    title = str(store.meta.get("name") or "")
-                    note = resume_note(io_mode, path, session_dir(), title)
-                    print(f"\n{note}", file=notes)
+                removable = session == "__auto__" and not waiting
+                await run_end.leave(engine, graph_id, store, removable)
         return 0
 
 

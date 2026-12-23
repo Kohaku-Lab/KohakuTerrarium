@@ -119,13 +119,14 @@ async def test_held_messages_go_out_once_the_offer_ends(view, monkeypatch, elsew
     assert setup.hold(shell, "one") and setup.hold(shell, "two")
     assert setup.hold(shell, "three") and setup.forget(shell.queued.pop())
     assert not setup.forget("a queued one of the creature")
-    assert shell.sent == []
+    assert shell.sent == [] and setup.holds_messages
     if elsewhere:
         shell.agent.llm = object()
     else:
         shell.asked.put_nowait(mod.LATER)
     await asyncio.wait_for(task, 5)
     assert shell.sent == ["<one>", "<two>"] and shell.queued == []
+    assert not setup.holds_messages
     assert not setup.hold(shell, "four")
 
 
@@ -198,7 +199,7 @@ async def test_after_the_lessons_a_model_is_offered_where_none_answers(
 
     shell = _Shell("start" if answers else "connect")
     lessons = Lessons(shell, SetupFlow(), "en", left.append, connect)
-    await lessons._after({"after": [], "texts": {"title": {"text": "Tutorial"}}})
+    await lessons._after({"texts": {"title": {"text": "Tutorial"}}})
     offered = [action["id"] for action in shell.panels[0].actions]
     assert offered == ["start" if answers else "connect", "stay"]
     assert bool(left) is answers and bool(opened) is not answers
@@ -206,16 +207,11 @@ async def test_after_the_lessons_a_model_is_offered_where_none_answers(
 
 async def test_after_the_lessons_the_terminal_names_its_own_ways():
     shell = _Shell("stay")
-    after = [
-        {"id": name, "title": {"text": name}, "detail": {"text": f"web {name}"}}
-        for name in ("own_folder", "phone", "more")
-    ]
     lessons = Lessons(shell, SetupFlow(), "en", None, None)
-    await lessons._after({"after": after, "texts": {"title": {"text": "Tutorial"}}})
+    await lessons._after({"texts": {"title": {"text": "Tutorial"}}})
     body = shell.panels[0].body
-    assert "web own_folder" in body
-    assert "web phone" not in body and "`kt serve tunnel`" in body
-    assert "web more" not in body and "`kt marketplace search`" in body
+    assert "**Work in a folder of your own**" in body
+    assert "`kt serve tunnel`" in body and "`kt marketplace search`" in body
 
 
 async def test_a_step_that_fails_is_said_and_the_lesson_stays(monkeypatch):
@@ -329,6 +325,7 @@ async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch):
     await asyncio.wait_for(task, 5)
     assert shell.next_creature == "@kt-claude-code/creatures/claude" and shell.left
     assert shell.sent == [] and shell.draft == "one"
+    assert not setup.holds_messages, "it goes along to the new session"
     following = _Shell()
     following.draft, following.agent.llm = shell.draft, object()
     following.set_text = following.notices.append

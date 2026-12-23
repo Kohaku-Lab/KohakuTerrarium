@@ -30,19 +30,21 @@ from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
-from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
 from kohakuterrarium.core.token_ledger import (
     context_window,
     model_context_window,
     token_snapshot,
 )
 from kohakuterrarium.core.turn import AgentEventStream, ReplyCapture, TurnResult
+from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.external.access import creature_capabilities, selection_status
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.llm.profiles.resolve import _login_provider_for
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.turn import TurnObserver, utc_now
+from kohakuterrarium.session.history.inbound import RESTARTED
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.channels.channels import restore_listen_triggers
 from kohakuterrarium.terrarium.creature.ids import _safe_creature_id
@@ -91,6 +93,18 @@ class CutOff:
 
     text: str
     on_sent: Callable[[], Awaitable[None]] | None = None
+
+
+def _restart_event(text: str) -> TriggerEvent:
+    """What the model reads after a restart; clients show it as a notice."""
+    notice = {"trigger_id": RESTARTED, "event_type": EventType.TIMER, "content": text}
+    return TriggerEvent(
+        type=EventType.TIMER,
+        content=text,
+        context={"trigger": RESTARTED},
+        prompt_override=text,
+        notice=EventNotice("trigger_fired", "the server restarted", notice),
+    )
 
 
 @dataclass
@@ -217,7 +231,9 @@ class Creature:
     async def _tell_to_go_on(self, cut_off: CutOff) -> None:
         try:
             await self.wait_restoration_ready()
-            await self.inject_input(cut_off.text, source="resume")
+            if not self.agent.is_running:
+                raise AgentNotRunningError(f"{self.name!r} is not running")
+            await self.agent.inject_event(_restart_event(cut_off.text))
             if cut_off.on_sent is not None:
                 await cut_off.on_sent()
         except Exception as exc:

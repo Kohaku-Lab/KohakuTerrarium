@@ -5,6 +5,7 @@ A host and a worker over real WebSockets, driven through the routes of the serve
 
 import asyncio
 import shutil
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -93,6 +94,47 @@ async def test_the_file_of_the_worker_goes_and_its_pictures_only_with_the_tick(
         assert kept == ({"another"} if artifacts else {"another", sid})
         assert not one.engine.list_graphs()
         assert waiting_copies(one.sessions) == []
+
+
+@pytest.mark.parametrize("away", [False, True])
+async def test_the_worker_no_longer_reads_what_it_deletes(
+    tmp_path, monkeypatch, scripted, away
+):
+    """Neither the rest of a session that just stopped, nor what a restart left unsent."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        sid, there, _mirror = await _session_with_picture(one)
+        reading, read, read_meanwhile = [], [], []
+        real_open, real_delete = SessionStore.open_readonly, on_node._delete
+
+        def slow_open(path):
+            if Path(path) != there:
+                return real_open(path)
+            reading.append(path)
+            read.append(path)
+            try:
+                time.sleep(0.5)
+                return real_open(path)
+            finally:
+                reading.remove(path)
+
+        def delete(files, artifacts):
+            read_meanwhile.append(bool(reading))
+            before = len(read)
+            time.sleep(0.2)
+            read_meanwhile.append(len(read) > before)
+            return real_delete(files, artifacts)
+
+        monkeypatch.setattr(SessionStore, "open_readonly", staticmethod(slow_open))
+        monkeypatch.setattr(on_node, "_delete", delete)
+        if away:
+            await one.leave()
+        answer = (await one.http.delete(f"/sessions/{sid}")).json()
+        assert answer["node_waits"] is away
+        if away:
+            await one.come_back()
+        await wait_until(lambda: one.engine._ended_session(sid) is None, timeout=10)
+        assert read_meanwhile == [False, False]
+        assert not there.exists()
 
 
 @pytest.mark.parametrize("artifacts", [False, True])

@@ -59,9 +59,9 @@ describe("what counts as newly opened", () => {
     expect(audit.fresh).toEqual([])
   })
 
-  it("leaves out a note, which is nothing open", async () => {
+  it.each(["note", "chosen"])("leaves out what is only stated: %s", async (level) => {
     const audit = await looked()
-    answer({ ...lasting("reach.page_refused"), level: "note" })
+    answer({ ...lasting("reach.stated"), level })
     await audit.load()
     expect(audit.fresh).toEqual([])
   })

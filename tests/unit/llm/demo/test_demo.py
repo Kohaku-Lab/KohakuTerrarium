@@ -15,10 +15,11 @@ from kohakuterrarium.llm.profiles.resolve import (
     profile_to_identifier,
     set_default_model,
 )
+from kohakuterrarium.studio.setup.texts import LANGUAGES
 
 pytestmark = pytest.mark.real_llm_provider
 
-LANGS = ("en", "zh-CN", "zh-TW")
+LANGS = tuple(LANGUAGES)
 
 
 @pytest.fixture(autouse=True)
@@ -44,6 +45,7 @@ CALLED = {"role": "assistant", "content": ""}
 @pytest.mark.parametrize("lang", LANGS)
 async def test_every_message_of_the_user_has_its_own_answer(lang):
     words = script(lang)
+    assert lang == "en" or words.free != script("en").free
     provider = DemoProvider(lang)
     answers = {
         name: await _reply(provider, _user(said)) for name, said in words.send.items()

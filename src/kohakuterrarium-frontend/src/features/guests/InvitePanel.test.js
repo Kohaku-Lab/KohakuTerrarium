@@ -102,6 +102,7 @@ describe("InvitePanel", () => {
       expires_at: 1000,
     })
     const wrapper = mount(InvitePanel)
+    expect(by(wrapper, "invite-intro").text()).toContain("manages KT")
     await flushPromises()
     expect(wrapper.findAll('input[type="radio"]')).toHaveLength(0)
     await by(wrapper, "invite-create").trigger("click")
