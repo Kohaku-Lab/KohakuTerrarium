@@ -1,7 +1,7 @@
 <template>
   <!-- A small trend line for kt.ui stat ``trend``. -->
   <svg v-if="points" class="ktui-sparkline" :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" role="img" :aria-label="`trend: ${values.join(', ')}`" data-test="ktui-sparkline">
-    <polyline :points="points" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+    <polyline :points="points" fill="none" stroke="var(--kg-mark-aquamarine)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
   </svg>
 </template>
 

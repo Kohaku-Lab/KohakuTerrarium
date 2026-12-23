@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full flex flex-col bg-warm-100 dark:bg-[#211F1D]" :class="showFocusRing ? 'ring-1 ring-inset ring-iolite/40 dark:ring-iolite-light/30' : ''" @focusin="onGroupFocus" @mousedown="onGroupFocus">
+  <div class="h-full flex flex-col bg-warm-100 dark:bg-[#211F1D]" :class="showFocusRing ? 'ring-1 ring-inset ring-iolite/40' : ''" @focusin="onGroupFocus" @mousedown="onGroupFocus">
     <SideConversationHost :side="sideConversation" />
     <div role="tablist" class="flex items-end gap-0 px-4 pt-2 shrink-0 min-w-0">
       <div class="flex items-end overflow-x-auto scrollbar-none min-w-0">

@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils"
+import { flushPromises, mount } from "@vue/test-utils"
 import { describe, expect, it, vi } from "vitest"
 import { nextTick } from "vue"
 
@@ -91,8 +91,10 @@ describe("kt.ui renderer", () => {
     expect(entry.summary({ title: "T" })).toBe("T")
   })
 
-  it("renders state, computed values, templates, each, table and chart", () => {
+  it("renders state, computed values, templates, each, table and chart", async () => {
     const { wrapper } = mountTree()
+    await vi.dynamicImportSettled()
+    await flushPromises()
     expect(wrapper.find(".ktui-title").text()).toBe("Split 3 ways")
     expect(wrapper.find('[data-test="ktui-stat-value"]').text()).toBe("40.00")
     expect(wrapper.text()).not.toContain("hidden")
@@ -100,7 +102,7 @@ describe("kt.ui renderer", () => {
     const cells = wrapper.findAll(".ktui-table td").map((c) => c.text())
     expect(cells).toEqual(["tea", "2", "cake", "1"])
     expect(wrapper.find('[data-test="ktui-chart"]').attributes("data-kind")).toBe("bar")
-    expect(wrapper.findAll("rect.ktui-chart-mark")).toHaveLength(2)
+    expect(wrapper.findAll("path.ktui-chart-mark")).toHaveLength(2)
     expect(wrapper.find("img").exists()).toBe(false)
     expect(wrapper.text()).toContain("remote: Only an image inside the working directory")
   })

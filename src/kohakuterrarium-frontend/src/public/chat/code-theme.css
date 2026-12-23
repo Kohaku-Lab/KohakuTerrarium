@@ -1,0 +1,57 @@
+/* Highlighted code in the gems: keyword iolite, string sage, number amber, name sapphire. */
+.hljs {
+  color: var(--kg-text);
+}
+.hljs-comment,
+.hljs-quote {
+  color: var(--kg-muted);
+}
+.hljs-doctag,
+.hljs-keyword,
+.hljs-meta .hljs-keyword,
+.hljs-selector-tag,
+.hljs-template-tag,
+.hljs-type {
+  color: var(--kg-ink-iolite);
+}
+.hljs-meta .hljs-string,
+.hljs-regexp,
+.hljs-string {
+  color: var(--kg-ink-sage);
+}
+.hljs-bullet,
+.hljs-link,
+.hljs-literal,
+.hljs-number,
+.hljs-symbol {
+  color: var(--kg-ink-amber);
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-built_in,
+.hljs-name,
+.hljs-section,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id,
+.hljs-title {
+  color: var(--kg-ink-sapphire);
+}
+.hljs-meta {
+  color: var(--kg-muted);
+}
+.hljs-addition {
+  color: var(--kg-ink-sage);
+  background: var(--kg-wash-sage);
+}
+.hljs-deletion {
+  color: var(--kg-ink-coral);
+  background: var(--kg-wash-removed);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-section,
+.hljs-strong {
+  font-weight: 600;
+}

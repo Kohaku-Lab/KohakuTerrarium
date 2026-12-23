@@ -195,8 +195,13 @@ describe("files in kt.ui blocks", () => {
       { m: "Feb", a: 3, b: 4 },
     ])
     await show(UiTree, tree({ type: "chart", kind: "bar", src: "r.json" }))
-    expect(wrapper.findAll("rect.ktui-chart-mark")).toHaveLength(4)
-    expect(wrapper.find('[data-test="ktui-chart-axis-labels"]').text()).toBe("JanFeb")
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(wrapper.findAll("path.ktui-chart-mark")).toHaveLength(4)
+    expect(wrapper.findAll('[data-test="ktui-chart-place"]').map((p) => p.text())).toEqual([
+      "Jan",
+      "Feb",
+    ])
     wrapper.unmount()
     await show(UiTree, tree({ type: "chart", kind: "radar", src: "r.json", y: ["b"] }))
     expect(wrapper.find('[data-test="ktui-radar"]').exists()).toBe(true)

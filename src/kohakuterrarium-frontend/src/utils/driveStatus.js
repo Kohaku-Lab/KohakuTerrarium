@@ -12,7 +12,7 @@ const STATUS_DISPLAY = {
   waiting: { icon: "i-carbon-time", tone: "info" },
   blocked: { icon: "i-carbon-warning-alt", tone: "bad" },
   paused: { icon: "i-carbon-pause-filled", tone: "warn" },
-  completed: { icon: "i-carbon-checkmark-filled", tone: "good" },
+  completed: { icon: "i-carbon-checkmark-filled", tone: "done" },
   failed: { icon: "i-carbon-close-filled", tone: "bad" },
   cancelled: { icon: "i-carbon-subtract-alt", tone: "neutral" },
   retired: { icon: "i-carbon-archive", tone: "neutral" },
@@ -30,6 +30,7 @@ const AVAILABILITY_DISPLAY = {
 /** Tailwind/unocss classes per tone, for text + chip backgrounds. */
 export const TONE_TEXT = {
   good: "text-aquamarine",
+  done: "text-sage-shadow dark:text-sage-light",
   info: "text-sapphire dark:text-sapphire-light",
   warn: "text-amber-shadow dark:text-amber-light",
   bad: "text-coral",
@@ -38,6 +39,7 @@ export const TONE_TEXT = {
 
 export const TONE_CHIP = {
   good: "bg-aquamarine/15 text-aquamarine",
+  done: "bg-sage/15 text-sage-shadow dark:text-sage-light",
   info: "bg-sapphire/15 text-sapphire dark:text-sapphire-light",
   warn: "bg-amber/15 text-amber-shadow dark:text-amber-light",
   bad: "bg-coral/15 text-coral",
@@ -46,6 +48,7 @@ export const TONE_CHIP = {
 
 export const TONE_BORDER = {
   good: "border-l-aquamarine",
+  done: "border-l-sage",
   info: "border-l-sapphire",
   warn: "border-l-amber",
   bad: "border-l-coral",

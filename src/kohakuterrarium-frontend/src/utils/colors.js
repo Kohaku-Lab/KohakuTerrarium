@@ -19,9 +19,8 @@ export function statusColor(status) {
     case "running":
     case "processing":
       return GEM.aquamarine
-    case "idle":
     case "done":
-      return GEM.amber
+      return GEM.sage
     case "error":
       return GEM.coral
     default:

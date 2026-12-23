@@ -121,7 +121,7 @@ function versionDetail(item) {
   background: rgba(140, 130, 120, 0.14);
 }
 .canvas-item-on {
-  background: rgba(90, 79, 207, 0.12);
+  background: var(--kg-wash-iolite);
 }
 .canvas-item-text {
   flex: 1;

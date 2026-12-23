@@ -93,7 +93,7 @@ const lineTarget = computed(() => {
   if (!expanded.value || !entry.value?.loaded || !props.blockSource) return { placement: "after" }
   return sessionDropAnchor(sessionRows.value, props.blockSource)
 })
-const lineClass = computed(() => ["pointer-events-none absolute inset-x-1 z-10 h-[3px] rounded-full bg-iolite shadow-[0_0_6px_rgba(90,79,207,0.55)] dark:bg-[#8F84FF] dark:shadow-[0_0_8px_rgba(143,132,255,0.85)]", lineTarget.value?.placement === "before" ? "top-0" : "bottom-0"])
+const lineClass = computed(() => ["pointer-events-none absolute inset-x-1 z-10 h-[3px] rounded-full bg-iolite-mark", lineTarget.value?.placement === "before" ? "top-0" : "bottom-0"])
 const menuItems = computed(() => projectMenuItems(props.project, t))
 const icon = computed(() => {
   if (props.project.exists === false) return "i-carbon-folder-off"

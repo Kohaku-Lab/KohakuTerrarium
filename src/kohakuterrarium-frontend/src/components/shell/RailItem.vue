@@ -64,7 +64,7 @@ const statusDot = computed(() => {
   if (!props.instance.is_live) return "bg-warm-400"
   return (
     {
-      running: "bg-iolite",
+      running: "bg-aquamarine",
       paused: "bg-amber",
       errored: "bg-coral",
     }[props.instance.status] ?? "bg-warm-400"

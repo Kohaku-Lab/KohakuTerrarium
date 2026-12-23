@@ -4,7 +4,7 @@
       <div>{{ t("deepLink.install.body") }}</div>
       <code class="px-2 py-1 rounded bg-warm-100 dark:bg-warm-800 font-mono text-xs" data-test="deep-link-spec">{{ spec }}</code>
       <div class="text-[11px] text-warm-500">{{ t("deepLink.install.warning") }}</div>
-      <div v-if="state === 'done'" class="text-iolite text-xs" data-test="deep-link-done">{{ t("deepLink.install.done") }}</div>
+      <div v-if="state === 'done'" class="text-sage-shadow dark:text-sage-light text-xs" data-test="deep-link-done">{{ t("deepLink.install.done") }}</div>
       <div v-if="state === 'failed'" class="text-coral text-xs" data-test="deep-link-failed">{{ message || t("deepLink.install.failed") }}</div>
     </div>
     <template #footer>

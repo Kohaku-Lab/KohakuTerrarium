@@ -10,7 +10,7 @@
       <button class="px-2 py-0.5 rounded border text-[11px] border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700" data-test="view-proposal-cancel" @click="cancelProposal(view)">{{ t("common.cancel") }}</button>
     </div>
     <div v-if="undoable" class="flex flex-wrap items-center gap-2">
-      <div class="i-carbon-checkmark text-aquamarine" />
+      <div class="i-carbon-checkmark text-sage" />
       <span class="text-warm-500">{{ t("viewProposal.applied") }}</span>
       <span class="font-medium">{{ view.applied.title }}:</span>
       <span class="font-mono">{{ view.applied.from }} → {{ view.applied.to }}</span>

@@ -516,12 +516,20 @@ pre,
 
 /* Element Plus — warm theme overrides for both modes */
 :root {
-  --el-color-primary: #5a4fcf;
-  --el-color-primary-light-3: #8b83db;
-  --el-color-primary-light-5: #ada8e7;
-  --el-color-primary-light-7: #cec9f0;
-  --el-color-primary-light-9: #eeedfa;
-  --el-color-primary-dark-2: #4840a6;
+  --el-color-primary: var(--kg-mark-iolite);
+  --el-color-primary-light-3: color-mix(in srgb, var(--kg-mark-iolite) 70%, var(--el-bg-color));
+  --el-color-primary-light-5: color-mix(in srgb, var(--kg-mark-iolite) 50%, var(--el-bg-color));
+  --el-color-primary-light-7: color-mix(in srgb, var(--kg-mark-iolite) 30%, var(--el-bg-color));
+  --el-color-primary-light-8: color-mix(in srgb, var(--kg-mark-iolite) 20%, var(--el-bg-color));
+  --el-color-primary-light-9: color-mix(in srgb, var(--kg-mark-iolite) 10%, var(--el-bg-color));
+  --el-color-primary-dark-2: var(--kg-solid-iolite-hover);
+  --el-color-success: var(--kg-mark-sage);
+  --el-color-success-light-3: color-mix(in srgb, var(--kg-mark-sage) 70%, var(--el-bg-color));
+  --el-color-success-light-5: color-mix(in srgb, var(--kg-mark-sage) 50%, var(--el-bg-color));
+  --el-color-success-light-7: color-mix(in srgb, var(--kg-mark-sage) 30%, var(--el-bg-color));
+  --el-color-success-light-8: color-mix(in srgb, var(--kg-mark-sage) 20%, var(--el-bg-color));
+  --el-color-success-light-9: color-mix(in srgb, var(--kg-mark-sage) 10%, var(--el-bg-color));
+  --el-color-success-dark-2: var(--kg-ink-sage);
   --el-bg-color: var(--color-surface);
   --el-bg-color-overlay: var(--color-surface);
   --el-bg-color-page: var(--color-bg);
@@ -555,6 +563,53 @@ html.dark {
   --el-text-color-secondary: #8a8078;
   --el-text-color-placeholder: #5a5550;
   --el-mask-color: rgba(0, 0, 0, 0.7);
+}
+
+/* The primary colour is a line or mark; words in it take the ink, and a fill under white the solid. */
+html.dark .el-button--primary:not(.is-plain, .is-text, .is-link) {
+  --el-button-bg-color: var(--kg-solid-iolite);
+  --el-button-border-color: var(--kg-solid-iolite);
+  --el-button-hover-bg-color: var(--kg-solid-iolite-hover);
+  --el-button-hover-border-color: var(--kg-solid-iolite-hover);
+  --el-button-active-bg-color: var(--kg-solid-iolite-hover);
+  --el-button-active-border-color: var(--kg-solid-iolite-hover);
+  --el-button-disabled-bg-color: var(--kg-edge-iolite);
+  --el-button-disabled-border-color: transparent;
+}
+html.dark
+  :is(.el-checkbox__input, .el-radio__input).is-checked
+  :is(.el-checkbox__inner, .el-radio__inner),
+html.dark .el-switch.is-checked .el-switch__core {
+  background-color: var(--kg-solid-iolite);
+}
+.el-segmented {
+  --el-segmented-item-selected-bg-color: var(--kg-solid-iolite);
+}
+:is(.el-tabs__item, .el-select-dropdown__item):is(.is-active, .is-selected),
+.el-tabs__item:hover,
+:is(.el-checkbox__input, .el-radio__input).is-checked + :is(.el-checkbox__label, .el-radio__label) {
+  color: var(--kg-ink-iolite);
+}
+.el-button {
+  --el-button-hover-text-color: var(--kg-ink-iolite);
+}
+.el-button--primary {
+  --el-button-hover-text-color: var(--el-color-white);
+}
+.el-button--primary:is(.is-text, .is-link, .is-plain) {
+  --el-button-text-color: var(--kg-ink-iolite);
+}
+.el-link--primary {
+  --el-link-text-color: var(--kg-ink-iolite);
+}
+.el-tag--primary {
+  --el-tag-text-color: var(--kg-ink-iolite);
+}
+.el-tag--success {
+  --el-tag-text-color: var(--kg-ink-sage);
+}
+.el-message--success {
+  --el-message-text-color: var(--kg-ink-sage);
 }
 
 /* Element Plus specific component overrides */
