@@ -265,7 +265,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/budget/plugin.py`.
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
-| `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. |
+| `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. With hard `0` nothing is blocked and the warning repeats every `soft` turns; the same holds for the other axes. |
 | `tool_call_budget` | `[soft, hard]` ints or null | null | Cap on total tool calls. |
 | `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on the seconds spent in model calls; tools and waits for approval do not count. |
 | `subagent_turn_budget` | `[soft, hard]` ints or null | null | Per-sub-agent run turn cap. |

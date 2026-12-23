@@ -330,9 +330,9 @@ Shipped sub-agent configs under
 config under `subagents:` by name.
 
 The task helpers `explore` and `critic` use inspection-only tools and the `budget`
-plugin: soft/hard model calls `8/12`, tool calls `24/40`, absolute `max_turns: 14`,
-and whole-run `timeout: 600` seconds. Neither opts into automatic compaction.
-The default-on `fork` uses the same limits and tools but starts from a detached
+plugin for a reminder to finish every 12 model calls and every 40 tool calls; nothing
+stops them. Neither opts into automatic compaction.
+The default-on `fork` uses the same reminders and tools but starts from a detached
 parent context snapshot and inherits the model through an isolated provider.
 Providers unable to return a distinct instance from `fork()` are rejected, not
 shared. `fork_enabled: false` disables context forks and `/btw`; an explicit

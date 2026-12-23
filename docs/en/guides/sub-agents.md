@@ -39,10 +39,8 @@ and shell execution. Policies for additional capabilities belong in plugins.
 
 | Setting | Both helpers |
 | --- | --- |
-| Budget plugin model calls, soft/hard | 8 / 12 |
-| Budget plugin tool calls, soft/hard | 24 / 40 |
-| Absolute `max_turns` | 14 |
-| Whole-run `timeout` | 600 seconds |
+| Reminder to finish | every 12 model calls and every 40 tool calls |
+| `max_turns`, whole-run `timeout` | None |
 | Automatic compaction | Not enabled by the preset |
 | Interactive | No |
 
@@ -51,14 +49,13 @@ and shell execution. Policies for additional capabilities belong in plugins.
 A fast tool-capable profile can be selected for exploration without forcing a
 weaker model on independent review.
 
-At a soft limit, stop expanding scope and prepare the report. At a hard budget
-limit, the plugin blocks tools but allows text reporting. The absolute loop cap
-bounds a model that keeps requesting tools; reaching it reports failure with
-collected text retained, rather than claiming completion. A natural text finish
-on the last allowed call still completes normally. The emergency timeout is not
-a graceful reporting deadline and may end before a final report is produced.
+At a reminder the helper is asked to finish with a report of what it has. Nothing
+stops it; `stop_task` or the interface does. To cap a run, give the entry
+`max_turns`, `timeout`, or a budget with a hard limit: at the hard limit the plugin
+blocks tools but allows text reporting, and reaching `max_turns` reports failure
+with the collected text retained.
 
-Limits are ceilings, not goals. Partial or blocked reports must name missing
+Partial or blocked reports must name missing
 context, unchecked scope, and the next useful check. Runtime success means the
 agent returned normally, not that its findings establish complete coverage.
 
@@ -78,8 +75,8 @@ subagents:
           tool_call_budget: [30, 50]
 ```
 
-The `plugins` list replaces the preset's list. Keep a reporting allowance between
-the hard model-call budget and the absolute loop cap. `timeout` limits
+The `plugins` list replaces the preset's list. With both a hard model-call budget and `max_turns`, keep
+a reporting allowance between them. `timeout` limits
 the whole run, without the time the run waits for a person's answer. The budget plugin's current `walltime_budget` measures time around LLM
 calls, not total elapsed time including tools; do not use it as a whole-run timer.
 
@@ -95,9 +92,8 @@ helpers.
 coordination, or recursive delegation. It inherits the parent's model but must
 use an isolated provider instance. A provider without a working `fork()` that
 returns a distinct instance is rejected; KT never silently reuses the parent's
-provider. The preset has 8/12 soft/hard model-call and 24/40 tool-call budgets,
-an absolute 14-call cap, a 600-second timeout, no automatic compaction, and no
-shared parent iteration budget. Inherited tool inventories are background, not
+provider. The preset has the same reminders as `explore`, no automatic
+compaction, and no shared parent iteration budget. Inherited tool inventories are background, not
 capabilities granted to the child.
 
 Like every sub-agent, a context fork [follows the parent's policies](#the-parents-policies).

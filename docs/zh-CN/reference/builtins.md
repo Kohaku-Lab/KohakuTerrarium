@@ -257,7 +257,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 内置的 `worker`、`plan`、`research`、`coordinator`、`response` 已移除：旧配置引用它们时，会记一条警告并跳过，严格启动也一样。请更新 kt-biome 或该配置；自定义子代理仍可使用。
 
-`explore`、`critic` 与 `fork` 用 `budget` 插件限制：模型调用软/硬限制 `8/12`、工具调用 `24/40`，`max_turns: 14`，整次执行 `timeout: 600` 秒，且不自动压缩。其余内置子代理加载 `auto-compact`，turn 限制 `40/60`、工具调用 `75/100`。
+`explore`、`critic` 与 `fork` 用 `budget` 插件提醒收尾：每 12 次模型调用、每 40 次工具调用一次，不会被强制停下，且不自动压缩。其余内置子代理加载 `auto-compact`，turn 限制 `40/60`、工具调用 `75/100`。
 
 | 名称 | 工具 | 用途 |
 |---|---|---|

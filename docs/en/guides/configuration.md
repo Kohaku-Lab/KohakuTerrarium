@@ -378,8 +378,8 @@ fork_enabled: false
 ```
 
 The three inspection helpers use `read`, `glob`, `grep`, and `tree`, with
-soft/hard model-call budgets of 8/12, tool-call budgets of 24/40, an absolute
-14-call cap, a 600-second timeout, and no automatic compaction. `fork` inherits
+a reminder to finish every 12 model calls and every 40 tool calls, no cap, and no
+automatic compaction. `fork` inherits
 the parent's model through an isolated provider; providers unable to create a
 distinct instance are rejected. Service presets retain
 `default_plugins: ["auto-compact"]`, `turn_budget: [40, 60]`, and
