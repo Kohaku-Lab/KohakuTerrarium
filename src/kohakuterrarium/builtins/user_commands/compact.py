@@ -36,7 +36,7 @@ class CompactCommand(BaseUserCommand):
             reason = getattr(mgr, "_last_skip_reason", "") or ""
             messages = {
                 "no_controller": (
-                    "Compaction unavailable — no controller is bound to this agent.",
+                    "Compaction unavailable — no controller is bound to this creature.",
                     "Compaction unavailable",
                 ),
                 "too_short": (

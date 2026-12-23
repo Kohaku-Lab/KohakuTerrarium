@@ -15,6 +15,7 @@ from kohakuterrarium.studio.catalog.builtins import (
     get_extension_modules,
     list_extension_packages,
 )
+from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -101,7 +102,7 @@ def extension_new_cli(name: str, *, ui: bool = False, directory: str = ".") -> i
         print(f"Error: {e}")
         return 1
     root = Path(directory) / name
-    print(f"Created {root} ({len(written)} files)")
+    print(f"Created {root} ({counted(len(written), 'file')})")
     if ui and not sdk_testing_dir().is_dir():
         print("Note: the SDK test double was not found (frontend not built);")
         print("      ui/test/kt-sdk/ is empty.")

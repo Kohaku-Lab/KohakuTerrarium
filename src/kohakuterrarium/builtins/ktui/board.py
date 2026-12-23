@@ -22,6 +22,7 @@ from kohakuterrarium.builtins.ktui.trace import (
     trace_body,
     trace_view,
 )
+from kohakuterrarium.utils.counted import counted
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -140,14 +141,15 @@ class Board:
         agents = sum(1 for j in jobs if j.kind == "subagent")
         background = sum(1 for j in jobs if j.background and j.kind == "tool")
         if agents:
-            plural = "s" if agents > 1 else ""
             segments.append(
-                {"label": f"◆ {agents} sub-agent{plural}", "value": "sub-agents"}
+                {"label": f"◆ {counted(agents, 'sub-agent')}", "value": "sub-agents"}
             )
         if background:
-            plural = "s" if background > 1 else ""
             segments.append(
-                {"label": f"⏵ {background} background task{plural}", "value": "jobs"}
+                {
+                    "label": f"⏵ {counted(background, 'background task')}",
+                    "value": "jobs",
+                }
             )
         queued = shell.focused.view.queued_count
         if queued:

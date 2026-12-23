@@ -376,7 +376,7 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # bypass cache for this call
 ## 发现类命令
 
 ```bash
-kt list                         # installed packages + local agents
+kt list                         # 已安装的包 + 本地生物
 kt info path/or/@pkg/creature   # details of one config
 kt extension list               # all tools/plugins/presets from all packages
 kt extension info my-pack       # package metadata + what it ships

@@ -27,7 +27,7 @@ export default {
   "settings.providers.more": "更多操作",
   "settings.providers.removeProvider": "移除提供者",
 
-  "common.agent": "生物配置",
+  "common.agent": "生物",
   "common.cached": "已快取",
   "common.cancel": "取消",
   "resumeImages.title": "歷史圖片無法使用",
@@ -403,7 +403,6 @@ export default {
   "settings.backends.name": "提供者名稱",
   "settings.backends.backendType": "後端類型",
   "settings.backends.baseUrl": "基底 URL",
-  "settings.backends.deleteConfirm": "要刪除此提供者嗎？",
   "settings.backends.providerName": "提供者識別名稱",
   "settings.backends.providerNameHint":
     "提供者原生工具用來比對的相容鍵，預設為提供者名稱。設為「codex」即可在自己的端點上使用 Codex 相容工具。",
@@ -553,7 +552,7 @@ export default {
   "chat.processingRetryBg": "KohakUwUing... (等待重試… + {n} 個背景任務)",
   "chat.processingStreaming": "KohakUwUing...（生成中）",
   "chat.processingStreamingBg": "KohakUwUing...（生成中 + {n} 個背景任務）",
-  "chat.writingApp": "正在撰寫應用程式… {size}",
+  "chat.writingCanvas": "正在寫畫布上的內容… {size}",
   "chat.writingTool": "正在撰寫 {tool} 參數… {size}",
   "app.reload": "重新載入",
   "app.source": "檢視原始碼",

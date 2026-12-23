@@ -154,6 +154,12 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 - 参数：`expression`、`ref`。
 
 
+### Canvas
+
+**`canvas`**：制作、修改和读取珍珠：聊天旁边 canvas 上的网页（可运行的 HTML）、Markdown 文档、代码和图片，版本保存在会话里。`show_app` 和 `canvas_image` 是它的旧名，在配置和调用中仍然有效。连接 Web UI 时由 `ui.apps` 插件提供；写进 `tools:` 则在所有客户端都有。改动时若已有更新的版本（例如用户改过），互不相碰的修改会合在一起；有冲突时不改动任何内容，而是返回那个版本。
+
+- 参数：`action`（make、edit、read）；`kind`、`title`、`content` 或 `path`；`pearl`、`version`、`edits`；网页另有 `data`、`surface`、`wait_for`、`timeout_s`。
+
 ### 互动与记忆
 
 **`ask_user`**：在用户打开的界面里提出一个自由回答的问题，并等待回答。没有界面连着时立刻返回。
@@ -231,7 +237,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 [特权节点](../concepts/multi-agent/privileged-node.md#谁可以做什么)。其他机器上的成员
 也适用；离线的机器不会被变更。
 
-- **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。
+- **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。特权生物能在组的每一条
+  频道上发送，包括只有其他机器上的生物在用的频道。
   参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
 - **`group_send`**：绕过频道，直接送消息给一只生物：呼叫者的创建者、自己的团队
   或特权节点，在其他机器上也可以。那台机器离线时消息会等待（`held_for`）。

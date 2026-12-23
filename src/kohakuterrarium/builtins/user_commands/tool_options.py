@@ -31,7 +31,7 @@ class ToolOptionsCommand(BaseUserCommand):
         helper = getattr(agent, "native_tool_options", None)
         if helper is None:
             return UserCommandResult(
-                error="This agent does not expose native_tool_options.",
+                error="This creature does not expose native_tool_options.",
             )
 
         try:
@@ -48,7 +48,7 @@ class ToolOptionsCommand(BaseUserCommand):
             return UserCommandResult(
                 error=(
                     f"Tool {tool_name!r} is not a registered provider-native "
-                    "tool on this agent."
+                    "tool on this creature."
                 )
             )
 
@@ -134,7 +134,7 @@ def _render_overview(agent: Any) -> str:
         )
         lines.append(f"{name}: {summary}")
     if not lines:
-        return "No provider-native tools with editable options on this agent."
+        return "No provider-native tools with editable options on this creature."
     lines.append("")
     lines.append("Edit with: /tool_options <tool> key=value …  (or --reset)")
     return "\n".join(lines)

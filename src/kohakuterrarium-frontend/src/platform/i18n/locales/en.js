@@ -28,13 +28,13 @@ export default {
   "settings.providers.more": "More actions",
   "settings.providers.removeProvider": "Remove provider",
 
-  "common.agent": "Agent",
+  "common.agent": "Creature",
   "common.cached": "Cached",
   "common.cancel": "Cancel",
   "common.back": "Back",
   "resumeImages.title": "Historical images unavailable",
-  "resumeImages.summary":
-    "{total} unavailable references: {files} original files and {artifacts} session copies. {repairable} can be replaced with notes.",
+  "resumeImages.summary": ({ total, files, artifacts, repairable }) =>
+    `${total} unavailable reference${total === 1 ? "" : "s"}: ${files} original file${files === 1 ? "" : "s"} and ${artifacts} session cop${artifacts === 1 ? "y" : "ies"}. ${repairable} can be replaced with notes.`,
   "resumeImages.worker": "Checked on worker: {node}",
   "resumeImages.turn": "Turn {turn_index}",
   "resumeImages.more": "{count} more not shown.",
@@ -110,7 +110,7 @@ export default {
   "sessions.resumePhase.migrating": "Migrating session",
   "sessions.resumePhase.compacting": "Compacting session",
   "sessions.resumePhase.loading": "Restoring creatures",
-  "sessions.total": ({ count }) => `${count} sessions total`,
+  "sessions.total": ({ count }) => `${count} session${count === 1 ? "" : "s"} total`,
   "sessions.prev": "Prev",
   "sessions.next": "Next",
   "sessions.yesterday": "Yesterday",
@@ -411,7 +411,6 @@ export default {
   "settings.backends.name": "Provider name",
   "settings.backends.backendType": "Backend type",
   "settings.backends.baseUrl": "Base URL",
-  "settings.backends.deleteConfirm": "Delete this provider?",
   "settings.backends.providerName": "Provider identity",
   "settings.backends.providerNameHint":
     "The compatibility key that provider-native tools match against. Defaults to the provider name. Set to 'codex' to expose Codex-compatible tools on your own endpoint.",
@@ -558,14 +557,15 @@ export default {
   "chat.processing": "KohakUwUing...",
   "chat.bgResultTool": "background tool result delivered: {label}",
   "chat.bgResultSubagent": "background sub-agent result delivered: {label}",
-  "chat.bgResultMany": "{count} background results delivered",
+  "chat.bgResultMany": ({ count }) =>
+    `${count} background result${count === 1 ? "" : "s"} delivered`,
   "chat.processingRecovery": "KohakUwUing... (recovering model connection…)",
   "chat.processingRecoveryBg": "KohakUwUing... (recovering model connection… + {n} background)",
   "chat.processingRetry": "KohakUwUing... (waiting to retry…)",
   "chat.processingRetryBg": "KohakUwUing... (waiting to retry… + {n} background)",
   "chat.processingStreaming": "KohakUwUing... (streaming)",
   "chat.processingStreamingBg": "KohakUwUing... (streaming + {n} background)",
-  "chat.writingApp": "Writing app… {size}",
+  "chat.writingCanvas": "Writing for the canvas… {size}",
   "chat.writingTool": "Writing {tool} arguments… {size}",
   "app.reload": "Reload",
   "app.source": "View source",
@@ -628,7 +628,7 @@ export default {
   "chat.disconnected": "Disconnected — reconnecting…",
   "chat.dropToAttach": "Drop files to attach",
   "chat.queueShowMore": ({ count }) => `+${count} more queued`,
-  "chat.showEarlier": ({ count }) => `Show ${count} earlier messages`,
+  "chat.showEarlier": ({ count }) => `Show ${count} earlier message${count === 1 ? "" : "s"}`,
   "chat.queueCollapse": "Show fewer",
   "chat.queueEdit": "Edit queued message",
   "chat.queueCancel": "Cancel queued message",
@@ -645,7 +645,7 @@ export default {
   "chat.editMergedTextDisabled":
     "This message has multiple interleaved text blocks. Merged text editing is disabled; you can still change attachments or save unchanged.",
   "chat.moreActions": "More actions",
-  "chat.toolBatchHeader": ({ count }) => `${count} tool calls`,
+  "chat.toolBatchHeader": ({ count }) => `${count} tool call${count === 1 ? "" : "s"}`,
   "chat.toolBatchExpand": "Expand tool calls",
   "chat.toolBatchCollapse": "Collapse tool calls",
   "chat.cumulativeInputTokens": "Cumulative input tokens",
@@ -936,7 +936,7 @@ export default {
   "studio.module.preview.usedInTitle": "Used in creatures",
   "studio.module.preview.renameTitle": "Rename will break existing wirings",
   "studio.module.preview.renameHint": ({ old, count }) =>
-    `${count} creature${count === 1 ? "" : "s"} currently wire ${old}. Renaming without updating those wirings will fail at runtime.`,
+    `${count} ${count === 1 ? "creature currently wires" : "creatures currently wire"} ${old}. Renaming without updating those wirings will fail at runtime.`,
 
   "studio.module.peers.empty": "No other workspace modules of this kind yet.",
 
@@ -1066,9 +1066,9 @@ export default {
   "sessionViewer.tree.title": "Session tree",
   "sessionViewer.tree.parent": "Parent",
   "sessionViewer.tree.child": "Child fork",
-  "sessionViewer.tree.attached": "Attached agent",
+  "sessionViewer.tree.attached": "Attached creature",
   "sessionViewer.tree.atTurn": ({ n }) => `at turn ${n}`,
-  "sessionViewer.tree.standalone": "Standalone session — no forks or attached agents.",
+  "sessionViewer.tree.standalone": "Standalone session — no forks or attached creatures.",
 
   "sessionViewer.overview.started": "Started",
   "sessionViewer.overview.lastActive": "Last active",
@@ -1300,7 +1300,7 @@ export default {
   "settings.desktop.diagnosticsSaved": "Saved to {path}",
   "settings.desktop.diagnosticsFailed": "The file could not be saved.",
   "settings.desktop.backendUptime": "up {time}",
-  "settings.desktop.backendRestarts": "{count} restarts",
+  "settings.desktop.backendRestarts": ({ count }) => `${count} restart${count === 1 ? "" : "s"}`,
   "deepLink.install.title": "Install a package?",
   "deepLink.install.body": "A link asks to install this package from the marketplace:",
   "deepLink.install.warning": "Packages run code on this computer. Install only what you trust.",
@@ -1363,8 +1363,9 @@ export default {
 
   // ─── Cluster (lab-host multi-node UI surface) ───────────────────
   "cluster.pill.hostOnly": "LAB · host-only",
-  "cluster.pill.sites": ({ n }) => `LAB · ${n} sites`,
-  "cluster.pill.tooltip": ({ n }) => `Lab cluster: ${n} connected sites — click for details`,
+  "cluster.pill.sites": ({ n }) => `LAB · ${n} site${n === 1 ? "" : "s"}`,
+  "cluster.pill.tooltip": ({ n }) =>
+    `Lab cluster: ${n} connected site${n === 1 ? "" : "s"} — click for details`,
   "cluster.popover.title": "Connected sites",
   "cluster.popover.close": "Close",
   "cluster.site.host": "host",
@@ -1538,7 +1539,7 @@ export default {
   "graph.node.subagentCount": ({ count }) => `${count} sub-agent${count === 1 ? "" : "s"}`,
   "graph.channel.members": ({ senders, listeners }) => `${senders} in · ${listeners} out`,
   "graph.channel.summary": ({ senders, listeners, messages }) =>
-    `${senders} sending · ${listeners} listening · ${messages} messages`,
+    `${senders} sending · ${listeners} listening · ${messages} message${messages === 1 ? "" : "s"}`,
   "graph.channel.latest": ({ sender }) => `Latest from ${sender}`,
   "graph.channel.postPlaceholder": "Post to this channel as you…",
   "graph.channel.noMembers": "No creature is wired to this channel.",

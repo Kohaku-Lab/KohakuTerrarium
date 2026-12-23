@@ -34,6 +34,7 @@ KohakuTerrarium 的 `kt` CLI 和 網頁介面是同一個引擎的兩種介面�
 | `kt config mcp list/add/delete` | 設定 → **MCP 伺服器** | ✅ |
 | `kt config mcp edit` | 設定 → MCP 伺服器 → 列 **編輯** 按鈕 → 彈窗 | ✅ |
 | `kt config spawn show/set` | 設定 → **生物執行** → 生成生物的空間 | ✅ |
+| `kt config node show/set` | 設定 → **生物執行** → 生物在哪裡執行 | ✅ |
 | `kt config show / path` | 設定 → **儲存** → 檔案表格 | ✅ |
 | `kt config edit <name>` | 設定 → 儲存 → 列 **編輯** | ✅ |
 

@@ -231,6 +231,10 @@ class LLMNotConfiguredError(LLMError, ValueError):
     """No usable LLM could be resolved from the available configuration."""
 
 
+class ProviderMissingError(LLMNotConfiguredError):
+    """The provider of a saved model preset is gone."""
+
+
 # ---------------------------------------------------------------------------
 # Sessions
 # ---------------------------------------------------------------------------

@@ -163,7 +163,7 @@ async def resume_here(
             image_repair_confirmation=image_repair_confirmation,
         )
     except MissingResumeImagesError as exc:
-        detail = exc.report.detail()
+        detail = exc.detail
         if member_id is not None:
             detail = {**detail, "node": HOST_NODE, "member_id": member_id}
         raise HTTPException(status_code=409, detail=detail) from exc

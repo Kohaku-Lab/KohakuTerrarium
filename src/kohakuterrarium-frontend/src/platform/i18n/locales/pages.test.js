@@ -65,7 +65,9 @@ const SOURCES = import.meta.glob(
   ],
   { query: "?raw", import: "default", eager: true },
 )
-const placeholders = (text) => (text.match(/\{\w+\}/g) || []).sort()
+const named = new Proxy({}, { get: (_, name) => `{${name}}` })
+const placeholders = (text) =>
+  ((typeof text === "function" ? text(named) : text).match(/\{\w+\}/g) || []).sort()
 
 describe.each(Object.entries({ drives, library }))("%s", (name, words) => {
   it.each(SUPPORTED_LOCALES)("has every text with its placeholders in %s", (locale) => {

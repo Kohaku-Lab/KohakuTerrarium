@@ -23,7 +23,7 @@ class _ShowApp(BaseTool):
 
     @property
     def tool_name(self) -> str:
-        return "show_app"
+        return "canvas"
 
     @property
     def description(self) -> str:
@@ -129,7 +129,7 @@ class TestInitialPrompt:
     async def test_gated_tool_absent_from_the_initial_prompt(self, tmp_path):
         agent, _ = await _agent(tmp_path)
         prompt = agent.get_system_prompt()
-        assert "show_app" not in prompt
+        assert "canvas" not in prompt
         assert "APP-GUIDANCE-MARKER" not in prompt
 
 
@@ -138,13 +138,13 @@ class TestRendererChanges:
         agent, feed = await _agent(tmp_path)
         feed.set({"kt.app": 1})
         prompt = agent.get_system_prompt()
-        assert "`show_app`" in prompt and "APP-GUIDANCE-MARKER" in prompt
+        assert "`canvas`" in prompt and "APP-GUIDANCE-MARKER" in prompt
 
     async def test_detach_removes_the_tool_again(self, tmp_path):
         agent, feed = await _agent(tmp_path)
         feed.set({"kt.app": 1})
         feed.set({})
-        assert "show_app" not in agent.get_system_prompt()
+        assert "canvas" not in agent.get_system_prompt()
 
     async def test_unrelated_renderer_change_does_not_refresh(self, tmp_path):
         agent, feed = await _agent(tmp_path)
@@ -165,9 +165,9 @@ class TestRendererChanges:
         await agent._processing_lock.acquire()
         try:
             feed.set({"kt.app": 1})
-            assert "show_app" not in agent.get_system_prompt()
+            assert "canvas" not in agent.get_system_prompt()
             assert agent.apply_pending_prompt_refresh() is True
-            assert "`show_app`" in agent.get_system_prompt()
+            assert "`canvas`" in agent.get_system_prompt()
             assert agent.apply_pending_prompt_refresh() is False
         finally:
             agent._processing_lock.release()
@@ -193,11 +193,11 @@ class TestRendererChanges:
         agent._processing_lock.release()
         await agent.start()
         try:
-            assert "show_app" not in agent.get_system_prompt()
+            assert "canvas" not in agent.get_system_prompt()
             await agent.run("hi")
         finally:
             await agent.stop()
-        assert "`show_app`" in agent.get_system_prompt()
+        assert "`canvas`" in agent.get_system_prompt()
         assert agent._prompt_refresh_pending is False
 
     async def test_plugin_prompt_renderer_refreshes_both_ways(self, tmp_path):
@@ -232,7 +232,7 @@ class TestRendererChanges:
             pwd=str(tmp_path),
         )
         agent.watch_renderers()
-        assert "show_app" not in agent.get_system_prompt()
+        assert "canvas" not in agent.get_system_prompt()
         assert agent.apply_pending_prompt_refresh() is False
 
 

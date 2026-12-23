@@ -158,7 +158,7 @@ export default {
     "gems.why.list": "清单上还有事",
     "gems.why.asked": "你叫醒了它",
     "gems.why.news": "有事情发生",
-    "gems.why.letter": "有智能体写消息给它",
+    "gems.why.letter": "有生物写消息给它",
     "gems.why.chosen": "自己定的时间",
     "gems.why.chosenText": "自己定的时间：{text}",
     "gems.why.itemText": "清单上的：{text}",

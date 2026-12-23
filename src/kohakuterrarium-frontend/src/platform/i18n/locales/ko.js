@@ -28,7 +28,7 @@ export default {
   "settings.providers.removeProvider": "제공자 제거",
 
   "lab.library.title": "라이브러리",
-  "common.agent": "에이전트",
+  "common.agent": "크리처",
   "common.cached": "캐시됨",
   "common.cancel": "취소",
   "common.back": "뒤로",
@@ -316,7 +316,6 @@ export default {
   "settings.backends.name": "제공자 이름",
   "settings.backends.backendType": "백엔드 종류",
   "settings.backends.baseUrl": "기본 URL",
-  "settings.backends.deleteConfirm": "이 제공자를 삭제할까요?",
   "settings.backends.providerName": "제공자 식별 이름",
   "settings.backends.providerNameHint":
     "제공자 고유 도구가 대조하는 호환 키입니다. 기본값은 제공자 이름입니다. 'codex'로 설정하면 직접 운영하는 엔드포인트에서 Codex 호환 도구를 쓸 수 있습니다.",
@@ -473,7 +472,7 @@ export default {
   "chat.processingRetryBg": "KohakUwUing... (재시도 대기 중… + 백그라운드 {n}개)",
   "chat.processingStreaming": "KohakUwUing... (스트리밍 중)",
   "chat.processingStreamingBg": "KohakUwUing... (스트리밍 중 + 백그라운드 {n}개)",
-  "chat.writingApp": "앱 작성 중… {size}",
+  "chat.writingCanvas": "캔버스에 쓰는 중… {size}",
   "chat.writingTool": "{tool} 인수 작성 중… {size}",
   "app.reload": "새로고침",
   "app.source": "소스 보기",

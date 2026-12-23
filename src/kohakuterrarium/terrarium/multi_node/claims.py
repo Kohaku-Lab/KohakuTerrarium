@@ -72,22 +72,17 @@ def claim_ids(service: object) -> Iterator[IdClaim]:
             other.ended |= claim.ids
 
 
-@contextmanager
-def ids_apart(service: Any, *, resumes: str = "") -> Iterator[None]:
-    """Have the engine of this computer give out no creature id of another machine.
+def ids_taken(service: Any, *, resumes: str = "") -> list[str]:
+    """The creature ids of other machines, which this computer must not give out.
 
     The ids of the saved session ``resumes`` are its own again, whoever had them.
     """
-    local = getattr(service, "local", None)
-    if local is None:
-        yield
-        return
+    if not hasattr(service, "_id_claims"):
+        return []
     taken = cached_ids(service, without=service.node_id)
     taken |= record_of(service).ids_away(without=(resumes,))
     taken = taken.union(*(claim.ids for claim in service._id_claims))
-    taken -= graph_members(service, resumes)
-    with local.engine._recipe_identities.avoiding(sorted(taken)):
-        yield
+    return sorted(taken - graph_members(service, resumes))
 
 
 def choose_for_recipe(names: Iterable[str]) -> ChooseIds:

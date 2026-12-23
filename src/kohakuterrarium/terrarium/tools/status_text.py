@@ -28,11 +28,14 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
         sections.append(elsewhere)
     if snapshot.get("waiting"):
         sections.append(_waiting(snapshot["waiting"]))
-    sections.append(_members(snapshot["creatures"], me["creature_id"], labels))
-    sections.append(_channels(snapshot["channels"], labels))
+    channels = snapshot["channels"]
+    sections.append(
+        _members(snapshot["creatures"], me["creature_id"], labels, channels)
+    )
+    sections.append(_channels(channels, labels))
     if snapshot["output_edges"]:
         sections.append(_wiring(snapshot["output_edges"], labels))
-    histories = [c for c in snapshot["channels"] if "history" in c]
+    histories = [c for c in channels if "history" in c]
     if histories:
         sections.append(_messages(histories))
     if snapshot.get("outside"):
@@ -118,7 +121,12 @@ def _label(creature: dict[str, Any]) -> str:
     return name if name == cid else f"{name} [{cid}]"
 
 
-def _members(creatures: list[dict[str, Any]], me: str, labels: dict[str, str]) -> str:
+def _members(
+    creatures: list[dict[str, Any]],
+    me: str,
+    labels: dict[str, str],
+    channels: list[dict[str, Any]],
+) -> str:
     lines = [f"## Members ({len(creatures)})"]
     for c in creatures:
         you = " (you)" if c["creature_id"] == me else ""
@@ -140,6 +148,8 @@ def _members(creatures: list[dict[str, Any]], me: str, labels: dict[str, str]) -
         lines.append(f"- {labels[c['creature_id']]}{you}: {', '.join(facts)}")
         listens = ", ".join(c["listen_channels"]) or NONE
         sends = ", ".join(c["send_channels"]) or NONE
+        if c.get("is_privileged") and channels:
+            sends = "every channel"
         lines.append(f"    listens: {listens} | sends: {sends}")
     return "\n".join(lines)
 

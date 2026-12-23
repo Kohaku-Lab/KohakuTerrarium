@@ -27,7 +27,6 @@ PLAIN = (
     "[Your memory: your notes, word for word. A note says what held when it was "
     "written; what you learn later holds over it.]"
 )
-AS_IT_STANDS = "[Your memory as it stands, word for word.]"
 END = "[End of memory]"
 
 # Turns since a note was written as a whole, and since its last change.

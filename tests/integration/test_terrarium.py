@@ -693,12 +693,17 @@ class TestTerrariumIntegration:
         orders = engine._environments[gid].shared_channels.get("orders")
         assert orders.history[-1].content == "ship it"
         assert orders.history[-1].sender == "lead"
-        # send_channel on a channel the caller is NOT wired to is rejected.
-        bad_send = await SendChannelTool()._execute(
-            {"channel": "tasks", "message": "nope"}, context=ctx
-        )
-        assert bad_send.error is not None
-        assert "not wired as sender" in bad_send.error
+        # On a channel nobody wired them to, a privileged creature may send and
+        # an ordinary one may not.
+        worker_ctx = replace(ctx, agent_name="worker", creature_id=worker_id)
+        for caller, text in ((ctx, "from the lead"), (worker_ctx, "nope")):
+            sent = await SendChannelTool()._execute(
+                {"channel": "tasks", "message": text}, context=caller
+            )
+            assert (sent.error is None) is (caller is ctx)
+        assert "not wired as sender" in sent.error
+        tasks = engine._environments[gid].shared_channels.get("tasks")
+        assert [m.content for m in tasks.history][-1:] == ["from the lead"]
 
         # 6. group_send — fire-and-forget point-to-point to the worker.
         gs_res = await GroupSendTool()._execute(
@@ -2044,6 +2049,29 @@ class TestTerrariumIntegration:
             queued = findings._subscribers[sub_id]
             assert queued.qsize() == 1
             assert queued.get_nowait().content == "found it"
+
+        # The privileged ``root`` has no send edge and sends on each channel at
+        # once; only those the recipe wired as listeners get it.
+        root = engine.get_creature("root")
+        assert graph.send_edges["root"] == set()
+        first = await SendChannelTool()._execute(
+            {"channel": "findings", "message": "look here"},
+            context=ToolContext(
+                agent_name="root",
+                creature_id="root",
+                session=None,
+                working_dir=tmp_path,
+                environment=env,
+            ),
+        )
+        assert first.error is None, first.error
+        assert root.send_channels == [] and graph.send_edges["root"] == set()
+        for sub_id in ("scout_findings", "writer_findings", "root_findings"):
+            queued = findings._subscribers[sub_id]
+            assert queued.get_nowait().content == "look here"
+        await engine._runtime_prompt.refresh_creature(root)
+        prompt = root.agent.get_system_prompt()
+        assert "You may send on every channel of the group" in prompt
 
         # --- per-creature ops the Protocol exposes to Studio -------------
         # The studio panels (scratchpad / triggers / env / system-prompt /

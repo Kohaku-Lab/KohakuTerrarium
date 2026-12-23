@@ -387,8 +387,10 @@ kt config provider edit <name>
 #### `kt config provider delete`
 
 ```
-kt config provider delete <name>
+kt config provider delete <name> [--presets | --no-presets]
 ```
+
+`--presets` 会一起删除该 provider 的 preset，`--no-presets` 会保留它们。两者都没给时，在终端里会列出名称并询问，在脚本里则保留。保留的 preset 在重新添加同名 provider 后就能继续使用。命令会说明哪些设置（例如默认模型或某个 Gem）现在没有可用的模型。
 
 ### `kt config llm` (别名：`kt config model`、`kt config preset`)
 
@@ -482,6 +484,15 @@ kt config key delete <provider>
 
 ```
 kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|default>}
+```
+
+### `kt config node`
+
+显示或选择服务器的生物在哪里运行（[节点进程](configuration.md#节点进程-nodejson)）。
+服务器在启动时读取。
+
+```
+kt config node {show | set process <same|separate|default>}
 ```
 
 ### `kt config drive`
@@ -976,6 +987,7 @@ kt mcp logout <name> [--agent <path>]
 | `<PROVIDER>_API_KEY` | 每个 provider 的 `api_key_env` 指到的变数。 |
 | `KT_LOOP_STALL_MS` | 服务器进程：事件循环超过这么多毫秒没有响应时，记录它停在哪里。默认 `500`，最小 `20`；设为 `0` 则关闭。见[服务部署](../guides/serving.md#服务器停止响应时)。 |
 | `KT_LOOP_STALL_LOG_SECONDS` | 服务器进程：两条此类日志之间的最短间隔（秒）。默认 `10`。 |
+| `KT_NODE_PROCESS` | 服务器进程：`separate` 让生物在自己的进程里运行，`same` 则在服务器里。优先于 `node.json`；见[节点进程](configuration.md#节点进程-nodejson)。 |
 | `KT_<SHELL>_PATH` | 覆盖指定 shell 的 executable（例如 `KT_BASH_PATH`）；优先于 `KT_SHELL_PATH`。 |
 | `KT_SHELL_PATH` | 在没有指定 shell 专用覆盖时，覆盖 `bash` 工具使用的 shell executable。 |
 | `KT_CONFIG_DIR` | 设置、密钥、会话、包与 web daemon 状态文件所在的目录（默认 `~/.kohakuterrarium`）。 |

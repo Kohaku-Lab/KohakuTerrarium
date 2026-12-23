@@ -1,6 +1,6 @@
 ---
 title: Terminal commands (kt-ui, kt-cli, kt-tui)
-summary: Install KohakuTerrarium for the terminal with one line, work with agents in kt-ui, keep sessions running in the background, and manage the install.
+summary: Install KohakuTerrarium for the terminal with one line, work with creatures in kt-ui, keep sessions running in the background, and manage the install.
 tags:
   - guides
   - cli
@@ -12,7 +12,7 @@ tags:
 
 In a terminal you use two commands:
 
-- **`kt-ui`** to work with agents: ktui, KohakuTerrarium's terminal front end.
+- **`kt-ui`** to work with creatures: ktui, KohakuTerrarium's terminal front end.
 - **`kt`** to manage things: config, login, packages, `kt serve`, updates.
 
 `kt-cli` and `kt-tui` are `kt-ui` opening in a given layout (see below); `kt ui`, `kt cli`

@@ -25,7 +25,7 @@ export default {
     "projectDrag.pendingHint": "工作目录正在切换，切换完成后即可发送消息。",
     "projectDrag.moveFailed": "无法将会话移到此项目。",
     "projectDrag.reorderFailed": "无法保存项目顺序。",
-    "projectDrag.external_creature_unsupported": "含有外部或由运行框架托管的智能体的会话无法移动。",
+    "projectDrag.external_creature_unsupported": "含有外部或由运行框架托管的生物的会话无法移动。",
     "projectDrag.remote_node_unsupported": "远程节点上的会话无法移动。",
     "projectDrag.mixed_node_unsupported": "跨多个节点的会话无法移动。",
     "projectDrag.mixed_workspace_unsupported":
@@ -43,7 +43,7 @@ export default {
     "projectDrag.moveFailed": "無法將工作階段移到此專案。",
     "projectDrag.reorderFailed": "無法儲存專案順序。",
     "projectDrag.external_creature_unsupported":
-      "含有外部或由執行框架代管的代理程式的工作階段無法移動。",
+      "含有外部或由執行框架代管的生物的工作階段無法移動。",
     "projectDrag.remote_node_unsupported": "遠端節點上的工作階段無法移動。",
     "projectDrag.mixed_node_unsupported": "跨多個節點的工作階段無法移動。",
     "projectDrag.mixed_workspace_unsupported":
@@ -63,7 +63,7 @@ export default {
     "projectDrag.moveFailed": "セッションをこのプロジェクトに移動できませんでした。",
     "projectDrag.reorderFailed": "プロジェクトの順序を保存できませんでした。",
     "projectDrag.external_creature_unsupported":
-      "外部またはハーネス管理のエージェントを含むセッションは移動できません。",
+      "外部またはハーネス管理のクリーチャーを含むセッションは移動できません。",
     "projectDrag.remote_node_unsupported": "リモートノード上のセッションは移動できません。",
     "projectDrag.mixed_node_unsupported": "複数のノードにまたがるセッションは移動できません。",
     "projectDrag.mixed_workspace_unsupported":
@@ -84,7 +84,7 @@ export default {
     "projectDrag.moveFailed": "Die Sitzung konnte nicht in dieses Projekt verschoben werden.",
     "projectDrag.reorderFailed": "Die Projektreihenfolge konnte nicht gespeichert werden.",
     "projectDrag.external_creature_unsupported":
-      "Sitzungen mit externen oder über ein Harness verwalteten Agenten können nicht verschoben werden.",
+      "Sitzungen mit externen oder über ein Harness verwalteten Kreaturen können nicht verschoben werden.",
     "projectDrag.remote_node_unsupported":
       "Sitzungen auf einem entfernten Knoten können nicht verschoben werden.",
     "projectDrag.mixed_node_unsupported":
@@ -107,7 +107,7 @@ export default {
     "projectDrag.moveFailed": "세션을 이 프로젝트로 이동할 수 없습니다.",
     "projectDrag.reorderFailed": "프로젝트 순서를 저장할 수 없습니다.",
     "projectDrag.external_creature_unsupported":
-      "외부 또는 하네스에서 관리하는 에이전트가 있는 세션은 이동할 수 없습니다.",
+      "외부 또는 하네스에서 관리하는 크리처가 있는 세션은 이동할 수 없습니다.",
     "projectDrag.remote_node_unsupported": "원격 노드의 세션은 이동할 수 없습니다.",
     "projectDrag.mixed_node_unsupported": "여러 노드에 걸친 세션은 이동할 수 없습니다.",
     "projectDrag.mixed_workspace_unsupported":

@@ -1,5 +1,6 @@
 """Change who is in a running session, and what it and its members are called."""
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -118,16 +119,18 @@ async def add_creature_op(
     service: Any,
     *,
     session_id: str,
-    config: dict[str, Any],
+    config: CreatureConfig | dict[str, Any],
     is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
 ) -> str:
-    """``config`` holds the fields of a :class:`CreatureConfig`."""
+    """``config`` is a :class:`CreatureConfig` or holds its fields."""
+    if isinstance(config, dict):
+        config = CreatureConfig(**{**config, "base_dir": Path(config["base_dir"])})
     return await add_creature(
         service,
         session_id,
-        CreatureConfig(**{**config, "base_dir": Path(config["base_dir"])}),
+        config,
         is_privileged=is_privileged,
         start=start,
         watched=watched,
@@ -145,11 +148,12 @@ async def remove_creature_op(
 async def rename_session_op(
     service: Any, *, session_id: str, name: str
 ) -> dict[str, Any]:
-    return rename_session(service, session_id, name).to_dict()
+    renamed = await asyncio.to_thread(rename_session, service, session_id, name)
+    return renamed.to_dict()
 
 
 @node_op("sessions.rename_creature")
 async def rename_creature_op(
     service: Any, *, creature_id: str, name: str
 ) -> dict[str, Any]:
-    return rename_creature(service, creature_id, name)
+    return await asyncio.to_thread(rename_creature, service, creature_id, name)

@@ -309,7 +309,7 @@ your own plugins do. Full reference:
 | `persistent` | plugin | `contribute_tools`, `contribute_user_commands`, `get_prompt_content`, `on_turn_end` | On by default. `/persistent on` keeps the agent on its task until it is done: the model schedules its own wakes with `wake_later`, and the plugin wakes it when background work runs with nothing scheduled. See the [reference](../reference/builtin-plugins.md#persistent). |
 | `permgate` | plugin | `pre_tool_execute`, `on_load` | Interactive user approval for tool calls; emits a confirmation prompt to the output bus and waits on the reply. |
 | `compact.auto` | plugin | `post_llm_call`, `on_load` | Trigger context compaction after high-token LLM calls. |
-| `ui.apps` | plugin | `contribute_tools`, `presentation_contribution` | Adds `show_app`: the agent can show interactive HTML apps in the web UI. See [Chat widgets](chat-widgets.md). |
+| `ui.apps` | plugin | `contribute_tools`, `presentation_contribution` | Adds `canvas`: pages, documents, code and images beside the chat. See [Chat widgets](chat-widgets.md). |
 | `ui.declarative` | plugin | `presentation_contribution`, `pre_llm_call` | Inline UI: the agent writes tables, charts, diagrams and controls in its replies. See [Chat widgets](chat-widgets.md#inline-ui). |
 | `auto-compact` | pack | (none) | Expands to `compact.auto`. The only built-in runtime pack. |
 

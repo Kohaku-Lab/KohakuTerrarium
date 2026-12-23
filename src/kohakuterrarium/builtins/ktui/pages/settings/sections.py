@@ -139,7 +139,11 @@ def _model_rows(listed: Listed, current: str) -> list[Row]:
         )
     if listed.why:
         rows.append(Row(f"not read: {listed.why}", faint=True))
-    locked = sum(not i["available"] for i in items)
+    gone = [i["value"] for i in items if i["provider_missing"]]
+    if gone:
+        rows.append(Row("their provider is gone", head=True))
+        rows += [Row(value, faint=True) for value in gone]
+    locked = sum(not i["available"] for i in items) - len(gone)
     if locked:
         more = Row(
             f"{locked} more need a key",

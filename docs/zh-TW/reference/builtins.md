@@ -157,6 +157,12 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 - 參數：`expression`、`ref`。
 
 
+### Canvas
+
+**`canvas`**：製作、修改和讀取珍珠：聊天旁邊 canvas 上的網頁（可執行的 HTML）、Markdown 文件、程式碼和圖片，版本保存在工作階段裡。`show_app` 和 `canvas_image` 是它的舊名，在設定與呼叫中仍然有效。連接 Web UI 時由 `ui.apps` 外掛提供；寫進 `tools:` 則在所有用戶端都有。改動時若已有更新的版本（例如使用者改過），互不相碰的修改會合在一起；有衝突時不改動任何內容，而是回傳那個版本。
+
+- 參數：`action`（make、edit、read）；`kind`、`title`、`content` 或 `path`；`pearl`、`version`、`edits`；網頁另有 `data`、`surface`、`wait_for`、`timeout_s`。
+
 ### 互動與記憶
 
 **`ask_user`**：在使用者打開的介面裡提出一個自由回答的問題，並等待回答。沒有介面連著時立刻返回。
@@ -233,7 +239,8 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 [特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。其他機器上的成員
 也適用；離線的機器不會被變更。
 
-- **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。
+- **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。特權生物能在群組的每一條
+  頻道上發送，包括只有其他機器上的生物在用的頻道。
   參數：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
 - **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的創建者、自己的團隊或
   特權節點，在其他機器上也可以。那台機器離線時訊息會等待（`held_for`）。

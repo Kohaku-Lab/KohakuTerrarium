@@ -7,7 +7,11 @@ from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.bootstrap.llm import _create_from_profile
 from kohakuterrarium.llm.base import LLMProvider, fork_llm
 from kohakuterrarium.llm.presets.store import get_subagent_models
-from kohakuterrarium.llm.profiles.resolve import get_profile
+from kohakuterrarium.llm.profiles.resolve import (
+    get_profile,
+    missing_provider,
+    unresolved_model,
+)
 from kohakuterrarium.llm.profiles.variations import parse_variation_selector
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
@@ -62,6 +66,8 @@ def resolve_subagent_llm(
     profile = get_profile(name)
     if profile is not None:
         return _create_from_profile(profile)
+    if "/" in name and missing_provider(name):
+        raise unresolved_model(name)
 
     if "@" in name:
         raise LLMNotConfiguredError(

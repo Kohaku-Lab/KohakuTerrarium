@@ -1,5 +1,7 @@
 """Options of ``kt config``."""
 
+import argparse
+
 from kohakuterrarium.cli.parser.model import add_device_auth
 
 
@@ -35,6 +37,12 @@ def add_config_subparser(subparsers):
     p_edit.add_argument("name")
     p_del = provider_sub.add_parser("delete", help="Delete a provider")
     p_del.add_argument("name")
+    p_del.add_argument(
+        "--presets",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Delete its presets too, or keep them; asked in a terminal",
+    )
 
     llm_parser = sub.add_parser(
         "llm",
@@ -94,6 +102,17 @@ def add_config_subparser(subparsers):
     s_set = spawn_sub.add_parser("set", help="Set the first generation or the ratio")
     s_set.add_argument("field", choices=["first", "ratio"])
     s_set.add_argument("value", help="a number, 'unlimited' (first) or 'default'")
+
+    node_parser = sub.add_parser("node", help="Where the creatures of a server run")
+    node_sub = node_parser.add_subparsers(dest="config_node_command")
+    node_sub.add_parser("show", help="Show the setting")
+    n_set = node_sub.add_parser("set", help="Set where creatures run")
+    n_set.add_argument("field", choices=["process"])
+    n_set.add_argument(
+        "value",
+        choices=["same", "separate", "default"],
+        help="in the server, or in a process of their own that can end alone",
+    )
 
     mcp_parser = sub.add_parser("mcp", help="Manage MCP servers")
     mcp_sub = mcp_parser.add_subparsers(dest="config_mcp_command")

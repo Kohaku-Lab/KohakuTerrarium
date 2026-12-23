@@ -7,9 +7,12 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-import kohakuterrarium.studio.node.sessions.stopping as _here
-from kohakuterrarium.studio._runtime import local_service
-from kohakuterrarium.studio.node.sessions.here import sessions_here, stores_here
+from kohakuterrarium.studio.node.sessions.here import (
+    ask_here,
+    paths_here,
+    sessions_here,
+    stores_here,
+)
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.remote_meta import is_away
 from kohakuterrarium.studio.sessions.stop import marks
@@ -25,10 +28,12 @@ def persist_cluster_members_to_mirror(
     mirror_dir: Path,
     meta: dict[str, dict[str, Any]],
     stores: Mapping[str, Any] | None = None,
+    own_paths: Mapping[str, Path] | None = None,
 ) -> None:
     """Persist cluster membership before live service links disappear.
 
-    ``stores`` are the open files of the members on this computer.
+    ``own_paths`` are the files of the members on this computer, and ``stores`` those
+    of them that this process has open.
     """
     saved_paths = {
         sid: Path(entry["resumed_from"])
@@ -36,7 +41,7 @@ def persist_cluster_members_to_mirror(
         if entry.get("resumed_from") and entry.get("remote_session_path")
     }
     cluster_fold.persist_cluster_members_to_mirror(
-        service, session_id, mirror_dir, saved_paths, stores
+        service, session_id, mirror_dir, {**saved_paths, **(own_paths or {})}, stores
     )
 
 
@@ -197,7 +202,12 @@ async def stop_session(
     goes: a failed mark leaves the session running, so the caller can try again.
     """
     persist_cluster_members_to_mirror(
-        service, session_id, mirror_dir, meta, stores_here(service)
+        service,
+        session_id,
+        mirror_dir,
+        meta,
+        stores_here(service),
+        paths_here(service),
     )
     team = _cluster_session_ids(service, session_id)
     own = sessions_here(service, team)
@@ -229,8 +239,9 @@ async def stop_session(
         raise
 
     for member_id in own:
-        await _here.stop_session(
-            local_service(service),
+        await ask_here(
+            service,
+            "sessions.stop",
             session_id=member_id,
             end_conversation=end_conversation,
         )

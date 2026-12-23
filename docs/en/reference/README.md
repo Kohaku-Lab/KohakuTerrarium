@@ -18,8 +18,9 @@ task-oriented paths, read [Guides](../guides/README.md).
 ## Pages
 
 - [CLI](cli.md): every `kt` command and flag.
-- [HTTP and WebSocket API](http.md): every REST route, WebSocket
-  endpoint, and Pydantic schema.
+- [HTTP and WebSocket API](http.md): conversations over HTTP, answers,
+  the chat protocol, and Pydantic schemas.
+- [HTTP routes](http-routes.md): the list of all routes, with the fields each takes.
 - [Python API](python.md): every public class, function, and protocol.
 - [Configuration](configuration.md): every field of creature configs,
   terrarium configs, LLM profiles, MCP catalog, and package manifests.

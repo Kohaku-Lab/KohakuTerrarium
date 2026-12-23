@@ -24,6 +24,7 @@ from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
+from kohakuterrarium.utils.counted import counted
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.view import CreatureView
@@ -206,7 +207,7 @@ class _Replay:
                     False,
                 )
                 turns = data.get("turns", 0)
-                stats = f"{turns} turns" if turns else "done"
+                stats = counted(turns, "turn") if turns else "done"
                 error = str(data.get("error") or "")
                 view.render(
                     "subagent_end",

@@ -320,7 +320,7 @@ class TestProperties:
 
     async def test_engine_is_the_one_of_this_computer(self):
         svc = _make_service()
-        with pytest.raises(RuntimeError, match="no engine"):
+        with pytest.raises(RuntimeError, match="not in this process"):
             _ = svc.engine
         async with Terrarium() as engine:
             svc.local = LocalTerrariumService(engine)

@@ -2,9 +2,10 @@
  * Canvas store — artifact list derived from the chat stream.
  * Frontend-only: no backend endpoint.
  *
- * The canvas holds generated images, canvas-surface widgets (``show_app``,
- * page-mode ``show_ui``) and what the user pins with "Open in canvas".
- * Sources: provider-native image outputs, ``canvas_image`` previews, widget
+ * The canvas holds generated images, canvas-surface widgets (pages of ``canvas``,
+ * page-mode ``show_ui``) and what the user pins with "Open in canvas". Where a
+ * session keeps it as a pearl, the pearl is shown instead (``canvasEntries.js``).
+ * Sources: provider-native image outputs, image previews of ``canvas``, widget
  * messages whose surface is ``canvas``, user pins, and (read-only, for one
  * release) ``##canvas##`` / ``##artifact##`` markers. Message-derived
  * artifacts are keyed by source-message id. Within one scan, a new key whose
@@ -83,6 +84,7 @@ function _readDismissals(key) {
   }
 }
 
+// A ``canvas_image`` result of an older session may have no preview of its own.
 function _toolPreview(part) {
   if (part.resultMeta?.canvas_preview) return part.resultMeta.canvas_preview
   if (part.name !== "canvas_image" || part.status !== "done") return null
@@ -270,7 +272,7 @@ function _setupCanvasStore(scope) {
         }
       }
 
-      // Image previews (``canvas_image``) become artifacts keyed by file path,
+      // Image previews (``canvas``) become artifacts keyed by file path,
       // so re-publishing a path refreshes it in place. Text file previews
       // from write / edit / multi_edit stay in their tool block.
       if (msg.parts && Array.isArray(msg.parts)) {

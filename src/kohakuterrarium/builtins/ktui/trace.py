@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from kohakutui.ui import Cell, Markdown, Scroll, Stack, Text
 
 from kohakuterrarium.builtins.ktui.format import BATCH_TITLE, duration, one_line
+from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -165,7 +166,7 @@ def board_label(trace: Trace) -> str:
 def board_detail(trace: Trace, creature: str) -> str:
     where = "background" if trace.background else "foreground"
     state = trace.status if not trace.running else f"running {where}"
-    return f"{creature} · {state} · {len(trace.steps)} calls · {duration(trace.took())}"
+    return f"{creature} · {state} · {counted(len(trace.steps), 'call')} · {duration(trace.took())}"
 
 
 def step_props(step: Step) -> dict:

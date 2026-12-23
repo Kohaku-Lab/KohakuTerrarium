@@ -6,7 +6,11 @@ import re
 import pytest
 
 from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.messages_text import message_line
 from tests.unit.terrarium.tools.team import call, context_of, family, graph_of
@@ -204,8 +208,9 @@ async def _read(engine, caller, channel="shared", **args):
 
 def _heard(engine, name):
     """What a creature is given of the messages sent on ``shared`` since last time."""
-    triggers = engine.get_creature(name).agent.trigger_manager._triggers
-    events = triggers[f"channel_{name}_shared"].drain_ready()
+    creature = engine.get_creature(name)
+    triggers = creature.agent.trigger_manager._triggers
+    events = triggers[f"channel_{record_key(creature)}_shared"].drain_ready()
     return [event.prompt_override for event in events]
 
 
@@ -251,6 +256,33 @@ async def test_a_member_reads_what_was_said_before_it_came(engine, tmp_path, rec
     assert error == "no message 'nothere' in channel 'shared'"
     _, error = await _read(engine, "lead", channel="nowhere")
     assert "channel 'nowhere' not in your graph" in error
+
+
+@pytest.mark.parametrize("how", ["by the user", "connected"])
+async def test_who_joins_in_another_way_is_told_too(engine, how):
+    await _say(engine, 3)
+    if how == "by the user":
+        graph_id = graph_of(engine, "root").graph_id
+        service = LocalTerrariumService(engine)
+        await service.wire_creature(graph_id, "lead", "shared", "listen")
+    else:
+        await engine.connect("root", "lead", channel="shared")
+    await _say(engine, 1, start=3)
+    assert "Earlier messages in the channel: 3;" in _heard(engine, "lead")[0]
+
+
+async def test_who_comes_from_another_graph_is_told_too():
+    async with Terrarium() as engine:
+        for name in ("root", "first", "late"):
+            await engine.add_creature(
+                AgentConfig(name=name), creature_id=name, start=False
+            )
+        await engine.connect("root", "first", channel="shared")
+        await _say(engine, 3)
+        assert graph_of(engine, "late") is not graph_of(engine, "root")
+        await engine.connect("root", "late", channel="shared")
+        await _say(engine, 1, start=3)
+        assert "Earlier messages in the channel: 3;" in _heard(engine, "late")[0]
 
 
 async def test_nothing_is_said_of_earlier_messages_where_there_are_none(engine):

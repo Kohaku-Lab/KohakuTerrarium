@@ -17,7 +17,7 @@ def _search_arguments(parser: argparse.ArgumentParser) -> None:
         default="auto",
         help="Search mode (default: auto)",
     )
-    parser.add_argument("--agent", default=None, help="Filter by agent name")
+    parser.add_argument("--agent", default=None, help="Filter by creature name")
     parser.add_argument(
         "--type",
         action="append",
