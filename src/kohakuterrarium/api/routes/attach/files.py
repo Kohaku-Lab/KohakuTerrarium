@@ -173,6 +173,7 @@ async def read_file(
 
 @router.get("/raw")
 async def read_file_raw(
+    request: Request,
     path: str,
     session: str | None = None,
     creature: str | None = None,
@@ -192,9 +193,11 @@ async def read_file_raw(
     on their machine.
     """
     if conversation:
-        return file_answer(await media.open(conversation, speaker, path))
+        return file_answer(
+            await media.open(conversation, speaker, path), request.headers
+        )
     if not _is_scoped(session, creature):
-        return file_answer(await files.open(path))
+        return file_answer(await files.open(path), request.headers)
     source = await scoped_files.open_file(
         service(),
         session,
@@ -204,7 +207,7 @@ async def read_file_raw(
         private_closed=not paths.everything,
         here=paths.places(),
     )
-    return file_answer(source)
+    return file_answer(source, request.headers)
 
 
 @router.get("/space")

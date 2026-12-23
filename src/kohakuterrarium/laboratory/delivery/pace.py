@@ -19,8 +19,9 @@ class Pace:
     """Shared by all files that go one way over one connection.
 
     ``take`` waits for room and says how many bytes the next piece may have, which
-    is ``size`` when the caller needs just that; ``done`` follows with when it was taken. The room grows while the answers come
-    quickly and shrinks when pieces queue up on a slow line.
+    is ``size`` when the caller needs just that; ``done`` follows with when it was
+    taken. The room grows while the answers come quickly and shrinks when pieces
+    queue up on a slow line.
     """
 
     def __init__(self) -> None:
@@ -28,6 +29,11 @@ class Pace:
         self._on_the_way = 0
         self._quickest = float("inf")
         self._waiting: deque[tuple[asyncio.Future[int], int]] = deque()
+
+    @property
+    def piece(self) -> int:
+        """Bytes of a piece that fits the line now."""
+        return min(PIECE_BYTES, self._room)
 
     async def take(self, size: int = 0) -> int:
         """Room for one piece, in bytes."""
@@ -60,7 +66,7 @@ class Pace:
     def _let_in(self) -> None:
         """Give the first who wait their room, as far as there is any."""
         while self._waiting:
-            size = self._waiting[0][1] or min(PIECE_BYTES, self._room)
+            size = self._waiting[0][1] or self.piece
             if self._on_the_way and self._on_the_way + size > self._room:
                 return
             turn, _ = self._waiting.popleft()
@@ -73,7 +79,10 @@ _PACES: WeakKeyDictionary[object, dict[str, Pace]] = WeakKeyDictionary()
 
 
 def pace_to(node: object, target: str) -> Pace:
-    """The pace of everything ``node`` sends to the machine ``target``."""
+    """The pace of everything ``node`` sends to the machine ``target``.
+
+    Who asks another machine for files names that way by its own ``target``.
+    """
     return _PACES.setdefault(node, {}).setdefault(target, Pace())
 
 

@@ -216,6 +216,17 @@ async def test_pictures_go_along_when_the_session_goes_on_elsewhere(
         assert sent == [PIXEL, PIXEL + b"disk", PIXEL + b"new"]
 
 
+async def test_a_picture_still_on_its_way_to_the_host_goes_along_too(
+    tmp_path, monkeypatch
+):
+    async with machines(tmp_path, monkeypatch, "w1", "w2") as kt:
+        with monkeypatch.context() as held_up:
+            held_up.setattr(ArtifactTee, "_send_file", _never)
+            session_id = await session_with(kt, "w1", PIXEL)
+            await move(kt, session_id, "w2")
+            assert seen_by_model(the_creature(kt, "w2"))[1] == [PIXEL]
+
+
 async def test_a_picture_by_its_path_is_never_taken_from_this_disk(
     tmp_path, monkeypatch
 ):

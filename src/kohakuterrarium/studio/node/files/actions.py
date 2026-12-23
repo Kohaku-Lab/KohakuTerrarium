@@ -89,12 +89,17 @@ async def space(
 
 @node_op("files.part")
 async def part(
-    service: LocalTerrariumService, *, path: str, offset: int, private_closed: bool
+    service: LocalTerrariumService,
+    *,
+    path: str,
+    offset: int,
+    size: int,
+    private_closed: bool,
 ) -> dict[str, Any]:
     """A piece of a file from ``offset`` on, with the file's size and type."""
     await access.check(path, private_closed=private_closed)
     found = await files.find_file(path)
-    return await asyncio.to_thread(read_part, found, offset)
+    return await asyncio.to_thread(read_part, found, offset, size)
 
 
 @node_op("files.creature_text")
@@ -136,6 +141,7 @@ async def creature_part(
     creature_id: str,
     path: str,
     offset: int,
+    size: int,
     limit: int | None,
     private_closed: bool,
 ) -> dict[str, Any]:
@@ -145,23 +151,32 @@ async def creature_part(
 
     def read_it() -> dict[str, Any]:
         found, media_type = conversation.find(creature, path, limit, check)
-        return {**read_part(found, offset), "type": media_type}
+        return {**read_part(found, offset, size), "type": media_type}
 
     return await asyncio.to_thread(read_it)
 
 
 @node_op("files.session_part")
 async def session_part(
-    service: LocalTerrariumService, *, session_id: str, name: str, offset: int
+    service: LocalTerrariumService,
+    *,
+    session_id: str,
+    name: str,
+    offset: int,
+    size: int,
 ) -> dict[str, Any]:
-    """:func:`part` of the artifact ``name`` of a session that runs here."""
+    """:func:`part` of the artifact ``name`` of a session that runs here.
+
+    One that has ended counts until all of it has been sent.
+    """
     store = service.engine._session_stores.get(session_id)
-    if store is None:
+    path = store.path if store else service.engine._ended_session(session_id)
+    if path is None:
         raise NotFoundError(f"session {session_id!r} does not run here")
 
     def read_it() -> dict[str, Any]:
-        folder = artifacts_folder(Path(store.path))
-        return read_part(resolve_artifact_file(folder, name), offset)
+        folder = artifacts_folder(Path(path))
+        return read_part(resolve_artifact_file(folder, name), offset, size)
 
     return await asyncio.to_thread(read_it)
 

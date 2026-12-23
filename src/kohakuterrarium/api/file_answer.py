@@ -1,21 +1,71 @@
 """Answer a request with the bytes of a file, of this server or another machine."""
 
+import re
+from collections.abc import Mapping
+from email.utils import formatdate
+
 from fastapi import Response
 from fastapi.responses import FileResponse, StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.studio.attach.workspace.source import FileSource
 
+_ONE_RANGE = re.compile(r"bytes=\s*(\d*)\s*-\s*(\d*)\s*$")
 
-def file_answer(source: FileSource) -> Response:
-    """The bytes of ``source`` as they are read."""
+
+def file_answer(source: FileSource, asked: Mapping[str, str]) -> Response:
+    """The bytes of ``source`` as they are read, or the part the headers ``asked`` for."""
     headers = untrusted_content_headers(source.media_type)
     if source.path is not None:
         return FileResponse(source.path, media_type=source.media_type, headers=headers)
-    headers["Content-Length"] = str(source.size)
-    return StreamingResponse(
-        source.parts, media_type=source.media_type, headers=headers
+    size, status = source.size, 200
+    headers["Accept-Ranges"] = "bytes"
+    headers["ETag"] = tag = f'"{source.modified:x}-{size:x}"'
+    headers["Last-Modified"] = changed = formatdate(source.modified / 1e9, usegmt=True)
+    start, end = 0, size
+    wanted = asked.get("range")
+    part = _part_of(wanted, size) if wanted else None
+    if part and asked.get("if-range", tag) in (tag, changed):
+        start, end = part
+        if start >= size or not end:
+            return Response(
+                status_code=416, headers={"Content-Range": f"bytes */{size}"}
+            )
+        status = 206
+        headers["Content-Range"] = f"bytes {start}-{end - 1}/{size}"
+    headers["Content-Length"] = str(end - start)
+    return _Pieces(
+        source.read(start, end),
+        status_code=status,
+        media_type=source.media_type,
+        headers=headers,
     )
+
+
+def _part_of(wanted: str, size: int) -> tuple[int, int] | None:
+    """Start and end of the ``wanted`` bytes, as far as a file of ``size`` has them.
+
+    ``None`` for several parts at once and for what is no range: the whole file is
+    the answer.
+    """
+    found = _ONE_RANGE.match(wanted)
+    first, last = found.groups() if found else ("", "")
+    if first and (not last or int(first) <= int(last)):
+        return int(first), min(int(last) + 1, size) if last else size
+    if last and not first:
+        return max(0, size - int(last)) if int(last) else size, size
+    return None
+
+
+class _Pieces(StreamingResponse):
+    """Asks for no more pieces once the client has left."""
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await self.body_iterator.aclose()
 
 
 __all__ = ["file_answer"]

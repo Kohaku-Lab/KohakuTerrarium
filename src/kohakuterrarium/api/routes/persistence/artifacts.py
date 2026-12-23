@@ -16,6 +16,7 @@ from kohakuterrarium.api.deps import get_service_factory
 from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.studio.attach.workspace.machine import pace_from
 from kohakuterrarium.studio.attach.workspace.source import (
     FileSource,
     file_here,
@@ -69,9 +70,10 @@ async def _where_it_runs(
         return None
     args = {"session_id": session_name, "name": name}
     return await file_in_parts(
-        lambda offset: service.node_call(
-            "files.session_part", {**args, "offset": offset}, node=owner
-        )
+        lambda offset, size: service.node_call(
+            "files.session_part", {**args, "offset": offset, "size": size}, node=owner
+        ),
+        pace_from(service, owner),
     )
 
 
@@ -101,8 +103,8 @@ async def get_session_artifact(
         )
         if not source:
             raise
-        return file_answer(source)
-    return file_answer(await asyncio.to_thread(file_here, found))
+        return file_answer(source, request.headers)
+    return file_answer(await asyncio.to_thread(file_here, found), request.headers)
 
 
 @router.get("/{session_name}/artifact-path/{filepath:path}")

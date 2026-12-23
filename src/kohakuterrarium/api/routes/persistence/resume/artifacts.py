@@ -28,7 +28,7 @@ from kohakuterrarium.session.store.records.artifacts import (
     artifacts_folder,
     carried_name,
 )
-from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
+from kohakuterrarium.studio.attach.workspace.machine import NodeFiles, pace_from
 from kohakuterrarium.studio.attach.workspace.source import FileSource, file_in_parts
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.utils.logging import get_logger
@@ -151,9 +151,12 @@ async def _bring(
         args = {"session_id": normalize_session_stem(path), "name": reference[1]}
         await _save(
             await file_in_parts(
-                lambda offset: service.node_call(
-                    "files.session_part", {**args, "offset": offset}, node=source
-                )
+                lambda offset, size: service.node_call(
+                    "files.session_part",
+                    {**args, "offset": offset, "size": size},
+                    node=source,
+                ),
+                pace_from(service, source),
             ),
             into,
         )
@@ -185,7 +188,7 @@ async def _save(source: FileSource, into: Path) -> None:
     partial = await asyncio.to_thread(_incoming, into)
     try:
         with await asyncio.to_thread(partial.open, "wb") as handle:
-            async for data in source.parts:
+            async for data in source.read(0, source.size):
                 await asyncio.to_thread(handle.write, data)
         await asyncio.to_thread(partial.replace, into)
     finally:
