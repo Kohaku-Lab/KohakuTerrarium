@@ -3424,3 +3424,112 @@ async def _drive_journey(
                 == 1,
                 f"{rh.status_code} {rh.text[:400]}",
             )
+
+    # === 33. A team over two machines is closed, resumed, and loses a worker ===
+    async with bugs.step("33 a spawned team resumes as it was"):
+        await _drive_spawned_team(host, w1, cfg_alpha, tmp_path, bugs)
+
+
+async def _use_tool(creature, tool: str, /, **args):
+    """Have a live creature use a tool; its output, or raise with the error."""
+    result = await creature.agent.registry.get_tool(tool).execute(
+        args, context=creature.agent.executor._build_tool_context()
+    )
+    if result.error:
+        raise AssertionError(f"{tool}: {result.error}")
+    return result.output
+
+
+async def _was_read(creature, text: str) -> bool:
+    """Whether the creature's model gets a message with ``text`` within seconds."""
+    for _ in range(100):
+        if text in str(creature.agent.controller.conversation.to_messages()):
+            return True
+        await asyncio.sleep(0.1)
+    return False
+
+
+async def _drive_spawned_team(host, w1, cfg, tmp_path, bugs: _BugLog):
+    """A lead on w1 with two children on w3, which is started again meanwhile."""
+
+    def named(worker, name):
+        return next(c for c in worker.engine.list_creatures() if c.name == name)
+
+    async def resume(sid, node):
+        rr = await host.http.post(
+            f"/api/sessions/{sid}/resume", json={"on_node": node}, timeout=60
+        )
+        bugs.check(f"33 resume on {node}", rr.status_code == 200, rr.text[:400])
+
+    async def joined(worker):
+        await host._wait_for(
+            lambda: worker.node_id in host.host_engine.alive_clients(), "w3 joins"
+        )
+        while worker.node_id not in get_service()._record.listed:
+            await asyncio.sleep(0.1)
+
+    record = get_service()._record
+    async with RealLabWorker("w3", host.lab_ws_url, tmp_path / "w3") as w3:
+        await joined(w3)
+        rr = await host.http.post(
+            "/api/sessions/active/creature",
+            json={"config_path": str(cfg), "on_node": "w1", "name": "chief"},
+        )
+        sid = rr.json()["session_id"]
+        chief = named(w1, "chief")
+        await _use_tool(chief, "group_channel", action="create", channel="news")
+        await _use_tool(
+            chief, "group_channel", action="wire", channel="news", direction="both"
+        )
+        for name, channels in (("far", ["news"]), ("quiet", [])):
+            await _use_tool(
+                chief,
+                "group_add_node",
+                config_path=str(cfg),
+                name=name,
+                machine="w3",
+                channels=channels,
+            )
+        links = set(get_service()._cluster_links)
+        await host.http.delete(f"/api/sessions/active/{sid}", timeout=60)
+        bugs.check("33 the whole team stops", not w3.engine.list_creatures())
+
+        await resume(sid, "w1")
+        chief = named(w1, "chief")
+        channels = {name for g in w3.engine.list_graphs() for name in g.channels}
+        bugs.check(
+            "33 the team is back with its links and no other channel",
+            links == set(get_service()._cluster_links) and channels == {"news"},
+            f"{links} {get_service()._cluster_links} {channels}",
+        )
+        await _use_tool(chief, "send_channel", channel="news", message="once more")
+        bugs.check(
+            "33 the shared channel passes between the machines again",
+            await _was_read(named(w3, "far"), "once more"),
+        )
+        far, quiet = (named(w3, name).graph_id for name in ("far", "quiet"))
+
+    async with RealLabWorker("w3", host.lab_ws_url, tmp_path / "w3") as w3:
+        await joined(w3)
+        await get_service().list_creatures()
+        waits = {("w3", far), ("w3", quiet)}
+        bugs.check("33 the team waits", record.awaited == waits, str(record.awaited))
+        rr = await host.http.delete(f"/api/sessions/{quiet}", timeout=60)
+        bugs.check("33 delete one of them", rr.status_code == 200, rr.text[:300])
+        waits = {("w3", far)}
+        bugs.check("33 it waits no more", record.awaited == waits, str(record.awaited))
+
+        await resume(far, "w3")
+        [back] = w3.engine.list_creatures()
+        bugs.check(
+            "33 the child is below the lead again",
+            back.parent_creature_id == chief.creature_id
+            and frozenset({("w1", sid), ("w3", far)}) in get_service()._cluster_links
+            and not record.awaited,
+            f"{get_service()._cluster_links} {record.awaited}",
+        )
+        await _use_tool(chief, "send_channel", channel="news", message="last word")
+        bugs.check(
+            "33 the channel passes after the restart",
+            await _was_read(back, "last word"),
+        )
