@@ -407,8 +407,8 @@ class MyChat(ChatApp):
 
 - `receive()` 建立連線並產出訊息。每次新連線後先產出 `Connected()`，KT 會用 `history()`
   讀回錯過的訊息。
-- `send()` 回傳訊息的 id。需要使用者處理時拋出 `ChatRefused(message, fix)`；應用暫時不收訊息時
-  拋出 `NotNow(again_in=...)`。其他錯誤都表示訊息可能已經送達：KT 會先用 `history()` 尋找，
+- `send()` 回傳訊息的 id。需要使用者處理時拋出 `ChatRefused(message, fix)`；應用永遠不收這一則
+  訊息時拋出 `MessageRefused(message)`；應用暫時不收訊息時拋出 `NotNow(again_in=...)`。其他錯誤都表示訊息可能已經送達：KT 會先用 `history()` 尋找，
   再決定是否重送。同一則訊息的 `key` 不變。
 - `message.speaker` 有值時，內容是使用者在 KT 裡寫的話。應用無法顯示時設
   `shows_user = False`。

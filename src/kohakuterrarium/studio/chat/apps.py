@@ -7,19 +7,23 @@ from kohakuterrarium.errors import ConfigError, InvalidRequestError
 from kohakuterrarium.modules.chat_app.base import ChatApp
 from kohakuterrarium.packages.resolve import ensure_package_importable
 from kohakuterrarium.packages.slots.slots import iter_package_chat_app_entries
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 def chat_apps() -> list[dict[str, Any]]:
     """Every app that can be chosen: ``name``, ``title``, ``package``, ``steps``."""
-    return [
-        {
-            "name": name,
-            "title": app_title(entry),
-            "package": package,
-            "steps": list(_load(package, entry).steps),
-        }
-        for name, (package, entry) in sorted(_entries().items())
-    ]
+    rows = []
+    for name, (package, entry) in sorted(_entries().items()):
+        try:
+            steps = list(_load(package, entry).steps)
+        except ConfigError as exc:
+            logger.warning("A chat app cannot be used", error=str(exc))
+            continue
+        title = app_title(entry)
+        rows.append({"name": name, "title": title, "package": package, "steps": steps})
+    return rows
 
 
 def app_title(entry: dict[str, Any]) -> str:

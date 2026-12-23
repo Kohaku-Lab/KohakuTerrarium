@@ -8,13 +8,22 @@ from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.modules.chat_app.base import ChatRefused
 from kohakuterrarium.studio.chat import connections
+from kohakuterrarium.testing.chat_app import FakeChatApp
 
 from tests.helpers.fake_chat import until
+
+
+async def _away(_app):
+    raise ConnectionError("no route")
 
 
 async def test_a_wrong_token_leaves_nothing_behind(house):
     with pytest.raises(ChatRefused, match="Copy it again"):
         await house.door.add_link("fake", "wrong")
+    with pytest.raises(ChatRefused, match="computer is online"):
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(FakeChatApp, "check", _away)
+            await house.door.add_link("fake", "token-1")
     with pytest.raises(InvalidRequestError, match="Paste the token"):
         await house.door.add_link("fake", "  ")
     assert not house.door.is_used and house.door.show() == []

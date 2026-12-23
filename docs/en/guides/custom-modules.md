@@ -485,13 +485,14 @@ class MyChat(ChatApp):
 - `receive()` connects and yields messages. Yield `Connected()` after every new
   connection: KT then reads with `history()` what it missed.
 - `send()` returns the id of the message. Raise `ChatRefused(message, fix)` when the
-  user has to do something, and `NotNow(again_in=...)` when the app takes nothing at
-  present. Any other error means that the message may have arrived: KT looks for it
+  user has to do something, `MessageRefused(message)` when the app will never take this
+  one message, and `NotNow(again_in=...)` when it takes nothing at present. Any other error means that the message may have arrived: KT looks for it
   with `history()` before it sends it again. `key` stays the same for the same message.
 - `message.speaker` is set when the words are the user's, written in KT. Set
   `shows_user = False` when your app cannot show them.
 - Optional: `describe(place)` (its name, and `alone=True` when only the owner reads
-  it), `fetch(file)`, `typing(place)`, `file_limit`.
+  it), `fetch(file)`, `typing(place)`, `file_limit`, `files_limit`,
+  `upload_limit`.
 - The token is in KT's key store. Never write it to a log or a file.
 
 `kohakuterrarium.testing.chat_app` has a chat app in memory, for tests.

@@ -85,6 +85,7 @@ from kohakuterrarium.api.routes import app_open as app_open_route
 from kohakuterrarium.api.routes import app_secrets as app_secrets_route
 from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
+from kohakuterrarium.api.routes import gem_chat as gem_chat_route
 from kohakuterrarium.api.routes import gems as gems_route
 from kohakuterrarium.api.routes import health as health_route
 from kohakuterrarium.api.routes import lab_clients as lab_clients_route
@@ -795,6 +796,7 @@ def create_app(
     )
 
     app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
+    app.include_router(gem_chat_route.router, prefix="/api/gems", tags=["gems"])
 
     # The non-empty Studio prefix permits composite routers to expose empty-path
     # index routes under FastAPI's prefix/path validation rules.

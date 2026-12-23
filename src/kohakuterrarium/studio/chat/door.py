@@ -6,9 +6,9 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.errors import InvalidRequestError, KTError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
-from kohakuterrarium.modules.chat_app.base import ChatAccount, ChatApp
+from kohakuterrarium.modules.chat_app.base import ChatAccount, ChatApp, ChatRefused
 from kohakuterrarium.studio.chat.apps import chat_app_class
 from kohakuterrarium.studio.chat.inbox import Clock, Inbox, Resident
 from kohakuterrarium.studio.chat.record import (
@@ -266,6 +266,7 @@ class ChatDoor:
         passed = wire.passers_by.get(place.key, {}) if wire else {}
         return {
             "key": place.key,
+            "id": place.id,
             "address": place.address,
             "where": place.where,
             "kind": place.kind,
@@ -292,6 +293,14 @@ async def _check(kind: type[ChatApp], token: str) -> ChatAccount:
     app = kind(token)
     try:
         return await app.check()
+    except KTError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - a package may raise anything
+        logger.warning("A chat app did not answer", error=str(exc))
+        raise ChatRefused(
+            f"The chat app did not answer ({type(exc).__name__}).",
+            "Look whether this computer is online, then try again.",
+        ) from exc
     finally:
         await app.close()
 

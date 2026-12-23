@@ -11,10 +11,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import KTError
+from kohakuterrarium.errors import InvalidRequestError, KTError
 
 
-class ChatRefused(KTError):
+class ChatRefused(InvalidRequestError):
     """The app refuses until the user does something; ``fix`` says what to click."""
 
     def __init__(self, message: str, fix: str = "") -> None:
