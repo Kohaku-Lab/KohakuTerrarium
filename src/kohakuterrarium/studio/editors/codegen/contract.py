@@ -34,11 +34,16 @@ def check_python(source: str, part: str = "", skipped: int = 0) -> None:
 
 
 class Codegen(Protocol):
-    """Protocol implemented by each per-kind codegen module."""
+    """Protocol implemented by each per-kind codegen module.
+
+    ``class_name`` is the class to read and write in a file that holds several.
+    """
 
     def render_new(self, form: dict) -> str: ...
-    def update_existing(self, source: str, form: dict, execute_body: str) -> str: ...
-    def parse_back(self, source: str) -> dict: ...
+    def update_existing(
+        self, source: str, form: dict, execute_body: str, class_name: str = ""
+    ) -> str: ...
+    def parse_back(self, source: str, class_name: str = "") -> dict: ...
 
 
 __all__ = ["Codegen", "NotPythonError", "RoundTripError", "check_python"]

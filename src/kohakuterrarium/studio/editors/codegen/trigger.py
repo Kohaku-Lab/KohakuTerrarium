@@ -7,7 +7,7 @@ Round-tripping selects the trigger subclass, replaces the required
 import libcst as cst
 
 from kohakuterrarium.studio.editors.codegen.common import (
-    first_class,
+    module_class,
     parse,
     read_class_attr_bool,
     read_method_body,
@@ -48,12 +48,14 @@ def render_new(form: dict) -> str:
     )
 
 
-def update_existing(source: str, form: dict, execute_body: str | None) -> str:
+def update_existing(
+    source: str, form: dict, execute_body: str | None, class_name: str = ""
+) -> str:
     """Write what the form changed into the source, leaving the rest of it.
 
     ``wait_for_trigger_body`` of the form stands in for a missing ``execute_body``.
     """
-    read = parse_back(source)
+    read = parse_back(source, class_name=class_name)
     tree, klass = open_class(source, read)
     edits = form_edits(read["form"], form)
 
@@ -69,13 +71,13 @@ def update_existing(source: str, form: dict, execute_body: str | None) -> str:
     return close_class(tree, klass, form.get("class_name")).code
 
 
-def parse_back(source: str) -> dict:
+def parse_back(source: str, class_name: str = "") -> dict:
     try:
         tree = parse(source)
     except Exception as e:
         return _raw_envelope(f"parse failed: {e}")
 
-    klass = _pick_trigger_class(tree)
+    klass = module_class(tree, "triggers", class_name)
     if klass is None:
         return _raw_envelope("no BaseTrigger subclass found")
 
@@ -100,22 +102,6 @@ def parse_back(source: str) -> dict:
         "execute_body": wait_body or "",
         "warnings": warnings,
     }
-
-
-def _pick_trigger_class(tree: cst.Module) -> cst.ClassDef | None:
-    for node in tree.body:
-        if isinstance(node, cst.ClassDef):
-            for b in node.bases or ():
-                v = b.value
-                if isinstance(v, cst.Name) and v.value == "BaseTrigger":
-                    return node
-                if (
-                    isinstance(v, cst.Attribute)
-                    and isinstance(v.attr, cst.Name)
-                    and v.attr.value == "BaseTrigger"
-                ):
-                    return node
-    return first_class(tree)
 
 
 def _read_str_classvar(klass: cst.ClassDef, attr: str) -> str | None:

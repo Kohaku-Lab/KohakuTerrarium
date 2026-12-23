@@ -20,7 +20,8 @@ from kohakuterrarium.studio.editors.starters import (
     list_starters,
     starter_form,
 )
-from kohakuterrarium.studio.editors.wiring import config_var_of, first_class_name
+from kohakuterrarium.studio.editors.codegen.module_class import class_of_module
+from kohakuterrarium.studio.editors.wiring import config_var_of
 
 
 def _load(tmp_path: Path, kind: str, starter: str, **options):
@@ -31,7 +32,9 @@ def _load(tmp_path: Path, kind: str, starter: str, **options):
     loader = ModuleLoader()
     if kind == "subagents":
         return loader.load_config_object(str(path), config_var_of(source))
-    return loader.load_instance(str(path), first_class_name(source), options=options)
+    return loader.load_instance(
+        str(path), class_of_module(source, kind), options=options
+    )
 
 
 class TestCatalog:

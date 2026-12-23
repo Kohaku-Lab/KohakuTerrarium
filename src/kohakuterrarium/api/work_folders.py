@@ -71,18 +71,21 @@ class WorkFolders:
         host = getattr(service, "host", None)
         if host is None:
             raise HTTPException(503, "Lab host not configured")
-        answer = await host.request(
-            to_node=node,
-            namespace="terrarium.files",
-            type="judge",
-            body={
-                "folders": {"named": folders},
-                "paths": list(values),
-                "base": base,
-                "access": access,
-            },
-            timeout=_ASK_SECONDS,
-        )
+        try:
+            answer = await host.request(
+                to_node=node,
+                namespace="terrarium.files",
+                type="judge",
+                body={
+                    "folders": {"named": folders},
+                    "paths": list(values),
+                    "base": base,
+                    "access": access,
+                },
+                timeout=_ASK_SECONDS,
+            )
+        except KeyError as exc:
+            raise HTTPException(404, f"machine {node!r} is not connected") from exc
         error = (answer or {}).get("error")
         if error:
             outdated = error.get("kind") == "unknown_type"

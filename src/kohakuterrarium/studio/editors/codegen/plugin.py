@@ -11,8 +11,8 @@ import libcst as cst
 
 from kohakuterrarium.studio.editors.codegen.common import (
     class_members,
-    first_class,
     has_method,
+    module_class,
     parse,
     parse_body,
     read_method_body,
@@ -119,14 +119,16 @@ def _normalize_schema_param(p: dict) -> dict:
     }
 
 
-def update_existing(source: str, form: dict, execute_body: str | None) -> str:
+def update_existing(
+    source: str, form: dict, execute_body: str | None, class_name: str = ""
+) -> str:
     """Write what the form changed into the source, leaving the rest of it.
 
     ``enabled_hooks`` is the whole list: a hook it omits is removed, one without a
     ``body`` keeps the body it has. ``execute_body`` is ignored; a plugin has hooks.
     """
     del execute_body
-    read = parse_back(source)
+    read = parse_back(source, class_name=class_name)
     tree, klass = open_class(source, read)
     edits = form_edits(read["form"], form)
 
@@ -182,7 +184,9 @@ def _hook_method(hook: dict) -> cst.BaseStatement:
     )
 
 
-def parse_back(source: str, sidecar_schema: list | None = None) -> dict:
+def parse_back(
+    source: str, sidecar_schema: list | None = None, class_name: str = ""
+) -> dict:
     """Extract plugin identity, enabled hooks, and optional schema metadata.
 
     A valid sidecar schema is normalized into form state for subsequent saves.
@@ -194,7 +198,7 @@ def parse_back(source: str, sidecar_schema: list | None = None) -> dict:
     except Exception as e:
         return _raw_envelope(f"parse failed: {e}")
 
-    klass = _pick_plugin_class(tree)
+    klass = module_class(tree, "plugins", class_name)
     if klass is None:
         return _raw_envelope("no BasePlugin-shaped class found")
 
@@ -250,22 +254,6 @@ def _hook_context(h: dict) -> dict:
         "return_hint": spec["return_hint"],
         "body": h.get("body") or "return None",
     }
-
-
-def _pick_plugin_class(tree: cst.Module) -> cst.ClassDef | None:
-    for node in tree.body:
-        if isinstance(node, cst.ClassDef):
-            for b in node.bases or ():
-                v = b.value
-                if isinstance(v, cst.Name) and v.value == "BasePlugin":
-                    return node
-                if (
-                    isinstance(v, cst.Attribute)
-                    and isinstance(v.attr, cst.Name)
-                    and v.attr.value == "BasePlugin"
-                ):
-                    return node
-    return first_class(tree)
 
 
 def _read_int_attr(klass: cst.ClassDef, attr: str, *, default: int) -> int:
