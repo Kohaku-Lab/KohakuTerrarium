@@ -263,7 +263,8 @@ async def test_a_page_of_the_guide_ends_with_what_is_set_now(tmp_path):
     )
     # What the question itself names comes too, also when another page fits it better.
     asked = await know(here.service, here.reach, "guide", "", "second computer")
-    assert "[look]" not in asked and "Other computers whose creatures" in asked
+    assert "[look]" not in asked and "on which creatures of this KT run too" in asked
+    assert "the creatures stay here" in asked
     asked = await know(here.service, here.reach, "guide", "", "change the language")
     assert "[look](/?open=settings/appearance/look)" in asked
     asked = await know(here.service, here.reach, "guide", "", "make a creature")

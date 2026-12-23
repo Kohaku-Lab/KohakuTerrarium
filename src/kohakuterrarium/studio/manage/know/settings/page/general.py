@@ -123,10 +123,21 @@ ENTRIES = (
     setting(
         "remote",
         "ways",
-        "Use KT from a phone or another computer: opens an address, a QR code pairs.",
+        "Use this KT in the browser of a phone or another computer; the creatures stay "
+        "here. Opens an address, a QR code pairs.",
         _outside,
         "use-from-outside",
-        words=("phone", "mobile", "tablet", "remote", "tunnel", "cloudflare", "ngrok"),
+        matters_in=("laboratory", "concepts/laboratory"),
+        words=(
+            "second computer",
+            "phone",
+            "mobile",
+            "tablet",
+            "remote",
+            "tunnel",
+            "cloudflare",
+            "ngrok",
+        ),
         cards=("pairing",),
     ),
     setting(
