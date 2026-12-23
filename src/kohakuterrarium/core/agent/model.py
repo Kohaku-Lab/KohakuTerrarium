@@ -15,7 +15,7 @@ from kohakuterrarium.core.agent.history.selection import (
 )
 from kohakuterrarium.core.agent.observability import shown_name
 from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
-from kohakuterrarium.core.token_ledger import context_window, model_context_window
+from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.errors import LLMNotConfiguredError, ProviderMissingError
 from kohakuterrarium.external.access import check_model_selection
 from kohakuterrarium.llm.base import fork_llm
@@ -210,7 +210,6 @@ class AgentModelMixin:
         # ``llm_name`` in the session_info metadata now carries the full
         # ``provider/name@variations`` form so every display surface can
         # show it verbatim.
-        new_max, compact_at = context_window(self)
         self.output_router.notify_activity(
             "session_info",
             f"Model switched to {identifier}",
@@ -219,9 +218,7 @@ class AgentModelMixin:
                 "llm_name": identifier,
                 "agent_name": shown_name(self),
                 "session_id": self._bind_model_session(self.llm),
-                "max_context": new_max,
-                "context_window": model_context_window(self),
-                "compact_threshold": compact_at,
+                **context_figures(self),
             },
         )
 

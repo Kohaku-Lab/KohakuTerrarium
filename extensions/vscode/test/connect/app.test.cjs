@@ -6,7 +6,7 @@ const path = require('node:path')
 const { once } = require('node:events')
 const test = require('node:test')
 
-const { joinApp } = require('../../src/host/connect/app.cjs')
+const { joinApp, joinReturningApp } = require('../../src/host/connect/app.cjs')
 const { Connection } = require('../../src/host/connect/connection.cjs')
 const { discoverLocalKt } = require('../../src/host/connect/search.cjs')
 const { PageRequests } = require('../../src/host/page/requests.cjs')
@@ -98,4 +98,13 @@ test('the KT of the desktop app is joined, again after it started anew, and is g
   await app.stop()
   assert.equal(await ask(), '')
   await assert.rejects(connection.current(), { code: 'KT_NOT_RUNNING' })
+
+  // A window opened meanwhile finds it once it is back, and waits for none that ended long ago.
+  assert.equal(await joinReturningApp({ env, wait: 0 }), null)
+  app = await startApp(t, folder, { pass: 'third' })
+  assert.equal((await joinReturningApp({ env, wait: 0 })).pass, 'third')
+  const asked = app.asked.length
+  fs.utimesSync(path.join(folder, 'runtime', 'host-api'), 1, 1)
+  assert.equal(await joinReturningApp({ env }), null)
+  assert.equal(app.asked.length, asked)
 })

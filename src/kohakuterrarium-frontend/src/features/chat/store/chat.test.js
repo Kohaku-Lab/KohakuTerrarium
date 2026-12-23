@@ -3564,6 +3564,11 @@ describe("chat store — per-creature model info", () => {
     expect(chat.activeModelInfo.compactThreshold).toBe(160000)
     expect(chat.activeModelInfo.maxContext).toBe(200000)
     expect(chat.activeModelInfo.contextWindow).toBe(1000000)
+    // A server that names no length keeps the conversation to its model.
+    expect(chat.modelByTab.bob.contextLimit).toBe(200000)
+    const kept = { max_context: 200000, context_limit: 50000 }
+    chat._handleActivity("bob", { activity_type: "session_info", ...kept })
+    expect(chat.modelByTab.bob.contextLimit).toBe(50000)
     // An unknown window (null) replaces a stale known one.
     chat._handleActivity("bob", { activity_type: "session_info", context_window: null })
     expect(chat.modelByTab.bob.contextWindow).toBe(null)

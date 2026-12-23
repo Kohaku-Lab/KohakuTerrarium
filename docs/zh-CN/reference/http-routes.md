@@ -344,7 +344,7 @@ tags:
 | `POST /api/catalog/validate/module` | Validate a catalog module's kind and Python syntax. | `{kind*, source*}` |
 | `GET /api/catalog/workspace` |  |  |
 | `POST /api/catalog/workspace/close` |  |  |
-| `POST /api/catalog/workspace/open` |  | `{path*}` |
+| `POST /api/catalog/workspace/open` |  | `{path*, unless_open}` |
 | `GET /api/catalog/workspace/project` |  |  |
 | `GET /api/registry/extensions` |  |  |
 | `GET /api/registry/extensions/{kind}/{name}` | Return the first extension matching `(kind, name)`. |  |
@@ -667,7 +667,7 @@ tags:
 | `GET /api/studio/workspace` |  |  |
 | `POST /api/studio/workspace/close` |  |  |
 | `POST /api/studio/workspace/manifest/sync` |  | `{kind*, name*}` |
-| `POST /api/studio/workspace/open` |  | `{path*}` |
+| `POST /api/studio/workspace/open` |  | `{path*, unless_open}` |
 | `GET /api/studio/workspace/project` |  |  |
 
 ## `/api/pearls`

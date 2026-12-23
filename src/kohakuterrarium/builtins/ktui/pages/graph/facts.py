@@ -163,21 +163,13 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
         rows = [(say("state"), state(shell, entry)[2]), (say("agent"), say(OUTSIDE))]
         return rows + _wired(team, cid) + _origin(shell, team, cid)
     usage = entry.view.usage
-    pct = usage.context_pct()
     model, provider = _model(usage.model)
     cost = usage.whole_cost()
     rows = [
         (say("state"), state(shell, entry)[2]),
         (say("model"), model),
         (say("provider"), provider),
-        (
-            say("context"),
-            (
-                say("{pct}% of {most}", pct=pct, most=tokens(usage.max_context))
-                if pct is not None
-                else EMPTY
-            ),
-        ),
+        (say("context"), usage.context_words() or EMPTY),
         (
             say("prompt"),
             say(

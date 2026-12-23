@@ -253,7 +253,7 @@ class _Replay:
             case "token_usage":
                 usage.add(data)
             case "session_info":
-                usage.max_context = int(data.get("max_context", 0) or usage.max_context)
+                usage.take_sizes(data)
                 usage.model = data.get("llm_name") or data.get("model") or usage.model
             case "trigger_fired" if data.get("channel"):
                 self.flush_text()

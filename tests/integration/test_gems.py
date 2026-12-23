@@ -103,6 +103,11 @@ class TestGemsIntegration:
         await life.pass_time(DAY)
         await manager.wait_for_current()
         assert manager._compact_count == 1
+        # Every display hears what the conversation is measured against now.
+        assert ruby.session.creature.get_status()["context_limit"] == 900
+        told = SessionStore(own_file).get_events("Ruby")
+        sizes = [e["context_limit"] for e in told if "context_limit" in e]
+        assert sizes[-2:] == [100_000, 900]
         life.host.change("ruby", {"settings": {"compact_at": 0}})
         await life.pass_time(6 * DAY)
         assert manager.config.starts_at == manager.config.window_share

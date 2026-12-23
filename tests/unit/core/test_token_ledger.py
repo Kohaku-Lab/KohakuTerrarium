@@ -3,9 +3,12 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import pytest
+
 from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.token_ledger import (
     TokenLedger,
+    context_figures,
     context_window,
     empty_token_usage,
     ledger_for,
@@ -171,6 +174,21 @@ class TestContextWindow:
             ),
         )
         assert context_window(agent) == (64_000, 32_000)
+
+    @pytest.mark.parametrize(
+        "at_most,limit", [(None, 200_000), (50_000, 50_000), (190_000, 200_000)]
+    )
+    def test_a_conversation_is_measured_against_what_it_is_kept_to(
+        self, at_most, limit
+    ):
+        agent = SimpleNamespace(
+            llm=SimpleNamespace(_profile_max_context=200_000),
+            compact_manager=SimpleNamespace(
+                config=CompactConfig(max_tokens=200_000, at_most=at_most)
+            ),
+        )
+        figures = context_figures(agent)
+        assert (figures["max_context"], figures["context_limit"]) == (200_000, limit)
 
     def test_without_compaction(self):
         agent = SimpleNamespace(

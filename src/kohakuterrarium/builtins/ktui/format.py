@@ -88,6 +88,8 @@ def clock(seconds: float) -> str:
 
 def tokens(n: int) -> str:
     n = int(n or 0)
+    if n >= 999_950:
+        return f"{n / 1_000_000:.1f}M"
     return f"{n / 1000:.1f}k" if n >= 1000 else str(n)
 
 

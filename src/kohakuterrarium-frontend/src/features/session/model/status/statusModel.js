@@ -67,11 +67,14 @@ export function usageRows(tokenUsage = {}) {
     .sort((a, b) => b.total - a.total)
 }
 
+const contextLimit = (info, creature, fallback) =>
+  info.contextLimit || creature.context_limit || fallback.contextLimit || 0
+
 /**
  * Context fill per creature, privileged first: {name, key, privileged,
- * lastPrompt, maxContext, pct, compactPct, tone}. Each creature is measured
- * against its own model's window (`modelByTab`, else the creature snapshot,
- * else `fallback`); `tone` is judged against the compaction mark when known.
+ * lastPrompt, maxContext, limit, pct, compactPct, tone}. Each creature is measured
+ * against `limit`: what its conversation is kept to, else its own model's window
+ * (`modelByTab`, else the creature snapshot, else `fallback`); `tone` is judged against the compaction mark when known.
  * Store maps are read by chat tab key (`rootName` → "root").
  */
 export function contextRows(
@@ -83,18 +86,20 @@ export function contextRows(
       const key = tabKeyFor(c.name, rootName)
       const info = modelByTab[key] || {}
       const maxContext = info.maxContext || c.max_context || fallback.maxContext || 0
+      const limit = contextLimit(info, c, fallback) || maxContext
       const threshold =
         info.compactThreshold || c.compact_threshold || fallback.compactThreshold || 0
       const lastPrompt = tokenUsage[key]?.lastPrompt || 0
-      const pct = percentOf(lastPrompt, maxContext)
+      const pct = percentOf(lastPrompt, limit)
       return {
         name: c.name,
         key,
         privileged: isPrivileged(c),
         lastPrompt,
         maxContext,
+        limit,
         pct,
-        compactPct: percentOf(threshold, maxContext),
+        compactPct: percentOf(threshold, limit),
         tone: contextTone(threshold ? percentOf(lastPrompt, threshold) : pct),
       }
     })

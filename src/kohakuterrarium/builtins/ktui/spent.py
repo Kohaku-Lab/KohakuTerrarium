@@ -35,14 +35,37 @@ class Usage:
     cached: int = 0
     last_prompt: int = 0
     max_context: int = 0
+    # What the conversation is kept to, where that is less than the model holds.
+    context_limit: int = 0
     cost: dict[str, float] = field(default_factory=no_cost)
     # The last report of each sub-agent, by its job.
     children: dict[str, dict[str, Any]] = field(default_factory=dict)
 
+    def take_sizes(self, info: Mapping[str, Any]) -> None:
+        """Take over the context sizes of a ``session_info``, if it has them."""
+        if most := int(info.get("max_context", 0) or 0):
+            self.max_context = most
+            self.context_limit = int(info.get("context_limit", 0) or 0) or most
+
     def context_pct(self) -> int | None:
-        if not self.max_context or not self.last_prompt:
+        limit = self.context_limit or self.max_context
+        if not limit or not self.last_prompt:
             return None
-        return min(100, self.last_prompt * 100 // self.max_context)
+        return min(100, self.last_prompt * 100 // limit)
+
+    def context_words(self) -> str:
+        """How full the conversation is, and of what; empty when not known."""
+        pct, limit = self.context_pct(), self.context_limit or self.max_context
+        if pct is None:
+            return ""
+        if limit >= self.max_context:
+            return say("{pct}% of {most}", pct=pct, most=tokens(limit))
+        return say(
+            "{pct}% of {most} (the model holds {holds})",
+            pct=pct,
+            most=tokens(limit),
+            holds=tokens(self.max_context),
+        )
 
     def add(self, call: Mapping[str, Any]) -> None:
         """Count one request. A record without a cost is estimated by the model."""

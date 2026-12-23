@@ -69,3 +69,15 @@ def test_a_sub_agent_counts_with_its_largest_report():
     usage.report({"job_id": "", "total_tokens": 5, "cost_usd": 4.0})
     assert usage.child_cost() == cost(cost_usd=0.3, unpriced_tokens=5)
     assert usage.whole_cost()["cost_usd"] == pytest.approx(1.3)
+
+
+def test_a_conversation_kept_short_is_measured_against_that_length():
+    usage = Usage(last_prompt=40_000)
+    assert usage.context_words() == ""
+    usage.take_sizes({"max_context": 1_000_000})
+    assert (usage.context_pct(), usage.context_words()) == (4, "4% of 1.0M")
+    usage.take_sizes({"max_context": 1_000_000, "context_limit": 50_000})
+    assert usage.context_pct() == 80
+    assert usage.context_words() == "80% of 50.0k (the model holds 1.0M)"
+    usage.take_sizes({"model": "other"})
+    assert usage.context_pct() == 80

@@ -11,6 +11,8 @@ export default {
     "studioApp.package.readOnly": "You cannot change it here.",
     "studioApp.package.lost": "An update of the package replaces your changes.",
     "studioApp.package.stop": "While it has changes, the package cannot be updated.",
+    "studioApp.package.notAlone":
+      "A copy of this file alone does not work: it needs the rest of the package.",
     "studioApp.package.copy": "Make a copy of my own",
     "studioApp.package.copied": "{name} is yours now and open.",
     "studioApp.package.copyShared": "Make a copy to change",
@@ -125,6 +127,7 @@ export default {
     "studioApp.package.readOnly": "你不能在這裡改它。",
     "studioApp.package.lost": "套件更新時，你的變更會被蓋掉。",
     "studioApp.package.stop": "有變更的時候，這個套件不能更新。",
+    "studioApp.package.notAlone": "只複製這個檔案不能用：它需要套件的其他部分。",
     "studioApp.package.copy": "做一份我自己的",
     "studioApp.package.copied": "{name} 現在是你自己的，已經打開。",
     "studioApp.package.copyShared": "做一份來修改",
@@ -228,6 +231,7 @@ export default {
     "studioApp.package.readOnly": "你不能在这里改它。",
     "studioApp.package.lost": "包更新时，你的更改会被覆盖。",
     "studioApp.package.stop": "有更改的时候，这个包不能更新。",
+    "studioApp.package.notAlone": "只复制这个文件不能用：它需要包的其他部分。",
     "studioApp.package.copy": "做一份我自己的",
     "studioApp.package.copied": "{name} 现在是你自己的，已经打开。",
     "studioApp.package.copyShared": "做一份来修改",
@@ -331,6 +335,8 @@ export default {
     "studioApp.package.readOnly": "ここでは変更できません。",
     "studioApp.package.lost": "パッケージを更新すると、変更は上書きされます。",
     "studioApp.package.stop": "変更がある間は、このパッケージを更新できません。",
+    "studioApp.package.notAlone":
+      "このファイルだけのコピーは動きません。パッケージのほかの部分が必要です。",
     "studioApp.package.copy": "自分用のコピーを作る",
     "studioApp.package.copied": "{name} はあなたのコピーです。開きました。",
     "studioApp.package.copyShared": "変更用のコピーを作る",
@@ -442,6 +448,8 @@ export default {
     "studioApp.package.readOnly": "여기서는 바꿀 수 없습니다.",
     "studioApp.package.lost": "패키지를 업데이트하면 변경한 내용이 덮어써집니다.",
     "studioApp.package.stop": "변경한 내용이 있는 동안에는 이 패키지를 업데이트할 수 없습니다.",
+    "studioApp.package.notAlone":
+      "이 파일만 복사하면 작동하지 않습니다. 패키지의 다른 부분이 필요합니다.",
     "studioApp.package.copy": "내 사본 만들기",
     "studioApp.package.copied": "{name}은(는) 이제 내 사본이며 열려 있습니다.",
     "studioApp.package.copyShared": "수정할 사본 만들기",
@@ -549,6 +557,8 @@ export default {
     "studioApp.package.lost": "Ein Update des Pakets ersetzt deine Änderungen.",
     "studioApp.package.stop":
       "Solange es Änderungen hat, lässt sich das Paket nicht aktualisieren.",
+    "studioApp.package.notAlone":
+      "Eine Kopie nur dieser Datei funktioniert nicht: Sie braucht den Rest des Pakets.",
     "studioApp.package.copy": "Eigene Kopie machen",
     "studioApp.package.copied": "{name} gehört jetzt dir und ist offen.",
     "studioApp.package.copyShared": "Kopie zum Ändern machen",
