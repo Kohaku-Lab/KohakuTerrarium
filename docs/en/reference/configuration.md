@@ -586,6 +586,10 @@ Entry fields:
 Available template variables (both formats): `source`, `target`,
 `content`, `turn_index`, `source_event_type`, `with_content`.
 
+When the source's turn was stopped by a plugin or interrupted, a note such
+as `[Note: the sender did not finish this turn. It was interrupted.]`
+follows the rendered text, with any template. A finished turn has no note.
+
 Shorthand: a bare string is sugar for `{to: <str>, with_content: true}`:
 
 ```yaml

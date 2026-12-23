@@ -217,6 +217,7 @@ class TerrariumOutputWiringResolver:
         source_event_type: str,
         turn_index: int,
         entries: list[OutputWiringEntry],
+        note: str = "",
     ) -> None:
         """Dispatch one event per entry into the resolved target's queue.
 
@@ -247,6 +248,7 @@ class TerrariumOutputWiringResolver:
                             content=delivered_content,
                             turn_index=turn_index,
                             source_event_type=source_event_type,
+                            note=note,
                         )
                         task = asyncio.create_task(
                             forwarder.forward_event(
@@ -260,6 +262,7 @@ class TerrariumOutputWiringResolver:
                                         "with_content": bool(entry.with_content),
                                         "source_event_type": source_event_type,
                                         "turn_index": turn_index,
+                                        **({"note": note} if note else {}),
                                     },
                                     "prompt_override": prompt_text,
                                 },
@@ -298,6 +301,7 @@ class TerrariumOutputWiringResolver:
                 content=delivered_content,
                 turn_index=turn_index,
                 source_event_type=source_event_type,
+                note=note,
             )
             event = create_creature_output_event(
                 source=source,
@@ -307,6 +311,7 @@ class TerrariumOutputWiringResolver:
                 source_event_type=source_event_type,
                 turn_index=turn_index,
                 prompt_override=prompt_text,
+                note=note,
             )
             # Runs before the delivery task so the visual cue lands first.
             notify_inbound_delivery(
@@ -317,6 +322,7 @@ class TerrariumOutputWiringResolver:
                 with_content=entry.with_content,
                 source_event_type=source_event_type,
                 turn_index=turn_index,
+                note=note,
             )
             # Fire-and-forget: don't block the source's finalisation on
             # the target's turn-processing.
@@ -348,6 +354,7 @@ def notify_inbound_delivery(
     with_content: bool,
     source_event_type: str,
     turn_index: int,
+    note: str = "",
 ) -> None:
     """Surface an inbound delivery as a ``wire_inbound`` activity on the
     receiver's output bus, so its chat tab (live stream and history
@@ -366,6 +373,7 @@ def notify_inbound_delivery(
         preview = (content or "").strip()
         if len(preview) > 240:
             preview = preview[:239] + "…"
+        preview = "\n".join(part for part in (preview, note) if part)
         router.notify_activity(
             "wire_inbound",
             f"Inbound from {source}",

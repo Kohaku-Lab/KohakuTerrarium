@@ -95,7 +95,8 @@ channels for conditional / broadcast / observation traffic. Full:
 
 The `TriggerEvent` type the framework emits for each `output_wiring`
 entry at turn-end. Context carries `source`, `target`, `with_content`,
-`source_event_type`, and a per-source-creature `turn_index`. Plugins
+`source_event_type`, and a per-source-creature `turn_index`, plus a `note`
+when the source did not finish its turn. Plugins
 on the receiving creature see it through the normal `on_event` hook.
 
 ## Session
