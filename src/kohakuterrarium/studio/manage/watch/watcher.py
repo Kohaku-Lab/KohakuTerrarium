@@ -11,11 +11,11 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable
 
-from kohakuterrarium.studio.gems.record.model import Gem
-from kohakuterrarium.studio.gems.watch.questions import Questions
-from kohakuterrarium.studio.gems.watch.read import Baseline, read_session
 from kohakuterrarium.studio.manage.targets import running
 from kohakuterrarium.studio.manage.unattended import started_by, ungate
+from kohakuterrarium.studio.manage.watch.listener import Listener
+from kohakuterrarium.studio.manage.watch.questions import Questions
+from kohakuterrarium.studio.manage.watch.read import Baseline, read_session
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.utils.logging import get_logger
@@ -40,24 +40,24 @@ class _Heard:
 
 
 class Watcher:
-    """The ears of one Gem in the engine it lives in."""
+    """The ears of one manager in the engine it works in."""
 
     def __init__(
         self,
         service: Any,
         engine: Any,
-        gem: Gem,
+        listener: Listener,
         now: Callable[[], float],
         touched: Callable[[], None],
     ) -> None:
         self._service = service
         self._engine = engine
-        self._gem = gem
+        self._listener = listener
         self._now = now
         self._touched = touched
         self._heard: dict[str, _Heard] = {}
         self._subscribed: dict[int, tuple[Any, Any]] = {}
-        self._questions = Questions(engine, gem)
+        self._questions = Questions(engine, listener)
         self._joined: set[str] = set()
         self._regroup = False
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -70,7 +70,7 @@ class Watcher:
         )
         for session_id, store in list(stores.items()):
             self._store_joined(session_id, store)
-        for path in self._gem.state.follows:
+        for path in self._listener.state.follows:
             self._hear(path)
 
     def stop(self) -> None:
@@ -89,15 +89,15 @@ class Watcher:
 
     def follow(self, path: str, *, always: bool) -> None:
         """Hear from the session with that file, from what it does next."""
-        if not path or path == self._gem.state.session_path:
+        if not path or path == self._listener.state.session_path:
             return
-        follows = self._gem.state.follows
+        follows = self._listener.state.follows
         if always or path not in follows:
             follows[path] = ALWAYS if always else ONCE
         self._hear(path)
 
     def unfollow(self, path: str) -> None:
-        self._gem.state.follows.pop(path, None)
+        self._listener.state.follows.pop(path, None)
         self._heard.pop(path, None)
 
     def _hear(self, path: str) -> None:
@@ -154,7 +154,7 @@ class Watcher:
 
     def _pause(self, heard: _Heard) -> float:
         """How long to collect: longer for a session that made much news lately."""
-        settings = self._gem.settings
+        settings = self._listener.settings
         while heard.news_at and heard.news_at[0] <= self._now() - HOUR_S:
             heard.news_at.popleft()
         over = max(0, len(heard.news_at) - int(settings.calm_wakes_per_hour) + 1)
@@ -202,13 +202,19 @@ class Watcher:
         if session_id is None:
             return []
         found = read_session(
-            self._service, session_id, heard.baseline, self._gem.settings.quote_chars
+            self._service,
+            session_id,
+            heard.baseline,
+            self._listener.settings.quote_chars,
         )
         for entry in found:
             entry.update(at=self._now(), path=path)
             if entry["wake"]:
                 heard.news_at.append(self._now())
-            if entry["kind"] != "asks" and self._gem.state.follows.get(path) == ONCE:
+            if (
+                entry["kind"] != "asks"
+                and self._listener.state.follows.get(path) == ONCE
+            ):
                 self.unfollow(path)
         return found
 
@@ -231,7 +237,7 @@ class Watcher:
             entry["session"] = normalize_session_stem(Path(path))
             entry |= {"title": heard.title, "at": self._now(), "path": path}
             stopped.append(entry)
-            if self._gem.state.follows.get(path) == ONCE:
+            if self._listener.state.follows.get(path) == ONCE:
                 self.unfollow(path)
         return stopped
 
@@ -242,11 +248,13 @@ class Watcher:
             creature = self._engine._creatures.get(creature_id)
             store = creature and self._engine._session_stores.get(creature.graph_id)
             place = str(store.path) if store else ""
-            if place in ("", path, self._gem.state.session_path):
+            if place in ("", path, self._listener.state.session_path):
                 continue
             moved = True
             if place not in self._heard:
-                self.follow(place, always=self._gem.state.follows.get(path) == ALWAYS)
+                self.follow(
+                    place, always=self._listener.state.follows.get(path) == ALWAYS
+                )
                 there = self._heard[place]
                 there.baseline.ended.update(heard.baseline.ended)
                 there.due = self._now() + self._pause(heard)
@@ -263,7 +271,7 @@ class Watcher:
 
     def _is_own_start(self, session_id: str) -> bool:
         store = self._engine._session_stores.get(session_id)
-        return store is not None and started_by(store).get("id") == self._gem.id
+        return store is not None and started_by(store).get("id") == self._listener.id
 
 
 __all__ = ["ALWAYS", "ONCE", "Watcher"]

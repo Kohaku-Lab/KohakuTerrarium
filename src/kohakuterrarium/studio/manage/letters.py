@@ -1,0 +1,89 @@
+"""How a creature anywhere in KT writes to a manager: a Gem, or an agent outside KT."""
+
+from collections.abc import Sequence
+from typing import Any, Protocol
+from weakref import WeakKeyDictionary
+
+from kohakuterrarium.studio.manage.targets import members, running, session_name
+from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
+from kohakuterrarium.terrarium.tools.hooks import register_outside
+
+LETTER_CHARS = 20000
+
+
+class Reader(Protocol):
+    """A manager that can be written to by its name."""
+
+    @property
+    def name(self) -> str: ...
+
+    def hear(self, entry: dict[str, Any]) -> None:
+        """Take in one piece of news."""
+
+
+class House(Protocol):
+    """Where managers of one engine live."""
+
+    service: Any
+
+    def living(self) -> Sequence[Reader]:
+        """Those who can be written to now."""
+
+
+_houses: "WeakKeyDictionary[Any, list[House]]" = WeakKeyDictionary()
+
+
+def register(engine: Any, house: House) -> None:
+    """The managers of ``house`` can be written to by the creatures of ``engine``."""
+    houses = _houses.setdefault(engine, [])
+    if house not in houses:
+        houses.append(house)
+    register_outside(names, deliver)
+
+
+def unregister(engine: Any, house: House) -> None:
+    houses = _houses.get(engine, [])
+    if house in houses:
+        houses.remove(house)
+
+
+def _readers(engine: Any) -> list[tuple[House, Reader]]:
+    return [(h, reader) for h in _houses.get(engine, ()) for reader in h.living()]
+
+
+def names(engine: Any) -> list[str]:
+    """Who can be written to from any graph of ``engine``."""
+    return [reader.name for _house, reader in _readers(engine)]
+
+
+def deliver(engine: Any, sender: Any, name: str, message: Any) -> bool:
+    """Hand a message to the manager ``name``, which wakes it; whether there is one.
+
+    A name that somebody in the group of ``sender`` has is never meant for a manager.
+    """
+    wanted = name.casefold()
+    found = [e for e in _readers(engine) if e[1].name.casefold() == wanted]
+    if not found:
+        return False
+    house, reader = found[0]
+    if any(
+        name in creature_name_aliases(creature)
+        for creature in members(house.service, sender.graph_id)
+    ):
+        return False
+    store = engine._session_stores.get(sender.graph_id)
+    reader.hear(
+        {
+            "kind": "message",
+            "wake": True,
+            "session": session_name(house.service, sender.graph_id),
+            "title": running(house.service).get(sender.graph_id, ""),
+            "path": str(store.path) if store is not None else "",
+            "creature": sender.name,
+            "text": str(message)[:LETTER_CHARS],
+        }
+    )
+    return True
+
+
+__all__ = ["House", "Reader", "deliver", "names", "register", "unregister"]

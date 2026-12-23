@@ -9,10 +9,10 @@ from kohakuterrarium.studio.gems.record.settings import (
     RHYTHMS,
     GemSettings,
 )
-from kohakuterrarium.studio.gems.record.work import WorkItem
 from kohakuterrarium.studio.gems.rhythm.plan import SLOTS
 from kohakuterrarium.studio.gems.rhythm.times import WAKE_FORMS, say_rule, zone_of
 from kohakuterrarium.studio.gems.talk.prompt import RHYTHM
+from kohakuterrarium.studio.manage.record.work import WorkItem
 
 
 def row(living: LivingGem) -> dict[str, Any]:

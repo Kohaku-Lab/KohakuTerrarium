@@ -1,6 +1,6 @@
 """``studio/gems/host/desk.py`` and ``letters.py``."""
 
-from kohakuterrarium.studio.gems.host import letters
+from kohakuterrarium.studio.manage import letters
 from tests.helpers.gem_life import DAY, HOUR
 
 
@@ -67,7 +67,7 @@ async def test_letters_reach_only_the_gems_of_that_engine(life, ruby):
     creature = await life.creature("helper", "Mine")
     assert letters.names(life.engine) == ["Ruby"]
     assert not letters.deliver(life.engine, creature, "Opal", "x")
-    letters.unregister(life.engine)
+    letters.unregister(life.engine, life.host)
     assert letters.names(life.engine) == []
     assert not letters.deliver(life.engine, creature, "Ruby", "x")
     letters.register(life.engine, life.host)

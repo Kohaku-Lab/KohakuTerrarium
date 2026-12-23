@@ -10,7 +10,6 @@ from itertools import islice
 
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.record.settings import GemSettings
-from kohakuterrarium.studio.gems.record.work import WorkItem
 from kohakuterrarium.studio.gems.rhythm.times import (
     days_from,
     local,
@@ -19,6 +18,7 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     on_day,
     zone_of,
 )
+from kohakuterrarium.studio.manage.record.work import WorkItem
 
 SLOTS = {
     "day": ("09:00", "21:00"),

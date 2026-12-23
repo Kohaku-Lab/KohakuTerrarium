@@ -3,10 +3,10 @@
 import shutil
 from pathlib import Path
 
-from kohakuterrarium.studio.gems.record.log import EntryLog
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.record.results import Results
-from kohakuterrarium.studio.gems.record.work import WorkList
+from kohakuterrarium.studio.manage.record.log import EntryLog
+from kohakuterrarium.studio.manage.record.work import WorkList
 from kohakuterrarium.utils.file.atomic import read_json, write_json
 from kohakuterrarium.utils.file.lock import FileLock
 
