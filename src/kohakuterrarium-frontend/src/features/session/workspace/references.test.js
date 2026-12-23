@@ -34,6 +34,11 @@ const MonacoEditor = defineComponent({
   emits: ["mark"],
   template: "<div><slot name='mark' /></div>",
 })
+const DiffView = defineComponent({
+  name: "DiffView",
+  emits: ["ask"],
+  template: "<div />",
+})
 let openLink
 const ChatColumn = defineComponent({
   setup() {
@@ -75,7 +80,9 @@ beforeEach(async () => {
       return () => h(WorkspaceTab)
     },
   })
-  wrapper = mount(Host, { global: { stubs: { MonacoEditor, ChatColumn, FileColumn: true } } })
+  wrapper = mount(Host, {
+    global: { stubs: { MonacoEditor, DiffView, ChatColumn, FileColumn: true } },
+  })
   await flushPromises()
 })
 
@@ -111,6 +118,27 @@ describe("the Workspace and its chat", () => {
     expect(text).toBe("Fix this.")
     expect(pointedFile(sent.existingPart)).toEqual(pointedFile(added.existingPart))
     expect(ctx.column.attachments.value).toEqual([added])
+
+    // Lines of an edit: the new ones are found in the file, the old ones go as removed.
+    const fileColumn = wrapper.getComponent({ name: "FileColumn" })
+    fileColumn.vm.$emit("open-file", "src/cart.py")
+    await flushPromises()
+    expect(useEditorStore().openFilePaths).toEqual([CART])
+    const edit = { path: "src/cart.py", old: "x = 1\n", new: "    return 0\n" }
+    fileColumn.vm.$emit("open-diff", edit)
+    await nextTick()
+    const askDiff = async (side, text) => {
+      const quote = () => ({ text, cut: false })
+      wrapper.getComponent(DiffView).vm.$emit("ask", { side, from: 1, to: 1, quote })
+      await flushPromises()
+      return pointedFile(ctx.column.attachments.value.at(-1).existingPart).place
+    }
+    expect(await askDiff("new", "    return 0")).toEqual({ lines: [4, 4], text: "    return 0" })
+    expect(await askDiff("old", "x = 1")).toEqual({ text: "-x = 1", diff: true, lines: null })
+    ctx.column.attachments.value = [added]
+    useEditorStore().selectFile(CART)
+    await wrapper.get(`[title="${CART}"]`).trigger("click")
+
     ctx.chat.activeTab = "ch:team"
     await nextTick()
     expect(wrapper.find("[data-test=ask-fix]").exists()).toBe(false)

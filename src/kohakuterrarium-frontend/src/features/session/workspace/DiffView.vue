@@ -1,14 +1,25 @@
 <template>
-  <div ref="containerEl" class="w-full h-full" data-test="v2-diff-view" />
+  <div class="w-full h-full" data-test="v2-diff-view">
+    <div ref="containerEl" class="w-full h-full" />
+    <template v-for="side in sides" :key="side.name">
+      <Teleport v-if="side.el.value && side.marked.value" :to="side.el.value"><slot name="mark" :mark="{ ...side.marked.value, side: side.name }" /></Teleport>
+    </template>
+  </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, useSlots, watch } from "vue"
 
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
+import { useLineMark } from "@/features/editor/useLineMark"
+import { useI18n } from "@/platform/i18n/i18n"
 import { useThemeStore } from "@/platform/theme/theme"
 
-/** Read-only side-by-side diff of two texts (Monaco's diff editor, loaded on mount). */
+/**
+ * Read-only side-by-side diff of two texts (Monaco's diff editor, loaded on mount).
+ * The slot `mark` lies beside lines marked on either side and gets
+ * `{from, to, quote, side: "old" | "new"}`; `ask` brings the same from the key.
+ */
 const props = defineProps({
   original: { type: String, default: "" },
   modified: { type: String, default: "" },
@@ -18,6 +29,11 @@ const props = defineProps({
   overview: { type: Boolean, default: true },
 })
 
+const emit = defineEmits(["ask"])
+const slots = useSlots()
+
+const { t } = useI18n()
+const sides = ["old", "new"].map((name) => ({ name, ...useLineMark({ onAsk: (mark) => emit("ask", { ...mark, side: name }), label: t("reference.askThis") }) }))
 const containerEl = ref(null)
 const theme = useThemeStore()
 const monacoTheme = computed(() => gemMonacoTheme(theme.dark))
@@ -49,6 +65,10 @@ onMounted(async () => {
     scrollBeyondLastLine: false,
     theme: monacoTheme.value,
   })
+  if (slots.mark) {
+    sides[0].attach(monaco, diffEditor.getOriginalEditor())
+    sides[1].attach(monaco, diffEditor.getModifiedEditor())
+  }
   setModels()
 })
 
@@ -57,6 +77,7 @@ watch(monacoTheme, (name) => monacoApi?.editor.setTheme(name))
 
 onBeforeUnmount(() => {
   disposed = true
+  for (const side of sides) side.forget()
   diffEditor?.dispose()
   for (const model of models) model.dispose()
   models = []

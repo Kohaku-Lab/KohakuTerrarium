@@ -1,6 +1,6 @@
 <template>
   <span class="kt-ask-about" @mousedown.prevent>
-    <button type="button" class="kt-ask-about__one" data-test="ask-about" @click="$emit('ask')"><span class="i-carbon-chat" aria-hidden="true" />{{ t("reference.askThis") }}</button>
+    <button type="button" class="kt-ask-about__one" :title="keys" data-test="ask-about" @click="$emit('ask')"><span class="i-carbon-chat" aria-hidden="true" />{{ t("reference.askThis") }}</button>
     <template v-if="!inRoom">
       <button v-for="what in SAYS" :key="what" type="button" class="kt-ask-about__one" :title="t('reference.sendsNow')" :data-test="`ask-${what}`" @click="$emit('say', t(`reference.${what}Said`))">{{ t(`reference.${what}`) }}</button>
     </template>
@@ -16,8 +16,9 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * The buttons beside marked lines; a press on them leaves the mark where it is.
  * `ask` is for the draft, `say` brings the words to send at once. A channel has
- * `ask` only: there the user says first who is meant.
+ * `ask` only: there the user says first who is meant. `keys` is the shortcut of `ask`.
  */
+defineProps({ keys: { type: String, default: undefined } })
 defineEmits(["ask", "say"])
 
 const SAYS = ["fix", "explain"]

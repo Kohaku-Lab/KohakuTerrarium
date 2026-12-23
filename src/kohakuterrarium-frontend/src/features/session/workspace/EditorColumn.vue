@@ -32,12 +32,14 @@
     </div>
     <OldLines v-if="oldLines" :text="oldLines" @close="oldLines = ''" />
     <div class="flex-1 min-h-0">
-      <DiffView v-if="currentDiff" :original="currentDiff.old" :modified="currentDiff.new" :language="languageOf(currentDiff.path)" />
+      <DiffView v-if="currentDiff" :original="currentDiff.old" :modified="currentDiff.new" :language="languageOf(currentDiff.path)" @ask="askDiff">
+        <template #mark="{ mark: part }"><AskAboutButton :keys="ASK_KEYS" @ask="askDiff(part)" @say="sayDiff(part, $event)" /></template>
+      </DiffView>
       <template v-else-if="editor.activeFile">
         <FileViewHost v-if="activeView" :key="activeView.key" :view="activeView" :path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" />
         <VditorEditor v-else-if="isMarkdown && richMarkdown" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" @edit="onEdit" @change="onChange" @save="onSave" />
-        <MonacoEditor v-else :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" :place="place" @edit="onEdit" @change="onChange" @save="onSave" @mark="mark = $event">
-          <template #mark><AskAboutButton @ask="ask" @say="say" /></template>
+        <MonacoEditor v-else :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" :place="place" @edit="onEdit" @change="onChange" @save="onSave" @mark="mark = $event" @ask="ask">
+          <template #mark><AskAboutButton :keys="ASK_KEYS" @ask="ask" @say="say" /></template>
         </MonacoEditor>
       </template>
       <div v-else class="h-full flex flex-col items-center justify-center gap-2 px-6 text-center text-warm-400 text-sm">
@@ -56,6 +58,7 @@ import { findPlace } from "@/features/canvas/pointing/fileReference"
 import MonacoEditor from "@/features/editor/MonacoEditor.vue"
 import { VditorEditor } from "@/features/editor/lazyVditor"
 import { fileKind } from "@/features/session/model/files/fileKind"
+import { filesAt } from "@/features/session/model/files/filesAt"
 import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
 import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -68,6 +71,7 @@ import { fullPath, pathKey } from "@/features/session/touch/files/changes"
 import FileViewHost from "@/ext/kinds/FileViewHost.vue"
 import { defaultFileView, fileViewsFor } from "@/ext/kinds/fileViews"
 import { useEditorStore } from "@/features/editor/store/editor"
+import { displayAccelerator } from "@/platform/desktop/accelerator"
 import { readWorkspaceText } from "@/platform/api/workspaceFiles"
 
 /**
@@ -82,6 +86,7 @@ const t = useV2T()
 const ctx = useSessionV2()
 const editor = useEditorStore()
 const about = useAskAbout(ctx)
+const ASK_KEYS = displayAccelerator("CommandOrControl+I")
 const diffs = ref([])
 const activeDiff = ref(null)
 const richFiles = ref(new Set())
@@ -111,9 +116,14 @@ async function closeFile(path) {
   editor.closeFile(path)
 }
 
+const inFolder = (path) => fullPath(ctx.instance.value?.pwd || "", path)
+/** The open tab of the file at `path`, whatever way it is spelled, or `path` for a new one. */
+const tabOf = (path) => editor.openFilePaths.find((open) => pathKey(fullPath("", open)) === pathKey(fullPath("", path))) || path
+
 function openFile(path) {
   activeDiff.value = null
-  editor.openFile(path)
+  const whole = inFolder(path)
+  editor.openFile(tabOf(whole === fullPath("", path) ? path : whole))
 }
 
 function showDiff({ path, old, new: next }) {
@@ -152,6 +162,31 @@ function say(text) {
   void about.say(marked(), text)
 }
 
+/** Lines of the shown change: old ones as removed, new ones where the file has them now. */
+async function markedInDiff({ side, quote }) {
+  const { path } = currentDiff.value
+  const { text, cut } = quote()
+  const file = { path, machine: editor.node, text, cut }
+  if (side === "old") return { ...file, diff: true, text: text.replace(/^/gm, "-") }
+  try {
+    const { content } = await filesAt(editor.node).readFile(inFolder(path))
+    const found = findPlace(content, { text, cut })
+    return found ? { ...file, lines: [found.from, found.to] } : file
+  } catch {
+    return file
+  }
+}
+async function askDiff(part) {
+  const file = await markedInDiff(part)
+  emit("ask")
+  void about.ask(file)
+}
+async function sayDiff(part, text) {
+  const file = await markedInDiff(part)
+  emit("ask")
+  void about.say(file, text)
+}
+
 // Where a link or a reference leads in the open file, and what it said there when that is gone.
 const place = shallowRef(null)
 const oldLines = ref("")
@@ -173,7 +208,7 @@ async function openNamed({ path, line, endLine, place: said, machine, scope }) {
   } catch {
     return false
   }
-  path = editor.openFilePaths.find((open) => pathKey(fullPath("", open)) === pathKey(fullPath("", path))) || path
+  path = tabOf(path)
   const wasOpen = !!editor.openFiles[path]
   await editor.openFile(path, node)
   if (editor.activeFilePath !== path) return false

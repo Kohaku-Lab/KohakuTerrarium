@@ -59,7 +59,8 @@ The message then carries a label such as `cart.py:13-15`. A click on it goes bac
 they moved; when they were changed, it shows what they said at the time. A place in an answer
 (`cart.py:13`) opens the same way.
 
-**Fix this** and **Explain** beside it are sent at once; a draft you have begun stays.
+Ctrl+I in the editor or in the difference of an edit does the same, for the line of the cursor when none is
+selected. **Fix this** and **Explain** beside it are sent at once; a draft you have begun stays.
 
 On a desktop a message also says which file is open and which lines are marked, once, and again only when
 that changed. The × in the line above the message box leaves a file out; the switch is in Settings,
