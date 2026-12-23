@@ -6,15 +6,28 @@ from typing import Any
 HOST_NODE = "_host"
 _NOW = "on_node"
 _BEFORE = "former_nodes"
+_ENDS = "former_ends"
 
 # What only the host says about its saved sessions.
-MACHINE_KEYS = (_NOW, _BEFORE)
+MACHINE_KEYS = (_NOW, _BEFORE, _ENDS)
 
 
-def given_to(meta: Mapping[str, Any], node: str) -> dict[str, Any]:
-    """The metadata of a saved session that ``node`` continues from now on."""
+def given_to(
+    meta: Mapping[str, Any], node: str, ends: Mapping[str, int] | None = None
+) -> dict[str, Any]:
+    """The metadata of a saved session that ``node`` continues from now on.
+
+    ``ends`` counts the events of each namespace that the session had until then.
+    """
     before = [one for one in workers_of(meta) if one != node]
-    return {_NOW: node, _BEFORE: before}
+    known = {**(meta.get(_ENDS) or {}), meta.get(_NOW): ends}
+    kept = {one: dict(known[one]) for one in before if known.get(one) is not None}
+    return {_NOW: node, _BEFORE: before, _ENDS: kept}
+
+
+def ends_left_by(meta: Mapping[str, Any], node: str) -> dict[str, int] | None:
+    """What the session had when another machine took it from ``node``, if known."""
+    return (meta.get(_ENDS) or {}).get(node)
 
 
 def workers_of(meta: Mapping[str, Any]) -> list[str]:
@@ -23,4 +36,4 @@ def workers_of(meta: Mapping[str, Any]) -> list[str]:
     return [one for one in dict.fromkeys(found) if one and one != HOST_NODE]
 
 
-__all__ = ["HOST_NODE", "MACHINE_KEYS", "given_to", "workers_of"]
+__all__ = ["HOST_NODE", "MACHINE_KEYS", "ends_left_by", "given_to", "workers_of"]

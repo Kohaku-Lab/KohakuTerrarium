@@ -71,6 +71,7 @@ class HostNode:
         self.service.messages.keep_on(self._shelf.line("typed"))
         self.record.saved_owner = self.mirror.owner_of
         self.record.saved_title = self.mirror.title_of
+        self.record.saved_ends = self.mirror.ends_left_by
         # What creatures here send to other machines.
         self._senders: tuple[Any, ...] = ()
         wires = self._output_wires()

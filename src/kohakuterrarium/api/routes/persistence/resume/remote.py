@@ -1,6 +1,7 @@
 """Remote workspace preflight and controller-mirror persistence helpers."""
 
 import asyncio
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -64,8 +65,12 @@ def persist_remote_workspace_meta(
     on_node: str,
     *,
     cluster_members: list[dict[str, str]] | None = None,
+    ends: Mapping[str, int] | None = None,
 ) -> RemoteMirrorSnapshot:
-    """Publish worker workspace/lifecycle state to its controller mirror."""
+    """Publish worker workspace/lifecycle state to its controller mirror.
+
+    ``ends`` counts the events the session had when it was sent to the worker.
+    """
     updates = {
         key: worker_meta[key]
         for key in (
@@ -83,7 +88,7 @@ def persist_remote_workspace_meta(
     snapshot = snapshot_mirror(path)
     store: SessionStore | None = SessionStore(path, writer_lock=True)
     try:
-        store.meta.update(updates | given_to(store.meta, on_node))
+        store.meta.update(updates | given_to(store.meta, on_node, ends))
         store.checkpoint()
         if push_index_update(store, index) is None:
             raise RuntimeError("session index update failed")
