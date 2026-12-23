@@ -6,7 +6,7 @@
       </div>
       <span class="relative">
         <span class="i-carbon-search absolute left-3 top-1/2 -translate-y-1/2 text-warm-400" />
-        <input v-model="query" type="search" class="kt-v2-edge kt-v2-panel w-full h-11 pl-9 pr-3 rounded-xl border text-base text-warm-800 dark:text-warm-100 placeholder-warm-400 focus:outline-none focus:border-iolite" :placeholder="t('touch.new.searchWho')" autocapitalize="off" autocomplete="off" spellcheck="false" data-test="new-who-search" />
+        <input v-model="query" type="search" class="kt-v2-edge kt-v2-panel w-full h-11 pl-9 pr-3 rounded-xl border text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite" :placeholder="t('touch.new.searchWho')" autocapitalize="off" autocomplete="off" spellcheck="false" data-test="new-who-search" />
       </span>
     </div>
     <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain py-2">
