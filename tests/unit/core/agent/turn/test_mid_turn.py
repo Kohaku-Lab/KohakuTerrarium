@@ -55,20 +55,23 @@ FIRST_OF_SEVERAL = WHILE_WORKING.strip() + (
 )
 
 
-async def _folded(tmp_path, *events, store=None):
-    """What the model and the conversation hold once ``events`` joined a running turn."""
+async def _folded(tmp_path, *events, store=None, messages=1):
+    """What the model and the conversation hold once ``events`` joined a running turn.
+
+    With several ``messages`` it is a list of each.
+    """
     async with queued_turns(
         tmp_path, [CALL_GATE, "done", "after"], store=store
     ) as turns:
         await turns.start("TASK A")
         turns.send(*events)
         await wait_until(lambda: turns.llm.call_count == 2, timeout=10)
-        seen = user_contents(turns.llm.call_log[1])[1]
-        kept = typed_contents(turns.agent)[1]
+        seen = user_contents(turns.llm.call_log[1])[1 : messages + 1]
+        kept = typed_contents(turns.agent)[1 : messages + 1]
         turns.gate.release.set()
         await wait_until(lambda: turns.llm.call_count == 3, timeout=10)
         await turns.settle()
-        return seen, kept
+        return (seen, kept) if messages > 1 else (seen[0], kept[0])
 
 
 def _without_background_status(text):
@@ -126,18 +129,18 @@ class TestFoldedMessageNotes:
             TriggerEvent(type="timer", content="", prompt_override="Check the build."),
             create_tool_complete_event(job_id="bash_2", content="second result"),
             "TASK C",
+            messages=2,
         )
-        assert _without_background_status(seen) == (
+        results = (
             "[Tool bash_1 completed]\nfirst result\n\n"
-            + FIRST_OF_SEVERAL
-            + "TASK B\n\nCheck the build.\n\n"
-            "[Tool bash_2 completed]\nsecond result\n\n[Message 2]\n\nTASK C"
+            "[Tool bash_2 completed]\nsecond result"
         )
-        assert _without_background_status(kept) == (
-            "[Tool bash_1 completed]\nfirst result\n\nTASK B\n\nCheck the build.\n\n"
-            "[Tool bash_2 completed]\nsecond result\n\nTASK C"
+        assert _without_background_status(seen[0]) == results
+        assert _without_background_status(kept[0]) == results
+        assert seen[1] == (
+            FIRST_OF_SEVERAL + "TASK B\n\nCheck the build.\n\n[Message 2]\n\nTASK C"
         )
-        assert "[Message" not in kept and "while you were working" not in kept
+        assert kept[1] == "TASK B\n\nCheck the build.\n\nTASK C"
 
     async def test_events_without_a_user_message_carry_no_slip(self, tmp_path):
         async with queued_turns(tmp_path, [CALL_GATE, "done", "after"]) as turns:
@@ -153,11 +156,11 @@ class TestFoldedMessageNotes:
             request = next(
                 req for req in turns.llm.call_log if len(user_contents(req)) > 1
             )
-            seen = user_contents(request)[1]
-            kept = typed_contents(turns.agent)[1]
-        assert seen.startswith("[Tool bash_1 completed]\none\n\nCheck the build.")
-        assert kept.startswith("[Tool bash_1 completed]\none\n\nCheck the build.")
-        assert WORKING_SLIP not in seen and WORKING_SLIP not in kept
+            seen = user_contents(request)[1:3]
+            kept = typed_contents(turns.agent)[1:3]
+        assert seen[0].startswith("[Tool bash_1 completed]\none")
+        assert kept[1] == seen[1] == "Check the build."
+        assert WORKING_SLIP not in seen[0]
 
     async def test_images_and_files_stay_with_their_message(self, tmp_path):
         image = ImagePart(url=_IMAGE_URL)

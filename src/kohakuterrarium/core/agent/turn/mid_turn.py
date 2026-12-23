@@ -24,6 +24,8 @@ from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.controller.context import (
     event_slips,
     format_events_for_context,
+    split_results,
+    tool_feedback_metadata,
 )
 from kohakuterrarium.core.conversation.slips import slips_metadata
 from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
@@ -164,7 +166,10 @@ class AgentMidTurnMixin:
     async def _fold_claimed(
         self, controller: Controller, claimed: list[EventEnvelope], *, working: bool
     ) -> int:
-        """Append one user message for ``claimed`` and show each event."""
+        """Append ``claimed`` to the conversation and show each event.
+
+        The results of finished jobs are one message, what others said the next.
+        """
         drained: list[TriggerEvent] = [env.event for env in claimed]
         pairs = [(evt, self._resolve_injected_content(evt)) for evt in drained]
         contents = {id(evt): content or "" for evt, content in pairs}
@@ -175,30 +180,24 @@ class AgentMidTurnMixin:
             return 0
         self._note_turn_events([evt for evt, _ in pairs])
 
-        combined, starts = join_user_contents([c for _, c in pairs])
         joining = [evt for evt, _ in pairs]
         recorded = [evt for evt in joining if evt.type in INPUT_TYPES]
         slips = attach_request_slips(joining, recorded, working=working)
-        # A single completion arriving while siblings still run reads
-        # as "the others failed" without explicit status — attach the
-        # live-jobs line so the model neither re-dispatches nor mourns.
-        if any(evt.type in COMPLETION_TYPES for evt, _ in pairs):
-            hint = self._background_status_hint()
-            if hint:
-                if isinstance(combined, str):
-                    combined = f"{combined}\n\n{hint}"
-                elif isinstance(combined, list):
-                    combined.append({"type": "text", "text": f"\n\n{hint}"})
+        results, others = split_results(joining)
         try:
-            controller.conversation.append(
-                "user",
-                combined,
-                metadata={
-                    "origin_known": False,
-                    **inbound_metadata([evt for evt, _ in pairs]),
-                    **slips_metadata(event_slips(joining, starts)),
-                },
-            )
+            if results:
+                self._append_results(controller, results, contents)
+            if others:
+                combined, starts = join_user_contents([contents[id(e)] for e in others])
+                controller.conversation.append(
+                    "user",
+                    combined,
+                    metadata={
+                        "origin_known": False,
+                        **inbound_metadata(others),
+                        **slips_metadata(event_slips(others, starts)),
+                    },
+                )
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning(
                 "Mid-turn input injection failed", error=str(exc), exc_info=True
@@ -218,6 +217,31 @@ class AgentMidTurnMixin:
             turn_index=self._turn_index,
         )
         return len(drained)
+
+    def _append_results(
+        self,
+        controller: Controller,
+        results: list[TriggerEvent],
+        contents: dict[int, Any],
+    ) -> None:
+        """Append the results of background jobs, and name the jobs that still run."""
+        combined = join_user_contents([contents[id(evt)] for evt in results])[0]
+        # A single completion arriving while siblings still run reads
+        # as "the others failed" without explicit status.
+        hint = self._background_status_hint()
+        if hint and isinstance(combined, str):
+            combined = f"{combined}\n\n{hint}"
+        elif hint:
+            combined = [*combined, {"type": "text", "text": f"\n\n{hint}"}]
+        controller.conversation.append(
+            "user",
+            combined,
+            metadata={
+                "origin_known": False,
+                "delivered": True,
+                **tool_feedback_metadata(results),
+            },
+        )
 
     async def _show_claimed(
         self,

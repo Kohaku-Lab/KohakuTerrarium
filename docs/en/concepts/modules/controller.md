@@ -56,7 +56,8 @@ Three design choices worth naming:
 - **Messages while it works.** Whatever arrives during a turn (a user
   message, a direct or channel message, a trigger, a finished background
   job) joins that turn after the running tools return, in the order it
-  arrived. For a user message the model also reads a short note that its
+  arrived. Results of finished background jobs come first, as a message of
+  their own, apart from what the user and others wrote. For a user message the model also reads a short note that its
   current tasks still stand. Several messages of the user that it reads
   together, here or at the start of a turn, are numbered, with the word that
   they were sent separately and all count. After "Send now" it reads which
@@ -104,7 +105,9 @@ Key invariants:
   replaces the prompt before the next turn; the controller picks it up
   automatically.
 - **Regenerate a turn.** `regenerate_last_response()` tells the
-  controller to rerun the last LLM call with current state.
+  controller to rerun the last LLM call with current state. Results that
+  background jobs delivered during the turn stay, in the conversation and on
+  the new branch of the log.
 - **Inject events from anywhere.** Because everything flows through the
   event queue, a plugin, a tool, or external Python code can call
   `agent.inject_event(...)` and the controller will process it in

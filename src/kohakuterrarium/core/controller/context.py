@@ -4,7 +4,7 @@ import re
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
-from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.llm.message import (
     ContentPart,
@@ -55,6 +55,20 @@ def _tool_completion_prefix(event: TriggerEvent) -> str:
         return prefix
 
     return f"[Tool {event.job_id} completed]"
+
+
+def split_results(
+    events: list[TriggerEvent],
+) -> tuple[list[TriggerEvent], list[TriggerEvent]]:
+    """The results of finished jobs among ``events``, and everything else."""
+    results = [
+        event
+        for event in events
+        if event.type in (EventType.TOOL_COMPLETE, EventType.SUBAGENT_OUTPUT)
+        and (event.job_id or event.get_text_content())
+    ]
+    taken = {id(event) for event in results}
+    return results, [event for event in events if id(event) not in taken]
 
 
 def tool_feedback_metadata(events: list[TriggerEvent]) -> dict:

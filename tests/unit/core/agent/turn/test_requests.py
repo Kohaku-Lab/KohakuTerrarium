@@ -204,14 +204,8 @@ class TestFoldedMessageNotes:
 
 
 def without_results(contents):
-    """``contents`` without the late tool results, which have records of their own."""
-    kept = []
-    for content in contents:
-        if isinstance(content, list) and "[Tool gate" in content[-1].get("text", ""):
-            content = content[:-2]
-        if "TASK" in repr(content):
-            kept.append(content)
-    return kept
+    """``contents`` without the tool results, which are messages of their own."""
+    return [content for content in contents if "TASK" in repr(content)]
 
 
 class TestTexts:

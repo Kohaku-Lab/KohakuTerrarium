@@ -32,6 +32,15 @@ def is_answerable_message(message: object) -> bool:
     return _user_role_kind(message) not in _NOT_ANSWERABLE
 
 
+def joined_answer(message: object) -> bool:
+    """Whether a message came while the model answered and is no part of the answer.
+
+    Someone said it, or a job in the background delivered it.
+    """
+    delivered = (getattr(message, "metadata", None) or {}).get("delivered") is True
+    return (delivered or is_answerable_message(message)) and not opens_reply(message)
+
+
 def opens_reply(message: object) -> bool:
     """Whether the model began to answer at this message.
 
@@ -44,6 +53,16 @@ def opens_reply(message: object) -> bool:
     if isinstance(metadata.get("turn_index"), int):
         return True
     return is_answerable_message(message) and metadata.get("origin_known") is not False
+
+
+def feedback_jobs(messages: list[object]) -> set[str]:
+    """The jobs whose results ``messages`` hand to the model."""
+    return {
+        str(job)
+        for message in messages
+        if _user_role_kind(message) == TOOL_FEEDBACK_KIND
+        for job in message.metadata.get("job_ids") or ()
+    }
 
 
 def turn_opening_index(messages: list[object], turn_index: int) -> int:
