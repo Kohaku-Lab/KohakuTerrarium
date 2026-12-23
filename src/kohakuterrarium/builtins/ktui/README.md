@@ -269,6 +269,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `↑ ↓ ← →` | over the creatures, the channels and where they cross |
 | **On the Work page** | |
 | `s` | stop the call or the sub-agent |
+| `w` | stop what the call waits for |
 | `b` | let the call run in the background |
 | `p` | pause or resume the goal |
 | `e` | edit the goal |

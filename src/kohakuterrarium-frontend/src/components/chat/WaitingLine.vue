@@ -1,0 +1,38 @@
+<template>
+  <div v-if="text" class="flex items-center gap-2 min-w-0 text-[11px] text-amber-shadow dark:text-amber-light" data-testid="tool-waiting">
+    <span class="truncate min-w-0 flex-1" :title="text">{{ text }}</span>
+    <span v-if="failed" class="shrink-0 max-w-[50%] truncate text-coral" role="alert" :title="failed">{{ failed }}</span>
+    <button v-if="holder" type="button" class="relative shrink-0 px-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light hover:bg-coral/20 disabled:opacity-50" :class="isCompact ? 'h-7 px-3 after:content-empty after:absolute after:-inset-2' : 'h-6'" :disabled="holder.cancelling" :title="t('chat.call.stopHolder', { name: job.waitingFor.name })" data-testid="tool-waiting-stop" @click.stop="stop">{{ t("chat.call.stopIt") }}</button>
+  </div>
+</template>
+
+<script setup>
+import { computed, inject, ref } from "vue"
+
+import { useDensity } from "@/composables/useDensity"
+import { useChatStore } from "@/stores/chat"
+import { apiErrorDetail } from "@/utils/apiErrors"
+import { useI18n } from "@/utils/i18n"
+import { waitingText } from "@/utils/jobWaiting"
+
+/** Which job the call `jobId` waits for, with a button that stops that other job. */
+const props = defineProps({ jobId: { type: String, required: true } })
+
+const chat = inject("chatStore", null) || useChatStore()
+const { t } = useI18n()
+const { isCompact } = useDensity()
+const failed = ref("")
+
+const job = computed(() => chat.runningJobs[props.jobId])
+const text = computed(() => waitingText(job.value, t))
+const holder = computed(() => chat.runningJobs[job.value?.waitingFor?.id])
+
+async function stop() {
+  failed.value = ""
+  try {
+    await chat.stopTask(job.value.waitingFor.id)
+  } catch (error) {
+    failed.value = apiErrorDetail(error)
+  }
+}
+</script>

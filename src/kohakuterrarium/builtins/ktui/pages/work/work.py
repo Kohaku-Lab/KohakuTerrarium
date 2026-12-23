@@ -172,7 +172,8 @@ class WorkPage:
 
     def can(self) -> frozenset[str]:
         """What the keys do with the entry the list is on: ``read`` ``answer`` ``menu``
-        ``stop`` ``background`` ``chat`` ``pause`` ``resume`` ``edit`` ``new_goal`` ``scroll``.
+        ``stop`` ``stop_holder`` ``background`` ``chat`` ``pause`` ``resume`` ``edit``
+        ``new_goal`` ``scroll``.
         """
         kind, _, rest = self.at.partition(":")
         entry = self.shell.entries.get(rest.partition(":")[0])
@@ -188,6 +189,8 @@ class WorkPage:
         job = self._job()
         if job is not None:
             can.add("stop")
+            if job.holder:
+                can.add("stop_holder")
             if not job.background:
                 can.add("background")
         row = self._drive(rest) if kind == "drive" else None
@@ -236,7 +239,9 @@ class WorkPage:
                 at = actions.index(self.at) if self.at in actions else 0
                 self._go(actions[max(0, min(at + STEPS[name], len(actions) - 1))])
             case "stop" if "stop" in can:
-                self._stop(cid)
+                self._stop(cid, self._job().job_id)
+            case "stop_holder" if "stop_holder" in can:
+                self._stop(cid, self._job().holder)
             case "background" if "background" in can:
                 if not shell.entries[cid].agent._promote_handle(self._job().job_id):
                     text = "this one cannot move to the background"
@@ -281,10 +286,11 @@ class WorkPage:
         self.drives.again()
         self.shell.refresh()
 
-    def _stop(self, cid: str) -> None:
-        agent, job = self.shell.entries[cid].agent, self._job()
-        agent._cancel_job(job.job_id, job.name)
-        self.shell.app.notify(f"stopping {job.name}", "info")
+    def _stop(self, cid: str, job_id: str) -> None:
+        entry = self.shell.entries[cid]
+        name = entry.view.job_name(job_id)
+        entry.agent._cancel_job(job_id, name)
+        self.shell.app.notify(f"stopping {name}", "info")
 
     async def new_goal(self) -> None:
         """For the creature of the conversation."""

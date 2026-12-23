@@ -2,6 +2,7 @@
   <TouchPage :title="title" :sub="sub" :scroll="false" test-id="job-page" @back="$emit('back')">
     <p v-if="!job" class="px-4 py-6 text-sm text-warm-600 dark:text-warm-400">{{ t("touch.jobs.gone") }}</p>
     <p v-if="job?.sub && job.state === 'error' && output" class="shrink-0 max-h-[30%] overflow-y-auto mx-4 mt-3 px-3 py-2 rounded-xl bg-coral/10 text-sm text-warm-800 dark:text-warm-100 whitespace-pre-wrap break-words" data-test="job-error">{{ output }}</p>
+    <WaitingLine v-if="job?.state === 'running'" :job-id="job.id" class="shrink-0 px-4 pt-2 text-[13px]" />
     <SubagentSide v-if="job?.sub" bare class="flex-1 min-h-0" :payload="{ parent: ownerOf(job), jobId: job.id, name: job.name, live: true }" />
     <div v-else-if="job" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-3" data-test="job-body">
       <template v-if="job.part">
@@ -39,6 +40,7 @@
 import { computed } from "vue"
 
 import VideoFilePreview from "@/components/chat/VideoFilePreview.vue"
+import WaitingLine from "@/components/chat/WaitingLine.vue"
 import { builtinToolBody } from "@/components/chat/toolBodies/builtinToolBodies"
 import { creatureNameFor } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
@@ -50,7 +52,6 @@ import TouchPage from "@/components/shell/touch/TouchPage.vue"
 import { toolRenderers } from "@/ext/renderers"
 import { safeMediaParts } from "@/public/chat/mediaRefs"
 import { useI18n } from "@/utils/i18n"
-import { waitingText } from "@/utils/jobWaiting"
 
 /** One job (`payload.id`): what it was given and its output, or the sub-agent's own conversation; stop it, or see it in its chat. */
 const props = defineProps({ payload: { type: Object, required: true } })
@@ -70,10 +71,10 @@ const who = computed(() => (job.value ? creatureNameFor(ownerOf(job.value), chat
 const title = computed(() => (job.value ? (job.value.sub ? t("touch.jobs.subagent", { name: job.value.name }) : job.value.name) : t("touch.session.jobs")))
 const sub = computed(() => {
   if (!job.value) return ""
-  const { state, startedAt, duration } = job.value
+  const { state, startedAt, duration, waitingFor } = job.value
   // `_jobTick` is the chat store's 1 s clock while jobs run.
   const time = state === "running" ? (void chat._jobTick, elapsedLabel(startedAt)) : durationLabel(duration)
-  return [who.value, waitingText(job.value, t) || t(state === "running" ? "touch.session.busy" : `touch.jobs.${state}`), time].filter(Boolean).join(" · ")
+  return [who.value, waitingFor ? "" : t(state === "running" ? "touch.session.busy" : `touch.jobs.${state}`), time].filter(Boolean).join(" · ")
 })
 const body = computed(() => toolRenderers.get(job.value.part.name) || builtinToolBody(job.value.part))
 const media = computed(() => safeMediaParts(job.value.part.resultParts))
