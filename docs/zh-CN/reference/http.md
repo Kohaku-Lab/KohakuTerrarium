@@ -9,7 +9,7 @@ tags:
 
 # HTTP 与 WebSocket API
 
-套件内置 FastAPI server (`kt web`、`kt serve`、`python -m kohakuterrarium.api.main`) 暴露的所有 REST 端点与 WebSocket 通道。这个 API 是 Vue SPA 的后端，任何想从程序外控制代理与Terrarium的 client 都可以用它。
+套件内置 FastAPI server (`kt web`、`kt serve`、`python -m kohakuterrarium.api.main`) 暴露的所有 REST 端点与 WebSocket 通道。这个 API 是 Vue SPA 的后端，任何想从程序外控制代理与生态瓶的 client 都可以用它。
 
 Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts/impl-notes/session-persistence.md)。任务导向的用法请参见 [编程方式使用指南](../guides/programmatic-usage.md) 和 [前端布局指南](../guides/frontend-layout.md)。
 
@@ -48,7 +48,7 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 | `POST /api/setup/detect` | 在主机上寻找登录、key 与模型服务器，再返回同样的内容。 |
 | `POST /api/setup/connect` | 检查一个选择，模型回答之后才保存。内容：`{kind, provider?, key?, base_url?, model?, same_computer?}`。指定另一个应用的登录，就是允许 KT 读取它。以 JSON 行流式返回：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。关闭连接即取消。 |
 | `POST /api/setup/code` | 交出登录页面显示的代码：`{attempt, code}`。 |
-| `POST /api/setup/approvals` | creature 改东西之前是否先询问：`{choice}` 为 `ask` 或 `free`。`free` 对正在运行的 creature 也生效。 |
+| `POST /api/setup/approvals` | 生物改东西之前是否先询问：`{choice}` 为 `ask` 或 `free`。`free` 对正在运行的生物也生效。 |
 | `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`；不填就用设置时接上的那只。返回 `{creature, folder, message}`。 |
 | `GET /api/setup/tutorial` | 练习用的会话与当前这一课：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
 | `POST /api/setup/tutorial` | 教学的一步：`{action, demo?, lesson?}`。`start` 打开练习会话，`act` 做这一课的动作，`done` 标记 `lesson` 完成，`next` 到下一课，`leave` 结束，`remove` 删除练习文件夹。返回同样的内容；`act` 之后 `todo` 是 `{session_id, send, open, card}`：要发给生物的消息，或要显示的东西，`card` 为 `{title, lines}`。 |
@@ -63,7 +63,7 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 | 路由 | |
 |---|---|
 | `GET /api/audit` | `{findings, silent}`。每一项是 `{id, level, values, items, fix, title, meaning, node}`：`level` 为 `others`（别人能用到）或 `owner`；`items` 指出是哪里；`node` 是已连接的机器，主机本身为空。`silent` 列出没有回应的机器。 |
-| `POST /api/audit/ask` | `{node?}` 上的新会话，在 creature 改动之前先询问。 |
+| `POST /api/audit/ask` | `{node?}` 上的新会话，在生物改动之前先询问。 |
 | `POST /api/audit/forget` | 会话对一个始终允许的工具再次询问：`{node?, creature, tool}`。 |
 | `PUT /api/auth/admin/registration` | 谁能创建账户，保存在 `config.toml`；需要管理员角色：`{mode}` 为 `open`、`invite_only` 或 `admin_only`。 |
 
@@ -71,16 +71,16 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 
 ### `POST /api/terrariums`
 
-从 config 路径建一个Terrarium并启动。
+从 config 路径建一个生态瓶并启动。
 
 - Body：`TerrariumCreate` (`config_path`、选用 `llm`、`pwd`、`watched`)。
 - Response：`{"terrarium_id": str, "status": "running"}`。
 - 状态：`200`、`400`。
-- Side effect：生出 Terrarium、初始化特权 `root:` 节点、启动 Creature、设了就开 session store。
+- Side effect：生出生态瓶、初始化特权 `root:` 节点、启动生物、设了就开 session store。
 
 ### `GET /api/terrariums`
 
-列出所有执行中的Terrarium，回一个状态对象 array (形状同下面的单一 terrarium GET)。
+列出所有执行中的生态瓶，回一个状态对象 array (形状同下面的单一 terrarium GET)。
 
 ### `GET /api/terrariums/{terrarium_id}`
 
@@ -88,7 +88,7 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 
 ### `DELETE /api/terrariums/{terrarium_id}`
 
-停下并清理Terrarium。Response：`{"status": "stopped"}`。Side effect：所有Creature停掉、频道清掉、session store 关闭。
+停下并清理生态瓶。Response：`{"status": "stopped"}`。Side effect：所有生物停掉、频道清掉、session store 关闭。
 
 ### `POST /api/terrariums/{terrarium_id}/channels`
 
@@ -111,14 +111,14 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 
 ### `POST /api/terrariums/{terrarium_id}/chat/{target}`
 
-非流式 chat。`target` 可以是 `"root"` 或Creature名称。
+非流式 chat。`target` 可以是 `"root"` 或生物名称。
 
 - Body：`AgentChat` (`message` 或 `content`)。
 - Response：`{"response": <完整文本>}`。
 
 ### `GET /api/terrariums/{terrarium_id}/history/{target}`
 
-读对话与事件日志。`target` 是 `"root"`、Creature名称、或 `"ch:<channel_name>"` (频道历程)。优先用 SessionStore，失败就 fallback 到记忆体 log。
+读对话与事件日志。`target` 是 `"root"`、生物名称、或 `"ch:<channel_name>"` (频道历程)。优先用 SessionStore，失败就 fallback 到记忆体 log。
 
 - Response：`{"terrarium_id", "target", "messages": [...], "events": [...], "is_processing": bool}`。频道历程 target 会返回 `messages`，且 `is_processing` 为 `false`。
 
@@ -153,26 +153,26 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 
 ---
 
-## Creature (在Terrarium内)
+## 生物 (在生态瓶内)
 
 ### `GET /api/terrariums/{terrarium_id}/creatures`
 
-Creature名称到状态 dict 的 map。
+生物名称到状态 dict 的 map。
 
 ### `POST /api/terrariums/{terrarium_id}/creatures`
 
-执行期加一只Creature。
+执行期加一只生物。
 
 - Body：`CreatureAdd` (`name`、`config_path`、`listen_channels`、`send_channels`)。
 - Response：`{"creature": <name>, "status": "running"}`。
 
 ### `DELETE /api/terrariums/{terrarium_id}/creatures/{name}`
 
-移除一只Creature。Response：`{"status": "removed"}`。
+移除一只生物。Response：`{"status": "removed"}`。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt`
 
-打断 Creature 当前的回合，但不终止 Creature 本身。可选 body：`{"send_now": true}` 表示这个回合为用户的消息让路，模型会得知哪些请求被打断；不带它时只是停止回合。Response：`{"status": "interrupted"}`。
+打断生物当前的回合，但不终止生物本身。可选 body：`{"send_now": true}` 表示这个回合为用户的消息让路，模型会得知哪些请求被打断；不带它时只是停止回合。Response：`{"status": "interrupted"}`。
 
 ### `GET /api/terrariums/{terrarium_id}/creatures/{name}/jobs`
 
@@ -188,14 +188,14 @@ Creature名称到状态 dict 的 map。
 
 ### `POST /api/terrariums/{terrarium_id}/creatures/{name}/model`
 
-不重启切换Creature的 LLM。
+不重启切换生物的 LLM。
 
 - Body：`ModelSwitch` (`model`)。
 - Response：`{"status": "switched", "creature", "model"}`。
 
 ### `POST /api/terrariums/{terrarium_id}/creatures/{name}/wire`
 
-替Creature加一条 listen 或 send 绑定。
+替生物加一条 listen 或 send 绑定。
 
 - Body：`WireChannel` (`channel`、`direction` = `"listen"` 或 `"send"`)。
 - Response：`{"status": "wired"}`。
@@ -206,7 +206,7 @@ Creature名称到状态 dict 的 map。
 
 ### `POST /api/agents`
 
-在任何Terrarium之外建一个代理并启动。
+在任何生态瓶之外建一个代理并启动。
 
 - Body：`AgentCreate` (`config_path`、选用 `llm`、`pwd`、`watched`)。
 - Response：`{"agent_id", "status": "running"}`。
@@ -217,7 +217,7 @@ Creature名称到状态 dict 的 map。
 
 ### `GET /api/agents/{agent_id}`
 
-回 `{"agent_id", "name", "model", "running", "is_processing", ...}`。status payload 也包含工具/子代理与 context 细节，以及 `capabilities: {"history_edit": bool}`：`false` 表示该 creature 不能重新生成、编辑或回退历史（例如外部 harness creature）。缺少该字段表示支持。
+回 `{"agent_id", "name", "model", "running", "is_processing", ...}`。status payload 也包含工具/子代理与 context 细节，以及 `capabilities: {"history_edit": bool}`：`false` 表示该生物不能重新生成、编辑或回退历史（例如外部 harness 生物）。缺少该字段表示支持。
 
 ### `DELETE /api/agents/{agent_id}`
 
@@ -325,11 +325,11 @@ Creature名称到状态 dict 的 map。
 
 ### `GET /api/configs/creatures`
 
-列出可发现的Creature config：`[{"name", "path", "description"}]`。路径可能是绝对路径或套件参照。
+列出可发现的生物 config：`[{"name", "path", "description"}]`。路径可能是绝对路径或套件参照。
 
 ### `GET /api/configs/terrariums`
 
-列出可发现的Terrarium config (形状同上)。
+列出可发现的生态瓶 config (形状同上)。
 
 ### `GET /api/configs/server-info`
 
@@ -444,7 +444,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 ### `GET /api/sessions/{session_name}/history/{target}`
 
-只读的已存历程。`target` 要 URL-encode，接受 `"root"`、Creature名称、或 `"ch:<channel_name>"`。
+只读的已存历程。`target` 要 URL-encode，接受 `"root"`、生物名称、或 `"ch:<channel_name>"`。
 
 - Query：`shared_paths=true` 时每条分支路径只发送一次，放在 `history_page.branch_paths`；每一项是 `[kept, added]`，即前一项的前 `kept` 对再接上 `added`，事件用 `parent_branch_path_ref` 指出自己的路径。
 - Response：`{"session_name", "target", "meta", "messages", "events"}`。
@@ -483,10 +483,10 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 ---
 
-### 运行中 creature 的模块
+### 运行中生物的模块
 
-模块是运行中 creature 可在运行时配置的部分：插件、provider 原生工具（`native_tool`）或一般工具（`tool`）。
-`{creature_id}` 接受 creature id、其显示名称，或该生物在会话恢复之前用过的 id。
+模块是运行中生物可在运行时配置的部分：插件、provider 原生工具（`native_tool`）或一般工具（`tool`）。
+`{creature_id}` 接受生物 id、其显示名称，或该生物在会话恢复之前用过的 id。
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 
@@ -512,7 +512,7 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 #### `POST /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/toggle`
 
-切换模块。插件的响应为 `{"name", "enabled"}`。对 `tool` / `native_tool`，会为此 creature
+切换模块。插件的响应为 `{"name", "enabled"}`。对 `tool` / `native_tool`，会为此生物
 关闭或开启该工具（对模型隐藏、调用时拒绝、随会话保存），并返回
 `{"name": "lab_query", "enabled": false, "warning": ""}`；关闭框架工具（`info`、`skill`、
 `send_channel`、`group_send`）时 `warning` 不为空。找不到该类型与名称的模块时返回 404
@@ -524,24 +524,24 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
-Creature 记忆里的笔记，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或旧会话留下的 `earlier`；团队与保留的笔记还可能是 `creature:<name>`，保留的文件被手动编辑过则是 `outside`；`secret` 是 `masked`（密钥已被遮住）或 `maybe`（文本里可能有密码），`after_web` 表示写下它之前读过网络内容。`where` 是 `session`、`team` 或 `kept`。笔记之外，`kept` 说明谁共用保留的笔记、放在哪个文件夹：`{"kind": "project" | "creature" | "folder", "name", "path"}`，不能保留时为 `null`；`team` 为 true 表示 graph 里有其他 Creature 会看到团队笔记。
+生物记忆里的笔记，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或旧会话留下的 `earlier`；团队与保留的笔记还可能是 `creature:<name>`，保留的文件被手动编辑过则是 `outside`；`secret` 是 `masked`（密钥已被遮住）或 `maybe`（文本里可能有密码），`after_web` 表示写下它之前读过网络内容。`where` 是 `session`、`team` 或 `kept`。笔记之外，`kept` 说明谁共用保留的笔记、放在哪个文件夹：`{"kind": "project" | "creature" | "folder", "name", "path"}`，不能保留时为 `null`；`team` 为 true 表示 graph 里有其他生物会看到团队笔记。
 
 `PUT` 接受 `{"name", "text", "base", "where"}` 并返回笔记；会话的笔记以 `"where": "team"` 或 `"kept"` 保存就会移过去；`text: null` 删除该笔记。带上 `base`（你编辑的那一版的 `change_id`，新笔记用 `""`）时，若笔记在那之后改过就不动它，并放在 `conflict` 返回；不带则一律保存。不能用的名字返回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 
 #### 由谁建立，以及生成上限
 
-Creature 带有 `parent_creature_id` 与 `spawn`；频道带有 `creator` 与 `closed`。`spawn` 中，
-`limit` 是它下面可以活着多少 Creature，`child_limit` 是它的新孩子下面可以有多少，
+生物带有 `parent_creature_id` 与 `spawn`；频道带有 `creator` 与 `closed`。`spawn` 中，
+`limit` 是它下面可以活着多少生物，`child_limit` 是它的新孩子下面可以有多少，
 `generation` 是它在这条线的第几代（0：特权），`first` 与 `ratio` 是这条线的规则。
 `null` 表示不限。
 
 | 方法 + 路径 | 用途 |
 |---|---|
-| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只 Creature。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。 |
-| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `limit`（这只 Creature；特权 Creature 返回 400）、`first` 与／或 `ratio`（整条线）。数量是从 0 起的整数或 `"unlimited"`，`ratio` 为 0 到 1，`"default"` 清除设定。返回 `{"spawn"}`。 |
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只生物。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。 |
+| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `limit`（这只生物；特权生物返回 400）、`first` 与／或 `ratio`（整条线）。数量是从 0 起的整数或 `"unlimited"`，`ratio` 为 0 到 1，`"default"` 清除设定。返回 `{"spawn"}`。 |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
 
-### 运行中 creature 的 job
+### 运行中生物的 job
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
 
@@ -554,18 +554,18 @@ job 不存在时返回 404。
 
 ---
 
-### 珍珠：creature 做出来的东西，带版本
+### 珍珠：生物做出来的东西，带版本
 
-珍珠是 creature 做的网页（`show_app`）或图片（`canvas_image`）。每次改动都是一个
+珍珠是生物做的网页（`show_app`）或图片（`canvas_image`）。每次改动都是一个
 版本，保存在会话里。基础路径是
 `/api/sessions/{session_id}/creatures/{creature_id}/pearls`。
 
 | 方法 + 路径 | 用途 |
 |---|---|
-| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，旧版本在前。creature 没有会话时 `recorded` 为 `false`。Query `branch_view`：JSON 对象 `{"<turn>": <branch>}`；不给则用 creature 当前选中的分支。 |
+| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，旧版本在前。生物没有会话时 `recorded` 为 `false`。Query `branch_view`：JSON 对象 `{"<turn>": <branch>}`；不给则用生物当前选中的分支。 |
 | `GET {base}/{pearl_id}/versions/{version_id}` | 一个版本。网页带有 `html`、`data`、`allowed_hosts` 和 `state`。 |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | 内容文件。内容不会改变，可以缓存。 |
-| `GET /api/sessions/{session_id}/pearls` | 一次取得会话中所有 creature 的列表：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。几秒内读不到的 creature 不会列出。 |
+| `GET /api/sessions/{session_id}/pearls` | 一次取得会话中所有生物的列表：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。几秒内读不到的生物不会列出。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把该版本追加为最新版本，返回更新后的列表。已经是最新版本时返回 `409`。 |
 
 版本包含 `version_id`、`number`、`title`、`media_type`、`size`、`made_by`
@@ -674,11 +674,11 @@ job 不存在时返回 404。
 ## Drive 记录
 
 [Drive 运行时](../concepts/multi-agent/drive.md)的记录。一个 *session*
-就是一个 Terrarium 图，所以 `{session_id}` 是操作所针对的 graph id。
+就是一个生态瓶图，所以 `{session_id}` 是操作所针对的 graph id。
 actor 从已认证的请求推导（单租户调用者是 operator 控制台；L4 用户以
 自身身份行动，`admin` 角色授予图权限提升）——绝不从 body 取。列表行
 遮蔽 `spec`/`evidence`；detail 只返回给被授权的调用者。这些端点只在
-目标 Terrarium 带 Drive 运行时构建时才存在。
+目标生态瓶带 Drive 运行时构建时才存在。
 
 | 方法 + 路径 | 用途 |
 |---|---|
@@ -732,7 +732,7 @@ Drive sidecar（`<name>.kohakutr.drives`）读取而不 resume 它。行是遮�
 | `422` | 注册项被禁用 / 不兼容 / 未找到，或无效转换 |
 | `404` | Drive / session 未找到 |
 | `400` | body 格式错误 |
-| `429` | 背压（超出每图 / 每 creature 限制） |
+| `429` | 背压（超出每图 / 每生物限制） |
 
 错误 body 和其他路由一样是 `{"detail": "<message>"}`。
 
@@ -774,10 +774,10 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 - Query 参数：`path` (必填)、`session` 与 `creature` (可选，须同时提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
 
-提供 `session` 与 `creature` 时，读取范围限于该 creature：`path` 可以相对于其工作目录，
+提供 `session` 与 `creature` 时，读取范围限于该生物：`path` 可以相对于其工作目录，
 也可以是该会话的 artifact URL；范围外的路径（经由 `..`、链接、网络共享或 URL）以 `outside` 拒绝，
-超过 2 MB 的文本以 `too_large` 拒绝。creature 只在发出请求的用户自己的 engine 中查找，
-文件在运行该 creature 的机器上读取。
+超过 2 MB 的文本以 `too_large` 拒绝。生物只在发出请求的用户自己的 engine 中查找，
+文件在运行该生物的机器上读取。
 
 ### `GET /api/files/raw`
 
@@ -836,8 +836,8 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 ### `GET /api/sessions/{session_id}/creatures/{creature_id}/changes`
 
-列出 creature 工作目录中与最近一次提交不同的文件，不论是否已暂存，也包含新文件。
-在运行该 creature 的机器上读取；不会改动仓库，也不会执行仓库配置里指定的任何程序。
+列出生物工作目录中与最近一次提交不同的文件，不论是否已暂存，也包含新文件。
+在运行该生物的机器上读取；不会改动仓库，也不会执行仓库配置里指定的任何程序。
 
 Query 参数：`root` (选用)：`repos` 中的另一个仓库。
 
@@ -859,7 +859,7 @@ Query 参数：`root` (选用)：`repos` 中的另一个仓库。
 - `repos` 也列出关联的 worktree、submodule 与嵌套仓库 (`kind`：`main`、`worktree`、`submodule`、`nested`)。
 - 没有可比较的对象时，`base` 为 `null`，`reason` 为 `not_a_repository`、`no_git`、
   `no_working_dir`、`timeout`、`unsupported` 或 `failed`。
-- 错误：`root` 在工作区之外 → `400`；未知 creature → `404`。
+- 错误：`root` 在工作区之外 → `400`；未知生物 → `404`。
 
 ### `GET /api/sessions/{session_id}/creatures/{creature_id}/diff`
 
@@ -955,7 +955,7 @@ Response：`{"status": "deleted", "name"}`。
 #### `GET /api/settings/spawn`、`PUT /api/settings/spawn`
 
 整个 KT 的[生成上限](configuration.md#生成上限)：`{"first": 16, "ratio": 0.5}`。body 放要变更
-的值；`null` 恢复默认。变更立刻对运行中的 Creature 生效。设有管理令牌时，`PUT` 需要它。
+的值；`null` 恢复默认。变更立刻对运行中的生物生效。设有管理令牌时，`PUT` 需要它。
 
 #### `GET /api/settings/module-defaults`
 
@@ -973,7 +973,7 @@ Response：`{"status": "deleted", "name"}`。
 
 - `values` 默认为 `{}`，只更新指定选项字段，保留其他字段和组件；嵌套对象按整个字段替换。
 - `enabled` 可选，仅支持插件。
-- 默认值只用于新建 Studio 会话；Creature 显式配置优先，已有会话不变。
+- 默认值只用于新建 Studio 会话；生物显式配置优先，已有会话不变。
 - 启用管理员校验时，需要 `X-Admin-Token` 请求头。
 
 返回 `{"options": {...}, "enabled": true | false | null}`。无效选项在保存前拒绝。
@@ -1049,7 +1049,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/terrariums/{terrarium_id}`
 
-整个Terrarium (root + Creature + 频道) 的统一事件流。
+整个生态瓶 (root + 生物 + 频道) 的统一事件流。
 
 送入 frame：
 
@@ -1068,7 +1068,7 @@ Response：`{"status": "removed", "name"}`。
 
 生命周期：
 
-- 连线立刻接受；Terrarium不存在 → upgrade 前 `404`。
+- 连线立刻接受；生态瓶不存在 → upgrade 前 `404`。
 - 先重播频道历程。
 - 之后即时流式事件。
 - Client 关闭是 graceful；清理时会卸下输出并移除 callback。
@@ -1079,7 +1079,7 @@ Response：`{"status": "removed", "name"}`。
 
 送入 frame：`{"type": "input", "content": str|list[dict], "message"?: str}`。
 
-送出 frame：跟Terrarium流一样的 `activity` / `text` / `processing_*` / `error` / `idle` 家族。第一个事件一定是 `{"type": "activity", "activity_type": "session_info", "source", "model", "agent_name", "ts"}`。
+送出 frame：跟生态瓶流一样的 `activity` / `text` / `processing_*` / `error` / `idle` 家族。第一个事件一定是 `{"type": "activity", "activity_type": "session_info", "source", "model", "agent_name", "ts"}`。
 
 ### `WS /ws/agents/{agent_id}/chat`
 
@@ -1093,7 +1093,7 @@ Response：`{"status": "removed", "name"}`。
 
 ### `WS /ws/terrariums/{terrarium_id}/channels`
 
-Terrarium的只读频道 feed。
+生态瓶的只读频道 feed。
 
 送出：`{"type": "channel_message", "channel", "sender", "content", "message_id", "timestamp"}`。
 
@@ -1154,7 +1154,7 @@ Server 会先重播最后 ~200 行，再开始流式新行。
 
 ### `WS /ws/terminal/terrariums/{terrarium_id}/{target}`
 
-跟每只代理的 terminal 一样，但在Terrarium里解析Creature名或 `"root"`。
+跟每只代理的 terminal 一样，但在生态瓶里解析生物名或 `"root"`。
 
 ---
 

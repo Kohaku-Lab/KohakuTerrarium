@@ -60,7 +60,7 @@ plugins:
 | `fs_deny` | list[str] | 路徑 | `[]` | 額外的路徑黑名單（支援環境變數展開）。 |
 | `network_allowlist` | list[str] | 主機名 | `[]` | `network=allow` 時的允許清單。空清單 = 網路允許時全允許。 |
 | `os_enforce` | enum | `auto` / `require` / `off` | `auto` | 子行程的核心寫入限制（macOS `sandbox-exec`、Linux Landlock）。`auto`＝支援時啟用，`require`＝不支援時拒絕啟動，`off`＝只做規則檢查。 |
-| `host_api` | enum | `deny` / `allow` | `deny` | 本機上使用同一設定目錄的 KohakuTerrarium API 伺服器（包括託管該 creature 的伺服器）是否可達。`deny` = 工具、`network_policy` 服務與子行程都不能連線到這些伺服器監聽的連接埠，creature 因而無法透過 HTTP API 修改自己的沙箱或其他工作階段。子行程僅在 macOS 上由核心攔截；在 Linux 上 shell 指令仍可連線。 |
+| `host_api` | enum | `deny` / `allow` | `deny` | 本機上使用同一設定目錄的 KohakuTerrarium API 伺服器（包括託管該生物的伺服器）是否可達。`deny` = 工具、`network_policy` 服務與子行程都不能連線到這些伺服器監聽的連接埠，生物因而無法透過 HTTP API 修改自己的沙箱或其他工作階段。子行程僅在 macOS 上由核心攔截；在 Linux 上 shell 指令仍可連線。 |
 | `fs_write_allow` | list[str] | 路徑 | `[]` | 你指定的例外：即使在 `fs_deny` 之內也可寫（`fs_write=deny` 時除外）。 |
 | `locked` | bool | true / false | false | 拒絕執行期停用、修改選項與切換工作目錄（HTTP 回傳 409）。執行期只能開啟不能關閉；以 `KT_SANDBOX_ALLOW_UNLOCK=1` 重啟服務才能解鎖。 |
 | `blocked_tools` | list[str] | 工具名 | `[]` | 不論參數都不允許呼叫的工具。 |
@@ -115,16 +115,16 @@ plugins:
   與 `fs_write_allow`。相對路徑以 agent 當下的工作目錄解析（切換工作
   目錄後跟著變）；在沒有 agent 的宿主（例如 MCP 工具伺服器）裡，以外掛
   載入時的目錄解析。audit 模式下記錄後允許；每次呼叫都跟隨外掛當下的選項。
-- **衍生的 creature**：由帶沙箱的 creature 衍生出來的 creature
+- **衍生的生物**：由帶沙箱的生物衍生出來的生物
   （`group_add_node`）執行同一個沙箱。它以衍生者的
   選項為起點（包括 `locked` 與 `fs_write_allow`），即使自身設定沒有啟用
-  沙箱也會被開啟。子 creature 自身設定裡的項目只能收緊：`fs_read`、
+  沙箱也會被開啟。子生物自身設定裡的項目只能收緊：`fs_read`、
   `fs_write`、`network`、`syscall`、`backend`、`os_enforce` 取兩者中較嚴格
   的一方；`fs_deny` 與 `blocked_tools` 合併；兩份 `network_allowlist` 只保留
-  共同的主機（沒有共同主機則關閉網路）；子 creature 的 `fs_write_allow`
+  共同的主機（沒有共同主機則關閉網路）；子生物的 `fs_write_allow`
   項目只有在衍生者可寫的位置才保留。衍生者限制寫入
-  （`fs_write=workspace`）時，工作目錄位於其可寫根目錄之外的子 creature
-  會被拒絕。衍生者的沙箱關閉時不傳遞任何設定。由使用者啟動的 creature
+  （`fs_write=workspace`）時，工作目錄位於其可寫根目錄之外的子生物
+  會被拒絕。衍生者的沙箱關閉時不傳遞任何設定。由使用者啟動的生物
   不受影響。
 - **持有服務**：外掛在整個生命週期內發布同一組 `network_policy` 與
   `write_policy` 物件，元件可以跨呼叫持有。選項變更立即作用在持有的物件
@@ -282,12 +282,12 @@ Persistent 模式：agent 會跨回合持續處理任務直到完成，而不是
 
 | 指令 | 作用 |
 |------|------|
-| `/persistent on` | 對目前聚焦的 creature 開啟模式。 |
+| `/persistent on` | 對目前聚焦的生物開啟模式。 |
 | `/persistent off` | 關閉模式，並清除所有待觸發的喚醒。 |
 | `/persistent` 或 `/persistent status` | 顯示是否開啟、是否暫停，以及目前排了什麼。 |
 
 模式沒有選項，沒有時間上限，也沒有回合上限。只作用在收到指令的那個
-creature，並隨 session 一起保存。
+生物，並隨 session 一起保存。
 
 ### 行為
 
@@ -375,7 +375,7 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 `size`（整個值的位元組數），`detail` 在那個值的最後一行寫明，整份內容的
 `truncated` 也為 true。選項為 `allow_once`、
 `allow_session`（「Always allow」）、`deny` 與 `never_ask`（「Never ask again」）。
-`allow_session` 讓整個工作階段不再詢問該工具：其中每隻 creature 與子代理都算，恢復後也一樣。
+`allow_session` 讓整個工作階段不再詢問該工具：其中每隻生物與子代理都算，恢復後也一樣。
 `never_ask` 讓[整個 KT](../guides/configuration.md#改東西前先詢問) 不再詢問。其他任何結果（拒絕、取消、
 `timeout_s` 內沒有回應、bus 錯誤）都會拋 `PluginBlockError`，讓 agent
 把它當成普通工具失敗處理。
@@ -388,12 +388,12 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 父 agent 沒有 output router 時會拒絕該呼叫。見
 [父代理的策略](../guides/sub-agents.md#父代理的策略)。
 
-由帶 permgate 的 creature 衍生出來的 creature（`group_add_node`）也執行 permgate，它再衍生的也一樣。它以衍生當下衍生者的
+由帶 permgate 的生物衍生出來的生物（`group_add_node`）也執行 permgate，它再衍生的也一樣。它以衍生當下衍生者的
 選項為起點，即使自身設定沒有啟用 permgate。自身設定只能更嚴格：只有兩邊都放行
 的工具才不詢問，`timeout_s` 取較短的一方。「Always allow」屬於工作階段，對它同樣有效。問題出現在
-衍生的 creature 自己的輸出上，creature 清單會顯示它在等待。沒有人能回答時，呼叫
+衍生的生物自己的輸出上，生物清單會顯示它在等待。沒有人能回答時，呼叫
 會等到 `timeout_s` 到時為止。沒有 permgate 的衍生者不傳遞任何設定。由使用者啟動的
-creature 不受影響。
+生物不受影響。
 
 網頁 UI 與 TUI 把批准渲染成輸出流上的內聯 prompt；CLI 也透過同一個
 output bus 出場，並經由 input loop 回覆。沒有使用者介面的無頭部署應該
@@ -426,7 +426,7 @@ plugins:
 ### 行為
 
 - 工具先列出視窗顯示的檢視（最多等 5 秒回答），再針對列出的 revision 提出一項絕對值修改。
-- 只有在目前回合送出過訊息的視窗會在對應檢視旁顯示提議，附「套用」與「取消」。連線到同一個 creature 的其他視窗什麼都不顯示。
+- 只有在目前回合送出過訊息的視窗會在對應檢視旁顯示提議，附「套用」與「取消」。連線到同一隻生物的其他視窗什麼都不顯示。
 - 模型得到一個結果：`applied`（附檢視現在的狀態）、`unchanged`、`cancelled`、`stale`（列出之後檢視已改變）、`unavailable`、`invalid`，或無人及時回答時的 `expired`。
 - 文字輸出（Rich CLI、TUI）對一個提議印出一行，對列出檢視不印任何內容。
 
@@ -435,8 +435,8 @@ plugins:
 - 第一版只支援一個檢視：Trace 分頁的「只顯示錯誤」篩選。Trace 檢視只有在分割版面、或使用者切到 inspector 之後才會與聊天並排；沒有開啟 Trace 檢視時清單為空。
 - 兩個視窗的輸入併入同一回合時，兩個視窗都擁有該提議；先回答的生效。
 - 重新生成與編輯開啟的回合沒有新訊息，工具在那裡回答 `unavailable`。
-- creature 不會得知使用者的「復原」；它的下一個提議會以 `stale` 回答並附上目前狀態。
-- 連線到同一個 creature 的視窗彼此信任。發起請求的視窗由用戶端辨識，伺服器並不強制，所以其他已連線的用戶端也可能回答列出或提議。
+- 生物不會得知使用者的「復原」；它的下一個提議會以 `stale` 回答並附上目前狀態。
+- 連線到同一隻生物的視窗彼此信任。發起請求的視窗由用戶端辨識，伺服器並不強制，所以其他已連線的用戶端也可能回答列出或提議。
 - 只要有任何已連線的用戶端會繪製 `kt.view`，工具就會提供。從不繪製它的用戶端（VS Code 聊天、終端機）送出的訊息，會在 5 秒的列出等待後得到 "no window answered"。
 - 列出、提議與回覆像其他 widget 一樣記錄在 session 中。不保留的是之後再套用某個提議的方式：重播的提議會被隱藏，也無法回答。
 
@@ -451,7 +451,7 @@ plugins:
 
 ## `browser`
 
-每個生物一個互動式 Chromium，由六個工具驅動（`browser_navigate`、
+每隻生物一個互動式 Chromium，由六個工具驅動（`browser_navigate`、
 `browser_snapshot`、`browser_act`、`browser_screenshot`、`browser_tabs`、
 `browser_eval`；見[內建項目](builtins.md#browser)）。外掛提供這些工具、擁有瀏覽器
 工作階段（與生物的子代理共用），並在生物停止、外掛卸載或在執行期間被停用時關閉它。

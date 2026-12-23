@@ -28,7 +28,7 @@ Drive 工具和 API 触达。
 | 开关 | 它是什么 | 你如何启用它 |
 |---|---|---|
 | `goal` **注册项** | 确定性的 `kind="goal"` 策略：schema、感知 autonomy 的就绪、投影、终态验证器。 | 在 [Drive 设置](../reference/configuration.md)里启用内置的 `goal` 注册项，或把 `GoalDriveRegistration()` 传给 `Terrarium(drive_registrations=[...])`。 |
-| `GoalPlugin` | 选用的内置插件，贡献 `/goal` 命令和一段简短的 Goal 语义 prompt。 | 在插件面板（`/plugin`、web/TUI 的 Plugins 标签页）里启用它，或把它列进某只 Creature 的 `plugins:` 配置，或 `agent.add_plugin(GoalPlugin())`。 |
+| `GoalPlugin` | 选用的内置插件，贡献 `/goal` 命令和一段简短的 Goal 语义 prompt。 | 在插件面板（`/plugin`、web/TUI 的 Plugins 标签页）里启用它，或把它列进某只生物的 `plugins:` 配置，或 `agent.add_plugin(GoalPlugin())`。 |
 
 - **启用 `GoalPlugin` 不会启用 `goal` 注册项**，反之亦然。它们是两个独立的
   内置开关——一个在插件面板，另一个在 Drive 设置。
@@ -38,8 +38,8 @@ Drive 工具和 API 触达。
   在（仍启用的）注册项下继续运行，可通过通用 Drive 界面管理。
 
 这个分离是刻意的：运行时可执行的策略（注册项）是一个 operator/设置的
-决定，而 `/goal` 的 UX 是一个按 Creature 的插件决定。一个是*这个节点可以
-运行哪些 kind*；另一个是*这只 Creature 是否提供斜杠命令*。
+决定，而 `/goal` 的 UX 是一个按生物的插件决定。一个是*这个节点可以
+运行哪些 kind*；另一个是*这只生物是否提供斜杠命令*。
 
 ## 启用
 
@@ -55,8 +55,8 @@ registrations:
     enabled: true
 ```
 
-然后通过启用内置插件来让某只 Creature 启用 `/goal`——在插件面板
-（`/plugin`、web/TUI 的 Plugins 标签页），或把它列进 Creature 配置：
+然后通过启用内置插件来让某只生物启用 `/goal`——在插件面板
+（`/plugin`、web/TUI 的 Plugins 标签页），或把它列进生物配置：
 
 ```yaml
 # 一只 creature 的 config.yaml
@@ -96,25 +96,25 @@ async with Terrarium(
 /goal assign <id> <creature>
 ```
 
-`/goal` 总是以 **已认证用户** 这个 actor 行动——绝不以插件或 Creature
+`/goal` 总是以 **已认证用户** 这个 actor 行动——绝不以插件或生物
 的身份——并从受信的命令上下文解析出 `TerrariumService` 和聚焦的
-Creature。它从不从命令文本接受一个 actor 字符串，也不存自己的任何状态：
+生物。它从不从命令文本接受一个 actor 字符串，也不存自己的任何状态：
 每次 `show` / `list` 都读取实时 Drive 状态。`/goal set` 不带显式 id 时
-作用于该 Creature 最近一个活跃的 Goal；给一个 id 来消歧。
+作用于该生物最近一个活跃的 Goal；给一个 id 来消歧。
 
-`/goal set` 默认 `autonomy=manual`：Creature 现在推进一个回合，之后由
+`/goal set` 默认 `autonomy=manual`：生物现在推进一个回合，之后由
 `/goal resume` 唤醒下一个回合。传 `autonomy=continue_when_ready` 得到一个
-自行持续的 Goal。`/goal list` 列出聚焦 Creature 所在图里的所有存活 Goal
-并标出各自的受派者，所以派给其他 Creature 的 Goal 也看得见。
+自行持续的 Goal。`/goal list` 列出聚焦生物所在图里的所有存活 Goal
+并标出各自的受派者，所以派给其他生物的 Goal 也看得见。
 `/goal resume` 让一个 paused / waiting / blocked 的 Goal 继续并给它一个回合；
 对一个活跃的 manual Goal 它就只是唤醒。加上 id，它也能把一个已取消的 Goal
 连同原有的一切重新开始。在仍有其他存活 Goal 时设置新 Goal
-会把那些 Goal 报告出来；每个 Creature 的活跃 Goal 上限由运行时强制执行，
+会把那些 Goal 报告出来；每只生物的活跃 Goal 上限由运行时强制执行，
 到达上限时命令会提示你先暂停或取消一个。
 
-暂停、卡住或取消的 Goal，不论是谁停下的，都可以由你、受派的 Creature、团队里在
-它上面的 Creature，以及特权 Creature 让它继续。Goal 那一行会写出是谁、在什么
-时候做的，历史保留每一次变更，你也随时可以再暂停它。若是 Creature 让你停下的
+暂停、卡住或取消的 Goal，不论是谁停下的，都可以由你、受派的生物、团队里在
+它上面的生物，以及特权生物让它继续。Goal 那一行会写出是谁、在什么
+时候做的，历史保留每一次变更，你也随时可以再暂停它。若是生物让你停下的
 Goal 继续，它的聊天里会有一张卡片告诉你，系统也会请它说明原因。
 
 命令只是 UI。它调用 Python、HTTP、web 面板和通用 Drive 工具所调用的同一批
@@ -142,7 +142,7 @@ Goal 继续，它的聊天里会有一张卡片告诉你，系统也会请它说
 
 只有 `objective` 是必填的；其他一切都保守地取默认（`manual` autonomy、
 `self_propose` 完成、无预算）。Drive 核心从不解析目标或判断标准——那是
-Creature 的活。Creature 每回合收到的投影告诉它这是一份*持续的承诺，而不是
+生物的活。生物每回合收到的投影告诉它这是一份*持续的承诺，而不是
 让它发明一个新目标*，要带证据报告实质进度，并带证据*提议*完成而不是断言
 它。
 
@@ -161,13 +161,13 @@ Creature 的活。Creature 每回合收到的投影告诉它这是一份*持续�
 
 | 创建路径 | 默认 owner | 默认受指派者 | 谁可以完全管理它 |
 |---|---|---|---|
-| 人类 `/goal set ...` | 已认证用户 | 聚焦的 creature | 用户 / 管理员；受指派者可报告 + 提议 |
-| Web / TUI Goal 表单 | 已认证用户 | 所选 creature | 用户 / 管理员；受指派者可报告 + 提议 |
-| Creature 调用 `drive_create(kind="goal")` | 那只 creature | 那只 creature | 那只 creature / 管理员 |
+| 人类 `/goal set ...` | 已认证用户 | 聚焦的生物 | 用户 / 管理员；受指派者可报告 + 提议 |
+| Web / TUI Goal 表单 | 已认证用户 | 所选生物 | 用户 / 管理员；受指派者可报告 + 提议 |
+| 生物调用 `drive_create(kind="goal")` | 那只生物 | 那只生物 | 那只生物 / 管理员 |
 | 特权 `group_drive` 创建 | 图或所选 actor | 所选图成员 | 特权图权限 / 管理员 |
 | 应用 Python / API | 提供的 service / user actor | 显式 | owner / 能力策略 |
 
-因为一个用户拥有的 Goal 被指派给*另一个* actor（那只 Creature），
+因为一个用户拥有的 Goal 被指派给*另一个* actor（那只生物），
 `/goal set` 和 `/goal assign` 是图权限操作。本地 operator 控制台为这两个
 动词提供一次显式的、经审计的 operator 提升；其他每个动词（`show` /
 `list` / `pause` / `resume` / `cancel` / `complete`）都以普通用户 owner
@@ -178,10 +178,10 @@ Creature 的活。Creature 每回合收到的投影告诉它这是一份*持续�
 `/goal complete`（以及任何完成）走一个 **提议**，而 `goal` 注册项的
 `completion_policy` 决定什么使它定案：
 
-- **`self_propose`** —— 一个被授权的提议被直接接受。Creature 判断目标达成
+- **`self_propose`** —— 一个被授权的提议被直接接受。生物判断目标达成
   时可以完成它自己的 Goal。
 - **`user_confirm`** —— 只有一个 **user actor** 的提议才能定案。一只
-  Creature 提议完成 *不* 被接受；完成留在人类 `/goal complete` 路径上。
+  生物提议完成 *不* 被接受；完成留在人类 `/goal complete` 路径上。
   这就是你如何把人类留在环里。
 - **`verifier`** —— 提议必须携带非空证据；一个无证据的完成被拒绝。
 
@@ -194,7 +194,7 @@ Terrarium 从不判断目标是否真的达成。它只应用一个被授权、�
 报到之前跑多远。当一个预算耗尽时：
 
 - 就绪停止重新武装，带一个可观察的原因，如 `turn budget exhausted (3/3)`；
-- Creature 被引导去 **提议一次 pause 或 block**；
+- 生物被引导去 **提议一次 pause 或 block**；
 - Goal **绝不** 因为某个预算跑光而被标为 `completed`。
 
 预算耗尽是「停下来问」，不是成功。这是贯穿整个 Drive 运行时的硬规则，
@@ -217,14 +217,14 @@ Goal id 和投递原因，所以一个并非由用户输入开始的回合从不
 
 ## 恢复是诚实的
 
-一个 Goal 是持久的，所以一只 Creature 可能在追求途中被打断（一次停止、
+一个 Goal 是持久的，所以一只生物可能在追求途中被打断（一次停止、
 一次崩溃）。重启后，在通过 [恢复屏障](../concepts/multi-agent/drive.md)
 之后，仍然活跃的 Goal 会作为一个恢复事件回来，其指导是明确的：
 
 > 先前的一次尝试可能已经执行了副作用。在重复任何副作用之前检视当前的
 > 世界。
 
-框架从不告诉 Creature 盲目重放，也从不软化这个警告。如果一个 Goal 步骤有
+框架从不告诉生物盲目重放，也从不软化这个警告。如果一个 Goal 步骤有
 绝不能重复施加的外部效果，做它的工具应当用它自己的幂等键——投递上下文为此
 暴露了 `delivery_id`。投递是
 [至少一次，不是恰好一次](../concepts/multi-agent/drive.md)。
@@ -235,8 +235,8 @@ Goal id 和投递原因，所以一个并非由用户输入开始的回合从不
 仍然可以：
 
 - 通过 Python / API / CLI / web 创建一个 `goal`（或 `generic`）Drive；
-- 让 Creature 自己调用 `drive_create(kind="goal")`；
-- 让 Creature 通过通用 `drive_*` 工具管理它自己拥有的 Goal；
+- 让生物自己调用 `drive_create(kind="goal")`；
+- 让生物通过通用 `drive_*` 工具管理它自己拥有的 Goal；
 - 通过通用 Drive 界面检视和管理被授权的 Goal。
 
 `/goal` 是叠在上面的选用语法和 UX——不是能力边界。

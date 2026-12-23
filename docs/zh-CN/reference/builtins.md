@@ -11,12 +11,12 @@ tags:
 KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用户命令、框架命令、LLM provider 与 LLM preset，都整理在这里。
 
 如果你想了解工具和子代理各自的形态，请阅读 [工具概念](../concepts/modules/tool.md) 和 [子代理概念](../concepts/modules/sub-agent.md)。
-如果你需要任务导向的说明，请参见 [Creature 指南](../guides/creatures.md) 和 [自定义模块指南](../guides/custom-modules.md)。
+如果你需要任务导向的说明，请参见 [生物指南](../guides/creatures.md) 和 [自定义模块指南](../guides/custom-modules.md)。
 
 ## 工具
 
 内置工具类别位于
-`src/kohakuterrarium/builtins/tools/`。在 creature 配置中的 `tools:`
+`src/kohakuterrarium/builtins/tools/`。在生物配置中的 `tools:`
 下面，使用裸名称即可注册。
 
 ### Shell 与脚本
@@ -29,10 +29,10 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
   `timeout` 则到时结束。子代理、`background_jobs: false`、外部 agent 与 `kt mcp-serve`
   没有后台可转，这种命令在 60 秒后结束。
 - `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 一次只执行一个，在后台的命令也算。
-  等了 60 秒还轮不到的调用不会开始（等待不计入它的 `timeout`），并回答它在等哪个任务；Creature 可以继续等、用
+  等了 60 秒还轮不到的调用不会开始（等待不计入它的 `timeout`），并回答它在等哪个任务；生物可以继续等、用
   `stop_task` 停掉它，或加上 `allow_concurrent=true` 重来。等待期间，网页与终端界面会显示在等哪个任务。
 
- **`python`**：执行 Python 子进程。在 Creature 的工作目录执行。直接执行。
+ **`python`**：执行 Python 子进程。在生物的工作目录执行。直接执行。
 
 - 参数：`code`（必填）、`timeout`（秒）。没给 `timeout` 时，和 shell 命令一样会转到后台，但不需要排队。
 
@@ -94,7 +94,7 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 **`web_search`**：默认 DuckDuckGo，可选 `codex`、`deepseek_api`（直连 Search）
 和 `deepseek`（旧 Responses，仅 Pro）。DeepSeek Key 通过 `kt config key set deepseek`
-配置。`fallback: duckduckgo` 仅处理临时故障。后端独立于 Creature 主模型。
+配置。`fallback: duckduckgo` 仅处理临时故障。后端独立于生物主模型。
 直连结果保留来源 URL，不标记为模型验证过的引用。
 
 - 参数：`query`（必填）、`max_results`（兼容 `limit`）；直连另支持
@@ -104,7 +104,7 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 ### Browser
 
 由 [`browser` 插件](builtin-plugins.md#browser)提供，不写在 `tools:` 下：启用插件
-即加入全部六个工具，停用则移除。它们共用每个 Creature（及其子代理）的一个
+即加入全部六个工具，停用则移除。它们共用每只生物（及其子代理）的一个
 Chromium，来自页面的文字放在标记为不可信的 `page_content` 元素中返回。除
 `browser_tabs` 外，每个工具都接受可选的 `tab`（默认活动标签页）。每个可选
 参数也接受空值（`""`、`0`、`false`、`[]`），表示未提供，供必须填写每个参数的
@@ -166,10 +166,10 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 - 参数：`title`（必填）、`subtitle`、`icon`、`accent`、`body`（Markdown）、`fields`（`{label, value}`）、
   `footer`、`actions`（`{id, label, style?, url?}`）、`wait_for_reply`、`timeout_s`。
 
- **`memory`**：Creature 的记忆：有名字的笔记，旧消息被摘要之后一字不差地回来。除非配置写 `memory: false`，每个 Creature 都有。`scratchpad` 是它的旧名；列出 `scratchpad` 的配置会得到旧的工具（`action` 为 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份笔记。
+ **`memory`**：生物的记忆：有名字的笔记，旧消息被摘要之后一字不差地回来。除非配置写 `memory: false`，每只生物都有。`scratchpad` 是它的旧名；列出 `scratchpad` 的配置会得到旧的工具（`action` 为 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份笔记。
 
 - 参数：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被替换的文本）、`where`（`session` | `team` | `kept`）。
-- 保留（`kept`）的笔记在以后的会话也有；是哪些由配置的 `memory.folder` 决定。团队（`team`）的笔记由这个 graph 的所有 Creature 共用，有一个以上的 Creature 时才提供。不写 `where` 时依次找会话、团队、保留的笔记，新的笔记属于会话。
+- 保留（`kept`）的笔记在以后的会话也有；是哪些由配置的 `memory.folder` 决定。团队（`team`）的笔记由这个 graph 的所有生物共用，有一个以上的生物时才提供。不写 `where` 时依次找会话、团队、保留的笔记，新的笔记属于会话。
 - 已知格式的密钥在保存笔记时会被遮住。
 
  **`search_history`**：搜索本会话之前说过、做过的事。每个命中都附带前后的事件；工具事件各占一行。`search_memory` 是它的旧名，在配置和调用中仍然有效。
@@ -181,7 +181,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 ### 通信
 
- **`send_message`**：向某个 channel 发送消息。会先解析 creature 本地 channel，再解析环境中的共享 channel。直接执行。
+ **`send_message`**：向某个 channel 发送消息。会先解析生物本地 channel，再解析环境中的共享 channel。直接执行。
 
 - 参数：`channel`（必填）、`message`（必填）、`reply_to`。
 
@@ -203,7 +203,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 ### 可安装的 trigger（以 `type: trigger` 形式暴露为工具）
 
 每个通用 trigger 类别都会通过
-`modules/trigger/callable.py:CallableTriggerTool` 包装成各自的工具。creature 可以在 `tools:`
+`modules/trigger/callable.py:CallableTriggerTool` 包装成各自的工具。生物可以在 `tools:`
 下面列出 trigger 的 `setup_tool_name`，并指定
 `type: trigger` 来选择启用。工具描述会带上 `**Trigger**: ` 前缀，
 让 LLM 知道调用它会安装一个长期存在的副作用。这三个工具都会立即返回已安装的 trigger ID；trigger 本身则在后台执行。
@@ -223,9 +223,9 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 ### 组工具（图编辑器）
 
-这些工具检查或变更呼叫者所在的[图](../concepts/glossary.md#graph--图)。terrarium
-的每只 Creature 都有，会造成变更的那些用在自己的团队上：自己、它生成的 Creature，
-以及它们再生成的 Creature。
+这些工具检查或变更呼叫者所在的[图](../concepts/glossary.md#graph--图)。生态瓶
+的每只生物都有，会造成变更的那些用在自己的团队上：自己、它生成的生物，
+以及它们再生成的生物。
 [特权节点](../concepts/glossary.md#privileged-node--特权节点)则用在整张图上，其他特权
 节点除外。完整规则见
 [特权节点](../concepts/multi-agent/privileged-node.md#谁可以做什么)。其他机器上的成员
@@ -233,25 +233,25 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 - **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。
   参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
-- **`group_send`**：绕过频道，直接送消息给一只 Creature：呼叫者的创建者、自己的团队
+- **`group_send`**：绕过频道，直接送消息给一只生物：呼叫者的创建者、自己的团队
   或特权节点，在其他机器上也可以。那台机器离线时消息会等待（`held_for`）。
   参数：`to`（必填）、`message`（必填）。
 - **`group_status`**：成员（状态、由谁生成、下面可以有多少）、频道（监听者、发送者、由谁
-  建立、是否关闭）、输出接线、还能生成多少，以及可生成的 Creature。列出所有机器上
+  建立、是否关闭）、输出接线、还能生成多少，以及可生成的生物。列出所有机器上
   的成员，以及机器从何时起离线。
   参数：`include_history`、`history_limit`、`include_spawnable`。
-- **`group_add_node`**：生成一只 Creature 作为呼叫者的孩子，可附上第一件任务。呼叫者
-  下面不能有 Creature 时没有这个工具。配置文件中的 `group_spawn_child` 是同一个工具。
+- **`group_add_node`**：生成一只生物作为呼叫者的孩子，可附上第一件任务。呼叫者
+  下面不能有生物时没有这个工具。配置文件中的 `group_spawn_child` 是同一个工具。
   参数：`config_path`（必填；路径或 `@pkg/creatures/<name>`）、`name`、`task`、
   `channels`、`spawn_limit`、`llm`、`pwd`；主机连接多台机器时还有 `machine`：孩子在
   那台机器上运行，它的文件夹会一起送去。
-- **`group_remove_node`**：移除一只 Creature。它的孩子与频道交给它的创建者，除非
+- **`group_remove_node`**：移除一只生物。它的孩子与频道交给它的创建者，除非
   `subtree` 为 true。会把图切成两半的变更留给特权节点，此时图会
   [自动分裂](../concepts/glossary.md#auto-split--auto-merge--自动分裂--自动合并)。
   参数：`creature_id`（必填）、`subtree`。
-- **`group_control_node`**：在不移除的前提下，改变一只 Creature 是否工作。
+- **`group_control_node`**：在不移除的前提下，改变一只生物是否工作。
   `pause` 让它做完这个回合、不再开始新的，`resume` 让它继续；`stop` 取消它的工作，
-  `start` 让它回来；`kill` 停止卡住的 Creature，并标示为已终止。
+  `start` 让它回来；`kill` 停止卡住的生物，并标示为已终止。
   参数：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、
   `start` 或 `kill`）。
 - **`group_channel`**：建立、变更或删除频道，加入或离开频道。
@@ -268,7 +268,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 ## 子代理
 
 随附的子代理配置位于
-`src/kohakuterrarium/builtins/subagents/`。在 creature 配置中的 `subagents:`
+`src/kohakuterrarium/builtins/subagents/`。在生物配置中的 `subagents:`
 下面，以名称引用即可。
 
 内置的 `worker`、`plan`、`research`、`coordinator`、`response` 已移除：旧配置引用它们时，会记一条警告并跳过，严格启动也一样。请更新 kt-biome 或该配置；自定义子代理仍可使用。
@@ -372,7 +372,7 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 LLM 可输出的内嵌指令，可替换工具调用。它们会直接与框架沟通（不经过工具往返）。定义于
 `src/kohakuterrarium/commands/`。
 
-框架命令使用与工具调用 **同一语法家族** ：它们遵循 creature 配置的 `tool_format`（bracket / XML / native）。默认是带有裸识别子 placeholder 的 bracket 形式：
+框架命令使用与工具调用 **同一语法家族** ：它们遵循生物配置的 `tool_format`（bracket / XML / native）。默认是带有裸识别子 placeholder 的 bracket 形式：
 
 - `[/info]tool_or_subagent[info/]`：按需加载某个工具或子代理的完整文件。
 - `[/read_job]job_id[read_job/]`：读取背景 job 的输出。内文支持 `--lines N` 与 `--offset M`。
@@ -449,7 +449,7 @@ LLM 可输出的内嵌指令，可替换工具调用。它们会直接与框架�
 - `claude-haiku-5.5` (别名：`claude-haiku`、`haiku`)
 - `claude-haiku-4.5` (旧：`claude-haiku-4.5-direct`)
 
-短名称指向该系列最新的版本。Creature 配置、`--llm` 或 `default_model` 里写 `opus`，会使用当前安装的 KT 版本所对应的模型。运行中选过模型的 session 会保留当时选的那个模型。要固定在某个模型，请写全名：`anthropic/claude-opus-5.5`。
+短名称指向该系列最新的版本。生物配置、`--llm` 或 `default_model` 里写 `opus`，会使用当前安装的 KT 版本所对应的模型。运行中选过模型的 session 会保留当时选的那个模型。要固定在某个模型，请写全名：`anthropic/claude-opus-5.5`。
 
 `claude-opus-5.6` 要求 Anthropic 组织或 workspace 启用 30 天数据保留。使用标准保留设置的组织已经符合。使用零数据保留的组织会收到 “your organization or workspace must have data retention enabled” 错误，除非 Anthropic 已将该组织列为符合资格。这种情况请使用 `anthropic/claude-opus-5.5`；它和 `claude-sonnet-5.6` 都没有这项要求。
 
@@ -676,9 +676,9 @@ Grok 4.x (`grok-4`、`grok-4.20`、`grok-4.20-multi`、`grok-4-fast`、`grok-4.1
 
 ## Prompt 区段
 
-`prompt/aggregator.py` 由带门控的框架区段组合出 system prompt：creature 的基础 prompt、`## Available Functions` 与 `## Function Documentation`（文本工具格式或 `full` 文档模式）、`## Tool guidance`、插件贡献、`## Skills`、group 区块（仅限处于图中的 creature）以及执行模型。主题不存在的区段不会输出。
+`prompt/aggregator.py` 由带门控的框架区段组合出 system prompt：生物的基础 prompt、`## Available Functions` 与 `## Function Documentation`（文本工具格式或 `full` 文档模式）、`## Tool guidance`、插件贡献、`## Skills`、group 区块（仅限处于图中的生物）以及执行模型。主题不存在的区段不会输出。
 
-插件通过在 `BasePlugin` 子类上覆写 `get_prompt_content(context)` 来增加文本，并通过 creature config 里的 `plugins` 字段注册。hook 请见 [plugin-hooks.md](plugin-hooks.md)。工具通过 `prompt_contribution()` 向汇总的 `## Tool guidance` 区段贡献一行或短段落的指引。
+插件通过在 `BasePlugin` 子类上覆写 `get_prompt_content(context)` 来增加文本，并通过生物 config 里的 `plugins` 字段注册。hook 请见 [plugin-hooks.md](plugin-hooks.md)。工具通过 `prompt_contribution()` 向汇总的 `## Tool guidance` 区段贡献一行或短段落的指引。
 
 ---
 
@@ -701,7 +701,7 @@ Runnable 方法：`.map(f)` (后处理输出)、`.contramap(f)` (前处理输入
 
 ## MCP 接口
 
-内置的 MCP 元工具。有 MCP 服务器的 Creature 会自动得到 `mcp_list` 与 `mcp_call`，服务器有资源时也会得到两个资源工具；最后两个需列在 `tools:` 中：
+内置的 MCP 元工具。有 MCP 服务器的生物会自动得到 `mcp_list` 与 `mcp_call`，服务器有资源时也会得到两个资源工具；最后两个需列在 `tools:` 中：
 
 - `mcp_list`：有界的 server 概览、单服务器工具摘要、关键词搜索，或查看单个工具的参数与 server instructions。
 - `mcp_call`：调用某个 server 上的某个工具。
@@ -725,5 +725,5 @@ Python 接口：`kohakuterrarium.mcp` 里的 `MCPServerConfig`、`MCPClientManag
 ## 延伸阅读
 
 - 概念：[工具概念](../concepts/modules/tool.md)、[子代理概念](../concepts/modules/sub-agent.md)、[channel 概念](../concepts/modules/channel.md)、[模式概念](../concepts/patterns.md)。
-- 指南：[Creature 指南](../guides/creatures.md)、[自定义模块指南](../guides/custom-modules.md)、[插件指南](../guides/plugins.md)。
+- 指南：[生物指南](../guides/creatures.md)、[自定义模块指南](../guides/custom-modules.md)、[插件指南](../guides/plugins.md)。
 - 参考：[配置参考](configuration.md)、[plugin-hooks](plugin-hooks.md)、[Python API 参考](python.md)、[CLI 参考](cli.md)。

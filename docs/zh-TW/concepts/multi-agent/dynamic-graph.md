@@ -1,6 +1,6 @@
 ---
 title: 動態圖
-summary: terrarium 的圖為何會在執行期變形：連通分量、自動合併 / 自動分裂、圖內的「圖編輯器」、以及 session 血脈的代價與好處。
+summary: 生態瓶的圖為何會在執行期變形：連通分量、自動合併 / 自動分裂、圖內的「圖編輯器」、以及 session 血脈的代價與好處。
 tags:
   - concepts
   - multi-agent
@@ -12,7 +12,7 @@ tags:
 
 ## 它是什麼
 
-[Terrarium](terrarium.md) 不是固定形狀。執行中的生物集合、它們之間
+[生態瓶](terrarium.md) 不是固定形狀。執行中的生物集合、它們之間
 的頻道、誰與誰共享一個 session，這一切都可以在執行期變化，**不需
 要重啟**、不會重新建立未受影響的生物、也不會丟歷史。
 
@@ -84,7 +84,7 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
 
 合併發生在跨圖 connect 時。引擎會：
 
-1. 在拓樸層聯集兩張圖（creature id、頻道宣告、listen / send 邊）。
+1. 在拓樸層聯集兩張圖（生物 id、頻道宣告、listen / send 邊）。
 2. 聯集兩個 `Environment`：每一個頻道物件從被丟棄的圖搬到存活的
    environment，已存在的頻道觸發器對著存活的 env 重新注入。
 3. 把兩個 session store 合併為存活圖路徑下一個新的 store。每一個事
@@ -155,7 +155,7 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
   受影響的生物）
 - `SESSION_FORKED` / `CREATURE_SESSION_ATTACHED`
 
-訂閱者用 `EventFilter` 在 kind、creature id、graph id、channel 上過
+訂閱者用 `EventFilter` 在 kind、生物 id、graph id、channel 上過
 濾。網頁 dashboard 用這條流來驅動 live 面板；執行期提示詞訂閱器用它
 來在圖變化時刷新受影響生物的 system prompt（這樣特權節點的「圖感知」
 區塊永遠當前）。

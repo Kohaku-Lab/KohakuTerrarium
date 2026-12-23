@@ -18,7 +18,7 @@ tags:
 
 - 生物的人格／角色，
 - 可用工具清單（名稱 + 描述），
-- 在這個生物所選格式中，實際上該如何呼叫工具，
+- 在這隻生物所選格式中，實際上該如何呼叫工具，
 - 任何頻道拓樸資訊（在生態瓶中），
 - 對具名輸出的說明（讓 LLM 知道何時該送到
   Discord、何時該送到 stdout），
@@ -37,7 +37,7 @@ tags:
   就可能有數萬 tokens。
 - **按需載入文件。** 只提供名稱；需要時再讓代理透過 `info`
   framework command 拉取完整文件。
-- **可設定。** 每個生物自行選擇取捨：`tool_doc_mode:
+- **可設定。** 每隻生物自行選擇取捨：`tool_doc_mode:
   dynamic` 或 `tool_doc_mode: full`。這就是實際採用的方案。
 
 ## 我們實際怎麼做
@@ -57,7 +57,7 @@ tags:
    「你會監聽 X、Y；你可以傳送到 Z；另一端是誰。」
    由 `terrarium/config.py:build_channel_topology_prompt`
    產生。
-4. **框架提示。** 說明如何用這個生物的格式呼叫工具
+4. **框架提示。** 說明如何用這隻生物的格式呼叫工具
    （bracket / XML / native）、如何使用內嵌 framework commands
    （`read_job`、`info`、`jobs`、`wait`），以及輸出協定
    長什麼樣子。

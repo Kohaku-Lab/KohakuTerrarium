@@ -165,7 +165,7 @@ class TokenAccountant(BasePlugin):
 | `compact.auto` | 插件 | 在 LLM 轮次后检查用量并触发已配置的压缩管理器。 |
 | `auto-compact` | 插件包 | 展开为 `compact.auto`；这是唯一的内置运行时插件包。 |
 
-在父 Creature 上使用预算与自动压缩：
+在父生物上使用预算与自动压缩：
 
 ```yaml
 default_plugins: ["auto-compact"]
@@ -216,7 +216,7 @@ Slash 指令：
 |------|------|
 | `builtin` | 框架工具：配置中声明的内置工具、trigger 工具、provider 原生工具，或框架自行注册的工具（`skill`、`send_channel`、`group_*`）。 |
 | `package:<pkg>` | 由已安装套件 `<pkg>` 提供的 `package` 或 `custom` 工具（`@<pkg>/...` 模块，或位于该套件文件夹内的模块文件）。没有任何已安装套件认领的 `package` 模块，以其顶层 Python 模块名称作为标签。 |
-| `custom:<creature>` | 来自所有已安装套件之外的模块文件的 `custom` 工具（例如 creature 自己的 `custom/` 文件夹）。 |
+| `custom:<creature>` | 来自所有已安装套件之外的模块文件的 `custom` 工具（例如生物自己的 `custom/` 文件夹）。 |
 | `plugin:<name>` | 插件 `<name>` 通过 `contribute_tools()` 提供的工具。 |
 | `mcp:<server>` | 以 `ToolOrigin("mcp", "<server>")` 注册的工具，用于转发到 MCP 服务器的工具。 |
 | `runtime` | 从 Python 加入的工具：`Agent.build(tools=...)`，或未指定来源的 `agent.add_tool(tool)`。 |
@@ -261,7 +261,7 @@ plugins:
     class: ToolGuard
 ```
 
-用户在自己的Creature中启用它：
+用户在自己的生物中启用它：
 
 ```yaml
 plugins:

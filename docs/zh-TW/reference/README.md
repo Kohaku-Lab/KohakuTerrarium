@@ -12,7 +12,7 @@ tags:
 
 ## 章節
 
-- [CLI](cli.md)：每一個 `kt` 子指令 (run、resume、login、install、list、info、model、embedding、search、terrarium、serve、app…)。
+- [CLI](cli.md)：每一個 `kt` 子指令 (run、resume、login、install、list、info、model、embedding、search、生態瓶、serve、app…)。
 - [設定檔](configuration.md)：生物、生態瓶、LLM 設定檔、MCP 伺服器、上下文壓縮、外掛、輸出接線的所有欄位。
 - [內建模組](builtins.md)：內建的工具、子代理、觸發器、輸入、輸出的參數、行為與預設值。
 - [內建外掛](builtin-plugins.md)：sandbox、budget、repeat_guard、permgate、compact.auto 的 hook、options、行為。

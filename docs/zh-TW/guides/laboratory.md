@@ -277,7 +277,7 @@ asyncio.run(main())
 
 1. **共享檔案系統**：主機與 worker 掛載同一個網路 share；
    不需要 deploy。
-2. **`studio.deploy`**：透過 Lab 推送 creature 資料夾：
+2. **`studio.deploy`**：透過 Lab 推送生物資料夾：
 
 ```python
 from pathlib import Path
@@ -315,7 +315,7 @@ Recipe 檔案（目前）不包含每隻生物的節點指定。Studio 的
 會把整份 recipe 部署到一個已連線的 worker，並由該 worker 持有
 session 持久化。同一份 recipe 可以在多個 worker 上執行：一個生物 id
 同一時間只在一個 worker 上使用，第二個團隊會得到帶編號的 id（`coder_2`）。
-若要讓一個 terrarium 橫跨多個 worker，請用
+若要讓一個生態瓶橫跨多個 worker，請用
 命令式方式建構拓樸：
 
 ```python

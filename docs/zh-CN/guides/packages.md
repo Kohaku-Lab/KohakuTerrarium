@@ -9,10 +9,10 @@ tags:
 
 # 包
 
-写给想在项目之间共享生物 (creature)、terrarium、工具或插件的读者。
+写给想在项目之间共享生物 (creature)、生态瓶、工具或插件的读者。
 
 KohakuTerrarium 的包就是一个带 `kohaku.yaml` 清单的目录。它可以包含
-生物、terrarium、自定义工具、插件、触发器、I/O 模块、过程性技能、
+生物、生态瓶、自定义工具、插件、触发器、I/O 模块、过程性技能、
 控制器命令、用户斜杠命令、提示词片段、framework-hint 覆盖和 LLM
 preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，
 之后用 `@<name>/path` 语法引用包里的任何东西。
@@ -24,7 +24,7 @@ preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，
 
 大多数人安装的第一个包是 `kt-biome`，一个示范包，内含 `swe`、
 `reviewer`、`researcher`、`ops`、`creative`、`general`、`root` 等生物，
-`swe_team`、`deep_research` 等 terrarium，外加若干插件。
+`swe_team`、`deep_research` 等生态瓶，外加若干插件。
 
 ```bash
 kt install @kt-biome
@@ -191,7 +191,7 @@ class MyProvider(BaseLLMProvider):
         return "ready"
 ```
 
-- `creature_class: "module:Class"`（或 `module` 中的类名）把后端绑定到外部 Creature 类：选择它的模型会构建该 Creature，后端从不被当作模型使用；此时 `class` 可省略。已绑定条目的两个可选标志限制模型选择：`exclusive_models: true`（只有该类的 Creature 可以选择它的模型）与 `locked_creature: true`（该类的 Creature 只能选择它的模型）。参见[外部 Creature](external-creatures.md)。
+- `creature_class: "module:Class"`（或 `module` 中的类名）把后端绑定到外部生物类：选择它的模型会构建该生物，后端从不被当作模型使用；此时 `class` 可省略。已绑定条目的两个可选标志限制模型选择：`exclusive_models: true`（只有该类的生物可以选择它的模型）与 `locked_creature: true`（该类的生物只能选择它的模型）。参见[外部生物](external-creatures.md)。
 - 所有构建模型的路径都会使用它：`kt run`、YAML 配置、设置页、`/model`
   切换、压缩模型以及子代理。
 - 已安装的包会提供一个同名的 provider 记录。它不会写入你的
@@ -462,21 +462,21 @@ triggers:
 
 ## 故障排查
 
-- **`@my-pack/...` 解析失败。**先 `kt list` 确认包装了。可编辑安装
+- **`@my-pack/...` 解析失败。** 先 `kt list` 确认包装了。可编辑安装
   要检查 `.link` 文件指向的目录还在。
-- **`kt update my-pack` 显示 “skipped”。**可编辑安装和非 git 包没法
+- **`kt update my-pack` 显示 “skipped”。** 可编辑安装和非 git 包没法
   用 `kt update` 更新。改源（可编辑）或重装（复制）。
-- **`python_dependencies` 没装上。**确认 `kt install` 在当前环境有
+- **`python_dependencies` 没装上。** 确认 `kt install` 在当前环境有
   安装包的权限（用 virtualenv 或 `pip install --user`）。在 launcher
   管理的安装里，如果解释器的 site-packages 不可写，依赖会装进配置
   目录下的 `runtime/package-deps/<abi>`，确认该配置目录可写。包要求
   的版本和 release 自带的库版本冲突时，会抛带冲突说明的 `PackageError`。
-- **包工具被内置工具遮住了。**内置工具优先解析。想让你的赢，
+- **包工具被内置工具遮住了。** 内置工具优先解析。想让你的赢，
   给包工具改名。
 
 ## 另请参阅
 
-- [生物](creatures.md)：打包一个生物。
+- [生物](creatures.md)：打包一只生物。
 - [自定义模块](custom-modules.md)：编写要发布的工具/插件。
 - [参考 / CLI](../reference/cli.md)：`kt install`、`kt list`、`kt extension`。
 - [参考 / Python API](../reference/python.md#包)：`kohakuterrarium.packages` 门面。

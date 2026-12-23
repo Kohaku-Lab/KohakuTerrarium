@@ -1,6 +1,6 @@
 ---
 title: 程式化使用
-summary: 用你自己的 Python 程式驅動 Agent、Terrarium 與 Creature：有型別的輪次、嚴格的錯誤、引擎持有的工作階段。
+summary: 用你自己的 Python 程式驅動 Agent、生態瓶與生物：有型別的輪次、嚴格的錯誤、引擎持有的工作階段。
 tags:
   - guides
   - python
