@@ -90,11 +90,12 @@ kt run examples/terrariums/<name> --mode tui
 | `terrarium_hotplug.py` | 动态拓扑 | `Terrarium.add_creature()`、`connect()`、`disconnect()` |
 | `discord_adventure_bot.py` | 由 Bot 掌握交互流程 | `agent()`、动态创建、游戏状态 |
 | `debate_arena.py` | 多 Agent 轮流交互 | `agent()`、`>>`、`async for`、持久 Agent |
-| `task_orchestrator.py` | 动态 Agent 拓扑 | `factory()`、`>>`、`asyncio.gather` |
-| `ensemble_voting.py` | 以多样性实现冗余 | `&`、`>>` 自动包装、`\|`、`*` |
-| `review_loop.py` | 编写 → 审查 → 修订 | `.iterate()`、持久 `agent()` |
-| `smart_router.py` | 分类并派发 | `>> {dict}` 路由、`factory()`、`\|` 回退 |
-| `pipeline_transforms.py` | 数据提取流水线 | `>>` 自动包装（`json.loads`、lambda）、Agent + 函数 |
+| `task_orchestrator.py` | 动态 Agent 拓扑 | `factory()`、`.returns()`、`.each()` |
+| `ensemble_voting.py` | 以多样性实现冗余 | `&`、`>>` 自动包装、`\|`、`*`、`.trace()` |
+| `review_loop.py` | 编写 → 审查 → 修订 | `.until()`、`.returns()`、持久 `agent()` |
+| `smart_router.py` | 分类并派发 | `>> {dict}` 路由、`.returns(Literal)`、`factory()`、`\|` 回退 |
+| `pipeline_transforms.py` | 数据提取流水线 | `.returns()`、`.each()`、`.trace()`、Agent + 函数 |
+| `terrarium_flow.py` | 生态瓶里的生物按固定顺序轮流 | `step()`、`.until()`、`.stream()` |
 
 相关指南：[程序化使用指南](programmatic-usage.md)、[组合代数指南](composition.md)。
 

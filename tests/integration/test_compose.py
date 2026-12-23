@@ -334,10 +334,10 @@ class TestComposeIntegration:
 
             # Retry really attempted 3 times before giving up: the flaky
             # agent's session LLM was called once per attempt.
-            flaky_llm = flaky._session._creature.agent.llm
+            flaky_llm = flaky._session.creature.agent.llm
             assert flaky_llm.call_count == 3
             # The fallback ran exactly once.
-            safe_llm = safe._session._creature.agent.llm
+            safe_llm = safe._session.creature.agent.llm
             assert safe_llm.call_count == 1
 
             # And when retry CAN succeed, fallback is never touched.
@@ -350,7 +350,7 @@ class TestComposeIntegration:
                 guarded2 = flaky2.fails_when(lambda out: out.startswith("ERROR"))
                 ok = await ((guarded2 * 3) | safe)("boom")
                 assert ok == "RECOVERED"
-                assert flaky2._session._creature.agent.llm.call_count == 2
+                assert flaky2._session.creature.agent.llm.call_count == 2
                 # Fallback untouched: still just the one earlier call.
                 assert safe_llm.call_count == 1
             finally:
@@ -375,9 +375,9 @@ class TestComposeIntegration:
                 assert await (rec * 3)("do-the-task") == "BACK"
                 assert recovering.call_count == 3
                 # A paused creature does not answer, so the fallback does.
-                rec._session._creature.pause()
+                rec._session.creature.pause()
                 assert await (rec | safe)("do-the-task") == "SAFE-HANDLED:do-the-task"
-                rec._session._creature.resume()
+                rec._session.creature.resume()
                 assert await rec("go on") == "BACK"
 
             # ``N * runnable`` (reflected __rmul__) is the same as
@@ -565,7 +565,7 @@ class TestComposeIntegration:
         async with await agent(_config("assistant", tmp_path)) as a:
             assert isinstance(a, AgentRunnable)
             session = a._session
-            llm = session._creature.agent.llm
+            llm = session.creature.agent.llm
 
             assert await a.run("first message") == "turn-1-reply"
             assert await a.run("second message") == "turn-2-reply"
@@ -608,9 +608,7 @@ class TestComposeIntegration:
         # A plain private-engine agent inherits the default Drive surface.
         async with await agent(_config("plain", tmp_path)) as plain:
             assert plain._session._engine.drives is not None
-            assert (
-                "drive_create" in plain._session._creature.agent.registry.list_tools()
-            )
+            assert "drive_create" in plain._session.creature.agent.registry.list_tools()
 
         async with await agent(
             _config("driven", tmp_path),
@@ -618,7 +616,7 @@ class TestComposeIntegration:
             drive_registrations=default_registrations(),
         ) as driven:
             engine = driven._session._engine
-            creature = driven._session._creature
+            creature = driven._session.creature
             assert engine.drives is not None
             # The forwarded runtime injected the self-service tools + prompt.
             assert "drive_create" in creature.agent.registry.list_tools()
@@ -687,8 +685,8 @@ class TestComposeIntegration:
                 "APPROVED:draft-v3",
             ]
             # Three iterations -> three turns on each agent.
-            assert writer._session._creature.agent.llm.call_count == 3
-            assert reviewer._session._creature.agent.llm.call_count == 3
+            assert writer._session.creature.agent.llm.call_count == 3
+            assert reviewer._session.creature.agent.llm.call_count == 3
 
             # ``PipelineIterator.feed`` overrides the NEXT iteration's
             # input (instead of feeding the previous output back). A user
@@ -741,4 +739,4 @@ class TestComposeIntegration:
             assert await disk_agent.run("turn one") == "disk-turn-1"
             # Persistent: same session reused across the two turns.
             assert await disk_agent.run("turn two") == "disk-turn-2"
-            assert disk_agent._session._creature.agent.llm.call_count == 2
+            assert disk_agent._session.creature.agent.llm.call_count == 2

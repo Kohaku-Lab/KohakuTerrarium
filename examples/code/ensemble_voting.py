@@ -6,6 +6,7 @@ Demonstrates:
   - ``>>`` with auto-wrap: pipe tuple of results through a voting function
   - ``|`` (fallback): if ensemble fails, fall back to a single expert
   - ``* N`` (retry): retry the ensemble if voting is inconclusive
+  - ``.trace(x)``: the result together with what each expert said and used
 
 Pattern: redundancy through diversity. Different models/prompts produce
 different outputs. A voting function picks the best one. More reliable
@@ -69,8 +70,9 @@ async def main(question: str) -> None:
     safe_pipeline = (ensemble * 2) | analytical
 
     print("Running ensemble (3 experts in parallel)...")
-    result = await safe_pipeline(question)
-    print(f"\nBest answer:\n{result}")
+    trace = await safe_pipeline.trace(question)
+    print(f"\nBest answer:\n{trace.value}")
+    print(f"\nWhat everybody said:\n{trace}")
 
 
 if __name__ == "__main__":

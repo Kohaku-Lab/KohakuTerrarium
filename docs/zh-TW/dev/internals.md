@@ -218,7 +218,9 @@ HTTP route 走 `api/deps.py:get_service()` 與 Studio 的 route / session 模組
 - `__or__` (`|`) → `Fallback`。
 - `__mul__` (`*`) → `Retry`。
 
-純 callable 會自動包成 `Pure`。`agent()` 建一個持久的 `AgentRunnable` (跨呼叫共用對話)；`factory()` 建一個 `AgentFactory`，每次呼叫都產生新的代理。`iterate(async_iter)` 會走訪一個 async 來源，每個元素都 await 整條管線。
+純 callable 會自動包成 `Pure`。`agent()` 建一個持久的 `AgentRunnable` (跨呼叫共用對話)；`factory()` 建一個 `AgentFactory`，每次呼叫都產生新的代理；`step()` 借用運行中引擎裡的生物。三者每問一次就跑一個 `Creature.run_stream` 的輪次。`iterate(x)` 一次又一次跑整條管線，每次的輸出就是下一次的輸入。
+
+一個 context variable 記著值是不是呼叫者交進來的：只有這時生物才會把它當成斜線指令。另一個放著正在記錄的執行，每個函式和生物步驟會自己登記進去。
 
 細節參考 [concepts/python-native/composition-algebra.md](../concepts/python-native/composition-algebra.md)。
 

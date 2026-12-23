@@ -3,16 +3,29 @@
 Composable asynchronous runnable algebra.
 
 Operators and combinators share one module to avoid circular imports. Sequence,
-parallel product, fallback, retry, routing, mapping, and iteration all inherit
-the same operator surface.
+parallel product, fallback, retry, routing, mapping, lists, rounds, time limits
+and iteration all inherit the same operator surface.
 """
 
 import asyncio
+import contextvars
 import inspect
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterable
 from typing import Any, Protocol, runtime_checkable
 
+from pydantic import BaseModel
+
+from kohakuterrarium.compose.record import (
+    FlowEnded,
+    StepEvent,
+    Trace,
+    recorded_step,
+    streamed,
+    traced,
+)
+from kohakuterrarium.errors import FlowStoppedError, NotDoneError, TurnTimeoutError
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.work_clock import WorkClock, within
 
 logger = get_logger(__name__)
 
@@ -29,6 +42,42 @@ class Runnable(Protocol):
 # Distinguishes an explicit feed value from normal iteration state.
 
 _SENTINEL = object()
+
+# Whether the value at hand comes from the caller and not from an earlier step.
+_GIVEN: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "kt_flow_value_given", default=True
+)
+
+
+def value_is_given() -> bool:
+    """Whether the running step got what the caller of the flow handed in."""
+    return _GIVEN.get()
+
+
+async def _hand_on(step: "BaseRunnable", value: Any) -> Any:
+    """Run ``step`` on what an earlier step returned."""
+    token = _GIVEN.set(False)
+    try:
+        return await step.run(value)
+    finally:
+        _GIVEN.reset(token)
+
+
+async def _end(tasks: Iterable[asyncio.Future[Any]]) -> None:
+    """Cancel what still runs and wait until it has stopped."""
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+
+
+async def _together(work: Iterable[Coroutine[Any, Any, Any]]) -> list[Any]:
+    """Run all at the same time; the first failure stops the others."""
+    tasks = [asyncio.ensure_future(one) for one in work]
+    try:
+        return list(await asyncio.gather(*tasks))
+    except BaseException:
+        await _end(tasks)
+        raise
 
 
 # Operator surface.
@@ -114,6 +163,47 @@ class BaseRunnable:
         """Convert predicate-matching output into a failure for composition."""
         return FailsWhen(self, predicate)
 
+    def each(self, limit: int | None = None) -> "BaseRunnable":
+        """Run once for every item of a list, ``limit`` at a time; returns a list."""
+        return Each(self, limit)
+
+    def until(
+        self, done: Callable[[Any], Any], limit: int | None = None
+    ) -> "BaseRunnable":
+        """Repeat, each output being the next input, until ``done(output)`` is true.
+
+        After ``limit`` rounds it raises :class:`~kohakuterrarium.errors.NotDoneError`.
+        """
+        return Until(self, done, limit)
+
+    def within(self, seconds: float) -> "BaseRunnable":
+        """Fail, and stop what runs, when there is no result after ``seconds``.
+
+        The time a person takes to answer a question does not count.
+        """
+        return Within(self, seconds)
+
+    def returns(self, kind: Any, *, tries: int = 3) -> "BaseRunnable":
+        """Read the answer as ``kind``, for a creature or a sequence that ends with one."""
+        raise TypeError(
+            f"{type(self).__name__} gives no answer that could be asked for again; "
+            "call returns() on the creature"
+        )
+
+    async def trace(self, input: Any) -> Trace:
+        """Run the flow and return its value with the record of every step.
+
+        A failure is in the record too: ``trace.value`` raises it.
+        """
+        return await traced(self, input)
+
+    def stream(self, input: Any) -> AsyncIterator[StepEvent | FlowEnded]:
+        """Run the flow and yield what its creatures do, then :class:`FlowEnded`.
+
+        Use ``contextlib.aclosing`` when leaving the loop early.
+        """
+        return streamed(self, input)
+
     def __repr__(self) -> str:
         return f"<{type(self).__name__}>"
 
@@ -128,16 +218,20 @@ class Pure(BaseRunnable):
         if not callable(fn):
             raise TypeError(f"Pure requires a callable, got {type(fn)}")
         self._fn = fn
+        self._name = getattr(fn, "__name__", None) or repr(fn)
 
     async def run(self, input: Any) -> Any:
-        result = self._fn(input)
-        if inspect.isawaitable(result):
-            return await result
-        return result
+        token = _GIVEN.set(True)
+        try:
+            with recorded_step(self._name, input) as step:
+                result = self._fn(input)
+                step.output = await result if inspect.isawaitable(result) else result
+                return step.output
+        finally:
+            _GIVEN.reset(token)
 
     def __repr__(self) -> str:
-        name = getattr(self._fn, "__name__", repr(self._fn))
-        return f"<Pure {name}>"
+        return f"<Pure {self._name}>"
 
 
 # Lowercase alias supports inline composition with ordinary callables.
@@ -154,10 +248,17 @@ class Sequence(BaseRunnable):
         self._steps: tuple[BaseRunnable, ...] = steps
 
     async def run(self, input: Any) -> Any:
-        result = input
-        for step in self._steps:
-            result = await step.run(result)
+        if not self._steps:
+            return input
+        opening, *others = self._steps
+        result = await opening.run(input)
+        for step in others:
+            result = await _hand_on(step, result)
         return result
+
+    def returns(self, kind: Any, *, tries: int = 3) -> "Sequence":
+        *others, last = self._steps
+        return Sequence(*others, last.returns(kind, tries=tries))
 
     @classmethod
     def _flat(cls, *parts: BaseRunnable) -> "Sequence":
@@ -189,14 +290,7 @@ class Product(BaseRunnable):
         self._branches: tuple[BaseRunnable, ...] = branches
 
     async def run(self, input: Any) -> tuple[Any, ...]:
-        tasks = [asyncio.ensure_future(branch.run(input)) for branch in self._branches]
-        try:
-            return tuple(await asyncio.gather(*tasks))
-        except BaseException:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-            raise
+        return tuple(await _together(branch.run(input) for branch in self._branches))
 
     @classmethod
     def _flat(cls, *parts: BaseRunnable) -> "Product":
@@ -227,6 +321,8 @@ class Fallback(BaseRunnable):
     async def run(self, input: Any) -> Any:
         try:
             return await self._primary.run(input)
+        except FlowStoppedError:
+            raise
         except Exception as primary_exc:
             logger.debug(
                 "Fallback triggered",
@@ -249,13 +345,13 @@ class Fallback(BaseRunnable):
 class FailsWhen(BaseRunnable):
     """Raise ``ValueError`` when a runnable's output matches a predicate."""
 
-    def __init__(self, inner: BaseRunnable, predicate: Callable[[Any], bool]):
+    def __init__(self, inner: BaseRunnable, predicate: Callable[[Any], Any]):
         self._inner = inner
-        self._predicate = predicate
+        self._predicate = Pure(predicate)
 
     async def run(self, input: Any) -> Any:
         result = await self._inner.run(input)
-        if self._predicate(result):
+        if await self._predicate.run(result):
             raise ValueError(f"FailsWhen predicate triggered on: {str(result)[:100]}")
         return result
 
@@ -287,6 +383,8 @@ class Retry(BaseRunnable):
         for attempt in range(1, self._max_attempts + 1):
             try:
                 return await self._inner.run(input)
+            except FlowStoppedError:
+                raise
             except Exception as e:
                 last_error = e
                 logger.debug(
@@ -302,6 +400,143 @@ class Retry(BaseRunnable):
 
     def __repr__(self) -> str:
         return f"<Retry {self._inner!r} * {self._max_attempts}>"
+
+
+# One run for every item.
+
+
+class Each(BaseRunnable):
+    """Run ``inner`` on every item of a list; the first failure stops the others."""
+
+    def __init__(self, inner: BaseRunnable, limit: int | None = None):
+        if limit is not None and limit < 1:
+            raise ValueError(f"limit has to be 1 or more, got {limit}")
+        self._inner = inner
+        self._limit = limit
+
+    async def run(self, input: Any) -> list[Any]:
+        if isinstance(input, (str, bytes, BaseModel)):
+            raise TypeError(f"each() needs a list of items, got {type(input).__name__}")
+        if hasattr(input, "__aiter__"):
+            items = [item async for item in input]
+        else:
+            items = list(input)
+        gate = asyncio.Semaphore(self._limit or max(len(items), 1))
+
+        async def one(item: Any) -> Any:
+            async with gate:
+                return await self._inner.run(item)
+
+        return await _together(one(item) for item in items)
+
+    def __repr__(self) -> str:
+        return f"<Each {self._inner!r}>"
+
+
+# Repetition until a condition holds.
+
+
+class Until(BaseRunnable):
+    """Feed the output of ``inner`` back into it until ``done`` accepts it."""
+
+    def __init__(
+        self,
+        inner: BaseRunnable,
+        done: Callable[[Any], Any],
+        limit: int | None = None,
+    ):
+        if limit is not None and limit < 1:
+            raise ValueError(f"limit has to be 1 or more, got {limit}")
+        self._inner = inner
+        self._done = done if isinstance(done, BaseRunnable) else Pure(done)
+        self._limit = limit
+
+    async def run(self, input: Any) -> Any:
+        value = await self._inner.run(input)
+        rounds = 1
+        while not await _hand_on(self._done, value):
+            if rounds == self._limit:
+                raise NotDoneError(f"not done after {rounds} rounds", last=value)
+            value = await _hand_on(self._inner, value)
+            rounds += 1
+        return value
+
+    def __repr__(self) -> str:
+        return f"<Until {self._inner!r}>"
+
+
+# The first good result.
+
+
+class First(BaseRunnable):
+    """Run branches at the same time, return the first result and stop the others.
+
+    A branch that fails is out of the race; the last failure is raised when all do.
+    """
+
+    def __init__(self, *branches: BaseRunnable):
+        if not branches:
+            raise TypeError("first() needs at least one step")
+        self._branches = branches
+
+    async def run(self, input: Any) -> Any:
+        tasks = [asyncio.ensure_future(branch.run(input)) for branch in self._branches]
+        running = set(tasks)
+        failures: list[BaseException] = []
+        try:
+            while running:
+                ended, running = await asyncio.wait(
+                    running, return_when=asyncio.FIRST_COMPLETED
+                )
+                for task in (task for task in tasks if task in ended):
+                    failure = task.exception()
+                    if failure is None:
+                        return task.result()
+                    if isinstance(failure, FlowStoppedError):
+                        raise failure
+                    failures.append(failure)
+        finally:
+            await _end(tasks)
+        raise failures[-1]
+
+    def __repr__(self) -> str:
+        return f"<First {', '.join(repr(b) for b in self._branches)}>"
+
+
+def first(*branches: Any) -> First:
+    """Ask all at the same time and take the first answer; plain functions allowed.
+
+    Usage::
+
+        quick = first(factory(config, llm="fast"), factory(config, llm="other"))
+        answer = await quick("What causes rain?")
+    """
+    return First(*(b if isinstance(b, BaseRunnable) else Pure(b) for b in branches))
+
+
+# A limit on time.
+
+
+class Within(BaseRunnable):
+    """Raise ``TurnTimeoutError`` when ``inner`` takes longer than ``seconds``."""
+
+    def __init__(self, inner: BaseRunnable, seconds: float):
+        if seconds <= 0:
+            raise ValueError(f"seconds has to be above 0, got {seconds}")
+        self._inner = inner
+        self._seconds = seconds
+
+    async def run(self, input: Any) -> Any:
+        clock = WorkClock()
+        try:
+            return await within(self._inner.run(input), self._seconds, clock=clock)
+        except asyncio.TimeoutError as exc:
+            if clock.spent < self._seconds:
+                raise
+            raise TurnTimeoutError(f"no result within {self._seconds:g} s") from exc
+
+    def __repr__(self) -> str:
+        return f"<Within {self._inner!r} {self._seconds:g} s>"
 
 
 # Keyed routing.
@@ -347,6 +582,7 @@ class PipelineIterator:
         self._pipeline = pipeline
         self._next_input = initial_input
         self._override: Any = _SENTINEL
+        self._fed_back = False
 
     def feed(self, value: Any) -> None:
         """Override the next input instead of feeding back the previous output."""
@@ -359,8 +595,13 @@ class PipelineIterator:
         if self._override is not _SENTINEL:
             inp = self._override
             self._override = _SENTINEL
+            self._fed_back = False
         else:
             inp = self._next_input
-        result = await self._pipeline.run(inp)
+        if self._fed_back:
+            result = await _hand_on(self._pipeline, inp)
+        else:
+            result = await self._pipeline.run(inp)
         self._next_input = result
+        self._fed_back = True
         return result

@@ -6,6 +6,7 @@ from a queue, any other creature by what it is told.
 """
 
 import asyncio
+import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -355,6 +356,27 @@ class TestGemsIntegration:
         }
         assert not approvals.asks()
         approvals.choose(True)
+        # What the user has set for the Gem itself is a setting like the others.
+        quiet = {"gem": "Ruby", "settings": {"quiet_from": "23:30"}, "name": "Rubin"}
+        minds.gem = [
+            call("kt_look", at="settings/gems/Ruby"),
+            call("kt_set", setting="gems", values=json.dumps(quiet)),
+            lambda done: call(
+                "kt_set",
+                setting="gems",
+                values=re.findall(r"^Back: .* values=(.*)\)$", done, re.M)[-1],
+            ),
+            "Done.",
+        ]
+        read = len(minds.read)
+        await life.ruby.session.creature.agent.run("sleep later, and be Rubin")
+        await life.settled()
+        _, about, done, back = minds.read[read:]
+        assert "- settings.quiet_from: 22:00" in about
+        assert "quiet_from: 22:00 → 23:30" in done and "name: Ruby → Rubin" in done
+        # One call brings all of it back.
+        assert "quiet_from: 23:30 → 22:00" in back and life.ruby.name == "Ruby"
+        assert life.ruby.gem.settings.quiet_from == "22:00"
         assert len(life.wakes()) == wakes
         save_prefs({"kt-locale": None})
 

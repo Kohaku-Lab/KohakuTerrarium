@@ -2,9 +2,11 @@
 
 import asyncio
 import inspect
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 from kohakuterrarium.errors import InvalidRequestError
 
@@ -12,6 +14,11 @@ DEFAULT = "default"
 YES = frozenset({"on", "true", "yes", "1"})
 NO = frozenset({"off", "false", "no", "0"})
 _LONGEST = 200
+# "max_tokens" counts words; "bot_tokens" are keys.
+_SECRET = re.compile(
+    r"secret|passw|credential|api_?key|token(?!s)|(?:access|auth|bot|refresh)_?tokens",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -46,12 +53,21 @@ class Writer:
 
 @dataclass(frozen=True)
 class Value:
-    """One value of a group: what it may be, how it is read, and ``parse`` for a new one."""
+    """One value of a group: what it may be, how it is read, and ``parse`` for a new one.
+
+    ``private`` marks one that is never told in full, so no call can bring it back.
+    """
 
     name: str
     takes: str
     read: Callable[[Any], Any]
     parse: Callable[[Any], Any] = field(default=lambda given: given)
+    private: Callable[[Any], bool] = field(default=lambda value: False)
+
+    def told(self, value: Any) -> str:
+        return (
+            f"{address_of(value)} (more in it)" if self.private(value) else said(value)
+        )
 
 
 def group(
@@ -68,7 +84,7 @@ def group(
 
     def takes(here: Any) -> dict[str, str]:
         return {
-            value.name: f"{value.takes}. Now: {said(value.read(here))}"
+            value.name: f"{value.takes}. Now: {value.told(value.read(here))}"
             for value in values
         }
 
@@ -83,14 +99,17 @@ def group(
         after = await asyncio.to_thread(_read, here, known, new)
         more = note()
         return [
-            Changed(
-                name, said(before[name]), said(after[name]), {name: before[name]}, more
-            )
+            _change(known[name], before[name], after[name], more)
             for name in new
             if before[name] != after[name]
         ]
 
     return Writer(takes, write, holds)
+
+
+def _change(value: Value, was: Any, now: Any, note: str) -> Changed:
+    back = None if value.private(was) else {value.name: was}
+    return Changed(value.name, value.told(was), value.told(now), back, note)
 
 
 def _read(here: Any, known: dict[str, Value], names: dict[str, Any]) -> dict[str, Any]:
@@ -125,8 +144,28 @@ def said(value: Any) -> str:
         return "none"
     if isinstance(value, float):
         return f"{value:g}"
+    if isinstance(value, (list, tuple)) and all(isinstance(v, str) for v in value):
+        value = ", ".join(value) or "none"
     text = " ".join(str(value).split())
     return text if len(text) <= _LONGEST else text[:_LONGEST] + "…"
+
+
+def names_secret(name: str) -> bool:
+    """Whether a value of this name holds a key, a token or a password."""
+    return _SECRET.search(name) is not None
+
+
+def address_of(url: str) -> str:
+    """Where an address leads, without anything it may carry."""
+    parts = urlsplit(url or "")
+    host = parts.hostname or "its usual address"
+    return f"{host}:{parts.port}" if parts.port else host
+
+
+def carries_more(url: Any) -> bool:
+    """Whether an address has a login or a query in it, which may be a key."""
+    parts = urlsplit(str(url or ""))
+    return bool(parts.username or parts.password or parts.query)
 
 
 def switch(given: Any) -> bool:
@@ -161,7 +200,10 @@ __all__ = [
     "Changed",
     "Value",
     "Writer",
+    "address_of",
+    "carries_more",
     "group",
+    "names_secret",
     "one_of",
     "only",
     "said",

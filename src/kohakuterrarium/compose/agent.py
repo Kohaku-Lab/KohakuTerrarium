@@ -1,42 +1,130 @@
-"""Agent wrappers — bridge between compose algebra and live agents.
+"""Steps that a creature answers: one that stays, one made for each call, or one
+that already lives in a terrarium.
 
-Composable adapters for persistent and per-call agent sessions.
-
-Specs may be configs, paths, or package references. Without a supplied engine,
-the adapter owns a private :class:`Terrarium`; with a shared engine, closing the
-adapter removes only its creature.
+``agent()`` and ``factory()`` take configs, paths, or package references. Without
+a supplied engine they own a private :class:`Terrarium`; with a shared engine,
+closing removes only their creature. ``step()`` borrows a creature and never
+closes it.
 """
 
+import asyncio
+import copy
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, aclosing, asynccontextmanager
+from dataclasses import is_dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
+from weakref import WeakKeyDictionary
 
-from kohakuterrarium.compose.core import BaseRunnable
+from pydantic import BaseModel
+from pydantic_core import to_json
+
+from kohakuterrarium.compose.core import BaseRunnable, value_is_given
+from kohakuterrarium.compose.form import AnswerForm
+from kohakuterrarium.compose.record import StepRecord, recorded_step
+from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.errors import TurnError
-from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.core.turn import TurnEnded
+from kohakuterrarium.errors import FlowStoppedError, TurnError
+from kohakuterrarium.terrarium import Creature, Terrarium
 
-logger = get_logger(__name__)
-
-
-class _ChatSession(Protocol):
-    """What the compose agent adapters need of a running agent."""
-
-    agent_id: str
-
-    async def ask(self, message: str) -> str: ...
-
-    async def stop(self) -> None: ...
+# One question and its corrections at a time for each creature.
+_ASKING: "WeakKeyDictionary[Agent, asyncio.Lock]" = WeakKeyDictionary()
 
 
-class AgentRunnable(BaseRunnable):
+def as_text(value: Any) -> str:
+    """What a creature reads of a value: several answers as paragraphs, data as JSON."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (tuple, list)):
+        return "\n\n".join(as_text(part) for part in value)
+    if isinstance(value, (dict, BaseModel)) or is_dataclass(value):
+        return to_json(value, indent=2, fallback=str).decode()
+    return str(value)
+
+
+# Steps.
+
+
+class CreatureStep(BaseRunnable):
+    """A step one creature answers, in a turn of its own.
+
+    It fails when the turn failed, was ended by a plugin or did not run, and
+    raises ``FlowStoppedError`` when a person stopped the creature.
+    """
+
+    _form: AnswerForm | None = None
+    _tries = 1
+
+    def _asked(self) -> AbstractAsyncContextManager[Creature]:
+        """The creature to ask, for the length of one step."""
+        raise NotImplementedError
+
+    @property
+    def _label(self) -> str:
+        raise NotImplementedError
+
+    def returns(self, kind: Any, *, tries: int = 3) -> "CreatureStep":
+        """The same step, whose answer is read as ``kind`` instead of text.
+
+        ``kind`` is a pydantic model or another type pydantic can check, such as
+        ``list[str]``. An answer that does not fit goes back to the creature with
+        the reason, until it has given ``tries`` answers.
+        """
+        if tries < 1:
+            raise ValueError(f"tries has to be 1 or more, got {tries}")
+        typed = copy.copy(self)
+        typed._form, typed._tries = AnswerForm(kind), tries
+        return typed
+
+    async def run(self, input: Any) -> Any:
+        commands = value_is_given()
+        with recorded_step(self._label, input) as step:
+            async with self._asked() as creature:
+                step.name = creature.name
+                async with _ASKING.setdefault(creature.agent, asyncio.Lock()):
+                    step.output = await self._answer(
+                        creature, as_text(input), step, commands
+                    )
+            return step.output
+
+    async def _answer(
+        self, creature: Creature, message: str, step: StepRecord, commands: bool
+    ) -> Any:
+        if self._form is None:
+            return await _take_turn(creature, message, step, commands)
+        text = await _take_turn(
+            creature, self._form.asked_with(message), step, commands
+        )
+        for given in range(1, self._tries + 1):
+            try:
+                return self._form.read(text)
+            except ValueError as fault:
+                if given == self._tries:
+                    raise TurnError(
+                        f"{creature.name} gave no {self._form.name} in {given} "
+                        f"answers: {fault}"
+                    ) from fault
+                again = self._form.asked_again(fault)
+            text = await _take_turn(creature, again, step, False)
+
+    def __repr__(self) -> str:
+        return f"<{type(self).__name__} {self._label}>"
+
+
+class AgentRunnable(CreatureStep):
     """Persistent agent whose conversation state carries across calls."""
 
-    def __init__(self, session: _ChatSession):
+    def __init__(self, session: "_EngineChatSession"):
         self._session = session
 
-    async def run(self, input: Any) -> str:
-        return (await self._session.ask(str(input))).strip()
+    @asynccontextmanager
+    async def _asked(self) -> AsyncIterator[Creature]:
+        yield self._session.creature
+
+    @property
+    def _label(self) -> str:
+        return self._session.creature.creature_id
 
     async def close(self) -> None:
         """Stop the underlying session and release its engine resources."""
@@ -48,12 +136,8 @@ class AgentRunnable(BaseRunnable):
     async def __aexit__(self, *exc: Any) -> None:
         await self.close()
 
-    def __repr__(self) -> str:
-        name = getattr(self._session, "agent_id", "?")
-        return f"<AgentRunnable {name}>"
 
-
-class AgentFactory(BaseRunnable):
+class AgentFactory(CreatureStep):
     """Create and destroy an isolated agent session for every call."""
 
     def __init__(
@@ -79,7 +163,8 @@ class AgentFactory(BaseRunnable):
             drive_store,
         )
 
-    async def run(self, input: Any) -> str:
+    @asynccontextmanager
+    async def _asked(self) -> AsyncIterator[Creature]:
         session = await _engine_session(
             self._config,
             engine=self._engine,
@@ -89,14 +174,61 @@ class AgentFactory(BaseRunnable):
             io=self._io,
         )
         try:
-            return (await session.ask(str(input))).strip()
+            yield session.creature
         finally:
             await session.stop()
 
-    def __repr__(self) -> str:
+    @property
+    def _label(self) -> str:
         if isinstance(self._config, AgentConfig):
-            return f"<AgentFactory {self._config.name}>"
-        return f"<AgentFactory {self._config}>"
+            return self._config.name
+        return str(self._config)
+
+
+class ResidentStep(CreatureStep):
+    """A creature that lives in a terrarium, taking its turn in a flow."""
+
+    def __init__(self, creature: Creature):
+        if not isinstance(creature, Creature):
+            raise TypeError(
+                f"step() needs a creature of a terrarium, got {type(creature).__name__}"
+            )
+        self._creature = creature
+
+    @asynccontextmanager
+    async def _asked(self) -> AsyncIterator[Creature]:
+        yield self._creature
+
+    @property
+    def _label(self) -> str:
+        return self._creature.name
+
+
+async def _take_turn(
+    creature: Creature, message: str, step: StepRecord, commands: bool
+) -> str:
+    """The creature's answer to ``message``, given in a turn of its own.
+
+    Cancelling withdraws the message and stops its turn.
+    """
+    result = None
+    turn = creature.run_stream(message, source="chat", commands=commands)
+    async with aclosing(turn) as events:
+        async for event in events:
+            step.report(event)
+            if isinstance(event, TurnEnded):
+                result = event.result
+    match result.status:
+        case "ok":
+            return result.text.strip()
+        case "interrupted" if result.interrupted_by_user:
+            raise FlowStoppedError(f"{creature.name} was stopped")
+        case "stopped":
+            raise TurnError(result.error or "a plugin ended the turn")
+        case "rejected":
+            raise TurnError(f"{creature.name} is paused or stopping")
+        case status:
+            raise TurnError(result.error or f"the turn of {creature.name}: {status}")
 
 
 # Public constructors.
@@ -180,37 +312,40 @@ def factory(
     )
 
 
+def step(creature: Creature) -> ResidentStep:
+    """Use a creature that already lives in a terrarium as a step.
+
+    It keeps its conversation, its session and its place in the terrarium; the
+    flow only decides when it is asked.
+
+    Usage::
+
+        async with Terrarium(session_dir="sessions") as engine:
+            await engine.apply_recipe("my-team")
+            draft = step(engine["writer"]) >> step(engine["reviewer"])
+            print(await draft("Write a label for the fern."))
+    """
+    return ResidentStep(creature)
+
+
 # Engine-backed session adapter.
 
 
 class _EngineChatSession:
-    """Adapt a creature while preserving private versus shared engine ownership."""
+    """A creature with the engine it was made in, private or shared."""
 
-    def __init__(self, engine, creature, *, owns_engine: bool) -> None:
+    def __init__(
+        self, engine: Terrarium, creature: Creature, *, owns_engine: bool
+    ) -> None:
         self._engine = engine
-        self._creature = creature
+        self.creature = creature
         self._owns_engine = owns_engine
-        self.agent_id = creature.creature_id
-
-    async def ask(self, message: str) -> str:
-        """Return the creature's answer to ``message``, given in a turn of its own.
-
-        Raises ``TurnError`` when the turn failed, was ended by a plugin or did
-        not run. Cancelling withdraws the message and stops its turn.
-        """
-        result = await self._creature.run(message, source="chat", commands=True)
-        match result.status:
-            case "stopped":
-                raise TurnError(result.error or "a plugin ended the turn")
-            case "rejected":
-                raise TurnError(f"{self.agent_id} is paused or stopping")
-        return result.text
 
     async def stop(self) -> None:
         if self._owns_engine:
             await self._engine.shutdown()
         else:
-            await self._engine.remove_creature(self._creature.creature_id)
+            await self._engine.remove_creature(self.creature.creature_id)
 
 
 async def _engine_session(

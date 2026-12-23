@@ -127,3 +127,51 @@ it("reads an open panel again when somebody else saved the setting", async () =>
   panel.unmount()
   expect(watched).toEqual([])
 })
+
+it("shows in the switch that messages no longer name the open file", async () => {
+  const page = await openPage()
+  const { tellsOpenFile } = await import("@/features/session/model/files/reference/viewing")
+  expect(tellsOpenFile.value).toBe(true)
+  server.values = {
+    "kt.workspace.tellOpenFile": "0",
+    "kt.everywhere": { "kt.workspace.tellOpenFile": 5 },
+  }
+  await tell("prefs")
+  expect(tellsOpenFile.value).toBe(false)
+  page.close()
+})
+
+it("takes over in the desktop app what was set for it, once, and tells what it has", async () => {
+  const app = { get_close_to_tray: false, get_autostart: false, get_summon_shortcut: null }
+  const called = []
+  vi.stubGlobal("pywebview", {
+    api: {
+      get_close_to_tray: async () => app.get_close_to_tray,
+      set_close_to_tray: async (on) => {
+        called.push(on)
+        app.get_close_to_tray = on
+        return true
+      },
+      get_autostart: async () => app.get_autostart,
+      set_autostart: async () => false,
+    },
+  })
+  // It was set while the app was closed.
+  server.values = {
+    "kt.desktop.closeToTray": true,
+    "kt.desktop.autostart": true,
+    "kt.everywhere": { "kt.desktop.closeToTray": 5, "kt.desktop.autostart": 5 },
+  }
+  const page = await openPage()
+  await vi.waitFor(() => expect(called).toEqual([true]))
+  await flushPromises()
+  // The system refused the start at login: the server hears what is true.
+  expect(page.prefs.getHybridPrefSync("kt.desktop.autostart")).toBe("false")
+  app.get_close_to_tray = false
+  page.close()
+  const again = await openPage()
+  await flushPromises()
+  expect(called).toEqual([true])
+  expect(again.prefs.getHybridPrefSync("kt.desktop.closeToTray")).toBe("false")
+  again.close()
+})
