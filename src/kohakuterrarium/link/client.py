@@ -27,6 +27,7 @@ POLL_SECONDS = 25
 _AGENT_SESSIONS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")
 # A command that waits gives up when KT is away for this long.
 _GIVES_UP = 3600.0
+_NO_TEXT = 'The text is missing: kt-link send NAME "text"'
 _READ_PAUSE = 2.0
 _WAKE_AGAIN = 600.0
 # The turn that starts the waker goes on for a while and may read by itself.
@@ -270,11 +271,15 @@ def _note(text: str) -> None:
     print(text, file=sys.stderr, flush=True)
 
 
-def _text(args: argparse.Namespace) -> str:
-    given = args.text
-    if given in (None, "-"):
-        return sys.stdin.buffer.read().decode("utf-8")
-    return given
+def _text(args: argparse.Namespace, missing: str = "") -> str:
+    """The text of a command; without one it is refused with the words ``missing``."""
+    text = args.text or ""
+    # An agent's shell may be a terminal, where nobody types anything.
+    if text == "-" or (args.text is None and not sys.stdin.isatty()):
+        text = sys.stdin.buffer.read().decode("utf-8")
+    if missing and not text.strip():
+        raise LinkError(missing)
+    return text
 
 
 # ── Commands ──────────────────────────────────────────────────────
@@ -340,7 +345,7 @@ def _show_whole_kt(here: dict[str, Any]) -> None:
 
 
 def send_cmd(args: argparse.Namespace) -> None:
-    sent = my_place(args.as_name).ask("send", to=args.to, text=_text(args))
+    sent = my_place(args.as_name).ask("send", to=args.to, text=_text(args, _NO_TEXT))
     said = sent.get("text") or f"Sent to {sent['to']}."
     print(json.dumps(sent) if args.json else said)
 
@@ -479,7 +484,7 @@ def ask_cmd(args: argparse.Namespace) -> None:
     place = my_place(args.as_name)
     data = place.load()
     until = time.time() + args.seconds
-    asked = place.ask("send", to=args.to, text=_text(args), ask=True)["id"]
+    asked = place.ask("send", to=args.to, text=_text(args, _NO_TEXT), ask=True)["id"]
     cursor, others = data["cursor"], 0
     while time.time() < until:
         news = _next(place, cursor, until)
@@ -567,9 +572,7 @@ def call_cmd(args: argparse.Namespace) -> None:
 
 
 def spawn_cmd(args: argparse.Namespace) -> None:
-    task = _text(args)
-    if not task.strip():
-        raise LinkError('The task is missing: kt-link spawn CONFIG "task"')
+    task = _text(args, 'The task is missing: kt-link spawn CONFIG "task"')
     if my_place(args.as_name).load().get("whole_kt"):
         title = args.name or " ".join(task.split())[:60]
         values = {"with": args.config, "task": task, "title": title}

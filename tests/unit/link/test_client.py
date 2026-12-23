@@ -375,6 +375,8 @@ class TestOther:
 
     def test_text_comes_from_standard_input(self, kt, monkeypatch):
         class Stdin:
+            isatty = staticmethod(lambda: False)
+
             class buffer:
                 @staticmethod
                 def read():
@@ -411,6 +413,7 @@ class TestOther:
     def test_a_call_that_lost_something_on_its_way(self, kt, capsys, monkeypatch):
         class Empty:
             buffer = io.BytesIO(b"")
+            isatty = staticmethod(lambda: False)
 
         monkeypatch.setattr(client.sys, "stdin", Empty)
         assert main(["spawn", "do the work"]) == 1
@@ -423,6 +426,21 @@ class TestOther:
         kt.answers["call"] = [{"text": "done", "failed": False}]
         assert main(["call", "group_status"]) == 0
         assert kt.asked[-1] == ("call", {"tool": "group_status", "args": {}})
+
+    def test_at_a_terminal_nothing_waits_for_typing(self, kt, capsys, monkeypatch):
+        class Terminal:
+            """Has no ``buffer``: reading from it fails the test."""
+
+            isatty = staticmethod(lambda: True)
+
+        monkeypatch.setattr(client.sys, "stdin", Terminal)
+        for words in (["send", "bob"], ["ask", "bob"], ["send", "bob", " "]):
+            assert main(words) == 1
+            assert "The text is missing" in capsys.readouterr().err
+        assert main(["spawn", "swe"]) == 1
+        assert [verb for verb, _body in kt.asked] == ["join"]
+        kt.answers["call"] = [{"text": "done", "failed": False}]
+        assert main(["call", "group_status"]) == 0
 
     def test_every_command_of_the_instructions_exists(self):
         named = set(re.findall(r"kt-link ([a-z]+)", client.SKILL))
