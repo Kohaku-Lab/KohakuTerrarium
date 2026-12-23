@@ -11,6 +11,7 @@ import pytest
 
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.trigger_manager import (
+    MAX_UNPACED_FIRINGS,
     SCHEDULE_DRIFT_THRESHOLD_S,
     TriggerInfo,
     TriggerManager,
@@ -63,10 +64,8 @@ class _DrainTrigger(_StubTrigger):
     def __init__(self, backlog):
         super().__init__()
         self._backlog = list(backlog)
-        self.drained = False
 
     def drain_ready(self):
-        self.drained = True
         out, self._backlog = self._backlog, []
         return out
 
@@ -95,44 +94,81 @@ def mgr():
     yield m
 
 
-# ── UXI-08b: drain a trigger's backlog into one turn ──────────────
+# ── firings reach the agent's queue at once ───────────────────────
 
 
-class TestAdmitExtraReady:
-    def test_drains_and_admits_when_hook_wired(self):
-        m = TriggerManager(lambda e: None)
-        admitted: list = []
-        m.admit_ready = lambda evs: (admitted.extend(evs) or len(evs))
-        e1, e2 = TriggerEvent(type="channel_message", content="a"), TriggerEvent(
-            type="channel_message", content="b"
-        )
-        t = _DrainTrigger([e1, e2])
-        m._admit_extra_ready("tid", t)
-        assert t.drained is True
-        assert admitted == [e1, e2]
+class _Queue:
+    """Collects posted events and hands out the future of their turn."""
 
-    def test_does_not_drain_without_admit_hook(self):
-        # Without an admit hook the backlog must NOT be consumed —
-        # drain_ready removes events from the source, so losing them is a
-        # data-loss bug.
-        m = TriggerManager(lambda e: None)
-        m.admit_ready = None
-        t = _DrainTrigger([TriggerEvent(type="channel_message", content="a")])
-        m._admit_extra_ready("tid", t)
-        assert t.drained is False
+    def __init__(self):
+        self.posted: list = []
+        self.turn_end = asyncio.get_running_loop().create_future()
 
-    def test_empty_backlog_is_noop(self):
-        m = TriggerManager(lambda e: None)
-        admitted: list = []
-        m.admit_ready = lambda evs: admitted.extend(evs)
-        m._admit_extra_ready("tid", _DrainTrigger([]))
-        assert admitted == []
+    def post(self, event):
+        self.posted.append(event.content)
+        return self.turn_end
 
-    def test_trigger_without_drain_ready_is_ignored(self):
-        m = TriggerManager(lambda e: None)
-        m.admit_ready = lambda evs: None
-        # A plain trigger with no drain_ready must not crash the admit path.
-        m._admit_extra_ready("tid", _StubTrigger())
+
+async def _refuse(event):
+    raise AssertionError("an event with a queue is not processed directly")
+
+
+def _tick(text):
+    return TriggerEvent(type="tick", content=text)
+
+
+class TestPosting:
+    async def test_the_loop_reads_on_while_the_turn_runs(self):
+        queue = _Queue()
+        m = TriggerManager(_refuse, post_event=queue.post)
+        trigger = _StubTrigger()
+        await m.add(trigger, trigger_id="t")
+        for text in "abc":
+            trigger.queue.put_nowait(_tick(text))
+        await asyncio.sleep(0.02)
+        assert queue.posted == ["a", "b", "c"]
+        assert not queue.turn_end.done()
+        await m.stop_all()
+
+    async def test_a_paced_trigger_waits_for_its_turn(self):
+        queue = _Queue()
+        m = TriggerManager(_refuse, post_event=queue.post)
+        trigger = _StubTrigger()
+        trigger.waits_for_turn = True
+        await m.add(trigger, trigger_id="t")
+        trigger.queue.put_nowait(_tick("a"))
+        trigger.queue.put_nowait(_tick("b"))
+        await asyncio.sleep(0.02)
+        assert queue.posted == ["a"]
+        queue.turn_end.set_result(None)
+        await asyncio.sleep(0.02)
+        assert queue.posted == ["a", "b"]
+        await m.stop_all()
+
+    async def test_a_trigger_that_never_waits_does_not_flood_the_queue(self):
+        class Endless(_StubTrigger):
+            async def wait_for_trigger(self):
+                return _tick("x")
+
+        queue = _Queue()
+        m = TriggerManager(_refuse, post_event=queue.post)
+        await m.add(Endless(), trigger_id="t")
+        await asyncio.sleep(0.05)
+        assert len(queue.posted) == MAX_UNPACED_FIRINGS
+        await m.stop_all()
+
+    async def test_the_backlog_is_queued_and_announced_with_the_firing(self):
+        queue, fired = _Queue(), []
+        m = TriggerManager(_refuse, post_event=queue.post)
+        m.on_trigger_fired = lambda tid, event: fired.append((tid, event.content))
+        trigger = _DrainTrigger([_tick("b"), _tick("c")])
+        trigger.waits_for_turn = True
+        await m.add(trigger, trigger_id="t")
+        trigger.queue.put_nowait(_tick("a"))
+        await asyncio.sleep(0.02)
+        assert queue.posted == ["a", "b", "c"]
+        assert fired == [("t", "a"), ("t", "b"), ("t", "c")]
+        await m.stop_all()
 
 
 class TestSuspendResumeGate:

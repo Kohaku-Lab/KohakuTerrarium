@@ -153,6 +153,9 @@ def info_cli(args) -> int:
     print(f"  tags:        {', '.join(entry.tags)}")
     print()
     print(f"  resolved:    {version.tag} (released {version.released})")
+    constraint = version.framework or entry.framework
+    if note := marketplace.untried_note(entry.name, version.tag, constraint):
+        print(f"  note:        {note}")
     if version.notes:
         print(f"  notes:       {version.notes}")
     print()

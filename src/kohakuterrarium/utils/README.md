@@ -13,6 +13,7 @@ for timeouts, retries, concurrency limiting, and thread offloading.
 | `logging.py`     | `get_logger`, `set_level`, `disable_colors`: colored structured logging with ANSI codes                                           |
 | `kt_logger.py`   | `KTLogger`: `Logger` subclass whose level methods take structured fields as keyword arguments                                     |
 | `async_utils.py` | `run_with_timeout`, `gather_with_concurrency`, `retry_async`, `collect_async_iterator`, `first_result`, `AsyncQueue`, `to_thread`, `start_in_daemon_thread` |
+| `stdin_line.py` | `next_line`: one line of stdin; a read that nobody waits for any more never holds the process, and its line goes to the next caller |
 | `file/ignore.py` | Per-search directory-scoped `.gitignore` rules, ancestor inheritance and excluded-parent caching |
 | `file/walk.py` | Bounded file/directory iteration and glob filtering for built-in search tools |
 | `tool_names.py` | `RENAMED_TOOLS`, `IMPLIED_ARGUMENTS`, `current_tool_name(s)`, `whole_tool_names`: former names of renamed and merged tools |

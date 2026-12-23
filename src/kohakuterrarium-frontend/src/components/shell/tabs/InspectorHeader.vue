@@ -14,7 +14,6 @@
       <span v-if="tokenCount > 0">{{ t("shell.watch.tokens", { n: tokenCount.toLocaleString() }) }}</span>
       <span v-if="costLine">{{ t("shell.watch.cost", { n: costLine }) }}</span>
       <span v-if="jobCount > 0" :title="jobTitle">{{ t("shell.watch.jobs", { n: jobCount }) }}</span>
-      <span v-if="scratchpadCount > 0">{{ t("shell.watch.notes", { n: scratchpadCount }) }}</span>
       <span v-if="age">{{ age }}</span>
     </div>
   </header>
@@ -54,7 +53,6 @@ const tokenCount = computed(() => {
   if (used) return (Number(used.prompt) || 0) + (Number(used.completion) || 0)
   return chat.sessionTokenTotals.prompt + chat.sessionTokenTotals.completion
 })
-const scratchpadCount = computed(() => Object.keys(status.scratchpad || {}).length)
 const jobTitle = computed(() => status.runningJobs.map((j) => j.name).join(", "))
 
 const name = computed(() => props.instance?.config_name ?? props.target)

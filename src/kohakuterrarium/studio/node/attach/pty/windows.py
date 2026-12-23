@@ -6,6 +6,7 @@ import os
 import signal
 import sys
 from collections.abc import Awaitable, Callable, Coroutine
+from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import WebSocket, WebSocketDisconnect
 
@@ -33,6 +34,8 @@ _WRITERS_SECONDS = 1.0
 # The threads of winpty use the handles of a console for a moment after its end;
 # released earlier, Windows gives the handles to others and a thread can hang.
 _RELEASE_SECONDS = 0.2
+# How much of a paste goes to the console at a time.
+_PASTE_CHARS = 4096
 _endings: set[asyncio.Task] = set()
 
 
@@ -105,6 +108,8 @@ async def conpty_session(websocket: WebSocket, cwd: str) -> None:
     logger.info("ConPTY spawned", pid=pty.pid)
 
     loop = asyncio.get_running_loop()
+    # A console takes about a second for a megabyte.
+    typist = ThreadPoolExecutor(1, thread_name_prefix="conpty-write")
 
     def _blocking_read():
         """Read in the executor, returning ``None`` for EOF or terminal failure."""
@@ -144,7 +149,10 @@ async def conpty_session(websocket: WebSocket, cwd: str) -> None:
                 raw = await websocket.receive_text()
                 msg = json.loads(raw)
                 if msg.get("type") == "input" and msg.get("data"):
-                    pty.write(msg["data"])
+                    text = msg["data"]
+                    for start in range(0, len(text), _PASTE_CHARS):
+                        part = text[start : start + _PASTE_CHARS]
+                        await loop.run_in_executor(typist, pty.write, part)
                 elif msg.get("type") == "resize":
                     cols = int(msg.get("cols", 80))
                     rows = int(msg.get("rows", 24))
@@ -171,6 +179,7 @@ async def conpty_session(websocket: WebSocket, cwd: str) -> None:
                 if (host := console_host_of(pty.pid)) is not None:
                     _stop(host)
             _cancel_read()
+        typist.shutdown(wait=False, cancel_futures=True)
         await asyncio.sleep(_RELEASE_SECONDS)
         logger.info("ConPTY session ended")
 

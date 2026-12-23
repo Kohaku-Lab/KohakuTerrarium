@@ -223,6 +223,7 @@ class AgentConfig:
 
     plugins: list[dict[str, Any]] = field(default_factory=list)
 
+    # The creature's memory; ``enabled: False`` takes its tool away.
     memory: dict[str, Any] = field(default_factory=dict)
 
     # Search of the session's history: ``embedding`` holds its model settings.

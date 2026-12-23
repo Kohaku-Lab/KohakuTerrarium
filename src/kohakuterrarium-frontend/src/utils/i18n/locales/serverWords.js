@@ -26,7 +26,7 @@ export default {
     "chat.slash.command.plugin.description": "列出外掛或切換啟用／停用",
     "chat.slash.command.regen.description": "使用目前設定重新產生上一則助理回覆",
     "chat.slash.command.repair-images.description": "檢查遺失的歷史圖片並確認替換",
-    "chat.slash.command.scratchpad.description": "顯示目前聚焦的生物的草稿區",
+    "chat.slash.command.memory.description": "顯示生物的記憶；加上名稱只看一則筆記",
     "chat.slash.command.settings.description": "開啟互動式設定面板（金鑰、提供者、模型、MCP）",
     "chat.slash.command.skill.description": "列出／啟用／停用／檢視流程性技能",
     "chat.slash.command.spawn.description": "從配方衍生新的生物（僅限特權焦點）",
@@ -109,7 +109,7 @@ export default {
     "chat.slash.command.plugin.description": "列出插件或切换启用/停用",
     "chat.slash.command.regen.description": "使用当前设置重新生成上一条助手回复",
     "chat.slash.command.repair-images.description": "检查缺失的历史图片并确认替换",
-    "chat.slash.command.scratchpad.description": "显示当前聚焦的智能体的草稿区",
+    "chat.slash.command.memory.description": "显示智能体的记忆；加上名称只看一条笔记",
     "chat.slash.command.settings.description": "打开交互式设置面板（密钥、提供者、模型、MCP）",
     "chat.slash.command.skill.description": "列出 / 启用 / 停用 / 查看流程性技能",
     "chat.slash.command.spawn.description": "从配方派生新的智能体（仅限特权焦点）",
@@ -198,8 +198,8 @@ export default {
     "chat.slash.command.plugin.description": "プラグインを一覧、または有効／無効を切り替え",
     "chat.slash.command.regen.description": "今の設定で直前の回答を再生成",
     "chat.slash.command.repair-images.description": "履歴で欠けている画像を確認し、差し替えを確定",
-    "chat.slash.command.scratchpad.description":
-      "フォーカス中のクリーチャーのスクラッチパッドを表示",
+    "chat.slash.command.memory.description":
+      "クリーチャーのメモリを表示。名前を付けるとそのノートだけ",
     "chat.slash.command.settings.description":
       "対話式の設定を開く（キー、プロバイダー、モデル、MCP）",
     "chat.slash.command.skill.description": "手順スキルを一覧・有効化・無効化・表示",
@@ -301,7 +301,8 @@ export default {
       "Letzte Antwort mit den aktuellen Einstellungen neu erzeugen",
     "chat.slash.command.repair-images.description":
       "Fehlende Bilder im Verlauf prüfen und den Ersatz bestätigen",
-    "chat.slash.command.scratchpad.description": "Notizblock der ausgewählten Kreatur anzeigen",
+    "chat.slash.command.memory.description":
+      "Gedächtnis der Kreatur anzeigen; mit einem Namen nur diese Notiz",
     "chat.slash.command.settings.description":
       "Interaktive Einstellungen öffnen (Schlüssel, Anbieter, Modelle, MCP)",
     "chat.slash.command.skill.description": "Skills auflisten, ein-/ausschalten oder ansehen",
@@ -397,7 +398,7 @@ export default {
     "chat.slash.command.plugin.description": "플러그인 나열 또는 켜기/끄기",
     "chat.slash.command.regen.description": "현재 설정으로 마지막 답변 다시 생성",
     "chat.slash.command.repair-images.description": "기록에서 누락된 이미지를 확인하고 교체 승인",
-    "chat.slash.command.scratchpad.description": "포커스된 크리처의 스크래치패드 표시",
+    "chat.slash.command.memory.description": "크리처의 메모리 표시. 이름을 붙이면 노트 하나만 표시",
     "chat.slash.command.settings.description": "대화형 설정 열기(키, 제공자, 모델, MCP)",
     "chat.slash.command.skill.description": "절차 스킬 나열, 켜기, 끄기, 보기",
     "chat.slash.command.spawn.description": "레시피로 새 크리처 생성(특권 노드에 포커스했을 때만)",

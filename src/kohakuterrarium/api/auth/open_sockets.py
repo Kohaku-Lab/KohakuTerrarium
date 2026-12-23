@@ -1,12 +1,13 @@
-"""The open WebSockets of each account, so that they end when its rights change.
+"""The open connections of each account, so that they end when its rights change.
 
 A socket is checked when it opens. One that ends here looks to its endpoint like a
-client that left, and to the client like a server to connect to again.
+client that left, and to the client like a server to connect to again. A request
+that waits for something runs in :meth:`_Socket.unless_ended`.
 """
 
 import asyncio
 import threading
-from collections.abc import Iterator
+from collections.abc import Coroutine, Iterator
 from contextlib import contextmanager, suppress
 from typing import Any
 
@@ -14,6 +15,10 @@ from starlette.types import Message, Receive, Send
 
 # "Service restart": clients connect again.
 CLOSE_CODE = 1012
+
+
+class RightsChangedError(Exception):
+    """The rights of the account changed while its request was waiting."""
 
 
 class _Socket:
@@ -28,6 +33,20 @@ class _Socket:
         except RuntimeError:
             # The loop is closed, and the socket with it.
             return
+
+    async def unless_ended(self, work: Coroutine[Any, Any, Any]) -> Any:
+        """The result of ``work``; it is cancelled when the connection is ended."""
+        task = asyncio.ensure_future(work)
+        ended = asyncio.ensure_future(self._ended.wait())
+        try:
+            await asyncio.wait({task, ended}, return_when=asyncio.FIRST_COMPLETED)
+            if self._ended.is_set():
+                raise RightsChangedError
+            return task.result()
+        finally:
+            task.cancel()
+            ended.cancel()
+            await asyncio.gather(task, ended, return_exceptions=True)
 
     def wrap(self, receive: Receive, send: Send) -> tuple[Receive, Send]:
         """Both directions of the socket; each closes it once the socket was ended."""
@@ -68,7 +87,7 @@ class _Socket:
 
 
 class OpenSockets:
-    """The sockets of one application."""
+    """The sockets and waiting requests of one application."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -76,7 +95,7 @@ class OpenSockets:
 
     @contextmanager
     def of(self, user_id: int) -> Iterator[_Socket]:
-        """Count a new socket of ``user_id`` as open while inside."""
+        """Count a new connection of ``user_id`` as open while inside."""
         socket = _Socket()
         with self._lock:
             self._open.setdefault(user_id, set()).add(socket)
@@ -90,7 +109,7 @@ class OpenSockets:
                     del self._open[user_id]
 
     def end(self, user_id: int) -> None:
-        """End every open socket of ``user_id``."""
+        """End every open connection of ``user_id``."""
         with self._lock:
             sockets = list(self._open.get(user_id, ()))
         for socket in sockets:
@@ -109,4 +128,4 @@ def open_sockets(app: Any) -> OpenSockets:
         return found
 
 
-__all__ = ["CLOSE_CODE", "OpenSockets", "open_sockets"]
+__all__ = ["CLOSE_CODE", "OpenSockets", "RightsChangedError", "open_sockets"]

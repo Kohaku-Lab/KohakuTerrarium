@@ -186,7 +186,7 @@ plugins:
 
 | Option | 類型 | 預設 | 用途 |
 |--------|------|------|------|
-| `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 回合數上限。soft = 警告；hard = 阻擋。 |
+| `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 回合數上限。soft = 警告；hard = 阻擋。hard 為 `0` 時不阻擋，每 `soft` 個回合再警告一次；其他軸也一樣。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 總工具呼叫數上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型呼叫所花秒數的上限；不含工具與等待審批的時間。 |
 | `subagent_turn_budget` | `[soft, hard]` ints 或 null | null | 單一子 agent 執行的回合數上限。 |
@@ -397,7 +397,9 @@ creature 不受影響。
 
 網頁 UI 與 TUI 把批准渲染成輸出流上的內聯 prompt；CLI 也透過同一個
 output bus 出場，並經由 input loop 回覆。沒有使用者介面的無頭部署應該
-關掉 permgate 或設 `timeout_s`，讓沒人回應的呼叫被拒絕，而不是一直等。
+關掉 permgate 或設 `timeout_s`，讓沒人回應的呼叫被拒絕，而不是一直等。模型會被告知當時沒有人能回答。
+一輪在等待回答時因自己的 `timeout` 結束，`TurnResult.error` 與 `TurnTimeoutError`
+會寫出那個沒人回答的問題。
 
 ### 範例
 
@@ -468,8 +470,9 @@ plugins:
 | `profile_dir` | str | null | 持久化設定檔目錄；null = 每次啟動用完即丟的設定檔。 |
 | `allow_hosts` | list[str] | `[]` | 非空時，頁面只能連到這些主機。樣式：`host`、`*.host`、`host:port`、`[v6]:port`。 |
 | `block_hosts` | list[str] | `[]` | 頁面永遠不能連到的主機；最先檢查。這裡的 IP 位址也會擋下解析到它的主機名稱。 |
-| `allow_loopback` | bool | false | 允許 loopback 位址（本機開發伺服器）。 |
-| `allow_private` | bool | false | 允許私有、電信級 NAT 與 IPv6 unique-local 位址。 |
+| `allow_loopback` | bool | true | 允許 loopback 位址（本機開發伺服器）。 |
+| `allow_private` | bool | true | 允許私有、電信級 NAT 與 IPv6 unique-local 位址。 |
+| `allow_host_api` | bool | false | 允許本機上的 KohakuTerrarium 伺服器（API、多節點、MCP）。 |
 | `secrets` | dict | `{}` | 密鑰名稱，各自對應 `{env: VAR_NAME, origins: [...]}`（非空的 `scheme://host[:port]` 清單），供 `type` 動作使用；只會輸入到這些來源，值會從結果中遮蔽。 |
 | `nav_timeout_s` | float | 30 | 導覽逾時秒數。 |
 | `action_timeout_s` | float | 5 | 每個動作的逾時秒數；一批 `browser_act` 最多 60 秒，若（此值 + 10 秒）的三倍更長則取後者。 |
@@ -486,8 +489,9 @@ plugins:
   option、停用）還在關閉時，絕不會啟動新的瀏覽器。不再回應的瀏覽器會連同它啟動的
   所有行程一起被強制結束。
 - **網路。** 所有流量都經過工作階段擁有的過濾代理，每一跳、每個子資源、彈出視窗與
-  WebSocket 都會被判斷。loopback 與私有位址除非放行否則拒絕；link-local 位址（含
-  雲端 metadata）一律拒絕。
+  WebSocket 都會被判斷。loopback 與私有位址預設放行，可用 option 關閉；本機上
+  KohakuTerrarium 自己的伺服器埠預設拒絕（`allow_host_api` 可放行）；link-local 位址
+  （含雲端 metadata）一律拒絕。
 - **sandbox。** 代理依宿主此刻發布的 sandbox `network_policy` 服務判定每條新連線；
   只要還有連線開著，每 2 秒重新判定已開的連線（每次瀏覽器呼叫時也立刻判定），
   關掉 sandbox 現在拒絕的連線。下載在寫入任何東西之前先用它的 `write_policy` 檢查。
@@ -504,7 +508,6 @@ plugins:
 plugins:
   - name: browser
     options:
-      allow_loopback: true
       allow_hosts: ["localhost", "127.0.0.1"]
   - name: permgate
     options:

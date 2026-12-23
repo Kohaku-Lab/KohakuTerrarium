@@ -20,6 +20,7 @@
             <span class="flex items-center gap-1 text-[13px] text-warm-800 dark:text-warm-100 truncate">
               <span class="truncate">{{ m.name }}</span>
               <span v-if="m.privileged" class="i-carbon-security text-[11px] text-iolite/80 shrink-0" />
+              <GuestMark v-if="m.guest" class="text-[11px]" />
             </span>
             <span class="block text-[11px] text-warm-400 truncate">{{ roleLabel(m) }}</span>
           </span>
@@ -33,6 +34,7 @@
 import { computed } from "vue"
 
 import CreatureMark from "@/components/common/CreatureMark.vue"
+import GuestMark from "@/components/common/GuestMark.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { channelMembers, creatureState, isCreatureBusy } from "@/components/session-v2/model/sessionModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"

@@ -4,10 +4,9 @@ Patches resolve_* helpers to avoid full engine setup; focuses on
 branch behaviour (privilege gates, error formatting, dispatch).
 """
 
-import asyncio
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 
 import kohakuterrarium.terrarium.tools.send as send_mod
@@ -32,7 +31,7 @@ class _FakeCreature:
         self.listen_channels = listen_channels or []
         self.send_channels = send_channels or []
         self.agent = SimpleNamespace(
-            _process_event=AsyncMock(),
+            post_event=Mock(),
             trigger_manager=SimpleNamespace(_triggers={}),
         )
 
@@ -132,7 +131,7 @@ class TestGroupSend:
             {"to": "caller", "message": "loop"}
         )
         assert "cannot target the caller itself" in result.error
-        caller.agent._process_event.assert_not_called()
+        caller.agent.post_event.assert_not_called()
 
     async def test_target_not_running(self, monkeypatch):
         monkeypatch.setattr(
@@ -169,35 +168,31 @@ class TestGroupSend:
         assert body["delivered"] is True
         assert body["to"] == "cid"
 
-    async def test_delivery_notifies_inbound_on_receiver(self, monkeypatch):
-        # Direct sends must surface on the receiver's output bus the same
-        # way an output-wire delivery does — otherwise the receiver's chat
-        # tab shows a turn starting with no visible cause.
+    async def test_the_receiver_has_the_message_when_the_call_returns(
+        self, monkeypatch
+    ):
+        # The event carries its own notice, which the receiver shows when a turn
+        # takes the message: nothing is written into a reply that is running.
         gctx = _gctx()
         monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
         target = _FakeCreature(name="bob")
-        activities = []
-        target.agent.output_router = SimpleNamespace(
-            notify_activity=lambda t, d, metadata=None: activities.append(
-                (t, d, metadata)
-            )
-        )
+        notify = Mock()
+        target.agent.output_router = SimpleNamespace(notify_activity=notify)
         monkeypatch.setattr(
             send_mod, "resolve_target_or_error", lambda g, n: (target, None)
         )
         r = await send_mod.GroupSendTool()._execute({"to": "bob", "message": "hi"})
         assert _parse(r)["delivered"] is True
-        assert [t for t, _, _ in activities] == ["wire_inbound"]
-        _, detail, meta = activities[0]
-        assert detail == "Inbound from root"
-        assert meta["from"] == "root"
-        assert meta["to"] == "bob"
+        (event,), _ = target.agent.post_event.call_args
+        notify.assert_not_called()
+        assert event.notice.activity == "wire_inbound"
+        assert event.notice.detail == "Inbound from root"
+        meta = event.notice.metadata
+        assert (meta["from"], meta["to"]) == ("root", "bob")
         assert meta["source_event_type"] == "group_send"
         assert meta["content_preview"] == "hi"
         assert meta["source_turn_index"] == 0
         assert "turn_index" not in meta
-        await asyncio.sleep(0.01)
-        target.agent._process_event.assert_awaited()
 
 
 # ─── send_channel ────────────────────────────────────────────

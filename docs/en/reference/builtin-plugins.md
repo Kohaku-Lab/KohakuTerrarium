@@ -281,7 +281,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/budget/plugin.py`.
 
 | Option | Type | Default | Purpose |
 |---|---|---|---|
-| `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. |
+| `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. With hard `0` nothing is blocked and the warning repeats every `soft` turns; the same holds for the other axes. |
 | `tool_call_budget` | `[soft, hard]` ints or null | null | Cap on total tool calls. |
 | `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on the seconds spent in model calls; tools and waits for approval do not count. |
 | `subagent_turn_budget` | `[soft, hard]` ints or null | null | Per-sub-agent run turn cap. |
@@ -530,7 +530,9 @@ The web UI and TUI render the approval as an inline prompt on the
 output stream; CLI surfaces it via the same output bus and replies
 through the input loop. Headless deployments without a user surface
 should disable permgate or set `timeout_s`, so an unanswered call is
-denied instead of waiting forever.
+denied instead of waiting forever. The model is then told that nobody was here to
+answer. A turn that ends at its own `timeout` while it waits for an answer names
+the open question in `TurnResult.error` and `TurnTimeoutError`.
 
 ### Example
 
@@ -693,8 +695,9 @@ the runtime is `src/kohakuterrarium/browser/`.
 | `profile_dir` | str | null | Persistent profile directory; null = throwaway profile per launch. |
 | `allow_hosts` | list[str] | `[]` | If not empty, the only hosts pages may reach. Patterns: `host`, `*.host`, `host:port`, `[v6]:port`. |
 | `block_hosts` | list[str] | `[]` | Hosts pages may never reach; checked first. An IP address here also blocks names that resolve to it. |
-| `allow_loopback` | bool | false | Allow loopback addresses (local dev servers). |
-| `allow_private` | bool | false | Allow private, carrier-grade NAT and IPv6 unique-local addresses. |
+| `allow_loopback` | bool | true | Allow loopback addresses (local dev servers). |
+| `allow_private` | bool | true | Allow private, carrier-grade NAT and IPv6 unique-local addresses. |
+| `allow_host_api` | bool | false | Allow the KohakuTerrarium servers on this machine (API, multi-node, MCP). |
 | `secrets` | dict | `{}` | Secret names, each to `{env: VAR_NAME, origins: [...]}` (a non-empty list of `scheme://host[:port]`), for `type` actions; typed only into those origins, values redacted from results. |
 | `nav_timeout_s` | float | 30 | Navigation timeout in seconds. |
 | `action_timeout_s` | float | 5 | Per-action timeout in seconds; one `browser_act` batch gets 60 s, or three times (this + 10 s) when longer. |
@@ -714,8 +717,10 @@ Unknown option names are rejected.
   started.
 - **Network.** All traffic goes through a filtering proxy owned by the
   session, which judges every hop, subresource, popup and WebSocket. Loopback
-  and private addresses are refused unless allowed; link-local addresses
-  (cloud metadata included) are always refused.
+  and private addresses are open unless turned off; the ports of
+  KohakuTerrarium's own servers on this machine are refused unless
+  `allow_host_api`; link-local addresses (cloud metadata included) are always
+  refused.
 - **sandbox.** The proxy consults the sandbox's `network_policy` service as
   the host publishes it at that moment, for every new connection, and judges
   open connections again every 2 seconds while any is open (and at once on
@@ -737,7 +742,6 @@ Unknown option names are rejected.
 plugins:
   - name: browser
     options:
-      allow_loopback: true
       allow_hosts: ["localhost", "127.0.0.1"]
   - name: permgate
     options:

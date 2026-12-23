@@ -11,6 +11,7 @@ from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.modules.input.base import BaseInputModule
 from kohakuterrarium.modules.user_command.base import UserCommandResult
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.stdin_line import next_line
 
 logger = get_logger(__name__)
 
@@ -33,6 +34,13 @@ class CLIInput(BaseInputModule):
         self._exit_requested = False
         self._input_closed = False
         self._command_answer: asyncio.Future[str] | None = None
+        self._stopped = asyncio.Event()
+
+    @property
+    def serial_turns(self) -> bool:
+        """Lines piped in are separate requests; typed ones join the running turn."""
+        stdin = sys.stdin
+        return stdin is None or not stdin.isatty()
 
     @property
     def exit_requested(self) -> bool:
@@ -40,11 +48,13 @@ class CLIInput(BaseInputModule):
         return self._exit_requested or self._input_closed
 
     async def _on_start(self) -> None:
-        """Log that terminal input is ready."""
+        """Make the input ready to read."""
+        self._stopped.clear()
         logger.debug("CLI input started", prompt=self.prompt)
 
     async def _on_stop(self) -> None:
-        """Log that terminal input has stopped."""
+        """End the wait for a line and for the answer to a prompt."""
+        self._stopped.set()
         if self._command_answer is not None and not self._command_answer.done():
             self._command_answer.cancel()
         logger.debug("CLI input stopped")
@@ -55,8 +65,11 @@ class CLIInput(BaseInputModule):
             return None
 
         try:
-            loop = asyncio.get_event_loop()
-            line = await loop.run_in_executor(None, self._read_line)
+            sys.stdout.write(self.prompt)
+            sys.stdout.flush()
+            line = await next_line(self._read_line, self._stopped)
+            if line is None and self._stopped.is_set():
+                return None
 
             answer = self._command_answer
             if line is None:
@@ -118,9 +131,6 @@ class CLIInput(BaseInputModule):
     def _read_line(self) -> str | None:
         """Read one blocking line from stdin."""
         try:
-            sys.stdout.write(self.prompt)
-            sys.stdout.flush()
-
             stdin = sys.stdin
             if stdin is None:
                 return None
@@ -135,12 +145,12 @@ class CLIInput(BaseInputModule):
         """Read a modal answer through the active reader, or legacy raw input."""
         if self.exit_requested:
             return ""
-        loop = asyncio.get_running_loop()
         if self.command_idle_waiter is None:
-            return await loop.run_in_executor(None, lambda: input(prompt).strip())
+            line = await next_line(lambda: input(prompt), self._stopped)
+            return (line or "").strip()
         if self._command_answer is not None:
             raise RuntimeError("A terminal command prompt is already open")
-        answer = loop.create_future()
+        answer = asyncio.get_running_loop().create_future()
         self._command_answer = answer
         sys.stdout.write(prompt)
         sys.stdout.flush()

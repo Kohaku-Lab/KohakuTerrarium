@@ -46,7 +46,7 @@ import asyncio
 from kohakuterrarium import Agent, TextChunk, TurnEnded
 
 async def main():
-    agent = await Agent.build("@kt-biome/creatures/general")
+    agent = await Agent.build("@kt-biome/creatures/general", io="headless")
     await agent.start()
     try:
         # Buffered: one TurnResult with status / text / usage.
@@ -188,7 +188,8 @@ agent.add_subagent(subagent_cfg)
 `io=` selects how much of the config's I/O boots: `"config"` (as
 declared), `"none"` (input suppressed), or `"headless"` (input
 suppressed AND default output silenced; the batch default, so N
-concurrent agents don't interleave on your console). In a recipe,
+concurrent agents don't interleave on your console). Use `"headless"`
+in a script that prints `result.text` itself. In a recipe,
 `"config"` leaves out the inputs that read the terminal.
 
 ## The engine: `Terrarium`
@@ -385,6 +386,8 @@ await agent.stop()
 - **Two `run()` calls on the same agent at once.** Turns serialize on
   the agent's processing lock; the second `run` waits for the first.
   For parallelism, use multiple creatures (the batch pattern).
+- **The answer appears twice.** The config's stdout output prints it and
+  so does your `print(result.text)`. Pass `io="headless"`.
 - **Console noise from N concurrent agents.** Pass `io="headless"` so
   the config's default stdout output is silenced; consume text via
   `run` / `run_stream` / the session store.

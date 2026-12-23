@@ -121,10 +121,3 @@ export function moduleGroups(modules = []) {
       ),
     }))
 }
-
-/** Scratchpad entries as sorted [key, value] rows; values are strings. */
-export function scratchpadRows(data) {
-  return Object.entries(data || {})
-    .map(([key, value]) => [key, typeof value === "string" ? value : JSON.stringify(value)])
-    .sort((a, b) => a[0].localeCompare(b[0]))
-}

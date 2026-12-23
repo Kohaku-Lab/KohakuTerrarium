@@ -19,6 +19,7 @@ from kohakuterrarium.modules.tool.base import (
     has_interactive_responder,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.stdin_line import next_line
 from kohakuterrarium.utils.work_clock import waiting_for_person
 
 logger = get_logger(__name__)
@@ -113,10 +114,9 @@ class AskUserTool(BaseTool):
         try:
             sys.stderr.write(f"\n[Agent Question] {question}\n> ")
             sys.stderr.flush()
-            loop = asyncio.get_running_loop()
             isatty = getattr(sys.stdin, "isatty", None)
             with waiting_for_person(bool(isatty and isatty())):
-                response = await loop.run_in_executor(None, sys.stdin.readline)
+                response = await next_line(sys.stdin.readline, asyncio.Event())
             response = response.strip()
             if not response:
                 return ToolResult(output="(no response)", exit_code=0)

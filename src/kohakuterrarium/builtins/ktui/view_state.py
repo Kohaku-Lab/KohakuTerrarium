@@ -67,6 +67,15 @@ class Job:
     # ok | error | interrupted, and what the call returned, once it ended
     status: str = "running"
     output: str = ""
+    # the job whose lock it waits for, as the user reads it
+    waiting_for: str = ""
+
+    @property
+    def where(self) -> str:
+        """Where it runs, or what it waits for."""
+        if self.waiting_for:
+            return f"waiting for {self.waiting_for}"
+        return "background" if self.background else "foreground"
 
     def took(self) -> float:
         return (self.ended or time.monotonic()) - self.started

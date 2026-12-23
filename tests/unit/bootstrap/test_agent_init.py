@@ -269,6 +269,7 @@ class TestInitExecutor:
         cfg = AgentConfig(name="exec-agent")
         fake = SimpleNamespace(
             registry=registry,
+            _background_mover=lambda job_id: None,
             config=cfg,
             _explicit_session=None,
             _explicit_pwd=None,
@@ -290,6 +291,7 @@ class TestInitExecutor:
         cfg = AgentConfig(name="a")
         fake = SimpleNamespace(
             registry=registry,
+            _background_mover=lambda job_id: None,
             config=cfg,
             _explicit_session=None,
             _explicit_pwd=str(tmp_path),
@@ -304,6 +306,7 @@ class TestInitExecutor:
         explicit = Session(key="my-explicit-session")
         fake = SimpleNamespace(
             registry=registry,
+            _background_mover=lambda job_id: None,
             config=cfg,
             _explicit_session=explicit,
             _explicit_pwd=None,
@@ -318,6 +321,7 @@ class TestInitExecutor:
         cfg.memory = {"path": "mem"}
         fake = SimpleNamespace(
             registry=registry,
+            _background_mover=lambda job_id: None,
             config=cfg,
             _explicit_session=None,
             _explicit_pwd=None,
@@ -337,7 +341,7 @@ class TestInitSubagents:
 
         captured = {}
 
-        def fake_init_subagents(config, mgr, loader):
+        def fake_init_subagents(config, mgr, loader, *, strict):
             captured["mgr"] = mgr
 
         monkeypatch.setattr(ai_mod, "init_subagents", fake_init_subagents)
@@ -467,7 +471,7 @@ class TestInitTriggers:
 
         captured = {}
 
-        def fake_init(config, tm, session, loader):
+        def fake_init(config, tm, session, loader, *, strict):
             captured["tm"] = tm
             captured["session"] = session
 

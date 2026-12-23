@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 
 from kohakuterrarium.cli.qr_terminal import print_qr
-from kohakuterrarium.modules.sandbox.host_api import ports as announced_ports
+from kohakuterrarium.utils.host_api import ports as announced_ports
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.remote_control_key import sign_request
 

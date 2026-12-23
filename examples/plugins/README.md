@@ -27,6 +27,7 @@ plugins:
 | `budget_enforcer.py` | `post_llm_call`, `pre_llm_call` (blocking), state persistence | Advanced |
 | `subagent_tracker.py` | `pre_subagent_run`, `post_subagent_run`, `on_task_promoted` | Advanced |
 | `webhook_notifier.py` | All callbacks, `inject_event`, `switch_model` | Advanced |
+| `turn_journal.py` | `on_turn_end`, `conversation`, `background_model`, `record_usage`, `creature`, `data_dir` | Advanced |
 
 ## Plugin Hook Reference
 
@@ -52,3 +53,8 @@ plugins:
 - `get_state(key)` / `set_state(key, value)`: persist plugin data in session
 - `inject_event(event)`: push a TriggerEvent into the agent's queue
 - `switch_model(name)`: change the LLM model at runtime
+- `conversation()`: what was said and done on the current branch, without tool output
+- `creature`: first name, config, project and working directory of the creature
+- `data_dir()`: a folder for the plugin's files that outlives sessions
+- `background_model()`: a small model of the creature's provider for the plugin's own requests
+- `record_usage(role, usage)`: count the tokens of those requests in the session

@@ -14,7 +14,7 @@ from kohakuterrarium import Agent, TextChunk, TurnEnded
 
 async def main() -> None:
     """Run one buffered and one streamed turn against a single agent."""
-    agent = await Agent.build("@kt-biome/creatures/general")
+    agent = await Agent.build("@kt-biome/creatures/general", io="headless")
     await agent.start()
 
     try:

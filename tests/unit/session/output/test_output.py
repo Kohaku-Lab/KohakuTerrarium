@@ -1235,11 +1235,14 @@ class TestActivityHandlers:
         store, out = _make(tmp_path)
         try:
             out.on_activity_with_metadata("what_is_this", "[name] x", {"k": 1})
+            # What waits is live state and no part of the log.
+            out.on_activity_with_metadata("event_queue", "", {"waiting": [{"id": 1}]})
             await out.drain()
             store.flush()
             types = [e["type"] for e in store.get_events("alice")]
             # Falls through to ``activity:<type>``.
             assert "activity:what_is_this" in types
+            assert not [name for name in types if "event_queue" in name]
         finally:
             store.close()
 

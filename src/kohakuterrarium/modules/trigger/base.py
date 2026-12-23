@@ -43,6 +43,9 @@ class BaseTrigger(UIOwnerMixin, ABC):
     """Provide trigger lifecycle, context, setup metadata, and event creation."""
 
     resumable: bool = False
+    # True when the next firing is timed from the end of the turn the last one
+    # opened (a clock); a source of outside events is read while turns run.
+    waits_for_turn: ClassVar[bool] = False
     # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
     runs_code: bool | None = None
     # Universal triggers may be installed at runtime through a generated tool.

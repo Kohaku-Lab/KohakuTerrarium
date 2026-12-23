@@ -2,11 +2,15 @@
 
 import json
 
+from kohakuterrarium.core.conversation.slips import LOOSE_KIND
 from kohakuterrarium.llm.message import TextPart, normalize_content_parts
 
 # ``metadata["kind"]`` of a message that came from another creature, a channel,
 # a timer or a Drive.
 INBOUND_KIND = "inbound_message"
+
+
+_NOT_ANSWERABLE = (None, "workspace_moved", LOOSE_KIND)
 
 
 def _user_role_kind(message: object) -> str | None:
@@ -18,12 +22,12 @@ def _user_role_kind(message: object) -> str | None:
 
 def is_user_turn_message(message: object) -> bool:
     """Whether a message stands for one the user can see as theirs and edit."""
-    return _user_role_kind(message) not in (None, "workspace_moved", INBOUND_KIND)
+    return _user_role_kind(message) not in (*_NOT_ANSWERABLE, INBOUND_KIND)
 
 
 def is_answerable_message(message: object) -> bool:
     """Whether a reply can be generated again from this message."""
-    return _user_role_kind(message) not in (None, "workspace_moved")
+    return _user_role_kind(message) not in _NOT_ANSWERABLE
 
 
 def _content_signature(content: object) -> tuple[str, str]:

@@ -24,7 +24,11 @@ from kohakuterrarium.terrarium.creature.host import (
     Creature,
     apply_creature_name,
 )
-from kohakuterrarium.terrarium.creature.naming import record_key, show_name
+from kohakuterrarium.terrarium.creature.naming import (
+    record_key,
+    saved_first_name,
+    show_name,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -239,6 +243,7 @@ async def _resume_reserved_manifest(
                 creature.agent, store, item.name, read.pop(item.name, None)
             )
             apply_creature_name(creature, item.name)
+            creature.created_name = saved_first_name(item)
             if item.display_name is not None:
                 show_name(creature, item.display_name)
             hold_turns = getattr(creature.agent, "hold_turns", None)

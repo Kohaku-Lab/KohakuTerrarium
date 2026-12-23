@@ -2,7 +2,7 @@
 
 The single infinite queue behind the queue-first event system. These pin
 the primitive guarantees the consumer relies on: atomic full-queue claim,
-foldable-prefix drain, the no-lost-wakeup park, and id-targeted
+drain past events that keep their own turn, the no-lost-wakeup park, and id-targeted
 edit/cancel that win only before the claim.
 """
 
@@ -15,11 +15,24 @@ from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
 from kohakuterrarium.core.pending_input import stamp_pending_id
 
 
-def _env(content: str, *, stackable: bool = True, future=None) -> EventEnvelope:
+def _env(
+    content: str,
+    *,
+    stackable: bool = True,
+    future=None,
+    type: str = "user_input",
+    context: dict | None = None,
+) -> EventEnvelope:
     return EventEnvelope(
-        TriggerEvent(type="user_input", content=content, stackable=stackable),
+        TriggerEvent(
+            type=type, content=content, stackable=stackable, context=context or {}
+        ),
         future=future,
     )
+
+
+def _texts(envelopes):
+    return [env.event.content for env in envelopes]
 
 
 class TestDrain:
@@ -35,28 +48,69 @@ class TestDrain:
         assert inbox.empty()
         assert inbox.drain_all() == []
 
-    def test_drain_foldable_stops_at_non_stackable(self):
+    def test_drain_foldable_goes_past_an_event_with_a_turn_of_its_own(self):
         inbox = EventInbox()
         inbox.put(_env("s1"))
-        inbox.put(_env("ns", stackable=False))
+        inbox.put(_env("ns", stackable=False, type="error"))
         inbox.put(_env("s2"))
-        foldable = inbox.drain_foldable()
-        # Only the leading stackable prefix; the non-stackable event and
-        # everything after it stays for its own turn.
-        assert [e.event.content for e in foldable] == ["s1"]
-        assert len(inbox) == 2
+        assert _texts(inbox.drain_foldable()) == ["s1", "s2"]
+        assert _texts(inbox.envelopes()) == ["ns"]
 
-    async def test_drain_foldable_stops_at_awaiting_envelope(self):
+    def test_nothing_overtakes_an_awaited_event_of_its_sender(self):
         inbox = EventInbox()
-        loop = asyncio.get_running_loop()
+        inbox.put(_env("run", context={"await_turn": True}))
+        inbox.put(_env("typed after"))
+        inbox.put(_env("alice 1", type="creature_output", context={"source": "alice"}))
+        inbox.put(_env("bob", type="creature_output", context={"source": "bob"}))
+        inbox.put(_env("alice 2", type="creature_output", context={"source": "alice"}))
+        assert _texts(inbox.drain_foldable()) == ["alice 1", "bob", "alice 2"]
+        assert _texts(inbox.envelopes()) == ["run", "typed after"]
+        # The awaited event opens the next turn alone.
+        assert _texts(inbox.claim_run()) == ["run"]
+        assert _texts(inbox.claim_run()) == ["typed after"]
+
+    async def test_a_plain_event_somebody_waits_for_joins_the_turn(self):
+        inbox = EventInbox()
+        future = asyncio.get_running_loop().create_future()
         inbox.put(_env("ff1"))
-        inbox.put(_env("awaiting", future=loop.create_future()))
-        inbox.put(_env("ff2"))
-        foldable = inbox.drain_foldable()
-        # An awaiting (future-bearing) envelope is never swallowed by the
-        # mid-turn re-claim — it keeps its own turn.
-        assert [e.event.content for e in foldable] == ["ff1"]
-        assert len(inbox) == 2
+        inbox.put(_env("watched", future=future))
+        assert _texts(inbox.drain_foldable()) == ["ff1", "watched"]
+
+    def test_a_rerun_keeps_everything_behind_it(self):
+        inbox = EventInbox()
+        inbox.put(_env("before", type="timer"))
+        inbox.put(_env("again", stackable=False, context={"rerun": True}))
+        inbox.put(_env("behind", type="timer"))
+        assert _texts(inbox.drain_foldable()) == ["before"]
+        assert _texts(inbox.envelopes()) == ["again", "behind"]
+
+    def test_a_rerun_turn_leaves_what_waited_before_it(self):
+        inbox = EventInbox()
+        inbox.put(_env("early", type="timer"))
+        rerun = _env("again", stackable=False, context={"rerun": True})
+        inbox.put(_env("late", type="timer"))
+        inbox.put(_env("other", type="monitor"))
+        assert _texts(inbox.drain_foldable(after=rerun.number)) == ["other"]
+        assert _texts(inbox.envelopes()) == ["early", "late"]
+
+    def test_a_moment_closes_the_queue_for_what_came_later(self):
+        inbox = EventInbox()
+        early, late = _env("early"), _env("late")
+        early.queued_at, late.queued_at = 1.0, 3.0
+        inbox.put(early)
+        inbox.put(late)
+        assert _texts(inbox.drain_foldable(queued_before=2.0)) == ["early"]
+
+    def test_every_change_of_the_queue_is_reported(self):
+        inbox, sizes = EventInbox(), []
+        inbox.on_change = lambda: sizes.append(len(inbox))
+        first, second = _env("a"), _env("b")
+        inbox.put(first)
+        inbox.put(second)
+        inbox.withdraw(first)
+        inbox.drain_foldable()
+        inbox.drain_foldable()
+        assert sizes == [1, 2, 1, 0]
 
 
 class TestWakeup:

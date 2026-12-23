@@ -3,7 +3,7 @@
 Session persistence backed by KohakuVault. Stores everything needed to
 resume an agent or terrarium in a single `.kohakutr` file (SQLite): conversation
 snapshots, append-only event logs, channel message history, sub-agent
-conversations, scratchpad state, token usage, and full-text search indexes.
+conversations, memory notes, token usage, and full-text search indexes.
 `SessionOutput` (in `output/`) is an output module that captures all agent
 events without modifying the processing loop. `resume/` rebuilds agents from
 saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`.

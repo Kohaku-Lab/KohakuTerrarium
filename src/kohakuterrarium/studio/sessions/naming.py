@@ -105,7 +105,7 @@ def rename_creature(service: "TerrariumService", creature_id: str, name: str) ->
             (g for g in engine.list_graphs() if g.graph_id == sid),
             None,
         )
-        if graph is not None and len(graph.creature_ids) == 1:
+        if graph is not None and len(graph.resident_ids) == 1:
             meta = meta_registry.get(sid)
             if meta is not None:
                 meta["name"] = name

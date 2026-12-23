@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
+from kohakuterrarium.builtins.ktui.view_state import Job
 
 
 class _View:
@@ -48,6 +49,27 @@ def test_background_results_clear_every_delivered_job_and_show_counts():
     assert view.rendered == [
         ("notice", "↙ background result delivered · bash", "accent", None)
     ]
+
+
+def test_a_call_that_waits_for_another_job_says_so_until_it_goes_on():
+    view = _View()
+    view.jobs["edit_1"] = job = Job("edit_1", "edit", kind="tool")
+    output = KtuiOutput(SimpleNamespace(refresh=lambda: None), view)
+    waiting = {
+        "job_id": "edit_1",
+        "waiting_for": "bash_6ebd80aa",
+        "waiting_for_tool": "bash",
+        "waiting_for_about": "npm run build",
+    }
+    output.on_activity_with_metadata("tool_waiting", "", waiting)
+    assert job.where == "waiting for bash[6ebd80] npm run build"
+    output.on_activity_with_metadata(
+        "tool_waiting", "", {"job_id": "edit_1", "waiting_for": ""}
+    )
+    assert job.where == "foreground"
+    # A sub-agent's own calls are no jobs of the view.
+    output.on_activity_with_metadata("tool_waiting", "", {**waiting, "job_id": "x"})
+    assert [r[:2] for r in view.rendered] == [("tool_waits", "edit_1")] * 2
 
 
 def test_a_sub_agent_goes_by_its_name_not_by_its_jobs():

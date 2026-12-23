@@ -15,7 +15,12 @@ from kohakuterrarium.errors import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import read_values
-from kohakuterrarium.terrarium.creature.naming import is_renamed, record_key
+from kohakuterrarium.terrarium.creature.naming import (
+    first_name,
+    is_renamed,
+    record_key,
+    saved_first_name,
+)
 from kohakuterrarium.terrarium.graph.topology import is_legacy_direct_channel
 
 if TYPE_CHECKING:
@@ -42,6 +47,8 @@ class ManifestCreature:
     config_ref: str | None = None
     member_group: str | None = None
     display_name: str | None = None
+    # The name it was created with, when that is not the record key.
+    created_name: str | None = None
     # Ids of earlier runs, which still address the creature in its session.
     former_ids: tuple[str, ...] = ()
     # Its place in the line of creators; None for a privileged one.
@@ -166,6 +173,9 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
         display_name=_optional_string(
             data.get("display_name"), f"{prefix}.display_name"
         ),
+        created_name=_optional_string(
+            data.get("created_name"), f"{prefix}.created_name"
+        ),
         former_ids=tuple(
             _string(value, f"{prefix}.former_ids") for value in former_ids
         ),
@@ -225,6 +235,8 @@ def _creature_dict(creature: ManifestCreature) -> dict[str, Any]:
         out["member_group"] = creature.member_group
     if creature.display_name is not None:
         out["display_name"] = creature.display_name
+    if creature.created_name is not None:
+        out["created_name"] = creature.created_name
     if creature.former_ids:
         out["former_ids"] = list(creature.former_ids)
     if creature.generation is not None:
@@ -456,7 +468,8 @@ def capture_manifest(
     """Capture a complete canonical manifest from one live engine graph."""
     graph = engine.get_graph(graph_id)
     creatures: list[dict[str, Any]] = []
-    for creature_id in graph.creature_ids:
+    residents = graph.resident_ids
+    for creature_id in residents:
         creature = engine.get_creature(creature_id)
         build_pwd = getattr(creature, "build_pwd", "")
         if not isinstance(build_pwd, str) or not build_pwd:
@@ -472,7 +485,7 @@ def capture_manifest(
                 f"non-declarative runtime injection: {labels}"
             )
         parent_id = creature.parent_creature_id
-        if parent_id not in graph.creature_ids:
+        if parent_id not in residents:
             parent_id = None
         snapshot = _capture_config(creature)
         creatures.append(
@@ -480,6 +493,7 @@ def capture_manifest(
                 "creature_id": creature_id,
                 "name": record_key(creature),
                 "display_name": creature.name if is_renamed(creature) else None,
+                "created_name": _saved_created_name(creature),
                 "config_snapshot": snapshot,
                 "source_ref": getattr(creature, "source_ref", None),
                 "config_name": getattr(creature, "config_name", "")
@@ -502,15 +516,24 @@ def capture_manifest(
         "max_creatures": graph.max_creatures,
         "graph_id": graph_id,
         "creatures": creatures,
-        "channels": [_channel_dict(channel) for channel in graph.channels.values()],
+        "channels": [
+            _channel_dict(
+                replace(channel, creator=None)
+                if channel.creator in graph.guests
+                else channel
+            )
+            for channel in graph.channels.values()
+        ],
         "listen": [
             [creature_id, channel]
             for creature_id, channels in graph.listen_edges.items()
+            if creature_id not in graph.guests
             for channel in channels
         ],
         "send": [
             [creature_id, channel]
             for creature_id, channels in graph.send_edges.items()
+            if creature_id not in graph.guests
             for channel in channels
         ],
     }
@@ -608,17 +631,28 @@ def _rewire(snapshot: dict[str, Any], ids: Mapping[str, str]) -> dict[str, Any]:
     }
 
 
+def _saved_created_name(creature: Any) -> str | None:
+    """The first name, when the record key does not already say it."""
+    first = first_name(creature)
+    return None if first == record_key(creature) else first
+
+
+def _shown_as(item: ManifestCreature, name: str) -> ManifestCreature:
+    first = saved_first_name(item)
+    return replace(
+        item,
+        display_name=None if name == item.name else name,
+        created_name=None if first == item.name else first,
+    )
+
+
 def save_display_name(store: "SessionStore", creature_id: str, name: str) -> None:
     """Record what one saved creature is shown as, leaving the rest as it is."""
     manifest = load_manifest(store)
     if manifest is None:
         return
     creatures = tuple(
-        (
-            replace(item, display_name=None if name == item.name else name)
-            if item.creature_id == creature_id
-            else item
-        )
+        (_shown_as(item, name) if item.creature_id == creature_id else item)
         for item in manifest.creatures
     )
     save_manifest(store, replace(manifest, creatures=creatures))

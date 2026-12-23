@@ -1,15 +1,23 @@
-"""Slips on a user message that only the model reads.
+"""Slips on a message that only the model reads.
 
-A message keeps its slips in metadata as ``[position, text]`` pairs, and they are
-inserted into its content when a model request is built. A position is a character
-offset in string content and a part index in list content.
+A message keeps its slips in metadata as ``[position, text]`` or ``[position,
+text, info]``, and they join its content when a model request is built. A position
+is a character offset in string content and a part index in list content, or
+``AT_END``. Those of a message that no user sent follow it as a message of their own.
 """
 
 import re
 from typing import Any
 
+from kohakuterrarium.core.slips.model import Slip, slip_from_info
+
 SLIPS_KEY = "slips"
 _OLD_SLIPS_KEY = "model_notes"
+
+# A position behind any content, also once the content has changed.
+AT_END = 2**31 - 1
+# Kind of a message that only holds slips until they join the message before it.
+LOOSE_KIND = "slip"
 
 WORKING_SLIP = (
     "[The user sent the following while you were working. Your current tasks still "
@@ -47,13 +55,57 @@ def loaded_messages(messages: list[Any]) -> list[Any]:
     ]
 
 
+def put_slip(role: str, metadata: dict[str, Any], slip: Slip) -> None:
+    """Add ``slip`` to a message: before what a user wrote, else behind it."""
+    slips = list(metadata.get(SLIPS_KEY) or [])
+    if role == "user" and metadata.get("kind") != "tool_results":
+        before = 0
+        while before < len(slips) and slips[before][0] == 0 and len(slips[before]) > 2:
+            before += 1
+        slips.insert(before, [0, f"{slip.text}\n\n", slip.info()])
+    else:
+        slips.append([AT_END, f"\n\n{slip.text}", slip.info()])
+    metadata[SLIPS_KEY] = slips
+
+
+def placed_slips(metadata: dict[str, Any] | None) -> list[Slip]:
+    """The slips of a message that have a source."""
+    return [
+        slip_from_info(entry[1].strip("\n"), entry[2])
+        for entry in (metadata or {}).get(SLIPS_KEY) or []
+        if len(entry) > 2 and isinstance(entry[2], dict)
+    ]
+
+
+def replay_slip(messages: list[dict[str, Any]], slip: Slip) -> None:
+    """Put a recorded slip where it was placed; with no message, let it wait."""
+    if not messages:
+        messages.append({"role": "user", "content": "", "metadata": {}})
+        messages[0]["metadata"]["kind"] = LOOSE_KIND
+    metadata = messages[-1].setdefault("metadata", {})
+    if all(known.id != slip.id for known in placed_slips(metadata)):
+        put_slip(messages[-1]["role"], metadata, slip)
+
+
+def join_loose_slips(
+    messages: list[dict[str, Any]], tail: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """``tail`` for appending to ``messages``, its waiting slips put on their last one."""
+    if not tail or (tail[0].get("metadata") or {}).get("kind") != LOOSE_KIND:
+        return tail
+    if messages:
+        for slip in placed_slips(tail[0]["metadata"]):
+            replay_slip(messages, slip)
+    return tail[1:]
+
+
 def render_slips(content: Any, slips: list[list[Any]] | None) -> Any:
     """Return ``content`` as the model reads it, leaving the original untouched."""
     if not slips or not isinstance(content, (str, list)):
         return content
     pieces: list[Any] = []
     start = 0
-    for position, text in slips:
+    for position, text, *_ in slips:
         end = min(max(position, start), len(content))
         pieces.append(content[start:end])
         pieces.append(
@@ -66,9 +118,23 @@ def render_slips(content: Any, slips: list[list[Any]] | None) -> Any:
     return [part for piece in pieces for part in piece]
 
 
+def slips_message(slips: list[list[Any]]) -> dict[str, Any]:
+    """The message that says ``slips`` behind one no user sent."""
+    texts = [entry[1].strip("\n") for entry in slips]
+    return {"role": "user", "content": "\n\n".join(texts)}
+
+
+def summary_slips(slips: list[list[Any]] | None) -> list[list[Any]]:
+    """Those of ``slips`` that a compaction may use."""
+    return [e for e in slips or [] if len(e) < 3 or e[2].get("in_summary")]
+
+
 def slips_after_drop(slips: list[list[Any]], kept: list[bool]) -> list[list[Any]]:
     """Return ``slips`` at their positions once the parts not ``kept`` are gone."""
-    return [[sum(kept[:position]), text] for position, text in slips]
+    return [
+        [AT_END if entry[0] == AT_END else sum(kept[: entry[0]]), *entry[1:]]
+        for entry in slips
+    ]
 
 
 def without_slip_text(text: str) -> str:

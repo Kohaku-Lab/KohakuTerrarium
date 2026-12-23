@@ -140,8 +140,10 @@ async def resume_new_engine(
     drive_store: Any = None,
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
+    io: str = "none",
 ) -> "Terrarium":
     """Preflight, construct, and adopt into a fresh engine."""
+    _check_io(io)
     path = resolve_resume_path(_resolve_store_path(store))
     prepare_resume_workspace(
         path,
@@ -163,6 +165,7 @@ async def resume_new_engine(
             "llm": llm,
             "missing_images": missing_images,
             "image_repair_confirmation": image_repair_confirmation,
+            "io": io,
         }
         if workspace_overrides is not None:
             resume_kwargs["workspace_overrides"] = workspace_overrides
@@ -171,6 +174,11 @@ async def resume_new_engine(
         await engine.shutdown()
         raise
     return engine
+
+
+def _check_io(io: str) -> None:
+    if io not in ("config", "none", "headless"):
+        raise ValueError(f"io= must be 'config', 'none', or 'headless' — got {io!r}")
 
 
 async def resume_into_engine(
@@ -192,8 +200,7 @@ async def resume_into_engine(
     ``graph_id`` is the ID to use unless another live graph has it. The saved
     folders of ``closed_members`` may not be used and need a replacement.
     """
-    if io not in {"none", "headless"}:
-        raise ValueError("Resume io must be 'none' or 'headless'")
+    _check_io(io)
     if pwd is not None and workspace_overrides:
         raise ValueError("pwd and workspace_overrides are mutually exclusive")
     await asyncio.to_thread(sweep_session_dir, engine)
@@ -346,12 +353,9 @@ async def _resume_agent_into_engine(
 ) -> str:
     """Standalone-agent resume: rebuild Agent, wrap, adopt, attach.
 
-    The rebuilt agent is adopted into a live engine and driven through
-    the engine's wiring / attach WebSocket — never its config's own
-    ``input: cli`` loop. ``input_module=NoneInput()`` suppresses that
-    loop exactly as ``engine.add_creature(io="none")`` does for
-    the Studio / Lab spawn path; without it a worker-side resume boots
-    a stdin reader with no TTY and wedges the worker.
+    ``io`` means what it means for ``engine.add_creature``: with the default
+    the rebuilt agent is driven through the engine's wiring / attach WebSocket
+    and its config's own input loop does not run.
     """
     # session.resume_async.resume_agent_async does the heavy lifting: opens
     # store with migration, rebuilds Agent from the saved config, injects
@@ -364,7 +368,7 @@ async def _resume_agent_into_engine(
         pwd_override=pwd,
         io_mode=None,
         llm=llm,
-        input_module=NoneInput(),
+        input_module=None if io == "config" else NoneInput(),
         output_module=NoneOutput() if io == "headless" else None,
         mark_conversation_open=False,
         missing_images=missing_images,

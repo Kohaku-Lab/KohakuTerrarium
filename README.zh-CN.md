@@ -41,7 +41,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 ```python
 from kohakuterrarium import Agent
 
-agent = await Agent.build("@kt-biome/creatures/swe")
+agent = await Agent.build("@kt-biome/creatures/swe", io="headless")
 await agent.start()
 result = await agent.run("Explain what this codebase does.")  # -> TurnResult
 print(result.text, result.usage)
@@ -111,7 +111,7 @@ KohakuTerrarium 把这套底层收拢到一处。于是下一种 Agent 形态的
 > 已安装桌面应用（Windows 安装包或 macOS `.dmg`）？终端命令 `kt`、`kt-cli` 和 `kt-tui`
 > 随应用一起提供，但默认关闭，需要手动打开一个开关——见下文[桌面应用](#桌面应用)。
 
-一行命令，只装给当前用户，不需要管理员权限，也不需要先装 Python（下载约 200 MB，占用约 800 MB 磁盘空间）：
+一行命令，只装给当前用户，不需要管理员权限，也不需要先装 Python（下载约 150 MB，占用约 600 MB 磁盘空间）：
 
 ```bash
 # Linux / macOS
@@ -346,6 +346,7 @@ async def main():
         "@kt-biome/creatures/general",
         llm="default",            # profile name, preset, or a provider instance
         tools=[count_words],      # plain functions become agent tools
+        io="headless",            # 由脚本自己打印答案
     )
     await agent.start()
     result = await agent.run("How many words in the README?", timeout=300)

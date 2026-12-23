@@ -63,6 +63,23 @@ class ExecutorContextMixin:
         except Exception as e:  # pragma: no cover - telemetry must not fail tools
             logger.warning("tool_wait emit failed", error=str(e), exc_info=True)
 
+    def _emit_waiting_for(self, call: Any, holder: Any) -> None:
+        """Announce that ``call`` waits for the job ``holder``, or no longer waits."""
+        router = getattr(self._agent, "output_router", None)
+        if router is None:
+            return
+        detail = f"waiting for job {holder}" if holder else "goes on"
+        router.notify_activity(
+            "tool_waiting",
+            f"[{call.tool_name}] {detail}",
+            metadata={
+                "job_id": call.job_id,
+                "waiting_for": holder.job_id if holder else "",
+                "waiting_for_tool": holder.tool_name if holder else "",
+                "waiting_for_about": holder.about if holder else "",
+            },
+        )
+
     def _wrap_tool_execute(
         self,
         tool: Tool,

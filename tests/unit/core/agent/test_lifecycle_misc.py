@@ -298,6 +298,7 @@ class TestAgentLifecycle:
         a.plugins = None
         a.output_router.notify_activity = MagicMock()
         store = a.executor.job_store = JobStore()
+        a.executor.background_note = lambda job_id: ""
         status = JobStatus("job", JobType.TOOL, "work", state=JobState.RUNNING)
         store.register(status)
         a.executor.get_running_jobs = lambda: [status] if status.is_running else []
@@ -415,6 +416,7 @@ class TestPauseResumeMixin:
             set=lambda: a._gate_calls.append("set"),
         )
         a._event_inbox = types.SimpleNamespace(wake=lambda: a._woke.append(True))
+        a._schedule_waiting = lambda: None
         return a
 
     def test_a_held_agent_stays_gated_through_pause_and_resume(self):

@@ -57,7 +57,7 @@
                 <p class="mt-1 break-words leading-relaxed">{{ credit.description }}</p>
               </details>
             </div>
-            <el-button size="small" type="primary" plain data-reset-redeem :loading="redeemingId === credit.id" :disabled="!!redeemingId" @click="emit('redeem', credit)">
+            <el-button v-if="auth.mayChangeHost" size="small" type="primary" plain data-reset-redeem :loading="redeemingId === credit.id" :disabled="!!redeemingId" @click="emit('redeem', credit)">
               {{ t("settings.account.resetRedeem") }}
             </el-button>
           </div>
@@ -77,6 +77,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { useAuthStore } from "@/stores/auth"
 import { useI18n } from "@/utils/i18n"
 
 import { formatCreditExpiry, formatDateTime } from "./usageFormat"
@@ -93,6 +94,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(["refresh", "redeem"])
+const auth = useAuthStore()
 const { t } = useI18n()
 const snapshots = computed(() => (props.usage?.status === "ok" ? props.usage.snapshots || [] : []))
 const headerPlan = computed(() => (snapshots.value.length === 1 ? snapshots.value[0].plan_type : null))

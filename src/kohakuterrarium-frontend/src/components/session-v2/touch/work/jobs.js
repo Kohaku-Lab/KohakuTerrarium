@@ -2,7 +2,7 @@
  * The work of a session for the phone's Jobs sheet: what runs now, and what
  * finished in the conversations the chat store holds. Pure functions.
  *
- * A job is `{ id, name, sub, tab, state, startedAt, duration, cancelling, part }`:
+ * A job is `{ id, name, sub, tab, state, startedAt, duration, cancelling, waitingFor, part }`:
  * `sub` marks a sub-agent, `state` is "running", "done", "error" or "stopped",
  * `part` is the call in its conversation, when that is loaded.
  */
@@ -59,6 +59,7 @@ function runningJob(id, job, part) {
     startedAt: job.startedAt || 0,
     duration: null,
     cancelling: !!job.cancelling,
+    waitingFor: job.waitingFor || null,
     part,
   }
 }

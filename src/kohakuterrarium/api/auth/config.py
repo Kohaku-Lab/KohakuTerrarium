@@ -58,8 +58,8 @@ class AuthConfig:
     """Refuse requests from the internet while neither a host token nor required
     accounts protect the server, e.g. through a tunnel somebody opened to its port."""
 
-    session_expire_hours: int = 168
-    """L4 cookie / DB session lifetime.  Default 7 days."""
+    session_expire_hours: int = 24 * 90
+    """How long an unused L4 login lasts; every use starts it again."""
 
     session_idle_minutes: int = 0
     """L4 idle expiry (last_seen).  ``0`` = no idle expiry."""
@@ -78,6 +78,11 @@ class AuthConfig:
     @property
     def multi_user_enabled(self) -> bool:
         return self.multi_user != "off"
+
+    @property
+    def guards_every_request(self) -> bool:
+        """Whether nobody gets past the page without a token or a login."""
+        return self.host_token_enabled or self.multi_user == "required"
 
     def as_capabilities_dict(self) -> dict[str, dict[str, object]]:
         """Return non-secret policy metadata for frontend authentication prompts."""

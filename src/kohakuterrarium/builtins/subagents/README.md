@@ -6,10 +6,8 @@ The public task helpers are `explore` (bounded workspace investigation) and
 Sub-agents inspect; graph creatures own substantial delegated work. Planning
 and final decisions remain with the parent.
 
-Both inspection presets use the budget plugin with soft/hard model-call limits
-8/12 and tool-call limits 24/40, an absolute `max_turns=14`, and a whole-run
-`timeout=600`. The hard plugin gate blocks tools while allowing a final text
-report; the loop cap reports incomplete work if no final response arrives.
+Both inspection presets, and `fork`, use the budget plugin only to be reminded:
+every 12 model calls and every 40 tool calls. Nothing blocks or stops them.
 Neither preset opts into automatic compaction. `critic` explicitly inherits the
 parent model; `explore` uses the sub-agent model mapping with a parent fallback.
 

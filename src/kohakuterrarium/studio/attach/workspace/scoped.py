@@ -1,13 +1,14 @@
-"""Read files on behalf of one creature: its working directory and its session's artifacts.
+"""Files of one creature: its working directory and its session's artifacts.
 
 Paths come from chat text and inline UI blocks, so they are untrusted. A path
-that names anything outside those two places is refused.
+that names anything outside those two places is refused. Files attached to a
+message are saved in ``attachments`` inside the working directory.
 """
 
 import asyncio
 import mimetypes
 import re
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any
@@ -16,7 +17,10 @@ from urllib.parse import unquote
 from kohakuterrarium.errors import KTError, WorkspaceFileError
 from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
 from kohakuterrarium.studio._runtime import host_engine_or_none
-from kohakuterrarium.studio.attach.workspace.files import detect_language
+from kohakuterrarium.studio.attach.workspace.files import (
+    detect_language,
+    upload_file,
+)
 from kohakuterrarium.studio.node.find import find_addressed
 
 if TYPE_CHECKING:
@@ -27,13 +31,12 @@ PathCheck = Callable[[Path], None]
 
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_RAW_BYTES = 32 * 1024 * 1024
+ATTACHMENTS_FOLDER = "attachments"
 
 _ARTIFACT_URL_RE = re.compile(r"/api/sessions/[^/?#]+/artifacts/([^?#]+)")
 _SCHEME_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]+:")
+_UNSAFE_NAME_RE = re.compile(r'[<>:"|?*\x00-\x1f]')
 _ACTIVE_TYPES = frozenset({"text/html", "application/xhtml+xml"})
-
-# Raises when the caller may not read a resolved path of the working directory.
-PathCheck = Callable[[Path], None]
 
 
 def resolve_in_root(root: Path, raw: str) -> Path:
@@ -90,6 +93,29 @@ def _locate(service: "TerrariumService", session_id: str, creature_id: str):
         ) from None
 
 
+def _working_dir(agent: Any) -> Path:
+    root = str(getattr(getattr(agent, "executor", None), "_working_dir", "") or "")
+    if not root:
+        raise WorkspaceFileError("missing", "This creature has no working directory.")
+    return Path(root)
+
+
+def _new_attachment(creature: Any, name: str, check: PathCheck | None) -> Path:
+    """A path in the attachments folder of ``creature`` that is not taken yet."""
+    plain = _UNSAFE_NAME_RE.sub("_", Path(name.replace("\\", "/")).name).strip(" .")
+    stem, suffix = Path(plain or "attachment").stem[:100], Path(plain).suffix[:20]
+    root = _working_dir(creature.agent)
+    number = 1
+    while True:
+        tail = f"{stem}{suffix}" if number == 1 else f"{stem}-{number}{suffix}"
+        path = resolve_in_root(root, f"{ATTACHMENTS_FOLDER}/{tail}")
+        if check is not None:
+            check(path)
+        if not path.exists():
+            return path
+        number += 1
+
+
 def _resolve(creature: Any, raw: str, check: PathCheck | None) -> Path:
     """The regular file ``raw`` names for ``creature``."""
     agent = creature.agent
@@ -108,10 +134,7 @@ def _resolve(creature: Any, raw: str, check: PathCheck | None) -> Path:
             raise WorkspaceFileError(
                 "missing", "The artifact is not part of this session."
             ) from None
-    root = str(getattr(getattr(agent, "executor", None), "_working_dir", "") or "")
-    if not root:
-        raise WorkspaceFileError("missing", "This creature has no working directory.")
-    path = resolve_in_root(Path(root), raw)
+    path = resolve_in_root(_working_dir(agent), raw)
     if check is not None:
         check(path)
     if path.is_dir():
@@ -185,3 +208,19 @@ async def read_file_raw(
     """Read a file's bytes and media type for a creature; HTML comes back as text."""
     creature = _locate(service, session_id, creature_id)
     return await asyncio.to_thread(_read_raw, creature, path, check)
+
+
+async def save_attachment(
+    service: "TerrariumService",
+    session_id: str,
+    creature_id: str,
+    name: str,
+    chunks: AsyncIterator[bytes],
+    *,
+    check: PathCheck | None = None,
+) -> dict[str, Any]:
+    """Save a file attached to a message in the creature's working directory."""
+    creature = _locate(service, session_id, creature_id)
+    path = await asyncio.to_thread(_new_attachment, creature, name, check)
+    saved = await upload_file(str(path), chunks, any_size=True)
+    return {**saved, "path": str(path)}

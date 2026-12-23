@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.core.jobs.job import (
     JobResult,
     JobState,
@@ -560,19 +561,10 @@ class TestStateOps:
         adapter = await _make_adapter()
         try:
             creature = adapter._engine.get_creature("alice")
-            store = {"k": "v"}
 
-            class _Scratch:
-                def to_dict(self):
-                    return dict(store)
-
-                def set(self, key, val):
-                    store[key] = val
-
-                def delete(self, key):
-                    store.pop(key, None)
-
-            creature.agent = SimpleNamespace(is_running=False, scratchpad=_Scratch())
+            pad = Scratchpad()
+            pad.set("k", "v")
+            creature.agent = SimpleNamespace(is_running=False, scratchpad=pad)
             out = await adapter._dispatch(
                 _msg("get_scratchpad", {"creature_id": "alice"})
             )

@@ -17,8 +17,8 @@ from kohakuterrarium.browser.session import BrowserSession
 from kohakuterrarium.builtins.plugins.browser.gates import (
     CONFINEMENT_REFUSAL,
     SandboxLink,
-    bundled_only,
     host_resource_refusal,
+    restricted,
 )
 from kohakuterrarium.builtins.plugins.browser.retired import RetiredSessions
 from kohakuterrarium.builtins.tools.browser.act import FILES_ARG, BrowserActTool
@@ -76,9 +76,18 @@ def _schema() -> dict[str, dict[str, Any]]:
             "list", "Hosts pages may never reach.", [], item_type="string"
         ),
         "allow_loopback": entry(
-            "bool", "Allow localhost and 127.0.0.1 (local dev servers).", False
+            "bool",
+            "Allow localhost and 127.0.0.1 (local dev servers).",
+            defaults.allow_loopback,
         ),
-        "allow_private": entry("bool", "Allow private-network addresses.", False),
+        "allow_private": entry(
+            "bool", "Allow private-network addresses.", defaults.allow_private
+        ),
+        "allow_host_api": entry(
+            "bool",
+            "Allow the KohakuTerrarium servers on this machine.",
+            defaults.allow_host_api,
+        ),
         "secrets": entry(
             "dict",
             "Secrets for type actions: name -> {env: VAR_NAME, origins: "
@@ -125,6 +134,7 @@ def option_values(options: BrowserOptions) -> dict[str, Any]:
         "block_hosts": list(options.block_hosts),
         "allow_loopback": options.allow_loopback,
         "allow_private": options.allow_private,
+        "allow_host_api": options.allow_host_api,
         "secrets": {
             name: {"env": spec["env"], "origins": list(spec["origins"])}
             for name, spec in options.secrets.items()
@@ -285,7 +295,8 @@ class BrowserPlugin(BasePlugin):
         refusal = host_resource_refusal(self._browser_options, context)
         if refusal is not None:
             raise BrowserUnavailableError(refusal)
-        await session.require_bundled(bundled_only(context))
+        await session.require_bundled(restricted(context))
+        await session.require_public(restricted(context))
         self._link.bind(getattr(context, "runtime_services", None))
         if self._link.requires_confinement:
             if session.state != "new":
