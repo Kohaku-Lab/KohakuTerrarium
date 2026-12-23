@@ -471,7 +471,7 @@ SECTIONS = (
     Section(
         "cost",
         "Cost",
-        "Estimated from list prices, for this session.",
+        "This session, by the price lists of the models' makers.",
         READ_ONLY,
         _cost,
         seen=lambda source, entry: cost_rows(source.shell),

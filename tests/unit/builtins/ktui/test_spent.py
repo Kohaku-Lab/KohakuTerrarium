@@ -1,0 +1,66 @@
+"""The money of a conversation in ktui: counted once, and said in words."""
+
+import pytest
+
+from kohakuterrarium.builtins.ktui.spent import Usage, money, money_in_short
+from kohakuterrarium.llm.cost import no_cost
+
+
+def cost(**fields):
+    return {**no_cost(), **fields}
+
+
+@pytest.mark.parametrize(
+    ("spent", "said", "short"),
+    [
+        (cost(), "$0.0000", "$0.00"),
+        (cost(cost_usd=0.5), "$0.5000", "$0.50"),
+        (cost(unpriced_tokens=1500), "price unknown for 1.5k tokens", "price unknown"),
+        (
+            cost(cost_usd=2, covered_usd=2, covered_tokens=9),
+            "part of your subscription ($2.0000 by API)",
+            "subscription",
+        ),
+        (cost(covered_tokens=9), "part of your subscription", "subscription"),
+        (
+            cost(cost_usd=2.5, covered_usd=2, covered_tokens=9, unpriced_tokens=7),
+            "$0.5000 + part of your subscription ($2.0000 by API)"
+            " + price unknown for 7 tokens",
+            "$0.50 + subscription + unknown",
+        ),
+    ],
+)
+def test_money_says_who_pays_and_what_is_not_known(spent, said, short):
+    assert money(spent) == said
+    assert money_in_short(spent) == short
+
+
+def test_a_request_brings_its_cost_or_is_estimated_by_the_model():
+    usage = Usage(model="claude/claude-opus-5-6")
+    usage.add({"prompt_tokens": 1_000_000, "cost_usd": 9.0})
+    assert usage.cost["cost_usd"] == 9
+    usage.add({"completion_tokens": 1_000_000})
+    assert usage.cost["cost_usd"] == 9 + 20
+    assert usage.last_prompt == 1_000_000
+
+
+def test_totals_of_a_server_replace_what_was_counted():
+    usage = Usage(model="codex/gpt-6-sol")
+    usage.add({"prompt_tokens": 5, "cost_usd": 3.0})
+    usage.start_from({"prompt": 10, "completion": 2, "cost_usd": 0.5})
+    assert (usage.tokens_in, usage.cost["cost_usd"]) == (10, 0.5)
+    # A server that sends only tokens: the price of its model, paid by the subscription.
+    usage.start_from({"prompt": 1_000_000})
+    assert usage.cost["covered_usd"] == usage.cost["cost_usd"] == 2
+
+
+def test_a_sub_agent_counts_with_its_largest_report():
+    usage = Usage(model="claude-opus-5-6")
+    usage.add({"prompt_tokens": 1, "cost_usd": 1.0})
+    for total, dollars in ((100, 0.1), (300, 0.3), (200, 0.2)):
+        report = {"job_id": "a", "total_tokens": total, "cost_usd": dollars}
+        usage.report(report)
+    usage.report({"job_id": "b", "total_tokens": 5, "unpriced_tokens": 5})
+    usage.report({"job_id": "", "total_tokens": 5, "cost_usd": 4.0})
+    assert usage.child_cost() == cost(cost_usd=0.3, unpriced_tokens=5)
+    assert usage.whole_cost()["cost_usd"] == pytest.approx(1.3)

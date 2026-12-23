@@ -50,6 +50,7 @@ import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { useStatusStore } from "@/features/session/store/status"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { costIn, sumCosts } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
@@ -2453,7 +2454,7 @@ const _chatStoreOptions = {
     toolArgsProgressByTab: {},
     // Tab -> what a tool call writes for the user to see, see `tools/toolDraft.js`.
     toolDraftByTab: {},
-    /** @type {Object<string, {prompt: number, completion: number, total: number, cached: number}>} Per-source token usage */
+    /** @type {Object<string, {prompt: number, completion: number, total: number, cached: number, cost: object}>} Per-source token usage and its cost */
     tokenUsage: {},
     /**
      * Latest CUMULATIVE token snapshot per sub-agent ``job_id``. The
@@ -2711,6 +2712,8 @@ const _chatStoreOptions = {
      */
     sessionTokenTotals: (state) => {
       const totals = { prompt: 0, completion: 0, cached: 0, total: 0 }
+      const all = [state.tokenUsage, state.subagentUsageByJob]
+      totals.cost = sumCosts(all.flatMap((by) => Object.values(by || {})).map((u) => u.cost))
       for (const u of Object.values(state.tokenUsage || {})) {
         totals.prompt += u.prompt || 0
         totals.completion += u.completion || 0
@@ -3789,6 +3792,7 @@ const _chatStoreOptions = {
             total: prev.total + (evt.total_tokens || 0),
             cached: prev.cached + (evt.cached_tokens || 0),
             lastPrompt: evt.prompt_tokens || prev.lastPrompt,
+            cost: sumCosts([prev.cost, costIn(evt, evt.total_tokens)]),
           }
         }
         // Sub-agent cumulative snapshots persist as ``subagent_token_usage``
@@ -3812,6 +3816,7 @@ const _chatStoreOptions = {
         cached: Number(usage.cached) || 0,
         total: Number(usage.total) || prompt + completion,
         lastPrompt: Number(contextTokens) || 0,
+        cost: costIn(usage, prompt + completion),
         backend: true,
       }
     },
@@ -3847,6 +3852,7 @@ const _chatStoreOptions = {
         completion: Number(data.completion_tokens) || 0,
         cached: Number(data.cached_tokens) || 0,
         total,
+        cost: costIn(data, total),
       }
     },
 
@@ -4700,6 +4706,7 @@ const _chatStoreOptions = {
             total: prev.total + (data.total_tokens || 0),
             cached: prev.cached + (data.cached_tokens || 0),
             lastPrompt: data.prompt_tokens || prev.lastPrompt,
+            cost: sumCosts([prev.cost, costIn(data, data.total_tokens)]),
           }
         }
         if (onScreen) return

@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium import Terrarium
 from kohakuterrarium.builtins.ktui.messages import MessageActions
+from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.events import EventNotice
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -19,7 +20,7 @@ class _View:
     def reset(self, on_screen=True):
         self.rendered = []
         self.versions = {}
-        self.usage = SimpleNamespace()
+        self.usage = Usage()
 
     def render(self, kind, *args):
         self.rendered.append((kind, *args))
@@ -46,6 +47,7 @@ async def test_rerun_starts_from_the_version_on_screen(tmp_path, action):
         await agent.select_branch(1, 1)
 
         entry = SimpleNamespace(creature=creature, agent=agent, view=_View())
+        entry.view.usage.add({"prompt_tokens": 1000, "cost_usd": 0.5})
         shell = SimpleNamespace(
             entries={creature.creature_id: entry},
             mode="fullscreen",
@@ -70,6 +72,9 @@ async def test_rerun_starts_from_the_version_on_screen(tmp_path, action):
         ]
         assert sent == ["first wording", "A1", last, "A3"]
         assert not [args for args in entry.view.rendered if args[0] == "error"]
+        # Drawing the transcript again is no new use of tokens.
+        used = entry.view.usage
+        assert (used.tokens_in, used.cost["cost_usd"]) == (1000, 0.5)
 
 
 async def test_a_retry_shows_and_sends_what_joined_the_turn(tmp_path):
