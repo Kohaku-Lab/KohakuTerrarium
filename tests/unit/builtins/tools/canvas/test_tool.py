@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
+from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.builtins.tools.canvas.hosts import PRESETS
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
@@ -110,9 +111,13 @@ class TestOptions:
         offline = CanvasTool(allowed_hosts=[]).prompt_contribution()
         assert "no network" in offline and "esm.sh" not in offline
 
-    def test_former_names_reach_it(self):
+    def test_former_names_reach_it_and_none_asks_for_permission(self):
         for name in ("canvas", "show_app", "canvas_image"):
-            assert isinstance(get_builtin_tool(name), CanvasTool)
+            tool = get_builtin_tool(name)
+            assert isinstance(tool, CanvasTool)
+            gate = PermGatePlugin(skip_unchanging=True)
+            assert not gate._gates_tool(tool.tool_name, tool)
+            assert not gate._gates_tool(name, tool)
 
 
 class TestPageWithoutASession:
