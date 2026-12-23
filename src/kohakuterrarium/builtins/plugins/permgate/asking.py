@@ -78,6 +78,11 @@ def is_off(file: Path | None) -> bool:
 def turn_off(file: Path) -> None:
     """Never ask again, and let through what is being asked right now."""
     save(file, FREE)
+    let_through()
+
+
+def let_through() -> None:
+    """Allow what is being asked in this process and needs no answer any more."""
     for event_id, (asked_by, router) in list(_open.items()):
         if is_off(asked_by):
             router.submit_reply(
@@ -115,6 +120,7 @@ __all__ = [
     "file_for",
     "host_file",
     "is_off",
+    "let_through",
     "load",
     "on_screen",
     "save",

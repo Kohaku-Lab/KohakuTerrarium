@@ -1,0 +1,49 @@
+"""Tells what of a saved team could not be brought back."""
+
+import warnings
+from collections.abc import Iterable
+from typing import Any
+
+from kohakuterrarium.terrarium.graph.manifest import ManifestCreature
+
+# The label of a creature whose config an earlier KT did not save.
+CONFIG = "config"
+
+_MISSING = {
+    "llm_provider": (
+        "was given its model as a Python object and uses its configured model now"
+        " (pass llm= to give one again)"
+    ),
+    "tools": (
+        "was given tools as Python objects and is without them now"
+        " (agent.add_tool gives them again)"
+    ),
+    "plugins": (
+        "was given plugins as Python objects and is without them now"
+        " (agent.add_plugin gives them again)"
+    ),
+    CONFIG: (
+        "was saved without its settings: it keeps its last system prompt and"
+        " conversation, and has the default model and tools"
+    ),
+}
+
+
+class NotRestoredWarning(UserWarning):
+    """A session was opened without something its creatures had."""
+
+
+def tell_not_restored(creatures: Iterable[ManifestCreature], llm: Any) -> None:
+    """Warn of the objects the ``creatures`` had; ``llm`` is the model given again."""
+    lines = [
+        f"{item.display_name or item.name} {_MISSING[label]}"
+        for item in creatures
+        for label in item.injected_runtime
+        if label in _MISSING and not (label == "llm_provider" and llm is not None)
+    ]
+    if lines:
+        text = "Not everything could be restored. " + "; ".join(lines) + "."
+        warnings.warn(NotRestoredWarning(text), stacklevel=2)
+
+
+__all__ = ["CONFIG", "NotRestoredWarning", "tell_not_restored"]

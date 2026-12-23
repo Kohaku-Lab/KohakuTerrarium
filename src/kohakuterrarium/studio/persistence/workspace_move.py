@@ -72,10 +72,7 @@ def live_reason(node, creatures, *, mixed=False, persisted=True) -> str | None:
     if (
         not persisted
         or not creatures
-        or any(
-            not hasattr(c.agent, "workspace") or c.injected_runtime or not c.build_pwd
-            for c in creatures
-        )
+        or any(not hasattr(c.agent, "workspace") or not c.build_pwd for c in creatures)
     ):
         return "workspace_unavailable"
     if len({c.build_pwd for c in creatures}) > 1:

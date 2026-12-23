@@ -2,12 +2,15 @@
 
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.studio.manage.know.settings.entry import (
+    ACCESS,
     NOT_KNOWN,
+    ON_THE_PAGE,
     Here,
     counted,
     on_off,
     setting,
 )
+from kohakuterrarium.studio.manage.know.settings.write import page
 
 WAYS = {
     "home": "home network",
@@ -92,6 +95,8 @@ ENTRIES = (
         "settings",
         host=False,
         words=("dark", "light", "translation"),
+        write=page.LOOK,
+        own=True,
     ),
     setting(
         "appearance",
@@ -101,6 +106,8 @@ ENTRIES = (
         "settings",
         host=False,
         words=("font", "bigger", "smaller", "compact"),
+        write=page.DISPLAY,
+        own=True,
     ),
     setting(
         "appearance",
@@ -111,6 +118,7 @@ ENTRIES = (
         "settings",
         host=False,
         words=("workspace", "editor", "selection", "lines"),
+        by_user=ON_THE_PAGE,
     ),
     setting(
         "notifications",
@@ -122,6 +130,8 @@ ENTRIES = (
         host=False,
         words=("sound", "alert", "badge", "ring"),
         cards=("badges", "sound", "window-attention"),
+        write=page.NOTIFICATIONS,
+        own=True,
     ),
     setting(
         "desktop",
@@ -133,6 +143,7 @@ ENTRIES = (
         host=False,
         words=("autostart", "hotkey", "shortcut", "keychain", "awake"),
         cards=("startup", "shortcuts", "app-updates", "backend", "integration"),
+        by_user=ON_THE_PAGE,
     ),
     setting(
         "remote",
@@ -153,6 +164,7 @@ ENTRIES = (
             "ngrok",
         ),
         cards=("pairing",),
+        by_user=ACCESS,
     ),
     setting(
         "remote",
@@ -162,6 +174,7 @@ ENTRIES = (
         "use-from-outside",
         words=("phone", "paired"),
         cards=("this-device",),
+        by_user=ACCESS,
     ),
     setting(
         "remote",
@@ -171,6 +184,7 @@ ENTRIES = (
         "use-from-outside",
         words=("security",),
         cards=("other-pages",),
+        by_user=ACCESS,
     ),
 )
 

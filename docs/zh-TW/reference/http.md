@@ -662,6 +662,14 @@ Query 參數：`root` (必填)、`depth` (預設 `3`，限制在 `1..10`)。
 
 Response：遞迴物件 `{"name", "path", "type": "directory"|"file", "children": [...], "size"}`。
 
+### `GET /api/files/find`
+
+用名稱或路徑的一部分找資料夾下的檔案，最多 30 個，最相符的在前。不含隱藏檔和 git 忽略的檔案。檔名會保留半分鐘。
+
+查詢參數：`root`（必填）、`query`。
+
+回應：`{"children": [{"path", "name"}]}`；`name` 是 `root` 之下的路徑。
+
 ### `GET /api/files/browse`
 
 檔案系統 UI 用的目錄瀏覽。啟用帳戶時，呼叫者自己的工作資料夾排在 `roots` 的第一位。
@@ -870,6 +878,15 @@ Response：`{"status": "deleted", "name"}`。
 - Body：`DefaultModelRequest` (`name`)。
 - Response：`{"status": "set", "default_model"}`。
 
+#### `GET /api/settings/compact-model`
+
+`{"compact_model"}`。空字串表示每隻生物自己的模型。
+
+#### `POST /api/settings/compact-model`
+
+- Body：`DefaultModelRequest` (`name`；空的表示生物自己的模型)。
+- Response：`{"status": "set", "compact_model"}`。
+
 #### `GET /api/settings/models`
 
 同 `GET /api/catalog/models`。
@@ -892,8 +909,9 @@ Response：`{"status": "deleted", "name"}`。
 #### `GET /api/settings/node`、`PUT /api/settings/node`
 
 [生物在哪裡執行](configuration.md#節點程序-nodejson)：`{"process": "same" | "separate",
-"can_separate", "from_environment"}`。`from_environment` 是優先於設定的 `KT_NODE_PROCESS`
-的值，沒有則為 `null`。`PUT` 的 body 是 `{"process"}`；`null` 恢復預設。下次啟動伺服器時生效。
+"idle_minutes", "can_separate", "from_environment"}`。`from_environment` 是優先於設定的 `KT_NODE_PROCESS`
+的值，沒有則為 `null`。`PUT` 的 body 放要變更的值：`process` 或
+`idle_minutes`；`null` 恢復預設。下次啟動伺服器時生效。
 設有管理權杖時，`PUT` 需要它。
 
 #### `GET /api/settings/logs`、`PUT /api/settings/logs`
@@ -928,7 +946,7 @@ KT 幾天後刪除[自己的記錄檔](configuration.md#記錄檔-logsjson)：`{
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`。
+`{"values": {...}}`。`kt.everywhere` 記錄 Gem 或外部代理為使用者的每個瀏覽器設定了哪些值：鍵，以及設定的時間（毫秒）。
 
 #### `POST /api/settings/ui-prefs`
 
@@ -1024,7 +1042,8 @@ Response：`{"status": "removed", "name"}`。
 用戶端送出：
 
 - `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`：訊息或 slash 指令。`event_id`
-  是你自己給它的 id。Slash 指令以 `language` 的語言回答，與 [`SlashCommand`](#slashcommand) 相同。
+  是你自己給它的 id，每則訊息都用新的。如果連線在你收到對應的 `user_input` 之前中斷，就用同一個 id 再送一次：同一個 id，creature
+  只會收下一次。Slash 指令以 `language` 的語言回答，與 [`SlashCommand`](#slashcommand) 相同。
 - `{"type": "input_edit", "event_id", "content"}` 與 `{"type": "input_cancel", "event_id"}`：修改或收回還在等待的
   訊息。回答（`input_edit_ack`、`input_cancel_ack`）的 `status` 是 `edited`、`cancelled` 或 `already_sent`。
 - `{"type": "input_send", "event_id"}`：送出等待清單裡帶有 `unsent: true` 的訊息。KT 在它被處理之前就停止了。
@@ -1088,22 +1107,22 @@ Response：`{"status": "removed", "name"}`。
 
 - 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`。未知的 kind 不會出現在回應中。
+  `session:<id>`、`drives:<id>`、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`packages`（已安裝的套件）。未知的 kind 不會出現在回應中。
 - 送出：開始關注後傳送 `{type: "watching", kinds}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
   `{type: "changed", kinds}`，最多每 4 秒一次；20 秒沒有其他訊框時傳送 `{type: "alive"}`。
 - 清單以連線使用者的身分讀取，存取範圍與各路由相同。
 
 ### `WS /ws/logs`
 
-Server 程序 log 檔的即時 tail。
+伺服器的記錄行；生物[在自己的程序裡](configuration.md#節點程序-nodejson)執行時，也包含呼叫者的節點程序，依時間排序。
 
 送出：
 
-- `{"type": "meta", "path", "pid"}`：連上時送。
-- `{"type": "line", "ts", "level", "module", "text"}`：串流。
+- `{"type": "meta", "source", "path"}`：每個檔案送一次；`source` 是 `server` 或 `creatures`。
+- `{"type": "line", "source", "ts", "level", "module", "text"}`：串流。
 - `{"type": "error", "text"}`。
 
-Server 會先重播最後 ~200 行，再開始串流新行。檔案在寫下第一行時才建立，在那之前只送 `meta`。
+先重播每個檔案的最後 ~200 行，再開始串流新行。會跟隨最近三個節點程序的檔案，所以當掉的那個最後寫了什麼也看得到。檔案在寫下第一行時才建立，在那之前只送 `meta`。
 
 ### `WS /ws/daemon/logs`
 

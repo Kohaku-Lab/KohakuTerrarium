@@ -88,7 +88,7 @@ src/kohakuterrarium-frontend/src/
 ### Logs（`/ws/logs`）
 
 服务端日志 tail。消息格式为 `{type: "meta"|"line"|"error", ...}`。
-日志行会被解析为 `{ts, level, module, text}`。
+日志行会被解析为 `{source, ts, level, module, text}`。
 
 ### Terminal（`/ws/sessions/{session_id}/creatures/{creature_id}/pty`）
 

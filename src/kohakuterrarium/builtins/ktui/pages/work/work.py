@@ -156,8 +156,7 @@ class WorkPage:
             case "trace" if entry is not None:
                 trace = entry.view.traces.get(job_id)
                 if trace is not None:
-                    name = entry.view.name
-                    return TraceDetail(shell, trace, name, entry.view.traces)
+                    return TraceDetail(shell, trace, entry.view)
             case "job" if entry is not None:
                 job = entry.view.job(job_id)
                 if job is not None:

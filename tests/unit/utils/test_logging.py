@@ -9,6 +9,7 @@ leak handlers between cases.
 import io
 import logging
 import os
+import shutil
 import subprocess
 import sys
 
@@ -21,7 +22,7 @@ from kohakuterrarium.utils.logging import (
     FlushingStreamHandler,
     KTLogger,
     TUILogHandler,
-    _make_log_filename,
+    log_file_name,
     _supports_color,
     configure_utf8_stdio,
     disable_colors,
@@ -416,12 +417,12 @@ class TestKTLogger:
         assert isinstance(log, KTLogger)
 
 
-# ── _make_log_filename ───────────────────────────────────────────────
+# ── log_file_name ───────────────────────────────────────────────
 
 
 class TestMakeLogFilename:
     def test_includes_pid_and_date(self):
-        name = _make_log_filename()
+        name = log_file_name()
         assert f"pid{os.getpid()}" in name
         assert name.endswith(".log")
         # ``YYYY-MM-DD_HHMMSS`` prefix.
@@ -490,6 +491,18 @@ class TestGetLogger:
         assert "to the second" in path.read_text(encoding="utf-8")
         assert "to the second" not in first.read_text(encoding="utf-8")
 
+    def test_the_name_somebody_else_chose_goes_before_one_of_its_own(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        # Any module that is imported has set up a file already.
+        log = get_logger("kohakuterrarium.gl_named")
+        name = f"2099-01-01_000000_pid{os.getpid()}_0123abcd.log"
+        ktlog.enable_file_logging(name)
+        log.info("where it is looked for")
+        assert ktlog.current_log_path() == tmp_path / "logs" / name
+        assert "looked for" in (tmp_path / "logs" / name).read_text(encoding="utf-8")
+
 
 class TestLogFileAtTheFirstLine:
     def test_a_process_that_logs_nothing_leaves_nothing(self, tmp_path, monkeypatch):
@@ -546,6 +559,37 @@ class TestLogFileAtTheFirstLine:
         monkeypatch.setattr(ktlog.Path, "cwd", gone)
         get_logger("kohakuterrarium.gl_no_cwd").info("still a line")
         assert "still a line" in ktlog.current_log_path().read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="an open file cannot be deleted")
+class TestLogFileTakenAway:
+    @pytest.mark.parametrize("how", ["deleted", "with its folder", "moved"])
+    def test_the_next_line_makes_it_again(self, how, tmp_path, monkeypatch):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+        log = get_logger("kohakuterrarium.gl_taken")
+        log.info("before")
+        path = ktlog.current_log_path()
+        if how == "deleted":
+            path.unlink()
+        elif how == "moved":
+            path.rename(tmp_path / "old.log")
+        else:
+            shutil.rmtree(tmp_path / "config")
+        assert ktlog.current_log_path() == path
+        log.info("after")
+        text = path.read_text(encoding="utf-8")
+        assert "after" in text and "before" not in text
+
+    def test_it_is_made_in_the_config_dir_of_now(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "first"))
+        log = get_logger("kohakuterrarium.gl_taken_along")
+        log.info("before")
+        shutil.rmtree(tmp_path / "first")
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "second"))
+        path = ktlog.current_log_path()
+        assert path.parent == tmp_path / "second" / "logs"
+        log.info("after")
+        assert "after" in path.read_text(encoding="utf-8")
 
 
 class TestUnwritableLogDirectory:

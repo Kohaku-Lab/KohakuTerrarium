@@ -70,6 +70,7 @@ def _install_run_fakes(monkeypatch) -> list:
     calls: list = []
     monkeypatch.setattr(engine_mod, "Terrarium", _FakeTerrarium)
     monkeypatch.setattr(resume_mod, "_pick_focus", lambda engine, gid: "focus-1")
+    monkeypatch.setattr(resume_mod, "stdin_is_piped", lambda: False)
 
     async def fake_rich(engine, focus, store):
         calls.append(("rich", focus, store))

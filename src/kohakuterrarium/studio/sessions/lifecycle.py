@@ -69,6 +69,7 @@ from kohakuterrarium.terrarium.graph.topology import successor
 from kohakuterrarium.terrarium.multi_node.claims import ids_taken
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -646,6 +647,9 @@ async def remove_creature(
     removes them as well. Both holds for those on other machines too. Returns the
     ``name`` and ``machine`` of those that go only when their machine is back.
     """
+    if isinstance(service, MultiNodeTerrariumService):
+        if unheard_creature(service, creature_id, session_id) is not None:
+            return await service.remove_creature(creature_id, subtree=subtree)
     team = session_scope(service, session_id)
     is_here = is_session_here(service, session_id)
     on_host = session_of_creature(service, creature_id) in team

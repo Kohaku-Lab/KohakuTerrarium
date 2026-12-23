@@ -136,14 +136,16 @@ class CreatureExecution:
         result = ExecutionResult()
         try:
             async with self._lock:
-                if self._creature is None or self._state == "stopped":
+                begins = self._creature is None or self._state == "stopped"
+                if begins:
                     self._starting_task = asyncio.current_task()
                     try:
                         await self._start()
                     finally:
                         self._starting_task = None
                 self._state = "running"
-            if self.busy:
+            # The prompt that starts it waits for what the creature begins with.
+            if self.busy and not begins:
                 raise ValueError("Session is busy with autonomous activity")
             event = create_user_input_event(prompt, source="mcp", correlation_id=job_id)
             event.stackable = False

@@ -6,6 +6,7 @@
 import { onMounted, onUnmounted, ref, watch } from "vue"
 
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
+import { suggestionOptions } from "@/features/editor/suggestions"
 import { useThemeStore } from "@/platform/theme/theme"
 
 /**
@@ -65,6 +66,7 @@ onMounted(async () => {
     bracketPairColorization: { enabled: true },
     readOnly: props.readOnly,
     contextmenu: true,
+    ...suggestionOptions(mapLanguage(props.language)),
   })
 
   editor.onDidChangeModelContent(() => {
@@ -101,6 +103,7 @@ watch(
     const monaco = await loadMonaco()
     const model = editor.getModel()
     if (model) monaco.editor.setModelLanguage(model, mapLanguage(next))
+    editor.updateOptions(suggestionOptions(mapLanguage(next)))
   },
 )
 

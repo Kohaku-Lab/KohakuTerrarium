@@ -4,13 +4,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from kohakuterrarium.builtins.ktui.format import tokens
+from kohakuterrarium.builtins.ktui.format import duration, tokens
 from kohakuterrarium.llm.cost import (
     add_cost,
     cost_fields,
     estimated_cost,
     no_cost,
 )
+from kohakuterrarium.utils.counted import counted
 
 # Reports of a sub-agent: each holds all it used so far.
 CHILD_KINDS = frozenset(
@@ -45,13 +46,15 @@ class Usage:
 
     def add(self, call: Mapping[str, Any]) -> None:
         """Count one request. A record without a cost is estimated by the model."""
-        prompt = int(call.get("prompt_tokens", 0) or 0)
-        self.tokens_in += prompt
+        self.add_beside(call)
+        self.last_prompt = int(call.get("prompt_tokens", 0) or 0) or self.last_prompt
+
+    def add_beside(self, call: Mapping[str, Any]) -> None:
+        """Count a request that says nothing about the context, as of a compaction."""
+        self.tokens_in += int(call.get("prompt_tokens", 0) or 0)
         self.tokens_out += int(call.get("completion_tokens", 0) or 0)
         self.cached += int(call.get("cached_tokens", 0) or 0)
         add_cost(self.cost, cost_fields(call) or estimated_cost(self.model, call))
-        if prompt:
-            self.last_prompt = prompt
 
     def start_from(self, totals: Mapping[str, Any]) -> None:
         """Take over the running totals a server reports."""
@@ -85,6 +88,29 @@ class Usage:
         total = self.child_cost()
         add_cost(total, self.cost)
         return total
+
+
+def used(report: Mapping[str, Any]) -> str:
+    """The tokens of a report, as in ``in 12.0k (cache 9.0k) · out 1.2k``, or nothing."""
+    prompt, out = report.get("prompt_tokens"), report.get("completion_tokens")
+    if not (prompt or out):
+        return ""
+    cached = report.get("cached_tokens")
+    share = f" (cache {tokens(cached)})" if cached else ""
+    return f"in {tokens(prompt)}{share} · out {tokens(out)}"
+
+
+def child_stats(report: Mapping[str, Any]) -> str:
+    """What a finished sub-agent took: turns, tools, tokens and time."""
+    turns, tools = report.get("turns"), report.get("tools_used")
+    took = report.get("duration")
+    parts = (
+        counted(turns, "turn") if turns else "",
+        counted(len(tools), "tool") if tools else "",
+        used(report),
+        duration(took) if took else "",
+    )
+    return " · ".join(p for p in parts if p) or "done"
 
 
 def _total(report: Mapping[str, Any]) -> int:

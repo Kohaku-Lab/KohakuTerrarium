@@ -137,7 +137,8 @@ async def test_replaced_clients_stay_open_for_borrowers_and_close_on_stop(
     agent = await Agent.build(
         AgentConfig(
             name="switch",
-            compact={"enabled": False, "compact_model": "close-test/next"},
+            llm_profile="close-test/next",
+            compact={"enabled": False},
         ),
         llm=original,
         pwd=tmp_path,
@@ -272,13 +273,7 @@ class TestSwitchModel:
         monkeypatch.setattr(am, "profile_to_identifier", lambda p: "openai/gpt-5")
 
         # Stub compact LLM construction so we don't go into bootstrap.
-        captured = []
-
-        def fake_build(self, cfg):
-            captured.append(cfg)
-            return new_llm  # share
-
-        monkeypatch.setattr(AgentCompactMixin, "_build_compact_llm", fake_build)
+        monkeypatch.setattr(AgentCompactMixin, "_build_own_llm", lambda self: new_llm)
 
         a = _build_agent()
         out = a.switch_model("openai/gpt-5")
@@ -318,9 +313,7 @@ class TestSwitchModel:
         monkeypatch.setattr(am, "resolve_controller_llm", lambda *a, **k: _OPENAI)
         monkeypatch.setattr(am, "create_llm_from_profile_name", lambda n: new_llm)
         monkeypatch.setattr(am, "profile_to_identifier", lambda p: "openai/gpt-5")
-        monkeypatch.setattr(
-            AgentCompactMixin, "_build_compact_llm", lambda self, cfg: new_llm
-        )
+        monkeypatch.setattr(AgentCompactMixin, "_build_own_llm", lambda self: new_llm)
 
         a = _build_agent()
         a._on_provider_emergency_drop = lambda msgs: None
@@ -348,8 +341,8 @@ class TestSwitchModel:
         monkeypatch.setattr(am, "profile_to_identifier", lambda p: "id")
         monkeypatch.setattr(
             AgentCompactMixin,
-            "_build_compact_llm",
-            lambda self, cfg: distinct_compact,
+            "_build_own_llm",
+            lambda self: distinct_compact,
         )
         a = _build_agent()
         a.switch_model("id")
@@ -472,9 +465,7 @@ class TestContextSelectionRoundTrip:
 
         monkeypatch.setattr(am, "create_llm_from_profile_name", build)
         monkeypatch.setattr(am, "sync_provider_tools", lambda agent: None)
-        monkeypatch.setattr(
-            AgentCompactMixin, "_build_compact_llm", lambda self, cfg: self.llm
-        )
+        monkeypatch.setattr(AgentCompactMixin, "_build_own_llm", lambda self: self.llm)
 
     @pytest.mark.parametrize(
         "selector,identifier,tokens",

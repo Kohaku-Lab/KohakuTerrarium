@@ -225,6 +225,7 @@ import { useAuthStore } from "@/platform/hosts/auth"
 import { activeSection, selectSection } from "@/features/settings/store/settingsNav"
 import { visibleSettingsGroups } from "@/features/settings/store/settingsSectionRegistry"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import "@/platform/i18n/settingsTexts"
 import { invalidateProviderModels } from "@/platform/api/providerModels"
 
@@ -264,6 +265,7 @@ watch(
 
 const hosts = useHostsStore()
 const imageContext = ref({})
+const imageCount = (file) => (file.content.trim() ? JSON.parse(file.content).count : 50)
 async function updateImageContext({ write = false } = {}) {
   if (write && !imageContext.value.ready) return
   const form = reactive({ count: write ? imageContext.value.count : undefined, ready: write, busy: true })
@@ -271,7 +273,8 @@ async function updateImageContext({ write = false } = {}) {
   if (activeTab.value !== "runtime") return
   try {
     const result = await (write ? settingsAPI.writeConfigFile("image-context", JSON.stringify({ count: form.count })) : settingsAPI.readConfigFile("image-context"))
-    if (!write) form.count = result.content.trim() ? JSON.parse(result.content).count : 50
+    if (!write) form.count = imageCount(result)
+    form.stored = form.count
     form.ready = true
     if (write && form === imageContext.value) ElMessage.success(t("common.status.done"))
   } catch (error) {
@@ -282,6 +285,13 @@ async function updateImageContext({ write = false } = {}) {
 }
 watch(() => [activeTab.value, hosts.activeHostId, hosts.activeBaseURL, hosts.activeUserToken], updateImageContext, { immediate: true, flush: "sync" })
 onShownAgain(updateImageContext)
+/** Take a number somebody else set, unless one is being typed here. */
+async function followImageContext() {
+  const form = imageContext.value
+  if (!form.ready || form.busy || form.count !== form.stored) return
+  const file = await settingsAPI.readConfigFile("image-context").catch(() => null)
+  if (file && form === imageContext.value && form.count === form.stored) form.count = form.stored = imageCount(file)
+}
 onDeactivated(() => (imageContext.value = {}))
 onBeforeUnmount(() => (imageContext.value = {}))
 
@@ -622,6 +632,11 @@ onMounted(async () => {
   await loadBackends()
   await loadNativeTools()
   await loadMCP()
+})
+useServerChanged(["settings", "packages"], () => {
+  loadBackends()
+  loadMCP()
+  followImageContext()
 })
 
 // The Drives *record* panel lives in a workspace, not in global Settings.

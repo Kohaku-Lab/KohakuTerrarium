@@ -263,7 +263,7 @@ async def test_nothing_is_controlled_while_a_machine_is_away_or_the_host_is():
         await service.list_creatures()
         await service.leave()
         for tool, args in (
-            (control, {"creature_id": "a", "action": "stop"}),
+            (control, {"creature_id": "a", "action": "start"}),
             (GroupWireTool(), {"action": "add", "from": "a", "to": "b"}),
         ):
             why = await refusal(b, tool, **args)

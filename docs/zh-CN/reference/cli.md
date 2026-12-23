@@ -50,7 +50,7 @@ Positional：
 | `--session` | path | 自动 | 会话档；绝对路径或放在 `~/.kohakuterrarium/sessions/` 下的名字。 |
 | `--no-session` | flag | （无） | 完全不做持久化。 |
 | `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只生物都适用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-selector)。 |
-| `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只生物与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。不给这个旗标或给 `none` 时不挂任何界面，由生物自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的生物同样使用自己配置的输入，读终端的输入除外。不给旗标、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只生物）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行。`plain` 尚未提供，行为同不给旗标，并打印警告。 |
+| `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只生物与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。不给这个旗标或给 `none` 时不挂任何界面，由生物自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的生物同样使用自己配置的输入，读终端的输入除外。不给旗标、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只生物）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行；没有终端时见下文。`plain` 尚未提供，行为同不给旗标，并打印警告。 |
 | `--add` | 路径或套件参照 | （无） | 在同一个图里多加一只生物；和用户加入的其他生物一样是特权。可重复。 |
 | `--channel` | str | （无） | 创建共享频道，图里每只生物都监听也都能发送。可重复。 |
 | `--task` | str | （无） | 让一只生物处理这段输入，工作完成后退出。见下文。 |
@@ -65,6 +65,20 @@ Positional：
 - 除非有 `--no-session`，会在 `~/.kohakuterrarium/sessions/` 自动建一个 `.kohakutr` 会话。
 - 离开时会印 `kt resume <name>` 提示。什么都没发生的会话不会保留，也就没有提示。
 - 在 Rich CLI 模式下，Ctrl+C 会中断当前 turn；空闲时按两次 Ctrl+C（或 Ctrl+D / `/exit`）会干净退出。
+
+没有终端时（脚本、定时任务、管道）：
+
+```bash
+printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > answers.txt
+```
+
+- 原本由人输入文字的地方，改读标准输入的每一行：一行是一个回合，空白行略过，`/` 命令照样可用。
+- 读完之后，进行中的回合与后台任务会做完（和 `--task` 一样），然后退出：`0`，或在有回合
+  失败、输入无法读取时为 `1`。`/exit` 会在它前面的回合之后立刻退出。
+- 还会被触发器唤醒的生物，或另有自己输入来源的团队，会继续运行到你停止为止；
+  除非那些行里有 `/exit`。
+- 答案写到 stdout；错误、日志与会话提示写到 stderr。`ask_user` 的问题会得到“没有人在”
+  的回复；`permgate` 的问题会等待，stderr 会写出是哪一个。
 
 执行一个任务后退出（`--task` / `--task-file`）：
 
@@ -106,7 +120,7 @@ Positional：
 | `--last` | flag | （无） | 直接 resume 最近一个，不弹选单。 |
 | `--log-level` | 同 `kt run` | | |
 | `--log-stderr` | 同 `kt run` | `auto` | 把 log 镜像到 stderr。 |
-| `--mode` | `cli\|plain\|tui\|ktui` | `tui` | `cli` 与 `plain` 开 rich CLI，`ktui` 开 `kt ui` 的前端。 |
+| `--mode` | `cli\|plain\|tui\|ktui` | `tui` | `cli` 与 `plain` 开 rich CLI，`ktui` 开 `kt ui` 的前端。没有终端时，`plain` 或不给旗标会读标准输入的每一行，和 `kt run` 一样。 |
 | `--missing-images` | `ignore\|warn\|error` | 询问 | 已存对话里的图片不见时怎么处理。 |
 | `--llm` | str | | 覆盖这次 resume 的 LLM profile。支持 variation 选择器简写。 |
 
@@ -492,7 +506,7 @@ kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|de
 服务器在启动时读取。
 
 ```
-kt config node {show | set process <same|separate|default>}
+kt config node {show | set process <same|separate|default> | set idle_minutes <分钟|default>}
 ```
 
 ### `kt config logs`
@@ -718,22 +732,22 @@ kt serve start [flags]
 
 #### `kt serve stop`
 
-先 SIGTERM，过 grace period 后 SIGKILL。
+服务器保存会话后结束；有生物在工作时，命令会写出它们的名字。超过 `--timeout` 秒，服务器不管在做什么都会被结束。
 
 ```
-kt serve stop [--timeout 5.0]
+kt serve stop [--timeout 30]
 ```
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
-| `--timeout` | float | `5.0` | 等待 graceful shutdown 的秒数。 |
+| `--timeout` | float | `30` | 有序结束可以用的秒数。 |
 
 #### `kt serve restart`
 
 先 `stop` 再 `start`。接受 `stop` 的 `--timeout` 与 `start` 的所有旗标；运行中 server 的旗标不会被记住，请再给一次。
 
 ```
-kt serve restart [--timeout 5.0] [flags of start]
+kt serve restart [--timeout 30] [flags of start]
 ```
 
 #### `kt serve status`

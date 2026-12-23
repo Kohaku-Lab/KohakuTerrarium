@@ -50,6 +50,7 @@ import ModuleEditForm from "@/features/settings/modules/ModuleEditForm.vue"
 import { useSectionLoad } from "@/features/session/settings/useSectionTarget"
 import { moduleAPI, moduleDefaultsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * Tools and plugins of one live creature (with `sessionId`) or the global
@@ -163,6 +164,18 @@ async function toggle(module, enabled) {
   if (failure) error.value = failure
 }
 
+/** Take what somebody else set, without a word when nothing differs. */
+async function follow() {
+  if (live || busy.value || (await editors.value[0]?.flushSave()) === false) return
+  const current = generation
+  const fresh = await moduleDefaultsAPI.list().catch(() => null)
+  if (!fresh || current !== generation || busy.value) return
+  if (JSON.stringify(fresh) === JSON.stringify(modules.value)) return
+  modules.value = fresh
+  editorValues.value = fresh.find((module) => keyOf(module) === selected.value)?.options || {}
+}
+
 useSectionLoad(load, [])
+useServerChanged(["settings", "packages"], follow)
 onBeforeUnmount(() => generation++)
 </script>

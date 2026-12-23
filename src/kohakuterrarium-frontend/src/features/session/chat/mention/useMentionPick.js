@@ -1,18 +1,42 @@
-/** The name being typed after an `@` in the composer, and picking it from the members. */
+/** The word being typed after an `@` in the composer, and picking a member or a file for it. */
 
-import { computed, nextTick, ref } from "vue"
+import { computed, nextTick, ref, watch } from "vue"
 
-import { begunMention, mentionable, withMention } from "@/features/room/model/mentions"
+import { begunMention, withPicked } from "@/features/session/chat/mention/begunWord"
 
-/** `box()` is the text field; `write(text)` puts a new draft. */
-export function useMentionPick({ room, box, write }) {
+/**
+ * `box()` is the text field and `write(text)` puts a new draft. `members(word)`
+ * lists members, the best first; `files` is what `useNamedFiles` returns, and
+ * `attach(file)` adds the label of a picked one.
+ */
+export function useMentionPick({
+  box,
+  write,
+  members = () => [],
+  files = null,
+  attach = () => {},
+}) {
   const begun = ref(null)
   const selected = ref(0)
-  const names = computed(() =>
-    begun.value ? mentionable(room.members.value, room.rows.value, begun.value.word) : [],
-  )
+  const word = computed(() => begun.value?.word ?? null)
+  const options = computed(() => {
+    if (word.value === null) return []
+    const found = members(word.value).map((member) => ({
+      kind: "member",
+      key: `member:${member.name}`,
+      member,
+    }))
+    const named = files?.matching(word.value) || []
+    return [...found, ...named.map((file) => ({ kind: "file", key: `file:${file.key}`, file }))]
+  })
   // Without a match the list stays away, so an address with an @ in it can be written in peace.
-  const open = computed(() => !!begun.value && (names.value.length > 0 || !begun.value.word))
+  const open = computed(() => !!begun.value && (options.value.length > 0 || !begun.value.word))
+  // Files arrive while the list is open; the marked line stays one of the list.
+  watch(
+    () => options.value.length,
+    (count) => selected.value >= count && (selected.value = 0),
+  )
+  watch(word, (now) => files?.lookUp(now))
 
   // Where the `@` stands whose list was sent away with Esc.
   let dismissed = -1
@@ -38,18 +62,23 @@ export function useMentionPick({ room, box, write }) {
     look()
   }
 
-  function choose(name) {
+  function choose(option) {
     const el = box()
     if (!el || !begun.value) return
     const { start } = begun.value
     close()
-    void put(withMention(el.value, start, el.selectionEnd, name))
+    // A command takes text only, so it gets the path itself.
+    const command = el.value.startsWith("/")
+    let picked = option.kind === "member" ? `@${option.member.name}` : `@${option.file.name}`
+    if (option.kind === "file" && command) picked = option.file.shown
+    void put(withPicked(el.value, start, el.selectionEnd, picked))
+    if (option.kind === "file" && !command) attach(option.file)
   }
 
   /** Write `@name ` where the caret is. */
   function insert(name) {
     const el = box()
-    if (el) void put(withMention(el.value, el.selectionStart, el.selectionEnd, name))
+    if (el) void put(withPicked(el.value, el.selectionStart, el.selectionEnd, `@${name}`))
   }
 
   /** Write the `@` itself, which opens the list. */
@@ -65,19 +94,19 @@ export function useMentionPick({ room, box, write }) {
   /** Handle a key while the list is open; true when it was the list's. */
   function onKey(event) {
     if (!open.value || event.isComposing) return false
-    const count = names.value.length
+    const count = options.value.length
     if (event.key === "Escape") {
       dismissed = begun.value.start
       close()
     } else if (count && event.key === "ArrowDown") selected.value = (selected.value + 1) % count
     else if (count && event.key === "ArrowUp") selected.value = (selected.value + count - 1) % count
     else if (count && (event.key === "Enter" || event.key === "Tab") && !event.shiftKey)
-      choose(names.value[selected.value].name)
+      choose(options.value[selected.value])
     else return false
     event.preventDefault()
     event.stopPropagation()
     return true
   }
 
-  return { names, selected, open, look, close, choose, insert, begin, onKey }
+  return { options, word, selected, open, look, close, choose, insert, begin, onKey }
 }

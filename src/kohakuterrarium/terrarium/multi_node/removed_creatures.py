@@ -1,4 +1,4 @@
-"""The creatures that a machine still has to remove once it is back."""
+"""The creatures that a machine still has to remove or stop once it is back."""
 
 import asyncio
 from dataclasses import dataclass
@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 class RemovedCreature:
     """A creature that was removed while its ``machine`` could not be reached.
 
+    With another ``action`` (one of :data:`HOLDS`) it was not removed but held back.
     ``process`` is the process of the machine that ran it in ``graph_id``.
     ``subtree``: with everything below it. ``by_user``: also when it is privileged.
     """
@@ -26,6 +27,11 @@ class RemovedCreature:
     graph_id: str
     subtree: bool = False
     by_user: bool = False
+    action: str = "remove"
+
+    @property
+    def is_hold(self) -> bool:
+        return self.action != "remove"
 
     @property
     def key(self) -> str:
@@ -59,14 +65,22 @@ class RemovedCreatures(Notes[RemovedCreature]):
         self.under_way: set[str] = set()
 
     def names(self) -> set[str]:
-        """What the creatures are called, by id and by name."""
-        notes = self.everything()
-        return {called for one in notes for called in (one.creature_id, one.name)}
+        """What the creatures to remove are called, by id and by name."""
+        gone = [one for one in self.everything() if not one.is_hold]
+        return {called for one in gone for called in (one.creature_id, one.name)}
 
     def graphs(self) -> set[str]:
-        """The graphs that wait for such a creature to be removed."""
-        notes = self.everything()
-        return {one.graph_id for one in notes if one.key not in self.under_way}
+        """The graphs that wait for a creature to be removed."""
+        gone = [one for one in self.everything() if not one.is_hold]
+        return {one.graph_id for one in gone if one.key not in self.under_way}
+
+    def held_back(self, graph_id: str) -> dict[str, str]:
+        """Creatures of a graph -> what is to be done to them that is no removal."""
+        return {n.creature_id: n.action for n in self.of([graph_id]) if n.is_hold}
+
+    def withdraw(self, creature_id: str) -> None:
+        """Drop the note of a creature that was started or controlled since."""
+        self._take_off(creature_id)
 
 
 __all__ = ["RemovedCreature", "RemovedCreatures"]

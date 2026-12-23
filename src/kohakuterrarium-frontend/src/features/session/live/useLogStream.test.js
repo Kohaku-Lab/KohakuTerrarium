@@ -1,7 +1,8 @@
 import { mount } from "@vue/test-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { defineComponent, h } from "vue"
+import { computed, defineComponent, h } from "vue"
 
+import { logRows } from "@/features/session/model/debug/debugModel"
 import { useLogStream } from "./useLogStream"
 
 class FakeSocket {
@@ -55,6 +56,18 @@ describe("useLogStream", () => {
     api.connect()
     api.connect()
     expect(FakeSocket.all).toHaveLength(1)
+  })
+
+  it("shows every new line in what is computed from the lines", () => {
+    const { api } = withStream({ autoConnect: false })
+    const shown = computed(() => logRows(api.lines.value).map((row) => row.preview))
+    api.connect()
+    FakeSocket.all[0].open()
+    expect(shown.value).toEqual([])
+    FakeSocket.all[0].line("a")
+    expect(shown.value).toEqual(["a"])
+    FakeSocket.all[0].line("b")
+    expect(shown.value).toEqual(["a", "b"])
   })
 
   it("numbers lines monotonically across a clear", () => {

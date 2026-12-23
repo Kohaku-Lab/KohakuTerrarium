@@ -130,7 +130,6 @@ def test_web_server_records_ready_boundary(monkeypatch):
     monkeypatch.setattr(web_mod, "_resolve_config_dirs", lambda: (["c"], ["t"]))
     monkeypatch.setattr(web_mod, "create_app", lambda **_kwargs: app)
     monkeypatch.setattr(web_mod, "find_free_port", lambda **_kwargs: 8123)
-    monkeypatch.setattr(web_mod, "_publish_actual_port", lambda *_args: None)
     _serve_nothing(monkeypatch)
     monkeypatch.setattr(
         web_mod,

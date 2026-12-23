@@ -78,10 +78,12 @@ kt serve start --host 0.0.0.0 --port 8001 --dev --log-level INFO
 kt serve status                 # running/stopped/stale, PID, URL, uptime
 kt serve logs --follow          # tail the daemon log
 kt serve logs --lines 200
-kt serve stop                   # SIGTERM + grace (default 5s) then SIGKILL
-kt serve stop --timeout 30
+kt serve stop                   # ends in order, and is ended after 30 s
+kt serve stop --timeout 60       # give it longer
 kt serve restart                # stop then start
 ```
+
+`stop` and `restart` have the server save its sessions and end what they run. While creatures are at work, the command names them. After `--timeout` seconds the server is ended whatever it does. The sessions that ran come back with the next start, and a creature that was in the middle of a turn goes on with it.
 
 State files, under `KT_CONFIG_DIR` when it is set (`--home-dir` moves the server's data, not these):
 
@@ -149,7 +151,18 @@ With [`node.process: separate`](../reference/configuration.md#node-process-nodej
 - **It ends three times within ten minutes without such a session.** It stays stopped until you press **Start again** on the page, or restart KT. Saved sessions stay listed.
 - **You restart it** in Settings (Creature runtime → Restart the creatures). The page stays, and creatures at work go on by themselves, as after a restart of the server.
 
-The log file of the server, in `~/.kohakuterrarium/logs/`, has the exit code of a process that ended. Old log files are [deleted after 30 days](../reference/configuration.md#log-files-logsjson).
+With [accounts](authentication.md), the process of an account ends after 15 minutes in which nobody needed it ([`idle_minutes`](../reference/configuration.md#node-process-nodejson)), which frees its memory. The next page or request of the account starts it again, with its sessions as they were. It does not end while something in it goes on or may wake up by itself:
+
+- a page, a terminal or a connected machine of the account
+- a creature at work, a job, a message that waits, or context compaction
+- a Gem, also a resting one, or an invited agent from outside KT
+- a Drive that is active, waiting or blocked
+- a trigger, such as a timer (a channel alone does not count), or an input of a package, such as a chat app
+- an open browser, a connected MCP server, or a task that a package started
+- a session that is not saved
+- a plugin that says so with `keeps_awake()`
+
+The server and this process each write a log file in `~/.kohakuterrarium/logs/`; the one of the server has the exit code of a process that ended. The Logs view (Debug tab of a session) shows both in order of time and can filter by one. Old log files are [deleted after 30 days](../reference/configuration.md#log-files-logsjson).
 
 ## Troubleshooting
 

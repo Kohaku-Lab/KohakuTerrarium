@@ -110,6 +110,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self.unread = 0
 
         self.ui = ui
+        # the first drawing begins with its name (inline): another session stands above
+        self.headed = False
         # its history can be read again (it has a session): old cells may leave the document
         self.saved = False
         # this creature's transcript; shown while it has the focus
@@ -295,6 +297,9 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self.artifacts.clear()
         self.drawn = Drawn()
         self._turn = None
+        headed, self.headed = self.headed, False
+        if headed and self._inline():
+            self.render("divider", self.name)
 
     def _leave(self) -> None:
         # the document keeps everything, open cells included; only the live rows go

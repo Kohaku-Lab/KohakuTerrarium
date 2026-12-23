@@ -30,6 +30,7 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
+from kohakuterrarium.builtins.ktui.everywhere import LOOKS_EVERY
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
@@ -54,6 +55,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import draw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup import state as setup_state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
@@ -129,6 +131,42 @@ def _printer(folder: Path) -> str:
     path.write_text(PRINTER, encoding="utf-8")
     python = Path(sys.executable).as_posix()
     return f'[/bash]\n@@command="{python}" "{path.as_posix()}"\n[bash/]'
+
+
+async def _go_on_there(url: str, session_id: str) -> None:
+    """Inline, a session shown after another one begins with the creature's name; the name
+    is not written again when the link comes back."""
+    app = App(backend="test", size=(100, 30), interrupt="event", mode="inline")
+    session = RemoteSession(url, session_id)
+    await session.open()
+    (creature,) = session.creatures.values()
+    config = KtuiConfig(renderer="inline")
+    shell = KtuiShell(session.engine, creature.creature_id, config, app=app)
+    shell.follows_another = True
+    shell.attach(creature)
+    drawn = []
+
+    async def connected() -> None:
+        await draw(session, shell)
+        drawn.append(True)
+
+    session.on_connect = connected
+    link = asyncio.create_task(session.run())
+    run = asyncio.create_task(shell.run())
+    try:
+        await _until(lambda: len(drawn) == 1, "the link")
+        await session.drop()
+        await _until(lambda: len(drawn) == 2, "the link again")
+        app.sync()
+        shown = [line for line in app.history() if line.strip()]
+        name = f"── {creature.name} ──"
+        assert name in shown[0], shown
+        assert sum(name in line for line in shown) == 1, shown
+    finally:
+        shell.exit()
+        await asyncio.wait_for(run, 10)
+        link.cancel()
+        await session.close()
 
 
 async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
@@ -367,6 +405,12 @@ def _words(app: App, words: tuple[str, ...]) -> list[str]:
     """Those of ``words`` that one reading of the screen shows."""
     screen = "\n".join(app.screen())
     return [word for word in words if word in screen]
+
+
+def _key_line(app: App) -> str:
+    """The lowest row with text. Inline, rows below it stay empty after the row that says a
+    turn runs is gone."""
+    return next((row for row in reversed(app.screen()) if row.strip()), "")
 
 
 def _page(app: App) -> list:
@@ -747,8 +791,8 @@ class TestKtuiWorkflow:
             )
             # the block has the keys: the key line names them, and how to leave
             await _until(
-                lambda: "esc leave " in app.screen()[-1]
-                and "←→ change" in app.screen()[-1],
+                lambda: "esc leave " in _key_line(app)
+                and "←→ change" in _key_line(app),
                 "the block's keys",
             )
             app.inject({"key": "down"}, {"key": "enter"})
@@ -1077,6 +1121,19 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: KtuiConfig.load().theme == "tokyo-night", "the saved theme"
             )
+            # what a Gem or an outside agent set for every screen is taken, once
+            save_prefs(
+                {"theme": "light", "kt.attention.attentionSound": True}, everywhere=True
+            )
+            await _until(
+                lambda: (KtuiConfig.load().theme, KtuiConfig.load().attention["bell"])
+                == ("kohaku-light", True),
+                "the light theme and the bell",
+            )
+            await _type(app, "/theme tokyo-night")
+            save_prefs({"theme": "light"})
+            await asyncio.sleep(LOOKS_EVERY + 0.5)
+            assert KtuiConfig.load().theme == "tokyo-night", "chosen here, it stays"
             await _type(app, "/definitely-not-a-command")
             await _until(
                 lambda: "unknown command" in _seen(app), "the unknown-command error"
@@ -1716,10 +1773,15 @@ class TestKtuiWorkflow:
                 view.render("user_message", f"question {i}.")
                 view.render("text", f"answer {i}.")
                 view.render("assistant_end")
+            await _until(
+                lambda: "answer 99." in "\n".join(app.screen()), "the last turn"
+            )
             app.inject({"key": "ctrl+t"})
-            await _until(lambda: "answer 99." in _seen(app), "the recent part inline")
+            await _until(
+                lambda: "older turns not shown" in _seen(app), "the recent part inline"
+            )
             written = _seen(app)
-            assert "older turns not shown" in written and "/older" in written
+            assert "/older" in written and "answer 99." in written
             assert "question 98." in written and "question 50." not in written
             app.inject({"key": "ctrl+t"})
             await _until(lambda: shell.mode == "fullscreen", "full screen again")
@@ -1780,6 +1842,8 @@ class TestKtuiWorkflow:
             ScriptEntry(
                 "[/ask_user]\n@@question=Favourite colour?\n[ask_user/]", match="ask"
             ),
+            ScriptEntry("one moment " * 12, delay_per_chunk=0.3),
+            ScriptEntry("all of it"),
             ScriptEntry("you said blue"),
             ScriptEntry("said while away", match="meanwhile"),
             ScriptEntry("back again", match="again"),
@@ -1884,6 +1948,10 @@ class TestKtuiWorkflow:
         await _type(app, "hello")
         await _until(lambda: "served answer" in screen(), "the served reply")
 
+        def said() -> list[str]:
+            shown = shell.focused.view.messages.values()
+            return [m.text for m in shown if m.kind == "user"]
+
         # a re-run made in the server: the transcript shows the new version
         def replies() -> list[int]:
             shown = shell.focused.view.messages.items()
@@ -1901,6 +1969,16 @@ class TestKtuiWorkflow:
         await _type(app, "ask me")
         # the question is only announced; F2 opens it and the draft waits meanwhile
         await _until(lambda: "F2 to answer" in screen(), "the question")
+        # what is sent while the question waits joins at once, what is sent into a reply
+        # waits for its end; the same words three times stand there three times
+        await _type(app, "hurry please")
+        await _until(lambda: "hurry please" in screen(), "the first taken")
+        await _type(app, "hurry please")
+        await _type(app, "hurry please")
+        assert screen().count("queued · hurry please") == 2
+        await _until(lambda: "all of it" in screen(), "the reply to the others")
+        assert said().count("hurry please") == screen().count("hurry please") == 3
+        assert "queued" not in screen()
         app.inject({"text": "red then"})
         await _until(lambda: "red then" in screen(), "the draft")
         await asyncio.sleep(0.5)
@@ -1932,8 +2010,8 @@ class TestKtuiWorkflow:
         await session.post(chat, {"message": "meanwhile"}, timeout=30)
         await _until(lambda: bool(redrawn) and session.connected, "the reconnect")
         await _until(lambda: "said while away" in screen(), "what it missed")
-        said = [m.text for m in shell.focused.view.messages.values()]
-        assert (said.count("ask me"), said.count("meanwhile")) == (1, 1)
+        once = [said().count(w) for w in ("ask me", "meanwhile", "hurry please")]
+        assert once == [1, 1, 3]
         assert shell.focused.view.doc is shown and "served again" not in screen()
 
         # nor is anything drawn twice when a creature joins; one that is gone cannot be
@@ -2068,6 +2146,7 @@ class TestKtuiWorkflow:
         assert len(shell.entries) == 1
         ((_, there),) = session.moved.items()
         assert there.session_id not in ("", session_id)
+        await _go_on_there(url, there.session_id)
 
         # /stop: confirmed, the session stops in the server (it stays saved), ktui leaves;
         # /exit would have left it running

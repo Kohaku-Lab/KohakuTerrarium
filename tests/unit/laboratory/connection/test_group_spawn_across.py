@@ -8,7 +8,6 @@ from dataclasses import replace
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
-from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.laboratory import bundle
 from kohakuterrarium.laboratory.adapters.terrarium import files
 from kohakuterrarium.laboratory.adapters.terrarium.group import NAMESPACE
@@ -267,13 +266,16 @@ async def test_the_user_removes_a_creator_or_a_whole_line(scout):
 
         far = await child_of(engines, lead, "w2", scout, name="far")
         await service.leave()
-        with pytest.raises((ConflictError, KeyError)):
-            await service.remove_creature(lead.creature_id, subtree=True)
+        waiting = await service.remove_creature(lead.creature_id, subtree=True)
+        assert {(one["name"], one["machine"]) for one in waiting} == {
+            ("lead", "w1"),
+            ("last", "w1"),
+        }
+        assert far.creature_id not in engines["w2"]._creatures
+        assert lead.creature_id in engines["w1"]._creatures
         await service.come_back()
         await service.list_creatures()
-        await service.remove_creature(lead.creature_id, subtree=True)
-        assert far.creature_id not in engines["w2"]._creatures
-        assert lead.creature_id not in engines["w1"]._creatures
+        await wait_until(lambda: not engines["w1"].list_creatures(), timeout=10)
 
 
 async def test_a_creature_of_the_host_has_children_on_workers(scout):
@@ -551,6 +553,29 @@ async def test_a_new_host_corrects_what_a_machine_was_told_before():
         service.group.kin.forget("w1")
         await service.list_creatures()
         await service.group.kin.settled()
+        assert machine_links(engines["w1"], info.graph_id) == {}
+
+
+async def test_a_machine_that_left_while_it_was_told_is_told_again(monkeypatch):
+    async with two_workers() as (service, engines, _w1, _w2):
+        info = await service.add_creature(AgentConfig(name="lead"), on_node="w1")
+        await service.group.kin.settled()
+        service.group.kin.forget("w1")
+        stale = {"machines": ["w2"], "creator": "", "has_team": True}
+        ask, restarts = service.node_call, ["w1"]
+
+        async def restarted_meanwhile(*args, node, **kwargs):
+            answer = await ask(*args, node=node, **kwargs)
+            if node in restarts:
+                restarts.remove(node)
+                engines[node]._kin_elsewhere = {info.creature_id: stale}
+                service.group.kin.forget(node)
+            return answer
+
+        monkeypatch.setattr(service, "node_call", restarted_meanwhile)
+        await service.list_creatures()
+        await service.group.kin.settled()
+        assert restarts == []
         assert machine_links(engines["w1"], info.graph_id) == {}
 
 

@@ -1,4 +1,4 @@
-"""Unit tests for the attach log + trace WS endpoints (with fake WS)."""
+"""Unit tests for the attach trace WS endpoint (with fake WS)."""
 
 import asyncio
 from contextlib import asynccontextmanager
@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from fastapi import WebSocketDisconnect
 
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.studio.attach import log as log_mod
 from kohakuterrarium.studio.attach import trace as trace_mod
 from kohakuterrarium.studio.node.attach.events import find_store, is_of_agent
 from kohakuterrarium.terrarium import Terrarium
@@ -42,79 +41,6 @@ class _FakeWebSocket:
     async def close(self, code=None):
         self.closed = True
         self.close_code = code
-
-
-# ── log.run_log_attach ──────────────────────────────────────
-
-
-class TestRunLogAttach:
-    async def test_no_log_file_closes(self, monkeypatch):
-        monkeypatch.setattr(log_mod, "current_log_path", lambda: None)
-        ws = _FakeWebSocket()
-        await log_mod.run_log_attach(ws)
-        assert ws.accepted
-        assert ws.closed
-        assert any(s["type"] == "error" for s in ws.sent)
-
-    async def test_tail_file_runs(self, monkeypatch, tmp_path):
-        log_file = tmp_path / "log.txt"
-        log_file.write_text("[12:34:56] [mod] [INFO] hello\n")
-        monkeypatch.setattr(log_mod, "current_log_path", lambda: log_file)
-
-        async def _instant_tail(path, ws):
-            return  # Skip the infinite poll loop.
-
-        monkeypatch.setattr(log_mod, "_tail_file", _instant_tail)
-        ws = _FakeWebSocket()
-        await log_mod.run_log_attach(ws)
-        # meta frame sent.
-        assert any(s["type"] == "meta" for s in ws.sent)
-
-    async def test_disconnect_swallowed(self, monkeypatch, tmp_path):
-        log_file = tmp_path / "log.txt"
-        log_file.write_text("x")
-        monkeypatch.setattr(log_mod, "current_log_path", lambda: log_file)
-
-        async def _disconnect(path, ws):
-            raise WebSocketDisconnect()
-
-        monkeypatch.setattr(log_mod, "_tail_file", _disconnect)
-        ws = _FakeWebSocket()
-        await log_mod.run_log_attach(ws)
-        # No re-raise — handler returned cleanly.
-
-    async def test_exception_logs_and_closes(self, monkeypatch, tmp_path):
-        log_file = tmp_path / "log.txt"
-        log_file.write_text("x")
-        monkeypatch.setattr(log_mod, "current_log_path", lambda: log_file)
-
-        async def _boom(path, ws):
-            raise RuntimeError("bad")
-
-        monkeypatch.setattr(log_mod, "_tail_file", _boom)
-        ws = _FakeWebSocket()
-        await log_mod.run_log_attach(ws)
-        # Error frame sent + closed.
-        assert any(s["type"] == "error" for s in ws.sent[1:])
-
-
-# ── log._tail_file ──────────────────────────────────────────
-
-
-class TestTailFile:
-    async def test_reads_seed_lines_then_polls(self, tmp_path):
-        log_file = tmp_path / "live.log"
-        log_file.write_text(
-            "[12:00:01] [mod] [INFO] seed1\n" "[12:00:02] [mod] [INFO] seed2\n"
-        )
-        ws = _FakeWebSocket(raise_disconnect_after=1)
-        try:
-            await log_mod._tail_file(log_file, ws)
-        except WebSocketDisconnect:
-            pass
-        # First lines flushed before disconnect.
-        assert ws.sent
-        assert ws.sent[0]["type"] == "line"
 
 
 # ── trace.run_trace_attach ──────────────────────────────────

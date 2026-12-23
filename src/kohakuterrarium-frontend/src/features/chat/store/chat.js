@@ -2,13 +2,14 @@ import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, toRaw, watch } from "vue"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
-import { readSummary, rowFor, runningRow } from "@/features/chat/message/compaction"
+import { readSummary, rowFor, runningRow, writerOf } from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
 import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
 import { awayActions } from "./away"
 import { secondTabActions } from "./secondTab"
+import { unansweredActions } from "./unanswered"
 import { ackLiveWidget, closeAllLiveWidgets, closeLiveWidget, openLiveWidget } from "./liveWidgets"
 
 import {
@@ -41,6 +42,7 @@ import {
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useHostsStore } from "@/platform/hosts/hosts"
@@ -1454,6 +1456,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       if (opts?.total_tokens != null) tc.total_tokens = opts.total_tokens
       if (opts?.prompt_tokens != null) tc.prompt_tokens = opts.prompt_tokens
       if (opts?.completion_tokens != null) tc.completion_tokens = opts.completion_tokens
+      if (opts?.cached_tokens != null) tc.cached_tokens = opts.cached_tokens
       if (tc.jobId) completedJobs.add(tc.jobId)
       if (jobId) completedJobs.add(jobId)
     }
@@ -1464,7 +1467,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     const round = evt.compact_round || evt.round || 0
     const fields = {
       round,
-      ...(status === "done" ? readSummary(evt) : { summary: "" }),
+      ...(status === "done" ? { ...readSummary(evt), ...writerOf(evt) } : { summary: "" }),
       status,
       messagesCompacted: evt.messages_compacted || 0,
     }
@@ -1758,6 +1761,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
               total_tokens: evt.total_tokens,
               prompt_tokens: evt.prompt_tokens,
               completion_tokens: evt.completion_tokens,
+              cached_tokens: evt.cached_tokens,
             },
             evt.job_id,
           ) || tool,
@@ -1783,6 +1787,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
               total_tokens: evt.total_tokens,
               prompt_tokens: evt.prompt_tokens,
               completion_tokens: evt.completion_tokens,
+              cached_tokens: evt.cached_tokens,
             },
             evt.job_id,
           ) || tool,
@@ -1931,11 +1936,21 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
             total_tokens: evt.total_tokens,
             prompt_tokens: evt.prompt_tokens,
             completion_tokens: evt.completion_tokens,
+            cached_tokens: evt.cached_tokens,
           },
           evt.job_id,
         ) || tool,
         evt,
       )
+    } else if (t === "subagent_token_usage") {
+      // What a sub-agent without a result yet has used so far.
+      const tool = evt.job_id ? findToolByJobId(evt.job_id) : null
+      if (tool?.kind === "subagent" && !completedJobs.has(evt.job_id)) {
+        tool.total_tokens = evt.total_tokens
+        tool.prompt_tokens = evt.prompt_tokens
+        tool.completion_tokens = evt.completion_tokens
+        tool.cached_tokens = evt.cached_tokens
+      }
     } else if (t === "subagent_tool") {
       const toolName = evt.tool_name || ""
       const saName = evt.subagent || ""
@@ -1984,7 +1999,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       const skipped = runningRow(result, evt.compact_round || evt.round || 0)
       if (skipped) {
         skipped.status = "skipped"
-        skipped.reason = evt.reason || ""
+        Object.assign(skipped, { reason: evt.reason || "", ...writerOf(evt) })
       }
     } else if (t === "processing_error") {
       cur = null
@@ -2702,6 +2717,10 @@ const _chatStoreOptions = {
       const id = state._instanceGraphId || state._instanceId
       return Boolean(cluster.awayOf(id, home) || cluster.isSilent(home))
     },
+    /** Whether the process of this computer's creatures takes connections, where it matters. */
+    ownNodeReady: (state) =>
+      (state.sessionInfo?.homeNode || "_host") !== "_host" ||
+      useNodeProcessStore().status.state === "ready",
     currentMessages: (state) => {
       if (!state.activeTab) return []
       return state.messagesByTab[state.activeTab] || []
@@ -2859,6 +2878,7 @@ const _chatStoreOptions = {
     ...chatNameActions,
     ...secondTabActions,
     ...awayActions,
+    ...unansweredActions,
     isWorkspaceMovePending(runtimeId) {
       return useConversationsStore().isPwdChangePending(
         runtimeId,
@@ -2931,7 +2951,7 @@ const _chatStoreOptions = {
         // down + re-mounting every panel watching it.
         return
       }
-      if (this._instanceId !== instance.id) this._sentInputIds?.clear()
+      if (this._instanceId !== instance.id) this._forgetSentInputs()
       this._cleanup()
       const generation = ++this._instanceGeneration
       this._instanceId = instance.id
@@ -3400,7 +3420,7 @@ const _chatStoreOptions = {
         this._addMsg(tab, msg)
       }
 
-      this._ws.send(JSON.stringify(payload))
+      this._sendInput(tab, payload)
       _rememberSentInput(this, eventId)
       this._capturePendingBranchPath(target, payload.branch_view)
       // Flip processing optimistically — the backend's
@@ -3564,6 +3584,7 @@ const _chatStoreOptions = {
           console.warn("Failed to parse WS message:", err)
           return
         }
+        this._noteAnswer(data)
         if (data.type !== "error") {
           this._reconnectDelay = RECONNECT_MS
           this._machineLeftTold = false
@@ -3578,6 +3599,7 @@ const _chatStoreOptions = {
       ws.onclose = (event) => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
         this.wsStatus = "reconnecting"
+        this._noteClosed(event?.code)
         this._chatHeard = false
         this.modelRecoveryByTab = {}
         // The follow-up marker only describes frames on this connection.
@@ -3610,9 +3632,9 @@ const _chatStoreOptions = {
         if (this.awayMachine) this._restWhileAway()
         this._machineWatchStop = markRaw(
           watch(
-            () => [this.machineMissing, this.awayMachine],
-            ([missing, away]) => {
-              if (!missing) again()
+            () => [this.machineMissing, this.awayMachine, this.ownNodeReady],
+            ([missing, away, ready]) => {
+              if (!missing && ready) again()
               else if (away) this._restWhileAway()
             },
           ),
@@ -3667,6 +3689,7 @@ const _chatStoreOptions = {
         }
         this._wsBuffer = []
       }
+      this._sendUnanswered()
       void this._reviewWaiting()
     },
 
@@ -3784,14 +3807,16 @@ const _chatStoreOptions = {
         const isTokenEvt =
           (evt.type === "activity" && evt.activity_type === "token_usage") ||
           evt.type === "token_usage"
-        if (isTokenEvt && !backendOwned) {
+        // What writing a summary took says nothing about the context.
+        const isCompactEvt = evt.type === "compact_complete" || evt.type === "compact_skipped"
+        if ((isTokenEvt || isCompactEvt) && !backendOwned) {
           const prev = this.tokenUsage[source]
           this.tokenUsage[source] = {
             prompt: prev.prompt + (evt.prompt_tokens || 0),
             completion: prev.completion + (evt.completion_tokens || 0),
             total: prev.total + (evt.total_tokens || 0),
             cached: prev.cached + (evt.cached_tokens || 0),
-            lastPrompt: evt.prompt_tokens || prev.lastPrompt,
+            lastPrompt: (isTokenEvt && evt.prompt_tokens) || prev.lastPrompt,
             cost: sumCosts([prev.cost, costIn(evt, evt.total_tokens)]),
           }
         }
@@ -4408,6 +4433,7 @@ const _chatStoreOptions = {
         typeof newContent === "string" ? [{ type: "text", text: newContent }] : newContent
       const normalized = normalizeMessageContent(contentParts)
       Object.assign(msg, normalized)
+      if (this._changeKept(eventId, contentParts)) return
       if (this._ws?.readyState === WebSocket.OPEN) {
         this._ws.send(
           JSON.stringify({
@@ -4422,7 +4448,7 @@ const _chatStoreOptions = {
 
     /** Send a message that a restart left unsent. */
     sendUnsentMessage(tab, eventId) {
-      if (this._ws?.readyState !== WebSocket.OPEN) return
+      if (this._ws?.readyState !== WebSocket.OPEN || this._sendKept(eventId)) return
       this._ws.send(JSON.stringify({ type: "input_send", target: tab, event_id: eventId }))
     },
 
@@ -4439,6 +4465,10 @@ const _chatStoreOptions = {
       const idx = queue.findIndex((m) => m.eventId === eventId)
       if (idx === -1) return Promise.resolve(false)
       if (queue[idx].waitsFor) return this._takeWaitingBack(tab, eventId)
+      if (this._dropKept(eventId)) {
+        queue.splice(idx, 1)
+        return Promise.resolve(true)
+      }
       if (this._ws?.readyState === WebSocket.OPEN) {
         queue[idx].cancelling = true
         this._ws.send(JSON.stringify({ type: "input_cancel", target: tab, event_id: eventId }))
@@ -4825,12 +4855,15 @@ const _chatStoreOptions = {
         return
       }
 
+      if (at === "compact_skipped" || at === "compact_complete")
+        this._applyCreatureUsage(source, data.totals, data.context_tokens)
+
       if (at === "compact_skipped") {
         const round = data.compact_round || data.round || 0
         const existing = runningRow(msgs, round)
         if (existing) {
           existing.status = "skipped"
-          existing.reason = data.reason || ""
+          Object.assign(existing, { reason: data.reason || "", ...writerOf(data) })
         }
         return
       }
@@ -4840,6 +4873,7 @@ const _chatStoreOptions = {
         const fields = {
           round,
           ...readSummary(data),
+          ...writerOf(data),
           status: "done",
           messagesCompacted: data.messages_compacted || 0,
         }
@@ -4964,6 +4998,7 @@ const _chatStoreOptions = {
         if (data.total_tokens != null) tc.total_tokens = data.total_tokens
         if (data.prompt_tokens != null) tc.prompt_tokens = data.prompt_tokens
         if (data.completion_tokens != null) tc.completion_tokens = data.completion_tokens
+        if (data.cached_tokens != null) tc.cached_tokens = data.cached_tokens
         if (at === "subagent_done") this._recordSubagentUsage(source, data.job_id, data)
       } else if (at === "tool_error" || at === "subagent_error") {
         let tc = this._findToolPart(source, msgs, name, data.job_id)
@@ -5004,6 +5039,7 @@ const _chatStoreOptions = {
         if (data.total_tokens != null) tc.total_tokens = data.total_tokens
         if (data.prompt_tokens != null) tc.prompt_tokens = data.prompt_tokens
         if (data.completion_tokens != null) tc.completion_tokens = data.completion_tokens
+        if (data.cached_tokens != null) tc.cached_tokens = data.cached_tokens
         if (at === "subagent_error") this._recordSubagentUsage(source, data.job_id, data)
       } else if (at === "subagent_token_update") {
         // Live token usage update from a running sub-agent
@@ -5015,6 +5051,7 @@ const _chatStoreOptions = {
           if (data.total_tokens) sa.total_tokens = data.total_tokens
           if (data.prompt_tokens) sa.prompt_tokens = data.prompt_tokens
           if (data.completion_tokens) sa.completion_tokens = data.completion_tokens
+          if (data.cached_tokens) sa.cached_tokens = data.cached_tokens
         }
       } else if (at?.startsWith("subagent_tool_")) {
         // Sub-agent internal tool activity: find parent by job_id or name
@@ -7271,7 +7308,7 @@ const _chatStoreOptions = {
      * new live instance afterwards.
      */
     unbindFromInstance() {
-      this._sentInputIds?.clear()
+      this._forgetSentInputs()
       this._cleanup()
       this._instanceGeneration++
       this._instanceId = null
@@ -8203,7 +8240,7 @@ function _factoryFor(scope) {
       registerScopeDisposer(scope, (pinia) => {
         try {
           removeAttentionScope(scope)
-          useFn(pinia)._sentInputIds?.clear()
+          useFn(pinia)._forgetSentInputs()
           useFn(pinia)._cleanup?.()
           disposeScopeStore(useFn(pinia), pinia)
         } catch {

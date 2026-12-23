@@ -1,5 +1,6 @@
 """``studio/manage/know/settings``: every group of settings, with its value now."""
 
+import json
 import re
 from pathlib import Path
 
@@ -7,20 +8,30 @@ import pytest
 
 import kohakuterrarium
 from kohakuterrarium.api.app import create_app
-from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.studio.identity.llm.backends import save_backend_record
-from kohakuterrarium.studio.identity.mcp.servers import save_servers
-from kohakuterrarium.studio.identity.ui_prefs import save_prefs
+from kohakuterrarium.studio.identity.llm.profiles import save_profile_record
+from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
+from kohakuterrarium.studio.identity.ui_prefs import (
+    load_prefs,
+    save_prefs,
+    set_everywhere,
+)
+from kohakuterrarium.studio.manage.adjust import adjust
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.know import guide
 from kohakuterrarium.studio.manage.know.look import know
-from kohakuterrarium.studio.manage.know.settings.entry import Here
+from kohakuterrarium.studio.manage.know.settings.entry import ACCESS, Here
 from kohakuterrarium.studio.manage.know.settings.show import ENTRIES, show, visible
+from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.utils import log_files
 
 FRONTEND = Path(kohakuterrarium.__file__).parents[1] / "kohakuterrarium-frontend/src"
 SECTIONS = FRONTEND / "features/settings/builtinSections.js"
+CHANGED = FRONTEND / "features/settings/changed/changedText.js"
+# Their values are named by what the user calls them: a plugin, a package, a server.
+NAMED_BY_THINGS = {"modules", "packages", "mcp"}
 CARD = re.compile(r'(?<!:)\bdata-place="([^"]+)"')
 IDS = [entry.id for entry in ENTRIES]
 
@@ -34,6 +45,7 @@ ROUTES = {
     "/api/settings/computer": "computer-places",
     "/api/settings/config-files": "config-files",
     "/api/settings/default-model": "models",
+    "/api/settings/compact-model": "compaction-model",
     "/api/settings/drives": "drives",
     "/api/settings/keys": "keys",
     "/api/settings/logs": "logs",
@@ -299,6 +311,160 @@ async def test_one_entry_a_section_and_a_search(tmp_path):
     assert "No setting fits" in await show(here, search="zebra")
     with pytest.raises(NotFoundError, match="there are: account"):
         await show(here, "nothing")
+
+
+def test_every_entry_says_whether_a_manager_changes_it():
+    assert {e.id for e in ENTRIES if e.write} == {
+        *(
+            "look",
+            "display",
+            "notifications",
+            "spawn",
+            "image-context",
+            "session-summary",
+        ),
+        *("models", "modules", "mcp", "packages", "approvals", "logs"),
+        "compaction-model",
+    }
+    for entry in ENTRIES:
+        assert (entry.write is None) == bool(entry.by_user), entry.id
+    hands = {e.id for e in ENTRIES if e.by_user == ACCESS}
+    assert {"keys", "subscriptions", "ways", "public-requests", "account"} <= hands
+    assert {"devices", "machines", "own-providers"} <= hands
+
+
+def test_the_page_has_words_for_every_value_a_manager_changes(tmp_path):
+    here = _here(tmp_path)
+    labels = re.findall(
+        r'^  "([a-z_.-]+)": "[\w.]+",$', CHANGED.read_text("utf-8"), re.M
+    )
+    assert sorted(labels) == sorted(
+        f"{entry.id}.{name}"
+        for entry in ENTRIES
+        if entry.write and entry.id not in NAMED_BY_THINGS
+        for name in entry.write.takes(here)
+    )
+
+
+# A value each writer takes, and one that it refuses.
+CHANGES = {
+    "look": ({"theme": "Light", "language": "de"}, {"theme": "pink"}),
+    "display": ({"zoom": "120%", "text_size": "larger"}, {"zoom": 9}),
+    "notifications": ({"sound": "on"}, {"sound": "maybe"}),
+    "spawn": ({"first": 4, "ratio": 0.25}, {"ratio": "x"}),
+    "image-context": ({"count": 7}, {"count": 0}),
+    "session-summary": ({"source": "off"}, {"source": "tea"}),
+    "models": (None, {"default": "no/such"}),
+    "compaction-model": ({"model": "acme/cheap"}, {"model": "no/such"}),
+    "modules": ({"name": "permgate", "on": False}, {"name": "nothing", "on": True}),
+    "mcp": ({"add": {"name": "files", "command": "srv"}}, {"add": {"name": "x"}}),
+    "packages": (None, {"remove": "nothing"}),
+    "approvals": ({"ask": False}, {"ask": "perhaps"}),
+    "logs": ({"keep_days": 3}, {"keep_days": 1.5}),
+}
+
+
+async def test_a_change_tells_the_old_value_and_the_call_it_gives_undoes_it(tmp_path):
+    here = _here(tmp_path)
+    assert set(CHANGES) == {entry.id for entry in ENTRIES if entry.write}
+    approvals.choose(True)
+    save_prefs({"kt-locale": "en"})
+    save_backend_record(
+        name="acme",
+        backend_type="openai",
+        base_url="https://acme.example/v1",
+        api_key_env="",
+    )
+    save_profile_record("cheap", "acme-small", "acme")
+
+    async def change(name, values):
+        args = {"setting": name, "values": values}
+        return await adjust(here.service, here.reach, args)
+
+    for name, (good, bad) in CHANGES.items():
+        with pytest.raises((InvalidRequestError, NotFoundError, ValueError)):
+            await change(name, bad)
+        with pytest.raises(InvalidRequestError, match="'values' is an object"):
+            await change(name, None)
+        if good is None:
+            continue
+        before = await show(_here(tmp_path), name)
+        done = await change(name, good)
+        assert done.did["do"] == "set" and done.did["setting"] == name
+        assert (
+            " → " in done.did["text"] and done.did["text"].split("; ")[0] in done.text
+        )
+        assert done.did["page"].startswith(("settings/", "library/"))
+        assert [
+            f"{c['name']}: {c['was']} → {c['now']}" for c in done.did["changes"]
+        ] == (done.did["text"].split("; "))
+        assert (await change(name, good)).did is None, "it is so already"
+        assert await show(_here(tmp_path), name) != before, name
+        for back in re.findall(
+            r"^Back: kt_set\(.*, values=(\{.*\})\)$", done.text, re.M
+        ):
+            await change(name, json.loads(back))
+        assert await show(_here(tmp_path), name) == before, name
+
+
+async def test_what_is_in_the_hands_of_the_user_gets_the_way_there(tmp_path):
+    here = _here(tmp_path)
+    for name in ("keys", "own-providers", "drives"):
+        answer = await adjust(here.service, here.reach, {"setting": name, "values": {}})
+        assert answer.did is None and "(/?open=settings/" in answer.text
+    # Two groups of one section: it has to say which.
+    with pytest.raises(InvalidRequestError, match="look, display"):
+        await adjust(here.service, here.reach, {"setting": "appearance"})
+
+
+async def test_an_account_changes_what_its_page_changes(tmp_path):
+    bob = _here(tmp_path, user_id=2, runs_host=False, changes_host=False)
+    look = {"setting": "look", "values": {"theme": "light"}}
+    assert (await adjust(bob.service, bob.reach, look)).did
+    assert load_prefs(2)["theme"] == "light" and load_prefs()["theme"] == "system"
+    with pytest.raises(NotFoundError):
+        await adjust(bob.service, bob.reach, {"setting": "logs", "values": {}})
+    # One who runs it, where the page asks for the admin token.
+    owner = _here(tmp_path, runs_host=True, changes_host=False)
+    assert "[kt_set]" not in _line(await show(owner), "logs")
+    assert "[kt_set]" in _line(await show(owner), "look")
+    kept = {"setting": "logs", "values": {"keep_days": 1}}
+    refused = await adjust(owner.service, owner.reach, kept)
+    assert refused.did is None and "admin token" in refused.text
+    assert log_files.load_settings().keep_days != 1
+
+
+def _line(text, name):
+    return next(x for x in text.splitlines() if x.startswith(f"{name}: "))
+
+
+async def test_what_a_browser_chose_is_no_order_for_the_others(tmp_path):
+    save_prefs({"theme": "dark"})
+    assert not set_everywhere(load_prefs())
+    here = _here(tmp_path)
+    change = {"setting": "look", "values": {"theme": "light"}}
+    await adjust(here.service, here.reach, change)
+    first = set_everywhere(load_prefs())
+    assert list(first) == ["theme"]
+    save_prefs({"theme": "dark"})
+    assert set_everywhere(load_prefs()) == first
+    await adjust(here.service, here.reach, change)
+    assert set_everywhere(load_prefs())["theme"] > first["theme"]
+
+
+async def test_a_key_given_to_an_mcp_server_is_not_repeated(tmp_path):
+    here, secret = _here(tmp_path), "sk-Zebra4711Quagga"
+    server = {"name": "s", "command": f"srv --key {secret}", "env": {"K": secret}}
+    args = {"setting": "mcp", "values": {"add": server}}
+    done = await adjust(here.service, here.reach, args)
+    assert load_servers()[0]["env"] == {"K": secret}
+    server["connect_timeout"] = secret
+    with pytest.raises(InvalidRequestError) as wrong:
+        await adjust(here.service, here.reach, args)
+    gone = {"setting": "mcp", "values": {"remove": "s"}}
+    removed = await adjust(here.service, here.reach, gone)
+    told = f"{done.text}{done.did}{wrong.value}{removed.text}{removed.did}"
+    assert secret not in told and "1 variables or headers set" in told
 
 
 async def test_nothing_secret_is_ever_told(tmp_path):

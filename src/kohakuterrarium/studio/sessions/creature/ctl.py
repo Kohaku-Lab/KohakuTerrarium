@@ -24,9 +24,14 @@ async def start(service: "TerrariumService", session_id: str, creature_id: str) 
     await service.start_creature(creature_id)
 
 
-async def stop(service: "TerrariumService", session_id: str, creature_id: str) -> None:
-    """Stop a running creature without removing it from its graph."""
-    await service.stop_creature(creature_id)
+async def stop(
+    service: "TerrariumService", session_id: str, creature_id: str
+) -> list[dict[str, str]]:
+    """Stop a running creature without removing it from its graph.
+
+    Returns its ``name`` and ``machine`` when that is away and stops it later.
+    """
+    return await service.stop_creature(creature_id) or []
 
 
 async def list_jobs(

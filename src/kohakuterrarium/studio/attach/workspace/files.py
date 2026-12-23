@@ -100,7 +100,7 @@ def _existing_file(path: str) -> Path:
     return found
 
 
-def _existing_folder(path: str) -> Path:
+def existing_folder(path: str) -> Path:
     found = _validate_path(path)
     if not found.exists():
         raise WorkspaceFileError("missing", f"Not found: {path}")
@@ -223,12 +223,12 @@ def _get_file_tree_sync(root: str, depth: int = 1):
     The default includes immediate children. Callers may request deeper traversal,
     and every directory reports whether a visible child exists.
     """
-    return _build_tree(_existing_folder(root), max(depth, 1))
+    return _build_tree(existing_folder(root), max(depth, 1))
 
 
 def _browse_directory(path: str) -> dict:
     """Describe a directory, its parent and its visible child directories."""
-    current = _existing_folder(path)
+    current = existing_folder(path)
     directories = []
     try:
         for entry in sorted(current.iterdir(), key=lambda e: e.name.lower()):

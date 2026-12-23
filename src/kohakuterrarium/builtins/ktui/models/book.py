@@ -111,9 +111,14 @@ class ModelBook:
                 listed.lists[got.name] = got
                 self._changed()
 
-    async def use(self, entry: "Entry | None", key: str) -> None:
+    async def use(
+        self,
+        entry: "Entry | None",
+        key: str,
+        keep: Callable[[str], None] | None = None,
+    ) -> None:
         """Uses a model by its ``provider/id`` in the provider's list: saves what it needs,
-        then switches the creature (or sets the default)."""
+        then switches the creature, or without one gives its id to ``keep``."""
         listed, settings = self.listed(entry), self.shell.settings
         provider, _, model = key.partition("/")
         rows = listed.lists[provider].rows or []
@@ -136,8 +141,8 @@ class ModelBook:
         except Exception as exc:
             self.shell.app.notify(f"model not saved: {reason(exc)}", "error")
             return
-        if entry is None:
-            settings.use_default(selector)
-        else:
+        if entry is not None:
             await settings.use_model(entry, selector)
+        elif keep is not None:
+            keep(selector)
         self.forget()

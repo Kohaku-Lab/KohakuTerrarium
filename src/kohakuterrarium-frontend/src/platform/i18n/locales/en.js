@@ -923,10 +923,11 @@ export default {
   "studio.module.mode.simpleHint": "Form-driven editor. Safe for most tools.",
   "studio.module.mode.raw": "Raw",
   "studio.module.mode.rawHint": "Edit the full Python source directly.",
-  "studio.module.raw.title": "Raw mode",
   "studio.module.raw.auto": "auto-raw",
-  "studio.module.raw.roundtripFailed": "Round-trip failed — switched to raw mode",
-  "studio.module.raw.retry": "Retry simple",
+  "studio.module.refused.body": "{part}, line {line} is not valid Python: {reason}",
+  "studio.module.refused.source": "Line {line} is not valid Python: {reason}",
+  "studio.module.refused.toForm": "The form cannot show this source: {reason}",
+  "studio.module.refused.toSource": "The form cannot be written into the source: {reason}",
   "studio.module.warnings": ({ n }) => `${n} warning${n === 1 ? "" : "s"}`,
 
   "studio.module.simpleNotAvailable": ({ kind }) =>

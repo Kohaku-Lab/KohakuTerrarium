@@ -7,6 +7,7 @@
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { sessionAPI, terrariumAPI, wiringAPI } from "@/platform/api/api"
@@ -32,6 +33,7 @@ export function connectionIntent(source, sourceHandle, target) {
 export function useGraphActions(view) {
   const live = useGraphLiveStore()
   const notify = useNotificationsStore()
+  const sayWhatWaits = useWaitingToast()
   const tabs = useTabsStore()
   const { t } = useI18n()
 
@@ -165,17 +167,8 @@ export function useGraphActions(view) {
     const done = await run(t("graph.toast.removeFailed"), () =>
       sessionAPI.removeCreature(c.sessionId, c.id, options),
     )
-    sayWhatWaits(done?.waiting || [])
+    sayWhatWaits(done?.waiting, "machine.removedLater")
     return done
-  }
-
-  /** Those whose machine is away: the graph shows them no more, but they still run there. */
-  function sayWhatWaits(waiting) {
-    for (const machine of new Set(waiting.map((one) => one.machine))) {
-      const there = waiting.filter((one) => one.machine === machine)
-      const names = there.map((one) => one.name).join(", ")
-      notify.push({ level: "info", title: t("machine.removedLater", { names, machine }) })
-    }
   }
 
   const setSpawnBudget = (c, limits) =>
@@ -190,8 +183,13 @@ export function useGraphActions(view) {
     run(t("graph.toast.actionFailed"), () => terrariumAPI.interruptCreature(c.sessionId, c.id))
   const start = (c) =>
     run(t("graph.toast.actionFailed"), () => terrariumAPI.startCreature(c.sessionId, c.id))
-  const stop = (c) =>
-    run(t("graph.toast.actionFailed"), () => terrariumAPI.stopCreature(c.sessionId, c.id))
+  async function stop(c) {
+    const done = await run(t("graph.toast.actionFailed"), () =>
+      terrariumAPI.stopCreature(c.sessionId, c.id),
+    )
+    sayWhatWaits(done?.waiting, "machine.stoppedLater")
+    return done
+  }
   const stopSession = (sid) => run(t("graph.toast.actionFailed"), () => sessionAPI.stopActive(sid))
 
   function addChannel(sessionId, name, description = "") {

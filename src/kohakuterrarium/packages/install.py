@@ -19,6 +19,7 @@ import shutil
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages import git_backend
@@ -237,6 +238,30 @@ def can_update(root: Path) -> bool:
         return True
     spec = (_read_install_info(root) or {}).get("spec")
     return bool(spec) and marketplace.is_spec(spec)
+
+
+def installs_again(name: str) -> str:
+    """What installs the package as it is now, its version included; empty for a linked
+    or copied one. An address is given without what may sign in with it."""
+    root = get_package_root(name)
+    info = _read_install_info(root) if root is not None else None
+    if not info:
+        return ""
+    spec, version = info.get("spec"), info.get("version")
+    if spec and marketplace.is_spec(spec):
+        alias, entry, _ = marketplace.parse_spec(spec)
+        where = f"@{alias}/{entry}" if alias else f"@{entry}"
+        return f"{where}@{version}" if version else where
+    return without_login(str(info.get("source") or ""))
+
+
+def without_login(address: str) -> str:
+    """``address`` without a user name, password or token in it."""
+    parts = urlsplit(address)
+    if not parts.scheme or not parts.hostname:
+        return address
+    port = f":{parts.port}" if parts.port else ""
+    return urlunsplit((parts.scheme, parts.hostname + port, parts.path, "", ""))
 
 
 def untried_note(name: str) -> str:
