@@ -24,7 +24,13 @@ logger = get_logger(__name__)
 def is_due(service: "MultiNodeTerrariumService") -> bool:
     """Whether a part that answers now has something left to do."""
     record = record_of(service)
-    if not record.removed_creatures and not record.deleted_channels:
+    left = (
+        record.removed_creatures,
+        record.deleted_channels,
+        record.unheard,
+        record.unended,
+    )
+    if not any(left):
         return False
     answering = set(service._remotes) - set(service._unanswered)
     graphs = {
@@ -33,6 +39,10 @@ def is_due(service: "MultiNodeTerrariumService") -> bool:
         if node in answering and not is_being_resumed(service, graph)
     }
     if record.deleted_channels.of(graphs):
+        return True
+    if any(answering.issuperset(key[:2]) for key in record.unended):
+        return True
+    if any(graphs.issuperset(g for _node, g in one.link) for one in record.unheard):
         return True
     return any(
         note.graph_id in graphs or note.machine in answering & record.listed

@@ -11,8 +11,9 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
+from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE, KIN
-from kohakuterrarium.terrarium.multi_node.left_behind import carry_out, is_due
+from kohakuterrarium.terrarium.multi_node.left_behind import is_due
 from kohakuterrarium.terrarium.multi_node.record import Link
 from kohakuterrarium.terrarium.multi_node.replication import (
     drop_cluster_link,
@@ -186,7 +187,7 @@ class KinAcrossMachines:
         What fails is done after the next list.
         """
         if is_due(self._service):
-            await carry_out(self._service)
+            await hear_again(self._service)
         failed: set[str] = set()
         tried: set[str] = set()
         while True:
