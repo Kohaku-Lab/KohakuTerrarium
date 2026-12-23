@@ -111,6 +111,8 @@ def interpreter_path(root: Path, platform: str) -> Path:
 
 
 PRUNED = ("test", "idlelib", "turtledemo")
+# Windows lists a startup app by the name of its file.
+WORKER_PROGRAM = "KohakuTerrarium worker.exe"
 
 
 def prune_python(root: Path) -> list[Path]:
@@ -136,6 +138,9 @@ def extract_python(archive: Path, destination: Path) -> Path:
             tar.extractall(scratch, filter="data")
         shutil.move(str(Path(scratch) / "python"), str(destination))
     prune_python(destination)
+    windowless = destination / "pythonw.exe"
+    if windowless.exists():
+        shutil.copy2(windowless, destination / WORKER_PROGRAM)
     return destination
 
 
