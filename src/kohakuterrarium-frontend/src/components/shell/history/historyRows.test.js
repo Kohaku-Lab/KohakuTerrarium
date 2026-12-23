@@ -128,6 +128,11 @@ describe("history rows", () => {
 })
 
 describe("history rows and projects", () => {
+  it("knows the session a Gem lives in", () => {
+    expect(historyRow({ name: "a", kept_by: { kind: "gem", id: "ruby" } }).gemId).toBe("ruby")
+    expect(historyRow({ name: "a", kept_by: null }).gemId).toBe("")
+  })
+
   it("names who started a session for the user", () => {
     expect(historyRow({ name: "a", started_by: "claude" }).startedBy).toBe("claude")
     expect(historyRow({ name: "a" }).startedBy).toBe("")

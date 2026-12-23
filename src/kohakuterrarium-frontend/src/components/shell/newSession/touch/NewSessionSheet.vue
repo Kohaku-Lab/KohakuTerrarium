@@ -171,7 +171,8 @@ function close() {
 async function loadChoices() {
   try {
     const data = await sessionAPI.list({ limit: 12, sort: "last_active" })
-    starts.value = quickStarts(data?.sessions, 4)
+    const own = data?.sessions?.filter((s) => !s.kept_by)
+    starts.value = quickStarts(own, 4)
   } catch {
     /* the catalog still offers some */
   }

@@ -41,11 +41,14 @@ LiveLocations = Iterable[tuple[str | None, str | None]]
 
 
 def live_locations(open_rows: Iterable[dict[str, Any]]) -> list[Location]:
-    """Raw ``(node_id, pwd)`` of the running rows of ``/api/sessions/open``."""
+    """Raw ``(node_id, pwd)`` of the running rows of ``/api/sessions/open``.
+
+    A session that a Gem keeps for itself is no work in the project.
+    """
     return [
         (str(row.get("node_id") or ""), str(row.get("pwd") or ""))
         for row in open_rows
-        if row.get("is_live")
+        if row.get("is_live") and not row.get("kept_by")
     ]
 
 

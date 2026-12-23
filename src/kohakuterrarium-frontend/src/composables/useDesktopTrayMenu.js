@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, watch } from "vue"
 import { OPEN_WORKSPACE_EVENT } from "@/composables/useDesktopOpen"
 import { toggleHud } from "@/ext/hud"
 import { subscribeAttention, waitingAttentionTargets } from "@/stores/attention"
+import { useConversationsStore } from "@/stores/conversations"
 import { useInstancesStore } from "@/stores/instances"
 import {
   attentionTargetLabel,
@@ -15,8 +16,8 @@ import { useI18n } from "@/utils/i18n"
 export const TRAY_ACTION_EVENT = "kt:desktop-tray-action"
 const PUSH_DELAY_MS = 250
 
-/** The tray's session entries: sessions waiting on the user, then every other listed session. */
-export function buildTrayModel(targets, instances, labelOf) {
+/** The tray's session entries: sessions waiting on the user, then every listed session not in `left`. */
+export function buildTrayModel(targets, instances, labelOf, left = new Set()) {
   const waiting = []
   for (const target of targets) {
     if (waiting.some((entry) => entry.id === target.scope)) continue
@@ -26,7 +27,8 @@ export function buildTrayModel(targets, instances, labelOf) {
   for (const instance of instances) {
     const id = instance.graph_id || instance.id
     const label = instance.session_name || instance.config_name || id
-    if (id && !sessions.some((entry) => entry.id === id)) sessions.push({ id, label })
+    if (id && !left.has(id) && !sessions.some((entry) => entry.id === id))
+      sessions.push({ id, label })
   }
   return { waiting, sessions }
 }
@@ -51,6 +53,7 @@ export function buildTrayLabels(t) {
 /** Keep the tray menu's session entries current and carry out what the user picks there. */
 export function useDesktopTrayMenu() {
   const instances = useInstancesStore()
+  const conversations = useConversationsStore()
   const { t, locale } = useI18n()
   let stopHostReady = () => {}
   let stopAttention = () => {}
@@ -60,7 +63,12 @@ export function useDesktopTrayMenu() {
 
   function model() {
     return {
-      ...buildTrayModel(waitingAttentionTargets(), instances.list, attentionTargetLabel),
+      ...buildTrayModel(
+        waitingAttentionTargets(),
+        instances.list,
+        attentionTargetLabel,
+        conversations.keptRuntimeIds,
+      ),
       labels: buildTrayLabels(t),
     }
   }
@@ -99,6 +107,7 @@ export function useDesktopTrayMenu() {
     stopWatch = watch(
       () => [
         locale?.value,
+        ...conversations.keptRuntimeIds,
         ...instances.list.map(
           (it) => `${it.graph_id || it.id}:${it.session_name || it.config_name}`,
         ),

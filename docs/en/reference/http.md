@@ -463,8 +463,9 @@ Response:
 Side effects: the index is rebuilt on first request or after 30 seconds.
 
 Each row also has `"project": {"id", "name"}` (the session's project, see
-[Projects](#projects)) or `null`. Under multi-user auth the list reads the
-calling user's session folder only.
+[Projects](#projects)) or `null`, and `"kept_by": {"kind": "gem", "id"}` for
+the session a [Gem](../guides/gems.md) lives in, else `null`. Under multi-user auth
+the list reads the calling user's session folder only.
 
 ### `GET /api/sessions/open`
 
@@ -472,7 +473,8 @@ The Conversations rail: live runtimes plus saved conversations still marked
 open. Returns a JSON array; each row has `id`, `conversation_id`,
 `runtime_id`, `saved_name`, `config_name`, `type`, `status`, `is_live`,
 `pwd`, `node_id`, `creatures`, `last_active`, and `project`
-(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`). A live
+(`{"id", "name"}` or `null`, by the same rule as `GET /api/sessions`), and
+`kept_by` as there. A live
 row also has `turn` (`state`, `started_at`, `ended_at`, `creature`, and `job`,
 the name of the tool or sub-agent it runs now, or `null`; the whole is `null`
 when unknown), `waiting`, the names of its creatures that wait for an answer
@@ -765,7 +767,7 @@ logged in gets 401.
 
 | Method + path | Purpose |
 |---|---|
-| `GET /api/gems` | All Gems of the account: state, next wake, open entries, new results. |
+| `GET /api/gems` | All Gems of the account: state, next wake, open entries, new results, and `ringing` (`id`, `at`, `text`), the unread results whose time to ring has come. |
 | `POST /api/gems` | Set one up: `name`, `purpose`, `looks_after`, `creature`, `model`, `color`, `settings`. It wakes at once. |
 | `GET /api/gems/options` | Rhythms, accepted time forms and the default settings. |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | Read with all settings, change what is given, or remove. Sessions stay. |

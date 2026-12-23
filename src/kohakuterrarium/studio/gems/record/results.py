@@ -14,6 +14,7 @@ from kohakuterrarium.studio.gems.rhythm.times import (
 from kohakuterrarium.utils.file.atomic import read_json, write_json
 
 KEPT = 500
+RINGING = 5
 
 
 class Results:
@@ -60,6 +61,11 @@ class Results:
 
     def newest(self, limit: int) -> list[dict[str, Any]]:
         return self._results[::-1][: max(0, limit)]
+
+    def ringing(self, now: float) -> list[dict[str, Any]]:
+        """The newest unopened results whose time to ring has come, newest first."""
+        due = [r for r in self._results if not r["opened"] and r["ring_at"] <= now]
+        return due[::-1][:RINGING]
 
     def _ring_at(self, now: float, settings: GemSettings) -> float:
         """At once; in quiet hours after them; if nobody opens results, in the evening."""

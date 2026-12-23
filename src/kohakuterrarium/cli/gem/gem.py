@@ -21,6 +21,7 @@ from kohakuterrarium.utils.deferred import deferred
 attach_cli = deferred("kohakuterrarium.terrarium.engine.cli.ktui_remote:attach_cli")
 
 WAIT_S = 60
+_SWITCH = {"on": True, "true": True, "off": False, "false": False}
 
 
 def gem_cli(args: argparse.Namespace) -> int:
@@ -92,12 +93,21 @@ def _set(server: httpx.Client, args: argparse.Namespace) -> dict:
     return ask(server, "PATCH", f"/{args.gem}", json={**about, "settings": settings})
 
 
+def _switch(text: str) -> bool:
+    word = text.strip().lower()
+    if word not in _SWITCH:
+        raise Refused(f"{text!r} is not on or off")
+    return _SWITCH[word]
+
+
 def _value(text: str, default: Any) -> Any:
     """``text`` as a value of the kind the setting has."""
     try:
         if isinstance(default, list):
             parts = [part.strip() for part in text.split(",") if part.strip()]
             return [p if ":" in p else float(p) for p in parts]
+        if isinstance(default, bool):
+            return _switch(text)
         if isinstance(default, (int, float)):
             number = float(text)
             return int(number) if number.is_integer() else number
@@ -158,7 +168,9 @@ def _say_whole(gem: dict) -> str:
     lines = [_say_gem(gem)]
     for key in ("purpose", "creature", "model"):
         lines.append(f"  {key}: {gem[key] or '(default)'}")
-    lines.append(f"  looks_after: {', '.join(gem['looks_after']) or '(nothing named)'}")
+    lines.append(
+        f"  looks_after: {', '.join(gem['looks_after']) or '(the whole KT alike)'}"
+    )
     lines += [f"  {key} = {value}" for key, value in gem["settings"].items()]
     return "\n".join(lines)
 

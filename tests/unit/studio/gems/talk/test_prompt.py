@@ -7,12 +7,18 @@ from kohakuterrarium.studio.gems.talk.prompt import RHYTHM, prompt
 
 def test_what_the_user_set_is_in_it_and_nothing_empty():
     bare = prompt(Gem(id="ruby", name="Ruby Red"))
-    assert "What you are for" not in bare and "You look after:" not in bare
+    assert "What you are for" not in bare and "special attention" not in bare
+    assert "every project of this KT, new ones too" in bare
+    assert "files anywhere on this machine" in bare
+    kept = prompt(Gem(id="ruby", name="Ruby"), everywhere=False)
+    assert "anywhere" not in kept and "the account of your user" in kept
     assert "`gem/ruby-red`" in bare
     gem = Gem(id="ruby", name="Ruby", purpose=" tidy ", looks_after=["C:/a", "C:/b"])
     gem.settings = GemSettings(own_ideas="in_place", rhythm="patrol")
     full = prompt(gem)
     assert "What you are for: tidy\n" in full and "- C:/a\n- C:/b" in full
+    assert "Look there first; it is no limit" in full
+    assert "files anywhere on this machine" in full
     assert "gem/" not in full and RHYTHM["patrol"] in full
     assert set(RHYTHM) == set(RHYTHMS)
 

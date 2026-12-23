@@ -629,7 +629,7 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect
 | 子命令 | 形式 | 说明 |
 |---|---|---|
 | `list` | `list` | 所有 Gem 与各自下次醒来的时间。默认子命令。 |
-| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 设置一个新的，它立刻醒来。`--folder` 可以给多次。 |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 设置一个新的，它立刻醒来。它看得到整个 KT；`--folder` 是请它特别留意的文件夹，可以给多次。 |
 | `show` | `show <gem>` | 状态与所有设置。 |
 | `open` | `open <gem>` | 在终端 UI 里和它说话。 |
 | `wake` | `wake <gem>` | 立刻叫醒，休息中也一样。 |

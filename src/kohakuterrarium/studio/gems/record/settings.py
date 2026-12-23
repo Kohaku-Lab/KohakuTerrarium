@@ -27,6 +27,9 @@ class GemSettings:
     own_ideas: str = "branch"
     # The creature of a session it starts without naming one; empty: its own kind.
     worker: str = ""
+    # Whether the app of the user shows a notification for a result.
+    app_notices: bool = True
+    # Between these a result waits; it rings when they are over.
     quiet_from: str = "22:00"
     quiet_to: str = "08:00"
     # 0 leaves questions open for ever.
@@ -105,6 +108,7 @@ _CHECKS: dict[str, Callable[[Any], bool]] = {
     "steady_minutes": _number(1, _YEAR_MINUTES),
     "own_ideas": _one_of(IDEAS),
     "worker": lambda value: isinstance(value, str),
+    "app_notices": lambda value: isinstance(value, bool),
     "quiet_from": is_clock_time,
     "quiet_to": is_clock_time,
     "unanswered_minutes": _number(0, _YEAR_MINUTES),
