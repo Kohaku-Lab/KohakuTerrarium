@@ -62,11 +62,12 @@ def test_version_dispatch_does_not_load_command_runtimes():
     assert not any(name.startswith("textual") for name in loaded)
 
 
-def test_default_desktop_dispatch_does_not_load_web_runtime(monkeypatch):
+def test_the_packaged_app_opened_by_its_icon_shows_its_window():
     loaded = _loaded_modules(
         "import json, sys; import kohakuterrarium.serving.desktop.desktop as desktop; "
-        "desktop.launch_desktop_app = lambda **kwargs: None; "
-        "from kohakuterrarium import cli; sys.argv = ['kt']; cli.main(); "
+        "opened = []; desktop.launch_desktop_app = lambda **kwargs: opened.append(1); "
+        "from kohakuterrarium import cli; sys.argv = ['kt']; sys.stdin = None; "
+        "cli.executable_is_stub = lambda: True; cli.main(); assert opened; "
         "print(json.dumps(sorted(sys.modules)))"
     )
 
