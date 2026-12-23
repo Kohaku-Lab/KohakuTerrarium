@@ -28,6 +28,7 @@ def _view() -> dict[str, Any]:
 
 @router.get("/node")
 async def get_node_settings() -> dict[str, Any]:
+    """Whether creatures run in a process of their own, and what decides it."""
     return _view()
 
 

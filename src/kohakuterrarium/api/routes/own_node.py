@@ -39,6 +39,7 @@ def _apart(node: HostNode | None = Depends(get_node)) -> ApartNode:
 
 @router.get("")
 async def get_state(node: HostNode | None = Depends(get_node)) -> dict[str, Any]:
+    """Whether the process that runs the creatures is ready, busy or stopped."""
     return node_state(node)
 
 
