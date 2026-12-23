@@ -4,7 +4,7 @@
 </template>
 
 <script setup>
-import NewSessionDialog from "@/components/shell/newSession/NewSessionDialog.vue"
+import { NewSessionDialog } from "@/components/shell/newSession/lazyDialog"
 import { NewSessionSheet } from "@/components/shell/touch/lazyParts"
 import { useDensity } from "@/composables/useDensity"
 
