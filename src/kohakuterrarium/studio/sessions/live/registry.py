@@ -12,7 +12,6 @@ goes live and removed only by a user stop / end / delete, so a server
 shutdown or crash leaves them for the next boot.
 """
 
-import os
 import threading
 import time
 from pathlib import Path
@@ -23,6 +22,7 @@ from kohakuvault import KVault
 from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -34,7 +34,7 @@ _open: dict[str, "LiveSessions"] = {}
 
 def path_key(path: str | Path) -> str:
     """The row key for a session file: resolved, case-folded on case-insensitive filesystems."""
-    return os.path.normcase(str(Path(path).expanduser().resolve(strict=False)))
+    return file_key(path)
 
 
 class LiveSessions:

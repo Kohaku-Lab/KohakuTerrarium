@@ -20,7 +20,7 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     resume_coordinator,
     session_coordination_key,
 )
-from kohakuterrarium.session.files import session_key
+from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.live import live_facts
@@ -39,6 +39,7 @@ from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -66,7 +67,8 @@ def _live_rows(
         if fact.get("path"):
             meta = fact["meta"]
             path = Path(fact["path"])
-            live_paths.add(session_key(path))
+            key = fact.get("key") or session_key(path)
+            live_paths.add(key)
             saved_name = normalize_session_stem(path)
         else:
             registry_meta = meta_registry.get(listing.session_id) or {}
@@ -120,7 +122,7 @@ def _live_rows(
                 "is_live": True,
                 "pwd": pwd,
                 "pwd_exists": (
-                    (not pwd or os.path.isdir(pwd))
+                    (not pwd or is_dir(pwd))
                     if not normalize_node(listing.node_id)
                     else None
                 ),
@@ -131,7 +133,7 @@ def _live_rows(
                 "last_active": str(meta.get("last_active") or session.created_at or ""),
                 # Whoever keeps the session for itself: it is no conversation of the user.
                 "kept_by": (
-                    kept_by(fact["path"], meta.get("started_by"))
+                    kept_by(fact["path"], meta.get("started_by"), key=key)
                     if fact.get("path")
                     else None
                 ),
@@ -164,7 +166,7 @@ def _dormant_row(
         "pwd_exists": (
             None
             if normalize_node(row.get("node_id"))
-            else not row.get("pwd") or os.path.isdir(row["pwd"])
+            else not row.get("pwd") or is_dir(row["pwd"])
         ),
         "node_id": str(row.get("node_id", "") or "_host"),
         "creatures": [{"name": agent} for agent in agents],
@@ -242,9 +244,16 @@ def build_open_session_rows(
 ) -> list[dict[str, Any]]:
     """Active rows plus saved rows explicitly marked as open.
 
-    ``facts`` is what :func:`live_facts` tells of the running sessions.
+    ``facts`` is what :func:`live_facts` tells of the running sessions; their
+    files are not opened.
     """
-    session_dir = Path(session_dir)
+    with one_look():
+        return _open_rows(service, Path(session_dir), facts)
+
+
+def _open_rows(
+    service: TerrariumService, session_dir: Path, facts: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
     live_rows, live_paths, live_conversation_ids = _live_rows(service, facts)
     used_ids = {str(row["id"]) for row in live_rows}
     groups = cluster_groups(service)
@@ -258,9 +267,10 @@ def build_open_session_rows(
             live_saved_names.add(saved_name)
 
     index = get_session_index_default(session_dir)
-    reconcile_guarded(session_dir, index, full_rescan=False)
+    reconcile_guarded(session_dir, index, full_rescan=False, running=live_paths)
+    folder = file_key(session_dir)
     dormant_rows: list[dict[str, Any]] = []
-    kept = kept_names(session_dir)
+    kept = kept_names(session_dir, but=live_paths)
     for indexed in index.iter_entries():
         if indexed.get("conversation_open") is not True:
             continue
@@ -274,8 +284,11 @@ def build_open_session_rows(
             continue
         if conversation_id in live_conversation_ids:
             continue
-        path = resolve_session_path_in(saved_name, session_dir)
-        if path is not None and session_key(path) in live_paths:
+        filename = lasting_path(os.path.normcase(str(indexed.get("filename") or "")))
+        if live_paths & {
+            os.path.join(folder, filename),
+            os.path.join(folder, "mirror", filename),
+        }:
             continue
         row = _dormant_row(indexed, kept)
         if row["id"] in used_ids:
@@ -362,14 +375,15 @@ def build_open_rows_with_projects(
     user_id: int | None = None,
 ) -> list[dict[str, Any]]:
     """Open rows, each with ``project`` (``{"id", "name"}`` or ``None``)."""
-    rows = build_open_session_rows(service, session_dir, facts)
-    view = build_view(
-        get_session_index_default(session_dir),
-        user_id=user_id,
-        live=live_locations(rows),
-        strict=False,
-    )
-    annotate_rows(view, rows)
+    with one_look():
+        rows = build_open_session_rows(service, session_dir, facts)
+        view = build_view(
+            get_session_index_default(session_dir),
+            user_id=user_id,
+            live=live_locations(rows),
+            strict=False,
+        )
+        annotate_rows(view, rows)
     return rows
 
 

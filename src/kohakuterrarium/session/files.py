@@ -6,11 +6,10 @@ keeps :func:`lasting_path`, compares with :func:`session_key` or
 :func:`same_session`, and opens what ``session.resume.target.current_file`` gives.
 """
 
-import os
 import re
 from pathlib import Path
 
-from kohakuterrarium.utils.file.path import real_path
+from kohakuterrarium.utils.file.look import file_key
 
 _VERSION_RE = re.compile(r"\.v[0-9]+$")
 _FILE_RE = re.compile(r"\.(?:kohakutr(?:\.v[0-9]+)?|kt)\Z")
@@ -48,8 +47,7 @@ def lasting_path(path: str | Path) -> str:
 
 def session_key(path: str | Path) -> str:
     """The same text for every spelling and every format of one session file."""
-    resolved = real_path(Path(path).expanduser())
-    return os.path.normcase(lasting_path(resolved))
+    return lasting_path(file_key(path))
 
 
 def same_session(one: str | Path, other: str | Path) -> bool:

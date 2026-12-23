@@ -2,11 +2,15 @@
 
 import pytest
 
+from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.saved import _list_via_index
+from kohakuterrarium.session.files import session_key
+from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.live import tracking
+from kohakuterrarium.utils.file.look import file_key
 
 from tests.helpers.old_sessions import OLD_FORMAT
 
@@ -70,3 +74,33 @@ def test_the_file_in_use_says_who_keeps_a_converted_session(save):
     save("own", "joined", gem=True, version=OLD_FORMAT)
     save("own", "joined", version=FORMAT_VERSION)
     assert _keepers(folder) == {"alone": RUBY, "joined": None}
+
+
+def test_a_kept_file_is_opened_again_only_when_it_changed(save, monkeypatch):
+    folder = save("own", "gem", gem=True)
+    path = folder / "gem.kohakutr"
+    opened = []
+    real = SessionReadView.__init__
+
+    def counted(self, *args, **kwargs):
+        opened.append(args)
+        real(self, *args, **kwargs)
+
+    monkeypatch.setattr(SessionReadView, "__init__", counted)
+    assert kept_names(folder, but={file_key(path)}) == {}
+    assert opened == []
+    assert kept_names(folder) == kept_names(folder) == {"gem": RUBY}
+    assert len(opened) == 1
+    store = SessionStore(path)
+    store.meta["started_by"] = {"kind": "user"}
+    store.close()
+    assert kept_names(folder) == {"gem": None} or kept_names(folder) == {}
+    assert len(opened) == 2
+
+
+def test_a_kept_session_that_goes_on_in_a_new_file_is_read_again(save):
+    folder = save("own", "gem", gem=True, version=OLD_FORMAT)
+    assert kept_names(folder) == {"gem": RUBY}
+    assert kept_names(folder, but={session_key(folder / "gem.kohakutr.v4")}) == {}
+    save("own", "gem", version=FORMAT_VERSION)
+    assert kept_names(folder) == {}, "in its new file it was joined with the user's"

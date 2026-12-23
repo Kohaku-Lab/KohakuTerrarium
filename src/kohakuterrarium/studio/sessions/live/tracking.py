@@ -39,13 +39,18 @@ def keep(path: str, by: dict[str, str]) -> None:
             rows.remove(row["path"])
 
 
-def kept_by(path: str | Path, started_by: Any) -> dict[str, str] | None:
+def kept_by(
+    path: str | Path, started_by: Any, *, key: str | None = None
+) -> dict[str, str] | None:
     """Who keeps the session with that file for itself, else ``None``.
 
     ``started_by`` is what the file says about its start: a session that was joined
     with one of the user belongs to the user, whoever loads it.
+    ``key`` is the :func:`session_key` of the file, when the caller has it.
     """
-    _path, by = _kept.get(session_key(path), (None, None))
+    if not _kept:
+        return None
+    _path, by = _kept.get(key or session_key(path), (None, None))
     kind = started_by.get("kind") if isinstance(started_by, dict) else None
     return by if by and by.get("kind") == kind else None
 

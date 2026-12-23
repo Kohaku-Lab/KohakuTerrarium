@@ -1,8 +1,13 @@
 """Unit tests for the open-conversation aggregation endpoint."""
 
 import asyncio
+import builtins
+import io
+import os
 import threading
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from types import SimpleNamespace
 
 import pytest
@@ -11,7 +16,10 @@ from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence import open_sessions, saved
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.llm.profiles.resolve import set_default_model
 from kohakuterrarium.session.files import session_key
+from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.session_index import (
@@ -54,6 +62,98 @@ def _saved_store(
     store.close(update_status=False)
 
 
+# Not set in the tasks an engine runs in the background.
+counting = ContextVar("counting", default=False)
+
+
+@pytest.fixture
+def looks(monkeypatch):
+    """Counts what the caller asks the disk while its ``counting`` is set."""
+    counts = Counter()
+
+    def counted(owner, name, label=None):
+        real = getattr(owner, name)
+
+        def call(*args, **kwargs):
+            if counting.get():
+                counts[label or name] += 1
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(owner, name, call)
+
+    for name in ("stat", "scandir", "mkdir", "open"):
+        counted(os, name)
+    for name in ("isdir", "exists", "realpath"):
+        counted(os.path, name)
+    counted(builtins, "open", "read")
+    counted(io, "open", "read")
+    counted(SessionReadView, "__init__", "session file")
+    return counts
+
+
+async def _running(tmp_path, count):
+    """An engine with ``count`` running sessions, none with a model."""
+    engine = Terrarium(session_dir=tmp_path / "sessions")
+    for number in range(count):
+        await engine.add_creature(
+            AgentConfig(name=f"a{number}", system_prompt="x"), pwd=str(tmp_path)
+        )
+    return engine
+
+
+async def _looks_of_one_reading(tmp_path, looks, count):
+    engine = await _running(tmp_path, count)
+    service = LocalTerrariumService(engine)
+    folder = tmp_path / "sessions"
+
+    async def read():
+        return open_sessions.build_open_rows_with_projects(
+            service, folder, await live_facts(service)
+        )
+
+    try:
+        assert len(await read()) == count
+        looks.clear()
+        token = counting.set(True)
+        await read()
+        counting.reset(token)
+        return dict(looks)
+    finally:
+        close_session_index()
+        await engine.shutdown()
+
+
+async def test_reading_the_list_costs_the_same_for_one_running_session_and_for_many(
+    tmp_path, looks
+):
+    (tmp_path / "one").mkdir()
+    (tmp_path / "many").mkdir()
+    one = await _looks_of_one_reading(tmp_path / "one", looks, 1)
+    many = await _looks_of_one_reading(tmp_path / "many", looks, 8)
+    assert many == one
+    assert "session file" not in many
+    assert sum(many.values()) <= 40, many
+
+
+async def test_a_model_chosen_by_another_process_is_in_the_next_reading(tmp_path):
+    engine = await _running(tmp_path, 2)
+    service = LocalTerrariumService(engine)
+
+    async def names():
+        rows = open_sessions.build_open_session_rows(
+            service, tmp_path / "sessions", await live_facts(service)
+        )
+        return {creature["llm_name"] for row in rows for creature in row["creatures"]}
+
+    try:
+        assert await names() == {""}
+        set_default_model("openrouter/mimo-v2.6-pro")
+        assert await names() == {"openrouter/mimo-v2.6-pro"}
+    finally:
+        close_session_index()
+        await engine.shutdown()
+
+
 class TestOpenSessions:
     def test_saved_rows_require_explicit_open_marker_and_nonterminal_status(
         self, tmp_path
@@ -93,12 +193,6 @@ class TestOpenSessions:
             assert rows[0]["is_live"] is False
         finally:
             close_session_index()
-
-    def test_path_key_delegates_case_rules_to_the_platform(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(open_sessions.os.path, "normcase", lambda value: value)
-        upper = session_key(tmp_path / "CaseSensitive")
-        lower = session_key(tmp_path / "casesensitive")
-        assert upper != lower
 
     def test_live_row_disappearing_during_snapshot_is_skipped(self, monkeypatch):
         listing = SimpleNamespace(session_id="stopping")

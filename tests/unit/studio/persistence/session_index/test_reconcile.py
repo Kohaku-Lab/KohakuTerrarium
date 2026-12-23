@@ -2,6 +2,7 @@
 
 import errno
 import os
+import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from contextlib import closing
@@ -10,7 +11,9 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium.studio.persistence.session_index.reconcile as reconcile_mod
+from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     ReconcileReport,
     _extract_text_preview,
@@ -21,6 +24,7 @@ from kohakuterrarium.studio.persistence.session_index.reconcile import (
     reconcile,
 )
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
+from kohakuterrarium.utils.file.look import file_key
 
 
 @pytest.fixture
@@ -106,7 +110,7 @@ def test_scan_does_not_delete_session_created_after_directory_walk(
 ):
     captured = threading.Event()
     release = threading.Event()
-    original = reconcile_mod.pick_canonical_per_session
+    original = reconcile_mod.canonical_files
 
     def paused_walk(directory):
         paths = original(directory)
@@ -114,7 +118,7 @@ def test_scan_does_not_delete_session_created_after_directory_walk(
         assert release.wait(10)
         return paths
 
-    monkeypatch.setattr(reconcile_mod, "pick_canonical_per_session", paused_walk)
+    monkeypatch.setattr(reconcile_mod, "canonical_files", paused_walk)
     with ThreadPoolExecutor(max_workers=1) as pool:
         scan = pool.submit(reconcile, idx, session_dir)
         try:
@@ -642,6 +646,52 @@ class TestReconcile:
         reconcile(idx, session_dir, full=True)
         ts = idx.meta_get("last_reconcile_at")
         assert isinstance(ts, float) and ts > 0
+
+    def test_a_pass_that_finds_nothing_new_writes_nothing(self, idx, session_dir):
+        _make_session(session_dir, "alice")
+        reconcile(idx, session_dir)
+        idx.meta_put("last_reconcile_at", 1.0)
+        assert reconcile(idx, session_dir).read == 0
+        assert idx.meta_get("last_reconcile_at") == 1.0
+        _make_session(session_dir, "bob")
+        assert reconcile(idx, session_dir).read == 1
+        assert idx.meta_get("last_reconcile_at") > 1.0
+
+    def test_the_file_of_a_running_session_is_left_to_it(self, idx, session_dir):
+        alice = _make_session(session_dir, "alice")
+        _make_session(session_dir, "bob")
+        running = {file_key(alice)}
+        assert reconcile(idx, session_dir, running=running).read == 1
+        assert idx.names() == {"bob"}
+        assert reconcile(idx, session_dir).read == 1
+        assert idx.names() == {"alice", "bob"}
+        # Left out, it still counts as there.
+        assert reconcile(idx, session_dir, running=running).deleted == 0
+        assert idx.names() == {"alice", "bob"}
+
+    def test_a_running_session_is_left_alone_in_whichever_file_it_is(
+        self, idx, session_dir
+    ):
+        old = _make_session(session_dir, "alice")
+        new = Path(shutil.copy(old, f"{old}.v{FORMAT_VERSION}"))
+        for running in ({session_key(old)}, {session_key(new)}):
+            assert reconcile(idx, session_dir, running=running).read == 0
+        assert reconcile(idx, session_dir).read == 1
+        assert idx.all_filenames() == [new.name]
+
+    def test_what_an_open_session_wrote_is_read_from_beside_its_file(
+        self, idx, session_dir
+    ):
+        path = _make_session(session_dir, "alice")
+        reconcile(idx, session_dir)
+        store = SessionStore(str(path))
+        try:
+            store.meta["name"] = "Renamed"
+            store.flush()
+            assert reconcile(idx, session_dir).read == 1
+            assert idx.get(path.name)["title"] == "Renamed"
+        finally:
+            store.close()
 
     def test_scan_failure_leaves_index_untouched(self, idx, session_dir, monkeypatch):
         _make_session(session_dir, "alice")

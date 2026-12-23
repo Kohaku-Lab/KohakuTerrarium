@@ -2,8 +2,10 @@
 
 import asyncio
 from typing import Any
+from weakref import WeakKeyDictionary
 
-from kohakuterrarium.session.readonly.view import SessionReadView
+from kohakuterrarium.session.files import session_key
+from kohakuterrarium.session.vault.io import read_values
 from kohakuterrarium.studio.persistence import workspace_move as _move
 from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.service.node.registry import node_op
@@ -22,6 +24,8 @@ _META = (
     "started_by",
 )
 
+_keys: WeakKeyDictionary[Any, str] = WeakKeyDictionary()
+
 
 def _open_stores(engine: Any) -> dict[str, Any]:
     """The open store of every running session; Studio's own registry goes first."""
@@ -33,13 +37,22 @@ def _open_stores(engine: Any) -> dict[str, Any]:
     }
 
 
+def _key_of(store: Any) -> str:
+    """The ``session_key`` of the file ``store`` holds open; it stays the same while it does."""
+    key = _keys.get(store)
+    if key is None:
+        key = _keys[store] = session_key(store.path)
+    return key
+
+
 def _fact(engine: Any, graph_id: str, store: Any) -> dict[str, Any]:
-    fact: dict[str, Any] = {"path": None, "meta": {}, "move": None}
+    fact: dict[str, Any] = {"path": None, "key": None, "meta": {}, "move": None}
     if store is not None:
         fact["path"] = str(store.path)
+        fact["key"] = _key_of(store)
         try:
-            with SessionReadView(store.path) as reader:
-                fact["meta"] = {key: reader.get("meta", key) for key in _META}
+            known = dict(read_values(store.meta, _META, what="meta key"))
+            fact["meta"] = {key: known.get(key) for key in _META}
         except Exception:  # noqa: BLE001 - the row is shown without its metadata
             fact["meta"] = {}
     move = _move.live_move_state(engine, graph_id)

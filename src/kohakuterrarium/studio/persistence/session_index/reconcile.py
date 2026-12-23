@@ -10,7 +10,7 @@ conservative CPU and descriptor budget used by the original store readers.
 
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import cache, partial
@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.errors import SessionNotReadyError
+from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import read_prefix
@@ -35,8 +36,12 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
     prompt_text,
 )
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
-from kohakuterrarium.studio.persistence.viewer.paths import pick_canonical_per_session
+from kohakuterrarium.studio.persistence.viewer.paths import (
+    FoundFile,
+    canonical_files,
+)
 from kohakuterrarium.utils.fd_limit import soft_fd_limit
+from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -220,6 +225,7 @@ def reconcile(
     *,
     full: bool = False,
     workers: int | None = None,
+    running: Collection[str] = (),
 ) -> ReconcileReport:
     """Synchronize the sidecar with canonical files in ``session_dir``.
 
@@ -227,15 +233,38 @@ def reconcile(
     fingerprints may skip reads. The report exposes read, deletion, and timing
     counts to callers. A directory scan failure aborts the pass with the index
     untouched, since an unreadable directory is not an empty one.
+    ``running`` has the ``session_key`` of files whose sessions keep their entry up
+    to date themselves; those are not opened.
     """
     with index._reconcile_lock:
         if index._closed:
             raise RuntimeError("Session index is closed")
-        return _reconcile(index, session_dir, full=full, workers=workers)
+        return _reconcile(
+            index, session_dir, full=full, workers=workers, running=running
+        )
+
+
+def _entry_is_current(index: SessionIndex, found: FoundFile) -> bool:
+    """Whether the entry was read from the file as it is now.
+
+    The scan has told size and time of a file nobody has open. Of one in use the
+    listing may lag behind, so that one is looked at itself.
+    """
+    size, changed_at = found.stat.st_size, found.stat.st_mtime
+    if found.in_use:
+        size = found.path.stat().st_size
+        changed_at = _max_mtime_with_wal(found.path)
+    cached = index.fingerprint(found.path.name)
+    return bool(cached) and abs(cached[0] - changed_at) <= 0.001 and cached[1] == size
 
 
 def _reconcile(
-    index: SessionIndex, session_dir: Path, *, full: bool, workers: int | None
+    index: SessionIndex,
+    session_dir: Path,
+    *,
+    full: bool,
+    workers: int | None,
+    running: Collection[str],
 ) -> ReconcileReport:
     started = time.monotonic()
     revision = index._scan_revision()
@@ -243,7 +272,7 @@ def _reconcile(
         return ReconcileReport(read=0, deleted=0, total=0, elapsed_ms=0.0)
 
     try:
-        canonical = pick_canonical_per_session(session_dir)
+        canonical = canonical_files(session_dir)
     except OSError as exc:
         logger.error(
             "session directory scan failed; index left untouched",
@@ -258,24 +287,33 @@ def _reconcile(
             elapsed_ms=(time.monotonic() - started) * 1000.0,
             aborted=True,
         )
-    on_disk_paths = {p.name: p for p in canonical}
+    on_disk = {found.path.name: found for found in canonical}
     in_index = set(index.all_filenames())
 
     # Remove missing files before fingerprint checks so the sidecar reflects
     # current disk membership throughout reconciliation.
-    gone = in_index - on_disk_paths.keys()
+    gone = in_index - on_disk.keys()
     for fname in gone:
         index._delete_if_unchanged(fname, revision)
 
     # WAL-aware mtimes invalidate active sessions before checkpointing updates
     # the main file, keeping preview, status, and activity metadata current.
     to_read: list[Path] = []
-    for fname, path in on_disk_paths.items():
+    folders = {found.path.parent for found in canonical} if running else set()
+    keys = {folder: file_key(folder) for folder in folders}
+    for fname, found in on_disk.items():
+        path = found.path
+        if (
+            running
+            and lasting_path(os.path.join(keys[path.parent], os.path.normcase(fname)))
+            in running
+        ):
+            continue
         if full or fname not in in_index:
             to_read.append(path)
             continue
         try:
-            st = path.stat()
+            current = found.stat is None or _entry_is_current(index, found)
         except OSError as exc:
             logger.warning(
                 "stat failed; will retry next reconcile",
@@ -284,9 +322,7 @@ def _reconcile(
                 exc_info=True,
             )
             continue
-        live_mtime = _max_mtime_with_wal(path, fallback=st.st_mtime)
-        cached = index.fingerprint(fname)
-        if not cached or abs(cached[0] - live_mtime) > 0.001 or cached[1] != st.st_size:
+        if not current:
             to_read.append(path)
 
     # Read order is irrelevant because the sidecar is unordered and listings
@@ -307,12 +343,13 @@ def _reconcile(
                     if entry is not None:
                         index._upsert_if_unchanged(entry, revision)
 
-    index.meta_put("last_reconcile_at", time.time())
+    if to_read or gone or index.meta_get("last_reconcile_at") is None:
+        index.meta_put("last_reconcile_at", time.time())
     elapsed = (time.monotonic() - started) * 1000.0
     report = ReconcileReport(
         read=len(to_read),
         deleted=len(gone),
-        total=len(on_disk_paths),
+        total=len(on_disk),
         elapsed_ms=elapsed,
     )
     if report.read or report.deleted:

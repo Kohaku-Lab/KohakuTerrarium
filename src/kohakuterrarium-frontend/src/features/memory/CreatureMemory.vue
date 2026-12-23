@@ -147,6 +147,6 @@ watch(
 
 <style>
 .kt-memory-field {
-  @apply w-full min-w-0 rounded border border-solid border-warm-300 dark:border-warm-700 bg-transparent px-1.5 py-1 text-[11px] text-warm-800 dark:text-warm-100 placeholder-warm-400 focus:outline-none focus:border-iolite;
+  @apply w-full min-w-0 rounded border border-solid border-warm-300 dark:border-warm-700 bg-transparent px-1.5 py-1 text-[11px] text-warm-800 dark:text-warm-100 placeholder:text-warm-500 focus:outline-none focus:border-iolite;
 }
 </style>
