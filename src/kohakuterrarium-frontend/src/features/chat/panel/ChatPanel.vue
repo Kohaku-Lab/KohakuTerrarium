@@ -513,8 +513,6 @@ function closeTab(tab) {
 function onInputKeydown(e) {
   if (movePending.value) return
   if (props.readOnly) return
-  // The one shared slash-menu keyboard policy (extracted from this panel so the
-  // VS Code webview drives the exact same behavior instead of a fork).
   if (
     handleSlashKeydown(e, {
       open: slashMenuOpen.value,

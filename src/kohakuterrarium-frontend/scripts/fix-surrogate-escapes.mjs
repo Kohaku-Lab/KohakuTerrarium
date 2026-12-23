@@ -27,7 +27,9 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const outDir = path.resolve(__dirname, "../../kohakuterrarium/web_dist")
+const outDir = path.resolve(
+  process.argv[2] || path.join(__dirname, "../../kohakuterrarium/web_dist"),
+)
 
 const CORRUPTED = /\uFFFD([dD][0-9a-fA-F]{3})/g
 

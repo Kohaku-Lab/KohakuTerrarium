@@ -1,5 +1,12 @@
 <template>
   <div v-if="absent" class="kt-ext-notice" data-test="ext-owner-absent" :data-ext="key"><span class="i-carbon-plug" />{{ t("extensions.panelAbsent") }}</div>
+  <div v-else-if="elsewhere" class="kt-ext-notice" data-test="ext-elsewhere">
+    <span class="i-carbon-application-web" />
+    <div class="min-w-0 flex flex-col items-start gap-2">
+      <span>{{ t("extensions.inBrowser", { name: contribution.label }) }}</span>
+      <el-button size="small" @click="openExternal(pageOrigin())">{{ t("extensions.openBrowser") }}</el-button>
+    </div>
+  </div>
   <div v-else class="kt-ext-contribution kt-v2" :class="inline ? 'min-w-0' : 'h-full w-full overflow-auto'" :data-ext="key">
     <FrameHost v-if="contribution.isolation === 'frame'" :pkg="pkg" :contribution="contribution" :owner="owner" :inline="inline" />
     <div v-else-if="failure" class="kt-ext-notice !text-coral" data-test="ext-error">
@@ -28,7 +35,10 @@ import { createOwnerClient } from "@/ext/host/ownerClient"
 import { useOwnerScope } from "@/ext/host/ownerScope"
 import { EXTENSION_INJECT_KEY, OWNER_INJECT_KEY } from "@/ext/sdk/keys"
 import { contributionComponents, contributionKey, findPackage, runtime } from "@/ext/host/state"
+import { inEditor } from "@/platform/desktop/vscode/editor"
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useI18n } from "@/platform/i18n/i18n"
+import { openExternal } from "@/platform/links/openLinks"
 
 defineOptions({ inheritAttrs: false })
 
@@ -39,6 +49,8 @@ const props = defineProps({
 
 const { t } = useI18n()
 const key = computed(() => contributionKey(props.pkg, props.contribution.id))
+// The page of a package runs only where the page of KT comes from KT itself.
+const elsewhere = computed(() => inEditor() && !findPackage(props.pkg)?.builtin)
 const component = computed(() => contributionComponents.get(key.value) || null)
 const renderError = ref("")
 const loadError = ref("")
@@ -70,7 +82,7 @@ provide(EXTENSION_INJECT_KEY, handleFacade)
 
 async function load() {
   loadError.value = ""
-  if (props.contribution.isolation === "frame") return
+  if (elsewhere.value || props.contribution.isolation === "frame") return
   try {
     await runtime.ensureLoaded(props.pkg)
     if (!contributionComponents.get(key.value)) {

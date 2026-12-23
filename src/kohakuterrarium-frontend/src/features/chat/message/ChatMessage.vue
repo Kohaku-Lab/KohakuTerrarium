@@ -7,6 +7,7 @@
 import { computed, inject } from "vue"
 
 import { MessageRow, provideMessageActions } from "@kohakuterrarium/chat-ui"
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useChatStore } from "@/features/chat/store/chat"
 import RoomMessage from "@/features/room/message/RoomMessage.vue"
 import { useInstancesStore } from "@/features/shell/store/instances"
@@ -22,12 +23,11 @@ const props = defineProps({
   tabId: { type: String, default: "" },
 })
 
-// Dashboard provider wrapper: installs the Dashboard-owned seams the shared
-// production MessageRow consumes. The rows of a channel are the room's own.
+// What the message row takes from the page around it. The rows of a channel are the room's own.
 const instances = useInstancesStore()
 const chat = inject("chatStore", null) || useChatStore()
 provideMessageActions({
-  markdownOrigin: window.location.origin,
+  markdownOrigin: pageOrigin(),
   saverFor: (tab) => attachmentSaver(chat, tab),
 })
 

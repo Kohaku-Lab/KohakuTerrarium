@@ -21,6 +21,7 @@ import SplitNotice from "@/features/session/SplitNotice.vue"
 import ChatTab from "@/features/session/chat/ChatTab.vue"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { TABS } from "@/features/session/model/registry"
+import { useEditorLink } from "@/features/session/model/editor/useEditorLink"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { awayInstance } from "@/features/session/model/sessionModel"
 import { useSessionCommands } from "@/features/session/model/useSessionCommands"
@@ -68,6 +69,7 @@ const ctx = provideSessionV2(
 )
 provideSessionCanvas(ctx, { phone: isCompact })
 useUnseenWork(ctx)
+useEditorLink(ctx)
 useSessionCommands(ctx, { phone: isCompact })
 
 // Who waits is answered in the chat, whatever page of the session is open.

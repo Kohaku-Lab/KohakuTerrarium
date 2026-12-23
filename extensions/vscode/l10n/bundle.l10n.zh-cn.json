@@ -1,0 +1,15 @@
+{
+  "KohakuTerrarium: the file could not be saved: {0}": "KohakuTerrarium：文件保存失败：{0}",
+  "No running KohakuTerrarium was found on this computer.": "这台电脑上没有找到正在运行的 KohakuTerrarium。",
+  "Start it in a terminal with: {0}": "在终端启动它：{0}",
+  "Try again": "再试一次",
+  "{0} removed lines here": "{0} 删掉了这里的几行",
+  "{0} changed this": "{0} 改了这里",
+  "Undo": "撤销",
+  "What stood here": "原来的样子",
+  "{0}: before {1} changed it": "{0}：{1} 改之前",
+  "KohakuTerrarium at {0} wants its host token": "{0} 的 KohakuTerrarium 需要主机密钥",
+  "Which one is your KohakuTerrarium? It gets your host token.": "哪一个是你的 KohakuTerrarium？它会收到你的主机密钥。",
+  "Address of KohakuTerrarium on this computer": "这台电脑上 KohakuTerrarium 的地址",
+  "KohakuTerrarium: fix this problem": "KohakuTerrarium：修好这个问题"
+}

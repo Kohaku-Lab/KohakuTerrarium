@@ -1069,12 +1069,6 @@ export default {
   "app.source": "Quelltext zeigen",
   "app.sourceTitle": "Quelltext von {title}",
   "app.openTab": "In neuem Tab öffnen",
-  "app.unavailable":
-    "Diese App läuft in der Weboberfläche von KohakuTerrarium; diese Ansicht kann keine Apps ausführen.",
-  "app.unavailableSource": "Quelltext zeigen",
-  "app.openApp": "App öffnen",
-  "app.reveal": "App zeigen",
-  "app.launcherNote": "Läuft in einem eigenen Editor-Tab.",
   "app.fullscreen": "Vollbild",
   "app.exitFullscreen": "Vollbild beenden",
   "app.loadError": "Die App konnte nicht geladen werden: {error}",

@@ -48,6 +48,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElDialog, ElMessageBox } from "element-plus"
 
 import api from "@/platform/api/api"
+import { inEditor, tellEditor } from "@/platform/desktop/vscode/editor"
 import { useWindowBack } from "@/platform/navigation/windowBack"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -253,6 +254,7 @@ function openInTab() {
   if (sourceHtml.value === null) return
   const init = { ...initPayload(), viewport: { width: 0, height: 0, mode: "tab" } }
   const page = buildTabPage({ srcdoc: srcdocFor(sourceHtml.value, init), title: appTitle.value, init })
+  if (inEditor()) return tellEditor("show-html", { title: appTitle.value, html: page })
   const url = URL.createObjectURL(new Blob([page], { type: "text/html" }))
   globalThis.open?.(url, "_blank", "noopener")
   setTimeout(() => URL.revokeObjectURL(url), TAB_URL_LIFETIME_MS)

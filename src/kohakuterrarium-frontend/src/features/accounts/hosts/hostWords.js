@@ -1,7 +1,8 @@
 /** How the pages about servers name one, and say how it is. */
 
 import { useI18n } from "@/platform/i18n/i18n"
-import { isLoopback, shownAddress } from "@/platform/hosts/address"
+import { pageOrigin, shownAddress } from "@/platform/hosts/address"
+import { sameComputer } from "@/platform/hosts/sameComputer"
 
 const STATUS = {
   ok: { dot: "bg-aquamarine", key: "hosts.status.ok" },
@@ -20,7 +21,7 @@ export function useHostWords() {
   /** The name of a saved server; the page's own one is this computer or this server. */
   const hostName = (host) => {
     if (host.id !== null) return host.name === host.url ? shownAddress(host.url) : host.name
-    return t(isLoopback(window.location.hostname) ? "hosts.thisComputer" : "hosts.thisServer")
+    return t(sameComputer(pageOrigin()) ? "hosts.thisComputer" : "hosts.thisServer")
   }
   /** Dot and words for the answer of `probeHost`; none has come yet without one. */
   const hostStatus = (answer) => {

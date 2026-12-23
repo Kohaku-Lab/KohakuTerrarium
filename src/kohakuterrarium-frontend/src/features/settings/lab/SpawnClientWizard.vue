@@ -51,6 +51,7 @@ import { ElMessage } from "element-plus"
 
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useHostsStore } from "@/platform/hosts/hosts"
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { nodesAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -74,7 +75,7 @@ const atLogin = ref(false)
 const encryption = computed(() => joinEncryption(hostUrl.value))
 
 async function fillAddress() {
-  const page = hosts.activeHost?.url || window.location.href
+  const page = hosts.activeHost?.url || pageOrigin()
   const { lab_bind: labBind } = await nodesAPI.labStatus().catch(() => ({}))
   if (!hostUrl.value) hostUrl.value = labJoinAddress(page, labBind)
 }
