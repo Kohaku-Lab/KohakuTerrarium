@@ -3,6 +3,7 @@
     <AuthGate>
       <MacroShell />
       <DeviceRequest />
+      <NodeStoppedBar />
     </AuthGate>
     <CommandPalette />
     <ShortcutHelp />
@@ -30,6 +31,7 @@ import AuthGate from "@/components/auth/AuthGate.vue"
 import AddressClosedBar from "@/components/chrome/AddressClosedBar.vue"
 import CommandPalette from "@/components/chrome/CommandPalette.vue"
 import DesktopBackendBanner from "@/components/chrome/DesktopBackendBanner.vue"
+import NodeStoppedBar from "@/components/chrome/NodeStoppedBar.vue"
 import ShortcutHelp from "@/components/chrome/ShortcutHelp.vue"
 import UpdateBar from "@/components/chrome/update/UpdateBar.vue"
 import UpdateProgress from "@/components/chrome/update/UpdateProgress.vue"

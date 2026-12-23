@@ -1,0 +1,84 @@
+/** The process that runs the creatures of this account, when they have one of their own. */
+
+import { defineStore } from "pinia"
+import { computed, ref } from "vue"
+
+import { watchRuntimeScope } from "@/stores/runtimeScope"
+import { ownNodeAPI } from "@/utils/api"
+import { createChangePoller } from "@/utils/serverChanges/poller"
+
+const POLL_MS = 4000
+const IN_SERVER = { separate: false, state: "ready" }
+/** The states in which a page says something, besides `stopped`. */
+const HOLDS_UP = new Set(["restarting", "busy"])
+
+export const useNodeProcessStore = defineStore("nodeProcess", () => {
+  /** `{separate, state, since, crashes, exit_code, left_out}` */
+  const status = ref(IN_SERVER)
+  const asking = ref(false)
+  let stopScopeWatch = null
+
+  const isSeparate = computed(() => status.value.separate)
+  const isStopped = computed(() => isSeparate.value && status.value.state === "stopped")
+  /** "restarting" or "busy" while messages wait for the process, else "". */
+  const holdUp = computed(() =>
+    isSeparate.value && HOLDS_UP.has(status.value.state) ? status.value.state : "",
+  )
+
+  async function refresh() {
+    try {
+      const next = await ownNodeAPI.get()
+      status.value = typeof next?.separate === "boolean" ? next : IN_SERVER
+      return true
+    } catch (err) {
+      // An older server has no such page.
+      if (err?.response?.status !== 404) return false
+      status.value = IN_SERVER
+      poller.stop()
+      return true
+    }
+  }
+
+  const poller = createChangePoller("node", refresh, POLL_MS, { immediate: true })
+
+  /** Follow the process while the app runs, for this and every later host or login. */
+  function start() {
+    if (stopScopeWatch) return
+    stopScopeWatch = watchRuntimeScope(
+      () => {
+        poller.stop()
+        status.value = IN_SERVER
+        poller.start()
+      },
+      { immediate: true },
+    )
+  }
+
+  function stop() {
+    stopScopeWatch?.()
+    stopScopeWatch = null
+    poller.stop()
+  }
+
+  async function act(call) {
+    asking.value = true
+    try {
+      status.value = await call()
+    } finally {
+      asking.value = false
+    }
+  }
+
+  return {
+    status,
+    asking,
+    isSeparate,
+    isStopped,
+    holdUp,
+    refresh,
+    start,
+    stop,
+    startAgain: () => act(ownNodeAPI.start),
+    restart: () => act(ownNodeAPI.restart),
+  }
+})
