@@ -22,7 +22,7 @@ on:
       dry_run:
         description: "Build and self-check everything, publish nothing"
         required: false
-        default: false
+        default: true
         type: boolean
 
 permissions:
@@ -50,6 +50,7 @@ jobs:
       max_releases: ${{ steps.m.outputs.max_releases }}
       build_id: ${{ steps.m.outputs.build_id }}
       notes_since: ${{ steps.m.outputs.notes_since }}
+      publish: ${{ steps.m.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -122,7 +123,15 @@ jobs:
             [ -n "${notes_since}" ] || notes_since="auto"
           fi
 
+          # A tag push publishes; a dispatched run only with an explicit
+          # dry_run=false, so a missing input publishes nothing.
+          publish=false
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] || [ "${{ inputs.dry_run }}" = "false" ]; then
+            publish=true
+          fi
+
           {
+            echo "publish=${publish}"
             echo "ref=${ref}"
             echo "build_id=$(date -u +%Y%m%d%H%M%S)-$(git rev-parse --short=7 HEAD)"
             echo "notes_since=${notes_since}"
@@ -137,7 +146,7 @@ jobs:
             echo "max_releases=${max_releases}"
           } >> "$GITHUB_OUTPUT"
 
-          echo "${title} (channel=${channel} tag=${tag} prerelease=${prerelease})" \
+          echo "${title} (channel=${channel} tag=${tag} prerelease=${prerelease} publish=${publish})" \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
   # ── Wheel + sdist (PyPI source-of-truth, unchanged) ────────────────
@@ -355,7 +364,7 @@ jobs:
 
   # ── Aggregate sidecars into channel manifests ─────────────────────
   publish-channel-manifests:
-    if: ${{ !inputs.dry_run }}
+    if: needs.meta.outputs.publish == 'true'
     needs: [meta, release-ready, build-docker]
     runs-on: ubuntu-latest
     steps:
@@ -654,7 +663,7 @@ jobs:
       # What signing changes for the running app, tried without an account: the
       # hardened runtime with the same entitlements.
       - name: Self-check under the hardened runtime (macOS, dry run without an account)
-        if: matrix.platform == 'macos' && steps.signing.outputs.signed != 'true' && inputs.dry_run
+        if: matrix.platform == 'macos' && steps.signing.outputs.signed != 'true' && needs.meta.outputs.publish != 'true'
         shell: bash
         run: |
           app=/Applications/KohakuTerrarium.app
@@ -710,7 +719,7 @@ jobs:
   # Built and pushed in one step, so this runs before the other publishing
   # jobs: a failed image build stops them too.
   build-docker:
-    if: ${{ !inputs.dry_run }}
+    if: needs.meta.outputs.publish == 'true'
     needs: [meta, release-ready]
     runs-on: ubuntu-latest
     strategy:
@@ -793,7 +802,7 @@ jobs:
 
   # ── PyPI publish ───────────────────────────────────────────────────
   publish-pypi:
-    if: ${{ !inputs.dry_run }}
+    if: needs.meta.outputs.publish == 'true'
     needs: [meta, release-ready, build-docker]
     runs-on: ubuntu-latest
     environment: release
@@ -810,7 +819,7 @@ jobs:
 
   # ── GitHub Release (release-tree tarballs + desktop installers) ──
   github-release:
-    if: ${{ !inputs.dry_run }}
+    if: needs.meta.outputs.publish == 'true'
     needs: [meta, release-ready, publish-channel-manifests]
     runs-on: ubuntu-latest
     steps:
@@ -948,7 +957,7 @@ jobs:
   # A formal release builds Android from its tag push instead. This runs
   # after the release exists and does not gate it.
   build-android-nightly:
-    if: ${{ !inputs.dry_run && needs.meta.outputs.channel == 'nightly' }}
+    if: needs.meta.outputs.publish == 'true' && needs.meta.outputs.channel == 'nightly'
     needs: [meta, github-release]
     uses: ./.github/workflows/android.yml
     with:
