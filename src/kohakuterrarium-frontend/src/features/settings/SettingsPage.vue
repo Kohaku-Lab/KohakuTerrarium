@@ -529,9 +529,17 @@ async function saveBackend() {
 }
 
 let closed = false
-onBeforeUnmount(() => (closed = true))
+let asking = false
+// The question belongs to this page: it goes with it, also when the layout changes.
+onBeforeUnmount(() => {
+  closed = true
+  if (asking) ElMessageBox.close()
+})
 async function deleteBackend(name) {
-  if (!(await deleteProvider(t, name, () => !closed))) return
+  asking = true
+  const deleted = await deleteProvider(t, name, () => !closed)
+  asking = false
+  if (!deleted) return
   if (editingBackendName.value === name) closeBackendForm()
   await loadBackends()
   await loadKeys()

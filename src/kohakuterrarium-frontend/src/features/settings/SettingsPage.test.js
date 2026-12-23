@@ -316,14 +316,17 @@ describe("SettingsPage model presets", () => {
     wrapper.unmount()
   })
 
-  it("deletes nothing when the settings of this host are gone before the answer", async () => {
+  it("takes the question along when the page goes, and deletes nothing", async () => {
+    const close = vi.spyOn(ElMessageBox, "close").mockImplementation(() => {})
     settingsAPI.getBackends.mockResolvedValue({ backends: [{ name: "acme" }] })
     const answer = Promise.withResolvers()
     vi.spyOn(ElMessageBox, "confirm").mockReturnValue(answer.promise)
     const wrapper = mountSettingsPage("providers")
     await flushPromises()
     await wrapper.get('[aria-label="settings.providers.removeProvider"]').trigger("click")
+    expect(close).not.toHaveBeenCalled()
     wrapper.unmount()
+    expect(close).toHaveBeenCalledOnce()
     answer.resolve()
     await flushPromises()
     expect(settingsAPI.deleteBackend).not.toHaveBeenCalled()

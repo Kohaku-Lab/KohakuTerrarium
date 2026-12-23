@@ -1,7 +1,7 @@
 /** Delete a user's model provider after asking, with its presets when chosen. */
 
 import { h } from "vue"
-import { ElMessage, ElMessageBox } from "element-plus"
+import { ElMessage, ElMessageBox, ElNotification } from "element-plus"
 
 import DeleteProviderQuestion from "@/features/settings/providers/deletion/DeleteProviderQuestion.vue"
 import { settingsAPI } from "@/platform/api/api"
@@ -41,14 +41,15 @@ function tell(t, name, done) {
   const deleted = t("settings.provider.deleted", { name })
   if (!lines.length) return ElMessage.success(deleted)
   const uses = done.without_model?.length > 0
-  ElMessage({
+  ElNotification({
     type: uses ? "warning" : "success",
+    title: deleted,
     message: h(
       "div",
-      { class: "flex flex-col gap-1 leading-relaxed break-words", "data-test": "provider-deleted" },
-      [deleted, ...lines].map((line) => h("p", { class: "m-0" }, line)),
+      { class: "max-h-60 overflow-y-auto text-left break-words", "data-test": "provider-deleted" },
+      lines.map((line) => h("p", { class: "m-0" }, line)),
     ),
-    showClose: true,
+    position: "bottom-right",
     duration: uses ? 0 : 6000,
   })
 }

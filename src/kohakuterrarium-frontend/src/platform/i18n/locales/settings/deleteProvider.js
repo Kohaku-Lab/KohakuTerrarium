@@ -17,7 +17,7 @@ export default {
     "deleteProvider.use.plugin": "Plugin {name} ({model})",
     "deleteProvider.use.tool": "Tool {name} ({model})",
     "deleteProvider.gone":
-      "The provider {name} is gone. Add a provider of this name again, or choose another one here.",
+      "The provider {name} is gone. Add a provider of this name again, or pick another one here to save a copy under it.",
   },
   "zh-TW": {
     "deleteProvider.question": "要刪除提供者「{name}」嗎？",
@@ -35,7 +35,8 @@ export default {
     "deleteProvider.use.gem": "Gem {name}（{model}）",
     "deleteProvider.use.plugin": "外掛 {name}（{model}）",
     "deleteProvider.use.tool": "工具 {name}（{model}）",
-    "deleteProvider.gone": "提供者 {name} 已不存在。請重新加入同名的提供者，或在這裡另選一個。",
+    "deleteProvider.gone":
+      "提供者 {name} 已不存在。請重新加入同名的提供者，或在這裡另選一個，另存一份。",
   },
   "zh-CN": {
     "deleteProvider.question": "要删除提供者“{name}”吗？",
@@ -53,7 +54,8 @@ export default {
     "deleteProvider.use.gem": "Gem {name}（{model}）",
     "deleteProvider.use.plugin": "插件 {name}（{model}）",
     "deleteProvider.use.tool": "工具 {name}（{model}）",
-    "deleteProvider.gone": "提供者 {name} 已不存在。请重新添加同名的提供者，或在这里另选一个。",
+    "deleteProvider.gone":
+      "提供者 {name} 已不存在。请重新添加同名的提供者，或在这里另选一个，另存一份。",
   },
   ja: {
     "deleteProvider.question": "プロバイダー「{name}」を削除しますか？",
@@ -72,7 +74,7 @@ export default {
     "deleteProvider.use.plugin": "プラグイン {name}（{model}）",
     "deleteProvider.use.tool": "ツール {name}（{model}）",
     "deleteProvider.gone":
-      "プロバイダー {name} はもうありません。同じ名前のプロバイダーを追加するか、ここで別のものを選んでください。",
+      "プロバイダー {name} はもうありません。同じ名前のプロバイダーを追加するか、ここで別のプロバイダーを選んでコピーを保存してください。",
   },
   ko: {
     "deleteProvider.question": "제공자 “{name}”을(를) 삭제할까요?",
@@ -91,7 +93,7 @@ export default {
     "deleteProvider.use.plugin": "플러그인 {name} ({model})",
     "deleteProvider.use.tool": "도구 {name} ({model})",
     "deleteProvider.gone":
-      "제공자 {name}이(가) 더 이상 없습니다. 같은 이름의 제공자를 다시 추가하거나 여기서 다른 제공자를 고르세요.",
+      "제공자 {name}이(가) 더 이상 없습니다. 같은 이름의 제공자를 다시 추가하거나 여기서 다른 제공자를 골라 사본을 저장하세요.",
   },
   de: {
     "deleteProvider.question": "Den Anbieter „{name}“ löschen?",
@@ -110,6 +112,6 @@ export default {
     "deleteProvider.use.plugin": "Plugin {name} ({model})",
     "deleteProvider.use.tool": "Werkzeug {name} ({model})",
     "deleteProvider.gone":
-      "Den Anbieter {name} gibt es nicht mehr. Füge wieder einen mit diesem Namen hinzu oder wähle hier einen anderen.",
+      "Den Anbieter {name} gibt es nicht mehr. Füge wieder einen mit diesem Namen hinzu oder wähle hier einen anderen, um eine Kopie darunter zu speichern.",
   },
 }

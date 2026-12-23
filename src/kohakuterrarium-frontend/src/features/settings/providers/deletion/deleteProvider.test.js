@@ -6,10 +6,12 @@ const api = vi.hoisted(() => ({ getProfiles: vi.fn(), deleteBackend: vi.fn() }))
 const messages = vi.hoisted(() => ({ show: vi.fn(), confirm: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ settingsAPI: api }))
 vi.mock("element-plus", () => {
-  const ElMessage = (options) => messages.show(options)
-  ElMessage.success = (message) => messages.show({ type: "success", message })
-  ElMessage.error = (message) => messages.show({ type: "error", message })
-  return { ElMessage, ElMessageBox: { confirm: messages.confirm } }
+  const ElMessage = {
+    success: (message) => messages.show({ type: "success", message }),
+    error: (message) => messages.show({ type: "error", message }),
+  }
+  const ElNotification = (options) => messages.show(options)
+  return { ElMessage, ElNotification, ElMessageBox: { confirm: messages.confirm } }
 })
 
 import { useI18n } from "@/platform/i18n/i18n"
@@ -39,10 +41,10 @@ async function ask(profiles, answer = () => {}, ...options) {
 
 /** What was said last: its kind, its lines and how long it stays. */
 function said() {
-  const { type, message, duration } = messages.show.mock.lastCall[0]
+  const { type, title, message, duration } = messages.show.mock.lastCall[0]
   if (typeof message === "string") return { type, lines: [message], duration }
   const shown = mount({ render: () => message })
-  return { type, lines: shown.findAll("p").map((p) => p.text()), duration }
+  return { type, lines: [title, ...shown.findAll("p").map((p) => p.text())], duration }
 }
 
 beforeEach(() => {
