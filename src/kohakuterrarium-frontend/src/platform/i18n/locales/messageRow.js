@@ -3,6 +3,7 @@ export default {
   en: {
     "chat.row.inboundFrom": "Inbound from {name}",
     "chat.row.inboundCount": ({ count }) => `${count} message${count === 1 ? "" : "s"}`,
+    "chat.row.you": "You",
     "chat.row.inboundDirect": "direct",
     "chat.row.ping": "· ping (no content)",
     "chat.row.triggeredBy": "Triggered by {name}",
@@ -40,6 +41,7 @@ export default {
   "zh-TW": {
     "chat.row.inboundFrom": "來自 {name}",
     "chat.row.inboundCount": "{count} 則訊息",
+    "chat.row.you": "你",
     "chat.row.inboundDirect": "私訊",
     "chat.row.ping": "· 只有通知（無內容）",
     "chat.row.triggeredBy": "由 {name} 觸發",
@@ -76,6 +78,7 @@ export default {
   "zh-CN": {
     "chat.row.inboundFrom": "来自 {name}",
     "chat.row.inboundCount": "{count} 条消息",
+    "chat.row.you": "你",
     "chat.row.inboundDirect": "私信",
     "chat.row.ping": "· 仅通知（无内容）",
     "chat.row.triggeredBy": "由 {name} 触发",
@@ -112,6 +115,7 @@ export default {
   ja: {
     "chat.row.inboundFrom": "{name} から受信",
     "chat.row.inboundCount": "メッセージ {count} 件",
+    "chat.row.you": "あなた",
     "chat.row.inboundDirect": "直接",
     "chat.row.ping": "· 通知のみ（内容なし）",
     "chat.row.triggeredBy": "{name} により起動",
@@ -148,6 +152,7 @@ export default {
   ko: {
     "chat.row.inboundFrom": "{name}에서 받음",
     "chat.row.inboundCount": "메시지 {count}개",
+    "chat.row.you": "나",
     "chat.row.inboundDirect": "직접",
     "chat.row.ping": "· 알림만(내용 없음)",
     "chat.row.triggeredBy": "{name}에 의해 시작됨",
@@ -184,6 +189,7 @@ export default {
   de: {
     "chat.row.inboundFrom": "Eingang von {name}",
     "chat.row.inboundCount": ({ count }) => `${count} ${count === 1 ? "Nachricht" : "Nachrichten"}`,
+    "chat.row.you": "Du",
     "chat.row.inboundDirect": "direkt",
     "chat.row.ping": "· nur Signal (ohne Inhalt)",
     "chat.row.triggeredBy": "Ausgelöst von {name}",

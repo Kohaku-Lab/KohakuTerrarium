@@ -37,6 +37,7 @@ import {
   runsAsCommand,
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
+import { channelRow } from "@/features/chat/store/channelRow"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
@@ -1924,17 +1925,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         )
       }
     } else if (t === "channel_message") {
-      const normalized = normalizeMessageContent(evt.content)
-      const channelMessage = {
-        id: stableId("ch_"),
-        ...(evt.message_id != null ? { message_id: evt.message_id } : {}),
-        role: "channel",
-        sender: evt.sender || "",
-        content: normalized.content,
-        contentParts: normalized.contentParts,
-        rawContent: normalized.rawContent,
-        timestamp: "",
-      }
+      const channelMessage = channelRow(evt, normalizeMessageContent(evt.content), stableId("ch_"))
       addHistoryKey(channelMessage, evt)
       result.push(channelMessage)
     } else if (t === "compact_summary" || t === "compact_complete") {
@@ -2472,6 +2463,8 @@ const _chatStoreOptions = {
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
     unreadCounts: {},
+    /** @type {Object<string, string>} The first message of a channel that came while it was not shown */
+    firstUnreadByTab: {},
     attentionByTab: {},
     /**
      * Per-tab raw event log cached from the last ``getHistory`` so
@@ -2947,6 +2940,7 @@ const _chatStoreOptions = {
       this.subagentUsageByJob = {}
       this.runningJobs = {}
       this.unreadCounts = {}
+      this.firstUnreadByTab = {}
       this.attentionByTab = {}
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
@@ -3323,8 +3317,11 @@ const _chatStoreOptions = {
       return skill ? { type: "skill", name: skill.name } : null
     },
 
-    /** Send `text` (a string or content parts) to `tab`, the active conversation by default. */
-    async send(text, { tab = this.activeTab } = {}) {
+    /**
+     * Send `text` (a string or content parts) to `tab`, the active conversation by default.
+     * In a channel, `replyTo` is the id of the message it answers.
+     */
+    async send(text, { tab = this.activeTab, replyTo = "" } = {}) {
       if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
@@ -3361,6 +3358,7 @@ const _chatStoreOptions = {
             tab.slice(3),
             contentParts,
             "human",
+            ...(replyTo ? [replyTo] : []),
           ),
         )
         return
@@ -6862,19 +6860,12 @@ const _chatStoreOptions = {
         if (data.message_id && this._hasChannelMessage(tabKey, data.message_id)) {
           return
         }
-        const normalized = normalizeMessageContent(data.content)
-        const pushed = {
-          id: data.message_id || "ch_" + Date.now(),
-          role: "channel",
-          sender: data.sender,
-          content: normalized.content,
-          contentParts: normalized.contentParts,
-          rawContent: normalized.rawContent,
-          timestamp: data.timestamp,
-        }
+        const id = data.message_id || "ch_" + Date.now()
+        const pushed = channelRow(data, normalizeMessageContent(data.content), id)
         existing.push(pushed)
         this._indexMessage(tabKey, pushed)
         if (!this.visibleTabs.includes(tabKey)) {
+          if (!this.unreadCounts[tabKey]) this.firstUnreadByTab[tabKey] = id
           this.unreadCounts[tabKey] = (this.unreadCounts[tabKey] || 0) + 1
         }
       }
@@ -7257,6 +7248,7 @@ const _chatStoreOptions = {
       this.subagentUsageByJob = {}
       this.runningJobs = {}
       this.unreadCounts = {}
+      this.firstUnreadByTab = {}
       this.attentionByTab = {}
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")

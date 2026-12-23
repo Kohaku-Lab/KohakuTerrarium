@@ -8,11 +8,14 @@
             ><span class="i-carbon-chevron-down text-xs text-warm-400 shrink-0"
           /></span>
           <span class="flex items-center gap-1.5 min-w-0 text-[12.5px] leading-4 text-warm-600 dark:text-warm-400"
-            ><span v-if="waiters.length" class="i-carbon-warning-alt text-amber shrink-0" /><CreatureMark v-else :state="state" data-test="touch-session-mark" /><span class="truncate" data-test="touch-session-state">{{ line }}</span></span
+            ><span v-if="waiters.length" class="i-carbon-warning-alt text-amber shrink-0" /><CreatureMark v-else-if="!about" :state="state" data-test="touch-session-mark" /><span class="truncate" data-test="touch-session-state"><span v-if="about" class="font-semibold text-aquamarine-shadow dark:text-aquamarine-light"># </span>{{ line }}</span></span
           >
         </button>
       </template>
-      <template v-if="room.sideways.value" #actions><StripBar top :waiting="waiters" /></template>
+      <template v-if="room.sideways.value || channel" #actions>
+        <StripBar v-if="room.sideways.value" top :waiting="waiters" />
+        <button v-if="channel" type="button" class="shrink-0 min-w-11 h-11 px-2.5 flex items-center justify-center gap-1.5 rounded-full text-[14px] font-mono text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="v2t('room.members', { n: members })" data-test="touch-room-members" @click="ctx.openSheet('members', { channel })"><span class="i-carbon-user-multiple text-lg" />{{ members }}</button>
+      </template>
     </TouchHeader>
     <MachineNotice v-if="machine && !room.keyboard.value" strip :machine="machine" :session-name="sessionName" />
     <div class="flex-1 min-h-0 relative overflow-hidden">
@@ -31,12 +34,14 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { channelOf } from "@/features/room/model/rows"
 import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
 import CreatureMark from "@/design/CreatureMark.vue"
 import ChatTab from "@/features/session/chat/ChatTab.vue"
 import { conversationRows } from "@/features/session/model/phone/phoneModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { rosterPending } from "@/features/session/model/sessionModel"
+import { channelMembers, rosterPending } from "@/features/session/model/sessionModel"
+import { useV2T } from "@/features/session/model/v2Strings"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useSessionWaits } from "@/features/session/model/useSessionWaits"
 import StripBar from "@/features/session/touch/StripBar.vue"
@@ -55,7 +60,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * A session on a phone: its name and state on top, the chat, and over the
  * composer the strip of its creatures and channels with the question that
- * waits. The name and the jar open all that is inside the session; everything
+ * waits. In a channel the header names it and opens its members. The name and the jar open all that is inside the session; everything
  * opened from there lies over the chat, which stays as it is.
  */
 defineProps({ machine: { type: Object, default: null }, sessionName: { type: String, default: "" } })
@@ -63,6 +68,7 @@ defineEmits(["stop"])
 
 const ctx = useSessionV2()
 const { t } = useI18n()
+const v2t = useV2T()
 const room = useSessionRoom()
 const { back, alone } = useTouchBack()
 const { columns } = useShellKind()
@@ -76,5 +82,13 @@ const rows = computed(() => conversationRows(ctx.instance.value, ctx.chat))
 const away = computed(() => ctx.instance.value?.status === "away")
 const state = computed(() => (away.value ? "away" : sessionState(rows.value)))
 const name = title.name
-const line = computed(() => (asks.value.length ? waitLine(asks.value[0], name.value, t) : away.value ? t("machine.awayShort") : rosterPending(ctx.instance.value) ? t("touch.session.loading") : t(...stateLine(rows.value))))
+// The open channel, named under the session while nothing waits for the user.
+const channel = computed(() => channelOf(ctx.chat.activeTab))
+const members = computed(() => channelMembers(ctx.instance.value, channel.value).length)
+const about = computed(() => {
+  if (!channel.value || asks.value.length || away.value) return ""
+  const { description } = (ctx.instance.value?.channels || []).find((c) => c.name === channel.value) || {}
+  return [channel.value, description].filter(Boolean).join(" · ")
+})
+const line = computed(() => about.value || (asks.value.length ? waitLine(asks.value[0], name.value, t) : away.value ? t("machine.awayShort") : rosterPending(ctx.instance.value) ? t("touch.session.loading") : t(...stateLine(rows.value))))
 </script>

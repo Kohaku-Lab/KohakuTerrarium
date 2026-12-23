@@ -169,7 +169,7 @@ def _channel_frame(channel: str, message: Any) -> dict[str, Any]:
         "channel": channel,
         **message.fields(),
         "timestamp": ts.isoformat() if hasattr(ts, "isoformat") else str(ts),
-        "ts": time.time(),
+        "ts": ts.timestamp() if hasattr(ts, "timestamp") else time.time(),
     }
 
 
