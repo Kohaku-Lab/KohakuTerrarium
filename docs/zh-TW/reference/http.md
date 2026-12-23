@@ -210,7 +210,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ## 首次設定
 
-從畫面接上模型。沒有帳號時，打開伺服器的人就能設定；有帳號時需要管理員身分或管理權杖。`lang` 為 `en`、`zh-TW` 或 `zh-CN`。
+從畫面接上模型。沒有帳號時，打開伺服器的人就能設定；有帳號時需要管理員身分或管理權杖。`lang` 為 `en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。
 
 | 路由 | 作用 |
 |---|---|

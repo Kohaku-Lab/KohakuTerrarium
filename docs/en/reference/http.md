@@ -241,7 +241,7 @@ Cut the conversation off at a message without answering. Returns
 
 Connecting a model from a screen. Without accounts whoever opens the server may
 do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
-`zh-TW` or `zh-CN`.
+`zh-TW`, `zh-CN`, `ja`, `ko` or `de`.
 
 | Route | What it does |
 |---|---|
