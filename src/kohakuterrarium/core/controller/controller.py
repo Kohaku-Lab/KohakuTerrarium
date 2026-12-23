@@ -879,7 +879,7 @@ class Controller:
         if self.fit_context is not None:
             await self.fit_context()
         prompt_head = context_head(self.conversation)
-        messages = self.pinned.apply(self.conversation.to_messages(model_notes=True))
+        messages = self.pinned.apply(self.conversation.to_messages(slips=True))
         messages = await self._resolve_message_files(messages)
 
         # Insert after the system block and pins so plugin context is early

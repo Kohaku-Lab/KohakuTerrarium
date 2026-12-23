@@ -4,7 +4,7 @@ import re
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
-from kohakuterrarium.core.conversation.model_notes import WORKING_NOTE
+from kohakuterrarium.core.conversation.slips import WORKING_SLIP
 from kohakuterrarium.core.conversation.sanitize import _is_empty_content
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.tools.output import render_content_text
@@ -92,8 +92,8 @@ def _written_by_user(event: TriggerEvent) -> bool:
     return event.type == "user_input" and event.context.get("source") != "resume"
 
 
-def folded_message_notes(entries: list[tuple[TriggerEvent, Any]]) -> list[list[Any]]:
-    """Model note for the user message that folds ``entries`` into a running turn."""
+def folded_message_slips(entries: list[tuple[TriggerEvent, Any]]) -> list[list[Any]]:
+    """Slip for the user message that folds ``entries`` into a running turn."""
     content, starts = join_user_contents(
         [normalize_content_parts(content) for _, content in entries]
     )
@@ -107,7 +107,7 @@ def folded_message_notes(entries: list[tuple[TriggerEvent, Any]]) -> list[list[A
     )
     if first_user is None:
         return []
-    return [[first_user, WORKING_NOTE + "\n\n"]]
+    return [[first_user, WORKING_SLIP + "\n\n"]]
 
 
 def format_events_for_context(

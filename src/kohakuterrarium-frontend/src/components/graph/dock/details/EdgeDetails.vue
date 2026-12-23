@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-4">
     <header class="flex flex-col gap-1">
-      <div class="text-xs uppercase tracking-wider" :class="edge.kind === 'wire' ? 'text-sapphire' : edge.kind === 'direct' ? 'text-sage-shadow dark:text-sage-light' : 'text-aquamarine-shadow dark:text-aquamarine-light'">{{ t(`graph.edge.kind.${edge.kind}`) }}</div>
+      <div class="text-xs uppercase tracking-wider" :class="edge.kind === 'wire' ? 'text-sapphire' : edge.kind === 'direct' ? 'text-sage-ink' : 'text-aquamarine-shadow dark:text-aquamarine-light'">{{ t(`graph.edge.kind.${edge.kind}`) }}</div>
       <div class="flex items-center gap-2 text-sm min-w-0">
         <button class="font-semibold truncate hover:underline" @click="selectEnd(fromId)">{{ fromName }}</button>
         <span class="text-warm-400">{{ edge.kind === "channel" && edge.mode === "both" ? "⇄" : "→" }}</span>

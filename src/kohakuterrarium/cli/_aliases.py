@@ -50,7 +50,7 @@ def add_host_alias(subparsers) -> None:
     parser.add_argument(
         "--lab-token",
         default="",
-        help="lab shared token (or set KT_HOST_TOKEN env)",
+        help="token workers must present (or KT_HOST_TOKEN; default: one the host makes)",
     )
     parser.add_argument(
         "--home-dir",

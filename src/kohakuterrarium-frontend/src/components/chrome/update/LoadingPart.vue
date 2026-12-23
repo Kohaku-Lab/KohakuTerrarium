@@ -3,12 +3,12 @@
 </template>
 
 <script setup>
-import { useI18n } from "@/utils/i18n"
+import { useSharedT } from "@/utils/i18n/sharedT"
 
 /** Stands where a part of the page will be while its code is still on the way. */
 defineOptions({ inheritAttrs: false })
 
-const { t } = useI18n()
+const t = useSharedT()
 </script>
 
 <style scoped>

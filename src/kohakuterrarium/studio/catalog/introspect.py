@@ -92,16 +92,6 @@ def builtin_schema(kind: str) -> dict:
                         "tools (write / edit)."
                     ),
                 },
-                {
-                    "name": "return_as_context",
-                    "type_hint": "bool",
-                    "default": False,
-                    "required": False,
-                    "description": (
-                        "Return the sub-agent's output text to the "
-                        "parent as additional context."
-                    ),
-                },
             ],
             "warnings": [],
         }

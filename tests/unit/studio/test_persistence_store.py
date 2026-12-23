@@ -173,9 +173,9 @@ class TestSessionHistoryPayload:
         path = _make_session(tmp_path)
         s = SessionStore(str(path))
         try:
-            notes = {"model_notes": [[0, "for the model"]], "turn_index": 1}
+            slips = {"slips": [[0, "for the model"]], "turn_index": 1}
             s.save_conversation(
-                "alice", [{"role": "user", "content": "typed", "metadata": notes}]
+                "alice", [{"role": "user", "content": "typed", "metadata": slips}]
             )
             out = store_mod.session_history_payload(s, "alice")
             assert out["target"] == "alice"

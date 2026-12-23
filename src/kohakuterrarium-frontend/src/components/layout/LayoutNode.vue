@@ -42,7 +42,7 @@
       <LayoutNode :node="node.children[0]" :instance-id="instanceId" :panel-props-map="panelPropsMap" />
     </div>
 
-    <div class="layout-split__handle shrink-0" :class="handleClass" :style="{ background: dragging ? 'var(--color-iolite, #6366f1)' : '' }" @pointerdown.prevent="onPointerDown" />
+    <div class="layout-split__handle shrink-0" :class="handleClass" :style="{ background: dragging ? 'var(--kg-mark-iolite)' : '' }" @pointerdown.prevent="onPointerDown" />
 
     <div class="overflow-hidden" :style="secondStyle">
       <LayoutNode :node="node.children[1]" :instance-id="instanceId" :panel-props-map="panelPropsMap" />

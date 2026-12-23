@@ -488,12 +488,12 @@ is **local-first**:
 1. The worker's `IdentityCache.sync_api_key(provider)` first reads
    the worker's own `<KT_CONFIG_DIR>/api_keys.yaml` and provider
    env vars.
-2. Only on miss does it fall back to whatever the host most recently
-   pushed via `studio.identity`.
+2. Only on miss does it ask the host over `studio.identity`. The host
+   lends the login of a model while it starts a creature, applies a
+   recipe or switches a model on that worker.
 3. Codex OAuth tokens (`<KT_CONFIG_DIR>/codex-auth.json`) are the
-   same: local first, host second. **Codex tokens MUST be local**
-   because OAuth refresh is process-bound: trying to use the host's
-   token from a worker process always re-prompts the user.
+   same: local first, host second. The host lends only an access
+   token and keeps the refresh token, so it alone renews the login.
 
 The `--home-dir` flag (`kt serve`, `kt lab-client`) sets
 `KT_CONFIG_DIR`, so each worker can carry its own independent

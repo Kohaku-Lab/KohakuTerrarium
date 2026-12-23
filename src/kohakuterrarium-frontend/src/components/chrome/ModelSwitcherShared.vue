@@ -804,11 +804,11 @@ html.dark .provider-tabs {
   color: #3a3632;
 }
 .provider-tab.is-active {
-  color: #5a4fcf;
+  color: var(--kg-ink-iolite);
   font-weight: 600;
 }
 .provider-tab.is-active::after {
-  background: #5a4fcf;
+  background: var(--kg-mark-iolite);
 }
 .provider-tab.is-unavailable:not(.is-active) {
   color: #a09a92;
@@ -826,12 +826,6 @@ html.dark .provider-tab {
 html.dark .provider-tab:hover {
   background: rgba(160, 154, 146, 0.14);
   color: #efece7;
-}
-html.dark .provider-tab.is-active {
-  color: #ddd0f0;
-}
-html.dark .provider-tab.is-active::after {
-  background: #9d94e8;
 }
 html.dark .provider-tab.is-unavailable:not(.is-active) {
   color: #6a645f;
@@ -858,10 +852,7 @@ html.dark .provider-tab.is-unavailable:not(.is-active) {
     height: auto;
   }
   .provider-tab.is-active {
-    background: rgba(90, 79, 207, 0.09);
-  }
-  html.dark .provider-tab.is-active {
-    background: rgba(157, 148, 232, 0.14);
+    background: var(--kg-wash-iolite);
   }
 }
 
@@ -924,14 +915,8 @@ html.dark .source-tab.is-active {
 .source-tab:focus-visible,
 .model-row:focus-visible,
 .variation-chip:focus-visible {
-  outline: 2px solid #5a4fcf;
+  outline: 2px solid var(--kg-mark-iolite);
   outline-offset: -2px;
-}
-html.dark .provider-tab:focus-visible,
-html.dark .source-tab:focus-visible,
-html.dark .model-row:focus-visible,
-html.dark .variation-chip:focus-visible {
-  outline-color: #9d94e8;
 }
 
 .model-row {
@@ -951,8 +936,8 @@ html.dark .variation-chip:focus-visible {
   background: color-mix(in srgb, var(--kt-color-warm-500, #8a8480) 8%, transparent);
 }
 .model-row.is-active {
-  background: color-mix(in srgb, var(--kt-color-iolite, #5a4fcf) 12%, transparent);
-  border-color: color-mix(in srgb, var(--kt-color-iolite, #5a4fcf) 30%, transparent);
+  background: var(--kg-wash-iolite);
+  border-color: var(--kg-edge-iolite);
 }
 .model-row.is-unavailable {
   opacity: 0.4;
@@ -991,15 +976,10 @@ html.dark .variation-chip:focus-visible {
   background: color-mix(in srgb, var(--kt-color-warm-500, #8a8480) 10%, transparent);
 }
 .variation-chip.is-active {
-  background: color-mix(in srgb, var(--kt-color-iolite, #5a4fcf) 14%, transparent);
-  border-color: var(--el-color-primary, var(--kt-color-iolite, #5a4fcf));
-  color: var(--el-color-primary, var(--kt-color-iolite, #5a4fcf));
+  background: var(--kg-wash-iolite);
+  border-color: var(--kg-mark-iolite);
+  color: var(--kg-ink-iolite);
   font-weight: 500;
-}
-html.dark .variation-chip.is-active {
-  background: rgba(157, 148, 232, 0.16);
-  border-color: #9d94e8;
-  color: #ddd0f0;
 }
 
 /* Tap target bump on touch devices. */

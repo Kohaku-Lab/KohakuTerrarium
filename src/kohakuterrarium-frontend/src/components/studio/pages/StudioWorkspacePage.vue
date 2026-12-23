@@ -44,7 +44,7 @@
           {{ t("studio.dashboard.noCreatures") }}
         </div>
         <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          <div v-for="c in ws.creatures" :key="c.name" class="group relative text-left p-4 rounded-xl bg-white dark:bg-warm-900 border border-warm-200 dark:border-warm-800 hover:border-iolite dark:hover:border-iolite-light transition-colors cursor-pointer" @click="openCreature(c.name)">
+          <div v-for="c in ws.creatures" :key="c.name" class="group relative text-left p-4 rounded-xl bg-white dark:bg-warm-900 border border-warm-200 dark:border-warm-800 hover:border-iolite transition-colors cursor-pointer" @click="openCreature(c.name)">
             <div class="flex items-start gap-2 mb-2">
               <div class="i-carbon-bot text-warm-500 group-hover:text-iolite shrink-0 mt-0.5" />
               <div class="flex-1 min-w-0">

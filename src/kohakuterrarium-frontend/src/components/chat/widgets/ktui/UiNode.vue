@@ -69,11 +69,9 @@
     <pre v-else-if="type === 'code'" class="ktui-code"><code>{{ text(node.value) }}</code></pre>
 
     <UiFileData v-else-if="fromFile && type === 'chart'" v-slot="plot" :src="fileSrc" :chart="fileChart">
-      <UiChartSpecial v-if="SPECIAL_CHARTS.has(node.kind)" :kind="node.kind" :labels="plot.labels" :series="plot.series" :title="node.title ? text(node.title) : ''" :height="num(node.height, 240)" :min="num(node.min, null)" :max="num(node.max, null)" />
-      <UiChart v-else :kind="node.kind" :labels="plot.labels" :series="plot.series" :title="node.title ? text(node.title) : ''" :height="num(node.height, 200)" />
+      <UiChart :kind="node.kind" :labels="plot.labels" :series="plot.series" v-bind="chartLook" />
     </UiFileData>
-    <UiChartSpecial v-else-if="type === 'chart' && SPECIAL_CHARTS.has(node.kind)" :kind="node.kind" :labels="listOf(node.labels)" :series="seriesOf(node.series)" :title="node.title ? text(node.title) : ''" :height="num(node.height, 240)" :min="num(node.min, null)" :max="num(node.max, null)" />
-    <UiChart v-else-if="type === 'chart'" :kind="node.kind" :labels="listOf(node.labels)" :series="seriesOf(node.series)" :title="node.title ? text(node.title) : ''" :height="num(node.height, 200)" />
+    <UiChart v-else-if="type === 'chart'" :kind="node.kind" :labels="filled(node.labels)" :series="seriesOf(node.series)" v-bind="chartLook" />
     <UiDiagram v-else-if="type === 'diagram'" :source="text(node.source)" :title="node.title ? text(node.title) : ''" />
     <UiExtra v-else-if="EXTRA_TYPES.has(type)" :node="node" :scope="scope" :path="path" />
 
@@ -125,8 +123,6 @@ import { usePlatformOrigin } from "../../../../public/chat/platformOrigin.js"
 import { useKtUi } from "./context.js"
 import { evaluate, toDisplay, truthy } from "./expr.js"
 import { boundNames, eachItems, isVisible, normalizeOptions, resolve, resolveDeep, resolveText, tableColumns } from "./runtime.js"
-import UiChart from "./UiChart.vue"
-import UiChartSpecial from "./UiChartSpecial.vue"
 import UiDiagram from "./UiDiagram.vue"
 import UiExtra from "./UiExtra.vue"
 import UiFileData from "./UiFileData.vue"
@@ -137,6 +133,7 @@ import UiSteps from "./UiSteps.vue"
 import UiTable from "./UiTable.vue"
 import UiTreeList from "./UiTreeList.vue"
 import { useSharedT } from "@/utils/i18n/sharedT"
+import { lazyView } from "@/utils/lazyView"
 
 defineOptions({ name: "UiNode" })
 
@@ -151,7 +148,7 @@ const props = defineProps({
 
 const INPUTS = new Set(["number", "slider", "text_input", "select", "radio", "toggle", "checkbox", "date"])
 const EXTRA_TYPES = new Set(["html", "math", "link", "icon", "gallery", "compare", "copy", "timer", "quiz", "rating"])
-const SPECIAL_CHARTS = new Set(["radar", "heatmap", "gauge"])
+const UiChart = lazyView(() => import("./UiChart.vue"))
 const CALLOUT_TONES = new Set(["neutral", "info", "tip", "success", "warning", "danger"])
 
 const ctx = useKtUi()
@@ -169,6 +166,12 @@ const each = computed(() => (type.value === "each" ? eachItems(props.node, props
 const fromFile = computed(() => "src" in props.node)
 const fileSrc = computed(() => valueOf(props.node.src))
 const fileColumns = computed(() => columns.value.map((c) => ({ ...c, label: display(c.label) })))
+const chartLook = computed(() => ({
+  title: props.node.title ? text(props.node.title) : "",
+  height: num(props.node.height, null),
+  min: num(props.node.min, null),
+  max: num(props.node.max, null),
+}))
 const fileChart = computed(() => ({ kind: props.node.kind, x: props.node.x ? text(props.node.x) : "", y: listOf(props.node.y).map(display) }))
 const headingLevel = computed(() => {
   const level = num(props.node.level, 2)
@@ -199,12 +202,17 @@ function listOf(value) {
   return Array.isArray(out) ? out : []
 }
 
+/** A list with the templates inside it filled in, nested lists included. */
+function filled(value) {
+  return resolveDeep(listOf(value), props.scope)
+}
+
 function optionsOf(value) {
   return normalizeOptions(listOf(value))
 }
 
 function seriesOf(value) {
-  return listOf(value).map((s) => (s && typeof s === "object" ? { name: display(s.name ?? ""), data: Array.isArray(valueOf(s.data)) ? valueOf(s.data) : [] } : { name: "", data: [] }))
+  return listOf(value).map((s) => (s && typeof s === "object" ? { name: display(s.name ?? ""), data: filled(s.data) } : { name: "", data: [] }))
 }
 
 function num(value, fallback) {

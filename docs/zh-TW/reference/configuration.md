@@ -183,7 +183,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 | `module` | str |（無）| `custom`/`package` 輸出模組用。 |
 | `class` | str |（無）| 要 instantiate 的類別。YAML key 是 `class`；loader 會存到 dataclass 屬性 `class_name`。 |
 | `options` | dict | `{}` | 模組專屬選項。 |
-| `controller_direct` | bool | `true` | 把控制器文字透過預設輸出送出。 |
+| `controller_direct` | bool | — | 沒有作用。舊設定中寫 `false` 仍可載入，會記錄一則警告；文字送到預設輸出。 |
 | `named_outputs` | dict[str, OutputConfigItem] | `{}` | Named 側輸出。每個 item 結構跟預設相同。 |
 
 ### 工具
@@ -227,6 +227,7 @@ tools:
 | `can_modify` | bool | `false` | 子代理能不能做會改東西的操作。 |
 | `interactive` | bool | `false` | 沒有作用。舊設定中寫 `true` 仍可載入，會記錄一則警告，子代理以一般子代理執行。 |
 | `output_to`、`output_module` | str | — | 沒有作用。設定了它們的舊設定仍可載入，會記錄一則警告；結果交給父生物。 |
+| `return_as_context` | bool | `false` | 沒有作用。舊設定中寫 `true` 仍可載入，會記錄一則警告；結果總是交給父生物。 |
 | `options` | dict | `{}` | 子代理專屬選項。 |
 
 簡寫：裸字串會被視為內建子代理名稱：

@@ -13,7 +13,6 @@ input:
 
 output:
   type: tui
-  controller_direct: true
 
 # Auto-compact config (override defaults)
 compact:

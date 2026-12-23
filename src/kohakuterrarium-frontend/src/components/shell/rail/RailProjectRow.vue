@@ -6,7 +6,7 @@
       <span class="shrink-0" :class="[icon, project.exists === false ? 'text-coral' : 'text-warm-600 dark:text-warm-400']" />
       <InlineName defer-click class="flex-1 min-w-0 truncate kt-text-body" :class="project.hidden ? 'text-warm-500 italic' : 'text-warm-800 dark:text-warm-200'" data-test="project-name" :value="project.name" :rename="(name) => projects.rename(project.id, name)" @activate="projects.toggleExpanded(project.id)" @editing="editingName = $event" />
       <span v-if="project.pinned" class="i-carbon-pin-filled shrink-0 text-[10px] text-warm-500" data-test="project-pinned" />
-      <span v-if="project.running_count" class="shrink-0 flex items-center gap-1 text-[10px] text-iolite" :title="t('lab.rail.projects.running', { n: project.running_count })" data-test="project-running"><span class="w-1.5 h-1.5 rounded-full bg-iolite" />{{ project.running_count }}</span>
+      <span v-if="project.running_count" class="shrink-0 flex items-center gap-1 text-[10px] text-aquamarine-shadow dark:text-aquamarine-light" :title="t('lab.rail.projects.running', { n: project.running_count })" data-test="project-running"><span class="w-1.5 h-1.5 rounded-full bg-aquamarine" />{{ project.running_count }}</span>
       <span class="shrink-0 kt-text-caption text-warm-500 tabular-nums group-hover:hidden group-focus-within:hidden" :title="t('lab.rail.projects.sessions', { n: project.session_count })" data-test="project-count">{{ project.session_count }}</span>
       <button v-if="project.hidden" type="button" class="shrink-0 text-[10px] px-1 rounded text-iolite hover:bg-iolite/10" data-test="project-unhide" @click.stop="projects.unhide(project.id)">{{ t("lab.rail.projects.unhide") }}</button>
       <button type="button" class="shrink-0 w-4 h-4 project-more flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('lab.rail.projects.more')" data-test="project-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
@@ -102,7 +102,7 @@ const lineTarget = computed(() => {
   if (!expanded.value || !entry.value?.loaded || !props.blockSource) return { placement: "after" }
   return sessionDropAnchor(sessionRows.value, props.blockSource)
 })
-const lineClass = computed(() => ["pointer-events-none absolute inset-x-1 z-10 h-[3px] rounded-full bg-iolite shadow-[0_0_6px_rgba(90,79,207,0.55)] dark:bg-[#8F84FF] dark:shadow-[0_0_8px_rgba(143,132,255,0.85)]", lineTarget.value?.placement === "before" ? "top-0" : "bottom-0"])
+const lineClass = computed(() => ["pointer-events-none absolute inset-x-1 z-10 h-[3px] rounded-full bg-iolite-mark", lineTarget.value?.placement === "before" ? "top-0" : "bottom-0"])
 const menuItems = computed(() => projectMenuItems(props.project, t))
 const icon = computed(() => {
   if (props.project.exists === false) return "i-carbon-folder-off"
