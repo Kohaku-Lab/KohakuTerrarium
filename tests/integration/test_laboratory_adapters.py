@@ -38,8 +38,15 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from kohakuterrarium.api.deps import get_service_factory, resolve_request_session_dir
+from kohakuterrarium.api.deps import (
+    get_service,
+    get_service_factory,
+    resolve_request_session_dir,
+)
+from kohakuterrarium.api.routes.persistence import summary_edit
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
+from kohakuterrarium.api.routes.sessions_v2 import active
+from kohakuterrarium.api.routes.sessions_v2.creatures import chat
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
@@ -593,9 +600,13 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app = FastAPI()
     app.state.lab_mode = "lab-host"
     app.state.session_mirror = SessionMirrorWriter(host, sessions / "mirror")
+    app.dependency_overrides[get_service] = lambda: service
     app.dependency_overrides[get_service_factory] = lambda: lambda: service
     app.dependency_overrides[resolve_request_session_dir] = lambda: sessions
     app.include_router(persistence_resume.router, prefix="/sessions")
+    app.include_router(summary_edit.router, prefix="/sessions")
+    app.include_router(active.router, prefix="/active")
+    app.include_router(chat.router, prefix="/active")
     workers, sessions_of = {}, {}
     for name in names:
         client = await _start_client(name, port=3)
@@ -766,6 +777,32 @@ class TestWorkerSessionResume:
                     assert (await own.run(told[-1], timeout=5)).ok
                 assert saved()[sid][0] == told
             assert set(saved()) == {*pair, sid}
+
+            # A renamed one keeps the name of its creature, so its messages load.
+            title = {"title": "Meeting notes"}
+            renamed = await http.put(f"/sessions/{sid}/title", json=title)
+            assert renamed.json() == title
+            for _ in range(2):
+                moved = await http.post(
+                    f"/sessions/{sid}/resume", json={"on_node": "w1"}
+                )
+                graph_id = moved.json()["session"]["session_id"]
+                rows = (await http.get("/active")).json()
+                assert [r["name"] for r in rows] == ["Meeting notes"]
+                shown = [
+                    lifecycle.get_session(service, graph_id).creatures,
+                    lifecycle.list_creatures(service, graph_id),
+                    (await http.get(f"/active/{graph_id}")).json()["creatures"],
+                ]
+                assert [[c["name"] for c in each] for each in shown] == [["own"]] * 3
+                page = await http.get(f"/active/{graph_id}/creatures/own/history")
+                assert page.status_code == 200, page.text
+                assert _users(page.json()["events"]) == told
+                creature_id = shown[0][0]["creature_id"]
+                called = lifecycle.rename_creature(service, creature_id, "Other")
+                assert called["name"] == "own"
+                assert lifecycle.get_session(service, graph_id).name == "Other"
+                await lifecycle.stop_session(service, graph_id)
 
     async def test_teams_of_one_recipe_run_and_resume_on_two_workers(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
