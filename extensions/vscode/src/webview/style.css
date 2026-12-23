@@ -24,6 +24,11 @@ input,
 textarea {
   font: inherit;
 }
+/* On a light page the quiet words of the shared chat take the editor's own quiet colour. */
+:where(html:not(.dark)) .text-warm-400,
+:where(html:not(.dark)) .text-warm-500 {
+  color: var(--vscode-descriptionForeground);
+}
 h1,
 p {
   margin: 0;
