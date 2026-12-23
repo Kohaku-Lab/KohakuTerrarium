@@ -36,6 +36,7 @@ export default {
     "machine.copy.hint": "What {machine} did alone while the session went on on another machine.",
     "machine.sessions": ({ n }) => (n === 1 ? "1 session" : `${n} sessions`),
     "machine.removedLater": "{names} on {machine}: removed as soon as that machine is back",
+    "machine.stoppedLater": "{names} on {machine}: stopped as soon as that machine is back",
   },
   "zh-TW": {
     "lab.history.status.away": "機器不在線",
@@ -72,6 +73,7 @@ export default {
     "machine.copy.hint": "工作階段在另一台機器上繼續時，{machine} 獨自做過的事。",
     "machine.sessions": "{n} 個工作階段",
     "machine.removedLater": "{machine} 上的 {names}：那台機器回來後就會移除",
+    "machine.stoppedLater": "{machine} 上的 {names}：那台機器回來後就會停止",
   },
   "zh-CN": {
     "lab.history.status.away": "机器不在线",
@@ -108,6 +110,7 @@ export default {
     "machine.copy.hint": "会话在另一台机器上继续时，{machine} 独自做过的事。",
     "machine.sessions": "{n} 个会话",
     "machine.removedLater": "{machine} 上的 {names}：那台机器回来后就会移除",
+    "machine.stoppedLater": "{machine} 上的 {names}：那台机器回来后就会停止",
   },
   ja: {
     "lab.history.status.away": "マシン未接続",
@@ -148,6 +151,7 @@ export default {
       "セッションが別のマシンで続いている間に {machine} が単独で行ったことです。",
     "machine.sessions": "{n} 件のセッション",
     "machine.removedLater": "{machine} の {names}：そのマシンが戻りしだい削除されます",
+    "machine.stoppedLater": "{machine} の {names}：そのマシンが戻りしだい停止します",
   },
   ko: {
     "lab.history.status.away": "기기 연결 끊김",
@@ -187,6 +191,7 @@ export default {
     "machine.copy.hint": "세션이 다른 기기에서 이어지는 동안 {machine}이(가) 혼자 한 일입니다.",
     "machine.sessions": "세션 {n}개",
     "machine.removedLater": "{machine}의 {names}: 그 기기가 돌아오면 제거됩니다",
+    "machine.stoppedLater": "{machine}의 {names}: 그 기기가 돌아오면 중지됩니다",
   },
   de: {
     "lab.history.status.away": "Maschine nicht verbunden",
@@ -230,5 +235,7 @@ export default {
     "machine.sessions": ({ n }) => (n === 1 ? "1 Sitzung" : `${n} Sitzungen`),
     "machine.removedLater":
       "{names} auf {machine}: wird entfernt, sobald die Maschine wieder da ist",
+    "machine.stoppedLater":
+      "{names} auf {machine}: wird gestoppt, sobald die Maschine wieder da ist",
   },
 }
