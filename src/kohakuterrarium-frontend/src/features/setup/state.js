@@ -26,8 +26,15 @@ export const connecting = ref(false)
 /** Whether the first session begins with choosing its folder. */
 export const ownFolder = ref(false)
 
-/** Open Settings on the ways to connect a model; `own` lets the user choose the folder after it. */
-export function connectModel({ own = false } = {}) {
+/** Whether the ways to connect a model offer to lead through one. */
+export const showing = ref(false)
+
+/**
+ * Open Settings on the ways to connect a model; `own` lets the user choose the folder after
+ * it, `show` offers to lead through a way.
+ */
+export function connectModel({ own = false, show = false } = {}) {
+  showing.value = show
   connecting.value = true
   ownFolder.value = own
   openSettingsSection("setup")

@@ -7,8 +7,8 @@
         <div class="mt-2.5 flex items-center gap-3">
           <span v-if="progress.of > 1" class="flex gap-1" role="img" :aria-label="`${progress.at + 1} / ${progress.of}`"><i v-for="n in progress.of" :key="n" class="w-4 h-1 rounded-full" :class="n <= progress.at ? 'bg-sage' : n === progress.at + 1 ? 'bg-iolite-mark' : 'bg-warm-300 dark:bg-warm-600'" /></span>
           <span class="flex-1" />
-          <button type="button" :class="LINK" data-test="point-end" @click="end">{{ t("common.close") }}</button>
-          <button v-if="step.done === 'next'" ref="onward" type="button" :class="PRIMARY" data-test="point-next" @click="next">{{ t("point.next") }}</button>
+          <button v-if="!last" type="button" :class="LINK" data-test="point-end" @click="end">{{ t("common.close") }}</button>
+          <button v-if="step.done === 'next'" ref="onward" type="button" :class="PRIMARY" data-test="point-next" @click="next">{{ t(last ? "point.done" : "point.next") }}</button>
         </div>
       </section>
       <section v-if="waits" class="kt-point__wait kt-v2-float kt-v2-edge border" role="status" data-test="point-wait">
@@ -20,10 +20,10 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, ref, watch } from "vue"
+import { computed, onBeforeUnmount, ref, watch } from "vue"
 
 import { LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
-import { elementOf, end, isPassed, next, progress, step } from "@/features/pointing/pointing"
+import { elementOf, end, isPassed, next, progress, skipTo, step } from "@/features/pointing/pointing"
 import { around } from "@/features/pointing/where"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useShellKind } from "@/platform/device/useShellKind"
@@ -31,6 +31,7 @@ import { useShellKind } from "@/platform/device/useShellKind"
 /** The frame around the control of the step, with its line of text; everything stays usable. */
 const { t } = useI18n()
 const { byFinger } = useShellKind()
+const last = computed(() => step.value?.done === "next" && progress.value.at === progress.value.of - 1)
 const box = ref(null)
 const note = ref(null)
 const onward = ref(null)
@@ -86,8 +87,7 @@ function onClick(event) {
   // A scroll by finger is no click, so it ends nothing.
   if (note.value?.contains(event.target)) return
   // While it waits, the user may have to press other things.
-  if (!found) return
-  if (!found.contains(event.target)) return end()
+  if (!found?.contains(event.target) && !skipTo(event.target)) return found && end()
   if (step.value.done === "click") next()
 }
 function onChange(event) {
@@ -112,13 +112,17 @@ function listen(on) {
   if (on) follow()
 }
 
-watch(step, (now) => {
-  leave()
-  box.value = null
-  waits.value = false
-  since = 0
-  listen(Boolean(now))
-})
+watch(
+  step,
+  (now) => {
+    leave()
+    box.value = null
+    waits.value = false
+    since = 0
+    listen(Boolean(now))
+  },
+  { immediate: true },
+)
 onBeforeUnmount(() => {
   leave()
   listen(false)

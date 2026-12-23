@@ -5,6 +5,7 @@
  * `controls.js`, `done` says what ends the step: "click" on it, "filled" when something
  * was put in, or "next". A step is left out when a control of `unless` (a name or a list of
  * names) is in the page and its own is not. While its own is not there yet, the guide waits.
+ * Somebody who uses the control of a later step is led on from there.
  * Nothing is pressed or filled in here, and what the user types is never read.
  */
 
@@ -43,6 +44,14 @@ export function next() {
   const { control } = step.value
   state.at += 1
   if (step.value) go(controlOf(control).place)
+}
+
+/** Go on from a later step whose control has `target`; false when none has it. */
+export function skipTo(target) {
+  const name = target.closest?.("[data-control]")?.dataset.control
+  const ahead = state.steps.findIndex((one, i) => i > state.at && one.control === name)
+  if (ahead > 0) state.at = ahead
+  return ahead > 0
 }
 
 export function end() {

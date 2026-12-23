@@ -10,12 +10,12 @@
 
     <SignInCard v-if="state.signIn" :sign-in="state.signIn" @code="$emit('code', $event)" @by-code="$emit('by-code')" />
 
-    <section v-if="state.models" class="flex flex-col gap-2" data-test="setup-models">
+    <section v-if="state.models" class="flex flex-col gap-2" data-control="setup.models" data-test="setup-models">
       <h3 class="m-0 text-sm font-medium text-warm-800 dark:text-warm-100">{{ state.models.title.text }}</h3>
       <PickList :rows="state.models.models" @pick="$emit('act', 'choose_model', $event)" />
     </section>
 
-    <ProblemCard v-if="state.problem" :problem="state.problem" :address="request?.base_url || ''" @act="(id, value) => $emit('act', id, value)" @copy="copy" />
+    <ProblemCard v-if="state.problem" :problem="state.problem" :request="request" :apis="apis" @act="(id, value) => $emit('act', id, value)" @copy="copy" />
     <p v-if="state.error" :class="ERROR" role="alert" data-test="setup-error">{{ state.error }}</p>
 
     <button type="button" :class="LINK" class="self-start -ml-1" data-test="setup-cancel" @click="$emit('cancel')">{{ t(state.running ? "common.cancel" : "common.back") }}</button>
@@ -37,6 +37,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 defineProps({
   state: { type: Object, required: true },
   request: { type: Object, default: null },
+  apis: { type: Object, default: null },
 })
 defineEmits(["act", "code", "by-code", "cancel"])
 
