@@ -4,15 +4,21 @@ It belongs to whoever runs the host. The creatures it shows are the caller's own
 and all of the connected machines.
 """
 
+import asyncio
+from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.dependencies import get_auth_config, verify_admin_token
+from kohakuterrarium.api.auth.users import list_users
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
+from kohakuterrarium.api.remote_access.pairing.devices import UNUSED_DAYS
+from kohakuterrarium.api.remote_access.ways.home import PLACE as HOME
 from kohakuterrarium.studio.audit.finding import OTHERS, OWNER, Finding
 from kohakuterrarium.studio.audit.report import on_node, report
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -47,13 +53,45 @@ def login_findings(config: AuthConfig, bound_host: str) -> list[Finding]:
     return found
 
 
-def tunnel_findings(remote: RemoteAccess) -> list[Finding]:
-    """The open tunnel. Paired devices are counted; only their own list names them."""
-    status = remote.status()
-    if not status["address"]:
+def account_findings(config: AuthConfig) -> list[Finding]:
+    """The accounts besides the administrators' that may do everything. Blocks."""
+    if not config.multi_user_enabled:
         return []
-    values = {"address": status["address"], "devices": str(len(status["devices"]))}
-    return [Finding("reach.tunnel", OWNER, values, fix="remote")]
+    with connection() as conn:
+        users = list_users(conn)
+    full = [u for u in users if u.is_active and u.role != "admin" and not u.limited]
+    if not full:
+        return []
+    return [Finding("accounts.full", OTHERS, {"count": str(len(full))}, fix="accounts")]
+
+
+def remote_findings(remote: RemoteAccess) -> list[Finding]:
+    """The open address for other devices, and paired devices that nobody uses."""
+    status = remote.status()
+    devices = status["devices"]
+    found = []
+    if status["address"]:
+        at_home = status["way"] == HOME
+        place = HOME if at_home else status["address"]
+        paired = sum(device["place"] == place for device in devices)
+        values = {"address": status["address"], "devices": str(paired)}
+        kind = "reach.home" if at_home else "reach.tunnel"
+        found.append(Finding(kind, OWNER, values, fix="remote"))
+    unused = tuple(
+        {
+            "label": device["name"],
+            "detail": datetime.fromtimestamp(device["used_at"]).date().isoformat(),
+            "device": device["id"],
+        }
+        for device in devices
+        if device["unused"]
+    )
+    if unused:
+        values = {"days": str(UNUSED_DAYS)}
+        found.append(
+            Finding("devices.unused", OWNER, values, unused, fix="remove_device")
+        )
+    return found
 
 
 @router.get("")
@@ -66,7 +104,8 @@ async def read_audit(
     bound = getattr(request.app.state, "bound_host", "127.0.0.1")
     reach = [
         *login_findings(config, bound),
-        *tunnel_findings(request.app.state.remote_access),
+        *await asyncio.to_thread(account_findings, config),
+        *remote_findings(request.app.state.remote_access),
     ]
     logins = [{**f.as_dict(), "node": ""} for f in reach]
     found = await report(service)

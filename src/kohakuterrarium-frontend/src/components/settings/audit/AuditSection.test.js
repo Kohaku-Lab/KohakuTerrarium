@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/utils/auditApi", () => ({
   auditAPI: { read: vi.fn(), ask: vi.fn(), forget: vi.fn(), inviteOnly: vi.fn() },
 }))
+vi.mock("@/utils/remote/api", () => ({ remoteAccessAPI: { removeDevice: vi.fn() } }))
 vi.mock("@/utils/externalLinks", async (original) => ({
   ...(await original()),
   openExternal: vi.fn(),
@@ -22,6 +23,7 @@ import { openSettingsSection } from "@/stores/settingsNav"
 import { useTabsStore } from "@/stores/tabs"
 import { auditAPI } from "@/utils/auditApi"
 import { openExternal } from "@/utils/externalLinks"
+import { remoteAccessAPI } from "@/utils/remote/api"
 import AuditSection from "./AuditSection.vue"
 
 const finding = (id, more = {}) => ({
@@ -142,6 +144,23 @@ describe("AuditSection", () => {
     await tunnel.get("[data-fix]").trigger("click")
     expect(openSettingsSection).toHaveBeenCalledWith("remote")
     expect(auditAPI.read).toHaveBeenCalledTimes(1)
+  })
+
+  it("removes one of two devices with the same name, and leads to the accounts", async () => {
+    const items = ["d1", "d2"].map((device) => ({ label: "Phone", detail: "2026-08-01", device }))
+    const values = { days: "90" }
+    const page = await show([
+      finding("devices.unused", { fix: "remove_device", items, values }),
+      finding("accounts.full", { fix: "accounts", level: "others", values: { count: "2" } }),
+    ])
+    const unused = row(page, "devices.unused")
+    expect(unused.text()).toContain("not used for 90 days")
+    await unused.findAll("[data-fix]")[1].trigger("click")
+    await flushPromises()
+    expect(remoteAccessAPI.removeDevice.mock.calls).toEqual([["d2"]])
+    expect(auditAPI.read).toHaveBeenCalledTimes(2)
+    await row(page, "accounts.full").get("[data-fix]").trigger("click")
+    expect(useTabsStore().activeId).toBe("admin")
   })
 
   it("shows an administrator what each account may do, and nobody else", async () => {

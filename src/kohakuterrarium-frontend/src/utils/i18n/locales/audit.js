@@ -18,12 +18,24 @@ export default {
     "audit.fix.library": "Open the list",
     "audit.fix.session": "Open session",
     "audit.fix.forget": "Ask again",
+    "audit.fix.accounts": "Open the accounts",
+    "audit.fix.remove_device": "Remove",
     "audit.reach.no_login.title": "Other computers can open KohakuTerrarium without a login",
     "audit.reach.no_login.meaning":
       "It listens on {address}. Anyone who can reach this address can run commands on this computer.",
     "audit.reach.tunnel.title": "A tunnel is open: this computer can be reached from the internet",
     "audit.reach.tunnel.meaning":
       "At {address} only paired devices get in ({devices} so far). Each of them can do what you can do here, the terminal too.",
+    "audit.reach.home.title": "Paired devices on your own network can use this computer",
+    "audit.reach.home.meaning":
+      "At {address} only paired devices get in ({devices} so far). Each of them can do what you can do here, the terminal too.",
+    "audit.devices.unused.title": "Paired devices not used for {days} days",
+    "audit.devices.unused.meaning":
+      "They can still get in. The date is the last use; remove a device you no longer have.",
+    "audit.accounts.full.title":
+      "{count} accounts besides the administrators may do everything here",
+    "audit.accounts.full.meaning":
+      "They can run commands and in effect read everything on this computer. A limited account gets only the folders you name.",
     "audit.reach.public_allowed.title": "Requests from the internet are answered without a login",
     "audit.reach.public_allowed.meaning":
       "refuse_public_without_login is off. If a tunnel or a proxy leads here, anyone who finds its address can run commands on this computer.",
@@ -66,12 +78,23 @@ export default {
     "audit.fix.library": "看清單",
     "audit.fix.session": "打開 session",
     "audit.fix.forget": "再次詢問",
+    "audit.fix.accounts": "打開帳號",
+    "audit.fix.remove_device": "移除",
     "audit.reach.no_login.title": "沒有登入，別的電腦也能打開 KohakuTerrarium",
     "audit.reach.no_login.meaning":
       "它在 {address} 上等候連線。連得到這個位址的人，都能在這台電腦上執行指令。",
     "audit.reach.tunnel.title": "通道開著：從網際網路連得到這台電腦",
     "audit.reach.tunnel.meaning":
       "在 {address}，只有配對過的裝置進得來（目前 {devices} 台）。它們能做你在這裡能做的所有事，也包括終端機。",
+    "audit.reach.home.title": "你自己網路裡配對過的裝置能使用這台電腦",
+    "audit.reach.home.meaning":
+      "在 {address}，只有配對過的裝置進得來（目前 {devices} 台）。它們能做你在這裡能做的所有事，也包括終端機。",
+    "audit.devices.unused.title": "{days} 天沒有用過的配對裝置",
+    "audit.devices.unused.meaning":
+      "它們仍然進得來。日期是上次使用的時間；已經不在你手上的裝置，請移除。",
+    "audit.accounts.full.title": "除了管理員，還有 {count} 個帳號能在這裡做所有事",
+    "audit.accounts.full.meaning":
+      "它們能執行指令，實際上讀得到這台電腦上的所有內容。受限的帳號只碰得到你指定的資料夾。",
     "audit.reach.public_allowed.title": "來自網際網路的請求不用登入就會得到回應",
     "audit.reach.public_allowed.meaning":
       "refuse_public_without_login 是關的。如果有通道或代理伺服器通到這裡，找到位址的人都能在這台電腦上執行指令。",
@@ -113,12 +136,23 @@ export default {
     "audit.fix.library": "查看清单",
     "audit.fix.session": "打开 session",
     "audit.fix.forget": "再次询问",
+    "audit.fix.accounts": "打开账号",
+    "audit.fix.remove_device": "移除",
     "audit.reach.no_login.title": "没有登录，别的电脑也能打开 KohakuTerrarium",
     "audit.reach.no_login.meaning":
       "它在 {address} 上等待连接。能连到这个地址的人，都能在这台电脑上执行命令。",
     "audit.reach.tunnel.title": "隧道开着：从互联网能连到这台电脑",
     "audit.reach.tunnel.meaning":
       "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
+    "audit.reach.home.title": "你自己网络里配对过的设备能使用这台电脑",
+    "audit.reach.home.meaning":
+      "在 {address}，只有配对过的设备进得来（目前 {devices} 台）。它们能做你在这里能做的所有事，也包括终端。",
+    "audit.devices.unused.title": "{days} 天没有用过的配对设备",
+    "audit.devices.unused.meaning":
+      "它们仍然进得来。日期是上次使用的时间；已经不在你手上的设备，请移除。",
+    "audit.accounts.full.title": "除了管理员，还有 {count} 个账号能在这里做所有事",
+    "audit.accounts.full.meaning":
+      "它们能执行命令，实际上能读到这台电脑上的所有内容。受限的账号只能接触你指定的文件夹。",
     "audit.reach.public_allowed.title": "来自互联网的请求不用登录就会得到回应",
     "audit.reach.public_allowed.meaning":
       "refuse_public_without_login 是关的。如果有隧道或代理服务器通到这里，找到地址的人都能在这台电脑上执行命令。",
@@ -161,6 +195,8 @@ export default {
     "audit.fix.library": "一覧を開く",
     "audit.fix.session": "セッションを開く",
     "audit.fix.forget": "もう一度確認する",
+    "audit.fix.accounts": "アカウントを開く",
+    "audit.fix.remove_device": "削除",
     "audit.reach.no_login.title":
       "ログインなしで、ほかのコンピューターから KohakuTerrarium を開けます",
     "audit.reach.no_login.meaning":
@@ -169,6 +205,17 @@ export default {
       "トンネルが開いています：インターネットからこのコンピューターに届きます",
     "audit.reach.tunnel.meaning":
       "{address} に入れるのはペアリングした端末だけです（現在 {devices} 台）。どの端末も、ターミナルを含めてここでできることをすべて行えます。",
+    "audit.reach.home.title":
+      "自分のネットワーク内のペアリングした端末が、このコンピューターを使えます",
+    "audit.reach.home.meaning":
+      "{address} に入れるのはペアリングした端末だけです（現在 {devices} 台）。どの端末も、ターミナルを含めてここでできることをすべて行えます。",
+    "audit.devices.unused.title": "{days} 日間使われていないペアリング済みの端末",
+    "audit.devices.unused.meaning":
+      "今でも入れます。日付は最後に使った日です。もう手元にない端末は削除してください。",
+    "audit.accounts.full.title":
+      "管理者のほかに {count} 個のアカウントが、ここですべてのことを行えます",
+    "audit.accounts.full.meaning":
+      "コマンドを実行でき、実質的にこのコンピューターのすべての内容を読めます。制限付きアカウントが使えるのは、指定したフォルダーだけです。",
     "audit.reach.public_allowed.title": "インターネットからのリクエストにログインなしで応答します",
     "audit.reach.public_allowed.meaning":
       "refuse_public_without_login がオフです。トンネルやプロキシがここにつながっていると、アドレスを見つけた人は誰でもこのコンピューターでコマンドを実行できます。",
@@ -215,12 +262,23 @@ export default {
     "audit.fix.library": "목록 열기",
     "audit.fix.session": "세션 열기",
     "audit.fix.forget": "다시 묻기",
+    "audit.fix.accounts": "계정 열기",
+    "audit.fix.remove_device": "제거",
     "audit.reach.no_login.title": "로그인 없이 다른 컴퓨터에서 KohakuTerrarium을 열 수 있습니다",
     "audit.reach.no_login.meaning":
       "{address}에서 연결을 기다립니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다.",
     "audit.reach.tunnel.title": "터널이 열려 있습니다: 인터넷에서 이 컴퓨터에 접근할 수 있습니다",
     "audit.reach.tunnel.meaning":
       "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
+    "audit.reach.home.title": "내 네트워크에서 페어링한 기기가 이 컴퓨터를 사용할 수 있습니다",
+    "audit.reach.home.meaning":
+      "{address}에는 페어링한 기기만 들어올 수 있습니다(현재 {devices}대). 각 기기는 터미널을 포함해 여기서 할 수 있는 모든 일을 할 수 있습니다.",
+    "audit.devices.unused.title": "{days}일 동안 사용하지 않은 페어링 기기",
+    "audit.devices.unused.meaning":
+      "아직 들어올 수 있습니다. 날짜는 마지막으로 사용한 날입니다. 더 이상 갖고 있지 않은 기기는 제거하세요.",
+    "audit.accounts.full.title": "관리자 외에 계정 {count}개가 여기서 모든 일을 할 수 있습니다",
+    "audit.accounts.full.meaning":
+      "명령을 실행할 수 있고 사실상 이 컴퓨터의 모든 내용을 읽을 수 있습니다. 제한된 계정은 지정한 폴더만 사용합니다.",
     "audit.reach.public_allowed.title": "인터넷에서 온 요청에 로그인 없이 응답합니다",
     "audit.reach.public_allowed.meaning":
       "refuse_public_without_login이 꺼져 있습니다. 터널이나 프록시가 여기로 이어지면 주소를 아는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다.",
@@ -266,6 +324,8 @@ export default {
     "audit.fix.library": "Liste öffnen",
     "audit.fix.session": "Sitzung öffnen",
     "audit.fix.forget": "Wieder fragen",
+    "audit.fix.accounts": "Konten öffnen",
+    "audit.fix.remove_device": "Entfernen",
     "audit.reach.no_login.title": "Andere Computer können KohakuTerrarium ohne Anmeldung öffnen",
     "audit.reach.no_login.meaning":
       "Es lauscht auf {address}. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen.",
@@ -273,6 +333,16 @@ export default {
       "Ein Tunnel ist offen: Dieser Computer ist aus dem Internet erreichbar",
     "audit.reach.tunnel.meaning":
       "Unter {address} kommen nur gekoppelte Geräte herein (bisher {devices}). Jedes davon kann alles, was du hier kannst, auch das Terminal benutzen.",
+    "audit.reach.home.title":
+      "Gekoppelte Geräte in deinem eigenen Netzwerk können diesen Computer benutzen",
+    "audit.reach.home.meaning":
+      "Unter {address} kommen nur gekoppelte Geräte herein (bisher {devices}). Jedes davon kann alles, was du hier kannst, auch das Terminal benutzen.",
+    "audit.devices.unused.title": "Gekoppelte Geräte, die seit {days} Tagen niemand benutzt hat",
+    "audit.devices.unused.meaning":
+      "Sie kommen weiterhin herein. Das Datum ist die letzte Nutzung; entferne Geräte, die du nicht mehr hast.",
+    "audit.accounts.full.title": "{count} Konten außer den Administratoren dürfen hier alles",
+    "audit.accounts.full.meaning":
+      "Sie können Befehle ausführen und praktisch alles auf diesem Computer lesen. Ein eingeschränktes Konto bekommt nur die Ordner, die du nennst.",
     "audit.reach.public_allowed.title":
       "Anfragen aus dem Internet werden ohne Anmeldung beantwortet",
     "audit.reach.public_allowed.meaning":

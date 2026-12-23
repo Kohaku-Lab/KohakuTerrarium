@@ -13,7 +13,7 @@
           </h3>
           <p class="kt-text-caption mt-0.5 text-warm-500">{{ say(finding, "meaning") }}</p>
           <ul v-if="finding.items.length" class="mt-2 flex flex-col gap-1">
-            <li v-for="item in shownItems(finding)" :key="`${item.creature}/${item.label}`" class="flex items-center gap-2 min-h-7 kt-text-caption text-warm-700 dark:text-warm-200">
+            <li v-for="item in shownItems(finding)" :key="item.device || `${item.creature}/${item.label}`" class="flex items-center gap-2 min-h-7 kt-text-caption text-warm-700 dark:text-warm-200">
               <span class="min-w-0 truncate font-mono">{{ item.label }}</span>
               <span v-if="item.detail" class="min-w-0 truncate text-warm-500">{{ item.detail }}</span>
               <KButton v-if="ITEM_FIXES[finding.fix]" class="ml-auto shrink-0" size="sm" variant="ghost" :disabled="busy" :data-fix="finding.fix" @click="run(ITEM_FIXES[finding.fix], finding, item)">{{ t(`audit.fix.${finding.fix}`) }}</KButton>
@@ -45,6 +45,7 @@ import { openSessionScope } from "@/utils/attentionNavigation"
 import { auditAPI } from "@/utils/auditApi"
 import { openExternal } from "@/utils/externalLinks"
 import { useI18n } from "@/utils/i18n"
+import { remoteAccessAPI } from "@/utils/remote/api"
 
 /** Everything the host leaves open, what each thing means, and a button that does something about it. */
 defineProps({
@@ -90,12 +91,14 @@ const FIXES = {
   library: () => tabs.openTab({ kind: "catalog", id: "catalog" }),
   guide: openGuide,
   remote: () => openSettingsSection("remote"),
+  accounts: () => tabs.openTab({ kind: "admin", id: "admin" }),
 }
 const ITEM_FIXES = {
   forget: (finding, item) => auditAPI.forget({ node: finding.node, creature: item.creature, tool: item.tool }),
+  remove_device: (_finding, item) => remoteAccessAPI.removeDevice(item.device),
   session: (_finding, item) => openSessionScope(item.session),
 }
-const LEAVES = new Set(["library", "guide", "remote", "session"])
+const LEAVES = new Set(["library", "guide", "remote", "accounts", "session"])
 
 async function look() {
   busy.value = true

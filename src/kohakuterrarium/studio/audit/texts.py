@@ -11,6 +11,16 @@ TEXTS: dict[str, tuple[str, str]] = {
         "At {address} only paired devices get in ({devices} so far). Each of them can "
         "do what you can do here, the terminal too.",
     ),
+    "reach.home": (
+        "Paired devices on your own network can use this computer",
+        "At {address} only paired devices get in ({devices} so far). Each of them can "
+        "do what you can do here, the terminal too.",
+    ),
+    "devices.unused": (
+        "Paired devices not used for {days} days",
+        "They can still get in. The date is the last use; remove a device you no "
+        "longer have.",
+    ),
     "reach.public_allowed": (
         "Requests from the internet are answered without a login",
         "refuse_public_without_login is off. If a tunnel or a proxy leads here, "
@@ -19,6 +29,11 @@ TEXTS: dict[str, tuple[str, str]] = {
     "accounts.open_registration": (
         "Anyone who can open the page can make an account",
         "Registration is open. With an invitation link you decide who joins.",
+    ),
+    "accounts.full": (
+        "{count} accounts besides the administrators may do everything here",
+        "They can run commands and in effect read everything on this computer. A "
+        "limited account gets only the folders you name.",
     ),
     "approvals.off": (
         "New sessions do not ask before creatures change something",

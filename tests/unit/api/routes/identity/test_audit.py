@@ -1,5 +1,7 @@
 """``/api/audit``: login facts, who may read it, and its buttons."""
 
+from datetime import datetime
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -15,14 +17,6 @@ from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.identity.audit import login_findings
 from kohakuterrarium.studio.setup import approvals
-
-
-class _Device:
-    id = place = "x"
-    added_at = used_at = 0.0
-
-    def __init__(self, name):
-        self.name = name
 
 
 def _ids(*args):
@@ -51,18 +45,60 @@ def test_answering_the_internet_without_a_login_is_open_unless_one_is_needed():
     assert _ids(AuthConfig(host_token="t", **off), "127.0.0.1") == []
 
 
-def test_an_open_tunnel_is_shown_and_its_devices_are_only_counted(host):
+@pytest.mark.parametrize(
+    "way, address, finding",
+    [
+        ("cloudflare", "https://a.example", "reach.tunnel"),
+        ("home", "http://192.168.1.5:8031", "reach.home"),
+    ],
+)
+def test_an_open_address_counts_only_the_devices_that_get_in_there(
+    host, way, address, finding
+):
     with host() as client:
         remote = client.app.state.remote_access
         ids = [f["id"] for f in client.get("/api/audit").json()["findings"]]
-        assert "reach.tunnel" not in ids
-        remote._state, remote._origin = "open", "https://a.example"
-        remote.devices.all = lambda: [_Device("iPhone")]
+        assert finding not in ids
+        remote._state, remote._way, remote._origin = "open", way, address
+        for name, place in [("iPhone", "https://a.example"), ("iPad", "home")]:
+            remote.devices.add(name, place)
+        remote.devices.add("old phone", "https://gone.example")
         answer = client.get("/api/audit")
-        (tunnel,) = [f for f in answer.json()["findings"] if f["id"] == "reach.tunnel"]
-        assert (tunnel["level"], tunnel["fix"]) == ("owner", "remote")
-        assert tunnel["values"] == {"address": "https://a.example", "devices": "1"}
+        (reach,) = [
+            f for f in answer.json()["findings"] if f["id"].startswith("reach.")
+        ]
+        assert (reach["id"], reach["level"], reach["fix"]) == (
+            finding,
+            "owner",
+            "remote",
+        )
+        assert reach["values"] == {"address": address, "devices": "1"}
         assert "iPhone" not in answer.text
+
+
+def test_devices_nobody_uses_can_be_removed_also_while_no_address_is_open(host):
+    with host() as client:
+        devices = client.app.state.remote_access.devices
+        now = devices._clock()
+        devices._clock = lambda: now - 91 * 24 * 3600
+        old, _ = devices.add("old phone", "https://a.example")
+        devices._clock = lambda: now
+        devices.add("iPhone", "https://a.example")
+
+        def unused():
+            found = client.get("/api/audit").json()["findings"]
+            return [f for f in found if f["id"] == "devices.unused"]
+
+        (finding,) = unused()
+        assert (finding["level"], finding["fix"]) == ("owner", "remove_device")
+        (item,) = finding["items"]
+        assert (item["label"], item["device"]) == ("old phone", old.id)
+        assert item["detail"] == datetime.fromtimestamp(old.used_at).date().isoformat()
+        assert "90 days" in finding["title"]
+        removed = client.delete(f"/api/remote-access/devices/{item['device']}")
+        assert removed.status_code == 200
+        assert unused() == []
+        assert [device.name for device in devices.all()] == ["iPhone"]
 
 
 def test_open_registration_counts_only_with_accounts():
@@ -90,9 +126,9 @@ def host(tmp_path, monkeypatch):
     _reset_migration_state_for_tests()
 
 
-def _account(name, role):
+def _account(name, role, kind="trusted"):
     with connection() as conn:
-        user = create_user(conn, name, "x", role=role, bcrypt_rounds=4)
+        user = create_user(conn, name, "x", role=role, bcrypt_rounds=4, kind=kind)
         return {"Authorization": f"Bearer {create_token(conn, user.id, 'test')[0]}"}
 
 
@@ -112,9 +148,10 @@ def test_the_page_shows_what_is_open_and_asks_again(host):
         assert client.post("/api/audit/forget", json=missing).status_code == 404
 
 
-def test_with_accounts_it_belongs_to_the_administrators(host):
+@pytest.mark.parametrize("kind, full", [("trusted", ["1"]), ("limited", [])])
+def test_with_accounts_it_belongs_to_the_administrators(host, kind, full):
     with host(multi_user="required", registration="open") as client:
-        ann, root = _account("ann", "user"), _account("root", "admin")
+        ann, root = _account("ann", "user", kind), _account("root", "admin")
         for path in ("ask", "forget"):
             body = {"creature": "c", "tool": "bash"}
             asked = client.post(f"/api/audit/{path}", json=body, headers=ann)
@@ -123,3 +160,6 @@ def test_with_accounts_it_belongs_to_the_administrators(host):
         assert client.get("/api/audit").status_code == 401
         found = client.get("/api/audit", headers=root).json()["findings"]
         assert found[0]["id"] == "accounts.open_registration"
+        may_all = [f for f in found if f["id"] == "accounts.full"]
+        assert [f["values"]["count"] for f in may_all] == full
+        assert all((f["level"], f["fix"]) == ("others", "accounts") for f in may_all)

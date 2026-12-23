@@ -5,15 +5,14 @@ require an authenticated account, and administrative routes require the admin ro
 Generated bearer and invitation plaintexts are returned only at creation time.
 """
 
-from typing import Literal
-
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
-
 import dataclasses
 import platform
 import secrets
 from datetime import datetime
+from typing import Literal
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field
 
 import kohakuterrarium.api.auth.invitations as invitations_db
 import kohakuterrarium.api.auth.sessions as sessions_db
@@ -33,8 +32,8 @@ from kohakuterrarium.api.auth.dependencies import (
 from kohakuterrarium.api.auth.engine_pool import EnginePool
 from kohakuterrarium.api.auth.entrance_mark import device_of
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
 from kohakuterrarium.api.auth.invitations import Invitation
+from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
 from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.named_folders import checked_folders, open_folders
