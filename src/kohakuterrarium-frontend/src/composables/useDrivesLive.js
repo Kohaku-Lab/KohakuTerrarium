@@ -13,7 +13,7 @@
 import { onBeforeUnmount, onMounted, watch } from "vue"
 
 import { createChangePoller, driveKind } from "@/utils/serverChanges/poller"
-import { wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 export function useDrivesLive(sessionId, store, { intervalMs = 6000, onStart = null } = {}) {
   let poller = null
@@ -53,7 +53,7 @@ export function useDrivesLive(sessionId, store, { intervalMs = 6000, onStart = n
     if (typeof WebSocket === "undefined") return
     wsClosedByUs = false
     try {
-      ws = new WebSocket(wsUrl("/ws/runtime/graph"))
+      ws = openSocket("/ws/runtime/graph")
       ws.onmessage = (event) => {
         let data
         try {

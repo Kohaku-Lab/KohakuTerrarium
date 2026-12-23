@@ -42,7 +42,7 @@ import { useHostsStore } from "@/stores/hosts"
 import { useAuthStore } from "@/stores/auth"
 import { useLocaleStore } from "@/stores/locale"
 import api from "@/utils/api"
-import { wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 // ``__kt_auth_retry`` is the api.js retry flag: a 401 rejects instead of opening a login dialog.
 const QUIET = { __kt_auth_retry: true }
@@ -256,7 +256,7 @@ function createHandle(record) {
       put: (path, data, config) => api.put(join(path), data, config),
       patch: (path, data, config) => api.patch(join(path), data, config),
     },
-    ws: (path, protocols) => new WebSocket(wsUrl(`/api${join(path)}`), protocols),
+    ws: (path, protocols) => openSocket(`/api${join(path)}`, protocols),
     t(key, params) {
       const locale = useLocaleStore().locale
       const text = record.bundles[locale]?.[key] ?? record.bundles.en?.[key]

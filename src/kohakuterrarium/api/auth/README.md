@@ -15,6 +15,11 @@ that must work before login is added to `PUBLIC_PATHS` there and to the table in
 `tests/unit/api/auth/test_login_gate.py`. In lab-host mode all users share one
 multi-node service, so accounts do not separate their sessions.
 
+`socket_ticket.py` logs in the WebSockets of a page on another address, for all
+layers at once: a single-use ticket carries the rights of the request that got it.
+A check that needs the admin token uses `dependencies.holds_admin_token`, which
+knows tickets, and does not read the header itself.
+
 ## Architectural invariant
 
 **Auth is a horizontal concern at the API server layer.  It does not

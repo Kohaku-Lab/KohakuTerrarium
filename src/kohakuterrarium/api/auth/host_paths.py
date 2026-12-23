@@ -24,9 +24,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from kohakuterrarium.api.auth.db import auth_db_path
 from kohakuterrarium.api.auth.dependencies import (
     USER_SCOPE_KEY,
-    admin_token_matches,
     get_auth_config,
     get_optional_user,
+    holds_admin_token,
 )
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.modules.user_command.base import parse_slash_command
@@ -236,7 +236,7 @@ def host_paths_for(conn: HTTPConnection, user: User | None) -> HostPaths:
     if (
         not cfg.multi_user_enabled
         or (user is not None and user.role == "admin")
-        or admin_token_matches(cfg, conn.headers.get("x-admin-token", ""))
+        or holds_admin_token(conn)
     ):
         return HostPaths(everything=True)
     return HostPaths(user.id if user is not None else None)

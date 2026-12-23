@@ -7,10 +7,9 @@
  * page is visible and something is watched. It carries no content.
  */
 
-import { useHostsStore } from "@/stores/hosts"
 import { watchRuntimeScope } from "@/stores/runtimeScope"
 import { SERVER_BACK } from "@/utils/pageVersion/pageVersion"
-import { wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 const PATH = "/ws/changes"
 const RETRY_MIN_MS = 1000
@@ -29,14 +28,6 @@ let retryTimer = null
 let silenceTimer = null
 let sendQueued = false
 let stopScopeWatch = null
-
-/**
- * Whether the socket would speak for the same user as the requests. A login on
- * another host travels in a request header, which a browser socket cannot send.
- */
-export function feedSpeaksForUser() {
-  return !useHostsStore().activeUserToken
-}
 
 const visible = () => document.visibilityState === "visible"
 
@@ -87,10 +78,9 @@ function connect() {
   clearTimeout(retryTimer)
   retryTimer = null
   if (socket || !subscribers.size || !visible() || typeof WebSocket === "undefined") return
-  if (!feedSpeaksForUser()) return
   let current
   try {
-    current = new WebSocket(wsUrl(PATH))
+    current = openSocket(PATH)
   } catch {
     scheduleRetry()
     return

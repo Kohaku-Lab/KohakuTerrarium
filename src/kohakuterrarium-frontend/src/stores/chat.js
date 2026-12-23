@@ -59,7 +59,7 @@ import { ensureBuiltinWidgetRenderers } from "@/components/chat/widgets/builtin"
 import { legacyKindOf, widgetFromMessage } from "@/components/chat/widgets/widgetModel"
 import { helloRenderers, watchHelloRenderers } from "@/ext/widgets"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/utils/uiPrefs"
-import { wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
 // How often a held follow-up re-reads history to see whether its turn is still coming.
@@ -3424,7 +3424,7 @@ const _chatStoreOptions = {
       const target = this.tabs[0] || "root"
       this._openWs({
         generation,
-        url: wsUrl(`/ws/sessions/${terrariumId}/creatures/${target}/chat`),
+        path: `/ws/sessions/${terrariumId}/creatures/${target}/chat`,
         onOpen: () => {
           const socket = this._ws
           // Load history for the *active* tab first, then the WS-bound tab
@@ -3457,7 +3457,7 @@ const _chatStoreOptions = {
 
     /** Shared WS bootstrap: wires onmessage/onclose, handles generation
      *  checks, and schedules exponential-backoff reconnects. */
-    _openWs({ generation, url, onOpen, reconnect, autoReconnect = this._autoReconnect }) {
+    _openWs({ generation, path, onOpen, reconnect, autoReconnect = this._autoReconnect }) {
       // Always replace the buffer so history events are re-accumulated
       // on reconnect — the backend re-replays state on open.
       this._historyLoaded = false
@@ -3472,7 +3472,7 @@ const _chatStoreOptions = {
       }
 
       const previousWs = this._ws
-      const ws = markRaw(new WebSocket(url))
+      const ws = markRaw(openSocket(path))
       this._ws = ws
       if (previousWs && previousWs !== ws) previousWs.close()
       this.wsStatus = "reconnecting"
