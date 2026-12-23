@@ -243,7 +243,7 @@ engine = await Terrarium.resume("runs/swe_20240101.kohakutr", pwd="/work", llm=N
 graph_id = await engine.adopt_session("runs/other.kohakutr")
 ```
 
-两者都接受路径或 `SessionStore`；`llm=` 是选用的选择器字符串覆盖。图的会话为每只生物各存一个工作目录。恢复在取得可写入的 store、创建运行时、登记生命周期或接入生物之前，先做只读的工作目录检查。存下的目录不能用时，调用端必须提供新的目录、以只读打开历史，或取消；不会默默退回 KohakuTerrarium 进程的目录。
+两者都接受路径或 `SessionStore`；`llm=` 可以不写，用来指定模型，可以是选择器字符串或模型对象，优先于这个会话里先前用 `/model` 选的模型。图的会话为每只生物各存一个工作目录。恢复在取得可写入的 store、创建运行时、登记生命周期或接入生物之前，先做只读的工作目录检查。存下的目录不能用时，调用端必须提供新的目录、以只读打开历史，或取消；不会默默退回 KohakuTerrarium 进程的目录。
 
 用 `workspace_overrides={"creature-id": "/new/path"}` 只替换指定的生物。多只生物共享的失效路径也可以用检查返回的 `gap_id` 指定，只替换那一组的成员。单一值的 `pwd=` 把同一个目录用于所有成员，不能和 `workspace_overrides` 一起用。
 
@@ -403,6 +403,8 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 恢复从会话 metadata 记录的设置路径（含 `@pkg` 参照）重建拓扑，每个代理使用自己的工作目录；不会对你的进程做 `os.chdir`。目录失效时怎么替换，见 [CLI 恢复](#cli-恢复)。
 
 文件存不下 Python 对象。如果 creature 的模型、工具或插件是以对象传入的（`llm=provider`、`tools=[...]`），重新打开后会用它设置里的模型，也没有那些工具和插件；`NotRestoredWarning` 会说明少了什么。在 `resume` 传入 `llm=` 可以重新给所有 creature 一个模型，其他的用 `creature.agent.add_tool(...)` 和 `await creature.agent.add_plugin(...)` 加回来。
+
+以对象传入模型的 creature，凡是设置里没有另外指定模型的地方都用这个对象：它自己的回合、压缩、会话标题、子代理，以及它在同一台机器上启动的 creature。对象没办法送到另一台机器；在那里启动的 creature 会用那台机器的默认模型，`group_add_node` 的结果会说明这一点。
 
 用 Python 创建、由较早版本保存的团队，文件里可能只有第一个 creature 的设置。其他 creature 会保留对话和最后的系统提示词，并使用默认的模型和工具。
 

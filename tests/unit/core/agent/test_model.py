@@ -171,7 +171,8 @@ async def test_replaced_clients_stay_open_for_borrowers_and_close_on_stop(
         if fail_first_close:
             with pytest.raises(RuntimeError, match="client close failed"):
                 await agent.stop()
-            assert all(p._client.is_closed() for p in providers[1:])
+            others = [p for p in providers if p._client is not original._client]
+            assert others and all(p._client.is_closed() for p in others)
         await agent.stop()
         assert all(p._client.is_closed() for p in providers)
         await agent.stop()
@@ -228,6 +229,7 @@ def _build_agent(
         variation_selections={},
     )
     a._llm_selector = None
+    a._llm_is_given = False
     a._llm_identifier = ""
     a.session_store = None
     a._new_llm = new_llm

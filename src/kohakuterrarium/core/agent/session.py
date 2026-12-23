@@ -111,7 +111,9 @@ class AgentSessionMixin:
         # Falls back to whatever the user originally specified if
         # resolution failed (shouldn't happen at this point but we're
         # conservative — the event still fires with best-effort data).
-        llm_identifier = self.llm_identifier() or selected_llm_name
+        llm_identifier = self.llm_identifier()
+        if not llm_identifier and not self._llm_is_given:
+            llm_identifier = selected_llm_name
         self.output_router.notify_activity(
             "session_info",
             "",
