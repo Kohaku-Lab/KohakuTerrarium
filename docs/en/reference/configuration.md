@@ -474,12 +474,13 @@ tools:
 | `module` | str | (none) | For `custom`/`package`. |
 | `config` | str | (none) | Named config object inside the module (e.g. `MY_AGENT_CONFIG`). YAML key is `config`; stored on the `config_name` dataclass attribute. |
 | `description` | str | (none) | Description used in the parent's prompt. |
-| `tools` | list[str] | `[]` | Tools this sub-agent is allowed to use. |
-| `can_modify` | bool | `false` | Whether the sub-agent can perform mutating operations. |
+| `tools` | list[str] | preset's, else `[]` | Tools this sub-agent is allowed to use. `[]` gives a built-in one no tools. |
+| `can_modify` | bool | preset's, else `false` | Marks the sub-agent as one that changes files in the parent's list. It limits nothing: `tools` does. |
 | `interactive` | bool | `false` | No effect. An older config with `true` loads with a warning, and the sub-agent runs as a normal one. |
 | `output_to`, `output_module` | str | — | No effect. An older config that sets them loads with a warning; the result goes to the parent. |
 | `return_as_context` | bool | `false` | No effect. An older config with `true` loads with a warning; the result always goes to the parent. |
-| Additional inline fields | varies | varies | YAML fields such as `model`, `timeout`, `max_turns`, `plugins`, and `notify_controller_on_background_complete` are collected into `SubAgentConfigItem.options` by the loader. Put them directly on the entry, not under a nested YAML `options:` block. |
+| Additional inline fields | varies | varies | YAML fields such as `model`, `timeout`, `max_turns`, `plugins`, and `notify_controller_on_background_complete` are collected into `SubAgentConfigItem.options` by the loader. |
+| `options` | dict | `{}` | Another place for the inline fields. A field on the entry itself wins. |
 
 Shorthand: a bare string is treated as a builtin sub-agent name:
 
@@ -489,8 +490,19 @@ subagents:
   - critic
 ```
 
+On a built-in name, and on an entry with a `module` and `config`, each field given
+replaces that field of the preset or module; the rest stays. `system_prompt` or
+`prompt_file` replaces the whole role text, `extra_prompt` or `extra_prompt_file` is
+added after it, and a list such as `tools` or `plugins` replaces the whole list. An
+empty field changes nothing; `model:` left empty means the parent's model.
+
+A field that means nothing is named in a warning when the creature loads, by
+`kt doctor <creature>` and in `ValidationReport.warnings`. This covers unknown names
+and `temperature`, `stateless: false`, `modifying_tools` and `context_mode`, which
+nothing reads.
+
 YAML-only inline config: use `type: custom` without `module`/`config`; unknown
-entry fields are forwarded into `SubAgentConfig.from_dict`. An entry with its own
+entry fields are kept in `SubAgentConfig.extra`. An entry with its own
 prompt, module or tools but no `type: custom` is a `ConfigError` in strict mode:
 
 ```yaml
@@ -508,8 +520,8 @@ subagents:
 ```
 
 The inspection presets `explore`, `critic`, and `fork` use only `read`, `glob`,
-`grep`, and `tree`, with `turn_budget: [8, 12]`, `tool_call_budget: [24, 40]`,
-`max_turns: 14`, `timeout: 600`, and no automatic compaction. `fork` is registered
+`grep`, and `tree`, with `turn_budget: [12, 0]` and `tool_call_budget: [40, 0]` (reminders, no
+hard limit), no `max_turns` or `timeout`, and no automatic compaction. `fork` is registered
 without an explicit entry unless `fork_enabled: false`; it captures the parent's
 effective context and defaults to `model: inherit` with an isolated provider.
 `explore` and `critic` still start with fresh task contexts. Service presets

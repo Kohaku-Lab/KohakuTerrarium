@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from kohakuterrarium.cli.gem import gem as gem_module
+from kohakuterrarium.cli.parser.gem import add_gem_subparser
 
 
 @pytest.fixture
@@ -33,5 +34,5 @@ def server(monkeypatch):
 
 def run(*words):
     parser = argparse.ArgumentParser()
-    gem_module.add_gem_subparser(parser.add_subparsers())
+    add_gem_subparser(parser.add_subparsers())
     return gem_module.gem_cli(parser.parse_args(["gem", *words]))

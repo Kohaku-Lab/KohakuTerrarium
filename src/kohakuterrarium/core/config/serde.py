@@ -25,7 +25,6 @@ from kohakuterrarium.core.output_wiring import OutputWiringEntry
 _NESTED_LIST_FIELDS: dict[str, type] = {
     "triggers": TriggerConfig,
     "tools": ToolConfigItem,
-    "subagents": SubAgentConfigItem,
     "output_wiring": OutputWiringEntry,
 }
 
@@ -43,9 +42,28 @@ def stringify_paths(value: Any) -> Any:
     return value
 
 
+# In a packed config: its sub-agent entries hold only what the creature's config
+# states. Without it, an entry's empty ``tools`` and false ``can_modify`` say nothing.
+_STATED_ONLY = "subagents_stated_only"
+
+
 def pack_agent_config(c: AgentConfig) -> dict[str, Any]:
     """Convert an agent configuration to wire-safe primitives."""
-    return stringify_paths(asdict(c))
+    packed = stringify_paths(asdict(c))
+    packed["subagents"] = [
+        {k: v for k, v in item.items() if v is not None} for item in packed["subagents"]
+    ]
+    packed[_STATED_ONLY] = True
+    return packed
+
+
+def _unpack_subagent(item: dict[str, Any], stated_only: bool) -> SubAgentConfigItem:
+    """Rebuild a sub-agent entry; see ``_STATED_ONLY``."""
+    entry = SubAgentConfigItem(**item)
+    if not stated_only:
+        entry.tools = entry.tools or None
+        entry.can_modify = entry.can_modify or None
+    return entry
 
 
 def unpack_agent_config(d: dict[str, Any]) -> AgentConfig:
@@ -75,6 +93,15 @@ def unpack_agent_config(d: dict[str, Any]) -> AgentConfig:
                 cls(**item) if isinstance(item, dict) else item
                 for item in payload[name]
             ]
+    if isinstance(payload.get("subagents"), list):
+        payload["subagents"] = [
+            (
+                _unpack_subagent(item, bool(d.get(_STATED_ONLY)))
+                if isinstance(item, dict)
+                else item
+            )
+            for item in payload["subagents"]
+        ]
     if payload.get("agent_path") is not None and isinstance(payload["agent_path"], str):
         payload["agent_path"] = Path(payload["agent_path"])
     return AgentConfig(**payload)

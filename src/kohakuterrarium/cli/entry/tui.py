@@ -9,27 +9,14 @@ import sys
 
 from kohakuterrarium.cli.select.args import parse_standalone_args
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
-
-def resume_cli(*args, **kwargs):
-    from kohakuterrarium.cli.resume import resume_cli as resume
-
-    return resume(*args, **kwargs)
-
-
-def ui_main(*args, **kwargs):
-    from kohakuterrarium.cli.entry.ui import main as run_ui
-
-    return run_ui(*args, **kwargs)
-
-
-def resolve_then_run(*args, **kwargs):
-    from kohakuterrarium.cli.run import resolve_then_run as run
-
-    return run(*args, **kwargs)
+resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
+ui_main = deferred("kohakuterrarium.cli.entry.ui:main")
+resolve_then_run = deferred("kohakuterrarium.cli.run:resolve_then_run")
 
 
 def main(argv: list[str] | None = None) -> int:

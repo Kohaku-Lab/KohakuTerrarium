@@ -3,14 +3,19 @@
 import asyncio
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.setup import approvals, readiness, start, state, view
-from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.detect import Sources, find_sources
+from kohakuterrarium.utils.deferred import deferred
+
+if TYPE_CHECKING:
+    from kohakuterrarium.studio.setup.connect.attempt import Attempt
+
+new_attempt = deferred("kohakuterrarium.studio.setup.connect.attempt:Attempt")
 
 
 class SetupFlow:
@@ -49,9 +54,9 @@ class SetupFlow:
             lambda: view.build(state.load(), self._sources, lang=lang, here=here)
         )
 
-    def connect(self, request: ConnectRequest, lang: str = "en") -> Attempt:
+    def connect(self, request: ConnectRequest, lang: str = "en") -> "Attempt":
         """Prepare an attempt; iterate its ``events()`` to run it."""
-        return Attempt(request, lang)
+        return new_attempt(request, lang)
 
     async def choose_start(self, choice: str) -> str:
         """Begin with ready-made creatures or with an own one; returns its reference."""

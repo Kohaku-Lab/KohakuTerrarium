@@ -6,30 +6,22 @@ Exports:
 - Async utilities: retry_async, run_with_timeout, etc.
 """
 
-from kohakuterrarium.utils.async_utils import (
-    AsyncQueue,
-    collect_async_iterator,
-    first_result,
-    gather_with_concurrency,
-    retry_async,
-    run_with_timeout,
-    start_in_daemon_thread,
-    to_thread,
-)
-from kohakuterrarium.utils.logging import disable_colors, get_logger, set_level
+from kohakuterrarium.utils.deferred import lazy_exports
 
-__all__ = [
-    # Logging
-    "get_logger",
-    "set_level",
-    "disable_colors",
-    # Async utilities
-    "run_with_timeout",
-    "gather_with_concurrency",
-    "retry_async",
-    "collect_async_iterator",
-    "first_result",
-    "AsyncQueue",
-    "to_thread",
-    "start_in_daemon_thread",
-]
+_EXPORTS = {
+    "AsyncQueue": "kohakuterrarium.utils.async_utils",
+    "collect_async_iterator": "kohakuterrarium.utils.async_utils",
+    "first_result": "kohakuterrarium.utils.async_utils",
+    "gather_with_concurrency": "kohakuterrarium.utils.async_utils",
+    "retry_async": "kohakuterrarium.utils.async_utils",
+    "run_with_timeout": "kohakuterrarium.utils.async_utils",
+    "start_in_daemon_thread": "kohakuterrarium.utils.async_utils",
+    "to_thread": "kohakuterrarium.utils.async_utils",
+    "disable_colors": "kohakuterrarium.utils.logging",
+    "get_logger": "kohakuterrarium.utils.logging",
+    "set_level": "kohakuterrarium.utils.logging",
+}
+
+__all__ = list(_EXPORTS)
+
+__getattr__, __dir__ = lazy_exports(__name__, _EXPORTS)

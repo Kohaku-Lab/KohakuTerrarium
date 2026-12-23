@@ -16,7 +16,8 @@ Notes:
 - The graph has two views:
     * module-level only — what eager runtime imports look like today.
     * full (--full or --cycles by default) — also includes function-local
-      imports. Cycles hidden behind lazy imports show up here.
+      imports and functions written with ``utils.deferred``. Cycles hidden
+      behind lazy imports show up here.
 - The lint mode classifies every in-function import against pyproject.toml
   ([project].dependencies, [project.optional-dependencies]) and
   ``sys.stdlib_module_names``. Allowed cases (with reasons) live in
@@ -225,7 +226,35 @@ def extract_imports(tree: ast.AST, from_mod: str, file_path: Path) -> list[dict]
                     "stmt": f"from {target} import {names}",
                 }
             )
+    facts.extend(_deferred_imports(tree, from_mod, file_str))
     return facts
+
+
+# Marks the import of a function written as ``deferred("package.module:name")``.
+DEFERRED = "<deferred>"
+
+
+def _deferred_imports(tree: ast.AST, from_mod: str, file: str) -> list[dict]:
+    """The modules that ``utils.deferred`` imports at the first call of a function."""
+    return [
+        {
+            "from_mod": from_mod,
+            "target": node.args[0].value.partition(":")[0],
+            "line": node.lineno,
+            "type_checking": False,
+            "in_function": DEFERRED,
+            "try_import_error": False,
+            "file": file,
+            "stmt": f"deferred({node.args[0].value!r})",
+        }
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "deferred"
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+        and isinstance(node.args[0].value, str)
+    ]
 
 
 def collect_facts() -> tuple[list[dict], list[tuple[str, str]], set[str]]:
@@ -486,6 +515,9 @@ def lint_imports(
         # in-function import.
         if f["in_function"] == "__getattr__":
             allowed.append((f, "module-level __getattr__"))
+            continue
+        if f["in_function"] == DEFERRED:
+            allowed.append((f, "deferred function"))
             continue
         root = f["target"].split(".")[0]
         cls = classify(root, required, optional)

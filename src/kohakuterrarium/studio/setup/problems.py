@@ -13,7 +13,7 @@ from kohakuterrarium.errors import (
     LLMNotConfiguredError,
     UnusableResponseError,
 )
-from kohakuterrarium.llm.model_registry import is_local_endpoint
+from kohakuterrarium.llm.endpoint import is_local_endpoint
 from kohakuterrarium.llm.recovery.errors import provider_error_text
 from kohakuterrarium.studio.setup import providers
 from kohakuterrarium.studio.setup.texts import message, text

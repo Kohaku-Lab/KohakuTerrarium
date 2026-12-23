@@ -6,7 +6,8 @@ import os
 
 import pytest
 
-from kohakuterrarium.cli.mcp.serve import add_mcp_serve_subparser, mcp_serve_cli
+from kohakuterrarium.cli.mcp.serve import mcp_serve_cli
+from kohakuterrarium.cli.parser.mcp import add_mcp_serve_subparser
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.setup import SetupSession
 

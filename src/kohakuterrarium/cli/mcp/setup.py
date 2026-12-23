@@ -1,36 +1,10 @@
 """Interactive and scriptable setup for a workspace's standalone MCP server."""
 
-import argparse
 import json
 import sys
 from pathlib import Path
 
 from kohakuterrarium.mcp_server.setup import SetupSession
-
-
-def add_setup_arguments(parser):
-    parser.add_argument("--non-interactive", action="store_true")
-    parser.add_argument("--mode", choices=("ngrok", "cloudflare", "external"))
-    parser.add_argument("--origin", help="Stable HTTPS origin, without the MCP path")
-    parser.add_argument("--port", type=int)
-    parser.add_argument("--ngrok-bin")
-    parser.add_argument("--cloudflared-bin")
-    parser.add_argument("--cloudflare-tunnel-id")
-    parser.add_argument("--cloudflare-credentials", type=Path)
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument(
-        "--probe-proxy", help="Local HTTP proxy for public readiness checks"
-    )
-    group.add_argument("--clear-probe-proxy", action="store_true")
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument("--ngrok-config", type=Path)
-    group.add_argument("--clear-ngrok-config", action="store_true")
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument(
-        "--config", type=Path, help="MCP tools and delegation configuration"
-    )
-    group.add_argument("--clear-config", action="store_true")
-    parser.add_argument("--import-connection", type=Path, help=argparse.SUPPRESS)
 
 
 def _prompt(label, current=""):

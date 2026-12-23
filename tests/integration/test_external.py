@@ -109,8 +109,7 @@ class TestExternalIntegration:
             assert "## Working with the group" in agent.get_system_prompt()
             if full:
                 assert "## Working with the group" in agent.host.system_prompt()
-                await _until(lambda: agent.prompts)
-                assert agent.prompts[-1] == agent.host.system_prompt()
+                await _until(lambda: agent.prompts[-1:] == [agent.host.system_prompt()])
             else:
                 assert agent.host.system_prompt() == "You are ext."
                 assert agent.prompts == []

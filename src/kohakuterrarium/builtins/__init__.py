@@ -1,40 +1,12 @@
-"""Expose built-in component registries and lazily loaded tool classes."""
+"""Expose built-in component registries and classes, imported when they are used."""
 
-import importlib
+from kohakuterrarium.utils.deferred import lazy_exports
 
-from kohakuterrarium.builtins.inputs import (
-    CLIInput,
-    NonBlockingCLIInput,
-    create_builtin_input,
-    get_builtin_input,
-    is_builtin_input,
-    list_builtin_inputs,
-)
-from kohakuterrarium.builtins.outputs import (
-    ConsoleTTS,
-    DummyTTS,
-    PrefixedStdoutOutput,
-    StdoutOutput,
-    TTSConfig,
-    TTSModule,
-    create_builtin_output,
-    get_builtin_output,
-    is_builtin_output,
-    list_builtin_outputs,
-)
-from kohakuterrarium.builtins.subagent_catalog import (
-    BUILTIN_SUBAGENTS,
-    get_builtin_subagent_config,
-    list_builtin_subagents,
-)
-from kohakuterrarium.builtins.tool_catalog import (
-    get_builtin_tool,
-    is_builtin_tool,
-    list_builtin_tools,
-    register_builtin,
-)
-
-_TOOL_EXPORTS = {
+_EXPORTS = {
+    "register_builtin": "kohakuterrarium.builtins.tool_catalog",
+    "get_builtin_tool": "kohakuterrarium.builtins.tool_catalog",
+    "list_builtin_tools": "kohakuterrarium.builtins.tool_catalog",
+    "is_builtin_tool": "kohakuterrarium.builtins.tool_catalog",
     "BashTool": "kohakuterrarium.builtins.tools",
     "PythonTool": "kohakuterrarium.builtins.tools",
     "ReadTool": "kohakuterrarium.builtins.tools",
@@ -42,59 +14,29 @@ _TOOL_EXPORTS = {
     "EditTool": "kohakuterrarium.builtins.tools",
     "GlobTool": "kohakuterrarium.builtins.tools",
     "GrepTool": "kohakuterrarium.builtins.tools",
+    "BUILTIN_SUBAGENTS": "kohakuterrarium.builtins.subagent_catalog",
+    "get_builtin_subagent_config": "kohakuterrarium.builtins.subagent_catalog",
+    "list_builtin_subagents": "kohakuterrarium.builtins.subagent_catalog",
+    "get_builtin_input": "kohakuterrarium.builtins.inputs",
+    "is_builtin_input": "kohakuterrarium.builtins.inputs",
+    "list_builtin_inputs": "kohakuterrarium.builtins.inputs",
+    "create_builtin_input": "kohakuterrarium.builtins.inputs",
+    "CLIInput": "kohakuterrarium.builtins.inputs",
+    "NonBlockingCLIInput": "kohakuterrarium.builtins.inputs",
     "TUIInput": "kohakuterrarium.builtins.tui.input",
+    "get_builtin_output": "kohakuterrarium.builtins.outputs",
+    "is_builtin_output": "kohakuterrarium.builtins.outputs",
+    "list_builtin_outputs": "kohakuterrarium.builtins.outputs",
+    "create_builtin_output": "kohakuterrarium.builtins.outputs",
+    "StdoutOutput": "kohakuterrarium.builtins.outputs",
+    "PrefixedStdoutOutput": "kohakuterrarium.builtins.outputs",
+    "TTSModule": "kohakuterrarium.builtins.outputs",
+    "TTSConfig": "kohakuterrarium.builtins.outputs",
+    "ConsoleTTS": "kohakuterrarium.builtins.outputs",
+    "DummyTTS": "kohakuterrarium.builtins.outputs",
     "TUIOutput": "kohakuterrarium.builtins.tui.output",
 }
 
-__all__ = [
-    # Tool registry
-    "register_builtin",
-    "get_builtin_tool",
-    "list_builtin_tools",
-    "is_builtin_tool",
-    # Tool implementations
-    "BashTool",
-    "PythonTool",
-    "ReadTool",
-    "WriteTool",
-    "EditTool",
-    "GlobTool",
-    "GrepTool",
-    # Sub-agent registry
-    "BUILTIN_SUBAGENTS",
-    "get_builtin_subagent_config",
-    "list_builtin_subagents",
-    # Input registry
-    "get_builtin_input",
-    "is_builtin_input",
-    "list_builtin_inputs",
-    "create_builtin_input",
-    # Input implementations
-    "CLIInput",
-    "NonBlockingCLIInput",
-    "TUIInput",
-    # Output registry
-    "get_builtin_output",
-    "is_builtin_output",
-    "list_builtin_outputs",
-    "create_builtin_output",
-    # Output implementations
-    "StdoutOutput",
-    "PrefixedStdoutOutput",
-    "TTSModule",
-    "TTSConfig",
-    "ConsoleTTS",
-    "DummyTTS",
-    "TUIOutput",
-]
+__all__ = list(_EXPORTS)
 
-
-def __getattr__(name: str):
-    """Load a tool class on first access and cache it in the module."""
-    module_name = _TOOL_EXPORTS.get(name)
-    if module_name is None:
-        raise AttributeError(name)
-    module = importlib.import_module(module_name)
-    value = getattr(module, name)
-    globals()[name] = value
-    return value
+__getattr__, __dir__ = lazy_exports(__name__, _EXPORTS)

@@ -675,7 +675,7 @@ async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`：
   完整的 dry-run 建構 (`strict=True`、headless IO、不啟動)。
   `ValidationReport`：`name`、`config_path`、`model_identifier`、
-  `tools`、`plugins`、`subagents`。
+  `tools`、`plugins`、`subagents`、`warnings`（沒有意義的子代理欄位）。
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`：
   唯一會碰網路的驗證器：跑一次最小的 LLM
   來回；回傳回覆文字。

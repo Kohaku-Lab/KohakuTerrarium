@@ -24,7 +24,7 @@ from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.parsing import ToolCallEvent
-from tests.helpers.waiting import wait_until
+from tests.helpers.waiting import DEFAULT_TIMEOUT, wait_until
 
 # ── fake agent harness ───────────────────────────────────────────
 
@@ -179,7 +179,7 @@ async def test_collector_cancel_during_arrival_cleanup_releases_ownership(
         )
     )
     try:
-        await asyncio.wait_for(entered.wait(), 2)
+        await asyncio.wait_for(entered.wait(), DEFAULT_TIMEOUT)
         collector.cancel()
         with pytest.raises(asyncio.CancelledError):
             await collector
@@ -741,7 +741,7 @@ class TestWaitHandles:
             }
             assert "running in background as job x" in placeholder.content
             release.set()
-            await asyncio.wait_for(admitted.wait(), 2)
+            await asyncio.wait_for(admitted.wait(), DEFAULT_TIMEOUT)
             queued = agent._event_inbox.drain_all()
             assert [(env.event.job_id, env.event.content) for env in queued] == (
                 [("x", "finished")] if notify else []
@@ -891,7 +891,7 @@ class TestFinalizeInterruptedDirectJob:
         else:
             agent._interrupt_requested = True
             agent._interrupt_direct_job(job_id)
-        await wait_until(lambda: job_id not in agent._direct_job_meta, timeout=1)
+        await wait_until(lambda: job_id not in agent._direct_job_meta)
         assert agent.controller.conversation.get_messages()[-1].content == "finished"
         assert job_id not in agent._active_handles
         assert [call[0] for call in agent.output_router.activity_calls] == ["tool_done"]
@@ -958,7 +958,7 @@ class TestFinalizeInterruptedDirectJob:
         agent._interrupt_direct_job(job_id)
         await asyncio.sleep(0)
         release.set()
-        await wait_until(lambda: job_id not in agent._direct_job_meta, timeout=2)
+        await wait_until(lambda: job_id not in agent._direct_job_meta)
         await asyncio.sleep(0)
         assert len(agent.output_router.activity_calls) == 1
         assert (
@@ -1008,8 +1008,7 @@ class TestFinalizeInterruptedDirectJob:
                 lambda: any(
                     call[0] == "tool_done"
                     for call in agent.output_router.activity_calls
-                ),
-                timeout=2,
+                )
             )
             agent._interrupt_requested = True
             collector.cancel()
