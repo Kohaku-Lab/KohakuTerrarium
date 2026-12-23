@@ -1,17 +1,8 @@
 <template>
   <div class="h-full min-h-0 flex flex-col overflow-hidden">
-    <div v-if="!embedded" class="container-page max-w-6xl py-4 flex items-center gap-3 shrink-0">
-      <button class="btn-secondary" @click="goBack"><span class="i-carbon-arrow-left mr-1" /> Back</button>
-      <div class="min-w-0">
-        <h1 class="text-xl font-bold text-warm-800 dark:text-warm-200 truncate">{{ sessionName }}</h1>
-        <p class="text-secondary text-sm">Read-only saved session history</p>
-      </div>
-    </div>
-
-    <div :class="embedded ? 'px-3 py-3' : 'container-page max-w-6xl pb-4'" class="flex-1 min-h-0 overflow-hidden">
+    <div class="px-3 py-3 flex-1 min-h-0 overflow-hidden">
       <div class="h-full min-h-0 flex flex-col gap-3 lg:gap-4">
-        <div v-if="embedded" class="flex items-center gap-3 shrink-0">
-          <button class="btn-secondary" @click="goBack"><span class="i-carbon-arrow-left mr-1" /> Back</button>
+        <div class="flex items-center gap-3 shrink-0">
           <div class="min-w-0">
             <div class="font-medium text-warm-800 dark:text-warm-200 truncate">{{ sessionName }}</div>
             <div class="text-secondary text-xs">Saved session history</div>
@@ -59,45 +50,20 @@
 
 <script setup>
 import ChatPanel from "@/components/chat/ChatPanel.vue"
-import { useDensity } from "@/composables/useDensity"
 import { useChatStore } from "@/stores/chat"
 import { useSessionDetailStore } from "@/stores/sessionDetail"
 import { sessionAPI } from "@/utils/api"
 
-const props = defineProps({
-  embedded: { type: Boolean, default: false },
-})
-
-// `goBack()` routes to either the v1 mobile sessions URL (kept for the
-// legacy /sessions/:name page) or the desktop equivalent. Density is
-// the right signal: compact users land on /mobile/sessions when v1 is
-// still active; once v1 retires the route guard rewrites it anyway.
-const { isCompact } = useDensity()
-const isMobile = isCompact
-const route = useRoute()
-const router = useRouter()
 const detail = useSessionDetailStore()
 
-// In v1 the URL is ``/sessions/:name`` and ``route.params.name`` is the
-// canonical source. In v2 the macro shell URL is ``/?tabs=session:foo``
-// — ``route.params.name`` is empty, but the parent ``pages/sessions/
-// [name].vue`` has already loaded the session into the ``sessionDetail``
-// store via its ``sessionNameProp``. Reading from the store first keeps
-// both paths working without forwarding props through ConvTab.
-const sessionName = computed(() => detail.name || String(route.params.name || ""))
+const sessionName = computed(() => detail.name)
 
 // ChatPanel scopes its store by ``props.instance.id`` (see
 // ``useChatStore`` factory). The viewer renders ``<ChatPanel
 // :instance="viewerInstance">`` with ``id = "session:<name>"``, so the
 // viewer's own writes (``loadTarget`` → ``messagesByTab[tab]``) MUST go
 // into that SAME scope or ChatPanel's reads come up empty and the
-// transcript renders blank. Previously this called ``useChatStore()``
-// with no argument, which inside ``<script setup>`` resolves through
-// ``injectScope()`` — in the v1 ``/sessions/:name`` route there's no
-// AttachTab ancestor providing a scope, so it fell back to the
-// ``"default"`` singleton; ChatPanel meanwhile created a fresh
-// ``"session:<name>"``-scoped store and read its empty
-// ``messagesByTab``. Result: the saved session viewer showed nothing.
+// transcript renders blank.
 const _chatStoreRef = shallowRef(null)
 const chat = new Proxy(
   {},
@@ -141,10 +107,6 @@ const viewerInstance = computed(() => {
     channels: (meta.terrarium_channels || []).map((ch) => ({ name: ch.name, type: ch.type || "queue" })),
   }
 })
-
-function goBack() {
-  router.push(isMobile.value ? "/mobile/sessions" : "/sessions")
-}
 
 function resetViewer() {
   showReasoning.value = false
@@ -217,7 +179,7 @@ async function selectTab(tab) {
 }
 
 function tabLabel(tab) {
-  if (tab === "root") return "Root Agent"
+  if (tab === "root") return "Root creature"
   if (tab.startsWith("ch:")) return `# ${tab.slice(3)}`
   return tab
 }

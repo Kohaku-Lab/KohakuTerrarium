@@ -1,8 +1,6 @@
 /**
- * Resize-handle math for two-child split nodes. Lifted from
- * ``components/layout/LayoutNode.vue`` so the chat-internal split tree
- * (``ChatGroupNode.vue``) can reuse the exact same pointer/percent
- * geometry without duplicating it.
+ * Resize-handle math for two-child split nodes (``ChatGroupNode.vue``,
+ * ``SplitTreeNode.vue``).
  *
  * REACTIVITY CONTRACT — caller must pass ``getNode``, NOT a destructured
  * ``node`` value. Why: the chat-internal tree mutates a leaf into a
@@ -20,7 +18,7 @@
  *
  * The composable is intentionally stateless beyond ``containerEl`` +
  * ``dragging`` — the *authoritative* ratio lives in the caller's store
- * (chat groupTree or layout tree), and the caller is responsible for
+ * (chat or tab groups), and the caller is responsible for
  * persisting + clamping it.
  *
  * @param {object} args
@@ -30,8 +28,7 @@
  * @param {(pct: number) => void} args.onChange called with the new
  *   ratio (10-90, clamped) on every pointer-move tick.
  * @param {() => void} [args.onCommit] called once on pointer-up so the
- *   caller can persist the final ratio (the LayoutNode equivalent is
- *   ``layout.persistTreeRatios()``).
+ *   caller can persist the final ratio.
  */
 import { computed, ref } from "vue"
 
@@ -81,10 +78,8 @@ export function useSplitResize({ getNode, onChange, onCommit }) {
       if (!span) return
       const offset = dir === "horizontal" ? ev.clientX - rect.left : ev.clientY - rect.top
       const pct = (offset / span) * 100
-      // Clamp so a child never gets less than 10% of the parent —
-      // matches LayoutNode's implicit min via the same caller-side
-      // clamp in ``layout.setTreeRatio``. Keeps the resize handle
-      // reachable even when the user yanks the cursor offscreen.
+      // Clamp so a child never gets less than 10% of the parent
+      // and the resize handle stays reachable even when the user yanks the cursor offscreen.
       const clamped = Math.max(10, Math.min(90, pct))
       onChange?.(clamped)
     }

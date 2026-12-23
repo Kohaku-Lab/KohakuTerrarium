@@ -98,3 +98,13 @@ class TestSavePrefs:
         assert "theme" not in result
         # …and the next load falls back to the default.
         assert load_prefs()["theme"] == DEFAULTS["theme"]
+
+    def test_layouts_no_page_reads_any_more_stay_stored(self, _redirect_path):
+        saved = {
+            "kt.presets.user": {"mine": {"id": "mine"}},
+            "kt.layout.trees": {"a": 1},
+        }
+        _redirect_path.write_text(json.dumps(saved), encoding="utf-8")
+        save_prefs({"theme": "dark"})
+        on_disk = json.loads(_redirect_path.read_text(encoding="utf-8"))
+        assert {key: on_disk[key] for key in saved} == saved

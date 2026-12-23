@@ -1,13 +1,19 @@
-/**
- * The addresses of the app for the router. The app draws tabs and never a page of
- * the router, so an address is matched without loading the page file behind it.
- */
+/** The app draws tabs and never a page of the router: one address takes every path and draws nothing. */
+export const ADDRESSES = [{ path: "/:address(.*)*", component: { render: () => null } }]
 
-const Nothing = { render: () => null }
+/** The start of each address of an older version; a bookmark to one leads home. */
+const RETIRED = [
+  "/mobile",
+  "/instances",
+  "/sessions",
+  "/settings",
+  "/registry",
+  "/studio",
+  "/new",
+  "/detached",
+  "/editor",
+  "/panel-debug",
+]
 
-export const addressesOf = (routes) =>
-  routes.map(({ component, children, ...route }) => ({
-    ...route,
-    ...(component && { component: Nothing }),
-    ...(children && { children: addressesOf(children) }),
-  }))
+export const isRetired = (path) =>
+  RETIRED.some((start) => path === start || path.startsWith(`${start}/`))

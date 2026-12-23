@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { mount, flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { nextTick } from "vue"
-import EditorMain from "./EditorMain.vue"
 import { VditorEditor } from "./lazyVditor"
+import EditorColumn from "@/components/session-v2/workspace/EditorColumn.vue"
 import { useEditorStore } from "@/stores/editor"
 import { filesAPI } from "@/utils/api"
 import { loadView } from "@/utils/lazyView"
@@ -50,6 +50,11 @@ vi.mock("vditor", () => ({
 }))
 
 let store, view
+const showRich = () =>
+  view
+    .findAll("button")
+    .find((button) => button.text() === "Code")
+    .trigger("click")
 beforeEach(async () => {
   await loadView(VditorEditor)
   vi.useFakeTimers()
@@ -60,8 +65,8 @@ beforeEach(async () => {
   store.openFiles["a.md"] = { content: "A", dirty: false }
   store.openFiles["b.md"] = { content: "B", dirty: false }
   store.selectFile("a.md")
-  view = mount(EditorMain, { global: { plugins: [pinia] } })
-  await view.get("button[title='Switch to rich markdown editor']").trigger("click")
+  view = mount(EditorColumn, { global: { plugins: [pinia] } })
+  await showRich()
 })
 afterEach(() => {
   view.unmount()
@@ -123,7 +128,7 @@ it("flushes before reusing the rich editor for another rich buffer", async () =>
   native.finish()
   store.selectFile("b.md")
   await nextTick()
-  await view.get("button[title='Switch to rich markdown editor']").trigger("click")
+  await showRich()
   native.finish()
   const reused = native.editor
   store.selectFile("a.md")
