@@ -1,0 +1,62 @@
+"""Sessions that nobody sits in front of: nothing in them waits for an approval."""
+
+from typing import Any
+
+from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.terrarium.creature.ops import agent_toggle_plugin
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+STARTED_BY = "started_by"
+GATE = "permgate"
+
+
+def started_by(store: Any) -> dict[str, Any]:
+    """Who started the session of ``store``: kind, id and call; empty for a user's."""
+    try:
+        mark = store.meta.get(STARTED_BY)
+    except Exception:  # noqa: BLE001 - a closed store names nobody
+        return {}
+    return mark if isinstance(mark, dict) else {}
+
+
+async def mark_started(store: Any, kind: str, manager: str, call: str) -> None:
+    """Write down who started the session of ``store``."""
+    mark = {"kind": kind, "id": manager, "call": call, "seen": []}
+    await store.run(store.meta.__setitem__, STARTED_BY, mark)
+
+
+async def ungate(service: Any, session_id: str) -> None:
+    """Switch the approval gate off, once per creature of a started session.
+
+    A creature is remembered, so a gate the user switches on again stays on.
+    """
+    engine = as_engine(service)
+    store = engine._session_stores.get(session_id)
+    mark = started_by(store) if store is not None else {}
+    if not mark:
+        return
+    seen = list(mark.get("seen") or [])
+    new = [
+        creature
+        for creature in engine.list_creatures()
+        if creature.graph_id == session_id and creature.creature_id not in seen
+    ]
+    for creature in new:
+        plugins = getattr(creature.agent, "plugins", None)
+        if plugins is not None and plugins.is_enabled(GATE):
+            try:
+                await agent_toggle_plugin(creature.agent, GATE, False)
+            except Exception as exc:  # noqa: BLE001 - it then asks, and nobody answers
+                logger.warning(
+                    "Approval gate stays on in a session without a user",
+                    creature=creature.name,
+                    error=str(exc),
+                )
+        seen.append(creature.creature_id)
+    if new:
+        await store.run(store.meta.__setitem__, STARTED_BY, {**mark, "seen": seen})
+
+
+__all__ = ["STARTED_BY", "mark_started", "started_by", "ungate"]
