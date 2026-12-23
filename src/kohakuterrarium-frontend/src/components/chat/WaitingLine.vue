@@ -11,6 +11,7 @@ import { computed, inject, ref } from "vue"
 
 import { useDensity } from "@/composables/useDensity"
 import { useChatStore } from "@/stores/chat"
+import { terrariumAPI } from "@/utils/api"
 import { apiErrorDetail } from "@/utils/apiErrors"
 import { useI18n } from "@/utils/i18n"
 import { waitingText } from "@/utils/jobWaiting"
@@ -25,7 +26,8 @@ const failed = ref("")
 
 const job = computed(() => chat.runningJobs[props.jobId])
 const text = computed(() => waitingText(job.value, t))
-const holder = computed(() => chat.runningJobs[job.value?.waitingFor?.id])
+// The VS Code view has no way to stop a single job.
+const holder = computed(() => terrariumAPI.stopCreatureTask && chat.runningJobs[job.value?.waitingFor?.id])
 
 async function stop() {
   failed.value = ""

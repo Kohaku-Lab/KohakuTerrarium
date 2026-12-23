@@ -586,6 +586,13 @@ it("names the job a call waits for as its own row does, and stops that job, not 
   ])
   expect(line.find("[role='alert']").exists()).toBe(false)
   expect(wrapper.emitted("toggle")).toBeUndefined()
+
+  // A client that cannot stop a single job says what is waited for, without a button.
+  vi.spyOn(terrariumAPI, "stopCreatureTask", "get").mockReturnValue(undefined)
+  const bare = mountBlock(calls.find((part) => part.jobId === "edit_1"))
+  expect(bare.get("[data-testid='tool-waiting']").text()).toContain("waiting for bash[9]")
+  expect(bare.find("[data-testid='tool-waiting-stop']").exists()).toBe(false)
+  vi.restoreAllMocks()
 })
 
 it("takes the waits of a history read, unless the stream has said something newer", () => {
