@@ -724,7 +724,7 @@ class TestCompactOverflowRescue:
         retried = await a._compact_overflow_rescue()
         assert [m["content"] for m in retried] == ["s", "PIN", "summary"]
 
-    async def test_rescue_retry_carries_the_notes_for_the_model(self):
+    async def test_rescue_retry_carries_the_slips_for_the_model(self):
         a = self._agent()
 
         async def wait():
@@ -732,9 +732,7 @@ class TestCompactOverflowRescue:
 
         conversation = Conversation()
         conversation.append("system", "s")
-        conversation.append(
-            "user", "also this", metadata={"model_notes": [[0, "<note>"]]}
-        )
+        conversation.append("user", "also this", metadata={"slips": [[0, "<note>"]]})
         a.compact_manager = types.SimpleNamespace(
             is_compacting=True, wait_for_current=wait
         )
