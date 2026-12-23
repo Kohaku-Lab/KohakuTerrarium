@@ -9,10 +9,13 @@
  */
 
 import { mount } from "@vue/test-utils"
-import { describe, expect, it } from "vitest"
+import { createPinia, setActivePinia } from "pinia"
+import { beforeEach, describe, expect, it } from "vitest"
 import ElementPlus from "element-plus"
 
 import DriveDetail from "./DriveDetail.vue"
+
+beforeEach(() => setActivePinia(createPinia()))
 
 function _rec(extra = {}) {
   return {
@@ -121,5 +124,17 @@ describe("DriveDetail — R1-38 timeline sections", () => {
     })
     const text = w.text()
     expect(text).not.toContain("Recent audit")
+  })
+})
+
+describe("DriveDetail — assignee", () => {
+  it("says once that nobody has the drive", () => {
+    const text = mountDetail().text()
+    expect(text.match(/unassigned/g)).toHaveLength(1)
+  })
+
+  it("names the creature and what became of the assignment", () => {
+    const record = _rec({ assignee_creature_id: "coder", assignment_state: "orphaned" })
+    expect(mountDetail({ record }).text()).toMatch(/coder\s*· orphaned/)
   })
 })

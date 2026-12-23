@@ -41,7 +41,7 @@
 import { computed, ref, watch } from "vue"
 
 import MonacoEditor from "@/components/editor/MonacoEditor.vue"
-import VditorEditor from "@/components/editor/VditorEditor.vue"
+import { VditorEditor } from "@/components/editor/lazyVditor"
 import { useEditorStore } from "@/stores/editor"
 
 const editor = useEditorStore()

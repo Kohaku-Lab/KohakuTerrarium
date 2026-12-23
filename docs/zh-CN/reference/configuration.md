@@ -224,7 +224,7 @@ tools:
 | `description` | str | （无） | 父代理 prompt 里用到的描述。 |
 | `tools` | list[str] | `[]` | 子代理被允许使用的工具。 |
 | `can_modify` | bool | `false` | 子代理能不能做会改东西的操作。 |
-| `interactive` | bool | `false` | 跨回合持续活着、接收 context update。 |
+| `interactive` | bool | `false` | 没有作用。旧配置中写 `true` 仍可加载，会记录一条警告，子代理按普通子代理运行。 |
 | `options` | dict | `{}` | 子代理专属选项。 |
 
 简写：裸字符串会被视为内置子代理名称：
@@ -304,6 +304,8 @@ subagents:
 | `prompt_format` | `simple` \| `jinja` | `"simple"` | `simple` 用 `str.format_map`；`jinja` 用 `prompt.template` 渲染 (支持条件式 / filter)。 |
 
 模板变数 (两种格式都有)：`source`、`target`、`content`、`turn_index`、`source_event_type`、`with_content`。
+
+来源的回合被插件停止或被中断时，不论用哪个模板，结果后面都会接一行说明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常结束的回合没有这行。
 
 简写形式中，裸字符串等同于 `{to: <str>, with_content: true}`：
 

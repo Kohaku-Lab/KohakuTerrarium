@@ -26,6 +26,17 @@ class AgentOutputWiringMixin:
         """
         return bool(getattr(self, "_turn_dispatched_bg", None))
 
+    def _unfinished_note(self, trigger_event: TriggerEvent) -> str:
+        """What a receiver is told about a turn that was cut short, else nothing."""
+        context = trigger_event.context or {}
+        if reason := context.get("turn_stopped"):
+            why = f"It was stopped: {reason}."
+        elif self._interrupt_requested or context.get("interrupted_by_user"):
+            why = "It was interrupted."
+        else:
+            return ""
+        return f"[Note: the sender did not finish this turn. {why}]"
+
     async def _emit_output_wiring(
         self, trigger_event: TriggerEvent, *, publish_content: bool = True
     ) -> None:
@@ -61,6 +72,7 @@ class AgentOutputWiringMixin:
                 source_event_type=trigger_event.type,
                 turn_index=turn_index,
                 entries=entries,
+                note=self._unfinished_note(trigger_event),
             )
         except Exception as exc:
             logger.warning(

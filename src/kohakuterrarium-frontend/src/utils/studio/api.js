@@ -13,6 +13,7 @@ import axios from "axios"
 import { useHostsStore } from "@/stores/hosts"
 import { SLOW_READ_TIMEOUT_MS } from "@/utils/apiDeadlines"
 import { hostHeaders } from "@/utils/hostHeaders"
+import { noteSaved } from "@/utils/pageVersion/unsavedWork"
 
 // Dynamic baseURL: same-origin by default, route through the active
 // host when one is selected.  Mirrors utils/api.js.
@@ -39,6 +40,8 @@ http.interceptors.request.use((config) => {
   }
   return config
 })
+
+http.interceptors.response.use(noteSaved)
 
 /** Unwrap FastAPI's { detail: {...} } error envelope into a plain Error. */
 function unwrapError(err) {

@@ -3,8 +3,10 @@ import { mount, flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { nextTick } from "vue"
 import EditorMain from "./EditorMain.vue"
+import { VditorEditor } from "./lazyVditor"
 import { useEditorStore } from "@/stores/editor"
 import { filesAPI } from "@/utils/api"
+import { loadView } from "@/utils/lazyView"
 
 const native = vi.hoisted(() => ({ editor: null, edit: null, finish: null }))
 vi.mock("@/stores/theme", () => ({ useThemeStore: () => ({ dark: false }) }))
@@ -49,6 +51,7 @@ vi.mock("vditor", () => ({
 
 let store, view
 beforeEach(async () => {
+  await loadView(VditorEditor)
   vi.useFakeTimers()
   vi.clearAllMocks()
   const pinia = createPinia()

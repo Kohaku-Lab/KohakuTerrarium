@@ -59,8 +59,8 @@ Dashboard 用的是可设置的二元 split tree：每个区块不是 leaf (一�
 
 | 快捷键 | 动作 |
 |----------|--------|
-| Ctrl+1..6 | 切换到某个 preset（聊天或标签已拆成多个组时，对应到某个组的数字改为聚焦该组） |
-| Ctrl+Shift+L | 切换 edit 模式 |
+| Ctrl+1..6 | 前往会话的聊天、关系图、状态、工作区、调试或设置标签页；在 v1 界面中切换 preset（标签已拆成多个组且焦点不在会话时，对应到某个组的数字改为聚焦该组） |
+| Ctrl+Shift+L | 切换 edit 模式（v1 界面） |
 | Ctrl+K | 开 command palette |
 | Esc | 离开 edit 模式 |
 

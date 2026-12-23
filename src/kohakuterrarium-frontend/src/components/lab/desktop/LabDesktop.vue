@@ -59,7 +59,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import GraphContextMenu from "@/components/graph/canvas/GraphContextMenu.vue"
-import GraphSurface from "@/components/graph/GraphSurface.vue"
+import { GraphSurface } from "@/components/graph/lazyGraphSurface"
 import LabRestoreBanner from "@/components/lab/LabRestoreBanner.vue"
 import LabFocus from "@/components/lab/desktop/LabFocus.vue"
 import LabRecentPanel from "@/components/lab/desktop/LabRecentPanel.vue"

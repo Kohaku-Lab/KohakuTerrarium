@@ -66,8 +66,8 @@ window hide it instead of quitting, so agents keep working. Quit from the tray m
 **Start in the tray** (with start at login on) opens no window when the system starts
 the app at login. **Keep the computer awake** stops sleep while agents work (never,
 while agents work, or only on mains power). Settings are stored in
-`shell-settings.json` in the app's config folder. A **Desktop** chip in a session's
-status bar lists the current values and opens this section; a card on the first start
+`shell-settings.json` in the app's config folder. A **Desktop** button beside
+**Settings** in the left rail lists the current values and opens this section; a card on the first start
 offers the most useful switches.
 
 ## The backend and the runtime

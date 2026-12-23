@@ -115,7 +115,7 @@ class CreatureInfo:
     # Running usage counters are telemetry, not identity: excluded from eq/hash.
     token_usage: dict[str, int] = field(default_factory=dict, compare=False)
     context_tokens: int = field(default=0, compare=False)
-    turn: dict[str, str | None] | None = field(default=None, compare=False)
+    turn: dict[str, Any] | None = field(default=None, compare=False)
     # ``history_edit`` False means the creature cannot mutate its conversation
     # history (external harness without the ``history_edit`` interface). Cached
     # telemetry, not identity: excluded from eq/hash.

@@ -33,6 +33,7 @@ import { ElMessage } from "element-plus"
 
 import KButton from "@/components/common/ActionButton.vue"
 import { diffOf, resolvePreview, selectorOf } from "@/components/settings/models/variationModel"
+import { copyText } from "@/public/chat/clipboard"
 import { useI18n } from "@/utils/i18n"
 
 /** Pick an option per knob and see the selector to type and the request fields it changes. */
@@ -62,7 +63,7 @@ const show = (value) => JSON.stringify(value)
 
 async function copy() {
   try {
-    await navigator.clipboard.writeText(selector.value)
+    await copyText(selector.value)
     ElMessage.success(t("settings.models.variations.copied"))
   } catch {
     ElMessage.error(t("settings.models.variations.copyFailed"))

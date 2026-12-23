@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
 from kohakuterrarium.builtins.plugins.sandbox import roots
 from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
 from kohakuterrarium.core.agent.tools.plugin_options import PluginOptions
@@ -80,6 +81,23 @@ class TestInheritPluginOptions:
         options = _sandbox_of(child).options
         assert options["network"] == "deny"
         assert options["fs_write"] == "workspace"
+
+    async def test_the_child_asks_where_its_parent_or_its_own_config_asks(self):
+        parent = _agent("lead", PermGatePlugin(gated_tools=["bash"], timeout_s=60))
+        parent.plugins.get_plugin("permgate")._session_approvals.add("bash")
+
+        plain = _agent("kid", PermGatePlugin(), disabled=["permgate"])
+        assert await inherit_plugin_options(parent, plain, "/kid") == ["permgate"]
+        gate = plain.plugins.get_plugin("permgate")
+        assert plain.plugins.is_enabled("permgate") is True
+        assert gate._gates_tool("bash") and not gate._gates_tool("read")
+        assert gate.options["timeout_s"] == 60
+        assert gate._session_approvals == set(), "approved for the parent only"
+
+        # A gate listed without options asks about every tool, and stays so.
+        strict = _agent("kid", PermGatePlugin(), config_plugins=[{"name": "permgate"}])
+        await inherit_plugin_options(parent, strict, "/kid")
+        assert strict.plugins.get_plugin("permgate")._gates_tool("read")
 
     async def test_a_parent_without_a_sandbox_passes_nothing(self):
         child = _agent("kid", SandboxPlugin(fs_write="broad"))

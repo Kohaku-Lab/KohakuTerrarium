@@ -7,12 +7,14 @@ import {
 } from "unocss"
 
 export default defineConfig({
-  // Class names also live in component .js modules (icon and accent tables), not only in templates.
+  // Class names also live in .js modules (icon and accent tables), not only in templates.
+  // Only such modules are listed: in other code an attribute like font-size="11" reads as a class.
   content: {
     pipeline: {
       include: [
         /\.(vue|svelte|[jt]sx|mdx?|astro|html)($|\?)/,
         /[\\/]src[\\/]components[\\/].*(?<!\.test)\.js($|\?)/,
+        /[\\/]src[\\/](composables[\\/]use\w+Commands|ext[\\/]\w+|stores[\\/]settingsSectionRegistry|utils[\\/]driveStatus)\.js($|\?)/,
       ],
     },
   },

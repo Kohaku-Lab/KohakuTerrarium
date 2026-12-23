@@ -512,6 +512,31 @@ class TestDefaultModel:
         # codex unavailable (no tokens), openrouter is first available
         assert get_default_model() == "openrouter/mimo-v2.6-pro"
 
+    def test_default_with_only_an_anthropic_key_is_sonnet(self):
+        ak.save_api_key("anthropic", "example")
+        assert get_default_model() == "anthropic/claude-sonnet-5.6"
+        assert get_profile("claude-sonnet-5.6", "anthropic").model == (
+            "claude-sonnet-5-6"
+        )
+        assert [
+            entry["name"]
+            for entry in list_all()
+            if entry["is_default"] and entry["provider"] == "anthropic"
+        ] == ["claude-sonnet-5.6"]
+
+    def test_default_follows_provider_order_as_keys_are_added(self):
+        for provider, expected in (
+            ("glm-coding", "glm-coding/glm-5.3"),
+            ("kimi-code", "kimi-code/kimi-for-coding"),
+            ("mimo", "mimo/mimo-v2.6-pro"),
+            ("gemini", "gemini/gemini-4-carbon"),
+            ("openai", "openai/gpt-5.6-sol"),
+            ("anthropic", "anthropic/claude-sonnet-5.6"),
+            ("openrouter", "openrouter/mimo-v2.6-pro"),
+        ):
+            ak.save_api_key(provider, "example")
+            assert get_default_model() == expected
+
     def test_default_picks_kimi_code_when_only_kimi_key_available(self):
         from kohakuterrarium.llm.profiles.api_keys import save_api_key
 

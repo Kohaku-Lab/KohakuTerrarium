@@ -472,7 +472,7 @@ tools:
 | `description` | str | (none) | Description used in the parent's prompt. |
 | `tools` | list[str] | `[]` | Tools this sub-agent is allowed to use. |
 | `can_modify` | bool | `false` | Whether the sub-agent can perform mutating operations. |
-| `interactive` | bool | `false` | Stay alive across turns; receive context updates. |
+| `interactive` | bool | `false` | No effect. An older config with `true` loads with a warning, and the sub-agent runs as a normal one. |
 | Additional inline fields | varies | varies | YAML fields such as `model`, `timeout`, `max_turns`, `plugins`, and `notify_controller_on_background_complete` are collected into `SubAgentConfigItem.options` by the loader. Put them directly on the entry, not under a nested YAML `options:` block. |
 
 Shorthand: a bare string is treated as a builtin sub-agent name:
@@ -585,6 +585,10 @@ Entry fields:
 
 Available template variables (both formats): `source`, `target`,
 `content`, `turn_index`, `source_event_type`, `with_content`.
+
+When the source's turn was stopped by a plugin or interrupted, a note such
+as `[Note: the sender did not finish this turn. It was interrupted.]`
+follows the rendered text, with any template. A finished turn has no note.
 
 Shorthand: a bare string is sugar for `{to: <str>, with_content: true}`:
 

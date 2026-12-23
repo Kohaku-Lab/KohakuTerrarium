@@ -92,7 +92,6 @@ def list_builtin_subagent_entries() -> list[dict]:
                 "module": None,
                 "class_name": None,
                 "can_modify": bool(cfg.can_modify),
-                "interactive": bool(cfg.interactive),
                 "tools": list(cfg.tools),
                 "has_doc": get_builtin_subagent_doc(name) is not None,
             }

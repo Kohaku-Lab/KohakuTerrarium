@@ -86,8 +86,32 @@ def render_prompt(
     content: str,
     turn_index: int,
     source_event_type: str,
+    note: str = "",
 ) -> str:
-    """Render a receiver prompt, falling back safely on template errors."""
+    """Render a receiver prompt, falling back safely on template errors.
+
+    ``note`` follows the rendered text, whatever the template shows.
+    """
+    text = _render_template(
+        entry,
+        source=source,
+        target=target,
+        content=content,
+        turn_index=turn_index,
+        source_event_type=source_event_type,
+    )
+    return f"{text}\n\n{note}" if note else text
+
+
+def _render_template(
+    entry: OutputWiringEntry,
+    *,
+    source: str,
+    target: str,
+    content: str,
+    turn_index: int,
+    source_event_type: str,
+) -> str:
     template = entry.prompt
     if template is None:
         template = (
@@ -135,7 +159,10 @@ class _SafeFormatDict(dict):
 
 @runtime_checkable
 class OutputWiringResolver(Protocol):
-    """Dispatch turn-end events without propagating delivery failures."""
+    """Dispatch turn-end events without propagating delivery failures.
+
+    ``note`` tells the receiver that the turn did not finish; empty when it did.
+    """
 
     async def emit(
         self,
@@ -145,6 +172,7 @@ class OutputWiringResolver(Protocol):
         source_event_type: str,
         turn_index: int,
         entries: list[OutputWiringEntry],
+        note: str = "",
     ) -> None: ...
 
 
@@ -162,6 +190,7 @@ class NoopOutputWiringResolver:
         source_event_type: str,
         turn_index: int,
         entries: list[OutputWiringEntry],
+        note: str = "",
     ) -> None:
         if source in self._logged_sources:
             return

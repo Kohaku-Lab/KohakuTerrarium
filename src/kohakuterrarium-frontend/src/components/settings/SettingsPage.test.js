@@ -68,7 +68,8 @@ function mountSettingsPage(section = "", compact = false) {
         ElInput: false,
         ElTag: false,
         SettingsLayout: compact ? false : { template: "<div><slot /></div>" },
-        PhonePage: false,
+        TouchPage: false,
+        TouchHeader: false,
         SettingsRow: { template: "<div><slot /></div>" },
         SectionShell: { template: "<section><slot name='aside' /><slot /></section>" },
       },
@@ -468,7 +469,7 @@ describe("SettingsPage model presets", () => {
       const phone = mountSettingsPage("ext:demo/s", true)
       await flushPromises()
       expect(phone.find("[data-test='settings-page']").exists()).toBe(true)
-      await phone.find("[data-test='phone-page-back']").trigger("click")
+      await phone.find("[data-test='touch-back']").trigger("click")
       expect(phone.find("[data-settings-nav]").exists()).toBe(true)
       await phone.setProps({ sectionRequest: 2 })
       expect(phone.find("[data-test='settings-page']").exists()).toBe(true)

@@ -85,6 +85,48 @@
   text-decoration: underline;
 }
 
+.kt-transcript-top {
+  position: relative;
+  display: flex;
+  flex: 0 0 1.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: var(--kt-conversation-muted, var(--kt-color-warm-500, #8a8480));
+  font-size: 0.75rem;
+}
+
+.kt-transcript-top__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.kt-transcript-top__spinner {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 999px;
+  animation: kt-transcript-spin 1s linear infinite;
+}
+
+/* Read by screen readers and shown once the keyboard reaches it. */
+.kt-transcript-top__fallback:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes kt-transcript-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .kt-transcript-message {
   min-width: 0;
 }
@@ -131,6 +173,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .kt-transcript-top__spinner,
   .kt-transcript-reconnect__icon,
   .kt-transcript-processing__dot,
   .kt-transcript-processing__label {

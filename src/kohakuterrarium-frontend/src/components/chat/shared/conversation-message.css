@@ -10,6 +10,7 @@
   --kt-conversation-warning-text: var(--kt-color-amber-shadow, #8b5e00);
   --kt-conversation-attention: var(--kt-color-amber, #d4920a);
   --kt-conversation-error: var(--kt-color-coral, #d46b6b);
+  --kt-conversation-stopped: var(--kt-color-amber-shadow, #8b5e00);
   --kt-conversation-success: var(--kt-color-aquamarine, #4c9989);
   --kt-conversation-code: var(--kt-color-warm-900, #2a2724);
   --kt-conversation-reasoning-text: var(--kt-color-warm-700, #4a4540);
@@ -25,6 +26,7 @@
   --kt-conversation-warning: var(--kt-color-amber-light, #f5e6c8);
   --kt-conversation-warning-text: var(--kt-color-amber-light, #f5e6c8);
   --kt-conversation-error: var(--kt-color-coral-light, #f5d5d5);
+  --kt-conversation-stopped: var(--kt-color-amber, #d4920a);
   --kt-conversation-success: var(--kt-color-aquamarine-light, #d4ede8);
   --kt-conversation-code: var(--kt-color-warm-950, #1a1816);
   --kt-conversation-reasoning-text: var(--kt-color-warm-300, #c5bfb7);
@@ -224,6 +226,17 @@
   color: var(--kt-conversation-error);
   border-color: color-mix(in srgb, var(--kt-conversation-error) 35%, transparent);
   background: color-mix(in srgb, var(--kt-conversation-error) 8%, transparent);
+}
+
+/* A turn that was ended on purpose: it needs a look, nothing failed. */
+.kt-conversation-banner.is-stopped {
+  color: var(--kt-conversation-stopped);
+  border-color: color-mix(in srgb, var(--kt-conversation-stopped) 40%, transparent);
+  background: color-mix(in srgb, var(--kt-conversation-stopped) 8%, transparent);
+}
+
+.kt-conversation-banner > [role="button"]:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
 .kt-conversation-banner.is-compact {

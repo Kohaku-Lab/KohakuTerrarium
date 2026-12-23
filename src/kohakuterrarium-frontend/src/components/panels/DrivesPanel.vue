@@ -4,32 +4,32 @@
     <div class="px-3 py-2 border-b border-warm-200 dark:border-warm-700 shrink-0 flex flex-col gap-2">
       <div class="flex items-center gap-2 flex-wrap">
         <span class="i-carbon-flow text-sm text-warm-500" />
-        <span class="text-xs font-medium text-warm-500 dark:text-warm-400">Drives</span>
+        <span class="text-xs font-medium text-warm-500 dark:text-warm-400">{{ t("title") }}</span>
         <DriveCountBadges :counts="store.counts" />
         <span class="flex-1" />
-        <el-button size="small" type="primary" plain :disabled="!sessionId" @click="openCreate"> <span class="i-carbon-add mr-1" /> Create </el-button>
+        <el-button size="small" type="primary" plain :disabled="!sessionId" @click="openCreate"> <span class="i-carbon-add mr-1" />{{ t("list.create") }}</el-button>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
-        <el-select :model-value="store.filters.status" multiple collapse-tags size="small" placeholder="Status" class="!w-36" @update:model-value="store.setFilter('status', $event)">
-          <el-option v-for="s in STATUS_OPTIONS" :key="s" :value="s" :label="s" />
+        <el-select :model-value="store.filters.status" multiple collapse-tags size="small" :placeholder="t('field.status')" class="!w-36" @update:model-value="store.setFilter('status', $event)">
+          <el-option v-for="s in STATUS_OPTIONS" :key="s" :value="s" :label="words.status(s)" />
         </el-select>
-        <el-select v-if="store.kinds.length" :model-value="store.filters.kind" multiple collapse-tags size="small" placeholder="Kind" class="!w-32" @update:model-value="store.setFilter('kind', $event)">
+        <el-select v-if="store.kinds.length" :model-value="store.filters.kind" multiple collapse-tags size="small" :placeholder="t('field.kind')" class="!w-32" @update:model-value="store.setFilter('kind', $event)">
           <el-option v-for="k in store.kinds" :key="k" :value="k" :label="k" />
         </el-select>
-        <el-input :model-value="store.filters.text" size="small" placeholder="Filter…" clearable class="flex-1 !min-w-[8rem]" @update:model-value="store.setFilter('text', $event)" />
+        <el-input :model-value="store.filters.text" size="small" :placeholder="t('list.filter')" clearable class="flex-1 !min-w-[8rem]" @update:model-value="store.setFilter('text', $event)" />
       </div>
     </div>
 
     <!-- Body: list | detail -->
     <div class="flex-1 min-h-0 flex">
       <div class="drive-list-pane" :class="{ 'w-full': !store.selected }">
-        <div v-if="store.loading" class="text-warm-400 text-xs py-6 text-center">Loading…</div>
+        <div v-if="store.loading" class="text-warm-400 text-xs py-6 text-center">{{ t("list.loading") }}</div>
         <div v-else-if="store.error" class="text-coral text-xs py-6 text-center px-3">{{ store.error }}</div>
-        <div v-else-if="store.list.length === 0" class="text-warm-400 text-xs py-8 text-center px-3">No Drives{{ hasFilters ? " match the filters" : " yet" }}.</div>
+        <div v-else-if="store.list.length === 0" class="text-warm-400 text-xs py-8 text-center px-3">{{ hasFilters ? t("list.noMatch") : t("list.none") }}</div>
         <div v-else class="flex flex-col">
           <template v-for="group in groupedList" :key="group.key">
             <div v-if="showGroupHeaders" class="drive-group-header" :data-testid="`drive-group-${group.key}`">
-              <span :class="group.key === UNASSIGNED ? 'i-carbon-user-x' : 'i-carbon-user-avatar'" class="text-[11px]" />
+              <span :class="group.key === UNASSIGNED ? 'i-carbon-unlink' : 'i-carbon-user-avatar'" class="text-[11px]" />
               <span class="truncate">{{ group.label }}</span>
               <span class="text-warm-400 ml-auto">{{ group.rows.length }}</span>
             </div>
@@ -55,6 +55,7 @@ import DriveEditor from "@/components/drives/DriveEditor.vue"
 import DriveSummaryRow from "@/components/drives/DriveSummaryRow.vue"
 import { useDriveActions } from "@/composables/useDriveActions"
 import { useDrivesLive } from "@/composables/useDrivesLive"
+import { useDriveText } from "@/composables/useDriveText"
 import { useDrivesStore } from "@/stores/drives"
 import { driveSettingsAPI } from "@/utils/driveSettingsApi"
 import { LAYOUT_EVENTS, onLayoutEvent } from "@/utils/layoutEvents"
@@ -62,6 +63,9 @@ import { LAYOUT_EVENTS, onLayoutEvent } from "@/utils/layoutEvents"
 const props = defineProps({
   instance: { type: Object, default: null },
 })
+
+const words = useDriveText()
+const { t } = words
 
 const STATUS_OPTIONS = ["draft", "active", "waiting", "blocked", "paused", "completed", "failed", "cancelled", "retired"]
 
@@ -89,7 +93,7 @@ const groupedList = computed(() => {
   for (const r of store.list) {
     const key = r.assignee_creature_id || UNASSIGNED
     if (!groups.has(key)) {
-      groups.set(key, { key, label: key === UNASSIGNED ? "Unassigned" : names.get(key) || key, rows: [] })
+      groups.set(key, { key, label: key === UNASSIGNED ? t("unassignedGroup") : names.get(key) || key, rows: [] })
     }
     groups.get(key).rows.push(r)
   }

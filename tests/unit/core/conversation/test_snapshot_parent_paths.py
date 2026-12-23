@@ -9,6 +9,7 @@ from kohakuterrarium.core.agent.history.message_history import (
     replay_with_settled_tools,
     snapshot_needs_settled_tool_replay,
 )
+from kohakuterrarium.core.conversation import snapshot as snapshot_history
 from kohakuterrarium.core.conversation.snapshot import prepare_snapshot
 from kohakuterrarium.session.history import replay as history
 from kohakuterrarium.session.resume import branch as resume_branch
@@ -70,6 +71,7 @@ def count_indexes(monkeypatch):
 
     monkeypatch.setattr(history, "index_parent_paths", counted)
     monkeypatch.setattr(resume_branch, "index_parent_paths", counted)
+    monkeypatch.setattr(snapshot_history, "index_parent_paths", counted)
     monkeypatch.setattr(agent_message_history, "index_parent_paths", counted)
     return calls
 
@@ -102,7 +104,7 @@ def test_prepare_snapshot_targeted_index_budget(checkpoint, monkeypatch, supplie
         )
         is None
     )
-    assert calls == ([] if supplied else [(1, 2, 3), (1, 2, 3)])
+    assert calls == ([] if supplied else [(1, 2, 3)])
     assert paths == original
 
 
@@ -312,7 +314,7 @@ def test_snapshot_tail_never_receives_raw_parent_index(checkpoint, monkeypatch):
         needs_replay=snapshot_needs_settled_tool_replay,
     )
     assert result == baseline
-    assert baseline_calls == [(1, 3), (1, 3), *calls]
+    assert baseline_calls == [(1, 3), *calls]
     assert calls.count((1, 3)) == 1
     assert calls.count((3,)) == 3
     assert paths[3] == ((1, 1),)

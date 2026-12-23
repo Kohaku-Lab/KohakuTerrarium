@@ -1471,9 +1471,13 @@ class TestProposalPersistence:
         proposal = await h.manager.propose_transition(
             did, DriveStatus.COMPLETED, actor=WORKER
         )
+        current = await h.manager.get_drive(did)
+        assert h.manager.pending_proposal_id(current) == proposal.proposal_id
         await h.manager.update_drive(
             did, DrivePatch(title="changed"), expected_revision=1, actor=WORKER
         )
+        current = await h.manager.get_drive(did)
+        assert h.manager.pending_proposal_id(current) is None
         with pytest.raises(DriveConflictError):
             await h.manager.approve_proposal(
                 proposal.proposal_id, actor=ADMIN, is_privileged=True
@@ -1500,6 +1504,7 @@ class TestProposalPersistence:
         repo2, m2 = self._sqlite_manager(path, snap, clock=clock, seed=2)
         try:
             await m2._rebuild_pending_proposals()
+            assert m2.pending_proposal_id(await m2.get_drive(did)) == pid
             record = await m2.approve_proposal(pid, actor=ADMIN, is_privileged=True)
             assert record.status is DriveStatus.COMPLETED
             assert await repo2.get_proposal(pid) is None  # removed on finalize

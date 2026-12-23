@@ -10,7 +10,6 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
@@ -28,14 +27,17 @@ from kohakuterrarium.api.auth.socket_ticket import (
     SocketTicketMiddleware,
     SocketTickets,
 )
+from kohakuterrarium.api.compression import JsonCompressionMiddleware
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
+from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.errors import (
     ConflictError,
     KTError,
     NotFoundError,
+    WorkspaceFileError,
     WorkspaceMoveError,
 )
 from kohakuterrarium.terrarium.drive.errors import (
@@ -152,6 +154,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     modules as sessions_creatures_modules,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    pearls as sessions_creatures_pearls,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
     plugins as sessions_creatures_plugins,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
@@ -162,6 +167,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 )
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
 from kohakuterrarium.api.ws import files as ws_files
 from kohakuterrarium.api.ws import io as ws_io
@@ -388,6 +394,17 @@ async def lifespan(app: FastAPI):
             logger.exception("close_session_index failed")
 
 
+_FILE_ERROR_STATUS = {
+    "outside": 403,
+    "denied": 403,
+    "missing": 404,
+    "not_running": 404,
+    "remote": 409,
+    "too_large": 413,
+    "binary": 415,
+}
+
+
 def kt_error_status(exc: KTError) -> int:
     """Map framework errors to HTTP while keeping Studio transport-agnostic.
 
@@ -396,6 +413,8 @@ def kt_error_status(exc: KTError) -> int:
     """
     if isinstance(exc, (NotFoundError, FileNotFoundError)):
         return 404
+    if isinstance(exc, WorkspaceFileError):
+        return _FILE_ERROR_STATUS.get(exc.code, 400)
     if isinstance(exc, ConflictError):
         return 409
     if isinstance(exc, ValueError):
@@ -407,7 +426,9 @@ async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
     """Return a :class:`KTError` using the API's stable ``detail`` body shape."""
     _ = request
     content = (
-        exc.payload() if isinstance(exc, WorkspaceMoveError) else {"detail": str(exc)}
+        exc.payload()
+        if isinstance(exc, (WorkspaceFileError, WorkspaceMoveError))
+        else {"detail": str(exc)}
     )
     return JSONResponse(status_code=kt_error_status(exc), content=content)
 
@@ -567,7 +588,9 @@ def create_app(
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
 
-    # Refuses paths of the host's own data (no-op without accounts). Innermost, so
+    app.add_middleware(JsonCompressionMiddleware)
+
+    # Refuses paths of the host's own data (no-op without accounts). Inside, so
     # the login gate decides first whether the caller may ask at all.
     app.add_middleware(HostPathMiddleware)
 
@@ -759,6 +782,7 @@ def create_app(
     )
 
     # WebSocket routes
+    app.include_router(ws_changes.router, tags=["ws"])
     app.include_router(ws_daemon_logs.router, tags=["ws"])
     app.include_router(ws_files.router, tags=["ws"])
     app.include_router(ws_io.router, tags=["ws"])
@@ -911,6 +935,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
         sessions_creatures_model.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
+        sessions_creatures_pearls.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
         sessions_creatures_command.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
@@ -973,7 +1000,7 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
     # Serve hashed build assets (JS, CSS, images)
     assets_dir = static_dir / "assets"
     if assets_dir.is_dir():
-        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+        app.mount("/assets", HashedAssets(directory=assets_dir), name="assets")
 
     index_html = static_dir / "index.html"
     index_headers = {"Cache-Control": "no-cache"}

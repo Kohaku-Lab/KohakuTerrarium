@@ -352,24 +352,38 @@ async def get_terrarium_session(
     return _session_legacy_terrarium_response(sess)
 
 
+async def active_session_rows(service: TerrariumService) -> list[dict]:
+    """Every active session; those of a silent worker as last known.
+
+    Refresh remote metadata first so model changes made directly on workers are
+    visible on the next read.
+    """
+    await remote_meta.refresh_all_remote_creature_meta(
+        lifecycle.meta_for(service), service
+    )
+    sessions = await asyncio.to_thread(lifecycle.list_sessions, service)
+    return [s.to_dict() for s in sessions]
+
+
+async def active_session_row(service: TerrariumService, session_id: str) -> dict:
+    """One session by graph or creature identifier; ``KeyError`` when there is none."""
+    return (await _resolve_session(service, session_id)).to_dict()
+
+
 @router.get("")
 async def list_active_sessions(
     response: Response, service: TerrariumService = Depends(get_service)
 ):
     """Return every active session in the unified shape.
 
-    Refresh remote metadata first so model changes made directly on workers are
-    visible on the next read. Sessions of a worker that did not answer are listed
-    as last known, and ``X-KT-Unanswered-Nodes`` names the worker.
+    Sessions of a worker that did not answer are listed as last known, and
+    ``X-KT-Unanswered-Nodes`` names the worker.
     """
-    await remote_meta.refresh_all_remote_creature_meta(
-        lifecycle.meta_for(service), service
-    )
-    sessions = await asyncio.to_thread(lifecycle.list_sessions, service)
+    rows = await active_session_rows(service)
     if isinstance(service, MultiNodeTerrariumService):
         if silent := sorted(service.unanswered_nodes()):
             response.headers[UNANSWERED_NODES_HEADER] = ",".join(map(quote, silent))
-    return [s.to_dict() for s in sessions]
+    return rows
 
 
 @router.get("/{session_id}")
@@ -378,10 +392,9 @@ async def get_active_session(
 ):
     """Return one unified session by graph or creature identifier."""
     try:
-        sess = await _resolve_session(service, session_id)
+        return await active_session_row(service, session_id)
     except KeyError as e:
         raise HTTPException(404, str(e))
-    return sess.to_dict()
 
 
 @router.post("/{session_id}/end")

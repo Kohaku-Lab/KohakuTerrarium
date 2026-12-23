@@ -14,7 +14,7 @@
         </div>
       </div>
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-        <KButton icon="i-carbon-refresh" :disabled="ws.loading" @click="ws.refresh()">
+        <KButton icon="i-carbon-renew" :disabled="ws.loading" @click="ws.refresh()">
           {{ t("studio.dashboard.refreshing") }}
         </KButton>
         <KButton variant="secondary" icon="i-carbon-arrows-horizontal" @click="switchWorkspace">

@@ -1,0 +1,36 @@
+/**
+ * Pearls of one creature: what it made, with versions, kept in its session.
+ * A `scope` is `{session, creature}`; the creature may run on another machine.
+ */
+
+import api from "@/utils/api"
+import { imageUrl } from "@/utils/workspaceFiles"
+
+const base = ({ session, creature }) =>
+  `/sessions/${encodeURIComponent(session)}/creatures/${encodeURIComponent(creature)}/pearls`
+const one = (scope, pearlId, versionId) =>
+  `${base(scope)}/${encodeURIComponent(pearlId)}/versions/${encodeURIComponent(versionId)}`
+
+export const pearlsAPI = {
+  /** `{recorded, pearls}` on the branch `branchView` names, or the creature's own. */
+  async list(scope, branchView = null) {
+    const params = branchView ? { branch_view: JSON.stringify(branchView) } : {}
+    return (await api.get(base(scope), { params })).data
+  },
+  /** One version; a page carries `html`, `data`, `allowed_hosts` and `state`. */
+  async version(scope, pearlId, versionId) {
+    return (await api.get(one(scope, pearlId, versionId))).data
+  },
+  async blob(scope, pearlId, versionId) {
+    const url = `${one(scope, pearlId, versionId)}/content`
+    return (await api.get(url, { responseType: "blob" })).data
+  },
+  /** A URL an `<img>` can load; revoke it when it is a `blob:` URL. */
+  async image(scope, pearlId, versionId) {
+    return imageUrl(await this.blob(scope, pearlId, versionId))
+  },
+  /** Append the version as the newest one; returns the updated list. */
+  async restore(scope, pearlId, versionId) {
+    return (await api.post(`${one(scope, pearlId, versionId)}/restore`)).data
+  },
+}

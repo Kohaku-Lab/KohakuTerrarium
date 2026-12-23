@@ -303,6 +303,59 @@ class TestCurrentTurnBranch:
 # ── streaming chunks ──────────────────────────────────────────────
 
 
+class TestLiveTail:
+    async def test_every_output_moves_the_position_on(self, tmp_path):
+        store, out = _make(tmp_path)
+        quiet_store, quiet = _make(tmp_path / "quiet", capture_activity=False)
+        try:
+            for output in (out, quiet):
+                seen = [output.position]
+                await output.write_stream("text")
+                seen.append(output.position)
+                output.on_activity("tool_start", "[bash] ls")
+                seen.append(output.position)
+                output.on_activity_with_metadata("tool_done", "[bash] ok", {})
+                seen.append(output.position)
+                await output.emit(OutputEvent(type="custom", content="x"))
+                seen.append(output.position)
+                await output.on_processing_end()
+                seen.append(output.position)
+                assert seen == sorted(set(seen))
+                await output.write_stream("")
+                assert output.position == seen[-1]
+        finally:
+            store.close()
+            quiet_store.close()
+
+    async def test_a_replacement_output_continues_the_numbering(self, tmp_path):
+        store, out = _make(tmp_path)
+        try:
+            await out.write_stream("a")
+            after = SessionOutput("alice", store, None)
+            await after.write_stream("b")
+            assert after.position > out.position
+        finally:
+            store.close()
+
+    async def test_holds_only_the_text_no_event_has_yet(self, tmp_path):
+        agent = _FakeAgent()
+        agent._turn_index, agent._branch_id = 3, 2
+        store, out = _make(tmp_path, agent)
+        try:
+            await out.write_stream("so ")
+            await out.write_stream("far")
+            assert out.live_tail() == {
+                "position": out.position,
+                "text": "so far",
+                "turn_index": 3,
+                "branch_id": 2,
+            }
+            await out.on_processing_end()
+            assert out.live_tail()["text"] == ""
+        finally:
+            store.close()
+
+
 class TestStreaming:
     async def test_streamed_writes_coalesce_to_one_event(self, tmp_path):
         # UXI-02: N streaming writes are buffered and flushed as ONE
@@ -1244,6 +1297,7 @@ class TestActivityHandlers:
                 e for e in store.get_events("alice") if e["type"] == "processing_error"
             )
             assert evt["error_type"] == "RuntimeError"
+            assert "stopped" not in evt
         finally:
             store.close()
 
@@ -1523,7 +1577,9 @@ class TestEmitMatch:
                 )
             )
             await asyncio.sleep(0)
-            router.submit_reply(UIReply(event_id="confirm-1", action_id="yes"))
+            router.submit_reply(
+                UIReply(event_id="confirm-1", action_id="yes", values={"why": "ready"})
+            )
             await task
             await router.emit(OutputEvent(type="progress", id="p1", payload={"v": 1}))
             await router.emit(
@@ -1543,6 +1599,7 @@ class TestEmitMatch:
             assert prompt["spec"] == {"prompt": "Continue?"}
             assert terminal["widget_id"] == "confirm-1"
             assert terminal["reason"] == "replied" and terminal["action_id"] == "yes"
+            assert terminal["values"] == {"why": "ready"}
             assert not [e for e in events if e["type"] == "widget_update"]
         finally:
             store.close()

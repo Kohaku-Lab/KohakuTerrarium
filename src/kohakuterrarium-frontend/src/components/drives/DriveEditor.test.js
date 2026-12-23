@@ -9,10 +9,13 @@
  */
 
 import { mount } from "@vue/test-utils"
-import { afterEach, describe, expect, it } from "vitest"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import ElementPlus, { ElSelect } from "element-plus"
 
 import DriveEditor from "./DriveEditor.vue"
+
+beforeEach(() => setActivePinia(createPinia()))
 
 // el-dialog teleports its body to document.body, out of the wrapper's reach.
 // Stub only the dialog shell (render both slots inline); every other el-*

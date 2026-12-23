@@ -26,6 +26,7 @@ vi.mock("element-plus", () => ({ ElMessage: toast }))
 
 import LabRecentPanel from "./LabRecentPanel.vue"
 import { RECENT_LIMIT, useRecentSessions } from "@/components/lab/composables/useRecentSessions"
+import { useHostsStore } from "@/stores/hosts"
 import { useSessionDeleteStore } from "@/stores/sessionDelete"
 import { useTabsStore } from "@/stores/tabs"
 import { installWorkspaceResumeResolver } from "@/utils/workdirPrompt"
@@ -246,6 +247,23 @@ describe("LabRecentPanel", () => {
     await flushPromises()
     expect(w.find("[data-test='lab-recent']").text()).toContain("39")
     expect(w.find("[data-test='lab-recent-plain_cd34']").exists()).toBe(true)
+  })
+
+  it("reads the list of another host in place of the old rows or error", async () => {
+    api.list.mockRejectedValueOnce({ response: { data: { detail: "host token required" } } })
+    const w = mountPanel()
+    await flushPromises()
+    expect(w.text()).toContain("host token required")
+    const hosts = useHostsStore()
+    hosts.hosts = [{ id: "far", url: "https://far.test", token: "t" }]
+    hosts.activeHostId = "far"
+    await flushPromises()
+    expect(w.text()).not.toContain("host token required")
+    expect(w.find("[data-test='lab-recent-saved_ab12']").exists()).toBe(true)
+    api.list.mockReturnValueOnce(new Promise(() => {}))
+    hosts.activeHostId = null
+    await flushPromises()
+    expect(w.find("[data-test='lab-recent-saved_ab12']").exists()).toBe(false)
   })
 
   it("keeps the newest reply when an older one lands late", async () => {

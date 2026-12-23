@@ -40,6 +40,8 @@ TOOL_MODULES = {
     "web_search": ("builtins.tools.web.search", "WebSearchTool"),
     "mcp_list": ("mcp.tools", "MCPListTool"),
     "mcp_call": ("mcp.tools", "MCPCallTool"),
+    "mcp_list_resources": ("mcp.tools", "MCPListResourcesTool"),
+    "mcp_read_resource": ("mcp.tools", "MCPReadResourceTool"),
     "mcp_connect": ("mcp.tools", "MCPConnectTool"),
     "mcp_disconnect": ("mcp.tools", "MCPDisconnectTool"),
 }

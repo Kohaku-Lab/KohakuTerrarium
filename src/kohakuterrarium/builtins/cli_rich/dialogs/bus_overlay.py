@@ -23,6 +23,10 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# Lines a confirm panel needs around its detail: border, prompt, options, hint, composer and footer.
+_CONFIRM_CHROME_LINES = 14
+_MIN_DETAIL_LINES = 4
+
 
 class BusInteractiveOverlay:
     """Queue interactive output events and submit keyboard-driven replies."""
@@ -43,6 +47,8 @@ class BusInteractiveOverlay:
         self._current_router: Any = None
 
         self._option_index: int = 0
+        self._detail_top: int = 0
+        self._detail_page: int = _MIN_DETAIL_LINES
         self._multi_selected: set[str] = set()
         self.pending_event_ids: set[str] = set()
         self.on_reply: Any = None
@@ -115,6 +121,7 @@ class BusInteractiveOverlay:
 
     def _reset_state(self) -> None:
         self._option_index = 0
+        self._detail_top = 0
         self._multi_selected = set()
 
     def _options(self) -> list[dict[str, Any]]:
@@ -151,6 +158,11 @@ class BusInteractiveOverlay:
         return False
 
     def _handle_confirm_key(self, key: str) -> bool:
+        # The next render clamps the offset to the detail's length.
+        if key in ("pageup", "pagedown"):
+            step = self._detail_page if key == "pagedown" else -self._detail_page
+            self._detail_top = max(0, self._detail_top + step)
+            return True
         options = self._options()
         if not options:
             return False
@@ -281,13 +293,13 @@ class BusInteractiveOverlay:
             )
             return False
 
-    def render(self, width: int) -> str:
+    def render(self, width: int, height: int = 24) -> str:
         if not self.visible or self._current is None:
             return ""
         et = self._current.type
         panel: RenderableType
         if et == "confirm":
-            panel = self._render_confirm()
+            panel = self._render_confirm(max(40, width), height)
         elif et == "ask_text":
             panel = self._render_ask_text()
         elif et == "selection":
@@ -309,7 +321,24 @@ class BusInteractiveOverlay:
         console.print(panel, end="")
         return buf.getvalue().rstrip("\n")
 
-    def _render_confirm(self) -> RenderableType:
+    def _detail_rows(self, detail: str, width: int, height: int) -> list[Text]:
+        """The part of ``detail`` in view, with its position when it does not fit."""
+        console = Console(width=width, file=StringIO(), emoji=False)
+        lines = Text(detail, style="dim").wrap(console, width, overflow="fold")
+        page = max(_MIN_DETAIL_LINES, height - _CONFIRM_CHROME_LINES)
+        if len(lines) <= page:
+            self._detail_top = 0
+            return list(lines)
+        self._detail_page = page - 1
+        self._detail_top = min(self._detail_top, len(lines) - self._detail_page)
+        end = self._detail_top + self._detail_page
+        where = Text(f"lines {self._detail_top + 1}-{end} of {len(lines)}  ")
+        where.stylize("dim")
+        where.append("PgUp/PgDn", style="cyan")
+        where.append(" read all", style="dim")
+        return [*lines[self._detail_top : end], where]
+
+    def _render_confirm(self, width: int, height: int) -> RenderableType:
         payload = self._current.payload or {}
         prompt = payload.get("prompt", "")
         detail = payload.get("detail", "")
@@ -318,7 +347,7 @@ class BusInteractiveOverlay:
         if prompt:
             rows.append(Text(prompt, style="bold"))
         if detail:
-            rows.append(Text(detail, style="dim"))
+            rows.extend(self._detail_rows(detail, width - 4, height))
         rows.append(Text(""))
         for i, opt in enumerate(options):
             label = opt.get("label", opt.get("id", "?"))

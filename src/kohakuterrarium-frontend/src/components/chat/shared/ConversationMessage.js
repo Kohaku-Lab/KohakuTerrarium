@@ -14,6 +14,7 @@ import ToolCallBlock from "../ToolCallBlock.vue"
 import VideoFilePreview from "../VideoFilePreview.vue"
 import UIEventBlock from "../UIEventBlock.vue"
 import WidgetBlock from "../widgets/WidgetBlock.vue"
+import { useSharedT } from "@/utils/i18n/sharedT"
 import { widgetFromMessage } from "../widgets/widgetModel.js"
 
 function plainText(content) {
@@ -47,6 +48,7 @@ export default defineComponent({
   },
   emits: ["reply", "widget-message", "widget-state"],
   setup(props, { emit }) {
+    const t = useSharedT()
     const compactExpanded = ref(false)
     const expandedReasoning = reactive(new Set())
     // Per-message tool/batch disclosure. The Dashboard injects its own
@@ -262,7 +264,7 @@ export default defineComponent({
         content = props.bare
           ? userContent
           : h("div", { class: "kt-conversation-user-bubble" }, [
-              h("div", { class: "kt-conversation-author" }, "You"),
+              h("div", { class: "kt-conversation-author" }, t("chat.you")),
               userContent,
             ])
       } else if (role === "clear") {
@@ -320,10 +322,11 @@ export default defineComponent({
             : null,
         ])
       } else if (role === "error") {
-        content = h("section", { class: "kt-conversation-banner is-error" }, [
-          h("strong", message.errorType || "Processing Error"),
-          h("pre", message.content || ""),
-        ])
+        content = h(
+          "section",
+          { class: ["kt-conversation-banner", message.stopped ? "is-stopped" : "is-error"] },
+          [h("strong", message.errorType || "Processing Error"), h("pre", message.content || "")],
+        )
       } else if (role === "channel") {
         const channelContent = message.contentParts?.length
           ? h(

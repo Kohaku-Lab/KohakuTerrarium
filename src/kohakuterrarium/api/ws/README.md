@@ -10,6 +10,7 @@ clients.
 | `__init__.py` | (none) | Package marker                                                                                                                                |
 | `chat.py`     | `/ws/terrariums/{tid}`, `/ws/creatures/{agent_id}` | **Primary unified stream**: all events (text chunks, tool activity, channel messages, tokens, triggers) tagged by source for one mount point |
 | `agents.py`   | `/ws/agents/{agent_id}/chat`                       | Legacy bidirectional chat with a standalone agent (simpler, single-agent)                                                                     |
+| `changes.py`  | `/ws/changes`                                      | Says which of the lists a page shows changed; the page then asks the normal route. Carries no content                                         |
 | `channels.py` | `/ws/terrariums/{tid}/channels`                    | Stream ONLY channel messages for a terrarium                                                                                                  |
 | `files.py`    | `/ws/agents/{agent_id}/files`                      | Watch the agent's working directory (via `watchfiles`) and push change events                                                                 |
 | `logs.py`     | `/ws/logs`                                         | Tail the API server's own log file (parsed into `{ts, level, module, text}`)                                                                  |
@@ -38,9 +39,9 @@ on Windows and `pty` / `termios` / `fcntl` elsewhere.
 
 - All endpoints handle `WebSocketDisconnect` gracefully: the server
   detaches its `StreamOutput` secondary and the agent keeps running.
-- `chat.py` is the only handler that accepts client→server messages
-  beyond the initial handshake (chat input, slash commands, message
-  edits). Everything else is server→client only.
+- `chat.py` accepts chat input, slash commands and message edits after the
+  handshake; `changes.py` accepts the kinds to watch. The other streams are
+  server→client only.
 - `terminal.py` degrades on Windows: if `winpty` is installed it uses a
   real ConPTY; otherwise the route returns a friendly error.
 - Protocols are stable JSON frames with a `type` field; see the

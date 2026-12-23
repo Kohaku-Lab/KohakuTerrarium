@@ -53,9 +53,9 @@ const panelLabel = computed(() => panel.value?.label || parsedKey.value.panelId)
 const panelIcon = computed(() => {
   const map = {
     chat: "i-carbon-chat",
-    canvas: "i-carbon-canvas",
+    canvas: "i-carbon-paint-brush",
     debug: "i-carbon-debug",
-    activity: "i-carbon-pulse",
+    activity: "i-carbon-activity",
     state: "i-carbon-data-structured",
     creatures: "i-carbon-network-4",
     files: "i-carbon-folder",

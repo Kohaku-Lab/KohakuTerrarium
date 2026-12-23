@@ -78,6 +78,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 DEFAULT_WIDTH = 100
+DEFAULT_HEIGHT = 24
 
 
 class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriveMixin):
@@ -370,7 +371,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
         width = self._terminal_width()
         # The active overlay exclusively owns the status area.
         if self.bus_overlay.visible:
-            ansi = self.bus_overlay.render(width)
+            ansi = self.bus_overlay.render(width, self._terminal_height())
             return ANSI(ansi) if ansi else ""
         if self.model_picker.visible:
             ansi = self.model_picker.render(width)
@@ -432,6 +433,17 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
             logger.warning("cursor pos update failed", error=str(e), exc_info=True)
         ansi = self.live_region.footer_to_ansi(width)
         return ANSI(ansi) if ansi else ""
+
+    def _terminal_height(self) -> int:
+        if self.app is None:
+            return DEFAULT_HEIGHT
+        try:
+            return self.app.output.get_size().rows
+        except Exception as e:
+            logger.warning(
+                "Could not determine terminal height", error=str(e), exc_info=True
+            )
+            return DEFAULT_HEIGHT
 
     def _terminal_width(self) -> int:
         if self.app is None:

@@ -244,8 +244,8 @@ plugins:
   `status == "stopped"` 的結果，agent 等待下一個輸入。模型會連同該輸入一起讀到被拒絕的
   結果。子 agent 會結束該次執行，父 agent 會讀到原因。`/persistent` 會暫停到使用者的
   下一則訊息。
-- **不涵蓋**：每次都改變參數的模型（請設定 `max_iterations`）、不帶外掛而以 `max_turns` 為限的
-  互動式子 agent，以及迴圈在外部程式中執行的 agent。
+- **不涵蓋**：每次都改變參數的模型（請設定 `max_iterations`），以及迴圈在
+  外部程式中執行的 agent。
 
 ### 範例
 
@@ -352,7 +352,11 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 ### 行為
 
 `pre_tool_execute` 在設定的 `surface` 上發出可互動的 `confirm` 輸出
-事件，寫明工具名並摘要其參數，然後等待回覆。選項為 `allow_once`、
+事件，然後等待回覆。內容寫明工具（`tool`）、提問的子代理（`subagent`，生物本身時為空）、執行的資料夾（`cwd`）與每一個
+參數：`detail` 是文字，`args` 是 `{name, value}` 的清單。看不見的字元與控制
+字元會寫成跳脫序列。超過 64 KB 的值會截斷：該項帶有 `truncated: true` 與
+`size`（整個值的位元組數），`detail` 在那個值的最後一行寫明，整份內容的
+`truncated` 也為 true。選項為 `allow_once`、
 `allow_session`（「Always allow」）與 `deny`。`allow_session` 在這個外掛
 實例存續期間不再詢問該工具，不會持久化。其他任何結果（拒絕、取消、
 `timeout_s` 內沒有回應、bus 錯誤）都會拋 `PluginBlockError`，讓 agent
@@ -365,6 +369,14 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 子代理遵循父 agent 的把關：問題在父 agent 的輸出上出現，並寫明是哪個子代理。
 父 agent 沒有 output router 時會拒絕該呼叫。見
 [父代理的策略](../guides/sub-agents.md#父代理的策略)。
+
+由帶 permgate 的 creature 衍生出來的 creature（`group_add_node`、
+`group_spawn_child`）也執行 permgate，它再衍生的也一樣。它以衍生當下衍生者的
+選項為起點，即使自身設定沒有啟用 permgate。自身設定只能更嚴格：只有兩邊都放行
+的工具才不詢問，`timeout_s` 取較短的一方。「Always allow」不會傳下去。問題出現在
+衍生的 creature 自己的輸出上，creature 清單會顯示它在等待。沒有人能回答時，呼叫
+會等到 `timeout_s` 到時為止。沒有 permgate 的衍生者不傳遞任何設定。由使用者啟動的
+creature 不受影響。
 
 網頁 UI 與 TUI 把批准渲染成輸出流上的內聯 prompt；CLI 也透過同一個
 output bus 出場，並經由 input loop 回覆。沒有使用者介面的無頭部署應該

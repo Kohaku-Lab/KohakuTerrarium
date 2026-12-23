@@ -6,10 +6,11 @@
     Without a host (a user-pinned HTML block) the frame gets no bridge;
     ``bridge`` forces one without an agent (inline ``<html>``: size, theme,
     viewport and links, but no ``kt.send`` or saved state).
+    ``bar`` false leaves the toolbar to the parent, except in full screen.
     Full screen keeps the same iframe element, so the app never reloads.
   -->
   <div ref="shell" class="app-frame" :class="{ 'app-frame-fill': fill, 'app-frame-max': overlay, 'app-frame-native-full': nativeFull }" data-test="app-frame">
-    <div class="app-frame-bar" :class="{ 'app-frame-bar-hosted': Boolean(host) && !maximized }" data-test="app-frame-bar">
+    <div v-if="bar || maximized" class="app-frame-bar" :class="{ 'app-frame-bar-hosted': Boolean(host) && !maximized }" data-test="app-frame-bar">
       <span class="app-frame-title" :title="appTitle">{{ appTitle }}</span>
       <button type="button" class="app-frame-btn" :title="t('app.reload')" :disabled="srcdoc === null" data-test="app-frame-reload" @click="reload"><span class="i-carbon-renew" /></button>
       <button type="button" class="app-frame-btn" :title="t('app.source')" :disabled="sourceHtml === null" data-test="app-frame-source" @click="sourceOpen = true"><span class="i-carbon-code" /></button>
@@ -56,6 +57,9 @@ const props = defineProps({
   fill: { type: Boolean, default: false },
   bridge: { type: Boolean, default: null },
   fixedHeight: { type: Number, default: null },
+  bar: { type: Boolean, default: true },
+  // Hosts the document may load from, when no agent is connected.
+  allowedHosts: { type: Array, default: null },
 })
 
 const { t } = useI18n()
@@ -101,7 +105,7 @@ function initPayload() {
 }
 
 function srcdocFor(html, init) {
-  return buildSrcdoc({ html, hosts: props.host ? spec.value.allowed_hosts : [], init, theme: theme.value, bridge: withBridge.value })
+  return buildSrcdoc({ html, hosts: props.allowedHosts || (props.host ? spec.value.allowed_hosts : []), init, theme: theme.value, bridge: withBridge.value })
 }
 
 // Built once per document version; later data, state, theme and viewport
@@ -273,7 +277,7 @@ watch(viewport, (next, prev) => {
   if (JSON.stringify(next) !== JSON.stringify(prev)) bridge.notify("kt/viewport", next)
 })
 
-defineExpose({ bridge, enterFullscreen, exitFullscreen })
+defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload })
 </script>
 
 <style scoped>

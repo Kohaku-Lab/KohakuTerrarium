@@ -1,0 +1,139 @@
+<template>
+  <div class="kt-tap kt-v2 kt-v2-canvas h-full flex flex-col overflow-hidden" data-test="lab-touch">
+    <TouchHeader root>
+      <template #title>
+        <div class="flex-1 min-w-0 flex items-center gap-2 pl-2.5">
+          <BrandMark class="w-[30px] h-[30px] rounded-full shrink-0" />
+          <h1 class="truncate text-[17px] font-semibold"><span class="text-amber">Kohaku</span><span class="text-iolite dark:text-iolite-light">Terrarium</span></h1>
+        </div>
+      </template>
+      <template #actions>
+        <span class="relative shrink-0 flex"><SitePill @click.stop="sitesOpen = !sitesOpen" /><SitePopover :open="sitesOpen" @close="sitesOpen = false" /></span>
+        <button type="button" class="w-11 h-12 shrink-0 flex items-center justify-center rounded-xl text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.lab.search')" data-test="lab-search" @click="palette.openPalette()"><span class="i-carbon-search text-lg" /></button>
+      </template>
+    </TouchHeader>
+
+    <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+      <div class="px-3 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
+
+      <template v-if="items.length">
+        <LabCap :title="t('touch.lab.waiting')" :count="openCount(items)" />
+        <WaitingRow v-for="item in items" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
+      </template>
+
+      <template v-if="sessions.length">
+        <LabCap :title="t('lab.running')" :count="sessions.length">
+          <button type="button" :class="LINK" data-test="lab-graph" @click="tabs.openTab({ kind: 'graph', id: 'graph', label: t('touch.lab.graph') })"><span class="i-carbon-network-3" />{{ t("touch.lab.graph") }}</button>
+        </LabCap>
+        <SessionRow v-for="s in sessions" :key="s.id" :session="s" :digest="digests[s.id]" :row="rowOf(s.id)" :asks="asksOf(items, s.id)" :finished="waiting.finished.value[s.id] || 0" :current="columns === 2 && tabs.activeId === `attach:${s.id}`" @open="actions.openChat(s)" @more="moreId = s.id" />
+      </template>
+      <div v-else-if="!bench.loading.value" class="py-10"><LabEmptyHero :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
+
+      <LabCap :title="t('lab.recent')" :count="saved.length ? recent.total.value : null">
+        <button type="button" :class="LINK" data-test="lab-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
+      </LabCap>
+      <p v-if="!saved.length" class="m-0 px-4 pb-4 text-[13px] text-warm-500">{{ recent.loading.value ? t("sessions.loading") : t("sessions.noSaved") }}</p>
+      <div v-for="r in saved" :key="r.key" class="kt-v2-line min-h-14 flex items-center border-b" :data-test="`lab-saved-${r.key}`">
+        <button type="button" class="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 text-left active:bg-warm-200/60 dark:active:bg-warm-800" @click="recent.view(r)">
+          <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words" data-test="lab-saved-headline">{{ recentHeadline(r) }}</span>
+          <span class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ [recentTitle(r), whenLabel(r.lastActive, t)].filter(Boolean).join(" · ") }}</span>
+        </button>
+        <button type="button" class="shrink-0 min-h-11 px-4 text-sm whitespace-nowrap text-iolite dark:text-iolite-light disabled:opacity-50" :disabled="!!recent.resuming.value" data-test="lab-resume" @click="recent.resume(r)">{{ recent.resuming.value === r.key ? resumeLabel(t, recent.resuming.value) : t("common.resume") }}</button>
+      </div>
+
+      <LabCap :title="t('touch.lab.more')" />
+      <button type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" data-test="lab-projects" @click="projectsOpen = true">
+        <span class="i-carbon-folder text-[17px] text-warm-500 shrink-0" />
+        <span class="flex-1 min-w-0 text-[15.5px] text-warm-800 dark:text-warm-100">{{ t("touch.lab.projects") }}</span>
+        <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
+      </button>
+      <component :is="group.component" v-for="group in extensionGroups" :key="group.id" :data-rail-group="group.id" />
+      <div class="h-3" />
+    </div>
+
+    <footer class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-3 py-2">
+      <button type="button" class="kt-v2-edge kt-v2-card w-full h-[50px] !rounded-[14px] border pl-4 pr-1 flex items-center gap-2.5 text-left text-[15.5px] text-warm-600 dark:text-warm-400" data-test="lab-new" @click="$emit('new', null)">
+        <span class="flex-1 min-w-0 truncate">{{ t("touch.lab.start") }}</span>
+        <span class="w-10 h-10 shrink-0 rounded-[10px] bg-iolite text-white flex items-center justify-center"><span class="i-carbon-add-large" /></span>
+      </button>
+    </footer>
+
+    <PromptSheet v-if="reading" :key="reading.key" :item="reading" :session="waiting.sessionName(reading.sessionId)" @close="readingKey = ''" @back="readingKey = ''" @answer="(id, values) => waiting.answer(reading, id, values) && (readingKey = '')" />
+    <SessionSheet v-if="more" :session="more" :digest="digests[more.id] || null" @close="moreId = null" @open="actions.openChat(more)" @stop="actions.stop(more)" />
+    <AppSheet v-if="projectsOpen" full :title="t('touch.lab.projects')" test-id="lab-projects-sheet" @close="projectsOpen = false"><RailProjects class="kt-lab-projects pt-2" /></AppSheet>
+  </div>
+</template>
+
+<script setup>
+import { computed, ref } from "vue"
+
+import SitePill from "@/components/cluster/SitePill.vue"
+import SitePopover from "@/components/cluster/SitePopover.vue"
+import AppSheet from "@/components/common/sheet/AppSheet.vue"
+import LabRestoreBanner from "@/components/lab/LabRestoreBanner.vue"
+import { recentHeadline, recentTitle } from "@/components/lab/model/recentRow"
+import LabEmptyHero from "@/components/lab/shared/LabEmptyHero.vue"
+import LabCap from "@/components/lab/touch/LabCap.vue"
+import SessionRow from "@/components/lab/touch/SessionRow.vue"
+import SessionSheet from "@/components/lab/touch/SessionSheet.vue"
+import { asksOf } from "@/components/session-v2/touch/model/asks"
+import BrandMark from "@/components/shell/BrandMark.vue"
+import { whenLabel } from "@/components/shell/history/historyRows"
+import RailProjects from "@/components/shell/rail/RailProjects.vue"
+import TouchHeader from "@/components/shell/touch/TouchHeader.vue"
+import PromptSheet from "@/components/shell/touch/waiting/PromptSheet.vue"
+import WaitingRow from "@/components/shell/touch/waiting/WaitingRow.vue"
+import { approvalOf } from "@/components/shell/touch/waiting/approval"
+import { openCount } from "@/components/shell/touch/waiting/model"
+import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
+import { useShellKind } from "@/composables/useShellKind"
+import { useConversationsStore } from "@/stores/conversations"
+import { usePaletteStore } from "@/stores/palette"
+import { railGroups } from "@/stores/tabKindRegistry"
+import { useTabsStore } from "@/stores/tabs"
+import { useI18n } from "@/utils/i18n"
+import { resumeLabel } from "@/utils/resumeProgress"
+
+/**
+ * The Lab on a phone, one column in the order things need the user: what waits
+ * for a decision, what runs, what was saved lately, then projects and package
+ * groups. A running row opens its conversation and, held, its details; the bar
+ * at the bottom starts a session.
+ */
+const props = defineProps({
+  bench: { type: Object, required: true },
+  recent: { type: Object, required: true },
+  actions: { type: Object, required: true },
+})
+defineEmits(["new"])
+
+const LINK = "ml-auto shrink-0 h-11 px-2 rounded-lg flex items-center gap-1 text-[13px] font-medium whitespace-nowrap text-iolite dark:text-iolite-light"
+
+const { t } = useI18n()
+const { columns } = useShellKind()
+const tabs = useTabsStore()
+const palette = usePaletteStore()
+const conversations = useConversationsStore()
+const waiting = useWaiting()
+
+const items = waiting.items
+const sitesOpen = ref(false)
+const projectsOpen = ref(false)
+const moreId = ref(null)
+const readingKey = ref("")
+const reading = computed(() => items.value.find((item) => item.key === readingKey.value) || null)
+const sessions = computed(() => props.bench.sessions.value)
+const digests = computed(() => props.bench.digests.value)
+const more = computed(() => sessions.value.find((s) => s.id === moreId.value) || null)
+// A session that runs is in the list above.
+const saved = computed(() => props.recent.rows.value.filter((r) => !r.live))
+const extensionGroups = computed(() => [...railGroups.entries()].map(([id, group]) => ({ id, ...group })).sort((a, b) => a.order - b.order))
+
+const rowOf = (id) => conversations.liveRows.find((row) => row.runtime_id === id) || null
+
+/** A long call is read here; anything else is answered where it was asked. */
+function pickWaiting(item) {
+  if (approvalOf(item.message)?.long) readingKey.value = item.key
+  else waiting.show(item)
+}
+</script>

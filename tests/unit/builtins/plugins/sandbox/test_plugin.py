@@ -1248,14 +1248,18 @@ class TestChildPolicy:
         parent = SandboxPlugin(
             fs_write_allow=["~/.ssh/sockets"], locked=True, fs_deny=["~/secret"]
         )
-        assert parent.options_for_child({}, "/kid") == parent.options
+        assert parent.options_for_child({}, "/kid", active=True) == parent.options
 
     def test_a_childs_own_config_only_tightens(self):
         parent = SandboxPlugin(fs_write="workspace")
-        got = parent.options_for_child({"fs_write": "broad", "network": "deny"}, "/kid")
+        got = parent.options_for_child(
+            {"fs_write": "broad", "network": "deny"}, "/kid", active=True
+        )
         assert got["fs_write"] == "workspace"
         assert got["network"] == "deny"
-        read_only = parent.options_for_child({"profile": "READ_ONLY"}, "/kid")
+        read_only = parent.options_for_child(
+            {"profile": "READ_ONLY"}, "/kid", active=True
+        )
         assert read_only["fs_write"] == "deny"
 
     def test_a_childs_write_exception_must_be_writable_to_the_parent(
@@ -1268,12 +1272,19 @@ class TestChildPolicy:
         got = parent.options_for_child(
             {"fs_write_allow": ["cache", str(outside), "../../outside"]},
             str(cwd / "kid"),
+            active=True,
         )
         assert got["fs_write_allow"] == [str(cwd / "kid" / "cache")]
 
     def test_a_disabled_sandbox_passes_nothing_on(self):
-        assert SandboxPlugin(backend="off").options_for_child({}, "/kid") is None
-        assert SandboxPlugin(enabled=False).options_for_child({}, "/kid") is None
+        assert (
+            SandboxPlugin(backend="off").options_for_child({}, "/kid", active=True)
+            is None
+        )
+        assert (
+            SandboxPlugin(enabled=False).options_for_child({}, "/kid", active=True)
+            is None
+        )
 
     def test_a_child_may_not_work_outside_the_parents_writable_roots(
         self, paths, monkeypatch

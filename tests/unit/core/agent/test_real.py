@@ -2511,9 +2511,8 @@ class TestOutputWiringEmit:
 
     async def test_emit_not_stranded_by_unrelated_or_persistent_job(self, make_agent):
         # Critic Failure A: a running job that THIS turn did NOT dispatch as
-        # deliverable background work (a persistent stateful tool, an
-        # interactive sub-agent, or work from a prior turn) must NOT strand
-        # the wire — otherwise the creator gets NO output at all.
+        # deliverable background work (a persistent stateful tool, or work
+        # from a prior turn) must NOT strand the wire — otherwise the creator gets NO output at all.
         from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobType
         from kohakuterrarium.core.output_wiring import OutputWiringEntry
 
@@ -5726,9 +5725,16 @@ class TestAttachSessionStoreReplacesSecondary:
         agent = make_agent()
         agent.attach_session_store(store1)
         old_output = agent._session_output
+        viewer = OutputRecorder()
+        agent.output_router.add_secondary(viewer)
         # Attach a different store — old secondary should be removed.
         agent.attach_session_store(store2)
         assert agent._session_output is not old_output
+        # The replacement still hears each output before the viewers do.
+        assert agent.output_router._secondary_outputs == [
+            agent._session_output,
+            viewer,
+        ]
 
 
 # ── attach_session_store with compact_count saved (lines 826-832) ──

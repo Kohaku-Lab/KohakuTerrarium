@@ -1,5 +1,5 @@
 import { flushPromises } from "@vue/test-utils"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
   CHAT_AUTO_EXPAND_TOP_PX,
@@ -380,5 +380,169 @@ describe("chat history auto expansion and initial-fill lifecycle", () => {
     expect(warn).toHaveBeenCalledOnce()
     expect(expander.maybeExpandAtTop(0)).toBe(true)
     warn.mockRestore()
+  })
+})
+
+describe("required part of the initial fill", () => {
+  function fillWith({ required, needsMore = () => false, prefetch }) {
+    const idle = []
+    const initialFill = {
+      owner: () => fillWith,
+      generation: () => required,
+      key: () => "root",
+      ready: () => true,
+      atTail: () => true,
+      required,
+      needsMore,
+      prefetch,
+      materialize: vi.fn(() => ({ applied: true })),
+      scroll: vi.fn(),
+    }
+    const expander = createChatHistoryExpander({
+      initialFill,
+      canExpand: () => true,
+      getViewportEl: () => ({ scrollTop: 0 }),
+      scheduleIdle: (callback) => idle.push(callback),
+      cancelIdle: (id) => (idle[id - 1] = null),
+    })
+    const run = async () => {
+      while (idle.length) {
+        idle.shift()?.()
+        await flushPromises()
+      }
+    }
+    return { expander, initialFill, run }
+  }
+
+  it("has no page limit and is completed by a later call", async () => {
+    let missing = 6
+    const prefetch = vi.fn(async () => ({ cached: true }))
+    const { expander, initialFill, run } = fillWith({ required: () => missing > 0, prefetch })
+    initialFill.materialize.mockImplementation(() => ({ applied: !!(missing -= 1) || true }))
+    expander.startInitialFill()
+    await run()
+    expect(prefetch).toHaveBeenCalledTimes(6)
+    expander.startInitialFill()
+    await run()
+    expect(prefetch).toHaveBeenCalledTimes(6)
+    missing = 2
+    expander.startInitialFill()
+    await run()
+    expect(prefetch).toHaveBeenCalledTimes(8)
+    expander.dispose()
+  })
+
+  it("goes on after a cancel although the cancelled read is still running", async () => {
+    let missing = 1
+    let release
+    const prefetch = vi
+      .fn(async () => ({ cached: true }))
+      .mockImplementationOnce(() => new Promise((resolve) => (release = resolve)))
+    const { expander, initialFill, run } = fillWith({ required: () => missing > 0, prefetch })
+    initialFill.materialize.mockImplementation(() => {
+      missing = 0
+      return { applied: true }
+    })
+    expander.startInitialFill()
+    await run()
+    expander.cancelInitialFill()
+    expander.startInitialFill()
+    release({ cached: true })
+    await flushPromises()
+    expect(initialFill.materialize).not.toHaveBeenCalled()
+    await run()
+    expect(initialFill.materialize).toHaveBeenCalledTimes(1)
+    expander.dispose()
+  })
+})
+
+describe("continuous expansion", () => {
+  const viewport = { scrollTop: 100 }
+  const create = (extra) =>
+    createChatHistoryExpander({
+      canExpand: () => true,
+      getViewportEl: () => viewport,
+      captureAnchor: () => null,
+      restoreAnchor: () => {},
+      scheduleIdle: () => 1,
+      cancelIdle: () => {},
+      topDistance: () => 500,
+      continuous: true,
+      ...extra,
+    })
+  afterEach(() => {
+    viewport.scrollTop = 100
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it("goes on past any number of batches until the reader is far from the top", async () => {
+    const expand = vi.fn(() => {
+      if (expand.mock.calls.length === 12) viewport.scrollTop = 900
+      return expand.mock.calls.length % 2 ? EMPTY_BATCH : true
+    })
+    const expander = create({ expand })
+    expect(expander.maybeExpandAtTop(501)).toBe(false)
+    expect(expander.maybeExpandAtTop(500)).toBe(true)
+    await vi.waitFor(() => expect(expand).toHaveBeenCalledTimes(12))
+    await flushPromises()
+    expect(expand).toHaveBeenCalledTimes(12)
+    expander.dispose()
+  })
+
+  it("loads for a reader who reached the top while a page was being read ahead", async () => {
+    let runIdle
+    let readAhead
+    const expand = vi.fn((step, { idle }) => {
+      if (idle) return new Promise((resolve) => (readAhead = () => resolve(false)))
+      viewport.scrollTop = 900
+      return true
+    })
+    const expander = create({ expand, scheduleIdle: (callback) => ((runIdle = callback), 1) })
+    viewport.scrollTop = 900
+    expander.scheduleIdleExpand()
+    runIdle()
+    viewport.scrollTop = 0
+    // The last scroll event of the gesture; at the very top no other follows.
+    expect(expander.maybeExpandAtTop(0)).toBe(false)
+    readAhead()
+    await flushPromises()
+    expect(expand.mock.calls.map(([, { idle }]) => idle)).toEqual([true, false])
+    expander.dispose()
+  })
+
+  it("asks again a few times, with a pause, for a batch the history refused", async () => {
+    vi.useFakeTimers()
+    const expand = vi.fn(() => false)
+    const expander = create({ expand })
+    expander.maybeExpandAtTop(0)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(expand).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(expand).toHaveBeenCalledTimes(6)
+    expander.dispose()
+  })
+
+  it("reports busy and errors only for a load the reader waits for", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    const seen = []
+    let runIdle
+    const expander = create({
+      expand: vi.fn(async () => {
+        throw new Error("offline")
+      }),
+      onBusy: (busy) => seen.push(busy),
+      onError: (error) => seen.push(error.message),
+      scheduleIdle: (callback) => ((runIdle = callback), 1),
+    })
+    viewport.scrollTop = 900
+    expander.scheduleIdleExpand()
+    runIdle()
+    await flushPromises()
+    expect(seen).toEqual([])
+    expander.maybeExpandAtTop(0)
+    await flushPromises()
+    expect(seen).toEqual([true, "offline", false])
+    expander.dispose()
   })
 })

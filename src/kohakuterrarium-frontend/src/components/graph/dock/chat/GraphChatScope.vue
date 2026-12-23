@@ -9,11 +9,11 @@
 import { onMounted, onUnmounted, ref, watch } from "vue"
 
 import ChatPanelContainer from "@/components/chat/ChatPanelContainer.vue"
-import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 import { acquireScope, provideScope, releaseScope } from "@/composables/useScope"
 import { useChatStore } from "@/stores/chat"
 import { useInstancesStore } from "@/stores/instances"
 import { useI18n } from "@/utils/i18n"
+import { createChangePoller, sessionKind } from "@/utils/serverChanges/poller"
 
 const props = defineProps({
   sessionId: { type: String, required: true },
@@ -59,7 +59,7 @@ watch(
 onMounted(async () => {
   await load()
   if (props.innerTab && chat.activeTab !== props.innerTab) chat.openTab(props.innerTab)
-  poll = createVisibilityInterval(() => load().catch(() => {}), 5000)
+  poll = createChangePoller(sessionKind(props.sessionId), () => load(), 5000)
   poll.start()
 })
 

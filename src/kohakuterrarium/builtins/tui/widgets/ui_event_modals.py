@@ -7,7 +7,7 @@ submit replies uniformly across confirmation, text, and selection events.
 from typing import Any
 
 from textual.binding import Binding
-from textual.containers import Horizontal, Vertical
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import (
     Button,
@@ -31,17 +31,22 @@ class BusConfirmModal(ModalScreen[ModalResult]):
         align: center middle;
     }
     #bus-confirm-container {
-        width: 60;
+        width: 90%;
         height: auto;
         max-width: 90;
+        max-height: 100%;
         border: thick $warning 60%;
         border-title-color: $warning;
         border-title-align: left;
         background: $surface;
         padding: 1 2;
     }
-    BusConfirmModal #bus-confirm-detail {
+    BusConfirmModal #bus-confirm-scroll {
+        height: auto;
+        max-height: 60vh;
         margin-top: 1;
+    }
+    BusConfirmModal #bus-confirm-detail {
         color: $text-muted;
     }
     BusConfirmModal #bus-confirm-actions {
@@ -55,7 +60,11 @@ class BusConfirmModal(ModalScreen[ModalResult]):
     }
     """
 
-    BINDINGS = [Binding("escape", "cancel", "Cancel")]
+    BINDINGS = [
+        Binding("escape", "cancel", "Cancel"),
+        Binding("pageup", "scroll_detail(-1)", "Scroll up", show=False),
+        Binding("pagedown", "scroll_detail(1)", "Scroll down", show=False),
+    ]
 
     def __init__(self, prompt: str, detail: str, options: list[dict]):
         super().__init__()
@@ -64,9 +73,12 @@ class BusConfirmModal(ModalScreen[ModalResult]):
         self._options = options or []
 
     def compose(self):
-        children = [Label(self._prompt, id="bus-confirm-prompt")]
+        children = [Label(self._prompt, id="bus-confirm-prompt", markup=False)]
         if self._detail:
-            children.append(Static(self._detail, id="bus-confirm-detail"))
+            detail = Static(self._detail, id="bus-confirm-detail", markup=False)
+            scroll = VerticalScroll(detail, id="bus-confirm-scroll")
+            scroll.can_focus = False
+            children.append(scroll)
         button_row = []
         for opt in self._options:
             variant_map = {
@@ -89,6 +101,21 @@ class BusConfirmModal(ModalScreen[ModalResult]):
             self.query_one("#bus-confirm-container", Vertical).border_title = "Confirm"
         except Exception:
             pass
+        self.call_after_refresh(self._show_scroll_hint)
+
+    def _show_scroll_hint(self) -> None:
+        """Name the scroll keys on the border when the detail does not fit."""
+        for scroll in self.query("#bus-confirm-scroll"):
+            if scroll.max_scroll_y > 0:
+                box = self.query_one("#bus-confirm-container", Vertical)
+                box.border_subtitle = "PgUp/PgDn: read all"
+
+    def action_scroll_detail(self, direction: int) -> None:
+        for scroll in self.query("#bus-confirm-scroll"):
+            if direction < 0:
+                scroll.scroll_page_up(animate=False)
+            else:
+                scroll.scroll_page_down(animate=False)
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         btn_id = event.button.id or ""

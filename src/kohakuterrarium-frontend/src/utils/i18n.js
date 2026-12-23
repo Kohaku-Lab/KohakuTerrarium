@@ -68,6 +68,12 @@ export function translate(locale, key, params = {}) {
   return interpolate(message, params)
 }
 
+/** The text of a "clear the way" 409 `code`, or null for one without a text. */
+export function conflictCodeText(locale, code) {
+  const key = `chat.conflict.${code}`
+  return key in messages.en ? translate(locale, key) : null
+}
+
 export function translatePanelLabel(locale, panelId, fallback = panelId) {
   const key = panelLabelKeys[panelId]
   if (!key) return fallback
