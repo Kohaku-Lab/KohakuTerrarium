@@ -40,6 +40,7 @@ async def _retire(
         "graph_id": graph_id,
         "known": None if resumed.known is None else dict(resumed.known),
         "label": node_id,
+        "title": service._record.saved_title(graph_id),
         "resumed_on": resumed.node,
     }
     try:

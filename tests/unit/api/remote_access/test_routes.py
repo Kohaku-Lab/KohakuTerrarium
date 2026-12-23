@@ -79,6 +79,8 @@ def test_the_page_at_the_computer_sees_and_changes_the_switch(app):
     ],
 )
 def test_a_new_device_is_allowed_at_the_computer_only(app, caller, headers):
+    # Also where the owner lets everybody in.
+    app.state.auth_config = AuthConfig(refuse_public_without_login=False)
     client = _client(app, caller)
     for allow in (True, False):
         answer = client.post(
@@ -91,6 +93,7 @@ def test_a_new_device_is_allowed_at_the_computer_only(app, caller, headers):
         "can_manage": True,
         "at_computer": False,
         "device": None,
+        "page": None,
     }
 
 
@@ -103,7 +106,12 @@ def test_with_accounts_only_an_admin_may(app):
     admin = {"X-Admin-Token": "a"}
     assert client.get(BASE, headers=admin).status_code == 200
     seen = client.get(f"{BASE}/self", headers=admin).json()
-    assert seen == {"can_manage": True, "at_computer": True, "device": None}
+    assert seen == {
+        "can_manage": True,
+        "at_computer": True,
+        "device": None,
+        "page": None,
+    }
     away = _client(app, "192.168.1.9")
     assert away.get(BASE, headers=admin).status_code == 200
     app.state.auth_config = AuthConfig(multi_user="optional")
@@ -120,6 +128,7 @@ def test_a_device_learns_who_it_is_and_can_leave(app, tmp_path):
             "can_manage": True,
             "at_computer": False,
             "device": {"id": device.id, "name": "iPad, Safari"},
+            "page": None,
         }
         left = client.post(f"{BASE}/self/leave", headers=paired)
         assert left.json() == {"left": True}

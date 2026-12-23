@@ -56,7 +56,7 @@ from kohakuterrarium.terrarium.multi_node.channels import (
     cluster_members_for as _cluster_members_for_fn,
     list_channels as _cluster_list_channels,
 )
-from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters
+from kohakuterrarium.terrarium.multi_node.cluster import fold_clusters, leading_name
 from kohakuterrarium.terrarium.multi_node.replication import (
     cross_node_connect,
     cross_node_disconnect,
@@ -524,13 +524,15 @@ class MultiNodeTerrariumService(
         *,
         sender: str = "human",
     ) -> SentToChannel:
-        """Send to a channel; for a worker that is silent the message waits."""
-        node_id = await holder_of_graph(self, graph_id)
-        remote = self.service_for(node_id)
-        if not remote.knows_message_ids:
-            return await remote.send_channel_message(
-                graph_id, name, content, sender=sender
-            )
+        """Send to a channel; for a worker that is silent or away the message waits."""
+        node_id = self._record.holder(graph_id)
+        if node_id is None:
+            node_id = await holder_of_graph(self, graph_id)
+            remote = self.service_for(node_id)
+            if not remote.knows_message_ids:
+                return await remote.send_channel_message(
+                    graph_id, name, content, sender=sender
+                )
         message_id = generate_message_id()
         message, sending = self.messages.put(
             (graph_id, name),
@@ -942,9 +944,11 @@ class MultiNodeTerrariumService(
         if lookup is not None:
             for graph in clustered:
                 meta = lookup(graph.get("graph_id", "")) or {}
-                for key in ("name", "kind", "created_at", "config_path"):
+                for key in ("kind", "created_at", "config_path"):
                     if key in meta and key not in graph:
                         graph[key] = meta[key]
+                if graph.get("name") in (None, "", graph.get("graph_id")):
+                    graph["name"] = meta.get("name") or leading_name(graph)
         return {"version": version, "graphs": clustered}
 
     def _fold_clusters(

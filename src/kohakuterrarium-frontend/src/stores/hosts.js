@@ -3,7 +3,7 @@
  * credentials per host (L2 host token / L3 admin token / L4 user token).
  *
  * Each host entry:
- *   { id, name, url, token?, adminToken?, userToken?, currentUser? }
+ *   { id, name, url, token?, adminToken?, userToken?, pageKey?, currentUser? }
  *
  *   - ``id``          stable random key for list operations
  *   - ``name``        user-visible label (e.g. "Home server")
@@ -16,6 +16,9 @@
  *                     ``admin_token`` enabled.
  *   - ``userToken``   L4 user API token sent as ``Authorization: Bearer``.
  *                     Set on successful login; cleared on logout.
+ *   - ``pageKey``     proves that the host allowed this page, sent as
+ *                     ``X-KT-Page-Key``.  Only a host without a login that
+ *                     lies at another address than the page asks for it.
  *   - ``currentUser`` { id, username, role } snapshot of the logged-in
  *                     user.  Mirrored from ``GET /api/auth/me`` for the
  *                     user menu / AuthGate; cleared on logout.
@@ -28,7 +31,8 @@
  *     Migration is lossless — missing fields default to ``""`` / null.
  *
  * ``page`` holds the host and admin token of the server the page came
- * from. It is an extra field of schema 2: older pages ignore it.
+ * from. It is an extra field of schema 2, as ``pageKey`` is: older pages
+ * ignore it.
  *
  * Active host semantics:
  *
@@ -85,6 +89,7 @@ function _normaliseHost(h) {
     token: typeof h.token === "string" ? h.token : "",
     adminToken: typeof h.adminToken === "string" ? h.adminToken : "",
     userToken: typeof h.userToken === "string" ? h.userToken : "",
+    pageKey: typeof h.pageKey === "string" ? h.pageKey : "",
     currentUser: h.currentUser && typeof h.currentUser === "object" ? h.currentUser : null,
   }
 }
@@ -221,7 +226,7 @@ export const useHostsStore = defineStore("hosts", {
      *  unless the caller explicitly passes a new value (e.g. via
      *  ``login()``), since re-adding a host shouldn't silently log
      *  out the existing session. */
-    addHost({ name, url, token, adminToken, userToken }) {
+    addHost({ name, url, token, adminToken, userToken, pageKey }) {
       const normUrl = normaliseHostUrl(url)
       if (!normUrl) throw new Error("Host URL is required")
       const trimmedName = (name || "").trim() || normUrl
@@ -234,6 +239,7 @@ export const useHostsStore = defineStore("hosts", {
         existing.token = trimmedToken
         if (adminToken !== undefined) existing.adminToken = trimmedAdmin
         if (userToken !== undefined) existing.userToken = trimmedUser
+        if (pageKey) existing.pageKey = pageKey
         _persist(this.$state)
         return existing.id
       }
@@ -245,6 +251,7 @@ export const useHostsStore = defineStore("hosts", {
         token: trimmedToken,
         adminToken: trimmedAdmin,
         userToken: trimmedUser,
+        pageKey: pageKey || "",
         currentUser: null,
       })
       _persist(this.$state)
@@ -275,13 +282,13 @@ export const useHostsStore = defineStore("hosts", {
       _persist(this.$state)
     },
 
-    /** Replace name / token / adminToken on an existing host (URL is
+    /** Replace name / token / adminToken / pageKey on an existing host (URL is
      *  immutable — to "rename a URL" the user removes + re-adds).
      *  User token + currentUser are managed via the dedicated
      *  ``setUserSession`` / ``clearUserSession`` actions so the login
      *  flow's intent is explicit. A ``null`` id is the page's own
      *  server, which has tokens but no name of its own. */
-    updateHost(id, { name, token, adminToken }) {
+    updateHost(id, { name, token, adminToken, pageKey }) {
       if (id === null) {
         if (typeof token === "string") this.page.token = token.trim()
         if (typeof adminToken === "string") this.page.adminToken = adminToken.trim()
@@ -293,6 +300,7 @@ export const useHostsStore = defineStore("hosts", {
       if (typeof name === "string") host.name = name.trim() || host.url
       if (typeof token === "string") host.token = token.trim()
       if (typeof adminToken === "string") host.adminToken = adminToken.trim()
+      if (typeof pageKey === "string") host.pageKey = pageKey
       _persist(this.$state)
       return true
     },

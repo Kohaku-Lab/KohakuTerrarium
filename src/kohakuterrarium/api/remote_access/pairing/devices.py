@@ -1,10 +1,11 @@
 """The devices that were allowed, kept in the config folder.
 
-A device proves itself with a long secret in a cookie; the file holds the secret's
-SHA-256 only. A device is good for the address it was paired at, until somebody removes
-it. Methods read and write a small file and block.
+A device proves itself with a long secret, in a cookie or, as a page of another website,
+in a header; the file holds the secret's SHA-256 only. It is good for the address it was
+paired at, until somebody removes it. Methods read and write a small file and block.
 """
 
+import asyncio
 import hashlib
 import json
 import secrets
@@ -14,6 +15,7 @@ from contextlib import suppress
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
+from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.mcp_server.records import write_json
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
@@ -30,7 +32,7 @@ _LOCK_SECONDS = 5
 
 @dataclass(frozen=True)
 class Device:
-    """One allowed device. ``place`` is the address it was paired at."""
+    """One allowed device or page. ``place`` is the address it was paired at."""
 
     id: str
     name: str
@@ -147,4 +149,15 @@ class DeviceStore:
             self._load()
 
 
-__all__ = ["Device", "DeviceStore", "UNUSED_DAYS"]
+def note_use(devices: DeviceStore, device: Device) -> None:
+    """Store in the background that a device was used just now."""
+    task = asyncio.ensure_future(run_in_io_executor(devices.touch, device.id))
+    task.add_done_callback(_log_failure)
+
+
+def _log_failure(task: asyncio.Future) -> None:
+    if not task.cancelled() and task.exception() is not None:
+        logger.warning("Time of last use not stored", error=str(task.exception()))
+
+
+__all__ = ["Device", "DeviceStore", "UNUSED_DAYS", "note_use"]

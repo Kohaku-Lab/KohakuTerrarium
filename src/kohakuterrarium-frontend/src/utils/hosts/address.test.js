@@ -28,6 +28,11 @@ describe("parseHostInput", () => {
       urls: ["http://10.0.0.2:8001"],
       token: "a/b",
     })
+    expect(parseHostInput("ktconnect://10.0.0.2:8001?scheme=http&code=ABCD")).toEqual({
+      urls: ["http://10.0.0.2:8001"],
+      token: "",
+      code: "ABCD",
+    })
     expect(parseHostInput("ktconnect://kt.org/?token=x&scheme=HTTPS").urls).toEqual([
       "https://kt.org",
     ])

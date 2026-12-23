@@ -5,6 +5,7 @@ import { computed, defineComponent, h, ref } from "vue"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { useChatStore } from "@/stores/chat"
+import { useClusterStore } from "@/stores/cluster"
 import { terrariumAPI } from "@/utils/api"
 import { useComposerSend } from "./useComposerSend"
 
@@ -74,6 +75,21 @@ describe("commands typed in the v2 composer", () => {
     expect(command.mock.lastCall).toEqual(["graph", "root", "clear", "--force"])
     expect(boxes()).toEqual([["command_result", "/clear", "Conversation cleared"]])
     expect(chat._ws.send).not.toHaveBeenCalled()
+  })
+
+  it("sends to a machine that is away, and only then without a connection", async () => {
+    chat._ws = { readyState: WebSocket.CLOSED }
+    const send = vi.spyOn(chat, "send").mockResolvedValue()
+    await type("while you are gone")
+    expect(send).not.toHaveBeenCalled()
+
+    chat.sessionInfo = { ...chat.sessionInfo, homeNode: "desk" }
+    const away = [{ nodeId: "desk", since: 1, sessions: ["graph"] }]
+    useClusterStore().$patch({ mode: "lab-host", away })
+    await flushPromises()
+    expect(composer.placeholder.value).toContain("desk gets it once it is back")
+    await type("while you are gone")
+    expect(send).toHaveBeenCalledOnce()
   })
 
   it("sends the next message while a command still runs its turn", async () => {

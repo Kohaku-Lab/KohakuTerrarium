@@ -69,6 +69,7 @@ export default {
   "common.status.done": "完了",
   "common.status.error": "エラー",
   "common.status.stopped": "停止",
+  "common.status.away": "未接続",
   "common.status": "ステータス",
   "common.stop": "停止",
   "common.stopTask": "タスクを停止",

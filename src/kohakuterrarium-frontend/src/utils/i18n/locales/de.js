@@ -72,6 +72,7 @@ export default {
   "common.status.done": "Fertig",
   "common.status.error": "Fehler",
   "common.status.stopped": "Angehalten",
+  "common.status.away": "Fort",
   "common.status": "Status",
   "common.stop": "Stoppen",
   "common.stopTask": "Aufgabe stoppen",

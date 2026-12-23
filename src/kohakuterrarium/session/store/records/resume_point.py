@@ -6,7 +6,7 @@ from typing import Any
 from kohakuterrarium.session.store.records.snapshot import branch_path
 
 POINT_KEY = "resume:clean_checkpoint"
-VERSION = 1
+VERSION = 2
 
 
 def open_point(store: Any) -> None:

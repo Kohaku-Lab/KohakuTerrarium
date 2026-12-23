@@ -53,7 +53,11 @@ class TestFromMeta:
             "conversation_open": True,
             "conversation_id": "conversation-123",
             "lineage": {
-                "fork": {"parent_session_id": "alice", "fork_point": 3},
+                "fork": {
+                    "parent_session_id": "alice",
+                    "fork_point": 3,
+                    "kept_from": "desk",
+                },
                 "migration": {"source_version": 1},
             },
             "forked_children": [
@@ -78,6 +82,11 @@ class TestFromMeta:
         assert e.has_vector_index is True
         assert e.parent_session_id == "alice"
         assert e.fork_point == 3
+        assert e.kept_from == "desk"
+        assert SessionIndexEntry.from_dict(e.to_dict()).kept_from == "desk"
+        assert e.to_listing_dict()["kept_from"] == "desk"
+        older = {k: v for k, v in e.to_dict().items() if k != "kept_from"}
+        assert SessionIndexEntry.from_dict(older).kept_from == ""
         assert e.migrated_from_version == 1
         # Mixed dict / string children — both pass through.
         assert e.forked_children == ["child1", "child2", "raw-string-id"]

@@ -53,3 +53,21 @@ it("waits for the host token and sends the refused request again with it, once",
   await expect(refused).rejects.toThrow("401")
   expect(sent).toHaveLength(2)
 })
+
+it("sends the key of an allowed page only to its server, and asks when that forgot it", async () => {
+  const hosts = useHostsStore()
+  hosts.setActive(hosts.addHost({ name: "Far", url: "http://far", pageKey: "k" }))
+  const seen = []
+  api.defaults.adapter = async (config) => {
+    seen.push([config.url, config.headers["X-KT-Page-Key"]])
+    const data = { detail: { error: "page_not_allowed", message: "unknown" } }
+    const response = { status: 403, data, headers: {}, config }
+    throw Object.assign(new Error("403"), { response, config })
+  }
+  const refused = await api.get("/configs/x").catch((error) => error)
+  expect(refused.response.data.detail).toContain(window.location.origin)
+  expect(useAuthStore().gate).toBe("page")
+  hosts.setActive(null)
+  await api.get("/configs/x").catch(() => {})
+  expect(seen.map(([, key]) => key)).toEqual(["k", undefined])
+})
