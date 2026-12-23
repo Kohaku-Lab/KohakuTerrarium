@@ -15,6 +15,18 @@ tags:
 
 概念先读：[agent 作为 Python 物件](../concepts/python-native/agent-as-python-object.md)。serving 这层本质上只是核心 runtime 的另一个 consumer。
 
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | 命令行 |
+|---|---|---|
+| 启动、停止、查看服务器 | | `kt serve start`、`stop`、`restart`、`status` |
+| 选择地址与端口 | | `kt serve start` 与 `kt web` 的 `--host`、`--port` |
+| 看日志 | 会话的 **调试** 页 | `kt serve logs` |
+| 开机时自动启动 (Linux) | | `kt service install` |
+| 从其他设备使用 | 设置 → **在外面使用** | `kt serve tunnel` |
+| [让生物在自己的进程里运行](#让生物在自己的进程里运行) | 设置 → **生物运行** → **生物在哪里运行** | `kt config node set process separate` |
+| 有自己的进程时：重新启动生物，页面不受影响 | 设置 → **生物运行** → **重新启动生物** | |
+
 ## 我该用哪一个？
 
 | Surface | Lifecycle | 使用时机 |
@@ -126,6 +138,18 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 日志只包含文件名、行号、函数名、线程名和时长，不包含消息、参数或密钥。报告服务器卡死的问题时，请附上这些日志。
 
 `KT_LOOP_STALL_MS` 设置阈值（`0` 表示关闭），`KT_LOOP_STALL_LOG_SECONDS` 设置两条日志之间的最短间隔。监视约占用一个 CPU 核心的 0.2%。
+
+## 让生物在自己的进程里运行
+
+设置 [`node.process: separate`](../reference/configuration.md#节点进程-nodejson) 后，服务器只负责页面，每个账号的生物在旁边的一个进程里运行：
+
+- **它很忙。**生物卡住进程超过 3 秒时显示为忙碌。列表显示最后知道的内容，消息在那一步做完后才读。
+- **它结束了。** KT 会重新启动它并打开它的会话。被中断的回合会标出来，只有按下**继续**（或发送消息）才会接着做。
+- **同一个会话在工作时它连续结束三次。** 那个会话保持关闭，直到你打开它；其他会话会回来。
+- **十分钟内结束三次，而找不到这样的会话。** 它会停下来，直到你在页面上按**重新启动**，或重新启动 KT。已保存的会话仍在列表里。
+- **你重新启动它**：设置 → 生物运行 → 重新启动生物。页面不受影响，正在工作的生物会自己接着做，和服务器重新启动之后一样。
+
+进程结束时的退出码写在 `~/.kohakuterrarium/logs/kt.log`。
 
 ## 疑难排解
 

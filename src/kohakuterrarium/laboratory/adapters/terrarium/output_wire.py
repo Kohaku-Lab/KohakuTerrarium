@@ -7,6 +7,7 @@ target's home node. Relayed messages are marked to prevent another forwarding ho
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Protocol
 
 from kohakuterrarium.core.channel import generate_message_id
@@ -61,7 +62,11 @@ def _unpacked(data: Mapping[str, Any], _number: int) -> tuple[Any, _Output]:
 
 
 class TerrariumOutputWireAdapter:
-    """Route graph-bound output events with exact identities and acknowledgements."""
+    """Route graph-bound output events with exact identities and acknowledgements.
+
+    On the host ``engine`` is None when the creatures of this computer run in a
+    process of their own; it then only passes the events of others on.
+    """
 
     def __init__(
         self,
@@ -90,7 +95,8 @@ class TerrariumOutputWireAdapter:
         if register is None:
             raise TypeError("messenger does not support APP extensions")
         register(_NAMESPACE, self._dispatch)
-        engine._output_wire_adapter = self
+        if engine is not None:
+            engine._output_wire_adapter = self
 
     def detach(self) -> None:
         self._held.close()
@@ -111,6 +117,11 @@ class TerrariumOutputWireAdapter:
         if not value:
             value = "_host"
         return str(value)
+
+    @property
+    def _finds_targets(self) -> bool:
+        """Whether this is the host, which knows where every creature runs."""
+        return getattr(self._messenger, "client_id", None) is None
 
     @property
     def has_peers(self) -> bool:
@@ -141,7 +152,7 @@ class TerrariumOutputWireAdapter:
     def peer_for_target(
         self, target_name: str, *, graph_id: str | None = None
     ) -> str | None:
-        if self._node_id() != "_host":
+        if not self._finds_targets:
             return "_host"
         entries = self._names.get(target_name) or set()
         if graph_id is not None:
@@ -223,6 +234,9 @@ class TerrariumOutputWireAdapter:
         self, peer: str, msg_type: str, body: dict[str, Any]
     ) -> dict[str, Any]:
         request = self._messenger.request
+        if self._engine is None and peer == "_host":
+            # The host serves this namespace too: the event is for its node process.
+            request = partial(request, past_host=True)
         try:
             return await request(peer, msg_type, body)
         except TypeError:
@@ -263,7 +277,7 @@ class TerrariumOutputWireAdapter:
             return {"delivered": False, "error": "invalid routing identity"}
 
         if hop == 0:
-            if self._node_id() != "_host":
+            if not self._finds_targets:
                 return {"delivered": False, "error": "invalid relay peer"}
             source_identity = (
                 source_graph_id,

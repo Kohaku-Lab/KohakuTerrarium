@@ -49,7 +49,7 @@ Positional：
 | `--log-stderr` | `auto\|on\|off` | `auto` | 把 log 镜像到 stderr。`auto` = I/O 模式不是 cli/tui 时开启 (例如 `plain`、`stdout`、`custom`、`package`)；`off` = 永不开启；`on` = 永远开启。 |
 | `--session` | path | 自动 | 会话档；绝对路径或放在 `~/.kohakuterrarium/sessions/` 下的名字。 |
 | `--no-session` | flag | （无） | 完全不做持久化。 |
-| `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只生物都适用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-选择器)。 |
+| `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只生物都适用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-selector)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只生物与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。不给这个旗标或给 `none` 时不挂任何界面，由生物自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的生物同样使用自己配置的输入，读终端的输入除外。不给旗标、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只生物）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行。`plain` 尚未提供，行为同不给旗标，并打印警告。 |
 | `--add` | 路径或套件参照 | （无） | 在同一个图里多加一只生物；和用户加入的其他生物一样是特权。可重复。 |
 | `--channel` | str | （无） | 创建共享频道，图里每只生物都监听也都能发送。可重复。 |
@@ -194,7 +194,7 @@ kt setup --check [--json]
 - `--url`：兼容 OpenAI 的服务器地址。
 - `--model`：要用的模型。服务器有好几个模型时必填。
 - `--start`：`ready` 用 kt-biome 的生物开始，`own` 创建一只你自己的简单生物。
-- `--approvals`：`ask` 或 `free`，生物改东西之前是否先询问；见[改东西前先询问](../guides/configuration.md#改东西前先询问)。
+- `--approvals`：`ask` 或 `free`，生物改东西之前是否先询问；见[改东西前先询问](../guides/asking-before-changes.md)。
 - `--tutorial`：在练习文件夹（配置文件夹里的 `practice`）上五堂短课：生物、改东西前的询问、频道、后台工作，以及关掉再回来的会话。没有模型时是演示，回答事先写好，工具、文件和询问都是真的。
 - `--check`：只说明是否已接上模型。已接上时退出码为 `0`。
 - `--if-needed`：KT 已经设置过或用过时，什么都不做。
@@ -484,6 +484,15 @@ kt config key delete <provider>
 
 ```
 kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|default>}
+```
+
+### `kt config node`
+
+显示或选择服务器的生物在哪里运行（[节点进程](configuration.md#节点进程-nodejson)）。
+服务器在启动时读取。
+
+```
+kt config node {show | set process <same|separate|default>}
 ```
 
 ### `kt config drive`
@@ -978,6 +987,7 @@ kt mcp logout <name> [--agent <path>]
 | `<PROVIDER>_API_KEY` | 每个 provider 的 `api_key_env` 指到的变数。 |
 | `KT_LOOP_STALL_MS` | 服务器进程：事件循环超过这么多毫秒没有响应时，记录它停在哪里。默认 `500`，最小 `20`；设为 `0` 则关闭。见[服务部署](../guides/serving.md#服务器停止响应时)。 |
 | `KT_LOOP_STALL_LOG_SECONDS` | 服务器进程：两条此类日志之间的最短间隔（秒）。默认 `10`。 |
+| `KT_NODE_PROCESS` | 服务器进程：`separate` 让生物在自己的进程里运行，`same` 则在服务器里。优先于 `node.json`；见[节点进程](configuration.md#节点进程-nodejson)。 |
 | `KT_<SHELL>_PATH` | 覆盖指定 shell 的 executable（例如 `KT_BASH_PATH`）；优先于 `KT_SHELL_PATH`。 |
 | `KT_SHELL_PATH` | 在没有指定 shell 专用覆盖时，覆盖 `bash` 工具使用的 shell executable。 |
 | `KT_CONFIG_DIR` | 设置、密钥、会话、包与 web daemon 状态文件所在的目录（默认 `~/.kohakuterrarium`）。 |

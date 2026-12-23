@@ -13,6 +13,8 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.terrarium.tools.context import GroupContext
+from kohakuterrarium.terrarium.tools.permission import sendable_channels
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -52,10 +54,7 @@ def _check_engine_send_edge(
         )
     if channel_name not in graph.channels:
         return False, None
-    try:
-        sends = graph.send_edges[caller_id]
-    except (AttributeError, KeyError, TypeError):
-        return True, "Could not verify caller channel permissions; send denied."
+    sends = sendable_channels(GroupContext(engine, creature, graph))
     if channel_name in sends:
         return True, None
     return True, (

@@ -1,0 +1,61 @@
+"""Where creatures may work: ``computer.json`` in the config folder.
+
+``places`` holds the ids the user chose, for every creature; empty means that no
+creature has a computer. ``network`` and ``project_folder`` say what a new
+desktop reaches.
+"""
+
+import json
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.utils.config_dir import config_path
+
+
+@dataclass(frozen=True)
+class ComputerSettings:
+    places: tuple[str, ...] = ()
+    network: bool = True
+    project_folder: bool = True
+
+
+def settings_path() -> Path:
+    return config_path() / "computer.json"
+
+
+def parse_settings(raw: Any) -> ComputerSettings:
+    """Settings from plain values; raises ``InvalidRequestError`` on a wrong one."""
+    raw = raw if isinstance(raw, dict) else {}
+    places = raw.get("places", [])
+    if not isinstance(places, (list, tuple)) or not all(
+        isinstance(place, str) for place in places
+    ):
+        raise InvalidRequestError("places must be a list of place ids")
+    settings = ComputerSettings(places=tuple(dict.fromkeys(places)))
+    for name in ("network", "project_folder"):
+        if name in raw:
+            if not isinstance(raw[name], bool):
+                raise InvalidRequestError(f"{name} must be true or false")
+            settings = replace(settings, **{name: raw[name]})
+    return settings
+
+
+def load_settings() -> ComputerSettings:
+    """The stored settings; a missing or unreadable file means no place."""
+    try:
+        return parse_settings(json.loads(settings_path().read_text("utf-8")))
+    except (OSError, ValueError):
+        return ComputerSettings()
+
+
+def save_settings(values: dict[str, Any]) -> ComputerSettings:
+    """Store ``values`` over the present settings and return the whole."""
+    settings = parse_settings({**asdict(load_settings()), **values})
+    path = settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    draft = path.with_suffix(".tmp")
+    draft.write_text(json.dumps(asdict(settings), indent=2), encoding="utf-8")
+    draft.replace(path)
+    return settings

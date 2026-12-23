@@ -1,5 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.studio.sessions.live.run_classes`."""
 
+import asyncio
+
 import kohakuterrarium.session.job_reaper as job_reaper
 import kohakuterrarium.session.run_state as rs
 from kohakuterrarium.session.store import SessionStore
@@ -38,6 +40,34 @@ def test_read_run_classes_reads_every_agent_of_a_file(tmp_path, monkeypatch):
     }
 
 
+def test_a_cut_off_turn_left_to_the_user_stays_so_until_the_next_one(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "s.kohakutr"
+
+    def boot(name, *steps):
+        monkeypatch.setattr(rs, "BOOT_ID", name)
+        store = SessionStore(str(path))
+        if not store.meta.get("agents"):
+            store.init_meta("s", "agent", "", ".", ["a"])
+        for step in steps:
+            step(store)
+        store.close(update_status=False)
+
+    def turn(store):
+        rs.write_run(store, "a", rs.STARTED)
+
+    boot("one", turn)
+    boot("two", lambda store: rs.leave_to_user(store, "a"))
+    boot("three")
+    assert read_run_classes(path) == {"a": "left_to_user"}
+    boot("three", turn)
+    boot("four")
+    assert read_run_classes(path) == {"a": "interrupted"}
+    assert read_run_classes(path, of_boot="three") == {"a": "interrupted"}
+    assert read_run_classes(path, of_boot="two") == {}
+
+
 async def test_apply_stops_stopped_creatures_and_nudges_interrupted_ones(
     scripted, creature_dir
 ):
@@ -59,6 +89,13 @@ async def test_apply_stops_stopped_creatures_and_nudges_interrupted_ones(
             for m in keep.agent.controller.conversation.to_messages()
             if m["role"] == "user"
         ] == []
+        assert keep.turn_status()["cut_off"]
+        # What was left to the user stays so when others are told to go on.
+        await apply_run_classes(
+            engine, keep.graph_id, {"keep": "left_to_user"}, nudge=True
+        )
+        await asyncio.sleep(0.1)
+        assert _user_messages(keep) == [] and keep.turn_status()["cut_off"]
         await apply_run_classes(
             engine, keep.graph_id, {"keep": "interrupted"}, nudge=True
         )
@@ -67,6 +104,7 @@ async def test_apply_stops_stopped_creatures_and_nudges_interrupted_ones(
         )
         assert users == [CONTINUE_NUDGE]
         assert keep.is_running is True
+        assert not keep.turn_status().get("cut_off") and not keep.go_on()
         empty = {"stopped": [], "interrupted": [], "killed": {}}
         assert await apply_run_classes(None, "x", {}, nudge=True) == empty
         assert (

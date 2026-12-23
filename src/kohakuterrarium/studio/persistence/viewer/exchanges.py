@@ -12,6 +12,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index.exchange import (
     primary_agent,
     recent_exchanges,
+    saved_summary,
 )
 
 EXCHANGE_TEXT_LIMIT = 2000
@@ -34,14 +35,14 @@ def build_exchanges_payload(
     messages = store.load_conversation(agent) if agent else None
     every = recent_exchanges(messages, len(messages or []), EXCHANGE_TEXT_LIMIT)
     count = max(1, min(int(limit), MAX_EXCHANGES))
-    summary = meta.get("summary") if isinstance(meta.get("summary"), dict) else {}
+    summary = saved_summary(meta)
     return {
         "session_name": session_name,
         "agent": agent,
         "agents": agents,
         "title": str(meta.get("name") or ""),
-        "summary": str(summary.get("text") or ""),
-        "summary_source": str(summary.get("source") or ""),
+        "summary": summary["text"],
+        "summary_source": summary["source"],
         "stop_reason": run_state.saved_stop_reason(
             {**meta, "node_id": meta.get("on_node")}
         ),

@@ -534,9 +534,10 @@ Every change is a version, kept in the session. `{base}` stands for
 | `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`, a document or code `text`. |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
 | `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
+| `GET /api/pearls` | The newest version of every pearl of all saved sessions, changed last first: `{"pearls", "sessions", "total", "unread"}`. Query `search`, `kind`, `limit` (default 60, at most 1000), `offset`, and `refresh`, which looks for new session files first. `unread` counts the sessions that did not fit into the time of this answer; asking again goes on with them. |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
 | `POST {base}/{pearl_id}/versions` | Append the user's own version. Body `{"based_on": "<version_id>", "content"?, "title"?}`; returns the updated list. `409`, and nothing is saved, when `based_on` is not the newest version. |
-| `POST {base}` | Make a pearl. Body `{"kind", "title", "content"}`, or for an image `{"kind": "image", "artifact"}` with the path of a picture in the session's artifacts; returns the updated list with the new `pearl_id`. A picture that a pearl already holds returns that pearl. |
+| `POST {base}` | Make a pearl. Body `{"kind", "title", "content"}`, or for an image `{"kind": "image", "artifact"}` with the path of a picture in the session's artifacts; returns the updated list with the new `pearl_id`. What a pearl of that kind already holds returns that pearl. |
 
 A version has `version_id`, `number`, `title`, `artifact`, `media_type`, `size`, `made_by`
 (`creature` or `user`), `made_at` and `change` (`kind`: `made`, `edited`,
@@ -605,6 +606,27 @@ All project routes follow the request's user under multi-user auth (no admin
 token needed).
 
 ---
+
+## The node process
+
+Requests about creatures wait while their process starts, and get `503` while it is stopped.
+
+### `GET /api/node`
+
+`{"separate": false, "state": "ready"}` when the creatures run in the server. Else
+`state` is `starting`, `ready`, `busy`, `restarting` or `stopped`, with `since` (seconds),
+`crashes`, `exit_code` and `left_out`, the sessions that were not opened again.
+`WS /ws/changes` tells about it as the kind `node`.
+
+### `POST /api/node/start`, `POST /api/node/restart`
+
+Start a stopped process, or close its sessions and open them in a new one. Both answer
+like `GET /api/node`, and `409` when the creatures run in the server.
+
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
+
+Have a creature go on with the turn that was cut off (its turn status has
+`"cut_off": true`). Response: `{"going": bool}`, `false` when there is none.
 
 ## Gems
 
@@ -1008,6 +1030,14 @@ The [spawn limits](configuration.md#spawn-limits) of the whole KT:
 `{"first": 16, "ratio": 0.5}`. The body holds the values to change; `null` brings
 a default back. A change counts at once for running creatures. `PUT` needs the
 admin token when one is set.
+
+#### `GET /api/settings/node`, `PUT /api/settings/node`
+
+[Where creatures run](configuration.md#node-process-nodejson): `{"process":
+"same" | "separate", "can_separate", "from_environment"}`. `from_environment` is the
+value of `KT_NODE_PROCESS`, which goes before the setting, or `null`. The body of `PUT`
+is `{"process"}`; `null` brings the default back. The next server start reads it. `PUT`
+needs the admin token when one is set.
 
 #### `GET /api/settings/module-defaults`
 

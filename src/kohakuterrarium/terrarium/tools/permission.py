@@ -191,3 +191,10 @@ def readable_channels(gctx: GroupContext) -> set[str]:
         *gctx.graph.listen_edges.get(caller_id, ()),
         *gctx.graph.send_edges.get(caller_id, ()),
     }
+
+
+def sendable_channels(gctx: GroupContext) -> set[str]:
+    """The channels the caller may send on, wired to them or not if privileged."""
+    if gctx.caller.is_privileged:
+        return set(gctx.graph.channels)
+    return set(gctx.graph.send_edges.get(gctx.caller.creature_id, ()))

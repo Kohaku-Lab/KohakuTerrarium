@@ -215,11 +215,12 @@ class TestSendChannel:
         assert "group_channel(action='create', channel='ghost')" in r.error
         assert "group_send(to=" in r.error
 
-    async def test_not_wired_privileged_self_wire_hint(self, monkeypatch):
+    async def test_an_ordinary_creature_not_wired_reads_how_to_join(self, monkeypatch):
         gctx = _gctx(
+            caller=_FakeCreature(cid="caller", name="worker"),
             graph=_FakeGraph(
                 channels={"chat": _FakeChannelInfo()}, send_edges={"caller": set()}
-            )
+            ),
         )
         monkeypatch.setattr(send_mod, "resolve_or_error", lambda c, **_: (gctx, None))
         r = await send_mod.SendChannelTool()._execute(

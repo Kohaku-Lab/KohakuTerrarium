@@ -72,6 +72,8 @@ class ToolContext:
     creature_id: str = ""
     # Name of the sub-agent that makes the call; empty for the creature itself.
     subagent: str = ""
+    # The job of this call, for messages about it while it runs.
+    job_id: str = ""
     # a tool whose command writes to a file tells which one, so its output can be read live
     report_output_file: Callable[[Path], None] | None = None
 

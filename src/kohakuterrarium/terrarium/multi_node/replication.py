@@ -26,6 +26,7 @@ from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.subscribing import SubscribesOthers
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -36,11 +37,14 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 
-async def local_broadcast_adapter(service: "MultiNodeTerrariumService"):
-    """Reach the host-side cross-node broadcast adapter.
+async def local_broadcast_adapter(
+    service: "MultiNodeTerrariumService",
+) -> SubscribesOthers | None:
+    """What tells the machines to hear each other's channels.
 
-    The adapter hangs on the engine of this computer. ``None`` for a service
-    without an engine or without the adapter."""
+    ``None`` for a service that runs no creatures here, or without the adapter."""
+    if getattr(service, "directory", None) is not None:
+        return SubscribesOthers(service.host)
     if service.local is None:
         return None
     return getattr(service.local.engine, "_broadcast_adapter", None)

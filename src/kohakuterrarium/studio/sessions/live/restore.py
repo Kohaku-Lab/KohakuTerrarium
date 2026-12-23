@@ -47,8 +47,12 @@ async def restore_row(
     target: Path | None = None,
     *,
     refusal_for: RefusalFor | None = None,
+    nudge: bool = True,
 ) -> dict:
-    """Resume one live-session row; returns what happened to it."""
+    """Resume one live-session row; returns what happened to it.
+
+    Without ``nudge`` a turn that was cut off waits for the user to continue it.
+    """
     registry = live_sessions()
     path = row["path"]
     if target is None:
@@ -83,7 +87,7 @@ async def restore_row(
         host_engine_or_none(service),
         session.session_id,
         classes,
-        nudge=True,
+        nudge=nudge,
         jobs=jobs,
     )
     logger.info(
@@ -128,13 +132,21 @@ def _held_elsewhere(path: str) -> bool:
 
 
 async def restore_live_sessions(
-    service_for_dir: ServiceForDir, refusal_for: RefusalFor | None = None
+    service_for_dir: ServiceForDir,
+    refusal_for: RefusalFor | None = None,
+    *,
+    rows: list[dict] | None = None,
+    nudge: bool = True,
 ) -> list[dict]:
-    """Restore every row an earlier boot left; ``service_for_dir`` maps a row's session dir to its service."""
+    """Restore the rows an earlier boot left, every one or those of ``rows``.
+
+    ``service_for_dir`` maps a row's session dir to its service; ``nudge`` is the one
+    of :func:`restore_row`.
+    """
     outcomes = []
     seen: set[str] = set()
     registry = live_sessions()
-    for row in registry.rows():
+    for row in registry.rows() if rows is None else rows:
         if (
             row.get("claimed_by") == run_state.BOOT_ID
             or row.get("boot_id") == run_state.BOOT_ID
@@ -167,6 +179,8 @@ async def restore_live_sessions(
             continue
         release_stale_store(service, row["path"])
         outcomes.append(
-            await restore_row(service, row, target, refusal_for=refusal_for)
+            await restore_row(
+                service, row, target, refusal_for=refusal_for, nudge=nudge
+            )
         )
     return outcomes

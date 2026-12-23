@@ -18,6 +18,7 @@ from kohakuterrarium.api.auth.host_paths import creature_limits
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user, set_folders
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.studio.gems.ops import hosts
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from tests.helpers.gem_life import CREATURE
@@ -190,7 +191,8 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
             lambda: client.get(f"{GEMS}/agate/diary", headers=cat).json()["entries"]
         )
         assert entries[0]["outcome"] == "done", entries[0]["error"]
-        host = app.state.gem_keeper._hosts["3"]
+        engine = app.state.scopes.peek(3).engine
+        host = hosts._places[engine].host
         (gem,) = host.living()
         agent = gem.session.creature.agent
         assert agent.limits is not None
@@ -208,6 +210,7 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
         # Its administrator opens the folder: it holds without a restart.
         with connection() as conn:
             set_folders(conn, 3, [str(outside)])
+        client.get(GEMS, headers=cat)
         assert not host._reach.refuses(str(outside))
 
 

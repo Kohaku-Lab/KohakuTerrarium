@@ -17,6 +17,7 @@ import { applyExternalLinkRule, resolvePlatformLink, shouldOpenThroughHost } fro
 import { applyFileLinkRule, fileLinkTarget, useFileLinks } from "./fileLinks.js"
 import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
 import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.js"
+import { applyMentionRule, mentionTarget, useMentions } from "./mentions.js"
 import { cachedMermaid, hydrateMermaid, mermaidFailure, pageTheme } from "./mermaidRender.js"
 import { usePlatformLinkOpener } from "../../../platform/links/platformLink.js"
 import "../message/code-theme.css"
@@ -36,6 +37,7 @@ const props = defineProps({
 const rootEl = ref(null)
 const pinHandler = props.canPin ? useCodePin() : null
 const openFile = useFileLinks()
+const mentions = useMentions()
 const label = useChatLabels()
 
 // A host that owns a backend URL installs a platform link opener (see
@@ -180,10 +182,13 @@ if (typeof katexPlugin === "function") {
 // Model-authored links must not navigate the shell away from the app.
 applyExternalLinkRule(md, props.origin)
 if (openFile) applyFileLinkRule(md)
+if (mentions) applyMentionRule(md, mentions)
 
 function onEnter(e) {
   const file = openFile && fileLinkTarget(e.target)
+  const name = mentions && mentionTarget(e.target)
   if (file) openFile(file)
+  else if (name) mentions.open(name)
 }
 
 function onClick(e) {
@@ -191,6 +196,11 @@ function onClick(e) {
   if (file) {
     e.preventDefault()
     openFile(file)
+    return
+  }
+  const name = mentions && mentionTarget(e.target)
+  if (name) {
+    mentions.open(name)
     return
   }
   const pin = e.target.closest(".code-pin-btn")
@@ -600,6 +610,16 @@ html.dark .md-content code {
 .md-content a {
   color: var(--kg-ink-iolite);
   text-decoration: none;
+}
+.md-content .kt-mention {
+  color: var(--kg-ink-iolite);
+  font-weight: 600;
+}
+.md-content .kt-mention[data-mention] {
+  cursor: pointer;
+}
+.md-content .kt-mention[data-mention]:hover {
+  text-decoration: underline;
 }
 .md-content .kt-file-link {
   cursor: pointer;

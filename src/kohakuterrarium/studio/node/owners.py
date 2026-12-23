@@ -4,8 +4,6 @@ import json
 from functools import partial
 from typing import Any
 
-from fastapi.encoders import jsonable_encoder
-
 from kohakuterrarium.modules.ui_owner import (
     OwnerEventBus,
     OwnerHasNoUIError,
@@ -41,12 +39,20 @@ def _find(service: LocalTerrariumService, context: UICallContext) -> tuple[Any, 
     return instance, key
 
 
+def _as_plain_data(value: Any) -> Any:
+    """What a plugin gives, as a route would answer it."""
+    # Loaded late: a node process starts without the web framework.
+    from fastapi.encoders import jsonable_encoder
+
+    return jsonable_encoder(value)
+
+
 @node_op("owners.state")
 async def read_state(service: LocalTerrariumService, *, context: dict[str, Any]) -> Any:
     """The ``ui_state()`` of an owner."""
     caller = _caller(service, context)
     instance, _ = _find(service, caller)
-    return jsonable_encoder(await owner_state(instance, caller))
+    return _as_plain_data(await owner_state(instance, caller))
 
 
 @node_op("owners.call")
@@ -60,7 +66,7 @@ async def call(
     """Run the ``ui_call(action, args)`` of an owner."""
     caller = _caller(service, context)
     instance, _ = _find(service, caller)
-    return jsonable_encoder(await owner_call(instance, action, args, caller))
+    return _as_plain_data(await owner_call(instance, action, args, caller))
 
 
 @node_stream("owners.events")

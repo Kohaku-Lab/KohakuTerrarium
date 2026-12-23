@@ -10,7 +10,9 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
     latest_exchange,
     messages_of,
     primary_agent,
+    prompt_text,
     recent_exchanges,
+    saved_summary,
 )
 
 
@@ -112,3 +114,24 @@ def test_latest_exchange_counts_prompts_and_takes_the_last_one():
     empty = latest_exchange(None)
     empty["last_user"] = "mutated"
     assert EMPTY_EXCHANGE["last_user"] == ""
+
+
+SAID = "[Channel 'design' from human, id ae2b5f]: Morning all."
+
+
+def test_a_prompt_from_a_channel_is_shown_as_it_was_said():
+    assert prompt_text(SAID + "x" * 300, 20) == "Morning all.xxxxxxxx"
+    assert prompt_text([{"type": "text", "text": SAID}, {"type": "image"}]) == (
+        "Morning all. [image]"
+    )
+    messages = [_user(SAID), _assistant(SAID)]
+    assert latest_exchange(messages)["last_user"] == "Morning all."
+    (exchange,) = recent_exchanges(messages, 3)
+    assert (exchange["user"], exchange["reply"]) == ("Morning all.", SAID)
+
+
+def test_a_summary_saved_with_the_heading_is_read_without_it():
+    saved = {"summary": {"text": SAID, "source": "heuristic"}}
+    assert saved_summary(saved) == {"text": "Morning all.", "source": "heuristic"}
+    assert saved["summary"]["text"] == SAID
+    assert saved_summary({"summary": "?"}) == {"text": "", "source": ""}

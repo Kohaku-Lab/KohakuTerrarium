@@ -242,11 +242,11 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 Query 参数：
 
-| 参数 | 型别 | 默认 | 说明 |
+| 参数 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `limit` | int | `20` | 最多返回几个。 |
 | `offset` | int | `0` | 跳过 N 个。 |
-| `search` | str | （无） | 依名字、config、代理、preview 过滤 (不分大小写)。 |
+| `search` | str |（无）| 依名字、config、代理、preview 过滤 (不分大小写)。 |
 | `refresh` | bool | `false` | 强制重建索引。 |
 | `project` | str | （无） | 只列这个项目 id 的会话（见 [项目](#项目-projects)）；`none` = 没有工作文件夹的会话。 |
 
@@ -260,7 +260,8 @@ Response：
       "config_path": "...", "agents": [...], "terrarium_name": "...",
       "status": "...", "created_at": "...", "last_active": "...",
       "preview": "...", "pwd": "...",
-      "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"}
+      "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"},
+      "kept_by": null
     }
   ],
   "total": 123,
@@ -272,7 +273,7 @@ Response：
 Side effect：索引在第一次请求或 30 秒过后会重建。
 
 每一行还带 `"project": {"id", "name"}`（该会话所属的项目，见 [项目](#项目-projects)）
-或 `null`。开启多用户认证时，列表只读取当前用户自己的会话目录。
+或 `null`。启用多用户验证时，列表只读取当前用户自己的会话目录。
 
 ### `GET /api/sessions/open`
 
@@ -442,6 +443,7 @@ job 不存在时返回 404。
 | `GET {base}/{pearl_id}/versions/{version_id}` | 一个版本。网页带有 `html`、`data`、`allowed_hosts` 和 `state`，文档和代码带有 `text`。 |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | 内容文件。内容不会改变，可以缓存。 |
 | `GET /api/sessions/{session_id}/pearls` | 一次取得会话中所有生物的列表：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。几秒内读不到的生物不会列出。 |
+| `GET /api/pearls` | 所有已保存会话里每颗珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "total", "unread"}`。查询参数：`search`、`kind`、`limit`（默认 60，最多 1000）、`offset`，以及先查找新会话文件的 `refresh`。`unread` 是这次来不及读取的会话数；再请求一次就会接着读。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把该版本追加为最新版本，返回更新后的列表。已经是最新版本时返回 `409`。 |
 | `POST {base}/{pearl_id}/versions` | 追加用户自己的版本。Body `{"based_on": "<version_id>", "content"?, "title"?}`，返回更新后的列表。`based_on` 不是最新版本时返回 `409`，不保存任何内容。 |
 | `POST {base}` | 新建珍珠。Body `{"kind", "title", "content"}`；图片用 `{"kind": "image", "artifact"}`，`artifact` 是会话 artifacts 中图片的路径。返回更新后的列表和新的 `pearl_id`。已有珍珠包含该图片时返回那个珍珠。 |
@@ -506,6 +508,26 @@ job 不存在时返回 404。
 开启多用户认证时，所有项目路由都跟随请求的用户（不需要 admin token）。
 
 ---
+
+## 节点进程
+
+进程启动期间，关于生物的请求会等待；进程停下时返回 `503`。
+
+### `GET /api/node`
+
+生物在服务器里运行时为 `{"separate": false, "state": "ready"}`。否则 `state` 是
+`starting`、`ready`、`busy`、`restarting` 或 `stopped`，并带有 `since`（秒）、`crashes`、
+`exit_code` 和 `left_out`（没有重新打开的会话）。`WS /ws/changes` 以 `node` 这一类通知变化。
+
+### `POST /api/node/start`、`POST /api/node/restart`
+
+启动停下的进程，或关闭它的会话并在新进程里打开。两者的回应与 `GET /api/node` 相同；生物
+在服务器里运行时为 `409`。
+
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
+
+让生物接着做被中断的回合（其回合状态带有 `"cut_off": true`）。Response：
+`{"going": bool}`，没有这样的回合时为 `false`。
 
 ## Gem
 
@@ -800,7 +822,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/backends`
 
-`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "built_in", "has_token", "available"}]}`。
+`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available"}]}`。
 
 #### `GET /api/settings/native-tools`
 
@@ -808,7 +830,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `POST /api/settings/backends`
 
-- Body：`BackendRequest` (`name`、`backend_type` 默认 `"openai"`、`base_url`、`api_key_env`)。
+- Body：`BackendRequest` (`name`、`backend_type` 默认 `"openai"`、`base_url`、`api_key_env`、`provider_name`、`provider_native_tools`)。
 - Response：`{"status": "saved", "name"}`。
 
 #### `DELETE /api/settings/backends/{name}`
@@ -853,6 +875,13 @@ Response：`{"status": "deleted", "name"}`。
 
 整个 KT 的[生成上限](configuration.md#生成上限)：`{"first": 16, "ratio": 0.5}`。body 放要变更
 的值；`null` 恢复默认。变更立刻对运行中的生物生效。设有管理令牌时，`PUT` 需要它。
+
+#### `GET /api/settings/node`、`PUT /api/settings/node`
+
+[生物在哪里运行](configuration.md#节点进程-nodejson)：`{"process": "same" | "separate",
+"can_separate", "from_environment"}`。`from_environment` 是优先于设置的 `KT_NODE_PROCESS`
+的值，没有则为 `null`。`PUT` 的 body 是 `{"process"}`；`null` 恢复默认。下次启动服务器时生效。
+设有管理令牌时，`PUT` 需要它。
 
 #### `GET /api/settings/module-defaults`
 
@@ -1261,12 +1290,14 @@ Request / response 用到的 Pydantic 模型。
 
 ### `BackendRequest`
 
-| 字段 | 型别 | 必要 | 默认 |
+| 字段 | 类型 | 必要 | 默认 |
 |---|---|---|---|
 | `name` | str | 是 | |
 | `backend_type` | str | 否 | `"openai"` |
 | `base_url` | str | 否 | `""` |
 | `api_key_env` | str | 否 | `""` |
+| `provider_name` | str | 否 | `""` |
+| `provider_native_tools` | list[str] | 否 | `[]` |
 
 ### `DefaultModelRequest`
 
@@ -1310,12 +1341,13 @@ Request / response 用到的 Pydantic 模型。
 
 ## 事件型别
 
-事件会持久化到 `SessionStore`，并通过 WebSocket 流式。每个事件都带 `type`、`source` (来源代理/Creature名称)、`ts` (Unix 秒)。
+事件会持久化到 `SessionStore`，并通过 WebSocket 流式传输。每个事件都带 `type`、`source` (来源代理/生物名称)、`ts` (Unix 秒)。
 
-- `text`：流式文本 chunk。
+- `text`：流式文字 chunk。
   - `content: str`。
-- `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`。
-  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅当提供方上报时）、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
+- `activity: assistant_message_edited`：`post_llm_call` 插件改写最终的助手消息时发出。
+- `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`、`assistant_message_edited`。
+  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在提供方报告时）、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。

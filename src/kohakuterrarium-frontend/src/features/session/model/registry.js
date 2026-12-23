@@ -28,6 +28,7 @@ export const SIDES = {
   peek: lazy(() => import("@/features/session/side/ConversationPeekSide.vue")),
   drive: lazy(() => import("@/features/session/side/DriveDetailSide.vue")),
   terminal: lazy(() => import("@/features/session/side/TerminalSide.vue")),
+  screen: lazy(() => import("@/features/session/side/ScreenSide.vue")),
   graph: lazy(() => import("@/features/session/side/GraphSide.vue")),
   widgets: lazy(() => import("@/features/session/side/WidgetsSide.vue")),
 }

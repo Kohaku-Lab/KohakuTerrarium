@@ -140,7 +140,11 @@ import { useBackClose } from "@/platform/navigation/useBackClose"
  * in, a channel with members, or an invitation for an agent outside KT. Shows the steps it will run, applies them
  * in order, and on a failed step offers to retry the remaining ones.
  */
-const props = defineProps({ kind: { type: String, default: "creature" } })
+const props = defineProps({
+  kind: { type: String, default: "creature" },
+  // The channel it was opened from: a new creature joins it, and the page stays there.
+  channel: { type: String, default: "" },
+})
 
 const INPUT = "kt-v2-edge kt-v2-panel px-3 rounded-lg border text-warm-800 dark:text-warm-100 placeholder-warm-400 focus:outline-none focus:border-iolite"
 const BUTTON = "kt-v2-edge kt-v2-panel h-8 px-3 rounded-lg border text-xs text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center gap-1.5 disabled:cursor-not-allowed"
@@ -150,7 +154,8 @@ const MAX_IMPORT_BYTES = 512 * 1024
 const ctx = useSessionV2()
 const t = useV2T()
 
-const form = reactive(emptyAddForm(props.kind))
+const joining = () => (props.channel ? { listen: [props.channel], send: [props.channel] } : {})
+const form = reactive({ ...emptyAddForm(props.kind), ...joining() })
 const newChannel = ref("")
 const newChannelError = ref("")
 const fileInput = ref(null)
@@ -176,7 +181,7 @@ const shown = computed(() => {
 })
 
 function setKind(kind) {
-  Object.assign(form, emptyAddForm(kind))
+  Object.assign(form, emptyAddForm(kind), joining())
   newChannel.value = ""
   newChannelError.value = ""
   importedFrom.value = ""
@@ -278,7 +283,7 @@ async function submit() {
   busy.value = false
   await ctx.refresh()
   const open = conversationToOpen()
-  if (open) {
+  if (open && !(props.channel && form.listen.includes(props.channel))) {
     ctx.chat.openTab?.(open)
     if (ctx.phone.value) ctx.setTab("chat")
   }

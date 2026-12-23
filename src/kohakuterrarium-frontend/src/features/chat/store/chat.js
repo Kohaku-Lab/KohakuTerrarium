@@ -37,6 +37,7 @@ import {
   runsAsCommand,
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
+import { channelRow } from "@/features/chat/store/channelRow"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
@@ -52,6 +53,7 @@ import { createHistoryPageController } from "@/features/chat/store/history/pageC
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
+import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
 import { legacyKindOf, widgetFromMessage } from "@/features/chat/widgets/widgetModel"
@@ -73,6 +75,24 @@ const COMMAND_INVENTORY_TTL_MS = 30_000
 // guard alive forever — after this many incomplete retries the guard is
 // dropped and the view reconciles to whatever the backend has.
 const BRANCH_RESYNC_MAX_RETRIES = 40
+
+/** The row of a trigger that fired; its content may be text or a list of parts. */
+function _triggerMessage(data, id, timestamp) {
+  const channel = data.channel || ""
+  const sender = data.sender || ""
+  const label = channel ? `channel: ${channel}` : data.trigger_id || data.name || ""
+  return {
+    id,
+    role: "trigger",
+    content: sender ? `${label} from ${sender}` : label,
+    triggerContent: extractTextPreview(data.content, Infinity),
+    triggerName: data.trigger_id || "",
+    triggerUiName: data.ui_name || "",
+    channel,
+    sender,
+    timestamp,
+  }
+}
 
 /** Transcript marker for a turn that a Drive delivery started. */
 function _driveTurnMessage(data, id, timestamp) {
@@ -1650,22 +1670,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       const at = evt.activity_type
       if (at === "trigger_fired") {
         cur = null
-        const ch = evt.channel || ""
-        const sender = evt.sender || ""
-        pushKeyed(
-          {
-            id: stableId("h_"),
-            role: "trigger",
-            content: ch ? `channel: ${ch}${sender ? ` from ${sender}` : ""}` : evt.name,
-            triggerContent: evt.content || "",
-            triggerName: evt.trigger_id || "",
-            triggerUiName: evt.ui_name || "",
-            channel: ch,
-            sender,
-            timestamp: "",
-          },
-          evt,
-        )
+        pushKeyed(_triggerMessage(evt, stableId("h_"), ""), evt)
       } else if (at === "drive_turn") {
         cur = null
         pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
@@ -1838,22 +1843,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       )
     } else if (t === "trigger_fired") {
       cur = null
-      const ch = evt.channel || ""
-      const sender = evt.sender || ""
-      pushKeyed(
-        {
-          id: stableId("h_"),
-          role: "trigger",
-          content: ch ? `channel: ${ch}${sender ? ` from ${sender}` : ""}` : "",
-          triggerContent: evt.content || "",
-          triggerName: evt.trigger_id || "",
-          triggerUiName: evt.ui_name || "",
-          channel: ch,
-          sender,
-          timestamp: "",
-        },
-        evt,
-      )
+      pushKeyed(_triggerMessage(evt, stableId("h_"), ""), evt)
     } else if (t === "tool_call") {
       addTool(evt.name, "tool", evt.args || {}, evt.call_id || evt.job_id, _evtStartedTs(evt))
       if (cur) addHistoryKey(cur, evt)
@@ -1935,17 +1925,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         )
       }
     } else if (t === "channel_message") {
-      const normalized = normalizeMessageContent(evt.content)
-      const channelMessage = {
-        id: stableId("ch_"),
-        ...(evt.message_id != null ? { message_id: evt.message_id } : {}),
-        role: "channel",
-        sender: evt.sender || "",
-        content: normalized.content,
-        contentParts: normalized.contentParts,
-        rawContent: normalized.rawContent,
-        timestamp: "",
-      }
+      const channelMessage = channelRow(evt, normalizeMessageContent(evt.content), stableId("ch_"))
       addHistoryKey(channelMessage, evt)
       result.push(channelMessage)
     } else if (t === "compact_summary" || t === "compact_complete") {
@@ -2483,6 +2463,8 @@ const _chatStoreOptions = {
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
     unreadCounts: {},
+    /** @type {Object<string, string>} The first message of a channel that came while it was not shown */
+    firstUnreadByTab: {},
     attentionByTab: {},
     /**
      * Per-tab raw event log cached from the last ``getHistory`` so
@@ -2958,6 +2940,7 @@ const _chatStoreOptions = {
       this.subagentUsageByJob = {}
       this.runningJobs = {}
       this.unreadCounts = {}
+      this.firstUnreadByTab = {}
       this.attentionByTab = {}
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
@@ -3334,8 +3317,11 @@ const _chatStoreOptions = {
       return skill ? { type: "skill", name: skill.name } : null
     },
 
-    /** Send `text` (a string or content parts) to `tab`, the active conversation by default. */
-    async send(text, { tab = this.activeTab } = {}) {
+    /**
+     * Send `text` (a string or content parts) to `tab`, the active conversation by default.
+     * In a channel, `replyTo` is the id of the message it answers.
+     */
+    async send(text, { tab = this.activeTab, replyTo = "" } = {}) {
       if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
@@ -3372,6 +3358,7 @@ const _chatStoreOptions = {
             tab.slice(3),
             contentParts,
             "human",
+            ...(replyTo ? [replyTo] : []),
           ),
         )
         return
@@ -4899,21 +4886,7 @@ const _chatStoreOptions = {
       }
 
       if (at === "trigger_fired") {
-        const channel = data.channel || ""
-        const sender = data.sender || ""
-        const label = channel ? `channel: ${channel}` : name
-        const from = sender ? ` from ${sender}` : ""
-        msgs.push({
-          id: "trig_" + Date.now(),
-          role: "trigger",
-          content: `${label}${from}`,
-          triggerContent: data.content || "",
-          triggerName: data.trigger_id || "",
-          triggerUiName: data.ui_name || "",
-          channel,
-          sender,
-          timestamp: new Date().toISOString(),
-        })
+        msgs.push(_triggerMessage(data, "trig_" + Date.now(), new Date().toISOString()))
         return
       }
 
@@ -6887,19 +6860,12 @@ const _chatStoreOptions = {
         if (data.message_id && this._hasChannelMessage(tabKey, data.message_id)) {
           return
         }
-        const normalized = normalizeMessageContent(data.content)
-        const pushed = {
-          id: data.message_id || "ch_" + Date.now(),
-          role: "channel",
-          sender: data.sender,
-          content: normalized.content,
-          contentParts: normalized.contentParts,
-          rawContent: normalized.rawContent,
-          timestamp: data.timestamp,
-        }
+        const id = data.message_id || "ch_" + Date.now()
+        const pushed = channelRow(data, normalizeMessageContent(data.content), id)
         existing.push(pushed)
         this._indexMessage(tabKey, pushed)
         if (!this.visibleTabs.includes(tabKey)) {
+          if (!this.unreadCounts[tabKey]) this.firstUnreadByTab[tabKey] = id
           this.unreadCounts[tabKey] = (this.unreadCounts[tabKey] || 0) + 1
         }
       }
@@ -7282,6 +7248,7 @@ const _chatStoreOptions = {
       this.subagentUsageByJob = {}
       this.runningJobs = {}
       this.unreadCounts = {}
+      this.firstUnreadByTab = {}
       this.attentionByTab = {}
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")

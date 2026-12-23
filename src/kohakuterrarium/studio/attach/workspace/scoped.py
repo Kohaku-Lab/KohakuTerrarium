@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import WorkspaceFileError
-from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.attach.workspace.machine import (
     pace_from,
@@ -45,7 +44,7 @@ async def _addressed(
         )
     found = creature.creature_id
     is_here = is_creature_here(service, found)
-    return local_service(service) if is_here else service, found, is_here
+    return service, found, is_here
 
 
 async def read_file(

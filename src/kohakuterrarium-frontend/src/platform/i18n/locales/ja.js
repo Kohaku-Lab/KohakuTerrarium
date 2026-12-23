@@ -318,7 +318,6 @@ export default {
   "settings.backends.name": "プロバイダー名",
   "settings.backends.backendType": "バックエンドの種類",
   "settings.backends.baseUrl": "ベース URL",
-  "settings.backends.deleteConfirm": "このプロバイダーを削除しますか？",
   "settings.backends.providerName": "プロバイダーの識別名",
   "settings.backends.providerNameHint":
     "プロバイダー固有のツールが照合に使う互換キーです。既定はプロバイダー名です。「codex」にすると、自分のエンドポイントで Codex 互換ツールを使えます。",

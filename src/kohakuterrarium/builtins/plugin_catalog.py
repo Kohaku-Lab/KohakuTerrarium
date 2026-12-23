@@ -19,6 +19,10 @@ _PLUGINS: dict[str, dict[str, str]] = {
         "module": "kohakuterrarium.builtins.plugins.compact.auto",
         "class": "AutoCompactPlugin",
     },
+    "computer": {
+        "module": "kohakuterrarium.builtins.plugins.computer.plugin",
+        "class": "ComputerPlugin",
+    },
     "goal": {
         "module": "kohakuterrarium.builtins.plugins.goal.plugin",
         "class": "GoalPlugin",
@@ -59,9 +63,10 @@ _PLUGINS: dict[str, dict[str, str]] = {
 
 # Catalog plugins discovered enabled. The ui.* pair gates itself on the attached
 # clients' renderers; repeat_guard adds no prompt or tool, only a block message;
-# persistent adds its prompt and tool only while the user has the mode on.
+# persistent adds its prompt and tool only while the user has the mode on, and
+# computer only once the user chose a place to work in.
 _DEFAULT_ON: frozenset[str] = frozenset(
-    {"persistent", "repeat_guard", "ui.apps", "ui.declarative"}
+    {"computer", "persistent", "repeat_guard", "ui.apps", "ui.declarative"}
 )
 
 # Plugin packs are syntactic sugar for opting into multiple plugins by

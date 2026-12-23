@@ -297,7 +297,7 @@ async function resume(r, attachMode = "chat") {
 }
 
 async function remove(r) {
-  if (await deleteSession(t, r.key)) await fetchSessions(true)
+  if (await deleteSession(t, r.key, r.label)) await fetchSessions(true)
 }
 
 function toggle(key) {

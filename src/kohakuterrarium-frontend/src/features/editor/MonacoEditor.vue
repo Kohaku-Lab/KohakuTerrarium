@@ -155,6 +155,9 @@ watch(monacoTheme, (newTheme) => {
   }
 })
 
+// Text typed in the last moment reaches the owner before it saves.
+defineExpose({ flush: flushChange })
+
 onBeforeUnmount(() => {
   disposed = true
   flushChange()

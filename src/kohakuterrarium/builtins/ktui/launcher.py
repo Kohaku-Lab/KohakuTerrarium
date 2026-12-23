@@ -24,11 +24,15 @@ from kohakuterrarium.builtins.ktui.servers import (
 )
 from kohakuterrarium.builtins.ktui.sessions import recent_sessions
 from kohakuterrarium.cli.select.select import enumerate_runnables
+from kohakuterrarium.computer.desks import delete_desks_of
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import (
     delete_saved,
     describe_deletion,
+    session_ids,
 )
+from kohakuterrarium.studio.persistence.store import session_targets_of
+from kohakuterrarium.studio.sessions.deleting import count_desks
 from kohakuterrarium.studio.sessions.summary.edit import reindex, set_title
 from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
@@ -131,6 +135,7 @@ async def _saved(app: App, path: str) -> tuple[str, str] | None:
 async def _delete(app: App, name: str) -> None:
     """Delete a session once confirmed; its pictures and other files only when chosen."""
     about = await asyncio.to_thread(describe_deletion, name)
+    sessions = await asyncio.to_thread(session_ids, session_targets_of(name))
     if about is None:
         app.notify(f"{name} is not there any more", "warning")
         return
@@ -145,8 +150,11 @@ async def _delete(app: App, name: str) -> None:
         lines.append(
             f"Its pictures, videos and other files: {about['files']} ({size})."
         )
-        actions[0]["label"] = "Delete, keep these files"
-        actions.insert(1, {"id": "all", "label": "Delete with these files"})
+    if desks := await count_desks(sessions):
+        lines.append(f"Its creatures' desktops: {desks}.")
+    if desks or (about["files"] and not about["shown_elsewhere"]):
+        actions[0]["label"] = "Delete, keep these"
+        actions.insert(1, {"id": "all", "label": "Delete with these"})
     if about["pearls"]:
         lines.append("Its pearls go with the session; a fork keeps its own.")
     if about["node"]:
@@ -160,6 +168,8 @@ async def _delete(app: App, name: str) -> None:
     if choice in ("keep", "all"):
         done = await asyncio.to_thread(delete_saved, name, artifacts=choice == "all")
         kept = "; its files stay" if done.artifacts == "kept" else ""
+        if choice == "all" and await delete_desks_of(sessions):
+            kept += "; a desktop could not be deleted"
         app.notify(f"deleted {name}{kept}", "success")
 
 

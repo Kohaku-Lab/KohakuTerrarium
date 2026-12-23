@@ -102,6 +102,7 @@ describe("session commands", () => {
     const left = labels()
     expect(everything.filter((label) => !left.includes(label))).toEqual([
       "Open Terminal",
+      "Open Screen",
       "Open the server logs",
     ])
   })

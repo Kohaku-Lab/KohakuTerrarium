@@ -11,8 +11,9 @@ from fastapi import FastAPI
 from kohakuterrarium.api.auth.account_changes import account_changes, watch_accounts
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.worker_tokens import UnknownTokenError, WorkerTokens
-from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
-from kohakuterrarium.api.deps import keep_prompts, node_of, stop_shared
+from kohakuterrarium.api.boot_restore import restore_on_boot
+from kohakuterrarium.api.deps import node_of, open_shared, stop_shared
+from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -82,7 +83,7 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     app.state.scopes.loop = asyncio.get_running_loop()
     parts.stops_with("nodes of the accounts", app.state.scopes.evict_all_async)
     if not has_accounts:
-        keep_prompts()
+        await open_shared()
         parts.stops_with("node", stop_shared)
     if app.state.lab_mode == "lab-host":
         await _open_door(app, parts)

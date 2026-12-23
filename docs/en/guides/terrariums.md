@@ -13,11 +13,21 @@ For readers composing several creatures that need to cooperate.
 
 A **terrarium** is the runtime engine that hosts every running creature in the process. A standalone agent is a 1-creature graph; a multi-creature team is a connected graph wired by channels. The engine owns lifecycles, shared channels, hot-plug, output wiring, and the topology + session bookkeeping that follows graph changes. It runs no LLM and has no reasoning loop; the LLMs live in the creatures inside it. What the engine *does* decide is structural: which creatures share a connected component, which channel triggers fire on which agents, where each turn-end output gets delivered, which session store backs which graph. Creatures do not know they are in a terrarium; they listen on channel names, send on channel names, and the engine makes those names real.
 
-A `terrarium.yaml` config is a **recipe**: a sequence of "add these creatures, declare these channels, wire these edges" applied to the engine. It is no longer a distinct kind of entity.
+A `terrarium.yaml` config is a **recipe**: a sequence of "add these creatures, declare these channels, wire these edges" applied to the engine.
 
 Concept primer: [terrarium](../concepts/multi-agent/terrarium.md), [privileged node](../concepts/multi-agent/privileged-node.md), [dynamic graph](../concepts/multi-agent/dynamic-graph.md), [channel](../concepts/modules/channel.md).
 
 We treat terrarium as a **proposed architecture** for horizontal multi-agent: the pieces work together (wiring + channels + hot-plug + observation + lifecycle pings to root), and kt-biome's four terrariums exercise them end to end. What we're still learning is the idiom; see [position, honestly](#position-honestly) below and the [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
+
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line, files |
+|---|---|---|---|
+| Write a team as a recipe | | | A folder with a `terrarium.yaml` |
+| Start one | **New session** → **From a config** | | `kt run <recipe>`, `kt-ui <recipe>` |
+| Add a creature or a channel to a running session | The graph → **Add** | The Graph page (`alt+2`), or `/spawn` | `--add`, `--channel` of `kt run` |
+| Change who hears whom | The graph | The Graph page | `channels` and `output_wiring` in the recipe |
+| Set how far a team may grow | Settings → **Creature runtime**; for one creature, its details in the graph | Settings (`alt+5`) → **Spawned creatures** | `kt config spawn` |
 
 ## Config anatomy
 
@@ -126,7 +136,7 @@ You do not need to declare these.
 
 ## How channels connect
 
-For each creature, for each `listen:` entry, the runtime registers a `ChannelTrigger` that fires the controller when a message arrives. The system prompt receives a short topology paragraph telling the creature which channels it listens to and which it can send to.
+For each creature, for each `listen:` entry, the runtime registers a `ChannelTrigger` that fires the controller when a message arrives. The system prompt receives a short topology paragraph telling the creature which channels it listens to and which it can send to. For a privileged creature the latter is every channel of the graph.
 
 The `send_message` tool is auto-added; the creature sends by calling it with `channel` and `message` args. In the default bracket format that looks like:
 
@@ -170,6 +180,7 @@ The recipe's `root:` keyword promotes a creature inside the graph to a [privileg
 
 - Auto-listens on every creature channel in its graph.
 - Receives the `report_to_root` channel that every other creature is wired to send on.
+- Sends on every channel of the graph, as each privileged creature does; it needs no `can_send`.
 - Uses the [group tools](../concepts/glossary.md#group-tools) on the whole graph. The other members have the same tools for their own teams.
 - Auto-receives a generated "graph awareness" prompt section listing the current creatures, channels, listen / send wiring, and output-wire edges; the section refreshes when the topology changes.
 - Is the user-facing interface when a terrarium runs in TUI/CLI mode.
