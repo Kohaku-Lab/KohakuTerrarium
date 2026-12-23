@@ -102,12 +102,13 @@ class HostTokenMiddleware:
 
         # HTTP and WebSocket handshakes carry host credentials in different shapes.
         if scope["type"] == "http":
-            supplied = _bearer_from_http_headers(scope)
+            valid = sends_host_token(scope, cfg.host_token)
         else:
             # Prefer WebSocket subprotocol credentials over the query fallback.
             supplied = _token_from_ws_handshake(scope)
+            valid = _constant_time_match(supplied, cfg.host_token)
 
-        if not supplied or not _constant_time_match(supplied, cfg.host_token):
+        if not valid:
             await _reject(scope, send)
             return
 
@@ -135,6 +136,12 @@ def host_cookie(scope: Scope, host_token: str) -> tuple[str, str]:
     server = scope.get("server") or ("", 0)
     value = hmac.new(host_token.encode(), b"kt-host-cookie", hashlib.sha256)
     return f"kt_host_{server[1] or 0}", value.hexdigest()
+
+
+def sends_host_token(scope: Scope, host_token: str) -> bool:
+    """Whether the headers of an HTTP request carry ``host_token``."""
+    supplied = _bearer_from_http_headers(scope)
+    return bool(supplied) and _constant_time_match(supplied, host_token)
 
 
 def _reads_with_host_cookie(scope: Scope, host_token: str) -> bool:
@@ -290,4 +297,4 @@ _Callable = Callable
 _Any = Any
 
 
-__all__ = ["HostTokenMiddleware", "host_cookie"]
+__all__ = ["HostTokenMiddleware", "host_cookie", "sends_host_token"]

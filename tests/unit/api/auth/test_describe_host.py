@@ -101,8 +101,16 @@ def test_its_cookie_reads_but_neither_writes_nor_proves_the_token(bearer):
         assert client.get("/api/configs/server-info").status_code == 401
 
 
-def test_an_open_host_sets_no_cookie(bearer):
+def test_a_caller_let_in_without_the_token_gets_no_cookie(bearer):
     with _client(host_token="") as client:
         answer = client.get(HOST)
         assert answer.status_code == 200
         assert "set-cookie" not in answer.headers
+
+    app = create_app()
+    app.state.auth_config = AuthConfig(host_token="host")
+    with one_loop_client(app, client=("127.0.0.1", 5000)) as client:
+        answer = client.get(HOST)
+        assert answer.status_code == 200
+        assert "set-cookie" not in answer.headers
+        assert "set-cookie" in client.get(HOST, headers=TOKEN).headers

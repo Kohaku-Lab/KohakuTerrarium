@@ -29,7 +29,7 @@ from kohakuterrarium.api.auth.dependencies import (
     get_optional_user,
     holds_admin_token,
 )
-from kohakuterrarium.api.auth.middleware import host_cookie
+from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
 from kohakuterrarium.utils.logging import get_logger
@@ -40,6 +40,7 @@ router = APIRouter()
 
 
 _CAPABILITIES_SCHEMA = 1
+_HOST_COOKIE_SECONDS = 30 * 24 * 3600
 
 
 # Public authentication-policy discovery.
@@ -73,11 +74,12 @@ def describe_host(
         sent = bool(request.headers.get("x-admin-token"))
         valid = holds_admin_token(request)
         admin_token = "valid" if valid else "wrong" if sent else "missing"
-    if cfg.host_token_enabled:
+    if cfg.host_token_enabled and sends_host_token(request.scope, cfg.host_token):
         name, value = host_cookie(request.scope, cfg.host_token)
         response.set_cookie(
             key=name,
             value=value,
+            max_age=_HOST_COOKIE_SECONDS,
             httponly=True,
             samesite="strict",
             secure=request.url.scheme == "https",
