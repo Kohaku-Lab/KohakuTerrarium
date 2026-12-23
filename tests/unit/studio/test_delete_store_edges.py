@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence import delete_family
 from kohakuterrarium.studio.persistence import store as store_mod
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.sessions.live import live_sessions
@@ -55,6 +56,24 @@ class TestUnlinkRetrySeam:
         assert path in deleted or any(p.name.startswith(path.name) for p in deleted)
         _assert_gone(path)
         assert calls["n"] == 1
+
+    def test_a_file_that_is_read_for_two_seconds_is_waited_for(
+        self, tmp_path, monkeypatch
+    ):
+        path = _closed_store(tmp_path)
+        monkeypatch.setattr(store_mod, "_SESSION_DIR", tmp_path)
+        waited = []
+        monkeypatch.setattr(delete_family.time, "sleep", waited.append)
+        real_replace = Path.replace
+
+        def replace(self, target):
+            if self == path and sum(waited) < 2:
+                raise PermissionError(13, "somebody reads it")
+            return real_replace(self, target)
+
+        monkeypatch.setattr(Path, "replace", replace)
+        assert store_mod.delete_session_files("alice") == [path]
+        _assert_gone(path)
 
     def test_missing_file_during_retry_is_success(self, tmp_path, monkeypatch):
         path = _closed_store(tmp_path)
