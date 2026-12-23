@@ -19,7 +19,6 @@ import {
   stripGroupOf,
   stripInsertionIndex,
 } from "@/components/shell/tabStripLayout"
-import { edgeOf } from "@/composables/useChatTabDrag"
 import { useTabsStore } from "@/stores/tabs"
 import { openSessionScopeAt } from "@/utils/attentionNavigation"
 import {
@@ -29,6 +28,7 @@ import {
   popoutWindowsSupported,
 } from "@/utils/hostBridge"
 import { dragOutPosition, ghostTransition, popOutSession } from "@/utils/popout"
+import { edgeOf } from "@/utils/dropEdge"
 
 const GRAB_THRESHOLD = 4
 const GRABBING_CLASS = "kt-tab-dragging"

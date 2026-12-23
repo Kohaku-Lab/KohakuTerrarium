@@ -12,7 +12,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import NewSessionDialog from "@/components/shell/newSession/NewSessionDialog.vue"
+import { NewSessionDialog } from "@/components/shell/newSession/lazyDialog"
 import { useGoToApp } from "@/components/shell/rail/useOpenStudio"
 import { useTabsStore } from "@/stores/tabs"
 import { useI18n } from "@/utils/i18n"

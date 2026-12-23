@@ -26,6 +26,7 @@ describe("DesktopOpenHost", () => {
     expect(wrapper.find('[data-test="dialog"]').exists()).toBe(false)
 
     window.dispatchEvent(new CustomEvent(OPEN_WORKSPACE_EVENT, { detail: { path: "/work/proj" } }))
+    await vi.dynamicImportSettled()
     await flushPromises()
     expect(wrapper.find('[data-test="dialog"]').attributes("data-pwd")).toBe("/work/proj")
 
