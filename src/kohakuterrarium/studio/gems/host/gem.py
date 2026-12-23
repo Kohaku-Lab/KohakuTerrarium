@@ -387,9 +387,10 @@ class LivingGem:
 
     async def _stop_work(self) -> None:
         """Interrupt its own turn and the sessions it has running."""
-        creatures = [self.session.creature] if self.session.creature else []
+        found = [self.session.creature] if self.session.creature else []
         for session_id in self.watcher.own_sessions():
-            creatures += members(self._service, session_id)
+            found += members(self._service, session_id)
+        creatures = {creature.creature_id: creature for creature in found}.values()
         busy = [
             creature
             for creature in creatures
