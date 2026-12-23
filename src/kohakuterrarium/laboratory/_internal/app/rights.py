@@ -74,7 +74,16 @@ _TABLE: dict[str, dict[str, dict[str, Rule]]] = {
         "terrarium.broadcast": _CHANNELS,
         "terrarium.output_wire": {"inject": always},
         "terrarium.session.sync": dict.fromkeys(
-            ("meta", "event", "withdraw", "ends"), always
+            (
+                "meta",
+                "event",
+                "withdraw",
+                "ends",
+                "artifacts",
+                "artifact_piece",
+                "artifact_end",
+            ),
+            always,
         ),
         "terrarium.stream": {"frame": always},
     },

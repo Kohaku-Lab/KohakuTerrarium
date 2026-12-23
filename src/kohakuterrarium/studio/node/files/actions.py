@@ -7,8 +7,14 @@ a limited caller is held to the open folders anyway.
 import asyncio
 import base64
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.session.store.records.artifacts import (
+    artifacts_folder,
+    resolve_artifact_file,
+)
 from kohakuterrarium.studio.attach.workspace import files, scoped
 from kohakuterrarium.studio.attach.workspace.source import read_part
 from kohakuterrarium.studio.node.files import access
@@ -121,6 +127,22 @@ async def creature_part(
     return await asyncio.to_thread(read_it)
 
 
+@node_op("files.session_part")
+async def session_part(
+    service: LocalTerrariumService, *, session_id: str, name: str, offset: int
+) -> dict[str, Any]:
+    """:func:`part` of the artifact ``name`` of a session that runs here."""
+    store = service.engine._session_stores.get(session_id)
+    if store is None:
+        raise NotFoundError(f"session {session_id!r} does not run here")
+
+    def read_it() -> dict[str, Any]:
+        folder = artifacts_folder(Path(store.path))
+        return read_part(resolve_artifact_file(folder, name), offset)
+
+    return await asyncio.to_thread(read_it)
+
+
 async def _sent(port: NodePort) -> AsyncIterator[bytes]:
     """The bytes a caller sends in ``data`` frames until ``end``.
 
@@ -178,6 +200,7 @@ __all__ = [
     "part",
     "read",
     "rename",
+    "session_part",
     "space",
     "tree",
     "upload",

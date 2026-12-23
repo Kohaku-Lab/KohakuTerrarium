@@ -5,21 +5,31 @@ when this router is mounted under ``/api/sessions``.
 """
 
 import asyncio
-import mimetypes
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Depends
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, Request
 
-from kohakuterrarium.api.content_headers import untrusted_content_headers
+from kohakuterrarium.api.deps import get_service_factory
+from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.studio.attach.workspace.source import (
+    FileSource,
+    file_here,
+    file_in_parts,
+)
 from kohakuterrarium.studio.persistence.artifacts import (
     resolve_artifact_file,
     resolve_artifacts_dir,
 )
+from kohakuterrarium.studio.persistence.viewer.paths import (
+    normalize_session_stem,
+    resolve_session_path,
+)
+from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
 
@@ -49,27 +59,62 @@ def _resolve_artifact(
     raise missing
 
 
+async def _where_it_runs(
+    request: Request, service: TerrariumService, session_name: str, name: str
+) -> FileSource | None:
+    """An artifact that has not reached this server yet, from the session's machine.
+
+    ``None`` when no machine that is connected runs the session.
+    """
+    mirror = getattr(request.app.state, "session_mirror", None)
+    owner = mirror.owner_of(session_name) if mirror is not None else ""
+    if not owner or owner not in service.connected_nodes():
+        return None
+    args = {"session_id": session_name, "name": name}
+    return await file_in_parts(
+        lambda offset: service.node_call(
+            "files.session_part", {**args, "offset": offset}, node=owner
+        )
+    )
+
+
+def _session_open_to(folders: SessionFolders, session_name: str) -> str | None:
+    """The id of the saved session of exactly this name, if the caller may open it."""
+    for folder, _partial in folders.attempts():
+        path = resolve_session_path(session_name, folder, partial=False)
+        if path is not None:
+            return normalize_session_stem(path)
+    return None
+
+
 @router.get("/{session_name}/artifacts/{filepath:path}")
 async def get_session_artifact(
     session_name: str,
     filepath: str,
+    request: Request,
     folders: SessionFolders = Depends(get_session_folders),
+    service: Callable[[], TerrariumService] = Depends(get_service_factory),
 ):
     """Serve a session artifact while enforcing directory containment.
 
     ``filepath`` is relative to ``<session>.artifacts/``. Absolute paths and
-    traversal outside that directory are rejected by resolution. Filesystem
-    inspection runs in a worker thread, while ``FileResponse`` handles streaming
-    without blocking the event loop.
+    traversal outside that directory are rejected by resolution. A file that a
+    session of another machine has just made is read there.
     """
     decoded = unquote(filepath)
-    candidate = await asyncio.to_thread(
-        _resolve_artifact, session_name, decoded, folders
-    )
-    mime = mimetypes.guess_type(candidate.name)[0] or "application/octet-stream"
-    return FileResponse(
-        candidate, media_type=mime, headers=untrusted_content_headers(mime)
-    )
+    try:
+        found = await asyncio.to_thread(
+            _resolve_artifact, session_name, decoded, folders
+        )
+    except NotFoundError:
+        session_id = await asyncio.to_thread(_session_open_to, folders, session_name)
+        source = session_id and await _where_it_runs(
+            request, service(), session_id, decoded
+        )
+        if not source:
+            raise
+        return file_answer(source)
+    return file_answer(await asyncio.to_thread(file_here, found))
 
 
 @router.get("/{session_name}/artifact-path/{filepath:path}")

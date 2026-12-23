@@ -10,13 +10,12 @@ from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request, Response
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi import APIRouter, Depends, Request
 
 from kohakuterrarium.api.account_folder import get_account_folder
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.api.deps import get_service_factory
+from kohakuterrarium.api.file_answer import file_answer
 from kohakuterrarium.api.schemas import FileDelete, FileMkdir, FileRename, FileWrite
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.attach.workspace import files as workspace_files
@@ -168,17 +167,6 @@ async def read_file(
     )
 
 
-def _sent(source: FileSource) -> Response:
-    """The bytes of ``source`` as they are read."""
-    headers = untrusted_content_headers(source.media_type)
-    if source.path is not None:
-        return FileResponse(source.path, media_type=source.media_type, headers=headers)
-    headers["Content-Length"] = str(source.size)
-    return StreamingResponse(
-        source.parts, media_type=source.media_type, headers=headers
-    )
-
-
 @router.get("/raw")
 async def read_file_raw(
     path: str,
@@ -195,7 +183,7 @@ async def read_file_raw(
     a ``download`` may be larger than what a page shows.
     """
     if not _is_scoped(session, creature):
-        return _sent(await files.open(path))
+        return file_answer(await files.open(path))
     source = await scoped_files.open_file(
         service(),
         session,
@@ -205,7 +193,7 @@ async def read_file_raw(
         check=paths.check,
         private_closed=not paths.everything,
     )
-    return _sent(source)
+    return file_answer(source)
 
 
 @router.get("/space")
