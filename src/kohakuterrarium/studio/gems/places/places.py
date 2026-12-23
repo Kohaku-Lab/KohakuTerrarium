@@ -12,10 +12,10 @@ from kohakuterrarium.llm.media.reference import session_media_path
 from kohakuterrarium.studio.chat.conversation import Conversation, Said, TurnOver
 from kohakuterrarium.studio.chat.door import ChatDoor
 from kohakuterrarium.studio.chat.record import MINE, Heard, Link, Place
-from kohakuterrarium.studio.gems.host.letters import LETTER_CHARS
 from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
 from kohakuterrarium.studio.gems.talk.places import places_prompt
 from kohakuterrarium.studio.manage.caller import Outcome, Reach
+from kohakuterrarium.studio.manage.letters import LETTER_CHARS
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:

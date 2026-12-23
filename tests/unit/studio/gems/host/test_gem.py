@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.gems.host import letters
+from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.sessions.live.registry import live_sessions

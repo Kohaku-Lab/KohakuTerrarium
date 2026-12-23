@@ -311,7 +311,7 @@ class TestCodex:
 
 def test_no_command_that_is_taught_has_a_bare_at_or_hash_sign():
     """PowerShell drops a bare ``@name``; every shell drops a bare ``#name``."""
-    assert re.findall(r"(?<!['\w])[@#]\w+", client.SKILL) == []
+    assert re.findall(r"(?<!['\w/])[@#]\w+", client.SKILL) == []
 
 
 class TestOther:
@@ -391,3 +391,80 @@ class TestOther:
 def test_an_address_where_nobody_answers():
     with pytest.raises(Unreachable, match="127.0.0.1:1"):
         client.post("http://127.0.0.1:1", "call", {})
+
+
+class TestTheWholeKt:
+    @pytest.fixture
+    def seat(self, kt, monkeypatch, capsys):
+        real = kt.post
+
+        def post(url, path, payload, key=""):
+            answer = real(url, path, payload, key)
+            return {**answer, "whole_kt": True} if path == "join" else answer
+
+        monkeypatch.setattr(client, "post", post)
+        assert main(["join", "code"]) == 0
+        assert "manage the whole KT" in capsys.readouterr().out
+        return kt
+
+    def test_who_shows_every_session(self, seat, capsys):
+        session = {
+            "name": "fox",
+            "title": "Fix it",
+            "folder": "/w",
+            "creatures": [{"name": "ada", "state": "idle"}],
+        }
+        you = {"name": "claude", "whole_kt": True}
+        seat.answers["who"] = [
+            {"you": you, "sessions": [session], "managers": ["Ruby"]},
+            {"you": you, "sessions": [], "managers": []},
+        ]
+        main(["who"])
+        said = capsys.readouterr().out
+        assert 'fox "Fix it" in /w: ada idle' in said and "Ruby" in said
+        main(["who"])
+        assert "No session is running." in capsys.readouterr().out
+
+    def test_commands_say_what_the_server_understands(self, seat, capsys):
+        seat.answers["read"] = [{"text": "> hi\nhello"}]
+        seat.answers["decide"] = [{"text": "done"}] * 2
+        seat.answers["listen"] = [{}]
+        seat.answers["call"] = [{"text": "started", "failed": False}] * 2
+        main(["read", "fox", "--last", "2"])
+        assert capsys.readouterr().out == "> hi\nhello\n"
+        main(["allow", "fox/ada"])
+        main(["deny", "fox"])
+        main(["listen", "fox"])
+        assert "You listen to fox." in capsys.readouterr().out
+        main(["spawn", "swe", "fix  the\nbug", "--project", "/w"])
+        main(["spawn", "swe", "fix", "--name", "Bug"])
+        assert seat.asked[1:5] == [
+            ("read", {"at": "fox", "last": 2}),
+            ("decide", {"to": "fox/ada", "allow": True}),
+            ("decide", {"to": "fox", "allow": False}),
+            ("listen", {"channel": "fox", "on": True}),
+        ]
+        first, second = (body for _verb, body in seat.asked[5:])
+        assert first["tool"] == "kt_start"
+        assert first["args"] == {
+            "with": "swe",
+            "task": "fix  the\nbug",
+            "title": "fix the bug",
+            "project": "/w",
+        }
+        assert second["args"]["title"] == "Bug"
+
+    def test_a_session_alone_is_enough_for_only(self, seat, capsys):
+        seat.answers["wait"] = [
+            news(message("no", sender="owl/ada")),
+            news(message("yes", sender="fox/ada", mid="m2"), at=2),
+        ]
+        main(["wait", "--only", "fox"])
+        assert "fox/ada -> you: yes" in capsys.readouterr().out
+
+    def test_a_guest_of_one_session_is_told_so(self, kt, capsys):
+        main(["join", "code"])
+        for words in (["allow", "bob"], ["read", "fox"]):
+            assert main(words) == 1
+            assert "invited to the whole KT" in capsys.readouterr().err
+        assert len(kt.asked) == 1

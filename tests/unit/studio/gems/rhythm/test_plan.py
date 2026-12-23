@@ -7,8 +7,8 @@ import pytest
 
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import RHYTHMS, GemSettings
-from kohakuterrarium.studio.gems.record.work import STATES, WorkItem
 from kohakuterrarium.studio.gems.rhythm.plan import due, next_morning, next_wake
+from kohakuterrarium.studio.manage.record.work import STATES, WorkItem
 
 DAY = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()  # a Monday
 HOUR, MINUTE = 3600, 60

@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from fastapi import HTTPException
 from starlette.requests import HTTPConnection
@@ -16,7 +16,9 @@ from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.caller_limits import limits_of_account
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.link.keys import Link, LinkKeys
+from kohakuterrarium.api.symbionts.keeper import symbionts_of
 from kohakuterrarium.errors import ConflictError, NotFoundError
+from kohakuterrarium.studio.symbionts.symbiont import SymbiontGoneError
 
 if TYPE_CHECKING:
     from kohakuterrarium.api.auth.models import User
@@ -72,6 +74,13 @@ async def open_sessions(service: "TerrariumService") -> list[OpenSession]:
     return found
 
 
+class Inviter(NamedTuple):
+    """The account that invited (``None`` without accounts), and its KT."""
+
+    service: "TerrariumService"
+    user: "User | None"
+
+
 async def find_open(service: "TerrariumService", link: Link) -> OpenSession | None:
     """The live graph of the session ``link`` belongs to, if it is open."""
     sessions = [s for s in await open_sessions(service) if s.residents]
@@ -104,8 +113,8 @@ def _owner(link: Link) -> "User | None":
 @asynccontextmanager
 async def _as_inviter(
     conn: HTTPConnection, link: Link, named: Any = None
-) -> "AsyncIterator[TerrariumService]":
-    """The service of the account that invited the guest, with its limits in force.
+) -> AsyncIterator[Inviter]:
+    """The account that invited the guest and its service, with its limits in force.
 
     Raises a 403 when a string in ``named`` is a path that account may not name.
     """
@@ -115,7 +124,7 @@ async def _as_inviter(
     if refusal:
         raise HTTPException(403, paths.answer(refusal))
     with limits_of_account(paths, owner):
-        yield get_service(conn, owner)
+        yield Inviter(get_service(conn, owner), owner)
 
 
 async def _seat(
@@ -147,6 +156,24 @@ async def _seat(
     return {**seat, "session": session.title, "privileged": link.privileged}
 
 
+async def _seat_manager(
+    conn: HTTPConnection, inviter: Inviter, keys: LinkKeys, link: Link, name: str
+) -> dict[str, Any]:
+    host = await symbionts_of(conn, inviter.user)
+    one = await host.seat(link.guest_id, name)
+    await asyncio.to_thread(
+        keys.seated, link.guest_id, name=one.name, graph_id="", session_name=""
+    )
+    return {
+        "guest_id": link.guest_id,
+        "name": one.name,
+        "cursor": one.cursor(),
+        "session": "the whole KT",
+        "privileged": True,
+        "whole_kt": True,
+    }
+
+
 async def join(conn: HTTPConnection, code: str, name: str) -> dict[str, Any]:
     """Accept an invitation; returns the guest's key and its place."""
     keys = LinkKeys()
@@ -155,8 +182,11 @@ async def join(conn: HTTPConnection, code: str, name: str) -> dict[str, Any]:
         raise GuestRefusedError(_NO_CODE)
     key, link = accepted
     try:
-        async with _as_inviter(conn, link) as service:
-            seat = await _seat(service, keys, link, name)
+        async with _as_inviter(conn, link) as inviter:
+            if link.whole_kt:
+                seat = await _seat_manager(conn, inviter, keys, link, name)
+            else:
+                seat = await _seat(inviter.service, keys, link, name)
     except BaseException:
         await asyncio.to_thread(keys.give_back, code, link)
         raise
@@ -185,12 +215,15 @@ async def call(
     verb, body = await read()
     if verb == "leave":
         await asyncio.to_thread(keys.forget, link.guest_id)
+    if link.whole_kt:
+        return await _manage(conn, keys, key, link, verb, body)
     while True:
         # Counted before the account is looked up, so that no change is missed.
         with _connection_of(conn, link) as connected:
             async with _as_inviter(
                 conn, link, body if verb == "call" else None
-            ) as service:
+            ) as inviter:
+                service = inviter.service
                 request = service.guest_request(link.guest_id, verb=verb, body=body)
                 try:
                     if verb == "wait" and connected is not None:
@@ -208,6 +241,35 @@ async def call(
                 link = await _holder(keys, key)
                 if unseated:
                     await _seat(service, keys, link, link.name)
+
+
+async def _manage(
+    conn: HTTPConnection,
+    keys: LinkKeys,
+    key: str,
+    link: Link,
+    verb: str,
+    body: dict[str, Any],
+) -> dict[str, Any]:
+    """Run one request of an agent that manages the whole KT."""
+    while True:
+        with _connection_of(conn, link) as connected:
+            async with _as_inviter(
+                conn, link, body if verb == "call" else None
+            ) as inviter:
+                host = await symbionts_of(conn, inviter.user)
+                if verb == "leave":
+                    await host.dismiss(link.guest_id)
+                    return {"left": True}
+                one = await host.seat(link.guest_id, link.name)
+                request = one.handle(verb, body)
+                try:
+                    if verb == "wait" and connected is not None:
+                        return await connected.unless_ended(request)
+                    return await request
+                except (RightsChangedError, SymbiontGoneError):
+                    # Its account, its engine or its key has changed.
+                    link = await _holder(keys, key)
 
 
 def _connection_of(conn: HTTPConnection, link: Link) -> Any:

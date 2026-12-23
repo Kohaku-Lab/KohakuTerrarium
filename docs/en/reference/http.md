@@ -770,6 +770,24 @@ logged in gets 401.
 
 ---
 
+## Symbionts
+
+Agents outside KT that manage the whole KT of the caller's account; see
+[Symbionts](../guides/symbionts.md#the-whole-kt). Accounts and laboratory hosts: as for Gems.
+
+| Method + path | Purpose |
+|---|---|
+| `GET /api/symbionts` | `symbionts`: `id`, `name`, `here`, `waiting`, `last_seen`, `left`, `unread`, `open_work`, those that left included; `invitations`: `guest_id`, `expires_at`. |
+| `POST /api/symbionts/invitations` | A one-time `code`, given only in this answer, with `guest_id` and `expires_at`. |
+| `DELETE /api/symbionts/{id}` | End its stay, or take back an invitation; the record is kept. |
+| `DELETE /api/symbionts/{id}/record` | Delete the record of one that has left. |
+| `GET /api/symbionts/{id}/timeline` | `entries`, newest first, and `more`. Query: `limit`, `before` (a `seq`). |
+| `GET /api/symbionts/{id}/work` | Its list. |
+| `POST /api/symbionts/{id}/messages` | Words of the user: `text`. |
+| `POST /api/symbionts/{id}/read` | The user has seen everything up to the entry `seq`. |
+
+---
+
 ## Drive records
 
 Records for the [Drive runtime](../concepts/multi-agent/drive.md). A

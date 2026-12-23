@@ -1,4 +1,4 @@
-"""The clock a Gem lives by."""
+"""The clock a manager lives by."""
 
 import asyncio
 import time

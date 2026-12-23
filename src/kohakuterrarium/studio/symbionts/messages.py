@@ -1,0 +1,82 @@
+"""Entries of a timeline as the messages ``kt-link`` prints.
+
+An address in ``from`` or ``to`` can be written to as it stands.
+"""
+
+from typing import Any
+
+USER = "user"
+#: What it did or said itself.
+OWN_KINDS = frozenset({"told", "did", "joined", "left"})
+_NEWS = {
+    "ended": "has finished its turn",
+    "failed": "has failed",
+    "interrupted": "was interrupted by the user",
+}
+_DEEDS = {
+    "started": 'started with the title "{title}"',
+    "continued": 'continued "{title}"',
+    "allowed": "allowed {text}",
+    "denied": "denied {text}",
+    "noted": "{item} [{state}] {text}",
+    "finished": "{item} [{state}] {text}",
+}
+
+
+def is_own(entry: dict[str, Any]) -> bool:
+    return entry["kind"] in OWN_KINDS
+
+
+def as_message(entry: dict[str, Any], name: str) -> dict[str, Any]:
+    """One entry for the Symbiont ``name``."""
+    own = is_own(entry)
+    sender, to, text = _words(entry, name)
+    return {
+        "id": str(entry["seq"]),
+        "ts": entry["at"],
+        "kind": entry["kind"],
+        "channel": None,
+        "from": sender,
+        "to": to,
+        "text": text,
+        "reply_to": entry.get("reply_to"),
+        "own": own,
+    }
+
+
+def _words(entry: dict[str, Any], name: str) -> tuple[str, str, str]:
+    kind, text = entry["kind"], entry.get("text") or ""
+    match kind:
+        case "user":
+            return USER, name, text
+        case "told":
+            return name, USER, text
+        case "did":
+            return name, _address(entry) or "your list", _deed(entry)
+        case "joined" | "left":
+            return name, USER, kind
+        case "asks":
+            choices = " | ".join(entry.get("choices") or ())
+            options = f" [{choices}]" if choices else ""
+            return _address(entry), name, f"asks {entry['question']}: {text}{options}"
+        case "stopped":
+            return entry["session"], name, "was stopped by the user"
+        case _ if kind in _NEWS:
+            said = f": {text}" if text else ""
+            return _address(entry), name, _NEWS[kind] + said
+    return _address(entry), name, text
+
+
+def _address(entry: dict[str, Any]) -> str:
+    if entry.get("place"):
+        return entry["place"]
+    places = (entry.get("session"), entry.get("creature"))
+    return "/".join(place for place in places if place)
+
+
+def _deed(entry: dict[str, Any]) -> str:
+    blank = {"title": "", "text": "", "item": "", "state": ""}
+    return _DEEDS.get(entry["do"], "{text}").format_map({**blank, **entry})
+
+
+__all__ = ["USER", "as_message", "is_own"]

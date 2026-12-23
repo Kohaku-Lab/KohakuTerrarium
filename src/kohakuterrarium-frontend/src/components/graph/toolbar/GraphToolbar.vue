@@ -161,7 +161,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeOutside))
 const addItems = computed(() => [
   { id: "creature", label: t("graph.action.addCreature"), icon: "i-carbon-bot", disabled: !view.model.sessions.length || view.isSample },
   { id: "channel", label: t("graph.action.addChannel"), icon: "i-carbon-flow-stream", disabled: !view.model.sessions.length || view.isSample },
-  { id: "guest", label: t("guests.title"), icon: "i-carbon-partnership", disabled: !view.model.sessions.length || view.isSample },
+  { id: "guest", label: t("guests.title"), icon: "i-carbon-partnership" },
   { id: "session", label: t("graph.action.newSession"), icon: "i-carbon-network-4", disabled: view.lockedSession },
 ])
 

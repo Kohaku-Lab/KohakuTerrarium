@@ -4,8 +4,9 @@ from datetime import datetime, timezone
 
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
-from kohakuterrarium.studio.gems.record.work import WorkItem
-from kohakuterrarium.studio.gems.talk.wake_text import ITEMS_SHOWN, wake_text
+from kohakuterrarium.studio.gems.talk.wake_text import wake_text
+from kohakuterrarium.studio.manage.record.entries import ITEMS_SHOWN
+from kohakuterrarium.studio.manage.record.work import WorkItem
 
 NOW = datetime(2027, 1, 5, 9, tzinfo=timezone.utc).timestamp()
 

@@ -1,9 +1,9 @@
-"""``studio/gems/record/work.py``."""
+"""``studio/manage/record/work.py``."""
 
 import pytest
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.studio.gems.record.work import WorkList
+from kohakuterrarium.studio.manage.record.work import WorkList
 
 
 def test_entries_change_and_survive(tmp_path):
