@@ -2022,6 +2022,8 @@ export default {
   "lab.count.machines": "{n} 台のマシン",
   "lab.graphAll": "グラフ",
   "lab.graphAll.hint": "実行中のすべてのセッションのグラフ",
+  "lab.previews": "プレビュー",
+  "lab.previews.hint": "各セッションのグラフをカードに表示",
   "lab.menu.inside": "中を見る",
   "lab.menu.inspector": "インスペクターを開く",
   "lab.session.more": "その他",

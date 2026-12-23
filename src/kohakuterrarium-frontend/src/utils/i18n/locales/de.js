@@ -2009,6 +2009,8 @@ export default {
   "lab.count.machines": "{n} Rechner",
   "lab.graphAll": "Graph",
   "lab.graphAll.hint": "Der Graph aller laufenden Sitzungen",
+  "lab.previews": "Vorschau",
+  "lab.previews.hint": "Den Graphen jeder Sitzung auf ihrer Kachel zeigen",
   "lab.menu.inside": "Hineinschauen",
   "lab.menu.inspector": "Inspektor öffnen",
   "lab.session.more": "Mehr",

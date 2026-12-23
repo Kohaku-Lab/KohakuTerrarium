@@ -1991,6 +1991,8 @@ export default {
   "lab.count.machines": "컴퓨터 {n}대",
   "lab.graphAll": "그래프",
   "lab.graphAll.hint": "실행 중인 모든 세션의 그래프",
+  "lab.previews": "미리보기",
+  "lab.previews.hint": "각 세션의 그래프를 카드에 표시",
   "lab.menu.inside": "안을 들여다보기",
   "lab.menu.inspector": "인스펙터 열기",
   "lab.session.more": "더 보기",
