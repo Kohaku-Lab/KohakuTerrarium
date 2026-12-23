@@ -366,6 +366,14 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 父 agent 沒有 output router 時會拒絕該呼叫。見
 [父代理的策略](../guides/sub-agents.md#父代理的策略)。
 
+由帶 permgate 的 creature 衍生出來的 creature（`group_add_node`、
+`group_spawn_child`）也執行 permgate，它再衍生的也一樣。它以衍生當下衍生者的
+選項為起點，即使自身設定沒有啟用 permgate。自身設定只能更嚴格：只有兩邊都放行
+的工具才不詢問，`timeout_s` 取較短的一方。「Always allow」不會傳下去。問題出現在
+衍生的 creature 自己的輸出上，creature 清單會顯示它在等待。沒有人能回答時，呼叫
+會等到 `timeout_s` 到時為止。沒有 permgate 的衍生者不傳遞任何設定。由使用者啟動的
+creature 不受影響。
+
 網頁 UI 與 TUI 把批准渲染成輸出流上的內聯 prompt；CLI 也透過同一個
 output bus 出場，並經由 input loop 回覆。沒有使用者介面的無頭部署應該
 關掉 permgate 或設 `timeout_s`，讓沒人回應的呼叫被拒絕，而不是一直等。
