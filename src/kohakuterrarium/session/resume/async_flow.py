@@ -45,6 +45,8 @@ async def inject_saved_state_async(
     store: SessionStore,
     agent_name: str,
     saved: SavedConversation | None = None,
+    *,
+    keep_model: bool = False,
 ) -> None:
     """Restore saved state on the store's affinity thread.
 
@@ -52,7 +54,9 @@ async def inject_saved_state_async(
     including the event scan and conversation replay — leaves the caller's
     event loop.
     """
-    await store.run(inject_saved_state, agent, store, agent_name, saved)
+    await store.run(
+        inject_saved_state, agent, store, agent_name, saved, keep_model=keep_model
+    )
 
 
 async def _resume_agent_from_open_store_async(
@@ -81,7 +85,13 @@ async def _resume_agent_from_open_store_async(
         output_module=output_module,
     )
 
-    await inject_saved_state_async(agent, store, agent_name, read.pop(agent_name, None))
+    await inject_saved_state_async(
+        agent,
+        store,
+        agent_name,
+        read.pop(agent_name, None),
+        keep_model=llm is not None,
+    )
 
     # Attachment can recover an interrupted text segment, including another
     # event scan. Keep it on the same worker as state injection; the agent

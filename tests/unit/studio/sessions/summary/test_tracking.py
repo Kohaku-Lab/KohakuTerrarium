@@ -2,7 +2,6 @@
 
 from types import SimpleNamespace
 
-from kohakuterrarium.core.agent.history import compact as _agent_compact
 from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.identity.session_summary import SummarySettings
@@ -96,7 +95,6 @@ async def test_without_a_separate_provider_the_session_model_is_never_shared(
     tmp_path, scripted, creature_dir, monkeypatch
 ):
     monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "llm")
-    monkeypatch.setattr(_agent_compact, "resolve_controller_llm", lambda *a, **k: None)
     scripted["script"] = [ScriptEntry("Should not be used", match=LLM_MARKER), "OK."]
     engine = Terrarium(session_dir=str(tmp_path / "sessions"))
     service = LocalTerrariumService(engine)
