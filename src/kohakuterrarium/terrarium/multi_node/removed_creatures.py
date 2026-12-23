@@ -1,9 +1,9 @@
 """The creatures that a machine still has to remove or stop once it is back."""
 
 import asyncio
-from collections.abc import AsyncIterator, Collection, Hashable
-from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from collections.abc import AsyncIterator, Collection, Hashable, Iterator
+from contextlib import asynccontextmanager, contextmanager
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.multi_node.notes import Notes
@@ -71,6 +71,7 @@ class RemovedCreatures(Notes[RemovedCreature]):
         #: Held by who carries notes out; ``under_way`` are those of that run.
         self.lock = asyncio.Lock()
         self.under_way: set[Hashable] = set()
+        self._returning: set[str] = set()
         # Those that their machine is told at this moment, set once it has answered.
         self._being_told: dict[str, asyncio.Event] = {}
 
@@ -105,10 +106,27 @@ class RemovedCreatures(Notes[RemovedCreature]):
             self._take_off(note.key)
         return bool(stops)
 
-    def resumed(self, graph_id: str) -> None:
-        """Drop what was asked of a run of a session that is resumed elsewhere."""
+    @contextmanager
+    def returning(self, graph_ids: Collection[str]) -> Iterator[None]:
+        """These graphs come back by themselves: their creatures stay held back."""
+        before = self._returning
+        self._returning = before | set(graph_ids)
+        try:
+            yield
+        finally:
+            self._returning = before
+
+    def resumed(self, graph_id: str, machine: str, process: str) -> None:
+        """Drop what was asked of the run before of a session that is resumed.
+
+        Where nobody asked for the resume, it is asked of the new run instead.
+        """
         for note in self.of([graph_id]):
-            if note.is_hold:
+            if not note.is_hold:
+                continue
+            if graph_id in self._returning and note.machine == machine:
+                self.add(replace(note, process=process))
+            else:
                 self._take_off(note.key)
 
     @asynccontextmanager

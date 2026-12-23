@@ -1,12 +1,13 @@
 <template>
-  <div v-if="serverSilent && !addressClosed && !backendState" ref="bar" class="kt-silent-bar fixed top-0 inset-x-0 z-50 px-3 py-1.5 text-xs text-center break-words border-b border-amber/40 text-warm-800 dark:text-warm-100" role="alert" data-test="server-silent"><span class="i-carbon-connection-signal-off inline-block align-[-2px] mr-1.5 text-amber" aria-hidden="true" />{{ t("remote.silent") }}</div>
+  <div v-if="silent" ref="bar" class="kt-silent-bar fixed top-0 inset-x-0 z-50 px-3 py-1.5 text-xs text-center break-words border-b border-amber/40 text-warm-800 dark:text-warm-100" role="alert" data-test="server-silent"><span class="i-carbon-connection-signal-off inline-block align-[-2px] mr-1.5 text-amber" aria-hidden="true" />{{ t("remote.silent") }}</div>
 </template>
 
 <script setup>
-import { ref } from "vue"
+import { computed, ref } from "vue"
 
 import { backendState } from "@/features/shell/desktop/backendState"
 import { useTopBar } from "@/features/shell/macro/useTopBar"
+import { appNotice } from "@/platform/desktop/vscode/app"
 import { useI18n } from "@/platform/i18n/i18n"
 import { addressClosed } from "@/platform/ws/addressClosed"
 import { serverSilent } from "@/platform/ws/serverSilent"
@@ -15,6 +16,8 @@ import { serverSilent } from "@/platform/ws/serverSilent"
 const { t } = useI18n()
 const bar = ref(null)
 useTopBar(bar)
+// Each of these says more in its own place.
+const silent = computed(() => serverSilent.value && !addressClosed.value && !backendState.value && appNotice.value !== "gone")
 </script>
 
 <style scoped>

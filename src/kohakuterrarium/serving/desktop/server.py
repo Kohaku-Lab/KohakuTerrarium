@@ -25,6 +25,7 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.process_name import APP, set_process_name
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 logger = get_logger(__name__)
@@ -77,6 +78,7 @@ def start_desktop_server(port: int, log_level: str, *, source: bool = False):
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
     os.environ["KT_STARTUP_SURFACE"] = "desktop"
+    set_process_name(APP)
     enable_file_logging()
     set_level(log_level)
     enable_stderr_logging(log_level)

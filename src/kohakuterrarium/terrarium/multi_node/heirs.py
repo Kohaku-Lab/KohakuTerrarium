@@ -49,8 +49,9 @@ class Heirs:
         return len(self._waiting)
 
     def keep_on(self, line: ShelfLine) -> None:
-        """Keep them on ``line``, and go on with those of the process before."""
-        new, self._waiting, self._line = self._waiting, [], line
+        """Keep them on ``line``, and go on with those that are there."""
+        new = [note for note, number in self._waiting if number is None]
+        self._waiting, self._line = [], line
         for one in line.everything():
             try:
                 note = Heir.from_data(one.message)
@@ -59,7 +60,7 @@ class Heirs:
                 continue
             self.known = dict.fromkeys(note.ids, note.heir) | self.known
             self._waiting.append((note, one.number))
-        for note, _number in new:
+        for note in new:
             self._wait(note)
 
     def add(

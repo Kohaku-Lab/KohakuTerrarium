@@ -21,7 +21,7 @@ tags:
 
 由 VS Code 启动的 KT，在 VS Code 关掉之后会继续运行，你的生物也是。用 `kt serve stop` 结束它。
 
-安装版的[桌面应用](desktop-app.md)不让其他程序连到它的服务器，扩展也连不上。扩展会用 `kt serve start` 另外启动一个 KT；两边用的是同一份会话与设置。
+[桌面应用](desktop-app.md)开着、又没有其他 KT 在运行时，这里显示的就是应用的 KT，会话也是同一份。退出应用时它也会结束，这时可以按 **在这里启动一个**。应用只是重新启动时，这里会等它，然后自己继续。先由 VS Code 启动了 KT、后来才打开应用的话，这里仍然用原来那个。一个会话同时只在其中一边开着，另一边会说明是谁开着它。
 
 在你没有信任的文件夹里，VS Code 会停用这个扩展。
 
@@ -57,7 +57,7 @@ tags:
 | `kohakuterrarium.startAutomatically` | 打开画面时，没有 KT 在运行就启动。默认开启 |
 | `kohakuterrarium.command` | `kt` 的完整路径，例如虚拟环境里的那一个。留空就用 `PATH` 上的，或一行安装放的那一个 |
 
-扩展会在端口 8001 到 8050，以及 `kt serve start` 记下的地址查找 KT。要用别的 KT，运行命令 **设置 KohakuTerrarium 的地址**；用 **自动查找 KohakuTerrarium** 改回来。设了[主机令牌或账户](authentication.md)时，页面会要你登录一次，并存在 VS Code 的机密存储里。
+扩展会在端口 8001 到 8050，`kt serve start` 记下的地址，以及桌面应用里查找 KT。要用别的 KT，运行命令 **设置 KohakuTerrarium 的地址**；用 **自动查找 KohakuTerrarium** 改回来。设了[主机令牌或账户](authentication.md)时，页面会要你登录一次，并存在 VS Code 的机密存储里。
 
 ## 版本
 

@@ -29,6 +29,7 @@ from kohakuterrarium.session.history.replay import (
     resolve_branch_view_strict,
 )
 from kohakuterrarium.session.store.identity import new_conversation_id
+from kohakuterrarium.session.machines import TEAM_KEY
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY
 from kohakuterrarium.session.store.events.counters import (
@@ -50,8 +51,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Its format, the file it was converted from, its forks, what a resume made of it, which manager of the whole KT
-# started it, and whether it runs.
+# Its format, the file it was converted from, its forks, what a resume made of it, which
+# manager of the whole KT started it, its team on other machines, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
         "format_version",
@@ -59,6 +60,7 @@ _PARENT_ONLY_META = frozenset(
         "forked_children",
         "resume_successor",
         "started_by",
+        TEAM_KEY,
         LIFECYCLE_KEY,
     }
 )

@@ -29,6 +29,8 @@ import time
 from pathlib import Path
 from typing import IO
 
+from kohakuterrarium.utils.process_name import process_name
+
 # Byte 0 is the locked anchor; the pid line lives at this offset so the
 # (Windows-mandatory) lock never overlaps the pid payload.
 _PID_OFFSET = 1
@@ -77,12 +79,21 @@ class FileLock:
         denied``.
         """
         try:
-            with open(self.path, "rb") as fh:
-                fh.seek(_PID_OFFSET)
-                first = fh.readline().strip()
-            return int(first)
-        except (OSError, ValueError):
+            return int(self._read_record()[0])
+        except (OSError, ValueError, IndexError):
             return None
+
+    def read_holder_name(self) -> str:
+        """Best-effort: what the holder is called, or an empty string."""
+        try:
+            return self._read_record()[2]
+        except (OSError, IndexError):
+            return ""
+
+    def _read_record(self) -> list[str]:
+        with open(self.path, "rb") as fh:
+            fh.seek(_PID_OFFSET)
+            return fh.read(512).decode("utf-8", "replace").splitlines()
 
     def acquire(self) -> None:
         """Acquire the lock. Raise :class:`FileLockBusy` if contended."""
@@ -108,14 +119,14 @@ class FileLock:
 
     @staticmethod
     def _write_holder(fh: IO[bytes]) -> None:
-        # Record holder pid + acquisition time for diagnostics. Byte 0 is
+        # Record holder pid, acquisition time and name for diagnostics. Byte 0 is
         # a one-byte anchor (the locked byte); the pid line starts at
         # byte ``_PID_OFFSET`` so it stays readable while the lock is held.
         try:
             fh.seek(0)
             fh.truncate()
             fh.write(b"\n")  # anchor byte (offset 0)
-            fh.write(f"{os.getpid()}\n{time.time()}\n".encode())
+            fh.write(f"{os.getpid()}\n{time.time()}\n{process_name()}\n".encode())
             fh.flush()
         except OSError:
             pass

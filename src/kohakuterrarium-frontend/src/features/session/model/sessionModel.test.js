@@ -95,6 +95,14 @@ describe("conversationOptions", () => {
 })
 
 describe("channelMembers", () => {
+  it("tells of a member whose machine is away since when, and what waits for it", () => {
+    const away = { status: "away", awaySince: null, held: "stop", silent: false }
+    const instance = { creatures: [{ name: "ren", ...away, listen_channels: ["tasks"] }] }
+    const [ren] = channelMembers(instance, "tasks")
+    expect(ren.status).toBe("away")
+    expect(ren.absence).toEqual({ awaySince: null, held: "stop", silent: false })
+  })
+
   it("lists senders and listeners of one channel with their roles, privileged first", () => {
     const instance = {
       creatures: [
