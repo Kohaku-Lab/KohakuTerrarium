@@ -183,6 +183,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     subagents as sessions_creatures_subagents,
 )
 from kohakuterrarium.api.studio import build_studio_router
+from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
@@ -678,7 +679,11 @@ def create_app(
     app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
 
     # Configure config discovery directories on the new catalog scan routers.
-    app.state.config_roots = [*(creatures_dirs or []), *(terrariums_dirs or [])]
+    app.state.config_roots = [
+        *(creatures_dirs or []),
+        *(terrariums_dirs or []),
+        OWN_KIND,
+    ]
     if creatures_dirs or terrariums_dirs:
         catalog_creatures_scan.set_creatures_dirs(creatures_dirs or [])
         catalog_terrariums_scan.set_terrariums_dirs(terrariums_dirs or [])
