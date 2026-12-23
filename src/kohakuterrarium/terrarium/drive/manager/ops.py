@@ -28,7 +28,11 @@ from kohakuterrarium.terrarium.drive.models import (
     DriveRecord,
     DriveStatus,
 )
-from kohakuterrarium.terrarium.drive.policy import validate_transition
+from kohakuterrarium.terrarium.drive.policy import (
+    USER_INTERRUPT_OPERATION,
+    paused_by_user,
+    validate_transition,
+)
 from kohakuterrarium.terrarium.drive.repository.repository import (
     IdempotencyRecord,
     Mutation,
@@ -127,7 +131,7 @@ class DriveManagerOps:
                 expected_revision=record.revision,
                 actor=SYSTEM_ACTOR,
                 status_reason=USER_INTERRUPTED_REASON,
-                operation="user_interrupt_pause",
+                operation=USER_INTERRUPT_OPERATION,
             )
         except DriveError as exc:
             # The acknowledgement already blocks self-continuation.
@@ -144,6 +148,10 @@ class DriveManagerOps:
                 "reason": USER_INTERRUPTED_REASON,
             },
         )
+
+    async def is_paused_by_user(self, drive_id: str) -> bool:
+        """Whether the user paused this drive and the pause still holds."""
+        return paused_by_user(await self._repo.list_audit(drive_id))
 
     async def resume_user_interrupted(self, creature_id: str) -> tuple[str, ...]:
         """Reactivate and redeliver the drives a user interrupt paused.

@@ -88,6 +88,36 @@ class CreatureLike(Protocol):
 
 
 @dataclass(frozen=True)
+class SentToChannel:
+    """A channel message, and the other machines that do not have it yet.
+
+    It waits for those in ``held_for``; those in ``not_delivered_to`` will not get it.
+    """
+
+    message_id: str
+    held_for: tuple[str, ...] = ()
+    not_delivered_to: tuple[str, ...] = ()
+
+    @classmethod
+    def from_dict(cls, body: dict[str, Any]) -> "SentToChannel":
+        """The message as a worker describes it; an older one gives the id alone."""
+        return cls(
+            str(body.get("message_id", "")),
+            tuple(body.get("held_for") or ()),
+            tuple(body.get("not_delivered_to") or ()),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        """The message id, and the machines when there are any."""
+        found: dict[str, Any] = {"message_id": self.message_id}
+        if self.held_for:
+            found["held_for"] = list(self.held_for)
+        if self.not_delivered_to:
+            found["not_delivered_to"] = list(self.not_delivered_to)
+        return found
+
+
+@dataclass(frozen=True)
 class CreatureInfo:
     """Identity + topology snapshot of a single creature.
 

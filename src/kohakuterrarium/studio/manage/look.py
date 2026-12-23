@@ -1,0 +1,212 @@
+"""``kt_look``: what is going on in KT, in as few words as possible."""
+
+import asyncio
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
+from kohakuterrarium.studio.manage.catalog import projects, startables
+from kohakuterrarium.studio.manage.targets import (
+    find_running,
+    members,
+    running,
+    saved_file,
+    session_name,
+    split_address,
+)
+from kohakuterrarium.studio.persistence.projects import session_scope
+from kohakuterrarium.studio.persistence.session_index import get_session_index_default
+from kohakuterrarium.studio.persistence.session_index.exchange import recent_exchanges
+from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
+from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions.registry import session_pwd
+from kohakuterrarium.terrarium.service.direct import question_of
+
+LISTED = 30
+LINE = 160
+EXCHANGE = 1500
+
+
+async def look(
+    service: Any, reach: Reach, caller: Caller, args: dict[str, Any]
+) -> Outcome:
+    """List or read what the arguments name."""
+    at = str(args.get("at") or "").strip()
+    search = str(args.get("search") or "").strip()
+    last = max(1, min(int(args.get("last") or 3), 20))
+    if search:
+        return Outcome(await asyncio.to_thread(_saved, reach, search, None))
+    match at:
+        case "" | "running":
+            return Outcome(_running(service, caller))
+        case "waiting":
+            return Outcome(_waiting(service, caller))
+        case "recent":
+            return Outcome(await asyncio.to_thread(_saved, reach, "", None))
+        case "catalog":
+            return Outcome(await asyncio.to_thread(_catalog))
+        case "projects":
+            return Outcome(await asyncio.to_thread(_projects, reach))
+        case "machines":
+            return Outcome("Only this computer.")
+    session, rest = split_address(at)
+    session_id = find_running(service, session)
+    if session_id is not None:
+        return Outcome(_session(service, session_id, rest, last))
+    path = await saved_file(reach.session_dir, session)
+    if path is not None:
+        return Outcome(await asyncio.to_thread(_file, path, rest, last))
+    project = await asyncio.to_thread(_project_id, reach, at)
+    if project is not None:
+        return Outcome(await asyncio.to_thread(_saved, reach, "", project))
+    raise NotFoundError(
+        f"Nothing is called {at!r}. kt_look without arguments lists what runs, "
+        "at='recent' what is saved"
+    )
+
+
+def cut(text: Any, limit: int = LINE) -> str:
+    """``text`` on one line, no longer than ``limit``."""
+    line = " ".join(str(text or "").split())
+    return line if len(line) <= limit else line[: limit - 1] + "…"
+
+
+def creature_state(creature: Any) -> str:
+    """What a creature does now, in a word or two."""
+    turn = creature.turn_status() or {}
+    if not creature.is_running:
+        return "stopped"
+    question = question_of(creature)
+    if question is not None and question.is_approval:
+        return "waits for the user's approval"
+    if question is not None:
+        return f"asks {question.id}: {cut(question.text)}"
+    state = turn.get("state") or "idle"
+    return f"runs {turn['job']}" if turn.get("job") else state
+
+
+def live_exchanges(creature: Any, count: int) -> list[dict[str, Any]]:
+    """The last exchanges of a running creature, the current one included."""
+    conversation = creature.agent.controller.conversation
+    messages = conversation.snapshot_messages(preserve_pending_tail=True)
+    return recent_exchanges(messages, count, EXCHANGE)
+
+
+def _running(service: Any, caller: Caller) -> str:
+    lines = []
+    for session_id, name in running(service).items():
+        if session_id == caller.home:
+            continue
+        creatures = members(service, session_id)
+        states = "; ".join(f"{c.name} {creature_state(c)}" for c in creatures)
+        folder = session_pwd(service, session_id) or ""
+        word = session_name(service, session_id)
+        lines.append(f'{word} "{cut(name, 60)}" in {folder}: {states}')
+    return "\n".join(lines) or "No session is running."
+
+
+def _waiting(service: Any, caller: Caller) -> str:
+    lines = []
+    for session_id, name in running(service).items():
+        if session_id == caller.home:
+            continue
+        for creature in members(service, session_id):
+            question = question_of(creature)
+            if question is None or question.is_approval:
+                continue
+            word = session_name(service, session_id)
+            line = f'{question.id} from {creature.name} in {word} "{name}": '
+            line += question.text
+            if question.choices:
+                labels = (str(c.get("label") or c.get("id")) for c in question.choices)
+                line += f" [{' | '.join(labels)}]"
+            lines.append(line)
+    return "\n".join(lines) or "Nobody waits for an answer."
+
+
+def _session(service: Any, session_id: str, rest: str, last: int) -> str:
+    creatures = members(service, session_id)
+    graph = as_engine(service).get_graph(session_id)
+    channels = ", ".join(f"#{name}" for name in sorted(graph.channels))
+    word = session_name(service, session_id)
+    head = f'{word} "{running(service).get(session_id)}"'
+    head += f" in {session_pwd(service, session_id) or ''}"
+    lines = [head + (f", channels {channels}" if channels else "")]
+    wanted = [c for c in creatures if not rest or rest in (c.name, c.creature_id)]
+    if rest and not wanted:
+        names = ", ".join(c.name for c in creatures)
+        raise NotFoundError(f"No creature {rest!r} in {word}; there are: {names}")
+    for creature in wanted:
+        lines.append(f"\n{creature.name}: {creature_state(creature)}")
+        lines += _exchange_lines(live_exchanges(creature, last))
+    return "\n".join(lines)
+
+
+def _file(path: Path, rest: str, last: int) -> str:
+    store = SessionStore.open_readonly(path)
+    try:
+        name = normalize_session_stem(path)
+        payload = build_exchanges_payload(store, name, agent=rest or None, limit=last)
+    finally:
+        store.close(update_status=False)
+    lines = [f'{name} "{payload["title"]}" (saved, not running), {payload["agent"]}']
+    if payload["summary"]:
+        lines.append(cut(payload["summary"], EXCHANGE))
+    return "\n".join(lines + _exchange_lines(payload["exchanges"]))
+
+
+def _exchange_lines(exchanges: list[dict[str, Any]]) -> list[str]:
+    lines = []
+    for exchange in exchanges:
+        lines.append(f"> {cut(exchange['user'], EXCHANGE)}")
+        lines.append(exchange["reply"] or "(no answer yet)")
+    return lines
+
+
+def _saved(reach: Reach, search: str, project: str | None) -> str:
+    index = get_session_index_default(reach.session_dir)
+    reconcile_guarded(reach.session_dir, index, full_rescan=False)
+    view, locations = session_scope(index, project, user_id=reach.user_id)
+    page = index.list(search=search, limit=LISTED, locations=locations)
+    lines = []
+    for row in page.rows:
+        title = cut(row.get("title") or row.get("preview"), 60)
+        about = cut(row.get("summary") or row.get("last_user"))
+        place = view.ref_for(row.get("node_id"), row.get("pwd")) or {}
+        where = f" [{place['name']}]" if place.get("name") else ""
+        when = str(row.get("last_active") or "")[:16]
+        lines.append(f'{row["name"]} "{title}"{where} {when}: {about}')
+    if page.total > len(lines):
+        lines.append(f"({page.total - len(lines)} more; search for words to find them)")
+    return "\n".join(lines) or "No saved session fits."
+
+
+def _catalog() -> str:
+    lines = [
+        f"{entry.name} ({'team' if entry.is_team else 'creature'}, {entry.ref}): "
+        f"{cut(entry.description)}"
+        for entry in startables()
+    ]
+    return "\n".join(lines) or "Nothing is installed; kt_start without 'with' works."
+
+
+def _projects(reach: Reach) -> str:
+    lines = [
+        f"{row['name']}: {row['path']}, {row['session_count']} sessions"
+        for row in projects(reach)
+    ]
+    return "\n".join(lines) or "No project is known yet."
+
+
+def _project_id(reach: Reach, name: str) -> str | None:
+    for row in projects(reach):
+        if name in (row["name"], row["id"], row["path"]):
+            return row["id"]
+    return None
+
+
+__all__ = ["creature_state", "cut", "live_exchanges", "look"]

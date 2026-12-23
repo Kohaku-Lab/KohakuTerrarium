@@ -8,7 +8,6 @@ their children alike, so a child's team is always part of its creator's.
 for one creature. See :class:`~kohakuterrarium.core.config.types.SpawnConfig`.
 """
 
-import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
@@ -16,7 +15,7 @@ from kohakuterrarium.core.config.load import check_spawn_value
 from kohakuterrarium.core.config.types import UNLIMITED, SpawnConfig
 from kohakuterrarium.errors import ConfigError, InvalidRequestError
 from kohakuterrarium.terrarium.graph.ownership import ancestors, descendants
-from kohakuterrarium.terrarium.spawn.settings import load_settings
+from kohakuterrarium.terrarium.spawn.settings import limit_of, load_settings
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.creature.host import Creature
@@ -142,15 +141,17 @@ def spawn_refusal(engine: "Terrarium", parent: "Creature") -> str:
     living = len(graph.resident_ids)
     if cap and living >= cap:
         return (
-            f"No room: {living} of {cap} creatures in the group. "
-            "Remove one whose work is done, or ask the user."
+            f"The group has {living} of {cap} creatures: remove one "
+            "whose work is done, or ask the user for more."
         )
     for holder, used, limit in _line(engine, parent):
         if limit is not None and used >= limit:
-            where = "you" if holder is parent else f"`{holder.name}`"
+            own = holder is parent
+            has = "You have" if own else f"`{holder.name}` has"
             return (
-                f"No room: {used} of {limit} creatures below {where}. Remove one "
-                f"whose work is done, or ask {whom} for more and say how many."
+                f"{has} {used} of {limit} creatures below {'you' if own else 'it'}: "
+                f"remove one whose work is done, or ask {whom} for more and say "
+                "how many."
             )
     return ""
 
@@ -199,8 +200,7 @@ def _by_rule(creature: "Creature", generation: int) -> int | None:
     first, ratio = rule_of(creature)
     if first is None:
         return None
-    # The small addend keeps 10 * 0.1 and the like at the whole number.
-    return math.floor(first * ratio ** (generation - 1) + 1e-9)
+    return limit_of(first, ratio, generation)
 
 
 def _below(engine: "Terrarium", creature: "Creature") -> list["Creature"]:

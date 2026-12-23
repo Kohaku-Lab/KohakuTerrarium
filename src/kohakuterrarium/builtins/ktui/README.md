@@ -11,7 +11,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `shell.py` | `KtuiShell`: the app, composer (its border names the conversation, the model and the context), active-items row; input, queue, `@name`, focus |
 | `commands.py` | Slash commands: ktui's own and the focused creature's, and running one |
 | `board.py` | `Board`: the list behind ctrl+b, `/agents` and inline the active-items row (creatures, sub-agents, jobs, approvals) and the live sub-agent trace |
-| `settings.py` | `Settings`: what is set now (display, models, keys, providers, MCP) and setting it; inline, `/config`, `/model` and `/theme` as lists |
+| `settings.py` | `Settings`: what is set now (display, models, approvals, spawn limits, keys, providers, MCP) and setting it; inline, `/config`, `/model` and `/theme` as lists |
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
 | `runs.py` | `ToolRuns`: consecutive tool calls grouped into batch cells; tool output in scroll boxes |
 | `models/picker.py` | `ModelPicker`: the presets at once, then each provider's own list as it arrives; saves a listed model and gives its selector |
@@ -132,8 +132,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   read, once a second while they are shown; a session in a server reads them when the page opens
   or `w` changes the creature.
 - **Settings** (alt+5, `/config`): every setting with its current value on the left, in three
-  groups: this session (model, plugins, tools, folder, triggers), your KT (default model, API
-  keys, providers, your models, MCP servers, look), read only (environment, cost, packages).
+  groups: this session (model, plugins, tools, folder, triggers), your KT (default model, asking
+  before changes, spawned creatures, API keys, providers, your models, MCP servers, look), read only (environment, cost, packages).
   enter or tab goes to the rows of a section: space switches a plugin or tool, ←→ change a
   choice, enter opens a module's options as typed fields, uses a model, or asks for a key.
   Everything applies at once. An option takes only what its type allows; the others are one JSON

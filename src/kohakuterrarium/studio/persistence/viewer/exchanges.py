@@ -42,7 +42,9 @@ def build_exchanges_payload(
         "title": str(meta.get("name") or ""),
         "summary": str(summary.get("text") or ""),
         "summary_source": str(summary.get("source") or ""),
-        "stop_reason": run_state.stop_reason(run_state.read_lifecycle(meta)),
+        "stop_reason": run_state.saved_stop_reason(
+            {**meta, "node_id": meta.get("on_node")}
+        ),
         "turn_count": len(every),
         "exchanges": every[-count:],
     }

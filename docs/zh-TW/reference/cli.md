@@ -472,6 +472,15 @@ kt config key delete <provider>
 - `edit <name>`：互動式編輯。
 - `delete <name>`：移除條目。
 
+### `kt config spawn`
+
+顯示或設定整個 KT 的[生成上限](configuration.md#生成上限)：由其他生物生成的生物，底下
+可以活著多少生物。執行中的 KT 從下一次生成起就照新的值。
+
+```
+kt config spawn {show | set first <數字|unlimited|default> | set ratio <0-1|default>}
+```
+
 ### `kt config drive`
 
 經 Studio 設定門面管理 [Drive 執行期設定](configuration.md#drive-設定-drive-settingsyaml)
@@ -601,6 +610,32 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 
 ---
 
+## Gem：`kt gem`
+
+[Gem](../guides/gems.md) 是照看你整個 KT、會自己醒來的生物。Gem 住在 KT server
+裡：每個指令都向執行中的 server 發出，沒有就在背景啟動一個。
+
+```
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+```
+
+- `--json`：印出 server 的回答。`<gem>` 是名稱或 id。
+
+| 子指令 | 形式 | 說明 |
+|---|---|---|
+| `list` | `list` | 所有 Gem 與各自下次醒來的時間。預設子指令。 |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 設定一個新的，它立刻醒來。`--folder` 可以給多次。 |
+| `show` | `show <gem>` | 狀態與所有設定。 |
+| `open` | `open <gem>` | 在終端 UI 裡和它說話。 |
+| `wake` | `wake <gem>` | 立刻叫醒，休息中也一樣。 |
+| `rest` | `rest <gem> [--end]` | 休息到隔天早上；`--end` 結束休息。 |
+| `diary` | `diary <gem> [-n N]` | 它做了什麼，最新的在前（預設 10 筆）。 |
+| `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清單；帶文字則新增一項。 |
+| `set` | `set <gem> <key=value ...>` | 修改設定，見[指南](../guides/gems.md#設定)。 |
+| `remove` | `remove <gem>` | 連同清單與日記一起移除。它的工作階段留著。 |
+
+---
+
 ## Web 與桌面 UI
 
 ### `kt web`
@@ -693,7 +728,7 @@ kt serve logs [--follow] [--lines 80]
 用手機使用執行中的伺服器，見[在外面使用](../guides/use-from-outside.md)。不加動作時會開啟網址、印出 QR code，並詢問是否允許裝置。
 
 ```
-kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way>]
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | allow-public | refuse-public]
 ```
 
 | 參數 | 說明 |
@@ -702,6 +737,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `close` | 關閉網址。在家中網路配對的裝置會留在清單中，臨時網址的裝置會移除。 |
 | `remove <id>` | 移除已配對的裝置並中斷它的連線。 |
 | `forget <way>` | 忘記 `cloudflare-fixed` 或 `ngrok` 的設定與它的裝置。已經建立的東西會留在你在該公司的帳號裡。 |
+| `allow-public`、`refuse-public` | KT 沒有登入時放行來自網際網路的請求，因為你自己的通道或代理會檢查誰能進來；以及改回拒絕。 |
 | `--way` | 裝置如何連到這台電腦。`home`：家中網路。`cloudflare-quick`：透過 Cloudflare 的臨時網址（實驗功能），下載 `cloudflared` 前會先詢問。`cloudflare-fixed`：Cloudflare 上你自己網域的名稱。`ngrok`：你的 ngrok 帳號的網址。後兩種第一次使用時會詢問設定。 |
 | `--home-dir` | 伺服器以 `--home-dir` 啟動時，它的設定資料夾。 |
 

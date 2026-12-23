@@ -462,13 +462,13 @@ class TerrariumRuntimeAdapter:
                 return {"messages": history}
 
             case "send_channel_message":
-                message_id = await service.send_channel_message(
+                sent = await service.send_channel_message(
                     msg.body["graph_id"],
                     msg.body["name"],
                     unpack_content(msg.body["content"]),
                     sender=msg.body.get("sender", "human"),
                 )
-                return {"message_id": message_id}
+                return sent.to_dict()
 
             case "connect":
                 result = await self._engine.connect(

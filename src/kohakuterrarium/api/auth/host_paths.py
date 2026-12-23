@@ -39,13 +39,12 @@ from kohakuterrarium.packages.locations import (
     packages_dir,
     project_dir,
 )
-from kohakuterrarium.studio.persistence.store import _session_dir
 from kohakuterrarium.terrarium.service.open_folders import (
     Judged,
     OpenFolders,
     closed_message,
 )
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dir
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.file.scope import Access, FolderScope, Refusal, places
 from kohakuterrarium.utils.limits import Limits
@@ -133,7 +132,7 @@ class HostPaths:
     @staticmethod
     def _private_paths() -> list[Path]:
         database = auth_db_path()
-        paths = [config_dir(), Path(_session_dir()), database]
+        paths = [config_dir(), saved_sessions_dir(), database]
         paths += [database.with_name(database.name + s) for s in ("-wal", "-shm")]
         return paths + [
             Path(os.environ[name]) for name in _TOKEN_FILE_VARS if os.environ.get(name)

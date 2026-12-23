@@ -1,0 +1,169 @@
+"""``studio/gems/rhythm/plan.py``: there is always a next time."""
+
+import random
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from kohakuterrarium.studio.gems.record.model import Gem, GemState
+from kohakuterrarium.studio.gems.record.settings import RHYTHMS, GemSettings
+from kohakuterrarium.studio.gems.record.work import STATES, WorkItem
+from kohakuterrarium.studio.gems.rhythm.plan import due, next_morning, next_wake
+
+DAY = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()  # a Monday
+HOUR, MINUTE = 3600, 60
+
+
+def gem(state: dict | None = None, **settings) -> Gem:
+    values = {"created": DAY, "last_wake": DAY, "last_end": DAY, "used_until": DAY}
+    return Gem(
+        id="r",
+        name="R",
+        settings=GemSettings(timezone="UTC", **settings),
+        state=GemState(**{**values, **(state or {})}),
+    )
+
+
+def hour_of(gem: Gem, now: float, items=()) -> float:
+    return (next_wake(gem, items, now).at - DAY) / HOUR
+
+
+def test_every_state_has_a_next_time_not_later_than_the_next_day():
+    chance = random.Random(7)
+    for _ in range(4000):
+        now = DAY + chance.uniform(0, 400) * 24 * HOUR
+
+        def some(*, none: bool = True) -> float | None:
+            """A time long ago, near, or absurdly far, and sometimes nothing."""
+            spread = chance.choice([HOUR, 24 * HOUR, 9000 * 24 * HOUR])
+            value = now + chance.uniform(-spread, spread)
+            return None if none and chance.random() < 0.3 else value
+
+        rules = [
+            None,
+            {"kind": "once", "at": some(none=False)},
+            {"kind": "daily", "at": "08:30"},
+            {"kind": "weekly", "at": "08:30", "day": chance.randrange(7)},
+        ]
+        items = [
+            WorkItem(
+                id=f"g{n}",
+                what="x",
+                state=chance.choice(STATES),
+                wake=chance.choice(rules),
+                woken_until=some(none=False),
+            )
+            for n in range(chance.randrange(4))
+        ]
+        any_gem = Gem(
+            id="r",
+            name="R",
+            settings=GemSettings(
+                timezone=chance.choice(["UTC", "Asia/Taipei", "America/New_York", ""]),
+                rhythm=chance.choice(RHYTHMS),
+                slots=chance.choice([[], ["23:59"], ["12:00", "03:00"]]),
+                retry_minutes=chance.choice([[], [5, 30]]),
+            ),
+            state=GemState(
+                created=some(none=False),
+                last_wake=some(),
+                last_end=some(),
+                used_until=some(none=False),
+                chosen_at=some(),
+                failures=chance.randrange(6),
+            ),
+        )
+        cause = next_wake(any_gem, items, now)
+        assert cause.at <= now + 49 * HOUR
+        assert cause.reason
+
+
+def test_the_first_wake_is_at_once():
+    new = gem({"last_wake": None, "created": DAY + 3 * HOUR})
+    assert next_wake(new, [], DAY + 4 * HOUR).at == DAY + 3 * HOUR
+
+
+@pytest.mark.parametrize(
+    ("rhythm", "hours"),
+    [("day", [9, 21]), ("patrol", [9, 13, 17, 21]), ("steady", [9, 21])],
+)
+def test_the_slots_of_a_rhythm(rhythm, hours):
+    one, seen, now = gem(rhythm=rhythm), [], DAY
+    while (cause := next_wake(one, [], now)).at < DAY + 24 * HOUR:
+        now = one.state.last_wake = one.state.last_end = cause.at
+        one.state.used_until = now + 15 * MINUTE
+        seen.append((now - DAY) / HOUR)
+    assert seen == hours
+
+
+def test_the_floor_holds_when_the_slots_are_used_up():
+    lost = gem({"used_until": DAY + 9000 * 24 * HOUR})
+    assert hour_of(lost, DAY + HOUR) <= 24 + 21
+
+
+def test_retries_after_a_failure_and_then_only_the_slots():
+    end = DAY + 9 * HOUR
+    state = {"last_wake": end, "last_end": end, "used_until": end + 15 * MINUTE}
+    for failures, minutes in ((1, 5), (2, 30), (3, 120)):
+        tried = gem({**state, "failures": failures})
+        assert next_wake(tried, [], end).at == end + minutes * MINUTE
+    assert hour_of(gem({**state, "failures": 4}), end) == 21
+
+
+def test_a_chosen_time_brings_a_wake_forward_but_not_back():
+    now = DAY + 10 * HOUR
+    state = {"last_wake": now, "last_end": now, "used_until": now}
+    soon = gem({**state, "chosen_at": now + 40 * MINUTE, "chosen_for": "the build"})
+    cause = next_wake(soon, [], now)
+    assert (cause.at, cause.reason) == (
+        now + 40 * MINUTE,
+        "you chose this time: the build",
+    )
+    assert hour_of(gem({**state, "chosen_at": now + 400 * 24 * HOUR}), now) == 21
+    assert next_wake(gem({**state, "chosen_at": now}), [], now).at == now + MINUTE
+
+
+def test_steady_goes_on_while_something_is_open():
+    now = DAY + 10 * HOUR
+    state = {"last_wake": now, "last_end": now + HOUR, "used_until": now}
+    steady = gem(state, rhythm="steady")
+    now += 2 * HOUR
+    assert hour_of(steady, now) == 21
+    assert hour_of(steady, now, [WorkItem("g1", "x", state="waiting")]) == 21
+    assert hour_of(steady, now, [WorkItem("g1", "x")]) == 12
+    assert hour_of(gem(state), now, [WorkItem("g1", "x")]) == 21
+
+
+def test_an_entry_set_shortly_after_a_wake_is_not_swallowed_by_it():
+    now = DAY + 10 * HOUR
+    one = gem({"last_wake": now, "last_end": now, "used_until": now + 15 * MINUTE})
+    wake = {"kind": "once", "at": now + 5 * MINUTE}
+    item = WorkItem("g1", "look", wake=wake, woken_until=now)
+    cause = next_wake(one, [item], now)
+    assert (cause.at, cause.item) == (now + 5 * MINUTE, "g1")
+    item.state = "done"
+    assert hour_of(one, now, [item]) == 21
+
+
+def test_rest_moves_every_cause_to_its_end():
+    now = DAY + 10 * HOUR
+    one = gem({"chosen_at": now + HOUR, "used_until": now, "last_wake": now})
+    one.state.rest_until = next_morning(one.settings, now)
+    assert one.state.rest_until == DAY + 33 * HOUR
+    assert hour_of(one, now) == 33
+
+
+def test_due_takes_what_follows_closely_and_not_the_floor():
+    wake = {"kind": "daily", "at": "09:10"}
+    items = [WorkItem("g1", "mail", wake=wake, woken_until=DAY)]
+    found = due(gem(), items, DAY + 9 * HOUR)
+    assert [c.item for c in found] == ["", "g1"]
+    assert found[0].reason.startswith("morning")
+    late = due(gem(), items, DAY + timedelta(days=3).total_seconds())
+    assert {c.reason.split(":")[0] for c in late} == {"morning", "evening", "g1 is due"}
+
+
+def test_a_clock_that_was_wrong_does_not_stop_the_life():
+    ahead = DAY + 4000 * 24 * HOUR
+    one = gem({"last_wake": ahead, "last_end": ahead, "used_until": ahead})
+    assert next_wake(one, [], DAY + HOUR).at <= DAY + 45 * HOUR

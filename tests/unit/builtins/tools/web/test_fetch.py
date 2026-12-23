@@ -1,6 +1,7 @@
 """Fetch backend selection, bounded content, and fallback boundaries."""
 
 import asyncio
+import sys
 
 import httpx
 import pytest
@@ -166,18 +167,17 @@ class _Policy:
 
 @pytest.fixture
 def redirecting_site(monkeypatch):
-    """Only the plain HTTP backend runs; the site redirects to a local port."""
-
-    async def skip(url):
-        raise web_fetch._SkipBackend
+    """A site that redirects to a local port, read without optional extractors."""
 
     def handler(request):
         if request.url.host == "site.test":
             return httpx.Response(302, headers={"Location": "http://127.0.0.1:8001/x"})
+        if request.url.host == "r.jina.ai":
+            return httpx.Response(503)
         return httpx.Response(200, text="<p>local api</p>")
 
-    for name in ("_fetch_crawl4ai", "_fetch_trafilatura", "_fetch_jina"):
-        monkeypatch.setattr(web_fetch, name, skip)
+    for name in ("crawl4ai", "trafilatura"):
+        monkeypatch.setitem(sys.modules, name, None)
     original = httpx.AsyncClient
     monkeypatch.setattr(
         web_fetch.httpx,
@@ -193,26 +193,27 @@ def _context(policy):
 
 async def test_a_redirect_to_a_refused_address_is_not_followed(redirecting_site):
     policy = _Policy(closed_port=8001)
-    result = await WebFetchTool()._execute(
+    result = await WebFetchTool().execute(
         {"url": "http://site.test/"}, context=_context(policy)
     )
     assert result.error == (
         "SandboxViolation[network]: web_fetch: 127.0.0.1:8001: refused here"
     )
-    assert policy.seen == [("site.test", 80), ("127.0.0.1", 8001)]
+    asked = [hop for hop in policy.seen if hop[0] != "r.jina.ai"]
+    assert asked == [("site.test", 80), ("127.0.0.1", 8001)]
 
 
 async def test_a_redirect_the_policy_allows_is_followed(redirecting_site):
-    result = await WebFetchTool()._execute(
+    result = await WebFetchTool().execute(
         {"url": "http://site.test/"}, context=_context(_Policy(closed_port=9))
     )
     assert "local api" in result.output
 
 
 async def test_without_a_policy_redirects_are_followed(redirecting_site):
-    result = await WebFetchTool()._execute({"url": "http://site.test/"})
+    result = await WebFetchTool().execute({"url": "http://site.test/"})
     assert "local api" in result.output
-    result = await WebFetchTool()._execute(
+    result = await WebFetchTool().execute(
         {"url": "http://site.test/"}, context=_context(None)
     )
     assert "local api" in result.output

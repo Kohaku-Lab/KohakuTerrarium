@@ -37,6 +37,7 @@ const sidebarStructure = {
     "guides/programmatic-drive.md",
     "guides/drive-identity-recovery.md",
     "guides/goal.md",
+    "guides/gems.md",
     "guides/sessions.md",
     "guides/history-search.md",
     "guides/plugins.md",
