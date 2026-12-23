@@ -123,7 +123,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路径 | 用途 |
 |---|---|
-| `GET {topology}/channels` | 会话的频道。 |
+| `GET {topology}/channels` | 会话的频道。`attendance` 依时间列出谁加入和离开：`{creature_id, name, ts, joined}`。 |
 | `POST {topology}/channels` | 加入一个。内容：[`ChannelAdd`](#channeladd)。 |
 | `GET \| PATCH \| DELETE {topology}/channels/{channel}` | 读取一个；修改 `description` 或 `closed`；删除。删除或切断可能把会话分成两个。 |
 | `POST {topology}/channels/{channel}/rename` | 重命名：`{name}`。 |

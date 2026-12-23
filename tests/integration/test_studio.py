@@ -1572,6 +1572,7 @@ class TestStudioIntegration:
                 "direct": False,
                 "creator": None,
                 "closed": False,
+                "attendance": [],
             }
             from kohakuterrarium.studio.sessions import topology as _topology
 
@@ -1580,6 +1581,21 @@ class TestStudioIntegration:
             info = await _topology.channel_info(studio.service, session_id, "ops")
             assert info["name"] == "ops"
             assert info["scope"] == "shared"
+            # Who joined and left stands on the channel, in the handle too.
+            for enabled in (True, False):
+                await _topology.wire_creature(
+                    studio.service,
+                    session_id,
+                    creature_id,
+                    "ops",
+                    "listen",
+                    enabled=enabled,
+                )
+            (row,) = studio.sessions.get(session_id).channels
+            assert [(line["name"], line["joined"]) for line in row["attendance"]] == [
+                ("operator", True),
+                ("operator", False),
+            ]
             # Sending to a non-existent channel is a hard ValueError.
             with pytest.raises(ValueError):
                 await _topology.send_to_channel(
@@ -1842,7 +1858,7 @@ class TestStudioIntegration:
             # --- setup: a new install, from nothing to an answer ----------
             with monkeypatch.context() as fresh, fake_model_server() as server:
                 fresh.setenv("KT_CONFIG_DIR", str(isolated_paths["tmp_path"] / "new"))
-                fresh.setattr(local_servers, "_SERVERS", {"ollama": server.base_url})
+                fresh.setattr(local_servers, "_ADDRESSES", {server.base_url: "ollama"})
                 view = await studio.setup.view("en", search=True)
                 assert (view["needed"], view["step"]) == (True, "model")
                 offer = next(s for s in view["found"] if s["kind"] == "server")

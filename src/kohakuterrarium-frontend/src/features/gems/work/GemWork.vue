@@ -2,7 +2,7 @@
   <section data-test="gem-work">
     <h2 class="m-0 mb-2 kt-text-caption font-semibold tracking-[0.05em] text-warm-600 dark:text-warm-400">{{ t("gems.work.title") }}</h2>
     <form class="mb-1 flex items-center gap-1" @submit.prevent="add">
-      <input v-model="what" type="text" class="kt-v2-card kt-v2-b flex-1 min-w-0 h-9 px-3 !rounded-lg border outline-none focus:!border-iolite kt-text-body text-warm-800 dark:text-warm-100 placeholder-warm-500" :placeholder="t('gems.work.add')" :aria-label="t('gems.work.add')" data-test="gem-work-new" />
+      <input v-model="what" type="text" class="kt-v2-card kt-v2-b flex-1 min-w-0 h-9 px-3 !rounded-lg border outline-none focus:!border-iolite kt-text-body text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="t('gems.work.add')" :aria-label="t('gems.work.add')" data-test="gem-work-new" />
       <button type="submit" class="w-9 h-9 shrink-0 flex items-center justify-center rounded-lg text-iolite hover:bg-iolite/10 disabled:text-warm-400" :disabled="!what.trim()" :aria-label="t('gems.work.add')"><span class="i-carbon-add" /></button>
     </form>
     <ul class="m-0 p-0 list-none">

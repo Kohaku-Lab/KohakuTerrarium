@@ -5,7 +5,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref, watch } from "vue"
 
-import { loadMonaco } from "@/platform/monaco/loadMonaco"
+import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
 import { useThemeStore } from "@/platform/theme/theme"
 
 /**
@@ -49,7 +49,7 @@ onMounted(async () => {
   editor = monaco.editor.create(containerEl.value, {
     value: props.modelValue,
     language: mapLanguage(props.language),
-    theme: theme.dark ? "vs-dark" : "vs",
+    theme: gemMonacoTheme(theme.dark),
     automaticLayout: true,
     minimap: { enabled: false },
     fontSize: 13,
@@ -115,7 +115,7 @@ watch(
   () => theme.dark,
   async (dark) => {
     const monaco = await loadMonaco()
-    monaco.editor.setTheme(dark ? "vs-dark" : "vs")
+    monaco.editor.setTheme(gemMonacoTheme(dark))
   },
 )
 

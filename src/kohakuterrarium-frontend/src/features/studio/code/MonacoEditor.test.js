@@ -19,7 +19,12 @@ const monaco = vi.hoisted(() => {
 vi.mock("monaco-editor", async () => {
   await monaco.gate
   return {
-    editor: { create: monaco.create, setTheme: vi.fn(), setModelLanguage: vi.fn() },
+    editor: {
+      create: monaco.create,
+      setTheme: vi.fn(),
+      defineTheme: vi.fn(),
+      setModelLanguage: vi.fn(),
+    },
     languages: {},
     KeyMod: { CtrlCmd: 1 },
     KeyCode: { KeyS: 2 },

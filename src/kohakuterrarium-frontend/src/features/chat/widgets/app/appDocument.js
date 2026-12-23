@@ -61,6 +61,7 @@ export const THEME_TOKENS = Object.freeze({
   "--kt-card": "--color-surface",
   "--kt-border": "--color-border",
   "--kt-accent": "--kg-solid-iolite",
+  "--kt-accent-text": "--kg-mark-iolite",
   "--kt-font": "--font-sans",
   "--kt-mono": "--font-mono",
 })
@@ -72,6 +73,7 @@ const THEME_FALLBACK = Object.freeze({
   "--kt-card": "#f7f4f1",
   "--kt-border": "#e2dcd6",
   "--kt-accent": "#5a4fcf",
+  "--kt-accent-text": "#5a4fcf",
   "--kt-font": "system-ui, sans-serif",
   "--kt-mono": "ui-monospace, monospace",
 })

@@ -8,6 +8,7 @@ import yaml
 from kohakuterrarium.cli import run, run_end
 from kohakuterrarium.core.events import create_user_input_event
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.attach.kept_inputs import KeptInput
 from kohakuterrarium.studio.sessions.summary.edit import set_title
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
 from kohakuterrarium.terrarium.drive.models import ActorRef
@@ -48,7 +49,7 @@ def _run(monkeypatch, creature, act, mode="ktui", session="__auto__"):
     async def surface(engine, creature_id, store, **_kwargs):
         host = engine.get_creature(creature_id)
         await engine.start(host)
-        return await act(engine, host, store)
+        await act(engine, host, store)
 
     monkeypatch.setattr(*SURFACES[mode], surface)
     return run.run_agent_cli(
@@ -72,7 +73,14 @@ async def _wait_in_line(engine, host, store):
 
 
 async def _wait_for_a_model(engine, host, store):
-    return True
+    kept = KeptInput(host, "p1")
+    kept.entry = {"content": "hello"}
+    await kept.leave_unsent()
+    return kept
+
+
+async def _take_it_back(engine, host, store):
+    await (await _wait_for_a_model(engine, host, store)).settle()
 
 
 async def _name(engine, host, store):
@@ -166,6 +174,13 @@ def test_a_file_the_user_named_stays_though_nothing_happened(
     assert _run(monkeypatch, creature, _nothing, session=str(named)) == 0
     assert named.exists()
     assert "plans" in capsys.readouterr().out
+
+
+def test_a_message_that_was_taken_back_does_not_keep_the_file(
+    sessions, creature, monkeypatch
+):
+    assert _run(monkeypatch, creature, _take_it_back) == 0
+    assert list(sessions.iterdir()) == []
 
 
 def test_a_run_that_fails_before_anything_was_said_leaves_no_file(

@@ -5,7 +5,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
-import { loadMonaco } from "@/platform/monaco/loadMonaco"
+import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
 import { useThemeStore } from "@/platform/theme/theme"
 
 /** Read-only side-by-side diff of two texts (Monaco's diff editor, loaded on mount). */
@@ -14,11 +14,13 @@ const props = defineProps({
   modified: { type: String, default: "" },
   language: { type: String, default: "plaintext" },
   wrap: { type: Boolean, default: false },
+  // The bar at the edge that marks the changes of the whole text.
+  overview: { type: Boolean, default: true },
 })
 
 const containerEl = ref(null)
 const theme = useThemeStore()
-const monacoTheme = computed(() => (theme.dark ? "vs-dark" : "vs"))
+const monacoTheme = computed(() => gemMonacoTheme(theme.dark))
 let monacoApi = null
 let diffEditor = null
 let models = []
@@ -42,6 +44,7 @@ onMounted(async () => {
     renderSideBySide: true,
     wordWrap: props.wrap ? "on" : "off",
     minimap: { enabled: false },
+    renderOverviewRuler: props.overview,
     fontSize: 13,
     scrollBeyondLastLine: false,
     theme: monacoTheme.value,

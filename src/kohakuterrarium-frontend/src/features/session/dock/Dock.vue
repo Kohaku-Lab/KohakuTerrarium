@@ -4,7 +4,7 @@
       <button v-for="item in more" :key="item.id" class="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :data-test="`v2-more-${item.id}`" @click="openMore(item)"><span :class="item.icon" />{{ item.title || t(item.target === "side" ? `side.${item.id}.title` : `widget.${item.id}.title`) }}</button>
     </div>
 
-    <div class="kt-v2-float kt-v2-edge flex items-center gap-0.5 rounded-full border shadow-md p-1">
+    <div class="kt-v2-float kt-v2-edge flex items-center gap-0.5 rounded-full border shadow-sm p-0.5">
       <template v-if="expanded">
         <button v-for="item in items" :key="item.id" class="h-7 px-2 rounded-full flex items-center gap-1 text-xs hover:bg-warm-100 dark:hover:bg-warm-800" :class="isActive(item.id) ? 'text-iolite bg-iolite/10' : 'text-warm-600 dark:text-warm-300'" :title="item.title || t(`widget.${item.id}.title`)" :data-test="`v2-dock-${item.id}`" @click="ctx.openWidget(item.id)">
           <span :class="item.icon" /><span class="font-mono">{{ item.label ?? item.count }}</span>

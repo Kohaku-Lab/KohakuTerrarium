@@ -3,7 +3,7 @@
 </template>
 
 <script setup>
-import { loadMonaco } from "@/platform/monaco/loadMonaco"
+import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
 import { useThemeStore } from "@/platform/theme/theme"
 
 const props = defineProps({
@@ -43,7 +43,7 @@ function replaceContent(content) {
   }
 }
 
-const monacoTheme = computed(() => (theme.dark ? "vs-dark" : "vs"))
+const monacoTheme = computed(() => gemMonacoTheme(theme.dark))
 
 /** Map common language identifiers to Monaco language IDs */
 function mapLanguage(lang) {

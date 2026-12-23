@@ -4,7 +4,7 @@
       <span class="i-carbon-time text-amber/60 text-xs shrink-0" />
       <div class="min-w-0 flex-1 flex flex-wrap items-center gap-x-2">
         <span class="min-w-0 flex-1 basis-48 truncate text-warm-600 dark:text-warm-300">{{ extractTextPreview(one.content) }}</span>
-        <span class="shrink-0 text-xs text-warm-500 dark:text-warm-400" :title="t('machine.waitsForHint', { machine: one.machine })">{{ t("machine.waitsFor", { machine: one.machine, time: momentLabel(one.typed_at * 1000, locale) }) }}</span>
+        <span class="shrink-0 text-xs text-warm-500" :title="t('machine.waitsForHint', { machine: one.machine })">{{ t("machine.waitsFor", { machine: one.machine, time: momentLabel(one.typed_at * 1000, locale) }) }}</span>
       </div>
       <button type="button" class="kt-tap-around shrink-0 i-carbon-close text-sm text-warm-400 hover:text-coral" :title="t('machine.takeBack')" :aria-label="t('machine.takeBack')" :disabled="!!leaving" @click="takeBack(one)" />
     </li>

@@ -64,7 +64,8 @@ chat or full screen, so build it responsive.
 | `kt.viewport` | `{width, height, mode}`; mode is `chat`, `canvas`, `fullscreen` or `tab` |
 | `kt.on(name, fn)` | `theme`, `data`, `state` and `viewport` changes from the host |
 
-Theme variables: `--kt-bg`, `--kt-fg`, `--kt-muted`, `--kt-accent`,
+Theme variables: `--kt-bg`, `--kt-fg`, `--kt-muted`, `--kt-accent` (a button
+with white words), `--kt-accent-text` (words in the accent colour),
 `--kt-border`, `--kt-card`, `--kt-font`, `--kt-mono`.
 
 Messages from a page reach you as `widget_event` input marked untrusted when no

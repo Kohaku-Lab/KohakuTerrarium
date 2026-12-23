@@ -174,6 +174,10 @@ during a turn the rebuild waits for the next LLM request. The tool stays
 registered, so a call that races a detach still reaches it; return a text
 fallback in that case.
 
+A tool that is useful without the UI, but whose `prompt_contribution()` is
+about drawing, stays visible and declares `guidance_renderers` instead: only
+the guidance is left out while none of the listed renderers is attached.
+
 ### Media in tool results
 
 A tool that returns `ImagePart` / `FilePart` media declares a

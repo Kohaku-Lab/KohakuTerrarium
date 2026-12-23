@@ -236,8 +236,8 @@ export default {
   "settings.prefs.notificationPreviewHint":
     "Systembenachrichtigungen enthalten eine kurze Vorschau des Inhalts.",
   "attention.notify.waitingTitle": "KohakuTerrarium wartet auf Eingabe",
-  "attention.notify.waitingBody": "{target} wartet auf eine Antwort von Ihnen.",
-  "attention.notify.waitingBodySummary": "{target} wartet auf eine Antwort von Ihnen: {summary}",
+  "attention.notify.waitingBody": "{target} wartet auf eine Antwort von dir.",
+  "attention.notify.waitingBodySummary": "{target} wartet auf eine Antwort von dir: {summary}",
   "attention.notify.completedTitle": "KohakuTerrarium hat geantwortet",
   "attention.notify.completedBody": "{target} hat eine neue Antwort bereit.",
   "attention.notify.completedBodySummary": "{target} hat eine neue Antwort bereit: {summary}",
@@ -931,6 +931,8 @@ export default {
   "cluster.wizard.copyFailed": "Zwischenablage nicht verfügbar – kopiere den Befehl von Hand.",
   "cluster.wizard.runHint":
     "Auf dem Worker ausführen. Er behält sein eigenes ~/.kohakuterrarium und verbindet sich, sobald er bereit ist.",
+  "cluster.wizard.atLogin":
+    "Damit der Worker bei jeder Anmeldung an diesem Computer von selbst startet, führe den Befehl noch einmal mit --at-login on am Ende aus (Windows, macOS). Unter Linux: kt service install --client.",
 
   "chat.file.outside":
     "Diese Datei liegt außerhalb des Arbeitsverzeichnisses der Kreatur und wird nicht angezeigt.",
@@ -944,8 +946,7 @@ export default {
   "chat.file.remote":
     "Das KohakuTerrarium auf der Maschine dieser Kreatur ist zu alt, um ihre Dateien hier zu zeigen. Aktualisiere es dort.",
   "chat.file.away": "Die Maschine, auf der diese Datei liegt, ist gerade nicht verbunden.",
-  "chat.file.notRunning":
-    "Starten Sie diese Sitzung, um Dateien aus ihrem Arbeitsverzeichnis zu lesen.",
+  "chat.file.notRunning": "Starte diese Sitzung, um Dateien aus ihrem Arbeitsverzeichnis zu lesen.",
   "chat.file.invalid": "Das ist kein gültiger Dateipfad.",
   "chat.file.failed": "Die Datei konnte nicht gelesen werden: {error}",
   "chat.file.loading": "Datei wird geladen…",

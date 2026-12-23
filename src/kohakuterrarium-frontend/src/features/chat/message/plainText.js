@@ -5,6 +5,8 @@
 
 const FENCE = /^\s*(```|~~~)/
 const HEAD = /^\s*(?:>\s?)*\s*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?)?/
+/** The row of dashes under the head of a table. */
+const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/
 const CUT = "…"
 
 /** What `text`, one line without code, says. */
@@ -19,6 +21,15 @@ function words(text) {
     .replace(/(^|[^\w*])\*(?=[^\s*])([^*]*[^*\s])\*(?![\w*])/g, "$1$2")
     .replace(/(^|[^\w])_(?=[^\s_])([^_]*[^_\s])_(?!\w)/g, "$1$2")
 }
+
+/** The words of a table row, without the lines between its cells. */
+const cells = (line) =>
+  line
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim())
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\\\|/g, "|")
 
 function plain(line) {
   const text = line
@@ -35,11 +46,19 @@ function plain(line) {
 export function plainText(text) {
   const lines = String(text ?? "").split("\n")
   let code = false
+  let table = false
   const out = []
-  for (const line of lines) {
-    if (FENCE.test(line) && !/```.*\s/.test(line.trim())) code = !code
-    else out.push(code ? line : plain(line))
-  }
+  lines.forEach((line, i) => {
+    if (FENCE.test(line) && !/```.*\s/.test(line.trim())) {
+      code = !code
+      table = false
+    } else if (code) out.push(line)
+    else {
+      table = line.includes("|") && (table || TABLE_RULE.test(lines[i + 1] ?? ""))
+      if (!table) out.push(plain(line))
+      else if (!TABLE_RULE.test(line)) out.push(plain(cells(line)))
+    }
+  })
   return out.join("\n").trim() || String(text ?? "").trim()
 }
 

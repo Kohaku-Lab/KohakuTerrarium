@@ -119,7 +119,7 @@ def bundled_runtime() -> tuple[str, str] | None:
     return (python, bootstrap) if python and bootstrap else None
 
 
-def _drop_verbatim_prefix(path: str) -> str:
+def drop_verbatim_prefix(path: str) -> str:
     """``\\\\?\\C:\\x`` as ``C:\\x``: cmd.exe cannot run or search a verbatim path."""
     if path.startswith("\\\\?\\UNC\\"):
         return "\\\\" + path[8:]
@@ -135,7 +135,7 @@ def _runtime_wrapper_content(
     python, bootstrap = runtime
     sub = f" {subcmd}" if subcmd else ""
     if system == "Windows":
-        python, bootstrap = _drop_verbatim_prefix(python), _drop_verbatim_prefix(
+        python, bootstrap = drop_verbatim_prefix(python), drop_verbatim_prefix(
             bootstrap
         )
         return (

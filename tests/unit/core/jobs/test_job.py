@@ -14,6 +14,7 @@ from kohakuterrarium.core.jobs.job import (
     JobStore,
     JobType,
     generate_job_id,
+    without_job_list,
 )
 
 
@@ -378,6 +379,16 @@ class TestJobStoreFormatContext:
     def test_no_hint_without_running_jobs(self, store):
         store.register(_make_status("d", JobState.DONE))
         assert "treat them as failed" not in store.format_context()
+
+    def test_the_list_comes_off_the_prompt_it_was_put_before(self, store):
+        store.register(_make_status("r", JobState.RUNNING))
+        said = "## Running Jobs\nis a heading I wrote"
+        assert without_job_list(f"{store.format_context()}\n\n{said}") == said
+        store.register(_make_status("p", JobState.PENDING))
+        listed = store.format_context()
+        assert "Pending Jobs" in listed
+        assert without_job_list(f"{listed}\n\nhello\n- one") == "hello\n- one"
+        assert without_job_list(f"hello {listed}") == f"hello {listed}"
 
     def test_pending_section_emitted(self, store):
         store.register(_make_status("p", JobState.PENDING))

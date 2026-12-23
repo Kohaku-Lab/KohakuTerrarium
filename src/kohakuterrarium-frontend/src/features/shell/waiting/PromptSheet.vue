@@ -71,6 +71,6 @@ const approval = computed(() => approvalOf(props.item.message))
   left: 0;
   width: 2.5rem;
   text-align: right;
-  color: #8a8480;
+  color: var(--kt-color-warm-500);
 }
 </style>

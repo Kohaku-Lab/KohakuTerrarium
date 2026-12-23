@@ -6,12 +6,12 @@
 const assert = require('node:assert/strict')
 const http = require('node:http')
 const fs = require('node:fs/promises')
-const os = require('node:os')
 const path = require('node:path')
 const test = require('node:test')
 
 const { MediaSpool, MediaSpoolError } = require('../src/host/mediaSpool.cjs')
 const { mediaFetchTarget } = require('../src/host/mediaPaths.cjs')
+const { tempFolder } = require('./tempFolder.cjs')
 
 const TOKEN = 'host-secret-token'
 const REF = '/api/sessions/graph_1/artifacts/generated_videos/clip.mp4'
@@ -27,7 +27,7 @@ async function listen(handler) {
 }
 
 async function makeSpool(base, overrides = {}) {
-  const spoolBase = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-real-http-'))
+  const spoolBase = tempFolder('kt-real-http-')
   const spool = new MediaSpool({
     base,
     token: TOKEN,

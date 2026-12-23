@@ -56,7 +56,7 @@
     <div class="kt-conversation-user-bubble chat-cv" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing }" @click="onBubbleTap">
       <div class="text-xs text-warm-400 mb-1 flex items-center gap-1.5">
         <span>{{ t("chat.you") }}</span>
-        <span v-if="message.queued" class="px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber/15 text-amber leading-none">{{ t("chat.row.queued") }}</span>
+        <span v-if="message.queued" class="px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber/15 text-amber-shadow dark:text-amber-light leading-none">{{ t("chat.row.queued") }}</span>
       </div>
       <!-- Edit mode -->
       <div v-if="editing" class="message-edit-form flex flex-col gap-2.5">
@@ -73,7 +73,7 @@
             </button>
           </div>
         </div>
-        <p v-if="editTextRestricted" data-testid="edit-text-restricted" class="text-xs text-warm-500 dark:text-warm-400">{{ t("chat.editMergedTextDisabled") }}</p>
+        <p v-if="editTextRestricted" data-testid="edit-text-restricted" class="text-xs text-warm-500">{{ t("chat.editMergedTextDisabled") }}</p>
         <div class="message-edit-input-row flex gap-2 pl-2 pr-3 py-2 rounded-xl bg-warm-50 dark:bg-warm-800 border border-warm-200 dark:border-warm-700 focus-within:border-iolite/40 transition-colors items-end">
           <input ref="editImageInputEl" data-edit-role="add-image" type="file" accept="image/*" class="hidden" @change="(e) => onEditFileChange(e, 'image')" />
           <input ref="editFileInputEl" data-edit-role="add-file" type="file" class="hidden" @change="(e) => onEditFileChange(e, 'file')" />
@@ -97,7 +97,7 @@
       </div>
       <div v-else-if="skillTurn" data-test="skill-turn">
         <div class="whitespace-pre-wrap break-words">{{ skillTurn.line }}</div>
-        <button type="button" class="mt-1 flex items-center gap-1 text-xs text-warm-500 dark:text-warm-400 bg-transparent border-none p-0 cursor-pointer" :aria-expanded="!!expandedTools['skill_' + message.id]" @click="toggleTool('skill_' + message.id)">
+        <button type="button" class="mt-1 flex items-center gap-1 text-xs text-warm-500 bg-transparent border-none p-0 cursor-pointer" :aria-expanded="!!expandedTools['skill_' + message.id]" @click="toggleTool('skill_' + message.id)">
           <span class="i-carbon-chevron-down text-[10px] transition-transform" :class="{ 'rotate-180': expandedTools['skill_' + message.id] }" />
           {{ t("chat.skillInstructions") }}
         </button>
@@ -107,7 +107,7 @@
       </div>
       <ConversationMessage v-else :message="message" :render-text="renderSharedText" :render-content-part="renderSharedContentPart" bare />
       <p v-if="editError || branchOperationError" class="mt-1 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ editError || branchOperationError }}</p>
-      <p v-else-if="waitingPhaseLabel && ownsBranchOperation" class="mt-1 text-sm text-warm-500 dark:text-warm-400 flex items-center gap-2" data-testid="branch-waiting-phase">
+      <p v-else-if="waitingPhaseLabel && ownsBranchOperation" class="mt-1 text-sm text-warm-500 flex items-center gap-2" data-testid="branch-waiting-phase">
         <span class="i-carbon-circle-dash animate-spin text-xs" />
         <span>{{ waitingPhaseLabel }}</span>
       </p>
@@ -205,10 +205,10 @@
   <!-- Channel message (group chat style) -->
   <div v-else-if="message.role === 'channel'" class="max-w-[90%] chat-cv">
     <div v-if="showSenderHeader" class="flex items-center gap-2 mb-1" :class="{ 'mt-2': !isFirst }">
-      <span class="w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold text-white" :style="{ background: senderGemColor }">
+      <span class="w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold text-white" :style="{ background: `var(--kt-color-${senderGem})` }">
         {{ message.sender.charAt(0).toUpperCase() }}
       </span>
-      <span class="text-xs font-semibold" :style="{ color: senderGemColor }">{{ message.sender }}</span>
+      <span class="text-xs font-semibold" :style="{ color: `var(--kg-ink-${senderGem})` }">{{ message.sender }}</span>
       <span class="text-[10px] text-warm-400">{{ clock }}</span>
     </div>
     <div class="pl-7 text-body">
@@ -272,7 +272,6 @@ import MessageDecorators from "@/ext/kinds/MessageDecorators.vue"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useChatStore } from "@/features/chat/store/chat"
 import { MAX_BANNER_GROUPS, deliveryGroups, deliveryLabels } from "@/features/chat/message/backgroundResult"
-import { GEM } from "@/design/format/colors"
 import { useI18n } from "@/platform/i18n/i18n"
 import { around } from "@/platform/i18n/around"
 import { inboundOf } from "@/features/chat/store/inbound/inboundGroups"
@@ -293,12 +292,12 @@ const markdownOrigin = hostActions?.markdownOrigin ?? null
 // Module-scoped so colors are stable across all MessageRow instances.
 // If this were declared inside <script setup>, each message would have
 // its own cache and the same sender would cycle through colors.
-const SENDER_GEMS = [GEM.iolite.main, GEM.aquamarine.main, GEM.taaffeite.main, GEM.amber.main, GEM.sapphire.main]
+const SENDER_GEMS = ["iolite", "aquamarine", "taaffeite", "amber", "sapphire"]
 const _senderColorCache = {}
 let _nextColorIdx = 0
 
 function _gemForSender(name) {
-  if (!name) return GEM.iolite.main
+  if (!name) return "iolite"
   if (!_senderColorCache[name]) {
     _senderColorCache[name] = SENDER_GEMS[_nextColorIdx % SENDER_GEMS.length]
     _nextColorIdx++
@@ -487,7 +486,7 @@ const actionContext = () => {
 }
 const skillTurn = computed(() => (props.message.role === "user" ? readSkillTurn(messageInfo.value.text) : null))
 
-const senderGemColor = computed(() => _gemForSender(props.message.sender))
+const senderGem = computed(() => _gemForSender(props.message.sender))
 const clock = computed(() => clockOf(props.message, locale.value))
 
 // ── Message actions (copy / edit / regenerate / branch navigators) ──
