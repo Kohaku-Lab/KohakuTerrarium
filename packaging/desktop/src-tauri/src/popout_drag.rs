@@ -6,10 +6,16 @@ use std::time::Duration;
 
 use serde_json::json;
 use tauri::{AppHandle, Manager, WebviewWindow};
+use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
+use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+use windows_sys::Win32::Graphics::Gdi::PtInRect;
+use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    GetSystemMetrics, GetWindowLongPtrW, SetLayeredWindowAttributes, SetWindowLongPtrW, ShowWindow,
-    GWL_EXSTYLE, LWA_ALPHA, SM_SWAPBUTTON, SW_HIDE, SW_SHOWNOACTIVATE, WS_EX_LAYERED,
+    GetSystemMetrics, GetTopWindow, GetWindow, GetWindowLongPtrW, GetWindowRect,
+    GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetLayeredWindowAttributes,
+    SetWindowLongPtrW, ShowWindow, GWL_EXSTYLE, GW_HWNDNEXT, LWA_ALPHA, SM_SWAPBUTTON, SW_HIDE,
+    SW_SHOWNOACTIVATE, WS_EX_LAYERED, WS_EX_TRANSPARENT,
 };
 
 use crate::popout::{self, Frame, Hover, PopoutRegistry};
@@ -133,8 +139,59 @@ fn notify_hover(app: &AppHandle, scope: &str, point: Option<(f64, f64)>) {
     popout::notify_main(app, HOVER_EVENT, json!({ "scope": scope, "x": x, "y": y }));
 }
 
+/// Whether another application's window lies over `main` at the screen point `cursor`.
+fn covered(main: HWND, cursor: (f64, f64)) -> bool {
+    let point = POINT {
+        x: cursor.0 as i32,
+        y: cursor.1 as i32,
+    };
+    // SAFETY: every call takes a window handle, which may be stale, and only reads window state
+    // into the locals passed here.
+    unsafe {
+        let own = GetCurrentProcessId();
+        let mut window = GetTopWindow(std::ptr::null_mut());
+        while !window.is_null() && window != main {
+            if blocks(window, point, own) {
+                return true;
+            }
+            window = GetWindow(window, GW_HWNDNEXT);
+        }
+    }
+    false
+}
+
+/// Whether `window` shows at `point`, takes the pointer there and is not of the process `own`.
+///
+/// # Safety
+/// `window` must be a window handle; a stale one is allowed.
+unsafe fn blocks(window: HWND, point: POINT, own: u32) -> bool {
+    if IsWindowVisible(window) == 0 || IsIconic(window) != 0 {
+        return false;
+    }
+    let mut rect: RECT = std::mem::zeroed();
+    if GetWindowRect(window, &mut rect) == 0 || PtInRect(&rect, point) == 0 {
+        return false;
+    }
+    if (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TRANSPARENT as isize) != 0 {
+        return false;
+    }
+    let mut process = 0;
+    GetWindowThreadProcessId(window, &mut process);
+    if process == own {
+        return false;
+    }
+    let mut cloaked = 0u32;
+    DwmGetWindowAttribute(
+        window,
+        DWMWA_CLOAKED as u32,
+        (&mut cloaked as *mut u32).cast(),
+        std::mem::size_of::<u32>() as u32,
+    );
+    cloaked == 0
+}
+
 /// The pointer over the main window's client area in CSS pixels, when the main window is
-/// visible and the pointer is inside it.
+/// visible, the pointer is inside it and no other application covers it there.
 fn main_point(app: &AppHandle) -> Option<(f64, f64)> {
     let main = app.get_webview_window("main")?;
     if !main.is_visible().unwrap_or(false) || main.is_minimized().unwrap_or(true) {
@@ -144,12 +201,14 @@ fn main_point(app: &AppHandle) -> Option<(f64, f64)> {
     let origin = main.inner_position().ok()?;
     let size = main.inner_size().ok()?;
     let scale = main.scale_factor().ok()?;
-    popout::client_point(
+    let point = popout::client_point(
         (cursor.x, cursor.y),
         (origin.x, origin.y),
         (size.width, size.height),
         scale,
-    )
+    )?;
+    let handle = main.hwnd().ok()?;
+    (!covered(handle.0 as _, (cursor.x, cursor.y))).then_some(point)
 }
 
 /// Makes `window` translucent (about 45%) or solid again through its layered-window alpha.
@@ -199,5 +258,64 @@ pub(crate) fn hide_window(window: &WebviewWindow) {
     // SAFETY: `hwnd` is this window's handle; `ShowWindow` only changes its visibility.
     unsafe {
         ShowWindow(hwnd.0 as _, SW_HIDE);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, WS_POPUP, WS_VISIBLE,
+    };
+
+    use super::*;
+
+    /// A visible window outside every monitor, so that nothing appears on the screen.
+    fn window(style: u32) -> HWND {
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        // SAFETY: the class name is terminated and the other handles may be null.
+        unsafe {
+            CreateWindowExW(
+                style,
+                class.as_ptr(),
+                std::ptr::null(),
+                WS_POPUP | WS_VISIBLE,
+                -30_000,
+                -30_000,
+                50,
+                50,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+            )
+        }
+    }
+
+    #[test]
+    fn only_a_window_of_another_program_at_the_point_blocks_it() {
+        let (inside, outside) = (
+            POINT {
+                x: -29_990,
+                y: -29_990,
+            },
+            POINT {
+                x: -29_000,
+                y: -29_000,
+            },
+        );
+        let (solid, click_through) = (window(0), window(WS_EX_TRANSPARENT));
+        assert!(!solid.is_null() && !click_through.is_null());
+        // SAFETY: both windows are alive until they are destroyed here.
+        unsafe {
+            let own = GetCurrentProcessId();
+            assert!(blocks(solid, inside, 0));
+            assert!(!blocks(solid, outside, 0));
+            assert!(!blocks(solid, inside, own));
+            assert!(!blocks(click_through, inside, 0));
+            ShowWindow(solid, SW_HIDE);
+            assert!(!blocks(solid, inside, 0));
+            DestroyWindow(solid);
+            DestroyWindow(click_through);
+        }
     }
 }
