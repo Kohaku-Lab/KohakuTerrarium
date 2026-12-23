@@ -285,6 +285,30 @@ const _editorStoreOptions = {
       }
     },
 
+    /**
+     * Bring an open file in line after a change of it was taken back on disk. Unsaved
+     * text goes on as `kept.text`, what the server made of it, unless the user typed
+     * on since `kept.revision`; then the file is flagged `conflict`.
+     */
+    async afterUndo(path, kept = null) {
+      const file = this.openFiles[path]
+      if (!file) return
+      if (!kept) return this.syncFromDisk(path)
+      if (kept.text == null) return
+      if (this.openFiles[path] !== file || (file.revision || 0) !== (kept.revision || 0)) {
+        file.conflict = true
+        return
+      }
+      file.content = kept.text
+      file.revision = (file.revision || 0) + 1
+      try {
+        const { content } = await filesAt(file.node).readFile(path)
+        if (this.openFiles[path] === file) file.diskContent = content
+      } catch (err) {
+        console.error("Failed to read file after undo:", err)
+      }
+    },
+
     async revertFile(path) {
       const file = this.openFiles[path]
       if (!file) return

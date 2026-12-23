@@ -921,6 +921,24 @@ Response: `{"path", "root", "reason", "status", "kind", "added", "removed",
 5000 lines are sent; `truncated` says more were left out. `status` is `null` for
 a file without changes. `reason` can also be `too_large`.
 
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/undo`
+
+Take back lines that file tools of the creature changed, or make them again. Works while the creature runs, on
+its machine; the creature learns of it with its next input.
+
+Body: `{"changes": [...], "again": false, "texts": {}}`. `changes` are the `change` fields of tool results, oldest
+first; each may have `only`, the numbers of the places meant (a new file is place `0`; to make it again,
+`made` needs its `text`). `texts` maps paths to unsaved texts of open files.
+
+Response: `{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`.
+`texts` holds the unsaved texts after the undo. A `reason` is `changed` (the lines are different by now),
+`unclear` (they stand there more than once), `unsaved`, `missing`, `exists`, `denied` or `lost` (the change
+was not kept).
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/undone`
+
+Response: `{"undone": ["<change id>:<number>"]}`, the places that are taken back now.
+
 ---
 
 ## Settings and configuration
