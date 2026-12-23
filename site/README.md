@@ -32,6 +32,7 @@ npm run build     # into dist/, ready for Cloudflare Pages
 npm run release   # after a release, then build
 npm run snippets  # after a change of the code on the build page
 npm test          # runs that code, builds and follows every link
+npm run test:snippets  # only the code; CI runs this
 ```
 
 Terminal and desktop app are two products: the one-line install is for `kt-ui` and

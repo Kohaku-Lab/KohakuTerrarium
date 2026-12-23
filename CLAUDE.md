@@ -837,7 +837,7 @@ Key files: `session/store/`, `session/output/output.py`, `session/resume/resume.
 
 CI is defined in `.github/workflows/ci.yml`. PRs are not reviewed until CI is green on the contributor's fork. It runs on every pull request to `main`, on every push to `main`, once a day on a schedule, and by hand; a new push to a pull request cancels that pull request's older run. The jobs:
 
-- **Matrix choice** (`plan`): `scripts/ci_matrix.py` picks the systems and Python versions of the `test` and `desktop-shell` jobs
+- **Matrix choice** (`plan`): `scripts/ci_matrix.py` picks the systems and Python versions of the `test` and `desktop-shell` jobs, and whether `site-check` runs
 - **Lint** (`lint`): `ruff check src/ tests/` + `black --check src/ tests/` (Python 3.13)
 - **Tests** (`test`): `pytest tests/unit/` (without the two guard files below) then `pytest tests/integration/`, with kt-biome installed. Linux on Python 3.12, 3.13 and 3.14; Windows on 3.12 and 3.13 (pythonnet has no 3.14 wheel); macOS on 3.13 only for pull requests and pushes, and on 3.12, 3.13 and 3.14 in the scheduled and manual runs. The e2e tier is intentionally NOT run in CI; see `tests/README.md` (run it locally before shipping multi-node / Studio / serving changes). Python 3.10 / 3.11 still install via `requires-python = ">=3.10"` but are supported best-effort; CI does not validate them.
 - **Browser** (`test-browser`, Linux, Python 3.13): installs `.[dev,browser-use]` plus Chromium with its system libraries (`playwright install --with-deps chromium`) and runs `pytest tests/unit/browser/ tests/integration/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`, so a skip for want of Chromium fails the job (the `test` matrix installs no Chromium, so those tests skip there)
@@ -846,6 +846,7 @@ CI is defined in `.github/workflows/ci.yml`. PRs are not reviewed until CI is gr
 - **Desktop shell** (`desktop-shell`): `cargo fmt --check`, `cargo clippy` and the tests in `packaging/desktop/src-tauri/`, with and without the `source-dev` feature, on Windows, Linux x64 and Linux arm64; macOS is added except on a pull request that leaves the shell alone
 - **Frontend** (`frontend-check`, Node 24): in `src/kohakuterrarium-frontend/`, `npm ci` + `npm run format:check` + `npm run test:desktop-dev` + selected vitest groups (not the whole suite) + `npm run build`, plus a check that the build output landed in `src/kohakuterrarium/web_dist/`
 - **VS Code extension** (`vscode-extension-check`, Node 24): in `extensions/vscode/`, format check, chat import boundary, tests, build, and a check of the packaged extension
+- **Website** (`site-check`, Linux, Python 3.13): the tests in `art/creatures/` and `npm run test:snippets` in `site/`, which runs the code shown on the website against this KT with kt-biome installed; on a pull request only when `site/`, `art/`, `docs/`, `src/kohakuterrarium/` or the CI choice itself changed
 - **Wheel build** (`package-check`, Python 3.13): build the frontend and the wheel, install it into a clean venv, run `--help` of `kt`, `kt app`, `kt-cli` and `kt-tui`, and `kt shims status`
 
 Local pre-flight commands and the contribution policy are in [`CONTRIBUTING.md`](CONTRIBUTING.md).

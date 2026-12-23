@@ -29,6 +29,7 @@ jobs:
     outputs:
       tests: ${{ steps.matrix.outputs.tests }}
       shells: ${{ steps.matrix.outputs.shells }}
+      site: ${{ steps.matrix.outputs.site }}
     steps:
       - uses: actions/checkout@v4
       - name: List the files a pull request changes
@@ -299,6 +300,33 @@ jobs:
           grep -Fx 'dist/webview.js' "$RUNNER_TEMP/vscode-package-files.txt"
           grep -Fx 'dist/webview.css' "$RUNNER_TEMP/vscode-package-files.txt"
           ! grep -E '\.(map|test\.cjs)$|^node_modules/' "$RUNNER_TEMP/vscode-package-files.txt"
+
+  # The code on the build page of the website runs against this KT, and the
+  # drawings of the creatures are checked.
+  site-check:
+    needs: [plan]
+    if: needs.plan.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install KohakuTerrarium and kt-biome
+        run: |
+          pip install -e ".[dev]"
+          git clone --depth 1 https://github.com/Kohaku-Lab/kt-biome.git "$RUNNER_TEMP/kt-biome"
+          kt install "$RUNNER_TEMP/kt-biome" -e
+      - name: Test the drawings of the creatures
+        working-directory: art/creatures
+        run: npm test
+      - name: Run the code on the build page
+        working-directory: site
+        run: npm run test:snippets
 
   package-check:
     runs-on: ubuntu-latest
