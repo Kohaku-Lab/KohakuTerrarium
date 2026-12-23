@@ -55,14 +55,14 @@ built bundle as part of the installed package.
 ```
 src/kohakuterrarium-frontend/src/
 ├── main.js, App.vue           # start, router, the frame of the page
-├── style.css, public.css      # theme variables, font stacks
+├── style.css, print.css, fonts.css  # theme variables, the printed page, fonts
 ├── features/                  # one folder per subject, with its components, stores and helpers
 │   ├── session/               # a session: chat, graph, status, workspace, debug, settings, dock, side, touch
 │   ├── chat/                  # transcript, messages, tool calls, composer, markdown, widgets, the chat store
 │   ├── shell/                 # list on the left, tabs, phone shell, new session, palette, windows, updates
-│   ├── graph/ drives/ canvas/ memory/ models/ editor/ catalog/ studio/ history/ stats/
+│   ├── graph/ drives/ canvas/ memory/ models/ editor/ catalog/ studio/ history/
 │   ├── cluster/ lab/ accounts/ settings/ setup/ guests/ attention/
-│   └── …
+│   └── gems/ symbionts/
 ├── design/                    # controls and layout parts without a subject
 ├── platform/                  # API client, sockets, preferences, languages, theme, hosts, desktop bridge
 ├── ext/                       # the host of UI extensions and the SDK
