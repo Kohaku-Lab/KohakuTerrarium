@@ -1,5 +1,5 @@
 import { createApp } from "vue"
-import { ElMessageBox } from "element-plus"
+import { ElDialog, ElDrawer, ElMessageBox } from "element-plus"
 import { createPinia } from "pinia"
 import { startDesktopContext } from "@/ext/desktopContext"
 import { createRouter, createWebHistory } from "vue-router"
@@ -23,7 +23,7 @@ import { useThemeStore } from "@/stores/theme"
 import { registerViewWidgetRenderer } from "@/components/chat/widgets/view/register"
 import { registerBuiltinTabKinds } from "@/components/shell/registerBuiltins"
 import { loadFirstTouchScreen } from "@/components/shell/touch/lazyParts"
-import { closeQuestionsOnBack } from "@/nav/questionBack"
+import { closeDialogsOnBack, closeQuestionsOnBack } from "@/nav/windowBack"
 import { restoredTabKind } from "@/composables/useTabPersistence"
 import { installExternalLinkGuard } from "@/utils/externalLinks"
 import { installDefaultContextMenuGuard } from "@/utils/defaultContextMenu"
@@ -136,6 +136,7 @@ async function bootstrap() {
   }
   installDefaultContextMenuGuard()
   closeQuestionsOnBack(ElMessageBox)
+  for (const component of [ElDialog, ElDrawer]) closeDialogsOnBack(component)
   watchPageVersion()
   watchTyping()
   const contextReady = await startDesktopContext(

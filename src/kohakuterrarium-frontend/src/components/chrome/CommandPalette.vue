@@ -31,6 +31,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 
 import { useBackClose } from "@/composables/useBackClose"
+import { useShellKind } from "@/composables/useShellKind"
 import { usePaletteStore } from "@/stores/palette"
 import { useI18n } from "@/utils/i18n"
 import { LAYOUT_EVENTS, onLayoutEvent } from "@/utils/layoutEvents"
@@ -87,7 +88,9 @@ function onKey(e) {
 function onClose() {
   palette.closePalette()
 }
-useBackClose(onClose, () => palette.open)
+// In the touch shell Back already closes every dialog.
+const { compact } = useShellKind()
+useBackClose(onClose, () => palette.open && !compact.value)
 
 function focusInput() {
   inputEl.value?.focus()
