@@ -974,7 +974,6 @@ class TestSendChannelBehaviour:
         t = await (
             TestTerrariumBuilder().with_creature("root").with_channel("chat").build()
         )
-        t.get_creature("root").is_privileged = True
         try:
             root = t.get_creature("root")
             tool = send_mod.SendChannelTool()
@@ -984,5 +983,18 @@ class TestSendChannelBehaviour:
             )
             assert result.error
             assert "not wired as sender" in result.error
+            chat = t._environments[root.graph_id].shared_channels.get("chat")
+            assert not chat.history
+
+            # A privileged one needs no wire, and the send gives it none.
+            root.is_privileged = True
+            result = await tool._execute(
+                {"channel": "chat", "message": "m"},
+                context=_ctx_for(t, root),
+            )
+            assert result.error is None
+            assert [m.content for m in chat.history] == ["m"]
+            graph = t.get_graph(root.graph_id)
+            assert not graph.send_edges["root"] and not graph.listen_edges["root"]
         finally:
             await t.shutdown()

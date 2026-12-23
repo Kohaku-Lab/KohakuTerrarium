@@ -11,7 +11,7 @@ Block content per design.md Section 8:
 
 - caller name + creature_id (``— privileged`` suffix when applicable)
 - listen channels (one bullet per channel + description)
-- send channels (with ``use send_channel`` reminder)
+- send channels (with ``use send_channel`` reminder), all if privileged
 - output wires (inbound from / outbound to)
 - the creature's own team: whom it may change and how far it may grow
 - closing reminder line + arrival-tag legend so the model can
@@ -34,6 +34,8 @@ from kohakuterrarium.terrarium.creature.naming import find_called, graph_members
 from kohakuterrarium.terrarium.events import EventKind
 from kohakuterrarium.terrarium.graph.ownership import children_of, kin_elsewhere
 from kohakuterrarium.terrarium.spawn.budget import child_limit, spawn_limit
+from kohakuterrarium.terrarium.tools.context import GroupContext
+from kohakuterrarium.terrarium.tools.permission import sendable_channels
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -181,7 +183,7 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
         return ""
 
     listens = sorted(creature.listen_channels)
-    sends = sorted(creature.send_channels)
+    sends = sorted(sendable_channels(GroupContext(engine, creature, graph)))
 
     output_in: list[str] = []
     output_out: list[str] = []
@@ -228,9 +230,14 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
             lines.append(f"- `{n}`{suffix}")
         lines.append("")
     if sends:
-        lines.append("Sending to (use `send_channel`):")
+        lines.append(
+            "You may send on every channel of the group (use `send_channel`):"
+            if creature.is_privileged
+            else "Sending to (use `send_channel`):"
+        )
         for n in sends:
-            desc = graph.channels[n].description if n in graph.channels else ""
+            told = n in listens or n not in graph.channels
+            desc = "" if told else graph.channels[n].description
             suffix = f" — {desc}" if desc else ""
             lines.append(f"- `{n}`{suffix}")
         lines.append("")

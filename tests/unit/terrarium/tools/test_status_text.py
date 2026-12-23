@@ -51,6 +51,7 @@ def test_member_lines_carry_flags_parents_ids_and_machines():
         _snapshot(
             creatures=[
                 _member("root", is_privileged=True, send_channels=["tasks"]),
+                _member("lead", send_channels=["tasks"]),
                 _member(
                     "c_1",
                     name="coder",
@@ -60,11 +61,14 @@ def test_member_lines_carry_flags_parents_ids_and_machines():
                 ),
                 _member("rev", paused=True, killed=True, parent_id="c_1"),
                 _member("far", machine="box2", graph_id="g2", parent_id="gone"),
-            ]
+            ],
+            channels=[{"name": "tasks", "senders": ["root"], "listeners": ["c_1"]}],
         )
     )
-    assert "## Members (4)" in text
-    assert "- root (you): idle, privileged\n    listens: (none) | sends: tasks" in text
+    assert "## Members (5)" in text
+    root = "- root (you): idle, privileged\n    listens: (none) | sends: every channel"
+    assert root in text
+    assert "- lead: idle\n    listens: (none) | sends: tasks" in text
     assert "- coder [c_1]: busy, child of you\n    listens: tasks, chat" in text
     assert "- rev: idle, paused, killed, child of coder [c_1]" in text
     assert "- far: idle, child of gone, on box2" in text
