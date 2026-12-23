@@ -9,7 +9,14 @@ from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.service.node.registry import node_op
 
 # What the lists show of a session's metadata.
-_META = ("conversation_id", "remote_session_path", "config_type", "pwd", "last_active")
+_META = (
+    "conversation_id",
+    "remote_session_path",
+    "config_type",
+    "pwd",
+    "last_active",
+    "started_by",
+)
 
 
 def _open_stores(engine: Any) -> dict[str, Any]:

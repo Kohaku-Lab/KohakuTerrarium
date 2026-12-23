@@ -87,7 +87,7 @@ no session. It has the place of a [Gem](gems.md) and manages KT from outside:
   happens in your own sessions, and an approval that waits, does not wake it; it finds both when
   it looks.
 
-It has a row in the sidebar, under the Gem, while it is here. Its page shows in one timeline what
+It has a row in the sidebar while it is here. Its page shows in one timeline what
 you said to each other, what it did and what it heard, with a line to write to it. After 30
 minutes without contact the row goes away and comes back with its next command. **Remove** ends
 its stay; what it did stays readable under **Invite an agent** until you delete the record.
