@@ -349,6 +349,8 @@ jobs:
         run: test -f src/kohakuterrarium/web_dist/index.html
       - name: Bundle the starter packages
         run: python scripts/bundle_packages.py
+      - name: Bundle the documentation
+        run: python scripts/bundle_docs.py
       - name: Build wheel
         run: |
           pip install build
@@ -364,3 +366,4 @@ jobs:
           kt-cli --help
           kt-tui --help
           kt shims status
+          cd "$RUNNER_TEMP" && python -c "from kohakuterrarium.studio.manage.know import guide; print(guide.read('en', 'getting-started')[:80])"

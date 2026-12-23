@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.plugins.computer.plugin import (
     TOOL_NAMES,
     ComputerPlugin,
 )
+from kohakuterrarium.computer.desks import kept_desks
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.settings import save_settings
 from kohakuterrarium.llm.model_registry import VendorModel
@@ -27,9 +28,13 @@ def places(monkeypatch, tmp_path):
 
 def context(tmp_path, session_id="saved-1", model="", engine=None):
     store = SimpleNamespace(meta={"session_id": session_id}) if session_id else None
+    saved: dict = {}
     return SimpleNamespace(
+        agent_name="alice",
+        get_state=saved.get,
+        set_state=saved.__setitem__,
         session_store=store,
-        creature=SimpleNamespace(name="alice", working_dir=tmp_path),
+        creature=SimpleNamespace(called="alice", working_dir=tmp_path),
         model_identity=SimpleNamespace(model=model),
         environment={"terrarium_engine": engine} if engine else None,
     )
@@ -104,7 +109,49 @@ async def test_a_saved_session_keeps_its_desk_and_an_unsaved_one_does_not(
         await plugin.on_agent_stop()
         assert places["desk.one"].running == set()
         assert len(places["desk.one"].desktops) == kept
-        await places["desk.one"].remove("alice@saved-1")
+        for desk in await places["desk.one"].desks():
+            await places["desk.one"].remove(desk.id)
+
+
+async def test_a_session_saved_later_keeps_the_desk_begun_without_it(places, tmp_path):
+    save_settings({"places": ["desk.one"]})
+    plugin, here = ComputerPlugin(), context(tmp_path, session_id="")
+    await plugin.on_load(here)
+    first = plugin.session()
+    await first.look()
+    here.session_store = SimpleNamespace(meta={"session_id": "saved-2"})
+    await plugin.on_session_attach()
+    assert plugin.session() is first
+    (desk,) = await kept_desks([places["desk.one"]])
+    assert (desk.session, desk.creature) == ("saved-2", "alice")
+    await plugin.on_agent_stop()
+    assert len(places["desk.one"].desktops) == 1
+
+
+async def test_a_name_that_is_free_again_does_not_get_the_old_desk(places, tmp_path):
+    """alice moved to another session; a new alice of this one starts afresh."""
+    save_settings({"places": ["desk.one"]})
+    moved, there = ComputerPlugin(), context(tmp_path)
+    await moved.on_load(there)
+    await moved.session().look()
+    there.session_store.meta["session_id"] = "saved-2"
+    await moved.on_session_attach()
+    new = ComputerPlugin()
+    await new.on_load(context(tmp_path))
+    await new.session().look()
+    found = await kept_desks([places["desk.one"]])
+    assert sorted(desk.session for desk in found) == ["saved-1", "saved-2"]
+
+
+async def test_a_lost_desk_of_an_unsaved_session_is_removed_too(places, tmp_path):
+    save_settings({"places": ["desk.one"]})
+    plugin = ComputerPlugin()
+    await plugin.on_load(context(tmp_path, session_id=""))
+    await plugin.session().look()
+    (desktop,) = places["desk.one"].desktops.values()
+    desktop.lost = True
+    await plugin.on_agent_stop()
+    assert places["desk.one"].desktops == {}
 
 
 async def test_a_new_answer_of_the_model_raises_the_round(plugin):
@@ -149,13 +196,14 @@ class TestCommand:
         save_settings({"places": ["desk.one"]})
         assert (await self.run(plugin, "")).output == "No desktop is kept."
         await plugin.session().look()
+        (desk,) = places["desk.one"].desktops
         listed = (await self.run(plugin, "list")).output
-        assert listed == "alice@saved-1  alice  running  2 MB  session saved-1"
+        assert listed == f"{desk}  alice  running  2 MB  session saved-1"
         before = places["desk.one"].desktop
         assert (await self.run(plugin, "reset")).error is None
         await plugin.session().look()
         assert places["desk.one"].desktop is not before
-        gone = await self.run(plugin, "delete alice@saved-1")
+        gone = await self.run(plugin, f"delete {desk}")
         assert "is deleted" in gone.output and places["desk.one"].desktops == {}
 
     @pytest.mark.parametrize("args", ["delete", "delete nothing", "dance"])

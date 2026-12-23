@@ -11,6 +11,15 @@ from kohakuterrarium.studio.gems.places.places import GemPlaces
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.rhythm.plan import Cause, due, next_morning, next_wake
+from kohakuterrarium.studio.gems.talk.reasons import (
+    ASKED,
+    CUT,
+    LETTER,
+    NEWS,
+    OUTSIDE,
+    TOO_LONG,
+    WROTE,
+)
 from kohakuterrarium.studio.gems.talk.wake_text import wake_text
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.look import creature_state
@@ -30,12 +39,6 @@ AGAIN_AFTER_ERROR_S = 60
 BUSY_LOOK_S = 5
 STOP_PATIENCE_S = 60
 STOP_LOOK_S = 0.05
-CUT = "KT stopped in the middle of it"
-TOO_LONG = "it took too long and was stopped"
-ASKED = "the user woke you"
-NEWS = "something happened, see below"
-LETTER = "a creature wrote to you, see below"
-WROTE = "a creature wrote to you meanwhile"
 # The reasons that news gives, and whether they are those of letters.
 _HEARD = ((LETTER, True), (NEWS, False))
 
@@ -279,12 +282,11 @@ class LivingGem:
             if replaced:
                 text += f"\n\nYour earlier conversation is lost: {replaced}."
             store = self._engine._session_stores[self.session.id]
-            title = f"[gem] {reasons[0]}"
             if self._stopped:
                 # Its creature has read nothing, so the next wake tells the same.
                 report, told, kept = TurnReport("interrupted"), state.news_seen, reasons
             else:
-                report = await run_turn(creature, store, text, title)
+                report = await run_turn(creature, store, text, reasons)
         except Exception as exc:  # noqa: BLE001 - becomes a failed wake
             logger.warning("A wake of a Gem failed", gem=self.name, error=str(exc))
             report = TurnReport("failed", f"{type(exc).__name__}: {exc}")
@@ -308,7 +310,7 @@ class LivingGem:
         if cut is None:
             return
         broken = None if task.cancelled() else task.exception()
-        cause = TOO_LONG if self._too_long else "its turn was stopped from outside"
+        cause = TOO_LONG if self._too_long else OUTSIDE
         error = str(broken) if broken else cause
         self._failed(error, cut["reasons"])
         self.save()

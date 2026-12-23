@@ -28,6 +28,7 @@ const ALLOWLIST = new Set([
   path.join(SRC_ROOT, "features", "shell", "rail", "useOpenStudio.js"),
   // The headers are the same for every client, Studio's too.
   path.join(SRC_ROOT, "platform", "api", "hostHeaders.test.js"),
+  path.join(SRC_ROOT, "platform", "api", "clients.test.js"),
 ])
 
 const STUDIO_IMPORT_PATTERNS = [

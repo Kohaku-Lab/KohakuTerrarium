@@ -27,7 +27,7 @@
         <el-input v-model="name" size="small" spellcheck="false" autocomplete="off" data-field="name" />
       </label>
     </template>
-    <p v-if="problem" class="kt-text-caption text-coral" role="alert" data-setup-problem>{{ problem }}</p>
+    <p v-if="problem" class="kt-text-caption text-[var(--kg-ink-coral)]" role="alert" data-setup-problem>{{ problem }}</p>
     <KButton size="sm" type="submit" variant="primary" :disabled="remote.busy || setup.busy || !filled" data-action="setup">{{ setup.busy ? t("remote.setup.busy") : t(`remote.setup.${setup.step}.do`) }}</KButton>
   </form>
 </template>

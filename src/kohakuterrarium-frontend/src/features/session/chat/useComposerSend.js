@@ -16,7 +16,7 @@ import { computed, nextTick, ref, watch } from "vue"
 
 import { attachmentErrorText, namePastedFile } from "@/features/session/chat/composerAttachments"
 import { useSlashMenu } from "@/features/session/chat/slash/useSlashMenu"
-import { isGuestTab } from "@/features/session/model/sessionModel"
+import { guestOfTab, hasCreatureTab } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useSideConversation } from "@/features/chat/subagent/useSideConversation"
 import { _parseSlashCommand } from "@/features/chat/store/chat"
@@ -93,12 +93,27 @@ export function useComposerSend({
     return tabKey.value ? !!chat.processingByTab[tabKey.value] : false
   })
   // The open conversation is with an agent outside KT: no model or context to show.
-  const guest = computed(() => isGuestTab(instance.value, tabKey.value, chat._rootSourceName))
+  const guest = computed(() => guestOfTab(instance.value, tabKey.value, chat._rootSourceName))
+  // The creature of the open conversation was in the session and is not any more.
+  const met = new Set()
+  const gone = ref(false)
+  watch(
+    [tabKey, () => instance.value?.creatures],
+    ([tab, creatures]) => {
+      const here = hasCreatureTab(instance.value, tab, chat._rootSourceName)
+      const key = `${instanceKey()}/${tab}`
+      if (here) met.add(key)
+      gone.value = !here && !!creatures?.length && met.has(key)
+    },
+    { immediate: true },
+  )
   const placeholder = computed(() => {
     const tab = tabKey.value
     if (!tab) return t("chat.selectTab")
     if (tab.startsWith("ch:")) return t("chat.sendToChannel", { channel: tab.slice(3) })
+    if (gone.value) return t("chat.creatureGone", { name: tab })
     if (guest.value) return t("guests.placeholder", { name: tab })
+    if (attachments.value.some((one) => one.kind === "pointing")) return t("pearl.point.ask")
     if (chat.awayMachine) return t("machine.composer", { machine: chat.awayMachine })
     return t("chat.messagePlaceholder")
   })

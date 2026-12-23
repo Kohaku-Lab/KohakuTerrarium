@@ -9,7 +9,7 @@
       <div v-if="preview.content == null" class="px-3 pb-2 text-[11px] text-warm-400" data-test="file-preview-too-large">{{ t("chat.call.fileTooLarge") }}</div>
       <div v-else class="px-2 pb-2 max-h-80 overflow-auto text-[12px]" data-test="file-preview-content"><MarkdownRenderer :content="fenced" /></div>
     </div>
-    <div class="text-xs font-mono px-3 py-2 text-warm-500 dark:text-warm-400 whitespace-pre-wrap max-h-64 overflow-y-auto bg-sapphire/4 dark:bg-sapphire/6 break-all" data-test="file-preview-output">{{ output }}</div>
+    <div class="text-xs font-mono px-3 py-2 text-warm-500 whitespace-pre-wrap max-h-64 overflow-y-auto bg-sapphire/4 dark:bg-sapphire/6 break-all" data-test="file-preview-output">{{ output }}</div>
   </div>
 </template>
 

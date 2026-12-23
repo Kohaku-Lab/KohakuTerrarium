@@ -36,7 +36,4 @@ export async function showPractice(id, before = "") {
   await tabs.openSurface(id, "chat", { config_name: "guide" })
 }
 
-export const errorOf = (error) => {
-  const detail = error?.response?.data?.detail
-  return typeof detail === "string" ? detail : error?.message || String(error)
-}
+export { apiErrorDetail as errorOf } from "@/platform/api/apiErrors"

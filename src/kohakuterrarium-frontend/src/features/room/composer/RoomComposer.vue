@@ -56,7 +56,7 @@ const emit = defineEmits(["pick-file"])
 const t = useV2T()
 const { t: it } = useI18n()
 const room = useRoom()
-const { isCompact } = useDensity()
+const { isCompact, byFinger } = useDensity()
 const touch = room.touch
 const { inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
@@ -85,7 +85,7 @@ function onKeydown(event) {
     room.dropReply()
     return
   }
-  if (shouldSendOnEnter(event, { isCompact: isCompact.value, isTouch: touch.value })) {
+  if (shouldSendOnEnter(event, { isTouch: byFinger.value })) {
     event.preventDefault()
     props.composer.send()
   }

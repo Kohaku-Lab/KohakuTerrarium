@@ -99,10 +99,6 @@ export default {
   "sessions.buildEmbeddings": "Embeddings erstellen",
   "sessions.rebuildEmbeddings": "Embeddings neu erstellen",
 
-  "sessionViewer.find.noIndex":
-    "Diese Sitzung hat keinen Vektor-Index. Erstelle einen, um semantische / hybride Suche zu aktivieren.",
-  "sessionViewer.find.buildEmbeddings": "Embeddings erstellen",
-
   "indexBuild.titleBuild": ({ name }) => `Embeddings erstellen — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `Embeddings neu erstellen — ${name}`,
   "indexBuild.embedderLabel": "Embedding-Modell",
@@ -240,8 +236,8 @@ export default {
   "settings.prefs.notificationPreviewHint":
     "Systembenachrichtigungen enthalten eine kurze Vorschau des Inhalts.",
   "attention.notify.waitingTitle": "KohakuTerrarium wartet auf Eingabe",
-  "attention.notify.waitingBody": "{target} wartet auf eine Antwort von Ihnen.",
-  "attention.notify.waitingBodySummary": "{target} wartet auf eine Antwort von Ihnen: {summary}",
+  "attention.notify.waitingBody": "{target} wartet auf eine Antwort von dir.",
+  "attention.notify.waitingBodySummary": "{target} wartet auf eine Antwort von dir: {summary}",
   "attention.notify.completedTitle": "KohakuTerrarium hat geantwortet",
   "attention.notify.completedBody": "{target} hat eine neue Antwort bereit.",
   "attention.notify.completedBodySummary": "{target} hat eine neue Antwort bereit: {summary}",
@@ -279,6 +275,14 @@ export default {
   "settings.desktop.summonUnavailable":
     "Dieses Tastenkürzel konnte nicht verwendet werden. Möglicherweise belegt es eine andere App.",
   "settings.desktop.trayTitle": "Im Infobereich weiterlaufen",
+  "settings.desktop.trayGem":
+    "Hier lebt ein Gem, deshalb bleibt KT auch ohne diesen Schalter im Infobereich.",
+  "settings.desktop.stayTitle": "Hier lebt ein Gem",
+  "settings.desktop.stayHint":
+    "KT läuft weiter, wenn du das Fenster schließt. Beenden hält alles an, auch das Gem, bis du KT wieder öffnest.",
+  "settings.desktop.stayQuit": "KT beenden",
+  "settings.desktop.stayAsk":
+    "KT wird beendet und das Gem hier schläft, bis du KT wieder öffnest. Beenden?",
   "settings.desktop.trayHint":
     "Beim Schließen wird das Fenster nur ausgeblendet, damit die Kreaturen weiterarbeiten. Das Symbol zeigt, was auf dich wartet; beende die App über sein Menü.",
   "settings.desktop.updateTitle": "App-Updates",
@@ -871,8 +875,6 @@ export default {
   "studio.module.hooks.group.subagent": "Sub-Agent",
   "studio.module.hooks.group.event": "Ereignisse",
   "studio.module.hooks.group.other": "Sonstige",
-  "sessionViewer.trace.turn.loadMore": "Weitere Ereignisse laden",
-  "sessionViewer.detail.title": "Einzelheiten zum Ereignis",
 
   // ─── Cluster (lab-host Multi-Node-Oberfläche) ────────────────────
   "cluster.pill.hostOnly": "LAB · nur Host",
@@ -903,8 +905,11 @@ export default {
   "cluster.settings.disconnected": "{node} getrennt",
   "cluster.settings.block": "Sperren",
   "cluster.settings.blockConfirm":
-    "{node} sperren? Bis du die Sperre aufhebst, kann er nicht wieder beitreten.",
+    "{node} sperren? Bis du die Sperre aufhebst, kann der Rechner unter keinem Namen wieder beitreten.",
   "cluster.settings.blocked": "{node} gesperrt",
+  "cluster.settings.isBlocked": "Gesperrt",
+  "cluster.settings.unblock": "Entsperren",
+  "cluster.settings.unblocked": "{node} entsperrt",
   "cluster.settings.spawnClient": "Client starten…",
   "cluster.settings.rotateToken": "Kopplungs-Token erneuern",
   "cluster.settings.rotateConfirm":
@@ -917,8 +922,10 @@ export default {
   "cluster.wizard.hostUrl": "Host-URL (ws://…)",
   "cluster.wizard.token": "Kopplungs-Token",
   "cluster.wizard.tokenPlaceholder": "Das frisch erneuerte Token einfügen",
-  "cluster.wizard.tokenHint":
-    "Das Token wird über TLS übertragen – füge es nie in einen Chat ein und lege es in keinem Repository ab.",
+  "cluster.wizard.tokenHint": "Füge es nie in einen Chat ein und lege es in keinem Repository ab.",
+  "cluster.wizard.encrypted": "Diese Verbindung ist verschlüsselt.",
+  "cluster.wizard.unencrypted":
+    "Diese Verbindung ist nicht verschlüsselt: Andere im Netz dazwischen können Token, Unterhaltungen und Modell-Anmeldungen mitlesen. Im eigenen Netz oder in einem VPN ist das in Ordnung, sonst nimm eine wss://-Adresse.",
   "cluster.wizard.workerName": "Name des Workers",
   "cluster.wizard.command": "Befehl",
   "cluster.wizard.copy": "Kopieren",
@@ -939,8 +946,7 @@ export default {
   "chat.file.remote":
     "Das KohakuTerrarium auf der Maschine dieser Kreatur ist zu alt, um ihre Dateien hier zu zeigen. Aktualisiere es dort.",
   "chat.file.away": "Die Maschine, auf der diese Datei liegt, ist gerade nicht verbunden.",
-  "chat.file.notRunning":
-    "Starten Sie diese Sitzung, um Dateien aus ihrem Arbeitsverzeichnis zu lesen.",
+  "chat.file.notRunning": "Starte diese Sitzung, um Dateien aus ihrem Arbeitsverzeichnis zu lesen.",
   "chat.file.invalid": "Das ist kein gültiger Dateipfad.",
   "chat.file.failed": "Die Datei konnte nicht gelesen werden: {error}",
   "chat.file.loading": "Datei wird geladen…",
@@ -953,12 +959,19 @@ export default {
   "chat.file.noData": "Diese Datei enthält keine Daten zum Anzeigen.",
   "app.loading": "App wird geladen…",
   "app.scriptError": "In der App ist ein Fehler aufgetreten: {error}",
+  "app.errorAtLine": "Zeile {line}: {message}",
+  "app.errorTold": "Die Kreatur erfährt davon.",
   "app.dismiss": "Ausblenden",
   "app.sent": "App hat gesendet: {name}",
   "app.openLinkTitle": "Link aus der App öffnen?",
   "app.open": "Öffnen",
   "app.cancel": "Abbrechen",
   "chat.processingWaitingBg": "KohakUwUing... (wartet auf {n} im Hintergrund)",
+  "chat.row.serverRestarted": "Der Server wurde neu gestartet. Die Kreatur macht dort weiter.",
+  "chat.unsent": "nicht gesendet",
+  "chat.unsentHint":
+    "KT hielt an, bevor diese Nachricht bearbeitet wurde. Sende sie oder nimm sie zurück.",
+  "chat.unsentSend": "Diese Nachricht senden",
   "chat.queued": "wartet",
   "chat.waitingResult": "Ergebnis von {name}",
   "chat.waitingTrigger": "Auslöser",
@@ -967,6 +980,7 @@ export default {
   "chat.sendToChannel": "In Kanal {channel} senden...",
 
   "chat.messagePlaceholder": "Nachricht ...",
+  "chat.creatureGone": "{name} ist nicht mehr in dieser Sitzung",
   "chat.closeTab": "Tab {tab} schließen",
   "chat.compactContext": "Kontext verdichten",
   "chat.clearContext": "Kontext leeren",
@@ -1037,6 +1051,7 @@ export default {
   "chat.subagent.backToRuns": "Gespeicherte Läufe",
   "chat.subagent.sendFailed": "Die Nachricht konnte nicht gesendet werden.",
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "Wartet auf deine Antwort",
   "chat.bgResultTool": "Ergebnis eines Hintergrund-Werkzeugs eingetroffen: {label}",
   "chat.bgResultSubagent": "Ergebnis eines Hintergrund-Sub-Agenten eingetroffen: {label}",
   "chat.bgResultMany": ({ count }) =>
@@ -1217,6 +1232,7 @@ export default {
   "shell.tab.closeRight": "Tabs rechts davon schließen",
   "shell.tab.moveToWindow": "In neues Fenster verschieben",
   "shell.tab.dashboardLocked": "Der Dashboard-Tab lässt sich nicht schließen",
+  "shell.tab.suffix.talk": "Chat",
   "shell.tab.suffix.watch": "Beobachten",
   "shell.tab.suffix.creature": "Kreatur",
   "shell.tab.suffix.module": "Modul",

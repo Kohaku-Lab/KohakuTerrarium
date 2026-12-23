@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup :title="t('software.advanced.title')" data-test="software-advanced">
+  <SettingsGroup data-place="update-source" :title="t('software.advanced.title')" data-test="software-advanced">
     <template #action>
       <KButton size="sm" variant="ghost" :aria-expanded="open" data-advanced-toggle @click="open = !open">
         {{ open ? t("software.advanced.hide") : t("software.advanced.show") }}
@@ -40,6 +40,7 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import KButton from "@/design/ActionButton.vue"
 import { useI18n } from "@/platform/i18n/i18n"
+import { dateText } from "@/platform/time/dateText"
 
 const props = defineProps({ update: { type: Object, required: true } })
 const { t } = useI18n()
@@ -55,6 +56,6 @@ const sourceOptions = computed(() => [
 function formatDate(iso) {
   if (!iso) return "—"
   const date = new Date(iso)
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString()
+  return Number.isNaN(date.getTime()) ? iso : dateText(date)
 }
 </script>

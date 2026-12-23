@@ -22,6 +22,41 @@ export const isMine = (row) => row?.sender === "human" && !row.senderId
 const timeOf = (row) => Date.parse(row?.timestamp || "") || 0
 const dayOf = (ms) => new Date(ms).toDateString()
 
+/**
+ * Who joined and who left the channel after which row, by row id, as
+ * `[{ joined, names }]`. `lines` are the channel's `{ creature_id, name, ts,
+ * joined }`, oldest first. What came before the first row and what was undone
+ * before the next one is left out.
+ */
+export function comingsAfter(rows, lines) {
+  const byRow = new Map()
+  let at = rows.length - 1
+  for (const line of [...lines].reverse()) {
+    while (at >= 0 && !(timeOf(rows[at]) && timeOf(rows[at]) <= line.ts * 1000)) at -= 1
+    if (at < 0) break
+    const id = messageId(rows[at])
+    if (!byRow.has(id)) byRow.set(id, new Map())
+    const changes = byRow.get(id)
+    const last = changes.get(line.creature_id)?.last || line
+    changes.set(line.creature_id, { first: line, last })
+  }
+  const comings = new Map()
+  for (const [id, changes] of byRow) {
+    const lasting = [...changes.values()]
+      .filter(({ first, last }) => first.joined === last.joined)
+      .map(({ last }) => last)
+    const named = [false, true]
+      .map((joined) => ({
+        joined,
+        names: lasting.filter((line) => line.joined === joined).map((line) => line.name),
+      }))
+      .filter(({ names }) => names.length)
+    named.forEach(({ names }) => names.reverse())
+    if (named.length) comings.set(id, named)
+  }
+  return comings
+}
+
 /** Whether the time stands over `row`: after a long pause and on a new day. */
 export function opensTime(row, before) {
   const now = timeOf(row)
@@ -83,8 +118,28 @@ export function copyableOf(row) {
   return withoutUi(text, "").trim() || text
 }
 
+// `[inline UI]`, `[image map.png]` and `[file: notes.md]`, as the server and the page write them.
+const PART = /\[(inline UI|image|file|attachment)(?::? ([^\]]*))?\]/g
+const PART_TEXT = { "inline UI": "ui", image: "image", file: "file", attachment: "image" }
+
+/** `text` with the words for inline UI, pictures and files in the user's language (`t`). */
+export const inLanguage = (text, t) =>
+  text.replace(
+    PART,
+    (_, kind, name) => `[${t(`room.part.${PART_TEXT[kind]}`)}${name ? ` ${name}` : ""}]`,
+  )
+
+// The rows of a table have no form on one line: the bars go, with the line under the heading.
+const withoutTable = (text) =>
+  /\|\s*:?--/.test(text)
+    ? text.replace(/\|(?:\s*:?-+:?\s*(?:\||$))+/gm, "|").replace(/(?:\s*\|)+\s*/g, "  ")
+    : text
+
 const plain = (text) =>
-  text
+  withoutTable(text)
+    .replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, "$1")
+    .replace(/(^|\s)(?:[-*] \[[ xX]\]|#{1,6})(?=\s)/g, "$1")
+    .replace(/^\s*>\s/gm, "")
     .replace(/```\w*/g, " ")
     .replace(/[*`]/g, "")
     .replace(/\s+/g, " ")

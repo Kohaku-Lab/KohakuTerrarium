@@ -19,6 +19,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { scrollTopFor, visibleRange } from "@/features/session/model/debug/windowing"
 import { useDensity } from "@/platform/device/useDensity"
+import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
 /** Windowed list of debug rows: only the rows in view are mounted. `tail` keeps a list that grows downward pinned to its end. */
 const props = defineProps({
@@ -95,16 +96,16 @@ function timeLabel(ts) {
   if (!ts) return "—"
   if (typeof ts === "string" && !/^\d{4}-/.test(ts)) return ts
   const d = new Date(ts)
-  return Number.isNaN(d.getTime()) ? String(ts) : d.toLocaleTimeString()
+  return Number.isNaN(d.getTime()) ? String(ts) : dateText(d, CLOCK_SECONDS)
 }
 
 const KIND_CLASS = {
   user: "bg-iolite/10 text-iolite",
-  assistant: "bg-aquamarine/10 text-aquamarine",
-  channel: "bg-taaffeite/10 text-taaffeite",
-  error: "bg-coral/10 text-coral",
-  warning: "bg-amber/10 text-amber",
-  info: "bg-aquamarine/10 text-aquamarine",
+  assistant: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
+  channel: "bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light",
+  error: "bg-coral/10 text-coral-shadow dark:text-coral-light",
+  warning: "bg-amber/10 text-amber-shadow dark:text-amber-light",
+  info: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
   debug: "bg-warm-100 dark:bg-warm-800 text-warm-400",
   subagent: "bg-iolite/10 text-iolite",
   tool: "bg-warm-200/70 dark:bg-warm-800 text-warm-600 dark:text-warm-300",

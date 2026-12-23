@@ -131,6 +131,19 @@ class TestTrustedEngineCommandContext:
             await engine.shutdown()
 
     @pytest.mark.asyncio
+    async def test_a_terminal_answers_in_the_language_of_the_computer(
+        self, monkeypatch
+    ):
+        engine, agent = await _drive_engine_with_root()
+        monkeypatch.setenv("LC_ALL", "ja_JP.UTF-8")
+        try:
+            ctx = _engine_command_context(agent, engine, "root", self._commands())
+            result = await self._commands()["drives"].execute("list", ctx)
+            assert result.output == "このグラフにドライブはありません。"
+        finally:
+            await engine.shutdown()
+
+    @pytest.mark.asyncio
     async def test_typed_drives_list_returns_real_data(self):
         engine, agent = await _drive_engine_with_root()
         try:

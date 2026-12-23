@@ -41,7 +41,10 @@ tags:
   工具結果、trigger 觸發、頻道訊息、token 使用量）。永不改寫。
 - `conversation`：每個（agent、輪次邊界）對應一列快照，
   儲存訊息列表（透過 msgpack，可保留 tool-call 結構）。
-- `state`：草稿區與各 agent 的計數器。
+- `state`：記憶裡的筆記（方便快速啟動）與各 agent 的計數器。以 `memory_changed`
+  事件的日誌為準。為以後的工作階段保留的筆記是工作階段以外的檔案，這裡只記錄生物
+  讀過哪些。團隊筆記每則一列，鍵是 `team_note:<name>`，並記下它接在哪些改動之後，
+  所以兩個關係圖不論先後都能合併。
 - `channels`：頻道訊息歷史。
 - `subagents`：已生成子代理的對話快照，會在銷毀前儲存。
 - `jobs`：工具／子代理執行紀錄（狀態、參數、結果）。
@@ -55,12 +58,14 @@ tags:
 1. 載入 `meta` → 取得 session id、config path、生物清單。
 2. 載入 `conversation[agent]` 快照 → 重建 agent 的
    `Conversation` 物件。
-3. 載入 `state[agent]:*` → 還原草稿區。
+3. 載入 `state[agent]:*` → 還原記憶。
 4. 載入 `type == "trigger_state"` 的 events → 透過
    `from_resume_dict` 重新建立 triggers。
 5. 將事件重播給 output module 的 `on_resume` → 為 TTY 使用者
    重繪 scrollback。
 6. 載入 `subagents[parent:name:run]` → 重新接回子代理對話。
+7. 關閉上一個程序留下、還沒回答的問題與核准：記錄一筆原因為 `cancelled` 的
+   `widget_close`。它不屬於任何回合，所以在每個顯示這張卡片的分支都有效。
 
 ### 重新回答的回合
 

@@ -115,6 +115,8 @@ import { copyText } from "@/platform/clipboard/clipboard"
 import { isLoopback, pageOrigin } from "@/platform/hosts/address"
 import { useI18n } from "@/platform/i18n/i18n"
 import { invitationLink } from "@/features/accounts/auth/invitation"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { dateText } from "@/platform/time/dateText"
 
 const admin = useAdminStore()
 const auth = useAuthStore()
@@ -153,7 +155,7 @@ async function onCreate() {
     createOpen.value = false
     ElMessage.success(t("admin.invitations.createdOk"))
   } catch (e) {
-    createError.value = _errText(e)
+    createError.value = apiErrorDetail(e)
   } finally {
     createBusy.value = false
   }
@@ -174,7 +176,7 @@ async function onRevoke(row) {
     createdToken.value = ""
     ElMessage.success(t("admin.invitations.revoked"))
   } catch (e) {
-    ElMessage.error(_errText(e))
+    ElMessage.error(apiErrorDetail(e))
   }
 }
 
@@ -182,7 +184,7 @@ async function reload() {
   try {
     await admin.fetchInvitations()
   } catch (e) {
-    ElMessage.error(_errText(e))
+    ElMessage.error(apiErrorDetail(e))
   }
 }
 
@@ -198,17 +200,10 @@ async function copy(text) {
 function formatTs(value) {
   if (!value) return ""
   try {
-    return new Date(value).toLocaleString()
+    return dateText(new Date(value))
   } catch {
     return String(value)
   }
-}
-
-function _errText(e) {
-  const detail = e?.response?.data?.detail
-  if (typeof detail === "string") return detail
-  if (detail && typeof detail === "object") return detail.message || detail.error || JSON.stringify(detail)
-  return e?.message || String(e)
 }
 
 reload()

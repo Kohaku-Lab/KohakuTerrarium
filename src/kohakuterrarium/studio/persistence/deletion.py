@@ -1,4 +1,4 @@
-"""Delete a saved session, and the copy of it on the machine that ran it.
+"""Delete a saved session, and the copies of it on the machines that ran it.
 
 The deletion of a copy on another machine is a note in the session folder until
 that machine has done it, so it also happens after a restart of this computer.
@@ -16,6 +16,7 @@ from kohakuterrarium.laboratory.delivery.shelf import (
     MessageShelf,
     ShelfLine,
 )
+from kohakuterrarium.session.machines import MACHINE_KEYS, workers_of
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
@@ -33,7 +34,6 @@ from kohakuterrarium.studio.persistence.store import (
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 
 _LINE = "deletions"
-_HOST = "_host"
 
 
 @dataclass(frozen=True)
@@ -48,7 +48,7 @@ class WorkerCopy:
 
 @dataclass(frozen=True)
 class Deletion:
-    """What was deleted, and the copy on another machine that still has to go.
+    """What was deleted, and the copies on other machines that still have to go.
 
     ``artifacts`` is ``none`` without such files, else ``deleted`` or ``kept``.
     ``desks_left`` counts the desktops that should have gone and did not.
@@ -56,7 +56,7 @@ class Deletion:
 
     files: tuple[Path, ...]
     artifacts: str
-    worker: WorkerCopy | None
+    workers: tuple[WorkerCopy, ...]
     desks_left: int = 0
 
 
@@ -73,14 +73,16 @@ def describe_deletion(
         return None
     folders = {artifacts_folder(path) for path in targets}
     counts = [count_files(folder) for folder in folders]
-    copy = worker_copy(targets, session_dir)
+    copies = worker_copies(targets, session_dir)
+    nodes = [copy.node for copy in copies]
     return {
         "files": sum(count for count, _size in counts),
         "bytes": sum(size for _count, size in counts),
-        "shown_elsewhere": is_shared(targets) if copy else shown_elsewhere(targets),
+        "shown_elsewhere": is_shared(targets) if copies else shown_elsewhere(targets),
         "pearls": sum(_pages(folder) for folder in folders),
-        "node": copy.node if copy else "",
-        "session_ids": list(copy.session_ids) if copy else [],
+        "node": ", ".join(nodes),
+        "nodes": nodes,
+        "session_ids": list(copies[0].session_ids) if copies else [],
     }
 
 
@@ -94,12 +96,15 @@ def _pages(folder: Path) -> int:
     return sum(1 for _ in folder.glob("apps/widgets/*.json"))
 
 
-def worker_copy(targets: Collection[Path], session_dir: Path) -> WorkerCopy | None:
-    """The copy that another machine has of the session with these files."""
-    nodes = [read_session_meta(p, keys=("on_node",)).get("on_node") for p in targets]
-    node = next((str(one) for one in nodes if one and one != _HOST), "")
-    if not node:
-        return None
+def worker_copies(targets: Collection[Path], session_dir: Path) -> list[WorkerCopy]:
+    """The copies that other machines have of the session with these files.
+
+    The machine that ran it last comes first.
+    """
+    metas = [read_session_meta(path, keys=MACHINE_KEYS) for path in targets]
+    nodes = dict.fromkeys(str(one) for meta in metas for one in workers_of(meta))
+    if not nodes:
+        return []
     mirror = session_dir / "mirror"
     files = {path.resolve() for path in targets}
     ids = {
@@ -108,30 +113,32 @@ def worker_copy(targets: Collection[Path], session_dir: Path) -> WorkerCopy | No
         if path.resolve() in files
     }
     ids |= {normalize_session_stem(p) for p in targets if p.parent.name == mirror.name}
-    return WorkerCopy(node, tuple(sorted(ids))) if ids else None
+    return [WorkerCopy(node, tuple(sorted(ids))) for node in nodes] if ids else []
 
 
 def delete_saved(
     session_name: str, session_dir: Path | None = None, *, artifacts: bool = False
 ) -> Deletion:
-    """Delete the files of a session, and note the copy on another machine.
+    """Delete the files of a session, and note the copies on other machines.
 
     With ``artifacts`` its pictures, videos and other files go too, except when
     another saved session may show them.
     """
     session_dir = session_dir or default_session_dir()
     targets = session_targets_of(session_name, session_dir)
-    copy = worker_copy(targets, session_dir) if targets else None
-    also = artifacts and copy is not None and not is_shared(targets)
+    copies = worker_copies(targets, session_dir) if targets else []
+    also = artifacts and bool(copies) and not is_shared(targets)
     folders = [folder for p in targets if _any(folder := artifacts_folder(p))]
     files = delete_session_files(session_name, session_dir, artifacts=artifacts)
     left = any(_any(folder) for folder in folders)
-    if files and copy is not None:
-        copy = _noted(WorkerCopy(copy.node, copy.session_ids, also), session_dir)
+    noted = [
+        _noted(WorkerCopy(copy.node, copy.session_ids, also), session_dir)
+        for copy in (copies if files else ())
+    ]
     return Deletion(
         tuple(files),
         "none" if not folders else "kept" if left else "deleted",
-        copy if files else None,
+        tuple(noted),
     )
 
 
@@ -185,5 +192,5 @@ __all__ = [
     "describe_deletion",
     "session_ids",
     "waiting_copies",
-    "worker_copy",
+    "worker_copies",
 ]

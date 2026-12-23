@@ -1,8 +1,11 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
+import { defineComponent, h } from "vue"
 
+import RoomActions from "./RoomActions.vue"
 import RoomMessage from "./RoomMessage.vue"
+import { useRoom } from "@/features/room/model/room"
 import { mountInRoom, row } from "@/features/room/testing/roomHost"
 
 beforeEach(() => {
@@ -72,6 +75,45 @@ describe("a message of a channel", () => {
 
   it("has no hover actions on a touch screen", () => {
     expect(has(show(row("m1", "ann", "one"), { touch: true }).wrapper, "room-actions")).toBe(false)
+  })
+
+  it("held on a touch screen shows its text drawn, with a word for inline UI", async () => {
+    const message = row("m1", "ann", 'A **bold** word\n\n<ui>\n<button send="x">Go</button>\n</ui>')
+    const Held = defineComponent(() => {
+      const room = useRoom()
+      return () => room.menu.value && h(RoomActions)
+    })
+    const { wrapper, room, settle } = mountInRoom(Held, { touch: true })
+    expect(wrapper.find("[data-test=room-said]").exists()).toBe(false)
+    room.openMenu(message)
+    await settle()
+    const said = wrapper.find("[data-test=room-said]")
+    expect(said.find("strong").text()).toBe("bold")
+    expect(said.text()).toContain("[inline UI]")
+    expect(said.find("button").exists()).toBe(false)
+  })
+
+  it("tells under it who left and joined, and names the sender anew after that", async () => {
+    const first = row("m1", "ann", "one")
+    const next = row("m2", "ann", "two", { timestamp: "2026-12-23T12:01:00" })
+    const mounted = show(first, { rows: [first, next] })
+    const { wrapper, instance, settle } = mounted
+    expect(has(wrapper, "room-coming")).toBe(false)
+    const ts = Date.parse(first.timestamp) / 1000 + 5
+    const attendance = [
+      { creature_id: "cy_1", name: "cy", ts, joined: false },
+      { creature_id: "bob_1", name: "bob", ts, joined: true },
+    ]
+    instance.value.channels = [{ name: "tasks", attendance }]
+    await settle()
+    const lines = wrapper.findAll("[data-test=room-coming]").map((line) => line.text())
+    expect(lines).toEqual(["cy left", "bob joined"])
+
+    const second = show(next, { prev: first, rows: [first, next] })
+    expect(has(second.wrapper, "room-sender")).toBe(false)
+    second.instance.value.channels = [{ name: "tasks", attendance }]
+    await second.settle()
+    expect(has(second.wrapper, "room-sender")).toBe(true)
   })
 
   it("only shows what was written where there is no room", async () => {

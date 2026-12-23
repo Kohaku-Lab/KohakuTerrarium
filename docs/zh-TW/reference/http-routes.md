@@ -75,7 +75,7 @@ tags:
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/branches` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/changes` | List the files that differ from the last commit where the creature works. | `?root` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/chat` | Non-streaming HTTP chat fallback — collects the streaming chunks. | `{message, content}` |
-| `POST /api/sessions/{session_id}/creatures/{creature_id}/command` | Execute a user command against a creature. | `?wait, operation` `{command*, args}` |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/command` | Execute a user command against a creature. | `?wait, operation` `{command*, args, language}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/command-inventory` | Return live commands and skills for one creature. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/diff` | Return one changed file's hunks; `path` is relative to the repository. | `?path*, old_path, root, context` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/env` | The environment of the creature's machine; not for limited accounts. |  |
@@ -105,6 +105,7 @@ tags:
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions` | Append the user's own version; `409` when a newer one exists than theirs. | `{based_on*, content, title}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}` | One version; a page comes with its source, data and saved state. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/content` | The version's content file. |  |
+| `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/errors` | Tell the creature with its next request what failed in the page the user has open. | `{errors*}` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/restore` | Append an earlier version as the newest one; returns the updated pearls. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/plugins` |  |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/plugins/{plugin_name}/toggle` |  | `{enabled}` |
@@ -153,7 +154,7 @@ tags:
 | `POST /api/link/join` |  |  |
 | `GET /api/link/kt-link.py` | The `kt-link` program, for a machine that has no KT. |  |
 | `GET /api/sessions/{session_id}/guests` | The agents that hold a key of this session, here or away, and open codes. |  |
-| `POST /api/sessions/{session_id}/guests/invitations` | Create a one-time code; it is shown only in this answer. | `{privileged}` |
+| `POST /api/sessions/{session_id}/guests/invitations` | Create a one-time code, shown only in this answer; `text` is for the agent. | `{privileged, at}` |
 | `DELETE /api/sessions/{session_id}/guests/{guest_id}` | Take back an invitation or a key; a guest that is here leaves at once. |  |
 
 ## 已保存的工作階段
@@ -235,7 +236,7 @@ tags:
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/symbionts` | Those with a key, those that left, and the invitations still open. |  |
-| `POST /api/symbionts/invitations` | Create a one-time code; it is shown only in this answer. |  |
+| `POST /api/symbionts/invitations` | Create a one-time code, shown only in this answer; `text` is for the agent. | `{at}` |
 | `DELETE /api/symbionts/{symbiont_id}` | Take back an invitation or a key; its timeline is kept. |  |
 | `POST /api/symbionts/{symbiont_id}/messages` | Words of the user; they wake it if it waits, else it reads them later. | `{text*}` |
 | `POST /api/symbionts/{symbiont_id}/read` |  | `{seq*}` |
@@ -390,6 +391,8 @@ tags:
 | `GET /api/settings/keys` | List configured provider keys on the targeted node without exposing secrets. | `?node` |
 | `POST /api/settings/keys` | Persist a provider key on the target and refresh affected live providers. | `?node` `{provider*, key*}` |
 | `DELETE /api/settings/keys/{provider}` | Remove a provider key on the target and refresh credential fallbacks. | `?node` |
+| `GET /api/settings/logs` | After how many days KT deletes a log file; 0 is never. |  |
+| `PUT /api/settings/logs` | Store `keep_days`; null brings the default back. |  |
 | `GET /api/settings/mcp` | Return all registered MCP server configurations. |  |
 | `POST /api/settings/mcp` | Validate and persist a complete MCP server registration. | `{name*, transport, command, args, env, url, headers, connect_timeout}` |
 | `DELETE /api/settings/mcp/{name}` | Delete a registered MCP server by immutable name. |  |
@@ -488,9 +491,11 @@ tags:
 
 | Route | Purpose | Takes |
 |---|---|---|
-| `GET /api/lab/clients/blocklist` | Return the blocked client IDs. | `?account` |
-| `DELETE /api/lab/clients/blocklist/{node_id}` | Remove `node_id` from the blocklist. | `?account` |
-| `POST /api/lab/clients/{node_id}/block` | Block future handshakes for `node_id` and evict it if connected. | `?account` `{reason}` |
+| `GET /api/lab/clients/at-login` | Whether each worker starts when its user logs in; for one that is away, the last answer. | `?account` |
+| `GET /api/lab/clients/blocklist` | Return the names of the blocked workers. | `?account` |
+| `DELETE /api/lab/clients/blocklist/{node_id}` | Let the worker `node_id` and its machine join again. | `?account` |
+| `PUT /api/lab/clients/{node_id}/at-login` | Switch it on a connected worker, which runs on; returns what holds then. | `?account` `{on*}` |
+| `POST /api/lab/clients/{node_id}/block` | Keep out the machine of worker `node_id`, under any name; evict it if connected. | `?account` `{reason}` |
 | `POST /api/lab/clients/{node_id}/disconnect` | Evict a connected client without preventing a later reconnect. | `?account` |
 | `POST /api/lab/pairing-tokens/rotate` | Install a fresh token for new joins, for the caller or for `account`. | `?account` |
 | `GET /api/lab/status` | Return lab mode, bind address, and the workers of the caller or `account`. | `?account` |

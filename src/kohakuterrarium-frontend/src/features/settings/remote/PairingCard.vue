@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup :title="t('remote.pair.title')">
+  <SettingsGroup data-place="pairing" :title="t('remote.pair.title')">
     <div class="p-4 flex gap-5 max-md:flex-col max-md:items-center" data-test="remote-pairing">
       <!-- A scanner needs dark on light, in the dark theme too. -->
       <svg v-if="code" :viewBox="`0 0 ${code.qr.size} ${code.qr.size}`" class="w-52 h-52 shrink-0 rounded-lg bg-white" role="img" :aria-label="t('remote.pair.qr')" shape-rendering="crispEdges" data-qr>
@@ -25,7 +25,7 @@
           </div>
         </template>
         <template v-else>
-          <p v-if="remote.status.code_voided" class="kt-text-body text-coral" role="alert">{{ t("remote.pair.voided") }}</p>
+          <p v-if="remote.status.code_voided" class="kt-text-body text-[var(--kg-ink-coral)]" role="alert">{{ t("remote.pair.voided") }}</p>
           <p v-else class="kt-text-body text-warm-600 dark:text-warm-300">{{ t("remote.pair.another") }}</p>
           <div>
             <KButton variant="primary" :disabled="remote.busy" data-action="code" @click="remote.newCode()">{{ t("remote.pair.show") }}</KButton>

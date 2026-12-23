@@ -8,7 +8,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { quoteOf } from "@/features/room/model/rows"
+import { inLanguage, quoteOf } from "@/features/room/model/rows"
 import { useV2T } from "@/features/session/model/v2Strings"
 
 /** The beginning of the message that is answered; with an `id` a click goes there. */
@@ -20,7 +20,7 @@ defineEmits(["jump"])
 
 const t = useV2T()
 const mine = computed(() => props.quote.sender === "human" && !props.quote.sender_id)
-const line = computed(() => quoteOf({ content: props.quote.text || "" }).text || "…")
+const line = computed(() => inLanguage(quoteOf({ content: props.quote.text || "" }).text, t) || "…")
 </script>
 
 <style scoped>

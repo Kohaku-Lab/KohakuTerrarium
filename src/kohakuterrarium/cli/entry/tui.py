@@ -11,6 +11,7 @@ from kohakuterrarium.cli.select.args import parse_standalone_args
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
+from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
@@ -30,6 +31,7 @@ def legacy_main(argv: list[str] | None = None, prog: str = "legacy-tui") -> int:
     """Run the standalone TUI entry point."""
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
+    keep_log_folder_small()
     args = parse_standalone_args(prog=prog, argv=argv)
     mark_startup("parser_ready", surface="tui")
     if args.resume:

@@ -6,7 +6,7 @@
       <MiniMap v-if="view.minimap && nodes.length > 1" position="bottom-right" pannable zoomable :node-color="minimapColor" :node-stroke-width="0" :mask-color="canvasColors.mask" />
     </VueFlow>
     <button v-if="view.minimap && nodes.length > 1" class="kt-graph-minimap-hide absolute z-10 w-5 h-5 flex items-center justify-center rounded bg-warm-100/90 dark:bg-warm-800/90 text-warm-500 hover:text-iolite" :title="t('graph.toolbar.hideMinimap')" @click="view.setMinimap(false)"><span class="i-carbon-close text-xs" /></button>
-    <div v-if="layoutError" class="absolute top-2 left-1/2 -translate-x-1/2 text-xs px-2 py-1 rounded bg-coral/15 text-coral">{{ layoutError }}</div>
+    <div v-if="layoutError" class="absolute top-2 left-1/2 -translate-x-1/2 text-xs px-2 py-1 rounded bg-coral/15 text-coral-shadow dark:text-coral-light">{{ layoutError }}</div>
     <div v-if="!nodes.length" class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-warm-500 pointer-events-none">
       <span class="i-carbon-network-3 text-3xl text-warm-400" />
       <span>{{ t("graph.empty.title") }}</span>

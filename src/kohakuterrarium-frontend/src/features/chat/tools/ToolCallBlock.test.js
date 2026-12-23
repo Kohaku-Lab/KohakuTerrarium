@@ -334,7 +334,7 @@ describe("ToolCallBlock — sub-agent conversation (UXI-05)", () => {
         "text-warm-800",
         "dark:text-warm-200",
         "placeholder-warm-400",
-        "dark:placeholder-warm-500",
+        "dark:placeholder:text-warm-500",
       ]),
     )
 

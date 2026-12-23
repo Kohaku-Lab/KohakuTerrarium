@@ -84,6 +84,18 @@ describe("AuditSection", () => {
     )
   })
 
+  it("states what the settings chose without a warning, and not that nothing is open", async () => {
+    const chosen = ["reach.public_allowed", "reach.token_local"]
+    const page = await show(chosen.map((id) => finding(id, { level: "chosen" })))
+    for (const id of chosen) {
+      expect(row(page, id).text()).toContain("website open in a browser")
+      const mark = row(page, id).get('[role="img"]')
+      expect(mark.attributes("aria-label")).toBe("Follows from your settings")
+      expect(mark.classes().join(" ")).not.toMatch(/coral|amber/)
+    }
+    expect(page.find('[data-test="audit-none-others"]').exists()).toBe(false)
+  })
+
   it("says when nothing is open to others, and only once it knows", async () => {
     auditAPI.read.mockRejectedValue(new Error("no route"))
     const page = mount(AuditSection, { props: { title: "Check" } })

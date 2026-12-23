@@ -142,6 +142,7 @@ describe("SetupScreen", () => {
     await type(screen, "address", "http://a/v1")
     await click(screen, "setup-act-edit_address")
     expect(at(screen, "setup-value-address").element.value).toBe("http://a/v1")
+    expect(at(screen, "setup-act-retry").classes()).not.toContain("bg-iolite")
     await type(screen, "address", "http://b/v1")
     await click(screen, "setup-act-choose_provider")
     await click(screen, "setup-pick-openai")
@@ -216,6 +217,16 @@ describe("SetupScreen", () => {
     expect(at(screen, "setup-start").exists()).toBe(false)
     await click(screen, "setup-begin")
     expect(sessions.first).toHaveBeenCalledWith("")
+  })
+
+  it("offers the demo before the other ways, under what was found here", async () => {
+    const found = [source("server", { models: ["a"] })]
+    const other = [source("key")]
+    const screen = await open(ownerView({ found, other }))
+    const order = screen
+      .findAll('[data-test^="setup-source-"], [data-test="setup-demo"]')
+      .map((part) => part.attributes("data-test"))
+    expect(order).toEqual(["setup-source-server", "setup-demo", "setup-source-key"])
   })
 
   it("plays the demo, or the tutorial once a model is connected", async () => {

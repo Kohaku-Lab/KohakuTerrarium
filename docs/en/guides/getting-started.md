@@ -73,7 +73,7 @@ Without the build step, `kt web` prints a message and `kt app` fails to open.
 kt setup
 ```
 
-It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Grok login, a key in an environment variable, Ollama or LM Studio, a signed-in Claude Code or Google Antigravity) and the other ways: signing in, pasting a key, or your own model server. It reads a login of another program only when you choose that login or one of its models; `kt setup --forget` takes that back. A chosen login of the Codex CLI stays in the CLI's own file, where KT keeps it fresh for both. Then it sends one short request to see whether the model really answers, and saves everything only when it does. After that you choose ready-made creatures or your own, and the first session opens.
+It lists what it finds on your computer (a ChatGPT login of the Codex CLI, a Grok login, a key in an environment variable, a model server that is running, such as Ollama, LM Studio, vLLM, llama.cpp or Rapid-MLX, a signed-in Claude Code or Google Antigravity) and the other ways: signing in, pasting a key, or your own model server. It reads a login of another program only when you choose that login or one of its models; `kt setup --forget` takes that back. A chosen login of the Codex CLI stays in the CLI's own file, where KT keeps it fresh for both. Then it sends one short request to see whether the model really answers, and saves everything only when it does. After that you say whether creatures ask before they change something, choose ready-made creatures or your own, and the first session opens.
 
 Without an account, choose the demo at the end of the list: five short lessons in a practice folder, with answers that were written beforehand. The same lessons with your own model: `kt setup --tutorial`.
 
@@ -121,7 +121,7 @@ kt model default <preset-name>
 kt-ui @kt-biome/creatures/swe
 ```
 
-You land in the [terminal interface](ktui.md) with the SWE creature. Type a request; it uses shell, file, and editing tools in the current working directory. Press Esc twice to stop a running turn. When nothing runs, press Ctrl+C twice or type `/exit` to leave; ktui then prints the command that resumes the session. `F1` lists the keys.
+You land in the [terminal interface](ktui.md) with the SWE creature. Type a request; it uses shell, file, and editing tools in the current working directory. Press Esc twice to stop a running turn. When nothing runs, press Ctrl+C twice or type `/exit` to leave; ktui then prints the command that resumes the session. `F1` lists the keys. Plain `kt` opens the same interface with the creature you chose during setup.
 
 Without a terminal, for a script or CI, give the creature one task. The reply goes to stdout:
 
@@ -181,7 +181,7 @@ See [Serving](serving.md) for when each surface is appropriate.
 - **`kt login codex` doesn't open a browser.** Open the address the CLI prints in a browser on the same computer, or use `kt login codex --device-auth` and enter the code on any device. The browser comes back to port 1455 or 1457 of this computer; when both are taken, KT goes on with a code by itself.
 - **`kt web` serves nothing / 404s on `/`.** The frontend isn't built. Run `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`. PyPI installs ship the built assets already.
 - **`Permission denied` writing to `~/.kohakuterrarium/`.** The framework creates that directory on first run. If it already exists but is owned by another user (common after `sudo pip install`), fix ownership: `chown -R $USER ~/.kohakuterrarium`.
-- **`kt run` says "no model set".** You skipped step 3. Run `kt model default <name>` or pass `--llm <name>`.
+- **`kt run` says "no model set".** No model is connected. Run `kt setup`, or `kt model default <name>`, or pass `--llm <name>`.
 - **The creature says it has no usable model, or that you are not signed in to Codex.** Set up the key or run `kt login codex`, then send the message again: a session that is already open picks it up and keeps the conversation.
 - **You are not sure the model works.** `kt doctor` checks that credentials are there; `kt doctor --ping` makes one real request with them.
 - **`ModuleNotFoundError: pywebview`.** `pywebview` is part of the core PyPI dependencies. Reinstall/upgrade `kohakuterrarium` if it is missing, or use `kt web`.

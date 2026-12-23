@@ -1,6 +1,7 @@
 import { cloneVNode, defineComponent, h } from "vue"
 
 import "./chat-transcript-section.css"
+import { endsAnswer } from "@/features/chat/message/answers.js"
 import { provideMessageEditDrafts } from "./messageEditDrafts"
 import {
   inboundGrouper,
@@ -57,6 +58,8 @@ export default defineComponent({
     emptySubtitle: { type: String, default: "" },
     processing: { type: Boolean, default: false },
     processingLabel: { type: String, default: "" },
+    // `{label, run}`: what the user can do beside the processing line.
+    processingAction: { type: Object, default: null },
     reconnecting: { type: Boolean, default: false },
     reconnectLabel: { type: String, default: "" },
     partial: { type: Boolean, default: false },
@@ -272,6 +275,7 @@ export default defineComponent({
           absoluteIndex,
           previousMessage: start > 0 ? props.messages[start - 1] : props.previousMessage,
           isFirst: props.messageOffset + start === 0,
+          endsAnswer: endsAnswer(props.messages, end - 1),
           isLastAssistant: message?.role === "assistant" && absoluteIndex === totalCount - 1,
           reply: reply(message),
         })
@@ -293,6 +297,18 @@ export default defineComponent({
             [
               h("span", { class: "kt-transcript-processing__dot", "aria-hidden": "true" }),
               h("span", { class: "kt-transcript-processing__label" }, props.processingLabel),
+              props.processingAction
+                ? h(
+                    "button",
+                    {
+                      type: "button",
+                      class: "kt-transcript-processing__action",
+                      "data-test": "processing-action",
+                      onClick: () => props.processingAction.run(),
+                    },
+                    props.processingAction.label,
+                  )
+                : null,
             ],
           ),
         )

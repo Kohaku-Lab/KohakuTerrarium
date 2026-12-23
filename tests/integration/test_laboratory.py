@@ -586,6 +586,18 @@ class TestLaboratoryMultiNodeService:
             assert len(saved["pearls"][-1]["versions"]) == 2
             with pytest.raises(ConflictError):
                 await service.save_pearl(alpha.creature_id, **change)
+            page = await service.make_pearl(
+                alpha.creature_id, kind="page", title="Map", content="<p>map</p>"
+            )
+            failed = {
+                "pearl_id": page["pearl_id"],
+                "version_id": page["pearls"][-1]["versions"][0]["version_id"],
+                "errors": [{"message": "x is undefined", "line": 2}],
+            }
+            answer = await service.report_page_errors(alpha.creature_id, **failed)
+            assert answer == {"told": True}
+            slip = alpha.agent.waiting_slip("canvas_errors", page["pearl_id"])
+            assert "line 2: x is undefined" in slip.text
 
             # The worker reads its own disk; the host only passes the answer on.
             project = Tree(tmp_path / "worker-project")

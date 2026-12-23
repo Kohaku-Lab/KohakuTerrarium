@@ -134,6 +134,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.get", session_id=sid)
     await ask("sessions.list")
     await ask("sessions.live_facts")
+    assert await ask("sessions.at_work") is False
     await ask("sessions.records_sent", session_id=sid)
     assert await ask("sessions.bridges") == []
     await ask("sessions.path", name=sid)
@@ -268,10 +269,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         "sessions.apply_recipe", session_id=sid, config_path=str(root / "team")
     )
     assert engine.get_creature(joined[0]).name == "rex"
-    assert await ask("sessions.remove_creature", session_id=sid, creature_id=bob)
-    assert (
-        await ask("sessions.remove_creature", session_id=sid, creature_id=bob) is False
-    )
+    await engine.remove_creature(bob)
 
     # Another folder, a copy, another session, the end.
     move = {"name": sid, "session_dir": sessions}
@@ -337,6 +335,11 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         parts=[{**part, "machine": "w1"}],
     )
     assert listed is None or listed["error"] is None
+    # This process is no worker, so there is nothing to start at a login.
+    no_worker = {"supported": False, "on": False, "gone": ""}
+    assert await ask("login.state") == no_worker
+    assert await ask("login.switch", on=True) == no_worker
+    await ask("login.renew_token", token="next")
     await ask("sessions.stop", session_id=team["session_id"])
     await ask("sessions.stop", session_id=sid, end_conversation=True)
     await ask("sessions.stop", session_id=sid)

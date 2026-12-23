@@ -5,7 +5,7 @@
       <div class="flex items-center gap-0.5 rounded bg-warm-100 dark:bg-warm-800 p-0.5">
         <button v-for="tab in tabs" :key="tab.id" type="button" class="px-2.5 py-1 rounded text-[11px] font-medium transition-colors" :class="activeTab === tab.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = tab.id">
           {{ tab.label }}
-          <span v-if="tab.count != null" class="ml-1 text-[10px] text-warm-500 dark:text-warm-500 font-normal">({{ tab.count }})</span>
+          <span v-if="tab.count != null" class="ml-1 text-[10px] text-warm-500 font-normal">({{ tab.count }})</span>
         </button>
       </div>
 
@@ -73,7 +73,7 @@
         <h3 class="text-[12px] font-semibold text-warm-700 dark:text-warm-300">
           {{ emptyTitle }}
         </h3>
-        <p class="text-[11px] text-warm-500 dark:text-warm-400 max-w-xs">{{ emptyHint }}</p>
+        <p class="text-[11px] text-warm-500 max-w-xs">{{ emptyHint }}</p>
         <button v-if="query || activeTag" class="btn-secondary !py-1 !px-2.5 !text-[11px] mt-1" @click="clearFilters">{{ t("library.clearFilters") }}</button>
       </div>
 
@@ -89,14 +89,14 @@
       <div v-else class="flex flex-col gap-2">
         <h2 class="text-[12px] font-semibold text-warm-700 dark:text-warm-300 px-1">
           {{ t("library.installedTitle") }}
-          <span class="text-[10px] font-normal text-warm-500 dark:text-warm-400"> ({{ currentList.length }}) </span>
+          <span class="text-[10px] font-normal text-warm-500"> ({{ currentList.length }}) </span>
         </h2>
-        <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" />
+        <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" @open-studio="onOpenStudio" />
       </div>
     </div>
 
     <!-- Status footer -->
-    <div v-if="activeTab === 'browse' || activeTab === 'installed'" class="flex items-center justify-between text-[10px] text-warm-500 dark:text-warm-400 px-3 py-2 shrink-0 border-t border-warm-200 dark:border-warm-700">
+    <div v-if="activeTab === 'browse' || activeTab === 'installed'" class="flex items-center justify-between text-[10px] text-warm-500 px-3 py-2 shrink-0 border-t border-warm-200 dark:border-warm-700">
       <span>
         {{ activeTab === "browse" ? t("library.shown.browse", { shown: currentList.length, total: marketplace.packages.length }) : t("library.shown.installed", { shown: currentList.length, total: installed.length }) }}
       </span>
@@ -122,19 +122,28 @@ import InstalledPackagesAccordion from "@/features/catalog/InstalledPackagesAcco
 import LibraryModules from "@/features/catalog/LibraryModules.vue"
 import SourceListSettings from "@/features/catalog/SourceListSettings.vue"
 import PackageFilesDrawer from "@/features/catalog/PackageFilesDrawer.vue"
+import { packageName } from "@/features/catalog/packageName"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useMarketplaceStore } from "@/features/catalog/store/marketplace"
+import { setAppMode } from "@/features/shell/rail/useAppMode"
+import { useStudioWorkspace } from "@/features/shell/rail/useOpenStudio"
 import { packagesAPI, registryAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { relativeTime } from "@/platform/time/relativeTime"
 
-const props = defineProps({ initialTab: { type: String, default: "browse" } })
+// ``tabRequest`` counts how often ``initialTab`` was asked for again.
+const props = defineProps({ initialTab: { type: String, default: "browse" }, tabRequest: { type: Number, default: 0 } })
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
 const marketplace = useMarketplaceStore()
+const { openWorkspace } = useStudioWorkspace()
 
 const activeTab = ref(["browse", "installed", "modules", "pearls"].includes(props.initialTab) ? props.initialTab : "browse")
+watch(
+  () => props.tabRequest,
+  () => (activeTab.value = props.initialTab),
+)
 const modulesEl = ref(null)
 const moduleCount = ref(null)
 const pearlsEl = ref(null)
@@ -206,7 +215,7 @@ const currentList = computed(() => {
   const q = query.value.trim().toLowerCase()
   return installed.value.filter((pkg) => {
     if (!q) return true
-    return (pkg.name || "").toLowerCase().includes(q) || (pkg.description || "").toLowerCase().includes(q)
+    return (packageName(pkg, t) || "").toLowerCase().includes(q) || (pkg.description || "").toLowerCase().includes(q)
   })
 })
 
@@ -347,6 +356,16 @@ async function onUpdateAll() {
 function onEditFiles(pkg) {
   filesTarget.value = pkg.name
   filesOpen.value = true
+}
+
+/** Shows the folder of a linked package, or the local project, in Studio. */
+async function onOpenStudio(pkg) {
+  try {
+    await openWorkspace(`@${pkg.name}`)
+  } catch {
+    return
+  }
+  setAppMode("studio")
 }
 
 function onTagClick(tag) {

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
+from kohakuterrarium.studio.gems.talk.reasons import why
 from kohakuterrarium.studio.manage.look import cut, live_exchanges
 
 SAID_CHARS = 2000
@@ -25,7 +26,9 @@ class TurnReport:
     tokens_out: int = 0
 
 
-async def run_turn(creature: Any, store: Any, text: str, title: str) -> TurnReport:
+async def run_turn(
+    creature: Any, store: Any, text: str, reasons: list[str]
+) -> TurnReport:
     """Give ``text`` to the creature as an event of a timer and wait for its turn."""
     report = TurnReport()
 
@@ -52,8 +55,13 @@ async def run_turn(creature: Any, store: Any, text: str, title: str) -> TurnRepo
     )
     event.notice = EventNotice(
         "trigger_fired",
-        title,
-        {"trigger_id": "gem", "event_type": event.type, "content": text},
+        f"[gem] {reasons[0]}",
+        {
+            "trigger_id": "gem",
+            "event_type": event.type,
+            "content": text,
+            "why": [why(reason) for reason in reasons],
+        },
     )
     store.subscribe(count)
     try:

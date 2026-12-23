@@ -73,7 +73,7 @@ npm run build --prefix src/kohakuterrarium-frontend
 kt setup
 ```
 
-它會列出在你的電腦上找到的東西（Codex CLI 的 ChatGPT 登入、Grok 登入、環境變數裡的 key、Ollama 或 LM Studio、已登入的 Claude Code 或 Google Antigravity），以及其他方式：登入、貼上 key，或你自己的模型伺服器。其他程式的登入，只有你選擇它或它的模型時才會讀取；`kt setup --forget` 可以收回。選用的 Codex CLI 登入仍留在 CLI 自己的檔案裡，KT 在那裡為雙方保持它有效。接著它送出一個簡短的請求，確認模型真的會回答，成功了才儲存。最後選擇用現成的生物或自己的生物，第一次對話就會開啟。
+它會列出在你的電腦上找到的東西（Codex CLI 的 ChatGPT 登入、Grok 登入、環境變數裡的 key、Ollama、LM Studio、vLLM、llama.cpp、Rapid-MLX 等正在執行的模型伺服器、已登入的 Claude Code 或 Google Antigravity），以及其他方式：登入、貼上 key，或你自己的模型伺服器。其他程式的登入，只有你選擇它或它的模型時才會讀取；`kt setup --forget` 可以收回。選用的 Codex CLI 登入仍留在 CLI 自己的檔案裡，KT 在那裡為雙方保持它有效。接著它送出一個簡短的請求，確認模型真的會回答，成功了才儲存。最後回答生物改東西前要不要先問你，再選擇用現成的生物或自己的生物，第一次對話就會開啟。
 
 還沒有帳號的話，選清單最後的示範：在練習資料夾裡上五堂短課，回答是事先寫好的。用自己的模型上同樣的課：`kt setup --tutorial`。
 
@@ -119,7 +119,7 @@ kt model default <preset-name>
 kt-ui @kt-biome/creatures/swe
 ```
 
-你會進入[終端機介面](ktui.md)，裡面是 SWE 生物。輸入一個請求後，它會在目前工作目錄中使用 shell、檔案與編輯工具。按兩次 Esc 停止正在執行的這一輪。沒有東西在執行時，按兩次 Ctrl+C 或輸入 `/exit` 離開；ktui 會印出恢復這個工作階段的指令。`F1` 列出按鍵。
+你會進入[終端機介面](ktui.md)，裡面是 SWE 生物。輸入一個請求後，它會在目前工作目錄中使用 shell、檔案與編輯工具。按兩次 Esc 停止正在執行的這一輪。沒有東西在執行時，按兩次 Ctrl+C 或輸入 `/exit` 離開；ktui 會印出恢復這個工作階段的指令。`F1` 列出按鍵。只輸入 `kt` 會用設定時選的生物開啟同樣的介面。
 
 沒有終端機時，例如腳本或 CI，可以直接給生物一件工作，回答會寫到 stdout：
 
@@ -179,7 +179,7 @@ kt serve stop
 - **`kt login codex` 沒有開啟瀏覽器。** 在同一台電腦的瀏覽器中開啟 CLI 印出的網址，或用 `kt login codex --device-auth`，在任何裝置上輸入代碼。瀏覽器會回到這台電腦的 1455 或 1457 埠；兩個都被占用時，KT 會自動改用代碼。
 - **`kt web` 沒有提供內容／`/` 回傳 404。** 前端尚未建置。執行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。從 PyPI 安裝時通常已內建建置好的資產。
 - **寫入 `~/.kohakuterrarium/` 時出現 `Permission denied`。** 框架會在首次執行時建立該目錄。若它已存在但屬於其他使用者（常見於 `sudo pip install` 之後），請修正權限：`chown -R $USER ~/.kohakuterrarium`。
-- **`kt run` 顯示 "no model set"。** 你跳過了第 3 步。請執行 `kt model default <name>` 或傳入 `--llm <name>`。
+- **`kt run` 顯示 "no model set"。** 還沒有接上模型。請執行 `kt setup` 或 `kt model default <name>`，或傳入 `--llm <name>`。
 - **生物說沒有可用的模型，或說你沒有登入 Codex。** 設定好 key 或執行 `kt login codex`，再送出一次訊息：已經開啟的工作階段會直接用上，對話會保留。
 - **不確定模型能不能用。** `kt doctor` 檢查憑證是否存在；`kt doctor --ping` 會用它們發出一次真實請求。
 - **`ModuleNotFoundError: pywebview`。** `pywebview` 是核心 PyPI 依賴的一部分；如果缺少它，請重新安裝/升級 `kohakuterrarium`，或改用 `kt web`。

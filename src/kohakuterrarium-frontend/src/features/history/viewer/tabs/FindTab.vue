@@ -20,7 +20,7 @@
     <!-- Type chips -->
     <div class="flex items-center gap-1 flex-wrap text-[11px]">
       <span class="text-warm-400 mr-1">{{ t("sessionViewer.trace.filters.types") }}:</span>
-      <button v-for="(_, chip) in TYPE_CHIPS" :key="chip" class="px-1.5 py-0.5 rounded border" :class="activeChip === chip ? 'border-iolite bg-iolite/10 text-iolite' : 'border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700'" @click="toggleChip(chip)">{{ chip }}</button>
+      <button v-for="(_, chip) in TYPE_CHIPS" :key="chip" class="px-1.5 py-0.5 rounded border" :class="activeChip === chip ? 'border-iolite bg-iolite/10 text-iolite' : 'border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700'" @click="toggleChip(chip)">{{ t(`sessionViewer.type.${chip}`) }}</button>
     </div>
 
     <!-- Empty-state banner: Semantic/Hybrid on an un-indexed session -->
@@ -44,9 +44,9 @@
           <div class="flex items-center gap-2 text-[11px] text-warm-400 font-mono">
             <span v-if="r.agent">{{ r.agent }}</span>
             <span v-if="r.block_type" :class="badgeClass(r.block_type)">{{ r.block_type }}</span>
-            <span v-if="r.tool_name">tool: {{ r.tool_name }}</span>
-            <span v-if="r.channel">ch: {{ r.channel }}</span>
-            <span v-if="r.round != null" class="ml-auto">turn {{ r.round }}</span>
+            <span v-if="r.tool_name">{{ t("sessionViewer.find.inTool", { name: r.tool_name }) }}</span>
+            <span v-if="r.channel">{{ t("sessionViewer.find.inChannel", { name: r.channel }) }}</span>
+            <span v-if="r.round != null" class="ml-auto">{{ t("sessionViewer.turn", { n: r.round }) }}</span>
           </div>
           <div class="text-[12px] text-warm-700 dark:text-warm-300 whitespace-pre-wrap break-words line-clamp-3">{{ formatContent(r.content) }}</div>
         </button>

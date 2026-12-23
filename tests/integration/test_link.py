@@ -7,6 +7,8 @@ separate process an agent's shell tool would start. Only the models are scripted
 import asyncio
 import json
 import re
+import shlex
+import sys
 from pathlib import Path
 
 import httpx
@@ -85,6 +87,14 @@ class TestLink:
             code, text = await user("invite")
             assert code == 0
             [line] = re.findall(r"^  kt-link (join .*)$", text, re.MULTILINE)
+            # Without the command it gets the program, which speaks of itself as a file.
+            [fetch] = re.findall(r"^  python (-c .*)$", text, re.MULTILINE)
+            assert await (await agent.start(*shlex.split(fetch))).wait() == 0
+            shown = await agent.start("kt-link.py", "skill")
+            skill = (await shown.communicate())[0].decode()
+            typed = f"{Path(sys.executable).stem} kt-link.py"
+            assert f"    {typed} who" in skill and f"`{typed} wait`" in skill
+            assert not re.search(r"^ {4}kt-link|`kt-link", skill, re.MULTILINE)
             code, said = await agent.run(*line.split(), "--name", "claude")
             assert code == 0 and "You are claude" in said and "(normal)" in said
             assert "claude  normal  seen 0m ago" in (await user("list"))[1]
@@ -155,7 +165,8 @@ class TestLink:
 
             # It answers just that message; the creatures and it read the quote.
             code, sent = await agent.run("send", "#plans", "seen", "--reply", said_id)
-            assert (code, sent) == (0, "Sent to #plans.\n")
+            assert (code, sent.splitlines()[0]) == (0, "Sent to #plans.")
+            assert "Nothing wakes you yet" in sent
             quote = '(in reply to human\'s message: "said while it was away")'
             await wait_until(
                 lambda: any(quote in str(m["content"]) for m in bob_model.call_log[-1]),

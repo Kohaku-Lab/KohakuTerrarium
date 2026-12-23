@@ -23,6 +23,7 @@ coordination are all real.
 
 import asyncio
 import json
+import re
 import sqlite3
 from contextlib import closing
 from dataclasses import replace
@@ -33,6 +34,7 @@ import pytest
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.builtins.inputs.none import NoneInput
+from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import (
     AgentConfig,
@@ -110,6 +112,11 @@ from kohakuterrarium.terrarium.tools.wire import GroupWireTool
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 pytestmark = pytest.mark.timeout(60)
+
+_PICTURE = (
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
+    "+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
 
 
 # ---------------------------------------------------------------------------
@@ -664,6 +671,10 @@ class TestTerrariumIntegration:
         assert create_res.error is None, create_res.error
         assert json.loads(create_res.output)["created"] == "orders"
         assert "orders" in engine.get_graph(gid).channels
+        orders = engine._environments[gid].shared_channels.get("orders")
+        meta = {"source_type": "attachment", "source_name": "map.png"}
+        picture = {"type": "image_url", "image_url": {"url": _PICTURE}, "meta": meta}
+        await orders.send(ChannelMessage("human", [picture]))
         # Wire lead as sender + worker as listener on ``orders``.
         await GroupChannelTool()._execute(
             {
@@ -690,7 +701,6 @@ class TestTerrariumIntegration:
             {"channel": "orders", "message": "ship it"}, context=ctx
         )
         assert send_res.error is None, send_res.error
-        orders = engine._environments[gid].shared_channels.get("orders")
         assert orders.history[-1].content == "ship it"
         assert orders.history[-1].sender == "lead"
         # On a channel nobody wired them to, a privileged creature may send and
@@ -1050,6 +1060,20 @@ class TestTerrariumIntegration:
         assert gone.error is None, gone.error
         assert "team-room" not in engine.get_graph(gid).channels
 
+        # 7a. Each of them opens the picture the user showed there, with its own `read`.
+        for reader in ("lead", worker_id):
+            agent = engine.get_creature(reader).agent
+            told = await GroupChannelTool()._execute(
+                {"action": "read", "channel": "orders", "limit": 50},
+                context=agent.executor._build_tool_context(),
+            )
+            path = re.search(r"\[image map\.png: (.+)\]", told.output)[1]
+            opened = await ReadTool().execute(
+                {"path": path}, context=agent.executor._build_tool_context()
+            )
+            assert opened.error is None, opened.error
+            assert _PICTURE in [getattr(part, "url", "") for part in opened.output]
+
         # 8. group_channel(action="unwire") then (action="delete").
         unwire_res = await GroupChannelTool()._execute(
             {
@@ -1252,6 +1276,7 @@ class TestTerrariumIntegration:
             pwd=str(tmp_path),
             agents=["alice", "bob", "carol"],
         )
+        store.meta["name"] = "Harbour"
         await service.engine.attach_session(gid, store)
 
         # --- AUTO-SPLIT: remove the bridge creature -------------------
@@ -1371,6 +1396,15 @@ class TestTerrariumIntegration:
         assert store_alice is not store_carol
         assert store_alice.meta["parent_session_ids"] == [gid]
         assert store_carol.meta["parent_session_ids"] == [gid]
+        # The part that keeps the id keeps the name; the other says who is in it.
+        parts = {alice_info.graph_id: "alice", carol_info.graph_id: "carol"}
+        for part, own in ((alice_info, store_alice), (carol_info, store_carol)):
+            called = "Harbour" if part.graph_id == gid else f"Harbour · {part.name}"
+            assert own.meta["name"] == called
+        rows = (await service.runtime_graph_snapshot())["graphs"]
+        away = next(key for key in parts if key != gid)
+        shown = {row["graph_id"]: row["name"] for row in rows}
+        assert shown[away] == f"Harbour · {parts[away]}"
         # Each half keeps the cap; a channel of the removed bob has no owner.
         assert owners(store_alice) == {}
         assert owners(store_carol) == {"notes": "carol", "bobs": None}
@@ -1409,6 +1443,7 @@ class TestTerrariumIntegration:
             store_carol.session_id,
         }
         assert "merged_at" in merged_store.meta
+        assert merged_store.meta["name"] == "Harbour"
         assert owners(merged_store) == {"notes": "carol", "bobs": None}
         for name in ("alice", "carol"):
             assert [

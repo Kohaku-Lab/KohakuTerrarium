@@ -6,7 +6,7 @@ messages join them, and frames of the client become input, replies and edits.
 
 import asyncio
 import time
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from functools import partial
 from typing import Any, Protocol
 
@@ -28,6 +28,11 @@ from kohakuterrarium.studio.node.attach.input_ops import (
     _resolve_target,
     addressed_name,
 )
+from kohakuterrarium.studio.node.attach.kept_inputs import (
+    KeptInput,
+    NoClient,
+    run_detached,
+)
 from kohakuterrarium.studio.node.attach.widget_frames import (
     WIDGET_CLIENT_FRAMES,
     apply_client_hello,
@@ -45,14 +50,12 @@ from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.language import DEFAULT
 
 logger = get_logger(__name__)
 
 # Sent inputs remembered so their broadcast copy is not shown to the sender twice.
 MAX_OWN_INPUTS = 512
-
-# Input that still runs; it belongs to the engine and outlives its client.
-_running_inputs: set[asyncio.Task] = set()
 
 # The confirmed inputs, each by its creature and the id its client gave it.
 _taken = SeenMessages()
@@ -231,6 +234,7 @@ class ChatConnection:
         """Connect the outputs and send the client what it needs to begin."""
         self._agent.output_router.add_secondary(self._output)
         self._output.put_open_text()
+        self._output.put_open_draft()
         siblings = list(self._sync_siblings())
         self._watching = asyncio.create_task(self._watch_siblings())
         env = self._engine._environments.get(self._creature.graph_id)
@@ -310,6 +314,7 @@ class ChatConnection:
                 module.set_client_renderers(self._output.ui_renderers())
                 sibling.agent.output_router.add_secondary(module)
                 module.put_open_text()
+                module.put_open_draft()
                 self._siblings[creature_id] = (sibling.agent, module)
             except Exception:
                 logger.warning("Failed to attach sibling output", exc_info=True)
@@ -367,6 +372,8 @@ class ChatConnection:
             _handle_pending_op(
                 data, kind, self._engine, self._creature, self._session_id, self._sink
             )
+        elif kind == "input_send":
+            self._send_unsent(data)
 
     def _refuse(self, source: str, text: str, **fields: Any) -> None:
         self._sink.put_nowait(
@@ -384,17 +391,39 @@ class ChatConnection:
         if not sent_as:
             self._take_input(data)
             return
-        self._port.put_nowait({"type": INPUT_TAKEN, "id": sent_as})
         key = (self._creature.creature_id, sent_as)
         if key in _taken:
+            self._confirm(sent_as)
             return
         with _taken.taking(key):
-            self._take_input(data)
+            if not self._take_input(data):
+                self._confirm(sent_as)
 
-    def _take_input(self, data: dict[str, Any]) -> None:
+    def _send_unsent(self, data: dict[str, Any]) -> None:
+        """Start an input that was left unsent; nothing when it is there no more."""
+        called = (data.get("target") or "").strip()
+        try:
+            agent = _resolve_target(
+                self._engine, self._creature, self._session_id, data
+            ).agent
+        except KeyError:
+            self._refuse(called, "Cannot send: target creature not found.")
+            return
+        entry = agent.take_unsent(str(data.get("event_id") or ""))
+        if entry is None:
+            return
+        frame = {"target": called, "event_id": entry["id"], "content": entry["content"]}
+        if not self._take_input(frame):
+            agent.hold_unsent(entry)
+
+    def _confirm(self, sent_as: str) -> None:
+        self._port.put_nowait({"type": INPUT_TAKEN, "id": sent_as})
+
+    def _take_input(self, data: dict[str, Any]) -> bool:
+        """Start an input; False when there is nothing to start or it is refused."""
         content = _normalize_input_content(data)
         if not content:
-            return
+            return False
         called = (data.get("target") or "").strip()
         target = self._creature
         if called and called != target.name:
@@ -407,7 +436,7 @@ class ChatConnection:
                     called,
                     f"Cannot route to creature {called!r}: not found in this session.",
                 )
-                return
+                return False
         module = (
             self._output
             if target is self._creature
@@ -424,8 +453,9 @@ class ChatConnection:
                 workspace.require_input_available()
             except WorkspaceMoveError as exc:
                 self._refuse(source, str(exc), code=exc.code, status=409)
-                return
+                return False
         self._start_input(target, content, source, data)
+        return True
 
     def _start_input(
         self, target: Any, content: Any, source: str, data: dict[str, Any]
@@ -455,21 +485,33 @@ class ChatConnection:
                 authority=self._authority,
                 service=self._service,
                 engine=self._engine,
+                language=str(data.get("language") or DEFAULT),
             )
-        task = asyncio.create_task(
-            _process_input(
-                target.agent,
-                content,
-                self._sink,
-                source,
-                pending_id,
-                branch_view=data.get("branch_view"),
-                wake=partial(self._engine.wake, target),
-                command=command,
-            )
+        run = partial(
+            _process_input,
+            target.agent,
+            content,
+            self._sink,
+            source,
+            pending_id,
+            branch_view=data.get("branch_view"),
+            wake=partial(self._engine.wake, target),
+            command=command,
         )
-        _running_inputs.add(task)
-        task.add_done_callback(_running_inputs.discard)
+        kept = KeptInput(target, pending_id, sent_as=data.get(CONFIRMS_INPUT) or "")
+        if command is None:
+            kept.entry = {"content": content, "branch_view": data.get("branch_view")}
+        run_detached(self._run_input(kept, run))
+
+    async def _run_input(
+        self, kept: KeptInput, run: Callable[[], Awaitable[bool]]
+    ) -> None:
+        """Confirm an input once it is on disk, then run it, unless it was here before."""
+        is_new = await kept.take()
+        if kept.sent_as:
+            self._confirm(kept.sent_as)
+        if is_new and await run():
+            await kept.settle()
 
 
 @node_stream("attach.chat")
@@ -503,14 +545,6 @@ async def attach_chat(
         await connection.close()
 
 
-class _NoClient:
-    """Stands in for the client of an input that arrives without one."""
-
-    def put_nowait(self, frame: dict[str, Any]) -> None:
-        if frame.get("type") == "error":
-            logger.warning("input refused", reason=str(frame.get("content")))
-
-
 @node_op("attach.input")
 async def take_input(
     service: LocalTerrariumService,
@@ -524,7 +558,7 @@ async def take_input(
     """Take an input whose client or connection is gone, unless it is here already."""
     connection = ChatConnection(
         service,
-        _NoClient(),
+        NoClient(),
         service.engine.get_creature(creature_id),
         session_id=session_id,
         called=called,

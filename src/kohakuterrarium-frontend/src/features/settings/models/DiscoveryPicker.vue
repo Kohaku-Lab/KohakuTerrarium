@@ -49,6 +49,7 @@ import { formatCount } from "@/features/settings/models/presetModel"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { bindProviderPresets, loadProviderModels, providerModelsEntry } from "@/platform/api/providerModels"
+import { CLOCK, dateText } from "@/platform/time/dateText"
 const props = defineProps({ modelValue: Boolean, presets: { type: Array, default: () => [] }, backends: { type: Array, default: () => [] } })
 const emit = defineEmits(["update:modelValue", "pick", "existing", "configure"])
 const { t } = useI18n()
@@ -86,7 +87,7 @@ function load(refresh = false) {
 }
 function formatFetchedAt(iso) {
   const time = new Date(iso)
-  return Number.isNaN(time.getTime()) ? iso : time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  return Number.isNaN(time.getTime()) ? iso : dateText(time, CLOCK)
 }
 watch(
   available,

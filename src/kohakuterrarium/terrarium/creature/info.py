@@ -14,11 +14,11 @@ def creature_info(agent: Any, working_dir: Path) -> CreatureInfo:
     engine = engine_of(agent)
     creatures = engine.list_creatures() if engine is not None else ()
     creature = next((c for c in creatures if c.agent is agent), None)
-    name = ref = agent.config.name
+    name = ref = called = agent.config.name
     if creature is not None:
-        name = first_name(creature)
+        name, called = first_name(creature), creature.name
         ref = creature.config_ref or creature.source_ref or creature.config_name or name
-    return CreatureInfo(name, ref, project_key(working_dir), working_dir)
+    return CreatureInfo(name, ref, project_key(working_dir), working_dir, called)
 
 
 __all__ = ["creature_info"]

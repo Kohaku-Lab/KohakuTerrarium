@@ -200,7 +200,8 @@ the token changes.
 **Loopback bypass.**  Requests from ``127.0.0.1`` / ``::1`` skip L2
 by default (``loopback_bypass = true``).  This keeps the desktop app
 friction-free: your app doesn't need to know the token to talk to
-its own bundled host.  Disable for production deployments behind a
+its own bundled host.  It holds for a website open in a browser on
+that computer as well; Settings → Check says so.  Disable for production deployments behind a
 reverse proxy:
 
 ```toml
@@ -463,9 +464,7 @@ What auth does **not** defend against:
 
 The framework does NOT terminate TLS itself in 1.5.0.  Operators put
 a reverse proxy (Caddy / nginx / Traefik) in front for HTTPS.  See
-[Reverse-proxy deployment](deployment-reverse-proxy.md).  The
-frontend nags with a banner *"connection is not encrypted"* when
-``auth`` is on but the host URL is plain ``http://`` and non-loopback.
+[Reverse-proxy deployment](deployment-reverse-proxy.md).
 
 ## See also
 

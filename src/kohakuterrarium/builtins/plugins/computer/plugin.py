@@ -13,9 +13,10 @@ from kohakuterrarium.builtins.plugins.computer.command import ComputerCommand
 from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
 from kohakuterrarium.builtins.tools.computer.look import ComputerLookTool
 from kohakuterrarium.computer.access import COMPUTER_SERVICE
+from kohakuterrarium.computer.desks import has_owner, note_owner
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places.known import known_places
-from kohakuterrarium.computer.places.protocol import Desk, Place
+from kohakuterrarium.computer.places.protocol import Desk, Place, usual_key
 from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.computer.settings import load_settings
 from kohakuterrarium.llm.model_registry import known_model
@@ -25,12 +26,15 @@ from kohakuterrarium.modules.plugin.base import (
     ToolVisibility,
 )
 from kohakuterrarium.modules.tool.base import BaseTool
+from kohakuterrarium.session.store.records.plugin_state import NOT_IN_FORKS
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 TOOL_NAMES = frozenset({"computer_do", "computer_look"})
+# where the creature's saved state keeps the key of its desk
+DESK_KEY = f"{NOT_IN_FORKS}desk"
 PROMPT = (
     "## Computer\n\n"
     "You have a computer of your own with a screen, mouse and keyboard. "
@@ -63,6 +67,8 @@ class ComputerPlugin(BasePlugin):
         self._context: PluginContext | None = None
         self._sessions: dict[tuple[str, str], ComputerSession] = {}
         self._unsaved = f"unsaved-{uuid4().hex}"
+        # the key of the desk while no session is saved that could remember it
+        self._loose = ""
         self._tools: list[BaseTool] = [
             ComputerLookTool(self.places),
             ComputerDoTool(self.places),
@@ -101,15 +107,20 @@ class ComputerPlugin(BasePlugin):
             raise PlaceUnavailableError(
                 f"there is no place {place!r} here; there are {', '.join(places)}"
             )
-        key = (place, self._session_id())
+        key = (place, self._desk_key())
         if key not in self._sessions:
             self._sessions[key] = ComputerSession(self.known()[place], self._desk())
+        self._follow()
         return self._sessions[key]
 
     # ── plugin hooks ─────────────────────────────────────────────────
 
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
+
+    async def on_session_attach(self) -> None:
+        """The creature came to another session, by a merge, a split or a resume."""
+        self._follow()
 
     async def on_agent_stop(self) -> None:
         await self._stop()
@@ -140,6 +151,7 @@ class ComputerPlugin(BasePlugin):
 
     async def pre_llm_call(self, messages: list[dict], **kwargs: Any) -> None:
         """A new answer of the model starts: lists it writes know of earlier stops."""
+        self._follow()
         for session in self._sessions.values():
             session.round += 1
 
@@ -151,14 +163,46 @@ class ComputerPlugin(BasePlugin):
         saved = store.meta.get("session_id", "") if store is not None else ""
         return saved or self._unsaved
 
+    def _desk_key(self) -> str:
+        """What the desk is known by; it is kept with the creature's saved state."""
+        session, creature = self._session_id(), self._creature_key()
+        if session == self._unsaved:
+            self._loose = self._loose or usual_key(session, creature)
+            return self._loose
+        key = self._context.get_state(DESK_KEY)
+        if not key:
+            key = self._loose or usual_key(session, creature)
+            if not self._loose and has_owner(Desk(session, creature, key=key)):
+                key = uuid4().hex
+            self._context.set_state(DESK_KEY, key)
+        self._loose = ""
+        return key
+
+    def _follow(self) -> None:
+        """Keep it written down whose the desk is, for the list and for deleting."""
+        context = self._context
+        if context is None or not (self._sessions or context.get_state(DESK_KEY)):
+            return
+        key, desk = self._desk_key(), self._desk()
+        for (_, own), session in self._sessions.items():
+            if own == key:
+                session.belongs_to(desk.session, desk.creature)
+        if has_owner(desk):
+            note_owner(desk)
+
+    def _creature_key(self) -> str:
+        """The name the creature's records have, which no rename changes."""
+        return self._context.agent_name if self._context is not None else ""
+
     def _desk(self) -> Desk:
         settings = load_settings()
         folder = self._context.creature.working_dir if self._context else None
         return Desk(
             session=self._session_id(),
-            creature=self._context.creature.name if self._context else "",
+            creature=self._context.creature.called if self._context else "",
             folder=folder if settings.project_folder else None,
             network=settings.network,
+            key=self._desk_key(),
         )
 
     async def _stop(self) -> None:
@@ -168,10 +212,10 @@ class ComputerPlugin(BasePlugin):
             *(
                 (
                     session.start_over()
-                    if session.running and desk_session == self._unsaved
+                    if session.used and key == self._loose
                     else session.stop()
                 )
-                for (_, desk_session), session in sessions.items()
+                for (_, key), session in sessions.items()
             ),
             return_exceptions=True,
         )

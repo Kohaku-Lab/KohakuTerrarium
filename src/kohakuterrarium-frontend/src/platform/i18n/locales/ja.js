@@ -95,10 +95,6 @@ export default {
   "sessions.buildEmbeddings": "埋め込みを構築",
   "sessions.rebuildEmbeddings": "埋め込みを再構築",
 
-  "sessionViewer.find.noIndex":
-    "このセッションにはベクトルインデックスがありません。意味検索・ハイブリッド検索を有効にするにはインデックスを構築してください。",
-  "sessionViewer.find.buildEmbeddings": "埋め込みを構築",
-
   "indexBuild.titleBuild": ({ name }) => `埋め込みを構築 — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `埋め込みを再構築 — ${name}`,
   "indexBuild.embedderLabel": "エンベッダー",
@@ -268,6 +264,14 @@ export default {
   "settings.desktop.summonUnavailable":
     "このショートカットは使用できません。他のアプリが使用している可能性があります。",
   "settings.desktop.trayTitle": "トレイで実行を続ける",
+  "settings.desktop.trayGem":
+    "ここには Gem が住んでいるので、これをオフにしても KT はトレイに残ります。",
+  "settings.desktop.stayTitle": "ここには Gem が住んでいます",
+  "settings.desktop.stayHint":
+    "ウィンドウを閉じても KT は動き続けます。KT を終了すると、次に開くまで Gem も含めてすべて止まります。",
+  "settings.desktop.stayQuit": "KT を終了",
+  "settings.desktop.stayAsk":
+    "KT は終了し、次に KT を開くまでここの Gem は眠ります。終了しますか？",
   "settings.desktop.trayHint":
     "ウィンドウを閉じても終了せず非表示になるので、クリーチャーは動き続けます。トレイアイコンに待機中の項目が表示されます。終了はトレイのメニューから行います。",
   "settings.desktop.updateTitle": "アプリの更新",
@@ -471,6 +475,7 @@ export default {
   "chat.subagent.sendFailed": "メッセージを送信できませんでした。",
 
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "あなたの答えを待っています",
   "chat.bgResultTool": "バックグラウンドツールの結果が届きました: {label}",
   "chat.bgResultSubagent": "バックグラウンドサブエージェントの結果が届きました: {label}",
   "chat.bgResultMany": "バックグラウンドの結果が {count} 件届きました",
@@ -519,12 +524,19 @@ export default {
   "chat.file.noData": "このファイルには表示するデータがありません。",
   "app.loading": "アプリを読み込み中…",
   "app.scriptError": "アプリでエラーが発生しました: {error}",
+  "app.errorAtLine": "{line} 行目: {message}",
+  "app.errorTold": "クリーチャーにも伝わります。",
   "app.dismiss": "閉じる",
   "app.sent": "アプリが送信: {name}",
   "app.openLinkTitle": "アプリのリンクを開きますか？",
   "app.open": "開く",
   "app.cancel": "キャンセル",
   "chat.processingWaitingBg": "KohakUwUing... (バックグラウンド{n}件を待機中)",
+  "chat.row.serverRestarted": "サーバーが再起動しました。クリーチャーは続きから作業します。",
+  "chat.unsent": "未送信",
+  "chat.unsentHint":
+    "このメッセージが処理される前に KT が停止しました。送信するか、取り消してください。",
+  "chat.unsentSend": "このメッセージを送信",
   "chat.queued": "待機中",
   "chat.waitingResult": "{name} の結果",
   "chat.waitingTrigger": "トリガー",
@@ -532,6 +544,7 @@ export default {
   "chat.selectTab": "タブを選択...",
   "chat.sendToChannel": "{channel} チャンネルに送信...",
   "chat.messagePlaceholder": "メッセージを入力...",
+  "chat.creatureGone": "{name} はもうこのセッションにいません",
   "chat.closeTab": "{tab} タブを閉じる",
   "chat.compactContext": "コンテキストを圧縮",
   "chat.clearContext": "コンテキストを消去",
@@ -1329,8 +1342,6 @@ export default {
   "studio.module.hooks.group.subagent": "サブエージェント",
   "studio.module.hooks.group.event": "イベント",
   "studio.module.hooks.group.other": "その他",
-  "sessionViewer.trace.turn.loadMore": "さらにイベントを読み込む",
-  "sessionViewer.detail.title": "イベントの詳細",
 
   // ─── Cluster (lab-host マルチノード UI) ──────────────────────────
   "cluster.pill.hostOnly": "LAB · ホストのみ",
@@ -1359,8 +1370,11 @@ export default {
   "cluster.settings.disconnected": "{node} を切断しました",
   "cluster.settings.block": "ブロック",
   "cluster.settings.blockConfirm":
-    "{node} をブロックしますか？ ブロックを解除するまで再び参加できません。",
+    "{node} をブロックしますか？ ブロックを解除するまで、このマシンは別の名前でも参加できません。",
   "cluster.settings.blocked": "{node} をブロックしました",
+  "cluster.settings.isBlocked": "ブロック中",
+  "cluster.settings.unblock": "ブロック解除",
+  "cluster.settings.unblocked": "{node} のブロックを解除しました",
   "cluster.settings.spawnClient": "クライアントを起動…",
   "cluster.settings.rotateToken": "ペアリングトークンを更新",
   "cluster.settings.rotateConfirm":
@@ -1373,8 +1387,10 @@ export default {
   "cluster.wizard.hostUrl": "ホストの URL（ws://…）",
   "cluster.wizard.token": "ペアリングトークン",
   "cluster.wizard.tokenPlaceholder": "更新したばかりのトークンを貼り付け",
-  "cluster.wizard.tokenHint":
-    "トークンは TLS で送られます。チャットに貼ったり、リポジトリにコミットしたりしないでください。",
+  "cluster.wizard.tokenHint": "チャットに貼ったり、リポジトリにコミットしたりしないでください。",
+  "cluster.wizard.encrypted": "この接続は暗号化されます。",
+  "cluster.wizard.unencrypted":
+    "この接続は暗号化されません。途中のネットワークにいる人が、トークン、会話、モデルのログイン情報を読めます。自分のネットワークや VPN の中であれば問題ありません。それ以外では wss:// のアドレスを使ってください。",
   "cluster.wizard.workerName": "ワーカー名",
   "cluster.wizard.command": "コマンド",
   "cluster.wizard.copy": "コピー",
@@ -1534,6 +1550,7 @@ export default {
   "shell.tab.closeRight": "右側のタブを閉じる",
   "shell.tab.moveToWindow": "新しいウィンドウに移す",
   "shell.tab.dashboardLocked": "ダッシュボードのタブは閉じられません",
+  "shell.tab.suffix.talk": "チャット",
   "shell.tab.suffix.watch": "監視",
   "shell.tab.suffix.creature": "クリーチャー",
   "shell.tab.suffix.module": "モジュール",

@@ -59,7 +59,7 @@ Drag a divider to change a width; ktui remembers it.
 | --- | --- |
 | `enter` | Send. While a turn runs, the message is queued. |
 | `ctrl+s`, `ctrl+enter` | Send now, ahead of the running turn. |
-| `ctrl+x` | Cancel the last queued message. |
+| `ctrl+x` | Cancel the last queued message. One that says "not sent" (KT stopped before a turn took it) goes back into the input. |
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |
 | `@` | Name a file, which is attached, or a creature. |
@@ -131,7 +131,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | --- | --- |
 | `/agents` | Creatures, sub-agents, jobs and approvals. |
 | `/config` | The settings. |
-| `/setup`, `/login <provider>` | Connect a model; sign in to a provider. |
+| `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/theme`, `/renderer` | Colours and layout, remembered. |
 | `/resume` | Go on with another saved session. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |

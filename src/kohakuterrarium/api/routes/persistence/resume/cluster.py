@@ -497,6 +497,7 @@ async def resume_cluster(
                 cluster_members=(
                     durable_members if member.sid == primary_member.sid else None
                 ),
+                ends=known.get(member.sid),
             )
             mirror_snapshots.append(snapshot)
     except BaseException as exc:

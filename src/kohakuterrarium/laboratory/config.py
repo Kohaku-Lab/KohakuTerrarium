@@ -23,11 +23,15 @@ class HostConfig:
 
 @dataclass(frozen=True)
 class ClientConfig:
-    """Configure client identity, host connection, liveness, and reconnection."""
+    """Configure client identity, host connection, liveness, and reconnection.
+
+    ``machine`` is the id of the computer, by which a host knows it under any name.
+    """
 
     client_name: str
     host_url: str
     token: str
+    machine: str = ""
     capabilities: tuple[str, ...] = field(default_factory=tuple)
     heartbeat_interval_seconds: float = 5.0
     reconnect_initial_delay_seconds: float = 1.0

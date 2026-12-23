@@ -1,7 +1,7 @@
 <template>
   <li class="kt-v2-line border-b last:border-b-0 py-2.5 grid grid-cols-[3.25rem_1fr] gap-x-3" :data-test="quiet ? 'diary-quiet' : 'diary-wake'">
     <time v-if="!many" class="pt-px font-mono text-[12.5px] leading-[21px] tabular-nums text-warm-600 dark:text-warm-400">{{ clockTime(entry.started) }}</time>
-    <div v-if="quiet" :class="many ? 'col-span-2' : ''" class="min-w-0 text-[14px] leading-[21px] text-warm-600 dark:text-warm-400">{{ quietText(quiet, t) }}</div>
+    <QuietRow v-if="quiet" :row="quiet" :class="many ? 'col-span-2' : ''" />
     <div v-else class="min-w-0 text-[14px] leading-[21px] text-warm-800 dark:text-warm-100 break-words">
       <template v-if="entry.outcome === 'done'">
         <p v-for="one in done.told" :key="one.result" class="m-0 font-medium whitespace-pre-line">
@@ -19,7 +19,7 @@
       </template>
       <p v-else-if="entry.outcome === 'interrupted'" class="m-0 text-warm-600 dark:text-warm-400">{{ t("gems.diary.stopped") }}</p>
       <p v-else class="m-0">
-        <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.diary.failed") }}<span v-if="open" class="block font-mono text-[12px] text-warm-600 dark:text-warm-400">{{ entry.error }}</span>
+        <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.diary.failed") }}<span v-if="open" class="block font-mono text-[12px] text-warm-600 dark:text-warm-400">{{ troubleText(entry.trouble, t) }}</span>
       </p>
 
       <ul v-if="done.sessions.length" class="m-0 mt-1.5 p-0 list-none flex flex-wrap gap-1.5">
@@ -44,7 +44,8 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import { deeds, nameOf, quietText, whyText } from "@/features/gems/model/diary"
+import QuietRow from "@/features/gems/diary/QuietRow.vue"
+import { deeds, nameOf, troubleText, whyText } from "@/features/gems/model/diary"
 import { clockTime } from "@/features/gems/model/times"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -74,5 +75,9 @@ const took = computed(() => {
 const many = computed(() => props.quiet?.quiet.length > 1)
 
 const KNOWN = ["noted", "finished", "wrote", "answered"]
-const deedText = (one) => (KNOWN.includes(one.do) ? t(`gems.did.${one.do}`, { what: one.text || "", where: one.session || "" }) : t("gems.did.changed", { what: [one.do, one.place].filter(Boolean).join(" "), where: one.session || "" }))
+function deedText(one) {
+  const where = one.title || one.session || ""
+  if (KNOWN.includes(one.do)) return t(`gems.did.${one.do}`, { what: one.text || "", where })
+  return t("gems.did.changed", { what: [one.do, one.place].filter(Boolean).join(" "), where })
+}
 </script>

@@ -182,7 +182,8 @@ kt admin rotate-host-token
 
 **Loopback 旁路。** 默认情况下，来自 ``127.0.0.1`` / ``::1`` 的请求
 跳过 L2（``loopback_bypass = true``）。这让桌面应用使用顺畅：你的
-应用不需要知道令牌就能与自己捆绑的主机通信。在反向代理后的生产部署
+应用不需要知道令牌就能与自己捆绑的主机通信。在这台电脑的浏览器里开着
+的网站也一样，“设置 → 检查”会列出这一点。在反向代理后的生产部署
 中禁用此功能：
 
 ```toml
@@ -414,9 +415,7 @@ API 令牌和邀请由 CSPRNG 生成并以哈希形式存储，DB 泄漏无法�
 
 框架在 1.5.0 中**不**自己终止 TLS。运营者在前面放置反向代理
 （Caddy / nginx / Traefik）来处理 HTTPS。参见
-[反向代理部署](deployment-reverse-proxy.md)。当 ``auth`` 启用
-但主机 URL 为明文 ``http://`` 且非 loopback 时，前端会显示横幅
-*"连接未加密"*。
+[反向代理部署](deployment-reverse-proxy.md)。
 
 ## 参见
 

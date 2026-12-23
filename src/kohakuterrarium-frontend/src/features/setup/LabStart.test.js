@@ -56,6 +56,8 @@ describe("LabStart", () => {
 
   it("keeps a way to a model after setup was put off", async () => {
     const { start } = await open(ownerView({ needed: false, fresh: false }))
+    expect(start.get('[data-test="lab-setup"]').classes()).toContain("bg-iolite")
+    expect(start.get('[data-test="lab-hero-new"]').classes()).not.toContain("bg-iolite")
     await start.get('[data-test="lab-setup"]').trigger("click")
     expect(activeSection.value).toBe("setup")
   })

@@ -280,6 +280,14 @@ class StreamOutput(OutputModule):
         self._stamp_position(frame)
         self._q.put_nowait(frame)
 
+    def put_open_draft(self) -> None:
+        """Send what a tool call has written before this viewer attached."""
+        router = getattr(self._agent, "output_router", None)
+        report = getattr(router, "open_draft", None)
+        if isinstance(report, dict):
+            draft = {**report["draft"], "whole": True}
+            self._put({"type": "tool_args_progress", **report, "draft": draft})
+
     async def start(self) -> None:
         pass
 
@@ -471,6 +479,8 @@ _STREAM_METADATA_KEYS = (
     "task",
     "trigger_id",
     "event_type",
+    # Why a Gem woke up.
+    "why",
     "drive_id",
     "drive_kind",
     "delivery_reason",
@@ -489,6 +499,7 @@ _STREAM_METADATA_KEYS = (
     "round",
     "summary",
     "messages_compacted",
+    "notes_chars",
     "session_id",
     "llm_name",
     "model",

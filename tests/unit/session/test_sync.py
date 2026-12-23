@@ -816,8 +816,10 @@ class TestWithdraw:
         self, mirror, tmp_path, empty
     ):
         copy = tmp_path / "mirror" / "s.kohakutr"
-        body = {"session_id": "s", "meta": {"agents": ["a"]}}
+        meta = {"agents": ["a"], "former_nodes": ["w9"]}
+        body = {"session_id": "s", "meta": meta}
         await mirror._dispatch(_message("meta", body, "w1"))
+        assert "former_nodes" not in mirror.store_for("s").meta
         if not empty:
             await mirror._dispatch(_message("event", _event("s", "a"), "w1"))
         # Claiming to be its home does not help.

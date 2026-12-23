@@ -19,14 +19,14 @@
       </nav>
     </header>
     <div class="flex-1 min-h-0 flex">
-      <main class="flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5">
+      <main :key="view" class="flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5">
         <p v-if="error" class="m-0 mb-3 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
-        <p v-if="gem?.failures" class="m-0 mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-failed"><span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: gem.error }) }}</p>
+        <p v-if="gem?.failures" class="m-0 mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-failed"><span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: troubleText(gem.trouble, t) }) }}</p>
         <p v-if="gem?.state === 'elsewhere'" class="m-0 kt-text-body text-warm-600 dark:text-warm-400">{{ t("gems.page.elsewhere") }}</p>
         <template v-else-if="gem">
-          <GemDiary v-if="view === 'diary'" class="max-w-2xl" :entries="entries" :more="more" :working="gem.state === 'working'" :unopened="seenNow" @open="openSession" @file="fetchFile" @older="loadOlder" />
+          <GemDiary v-if="view === 'diary'" class="max-w-2xl" :entries="entries" :more="more" :working="gem.state === 'working'" :loaded="loaded" :unopened="seenNow" @open="openSession" @file="fetchFile" @older="loadOlder" />
           <GemWork v-else-if="view === 'list'" :items="work" v-on="onWork" />
-          <GemSettings v-else :gem="gem" :begin-chat="beginChat" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
+          <GemSettings v-else-if="gem.settings" :gem="gem" :begin-chat="beginChat" @save="(draft) => act(gemsAPI.change(id, draft))" @remove="remove" />
         </template>
       </main>
       <aside v-if="!isCompact && gem && view === 'diary'" class="kt-v2-panel kt-v2-edge w-72 shrink-0 border-l overflow-y-auto px-4 py-5"><GemWork :items="work" v-on="onWork" /></aside>
@@ -42,7 +42,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { gemsAPI } from "@/features/gems/api"
 import GemDiary from "@/features/gems/diary/GemDiary.vue"
 import GemFace from "@/features/gems/face/GemFace.vue"
-import { nameOf, whyText } from "@/features/gems/model/diary"
+import { nameOf, troubleText, whyText } from "@/features/gems/model/diary"
 import { whenNext } from "@/features/gems/model/times"
 import GemSettings from "@/features/gems/setup/GemSettings.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
@@ -68,7 +68,7 @@ const locale = useLocaleStore()
 const tabs = useTabsStore()
 const gems = useGemsStore()
 const conversations = useConversationsStore()
-const { gem, entries, more, work, unopened, error, loadOlder, act, markOpened } = useGem(props.id)
+const { gem, entries, more, work, unopened, loaded, error, gone, loadOlder, act, leave, markOpened } = useGem(props.id)
 
 // The setup asked for a chat app: this page begins there, once.
 const beginChat = gems.beginChat === props.id
@@ -84,6 +84,8 @@ const stateText = computed(() => {
   if (state === "resting") return t("gems.page.resting", { when })
   return t("gems.page.next", { when, why: whyText(next.why, t) })
 })
+
+watch(gone, () => emit("gone"))
 
 // What was new stays marked while the page is open; it counts as seen once it is on the screen.
 const seenNow = ref(new Set())
@@ -132,12 +134,6 @@ async function remove() {
   } catch {
     return
   }
-  try {
-    await gemsAPI.remove(props.id)
-    gems.drop(props.id)
-    emit("gone")
-  } catch (err) {
-    error.value = apiErrorDetail(err)
-  }
+  await leave(gemsAPI.remove(props.id))
 }
 </script>

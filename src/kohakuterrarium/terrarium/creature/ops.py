@@ -26,6 +26,7 @@ from typing import Any
 import kohakuterrarium.terrarium.channels.channels as _terrarium_channels
 import kohakuterrarium.terrarium.graph.topology as _terrarium_topology
 import kohakuterrarium.terrarium.graph.snapshot as _terrarium_topology_snap
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.user_commands import get_builtin_user_command
 from kohakuterrarium.core.agent.history.selection import persist_plugin_selection
@@ -49,10 +50,12 @@ from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.session.reading import readable_store
+from kohakuterrarium.terrarium.session.split_name import SPLIT_NAME_KEY
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
 from kohakuterrarium.terrarium.multi_node.cluster import leading_name
+from kohakuterrarium.utils.language import DEFAULT
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -573,6 +576,7 @@ async def agent_execute_command(
     principal: str = "user:local",
     is_operator: bool = False,
     folders: OpenFolders | None = None,
+    language: str = DEFAULT,
 ) -> dict[str, Any]:
     """Run a slash command against ``agent`` with a trusted context.
 
@@ -583,16 +587,20 @@ async def agent_execute_command(
     act; the caller derives ``principal`` / ``is_operator`` from its authenticated
     context and MUST pass ``is_operator`` explicitly; omission means unprivileged.
     A caller limited to ``folders`` cannot run ``closed_to_limited`` commands.
-    Raises ``ValueError`` for an unknown command name.
+    The answer is in ``language``. Raises ``ValueError`` for an unknown command name.
     """
+    say = Say(language)
     cmd = find_user_command(agent, command)
     if cmd is None:
-        raise ValueError(f"Unknown command: /{command}")
+        raise ValueError(say("Unknown command: /{name}", name=command))
     if folders is not None and getattr(cmd, "closed_to_limited", False):
         return {
             "command": command,
             "output": "",
-            "error": f"Your account is limited on this server and cannot run /{command}.",
+            "error": say(
+                "Your account is limited on this server and cannot run /{name}.",
+                name=command,
+            ),
             "success": False,
         }
     lister = getattr(agent, "list_user_commands", None)
@@ -611,7 +619,10 @@ async def agent_execute_command(
     if creature_id is not None:
         extra["creature_id"] = creature_id
     ctx = UserCommandContext(
-        agent=agent, session=getattr(agent, "session", None), extra=extra
+        agent=agent,
+        session=getattr(agent, "session", None),
+        extra=extra,
+        language=language,
     )
     result = await cmd.execute(args, ctx)
     resp: dict[str, Any] = {
@@ -835,6 +846,17 @@ def saved_session_name(engine: Terrarium, graph_id: str) -> str:
     return Path(name).stem
 
 
+def _split_name(engine: Terrarium, graph_id: str) -> str:
+    """What a graph split off a named session is called, or ""."""
+    store = engine._session_stores.get(graph_id)
+    try:
+        made = store.meta.get(SPLIT_NAME_KEY) if store is not None else None
+        return str(store.meta.get("name") or "") if made else ""
+    except Exception as exc:  # noqa: BLE001 - its creatures have names too
+        logger.debug("session name unreadable", graph_id=graph_id, error=str(exc))
+        return ""
+
+
 def _graph_to_dict(
     engine: Terrarium,
     graph: GraphTopology,
@@ -846,6 +868,7 @@ def _graph_to_dict(
         "graph_id": graph.graph_id,
         "kind": meta.get("kind") or ("terrarium" if len(creatures) > 1 else "creature"),
         "name": meta.get("name")
+        or _split_name(engine, graph.graph_id)
         or leading_name({"graph_id": graph.graph_id, "creatures": creatures}),
         "created_at": meta.get("created_at", ""),
         "config_path": meta.get("config_path", ""),

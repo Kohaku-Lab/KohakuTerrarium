@@ -4,6 +4,8 @@ import ctypes
 import sys
 from typing import Any, Callable
 
+from kohakuterrarium.utils.interpreter import is_briefcase_runtime
+
 
 def _native(window: Any) -> Any:
     return getattr(window, "native", None)
@@ -58,6 +60,7 @@ def get_desktop_capabilities(window: Any) -> dict[str, bool | int | str]:
         "nativeAttention": (
             _windows_available(window) or _mac_available() or _linux_available(window)
         ),
+        "staysForGem": not is_briefcase_runtime(),
     }
 
 

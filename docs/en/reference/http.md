@@ -147,7 +147,7 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 
 | Method + path | Purpose |
 |---|---|
-| `GET {topology}/channels` | The channels of the session. |
+| `GET {topology}/channels` | The channels of the session. `attendance` lists who joined and left each, oldest first: `{creature_id, name, ts, joined}`. |
 | `POST {topology}/channels` | Add one. Body: [`ChannelAdd`](#channeladd). |
 | `GET \| PATCH \| DELETE {topology}/channels/{channel}` | Read one; change its `description` or `closed`; remove it. Removing or cutting may split the session in two. |
 | `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`. |
@@ -174,7 +174,7 @@ streams; these routes do not.
 | `GET {creature}/input`, `GET /api/sessions/{session_id}/input` | The messages that wait for a machine, of one creature or of the session. |
 | `DELETE {creature}/input/{event_id}` | Withdraw one. `withdrawn` is false when it is on its way. |
 | `POST {creature}/command` | Run a [slash command](builtins.md#user-commands). Body: [`SlashCommand`](#slashcommand). |
-| `GET {creature}/command-inventory` | The commands and skills this creature has. |
+| `GET {creature}/command-inventory` | The commands and skills this creature has, their descriptions also in other languages (`description_i18n`). |
 | `POST {creature}/interrupt` | Stop the current turn; the creature stays. With `{"send_now": true}` the turn makes way for a message of the user, and the model is told which requests were cut off. Returns `{"status": "interrupted"}`. |
 | `POST {creature}/start`, `POST {creature}/stop` | Start or stop the creature itself. |
 
@@ -241,7 +241,7 @@ Cut the conversation off at a message without answering. Returns
 
 Connecting a model from a screen. Without accounts whoever opens the server may
 do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
-`zh-TW` or `zh-CN`.
+`zh-TW`, `zh-CN`, `ja`, `ko` or `de`.
 
 | Route | What it does |
 |---|---|
@@ -331,20 +331,21 @@ question of that creature; `count` is how many it has.
 
 Delete a session. Accepts stem or full filename. With `?artifacts=true` its
 pictures, videos and other files are deleted too, unless another saved session
-may show them; by default they stay. The copy on the machine that ran the session
-is deleted as well, with its files under the same rule: at once, or when that
-machine is back.
+may show them; by default they stay. The copies on every machine that ran the
+session are deleted as well, with their files under the same rule: at once, or when
+the machine is back.
 
 Response: `{"status": "deleted", "name", "files", "artifacts", "node",
 "node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
-`node` names the machine with a copy (empty without one), and `node_waits` says
-that it still has to delete it.
+`node` names the machines with a copy, separated by commas (empty without one).
+With `node_waits` it names those that still have to delete theirs.
 
 ### `GET /api/sessions/{session_name}/deletion`
 
 What deleting a session concerns, for the question before it: `files` and `bytes`
 (its pictures, videos and other files), `shown_elsewhere` (another saved session
-may show them, so they stay), `pearls`, `node` and `node_away`.
+may show them, so they stay), `pearls`, `node` (the machines with a copy) and
+`node_away` (then `node` names only those that are away).
 
 ### `POST /api/sessions/{session_name}/resume`
 
@@ -533,6 +534,7 @@ Every change is a version, kept in the session. `{base}` stands for
 | `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`, oldest version first. `recorded` is `false` for a creature without a session. Query `branch_view`: a JSON object `{"<turn>": <branch>}`; without it the creature's selected branch. |
 | `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`, a document or code `text`. |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
+| `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`, script errors of a page the user has open (`version_id` may be `latest`; `line` 0 when unknown). The creature reads them with its next request. Returns `{"told"}`, `false` for an earlier version. |
 | `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
 | `GET /api/pearls` | The newest version of every pearl of all saved sessions, changed last first: `{"pearls", "sessions", "total", "unread"}`. Query `search`, `kind`, `limit` (default 60, at most 1000), `offset`, and `refresh`, which looks for new session files first. `unread` counts the sessions that did not fit into the time of this answer; asking again goes on with them. |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
@@ -1039,6 +1041,12 @@ value of `KT_NODE_PROCESS`, which goes before the setting, or `null`. The body o
 is `{"process"}`; `null` brings the default back. The next server start reads it. `PUT`
 needs the admin token when one is set.
 
+#### `GET /api/settings/logs`, `PUT /api/settings/logs`
+
+After how many days KT deletes [its log files](configuration.md#log-files-logsjson):
+`{"keep_days": 30}`, `0` for never. In the body of `PUT`, `null` brings the default back;
+`400` for anything but a whole number from 0 on. `PUT` needs the admin token when one is set.
+
 #### `GET /api/settings/module-defaults`
 
 Returns `{"modules": [...]}`. Each entry includes `type`, `name`, `description`,
@@ -1176,14 +1184,18 @@ another one.
 
 From the client:
 
-- `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?}`:
-  a message or a slash command. `event_id` is your own id for it.
+- `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`:
+  a message or a slash command. `event_id` is your own id for it. A slash command
+  answers in `language`, as [`SlashCommand`](#slashcommand) does.
 - `{"type": "input_edit", "event_id", "content"}` and
   `{"type": "input_cancel", "event_id"}`: change or withdraw a message that
   waits. The answer (`input_edit_ack`, `input_cancel_ack`) has the `status`
   `edited`, `cancelled` or `already_sent`.
+- `{"type": "input_send", "event_id"}`: send a message that has `unsent: true` among
+  what waits. KT stopped before a turn took it. `input_cancel` takes it back.
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`: answer a question or
-  an approval. The answer is `ui_reply_ack`.
+  an approval. The answer is `ui_reply_ack` with the `status` `accepted`,
+  `superseded` (answered elsewhere) or `unknown` (nobody waits for it any more).
 - `client_hello` (`{renderers: {...}}`), `widget_msg`, `widget_state` and
   `inline_ui_state`: which [widgets](../guides/chat-widgets.md) the client draws,
   and what happens in them.
@@ -1197,6 +1209,11 @@ From the server:
   for the running turn. `input_waits`: it waits for a machine that is away.
 - `processing_start`, `text` (a piece of the answer), `processing_end`, `idle`.
 - `activity`: tool calls, results, tokens and more; see [Event types](#event-types).
+- `tool_args_progress`: a tool call the model still writes: `index`, `name`, `chars`.
+  For `canvas` it has a `draft`: `kind`, `title`, `pearl` (the one it changes) and
+  `text`, the part numbered `part` to add to the parts before; part 0 begins the
+  text again. With `whole: true`, `text` is all of it, for a client that came later.
+  These frames are not kept.
 - `channel_message`: `channel`, `sender`, `content`, `message_id`, `reply_to`, `quote`, `timestamp`.
 - `widget`, `widget_state`, `widget_close`, `widget_ack`, `ui_supersede`,
   `pearl_version`: interfaces and [pearls](#pearls-what-a-creature-made-with-versions).
@@ -1268,7 +1285,8 @@ Outbound:
 - `{"type": "line", "ts", "level", "module", "text"}`: streamed.
 - `{"type": "error", "text"}`.
 
-The server first replays the last ~200 lines, then streams new ones.
+The server first replays the last ~200 lines, then streams new ones. The file is made
+with the first line; until then only `meta` is sent.
 
 ### `WS /ws/daemon/logs`
 
@@ -1363,6 +1381,10 @@ At least one of `message` or `content` must be provided.
 |---|---|---|---|
 | `command` | str | yes | |
 | `args` | str | no | `""` |
+| `language` | str | no | `"en"` |
+
+Built-in commands answer in `language`: `en`, `zh-TW`, `zh-CN`, `ja`, `de` or `ko`.
+Another value means English.
 
 ### `ModelSwitch`
 
@@ -1448,6 +1470,12 @@ At least one of `message` or `content` must be provided.
 |---|---|---|
 | `type` | `"file"` | yes |
 | `file` | FilePayload | yes |
+
+A file with the `mime` `application/vnd.kt.pointing+json` is a place the user
+points at on the canvas. Its `content` is the JSON object
+`{"pearl_id", "title", "kind", "version", "place": {"element", "text", "lines": [from, to], "box": [left, top, right, bottom], "of"}}`;
+every field of `place` is optional, and `box` holds shares of the width and height
+from 0 to 1 of what `of` names (`page`, `canvas`, `img` or `video`).
 
 ### `ScratchpadPatch`
 
@@ -1550,7 +1578,8 @@ and `ts` (Unix seconds).
     `trigger_id`, `event_type`, `channel`, `sender`, `content`,
     `prompt_tokens`, `completion_tokens`, `total_tokens`,
     `cached_tokens`, `reasoning_tokens` (only when the provider reports
-    it), `round`, `summary`, `messages_compacted`,
+    it), `round`, `summary`, `messages_compacted`, `notes_chars` (how many characters
+    at the end of `summary` are the notes of the memory),
     `session_id`, `model`, `agent_name`, `max_context`,
     `compact_threshold`, `error_type`, `error`, `messages_cleared`,
     `background`, `subagent`, `tool`, `interrupted`, `final_state`

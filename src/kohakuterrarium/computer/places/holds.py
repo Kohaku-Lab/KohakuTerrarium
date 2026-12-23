@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from kohakuterrarium.computer.errors import PlaceBusyError
+from kohakuterrarium.computer.places.protocol import Desk
 
 # A creature that has not used the place for this long no longer keeps it.
 KEPT_S = 300.0
@@ -12,8 +13,7 @@ KEPT_S = 300.0
 
 @dataclass
 class Hold:
-    creature: str
-    session: str
+    desk: Desk
     since: float
     last_used: float
     at_work: bool = False
@@ -26,40 +26,42 @@ class Holds:
         self._clock = clock
         self._holds: dict[str, Hold] = {}
 
-    def take(self, place: str, creature: str, session: str) -> None:
+    def take(self, place: str, desk: Desk) -> None:
         """Take or keep ``place`` for one call, which ends with :meth:`rest`.
 
         Raises ``PlaceBusyError`` while another creature uses it.
         """
         now = self._clock()
         hold = self._holds.get(place)
-        if hold is not None and (hold.creature, hold.session) != (creature, session):
+        if hold is not None and hold.desk.identity != desk.identity:
             unused = now - hold.last_used
             if hold.at_work or unused < KEPT_S:
                 last = (
                     "and at work now" if hold.at_work else f"last {_span(unused)} ago"
                 )
+                who = hold.desk.creature
                 raise PlaceBusyError(
-                    f"{place} is in use by {hold.creature} for "
+                    f"{place} is in use by {who} for "
                     f"{_span(now - hold.since)}, {last}; there is only one. It is "
-                    f"free once {hold.creature} stops or has not used it for "
+                    f"free once {who} stops or has not used it for "
                     f"{_span(KEPT_S)}"
                 )
             hold = None
         if hold is None:
-            hold = self._holds[place] = Hold(creature, session, now, now)
+            hold = self._holds[place] = Hold(desk, now, now)
+        hold.desk = desk
         hold.at_work = True
 
-    def rest(self, place: str, creature: str, session: str) -> None:
+    def rest(self, place: str, desk: Desk) -> None:
         """The call is over; from now on the place counts as not used."""
         hold = self._holds.get(place)
-        if hold is not None and (hold.creature, hold.session) == (creature, session):
+        if hold is not None and hold.desk.identity == desk.identity:
             hold.at_work = False
             hold.last_used = self._clock()
 
-    def release(self, place: str, creature: str, session: str) -> None:
+    def release(self, place: str, desk: Desk) -> None:
         hold = self._holds.get(place)
-        if hold is not None and (hold.creature, hold.session) == (creature, session):
+        if hold is not None and hold.desk.identity == desk.identity:
             del self._holds[place]
 
 

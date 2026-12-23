@@ -1,23 +1,22 @@
-/** Readable message for an axios (or plain) error, preferring the
- * backend's ``response.data.detail`` over axios's generic
- * "Request failed with status code NNN" text. A string detail is used
- * as-is; a FastAPI validation detail (array of ``{loc,msg,type}``)
- * joins the ``msg`` values; an object detail falls back to its
- * ``message`` (or ``error``/``code``) fields when they are non-empty
- * strings; anything else falls back to the thrown error's own message
- * or the ``fallback``. */
+const filled = (value) => typeof value === "string" && !!value.trim()
+
+/** The server's reason in an error answer's `detail`, "" without one: a text, a list of FastAPI
+ * validation entries, or an object with `message`, `error` or `code`. */
+export function detailText(detail) {
+  if (filled(detail)) return detail
+  if (Array.isArray(detail))
+    return detail
+      .map((entry) => entry?.msg)
+      .filter(filled)
+      .join("; ")
+  const nested = detail?.message ?? detail?.error ?? detail?.code
+  return filled(nested) ? nested : ""
+}
+
+/** The readable text of a failed request or any other error; `fallback` when it has none. */
 export function apiErrorDetail(err, fallback = "Request failed") {
-  const detail = err?.response?.data?.detail
-  if (typeof detail === "string" && detail.trim()) return detail
-  if (Array.isArray(detail)) {
-    const msgs = detail.filter((d) => typeof d?.msg === "string" && d.msg.trim()).map((d) => d.msg)
-    if (msgs.length) return msgs.join("; ")
-  }
-  if (detail && typeof detail === "object") {
-    const nested = detail.message ?? detail.error ?? detail.code
-    if (typeof nested === "string" && nested.trim()) return nested
-  }
-  if (err instanceof Error) return err.message
-  if (typeof err === "string" && err.trim()) return err
-  return fallback
+  const said = detailText(err?.response?.data?.detail)
+  if (said) return said
+  if (filled(err?.message)) return err.message
+  return filled(err) ? err : fallback
 }

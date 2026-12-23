@@ -71,6 +71,7 @@ class HostNode:
         self.service.messages.keep_on(self._shelf.line("typed"))
         self.record.saved_owner = self.mirror.owner_of
         self.record.saved_title = self.mirror.title_of
+        self.record.saved_ends = self.mirror.ends_left_by
         # What creatures here send to other machines.
         self._senders: tuple[Any, ...] = ()
         wires = self._output_wires()
@@ -137,6 +138,7 @@ class HostNode:
             self._membership = asyncio.create_task(
                 follow_workers(self.service, events, self._on_join)
             )
+            self.laboratory.blocked.keep_on(self._shelf.line("blocked"))
             await self.laboratory.start(listen=False)
             self.service.messages.restore()
             self.record.deleted_channels.keep_on(self._shelf.line("channels"))

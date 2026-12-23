@@ -7,7 +7,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import webbrowser
@@ -17,6 +16,13 @@ from kohakuterrarium.serving.desktop.attention import expose_desktop_attention
 from kohakuterrarium.serving.desktop.chrome import configure_desktop_chrome
 from kohakuterrarium.serving.desktop.links import AppLinks
 from kohakuterrarium.serving.desktop.palette import BACKGROUND, FOREGROUND
+from kohakuterrarium.serving.desktop.stay.closing import Closing
+from kohakuterrarium.serving.desktop.stay.record import new_record
+from kohakuterrarium.serving.desktop.stay.window import (
+    ServerProcess,
+    join_server,
+    leave_server,
+)
 from kohakuterrarium.serving.desktop.webview_probe import (
     INSTALL_HINT,
     native_window_available,
@@ -33,11 +39,14 @@ from kohakuterrarium.utils.interpreter import (
     is_briefcase_runtime as _is_briefcase_runtime,
 )
 from kohakuterrarium.utils.interpreter import python_command
-from kohakuterrarium.utils.logging import configure_utf8_stdio
+from kohakuterrarium.utils.logging import configure_utf8_stdio, get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 # The first start after an install also writes Python's compiled caches.
 _START_SECONDS = 180.0
+_STOP_SECONDS = 5.0
+
+logger = get_logger(__name__)
 
 LOADING_HTML = """<!doctype html>
 <html><head><meta charset="utf-8"><style>
@@ -152,14 +161,6 @@ def _set_icon_macos(icon_path: Path) -> None:
         pass
 
 
-def _state_path() -> Path:
-    handle = tempfile.NamedTemporaryFile(
-        prefix="kt-desktop-", suffix=".json", delete=False
-    )
-    handle.close()
-    return Path(handle.name)
-
-
 def _open_in_browser(port: int, log_level: str) -> None:
     """Serve the app and open it in the default browser (no native webview)."""
     print(INSTALL_HINT, file=sys.stderr)
@@ -222,6 +223,7 @@ def _start_subprocess_server(
         str(state_path),
         "--parent-pid",
         str(os.getpid()),
+        "--stays",
     ]
     log_file = open(config_dir() / "app.log", "a", encoding="utf-8")  # noqa: SIM115
     kwargs: dict[str, object] = {
@@ -294,16 +296,66 @@ def _stop_server_child(child, state_path: Path | None = None) -> None:
     if state_path is not None:
         try:
             state_path.write_text(json.dumps({"status": "shutdown"}), encoding="utf-8")
-            child.wait(timeout=5)
+            child.wait(timeout=_STOP_SECONDS)
             return
-        except (OSError, subprocess.TimeoutExpired):
+        except (OSError, TimeoutError, subprocess.TimeoutExpired):
             pass
     child.terminate()
     try:
-        child.wait(timeout=5)
-    except subprocess.TimeoutExpired:
+        child.wait(timeout=_STOP_SECONDS)
+    except (TimeoutError, subprocess.TimeoutExpired):
         child.kill()
-        child.wait(timeout=5)
+        child.wait(timeout=_STOP_SECONDS)
+
+
+class _OwnServer:
+    """The server of this window, until the window parts from it."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._taken: tuple[ServerProcess, Path] | None = None
+
+    def take(self, process: ServerProcess, state_path: Path) -> None:
+        with self._lock:
+            self._taken = (process, state_path)
+
+    def part(self, *, quits: bool = False) -> None:
+        """Leave it to a Gem that lives in it, or end it; returns when that is done."""
+        with self._lock:
+            taken, self._taken = self._taken, None
+            if taken is not None:
+                self._part_from(*taken, quits)
+
+    @staticmethod
+    def _part_from(process: ServerProcess, path: Path, quits: bool) -> None:
+        try:
+            if not quits and leave_server(process, path, _STOP_SECONDS):
+                return
+            _stop_server_child(process, path)
+            path.unlink(missing_ok=True)
+        except OSError as exc:
+            logger.warning("The server's record cannot be changed", error=str(exc))
+
+
+def _open_server(
+    own: _OwnServer, *, port: int, log_level: str, token: str
+) -> tuple[dict, str]:
+    """The server for this window, one that waits for a window or a new one.
+
+    Returns what it published and the token that lets the window in.
+    """
+    found = None if _is_briefcase_runtime() else join_server()
+    if found is not None:
+        process, state_path, state = found
+        own.take(process, state_path)
+        mark_startup("desktop_server_joined", surface="desktop", pid=process.pid)
+        return state, str(state.get("token", ""))
+    state_path = new_record()
+    child = _start_server(
+        port=port, log_level=log_level, state_path=state_path, token=token
+    )
+    own.take(child, state_path)
+    return _wait_for_server(child, state_path), token
 
 
 def _run_startup(
@@ -311,8 +363,7 @@ def _run_startup(
     *,
     port: int,
     log_level: str,
-    state_path: Path,
-    child_ref: list,
+    own: _OwnServer,
     closed: threading.Event,
     token: str = "",
     links: AppLinks | None = None,
@@ -320,16 +371,9 @@ def _run_startup(
     try:
         if closed.is_set():
             return
-        child = _start_server(
-            port=port, log_level=log_level, state_path=state_path, token=token
-        )
-        child_ref.append(child)
+        result, token = _open_server(own, port=port, log_level=log_level, token=token)
         if closed.is_set():
-            _stop_server_child(child, state_path)
-            return
-        result = _wait_for_server(child, state_path)
-        if closed.is_set():
-            _stop_server_child(child, state_path)
+            own.part()
             return
         if result.get("status") == "ready":
             actual_port = int(result["port"])
@@ -359,8 +403,7 @@ def run_desktop_app(port: int = 8001, log_level: str = "INFO") -> None:
     icon_png = icons_dir / "window.png"
     if sys.platform == "win32":
         _set_windows_app_id()
-    state_path = _state_path()
-    child_ref: list = []
+    own = _OwnServer()
     closed = threading.Event()
     window = webview.create_window(
         "KohakuTerrarium",
@@ -376,6 +419,9 @@ def run_desktop_app(port: int = 8001, log_level: str = "INFO") -> None:
     expose_desktop_attention(window)
     links = AppLinks(window)
     links.attach()
+    closing = Closing(window)
+    if not _is_briefcase_runtime():
+        closing.attach()
     configure_desktop_chrome(window)
     mark_startup("desktop_window_created", surface="desktop", window="loading")
 
@@ -390,12 +436,7 @@ def run_desktop_app(port: int = 8001, log_level: str = "INFO") -> None:
 
     def _closed():
         closed.set()
-        if child_ref:
-            _stop_server_child(child_ref[0], state_path)
-        try:
-            state_path.unlink(missing_ok=True)
-        except OSError:
-            pass
+        own.part(quits=closing.quits)
 
     window.events.closed += _closed
     threading.Thread(
@@ -404,8 +445,7 @@ def run_desktop_app(port: int = 8001, log_level: str = "INFO") -> None:
             "window": window,
             "port": port,
             "log_level": log_level,
-            "state_path": state_path,
-            "child_ref": child_ref,
+            "own": own,
             "closed": closed,
             "token": new_launch_token(),
             "links": links,
@@ -420,6 +460,8 @@ def run_desktop_app(port: int = 8001, log_level: str = "INFO") -> None:
         webview.start(icon=str(icon_ico) if icon_ico.exists() else None)
     else:
         webview.start(icon=str(icon_png) if icon_png.exists() else None)
+    # The window reports its end on a thread that does not outlive this one.
+    _closed()
 
 
 def main() -> int:

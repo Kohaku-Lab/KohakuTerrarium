@@ -26,7 +26,7 @@
     <p v-if="creature.guest" class="text-xs text-warm-700 dark:text-warm-300">{{ t("guests.markHint") }}</p>
     <dl v-if="creature.guest" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" data-test="creature-guest">
       <dt class="text-warm-500">{{ t("guests.lastSeen") }}</dt>
-      <dd class="text-warm-700 dark:text-warm-300">{{ creature.guest.waiting ? t("guests.waiting") : new Date(creature.guest.last_seen * 1000).toLocaleTimeString() }}</dd>
+      <dd class="text-warm-700 dark:text-warm-300">{{ creature.guest.waiting ? t("guests.waiting") : dateText(new Date(creature.guest.last_seen * 1000), CLOCK_SECONDS) }}</dd>
     </dl>
     <dl v-else class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
       <dt class="text-warm-500">{{ t("graph.field.model") }}</dt>
@@ -44,7 +44,7 @@
       <template v-if="creature.subagents.length">
         <dt class="text-warm-500">{{ t("graph.field.subagents") }}</dt>
         <dd class="flex flex-wrap gap-1">
-          <span v-for="s in creature.subagents" :key="s" class="px-1.5 rounded bg-taaffeite/12 text-taaffeite font-mono">{{ s }}</span>
+          <span v-for="s in creature.subagents" :key="s" class="px-1.5 rounded bg-taaffeite/12 text-taaffeite-shadow dark:text-taaffeite-light font-mono">{{ s }}</span>
         </dd>
       </template>
     </dl>
@@ -62,14 +62,14 @@
     <section class="flex flex-col gap-1.5">
       <h4 class="kt-graph-section">{{ t("graph.section.wires") }}</h4>
       <div v-for="w in wiresOut" :key="w.id" class="flex items-center gap-2 text-xs">
-        <span class="text-sapphire">◆→</span>
+        <span class="text-sapphire dark:text-sapphire-light">◆→</span>
         <button class="truncate text-left flex-1 hover:underline" @click="view.select('edge', w.id)">
           {{ nameOf(w.target) }}<span v-if="w.withContent === false" class="text-warm-400"> · {{ t("graph.edge.ping") }}</span>
         </button>
         <button class="i-carbon-close text-warm-400 hover:text-coral" :title="t('graph.action.remove')" @click="actions.removeEdge(w)" />
       </div>
       <div v-for="w in wiresIn" :key="w.id" class="flex items-center gap-2 text-xs">
-        <span class="text-sapphire">→◆</span>
+        <span class="text-sapphire dark:text-sapphire-light">→◆</span>
         <button class="truncate text-left flex-1 hover:underline" @click="view.select('edge', w.id)">{{ t("graph.edge.from", { name: nameOf(w.source) }) }}</button>
       </div>
       <div v-if="!wiresOut.length && !wiresIn.length" class="text-xs text-warm-400">{{ t("graph.empty.noWires") }}</div>
@@ -102,6 +102,7 @@ import { formatTokens, percentOf } from "@/features/session/model/status/statusM
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { channelNodeId, childrenOf } from "@/features/graph/model/data/model"
 import { useI18n } from "@/platform/i18n/i18n"
+import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
 const props = defineProps({
   view: { type: Object, required: true },

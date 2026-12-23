@@ -31,6 +31,7 @@ from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.handles import (  # noqa: F401 — re-exports
     Session,
     SessionListing,
+    channel_row,
     now_iso,
 )
 from kohakuterrarium.studio.sessions.module_defaults import (
@@ -38,6 +39,8 @@ from kohakuterrarium.studio.sessions.module_defaults import (
     session_defaults,
 )
 from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-exports
+    free_in_team,
+    of_team,
     persist_session_name,
     rename_remote_creature,
     rename_remote_session,
@@ -469,13 +472,7 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
             if isinstance(ch, dict):
                 channels.append(ch)
             else:
-                channels.append(
-                    {
-                        "name": name,
-                        "channel_type": getattr(ch, "channel_type", "broadcast"),
-                        "description": getattr(ch, "description", ""),
-                    }
-                )
+                channels.append(channel_row(ch))
     if channels:
         sess.channels = channels
     return sess
@@ -490,7 +487,11 @@ async def rename_session(
         raise ValueError("name must not be empty")
     if is_session_here(service, session_id):
         renamed = await ask_here(
-            service, "sessions.rename", session_id=session_id, name=name
+            service,
+            "sessions.rename",
+            session_id=session_id,
+            name=name,
+            **of_team(service, graph_id=session_id),
         )
         return Session(**renamed)
     await rename_remote_session(service, session_id, name)
@@ -500,10 +501,18 @@ async def rename_session(
 async def rename_creature(
     service: "TerrariumService", creature_id: str, name: str
 ) -> dict:
-    """Rename a creature and return its status; a solo one's session goes with it."""
+    """Rename a creature and return its status; a solo one's session goes with it.
+
+    The name of its machine follows when a teammate on another one has it already.
+    """
     if is_creature_here(service, creature_id):
+        name = free_in_team(service, creature_id, (name or "").strip())
         return await ask_here(
-            service, "sessions.rename_creature", creature_id=creature_id, name=name
+            service,
+            "sessions.rename_creature",
+            creature_id=creature_id,
+            name=name,
+            **of_team(service, creature_id=creature_id),
         )
     return await rename_remote_creature(service, creature_id, name)
 
@@ -675,32 +684,22 @@ async def remove_creature(
     """Remove a creature from a running session.
 
     The creatures it spawned stay and go to its own creator; ``subtree=True``
-    removes them as well.
-
-    A creature of the session that runs on a worker is removed there.
+    removes them as well. Both holds for those on other machines too.
     """
     team = session_scope(service, session_id)
     is_here = is_session_here(service, session_id)
-    home = session_of_creature(service, creature_id)
-    if home is not None and home in team:
-        return await ask_here(
-            service,
-            "sessions.remove_creature",
-            session_id=home,
-            creature_id=creature_id,
-            subtree=subtree,
-        )
-    if is_here and team == {session_id}:
-        return False
-
-    # Remote removal requires tracked ownership and service routing to the worker.
-    meta = meta_for(service).get(session_id)
-    if not is_here and (meta is None or not meta.get("on_node")):
-        raise KeyError(f"session {session_id!r} not found")
-    try:
-        creature = await service.get_creature_info(creature_id)
-        if creature is None or creature.graph_id not in team:
+    on_host = session_of_creature(service, creature_id) in team
+    if not on_host:
+        if is_here and team == {session_id}:
             return False
+        meta = meta_for(service).get(session_id)
+        if not is_here and (meta is None or not meta.get("on_node")):
+            raise KeyError(f"session {session_id!r} not found")
+    try:
+        if not on_host:
+            creature = await service.get_creature_info(creature_id)
+            if creature is None or creature.graph_id not in team:
+                return False
         await service.remove_creature(creature_id, subtree=subtree)
     except KeyError:
         return False

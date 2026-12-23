@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from "vitest"
 
 import {
   clockOf,
+  comingsAfter,
   copyableOf,
   findRow,
+  inLanguage,
   isMine,
   momentOf,
   opensRun,
@@ -19,6 +21,39 @@ const at = (time, extra = {}) => ({
   senderId: "ann_1",
   timestamp: new Date(time).toISOString(),
   ...extra,
+})
+
+describe("who joined and left", () => {
+  const T = Date.UTC(2026, 11, 23, 12)
+  const rows = [0, 10, 20].map((s) => at(T + s * 1000, { id: `r${s}`, message_id: `m${s}` }))
+  const line = (name, joined, s) => ({ creature_id: `${name}_1`, name, joined, ts: T / 1000 + s })
+  const shown = (lines, from = rows) => Object.fromEntries(comingsAfter(from, lines))
+
+  it("stands after the message before it, leaving first", () => {
+    const lines = [line("ann", true, 5), line("bob", true, 5), line("cy", false, 6)]
+    expect(shown(lines)).toEqual({
+      m0: [
+        { joined: false, names: ["cy"] },
+        { joined: true, names: ["ann", "bob"] },
+      ],
+    })
+    expect(shown([line("ann", false, 99)])).toEqual({ m20: [{ joined: false, names: ["ann"] }] })
+  })
+
+  it("is not told of the start, nor of what was undone before the next message", () => {
+    expect(shown([line("ann", true, -1)])).toEqual({})
+    expect(shown([line("ann", false, 11), line("ann", true, 12)])).toEqual({})
+    expect(shown([line("ann", false, 11), line("ann", true, 21)])).toEqual({
+      m10: [{ joined: false, names: ["ann"] }],
+      m20: [{ joined: true, names: ["ann"] }],
+    })
+    expect(shown([line("ann", true, 5)], [])).toEqual({})
+  })
+
+  it("passes a message that has no time yet", () => {
+    const waiting = { ...rows[2], id: "w", message_id: "w", timestamp: "" }
+    expect(shown([line("ann", false, 30)], [...rows, waiting])).toHaveProperty("m20")
+  })
 })
 
 describe("rows of a channel", () => {
@@ -92,6 +127,23 @@ describe("rows of a channel", () => {
     const only = "<ui>\n<button>Go</button>\n</ui>"
     expect(says(only)).toBe("[inline UI]")
     expect(copyableOf({ content: only })).toBe(only)
+  })
+
+  it("quote what a table, list or link says, and name parts in the user's language", () => {
+    const line = (content) => quoteOf({ content }).text
+    expect(
+      line("## Plan\n\n| Line | Stops |\n|---|:--|\n| North | 6 |\n\nSee [spec](https://e.org)."),
+    ).toBe("Plan Line Stops North 6 See spec.")
+    // The server's quote is already one line, cut anywhere.
+    expect(line("Plan: | Line | Stops | |---|--")).toBe("Plan: Line Stops")
+    expect(line("- [x] done\n- [ ] open")).toBe("done open")
+    expect(line("a | b in #design, 3 > 2")).toBe("a | b in #design, 3 > 2")
+    expect(line("> so be it\n\nyes: a || b || c")).toBe("so be it yes: a || b || c")
+    const t = (key) =>
+      ({ "room.part.ui": "UI", "room.part.image": "Bild", "room.part.file": "Datei" })[key]
+    expect(inLanguage("Go: [inline UI] [image map.png] [file: a.md] [image] [x]", t)).toBe(
+      "Go: [UI] [Bild map.png] [Datei a.md] [Bild] [x]",
+    )
   })
 
   it("are found by the id answers name, old ones by the page's", () => {

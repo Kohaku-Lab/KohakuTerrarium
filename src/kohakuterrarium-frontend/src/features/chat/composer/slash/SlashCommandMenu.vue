@@ -1,5 +1,5 @@
 <template>
-  <div v-if="open" id="slash-command-menu" ref="menuEl" class="absolute inset-x-0 bottom-full z-40 mb-2 max-h-80 overflow-y-auto rounded-xl border border-warm-200 bg-white shadow-xl dark:border-warm-700 dark:bg-warm-800" role="listbox" :aria-label="t('chat.slash.available')">
+  <div v-if="open" id="slash-command-menu" ref="menuEl" class="absolute inset-x-0 bottom-full z-40 mb-2 max-h-80 overflow-y-auto rounded-xl border border-solid border-warm-200 bg-white shadow-xl dark:border-warm-700 dark:bg-warm-800" role="listbox" :aria-label="t('chat.slash.available')">
     <div v-if="loading" class="px-3 py-2 text-xs text-warm-500">{{ t("chat.slash.loading") }}</div>
     <div v-else-if="error" class="px-3 py-2 text-xs text-coral-shadow dark:text-coral-light" role="alert">{{ t("chat.slash.error") }}</div>
     <div v-else-if="!visualEntries.length" class="px-3 py-2 text-xs text-warm-500">{{ t("chat.slash.empty") }}</div>
@@ -36,14 +36,7 @@ const props = defineProps({
 
 defineEmits(["choose", "select-index"])
 
-const { t, slashCommandDescription, skillDescription } = useI18n()
-
-function descriptionFor(type, entry) {
-  if (type === "command") {
-    return slashCommandDescription(entry.name, entry.source, entry.origin, entry.description || "")
-  }
-  return skillDescription(entry)
-}
+const { t, slashDescription } = useI18n()
 
 const typeOf = (entry) => entry.type || entry.kind
 const HEADINGS = { command: "chat.slash.commands", skill: "chat.slash.skills", skills: "chat.slash.skills" }
@@ -58,7 +51,7 @@ const visualEntries = computed(() => {
     const group = entry.group || type
     if (group !== shown) items.push({ heading: headingOf(group), key: `heading:${group}` })
     shown = group
-    items.push({ entry, visualIndex, key: `${type}:${entry.name}`, description: descriptionFor(type, entry) })
+    items.push({ entry, visualIndex, key: `${type}:${entry.name}`, description: slashDescription(entry) })
   })
   return items
 })

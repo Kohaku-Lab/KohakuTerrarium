@@ -2,12 +2,12 @@
   <div class="h-full min-h-0 flex flex-col overflow-hidden">
     <!-- Header strip — full viewport width so the session name +
          metadata line up with the tabs and content below. -->
-    <div class="px-4 py-3 flex items-center gap-3 shrink-0">
+    <div class="px-4 flex items-center gap-3 shrink-0" :class="touch ? 'pt-2.5 pb-1' : 'py-3'">
       <div class="min-w-0 flex-1">
-        <h1 class="text-xl font-bold text-warm-800 dark:text-warm-200 truncate">{{ displayName }}</h1>
+        <h1 v-if="!touch" class="text-xl font-bold text-warm-800 dark:text-warm-200 truncate">{{ displayName }}</h1>
         <p class="text-secondary text-xs truncate">
           <template v-if="detail.meta">
-            {{ detail.meta.config_type || "session" }} · v{{ detail.meta.format_version || 1 }} · {{ sessionName }}
+            {{ t(detail.meta.config_type === "terrarium" ? "common.terrarium" : "common.agent") }}<template v-if="!touch"> · v{{ detail.meta.format_version || 1 }} · {{ sessionName }}</template>
             <span v-if="detail.meta.last_active"> · {{ t("sessionViewer.overview.lastActive") }}: {{ formatDate(detail.meta.last_active) }}</span>
           </template>
           <template v-else>—</template>
@@ -18,8 +18,8 @@
     <!-- Tab strip — full width so it underlines all tabs across the
          page edge to edge. -->
     <div class="px-4 shrink-0 border-b border-warm-200 dark:border-warm-700">
-      <div class="flex gap-0 overflow-x-auto">
-        <button v-for="tab in tabs" :key="tab.id" class="px-4 py-2 text-sm whitespace-nowrap border-b-2 transition-colors flex items-center gap-2" :class="detail.activeTab === tab.id ? 'border-iolite text-iolite' : 'border-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300'" @click="detail.setTab(tab.id)">
+      <div class="flex gap-0 overflow-x-auto" :class="touch ? 'scrollbar-none' : ''">
+        <button v-for="tab in tabs" :key="tab.id" class="px-4 py-2 text-sm whitespace-nowrap border-b-2 transition-colors flex items-center gap-2" :class="[touch ? 'min-h-11' : '', detail.activeTab === tab.id ? 'border-iolite text-iolite' : 'border-transparent text-warm-500 hover:text-warm-700 dark:hover:text-warm-300']" @click="detail.setTab(tab.id)">
           <div :class="tab.icon" class="text-base shrink-0" />
           <span>{{ tab.label }}</span>
         </button>
@@ -29,7 +29,7 @@
     <!-- Body: tree pane + tab content. No max-width — the tree pane
          is a fixed 260px column and the tab content takes the rest of
          the viewport. -->
-    <div class="flex-1 min-h-0 overflow-hidden px-4 pb-4 pt-3">
+    <div class="flex-1 min-h-0 overflow-hidden" :class="touch && detail.activeTab === 'conv' ? '' : 'px-4 pb-4 pt-3'">
       <div class="h-full min-h-0 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-3">
         <!-- Tree pane (collapses on small screens) -->
         <div class="hidden lg:block min-h-0 overflow-hidden">
@@ -41,6 +41,7 @@
         </div>
       </div>
     </div>
+    <ResumeBar v-if="touch" :name="sessionName" :label="displayName" :meta="detail.meta" />
   </div>
 </template>
 
@@ -49,10 +50,12 @@ import { computed, onUnmounted, provide, ref, watch } from "vue"
 
 import SessionDetail from "@/features/history/viewer/SessionDetail.vue"
 import SessionTreePane from "@/features/history/viewer/SessionTreePane.vue"
+import ResumeBar from "@/features/history/viewer/pages/ResumeBar.vue"
 import { provideScope } from "@/platform/scope/useScope"
 import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/features/shell/store/useSavedSessionTitle"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
+import { useDensity } from "@/platform/device/useDensity"
 import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -67,6 +70,10 @@ const props = defineProps({
 })
 
 const sessionName = computed(() => props.sessionNameProp)
+
+// The touch shell's header names the session; there, resuming is at the foot of the page.
+const { isCompact } = useDensity()
+const touch = computed(() => isCompact.value && !props.live)
 
 // Scope the session-viewer stores (sessionDetail / eventStream /
 // turnRollup) by session name. Two macro-shell session-viewer tabs
@@ -103,7 +110,7 @@ const tabs = computed(() => {
     { id: "find", label: t("sessionViewer.tabs.find"), icon: "i-carbon-search" },
     { id: "diff", label: t("sessionViewer.tabs.diff"), icon: "i-carbon-compare" },
   ]
-  if (hasDrives.value) base.push({ id: "drives", label: "Drives", icon: "i-carbon-flow" })
+  if (hasDrives.value) base.push({ id: "drives", label: t("drive.title"), icon: "i-carbon-flow" })
   return base
 })
 
@@ -145,7 +152,9 @@ watch(
   ([name, live]) => {
     if (!name) return
     detail.live = live
-    detail.load(name, { tab: detail.activeTab })
+    // On a touch screen a session opens at what was said.
+    const tab = touch.value && !detail.name ? "conv" : detail.activeTab
+    detail.load(name, { tab })
     probeDrives(name)
   },
   { immediate: true },

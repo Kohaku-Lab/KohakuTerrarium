@@ -30,7 +30,6 @@ from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.service.service import TerrariumService
 
-_AFTER = ("own_folder", "phone", "more")
 _SHOWN_TOOLS = 5
 
 
@@ -127,7 +126,6 @@ class Tutorial:
             "demo": demo,
             "demo_text": message("tutorial.demo", lang) if demo else None,
             "lesson": self._lesson(current, known, guide, lang) if current else None,
-            "after": _after(lang),
             "texts": {
                 "title": message("tutorial.title", lang),
                 "next": message("tutorial.next", lang),
@@ -160,7 +158,7 @@ class Tutorial:
     async def act(self, lang: str) -> dict[str, Any]:
         """Carry out the step of the lesson.
 
-        ``send`` is the message the screen sends to the guide, ``open`` what it
+        ``send`` is the message the screen sends to ``creature``, ``open`` what it
         shows, with the ``card`` of the guide; a session that was resumed is in
         ``session_id``.
         """
@@ -169,7 +167,13 @@ class Tutorial:
         if current is None or guide is None:
             raise NotFoundError("The practice session is not running")
         step = current.step(scene_of(guide.agent, self._speakers(guide)))
-        done = {"session_id": guide.graph_id, "send": "", "open": "", "card": None}
+        done = {
+            "session_id": guide.graph_id,
+            "creature": guide.name,
+            "send": "",
+            "open": "",
+            "card": None,
+        }
         match step.kind:
             case "send":
                 if current.id == "channel":
@@ -271,17 +275,6 @@ def _script_language(guide: Any, lang: str) -> str:
     """The demo answers only in the language it was started in."""
     selector = str(getattr(guide.agent.llm, "script_language", "") or "")
     return selector or language(lang)
-
-
-def _after(lang: str) -> list[dict[str, Any]]:
-    return [
-        {
-            "id": name,
-            "title": message(f"tutorial.after.{name}.title", lang),
-            "detail": message(f"tutorial.after.{name}.detail", lang),
-        }
-        for name in _AFTER
-    ]
 
 
 __all__ = [

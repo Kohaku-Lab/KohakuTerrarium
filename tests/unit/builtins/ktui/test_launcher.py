@@ -11,7 +11,7 @@ from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.persistence.deletion import session_ids
+from kohakuterrarium.studio.persistence.deletion import session_ids, waiting_copies
 from tests.helpers.fake_computer import FakePlace
 from tests.helpers.waiting import wait_until
 
@@ -113,3 +113,15 @@ async def test_the_choice_is_there_only_where_it_does_something(dialog, tmp_path
     shown = await dialog("source", "left")
     assert "they stay" in shown and "with these" not in shown
     assert not source.exists() and (tmp_path / "source.artifacts" / "a.png").exists()
+
+
+async def test_the_files_on_another_machine_can_go_too(dialog, tmp_path):
+    (tmp_path / "mirror").mkdir()
+    for name, keys in (("far", ("left",)), ("away", ("left", "left"))):
+        store = SessionStore(str(_saved(tmp_path / "mirror", name)))
+        store.meta["on_node"] = "w1"
+        store.close()
+        shown = await dialog(name, *keys)
+        assert "w1 may have pictures" in shown and "with these" in shown
+    asked = {copy.session_ids: copy.artifacts for copy in waiting_copies(tmp_path)}
+    assert asked == {("far",): True, ("away",): False}

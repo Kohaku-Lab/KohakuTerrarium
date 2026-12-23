@@ -12,18 +12,19 @@
             ><span class="i-carbon-notification shrink-0 text-warm-500" /><span :class="NAME">{{ t("gems.tell.app") }}</span
             ><el-switch v-model="draft.settings.app_notices" data-test="gem-app-notices"
           /></label>
-          <DeviceNotices v-if="draft.settings.app_notices" class="pl-9.5 pr-3 pb-2.5 -mt-1" />
+          <DeviceNotices v-if="draft.settings.app_notices" class="pl-10.5 pr-3 pb-2.5 -mt-1" />
         </li>
         <li v-if="asksForChat" class="kt-v2-line border-t">
           <label :class="ROW" class="cursor-pointer"
             ><span class="i-carbon-chat shrink-0 text-warm-500" /><span :class="NAME">{{ t("gems.tell.chat") }}</span
             ><el-switch v-model="chat" data-test="gem-wants-chat"
           /></label>
-          <p v-if="chat" class="m-0 pl-9.5 pr-3 pb-2.5 -mt-1" :class="HINT">{{ t("gems.tell.chatLater") }}</p>
+          <p v-if="chat" class="m-0 pl-10.5 pr-3 pb-2.5 -mt-1" :class="HINT">{{ t("gems.tell.chatLater") }}</p>
         </li>
       </ul>
-      <span :class="HINT">{{ t("gems.tell.whereHint") }}</span>
+      <span v-if="!way" :class="HINT">{{ t("gems.tell.whereHint") }}</span>
     </div>
+    <AppStays v-if="way" v-model="withComputer" :way="way" :offers="asksForChat" />
     <slot />
     <div class="flex flex-col gap-1.5">
       <label class="flex items-center gap-2 cursor-pointer"
@@ -44,21 +45,25 @@ import { computed } from "vue"
 
 import { NO_QUIET, QUIET } from "@/features/gems/model/draft"
 import { HINT, LABEL } from "@/features/gems/setup/words"
+import AppStays from "@/features/gems/stay/AppStays.vue"
+import { useStays } from "@/features/gems/stay/stays"
 import DeviceNotices from "@/features/gems/tell/DeviceNotices.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** Where a result reaches the user and when it may ring. The chat apps of a Gem that lives go into the slot. */
 defineProps({
-  // The Gem does not live yet: ask whether chat apps are wanted.
+  // The Gem does not live yet: ask what is only set up once.
   asksForChat: { type: Boolean, default: false },
 })
 const draft = defineModel("draft", { type: Object, required: true })
 const chat = defineModel("chat", { type: Boolean, default: false })
+const withComputer = defineModel("withComputer", { type: Boolean, default: false })
 
 const ROW = "min-h-11 px-3 py-1.5 flex items-center gap-2.5"
 const NAME = "flex-1 min-w-0 kt-text-body text-warm-800 dark:text-warm-100"
 
 const { t } = useI18n()
+const { way } = useStays()
 const hasQuiet = computed(() => draft.value.settings.quiet_from !== draft.value.settings.quiet_to)
 
 function setQuiet(on) {

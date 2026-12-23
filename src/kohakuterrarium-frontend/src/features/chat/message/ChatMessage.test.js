@@ -474,6 +474,58 @@ describe("ChatMessage branch operations", () => {
     }
   })
 
+  it("has no buttons on a row whose answer goes on, and copies the whole answer at its end", async () => {
+    const store = useChatStore()
+    store._instanceId = "instance"
+    store.activeTab = "main"
+    const says = (id, content) => ({
+      id,
+      role: "assistant",
+      turnIndex: 1,
+      parts: [{ type: "text", content }],
+    })
+    store.messagesByTab.main = [
+      { id: "u", role: "user", content: "hi" },
+      says("a", "One."),
+      says("b", "Two."),
+    ]
+    const [, first, last] = store.messagesByTab.main
+
+    const begins = mountTranscriptMessage(pinia, first, 1)
+    expect(begins.find(".chat-msg-actions").exists()).toBe(true)
+    await begins.setProps({ endsAnswer: false })
+    expect(begins.find(".chat-msg-actions").exists()).toBe(false)
+
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal("navigator", { clipboard: { writeText } })
+    try {
+      await mountTranscriptMessage(pinia, last, 2)
+        .get('[aria-label="Copy response"]')
+        .trigger("click")
+      expect(writeText).toHaveBeenCalledWith("One.\n\nTwo.")
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("asks for the buttons of a user's message with a tap on it, but not on a link in it", async () => {
+    const store = useChatStore()
+    store._instanceId = "instance"
+    store.activeTab = "main"
+    store.messagesByTab.main = [{ id: "u", role: "user", content: "hi" }]
+    const row = mountTranscriptMessage(pinia, store.messagesByTab.main[0], 0)
+    const quiet = () => row.get(".chat-msg-actions").classes("is-quiet")
+    const bubble = row.get(".kt-conversation-user-bubble")
+    expect(quiet()).toBe(true)
+    await bubble.trigger("click")
+    expect(quiet()).toBe(false)
+    await bubble.trigger("click")
+    expect(quiet()).toBe(true)
+    bubble.element.append(document.createElement("a"))
+    await bubble.get("a").trigger("click")
+    expect(quiet()).toBe(true)
+  })
+
   it("does not duplicate the regen navigator on an error after partial output", () => {
     const store = useChatStore()
     store._instanceId = "instance"

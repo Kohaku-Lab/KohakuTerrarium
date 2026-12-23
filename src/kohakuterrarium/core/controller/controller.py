@@ -24,6 +24,7 @@ from kohakuterrarium.commands.read import (
 )
 from kohakuterrarium.core.compact.window import context_head, record_prompt_usage
 from kohakuterrarium.core.controller.metrics import time_llm_call
+from kohakuterrarium.core.controller.drafts import CallReports
 from kohakuterrarium.core.controller.recovery import chat_with_recovery
 from kohakuterrarium.core.controller.plugins import (
     register_controller_command,
@@ -53,6 +54,7 @@ from kohakuterrarium.core.jobs.job import JobResult, JobStatus, JobStore
 from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.core.conversation.sanitize import _is_empty_content
 from kohakuterrarium.core.conversation.slips import slips_metadata
+from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
 from kohakuterrarium.core.tools.output import materialize_image_part
@@ -69,6 +71,10 @@ from kohakuterrarium.llm.message import (
     ImagePart,
     TextPart,
     content_part_from_dict,
+)
+from kohakuterrarium.llm.stream.tool_progress import (
+    ToolCallProgress,
+    observe_tool_call_progress,
 )
 from kohakuterrarium.llm.tools.build import (
     build_provider_native_tools,
@@ -434,6 +440,7 @@ class Controller:
     ) -> AsyncIterator[str]:
         """Bind this controller's output router to its model request."""
         kwargs["media_session_path"] = getattr(self.session_store, "path", None)
+        kwargs.setdefault("reports", CallReports(self.output_router, self.registry))
         return chat_with_recovery(self.llm, self.output_router, messages, **kwargs)
 
     async def _run_native_completion(
@@ -580,6 +587,8 @@ class Controller:
         holds the full assistant text for conversation append.
         """
         self._parser = self._get_parser()
+        reports = CallReports(self.output_router, self.registry)
+        progress, calls = ToolCallProgress(), 0
         assistant_content = ""
 
         provider_native_tools = self._get_provider_native_tools()
@@ -591,6 +600,7 @@ class Controller:
                         messages,
                         stream=True,
                         provider_native_tools=provider_native_tools or None,
+                        reports=reports,
                     )
                 ) as stream:
                     async for chunk in stream:
@@ -607,9 +617,12 @@ class Controller:
                                 assistant_content += text
                                 yield result_event
                             elif isinstance(event, ToolCallEvent):
+                                calls += 1
+                                reports.finish()
                                 yield decode_tool_call(event, self.registry)
                             else:
                                 yield event
+                        await self._report_open_call(reports, progress, calls)
             except (ResponseStreamError, UnusableResponseError) as exc:
                 for event in self._parser.flush():
                     if isinstance(event, TextEvent):
@@ -628,6 +641,15 @@ class Controller:
                     yield event
 
         self._last_assistant_content = assistant_content
+
+    async def _report_open_call(
+        self, reports: CallReports, progress: ToolCallProgress, index: int
+    ) -> None:
+        """Show what the call the parser is inside of has written so far."""
+        name, size = self._parser.open_tool()
+        if name and reports.wants_text(name):
+            with observe_tool_call_progress(reports.report, reports.wants_text):
+                await progress.update(index, name, size, self._parser.open_arguments)
 
     async def _execute_command_inline(
         self, event: CommandEvent
@@ -708,6 +730,8 @@ class Controller:
 
     async def _resolve_file_part(self, part: FilePart) -> list[ContentPart]:
         """Resolve a custom file part using the internal read tool."""
+        if is_pointing(part):
+            return [TextPart(text=pointing_text(part.content))]
         temp_path: str | None = None
         path = part.path
         if (part.is_inline or part.data_base64 is not None) and not path:

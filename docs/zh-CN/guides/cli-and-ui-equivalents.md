@@ -35,6 +35,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt config mcp edit` | 设置 → MCP 服务器 → 行 **编辑** 按钮 → 弹窗 | ✅ |
 | `kt config spawn show/set` | 设置 → **生物运行** → 生成生物的空间 | ✅ |
 | `kt config node show/set` | 设置 → **生物运行** → 生物在哪里运行 | ✅ |
+| `kt config logs show/set` | 设置 → **软件** → 日志文件 | ✅ |
 | `kt config show / path` | 设置 → **存储** → 文件表 | ✅ |
 | `kt config edit <name>` | 设置 → 存储 → 行 **编辑** | ✅ |
 
@@ -56,7 +57,7 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt install <git/local/pypi>` | 资源库 → **浏览**，网址或文件夹用 **从来源安装** | ✅ |
 | `kt uninstall <name>` | 资源库 → 已安装 → **卸载** | ✅ |
 | `kt update [target] [--all]` | 资源库 → 已安装 → **更新**，或 **全部更新** | ✅ |
-| `kt edit @pkg/...` | 资源库 → 已安装 → **编辑文件** | ✅ |
+| `kt edit @pkg/...` | 资源库 → 已安装 → **编辑文件**；链接安装的包用**在 Studio 打开** | ✅ |
 | `kt extension list` | 资源库 → **模块** | ✅ |
 | `kt extension info <name>` | 资源库 → 模块 → 该模块 | ✅ |
 | `kt mcp list --agent <path>` | 设置 → MCP 服务器 → 行 **编辑** → 使用中的生物 | ✅ |
@@ -86,13 +87,14 @@ KohakuTerrarium 的 `kt` CLI 和 网页界面是同一个引擎的两种界面�
 | `kt client` / `kt lab-client` | 设置 → 站点 → **启动客户端…** 写出精确命令 | ⚠️（你需将其粘贴到 worker 主机的终端） |
 | 断开 worker | 设置 → 站点 → 行的菜单 → **断开连接** | ✅ |
 | 封锁 worker | 设置 → 站点 → 行的菜单 → **封锁** | ✅ |
+| 解除封锁 worker | 设置 → 站点 → 被封锁 worker 的行 → **解除封锁** | ✅ |
 | 轮换配对令牌 | 设置 → 站点 → **轮换配对令牌** | ✅ |
 
 ## 部署 / 系统服务
 
 | `kt` 命令 | UI 入口 | 状态 |
 |---|---|---|
-| `kt service install/uninstall/status/edit` | （无） | 🔧 故意为之：systemd 单元安装需要在服务器上以 root 运行。运维使用 CLI 或 Ansible / Docker。 |
+| `kt service install/uninstall/status/edit` | 设置 → **站点**，worker 的开关（Windows、macOS） | 🔧 其余故意为之：systemd 单元安装需要在服务器上以 root 运行。运维使用 CLI 或 Ansible / Docker。 |
 
 ## 另见
 

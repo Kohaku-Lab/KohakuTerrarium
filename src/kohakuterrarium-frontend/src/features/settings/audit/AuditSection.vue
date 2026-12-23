@@ -43,6 +43,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { openSessionScope } from "@/features/attention/attentionNavigation"
 import { auditAPI } from "@/features/settings/audit/auditApi"
+import { guideLanguage, guideUrl } from "@/platform/links/guide"
 import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
 import { remoteAccessAPI } from "@/features/settings/remote/api"
@@ -54,8 +55,8 @@ defineProps({
 })
 
 const FEW = 6
-const DOTS = { others: "bg-coral", owner: "bg-amber", note: "bg-warm-300 dark:bg-warm-600" }
-const GUIDES = "https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs"
+const QUIET = "bg-warm-300 dark:bg-warm-600"
+const DOTS = { others: "bg-coral", owner: "bg-amber", note: QUIET, chosen: QUIET }
 // The section about unencrypted lines, by the name its heading has in each language.
 const ENCRYPTION = {
   en: "encryption-between-the-machines",
@@ -72,7 +73,7 @@ const loaded = ref(false)
 const error = ref("")
 const opened = reactive(new Set())
 
-const others = computed(() => audit.findings.some((finding) => finding.level === "others"))
+const others = computed(() => audit.findings.some((finding) => ["others", "chosen"].includes(finding.level)))
 const shownItems = (finding) => (opened.has(finding.id) ? finding.items : finding.items.slice(0, FEW))
 
 /** The words for a finding; the host's own English for one this page does not know. */
@@ -83,9 +84,8 @@ function say(finding, part) {
 }
 
 function openGuide(page, sections) {
-  const language = ["zh-CN", "zh-TW"].includes(locale.value) ? locale.value : "en"
-  const anchor = sections ? `#${sections[language]}` : ""
-  openExternal(`${GUIDES}/${language}/guides/${page}.md${anchor}`)
+  const anchor = sections ? `#${sections[guideLanguage(locale.value)]}` : ""
+  openExternal(guideUrl(page, locale.value) + anchor)
 }
 
 async function inviteOnly() {

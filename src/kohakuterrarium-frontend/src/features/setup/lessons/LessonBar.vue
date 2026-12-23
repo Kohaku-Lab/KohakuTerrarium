@@ -22,17 +22,19 @@
         </div>
         <button type="button" class="w-9 h-9 shrink-0 flex items-center justify-center bg-transparent border-none text-warm-500" :aria-label="t('common.close')" data-test="lesson-card-close" @click="card = null"><span class="i-carbon-close" /></button>
       </div>
-      <p v-if="view.demo_text" class="m-0 text-xs leading-5 text-warm-500" data-test="lesson-demo">{{ view.demo_text.text }}</p>
+      <p v-if="view.demo_text" class="m-0 text-xs leading-5 text-warm-500" data-test="lesson-demo">
+        {{ view.demo_text.text }} <button type="button" class="p-0 bg-transparent border-none text-xs text-iolite dark:text-iolite-light hover:underline" data-test="lesson-connect" @click="connectModel">{{ t("setup.connect") }}</button>
+      </p>
     </template>
     <template v-else>
       <ul class="m-0 p-0 list-none grid gap-2 sm:grid-cols-3" data-test="lesson-after">
-        <li v-for="part in after" :key="part.id" class="kt-v2-card p-3 text-[13px] leading-5 text-warm-600 dark:text-warm-300">
-          <strong class="block text-warm-800 dark:text-warm-100">{{ part.title.text }}</strong
-          >{{ part.detail.text }}
-          <button v-if="WAYS[part.id] && !WAYS[part.id].hidden?.()" type="button" :class="LINK" class="block -ml-1" :disabled="busy" :data-test="`lesson-after-${part.id}`" @click="WAYS[part.id].go()">{{ t(WAYS[part.id].label()) }}</button>
+        <li v-for="way in ways" :key="way.id" class="kt-v2-card p-3 text-[13px] leading-5 text-warm-600 dark:text-warm-300" :data-test="`lesson-way-${way.id}`">
+          <strong class="block text-warm-800 dark:text-warm-100">{{ t(`setup.after.${way.id}.title`) }}</strong
+          >{{ t(`setup.after.${way.id}.detail`) }}
+          <button v-if="way.go && !way.closed" type="button" :class="way.id === 'own_folder' ? [PRIMARY, 'mt-2'] : [LINK, 'block -ml-1']" :disabled="busy" :data-test="`lesson-after-${way.id}`" @click="way.go()">{{ t(way.label) }}</button>
         </li>
       </ul>
-      <div class="flex justify-end">
+      <div class="sticky -bottom-2.5 -mb-2.5 py-2.5 flex justify-end bg-inherit">
         <button type="button" :class="SECONDARY" data-test="lesson-close" @click="follow(null)">{{ t("common.close") }}</button>
       </div>
     </template>
@@ -47,11 +49,14 @@ import { ERROR, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/field
 import { errorOf, openFirstSession, showPractice } from "@/features/setup/sessions"
 import { connectModel, follow, followedReturns, loadSetup, setup } from "@/features/setup/state"
 import { leaveFirstMessage } from "@/features/shell/newSession/firstMessage"
+import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useDensity } from "@/platform/device/useDensity"
 import { useVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { useChatStore } from "@/features/chat/store/chat"
+import { useGemsStore } from "@/features/gems/store/gems"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
+import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 import { setupAPI } from "@/features/setup/setupApi"
@@ -75,20 +80,26 @@ const busy = ref(false)
 const error = ref("")
 const lesson = computed(() => view.value?.lesson || null)
 const { isCompact } = useDensity()
-// The advice to use a phone is for somebody who is not on one.
-const after = computed(() => view.value.after.filter((part) => part.id !== "phone" || !isCompact.value))
 // A step was sent and the guide has not finished with it; a background job leaves the button free.
 const sent = ref(false)
 const working = computed(() => sent.value || chat.processing)
 const connected = computed(() => setup.view?.connected && !view.value?.demo)
-const WAYS = {
-  own_folder: {
-    label: () => (connected.value ? "setup.begin" : "setup.connect"),
-    go: () => (connected.value ? run(() => openFirstSession("")) : connectModel()),
-  },
-  phone: { label: () => "setup.outside", go: () => openSettingsSection("remote"), hidden: () => !useRemoteAccessStore().relevant },
-  more: { label: () => "setup.library", go: () => tabs.openTab({ kind: "catalog", id: "catalog" }) },
-}
+/** Where to go after the last lesson; `absent` is left out, `closed` is told without its button. */
+const ways = computed(() =>
+  [
+    {
+      id: "own_folder",
+      label: connected.value ? "setup.begin" : "setup.connect",
+      go: () => (connected.value ? run(() => openFirstSession("")) : connectModel()),
+    },
+    // For somebody who is not on a phone.
+    { id: "phone", label: "setup.outside", go: () => openSettingsSection("remote"), closed: !useRemoteAccessStore().relevant, absent: isCompact.value },
+    { id: "canvas" },
+    { id: "gems", label: "setup.after.gems.go", go: () => tabs.openTab({ kind: "gem", id: "gem" }), absent: useGemsStore().missing },
+    { id: "agents", label: "setup.after.agents.go", go: () => tabs.openTab({ kind: "symbiont", id: "symbiont" }), absent: useSymbiontsStore().missing },
+    { id: "more", label: "setup.library", go: () => tabs.openTab({ kind: "catalog", id: "catalog" }) },
+  ].filter((way) => !way.absent),
+)
 let gone = false
 let asked = 0
 onBeforeUnmount(() => {
@@ -140,6 +151,7 @@ const act = () =>
     followedReturns(name === "session")
     const { todo } = await step("act").finally(() => followedReturns(false))
     if (todo.send) {
+      chat.openTab(tabKeyFor(todo.creature, chat._rootSourceName))
       leaveFirstMessage(todo.session_id, { text: todo.send })
       wait()
     }

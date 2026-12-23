@@ -8,7 +8,8 @@
             <span :class="entry.icon" class="shrink-0 text-base" />
             <span class="canvas-item-text"
               ><b>{{ entry.name }}</b
-              ><small v-if="entry.pearl">{{ entryDetail(entry.pearl) }}</small></span
+              ><small v-if="entry.pearl">{{ entryDetail(entry.pearl) }}</small
+              ><small v-else-if="entry.draft">{{ t("pearl.writing", { size: formatBytes(entry.draft.chars) }) }}</small></span
             >
           </button>
           <button v-if="entry.local" type="button" class="canvas-item-drop" :title="t('pearl.remove')" :aria-label="t('pearl.remove')" data-test="canvas-remove" @click="$emit('remove', entry)"><span class="i-carbon-close" /></button>
@@ -37,8 +38,9 @@
 import { computed } from "vue"
 
 import { changeText } from "@/features/canvas/cards/pearlText"
+import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import { useI18n } from "@/platform/i18n/i18n"
-import { useLocaleStore } from "@/platform/i18n/locale"
+import { CLOCK, dateText } from "@/platform/time/dateText"
 
 /** The three lists behind the canvas header: what is on the canvas, the versions of one pearl, and more actions. */
 const props = defineProps({
@@ -51,11 +53,10 @@ const props = defineProps({
 defineEmits(["entry", "remove", "version", "action"])
 
 const { t } = useI18n()
-const locale = useLocaleStore()
 
 const groups = computed(() =>
   [
-    { head: t("pearl.inSession"), items: props.entries.filter((entry) => entry.pearl) },
+    { head: t("pearl.inSession"), items: props.entries.filter((entry) => entry.pearl || entry.draft) },
     { head: t("pearl.other"), items: props.entries.filter((entry) => entry.local) },
   ].filter((group) => group.items.length),
 )
@@ -73,8 +74,7 @@ function madeAt(seconds) {
   if (!seconds) return ""
   const date = new Date(seconds * 1000)
   const today = date.toDateString() === new Date().toDateString()
-  const time = { hour: "2-digit", minute: "2-digit" }
-  return date.toLocaleString(locale.current || undefined, today ? time : { month: "short", day: "numeric", ...time })
+  return dateText(date, today ? CLOCK : { month: "short", day: "numeric", ...CLOCK })
 }
 
 function versionDetail(item) {

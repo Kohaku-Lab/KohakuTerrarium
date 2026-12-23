@@ -1,0 +1,65 @@
+"""What the built-in slash commands say, in the language of who typed them.
+
+A sentence is written in English where a command says it, and that sentence is
+its key here. One without a translation is said in English.
+"""
+
+from typing import Any
+
+from rich.cells import cell_len
+
+from kohakuterrarium.builtins.command_words import de, ja, ko, zh_cn, zh_tw
+from kohakuterrarium.utils.language import DEFAULT, closest
+
+WORDS: dict[str, dict[str, str]] = {
+    "zh-TW": zh_tw.WORDS,
+    "zh-CN": zh_cn.WORDS,
+    "ja": ja.WORDS,
+    "de": de.WORDS,
+    "ko": ko.WORDS,
+}
+
+
+class Say:
+    """Says sentences in one language, filled in with values."""
+
+    def __init__(self, language: str | None = DEFAULT) -> None:
+        self._words = WORDS.get(closest(language), {})
+
+    @classmethod
+    def to(cls, context: Any) -> "Say":
+        """In the language of who typed the command of ``context``."""
+        return cls(getattr(context, "language", DEFAULT))
+
+    def __call__(self, sentence: str, /, **values: Any) -> str:
+        text = self._words.get(sentence, sentence)
+        return text.format(**values) if values else text
+
+    def many(self, n: int, one: str, more: str, /, **values: Any) -> str:
+        """``one`` or ``more``, whichever fits the number ``{n}``."""
+        return self(one if n == 1 else more, n=n, **values)
+
+    def messages(self, n: int) -> str:
+        """``3 messages``."""
+        return self.many(n, "{n} message", "{n} messages")
+
+    def enabled(self, on: bool) -> str:
+        """``enabled`` or ``disabled``, both of one width for a list."""
+        words = self("enabled"), self("disabled")
+        width = max(cell_len(word) for word in words)
+        word = words[0 if on else 1]
+        return " " * (width - cell_len(word)) + word
+
+    def usage(self, line: str) -> str:
+        """How a command is written."""
+        return self("Usage: {line}", line=line)
+
+
+def translations(sentence: str) -> dict[str, str]:
+    """``sentence`` in every language that has it."""
+    return {name: words[sentence] for name, words in WORDS.items() if sentence in words}
+
+
+ENGLISH = Say()
+
+__all__ = ["ENGLISH", "WORDS", "Say", "translations"]

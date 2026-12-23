@@ -18,7 +18,8 @@ import { applyFileLinkRule, fileLinkTarget, useFileLinks } from "./fileLinks.js"
 import { IncrementalMarkdownRenderer } from "./markdownIncremental.js"
 import { createMarkdownMediaResolver, useMediaResolver } from "./mediaResolver.js"
 import { applyMentionRule, mentionTarget, useMentions } from "./mentions.js"
-import { cachedMermaid, hydrateMermaid, mermaidFailure, pageTheme } from "./mermaidRender.js"
+import { cachedMermaid, hydrateMermaid, mermaidFailure, pageTheme, redrawMermaid, watchPageTheme } from "./mermaidRender.js"
+import { applyTaskListRule } from "./taskList.js"
 import { usePlatformLinkOpener } from "../../../platform/links/platformLink.js"
 import "../message/code-theme.css"
 
@@ -173,6 +174,7 @@ md.renderer.rules.fence = (tokens, idx, options, env, renderer) => {
 // CJK text puts punctuation right inside emphasis ("**重點：**正文"), which plain
 // CommonMark flanking rules leave unrendered.
 md.use(markdownItCjkFriendly)
+applyTaskListRule(md)
 
 const katexPlugin = typeof markdownItKatex === "function" ? markdownItKatex : markdownItKatex?.default
 if (typeof katexPlugin === "function") {
@@ -415,7 +417,14 @@ watch([codeLanguages, () => label("chat.copy") + label("chat.openInCanvas")], ()
   doRender(props.content)
 })
 
+// The blocks kept by `incremental` hold diagrams in the old colours.
+const stopThemeWatch = watchPageTheme(globalThis.document, () => {
+  incremental.reset()
+  redrawMermaid(rootEl.value)
+})
+
 onBeforeUnmount(() => {
+  stopThemeWatch()
   if (pendingTimer !== null) {
     clearTimeout(pendingTimer)
     pendingTimer = null
@@ -485,6 +494,40 @@ onBeforeUnmount(() => {
 }
 .md-content li p {
   margin-bottom: 0.2em;
+}
+.md-content li.kt-task {
+  list-style: none;
+}
+.md-content .kt-task__box {
+  position: relative;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-left: -1.45em;
+  margin-right: 0.45em;
+  vertical-align: -0.12em;
+  border: 1.5px solid var(--kg-muted);
+  border-radius: 0.25em;
+}
+.md-content .kt-task__box[aria-checked="true"] {
+  border-color: var(--kg-mark-sage);
+}
+.md-content .kt-task__box[aria-checked="true"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.28em;
+  height: 0.55em;
+  translate: -50% -60%;
+  border: solid var(--kg-ink-sage);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.md-content hr {
+  margin: 0.9em 0;
+  border: 0;
+  border-top: 1px solid var(--kg-line-strong);
 }
 .md-content code {
   background: rgba(0, 0, 0, 0.06);
@@ -599,10 +642,10 @@ html.dark .md-content code {
   line-height: var(--kt-chat-code-line-height);
 }
 .md-content blockquote {
-  border-left: 3px solid #a57eae;
+  border-left: 3px solid var(--kg-mark-taaffeite);
   padding-left: 0.8em;
   margin: 0.5em 0;
-  color: var(--color-text-muted);
+  color: var(--kg-muted);
 }
 .md-content strong {
   font-weight: 600;
@@ -612,6 +655,9 @@ html.dark .md-content code {
   text-decoration: none;
 }
 .md-content .kt-mention {
+  /* A name stays on one line while it fits. */
+  display: inline-block;
+  max-width: 100%;
   color: var(--kg-ink-iolite);
   font-weight: 600;
 }
@@ -654,6 +700,8 @@ html.dark .md-content code {
 .md-content th {
   background: rgba(0, 0, 0, 0.04);
   font-weight: 600;
+  /* A short Chinese or Japanese heading keeps its characters on one line. */
+  word-break: keep-all;
 }
 html.dark .md-content th {
   background: rgba(255, 255, 255, 0.04);

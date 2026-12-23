@@ -2,13 +2,15 @@
  * The message a new session was started with. It is left here under the
  * session's id and sent through the composer of its chat as soon as that chat
  * is connected; a message that cannot be sent stays there as a draft, and so
- * does one left with `send: false`. What the user has begun to write in that
- * chat stays in the composer.
+ * does one left with `send: false`, which gets the cursor unless that would open
+ * an on-screen keyboard. What the user has begun to write in that chat stays in
+ * the composer.
  */
 
 import { nextTick, shallowReactive, watch } from "vue"
 
 const waiting = shallowReactive(new Map())
+const isTouch = () => Boolean(window.matchMedia?.("(pointer: coarse)").matches)
 
 /** Leave `{ text, attachments }` for the chat of session `id`; `onTaken` runs once the chat has it. */
 export function leaveFirstMessage(id, { text, attachments = [], onTaken, send = true }) {
@@ -16,12 +18,15 @@ export function leaveFirstMessage(id, { text, attachments = [], onTaken, send = 
     waiting.set(id, { text, attachments, onTaken, send })
 }
 
+/** The id under which a message waits for `chat`'s session, or null. */
+export const firstMessageOf = (chat) =>
+  [chat._instanceId, chat._instanceGraphId].find((id) => waiting.has(id)) || null
+
 /** Take what was left for `chat`'s session. */
 export function useFirstMessage({ chat, tabKey, composer }) {
-  const idOf = () => [chat._instanceId, chat._instanceGraphId].find((id) => waiting.has(id)) || null
-
   watch(
-    () => (chat._historyLoaded && chat.wsStatus === "open" && tabKey.value ? idOf() : null),
+    () =>
+      chat._historyLoaded && chat.wsStatus === "open" && tabKey.value ? firstMessageOf(chat) : null,
     async (id) => {
       if (!id) return
       const { text, attachments, onTaken, send } = waiting.get(id)
@@ -33,6 +38,7 @@ export function useFirstMessage({ chat, tabKey, composer }) {
       onTaken?.()
       await nextTick()
       if (send) await composer.send()
+      else if (!isTouch()) composer.composerEl?.value?.focus()
       if (begun.text.trim())
         inputText.value = [inputText.value, begun.text].filter(Boolean).join("\n\n")
       if (begun.files.length) files.value = [...files.value, ...begun.files]

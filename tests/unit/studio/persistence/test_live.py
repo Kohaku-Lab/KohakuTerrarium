@@ -30,19 +30,21 @@ class _Service:
 
 async def test_a_list_gets_what_was_said_last_while_the_node_is_away(monkeypatch):
     monkeypatch.setattr(live, "NEW_SECONDS", 0.5)
+    monkeypatch.setattr(live, "KNOWN_SECONDS", 0.2)
     service = _Service()
     service.there.set()
     service.facts = {"g1": {"title": "old"}}
     service.directory.graphs = {"g1": object()}
     assert await live.live_facts(service) == {"g1": {"title": "old"}}
 
-    # It works on something: every list gets the last answer, from one question.
+    # It works on something: every list gets the last answer, from one question,
+    # and only the first list waits.
     service.there.clear()
     service.facts = {"g1": {"title": "new"}}
     began = time.monotonic()
     for _ in range(3):
         assert await live.live_facts(service) == {"g1": {"title": "old"}}
-    assert time.monotonic() - began < 0.45 and service.asked == 2
+    assert time.monotonic() - began < 0.4 and service.asked == 2
     service.there.set()
     await asyncio.sleep(0.01)
     assert await live.live_facts(service) == {"g1": {"title": "new"}}

@@ -2,9 +2,9 @@
   <el-dialog :model-value="true" :title="t('remote.ask.title', { name })" width="26rem" :close-on-click-modal="false" :before-close="later" align-center append-to-body>
     <div class="flex flex-col gap-3" data-test="remote-request">
       <p class="kt-text-body text-warm-600 dark:text-warm-300">{{ t(request.page ? "remote.ask.comparePage" : "remote.ask.compare") }}</p>
-      <p class="text-center font-mono text-4xl tracking-[0.3em] pl-[0.3em] py-2 text-warm-800 dark:text-warm-100" data-number>{{ request.number }}</p>
+      <p class="text-center font-mono text-4xl tracking-[0.3em] pl-[0.3em] py-2 font-semibold text-[var(--kg-ink-amber)]" data-number>{{ request.number }}</p>
       <p class="kt-text-caption text-warm-500">{{ t(request.page ? "remote.ask.meansPage" : "remote.ask.means") }}</p>
-      <p v-if="remote.error" class="kt-text-caption text-coral" role="alert">{{ remote.error }}</p>
+      <p v-if="remote.error" class="kt-text-caption text-[var(--kg-ink-coral)]" role="alert">{{ remote.error }}</p>
     </div>
     <template #footer>
       <div class="flex justify-end gap-2">

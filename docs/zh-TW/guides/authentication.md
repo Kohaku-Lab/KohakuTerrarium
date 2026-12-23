@@ -183,7 +183,8 @@ kt admin rotate-host-token
 
 **Loopback 旁路。** 預設情況下，來自 ``127.0.0.1`` / ``::1`` 的請求
 跳過 L2（``loopback_bypass = true``）。這讓桌面應用程式使用順暢：
-你的應用程式不需要知道權杖就能與自己捆綁的主機通訊。在反向代理後
+你的應用程式不需要知道權杖就能與自己捆綁的主機通訊。在這台電腦的
+瀏覽器裡開著的網站也一樣，「設定 → 檢查」會列出這一點。在反向代理後
 的生產部署中停用此功能：
 
 ```toml
@@ -415,9 +416,7 @@ API 權杖和邀請由 CSPRNG 產生並以雜湊形式儲存，DB 洩漏無法�
 
 框架在 1.5.0 中**不**自己終止 TLS。營運者在前面放置反向代理
 （Caddy / nginx / Traefik）來處理 HTTPS。請參閱
-[反向代理部署](deployment-reverse-proxy.md)。當 ``auth`` 啟用
-但主機 URL 為明文 ``http://`` 且非 loopback 時，前端會顯示橫幅
-*"連線未加密"*。
+[反向代理部署](deployment-reverse-proxy.md)。
 
 ## 參見
 

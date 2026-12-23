@@ -22,6 +22,13 @@ from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live.tracking import keep, mark_live, release
 from kohakuterrarium.studio.sessions.owner import record_owner
+from kohakuterrarium.studio.sessions.summary.record import (
+    USER,
+    read_summary,
+    write_summary,
+)
+from kohakuterrarium.studio.sessions.summary.sources import one_line
+from kohakuterrarium.studio.sessions.summary.writer import count_turns
 from kohakuterrarium.terrarium.creature.ops import agent_toggle_plugin
 from kohakuterrarium.utils.logging import get_logger
 
@@ -102,10 +109,17 @@ class GemSession:
             store = self._engine._session_stores[session_id]
             await clear_started(store)
             if len(residents(self._service, session_id)) == 1:
+                await store.run(self._entitle, store)
                 await lifecycle.stop_session(self._service, session_id)
                 return
             await asyncio.to_thread(mark_live, self._engine, session_id, store)
             await agent_toggle_plugin(self.creature.agent, GemsPlugin.name, False)
+
+    def _entitle(self, store: Any) -> None:
+        """List it by what the user made the Gem for; its first prompt is a wake."""
+        text = one_line(self._gem.purpose)
+        if text and read_summary(store.load_meta()).get("source") != USER:
+            write_summary(store, text, USER, count_turns(store))
 
     async def reload(self) -> None:
         """Unload a session that hangs; the next :meth:`ready` loads it again."""

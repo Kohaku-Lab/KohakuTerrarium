@@ -114,6 +114,13 @@ def add_config_subparser(subparsers):
         help="in the server, or in a process of their own that can end alone",
     )
 
+    logs_parser = sub.add_parser("logs", help="How long log files are kept")
+    logs_sub = logs_parser.add_subparsers(dest="config_logs_command")
+    logs_sub.add_parser("show", help="Show the setting and the folder")
+    g_set = logs_sub.add_parser("set", help="Set after how many days they are deleted")
+    g_set.add_argument("field", choices=["keep_days"])
+    g_set.add_argument("value", help="a number of days, 0 (keep all) or 'default'")
+
     mcp_parser = sub.add_parser("mcp", help="Manage MCP servers")
     mcp_sub = mcp_parser.add_subparsers(dest="config_mcp_command")
     mcp_sub.add_parser("list", help="List MCP servers")

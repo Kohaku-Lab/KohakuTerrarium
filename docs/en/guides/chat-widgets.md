@@ -239,12 +239,18 @@ A page is one HTML document. Inside it, `window.kt` gives:
 | `kt.on("theme" \| "data" \| "state", fn)` | changes pushed by the host |
 
 Style apps with the dashboard tokens: `--kt-bg`, `--kt-fg`, `--kt-muted`,
-`--kt-card`, `--kt-border`, `--kt-accent`, `--kt-font`, `--kt-mono`.
+`--kt-card`, `--kt-border`, `--kt-accent` (a button with white words),
+`--kt-accent-text` (words in the accent colour), `--kt-font`, `--kt-mono`.
 
 A message the tool is not waiting for reaches the creature as an ordinary
 `widget_event` trigger, marked as untrusted content. With `wait_for`, the
 tool call returns the first matching message instead, or a script error the
 app hit while the call was waiting.
+
+A page that fails shows its script errors in one line above it; a click opens the
+list. The creature that made the page reads them, with their line in its source,
+together with the next message: each once, at most five of a version, only of the
+newest version, and marked as untrusted. Nobody is woken for them.
 
 ### Sandbox and network
 
@@ -303,6 +309,9 @@ document. The changes of `write`, `edit` and `multi_edit` show in the tool block
 
 A user's change of a pearl wakes nobody. With the user's next message the creature reads one line that says
 which pearl changed and how much, with the changed lines when they are short.
+
+The creature reads which pearl and version a place the user points at is in, where the element is in the page,
+its text, and the lines or the area in percent. What comes from the pearl is marked as untrusted.
 
 `##canvas##` / `##artifact##` markers in assistant text are shown too; they are deprecated.
 

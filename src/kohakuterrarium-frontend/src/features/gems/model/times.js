@@ -1,5 +1,7 @@
 /** Times of a Gem as people say them. Server times are seconds since 1970. */
 
+import { dateText } from "@/platform/time/dateText"
+
 const DAY_MS = 86400000
 
 const dayStart = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate())
@@ -19,8 +21,8 @@ export function dayName(seconds, t, locale, now = new Date()) {
   const away = daysAway(date, now)
   const near = { 0: "gems.day.today", 1: "gems.day.tomorrow", [-1]: "gems.day.yesterday" }[away]
   if (near) return t(near)
-  if (Math.abs(away) < 7) return date.toLocaleDateString(locale, { weekday: "long" })
-  return date.toLocaleDateString(locale, { month: "long", day: "numeric" })
+  if (Math.abs(away) < 7) return dateText(date, { weekday: "long" }, locale)
+  return dateText(date, { month: "long", day: "numeric" }, locale)
 }
 
 /** A time that comes: the clock alone today, with the day before it on another one. */
@@ -35,6 +37,6 @@ export function ruleText(rule, t, locale, now = new Date()) {
   if (rule.kind === "once") return whenNext(rule.at, t, locale, now)
   if (rule.kind !== "weekly") return t(`gems.rule.${rule.kind}`, { time: rule.at })
   // 2024-01-01 was a Monday, the server's day 0.
-  const day = new Date(2024, 0, 1 + (rule.day || 0)).toLocaleDateString(locale, { weekday: "long" })
+  const day = dateText(new Date(2024, 0, 1 + (rule.day || 0)), { weekday: "long" }, locale)
   return t("gems.rule.weekly", { day, time: rule.at })
 }

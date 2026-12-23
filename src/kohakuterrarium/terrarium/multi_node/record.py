@@ -94,6 +94,10 @@ class HostRecord:
     saved_owner: Callable[[str], str] = lambda _graph_id: ""
     # The name the user gave a session, empty when none.
     saved_title: Callable[[str], str] = lambda _graph_id: ""
+    # What a graph had recorded when another machine took it from a worker.
+    saved_ends: Callable[[str, str], Mapping[str, int] | None] = (
+        lambda _graph_id, _node_id: None
+    )
 
     def leave(self, service: "MultiNodeTerrariumService", node_id: str) -> None:
         """Keep what the service knows of a worker that goes away."""

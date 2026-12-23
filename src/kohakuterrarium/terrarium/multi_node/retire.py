@@ -3,6 +3,7 @@
 import asyncio
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.terrarium.multi_node.record import record_of, resumed_on
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -15,6 +16,22 @@ logger = get_logger(__name__)
 _STOP_SECONDS = 60.0
 # How long a copy that could not be stopped is left alone before the next try.
 _AGAIN_SECONDS = 60.0
+
+
+def retire_taken(
+    service: "MultiNodeTerrariumService", node_id: str, graph_id: str
+) -> bool:
+    """Retire a copy whose session another machine took before this host started.
+
+    Returns whether that is so.
+    """
+    record = record_of(service)
+    owner = record.saved_owner(graph_id)
+    if owner in ("", node_id) or record.saved_ends(graph_id, node_id) is None:
+        return False
+    resumed_on(service, graph_id, owner)
+    retire_copy(service, node_id, graph_id)
+    return True
 
 
 def retire_copy(
@@ -36,9 +53,10 @@ async def _retire(
     service: "MultiNodeTerrariumService", node_id: str, graph_id: str
 ) -> None:
     resumed = service._record.resumed[graph_id]
+    known = service._record.saved_ends(graph_id, node_id) or resumed.known
     body = {
         "graph_id": graph_id,
-        "known": None if resumed.known is None else dict(resumed.known),
+        "known": None if known is None else dict(known),
         "label": node_id,
         "title": service._record.saved_title(graph_id),
         "resumed_on": resumed.node,
@@ -81,4 +99,4 @@ async def _ask(
     )
 
 
-__all__ = ["retire_copy"]
+__all__ = ["retire_copy", "retire_taken"]

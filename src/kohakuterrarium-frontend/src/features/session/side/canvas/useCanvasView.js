@@ -2,13 +2,15 @@
  * What the canvas view does, whatever frame it has: which entry and version is
  * open, its source and comparison, its menus, and copy, download and restore.
  * `viewer` is a ref for the component that draws the entry. `menu` is the open
- * list: "entries", "versions", "more" or "".
+ * list: "entries", "versions", "more" or "". While `pointing`, the user chooses a
+ * place in the open pearl, which goes into the draft to the creature that made it.
  */
 
-import { computed, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import { pearlFileName } from "@/features/canvas/cards/pearlText"
+import { pointingAttachment } from "@/features/canvas/pointing/pointing"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { canvasPicture } from "@/features/session/model/files/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -52,6 +54,17 @@ export function useCanvasView() {
         active.value?.local?.type === "markdown") &&
       !(comparing.value && older.value),
   )
+  const canPoint = computed(
+    () =>
+      !!active.value?.pearl &&
+      !editing.value &&
+      !(comparing.value && older.value) &&
+      canvas.isLive.value,
+  )
+  const pointing = ref(false)
+  const pointsAt = computed(() =>
+    source.value || active.value?.pearl?.kind === "code" ? "lines" : active.value?.pearl?.kind,
+  )
   const sourceLabel = computed(() => t(source.value ? "pearl.preview" : "pearl.source"))
 
   // What is open stays open when a newer pearl arrives above it in the list.
@@ -73,9 +86,44 @@ export function useCanvasView() {
     if (!now) comparing.value = false
   })
 
+  watch(
+    [() => active.value?.key, () => version.value?.version_id, source, canPoint],
+    () => (pointing.value = false),
+  )
+  function onEscape(event) {
+    if (event.key !== "Escape" || !pointing.value) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    pointing.value = false
+  }
+  onMounted(() => window.addEventListener("keydown", onEscape, true))
+  onBeforeUnmount(() => window.removeEventListener("keydown", onEscape, true))
+
+  function togglePointing() {
+    menu.value = ""
+    pointing.value = !pointing.value && canPoint.value
+  }
+
+  /** Put the place into the draft of the conversation with the maker, which is opened for it. */
+  async function pointed(found) {
+    pointing.value = false
+    if (!found) return
+    const { pearl } = active.value
+    const { chat } = ctx
+    const tab = canvas.tabOf(pearl.creature)
+    const beside = chat.secondTab === tab
+    if (!beside && chat.activeTab !== tab) chat.openTab(tab)
+    const column = beside ? ctx.secondColumn : ctx.column
+    const attachment = pointingAttachment(pearl, version.value, found, t)
+    column.attachments.value = [...column.attachments.value, attachment]
+    await nextTick()
+    if (!ctx.phone.value) column.actions.value?.focus()
+  }
+
   const actions = computed(() => {
     const entry = active.value
-    if (!entry || entry.local?.type === "widget" || entry.local?.type === "ktui") return []
+    if (!entry || entry.draft || entry.local?.type === "widget" || entry.local?.type === "ktui")
+      return []
     const running = isPage.value && !editing.value && !source.value && !comparing.value
     return [
       running && { id: "reload", icon: "i-carbon-renew", label: t("pearl.reload") },
@@ -119,6 +167,7 @@ export function useCanvasView() {
   async function run(id) {
     menu.value = ""
     if (id === "source") return toggleSource()
+    if (id === "point") return togglePointing()
     if (id === "reload" || id === "fullscreen" || id === "openInTab") return viewer.value?.[id]?.()
     if (id === "copy") {
       const copied = await copy().then(
@@ -206,6 +255,11 @@ export function useCanvasView() {
     editing,
     canEdit,
     edit,
+    canPoint,
+    pointing,
+    pointsAt,
+    togglePointing,
+    pointed,
     hasSource,
     sourceLabel,
     actions,

@@ -1,8 +1,14 @@
 <template>
   <SectionShell :title="t('settings.section.desktop')" :hint="t('settings.desc.desktop')" bare>
-    <div v-if="showTerminal || showAutostart || showKeychain || showTray || showSummon || showUpdate || backend.status.value" id="desktop-app-settings" class="flex flex-col gap-6" data-desktop-app-settings>
-      <SettingsGroup v-if="showTray || showRestore || showKeepAwake" :title="t('settings.desktop.sectionWindow')" data-section="window">
+    <div v-if="showStay || showTerminal || showAutostart || showKeychain || showTray || showSummon || showUpdate || backend.status.value" id="desktop-app-settings" class="flex flex-col gap-6" data-desktop-app-settings>
+      <SettingsGroup data-place="tray" v-if="showStay || showTray || showRestore || showKeepAwake" :title="t('settings.desktop.sectionWindow')" data-section="window">
+        <SettingsRow v-if="showStay" data-setting="stay" :title="t('settings.desktop.stayTitle')" :hint="t('settings.desktop.stayHint')">
+          <KButton size="sm" data-quit-app @click="quitApp(t('settings.desktop.stayAsk'))">{{ t("settings.desktop.stayQuit") }}</KButton>
+        </SettingsRow>
         <SettingsRow v-if="showTray" data-setting="close-to-tray" :title="t('settings.desktop.trayTitle')" :hint="t('settings.desktop.trayHint')" inline>
+          <template v-if="shell.settings.value?.gemLives" #detail>
+            <div class="mt-1 text-[12px] text-iolite dark:text-iolite-light" data-tray-gem>{{ t("settings.desktop.trayGem") }}</div>
+          </template>
           <el-switch :model-value="closeToTray" @change="setTray" />
         </SettingsRow>
         <SettingsRow v-if="showRestore" data-setting="restore-windows" :title="t('settings.desktop.restoreTitle')" :hint="t('settings.desktop.restoreHint')" inline>
@@ -25,7 +31,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup v-if="showAutostart" :title="t('settings.desktop.sectionStartup')" data-section="startup">
+      <SettingsGroup data-place="startup" v-if="showAutostart" :title="t('settings.desktop.sectionStartup')" data-section="startup">
         <SettingsRow data-setting="autostart" :title="t('settings.desktop.autostartTitle')" :hint="t('settings.desktop.autostartHint')" inline>
           <el-switch :model-value="autostart" @change="setLogin" />
         </SettingsRow>
@@ -34,7 +40,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup v-if="showSummon" :title="t('settings.desktop.sectionShortcuts')" data-section="shortcuts">
+      <SettingsGroup data-place="shortcuts" v-if="showSummon" :title="t('settings.desktop.sectionShortcuts')" data-section="shortcuts">
         <SettingsRow data-setting="summon-shortcut" :title="t('settings.desktop.summonTitle')" :hint="t('settings.desktop.summonHint')">
           <template #detail>
             <div v-if="summonError" class="mt-1 text-[12px] text-coral" data-summon-error>{{ t("settings.desktop.summonUnavailable") }}</div>
@@ -44,7 +50,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup v-if="showUpdate" :title="t('settings.desktop.sectionUpdates')" data-section="updates">
+      <SettingsGroup data-place="app-updates" v-if="showUpdate" :title="t('settings.desktop.sectionUpdates')" data-section="updates">
         <SettingsRow data-setting="shell-update" :title="t('settings.desktop.updateTitle')" :hint="t('settings.desktop.updateHint')">
           <template #detail>
             <div v-if="updateStatus === 'current'" class="mt-1 text-[12px] text-warm-500" data-update-status>{{ t("settings.desktop.updateCurrent") }}</div>
@@ -57,7 +63,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup v-if="backend.status.value" :title="t('settings.desktop.sectionBackend')" data-section="backend">
+      <SettingsGroup data-place="backend" v-if="backend.status.value" :title="t('settings.desktop.sectionBackend')" data-section="backend">
         <SettingsRow data-setting="backend" :title="t('settings.desktop.backendTitle')">
           <template #detail>
             <div class="mt-0.5 text-[12px] text-warm-500" data-backend-summary>{{ backendSummary }}</div>
@@ -81,7 +87,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup v-if="explorerVerbs !== null || showTerminal || showKeychain" :title="t('settings.desktop.sectionIntegration')" data-section="integration">
+      <SettingsGroup data-place="integration" v-if="explorerVerbs !== null || showTerminal || showKeychain" :title="t('settings.desktop.sectionIntegration')" data-section="integration">
         <SettingsRow v-if="explorerVerbs !== null" data-setting="explorer-verbs" :title="t('settings.desktop.explorerTitle')" :hint="t('settings.desktop.explorerHint')" inline>
           <el-switch :model-value="explorerVerbs" @change="setExplorer" />
         </SettingsRow>
@@ -112,12 +118,13 @@ import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import KButton from "@/design/ActionButton.vue"
 import { formatMemory, formatUptime, useBackendStatus } from "@/platform/api/useBackendStatus"
+import { useStays } from "@/features/gems/stay/stays"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
 import { useTerminalCommand } from "@/features/shell/desktop/useTerminalCommand"
 import { acceleratorFromEvent, displayAccelerator } from "@/platform/desktop/accelerator"
 import { appUpdateAPI } from "@/features/shell/update/appUpdateApi"
 import { appSecretsAPI } from "@/features/settings/store/appSecretsApi"
-import { checkShellUpdate, desktopCapabilities, getAutostart, getCloseToTray, getExplorerVerbs, getSummonShortcut, setExplorerVerbs, exportDiagnostics, hasDesktopHost, hostSupports, installShellUpdate, onHostReady, openLogs, repairRuntime, setAutostart, setCloseToTray, setSummonShortcut } from "@/platform/desktop/hostBridge"
+import { checkShellUpdate, desktopCapabilities, getAutostart, getCloseToTray, getExplorerVerbs, getSummonShortcut, setExplorerVerbs, exportDiagnostics, hasDesktopHost, hostSupports, installShellUpdate, onHostReady, openLogs, quitApp, repairRuntime, setAutostart, setCloseToTray, setSummonShortcut } from "@/platform/desktop/hostBridge"
 import { openExternal } from "@/platform/links/openLinks"
 import { useI18n } from "@/platform/i18n/i18n"
 import { followRuntimeChannel } from "@/features/shell/update/shellUpdateChannel"
@@ -179,6 +186,8 @@ const backendSummary = computed(() => {
   if (status.restarts > 0) parts.push(t("settings.desktop.backendRestarts", { count: status.restarts }))
   return parts.join(" · ")
 })
+const { lives, way } = useStays()
+const showStay = computed(() => way.value === "window" && lives.value === true)
 const showTray = computed(() => hostReady.value && hostSupports("get_close_to_tray"))
 const showRestore = computed(() => hostReady.value && shell.settings.value !== null)
 const showKeepAwake = computed(() => showRestore.value && hostSupports("set_keep_awake"))

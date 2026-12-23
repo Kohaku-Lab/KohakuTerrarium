@@ -94,6 +94,11 @@ class TestReplyStream:
             "  That's all.",
         ], whole
 
+    def test_a_link_into_the_page_is_its_words(self):
+        text = "Set it in [Log files](/?open=settings/software/logs) now."
+        for chunk in (1, 7, len(text)):
+            assert _played(text, chunk) == ["● Set it in Log files now."]
+
     def test_a_line_that_may_open_a_block_is_held_until_decided(self, app):
         reply = _reply(app)
         reply.feed("Intro line\n<cal")

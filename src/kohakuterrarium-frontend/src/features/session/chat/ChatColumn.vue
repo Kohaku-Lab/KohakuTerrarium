@@ -1,20 +1,20 @@
 <template>
-  <div ref="columnEl" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver }" :style="[reserveRight ? { paddingRight: '23.5rem' } : null, composerFootprint]" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop="onDrop">
+  <div ref="columnEl" class="kt-v2-chatcol h-full min-h-0 flex flex-col relative" :class="{ 'ring-2 ring-inset ring-iolite/30': dragOver }" :style="reserveRight ? { paddingRight: '23.5rem' } : null" @dragenter="onDragEnter" @dragleave="onDragLeave" @dragover="onDragOver" @drop="onDrop">
     <SideConversationHost :side="composer.sideConversation" />
     <ConversationStrip v-if="strip" :narrow="narrow" />
     <div v-if="empty" class="flex-1 min-h-0 flex flex-col items-center pb-6 px-4" :class="$slots.above ? 'justify-center' : 'justify-end'">
       <RoomEmpty v-if="room.channel.value" />
       <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
-    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="{ 'kt-v2-transcript--narrow': narrow, 'kt-v2-transcript--room': room.channel.value }" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :reconnecting="chat.wsStatus === 'reconnecting' && !chat.machineMissing && !addressClosed" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || viewport.hasOlderHistory.value" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="viewport.earlierState.value" :earlier-status="earlierStatus" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
+    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="{ 'kt-v2-transcript--narrow': narrow, 'kt-v2-transcript--room': room.channel.value }" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-action="watchDraft" :reconnecting="chat.wsStatus === 'reconnecting' && !chat.machineMissing && !addressClosed" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || viewport.hasOlderHistory.value" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="viewport.earlierState.value" :earlier-status="earlierStatus" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
     <Teleport v-if="viewport.viewportEl.value" :to="viewport.viewportEl.value">
       <RoomPill v-if="room.channel.value && (room.pill.value || newBelow)" :has-new="newBelow" @latest="jumpToLatest" />
       <JumpToLatest v-else :show="!empty && !viewport.isNearBottom.value" @jump="jumpToLatest" />
     </Teleport>
     <RoomActions v-if="room.menu.value" :key="messageId(room.menu.value.row)" />
-    <div ref="composerAreaEl" class="shrink-0" :class="$slots.above ? 'kt-v2-chrome' : ''">
+    <div class="shrink-0" :class="$slots.above ? 'kt-v2-chrome' : ''">
       <slot v-if="$slots.above" name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
-      <div :class="$slots.above ? 'px-2.5 pt-1.5 pb-2' : empty ? 'px-4' : 'px-4 pb-4 pt-2'" data-test="v2-composer-area">
+      <div :class="$slots.above ? 'px-2.5 pt-1.5 pb-2' : empty ? 'px-4' : 'kt-v2-composer-pad px-4 pb-4'" data-test="v2-composer-area">
         <div ref="composerColumnEl" class="mx-auto w-full" :class="narrow ? '' : 'kt-v2-read'">
           <div v-if="historyError" class="mb-1.5 flex items-center gap-2 text-xs text-coral" role="alert">
             <span class="flex-1 min-w-0 truncate">{{ historyError }}</span>
@@ -45,6 +45,7 @@ import { isMine, messageId } from "@/features/room/model/rows"
 import SideConversationHost from "@/features/chat/subagent/SideConversationHost.vue"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
+import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { provideScreenLink } from "@/features/chat/tools/screenLink"
 import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
@@ -53,7 +54,6 @@ import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { commandPages } from "@/features/session/chat/slash/commandPages"
-import { useBottomFootprint } from "@/features/session/chat/useBottomFootprint"
 import { useComposerSend } from "@/features/session/chat/useComposerSend"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
@@ -118,9 +118,7 @@ room.useViewport(viewport)
 if (!props.second) useFirstMessage({ chat, tabKey, composer })
 
 const columnEl = ref(null)
-const composerAreaEl = ref(null)
 const composerColumnEl = ref(null)
-const composerFootprint = useBottomFootprint(columnEl, composerAreaEl, "--kt-v2-composer-height")
 
 const pageState = computed(() => (tabKey.value ? chat.historyPageByTab?.[tabKey.value] : null))
 const empty = computed(() => chat._historyLoaded && viewport.messages.value.length === 0 && !viewport.processing.value && !pageState.value?.hasOlder && !["loading", "failed"].includes(viewport.earlierState.value))
@@ -173,12 +171,20 @@ const processingLabel = computed(() => {
     const key = recovery.value === "waiting" ? "chat.processingRetry" : "chat.processingRecovery"
     return it(n ? `${key}Bg` : key, { n })
   }
+  if ((viewport.messages.value || []).some((message) => isOpenPrompt(message) && approvalOf(message))) return it("chat.processingAsk")
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing
   if (streaming.value && n) return it("chat.processingStreamingBg", { n })
   if (streaming.value) return it("chat.processingStreaming")
   if (n) return it("chat.processingWaitingBg", { n })
   return it("chat.processing")
+})
+
+// What is being written for the canvas can be watched there.
+const pearlHost = usePearlHost()
+const watchDraft = computed(() => {
+  const key = pearlHost?.draftKey?.(pearlHost.creatureOf(tabKey.value))
+  return key && !pearlHost.isShown(key) ? { label: it("pearl.watch"), run: () => pearlHost.show(key) } : null
 })
 
 // Whether a creature wrote to the channel while the reader was further up.
@@ -219,6 +225,7 @@ function renderMessage(message, context) {
       isFirst: context.isFirst,
       messageIdx: context.absoluteIndex,
       isLastAssistant: context.isLastAssistant,
+      endsAnswer: context.endsAnswer,
       tabId: tabKey.value,
     }),
   )
@@ -283,7 +290,7 @@ function insertInDraft(text) {
 }
 
 // The shown column's actions serve the pages and sheets that lie over it.
-const columnActions = { compact: () => composer.compact(), clear: () => composer.clear(), insert: insertInDraft }
+const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), insert: insertInDraft, focus: () => composer.composerEl.value?.focus() }
 const listen = () => {
   window.addEventListener("keydown", onGlobalKeydown)
   column.actions.value = columnActions
@@ -316,11 +323,13 @@ onUnmounted(unlisten)
   margin-inline: auto;
   padding-inline: 1rem;
 }
-/* The tail clears the part of a floating dock that rises above the composer (both footprints are measured from the column bottom); without a dock this is the shared 1rem. */
 .kt-v2-transcript :deep(.kt-transcript-viewport) {
-  --kt-v2-tail-clearance: max(1rem, calc(var(--kt-dock-clearance, 0px) - var(--kt-v2-composer-height, 0px) + 0.5rem));
-  padding-bottom: var(--kt-v2-tail-clearance);
-  scroll-padding-bottom: var(--kt-v2-tail-clearance);
+  padding-bottom: 1rem;
+  scroll-padding-bottom: 1rem;
+}
+/* A row for the dock where the chat tab puts it on the composer (`--kt-v2-dock-row`). */
+.kt-v2-composer-pad {
+  padding-top: var(--kt-v2-dock-row, 0.5rem);
 }
 .kt-v2-transcript--narrow :deep(.kt-conversation-list) {
   max-width: none;

@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.routes.persistence import saved
+from kohakuterrarium.laboratory._internal import client as lab_client
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.adapters import (
@@ -26,10 +27,16 @@ from tests.helpers.waiting import wait_until
 
 
 @asynccontextmanager
-async def host_and_worker(tmp_path, monkeypatch):
-    """A server with its routes, and the worker ``w1`` with a session folder of its own."""
+async def host_and_worker(tmp_path, monkeypatch, *, older=False):
+    """A server with its routes, and the worker ``w1`` with a session folder of its own.
+
+    An ``older`` one has laboratory 1.0: files in its settings folder, no operations.
+    """
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
     sessions, there = tmp_path / "sessions", tmp_path / "w1"
+    if older:
+        there = tmp_path / "config" / "sessions"
+        monkeypatch.setattr(lab_client, "LAB_PROTOCOL_VERSION", "1.0")
     one = SimpleNamespace(sessions=sessions, there=there)
     app = FastAPI()
     app.dependency_overrides[get_service] = lambda: one.service
@@ -58,7 +65,8 @@ async def host_and_worker(tmp_path, monkeypatch):
         )
         TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
         TerrariumSessionAdapter(engine, client, session_attacher=attacher)
-        TerrariumNodeAdapter(engine, client)
+        if not older:
+            TerrariumNodeAdapter(engine, client)
         TerrariumBroadcastAdapter(engine, client)
         StudioDeployAdapter(engine, client)
         await is_back()

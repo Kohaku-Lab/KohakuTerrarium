@@ -4,10 +4,17 @@ import { beforeEach, expect, it, vi } from "vitest"
 
 vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
 
+const { compact } = await vi.hoisted(async () => ({ compact: (await import("vue")).ref(false) }))
+vi.mock("@/platform/device/useShellKind", () => ({ useShellKind: () => ({ compact }) }))
+
 import InstalledPackagesAccordion from "./InstalledPackagesAccordion.vue"
 
-beforeEach(() => setActivePinia(createPinia()))
+beforeEach(() => {
+  setActivePinia(createPinia())
+  compact.value = false
+})
 
+const Row = { template: "<section><slot name='title' /></section>" }
 const Item = { template: "<div><slot name='title' /></div>" }
 
 it.each([
@@ -28,4 +35,57 @@ it.each([
     },
   })
   expect(list.text().includes("library.update.to")).toBe(offered)
+})
+
+const PACKAGES = [
+  {
+    name: "",
+    manifest_name: "local",
+    version: "0.1.0",
+    path: "/kt/project",
+    editable: true,
+    local: true,
+  },
+  { name: "mine", version: "1.0.0", path: "/code/mine", editable: true, local: false },
+  { name: "kept", version: "1.0.0", path: "/kt/packages/kept", editable: false, local: false },
+]
+
+function rows() {
+  const list = mount(InstalledPackagesAccordion, {
+    props: { packages: PACKAGES, marketplaceByName: () => null, updatingSet: new Set() },
+    global: {
+      stubs: { "el-collapse": { template: "<div><slot /></div>" }, "el-collapse-item": Row },
+    },
+  })
+  const has = (row) =>
+    ["open-studio", "edit-files", "uninstall"].filter((name) =>
+      row.find(`[data-test=${name}]`).exists(),
+    )
+  return { list, sections: list.findAll("section"), has }
+}
+
+it("the local project is called that, without the marks of a package", () => {
+  const [project, mine] = rows().sections
+  expect(project.text()).toContain("studioApp.ws.project")
+  expect(project.text()).not.toContain("local")
+  expect(project.text()).not.toContain("library.editable")
+  expect(mine.text()).toContain("mine")
+  expect(mine.text()).toContain("library.editable")
+})
+
+it("a linked folder opens in Studio, a package in the packages folder shows its files", async () => {
+  const { list, sections, has } = rows()
+  expect(sections.map(has)).toEqual([
+    ["open-studio"],
+    ["open-studio", "uninstall"],
+    ["edit-files", "uninstall"],
+  ])
+  await sections[1].find("[data-test=open-studio]").trigger("click")
+  expect(list.emitted("open-studio")).toEqual([[PACKAGES[1]]])
+})
+
+it("offers no Studio where the shell has none", () => {
+  compact.value = true
+  const { sections, has } = rows()
+  expect(sections.map(has)).toEqual([[], ["uninstall"], ["edit-files", "uninstall"]])
 })

@@ -3,6 +3,7 @@
 import json
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
+from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobStore, JobType
 from kohakuterrarium.studio.persistence.session_index.exchange import (
     EMPTY_EXCHANGE,
     flatten_text,
@@ -130,8 +131,22 @@ def test_a_prompt_from_a_channel_is_shown_as_it_was_said():
     assert (exchange["user"], exchange["reply"]) == ("Morning all.", SAID)
 
 
+def test_a_prompt_is_shown_without_the_running_jobs_listed_before_it():
+    jobs = JobStore()
+    jobs.register(
+        JobStatus("bash_1", JobType.TOOL, "bash", state=JobState.RUNNING, preview="x")
+    )
+    listed = jobs.format_context()
+    messages = [_user(f"{listed}\n\nquestion two"), _assistant("Yes.")]
+    assert latest_exchange(messages)["last_user"] == "question two"
+    parts = [{"type": "text", "text": listed}, {"type": "text", "text": "and this"}]
+    assert prompt_text(parts) == "and this"
+
+
 def test_a_summary_saved_with_the_heading_is_read_without_it():
     saved = {"summary": {"text": SAID, "source": "heuristic"}}
     assert saved_summary(saved) == {"text": "Morning all.", "source": "heuristic"}
     assert saved["summary"]["text"] == SAID
+    saved = {"summary": {"text": "[direct from Opal] Fix the tests", "source": "llm"}}
+    assert saved_summary(saved)["text"] == "Fix the tests"
     assert saved_summary({"summary": "?"}) == {"text": "", "source": ""}

@@ -37,19 +37,15 @@ kt link invite --privileged     # 和你自己加入的 Creature 相同的权限
 kt link invite --kt             # 管理整个 KT
 ```
 
-你会得到一行命令，交给那个 Agent，例如：
+你会得到一小段文字。把它贴进你和那个 Agent 的对话，再写上你要它做什么。里面有加入用的命令：
 
 ```
-kt-link join k3f9-w2mc-7hqd-p5ta
+kt-link join k3f9-w2mc-7hqd-p5ta --at http://127.0.0.1:8001
 ```
 
 代码只能用一次，10 分钟内有效。Agent 在另一台机器时，要给它连得到的地址：
-`kt link invite --at http://my-machine:8001`。没有安装 KT 的机器只需要 Python：
-
-```
-curl -fsSO http://my-machine:8001/api/link/kt-link.py
-python kt-link.py join k3f9-w2mc-7hqd-p5ta --at http://my-machine:8001
-```
+先用那个地址打开 KT 再邀请，或用 `kt link invite --at http://my-machine:8001`。没有安装 KT 的机器只需要
+Python；那段文字也写了 Agent 怎么取得程序。
 
 想让 Agent 一直会用这个命令，把 `kt-link skill` 的输出存到它放 skill 的地方。第一次 `kt-link join`
 也会告诉它怎么看这份说明。
@@ -60,10 +56,14 @@ Codex 需要两样东西。它的沙盒不能联网，所以在 `~/.codex/rules/
 prefix_rule(pattern = ["kt-link"], decision = "allow")
 ```
 
+Agent 用的是下载的程序时，pattern 写成 `["python", "kt-link.py"]`。
+
 这条规则只对单纯的 `kt-link` 命令有效。在 Windows 上，命令里有管道、`$` 或 `Start-Process`，或文字里有弯引号、长破折号（`’`、`“`、`—`）时，Codex 会挡下来。
 
 另外，只有带 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本没有时，`kt-link wait --wake codex` 会直接说。
 Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
+
+在共生者的聊天里，输入框下面那一行会写它现在听不听得到（“正在等消息”），或上次在是什么时候。它没有在等时，你的消息要等它来看才会读到。
 
 ## 普通与特权
 
@@ -89,6 +89,7 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 - 它用自己的名字写给每只生物，也回答它们的问题。
 - 生物请求许可时，它可以允许或拒绝，你自己的会话也包括在内。
 - 它有一份自己接下的工作清单，你看得到。
+- [问它 KT 怎么用](gems.md#问它-kt-怎么用)、东西在哪里设置：它会读你这个版本的文档，以及目前的设置。
 - 它开过或写过的会话结束一轮、失败或提问时，它会收到消息。你自己的会话里发生的事，以及正在等的许可请求，
   都不会叫醒它；它去看的时候才会知道。
 

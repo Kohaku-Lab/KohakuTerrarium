@@ -5,6 +5,7 @@ import time
 from collections.abc import Iterator
 from typing import Any
 
+from kohakuterrarium.session.store.events.carried import CARRIED
 from kohakuterrarium.session.store.events.digest import (
     CHUNK_ROWS,
     VERSION,
@@ -33,6 +34,10 @@ _FOLDED_FIELDS = (
     "renderer",
     "widget_id",
     "canvas_preview",
+    "interactive",
+    "asks",
+    "ui_event_id",
+    CARRIED,
 )
 
 
@@ -372,6 +377,12 @@ class EventDigestMixin:
         digest = self.event_digest(agent)
         with self._digest_lock:
             return digest.max_id
+
+    def open_questions(self, agent: str) -> list[str]:
+        """Ids of ``agent``'s questions to the user without a recorded end, oldest first."""
+        digest = self.event_digest(agent)
+        with self._digest_lock:
+            return list(digest.questions)
 
     def get_events_in_seq_range(self, agent: str, start: int, stop: int) -> list[dict]:
         """``agent``'s events with ``start <= seq < stop``, in sequence order."""

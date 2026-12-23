@@ -1,6 +1,8 @@
 """The place ``linux.docker``: one container for the desk of each creature."""
 
 import asyncio
+import csv
+import io
 import json
 import os
 from typing import Any
@@ -134,8 +136,7 @@ class DockerPlace:
         command += ["--shm-size", SHARED_MEMORY]
         command += ["--network", "bridge" if desk.network else "none"]
         if desk.folder is not None:
-            mount = f"type=bind,source={desk.folder},target={WORK_FOLDER}"
-            command += ["--mount", mount]
+            command += ["--mount", _mount(str(desk.folder))]
         command += ["--env", f"TZ={time_zone()}"]
         if hasattr(os, "getuid"):
             command += ["--env", f"KT_UID={os.getuid()}"]
@@ -156,6 +157,14 @@ class DockerPlace:
             size_bytes=row.get("SizeRw"),
             created=row["Created"],
         )
+
+
+def _mount(folder: str) -> str:
+    """The value of ``--mount``, which Docker reads as one line of CSV."""
+    line = io.StringIO()
+    fields = ["type=bind", f"source={folder}", f"target={WORK_FOLDER}"]
+    csv.writer(line, lineterminator="").writerow(fields)
+    return line.getvalue()
 
 
 __all__ = ["DockerPlace"]

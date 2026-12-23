@@ -7,6 +7,7 @@ import { useInstancesStore } from "@/features/shell/store/instances"
 import { subscribeAttentionEdges } from "@/features/attention/store/attention"
 import { _parseSlashCommand, _replayEvents, useChatStore } from "./chat.js"
 import { workForScope, clearAttentionRegistry } from "@/features/attention/store/attention.js"
+import { useLocaleStore } from "@/platform/i18n/locale"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 
 beforeEach(() => {
@@ -521,6 +522,29 @@ describe("chat store — slash commands", () => {
     expect(chat._commandInventoryFetchedAtByTab.kohaku).toBeUndefined()
     expect(chat._commandInventoryGenerationByTab.kohaku).toBe(1)
     commandSpy.mockRestore()
+  })
+
+  it("sends a command without a route of its own as text, with the page's language", async () => {
+    const chat = useChatStore()
+    chat._instanceGraphId = "graph_1"
+    chat.activeTab = "kohaku"
+    chat.messagesByTab = { kohaku: [] }
+    const wsSend = vi.fn()
+    chat._ws = { readyState: WebSocket.OPEN, send: wsSend }
+    useLocaleStore().$patch({ locale: "ja" })
+    const { terrariumAPI } = await vi.importActual("@/platform/api/api")
+    terrariumAPI.hasCommandRoute = () => false
+
+    try {
+      await chat.send([{ type: "text", text: "/status" }])
+      await chat.send([{ type: "text", text: "hello" }])
+    } finally {
+      delete terrariumAPI.hasCommandRoute
+    }
+
+    const [command, message] = wsSend.mock.calls.map(([frame]) => JSON.parse(frame))
+    expect(command).toMatchObject({ type: "input", language: "ja" })
+    expect(message).not.toHaveProperty("language")
   })
 
   it("keeps the newest forced inventory when an older request resolves last", async () => {
@@ -2918,6 +2942,53 @@ describe("chat store — compact round handling", () => {
       status: "skipped",
       reason: "cancelled",
     })
+  })
+
+  it("shows the next try of a skipped round at the end, live and after a reload", () => {
+    const events = [
+      { type: "compact_start", round: 4 },
+      { type: "compact_skipped", round: 4, reason: "summary_failed" },
+      { type: "user_input", content: "later" },
+      { type: "compact_start", round: 4 },
+      { type: "compact_complete", round: 4, summary: "S" },
+    ]
+    const { messages: replayed } = _replayEvents([], events)
+
+    const chat = useChatStore()
+    chat.messagesByTab = { main: [] }
+    chat.activeTab = "main"
+    for (const { type, ...data } of events) {
+      if (type === "user_input") chat.messagesByTab.main.push({ role: "user", content: "later" })
+      else chat._handleActivity("main", { activity_type: type, ...data })
+    }
+
+    for (const rows of [replayed, chat.messagesByTab.main]) {
+      expect(rows.map((row) => row.status || row.role)).toEqual(["skipped", "user", "done"])
+    }
+  })
+
+  it.each([
+    [{ type: "compact_complete", round: 1, summary: "S" }, "done"],
+    [{ type: "compact_skipped", round: 1, reason: "cancelled" }, "skipped"],
+  ])("does not cut an answer in two when a compaction ends in the middle", (end, status) => {
+    const { messages: replayed } = _replayEvents(
+      [],
+      [
+        { type: "user_input", content: "first" },
+        { type: "compact_start", round: 1 },
+        { type: "user_input", content: "second" },
+        { type: "processing_start" },
+        { type: "text_chunk", content: "The answer " },
+        end,
+        { type: "text_chunk", content: "is whole." },
+        { type: "processing_end" },
+      ],
+    )
+    const answers = replayed.filter((row) => row.role === "assistant")
+    expect(answers.map((row) => row.parts.map((part) => part.content).join("|"))).toEqual([
+      "The answer is whole.",
+    ])
+    expect(replayed.find((row) => row.role === "compact").status).toBe(status)
   })
 
   it("ignores compact_skipped with no open bubble", () => {
