@@ -169,17 +169,21 @@ async def _same_place_whatever_runs(shell: KtuiShell, app: App) -> None:
         assert box() == before and not said().replace("│", ""), (columns, "after")
 
     def top() -> str:
-        return next(w for w in screen().split() if w.endswith(".") and w[:-1].isdigit())
+        numbers = (w for w in screen().split() if w.endswith("."))
+        return next((w for w in numbers if w[:-1].isdigit()), "")
 
     await resize(120)
     app.inject({"text": "half a thought"}, {"key": "pageup"}, {"key": "pageup"})
     await _until(lambda: "half a thought" in screen(), "the draft")
     await _until(lambda: "more · ctrl+end" in screen(), "further up")
-    await asyncio.sleep(0.1)
-    read = top()
+    read = ""
+    while not read or read != top():
+        read = top()
+        await asyncio.sleep(0.1)
     for columns in (90, 170, 120):
         await resize(columns)
-        assert "half a thought" in screen() and top() == read, columns
+        await _until(lambda: top() == read, f"the same place at {columns} columns")
+        assert "half a thought" in screen(), columns
     app.inject({"text": ", and the rest"}, {"key": "enter"})
     await _until(lambda: "> half" not in screen(), "it sent: the input had the keys")
     # the rail had the keys: without it they are the input's again
@@ -248,11 +252,12 @@ async def _one_area_has_the_keys(shell: KtuiShell, app: App) -> None:
                 app.inject({"key": f"alt+{number}"})
                 await _until(lambda: shell.chrome.page == page, page)
                 for step in range(4):
-                    await asyncio.sleep(0.05)
                     # the chat: the input, the pages' tabs, the conversations, the input
-                    typing = page == "chat" and step in (0, 3)
-                    lit = len(_areas(app, violet))
-                    assert lit == (0 if typing else 1), (theme, columns, page, step)
+                    lit = 0 if page == "chat" and step in (0, 3) else 1
+                    await _until(
+                        lambda: len(_areas(app, violet)) == lit,
+                        f"{lit} violet: {(theme, columns, page, step)}",
+                    )
                     app.inject({"key": "tab"})
             app.inject({"key": "alt+1"})
             await _until(lambda: shell.chrome.page == "chat", "chat")
