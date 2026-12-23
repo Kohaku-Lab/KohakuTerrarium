@@ -11,7 +11,7 @@ from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.session.store.events.former_names import current_type
 from kohakuterrarium.session.store.events.lineage import ROOT, LineageTree
 
-VERSION = 5
+VERSION = 6
 MARK_EVERY = 256
 CHUNK_ROWS = 1024
 STUB_TYPE = "digest_stub"
@@ -22,6 +22,7 @@ RESULT_TYPES = ("tool_result", "subagent_result", "background_result")
 COMPACT_TYPES = ("compact_replace", "compact_complete")
 PEARL_TYPE = "pearl_version"
 MEMORY_TYPES = ("memory_changed", "memory_seen")
+ANSWER_TYPE = "processing_complete"
 APP_RENDERER = "kt.app"
 QUESTION_KINDS = frozenset({"ask_text", "confirm", "selection", "card"})
 QUESTION_RENDERERS = frozenset(f"kt.{kind}" for kind in QUESTION_KINDS)
@@ -73,6 +74,8 @@ class EventDigest(LineageTree):
         self.pearls: list[list[Any]] = []
         # [seq] of every event the notes are read from.
         self.notes: list[list[int]] = []
+        # [seq, turn, branch, message id] per channel message answered in the own chat.
+        self.answers: list[list[Any]] = []
         # App widget id -> sequence of its newest recorded state, 0 without one.
         self.apps: dict[str, int] = {}
         # Question id -> sequence of its row, while its end is not recorded.
@@ -123,6 +126,10 @@ class EventDigest(LineageTree):
         self._fold_question(seq, kind, event)
         turn, branch = event.get("turn_index"), event.get("branch_id")
         paired = isinstance(turn, int) and isinstance(branch, int)
+        if kind == ANSWER_TYPE:
+            where = [turn, branch] if paired else [None, None]
+            ids = event.get("answered") or ()
+            self.answers.extend([seq, *where, str(one)] for one in ids)
         if kind in CALL_TYPES or kind in RESULT_TYPES:
             job = str(event.get("call_id") or event.get("job_id") or "")
             row = [seq, kind in RESULT_TYPES, job]
@@ -201,6 +208,15 @@ class EventDigest(LineageTree):
     def memory_seqs(self) -> list[int]:
         """Sequences of every event the notes are read from, ascending."""
         return [seq for (seq,) in self.notes]
+
+    def answered_messages(self, branch_view: dict[int, int] | None) -> set[str]:
+        """Channel messages answered in the own chat on the branches of the view."""
+        selected = self.select(branch_view)
+        return {
+            message_id
+            for _, turn, branch, message_id in self.answers
+            if turn is None or selected.get(turn) == branch
+        }
 
     def unreplaced_jobs(
         self, floor: int, replaced: set[tuple[int, int]] | None
@@ -387,6 +403,7 @@ class EventDigest(LineageTree):
             "compacts": len(self.compacts),
             "pearls": len(self.pearls),
             "notes": len(self.notes),
+            "answers": len(self.answers),
             "apps": dict(self.apps),
             "questions": dict(self.questions),
         }
@@ -407,6 +424,7 @@ class EventDigest(LineageTree):
         compacts: list,
         pearls: list,
         notes: list,
+        answers: list,
     ) -> "EventDigest":
         """Rebuild a digest from its persisted head record and row tables."""
         digest = cls()
@@ -431,6 +449,7 @@ class EventDigest(LineageTree):
         digest.compacts = [list(row) for row in compacts]
         digest.pearls = [list(row) for row in pearls]
         digest.notes = [list(row) for row in notes]
+        digest.answers = [list(row) for row in answers]
         digest.apps = dict(header["apps"])
         digest.questions = dict(header["questions"])
         return digest

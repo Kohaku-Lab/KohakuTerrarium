@@ -2123,6 +2123,32 @@ describe("chat store — interrupted task handling", () => {
     expect(chat.firstUnreadByTab["ch:team"]).toBe("m1")
   })
 
+  it("marks the message that a turn answered in the creature's own chat, once", () => {
+    const chat = useChatStore()
+    chat._instanceId = "g1"
+    chat._rootSourceName = "ren"
+    chat.messagesByTab = { "ch:team": [], root: [], mika: [] }
+    for (const message_id of ["m1", "m2"])
+      chat._onMessage({
+        type: "channel_message",
+        channel: "team",
+        sender: "human",
+        content: "?",
+        message_id,
+      })
+    for (const source of ["root", "mika", "root"])
+      chat._onMessage({
+        type: "activity",
+        activity_type: "processing_complete",
+        source,
+        answered: ["m2"],
+      })
+    expect(chat.messagesByTab["ch:team"].map((row) => row.answeredBy)).toEqual([
+      [],
+      ["ren", "mika"],
+    ])
+  })
+
   it("_handleChannelMessage dedupes by message_id via the id set", () => {
     const chat = useChatStore()
     chat.messagesByTab = { "ch:tasks": [] }

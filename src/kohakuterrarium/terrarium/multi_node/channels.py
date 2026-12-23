@@ -16,6 +16,7 @@ Free functions keep cluster fan-out and merge logic separate from the
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from kohakuterrarium.terrarium.channels.answers import put_answers, take_answers
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.graph.attendance import with_attendance
@@ -122,6 +123,8 @@ async def channel_history(
         )
     merged: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
+    # Each machine knows who of its own creatures answered.
+    answers: list[dict[str, list[str]]] = []
     for member, hist in await _ask_members(
         service,
         members,
@@ -134,6 +137,7 @@ async def channel_history(
                 "channel_history of %s failed on %s", name, member, exc_info=hist
             )
             continue
+        answers.append(take_answers(hist))
         for msg in hist:
             mid = msg.get("message_id") if isinstance(msg, dict) else None
             if mid:
@@ -141,6 +145,8 @@ async def channel_history(
                     continue
                 seen_ids.add(mid)
             merged.append(msg)
+    for given in answers:
+        put_answers(merged, given)
     # An older worker gives only the written time.
     clock = "ts" if all("ts" in m for m in merged) else "timestamp"
     merged.sort(key=lambda m: m.get(clock) or ("" if clock == "timestamp" else 0))
