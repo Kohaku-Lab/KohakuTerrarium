@@ -46,7 +46,7 @@ export function layers({ theme, lang, tall }) {
   if (tall) {
     const step = 206
     const sides = [[[22, 88, 6, 14], [148, 88, 164, 14]], [[63, 124, 25, 25], [107, 124, 145, 25]], [[30, 149, 2, 2], [140, 149, 168, 2]]]
-    return page(358, 3 * step + SIDE, t('title'), [
+    return page(324, 3 * step + SIDE, t('title'), [
       sides.map((pair, n) => pair.map(([x, y, to, down]) => line(`M${x} ${n * step + y}L${to} ${(n + 1) * step + down}`, { colour: 'trace', dashed: true }))),
       drawn.map((draw, n) => draw(0, n * step)),
       names.map((name, n) => [write(196, n * step + 82, t(name), { size: 17, bold: true }), write(196, n * step + 104, t(`${name}.p`), { size: 14, colour: 'quiet' })]),

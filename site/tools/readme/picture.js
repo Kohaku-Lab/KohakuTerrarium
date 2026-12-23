@@ -70,7 +70,7 @@ const NARROW = {
 }
 
 function story() {
-  size(tall ? 358 : 830, tall ? 560 : 300)
+  size(tall ? 324 : 830, tall ? 560 : 300)
   caption.hidden = false
   stage.className = 'captioned'
   const { alone, grown, beside, bends } = tall ? NARROW : WIDE
@@ -131,7 +131,7 @@ function story() {
 
 /** A creature of a team spawns one more. */
 function spawn() {
-  size(tall ? 358 : 830, tall ? 408 : 270)
+  size(tall ? 324 : 830, tall ? 408 : 270)
   const world = plant({ r: tall ? 40 : 52, glassPad: 20, level: tall ? 0.46 : 0.56 })
   world.jump(() => {
     world.creature('root', tall ? [0.2, 0.36] : [0.1, 0.57], { body: LEAD, land: true })
@@ -149,7 +149,7 @@ function spawn() {
 
 /** Two terrariums in the moment in which they become one. */
 function join() {
-  size(tall ? 358 : 830, tall ? 430 : 270)
+  size(tall ? 324 : 830, tall ? 430 : 270)
   const world = plant({ r: tall ? 40 : 52, glassPad: 20, level: tall ? 0.42 : 0.56 })
   const at = tall
     ? { clerk: [0.22, 0.32], orders: [0.74, 0.29], care: [0.4, 0.59], gardener: [0.76, 0.76] }
@@ -176,7 +176,7 @@ const beast = (body, x, y, wide) => {
 
 /** A creature, one that changed its prompt, and one that has one more tool. */
 function kin() {
-  const [w, h, wide] = tall ? [358, 156, 98] : [830, 236, 184]
+  const [w, h, wide] = tall ? [324, 150, 90] : [830, 236, 184]
   size(w, h)
   const y = tall ? 62 : 96
   const parts = { tools: 8, triggers: 2, subagents: 2 }
@@ -214,7 +214,7 @@ const PARTS = {
 }
 
 function body() {
-  const [w, h, wide] = tall ? [358, 300, 166] : [830, 392, 384]
+  const [w, h, wide] = tall ? [324, 300, 150] : [830, 392, 384]
   size(w, h)
   const [cx, cy] = [w * 0.5, h / 2]
   beast({ tools: 9, triggers: 2, subagents: 2 }, cx, cy, wide)
@@ -224,7 +224,7 @@ function body() {
   for (const [name, [px, py, where]] of Object.entries(PARTS)) {
     const list = side[where]
     const y = h * (0.1 + (list.indexOf(name) * 0.8) / (list.length - 1))
-    const x = where === 'left' ? w * (tall ? 0.245 : 0.22) : w * (tall ? 0.765 : 0.75)
+    const x = where === 'left' ? w * (tall ? 0.268 : 0.22) : w * (tall ? 0.745 : 0.75)
     note(x, y, `<b>${t(`part.${name}`)}</b>${tall ? '' : `<span>${t(`part.${name}.p`)}</span>`}`, where)
     const [tx, ty] = [box.left + (box.width * px) / 100, box.top + (box.height * py) / 100]
     const from = where === 'left' ? x + 8 : x - 8
