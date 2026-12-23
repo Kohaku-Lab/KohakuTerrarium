@@ -861,6 +861,24 @@ class TestWorkerSessionResume:
             [one["creature_id"] for one in session.creatures]
             for session in (moved, stays)
         ]
+        # A channel is closed and removed on both machines; with it goes the team.
+        await service.connect(alpha, bravo, channel="first")
+        graphs = {
+            workers["w1"][1].get_graph(graph_id).graph_id: workers["w1"][1],
+            workers["w3"][1].get_graph(stays.session_id).graph_id: workers["w3"][1],
+        }
+        closed = await service.update_channel(graph_id, "first", closed=True)
+        assert closed.closed
+        for gid, engine in graphs.items():
+            assert engine.get_graph(gid).channels["first"].closed
+        gone = await service.remove_channel(stays.session_id, "first")
+        assert gone.kind == "split" and gone.affected_creatures == {alpha, bravo}
+        for gid, engine in graphs.items():
+            assert "first" not in engine.get_graph(gid).channels
+        assert cluster_groups(service) == {} and not service._cross_subs
+        with pytest.raises(KeyError):
+            await service.remove_channel(graph_id, "first")
+
         await service.connect(alpha, bravo, channel="team")
         team = cluster_groups(service)
 
