@@ -15,13 +15,10 @@ class _Service:
 
     def __init__(self, *workers):
         self.boards = {worker: TeamBoard() for worker in workers}
-        self.calls, self.broken, self.connected = [], set(), list(workers)
+        self.calls, self.broken, self._remotes = [], set(), list(workers)
         ends = [(worker, f"g-{worker}") for worker in workers]
         self._cluster_links = {frozenset(pair) for pair in zip(ends, ends[1:])}
         self.gate, self.odd = None, {}
-
-    def connected_nodes(self):
-        return tuple(self.connected)
 
     def service_for(self, worker):
         async def node_call(name, args):
@@ -72,7 +69,7 @@ async def test_one_that_is_away_or_too_old_does_not_stop_the_others(three):
     await TeamSync(three).sync("g-w1")
     assert three.texts("w1") == three.texts("w3") == {"api": "A", "api-2": "C"}
     assert three.texts("w2") == {"api": "B"}
-    three.broken, three.connected = set(), ["w1", "w2"]
+    three.broken, three._remotes = set(), ["w1", "w2"]
     three.calls.clear()
     await TeamSync(three).sync("g-w1")
     assert {worker for worker, _ in three.calls} == {"w1", "w2"}

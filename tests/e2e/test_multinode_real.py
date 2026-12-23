@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.api.deps import shared_node
 from kohakuterrarium.laboratory.identity_cache import IdentityNotFound
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 
@@ -1627,59 +1628,76 @@ async def test_worker_disconnect_drops_creature_and_keeps_api_responsive(
 
 
 # ---------------------------------------------------------------------------
-# Goal #3: local is local, multi-node is multi-node — NEVER MIX. In
-# lab-host mode the host is a coordinator (Studio + lab server); ONLY a
-# worker process may run an agent. Spawning a creature with no worker
-# target must be rejected, not silently run on the host.
+# The host is a node like its workers: creatures run on it, and a session
+# saved here resumes here.
 # ---------------------------------------------------------------------------
 
 
-async def test_lab_host_runs_no_agents(tmp_path, monkeypatch):
-    """In lab-host mode the host must not host creatures of its own.
-
-    A spawn with no ``on_node`` (or ``on_node="_host"``) has nowhere
-    legitimate to run — the host process is a coordinator, not an agent
-    runtime. It must be rejected with a clear error, NOT silently
-    spawned on a host-local engine (the dual local/remote path is the
-    root of the multi-node deadlocks).
-    """
+async def test_the_host_works_beside_its_worker(tmp_path, monkeypatch):
+    """Start here, chat, stop, resume here, and move to the worker and back."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
-    install_scripted_llm(monkeypatch)
-    cfg_dir = _write_creature_config(tmp_path, "stray", "You are stray.")
+    install_scripted_llm(monkeypatch, script=["said the creature"])
+    cfg_dir = _write_creature_config(tmp_path, "homely", "You are at home.")
 
     async with RealLabHost(tmp_path) as host:
-        # No worker connected — and even so, a host-targeted spawn must fail.
-        resp = await asyncio.wait_for(
-            host.http.post(
-                "/api/sessions/active/creature",
-                json={"config_path": str(cfg_dir)},  # no on_node → host
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        assert resp.status_code == 400, (
-            "lab-host accepted a host-local creature spawn — only worker "
-            f"processes may run agents (got {resp.status_code}: {resp.text})"
-        )
 
-        # Explicit on_node="_host" is equally illegal in lab-host mode.
-        resp_explicit = await asyncio.wait_for(
-            host.http.post(
-                "/api/sessions/active/creature",
-                json={"config_path": str(cfg_dir), "on_node": "_host"},
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        assert (
-            resp_explicit.status_code == 400
-        ), "lab-host accepted on_node='_host' — the host runs no agents"
+        async def ask(method, path, **body):
+            answer = await asyncio.wait_for(
+                host.http.request(method, path, json=body or None), timeout=OP_TIMEOUT
+            )
+            assert answer.is_success, f"{method} {path}: {answer.text}"
+            return answer.json()
 
-        # The active list must be empty — nothing ran on the host.
-        listed = await asyncio.wait_for(
-            host.http.get("/api/sessions/active"), timeout=OP_TIMEOUT
+        async def running():
+            rows = await ask("GET", "/api/sessions/active")
+            return [(row["session_id"], row["node_id"]) for row in rows]
+
+        async def turns(name):
+            page = await ask("GET", f"/api/sessions/{name}/history/homely")
+            return str(page).count("said the creature")
+
+        # Alone, without a machine named.
+        started = await ask(
+            "POST", "/api/sessions/active/creature", config_path=str(cfg_dir)
         )
-        assert (
-            listed.json() == []
-        ), f"host has live sessions in lab-host mode: {listed.json()}"
+        sid = started["session_id"]
+        assert await running() == [(sid, "_host")]
+        [saved] = [
+            path.stem for path in (tmp_path / "host-sessions").glob("*.kohakutr")
+        ]
+
+        async def chat():
+            [creature] = (await ask("GET", f"/api/sessions/active/{sid}"))["creatures"]
+            path = f"/ws/sessions/{sid}/creatures/{creature['creature_id']}/chat"
+            async with host.api_ws(path) as ws:
+                reply = await asyncio.wait_for(
+                    _drain_chat_ws(ws, "hello"), timeout=OP_TIMEOUT
+                )
+            assert "said the creature" in reply
+
+        await chat()
+        await ask("DELETE", f"/api/sessions/active/{sid}")
+        assert await running() == []
+
+        async with RealLabWorker("worker-1", host.lab_ws_url, tmp_path / "worker-1"):
+            await RealLabHost._wait_for(
+                lambda: "worker-1" in set(host.host_engine.alive_clients()),
+                "worker-1 join",
+            )
+            before = await turns(saved)
+            assert before
+            for node in ("_host", "worker-1", None):
+                named = {"on_node": node} if node else {}
+                resumed = await ask("POST", f"/api/sessions/{saved}/resume", **named)
+                sid = resumed["instance_id"]
+                assert await running() == [(sid, node or "_host")]
+                await chat()
+                await ask("DELETE", f"/api/sessions/active/{sid}")
+                assert await turns(saved) > before
+                before = await turns(saved)
+
+            missing = await host.http.post("/api/sessions/unknown-one/resume")
+            assert missing.status_code == 404, missing.text
 
 
 # ---------------------------------------------------------------------------
@@ -2328,52 +2346,6 @@ async def test_connect_two_creatures_on_one_worker(tmp_path, monkeypatch):
                 "connect created no listable channel on the merged worker "
                 f"session: {chans.json()}"
             )
-
-
-# ---------------------------------------------------------------------------
-# Resume — must NOT adopt a session into the host engine in lab-host
-# mode (goal #3: host runs no agents). A host-targeted resume has to be
-# rejected; resume belongs on a worker.
-# ---------------------------------------------------------------------------
-
-
-async def test_resume_into_host_rejected_in_lab_host_mode(tmp_path, monkeypatch):
-    """``POST .../resume`` with the default host target is rejected.
-
-    The resume request defaults to ``on_node="_host"``. In lab-host
-    mode that would adopt the saved session into the host's own engine
-    — running an agent on the host. It must be rejected with a clear
-    error before any path resolution, so the operator is steered to
-    resume on a worker instead.
-    """
-    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
-    install_scripted_llm(monkeypatch)
-
-    async with RealLabHost(tmp_path) as host:
-        # Default body → on_node="_host" → must be rejected in lab-host
-        # mode, BEFORE the 404 path-resolution (it's a 400, not a 404).
-        resp = await asyncio.wait_for(
-            host.http.post("/api/sessions/any-session/resume"),
-            timeout=OP_TIMEOUT,
-        )
-        assert resp.status_code == 400, (
-            f"host-targeted resume not rejected in lab-host mode: "
-            f"{resp.status_code} {resp.text}"
-        )
-        assert (
-            "host" in resp.text.lower()
-        ), f"resume rejection message unclear: {resp.text}"
-
-        # Explicit on_node="_host" is equally rejected.
-        resp_explicit = await asyncio.wait_for(
-            host.http.post(
-                "/api/sessions/any-session/resume", json={"on_node": "_host"}
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        assert (
-            resp_explicit.status_code == 400
-        ), "explicit on_node='_host' resume not rejected in lab-host mode"
 
 
 # ---------------------------------------------------------------------------
@@ -3029,8 +3001,7 @@ async def test_cross_node_connect_does_not_404(tmp_path, monkeypatch):
             sid_b, cid_b = await _spawn_on(host, cfg_b, "worker-2")
 
             # The graph editor's cross-node wire posts a merge of the
-            # two sessions.  It must resolve the worker-hosted graphs,
-            # not dead-end on the empty host coordination engine.
+            # two sessions.
             merge = await asyncio.wait_for(
                 host.http.post(f"/api/sessions/topology/{sid_a}/merge/{sid_b}"),
                 timeout=OP_TIMEOUT,
@@ -3152,7 +3123,7 @@ async def test_worker_creature_events_reach_host_mirror(tmp_path, monkeypatch):
 
             # The host's session mirror must have recorded the turn's
             # events — give the tee a beat to drain to the mirror.
-            mirror = host.app.state.session_mirror
+            mirror = shared_node().service.mirror
 
             def _mirror_has_events() -> bool:
                 store = mirror._stores.get(session_id)

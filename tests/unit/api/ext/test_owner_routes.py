@@ -175,7 +175,7 @@ def test_package_owner_round_trip(ui_package, reset_service):
 
 def test_multi_user_isolates_user_a_from_user_b(l4_users):
     app, client_a, client_b, user_a, _user_b = l4_users
-    engine_a = app.state.engine_pool.get_or_create(user_a)
+    engine_a = app.state.scopes.get_or_create(user_a).engine
     alice = client_a.portal.call(engine_a.add_creature, _creature("alice"))
     assert (
         client_a.post("/api/extensions/owner/state", json=_ref(alice)).status_code
@@ -256,7 +256,7 @@ def test_multi_user_pushes_reach_only_their_target_user(ui_package, l4_users):
 def test_runtime_owners_of_a_disabled_package_are_unavailable(ui_package, l4_users):
     app, client_a, _client_b, user_a, _b = l4_users
     ui_package("alpha")  # declares plugin "counter" and owns a panel for it
-    engine_a = app.state.engine_pool.get_or_create(user_a)
+    engine_a = app.state.scopes.get_or_create(user_a).engine
     alice = client_a.portal.call(engine_a.add_creature, _creature("alice"))
     ui_extensions.set_enabled("alpha", False)
     for path, body in (("state", {}), ("call", {"action": "add"})):

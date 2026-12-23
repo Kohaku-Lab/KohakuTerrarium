@@ -7,6 +7,7 @@ pooled engines (they rebuild from the new settings on next use) and reports the
 honest cross-engine scope.
 """
 
+import asyncio
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -16,7 +17,7 @@ from kohakuterrarium.api.auth.db import (
     _reset_migration_state_for_tests,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.engine_pool import EnginePool
+from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.identity import settings as settings_mod
 from kohakuterrarium.studio.identity.drive_settings import settings as ds
@@ -45,21 +46,19 @@ def app(tmp_path, monkeypatch):
     )
 
     app = FastAPI()
-    app.state.engine_pool = EnginePool(
-        max_active=8, drive_resolver=ds.resolve_drive_kwargs
-    )
+    app.state.scopes = Scopes(max_active=8, drive_resolver=ds.resolve_drive_kwargs)
     app.state.auth_config = AuthConfig(
         multi_user="optional", admin_token="operator", bcrypt_rounds=4
     )
     app.include_router(settings_mod.router, prefix="/api/settings")
     yield app
-    app.state.engine_pool.evict_all()
+    asyncio.run(app.state.scopes.evict_all_async())
     set_service(None)
     _reset_migration_state_for_tests()
 
 
 def test_apply_evicts_other_pooled_engines_and_reports_scope(app):
-    pool: EnginePool = app.state.engine_pool
+    pool: Scopes = app.state.scopes
     # Two other active users each hold a pooled engine on the old settings.
     pool.get_or_create(1)
     pool.get_or_create(2)
@@ -80,7 +79,7 @@ def test_apply_evicts_other_pooled_engines_and_reports_scope(app):
 
 
 def test_restart_required_apply_evicts_nothing_and_claims_no_live_scope(app):
-    pool: EnginePool = app.state.engine_pool
+    pool: Scopes = app.state.scopes
     # Two other users plus the request (anonymous) engine, all Drive-enabled.
     pool.get_or_create(1)
     pool.get_or_create(2)
@@ -109,7 +108,7 @@ def test_restart_required_apply_evicts_nothing_and_claims_no_live_scope(app):
 
 
 def test_rejected_apply_evicts_nothing(app, monkeypatch):
-    pool: EnginePool = app.state.engine_pool
+    pool: Scopes = app.state.scopes
     pool.get_or_create(1)
     pool.get_or_create(2)
 

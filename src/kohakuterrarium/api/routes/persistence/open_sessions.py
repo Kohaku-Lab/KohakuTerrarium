@@ -181,7 +181,9 @@ def _saved_conversation_paths(path: Path, session_dir: Path) -> list[Path]:
             sid = member.get("sid") if isinstance(member, dict) else None
             if not isinstance(sid, str) or not sid:
                 continue
-            candidate = resolve_session_path_in(sid, session_dir=session_dir)
+            candidate = resolve_session_path_in(
+                str(member.get("file") or sid), session_dir=session_dir
+            )
             if candidate is None:
                 continue
             candidate_store = SessionStore.open_readonly(candidate)

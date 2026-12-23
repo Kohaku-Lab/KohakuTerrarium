@@ -463,21 +463,15 @@ class TestConstructorAndProps:
         monkeypatch.setattr(mns_mod, "StreamDemux", _StubDemux)
         engine = Terrarium()
         host = _StubHost()
-        # The lab-host runs no agents — the engine passed in is a
-        # coordination engine, not an agent runtime.
-        svc = MultiNodeTerrariumService(host=host, coordination_engine=engine)
+        svc = MultiNodeTerrariumService(host=host, engine=engine)
         try:
             assert svc.node_id == HOST_NODE
-            # ``engine`` raises — no host agent engine — but the
-            # coordination engine is reachable for the broadcast/wire
-            # forwarders.
-            with pytest.raises(RuntimeError, match="no host agent engine"):
-                _ = svc.engine
-            assert svc.coordination_engine is engine
+            assert svc.engine is engine
             assert svc.demux is not None
             assert svc.host is host
             assert svc._cross_subs == {}
-            assert svc._remotes == {}
+            assert svc.connected_nodes() == ()
+            assert svc.service_for(HOST_NODE) is svc.local
         finally:
             asyncio_loop_close(engine)
 

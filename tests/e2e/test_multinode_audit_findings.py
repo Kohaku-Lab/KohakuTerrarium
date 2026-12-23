@@ -232,7 +232,7 @@ class TestMultiNodeAuditFindings:
                 # w2 disconnects (clean shutdown — host gets LEFT).
                 await w2.__aexit__(None, None, None)
                 w2 = None
-                # Give the host's _watch_membership a moment to call
+                # Give the node a moment to call
                 # drop_remote on the multi-node service.
                 deadline = asyncio.get_event_loop().time() + OP_TIMEOUT
                 while asyncio.get_event_loop().time() < deadline:

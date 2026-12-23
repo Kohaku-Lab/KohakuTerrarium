@@ -39,7 +39,7 @@ class _FakeService:
 class TestAggregatePackages:
     async def test_no_nodes_returns_empty(self):
         svc = _FakeService(nodes=[])
-        out = await agg_mod.aggregate_packages(svc)
+        out = await agg_mod.aggregate_packages(svc, include_host_local=False)
         assert out == {}
 
     async def test_host_local_via_to_thread(self, monkeypatch):
@@ -49,9 +49,9 @@ class TestAggregatePackages:
             "list_installed_packages",
             lambda: [{"name": "demo", "version": "1.0"}],
         )
-        svc = _FakeService(nodes=["_host"])
-        out = await agg_mod.aggregate_packages(svc)
-        assert "demo" in out
+        sender = _FakeSender(responses={"worker": {"packages": [{"name": "demo"}]}})
+        out = await agg_mod.aggregate_packages(_FakeService(sender, ["worker"]))
+        assert list(out["demo"]["installations"]) == ["_host", "worker"]
         assert out["demo"]["installations"]["_host"]["version"] == "1.0"
 
     async def test_host_local_failure_recorded(self, monkeypatch):
@@ -59,7 +59,7 @@ class TestAggregatePackages:
             raise RuntimeError("no packages dir")
 
         monkeypatch.setattr(agg_mod, "list_installed_packages", boom)
-        svc = _FakeService(nodes=["_host"])
+        svc = _FakeService()
         out = await agg_mod.aggregate_packages(svc)
         assert "__node_errors__" in out
         assert out["__node_errors__"]["installations"]["_host"]["error"]
@@ -112,7 +112,7 @@ class TestAggregatePackages:
 
     async def test_exclude_host_local(self):
         sender = _FakeSender(responses={"worker": {"packages": [{"name": "a"}]}})
-        svc = _FakeService(sender=sender, nodes=["_host", "worker"])
+        svc = _FakeService(sender=sender, nodes=["worker"])
         out = await agg_mod.aggregate_packages(svc, include_host_local=False)
         # No host call made.
         assert "_host" not in sum(

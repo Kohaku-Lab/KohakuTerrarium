@@ -10,7 +10,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from kohakuterrarium.api.deps import get_engine, get_service
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.ws import (
     logs as ws_logs,
     runtime_graph as ws_rg,
@@ -19,9 +19,8 @@ from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 
-def _app(routers, *, engine=None, service=None):
+def _app(routers, *, service=None):
     app = FastAPI()
-    app.dependency_overrides[get_engine] = lambda: engine or SimpleNamespace()
     app.dependency_overrides[get_service] = lambda: service or SimpleNamespace()
     for r in routers:
         app.include_router(r)

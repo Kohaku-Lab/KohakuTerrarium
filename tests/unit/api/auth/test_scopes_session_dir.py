@@ -1,6 +1,6 @@
-"""Unit tests for :func:`kohakuterrarium.api.auth.engine_pool.user_id_for_session_dir`."""
+"""Unit tests for :func:`kohakuterrarium.api.auth.scopes.user_id_for_session_dir`."""
 
-from kohakuterrarium.api.auth.engine_pool import (
+from kohakuterrarium.api.auth.scopes import (
     _user_session_dir,
     user_id_for_session_dir,
 )

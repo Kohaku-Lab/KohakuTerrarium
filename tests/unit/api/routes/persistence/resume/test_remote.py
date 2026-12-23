@@ -101,6 +101,8 @@ class _FakeHost:
 
 
 class _Svc:
+    mirror = None
+
     def __init__(self, host, nodes=("w1",)):
         self.host = host
         self._nodes = nodes

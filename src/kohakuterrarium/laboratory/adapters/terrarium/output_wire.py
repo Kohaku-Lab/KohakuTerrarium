@@ -1,12 +1,12 @@
 """Route output-wiring events between Laboratory nodes.
 
-Local targets use the in-process resolver. On a miss, workers delegate routing
-to the host, whose cluster-wide resolver forwards the event to the target's
-home node. Relayed messages are marked to prevent another forwarding hop.
+Local targets use the in-process resolver. On a miss, every node, the host too,
+hands the event to the host's cluster-wide resolver, which passes it to the
+target's home node. Relayed messages are marked to prevent another forwarding hop.
 """
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Protocol
 
 from kohakuterrarium.core.channel import generate_message_id
 from kohakuterrarium.core.events import TriggerEvent
@@ -31,6 +31,12 @@ _MSG_INJECT = "inject"
 _AWAY = {"delivered": False, "away": True}
 
 
+class Names(Protocol):
+    """Where the creatures called something run: (graph, node, creature id)."""
+
+    def get(self, name: str, /) -> set[tuple[str, str, str]] | None: ...
+
+
 class TerrariumOutputWireAdapter:
     """Route graph-bound output events with exact identities and acknowledgements."""
 
@@ -39,15 +45,16 @@ class TerrariumOutputWireAdapter:
         engine: Any,
         messenger: LabNode,
         *,
-        name_cache: dict[str, set[tuple[str, str, str]]] | None = None,
+        names: Names | None = None,
         cluster_members: Callable[[str], set[str]] | None = None,
         is_away: Callable[[str, set[str]], bool] | None = None,
     ) -> None:
         self._engine = engine
         self._messenger = messenger
-        self._name_cache = name_cache if name_cache is not None else {}
+        self._names = names if names is not None else {}
         self._cluster_members = cluster_members or (lambda graph_id: {graph_id})
         self._is_away = is_away or (lambda _name, _graph_ids: False)
+        self._has_peers: Callable[[], bool] = lambda: True
         self._held = HeldMessages(self._deliver, self._give_up)
         self._seen = SeenMessages()
         register = getattr(messenger, "register_app_extension", None)
@@ -78,8 +85,16 @@ class TerrariumOutputWireAdapter:
             value = "_host"
         return str(value)
 
-    def set_name_cache(self, cache: dict[str, set[tuple[str, str, str]]]) -> None:
-        self._name_cache = cache
+    @property
+    def has_peers(self) -> bool:
+        """Whether creatures on other machines can belong to a team of this node."""
+        return self._has_peers()
+
+    def set_has_peers(self, has_peers: Callable[[], bool]) -> None:
+        self._has_peers = has_peers
+
+    def set_names(self, names: Names) -> None:
+        self._names = names
 
     def set_cluster_members(self, resolver: Callable[[str], set[str]]) -> None:
         self._cluster_members = resolver
@@ -93,11 +108,13 @@ class TerrariumOutputWireAdapter:
     ) -> str | None:
         if self._node_id() != "_host":
             return "_host"
-        entries = set(self._name_cache.get(target_name, set()))
+        entries = self._names.get(target_name) or set()
         if graph_id is not None:
             graph_ids = self._cluster_members(graph_id)
             entries = {entry for entry in entries if entry[0] in graph_ids}
-        return next(iter(entries))[1] if len(entries) == 1 else None
+            if not entries and self._is_away(target_name, graph_ids):
+                return "_host"
+        return "_host" if len(entries) == 1 else None
 
     async def forward_event(
         self,
@@ -111,7 +128,7 @@ class TerrariumOutputWireAdapter:
         if not source_creature_id or not source_graph_id or hop != 0:
             return False
         peer = self.peer_for_target(target_name, graph_id=source_graph_id)
-        if peer is None or peer == self._node_id():
+        if peer is None:
             return False
         body = {
             "target_name": target_name,
@@ -190,16 +207,19 @@ class TerrariumOutputWireAdapter:
         ):
             return {"delivered": False, "error": "invalid routing identity"}
 
-        if self._node_id() == "_host":
+        if hop == 0:
+            if self._node_id() != "_host":
+                return {"delivered": False, "error": "invalid relay peer"}
             source_identity = (
                 source_graph_id,
                 sender_node,
                 source_id,
             )
-            if not self._name_cache.get(source_id):
+            sources = self._names.get(source_id)
+            if not sources:
                 # Its worker is back and has not listed its creatures yet.
                 return _AWAY
-            if source_identity not in self._name_cache[source_id]:
+            if source_identity not in sources:
                 return {"delivered": False, "error": "forged source identity"}
             event = body.get("event", {})
             event_source = event.get("source")
@@ -212,12 +232,12 @@ class TerrariumOutputWireAdapter:
             graph_ids = self._cluster_members(source_graph_id)
             entries = {
                 entry
-                for entry in self._name_cache.get(target_name, set())
+                for entry in self._names.get(target_name) or ()
                 if entry[0] in graph_ids
             }
             if not entries and self._is_away(target_name, graph_ids):
                 return _AWAY
-            if len(entries) != 1 or hop != 0:
+            if len(entries) != 1:
                 return {
                     "delivered": False,
                     "error": "target not found or ambiguous",
@@ -243,7 +263,7 @@ class TerrariumOutputWireAdapter:
                 return _AWAY
             return {"delivered": bool(result.get("delivered", False))}
 
-        if sender_node != "_host" or hop != 1:
+        if sender_node != "_host":
             return {"delivered": False, "error": "invalid relay peer"}
         target_creature_id = body.get("target_creature_id")
         target_graph_id = body.get("target_graph_id")

@@ -4,7 +4,10 @@ from fastapi import HTTPException
 
 from kohakuterrarium.studio.attach.session_creature import earlier_names
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
-from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
+from kohakuterrarium.terrarium.multi_node.routing import (
+    creatures_in,
+    unheard_creature,
+)
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -50,13 +53,13 @@ async def resolve_creature_id(
     outside the requested scope is treated as not found.
     """
     try:
-        creatures = await service.list_creatures()
+        if session_id:
+            scope = session_scope(service, session_id)
+            creatures = await creatures_in(service, scope)
+        else:
+            creatures = await service.list_creatures()
     except Exception as exc:  # noqa: BLE001 — all service failures map to 503
         raise HTTPException(503, f"service unavailable: {exc}") from exc
-
-    if session_id:
-        allowed = session_scope(service, session_id)
-        creatures = tuple(c for c in creatures if c.graph_id in allowed)
 
     named = [info.creature_id for info in creatures if info.name == name_or_id]
     for info in creatures:

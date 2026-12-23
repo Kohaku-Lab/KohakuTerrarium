@@ -1,29 +1,23 @@
-"""TerrariumService spanning N remote worker nodes (lab-host mode).
+"""TerrariumService over this computer and N remote worker nodes.
 
-``MultiNodeTerrariumService`` is what Studio holds in lab-host mode.
-**The host process runs no agents** — only worker processes run
-agents.  This service therefore composes *only* a dict
-``{node_id: RemoteTerrariumService}`` for every connected worker; there
-is no host-local :class:`LocalTerrariumService` and no host agent
-engine.  Local is local, multi-node is multi-node — never mixed.
+``MultiNodeTerrariumService`` is what Studio holds on every server. It composes a
+dict ``{node_id: service}``: ``"_host"`` is the :class:`LocalTerrariumService` of
+the engine in this process, every other entry a :class:`RemoteTerrariumService`
+for a connected worker. A service without an engine only routes to workers.
 
 It keeps:
 
 - A ``creature_id → home_node`` registry rebuilt from ``list_creatures``
   fan-out, and kept up-to-date as ``add_creature`` / ``remove_creature``
-  succeed.
-- An optional *coordination* engine — a bare :class:`Terrarium` on the
-  host used **only** to host cross-node channel objects for the
-  broadcast / output-wire forwarders.  It never runs an agent: nothing
-  calls ``add_creature`` on it.
+  succeed. The local engine is asked itself, never through this registry.
+- The forwarders for channels and output wires that cross nodes, which hang on
+  the local engine (``_broadcast_adapter``, ``_output_wire_adapter``).
 
-Routing rules — global reads fan out across workers + union;
-per-creature ops resolve the home node first.  ``add_creature``
-requires an ``on_node`` naming a connected worker — ``"_host"`` is
-rejected (the host runs no agents).
+Routing rules — global reads fan out across the nodes + union; per-creature ops
+resolve the home node first.
 
 Streaming methods (``chat``, ``subscribe``) yield from whichever
-worker owns the creature (chat) or fan out across all workers
+node owns the creature (chat) or fan out across all nodes
 (subscribe).
 """
 
@@ -69,6 +63,7 @@ from kohakuterrarium.terrarium.multi_node.replication import (
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
+from kohakuterrarium.terrarium.multi_node.names import NodeNames
 from kohakuterrarium.terrarium.multi_node.record import HostRecord
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
     MultiNodeRuntimeOptionsMixin,
@@ -79,6 +74,7 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     creature_graph_id,
     graph_homes,
     holder_of_graph,
+    is_here,
     list_creatures_fanout,
     purge_node_caches,
     resolve_cluster_target,
@@ -94,8 +90,10 @@ from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
 from kohakuterrarium.terrarium.service.service import (
     CreatureInfo,
+    LocalTerrariumService,
     TerrariumService,
 )
+from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.terrarium.service.dto import BranchMutationResult, SentToChannel
 from kohakuterrarium.terrarium.service.guests import MultiNodeGuestServiceMixin
 from kohakuterrarium.terrarium.service.node.calls import MultiNodeCallsMixin
@@ -127,10 +125,9 @@ class MultiNodeTerrariumService(
     MultiNodeRuntimeOptionsMixin,
     DriveServiceUnsupportedMixin,
 ):
-    """Composite TerrariumService for the controller (lab-host mode).
-    Routes every agent operation to a connected worker.  The host runs
-    no agents — :attr:`engine` raises and ``service_for("_host")`` is a
-    ``KeyError``.  Drive ops route to the graph-repository home worker via
+    """The TerrariumService of a server: this computer and the connected workers.
+
+    Drive ops route to the graph-repository home node via
     ``MultiNodeDriveServiceMixin`` + the ``drive_id -> home_node`` route cache.
     """
 
@@ -138,11 +135,14 @@ class MultiNodeTerrariumService(
         self,
         *,
         host: HostEngine,
-        coordination_engine: Terrarium | None = None,
+        engine: Terrarium | None = None,
     ) -> None:
         self._host = host
-        self._coordination_engine = coordination_engine
+        # The node of this computer; None for a service that only routes.
+        self.local = LocalTerrariumService(engine) if engine is not None else None
         self._demux = StreamDemux(host)
+        # Writes the copies of the workers' sessions, when somebody keeps them.
+        self.mirror: SessionMirrorWriter | None = None
         # Per worker, why it did not answer the last creature list.
         self._unanswered: dict[str, str] = {}
         # (worker, id) of what a worker names although another one runs it.
@@ -150,7 +150,10 @@ class MultiNodeTerrariumService(
         self._record = HostRecord()
         # (worker, graph) of the copies that are being stopped.
         self._retiring: dict[tuple[str, str], asyncio.Task] = {}
-        self._remotes: dict[str, RemoteTerrariumService] = {}
+        # Every node by name, this computer among them.
+        self._remotes: dict[str, TerrariumService] = {}
+        if self.local is not None:
+            self._remotes[HOST_NODE] = self.local
         self.messages = MessagesToWorkers(host, self._remotes)
         # Answers the group tools of a graph on several workers.
         self.group = GroupHost(self)
@@ -162,6 +165,7 @@ class MultiNodeTerrariumService(
         # :class:`TerrariumOutputWireAdapter` target resolver to route
         # cross-node output-wiring emits without an async hop.
         self._creature_name_cache: dict[str, set[tuple[str, str, str]]] = {}
+        self.names = NodeNames(self)
         # The starts and resumes now running, with the creature ids they claim.
         self._id_claims: list[IdClaim] = []
         # Cross-node subscription bookkeeping — keyed by
@@ -191,31 +195,10 @@ class MultiNodeTerrariumService(
 
     @property
     def engine(self) -> Terrarium:
-        """Always raises — the lab-host runs no host agent engine.
-
-        Studio code reaching for ``service.engine`` (via ``as_engine``)
-        is the dual local/remote mixing this redo removed.  Per-creature
-        and per-graph ops MUST route through the ``TerrariumService``
-        Protocol so they reach the worker that actually hosts the
-        creature.  The cross-node channel-coordination engine, when one
-        exists, is reachable via :attr:`coordination_engine` — it is
-        NOT an agent runtime and must not be used as one.
-        """
-        raise RuntimeError(
-            "lab-host mode runs no host agent engine — route through the "
-            "TerrariumService Protocol (only worker processes run agents)"
-        )
-
-    @property
-    def coordination_engine(self) -> Terrarium | None:
-        """The host's cross-node channel-coordination engine, if any.
-
-        Runs no agents — exists only so the broadcast / output-wire
-        forwarders have an engine to hang cross-node channel objects on.
-        Back-compat ``get_engine()`` returns this so unmigrated routes
-        get an (always-empty) engine instead of a 500.
-        """
-        return self._coordination_engine
+        """The engine of this computer; it does not know the creatures of workers."""
+        if self.local is None:
+            raise RuntimeError("this service has no engine of its own")
+        return self.local.engine
 
     def set_runtime_graph_meta_lookup(self, lookup) -> None:
         """Inject the studio-tier ``session_id -> meta dict`` lookup.
@@ -281,13 +264,8 @@ class MultiNodeTerrariumService(
         self._membership_epoch = getattr(self, "_membership_epoch", 0) + 1
 
     def connected_nodes(self) -> tuple[str, ...]:
-        """The connected *worker* nodes — the host is not in this set.
-
-        The host runs no agents, so it is not a node anything is
-        routed to.  ``lifecycle.list_sessions`` cross-checks ``_meta``
-        ``on_node`` values against this set to purge zombie sessions.
-        """
-        return tuple(self._remotes.keys())
+        """The connected workers; this computer is not among them."""
+        return tuple(node for node in self._remotes if node != HOST_NODE)
 
     def unanswered_nodes(self) -> dict[str, str]:
         """Connected workers that did not answer the last creature list, and why."""
@@ -299,17 +277,10 @@ class MultiNodeTerrariumService(
         return self._record.place_away(name, team)
 
     def service_for(self, node_id: str) -> TerrariumService:
-        """Resolve a connected worker's service.
-
-        ``"_host"`` (or any unknown id) raises ``KeyError`` — the host
-        runs no agents, so there is no host service to route to.
-        """
+        """The service of this computer (``"_host"``) or of a connected worker."""
         svc = self._remotes.get(node_id)
         if svc is None:
-            raise KeyError(
-                f"node {node_id!r} is not a connected worker "
-                "(the lab-host runs no agents)"
-            )
+            raise KeyError(f"node {node_id!r} is not connected")
         return svc
 
     # ------------------------------------------------------------------
@@ -397,10 +368,9 @@ class MultiNodeTerrariumService(
     ) -> CreatureInfo:
         """Spawn a creature, routed to ``on_node``.
 
-        Workers must already be connected — pass a known ``node_id``
-        from :meth:`connected_nodes`.  ``name`` is the user's chosen
-        display-name override, threaded to the target node so the
-        spawned creature carries it.
+        ``on_node`` is this computer or one of :meth:`connected_nodes`.
+        ``name`` is the user's chosen display-name override, threaded to
+        the target node so the spawned creature carries it.
         """
         svc = self.service_for(on_node)
         info = await svc.add_creature(
@@ -415,6 +385,8 @@ class MultiNodeTerrariumService(
             name=name,
             enroll=enroll,
         )
+        if on_node == HOST_NODE:
+            return info
         if graph_homes(self).get(info.graph_id, on_node) != on_node:
             raise GraphHomeIntegrityError(
                 f"{on_node!r} answered with graph {info.graph_id!r} of another worker"
@@ -427,6 +399,7 @@ class MultiNodeTerrariumService(
         config_name = getattr(info, "config_name", None)
         if config_name:
             self._creature_name_cache.setdefault(config_name, set()).add(identity)
+        self._record.add_creature(on_node, info)
         return info
 
     async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
@@ -438,6 +411,7 @@ class MultiNodeTerrariumService(
     def forget_creature(self, creature_id: str) -> None:
         """Drop what is known of a creature that was removed."""
         self._home.pop(creature_id, None)
+        self._record.drop_creature(creature_id)
         # Also purge every name-cache entry whose value's creature_id
         # matches the removed creature.  The sync output-wire resolver
         # reads this cache without an async hop, so a stale entry would
@@ -468,15 +442,15 @@ class MultiNodeTerrariumService(
         )
 
     async def shutdown(self) -> None:
-        """Stop sending — the host runs no agent engine to tear down.
+        """Stop sending, then stop the engine of this computer.
 
-        Worker engines live in separate processes and are torn down by
-        their own ``kt lab-client`` lifecycle; the host's Lab transport
-        is stopped by the API lifespan's ``host_engine.stop()``.  The
-        coordination engine (if any) is shut down by the lifespan too.
+        The engines of workers live in their own processes; the host's transport
+        is stopped by its owner.
         """
         self.messages.close()
         await self.team_sync.close()
+        if self.local is not None:
+            await self.local.shutdown()
 
     # ------------------------------------------------------------------
     # Channel mutations route through the graph's home worker.
@@ -494,6 +468,8 @@ class MultiNodeTerrariumService(
 
     async def rename_channel(self, graph_id: str, old: str, new: str) -> str:
         mixed = len(self._cluster_members_for(graph_id)) > 1
+        if not mixed and self.is_here(graph_id=graph_id):
+            return await self.local.rename_channel(graph_id, old, new)
         raise ChannelRenameError(
             "mixed_node_unsupported" if mixed else "remote_node_unsupported",
             (
@@ -528,10 +504,16 @@ class MultiNodeTerrariumService(
         """Thin delegator to :func:`multi_node_channels.channel_history`."""
         return await _cluster_channel_history(self, graph_id, name, limit=limit)
 
+    def is_here(self, *, creature_id: str = "", graph_id: str = "") -> bool:
+        """Whether the engine of this computer has the creature or the graph."""
+        return is_here(self, creature_id=creature_id, graph_id=graph_id)
+
     def home_of(self, creature_id: str) -> str | None:
-        """The connected worker that runs a creature, as far as is known."""
+        """The connected node that runs a creature, as far as is known."""
+        if self.is_here(creature_id=creature_id):
+            return HOST_NODE
         node = self._home.get(creature_id)
-        return node if node in self._remotes else None
+        return node if node in self._remotes and node != HOST_NODE else None
 
     async def send_channel_message(
         self,
@@ -546,7 +528,7 @@ class MultiNodeTerrariumService(
         if node_id is None:
             node_id = await holder_of_graph(self, graph_id)
             remote = self.service_for(node_id)
-            if not remote.knows_message_ids:
+            if node_id == HOST_NODE or not remote.knows_message_ids:
                 return await remote.send_channel_message(
                     graph_id, name, content, sender=sender
                 )
@@ -986,7 +968,7 @@ class MultiNodeTerrariumService(
         Returns a dict with ``cwd``, ``home``, and ``platform`` keys.
         Raises ``KeyError`` if ``node_id`` is not a connected worker.
         """
-        if node_id == HOST_NODE or node_id not in self._remotes:
+        if node_id not in self.connected_nodes():
             raise KeyError(
                 f"node {node_id!r} is not a connected worker; "
                 "cannot query its default working directory"

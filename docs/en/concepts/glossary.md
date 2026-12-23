@@ -326,9 +326,9 @@ and Terrarium are designed to not notice the Lab is there. Full:
 ## Host
 
 The process running `kt serve start --mode lab-host`. Owns Studio + the
-HostEngine (the Lab's server side). Accepts worker connections; runs
-**no creatures by default** in lab-host mode (recipes may use the
-coordination engine).
+HostEngine (the Lab's server side). Accepts worker connections, and runs
+creatures itself: it is the node `_host`. Every other server is a host too,
+without an address for workers.
 
 ## Worker
 

@@ -54,7 +54,7 @@ async def slow_worker():
 
 
 def resume(host, path):
-    state = SimpleNamespace(session_mirror=None)
+    state = SimpleNamespace()
     return asyncio.create_task(
         transfer_mod.push_and_resume_member(
             host=host,

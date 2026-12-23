@@ -12,6 +12,7 @@ from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.studio.audit.report import on_node, report
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.node_link import WAYS, node_under_test
 
@@ -102,12 +103,17 @@ def test_packages_are_named_and_the_users_own_project_is_not(monkeypatch):
 async def test_a_host_of_machines_tells_which_one_is_open_and_which_is_silent():
     approvals.choose(False)
     calls = []
+    here = LocalTerrariumService(Terrarium())
 
     class Host:
+        node_id = "_host"
+
         def connected_nodes(self):
             return ("w1", "w2")
 
         async def node_call(self, name, args=None, *, node=None, timeout=None):
+            if node == self.node_id:
+                return await here.node_call(name, args)
             calls.append((name, args, node))
             if node == "w2":
                 raise ConnectionError("gone")

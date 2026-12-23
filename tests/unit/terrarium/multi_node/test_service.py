@@ -1,10 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.terrarium.multi_node.service`.
 
-MultiNodeTerrariumService is a pure router over N RemoteTerrariumService
-workers — the lab-host runs NO agents, so there is no host-local
-service and no host engine.  We construct it via ``__new__`` so we can
-substitute fake worker services without spinning up a real HostEngine /
-StreamDemux.
+Constructed via ``__new__`` so that fake worker services stand in without a real
+HostEngine / StreamDemux. Most tests have no engine on this computer.
 """
 
 import pytest
@@ -15,6 +12,8 @@ from kohakuterrarium.terrarium.events import (
     ConnectionResult,
     DisconnectionResult,
 )
+from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium.multi_node.names import NodeNames
 from kohakuterrarium.terrarium.multi_node.record import HostRecord
 from kohakuterrarium.terrarium.multi_node.sending import MessagesToWorkers
 from kohakuterrarium.terrarium.multi_node.team import TeamSync
@@ -263,12 +262,15 @@ def _info(cid, name="x", graph_id="g") -> CreatureInfo:
 def _make_service(remote_specs=None) -> MultiNodeTerrariumService:
     """Construct a service without running the real __init__.
 
-    The lab-host runs no agents — there is no ``_local`` service.  Every
-    test wires its creatures onto worker nodes via ``remote_specs``.
+    It has no engine of its own: every test puts its creatures on worker nodes
+    via ``remote_specs``.
     """
     svc = MultiNodeTerrariumService.__new__(MultiNodeTerrariumService)
     svc._host = None
-    svc._coordination_engine = None
+    svc.local = None
+    svc.mirror = None
+    svc.names = NodeNames(svc)
+    svc._id_claims = []
     svc._demux = None
     svc._remotes = {}
     svc._home = {}
@@ -287,6 +289,12 @@ def _make_service(remote_specs=None) -> MultiNodeTerrariumService:
     for node_id, creatures in (remote_specs or {}).items():
         svc._remotes[node_id] = _FakeService(node_id=node_id, creatures=creatures)
     return svc
+
+
+def _give_adapter(svc: MultiNodeTerrariumService, adapter) -> None:
+    """Give ``svc`` an engine of this computer that carries a broadcast adapter."""
+    svc.local = LocalTerrariumService(Terrarium())
+    svc.local.engine._broadcast_adapter = adapter
 
 
 # ── basic properties ───────────────────────────────────────────
@@ -308,23 +316,22 @@ class TestProperties:
         svc = _make_service()
         assert svc.node_id == HOST_NODE
 
-    def test_engine_raises(self):
-        # The lab-host runs no agent engine — reaching for one is the
-        # dual local/remote mixing the redo removed.
+    async def test_engine_is_the_one_of_this_computer(self):
         svc = _make_service()
-        with pytest.raises(RuntimeError, match="no host agent engine"):
+        with pytest.raises(RuntimeError, match="no engine"):
             _ = svc.engine
+        async with Terrarium() as engine:
+            svc.local = LocalTerrariumService(engine)
+            assert svc.engine is engine
 
     def test_connected_nodes_is_workers_only(self):
-        # The host is not a node anything is routed to — only workers.
         svc = _make_service(remote_specs={"w1": [], "w2": []})
         assert HOST_NODE not in svc.connected_nodes()
         assert set(svc.connected_nodes()) == {"w1", "w2"}
 
 
 class TestServiceFor:
-    def test_host_raises(self):
-        # ``service_for("_host")`` is a KeyError — the host runs no agents.
+    def test_this_computer_without_an_engine_raises(self):
         svc = _make_service()
         with pytest.raises(KeyError):
             svc.service_for(HOST_NODE)
@@ -414,7 +421,6 @@ class TestListGraphs:
 
 class TestStatusSnapshot:
     async def test_per_node_dict(self):
-        # Only worker nodes appear — the host runs no agents.
         svc = _make_service(remote_specs={"w1": []})
         snap = await svc.status_snapshot()
         assert HOST_NODE not in snap
@@ -490,9 +496,7 @@ class TestLifecycle:
         await svc.add_creature(None, on_node="w1")
         assert worker.calls[-1][2]["enroll"] is False
 
-    async def test_add_creature_default_host_rejected(self):
-        # The default ``on_node="_host"`` is rejected — the host runs
-        # no agents, so there is no host service to route to.
+    async def test_no_creature_here_without_an_engine(self):
         svc = _make_service()
         with pytest.raises(KeyError):
             await svc.add_creature(None)
@@ -522,9 +526,7 @@ class TestLifecycle:
         await svc.stop_creature("c1")
 
     async def test_shutdown_leaves_the_workers_alone(self):
-        # The host runs no agent engine — shutdown() only stops sending and
-        # does NOT reach into workers (separate processes own their own
-        # lifecycle).
+        # Workers end with the process they run in.
         svc = _make_service(remote_specs={"w1": []})
         await svc.shutdown()
         assert ("shutdown",) not in svc._remotes["w1"].calls

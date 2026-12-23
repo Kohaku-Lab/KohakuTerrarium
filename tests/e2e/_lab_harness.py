@@ -45,6 +45,7 @@ import uvicorn
 import websockets
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.deps import shared_node
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.cli.lab_client import running_worker
@@ -132,8 +133,8 @@ class RealLabHost:
     * ``http`` — an :class:`httpx.AsyncClient` bound to the API base URL.
     * ``http_base`` / ``http_port`` — the API's real address.
     * ``lab_ws_url`` — the ``ws://`` URL workers connect to.
-    * ``app`` — the FastAPI app (``app.state.lab_host_engine`` is the
-      live :class:`HostEngine` once startup finishes).
+    * ``app`` — the FastAPI app (``app.state.lab_door`` lets the workers in
+      once startup finishes).
     """
 
     def __init__(self, tmp_path, *, token: str = LAB_TOKEN) -> None:
@@ -173,14 +174,12 @@ class RealLabHost:
         self.http_base = f"http://127.0.0.1:{self.http_port}"
         self.http = httpx.AsyncClient(base_url=self.http_base, timeout=OP_TIMEOUT)
 
-        # The lifespan stashes the live HostEngine on app.state; its
-        # transport's real bound port is what workers dial.
+        # The real bound port of the door is what workers dial.
         await self._wait_for(
-            lambda: getattr(self.app.state, "lab_host_engine", None) is not None,
-            "HostEngine start",
+            lambda: getattr(self.app.state, "lab_door", None) is not None,
+            "the door for workers",
         )
-        host_engine = self.app.state.lab_host_engine
-        addr = host_engine._server.local_addr  # (host, port)
+        addr = self.app.state.lab_door._server.local_addr  # (host, port)
         self.lab_ws_url = f"ws://127.0.0.1:{addr[1]}"
         return self
 
@@ -205,8 +204,8 @@ class RealLabHost:
 
     @property
     def host_engine(self):
-        """The live :class:`HostEngine` (after startup)."""
-        return self.app.state.lab_host_engine
+        """The live :class:`HostEngine` of the shared node (after startup)."""
+        return shared_node().laboratory
 
     def api_ws(self, path: str):
         """Open a real WebSocket against the API (e.g. a chat stream).

@@ -2413,11 +2413,11 @@ class TestTerrariumIntegration:
             cid: {t["trigger_id"] for t in await service.list_triggers(cid)}
             for cid in ("scout", "writer")
         }
-        rename_creature(service, "writer", "draft")
-        rename_creature(service, "writer", "editor")
+        await rename_creature(service, "writer", "draft")
+        await rename_creature(service, "writer", "editor")
         with pytest.raises(ValueError):
-            rename_creature(service, "scout", "editor")
-        rename_creature(service, "scout", "writer")
+            await rename_creature(service, "scout", "editor")
+        await rename_creature(service, "scout", "writer")
         assert {c.creature_id: c.name for c in await service.list_creatures()} == {
             "root": "root",
             "scout": "writer",
@@ -2503,7 +2503,7 @@ class TestTerrariumIntegration:
                 session=str(tmp_path / "guest.kohakutr"),
             )
             await guest.agent.run("words of the guest", timeout=5)
-            rename_creature(LocalTerrariumService(cold), "guest", "guest")
+            await rename_creature(LocalTerrariumService(cold), "guest", "guest")
             await cold.connect("root", "guest", channel="visit")
             await guest.agent.run("words after joining", timeout=5)
             final["guest"] = ["words of the guest", "ack", "words after joining", "ack"]

@@ -120,7 +120,7 @@ async def read_audit(
     reach = [
         *login_findings(config, bound),
         *await asyncio.to_thread(account_findings, config),
-        *machine_findings(getattr(request.app.state, "lab_host_engine", None)),
+        *machine_findings(getattr(service, "host", None)),
         *remote_findings(request.app.state.remote_access),
     ]
     logins = [{**f.as_dict(), "node": ""} for f in reach]

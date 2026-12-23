@@ -178,7 +178,7 @@ class TestAttachSessionStoreForCreature:
         t = await TestTerrariumBuilder().with_creature("alice").build()
         svc = LocalTerrariumService(t)
         try:
-            monkeypatch.setattr(lifecycle, "_session_dir", lambda: str(tmp_path))
+            monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
             creature = t.get_creature("alice")
             # Track attach calls.
             creature.agent.attach_session_store = lambda s: setattr(
@@ -258,7 +258,7 @@ class TestStartTerrarium:
             SimpleNamespace(graph_id="g-new", creature_ids=set())
         ]
         engine._environments = {}
-        monkeypatch.setattr(lifecycle, "_session_dir", lambda: str(tmp_path))
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
         try:
             sess = await lifecycle.start_terrarium(svc, config=cfg)
             assert sess.session_id == "g-new"

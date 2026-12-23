@@ -22,7 +22,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup v-if="!cluster.isCluster" :title="t('setup.learn')">
+      <SettingsGroup :title="t('setup.learn')">
         <SettingsRow :title="view.texts.tutorial_title.text" :hint="view.texts.tutorial.text">
           <KButton data-test="setup-tutorial" :disabled="busy" @click="run(() => openTutorial())">{{ t("setup.startTutorial") }}</KButton>
         </SettingsRow>
@@ -48,7 +48,6 @@ import { errorOf, openTutorial } from "@/components/setup/sessions"
 import { connecting, loadSetup, setup } from "@/components/setup/state"
 import SettingsGroup from "@/components/settings/ui/SettingsGroup.vue"
 import SettingsRow from "@/components/settings/ui/SettingsRow.vue"
-import { useClusterStore } from "@/stores/cluster"
 import { useI18n } from "@/utils/i18n"
 import { setupAPI } from "@/utils/setupApi"
 
@@ -57,7 +56,6 @@ import { setupAPI } from "@/utils/setupApi"
  * KT reads, whether creatures ask, and the tutorial with its practice folder.
  */
 const { t } = useI18n()
-const cluster = useClusterStore()
 const busy = ref(false)
 const error = ref("")
 const view = computed(() => setup.view)

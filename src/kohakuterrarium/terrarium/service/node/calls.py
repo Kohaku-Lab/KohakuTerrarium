@@ -321,20 +321,18 @@ def _packed(args: dict[str, Any] | None, creature: str | None) -> dict[str, Any]
     return {"args": pack_value(dict(args or {})), "creature": creature}
 
 
-class MultiNodeCallsMixin(OwnJobsMixin):
-    """Finds the node a call belongs to and passes the call on.
+class MultiNodeCallsMixin:
+    """Finds the node a call belongs to and passes the call on."""
 
-    The host runs no creature. Of the operations it does itself only jobs that need
-    no engine, when they name the host as their node.
-    """
-
-    # No worker writes to this machine's session folder; it holds their mirrors.
-    files_node: str | None = None
+    @property
+    def files_node(self) -> str | None:
+        """The node that writes to this machine's session folder, if one does."""
+        return self.node_id if self.node_id in self._remotes else None
 
     async def node_call_each(
         self, name: str, args: dict[str, Any] | None = None, *, timeout: float = 5.0
     ) -> dict[str, Any]:
-        nodes = self.connected_nodes()
+        nodes = tuple(self._remotes)
         answers = await asyncio.gather(
             *(self.node_call(name, args, node=node, timeout=timeout) for node in nodes),
             return_exceptions=True,
@@ -393,8 +391,6 @@ class MultiNodeCallsMixin(OwnJobsMixin):
         node: str | None = None,
         about: dict[str, str] | None = None,
     ) -> dict[str, Any]:
-        if node == self.node_id:
-            return await super().start_job(name, args, about=about)
         return await self._at_node(
             lambda service: service.start_job(
                 name, args, creature=creature, about=about
@@ -408,14 +404,10 @@ class MultiNodeCallsMixin(OwnJobsMixin):
         self, job_id: str, *, seen: int = 0, wait: float = 0.0
     ) -> dict[str, Any]:
         node = _split_job_id(job_id)[0]
-        if node == self.node_id:
-            return await super().read_job(job_id, seen=seen, wait=wait)
         return await self._named_node(node).read_job(job_id, seen=seen, wait=wait)
 
     async def cancel_job(self, job_id: str) -> dict[str, Any]:
         node = _split_job_id(job_id)[0]
-        if node == self.node_id:
-            return await super().cancel_job(job_id)
         return await self._named_node(node).cancel_job(job_id)
 
     def _named_node(self, node: str) -> Any:

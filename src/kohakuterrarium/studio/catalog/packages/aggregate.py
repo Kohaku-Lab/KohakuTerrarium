@@ -1,4 +1,4 @@
-"""Cross-node catalog aggregation for the lab-host controller.
+"""Cross-node catalog aggregation for a host and its workers.
 
 Collects package catalogs from connected nodes and merges installations by
 package name while preserving node-specific metadata and failures.
@@ -23,6 +23,7 @@ a specific node.
 import asyncio
 from typing import Any, Protocol, runtime_checkable
 
+from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.protocols import LabSender
 from kohakuterrarium.studio.catalog.packages.packages import list_installed_packages
 from kohakuterrarium.utils.logging import get_logger
@@ -53,18 +54,15 @@ async def aggregate_packages(
 
     A package present on multiple nodes shares one entry. Node failures are
     retained under ``__node_errors__`` so partial fan-out remains observable.
-    ``include_host_local`` controls whether the coordination host's local package
-    catalog participates.
+    ``include_host_local`` controls whether the packages of this computer take part.
     """
     sender = service.host
     nodes = list(service.connected_nodes())
-    if not include_host_local and "_host" in nodes:
-        nodes.remove("_host")
+    if include_host_local:
+        nodes.insert(0, HOST_NODE_ID)
 
     async def fetch(node_id: str) -> tuple[str, Any]:
-        # The coordination host is not a wire-addressable client, so its catalog
-        # must be read locally rather than sent through ``LabSender.request``.
-        if node_id == "_host":
+        if node_id == HOST_NODE_ID:
             try:
                 packages = await asyncio.to_thread(list_installed_packages)
             except Exception as e:

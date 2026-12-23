@@ -625,7 +625,7 @@ job 不存在时返回 404。
 
 ## Gem
 
-调用者账号的 [Gem](../guides/gems.md)。开启账号时，未登录得到 401；laboratory host 回答 409。
+调用者账号的 [Gem](../guides/gems.md)。开启账号时，未登录得到 401。
 
 | Method + path | 用途 |
 |---|---|

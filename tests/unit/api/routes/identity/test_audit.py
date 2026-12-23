@@ -14,7 +14,7 @@ from kohakuterrarium.api.auth.db import (
 )
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
-from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.deps import set_service, shared_node
 from kohakuterrarium.api.routes.identity.audit import login_findings, machine_findings
 from kohakuterrarium.laboratory._internal.transport import ws
 from kohakuterrarium.studio.setup import approvals
@@ -118,18 +118,14 @@ async def test_machines_without_encryption_are_named_and_keep_working(monkeypatc
         await far.stop()
 
 
-def test_the_page_asks_the_laboratory_of_this_host(host):
-    class Laboratory:
-        def unencrypted_clients(self):
-            return ["far"]
-
+def test_the_page_asks_the_laboratory_of_this_host(host, monkeypatch):
     with host() as client:
-        client.app.state.lab_host_engine = Laboratory()
+        laboratory = shared_node().laboratory
+        monkeypatch.setattr(laboratory, "unencrypted_clients", lambda: ["far"])
         found = client.get("/api/audit").json()["findings"]
         assert [
             i for f in found if f["id"] == "lab.unencrypted" for i in f["items"]
         ] == [{"label": "far"}]
-        client.app.state.lab_host_engine = None
 
 
 def test_open_registration_counts_only_with_accounts():

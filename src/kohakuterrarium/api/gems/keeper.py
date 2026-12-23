@@ -5,25 +5,21 @@ a minute, so its Gems go on in the new one, and those of a closed account stop.
 """
 
 import asyncio
-from functools import partial
 from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException
 
 from kohakuterrarium.api.account_folder import account_folder
-from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.db import connection
-from kohakuterrarium.api.auth.engine_pool import EnginePool, _user_session_dir
+from kohakuterrarium.api.auth.scopes import _user_session_dir
 from kohakuterrarium.api.auth.host_paths import HostPaths, user_paths
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import get_user_by_id, list_users
-from kohakuterrarium.api.deps import _session_dir, get_service_legacy
+from kohakuterrarium.api.deps import _session_dir, has_accounts, service_of
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.gems.record.folder import gems_folder, saved_gems
 from kohakuterrarium.studio.manage.caller import Reach
-from kohakuterrarium.studio.sessions.registry import get_session_meta
-from kohakuterrarium.terrarium import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -107,21 +103,10 @@ class GemKeeper:
 
     @property
     def _isolated(self) -> bool:
-        auth = getattr(self._app.state, "auth_config", None)
-        if not isinstance(auth, AuthConfig):
-            auth = load_auth_config()
-        return auth.multi_user_enabled
+        return has_accounts(self._app.state)
 
     def _service(self, user: User | None) -> Any:
-        if user is None:
-            return get_service_legacy()
-        pool: EnginePool = self._app.state.engine_pool
-        engine = pool.get_or_create(
-            user.id, is_admin=user.role == "admin", limited=user.limited
-        )
-        service = LocalTerrariumService(engine)
-        service.set_runtime_graph_meta_lookup(partial(get_session_meta, service))
-        return service
+        return service_of(self._app.state, user)
 
     def _folder(self, user: User | None) -> Path:
         return Path(_session_dir()) if user is None else _user_session_dir(user.id)

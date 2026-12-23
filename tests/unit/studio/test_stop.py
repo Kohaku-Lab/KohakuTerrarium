@@ -16,6 +16,15 @@ def _session_folder(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
 
 
+class _Workers:
+    """A service whose sessions all run on workers."""
+
+    local = None
+
+    def connected_nodes(self):
+        return ("worker-1", "worker-2")
+
+
 class _CapturingHook:
     def __init__(self, store: SessionStore) -> None:
         self.store = store
@@ -157,7 +166,7 @@ async def test_remote_lifecycle_failure_keeps_runtime_registered(tmp_path):
         async def request(self, **kwargs):
             raise RuntimeError("worker marker failed")
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
             self.removed: list[str] = []
@@ -199,7 +208,7 @@ async def test_remote_teardown_failure_keeps_dormant_lifecycle(tmp_path, error_t
                 raise error_type("teardown failed")
             return {"ok": True}
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
 
@@ -244,7 +253,7 @@ async def test_remote_end_updates_host_mirror_before_runtime_removal(tmp_path):
             self.calls.append(kwargs)
             return {"ok": True}
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
             self.removed: list[str] = []
@@ -297,7 +306,7 @@ async def test_remote_stop_removes_every_creature_in_the_member_graph(tmp_path):
             self.calls.append(kwargs)
             return {"ok": True}
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
             self.removed: list[str] = []
@@ -346,7 +355,7 @@ async def test_remote_stop_uses_saved_roster_when_live_enumeration_fails(tmp_pat
             self.calls.append(kwargs)
             return {"ok": True}
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
             self.removed: list[str] = []
@@ -389,7 +398,7 @@ async def test_remote_cluster_stop_rejects_a_member_without_teardown_target(tmp_
             self.calls.append(kwargs)
             return {"ok": True}
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
             self._cluster_links = {
@@ -446,7 +455,7 @@ async def test_cluster_marker_failure_rolls_back_updated_members(tmp_path, monke
                 raise RuntimeError("second marker failed")
             return {"ok": True}
 
-    class _Service:
+    class _Service(_Workers):
         def __init__(self):
             self._host = _Host()
             self._cluster_links = {
@@ -509,7 +518,7 @@ async def test_cluster_links_go_only_after_every_member_has_stopped(tmp_path):
     stopped = frozenset({("worker-1", "a"), ("worker-2", "b")})
     other = frozenset({("worker-1", "c"), ("worker-2", "d")})
 
-    class _Service:
+    class _Service(_Workers):
         _host = _Host()
         _cluster_links = {stopped, other}
         _cluster_link_refs = {stopped: 2, other: 1}

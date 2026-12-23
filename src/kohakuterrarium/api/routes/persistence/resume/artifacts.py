@@ -32,6 +32,7 @@ from kohakuterrarium.session.store.records.artifacts import (
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles, pace_from
 from kohakuterrarium.studio.attach.workspace.source import FileSource, file_in_parts
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -108,16 +109,19 @@ def bringing_pictures(
 ) -> Callable[[], Awaitable[None]]:
     """What copies pictures the history names, and the session does not hold, into it.
 
-    They are read where the session runs at this call, as far as the caller may
-    read there. One that cannot be had stays missing.
+    They are read where the session runs at this call, or ran last, as far as the
+    caller may read there. One that cannot be had stays missing.
     """
     source = mirror.owner_of(normalize_session_stem(path)) if mirror else ""
+    source = "" if source == HOST_NODE else source
     return partial(_bring_all, service, work, path, source, target)
 
 
 async def _bring_all(
     service: Any, work: WorkFolders, path: Path, source: str, target: str
 ) -> None:
+    if not source and target == HOST_NODE:
+        return
     try:
         urls = await asyncio.to_thread(history_image_urls, path)
     except Exception as exc:

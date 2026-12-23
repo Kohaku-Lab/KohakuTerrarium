@@ -1,8 +1,8 @@
 """Scope Studio session metadata and stores to each runtime.
 
-Local services and raw Terrarium handles share the host engine as their registry
-anchor. Multi-node lab hosts use the service itself because remote-session
-metadata is controller-side state. Registries are created lazily on first use.
+Everything that reaches an engine of this computer has that engine as its registry
+anchor; the metadata of sessions on other machines is kept there too. A service
+without an engine is its own anchor. Registries are created lazily on first use.
 """
 
 import os

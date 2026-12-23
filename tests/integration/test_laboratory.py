@@ -279,7 +279,7 @@ class TestLaboratoryMultiNodeService:
         install_package_op(str(package_source), editable=True, deps="never")
         cfg_bravo = _write_creature_config(tmp_path, "bravo")
 
-        # ── 1. Start the host (no local creatures) + the multi-node service ──
+        # ── 1. Start the host + the multi-node service ──
         host_cfg = HostConfig(
             bind_host="lab",
             bind_port=1,
@@ -291,9 +291,7 @@ class TestLaboratoryMultiNodeService:
         await host_engine_lab.start()
 
         host_terrarium = Terrarium(session_dir=str(tmp_path / "host-sessions"))
-        service = MultiNodeTerrariumService(
-            host=host_engine_lab, coordination_engine=host_terrarium
-        )
+        service = MultiNodeTerrariumService(host=host_engine_lab, engine=host_terrarium)
         TerrariumBroadcastAdapter(host_terrarium, host_engine_lab)
         TerrariumGroupHostAdapter(service.group, host_engine_lab)
 
@@ -475,9 +473,9 @@ class TestLaboratoryMultiNodeService:
             # ── 3. node_id ──
             assert service.node_id == "_host"
 
-            # ── 4. list_creatures on empty cluster ──
+            # ── 4. list_creatures before a worker runs any ──
             creatures = await service.list_creatures()
-            assert len(creatures) == 0
+            assert {service.home_of(c.creature_id) for c in creatures} == {"_host"}
 
             # ── 5. add_creature on w1 (path-form via studio.deploy) ──
             from kohakuterrarium.core.config.load import load_agent_config
@@ -1150,17 +1148,13 @@ class TestLaboratoryMultiNodeService:
         )
         host_engine_lab = HostEngine(host_cfg, InProcTransport())
         await host_engine_lab.start()
-        # The host coordination engine is Drive-free — it hosts channel objects,
-        # never agents, so it is built with Drive disabled and owns no
-        # DriveManager (design §8.5).
+        # The Drives of this workflow run on the workers.
         host_terrarium = Terrarium(
             session_dir=str(tmp_path / "host-sessions"),
             drive_config=DriveRuntimeConfig(enabled=False),
         )
         assert getattr(host_terrarium, "drives", None) is None
-        service = MultiNodeTerrariumService(
-            host=host_engine_lab, coordination_engine=host_terrarium
-        )
+        service = MultiNodeTerrariumService(host=host_engine_lab, engine=host_terrarium)
 
         async def start_drive_worker(name: str, session_dir):
             cfg = ClientConfig(
@@ -2103,7 +2097,7 @@ class TestLaboratoryAdapterDirect:
                 )
 
                 coord = Terrarium(session_dir=str(tmp_path / "coord"))
-                svc = MultiNodeTerrariumService(host=host, coordination_engine=coord)
+                svc = MultiNodeTerrariumService(host=host, engine=coord)
                 remote = svc.add_remote("evt-w1")
                 acfg = load_agent_config(str(cdir))
                 info = await remote.add_creature(acfg)

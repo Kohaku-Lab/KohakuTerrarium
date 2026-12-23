@@ -13,9 +13,7 @@ from pydantic import BaseModel
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth import verify_admin_token
-from kohakuterrarium.api.auth.dependencies import get_auth_config
-from kohakuterrarium.api.auth.engine_pool import EnginePool
-from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.deps import get_service, has_accounts
 from kohakuterrarium.studio.identity.drive_settings.settings import APPLIED_LIVE
 from kohakuterrarium.studio.nodes import (
     _LocalNodeDriveSettings,
@@ -123,12 +121,10 @@ async def drive_settings_apply(
     """
     result = await _drive_settings_for(service, node).apply()
     if node in _LOCAL_NODES:
-        pool: EnginePool | None = getattr(conn_info.app.state, "engine_pool", None)
-        auth_config = get_auth_config(conn_info)
-        if pool is not None and auth_config.multi_user_enabled:
+        if has_accounts(conn_info.app.state):
             if result.get("result") == APPLIED_LIVE:
                 keep = getattr(service, "engine", None)
-                evicted = pool.evict_others(keep)
+                evicted = conn_info.app.state.scopes.evict_others(keep)
                 applied_engine: str | None = "request"
             else:
                 # No running engine changed, so retaining pooled engines avoids

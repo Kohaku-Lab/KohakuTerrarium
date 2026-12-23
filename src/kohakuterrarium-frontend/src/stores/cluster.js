@@ -4,7 +4,7 @@
  * Modes:
  *   - "standalone": no lab.  ``sites`` is empty, ``isCluster`` false.
  *   - "lab-host"  : at least the host is connected.  ``sites`` lists
- *                   every connected site (host + workers).
+ *                   this server and every connected worker.
  *
  * Hydration:
  *   - ``hydrate()`` reads ``GET /api/nodes`` — a 200 response means

@@ -9,6 +9,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters.terrarium.group import NAMESPACE
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.terrarium.tools.lifecycle import GroupControlNodeTool
 from kohakuterrarium.terrarium.tools.send import GroupSendTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from tests.helpers.two_workers import read_by, team_of_two, two_workers
@@ -114,6 +115,36 @@ async def test_a_message_reaches_a_creature_of_another_machine_once():
         await a.stop()
         stopped = await send(b, "a", "are you there")
         assert "is not running" in stopped.error
+
+
+async def test_a_creature_of_this_computer_manages_its_team_on_a_worker():
+    async with two_workers() as (service, engines, _w1, _w2):
+        here = await service.add_creature(AgentConfig(name="here"))
+        there = await service.add_creature(AgentConfig(name="a"), on_node="w1")
+        await service.connect(here.creature_id, there.creature_id, channel="news")
+        boss = service.engine.get_creature(here.creature_id)
+        a = engines["w1"].get_creature(there.creature_id)
+
+        seen = await status(boss)
+        assert "runs on several machines: _host (yours), w1." in seen
+        assert f"- a [{a.creature_id}]: idle, privileged, on w1\n" in seen
+        assert f"- here [{boss.creature_id}]: idle, privileged, on _host\n" in (
+            await status(a)
+        )
+        assert (await send(boss, "a", "from here")).error is None
+        assert (await send(a, "here", "from there")).error is None
+        await wait_until(lambda: "from here" in read_by(a), timeout=10)
+        await wait_until(lambda: "from there" in read_by(boss), timeout=10)
+
+        a.is_privileged, a.parent_creature_id = False, boss.creature_id
+        stopped = await GroupControlNodeTool()._execute(
+            {"creature_id": "a", "action": "stop"}, context=context_of(boss)
+        )
+        assert stopped.error is None and not a.is_running
+        await service.leave()
+        held_back = await send(boss, "a", "when you are back")
+        assert held_back.error is None, held_back.error
+        assert json.loads(held_back.output)["held_for"] == "w1"
 
 
 async def test_a_message_for_an_absent_machine_waits_and_arrives_in_order(monkeypatch):

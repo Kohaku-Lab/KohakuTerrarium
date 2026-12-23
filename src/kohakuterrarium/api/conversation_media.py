@@ -5,7 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, Request
+from fastapi import Depends
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service_factory
@@ -34,12 +34,10 @@ class ConversationMedia:
     def __init__(
         self,
         service: Callable[[], TerrariumService],
-        mirror: Any,
         folders: SessionFolders,
         paths: HostPaths,
     ) -> None:
         self._service = service
-        self._mirror = mirror
         self._folders = folders
         self._paths = paths
 
@@ -71,12 +69,13 @@ class ConversationMedia:
             session = found.graph_id
         elif creature and (away := service.place_away(session, creature)):
             return away
-        owner = await asyncio.to_thread(self._owner, session)
+        if service.is_here(graph_id=session):
+            return session, HOST_NODE
+        mirror, owner = service.mirror, ""
+        if mirror is not None:
+            owner = await asyncio.to_thread(mirror.owner_of, session)
         meta = lifecycle.meta_for(service).get(session) or {}
         return session, owner or meta.get("on_node") or HOST_NODE
-
-    def _owner(self, graph_id: str) -> str:
-        return self._mirror.owner_of(graph_id) if self._mirror is not None else ""
 
     def _carried(self, graph_id: str, path: str) -> Path | None:
         saved = self._folders.exact(graph_id)
@@ -87,14 +86,12 @@ class ConversationMedia:
 
 
 def get_conversation_media(
-    request: Request,
     service: Callable[[], TerrariumService] = Depends(get_service_factory),
     folders: SessionFolders = Depends(get_session_folders),
     paths: HostPaths = Depends(get_host_paths),
 ) -> ConversationMedia:
     """Dependency: the :class:`ConversationMedia` of the request's caller."""
-    mirror = getattr(request.app.state, "session_mirror", None)
-    return ConversationMedia(service, mirror, folders, paths)
+    return ConversationMedia(service, folders, paths)
 
 
 __all__ = ["ConversationMedia", "get_conversation_media"]

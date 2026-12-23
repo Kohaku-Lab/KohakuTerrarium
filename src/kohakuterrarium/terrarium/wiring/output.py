@@ -77,18 +77,18 @@ class TerrariumOutputWiringResolver:
         """
         if target == ROOT_TARGET:
             root_agent = self._resolve_graph_root_agent(source)
-            if root_agent is None and not self._has_cross_node_peer(target):
+            if root_agent is None and not self._has_cross_node_peer(target, source):
                 self._warn_once(target, "terrarium has no root agent configured")
             return root_agent
 
         handle = self._resolve_handle(target, source=source)
         if handle is None:
-            if not self._has_cross_node_peer(target):
+            if not self._has_cross_node_peer(target, source):
                 self._warn_once(target, "no such creature in the source graph")
             return None
         return handle.agent
 
-    def _has_cross_node_peer(self, target: str) -> bool:
+    def _has_cross_node_peer(self, target: str, source: str | None) -> bool:
         """Return True iff a cross-node forwarder claims this target.
 
         When True, also emit a DEBUG log noting the forward. Used by
@@ -100,7 +100,8 @@ class TerrariumOutputWiringResolver:
         if forwarder is None:
             return False
         try:
-            peer = forwarder.peer_for_target(target)
+            graph_id = self._engine._topology.creature_to_graph.get(source)
+            peer = forwarder.peer_for_target(target, graph_id=graph_id)
         except Exception:
             return False
         if peer is None:
