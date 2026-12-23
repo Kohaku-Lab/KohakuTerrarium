@@ -144,3 +144,35 @@ def test_going_inline_closes_a_line_for_good(app):
     shown = lines.screen()
     assert "A note" in shown and "▾" not in shown and "what it holds" not in shown
     assert not lines.host.controls
+
+
+@pytest.mark.parametrize("skipped", ["", "nothing to summarize yet"])
+def test_a_compaction_never_stands_inside_a_running_reply(app, skipped):
+    view = Lines(app, inline=False).view
+    view.render("compact_start", 1)
+    view.render("text", "The answer ")
+    view.render("compact_end", 1, "" if skipped else "THE-SUMMARY", skipped)
+    view.render("text", "is whole.")
+    view.render("assistant_end")
+    app.sync()
+    shown = "\n".join(app.screen())
+    said = f"compaction skipped: {skipped}" if skipped else "context compacted"
+    assert "The answer is whole." in shown
+    assert shown.index("The answer is whole.") < shown.index(said)
+    assert "compacting context" not in shown
+
+
+def test_a_recorded_compaction_stands_behind_the_reply_it_ended_in(app):
+    lines = Lines(app, inline=False)
+    events = [
+        {"type": "text_chunk", "content": "The answer "},
+        {"type": "compact_complete", "round": 1, "summary": "THE-SUMMARY"},
+        {"type": "text_chunk", "content": "is whole."},
+        {"type": "processing_end"},
+        {"type": "compact_complete", "round": 2, "summary": "SECOND"},
+    ]
+    replay(lines.view, events, dividers=False)
+    shown = lines.screen()
+    places = ["The answer is whole.", "compacted · round 1", "compacted · round 2"]
+    assert [shown.count(place) for place in places] == [1, 1, 1]
+    assert sorted(places, key=shown.index) == places

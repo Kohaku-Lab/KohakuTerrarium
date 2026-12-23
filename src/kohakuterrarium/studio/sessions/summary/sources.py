@@ -27,6 +27,7 @@ SUMMARY_PROMPT = (
 )
 
 _SPACE = re.compile(r"\s+")
+_HEADING = re.compile(r"^#+ .*$", re.MULTILINE)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s|(?<=[。！？])")
 
 
@@ -53,7 +54,11 @@ def heuristic_text(messages: list | None) -> str:
 
 
 def compaction_text(summary: str) -> str:
-    text = _SPACE.sub(" ", summary or "").strip().lstrip("#*- ").strip()
+    """The first sentence below the first heading; the heading when nothing is below."""
+    below = [part.strip() for part in _HEADING.split(summary or "") if part.strip()]
+    heading = (summary or "").strip().partition("\n")[0]
+    first = below[0].split("\n\n", 1)[0] if below else heading
+    text = _SPACE.sub(" ", first).strip().lstrip("#*- ").strip()
     if not text:
         return ""
     return one_line(_SENTENCE_END.split(text, 1)[0])
