@@ -1,0 +1,43 @@
+"""Name the project a folder belongs to, the same from every worktree of it."""
+
+import hashlib
+import os
+import re
+from pathlib import Path
+
+from kohakuterrarium.utils.gitview.process import GitViewError
+from kohakuterrarium.utils.gitview.repo import find_repo
+
+_HASH_LENGTH = 10
+_NAME_LENGTH = 40
+_UNSAFE = re.compile(r"[^\w.-]+")
+
+
+def project_key(path: str | Path) -> str:
+    """``<folder name>-<hash>`` of the project that contains ``path`` (blocking).
+
+    The project is the main checkout of the Git repository around ``path``, so
+    its subfolders and linked worktrees share one key. Outside a repository it
+    is the folder itself. The key can be used as a folder name.
+    """
+    root = _project_root(Path(os.path.realpath(path)))
+    digest = hashlib.sha256(os.path.normcase(root).encode("utf-8", "surrogatepass"))
+    name = _UNSAFE.sub("-", root.name).strip("-.")[:_NAME_LENGTH] or "root"
+    return f"{name}-{digest.hexdigest()[:_HASH_LENGTH]}"
+
+
+def _project_root(folder: Path) -> Path:
+    """The main checkout around ``folder``, a bare repository, or ``folder``."""
+    try:
+        repo = find_repo(folder)
+    except (GitViewError, OSError):
+        return folder
+    if repo is None:
+        return folder
+    if not repo.is_linked:
+        return repo.root
+    common = Path(os.path.realpath(repo.common_dir))
+    return common.parent if common.name == ".git" else common
+
+
+__all__ = ["project_key"]

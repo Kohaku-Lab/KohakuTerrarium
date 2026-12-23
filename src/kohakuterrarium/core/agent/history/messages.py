@@ -372,6 +372,7 @@ class AgentMessagesMixin:
                 self._turn_index,
                 self._branch_id,
                 ppath,
+                replaces=(source.turn_index, source.branch_id),
             )
             conv.get_messages()[last_user].metadata["event_id"] = event_id
         if self.session_store is not None and any(
@@ -684,6 +685,7 @@ class AgentMessagesMixin:
                 self._turn_index,
                 self._branch_id,
                 ppath,
+                replaces=(target_turn_index, resolved_branch),
             )
         persist_branch_view(
             self.session_store, self.config.name, live_branch_path(self)

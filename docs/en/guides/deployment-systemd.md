@@ -20,7 +20,7 @@ systemd.
 
 - Linux (any distro using systemd ≥ 240: Ubuntu 20.04+, Debian 11+,
   Fedora 36+, RHEL 9+ all work).
-- A Python ≥ 3.10 install with the `kohakuterrarium` package and
+- A Python install (only Python 3.12 and newer is tested) with the `kohakuterrarium` package and
   the `kt` / `kt-aio` console scripts on `PATH`. Install the wheel
   system-wide or into a venv on `PATH`:
 

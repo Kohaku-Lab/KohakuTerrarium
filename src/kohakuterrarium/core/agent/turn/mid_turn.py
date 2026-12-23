@@ -306,7 +306,7 @@ class AgentMidTurnMixin:
         )
 
     async def _record_injected_input_event(
-        self, content: Any, *, pending_id: str | None = None
+        self, content: Any, *, pending_id: str | None = None, source: str = ""
     ) -> None:
         """Append a ``user_input_injected`` event at the current
         ``(turn_index, branch_id)``. Distinct from ``user_input`` so
@@ -320,6 +320,8 @@ class AgentMidTurnMixin:
             payload = {"content": content}
             if pending_id:
                 payload["pending_id"] = pending_id
+            if source:
+                payload["source"] = source
             await store.run(
                 store.append_event,
                 self.config.name,

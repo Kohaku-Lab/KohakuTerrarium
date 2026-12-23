@@ -251,12 +251,17 @@ describe("at the computer", () => {
     expect(server.asked.at(-1)[2]).toMatchObject({ name: "kt.mine.example" })
     expect(section.get("[data-address]").text()).toBe(address)
 
-    ElMessageBox.confirm.mockRejectedValueOnce("cancel")
+    expect(button(section, "forget").text()).toBe("Set up again: removes this address")
+    const device = (id, place) => ({ id, name: id, place, used_at: 0, connected: false })
+    const devices = [device("a", address), device("b", address), device("c", "home")]
+    server.status = { ...server.status, devices }
+    await poller.callback()
+    await flushPromises()
+    expect(button(section, "forget").text()).toContain("its paired devices (2)")
+    ElMessageBox.confirm.mockClear()
     await button(section, "forget").trigger("click")
     await flushPromises()
-    expect(server.asked.some(([name]) => name === "forgetSetup")).toBe(false)
-    await button(section, "forget").trigger("click")
-    await flushPromises()
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
     expect(server.asked).toContainEqual(["forgetSetup", "cloudflare_fixed"])
   })
 

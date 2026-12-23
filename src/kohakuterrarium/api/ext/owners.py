@@ -106,6 +106,13 @@ class PackageHandlers:
 HANDLERS = PackageHandlers()
 
 
+def _sent_context(context: UICallContext) -> dict[str, Any]:
+    """``context`` for the node of a creature, which has folders of its own."""
+    sent = asdict(context)
+    del sent["account_dir"]
+    return sent
+
+
 @dataclass(frozen=True)
 class PackageOwner:
     """A package's handler, which every user of this host shares."""
@@ -159,7 +166,9 @@ class CreatureOwner:
     ) -> Any:
         try:
             return await self.service.node_call(
-                name, {**args, "context": asdict(context)}, creature=self.creature_id
+                name,
+                {**args, "context": _sent_context(context)},
+                creature=self.creature_id,
             )
         except NodeOperationError as exc:
             raise OwnerUnsupportedError(str(exc)) from exc
@@ -170,7 +179,9 @@ class CreatureOwner:
         """Pass every push to ``deliver``; ``lost`` hears why they ended early."""
         try:
             stream = await self.service.node_stream(
-                "owners.events", {"context": asdict(context)}, creature=self.creature_id
+                "owners.events",
+                {"context": _sent_context(context)},
+                creature=self.creature_id,
             )
         except NodeOperationError as exc:
             raise OwnerUnsupportedError(str(exc)) from exc

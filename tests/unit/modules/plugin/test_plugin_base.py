@@ -25,6 +25,7 @@ from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.output import OutputRecorder
+from kohakuterrarium.utils.project_key import project_key
 
 
 class _FakeStore:
@@ -88,6 +89,23 @@ class TestPluginContextNoAgent:
         ctx = PluginContext(agent_name="a")
         assert ctx.pin_message("persona", "user", "hi") is False
         assert ctx.unpin_message("persona") is False
+
+    async def test_host_hooks_work_without_an_agent(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+        ctx = PluginContext(
+            agent_name="solo", working_dir=tmp_path, _plugin_name="journal"
+        )
+        assert await ctx.conversation() == []
+        assert ctx.background_model() is None
+        ctx.record_usage("journal", {"prompt_tokens": 3})
+        assert ctx.data_dir() == tmp_path / "config" / "plugins" / "journal"
+        info = ctx.creature
+        assert (info.name, info.config_ref, info.working_dir) == (
+            "solo",
+            "solo",
+            tmp_path,
+        )
+        assert info.project_key == project_key(tmp_path)
 
     def test_get_state_returns_none_without_store(self):
         ctx = PluginContext(agent_name="a", _plugin_name="p")
