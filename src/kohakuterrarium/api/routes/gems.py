@@ -175,7 +175,6 @@ def _work_values(body: WorkBody, gem: LivingGem) -> dict[str, Any]:
     if "wake" not in values:
         return values
     text = values["wake"].strip()
-    values["woken_until"] = gem.now()
     values["wake"] = None
     if text and text.lower() != "none":
         try:

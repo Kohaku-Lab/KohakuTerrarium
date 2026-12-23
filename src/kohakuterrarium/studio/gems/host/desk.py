@@ -149,7 +149,6 @@ class Desk:
             values["state"] = given["state"]
         if "wake" in given:
             values["wake"] = self._rule(given["wake"])
-            values["woken_until"] = self._now()
         if "session" in given:
             session_id = find_running(self._service, str(given["session"]).strip())
             if session_id is None or session_id == self._home():
