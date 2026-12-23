@@ -31,6 +31,7 @@ from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.handles import (  # noqa: F401 — re-exports
     Session,
     SessionListing,
+    channel_row,
     now_iso,
 )
 from kohakuterrarium.studio.sessions.module_defaults import (
@@ -471,13 +472,7 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
             if isinstance(ch, dict):
                 channels.append(ch)
             else:
-                channels.append(
-                    {
-                        "name": name,
-                        "channel_type": getattr(ch, "channel_type", "broadcast"),
-                        "description": getattr(ch, "description", ""),
-                    }
-                )
+                channels.append(channel_row(ch))
     if channels:
         sess.channels = channels
     return sess

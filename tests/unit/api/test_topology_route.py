@@ -9,6 +9,7 @@ from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.api.routes.sessions_v2 import topology as topology_mod
+from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 
 
@@ -160,11 +161,19 @@ class TestUpdateChannel:
                 "direct": False,
                 "creator": "alice",
                 "closed": True,
+                "attendance": [],
             }
             client.patch(f"{url}/work", json={"description": "new"})
             listed = {c["name"]: c for c in client.get(url).json()}
             assert listed["work"]["description"] == "new"
             assert listed["work"]["closed"] is True
+            wire_creature_on_engine(
+                engine, gid, "alice", "work", "listen", enabled=True
+            )
+            lines = client.get(f"{url}/work").json()["attendance"]
+            assert [(line["name"], line["joined"]) for line in lines] == [
+                ("alice", True)
+            ]
             assert client.patch(f"{url}/none", json={}).status_code == 404
             missing = client.patch("/topology/none/channels/work", json={})
             assert missing.status_code == 404

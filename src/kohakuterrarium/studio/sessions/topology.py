@@ -8,6 +8,7 @@ sub-agent communication.
 
 from typing import Any
 
+from kohakuterrarium.studio.sessions.handles import channel_row
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.utils.logging import get_logger
@@ -34,20 +35,7 @@ async def add_channel(
     """
     _ = channel_type
     info = await service.add_channel(session_id, name, description=description)
-    return _channel_dict(info)
-
-
-def _channel_dict(info: Any) -> dict[str, Any]:
-    """The JSON fields of one graph channel."""
-    return {
-        "name": info.name,
-        "type": "broadcast",
-        "description": info.description,
-        "scope": "shared",
-        "direct": info.direct,
-        "creator": info.creator,
-        "closed": info.closed,
-    }
+    return channel_row(info)
 
 
 async def update_channel(
@@ -62,7 +50,7 @@ async def update_channel(
     info = await service.update_channel(
         session_id, name, description=description, closed=closed
     )
-    return _channel_dict(info)
+    return channel_row(info)
 
 
 async def rename_channel(
@@ -95,7 +83,7 @@ async def list_channels(
 ) -> list[dict[str, Any]]:
     """List shared channels through the service that owns the session graph."""
     channels = await service.list_channels(session_id)
-    return [_channel_dict(channel) for channel in channels]
+    return [channel_row(channel) for channel in channels]
 
 
 async def channel_info(
@@ -134,7 +122,7 @@ async def channel_info(
             exc_info=True,
         )
         history = []
-    return {**_channel_dict(target), "history": history}
+    return {**channel_row(target), "history": history}
 
 
 async def send_to_channel(
