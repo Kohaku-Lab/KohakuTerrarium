@@ -113,3 +113,10 @@ it("says where a session stands, and nothing of one the user ended", () => {
   expect(standingOf({ status: "away" }).icon).toBe("i-carbon-cloud-offline")
   expect(standingOf({ status: "" })).toBeNull()
 })
+
+it("says of a last turn that went wrong, running or not, but first that it was interrupted", () => {
+  const said = (row) => standingOf({ ...row, failed: true }).text
+  expect(said({ live: {} })).toBe("history.failed")
+  expect(said({ status: "" })).toBe("history.failed")
+  expect(said({ status: "crashed" })).toBe("history.interrupted")
+})

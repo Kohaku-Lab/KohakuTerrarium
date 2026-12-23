@@ -101,6 +101,8 @@ class SessionIndexEntry:
     last_user: str = ""
     last_reply: str = ""
     turn_count: int = 0
+    # Whether the primary creature's last turn ended with an error.
+    last_turn_failed: bool = False
     lifecycle: dict = field(default_factory=dict)
     pwd_change_pending: bool = False
     pwd_change_error: dict | None = None
@@ -108,8 +110,6 @@ class SessionIndexEntry:
     owners: list[str] = field(default_factory=list)
     # The name of the Gem or Symbiont that started it; an older row has none.
     started_by: str = ""
-    # Whether the primary creature's last turn ended with an error.
-    last_turn_failed: bool = False
 
     _search_rowid: int = 0
 
@@ -192,12 +192,12 @@ class SessionIndexEntry:
             last_user=str(exchange.get("last_user") or ""),
             last_reply=str(exchange.get("last_reply") or ""),
             turn_count=int(exchange.get("turn_count") or 0),
+            last_turn_failed=bool((run or {}).get("failed")),
             lifecycle=dict(run_state.read_lifecycle(meta)),
             pwd_change_pending=bool(meta.get(PENDING_KEY)),
             pwd_change_error=meta.get(FAILURE_KEY),
             owners=owners_of(meta),
             started_by=starter_name(meta),
-            last_turn_failed=bool((run or {}).get("failed")),
         )
 
     @classmethod
@@ -242,12 +242,12 @@ class SessionIndexEntry:
             "last_user",
             "last_reply",
             "turn_count",
+            "last_turn_failed",
             "lifecycle",
             "pwd_change_pending",
             "pwd_change_error",
             "owners",
             "started_by",
-            "last_turn_failed",
             "_search_rowid",
         ):
             if f in d:

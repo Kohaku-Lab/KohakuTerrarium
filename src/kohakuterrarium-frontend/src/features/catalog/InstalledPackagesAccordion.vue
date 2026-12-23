@@ -18,7 +18,8 @@
               {{ pkg.version || "?" }}
             </span>
             <span v-if="pkg.editable && !pkg.local" class="chip-iolite !text-[12px]" :title="t('library.editable.hint')">{{ t("library.editable") }}</span>
-            <span v-if="latestFor(pkg)" class="chip-aqua !text-[12px]" :title="t('library.update.available', { version: latestFor(pkg) })">
+            <span v-if="latestFor(pkg) && pkg.editable" class="text-[12px] text-warm-500" data-test="newer-than-link">{{ t("library.update.linked", { version: latestFor(pkg) }) }}</span>
+            <span v-else-if="latestFor(pkg)" class="chip-aqua !text-[12px]" :title="t('library.update.available', { version: latestFor(pkg) })">
               <span class="i-carbon-arrow-up text-[12px] mr-0.5" />
               {{ t("library.update.to", { version: latestFor(pkg) }) }}
             </span>
