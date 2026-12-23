@@ -3828,7 +3828,11 @@ terrarium:
         assert client.delete(f"/api/sessions/{team_file}").status_code == 200
         assert went_in <= {*listed()}
         assert in_terminal() == ({*listed()}, {*listed()})
-        # It goes on as a session of its own, also a second time.
+        # It does not count as running or crashed, and goes on as a session of its
+        # own, also a second time.
+        rows = client.get("/api/sessions", params={"limit": 100}).json()["sessions"]
+        ended = {row["stop_reason"] for row in rows if row["name"] in went_in}
+        assert ended == {"user"}
         for words in ("a walrus again", "a walrus once more"):
             resp = client.post(f"/api/sessions/{dave_file}/resume")
             assert resp.status_code == 200, resp.text
