@@ -554,9 +554,9 @@ how many may live below); channels carry `creator` and `closed`.
 
 | Method + path | Purpose |
 |---|---|
-| `DELETE /api/sessions/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. |
-| `PUT /api/sessions/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `generations` and/or `total`, a number from 0 or `"unlimited"`. Returns `{"generations_left", "spawn"}`. |
-| `PATCH /api/sessions/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. |
+| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `generations` and/or `total`, a number from 0 or `"unlimited"`. Returns `{"generations_left", "spawn"}`. |
+| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
 
 ### Live creature jobs
 

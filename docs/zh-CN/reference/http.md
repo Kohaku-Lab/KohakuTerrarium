@@ -478,9 +478,9 @@ Creature 带有 `parent_creature_id`、`generations_left`（`null`：不限）�
 
 | 方法 + 路径 | 用途 |
 |---|---|
-| `DELETE /api/sessions/{session_id}/creatures/{creature_id}` | 移除一只 Creature。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。 |
-| `PUT /api/sessions/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `generations` 与／或 `total`，从 0 起的整数或 `"unlimited"`。返回 `{"generations_left", "spawn"}`。 |
-| `PATCH /api/sessions/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只 Creature。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。 |
+| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `generations` 与／或 `total`，从 0 起的整数或 `"unlimited"`。返回 `{"generations_left", "spawn"}`。 |
+| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
 
 ### 运行中 creature 的 job
 
