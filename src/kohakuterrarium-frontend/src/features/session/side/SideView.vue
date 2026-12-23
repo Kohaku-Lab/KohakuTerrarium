@@ -29,7 +29,7 @@ import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
 /**
  * The side view beside the chat column: a side content (canvas, file, sub-agent,
- * conversation peek, drive, terminal, graph) or a pinned widget, in a
+ * conversation peek, drive, terminal, creature's screen, graph) or a pinned widget, in a
  * frame resizable between 30% and 60% of the chat tab's width.
  */
 const props = defineProps({ side: { type: Object, required: true } })
@@ -53,6 +53,7 @@ const SIDE_ICONS = {
   peek: "i-carbon-chat",
   drive: "i-carbon-task",
   terminal: "i-carbon-terminal",
+  screen: "i-carbon-screen",
   graph: "i-carbon-network-3",
   widget: "i-carbon-apps",
   widgets: "i-carbon-apps",

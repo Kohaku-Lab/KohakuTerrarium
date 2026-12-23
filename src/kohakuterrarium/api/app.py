@@ -117,6 +117,7 @@ from kohakuterrarium.api.routes.identity import api_keys as identity_api_keys
 from kohakuterrarium.api.routes.identity import audit as identity_audit
 from kohakuterrarium.api.routes.identity import codex as identity_codex
 from kohakuterrarium.api.routes.identity import grok as identity_grok
+from kohakuterrarium.api.routes.identity import computer as identity_computer
 from kohakuterrarium.api.routes.identity import config_files as identity_config_files
 from kohakuterrarium.api.routes.identity import llm as identity_llm
 from kohakuterrarium.api.routes.identity import mcp as identity_mcp
@@ -205,6 +206,7 @@ from kohakuterrarium.api.ws import search_build as ws_search_build
 from kohakuterrarium.api.ws import observer as ws_observer
 from kohakuterrarium.api.ws import pty as ws_pty
 from kohakuterrarium.api.ws import runtime_graph as ws_runtime_graph
+from kohakuterrarium.api.ws import screen as ws_screen
 from kohakuterrarium.api.ws import trace as ws_trace
 
 _FILE_ERROR_STATUS = {
@@ -624,6 +626,7 @@ def create_app(
     app.include_router(ws_search_build.router, tags=["ws"])
     app.include_router(ws_observer.router, tags=["ws"])
     app.include_router(ws_pty.router, tags=["ws"])
+    app.include_router(ws_screen.router, tags=["ws"])
     app.include_router(ws_runtime_graph.router, tags=["ws"])
     app.include_router(ws_trace.router, tags=["ws"])
 
@@ -730,6 +733,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(identity_spawn.router, prefix="/api/settings", tags=["identity"])
     app.include_router(identity_node.router, prefix="/api/settings", tags=["identity"])
     app.include_router(own_node.router, prefix="/api/node", tags=["system"])
+    app.include_router(
+        identity_computer.router, prefix="/api/settings", tags=["identity"]
+    )
     app.include_router(
         identity_settings.router, prefix="/api/settings", tags=["identity"]
     )

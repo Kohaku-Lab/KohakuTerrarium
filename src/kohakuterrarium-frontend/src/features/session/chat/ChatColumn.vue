@@ -45,6 +45,7 @@ import { isMine, messageId } from "@/features/room/model/rows"
 import SideConversationHost from "@/features/chat/subagent/SideConversationHost.vue"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
+import { provideScreenLink } from "@/features/chat/tools/screenLink"
 import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
 import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
@@ -56,7 +57,7 @@ import { useBottomFootprint } from "@/features/session/chat/useBottomFootprint"
 import { useComposerSend } from "@/features/session/chat/useComposerSend"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
-import { SenderFiles, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
+import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useFirstMessage } from "@/features/shell/newSession/firstMessage"
@@ -101,6 +102,7 @@ const tabKey = computed(() => (props.second ? chat.secondTab : chat.activeTab) |
 const column = props.second ? ctx.secondColumn : ctx.column
 const instanceId = computed(() => ctx.instance.value?.id || chat._instanceId || null)
 provideConversationFiles(ctx, () => tabKey.value)
+provideScreenLink(() => ctx.openSide("screen", { creature: fileScope(ctx, tabKey.value).creature }))
 
 watch(
   () => [tabKey.value, chat._instanceGeneration, chat.wsStatus, chat._historyLoaded],

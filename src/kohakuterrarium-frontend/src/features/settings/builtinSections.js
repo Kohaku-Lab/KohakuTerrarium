@@ -12,6 +12,10 @@ const SetupSection = lazyView(() => import("@/features/setup/settings/SetupSecti
 
 const mayChangeHost = () => useAuthStore().mayChangeHost
 
+const ComputerSection = lazyView(() => import("@/features/settings/computer/ComputerSection.vue"), {
+  prefetch: false,
+})
+
 /** Built-in sections; SettingsPage renders each by id. Icon classes live here so the icon scan sees them. */
 const BUILTIN_SECTIONS = [
   {
@@ -103,6 +107,17 @@ const BUILTIN_SECTIONS = [
     order: 10,
     keywords: ["session", "summary", "drive"],
     visible: mayChangeHost,
+  },
+  {
+    id: "computer",
+    labelKey: "computer.section",
+    descriptionKey: "computer.desc",
+    icon: "i-carbon-cursor-1",
+    group: "agents",
+    order: 30,
+    keywords: ["computer use", "desktop", "mouse", "keyboard", "docker", "wsl", "browser"],
+    visible: mayChangeHost,
+    component: ComputerSection,
   },
   {
     id: "account",
