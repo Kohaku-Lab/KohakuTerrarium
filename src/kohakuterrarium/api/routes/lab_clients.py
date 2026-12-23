@@ -1,9 +1,8 @@
-"""Control the workers of an account, its transient blocklist and worker tokens.
+"""Control the workers of an account, its blocked machines and worker tokens.
 
-These routes are available only while workers may connect. Blocking rejects future
-handshakes and evicts an active client, but the blocklist is intentionally
-process-local; rotating the token is the durable way to invalidate access after a
-restart.
+These routes are available only while workers may connect. Blocking evicts a
+connected worker and keeps out its machine until it is unblocked. Rotating the
+token keeps out everybody who has the old one.
 """
 
 from typing import Any, Literal
@@ -96,20 +95,15 @@ async def disconnect_client(
 async def block_client(
     node_id: str, body: BlockReason, host: HostEngine = Depends(workers_host)
 ) -> dict[str, Any]:
-    """Block future handshakes for ``node_id`` and evict it if connected.
+    """Keep out the machine of worker ``node_id``, under any name; evict it if connected.
 
-    The block is process-local; rotating the pairing token is required to
-    invalidate credentials across host restarts.
+    A machine that was never connected is known by the name until it tries to join.
     """
-    host.block_client_id(node_id)
-    # A block must take effect immediately, not only on the next handshake.
-    client = host._clients.get(node_id)
-    if client is not None:
-        try:
-            await host._disconnect_client(client, reason="operator-block")
-        except Exception as e:  # pragma: no cover - defensive
-            logger.exception("block disconnect failed", node_id=node_id)
-            raise HTTPException(500, f"block disconnect failed: {e}") from e
+    try:
+        await host.block_client(node_id)
+    except Exception as e:  # pragma: no cover - defensive
+        logger.exception("block disconnect failed", node_id=node_id)
+        raise HTTPException(500, f"block disconnect failed: {e}") from e
     return {
         "status": "ok",
         "node_id": node_id,
@@ -122,8 +116,8 @@ async def block_client(
 async def unblock_client(
     node_id: str, host: HostEngine = Depends(workers_host)
 ) -> dict[str, Any]:
-    """Remove ``node_id`` from the blocklist."""
-    host.unblock_client_id(node_id)
+    """Let the worker ``node_id`` and its machine join again."""
+    host.unblock_client(node_id)
     return {
         "status": "ok",
         "node_id": node_id,
@@ -133,7 +127,7 @@ async def unblock_client(
 
 @router.get("/clients/blocklist")
 async def list_blocked(host: HostEngine = Depends(workers_host)) -> dict[str, Any]:
-    """Return the blocked client IDs."""
+    """Return the names of the blocked workers."""
     return {"blocked": sorted(host.blocked_clients())}
 
 

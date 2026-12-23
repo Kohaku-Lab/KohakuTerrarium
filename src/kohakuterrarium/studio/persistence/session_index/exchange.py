@@ -6,11 +6,16 @@ feedback skipped), the last reply text after it, and the number of prompts.
 """
 
 import json
+import re
+import sys
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
+from kohakuterrarium.core.jobs.job import without_job_list
+from kohakuterrarium.modules.trigger.channel_text import said_in_channel
 
 QUOTE_LIMIT = 400
+_SENDER = re.compile(r"^\[direct from [^\]\n]*\]\s*")
 EMPTY_EXCHANGE = {"last_user": "", "last_reply": "", "turn_count": 0}
 
 
@@ -43,6 +48,26 @@ def flatten_text(content: Any, limit: int = 200) -> str:
     if isinstance(content, dict):
         return flatten_text([content], limit)
     return str(content)[:limit]
+
+
+def prompt_text(content: Any, limit: int = 200) -> str:
+    """The bounded text of a prompt, without who sent it, where it came from and
+    the running jobs listed before it."""
+    return _said(flatten_text(content, sys.maxsize))[:limit]
+
+
+def _said(text: str) -> str:
+    return _SENDER.sub("", said_in_channel(without_job_list(text)).strip())
+
+
+def saved_summary(meta: dict) -> dict[str, str]:
+    """``{text, source}`` of a session's one-line summary, empty without one."""
+    saved = meta.get("summary")
+    saved = saved if isinstance(saved, dict) else {}
+    return {
+        "text": _said(str(saved.get("text") or "")),
+        "source": str(saved.get("source") or ""),
+    }
 
 
 def primary_agent(meta: dict) -> str:
@@ -80,7 +105,7 @@ def _prompt_indexes(messages: list) -> list[int]:
     return [
         i
         for i, m in enumerate(messages)
-        if is_user_prompt(m) and flatten_text(m.get("content")).strip()
+        if is_user_prompt(m) and prompt_text(m.get("content"))
     ]
 
 
@@ -113,7 +138,7 @@ def recent_exchanges(
         out.append(
             {
                 "turn": turn,
-                "user": flatten_text(messages[start].get("content"), limit).strip(),
+                "user": prompt_text(messages[start].get("content"), limit),
                 "reply": _reply_after(messages, start + 1, stop, limit),
             }
         )

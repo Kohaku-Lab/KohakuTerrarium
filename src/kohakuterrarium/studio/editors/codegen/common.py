@@ -5,21 +5,8 @@ by tool, plugin, trigger, sub-agent, and I/O editors.
 """
 
 import textwrap
-from typing import Protocol
 
 import libcst as cst
-
-
-class RoundTripError(ValueError):
-    """Raised when an AST-based round-trip cannot preserve the file."""
-
-
-class Codegen(Protocol):
-    """Protocol implemented by each per-kind codegen module."""
-
-    def render_new(self, form: dict) -> str: ...
-    def update_existing(self, source: str, form: dict, execute_body: str) -> str: ...
-    def parse_back(self, source: str) -> dict: ...
 
 
 def parse(source: str) -> cst.Module:

@@ -47,8 +47,27 @@ def artifacts_dir_for(session_path: Path) -> Path:
     return target
 
 
+def _folder_before_upgrade(artifacts: Path) -> Path | None:
+    """The artifacts folder of the session file that ``artifacts``' was made from."""
+    stem = artifacts.name.removesuffix(".kohakutr.artifacts")
+    if stem == artifacts.name:
+        return None
+    older = real_path(artifacts.with_name(f"{stem}.artifacts"))
+    return older if older.parent == real_path(artifacts).parent else None
+
+
+def has_artifacts(session_path: Path) -> bool:
+    """Whether the session file has artifacts, its own or those from before an upgrade."""
+    artifacts = artifacts_folder(session_path)
+    older = _folder_before_upgrade(artifacts)
+    return artifacts.is_dir() or (older is not None and older.is_dir())
+
+
 def resolve_artifact_file(artifacts: Path, filepath: str) -> Path:
-    """Resolve an existing artifact without allowing traversal or symlink escapes."""
+    """Resolve an existing artifact without allowing traversal or symlink escapes.
+
+    A file made before the session was upgraded to a newer format is found too.
+    """
     if not filepath:
         raise InvalidRequestError("empty filepath")
     rel = Path(filepath)
@@ -59,9 +78,12 @@ def resolve_artifact_file(artifacts: Path, filepath: str) -> Path:
         candidate.relative_to(real_path(artifacts))
     except ValueError:
         raise InvalidRequestError("path escapes artifacts")
-    if not candidate.is_file():
+    if candidate.is_file():
+        return candidate
+    older = _folder_before_upgrade(artifacts)
+    if older is None:
         raise NotFoundError("artifact not found")
-    return candidate
+    return resolve_artifact_file(older, filepath)
 
 
 def artifact_target(artifacts_dir: Path, filename: str) -> Path:

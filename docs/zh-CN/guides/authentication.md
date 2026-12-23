@@ -1,6 +1,6 @@
 ---
 title: 身份验证
-summary: 四个可选的身份验证层（主机令牌、管理员密码、用户账户）在 API 服务器边界堆叠。按部署形态配置；默认全部关闭（当前行为）。
+summary: 四个可选的身份验证层（主机令牌、管理员密码、用户账户）在 API 服务器边界堆叠。按部署形态配置；默认全部关闭。
 tags:
   - guides
   - deployment
@@ -13,6 +13,19 @@ KohakuTerrarium 默认以无身份验证模式运行，适合桌面应用在 loo
 上运行，操作系统用户即是信任边界。其他场景（局域网主机、家庭服务器、
 互联网暴露的部署）有四个可选的身份验证层在 API 服务器上堆叠。每一层
 都通过 ``[auth]`` 配置节段选择性启用；默认值保留单用户开放主机行为。
+
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | 命令行、文件 |
+|---|---|---|
+| 设置或更换主机令牌 | **管理** → **安全** | `kt admin set-host-token`、`kt admin rotate-host-token` |
+| 设置或更换管理员令牌 | **管理** → **安全** | `kt admin set-admin-token` |
+| 启用账户 | | `config.toml` 的 `multi_user` |
+| 添加账户、选择它能做什么 | **管理** → **用户** | `kt admin users add`、`trust`、`limit` |
+| 让别人自己创建账户 | **管理** → **邀请** | `kt admin invitations create` |
+| 让应用连到另一台服务器 | 侧边栏的服务器名称 → **添加服务器** | |
+
+启用账户时，管理员才看得到 **管理**。ktui 不能设置这些。
 
 ## 四个层级
 
@@ -169,7 +182,8 @@ kt admin rotate-host-token
 
 **Loopback 旁路。** 默认情况下，来自 ``127.0.0.1`` / ``::1`` 的请求
 跳过 L2（``loopback_bypass = true``）。这让桌面应用使用顺畅：你的
-应用不需要知道令牌就能与自己捆绑的主机通信。在反向代理后的生产部署
+应用不需要知道令牌就能与自己捆绑的主机通信。在这台电脑的浏览器里开着
+的网站也一样，“设置 → 检查”会列出这一点。在反向代理后的生产部署
 中禁用此功能：
 
 ```toml
@@ -410,9 +424,8 @@ API 令牌和邀请由 CSPRNG 生成并以哈希形式存储，DB 泄漏无法�
 - [Docker 部署](deployment-docker.md)：通过 ``secrets:`` 挂载
   传递 ``[auth]`` 配置
 - [systemd 部署](deployment-systemd.md)：通过 ``LoadCredential=``
-  指令传递 ``[auth]`` 配置
+  命令传递 ``[auth]`` 配置
 - [反向代理部署](deployment-reverse-proxy.md)：TLS 终止 +
   CORS 白名单用于托管的静态前端
 
-
-如需将本机已登录的 Antigravity CLI（``agy``）作为外部智能体运行，请安装官方扩展包 [``@kt-agy``](https://github.com/Kohaku-Lab/kt-agy)。
+要把本机已登录的 Antigravity CLI（``agy``）当作外部生物使用，请安装官方的 [``@kt-agy``](https://github.com/Kohaku-Lab/kt-agy) 包。

@@ -5,6 +5,7 @@ import asyncio
 import pytest
 
 from kohakuterrarium.studio.manage.targets import main_creature
+from kohakuterrarium.terrarium.service.direct import question_of
 
 from tests.helpers.waiting import wait_until
 
@@ -52,6 +53,22 @@ async def test_the_user_the_own_session_and_strangers(desk):
         assert (await desk("kt_send", to=to, text="x")).failed
     assert (await desk("kt_change", action="stop", at=own.graph_id)).failed
     assert own.graph_id in desk.life.engine._session_stores
+
+
+async def test_words_to_a_creature_that_asks_say_how_to_answer(desk):
+    creature = await desk.life.creature("helper", "Asker")
+    session = desk.life.file_of(creature)
+    await desk.life.service.toggle_plugin(creature.creature_id, "permgate", False)
+    turn = asyncio.create_task(creature.agent.run("[direct from me] ask first"))
+    await wait_until(lambda: question_of(creature) is not None)
+    question = question_of(creature).id
+    late = await desk("kt_send", to=session, text="blue")
+    assert late.did["do"] == "wrote" and f"To answer, send to {question}" in late.text
+    assert question_of(creature).id == question
+    answered = await desk("kt_send", to=f"{session}/{question}", text="blue")
+    assert answered.did["do"] == "answered"
+    await asyncio.wait_for(turn, 10)
+    assert question_of(creature) is None
 
 
 async def test_two_sessions_of_one_name_need_the_id(desk):
@@ -115,7 +132,7 @@ async def test_name_model_and_end(desk):
     store = desk.life.engine._session_stores[sid]
     desk.book.follows[str(store.path)] = True
     ended = await desk("kt_change", action="end", at=sid)
-    assert ended.did == {"do": "end", "session": word, "at": sid}
+    assert ended.did == {"do": "end", "session": word, "title": "Better", "at": sid}
     assert desk.book.follows == {}, "it does not hear of what it did itself"
     assert desk.life.engine._session_stores == {}
 
@@ -137,3 +154,23 @@ async def test_mistakes(desk, args, words):
 async def test_an_unknown_operation_and_the_list(desk):
     assert (await desk("kt_fly")).failed
     assert (await desk("kt_work", item="g1")).text == "list ['item']"
+
+
+async def test_what_it_did_names_the_session_as_the_user_does(desk):
+    creature = await desk.life.creature("helper", "Limiter")
+    word = desk.life.file_of(creature)
+    for name, args in (
+        ("kt_send", {"to": word, "text": "hello"}),
+        ("kt_change", {"action": "stop", "at": word}),
+    ):
+        did = (await desk(name, **args)).did
+        assert (did["session"], did["title"]) == (word, "Limiter")
+
+
+async def test_a_wake_is_only_promised_where_there_will_be_one(desk):
+    creature = await desk.life.creature("helper", "Friend")
+    word = desk.life.file_of(creature)
+    assert "You are woken" in (await desk("kt_send", to=word, text="one")).text
+    desk.book.hears = False
+    told = (await desk("kt_send", to=word, text="two")).text
+    assert "You are woken" not in told and "Friend in " in told

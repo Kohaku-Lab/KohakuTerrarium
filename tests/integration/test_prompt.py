@@ -366,25 +366,25 @@ class TestPromptIntegration:
             # when the plugin is disabled.
             web = StreamOutput("web", asyncio.Queue(), deque(maxlen=50), agent)
             await agent.add_plugin(AppsPlugin(allowed_hosts=["esm.sh"]))
-            assert "show_app" in agent.registry.list_tools()
+            assert "canvas" in agent.registry.list_tools()
             live = agent.get_system_prompt()
-            assert "`show_app`" not in live and "kt.send(name, data)" not in live
+            assert "`canvas`" not in live and "kt.send(name, data)" not in live
 
             agent.output_router.add_secondary(web)
-            assert "show_app" not in agent.get_system_prompt(), "no hello yet"
+            assert "`canvas`" not in agent.get_system_prompt(), "no hello yet"
             web.set_client_renderers({"kt.app": 1})
             live = agent.get_system_prompt()
-            assert "- `show_app`: Run an interactive HTML app as a full page" in live
+            assert "- `canvas`: Put a page (HTML app), document, code or image" in live
             assert "load only from esm.sh" in live
             guidance = live.index("call `kt.send(name, data)`")
             assert live.index("## Available Functions") < guidance
             assert "PERSONALITY-MARKER" in live and "SAFETY-BANNER" in live
 
             agent.output_router.remove_secondary(web)
-            assert "show_app" not in agent.get_system_prompt()
+            assert "`canvas`" not in agent.get_system_prompt()
 
             agent.output_router.add_secondary(web)
-            assert "show_app" in agent.get_system_prompt()
+            assert "`canvas`" in agent.get_system_prompt()
 
             # 6. ``## Presenting your answer``: right after the base prompt,
             # one part per plugin whose client renders it, gone with the last.
@@ -402,7 +402,7 @@ class TestPromptIntegration:
             web.set_client_renderers({"kt.ui": 1})
             live = agent.get_system_prompt()
             assert PRESENTING in live and "### Inline components" in live
-            assert FULL_PAGE_PART not in live and "`show_app`" not in live
+            assert FULL_PAGE_PART not in live and "`canvas`" not in live
             web.set_client_renderers({})
             live = agent.get_system_prompt()
             assert PRESENTING not in live and PRESENTING_CLOSING not in live
@@ -412,8 +412,8 @@ class TestPromptIntegration:
             assert "### Inline components" not in live
 
             agent.plugins.disable("ui.apps")
-            assert "show_app" not in agent.registry.list_tools()
-            assert "show_app" not in agent.get_system_prompt()
+            assert "canvas" not in agent.registry.list_tools()
+            assert "`canvas`" not in agent.get_system_prompt()
             assert PRESENTING not in agent.get_system_prompt()
             agent.output_router.remove_secondary(web)
         finally:

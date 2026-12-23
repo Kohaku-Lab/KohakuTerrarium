@@ -18,14 +18,17 @@ from kohakuterrarium.builtins.ktui.pages.settings.rows import (
 )
 from kohakuterrarium.builtins.ktui.pages.settings.sections import SECTIONS
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     load_presets,
     save_backend,
+    save_profile,
 )
-from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.terrarium.spawn.settings import SpawnSettings, load_settings
+from kohakuterrarium.utils import log_files
 from tests.helpers.ktui_settings import hosted, inside
 
 SECRET = "sk-proj-0123456789abcdefghij"
@@ -128,6 +131,20 @@ async def test_a_model_is_used_by_the_creature_shown_not_the_focused_one(
         await engine.shutdown()
 
 
+async def test_a_preset_without_its_provider_is_listed_as_such(tmp_path):
+    save_backend(LLMBackend("relay", "openai"))
+    save_profile(LLMPreset("fast", "m1", "relay"))
+    delete_backend("relay")
+    engine, shell, page = await _shown(tmp_path, inside("model"))
+    try:
+        rows = page._rows()
+        at = [r.label for r in rows].index("their provider is gone")
+        assert rows[at].head and rows[at + 1].label == "relay/fast"
+        assert not rows[at + 1].action
+    finally:
+        await engine.shutdown()
+
+
 async def test_a_providers_own_models_come_after_the_presets(tmp_path, monkeypatch):
     save_backend(LLMBackend(name="acme", backend_type="openai", base_url="http://x/v1"))
     save_api_key("acme", SECRET)
@@ -217,6 +234,32 @@ async def test_the_room_for_spawned_creatures_is_set_in_a_form(tmp_path):
         assert asked == [{"first": "16", "ratio": "0.5"}]
         assert load_settings() == SpawnSettings(8, 0.25)
         assert page.row().detail == "8, 2, 0"
+    finally:
+        await engine.shutdown()
+
+
+async def test_how_long_log_files_are_kept_is_set_in_a_form(tmp_path):
+    engine, shell, page = await _shown(tmp_path, inside("logs"))
+    typed = iter(["soon", "0"])
+    refused = []
+
+    async def ask(title, fields, save=None):
+        assert fields[0]["value"] == "30"
+        for text in typed:
+            wrong = await save({"keep_days": text})
+            if not wrong:
+                return {"keep_days": text}
+            refused.append(wrong)
+
+    shell.forms = SimpleNamespace(ask=ask, is_open=False)
+    try:
+        assert page.frame.values["logs"] == "30 days"
+        page.picked(page._tree.id, page.row().key)
+        await shell.settle()
+        assert refused == [{"keep_days": "is a whole number of days, or 0"}]
+        assert log_files.load_settings().keep_days == 0
+        assert page.frame.values["logs"] == "all kept"
+        assert page.row().detail == "all are kept"
     finally:
         await engine.shutdown()
 

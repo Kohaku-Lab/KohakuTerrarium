@@ -5,30 +5,33 @@ recipe populates one graph with all configured creatures. Per-creature behavior
 is implemented by the sibling ``creature_*.py`` modules.
 """
 
-import asyncio
+from dataclasses import asdict
 from typing import Any
 
-import kohakuterrarium.studio.node.sessions.members as _node_members
-import kohakuterrarium.studio.node.sessions.recipe as _node_recipe
-import kohakuterrarium.studio.node.sessions.start as _node_start
-import kohakuterrarium.studio.node.sessions.stopping as _node_stopping
+from kohakuterrarium.core.config.serde import pack_agent_config, stringify_paths
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.external.access import normalize_capabilities
-from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.node.find import (
     find_creature,  # noqa: F401 — re-export for external callers
 )
-from kohakuterrarium.studio.node.sessions.handles import (
-    has_session,
-    session_creatures,
-    session_handle,
-    session_listings,
+from kohakuterrarium.studio.node.sessions.handles import session_handle
+from kohakuterrarium.studio.node.sessions.here import (
+    ask_here,
+    creatures_here,
+    directory_of,
+    is_creature_here,
+    is_session_here,
+    listings_here,
+    runs_here,
+    session_here,
+    session_of_creature,
 )
 from kohakuterrarium.studio.sessions import remote_meta, remote_terrarium
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.handles import (  # noqa: F401 — re-exports
     Session,
     SessionListing,
+    channel_row,
     now_iso,
 )
 from kohakuterrarium.studio.sessions.module_defaults import (
@@ -36,6 +39,8 @@ from kohakuterrarium.studio.sessions.module_defaults import (
     session_defaults,
 )
 from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-exports
+    free_in_team,
+    of_team,
     persist_session_name,
     rename_remote_creature,
     rename_remote_session,
@@ -58,7 +63,7 @@ from kohakuterrarium.studio.sessions.store_attach import mirror_dir
 from kohakuterrarium.studio.setup.approvals import gate_defaults
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
-from kohakuterrarium.terrarium.multi_node.claims import ids_apart
+from kohakuterrarium.terrarium.multi_node.claims import ids_taken
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.logging import get_logger
@@ -106,11 +111,13 @@ async def start_creature(
     ``POST /api/nodes/{node_id}/deploy/creature``.
     """
     if on_node == "_host":
-        here = local_service(service)
-        if here is None:
+        if not runs_here(service):
             raise ValueError("this service has no engine of its own; pass on_node")
-        return await _node_start.start_creature(
-            here,
+        if config is not None and directory_of(service) is not None:
+            config = pack_agent_config(config)
+        started = await ask_here(
+            service,
+            "sessions.start_creature",
             config_path=config_path,
             config=config,
             llm=llm,
@@ -118,6 +125,7 @@ async def start_creature(
             name=name,
             watched=watched,
         )
+        return Session(**started)
 
     defaults = session_defaults(watched)
     # Remote creation is service-routed; the worker attaches its session store
@@ -249,17 +257,18 @@ async def start_terrarium(
             watched=watched,
         )
 
-    here = local_service(service)
-    with ids_apart(service):
-        return await _node_start.start_terrarium(
-            here,
-            config_path=config_path,
-            config=config,
-            pwd=pwd,
-            name=name,
-            llm=llm,
-            watched=watched,
-        )
+    started = await ask_here(
+        service,
+        "sessions.start_terrarium",
+        config_path=config_path,
+        config=config,
+        pwd=pwd,
+        name=name,
+        llm=llm,
+        watched=watched,
+        apart=ids_taken(service),
+    )
+    return Session(**started)
 
 
 async def _start_remote_terrarium(
@@ -302,9 +311,8 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
     tier equivalent of the ``session_coord.apply_merge`` fold of one engine —
     without it the user sees two rail entries after a cross-node connect.
     """
-    here = local_service(service)
     meta_registry = meta_for(service)
-    out = session_listings(here.engine) if here is not None else []
+    out = listings_here(service)
     seen = {listing.session_id for listing in out}
     for sid in list(meta_registry.keys()):
         meta = meta_registry.get(sid)
@@ -335,9 +343,8 @@ def get_session(service: "TerrariumService", session_id: str) -> Session:
     # Cluster sessions are addressed through their primary member.
     session_id = cluster_fold.sid_to_primary(service).get(session_id, session_id)
     meta_registry = meta_for(service)
-    here = local_service(service)
-    if here is not None and has_session(here.engine, session_id):
-        session = session_handle(here.engine, session_id)
+    if is_session_here(service, session_id):
+        session = session_here(service, session_id)
         team = cluster_fold.fold_session_creatures(service, session_id, meta_registry)
         if team is not None:
             session.creatures = team
@@ -430,13 +437,10 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
     creature meta before returning (B3/B4 — tab-reopen path) and
     populates the cluster's channels by querying each member graph
     (B10 — cluster-folded sessions reported 0 channels)."""
-    here = local_service(service)
-    if (
-        here is not None
-        and has_session(here.engine, session_id)
-        and session_scope(service, session_id) == {session_id}
-    ):
-        return session_handle(here.engine, session_id)
+    if is_session_here(service, session_id) and session_scope(service, session_id) == {
+        session_id
+    }:
+        return session_here(service, session_id)
     await refresh_remote_creature_meta(service, session_id)
     sess = get_session(service, session_id)
     # Prefer the live cluster roster so newly spawned peers appear before metadata sync.
@@ -468,13 +472,7 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
             if isinstance(ch, dict):
                 channels.append(ch)
             else:
-                channels.append(
-                    {
-                        "name": name,
-                        "channel_type": getattr(ch, "channel_type", "broadcast"),
-                        "description": getattr(ch, "description", ""),
-                    }
-                )
+                channels.append(channel_row(ch))
     if channels:
         sess.channels = channels
     return sess
@@ -487,11 +485,15 @@ async def rename_session(
     name = (name or "").strip()
     if not name:
         raise ValueError("name must not be empty")
-    here = local_service(service)
-    if here is not None and has_session(here.engine, session_id):
-        return await asyncio.to_thread(
-            _node_members.rename_session, here, session_id, name
+    if is_session_here(service, session_id):
+        renamed = await ask_here(
+            service,
+            "sessions.rename",
+            session_id=session_id,
+            name=name,
+            **of_team(service, graph_id=session_id),
         )
+        return Session(**renamed)
     await rename_remote_session(service, session_id, name)
     return get_session(service, session_id)
 
@@ -499,11 +501,18 @@ async def rename_session(
 async def rename_creature(
     service: "TerrariumService", creature_id: str, name: str
 ) -> dict:
-    """Rename a creature and return its status; a solo one's session goes with it."""
-    here = local_service(service)
-    if here is not None and creature_id in here.engine:
-        return await asyncio.to_thread(
-            _node_members.rename_creature, here, creature_id, name
+    """Rename a creature and return its status; a solo one's session goes with it.
+
+    The name of its machine follows when a teammate on another one has it already.
+    """
+    if is_creature_here(service, creature_id):
+        name = free_in_team(service, creature_id, (name or "").strip())
+        return await ask_here(
+            service,
+            "sessions.rename_creature",
+            creature_id=creature_id,
+            name=name,
+            **of_team(service, creature_id=creature_id),
         )
     return await rename_remote_creature(service, creature_id, name)
 
@@ -519,14 +528,16 @@ async def end_session(service: "TerrariumService", session_id: str) -> None:
 
 
 async def _stop_session(service, session_id: str, *, end_conversation: bool) -> None:
-    here = local_service(service)
     team = session_scope(service, session_id)
-    if here is not None and all(
+    if runs_here(service) and all(
         not (meta_for(service).get(one) or {}).get("on_node") for one in team
     ):
         for one in sorted(team):
-            await _node_stopping.stop_session(
-                here, session_id=one, end_conversation=end_conversation
+            await ask_here(
+                service,
+                "sessions.stop",
+                session_id=one,
+                end_conversation=end_conversation,
             )
         return
     await _stop.stop_session(
@@ -545,12 +556,14 @@ async def apply_recipe_to_session(
 
     Sessions on other machines take no recipe.
     """
-    here = local_service(service)
-    if here is not None and has_session(here.engine, session_id):
-        with ids_apart(service):
-            return await _node_recipe.apply_recipe(
-                here, session_id=session_id, config_path=config_path
-            )
+    if is_session_here(service, session_id):
+        return await ask_here(
+            service,
+            "sessions.apply_recipe",
+            session_id=session_id,
+            config_path=config_path,
+            apart=ids_taken(service),
+        )
     if (meta_for(service).get(session_id) or {}).get("on_node"):
         raise InvalidRequestError(
             "merging a recipe into a worker-hosted session is not supported"
@@ -583,12 +596,14 @@ async def add_creature(
     session until removed. ``is_privileged`` None makes it privileged, as any
     creature the user adds.
     """
-    here = local_service(service)
-    if here is not None and has_session(here.engine, session_id):
-        return await _node_members.add_creature(
-            here,
-            session_id,
-            config,
+    if is_session_here(service, session_id):
+        if directory_of(service) is not None:
+            config = stringify_paths(asdict(config))
+        return await ask_here(
+            service,
+            "sessions.add_creature",
+            session_id=session_id,
+            config=config,
             is_privileged=is_privileged,
             start=start,
             watched=watched,
@@ -630,9 +645,8 @@ def list_creatures(service: "TerrariumService", session_id: str) -> list[dict]:
     For one on a worker the lifecycle ``_meta`` registry remembers the
     remote spawn and we synthesise a one-creature listing from it.
     """
-    here = local_service(service)
-    if here is not None and has_session(here.engine, session_id):
-        return session_creatures(here.engine, session_id, node_id=here.node_id)
+    if is_session_here(service, session_id):
+        return creatures_here(service, [session_id])
 
     # Remote-spawn metadata supplies the listing when no local graph exists.
     meta = meta_for(service).get(session_id)
@@ -670,30 +684,22 @@ async def remove_creature(
     """Remove a creature from a running session.
 
     The creatures it spawned stay and go to its own creator; ``subtree=True``
-    removes them as well.
-
-    A creature of the session that runs on a worker is removed there.
+    removes them as well. Both holds for those on other machines too.
     """
-    here = local_service(service)
     team = session_scope(service, session_id)
-    is_here = here is not None and has_session(here.engine, session_id)
-    if here is not None and creature_id in here.engine:
-        home = here.engine.get_creature(creature_id).graph_id
-        if home in team:
-            return await _node_members.remove_creature(
-                here, home, creature_id, subtree=subtree
-            )
-    if is_here and team == {session_id}:
-        return False
-
-    # Remote removal requires tracked ownership and service routing to the worker.
-    meta = meta_for(service).get(session_id)
-    if not is_here and (meta is None or not meta.get("on_node")):
-        raise KeyError(f"session {session_id!r} not found")
-    try:
-        creature = await service.get_creature_info(creature_id)
-        if creature is None or creature.graph_id not in team:
+    is_here = is_session_here(service, session_id)
+    on_host = session_of_creature(service, creature_id) in team
+    if not on_host:
+        if is_here and team == {session_id}:
             return False
+        meta = meta_for(service).get(session_id)
+        if not is_here and (meta is None or not meta.get("on_node")):
+            raise KeyError(f"session {session_id!r} not found")
+    try:
+        if not on_host:
+            creature = await service.get_creature_info(creature_id)
+            if creature is None or creature.graph_id not in team:
+                return False
         await service.remove_creature(creature_id, subtree=subtree)
     except KeyError:
         return False

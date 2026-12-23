@@ -31,6 +31,19 @@ async def test_own_creatures_are_the_line_below_or_the_graph(engine, caller, own
     assert permission.own_ids(_as(engine, caller)) == own
 
 
+async def test_a_privileged_creature_sends_on_every_channel_and_others_where_wired(
+    engine,
+):
+    graph_id = engine.get_creature("root").graph_id
+    await engine.add_channel(graph_id, "plans", creator="lead", closed=True)
+    everything = {"shared", "plans"}
+    # ``boss`` only listens to ``shared``; nobody is wired to ``plans``.
+    for caller in ("root", "boss"):
+        assert permission.sendable_channels(_as(engine, caller)) == everything
+    for caller in ("lead", "stranger"):
+        assert permission.sendable_channels(_as(engine, caller)) == set()
+
+
 @pytest.mark.parametrize(
     ("caller", "target", "reason"),
     [

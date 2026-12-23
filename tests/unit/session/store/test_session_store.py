@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium.session.store.lifecycle.tables as store_tables_mod
+from kohakuterrarium.core.memory.model import CHANGED_EVENT, CREATURE, NoteChange
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES
@@ -927,6 +928,17 @@ class TestSearch:
             s.flush()
             # A term absent from every indexed document yields nothing.
             assert s.search("nonexistentterm", k=5) == []
+        finally:
+            s.close()
+
+    def test_the_text_of_a_note_is_stored_once(self, tmp_path):
+        s = _store(tmp_path)
+        try:
+            change = NoteChange("plan", "the quick brown fox", by=CREATURE)
+            s.append_event("a", CHANGED_EVENT, change.payload())
+            s.append_event("a", "user_message", {"content": "a quick question"})
+            hits = s.search("quick", k=5)
+            assert [hit["meta"]["type"] for hit in hits] == ["user_message"]
         finally:
             s.close()
 

@@ -1,11 +1,12 @@
 /**
  * Saved-session rows for the History page: what each row shows and where a
- * resume runs. Pure.
+ * resume runs.
  */
 
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { plainLine } from "@/features/chat/message/plainText"
 import { savedSessionLabel } from "@/features/shell/store/sessionLabels"
+import { dateText } from "@/platform/time/dateText"
 
 /** Last path segment of a config path or working directory ("" when absent). */
 export function baseName(path) {
@@ -53,7 +54,7 @@ export function sessionStatus(session) {
  * (`labelFrom` says which); `key` is the storage name, never shown; `recipe` is shown as a chip when it is
  * not the label. `line` is the summary when not already the label, else the
  * latest prompt; both read as plain text, and `summaryText` is the summary as it
- * was written. Plus the config, member count, working directory, the
+ * was written. Plus the config, the members and their count, working directory, the
  * project it belongs to (as the server says), its machine, status, origin,
  * the Gem that lives in it or who started it for the user, turn count and the
  * latest exchange.
@@ -79,6 +80,7 @@ export function historyRow(session) {
     summaryFrom: session?.summary_source || "",
     config: baseName(session?.config_path),
     agents: session?.agents?.length || 0,
+    agentNames: session?.agents || [],
     pwd: session?.pwd || "",
     pwdName: baseName(session?.pwd),
     projectId: session?.project?.id || "",
@@ -97,6 +99,7 @@ export function historyRow(session) {
     forks: session?.forked_children?.length || 0,
     migratedFrom: session?.migrated_from_version || 0,
     lastActive: session?.last_active || "",
+    createdAt: session?.created_at || "",
     hasVectorIndex: !!session?.has_vector_index,
   }
 }
@@ -111,10 +114,10 @@ export function whenLabel(value, t, now = new Date()) {
   if (Number.isNaN(d.getTime())) return ""
   const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
   const days = Math.round((startOf(now) - startOf(d)) / 86400000)
-  if (days <= 0) return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+  if (days <= 0) return dateText(d, { hour: "2-digit", minute: "2-digit" })
   if (days === 1) return t("sessions.yesterday")
   if (days < 7) return t("sessions.daysAgo", { count: days })
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+  return dateText(d, { month: "short", day: "numeric" })
 }
 
 /**

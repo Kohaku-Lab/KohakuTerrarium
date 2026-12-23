@@ -1,12 +1,19 @@
 """``group_channel`` on a live engine: whose channel it is and who joins it."""
 
 import asyncio
+import base64
 import re
+from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.modules.trigger.channel_text import said_in_channel
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.messages_text import message_line
 from tests.unit.terrarium.tools.team import call, context_of, family, graph_of
@@ -204,8 +211,9 @@ async def _read(engine, caller, channel="shared", **args):
 
 def _heard(engine, name):
     """What a creature is given of the messages sent on ``shared`` since last time."""
-    triggers = engine.get_creature(name).agent.trigger_manager._triggers
-    events = triggers[f"channel_{name}_shared"].drain_ready()
+    creature = engine.get_creature(name)
+    triggers = creature.agent.trigger_manager._triggers
+    events = triggers[f"channel_{record_key(creature)}_shared"].drain_ready()
     return [event.prompt_override for event in events]
 
 
@@ -215,6 +223,45 @@ async def _say(engine, count, *, start=0):
         await room.get("shared").send(
             ChannelMessage("human", f"no {i}", message_id=f"msg_{i:06d}abcdef")
         )
+
+
+async def test_a_picture_is_read_with_the_path_of_its_file(engine, tmp_path):
+    graph = graph_of(engine, "root").graph_id
+    store = SessionStore(tmp_path / "team.kohakutr")
+    await engine.attach_session(graph, store)
+    room = engine._environments[graph].shared_channels.get("shared")
+    note = tmp_path / "plan.txt"
+    note.write_text("plan", encoding="utf-8")
+
+    def picture(url, name):
+        meta = {"source_type": "attachment", "source_name": name}
+        return {"type": "image_url", "image_url": {"url": url}, "meta": meta}
+
+    inline = "data:image/png;base64," + base64.b64encode(b"\x89PNG map").decode()
+    parts = [
+        {"type": "text", "text": "Look:"},
+        picture(inline, "map.png"),
+        picture("/api/sessions/team/artifacts/gone.png", "gone.png"),
+        picture("https://example.org/far.png", "far.png"),
+        {"type": "file", "file": {"path": str(note), "name": "plan.txt"}},
+        {"type": "file", "file": {"path": str(tmp_path / "no.txt"), "name": "no.txt"}},
+    ]
+    await room.send(ChannelMessage("human", parts))
+    lines = []
+    for _ in range(2):
+        text, _ = await _read(engine, "root")
+        lines.append(text.splitlines()[-1])
+    kept = re.search(r"\[image map\.png: (.+?)\]", lines[0])[1]
+    assert Path(kept).read_bytes() == b"\x89PNG map"
+    assert Path(kept).is_relative_to(tmp_path / "team.artifacts")
+    assert Path(kept).name == "map.png"
+    assert lines[0].endswith(
+        f"] Look: [image map.png: {kept}] [image gone.png] [image far.png] "
+        f"[file plan.txt: {note}] [file no.txt]"
+    )
+    # Read again, it is the same file, and the record is as it was.
+    assert lines[1] == lines[0]
+    assert store.get_channel_messages("shared")[-1]["content"] == parts
 
 
 @pytest.mark.parametrize("recorded", [True, False])
@@ -233,6 +280,7 @@ async def test_a_member_reads_what_was_said_before_it_came(engine, tmp_path, rec
     first, second = _heard(engine, "lead")
     assert "no 30\n(Earlier messages in the channel: 30; read them with" in first
     assert second.endswith("no 31")
+    assert said_in_channel(first) == "no 30"
 
     text, _ = await _read(engine, "lead")
     head, day, *lines = text.splitlines()
@@ -251,6 +299,33 @@ async def test_a_member_reads_what_was_said_before_it_came(engine, tmp_path, rec
     assert error == "no message 'nothere' in channel 'shared'"
     _, error = await _read(engine, "lead", channel="nowhere")
     assert "channel 'nowhere' not in your graph" in error
+
+
+@pytest.mark.parametrize("how", ["by the user", "connected"])
+async def test_who_joins_in_another_way_is_told_too(engine, how):
+    await _say(engine, 3)
+    if how == "by the user":
+        graph_id = graph_of(engine, "root").graph_id
+        service = LocalTerrariumService(engine)
+        await service.wire_creature(graph_id, "lead", "shared", "listen")
+    else:
+        await engine.connect("root", "lead", channel="shared")
+    await _say(engine, 1, start=3)
+    assert "Earlier messages in the channel: 3;" in _heard(engine, "lead")[0]
+
+
+async def test_who_comes_from_another_graph_is_told_too():
+    async with Terrarium() as engine:
+        for name in ("root", "first", "late"):
+            await engine.add_creature(
+                AgentConfig(name=name), creature_id=name, start=False
+            )
+        await engine.connect("root", "first", channel="shared")
+        await _say(engine, 3)
+        assert graph_of(engine, "late") is not graph_of(engine, "root")
+        await engine.connect("root", "late", channel="shared")
+        await _say(engine, 1, start=3)
+        assert "Earlier messages in the channel: 3;" in _heard(engine, "late")[0]
 
 
 async def test_nothing_is_said_of_earlier_messages_where_there_are_none(engine):

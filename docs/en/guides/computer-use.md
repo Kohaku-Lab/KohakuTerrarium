@@ -1,0 +1,106 @@
+---
+title: Computer use
+summary: Let creatures work at a screen of their own with mouse and keyboard. Choose a place, watch the screen, take over, and delete the desktops that are kept.
+tags:
+  - guides
+  - computer-use
+  - plugins
+  - tools
+---
+
+# Computer use
+
+For readers who want a creature to work in programs with a screen: draw, model,
+mix, play, or try the application it builds.
+
+A creature works at a desktop of its own. Your screen, your mouse, your keyboard
+and the window you are in are not used.
+
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Choose where creatures work | Settings → **Computer use** | | |
+| Internet and project folder of new desktops | Settings → **Computer use** → **New desktops** | | |
+| Places for one creature only | | | `plugins:` in its config |
+| Watch the screen, take over | The screen button on a card, or **More** → **Screen** | | |
+| See the desktops that are kept | Settings → **Computer use** | `/computer list` | |
+| Delete a desktop | Settings → **Computer use** | `/computer delete <id>` | |
+| Start a creature's desktop over | `/computer reset` in the chat | `/computer reset` | |
+
+## Choose a place
+
+Open **Settings > Computer use** and turn a place on. That is all: every creature
+then has the tools `computer_look` and `computer_do`. With no place on, no
+creature has them.
+
+| Place | What it is | Needs |
+| --- | --- | --- |
+| Linux desktop in Docker | a container for each creature | Docker; about 2 GB |
+| Linux desktop in WSL | the same in one small WSL system that belongs to KohakuTerrarium | Windows with WSL; about 2.5 GB |
+| Second screen on this Linux | an invisible screen with the programs of this computer | Linux, and the packages the page names |
+
+The first two are set up by a button on the page. On their desktops the creature
+can install programs with `sudo apt-get install`, and it reaches none of your
+files except the working folder of its session, at `/work`. Turn **Project
+folder** off to keep that apart too, and **Internet** off for desktops without a
+network. Both count for desktops made afterwards.
+
+The second screen on Linux is not apart: programs there reach your files, as in a
+terminal, and it cannot be kept from the network.
+
+In a setup with several machines the page has a choice of the machine; each has
+places of its own.
+
+### For one creature only
+
+The plugin `computer` takes places of its own, which count instead of those of
+the settings:
+
+```yaml
+plugins:
+  - name: computer
+    options:
+      places: [linux.docker]     # or linux.wsl, linux.direct
+```
+
+## Watch and take over
+
+The button with a screen on a `computer_do` or `computer_look` card opens the
+screen beside the chat. The menu **More** has it as **Screen**, and a phone has it
+among the tools of the session.
+
+**Take over** gives you mouse and keyboard. The list of steps the creature was
+doing ends there and it is told so; its next one waits until you press **Give
+back**. After three minutes without input the panel offers the return, after five
+it happens by itself. When you close the panel it happens after ten seconds.
+
+## Desktops are kept
+
+A desktop keeps its programs and files, also when it is stopped.
+
+When Docker, WSL or the machine is shut down, the desktop stops with it. The creature
+is told, and its next call starts the desktop again: files and installed programs are
+still there, programs that were open are not. An open screen panel starts nothing by
+itself.
+
+The desktop belongs to its creature: it stays with it when the creature is renamed and
+when its session is joined with another or split. A fork of the session begins with a
+new, empty desktop.
+
+- `/computer reset` in the chat starts the desktop of a creature over.
+- Deleting a session offers to delete its desktops together with its pictures and
+  other files. The box is not ticked.
+- **Settings > Computer use** lists the desktops that are left, with their size and
+  a button to delete each one. **Delete everything** on a place removes all of its
+  desktops and what was set up for it.
+
+## Accounts
+
+Where accounts are on, a limited account has no computer, just as it has no
+terminal. Only an administrator changes the places and sees the list of desktops.
+
+## See also
+
+- [Browser](browser.md): pages as text with element references, without a desktop.
+- [Built-in plugins](../reference/builtin-plugins.md)

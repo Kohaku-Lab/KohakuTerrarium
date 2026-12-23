@@ -22,6 +22,7 @@ import {
   setAttentionState,
   showDesktopNotification,
 } from "@/platform/desktop/hostBridge"
+import { confirmWords } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const AUDIO_UNLOCK_EVENT = "kt:attention-audio-unlock"
@@ -181,11 +182,12 @@ export function useAttentionEffects() {
   async function notifyWithActions(event, actions) {
     const target = attentionTargetLabel(event)
     const detail = prefs.state.notificationPreview ? event.detail : ""
+    const { prompt, options } = confirmWords({ ...event, options: actions }, t)
     const shown = await showActionToast(
       {
-        title: event.prompt || t("attention.notify.waitingTitle"),
+        title: prompt || t("attention.notify.waitingTitle"),
         body: [target, detail].filter(Boolean).join(" · "),
-        actions: actions.map(({ id, label }) => ({ id, label })),
+        actions: options.map(({ id, label }) => ({ id, label })),
       },
       (id) => {
         const answered = id && useChatStore(event.scope).submitUIReply(event.tab, event.eventId, id)

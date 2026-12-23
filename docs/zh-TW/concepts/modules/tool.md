@@ -37,21 +37,37 @@ tags:
 - **Background**：提交後立即返回；結果會在之後的事件中送達。
 - **Stateful**：跨多輪互動；像 generator 一樣的工具，可產出中間結果供 agent 回應。
 
+### 取消與結清
+
+對 executor 擁有的工具，`await executor.cancel(job_id)` 回傳是否發出了取消請求。它不會等工具結束，也不會等結果到達控制器。未知或已完成的任務回傳 `False`。
+
+有三個不同的界線：
+
+1. **已請求取消。** 任務已被要求停止。在它執行或做非同步清理期間，job 仍是 `RUNNING`；它仍出現在執行中 job 的查詢裡，並擋住切換分支、修改與重新產生。
+2. **執行已結清。** 工具已回傳，或取消已展開完畢。executor 記錄它的終結狀態與結果。取消生效時得到 `CANCELLED` 與 `JobResult.cancelled=True`，包括任務第一次執行之前的取消。壓下取消的工具則保留它實際的成功或錯誤結果。
+3. **完成交接已結清。** 要送達的結果已經過它的完成擁有者，而且 agent 等待中或進行中的輸入處理已經結束。交接期間仍不能切換歷史分支、修改或重新產生。目前分支上的一般輸入，依平常的規則仍可接受。
+
+宣告為背景的工具，與執行中轉為背景的直接工具，有相同的取消結果。前者由 executor 擁有完成的送達，後者由轉背景的 handle 擁有；兩者只會有其一，不會為同一個結果各通知一次。關閉控制器通知的工具不需要回饋回合。
+
+`executor.wait_for(job_id)` 等待的是執行，不是控制器取用結果。取消是合作式的，不會還原外部的副作用。因此，不回傳或不結束取消的工具會一直擋住那些歷史操作。直接工具呼叫被中斷之後，下一回合也會等到它的結果能與該呼叫配對；再一次中斷可以撤回那個等待中的回合。結果結清失敗時，新回合會拒絕執行，而不是送出不完整的對話。這份契約不保證當機安全的執行，也不保證外部副作用恰好發生一次。
+
 ## 我們怎麼實作它
 
 工具會註冊到 `Registry`（`core/registry.py`）。控制器的 stream parser 會在工具區塊結束時偵測到它，並立刻呼叫 `Executor.submit_from_event(...)`。executor 會建立 `asyncio.Task`；多個工具可平行執行。
 
+在原生工具呼叫模式下，provider 還會收到每個已註冊工具的結構化 schema。Provider-native 工具不經 executor 執行，而是作為原生能力交給 provider。
+
 每次工具執行都會收到一個 `ToolContext`，其中帶有：
 
 - 生物的工作目錄；
-- 工作階段（草稿區、私有頻道）；
+- 工作階段（記憶、私有頻道）；
 - 環境（共用頻道，如果有的話）；
 - 檔案防護（先讀後寫、路徑安全）；
 - 檔案讀取狀態（用於去重）；
 - agent 名稱；
 - job store（讓 `wait` / `read_job` 框架命令能找到這個工具的作業）。
 
-內建工具包含 shell（`bash`）、Python（`python`）、檔案操作（`read`、`write`、`edit`、`multi_edit`）、搜尋（`glob`、`grep`、`tree`）、Web（`web_fetch`、`web_search`）、通訊（`send_message`）、記憶（`memory`、`search_history`）、內省（`info`、`stop_task`），以及圖管理（`group_add_node`、`group_channel`、`group_wire`、…；註冊在生態瓶的每隻生物上）。
+內建工具包含 shell（`bash`）、Python（`python`）、檔案操作（`read`、`write`、`edit`、`multi_edit`）、搜尋（`glob`、`grep`、`tree`）、Web（`web_fetch`、`web_search`）、通訊（`send_message`）、記憶（`memory`、`search_history`）、內省（`info`、`stop_task`）、provider-native 媒體（使用 Codex 登入時的 `image_gen`），以及圖管理（`group_add_node`、`group_channel`、`group_wire`、…；註冊在生態瓶的每隻生物上）。
 
 ## 因此你可以做什麼
 

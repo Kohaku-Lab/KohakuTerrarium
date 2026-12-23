@@ -154,6 +154,20 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 - 参数：`expression`、`ref`。
 
 
+### Provider-native 媒体
+
+**`image_gen`**：以 Codex 订阅的 Images 端点生成或编辑图片（默认 `gpt-image-2.6-sunburst`，可用工具选项 `model` 更改；需要 `kt login codex`）。使用 Codex 的生物会自动加入，除非以 `disable_provider_tools: [image_gen]` 退出；列在 `tools:` 底下时，任何模型都能用。它是一般的工具：结果带有图片，session store 会把生成的文件存进会话的 artifacts 目录。
+
+- 参数：`prompt`；`transparent_background`；编辑时用 `referenced_image_paths`（最多 5 个本机文件）或 `num_last_images_to_include`（对话中最近的 1 到 5 张图片）；工具选项设了 `gif: true` 时另有 `gif`（`frame_count`、`frame_duration_ms`）。
+- 尺寸、质量与静态图片的格式由后端决定。
+- 有自己的 `base_url` / `api_key` 的 Codex 后端（私有或企业部署）会在 `{base_url}/images/generations` 与 `/images/edits` 收到带有该密钥的请求；它必须提供这些 Codex Images 端点。
+
+### Canvas
+
+**`canvas`**：制作、修改和读取珍珠：聊天旁边 canvas 上的网页（可运行的 HTML）、Markdown 文档、代码和图片，版本保存在会话里。`show_app` 和 `canvas_image` 是它的旧名，在配置和调用中仍然有效。连接 Web UI 时由 `ui.apps` 插件提供；写进 `tools:` 则在所有客户端都有。改动时若已有更新的版本（例如用户改过），互不相碰的修改会合在一起；有冲突时不改动任何内容，而是返回那个版本。
+
+- 参数：`action`（make、edit、read）；`kind`、`title`、`content` 或 `path`；`pearl`、`version`、`edits`；网页另有 `data`、`surface`、`wait_for`、`timeout_s`。
+
 ### 互动与记忆
 
 **`ask_user`**：在用户打开的界面里提出一个自由回答的问题，并等待回答。没有界面连着时立刻返回。
@@ -231,7 +245,8 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 [特权节点](../concepts/multi-agent/privileged-node.md#谁可以做什么)。其他机器上的成员
 也适用；离线的机器不会被变更。
 
-- **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。
+- **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。特权生物能在组的每一条
+  频道上发送，包括只有其他机器上的生物在用的频道。
   参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
 - **`group_send`**：绕过频道，直接送消息给一只生物：呼叫者的创建者、自己的团队
   或特权节点，在其他机器上也可以。那台机器离线时消息会等待（`held_for`）。
@@ -267,22 +282,26 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 ## 子代理
 
-随附的子代理配置位于
-`src/kohakuterrarium/builtins/subagents/`。在生物配置中的 `subagents:`
-下面，以名称引用即可。
+随附的子代理设置位于
+`src/kohakuterrarium/builtins/subagents/`。在生物设置中的 `subagents:`
+底下，以名称引用即可。
 
-内置的 `worker`、`plan`、`research`、`coordinator`、`response` 已移除：旧配置引用它们时，会记一条警告并跳过，严格启动也一样。请更新 kt-biome 或该配置；自定义子代理仍可使用。
+内置的 `worker`、`plan`、`research`、`coordinator`、`response` 已删除：旧设置引用它们时，会记一条警告并跳过，严格启动也一样。请更新 kt-biome 或该设置；自定义子代理仍可使用。
 
-`explore`、`critic` 与 `fork` 用 `budget` 插件提醒收尾：每 12 次模型调用、每 40 次工具调用一次，不会被强制停下，且不自动压缩。其余内置子代理加载 `auto-compact`，turn 限制 `40/60`、工具调用 `75/100`。
+`explore`、`critic` 与 `fork` 用 `budget` 插件提醒收尾：每 12 次模型调用、每 40 次工具调用一次，不会被强制停下，且不自动压缩。`explore` 与 `critic` 的上下文与 diff 由父代理提供；较大的工作交给图里的生物。
+
+`fork` 从父代理上下文的独立快照开始，并通过隔离的 provider 沿用同一个模型；`fork()` 无法返回不同实例的 provider 会被拒绝，不会共享。`fork_enabled: false` 会停用上下文 fork 与 `/btw`；启用时，`subagents:` 里名为 `fork` 的项目会取代默认。
+
+其余内置子代理加载 `auto-compact`，turn 限制 `40/60`、工具调用 `75/100`。
 
 | 名称 | 工具 | 用途 |
 |---|---|---|
 | `explore` | `glob`, `grep`, `read`, `tree` | 范围有限的工作区查询，附上证据。 |
 | `critic` | `read`, `glob`, `grep`, `tree` | 范围有限的独立审查；不修改，也不跑测试套件。 |
 | `fork` | `read`, `glob`, `grep`, `tree` | 带着父代理上下文快照的小型支线任务，默认启用。不能写入、不能用 shell、不能协调图，也不能再往下委派。 |
-| `memory_read` | 在 memory 目录上使用 `tree`、`read`、`grep` | 从记忆文件夹（`memory.path`）的文件里找出事实。 |
+| `memory_read` | 在 memory 文件夹上使用 `tree`、`read`、`grep` | 从记忆文件夹（`memory.path`）的文件里找出事实。 |
 | `memory_write` | `tree`, `read`, `write` | 把事实写进那些文件。 |
-| `summarize` | （无工具） | 为交接或重置压缩对话。 |
+| `summarize` | （无工具） | 为交接或重置浓缩对话。 |
 
 ---
 
@@ -369,38 +388,39 @@ Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你�
 
 ## 框架命令
 
-LLM 可输出的内嵌指令，可替换工具调用。它们会直接与框架沟通（不经过工具往返）。定义于
+LLM 可输出的内嵌命令，可取代工具调用。它们会直接与框架沟通（不经过工具往返）。定义于
 `src/kohakuterrarium/commands/`。
 
-框架命令使用与工具调用 **同一语法家族** ：它们遵循生物配置的 `tool_format`（bracket / XML / native）。默认是带有裸识别子 placeholder 的 bracket 形式：
+框架命令使用与工具调用**同一语法家族**：它们遵循生物设置的 `tool_format`（bracket / XML / native）。默认是带有裸识别子 placeholder 的 bracket 形式：
 
-- `[/info]tool_or_subagent[info/]`：按需加载某个工具或子代理的完整文件。
-- `[/read_job]job_id[read_job/]`：读取背景 job 的输出。内文支持 `--lines N` 与 `--offset M`。
-- `[/jobs][jobs/]`：列出仍在执行中的 jobs 与其 ID。
-- `[/wait]job_id[wait/]`：阻塞目前这一轮，直到背景 job 完成。
+- `[/info]tool_or_subagent[info/]`：按需加载某个工具、子代理或程序性技能的文档。
+- `[/read_job]job_id[read_job/]`：读取后台 job 的输出。内文支持 `--lines N` 与 `--offset M`。
+- `[/jobs][jobs/]`：列出仍在运行中的 jobs 与其 ID。
+- `[/wait]job_id[wait/]`：阻塞当前这一轮，直到后台 job 完成。
+- `[/skill]skill_name [args][skill/]`：把程序性技能的内容交给模型，用于明确调用。
 
-命令名称与工具名称共享命名空间；为了避免与读档工具 `read` 冲突，读取 job 输出的命令命名为 `read_job`。定义于 `src/kohakuterrarium/commands/`。
+命令名称与工具名称共享命名空间；为了避免与读文件工具 `read` 冲突，读取 job 输出的命令命名为 `read_job`。定义于 `src/kohakuterrarium/commands/`。
 
 ---
 
 ## LLM providers
 
-内置 provider 类型（后端）：
+内置 provider 类型 (backend)：
 
 | Provider | Backend type | Transport | 说明 |
 |---|---|---|---|
-| `codex` | `codex` | Codex OAuth (ChatGPT 订阅) | `kt login codex`；通过 `CodexOAuthProvider` 路由。 |
+| `codex` | `codex` | OpenAI Responses API | 通过 `CodexOAuthProvider` 路由。没有 `base_url` 时用 ChatGPT 订阅的 OAuth（`kt login codex`）；有 `base_url` 时用 API key 连到自定义的 OpenAI Responses 端点（不用 OAuth）。附带 `image_gen` 等 provider-native 工具。 |
 | `openai` | `openai` | OpenAI `/chat/completions` | API-key 验证 (`OPENAI_API_KEY`)。 |
-| `openrouter` | `openai` | 对 OpenRouter 使用 OpenAI-compat | API-key 验证 (`OPENROUTER_API_KEY`)；统一的 `reasoning` 参数。 |
-| `anthropic` | `anthropic` | Anthropic-compatible Messages API | API-key 验证 (`ANTHROPIC_API_KEY`)。使用官方 `anthropic` SDK。Claude 专属旋钮请走 `extra_body` (`thinking.*`、`output_config.*`)。 |
+| `openrouter` | `openai` | 对 OpenRouter 的 OpenAI-compat | API-key 验证 (`OPENROUTER_API_KEY`)；统一的 `reasoning` 参数。 |
+| `anthropic` | `anthropic` | Anthropic-compatible Messages API | API-key 验证 (`ANTHROPIC_API_KEY`)。使用官方 `anthropic` SDK。Claude 专属旋钮走 `extra_body` (`thinking.*`、`output_config.*`)。除非停用，会自动加上 prompt 缓存标记。 |
 | `gemini` | `openai` | Google 的 OpenAI-compat endpoint | API-key 验证 (`GEMINI_API_KEY`)。 |
 | `mimo` | `openai` | 小米 MiMo | `kt login mimo`。 |
 | `kimi-code` | `anthropic` | Kimi Code Anthropic-compatible endpoint | API-key 验证 (`KIMI_CODE_API_KEY`)。 |
 | `glm-coding` | `anthropic` | GLM Coding Plan Anthropic-compatible endpoint | API-key 验证 (`GLM_CODING_API_KEY`)，使用 Bearer token。 |
 
-规范 backend type 值是 `openai`、`anthropic` 与 `codex`。旧的 `codex-oauth` backend type 值会在读取时默默迁移 (见 [配置参考](configuration.md#llm-profile-kohakuterrariumllm_profilesyaml))。
+标准的 backend type 是 `openai`、`anthropic` 与 `codex`。旧的 `codex-oauth` backend type 值在读取时会默默迁移 (见 [configuration 参考](configuration.md#llm-profile-kohakuterrariumllm_profilesyaml))。
 
-使用者定义的 provider 若暴露 OpenAI-compatible `/chat/completions` API，请用 `backend_type: openai`；若暴露 Anthropic-compatible `/v1/messages` API，请用 `backend_type: anthropic`。
+其他供应商若暴露 OpenAI-compatible `/chat/completions` API，请设 `backend_type: openai`；若暴露 Anthropic-compatible `/v1/messages` API，请设 `backend_type: anthropic`。
 
 ## LLM presets
 
@@ -545,6 +565,17 @@ LLM 可输出的内嵌指令，可替换工具调用。它们会直接与框架�
 - `glm-4.7`
 - `glm-4.5-air`
 
+### xAI Grok（订阅）
+
+以 `grok-subscription` 后端沿用本机 Grok CLI 的订阅登录：
+
+- `grok-subscription/grok-4.7-subscription` → `grok-4.7`
+- `grok-subscription/grok-4.7-build-fast-subscription` → `grok-4.7-build-fast`
+- `grok-subscription/grok-4.6-subscription` → `grok-4.6`
+- `grok-subscription/grok-4.5-subscription` → `grok-4.5`
+
+这些 preset 的上下文上限是 500,000 token，输出上限是 65,536 token。能用哪些模型取决于订阅账户。Fast 使用订阅的 Fast 模型 ID，不会改走 OpenRouter 或 API key 的 provider。它们不会改变既有的默认模型。
+
 ### xAI Grok (OpenRouter)
 
 - `grok-4` (`grok`)
@@ -574,11 +605,11 @@ LLM 可输出的内嵌指令，可替换工具调用。它们会直接与框架�
 
 每个 preset 的 token 窗口 (`max_context` / `max_output`) 各自设定，确切值请见 `src/kohakuterrarium/llm/presets/catalog.py`，或跑 `kt config llm show <name>` 查看。`controller.max_tokens` 会覆盖 `max_output`；要调整 compaction 窗口，请设 `compact.max_tokens`。
 
-内置 preset 合并时也会吃进已安装套件贡献的 `llm_presets`；见 [configuration.md 的套件 manifest 一节](configuration.md#套件-manifest-kohakuyaml)。
+内置 preset 合并时也会吃进已安装套件贡献的 `llm_presets`；见 [configuration.md 的套件 manifest 一节](configuration.md#包-manifest-kohakuyaml)。
 
 ## Variation groups
 
-Variation group 让一个 preset 可以暴露多个旋钮而不必重复条目。在 `llm:` / `--llm` 里用 `preset@group=option` 简写选择，或通过 `controller.variation_selections`；见 [配置参考的 Variation 选择器一节](configuration.md#variation-选择器)。
+Variation group 让一个 preset 可以暴露多个旋钮而不必重复条目。在 `llm:` / `--llm` 里用 `preset@group=option` 简写选择，或通过 `controller.variation_selections`；见 [配置参考的 Variation 选择器一节](configuration.md#variation-selector)。
 
 未列出的 preset 没有 variation group，它们的默认值固定。
 
@@ -718,7 +749,7 @@ Python 接口：`kohakuterrarium.mcp` 里的 `MCPServerConfig`、`MCPClientManag
 
 ## Extension
 
-套件的 `kohaku.yaml` 可以贡献 `creatures`、`terrariums`、`tools`、`plugins`、`llm_presets` 与 `python_dependencies`。`kt extension list` 会把它们列出来。Python 模组以 `module:class` 参照解析；config 以 `@pkg/path` 解析。见 [configuration.md 的套件 manifest 一节](configuration.md#套件-manifest-kohakuyaml)。
+包的 `kohaku.yaml` 可以贡献 `creatures`、`terrariums`、`tools`、`plugins`、`io`、`triggers`、`skills`、`commands`、`user_commands`、`prompts`、`framework_hints`、`llm_presets`、`python_dependencies`。`kt extension list` 会做 inventory。Python 模块依 `module:class` 引用解析；config 通过 `@pkg/path` 解析。见 [configuration.md：Package manifest](configuration.md#包-manifest-kohakuyaml)。
 
 ---
 

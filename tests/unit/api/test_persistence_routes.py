@@ -154,6 +154,7 @@ class TestPersistenceSaved:
             "bytes": 3,
             "shown_elsewhere": False,
             "pearls": 1,
+            "desks": 0,
             "node": "",
             "node_away": False,
         }
@@ -205,6 +206,8 @@ class TestReconcileSingleFlight:
             return {"sessions": [], "total": 0}
 
     class _FakeIndex:
+        folders = ()
+
         def list(self, **kw):
             return TestReconcileSingleFlight._FakePage()
 

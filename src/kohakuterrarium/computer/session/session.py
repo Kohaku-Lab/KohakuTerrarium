@@ -1,0 +1,300 @@
+"""One creature at one desk: looking, doing lists of steps, and the user's part."""
+
+import asyncio
+from collections.abc import Callable
+from contextlib import asynccontextmanager, contextmanager
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from kohakuterrarium.computer.desks import note_owner, note_used, remove_desk
+from kohakuterrarium.computer.errors import (
+    ComputerError,
+    PlaceUnavailableError,
+    ScreenLostError,
+)
+from kohakuterrarium.computer.pictures import opened, share_different
+from kohakuterrarium.computer.places.holds import HOLDS, Holds
+from kohakuterrarium.computer.places.protocol import (
+    CAN_SET_UP,
+    NOT_HERE,
+    SETTING_UP,
+    Desk,
+    Place,
+    Region,
+    Screen,
+    Window,
+    Words,
+)
+from kohakuterrarium.computer.session.control import USER, Control
+from kohakuterrarium.computer.steps.check import checked_region, checked_steps
+from kohakuterrarium.computer.steps.run import STOP, StepReport, StepRun, StepStopped
+
+# The part of the screen around a point that must still look the same.
+AROUND_POINT = 48
+CHANGED_THERE = 0.5
+MOVES_BY_ITSELF = 0.05
+MOMENT_S = 0.15
+TAKEN_OVER = "the user took over the screen"
+STARTS_AGAIN = (
+    "the next call starts the desktop again, with its files but without the programs "
+    "that were open"
+)
+
+# Hears that a call waits for the user to give the screen back, and that it goes on.
+OnWait = Callable[[bool], None]
+
+
+@dataclass
+class Look:
+    """What a creature sees: the picture and what can be told in words."""
+
+    picture: bytes
+    size: tuple[int, int]
+    region: Region | None = None
+    windows: list[Window] = field(default_factory=list)
+    words: list[Words] | None = None
+
+
+@dataclass
+class Done:
+    """A list of steps that ran, and the look of the screen after it."""
+
+    report: StepReport
+    look: Look
+
+
+class ComputerSession:
+    """The creature's desk in one place, opened at its first use.
+
+    Calls run one after the other. ``round`` counts the model's answers: when one
+    list stops early, the lists of the same answer after it are not done, as the
+    model wrote them without knowing.
+    """
+
+    def __init__(self, place: Place, desk: Desk, holds: Holds = HOLDS) -> None:
+        self.place = place
+        self.desk = desk
+        self.control = Control()
+        self.round = 0
+        # whether there may be a desk to remove
+        self.used = False
+        self._holds = holds
+        self._lock = asyncio.Lock()
+        self._opening = asyncio.Lock()
+        self._screen: Screen | None = None
+        self._shown: bytes | None = None
+        self._stopped_round = -1
+
+    @property
+    def size(self) -> tuple[int, int] | None:
+        """The size of the screen, ``None`` before its first use."""
+        return self._screen.size if self._screen is not None else None
+
+    async def look(
+        self,
+        *,
+        region: Any = None,
+        window: str = "",
+        words: bool = False,
+        on_wait: OnWait | None = None,
+    ) -> Look:
+        """The screen, a region of it, or the window whose title holds ``window``."""
+        async with self._turn(on_wait) as screen:
+            if window:
+                part: Region | None = await _window_region(screen, window)
+            else:
+                part = checked_region(region, screen.size)
+            return await self._look(screen, part, words)
+
+    async def do(
+        self,
+        steps: Any,
+        *,
+        on_new_window: str = STOP,
+        words: bool = False,
+        on_wait: OnWait | None = None,
+    ) -> Done:
+        """Do a list of steps and look at the screen afterwards."""
+        asked_in = self.round
+        async with self._turn(on_wait) as screen:
+            if self._stopped_round == asked_in:
+                raise ComputerError(
+                    "nothing was done: an earlier list of the same answer stopped "
+                    "before its end; look at what it says first"
+                )
+            checked = checked_steps(steps, screen.size, self.place.features.steps)
+            run = StepRun(screen, on_new_window=on_new_window, gate=self._gate)
+            try:
+                report = await run.go(checked, self._still_the_same(screen))
+            except BaseException:
+                self._stopped_round = asked_in
+                raise
+            if report.stopped:
+                self._stopped_round = asked_in
+            return Done(report, await self._look(screen, None, words))
+
+    async def viewer(self) -> Screen:
+        """A second connection to the desk, for the user's panel; starts it if needed."""
+        if not self.running:
+            if self._screen is not None:
+                await self._forget(self._screen)
+            with self._held():
+                await self._opened()
+        return await self.place.open(self.desk)
+
+    @property
+    def running(self) -> bool:
+        return self._screen is not None and self._screen.alive
+
+    async def stop(self) -> None:
+        """Shut the desk down; what is in it stays for the next use."""
+        self._holds.release(self.place.id, self.desk)
+        async with self._opening:
+            screen, self._screen = self._screen, None
+            self._shown = None
+            if screen is not None:
+                await screen.close()
+                await self.place.stop(self.desk)
+
+    async def start_over(self) -> None:
+        """Throw the desk away; the next use starts a new one."""
+        await self.stop()
+        await remove_desk(self.place, self.place.desk_id(self.desk))
+
+    def _gate(self) -> None:
+        if self.control.holder == USER:
+            raise StepStopped(TAKEN_OVER)
+
+    @asynccontextmanager
+    async def _turn(self, on_wait: OnWait | None):
+        """The screen for one call, once the calls before it and the user are done."""
+        async with self._lock:
+            await self.control.free(on_wait)
+            with self._held():
+                screen = await self._opened()
+                try:
+                    yield screen
+                except ScreenLostError as exc:
+                    await self._forget(screen)
+                    raise ScreenLostError(f"{exc}; {STARTS_AGAIN}") from exc
+
+    @contextmanager
+    def _held(self):
+        """Have the place for the block, if only one creature at a time can."""
+        if not self.place.features.shared:
+            yield
+            return
+        who = self.place.id, self.desk
+        self._holds.take(*who)
+        try:
+            yield
+        finally:
+            if self.running:
+                self._holds.rest(*who)
+            else:
+                self._holds.release(*who)
+
+    async def _opened(self) -> Screen:
+        async with self._opening:
+            if self._screen is None:
+                await self._ready()
+                note_used(self.place.id)
+                note_owner(self.desk)
+                self.used = True
+                self._screen = await self.place.open(self.desk)
+            return self._screen
+
+    def belongs_to(self, session: str, creature: str) -> None:
+        """Say whose the desk is now, after a rename or in another session."""
+        if (self.desk.session, self.desk.creature) != (session, creature):
+            self.desk = replace(self.desk, session=session, creature=creature)
+
+    async def _forget(self, screen: Screen) -> None:
+        """Drop a lost connection. What the creature saw last stays known, so that a
+        click it plans on the old picture is not done on a fresh desktop."""
+        if self._screen is screen:
+            self._screen = None
+        await screen.close()
+
+    async def _ready(self) -> None:
+        state = await self.place.state()
+        if state.status == SETTING_UP:
+            raise PlaceUnavailableError(
+                f"{self.place.id} is still being set up"
+                + (f" ({state.detail})" if state.detail else "")
+                + "; it takes a few minutes"
+            )
+        if state.status == CAN_SET_UP:
+            raise PlaceUnavailableError(
+                f"{self.place.id} is not set up yet; the user can do it in the settings"
+            )
+        if state.status == NOT_HERE:
+            raise PlaceUnavailableError(f"{self.place.id}: {state.detail}")
+
+    async def _look(self, screen: Screen, region: Region | None, words: bool) -> Look:
+        picture = await screen.picture(region)
+        if region is None:
+            self._shown = picture
+        return Look(
+            picture,
+            screen.size,
+            region,
+            await screen.windows(),
+            await screen.words(region) if words else None,
+        )
+
+    def _still_the_same(self, screen: Screen) -> Callable[[dict[str, Any]], Any]:
+        """Refuse a first point where the screen no longer looks as the creature saw it."""
+
+        async def ask(step: dict[str, Any]) -> None:
+            point = _first_point(step)
+            if point is None or self._shown is None:
+                return
+            region = _around(point, screen.size)
+            now = await screen.picture(region, pointer=False)
+            before = await asyncio.to_thread(_part, self._shown, region)
+            if share_different(before, opened(now)) < CHANGED_THERE:
+                return
+            await asyncio.sleep(MOMENT_S)
+            again = await screen.picture(region, pointer=False)
+            if share_different(opened(now), opened(again)) > MOVES_BY_ITSELF:
+                return
+            raise StepStopped(
+                f"the screen has changed at ({point[0]:g}, {point[1]:g}) since your "
+                "last picture; nothing was done, the new picture is here"
+            )
+
+        return ask
+
+
+def _first_point(step: dict[str, Any]) -> tuple[float, float] | None:
+    if "x" in step:
+        return step["x"], step["y"]
+    return step["path"][0] if step.get("path") else None
+
+
+def _around(point: tuple[float, float], size: tuple[int, int]) -> Region:
+    side = AROUND_POINT
+    x = int(min(max(0, point[0] - side / 2), max(0, size[0] - side)))
+    y = int(min(max(0, point[1] - side / 2), max(0, size[1] - side)))
+    return x, y, min(side, size[0]), min(side, size[1])
+
+
+def _part(png: bytes, region: Region):
+    x, y, width, height = region
+    return opened(png).crop((x, y, x + width, y + height))
+
+
+async def _window_region(screen: Screen, title: str) -> Region:
+    windows = await screen.windows()
+    for window in reversed(windows):
+        if title.lower() in window.title.lower():
+            full_w, full_h = screen.size
+            left, top = max(0, window.x), max(0, window.y)
+            right = min(full_w, window.x + window.width)
+            bottom = min(full_h, window.y + window.height)
+            if right <= left or bottom <= top:
+                raise ComputerError(f"the window {window.title!r} is off the screen")
+            return checked_region([left, top, right - left, bottom - top], screen.size)
+    names = "; ".join(window.title for window in windows) or "none"
+    raise ComputerError(f"no window is called {title!r}; open windows: {names}")

@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from "pinia"
 import { shallowMount } from "@vue/test-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick, reactive, ref, shallowRef } from "vue"
@@ -12,9 +13,6 @@ vi.mock("@/features/session/chat/useComposerSend", () => ({
 vi.mock("@/features/session/chat/useTranscriptViewport", () => ({
   useTranscriptViewport: () => state.viewport,
 }))
-vi.mock("@/features/session/chat/useBottomFootprint", () => ({
-  useBottomFootprint: () => ({}),
-}))
 vi.mock("@/features/session/model/v2Strings", () => ({ useV2T: () => (key) => key }))
 vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
 
@@ -26,6 +24,7 @@ function shellDrop(detail) {
   window.dispatchEvent(new CustomEvent(FILE_DROP_EVENT, { detail: { x: 20, y: 20, ...detail } }))
 }
 beforeEach(() => {
+  setActivePinia(createPinia())
   Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: 1 })
   box = { selectionStart: 4, selectionEnd: 7, focus: vi.fn(), setSelectionRange: vi.fn() }
   state.composer = {

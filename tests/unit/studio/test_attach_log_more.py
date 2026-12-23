@@ -30,10 +30,10 @@ async def test_attach_follows_the_file_of_the_logger_and_reads_no_folder(
     monkeypatch.setattr(root, "handlers", [])
     ktlog.enable_file_logging()
     own = ktlog.current_log_path()
+    ktlog.get_logger("kohakuterrarium.attach_test").warning("of this process")
     # Another file with this process's number, as a reused number leaves behind.
     other = own.with_name(f"2099-01-01_000000_pid{os.getpid()}_other.log")
     other.write_text("[00:00:00] [m] [INFO] of another process\n", encoding="utf-8")
-    logging.getLogger("kohakuterrarium.attach_test").warning("of this process")
 
     def refuse(*args, **kwargs):
         raise AssertionError("the log folder was listed")
@@ -59,6 +59,40 @@ async def test_attach_follows_the_file_of_the_logger_and_reads_no_folder(
     assert ws.sent[0]["path"] == str(own)
     assert own.parent == tmp_path / "logs"
     assert ws.sent[1]["text"] == "of this process"
+
+
+async def test_the_page_waits_for_the_first_line_of_a_quiet_process(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(ktlog, "_handler", None)
+    monkeypatch.setattr(logging.getLogger("kohakuterrarium"), "handlers", [])
+    ktlog.enable_file_logging()
+    waits = []
+
+    async def wait(_seconds):
+        waits.append(ktlog.current_log_path().exists())
+        if len(waits) == 30:
+            ktlog.get_logger("kohakuterrarium.attach_test").warning("the first")
+        if len(waits) > 31:
+            raise WebSocketDisconnect()
+
+    monkeypatch.setattr(log_mod.asyncio, "sleep", wait)
+
+    async def accept():
+        pass
+
+    ws = _FakeWebSocket()
+    ws.accept = accept
+    try:
+        await log_mod.run_log_attach(ws)
+    finally:
+        ktlog._handler.close()
+
+    assert not any(waits[:30])
+    assert ws.sent[0]["type"] == "meta"
+    assert ws.sent[0]["path"] == str(ktlog.current_log_path())
+    assert [frame["text"] for frame in ws.sent[1:]] == ["the first"]
 
 
 class TestRunLogAttachErrorPath:

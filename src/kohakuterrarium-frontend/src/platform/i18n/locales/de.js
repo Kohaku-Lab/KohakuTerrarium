@@ -33,7 +33,7 @@ export default {
   "settings.providers.removeProvider": "Anbieter entfernen",
 
   "lab.library.title": "Bibliothek",
-  "common.agent": "Agent",
+  "common.agent": "Kreatur",
   "common.cached": "Im Cache",
   "common.cancel": "Abbrechen",
   "common.back": "Zurück",
@@ -86,7 +86,7 @@ export default {
   "sessions.resumePhase.compacting": "Sitzung wird verdichtet",
   "sessions.resumePhase.loading": "Kreaturen werden wiederhergestellt",
 
-  "sessions.total": ({ count }) => `${count} Sitzungen insgesamt`,
+  "sessions.total": ({ count }) => `${count} ${count === 1 ? "Sitzung" : "Sitzungen"} insgesamt`,
   "sessions.prev": "Zurück",
   "sessions.next": "Weiter",
   "sessions.yesterday": "Gestern",
@@ -98,10 +98,6 @@ export default {
   "sessions.deleteFailed": "Löschen fehlgeschlagen: {message}",
   "sessions.buildEmbeddings": "Embeddings erstellen",
   "sessions.rebuildEmbeddings": "Embeddings neu erstellen",
-
-  "sessionViewer.find.noIndex":
-    "Diese Sitzung hat keinen Vektor-Index. Erstelle einen, um semantische / hybride Suche zu aktivieren.",
-  "sessionViewer.find.buildEmbeddings": "Embeddings erstellen",
 
   "indexBuild.titleBuild": ({ name }) => `Embeddings erstellen — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `Embeddings neu erstellen — ${name}`,
@@ -240,8 +236,8 @@ export default {
   "settings.prefs.notificationPreviewHint":
     "Systembenachrichtigungen enthalten eine kurze Vorschau des Inhalts.",
   "attention.notify.waitingTitle": "KohakuTerrarium wartet auf Eingabe",
-  "attention.notify.waitingBody": "{target} wartet auf eine Antwort von Ihnen.",
-  "attention.notify.waitingBodySummary": "{target} wartet auf eine Antwort von Ihnen: {summary}",
+  "attention.notify.waitingBody": "{target} wartet auf eine Antwort von dir.",
+  "attention.notify.waitingBodySummary": "{target} wartet auf eine Antwort von dir: {summary}",
   "attention.notify.completedTitle": "KohakuTerrarium hat geantwortet",
   "attention.notify.completedBody": "{target} hat eine neue Antwort bereit.",
   "attention.notify.completedBodySummary": "{target} hat eine neue Antwort bereit: {summary}",
@@ -279,6 +275,14 @@ export default {
   "settings.desktop.summonUnavailable":
     "Dieses Tastenkürzel konnte nicht verwendet werden. Möglicherweise belegt es eine andere App.",
   "settings.desktop.trayTitle": "Im Infobereich weiterlaufen",
+  "settings.desktop.trayGem":
+    "Hier lebt ein Gem, deshalb bleibt KT auch ohne diesen Schalter im Infobereich.",
+  "settings.desktop.stayTitle": "Hier lebt ein Gem",
+  "settings.desktop.stayHint":
+    "KT läuft weiter, wenn du das Fenster schließt. Beenden hält alles an, auch das Gem, bis du KT wieder öffnest.",
+  "settings.desktop.stayQuit": "KT beenden",
+  "settings.desktop.stayAsk":
+    "KT wird beendet und das Gem hier schläft, bis du KT wieder öffnest. Beenden?",
   "settings.desktop.trayHint":
     "Beim Schließen wird das Fenster nur ausgeblendet, damit die Kreaturen weiterarbeiten. Das Symbol zeigt, was auf dich wartet; beende die App über sein Menü.",
   "settings.desktop.updateTitle": "App-Updates",
@@ -332,7 +336,6 @@ export default {
   "settings.backends.name": "Anbietername",
   "settings.backends.backendType": "Backend-Typ",
   "settings.backends.baseUrl": "Basis-URL",
-  "settings.backends.deleteConfirm": "Diesen Anbieter löschen?",
   "settings.backends.providerName": "Anbieterkennung",
   "settings.backends.providerNameHint":
     "Der Kompatibilitätsschlüssel, mit dem anbietereigene Werkzeuge abgeglichen werden. Standard ist der Anbietername. Mit „codex“ stehen Codex-kompatible Werkzeuge an deinem eigenen Endpunkt bereit.",
@@ -872,13 +875,12 @@ export default {
   "studio.module.hooks.group.subagent": "Sub-Agent",
   "studio.module.hooks.group.event": "Ereignisse",
   "studio.module.hooks.group.other": "Sonstige",
-  "sessionViewer.trace.turn.loadMore": "Weitere Ereignisse laden",
-  "sessionViewer.detail.title": "Einzelheiten zum Ereignis",
 
   // ─── Cluster (lab-host Multi-Node-Oberfläche) ────────────────────
   "cluster.pill.hostOnly": "LAB · nur Host",
-  "cluster.pill.sites": ({ n }) => `LAB · ${n} Standorte`,
-  "cluster.pill.tooltip": ({ n }) => `Lab-Cluster: ${n} verbundene Standorte — klicken für Details`,
+  "cluster.pill.sites": ({ n }) => `LAB · ${n} ${n === 1 ? "Standort" : "Standorte"}`,
+  "cluster.pill.tooltip": ({ n }) =>
+    `Lab-Cluster: ${n} ${n === 1 ? "verbundener Standort" : "verbundene Standorte"} — klicken für Details`,
   "cluster.popover.title": "Verbundene Standorte",
   "cluster.popover.close": "Schließen",
   "cluster.site.host": "Host",
@@ -903,8 +905,11 @@ export default {
   "cluster.settings.disconnected": "{node} getrennt",
   "cluster.settings.block": "Sperren",
   "cluster.settings.blockConfirm":
-    "{node} sperren? Bis du die Sperre aufhebst, kann er nicht wieder beitreten.",
+    "{node} sperren? Bis du die Sperre aufhebst, kann der Rechner unter keinem Namen wieder beitreten.",
   "cluster.settings.blocked": "{node} gesperrt",
+  "cluster.settings.isBlocked": "Gesperrt",
+  "cluster.settings.unblock": "Entsperren",
+  "cluster.settings.unblocked": "{node} entsperrt",
   "cluster.settings.spawnClient": "Client starten…",
   "cluster.settings.rotateToken": "Kopplungs-Token erneuern",
   "cluster.settings.rotateConfirm":
@@ -926,6 +931,8 @@ export default {
   "cluster.wizard.copyFailed": "Zwischenablage nicht verfügbar – kopiere den Befehl von Hand.",
   "cluster.wizard.runHint":
     "Auf dem Worker ausführen. Er behält sein eigenes ~/.kohakuterrarium und verbindet sich, sobald er bereit ist.",
+  "cluster.wizard.atLogin":
+    "Damit der Worker bei jeder Anmeldung an diesem Computer von selbst startet, führe den Befehl noch einmal mit --at-login on am Ende aus (Windows, macOS). Unter Linux: kt service install --client.",
 
   "chat.file.outside":
     "Diese Datei liegt außerhalb des Arbeitsverzeichnisses der Kreatur und wird nicht angezeigt.",
@@ -939,8 +946,7 @@ export default {
   "chat.file.remote":
     "Das KohakuTerrarium auf der Maschine dieser Kreatur ist zu alt, um ihre Dateien hier zu zeigen. Aktualisiere es dort.",
   "chat.file.away": "Die Maschine, auf der diese Datei liegt, ist gerade nicht verbunden.",
-  "chat.file.notRunning":
-    "Starten Sie diese Sitzung, um Dateien aus ihrem Arbeitsverzeichnis zu lesen.",
+  "chat.file.notRunning": "Starte diese Sitzung, um Dateien aus ihrem Arbeitsverzeichnis zu lesen.",
   "chat.file.invalid": "Das ist kein gültiger Dateipfad.",
   "chat.file.failed": "Die Datei konnte nicht gelesen werden: {error}",
   "chat.file.loading": "Datei wird geladen…",
@@ -953,12 +959,19 @@ export default {
   "chat.file.noData": "Diese Datei enthält keine Daten zum Anzeigen.",
   "app.loading": "App wird geladen…",
   "app.scriptError": "In der App ist ein Fehler aufgetreten: {error}",
+  "app.errorAtLine": "Zeile {line}: {message}",
+  "app.errorTold": "Die Kreatur erfährt davon.",
   "app.dismiss": "Ausblenden",
   "app.sent": "App hat gesendet: {name}",
   "app.openLinkTitle": "Link aus der App öffnen?",
   "app.open": "Öffnen",
   "app.cancel": "Abbrechen",
   "chat.processingWaitingBg": "KohakUwUing... (wartet auf {n} im Hintergrund)",
+  "chat.row.serverRestarted": "Der Server wurde neu gestartet. Die Kreatur macht dort weiter.",
+  "chat.unsent": "nicht gesendet",
+  "chat.unsentHint":
+    "KT hielt an, bevor diese Nachricht bearbeitet wurde. Sende sie oder nimm sie zurück.",
+  "chat.unsentSend": "Diese Nachricht senden",
   "chat.queued": "wartet",
   "chat.waitingResult": "Ergebnis von {name}",
   "chat.waitingTrigger": "Auslöser",
@@ -967,6 +980,7 @@ export default {
   "chat.sendToChannel": "In Kanal {channel} senden...",
 
   "chat.messagePlaceholder": "Nachricht ...",
+  "chat.creatureGone": "{name} ist nicht mehr in dieser Sitzung",
   "chat.closeTab": "Tab {tab} schließen",
   "chat.compactContext": "Kontext verdichten",
   "chat.clearContext": "Kontext leeren",
@@ -980,7 +994,8 @@ export default {
   "chat.disconnected": "Verbindung getrennt – wird neu verbunden…",
   "chat.dropToAttach": "Dateien zum Anhängen ablegen",
   "chat.queueShowMore": "+{count} weitere warten",
-  "chat.showEarlier": "{count} frühere Nachrichten zeigen",
+  "chat.showEarlier": ({ count }) =>
+    `${count} ${count === 1 ? "frühere Nachricht" : "frühere Nachrichten"} zeigen`,
   "chat.queueCollapse": "Weniger zeigen",
   "chat.queueEdit": "Wartende Nachricht bearbeiten",
   "chat.queueCancel": "Wartende Nachricht verwerfen",
@@ -993,7 +1008,8 @@ export default {
   "chat.attachFile": "Datei anhängen",
   "chat.attachImage": "Bild anhängen",
   "chat.moreActions": "Weitere Aktionen",
-  "chat.toolBatchHeader": "{count} Werkzeugaufrufe",
+  "chat.toolBatchHeader": ({ count }) =>
+    `${count} ${count === 1 ? "Werkzeugaufruf" : "Werkzeugaufrufe"}`,
   "chat.toolBatchExpand": "Werkzeugaufrufe ausklappen",
   "chat.toolBatchCollapse": "Werkzeugaufrufe einklappen",
   "chat.cumulativeInputTokens": "Eingabe-Token insgesamt",
@@ -1037,7 +1053,8 @@ export default {
   "chat.processing": "KohakUwUing...",
   "chat.bgResultTool": "Ergebnis eines Hintergrund-Werkzeugs eingetroffen: {label}",
   "chat.bgResultSubagent": "Ergebnis eines Hintergrund-Sub-Agenten eingetroffen: {label}",
-  "chat.bgResultMany": "{count} Hintergrundergebnisse eingetroffen",
+  "chat.bgResultMany": ({ count }) =>
+    `${count} ${count === 1 ? "Hintergrundergebnis" : "Hintergrundergebnisse"} eingetroffen`,
   "chat.processingRecovery": "KohakUwUing... (Verbindung zum Modell wird wiederhergestellt…)",
   "chat.processingRecoveryBg":
     "KohakUwUing... (Verbindung zum Modell wird wiederhergestellt… + {n} im Hintergrund)",
@@ -1045,7 +1062,7 @@ export default {
   "chat.processingRetryBg": "KohakUwUing... (wartet auf neuen Versuch… + {n} im Hintergrund)",
   "chat.processingStreaming": "KohakUwUing... (schreibt)",
   "chat.processingStreamingBg": "KohakUwUing... (schreibt + {n} im Hintergrund)",
-  "chat.writingApp": "App wird geschrieben… {size}",
+  "chat.writingCanvas": "Schreibt für den Canvas… {size}",
   "chat.writingTool": "Argumente für {tool} werden geschrieben… {size}",
   "app.reload": "Neu laden",
   "app.source": "Quelltext zeigen",
@@ -1063,8 +1080,8 @@ export default {
 
   "common.back": "Zurück",
   "resumeImages.title": "Frühere Bilder nicht verfügbar",
-  "resumeImages.summary":
-    "{total} Verweise sind nicht verfügbar: {files} Originaldateien und {artifacts} Kopien in der Sitzung. {repairable} davon lassen sich durch Notizen ersetzen.",
+  "resumeImages.summary": ({ total, files, artifacts, repairable }) =>
+    `${total === 1 ? "1 Verweis ist" : `${total} Verweise sind`} nicht verfügbar: ${files} ${files === 1 ? "Originaldatei" : "Originaldateien"} und ${artifacts} ${artifacts === 1 ? "Kopie" : "Kopien"} in der Sitzung. Durch Notizen ersetzbar: ${repairable}.`,
   "resumeImages.worker": "Geprüft auf Worker: {node}",
   "resumeImages.turn": "Runde {turn_index}",
   "resumeImages.more": "{count} weitere nicht gezeigt.",
@@ -1214,6 +1231,7 @@ export default {
   "shell.tab.closeRight": "Tabs rechts davon schließen",
   "shell.tab.moveToWindow": "In neues Fenster verschieben",
   "shell.tab.dashboardLocked": "Der Dashboard-Tab lässt sich nicht schließen",
+  "shell.tab.suffix.talk": "Chat",
   "shell.tab.suffix.watch": "Beobachten",
   "shell.tab.suffix.creature": "Kreatur",
   "shell.tab.suffix.module": "Modul",
@@ -1314,7 +1332,8 @@ export default {
   "settings.desktop.diagnosticsSaved": "Gespeichert unter {path}",
   "settings.desktop.diagnosticsFailed": "Die Datei konnte nicht gespeichert werden.",
   "settings.desktop.backendUptime": "läuft seit {time}",
-  "settings.desktop.backendRestarts": "{count} Neustarts",
+  "settings.desktop.backendRestarts": ({ count }) =>
+    `${count} ${count === 1 ? "Neustart" : "Neustarts"}`,
   "deepLink.install.title": "Paket installieren?",
   "deepLink.install.body": "Ein Link möchte dieses Paket aus dem Marktplatz installieren:",
   "deepLink.install.warning":
@@ -1447,7 +1466,8 @@ export default {
   "graph.node.toolCount": ({ count }) => (count === 1 ? "1 Werkzeug" : `${count} Werkzeuge`),
   "graph.node.subagentCount": ({ count }) => (count === 1 ? "1 Sub-Agent" : `${count} Sub-Agenten`),
   "graph.channel.members": "{senders} rein · {listeners} raus",
-  "graph.channel.summary": "{senders} senden · {listeners} hören zu · {messages} Nachrichten",
+  "graph.channel.summary": ({ senders, listeners, messages }) =>
+    `${senders} ${senders === 1 ? "sendet" : "senden"} · ${listeners} ${listeners === 1 ? "hört" : "hören"} zu · ${messages} ${messages === 1 ? "Nachricht" : "Nachrichten"}`,
   "graph.channel.latest": "Zuletzt von {sender}",
   "graph.channel.postPlaceholder": "Selbst in diesen Kanal schreiben…",
   "graph.channel.noMembers": "Mit diesem Kanal ist keine Kreatur verbunden.",

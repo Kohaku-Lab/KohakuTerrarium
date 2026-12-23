@@ -7,7 +7,8 @@
  * `chat` is the scoped chat store; `tabKey` and `instance` are refs;
  * `attachments` is a ref the caller may share across columns; `onSent()`
  * runs once a message leaves (the column follows the reply). `pages` are the
- * places that commands of the slash menu open ({name: open}).
+ * places that commands of the slash menu open ({name: open}). `answering` keeps
+ * the message each channel's draft answers (`of(tab)`, `drop(tab)`, `set(tab, row)`).
  */
 
 import { ElMessage, ElMessageBox } from "element-plus"
@@ -15,7 +16,7 @@ import { computed, nextTick, ref, watch } from "vue"
 
 import { attachmentErrorText, namePastedFile } from "@/features/session/chat/composerAttachments"
 import { useSlashMenu } from "@/features/session/chat/slash/useSlashMenu"
-import { isGuestTab } from "@/features/session/model/sessionModel"
+import { guestOfTab, hasCreatureTab } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useSideConversation } from "@/features/chat/subagent/useSideConversation"
 import { _parseSlashCommand } from "@/features/chat/store/chat"
@@ -42,6 +43,7 @@ export function useComposerSend({
   attachments = ref([]),
   movePending = ref(false),
   pages = {},
+  answering = null,
   onSent,
 }) {
   const { t } = useI18n()
@@ -52,7 +54,15 @@ export function useComposerSend({
   const composerEl = ref(null)
   const sideConversation = useSideConversation({ chat, tabKey })
 
-  const slash = useSlashMenu({ chat, inputText, tabKey, pages, onPage: () => leavesDraft() })
+  // Commands are a creature's; in a channel "/" is text.
+  const commandTab = computed(() => (tabKey.value?.startsWith("ch:") ? null : tabKey.value))
+  const slash = useSlashMenu({
+    chat,
+    inputText,
+    tabKey: commandTab,
+    pages,
+    onPage: () => leavesDraft(),
+  })
 
   const instanceKey = () => instance.value?.id || chat._instanceId || ""
   const draftKey = () => draftKeyFor(instanceKey(), tabKey.value)
@@ -83,12 +93,27 @@ export function useComposerSend({
     return tabKey.value ? !!chat.processingByTab[tabKey.value] : false
   })
   // The open conversation is with an agent outside KT: no model or context to show.
-  const guest = computed(() => isGuestTab(instance.value, tabKey.value, chat._rootSourceName))
+  const guest = computed(() => guestOfTab(instance.value, tabKey.value, chat._rootSourceName))
+  // The creature of the open conversation was in the session and is not any more.
+  const met = new Set()
+  const gone = ref(false)
+  watch(
+    [tabKey, () => instance.value?.creatures],
+    ([tab, creatures]) => {
+      const here = hasCreatureTab(instance.value, tab, chat._rootSourceName)
+      const key = `${instanceKey()}/${tab}`
+      if (here) met.add(key)
+      gone.value = !here && !!creatures?.length && met.has(key)
+    },
+    { immediate: true },
+  )
   const placeholder = computed(() => {
     const tab = tabKey.value
     if (!tab) return t("chat.selectTab")
     if (tab.startsWith("ch:")) return t("chat.sendToChannel", { channel: tab.slice(3) })
+    if (gone.value) return t("chat.creatureGone", { name: tab })
     if (guest.value) return t("guests.placeholder", { name: tab })
+    if (attachments.value.some((one) => one.kind === "pointing")) return t("pearl.point.ask")
     if (chat.awayMachine) return t("machine.composer", { machine: chat.awayMachine })
     return t("chat.messagePlaceholder")
   })
@@ -159,6 +184,20 @@ export function useComposerSend({
     if (response.output) ElMessage({ message: response.output, type: "info" })
   }
 
+  /** Put a message the channel did not take back into its draft, over what was typed since. */
+  function giveBack({ tab, text, files, answered }) {
+    const join = (draft) => (draft ? `${text}\n${draft}` : text)
+    if (answered && !answering.of(tab)) answering.set(tab, answered)
+    if (tabKey.value !== tab) {
+      const key = draftKeyFor(instanceKey(), tab)
+      if (key) writeLocalPref(key, join(readLocalPref(key)))
+      return
+    }
+    inputText.value = join(inputText.value)
+    attachments.value = [...files, ...attachments.value]
+    nextTick(() => composerEl.value?.resize?.())
+  }
+
   async function send() {
     if (
       submitInFlight.value ||
@@ -184,7 +223,9 @@ export function useComposerSend({
       }
       const sendText = inputText.value
       const sendAttachments = [...attachments.value]
-      const isBtw = !sendTab.startsWith("ch:") && _parseSlashCommand(sendText)?.command === "btw"
+      const isChannel = sendTab.startsWith("ch:")
+      const answered = isChannel ? answering?.of(sendTab) : null
+      const isBtw = !isChannel && _parseSlashCommand(sendText)?.command === "btw"
       if (isBtw && sendAttachments.length) {
         ElMessage.error("/btw accepts text only. Remove attachments first.")
         return
@@ -215,7 +256,7 @@ export function useComposerSend({
           {
             key: sendTab,
             creature: sendTab,
-            type: sendTab.startsWith("ch:") ? "channel" : "creature",
+            type: isChannel ? "channel" : "creature",
           },
           sendText,
         )
@@ -238,7 +279,7 @@ export function useComposerSend({
       }
       if (!sameComposer()) return clearOwnedSlashTarget()
 
-      const parsed = _parseSlashCommand(parts)
+      const parsed = isChannel ? null : _parseSlashCommand(parts)
       const inline = !isBtw && runsAsCommand(parsed, slashTarget)
       if (!parsed && slashTarget) clearOwnedSlashTarget()
       const resultContext = inline ? chat.registerCommandResultContext(sendTab) : null
@@ -250,7 +291,7 @@ export function useComposerSend({
         inline,
         resultContext,
       }
-      const viaHttp = sendTab.startsWith("ch:") || inline || isBtw
+      const viaHttp = isChannel || inline || isBtw
       if (!viaHttp && chat._ws?.readyState !== WebSocket.OPEN && !chat.machineMissing) {
         if (inline) chat.releaseCommandResultContext(sendTab, resultContext)
         clearOwnedSlashTarget()
@@ -266,12 +307,14 @@ export function useComposerSend({
           return
         }
         if (parsed) slash.noteSent(slashTarget)
-        const pending = chat.send(parts, { tab: sendTab })
+        const replyTo = answered?.message_id || answered?.id
+        const pending = chat.send(parts, { tab: sendTab, ...(replyTo ? { replyTo } : {}) })
         let outcome = viaHttp ? null : await pending
         if (composerRevision.value === revision && sameComposer()) {
           clearedDraft = true
           inputText.value = ""
           attachments.value = []
+          if (answered) answering.drop(sendTab)
           persistDraft()
           nextTick(() => composerEl.value?.resetHeight?.())
         }
@@ -308,6 +351,8 @@ export function useComposerSend({
           }
           return
         }
+        if (isChannel && clearedDraft && sameSession())
+          giveBack({ tab: sendTab, text: sendText, files: sendAttachments, answered })
         console.error("Command failed:", err)
         if (!sameSession()) {
           chat.releaseCommandResultContext(target.tabKey, target.resultContext)
@@ -320,7 +365,10 @@ export function useComposerSend({
             { error: errorText(err) },
             target.resultContext,
           )
-        else ElMessage.error(v2t("composer.commandFailed", { error: errorText(err) }))
+        else
+          ElMessage.error(
+            v2t(isChannel ? "room.notSent" : "composer.commandFailed", { error: errorText(err) }),
+          )
       }
     } finally {
       release()

@@ -110,6 +110,22 @@ describe("InboundMessages", () => {
     ).toEqual(["a", "b", "c", "t", "d"])
   })
 
+  it("calls the user You, and a creature by its name whatever that is", async () => {
+    const one = transcript([said("a", "human", "Morning.")])
+    expect(words(one)).toBe("You #team Morning.")
+    const several = transcript([
+      said("a", "human", "Morning."),
+      said("b", "alice", "Hi."),
+      direct("c", "human", "From a creature."),
+    ])
+    const bar = several.findComponent(InboundMessages)
+    expect(words(bar.find("[data-testid=inbound-heading]"))).toBe(
+      "3 messages You ×1 alice ×1 human ×1",
+    )
+    await bar.find("[role=button]").trigger("click")
+    expect(bar.findAll("[data-testid=inbound-list] > div").map(words)[0]).toBe("You #team Morning.")
+  })
+
   it("leaves a timer its own bar between two groups", () => {
     const tick = { id: "t", role: "trigger", content: "clock", triggerContent: "tick", channel: "" }
     const wrapper = transcript([

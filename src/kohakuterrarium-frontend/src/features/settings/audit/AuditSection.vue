@@ -54,7 +54,8 @@ defineProps({
 })
 
 const FEW = 6
-const DOTS = { others: "bg-coral", owner: "bg-amber", note: "bg-warm-300 dark:bg-warm-600" }
+const QUIET = "bg-warm-300 dark:bg-warm-600"
+const DOTS = { others: "bg-coral", owner: "bg-amber", note: QUIET, chosen: QUIET }
 const GUIDES = "https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs"
 // The section about unencrypted lines, by the name its heading has in each language.
 const ENCRYPTION = {
@@ -72,7 +73,7 @@ const loaded = ref(false)
 const error = ref("")
 const opened = reactive(new Set())
 
-const others = computed(() => audit.findings.some((finding) => finding.level === "others"))
+const others = computed(() => audit.findings.some((finding) => ["others", "chosen"].includes(finding.level)))
 const shownItems = (finding) => (opened.has(finding.id) ? finding.items : finding.items.slice(0, FEW))
 
 /** The words for a finding; the host's own English for one this page does not know. */

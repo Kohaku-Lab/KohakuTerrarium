@@ -55,7 +55,7 @@ from kohakuterrarium.builtins.plugins.view.plugin import ViewPlugin
 from kohakuterrarium.builtins.tools.web import deepseek as deepseek_web
 from kohakuterrarium.builtins.tools.web import fetch as web_fetch
 from kohakuterrarium.builtins.tools.web import search as web_search
-from kohakuterrarium.builtins.tools.media.canvas_image import CanvasImageTool
+from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.builtins.tools.files.edit import EditTool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.builtins.tools.files.write import WriteTool
@@ -2199,12 +2199,12 @@ class TestModulesIntegration:
                     f"[/canvas_image]@@path={tmp_path / 'out.png'}\n[canvas_image/]",
                     match="publish first image",
                 ),
-                ScriptEntry("first image published", match="Canvas:"),
+                ScriptEntry("first image published", match="kept in the session"),
                 ScriptEntry(
                     f"[/canvas_image]@@path={tmp_path / 'out.png'}\n[canvas_image/]",
                     match="publish updated image",
                 ),
-                ScriptEntry("updated image published", match="Canvas:"),
+                ScriptEntry("updated image published", match="kept in the session"),
                 ScriptEntry(
                     "[/grep]@@pattern=MATCH\n@@path=grep.txt\n@@limit=5\n[grep/]",
                     match="search the text",
@@ -2237,7 +2237,7 @@ class TestModulesIntegration:
         for search_tool in (GrepTool(), GlobTool()):
             agent.registry.register_tool(search_tool)
             agent.executor.register_tool(search_tool)
-        canvas_tool = CanvasImageTool()
+        canvas_tool = CanvasTool()
         agent.registry.register_tool(canvas_tool)
         agent.executor.register_tool(canvas_tool)
         grep_tool = GrepTool()
@@ -2420,24 +2420,27 @@ class TestModulesIntegration:
 
             # ── ui.apps: a plugin-contributed tool gated on the web client ──
             # Hidden until a client says it renders kt.app; then show_app
-            # stores the document as a session artifact, the web client gets
+            # (a former name of canvas) stores the document as an artifact, the client gets
             # the widget frame, an app message the tool is not waiting for
             # becomes an untrusted widget_event, and read + patch round-trip.
             await agent.add_plugin(AppsPlugin(allowed_hosts=[]))
-            assert "show_app" in agent.registry.list_tools()
-            assert "show_app" not in agent.get_system_prompt(), "no client yet"
+            assert "canvas" in agent.registry.list_tools()
+            assert "Full-page apps" not in agent.get_system_prompt(), "no client yet"
             web_q: asyncio.Queue = asyncio.Queue()
             web = StreamOutput("web", web_q, deque(maxlen=20), agent)
             agent.output_router.add_secondary(web)
             web.set_client_renderers({"kt.app": 1})
-            assert "show_app" in agent.get_system_prompt()
+            assert "Full-page apps" in agent.get_system_prompt()
+            former = agent.registry.current_call
             job = await agent.executor.submit(
-                "show_app",
-                {"title": "Tip", "html": "<p id=t>10%</p>", "data": {"bill": 40}},
+                *former(
+                    "show_app",
+                    {"title": "Tip", "html": "<p id=t>10%</p>", "data": {"bill": 40}},
+                ),
                 is_direct=True,
             )
             shown = await agent.executor.wait_for(job)
-            assert shown.error is None and shown.output.startswith("app w_")
+            assert shown.error is None and shown.output.startswith("page w_")
             app_id = shown.output.split()[1]
             frame = await asyncio.wait_for(web_q.get(), 1)
             while frame.get("type") != "widget":
@@ -2472,17 +2475,26 @@ class TestModulesIntegration:
             assert 'trust="untrusted"' in event.get_text_content()
             del agent.inject_event
             read_job = await agent.executor.submit(
-                "show_app", {"read": app_id}, is_direct=True
+                *former("show_app", {"read": app_id}), is_direct=True
             )
             assert "<p id=t>10%</p>" in (await agent.executor.wait_for(read_job)).output
             patch_job = await agent.executor.submit(
-                "show_app",
-                {"update": app_id, "patch": [{"find": "10%", "replace": "15%"}]},
+                *former(
+                    "show_app",
+                    {"update": app_id, "patch": [{"find": "10%", "replace": "15%"}]},
+                ),
                 is_direct=True,
             )
             assert (await agent.executor.wait_for(patch_job)).error is None
+            edit_job = await agent.executor.submit(
+                "canvas",
+                {"action": "edit", "pearl": app_id, "version": 1, "title": "Late"},
+                is_direct=True,
+            )
+            behind = await agent.executor.wait_for(edit_job)
+            assert behind.exit_code == 1 and "15%" in behind.output
             agent.output_router.remove_secondary(web)
-            assert "show_app" not in agent.get_system_prompt()
+            assert "Full-page apps" not in agent.get_system_prompt()
 
             # ── ui.view: list, then propose, in one turn of the window that asked ──
             # The fake web client answers each kt.view frame through the WS
@@ -3177,13 +3189,13 @@ class TestModulesIntegration:
 
         Full workflow: enable the plugin → no client, no part → a web client
         says hello → the inline part of ``## Presenting your answer`` appears
-        (with the ``show_app`` part once ``ui.apps`` is on and the client
+        (with the ``canvas`` part once ``ui.apps`` is on and the client
         draws ``kt.app``) → the
         model replies with valid and broken blocks → the next request
         carries repair guidance → corrected accordions validate without
         another note →
         the client leaves and the section is gone → a Rich CLI output brings
-        it back without the ``show_app`` pointer. Only the LLM is scripted."""
+        it back without the ``canvas`` pointer. Only the LLM is scripted."""
         good = (
             '<ui title="Split">\n<state total={120} people={3}/>\n'
             "<let each={total / people}/>\n"
@@ -3228,7 +3240,7 @@ class TestModulesIntegration:
                 "- `chart`: kind*: bar|stacked|line|area|pie|scatter|radar|heatmap|gauge"
                 in prompt
             )
-            assert "`show_app`" not in prompt
+            assert "`canvas`" not in prompt
             # Rare components are named once; ``info("ui:<name>")`` has them.
             assert "call `info` with `ui:<name>`" in prompt
             assert "`quiz`" in prompt and "- `quiz`:" not in prompt
@@ -3236,7 +3248,7 @@ class TestModulesIntegration:
             await agent.add_plugin(AppsPlugin())
             web.set_client_renderers({"kt.ui": 1, "kt.app": 1})
             prompt = agent.get_system_prompt()
-            assert "When inline UI is not enough, use `show_app`: a full page" in prompt
+            assert "When inline UI is not enough, use `canvas`: a full page" in prompt
             assert "stays inline as `html`" in prompt
             assert "→ `html` (a sandboxed frame" in prompt
 
@@ -3290,7 +3302,7 @@ class TestModulesIntegration:
             )
             assert (
                 "When inline UI is not enough" not in prompt
-                and "show_app" not in prompt
+                and "`canvas`" not in prompt
             )
             # The terminal runs no app frames, so the ``html`` component is not taught.
             assert "→ `html`" not in prompt and "`html`" not in prompt

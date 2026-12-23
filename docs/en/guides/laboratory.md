@@ -15,6 +15,19 @@ running on remote **worker** machines. This guide is the practical
 how-to. For the design rationale see
 [Concepts → Laboratory](../concepts/laboratory.md).
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Let other machines join | | | `kt serve start --mode lab-host` on the first machine |
+| Join a machine | Settings → **Sites** → **Spawn client…** writes the command | | `kt lab-client` on the second machine |
+| Start a creature on it | **New session** → **Run on** | | |
+| Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
+| Disconnect or block it | Settings → **Sites** → the machine's menu | | |
+| Let a blocked machine join again | Settings → **Sites** → its row → **Unblock** | | |
+
+**Sites**, **Run on** and **Manage on** appear on a server that runs with `--mode lab-host`.
+
 ## When to use it
 
 Use lab-host mode when:
@@ -113,6 +126,39 @@ the host's or lower. A worker with a higher one is refused and says "the host
 is older than this machine: update KohakuTerrarium on the host". So when you
 update, update the host first. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
+
+## Start a worker when you log in
+
+On Windows and macOS a worker can start by itself whenever you log in to its
+computer. Run its command once more with `--at-login on` at the end, or name the
+folder when its settings are already kept there:
+
+```bash
+kt lab-client --host ws://192.168.1.10:8100 --token <token> --name gpu1 \
+  --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login on
+
+kt lab-client --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login       # on or off?
+kt lab-client --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login off
+```
+
+- It needs a login: after a restart the worker is away until you log in. It is
+  off until you switch it on, and needs no administrator rights.
+- Address, token and name are kept in `client.yaml` of the folder. Neither the
+  entry of the system nor a command line contains the token. On macOS only you can
+  read the file; on Windows it has the access rights of its folder.
+- Each folder has its own entry, so several workers of one computer can all start.
+  `off` removes the entry of that folder and nothing else. A worker that is running
+  runs on until you log out; `--at-login` shows the command that ends it.
+- It runs without a window and writes to `at-login/worker.log` in the folder. When
+  it fails or the host refuses it, it is started again after 5 seconds, then after
+  twice as long each time, up to 10 minutes.
+- An update of KohakuTerrarium changes nothing. When the Python it was installed
+  with is gone, `--at-login` says that the entry points to nothing; `--at-login on`
+  sets it again.
+
+Windows keeps the entry in the `Run` key of your user, where the list of startup
+apps can also switch it off; macOS keeps it in `~/Library/LaunchAgents`. On Linux,
+[systemd units](deployment-systemd.md) start a worker with the computer.
 
 ## Encryption between the machines
 
@@ -321,11 +367,14 @@ from kohakuterrarium.studio.deploy import deploy_creature_to_node
 
 target_path = await deploy_creature_to_node(
     node.laboratory,     # the node from step 1
-    node_id="worker-gpu-1",
-    src=Path("/home/user/creatures/researcher"),
+    "worker-gpu-1",
+    Path("/home/user/creatures/researcher"),
 )
 info = await service.add_creature(target_path, on_node="worker-gpu-1")
 ```
+
+Send the folder again after a change: the files then go into a folder of their
+own, so creatures that run keep theirs. Always use the path you get back.
 
 For inline `AgentConfig` (no folder on disk anywhere), pass the
 config object directly; it crosses the wire as a packed dict:

@@ -43,27 +43,27 @@ bootstrap in a fixed order: `_init_llm`, `_init_registry`,
 `_init_input`, `_init_user_commands`, `_init_triggers`. The mixin
 layout is `AgentInitMixin` (`bootstrap/agent_init.py`) + `AgentHandlersMixin`
 (`core/agent/turn/handlers.py`) + `AgentToolsMixin` (`core/agent/tools/dispatch.py`),
-plus the post-2.0 mixins: `AgentConstructMixin` (`Agent.build` /
+plus `AgentConstructMixin` (`Agent.build` /
 `Agent.from_path`), `AgentTurnMixin` (typed `run` / `run_stream`),
 `AgentExtensionsMixin`, `AgentMessagesMixin`, `AgentModelMixin`,
 `AgentCompactMixin`, `AgentLifecycleMixin`.
 
-Registry init now has three distinct phases: wire creature-declared tools,
+Registry init has three phases: wire creature-declared tools,
 drop any provider-native tools unsupported by the active provider, then
 auto-inject the provider-native tools advertised by that provider unless the
 creature opted them out.
 
-`await agent.start()` (`core/agent.py`) starts input and output
+`await agent.start()` (`core/agent/startup.py`) starts input and output
 modules, wires TUI callbacks if any, starts the trigger manager, wires
 completion callbacks, initializes MCP (connects servers and injects
 tool descriptions into the prompt), initializes `CompactManager`,
 loads plugins, publishes session info, and starts the termination
 checker.
 
-`await agent.run_forever()` (`core/agent.py`) is the autonomous main
+`await agent.run_forever()` (`core/agent/turn/drive.py`) is the autonomous main
 loop: it replays session events if resuming, restores triggers, fires
 the startup trigger, then loops: `event = await input.get_input()` →
-`_process_event(event)`. (`agent.run(content)` is NOT the loop anymore;
+`_process_event(event)`. (`agent.run(content)` is not the loop;
 it is the typed single-turn driver returning a `TurnResult`;
 `run_stream` is its streaming sibling.) `stop()`
 tears everything down in reverse order. The agent owns: `llm`,
@@ -100,7 +100,7 @@ the notice. `session/history/inbound.py:as_shown` turns it into the row that
 clients draw. The waiting list is not logged, so a replay has the order that
 was seen live.
 
-Per-turn flow in `agent_handlers.py:_run_controller_loop`:
+Per-turn flow in `core/agent/turn/handlers.py:_run_controller_loop`:
 
 1. Collect events into a turn context.
 2. Build messages, stream from LLM.
@@ -116,9 +116,9 @@ and the [stream-parser impl-note](../concepts/impl-notes/stream-parser.md).
 ### 1.3 Tool execution pipeline
 
 The stream parser (`parsing/`) emits events when it detects a tool
-block in the configured `tool_format`: bracket (default:
-`[/bash]@@command=ls\n[bash/]`), XML (`<bash command="ls"></bash>`),
-or native (the LLM provider's own function-calling envelope). Each
+block in the configured `tool_format`: native (default:
+the LLM provider's own function-calling envelope), bracket
+(`[/bash]@@command=ls\n[bash/]`), or XML (`<bash command="ls"></bash>`). Each
 detected tool becomes an executor task via
 `executor.submit_from_event()`.
 
@@ -136,7 +136,8 @@ Three modes:
 - **Stateful**: sub-agents and similar long-running handles. Results
   are stored in `jobs` and retrieved with the `wait` framework command.
 
-Invariants (enforced in `agent_handlers.py` and `executor.py`):
+Invariants (enforced in `core/agent/turn/handlers.py` and
+`core/jobs/executor.py`):
 
 - Tools start the moment their block parses, not queued until the LLM
   stops talking.
@@ -225,7 +226,7 @@ group blocks are framework sections, not plugins.
 plugin-contributed controller commands and plugin-contributed termination
 checkers, and treats `PluginBlockError` from a `pre_*` hook as a veto.
 
-The post-LLM path is now a rewrite chain rather than a plain callback:
+The post-LLM path is a rewrite chain:
 plugins can rewrite the final assistant text, after which the runtime emits
 an `assistant_message_edited` activity event for auditability.
 
@@ -241,7 +242,7 @@ See [concepts/modules/plugin.md](../concepts/modules/plugin.md).
 ### 2.1 Session persistence
 
 Sessions live in a single `.kohakutr` file backed by KohakuVault
-(SQLite). Tables in `session/store.py`: `meta`, `state`, `events`
+(SQLite). Tables (`session/store/lifecycle/tables.py`): `meta`, `state`, `events`
 (append-only), `channels` (message history), `subagents` (snapshots
 before destruction), `jobs`, `messages` (saved conversations in shared
 segments), `history_blocks` (full-text index, built by the first search). Binary artifacts live beside the DB in
@@ -341,9 +342,7 @@ start / end, and errors. `Terrarium.subscribe(filter)` returns an
 async iterator over events matching `EventFilter`. Each subscriber
 gets its own queue; cancelling the iterator de-registers.
 
-The legacy `TerrariumRuntime` and `KohakuManager` stacks have been
-removed; the engine and the `group_*` tool surface are the only
-paths. The HTTP route path uses `api/deps.py:get_service()` and the
+The HTTP route path uses `api/deps.py:get_service()` and the
 Studio route/session modules.
 
 See [concepts/multi-agent/terrarium.md](../concepts/multi-agent/terrarium.md)
@@ -395,10 +394,8 @@ the account a request comes from; its engine is there for what needs the runtime
 graph of this computer. Session chat/control routes use
 Studio session modules and engine-backed `Creature.chat()` semantics.
 
-`serving/` remains for `web.py` launch helpers (plus `process_metrics.py`
-and legacy event dataclasses); the old `AgentSession` / `KohakuManager`
-wrappers have been deleted; use `Creature.chat()`, `Agent.build`, or
-Studio session modules instead.
+`serving/` holds launch helpers (`web.py`, `desktop/`, `tunnel/`) and the
+process-wide metrics aggregator (`process_metrics.py`).
 
 ### 3.5 Compose algebra internals
 
@@ -421,11 +418,11 @@ See [concepts/python-native/composition-algebra.md](../concepts/python-native/co
 
 ### 3.6 Package / extension system
 
-Install: `packages.py:install_package(source, editable=False)`. Three
+Install: `packages/install.py:install_package(source, editable=False)`. Three
 modes: git clone, local copy, or `.link` pointer for editable.
 Landing dir: `~/.kohakuterrarium/packages/<name>/`.
 
-Resolution: `resolve_package_path("@<pkg>/<sub>")` follows `.link`
+Resolution: `packages/resolve.py:resolve_package_path("@<pkg>/<sub>")` follows `.link`
 pointers or walks the directory. Used by config loaders (e.g.,
 `base_config: "@pkg/creatures/…"`) and CLI commands.
 
@@ -453,14 +450,14 @@ On agent start, after MCP has connected, the agent calls
 `_inject_mcp_tools_into_prompt()`. By default (`mcp_tool_listing:
 compact`) it builds a bounded "Available MCP Tools" block with each
 connected server's name, first instructions line, and discovery
-guidance; `full` restores the legacy server/tool/parameter listing.
+guidance; `full` lists every server, tool and parameter.
 Runtime `mcp_connect` / `mcp_disconnect` refresh the same block. Agents
 invoke MCP tools through the builtin `mcp_call(server, tool, args)`
 meta-tool, plus `mcp_list` / `mcp_connect` / `mcp_disconnect`.
 `mcp_list_resources(server)` and `mcp_read_resource(server, uri)` fetch
 resources on demand over the same session.
 
-Transports: `stdio` (subprocess with stdin/stdout) and `streamable_http plus legacy http/sse`.
+Transports: `stdio` (subprocess with stdin/stdout) and `streamable_http`, `http` / `sse`.
 
 ---
 
@@ -470,7 +467,7 @@ These apply across the flows above. Violating any of them breaks
 something.
 
 - **Single `_processing_lock` per agent.** Only one LLM turn runs at a
-  time. Enforced in `agent_handlers.py`.
+  time. Enforced in `core/agent/turn/event_loop.py`.
 - **Parallel tool dispatch.** All tools detected in one turn start
   together. Sequential dispatch is a bug.
 - **Unsafe-tool serialization.** Tools marked not concurrency-safe must

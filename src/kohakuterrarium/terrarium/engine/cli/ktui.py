@@ -51,7 +51,8 @@ async def run_engine_with_ktui(
 
     shell = KtuiShell(engine, focus_creature_id, config)
     for creature in [focus, *(c for c in graph if c is not focus)]:
-        shell.attach(creature)
+        entry = shell.attach(creature)
+        entry.view.wait_for(creature.agent.waiting_events)
 
     # from here nothing prints over the UI: stray output and warnings go to the Logs tab
     shell.chrome.capture()

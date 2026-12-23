@@ -14,7 +14,7 @@
             <el-select v-model="kind" class="!w-28 shrink-0" :placeholder="t('debug.allKinds')" clearable>
               <el-option v-for="k in kinds" :key="k" :label="k" :value="k" />
             </el-select>
-            <button class="w-10 h-10 shrink-0 rounded-lg flex items-center justify-center" :class="paused ? 'bg-amber/15 text-amber' : 'text-warm-500'" :aria-label="paused ? t('debug.resume') : t('debug.pause')" data-test="v2-debug-pause" @click="togglePause"><span :class="paused ? 'i-carbon-play' : 'i-carbon-pause'" /></button>
+            <button class="w-10 h-10 shrink-0 rounded-lg flex items-center justify-center" :class="paused ? 'bg-amber/15 text-amber-shadow dark:text-amber-light' : 'text-warm-500'" :aria-label="paused ? t('debug.resume') : t('debug.pause')" data-test="v2-debug-pause" @click="togglePause"><span :class="paused ? 'i-carbon-play' : 'i-carbon-pause'" /></button>
           </template>
           <span v-else class="flex-1 min-w-0 truncate text-xs text-warm-500">{{ promptTarget }}</span>
           <button class="w-10 h-10 shrink-0 rounded-lg flex items-center justify-center text-warm-500" :aria-label="t('debug.download')" data-test="v2-debug-download" @click="download"><span class="i-carbon-download" /></button>
@@ -52,7 +52,7 @@
       </template>
       <span class="flex-1" />
       <template v-if="view !== 'prompt'">
-        <button class="h-7 px-2 rounded-md text-xs flex items-center gap-1" :class="paused ? 'bg-amber/15 text-amber' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" data-test="v2-debug-pause" @click="togglePause"><span :class="paused ? 'i-carbon-play' : 'i-carbon-pause'" />{{ paused ? t("debug.resume") : t("debug.pause") }}</button>
+        <button class="h-7 px-2 rounded-md text-xs flex items-center gap-1" :class="paused ? 'bg-amber/15 text-amber-shadow dark:text-amber-light' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" data-test="v2-debug-pause" @click="togglePause"><span :class="paused ? 'i-carbon-play' : 'i-carbon-pause'" />{{ paused ? t("debug.resume") : t("debug.pause") }}</button>
         <button v-if="view === 'logs'" class="h-7 px-2 rounded-md text-xs text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" @click="logs.clear()">{{ t("debug.clear") }}</button>
       </template>
       <button class="h-7 px-2 rounded-md text-xs flex items-center gap-1 text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" data-test="v2-debug-download" @click="download"><span class="i-carbon-download" />{{ t("debug.download") }}</button>
@@ -88,6 +88,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { useLogStream } from "@/features/session/live/useLogStream"
 import { useAccessStore } from "@/platform/hosts/access"
 import { terrariumAPI } from "@/platform/api/api"
+import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
 /**
  * The v2 Debug tab: Events (every conversation's messages), Logs (the
@@ -182,7 +183,7 @@ async function loadPrompt() {
     previousPrompt.value = promptFor.value === target ? promptText.value : ""
     promptText.value = data?.text || ""
     promptFor.value = target
-    promptFetchedAt.value = new Date().toLocaleTimeString()
+    promptFetchedAt.value = dateText(new Date(), CLOCK_SECONDS)
   } catch (err) {
     if (mine === promptSeq) promptError.value = err?.response?.data?.detail || err?.message || String(err)
   } finally {

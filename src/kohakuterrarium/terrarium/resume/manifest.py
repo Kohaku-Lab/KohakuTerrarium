@@ -199,6 +199,7 @@ async def _resume_reserved_manifest(
                 direct=channel.direct,
                 creator=channel.creator or channel.creator_elsewhere,
                 closed=channel.closed,
+                attendance=channel.attendance,
             )
             _channels.register_channel_in_environment(
                 environment.shared_channels,

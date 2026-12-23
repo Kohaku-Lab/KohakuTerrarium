@@ -1,6 +1,6 @@
 ---
 title: Desktop app
-summary: The installed app (Windows and macOS) and `kt app`: what each contains, how the local server is protected, the terminal command, and first-run approval.
+summary: The installed app (Windows, macOS and Linux) and `kt app`: what each contains, how the local server is protected, the terminal command, and first-run approval.
 tags:
   - guides
   - desktop
@@ -15,11 +15,23 @@ between them.
 
 | | Installed app | `kt app` |
 |---|---|---|
-| Get it | `.msi` / `.exe` (Windows), `.dmg` (macOS) from the release page | `pip install kohakuterrarium` |
+| Get it | `.msi` / `.exe` (Windows), `.dmg` (macOS), `.AppImage` / `.deb` / `.rpm` (Linux) from the release page | `pip install kohakuterrarium` |
 | Window | Tauri (system webview) | pywebview |
 | Python | bundled with the app | your interpreter |
 | Updates | new releases install through the launcher's update flow, without reinstalling ([App update](app-update.md)) | `pip install -U` |
-| Platforms | Windows, macOS | Windows, macOS, Linux (best effort) |
+| Platforms | Windows, macOS on Apple silicon, Linux (x64, arm64) | Windows, macOS, Linux (best effort) |
+
+## Where to set it
+
+What only the desktop app has is set in its window, under Settings → **Desktop**:
+
+| To do | Settings → **Desktop** |
+|---|---|
+| Keep it running when the window is closed, start it at login | **Keep running in the tray**, **Start at login**, **Start in the tray** |
+| Bring it to the front with a key | **Summon shortcut** |
+| Use `kt` in a terminal | **Terminal command** |
+| Store API keys in the system keychain | **Keep API keys in the system keychain** |
+| Update the window, look at the backend | **App updates**, **Backend process**, **Diagnostics** |
 
 ## What the installed app contains
 
@@ -63,6 +75,7 @@ diagnostics...**.
 
 **Settings → Desktop → Keep running in the tray** (off by default) makes closing the
 window hide it instead of quitting, so agents keep working. Quit from the tray menu.
+While a [Gem](gems.md) lives in the app, the window is hidden even with this off.
 **Start in the tray** (with start at login on) opens no window when the system starts
 the app at login. **Keep the computer awake** stops sleep while agents work (never,
 while agents work, or only on mains power). Settings are stored in
@@ -197,6 +210,19 @@ ignored.
 
 On Windows 11 the title bar and window border take the page's colours.
 
+## `kt app` and a Gem
+
+`kt app` has no tray icon. While a [Gem](gems.md) lives in it, closing the window
+leaves KT running without one, and the closing question says so. The next `kt app`
+opens a window on the same KT, with the sessions as they are. After an update of KT it
+ends the old one first and starts the new one.
+
+Such a KT ends when its last Gem is gone and no session is working any more. To end it
+yourself, use **Quit KT** in the settings of the Gem or in **Settings → Desktop**, or
+run `kt app --quit`. Your other sessions keep working after the window closes too, and
+a device paired with this KT reaches it as long as it runs. After a restart of the
+computer, open KT once and the Gem wakes again.
+
 ## How the local server is protected
 
 The window talks to a server on `127.0.0.1`. Each launch generates a one-time
@@ -205,6 +231,10 @@ window alone holds, and refuses every request without it, including requests fro
 web pages in your browser and from other programs. Requests whose `Host` or
 `Origin` is not the local address are refused too. `kt serve` and `kt web` are
 unchanged.
+
+A KT that `kt app` left running without a window lets nobody new in. When you open a
+window again it makes a new one-time token for it, in a file of the KT folder that
+only your account may read; the token is removed from there at once and works once.
 
 ## First run on an unsigned build
 

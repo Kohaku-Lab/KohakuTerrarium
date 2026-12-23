@@ -217,7 +217,7 @@ def _receivers(
     kind = frame.get("type")
     if kind in ("ui_reply", "ui_dismiss") or kind in WIDGET_CLIENT_FRAMES:
         return opened
-    if kind not in ("input", "input_edit", "input_cancel"):
+    if kind not in ("input", "input_edit", "input_cancel", "input_send"):
         return []
     target = (frame.get("target") or "").strip()
     if not target:

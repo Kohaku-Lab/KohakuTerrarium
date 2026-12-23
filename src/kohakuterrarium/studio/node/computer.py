@@ -1,0 +1,117 @@
+"""Where the creatures of a node may work at a screen, and the desks it keeps."""
+
+import asyncio
+from collections.abc import Awaitable
+from dataclasses import asdict
+from typing import Any
+
+from kohakuterrarium.computer.desks import kept_desks, remove_desk, used_places
+from kohakuterrarium.computer.errors import ComputerError
+from kohakuterrarium.computer.places.known import known_places
+from kohakuterrarium.computer.places.protocol import DeskInfo, Place
+from kohakuterrarium.computer.settings import load_settings, save_settings
+from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.studio.node.sessions.deleting import files_of
+from kohakuterrarium.studio.persistence.session_index.reconcile import (
+    read_entry_from_disk,
+)
+from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+# Work that goes on after its call; the state of the place tells how it goes.
+_going_on: set[asyncio.Task] = set()
+
+
+@node_op("computer.settings")
+async def read(service: Any) -> dict[str, Any]:
+    """The user's choices, and every place with whether it can be used here."""
+    settings = await asyncio.to_thread(load_settings)
+    places = known_places()
+    states = await asyncio.gather(*(place.state() for place in places.values()))
+    return {
+        **asdict(settings),
+        "places": list(settings.places),
+        "known": [
+            {
+                "id": place.id,
+                "chosen": place.id in settings.places,
+                "walled": place.features.walled,
+                "shared": place.features.shared,
+                **asdict(state),
+            }
+            for place, state in zip(places.values(), states)
+        ],
+    }
+
+
+@node_op("computer.save")
+async def save(service: Any, *, values: dict[str, Any]) -> dict[str, Any]:
+    """Store some of the choices; running creatures follow at their next answer."""
+    await asyncio.to_thread(save_settings, values)
+    return await read(service)
+
+
+@node_op("computer.set_up")
+async def set_up(service: Any, *, place: str) -> dict[str, Any]:
+    """Begin to make ``place`` ready and return at once."""
+    _go_on(_known(place).set_up(lambda stage: None))
+    # one turn, so that the answer already says that it is being set up
+    await asyncio.sleep(0.05)
+    return await read(service)
+
+
+@node_op("computer.clear")
+async def clear(service: Any, *, place: str) -> dict[str, Any]:
+    """Delete everything of ``place``: its desks and what was set up for it."""
+    await _known(place).clear()
+    return await read(service)
+
+
+@node_op("computer.desks")
+async def desks(service: Any) -> list[dict[str, Any]]:
+    """The desks that are kept, with their sizes; this may take some seconds.
+
+    ``about`` is a message of the session as the list of sessions shows it, empty for
+    one that is not saved here.
+    """
+    found = await kept_desks(used_places())
+    about = await asyncio.to_thread(_previews, service.engine, found)
+    return [asdict(desk) | {"about": about[desk.session]} for desk in found]
+
+
+@node_op("computer.delete_desk")
+async def delete_desk(service: Any, *, place: str, desk: str) -> None:
+    """Delete a desk with everything in it."""
+    await remove_desk(_known(place), desk)
+
+
+def _previews(engine: Any, found: list[DeskInfo]) -> dict[str, str]:
+    about = {}
+    for session in {desk.session for desk in found}:
+        entries = map(read_entry_from_disk, sorted(files_of(engine, [session])))
+        about[session] = next((one.preview for one in entries if one), "")
+    return about
+
+
+def _known(place: str) -> Place:
+    found = known_places().get(place)
+    if found is None:
+        raise NotFoundError(f"there is no place {place!r}")
+    return found
+
+
+def _go_on(work: Awaitable[None]) -> None:
+    async def run() -> None:
+        try:
+            await work
+        except ComputerError as exc:
+            logger.warning("A place could not be set up", error=str(exc))
+
+    task = asyncio.create_task(run())
+    _going_on.add(task)
+    task.add_done_callback(_going_on.discard)
+
+
+__all__ = ["clear", "delete_desk", "desks", "read", "save", "set_up"]

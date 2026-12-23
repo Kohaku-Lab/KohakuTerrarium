@@ -454,7 +454,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
     @property
     def cancellable(self) -> int:
         """Queued messages of one's own, which can still be taken back."""
-        return len(self._queued)
+        return len(self._queued) + len(self.unsent)
 
     @property
     def queued_count(self) -> int:

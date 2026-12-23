@@ -113,7 +113,7 @@ pytest                                    # full suite
 pytest tests/unit                         # unit only
 pytest tests/integration                  # integration only
 pytest -k channel                         # anything with "channel" in name
-pytest tests/unit/test_phase3_4.py::test_executor_parallel
+pytest tests/unit/core/test_channel.py
 pytest -x                                 # stop at first failure
 pytest --no-header -q                     # quieter output
 ```
@@ -324,30 +324,22 @@ the text content.
 
 ## Where to add tests
 
-Mirror `src/` layout under `tests/unit/`:
+The folders under `tests/unit/` are the folders of `src/kohakuterrarium/`, one test file for a
+source file:
 
-| You changed             | Add tests under                    |
-|-------------------------|------------------------------------|
-| `core/agent.py`         | `tests/unit/test_phase5.py` or a new file |
-| `core/controller/controller.py`    | `tests/unit/test_phase3_4.py`      |
-| `core/jobs/executor.py`      | `tests/unit/test_phase3_4.py`      |
-| `parsing/`              | `tests/unit/test_phase2.py`        |
-| `modules/subagent/`     | `tests/unit/test_phase6.py`        |
-| `modules/trigger/`      | `tests/unit/test_phase7.py`        |
-| `core/environment.py`   | `tests/unit/test_environment.py`   |
-| `session/store.py`      | `tests/unit/test_session_store.py` |
-| `session/resume/resume.py`     | `tests/unit/test_session_resume.py`|
-| `bootstrap/`            | `tests/unit/test_bootstrap.py`     |
-| `terrarium/`            | `tests/unit/test_terrarium_modules.py` |
+| You changed | Add tests under |
+|---|---|
+| `core/agent/` | `tests/unit/core/agent/` |
+| `core/controller/` | `tests/unit/core/controller/` |
+| `core/jobs/` | `tests/unit/core/jobs/` |
+| `core/environment.py` | `tests/unit/core/test_environment.py` |
+| `modules/subagent/` | `tests/unit/modules/subagent/` |
+| `session/store/` | `tests/unit/session/store/` |
+| `terrarium/engine/` | `tests/unit/terrarium/engine/` |
 
-Cross-component flows go under `tests/integration/`:
-
-- channels: `test_channels.py`
-- output routing: `test_output_isolation.py`
-- full pipeline (controller → executor → output): `test_pipeline.py`
-
-If the subsystem has no existing test file, add one and match the
-naming convention.
+Every core folder has one workflow file under `tests/integration/`, for example
+`test_core.py`, `test_session.py` and `test_terrarium.py`. A new behavior goes into the workflow
+that is there, not into a new test function.
 
 Full user journeys go under `tests/e2e/`: one fat function per
 journey. Examples:
@@ -438,6 +430,25 @@ Ruff config lives in `pyproject.toml`. The `[dev]` extra installs all
 three. Import ordering follows [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md): built-in,
 third-party, then `kohakuterrarium.*`, alphabetical within groups,
 `import` before `from`, shorter dotted paths before longer.
+
+## Measuring startup
+
+`KT_STARTUP_TRACE=<file>.jsonl` makes every process of KT write its startup milestones, one JSON
+line each, into a file of its own (`<file>.<pid>.jsonl`). Without it nothing is written, and an
+error while writing never stops a start.
+
+```powershell
+$env:KT_STARTUP_TRACE = "$PWD\startup.jsonl"
+$env:KT_STARTUP_ORIGIN_NS = python -c "import time; print(time.time_ns())"
+kt web
+```
+
+A line has the `event`, the `surface`, `pid`, `ppid`, a `run_id` shared by all processes of one
+start, and `startup_ms`, the time since `KT_STARTUP_ORIGIN_NS`. Without that variable the time
+counts from the moment the first process loads the trace module, so the start of Python is missing.
+Look at the last milestone of a surface, such as `api_lifespan_ready` or `desktop_server_ready`,
+not at `parser_ready`: imports that moved behind the parser still cost their time. Compare only
+runs with the same settings on the same machine.
 
 ## Post-impl checklist
 

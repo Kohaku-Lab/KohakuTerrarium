@@ -11,6 +11,7 @@
       <ModelSheet v-else-if="shown(layer).kind === 'model'" :key="`model:${shown(layer).payload.agent || ''}`" :initial-agent="shown(layer).payload.agent || ''" />
       <PhoneAgentSheet v-else-if="shown(layer).kind === 'agent'" :key="`agent:${shown(layer).payload.name}`" :name="shown(layer).payload.name" />
       <LinksSheet v-else-if="shown(layer).kind === 'links'" :key="`links:${shown(layer).payload.id}`" v-bind="shown(layer).payload" />
+      <MembersSheet v-else-if="shown(layer).kind === 'members'" :key="`members:${shown(layer).payload.channel}`" :channel="shown(layer).payload.channel" />
       <AppSheet v-else full :title="widgetTitle(shown(layer).payload.id)" :close-label="t('close')" body-class="flex flex-col" :test-id="`phone-widget-${shown(layer).payload.id}`" :depth="layer.trail.length" @close="ctx.closeSheet()" @back="ctx.backSheet()">
         <component :is="TOUCH_WIDGETS[shown(layer).payload.id]" v-if="TOUCH_WIDGETS[shown(layer).payload.id]" class="flex-1 min-h-0" />
         <component :is="widgetOf(shown(layer).payload.id)" v-else :key="shown(layer).payload.id" mode="side" class="flex-1 min-h-0" />
@@ -20,13 +21,14 @@
 
   <Teleport v-if="ctx.addKind.value" to="body">
     <div class="kt-v2">
-      <AddDialog :key="ctx.addKind.value" :kind="ctx.addKind.value" />
+      <AddDialog :key="ctx.addKind.value" :kind="ctx.addKind.value" :channel="ctx.addChannel?.value" />
     </div>
   </Teleport>
 </template>
 
 <script setup>
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import MembersSheet from "@/features/room/members/MembersSheet.vue"
 import AddDialog from "@/features/session/add/AddDialog.vue"
 import { SIDES, TABS, WIDGETS } from "@/features/session/model/registry"
 import { useSessionV2 } from "@/features/session/model/sessionContext"

@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from kohakuterrarium.builtins.ktui.keys.state import KeyState
+from kohakuterrarium.builtins.ktui.keys.words import word
 
 SECONDS = 2.0
 STOP = "stop"
@@ -37,12 +38,12 @@ class Arm:
         self.what, self.target, self.until = "", "", 0.0
         return armed
 
-    def text(self, now: float) -> str:
+    def text(self, now: float, lang: str = "en") -> str:
         """What the second press would do, while it is waited for."""
         if self.what and now < self.until:
             if self.what == STOP:
-                return f"esc again stops {self.target}"
-            return "ctrl+c again leaves"
+                return word("esc again stops {name}", lang).format(name=self.target)
+            return word("ctrl+c again leaves", lang)
         return ""
 
 

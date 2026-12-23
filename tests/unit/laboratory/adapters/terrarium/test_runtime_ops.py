@@ -79,7 +79,8 @@ class TestPearls:
         try:
             agent = RecordedAgent(store)
             creature = adapter._engine.get_creature("alice")
-            for part in ("config", "session_store", "output_router"):
+            slips = ("waiting_slip", "withdraw_slip", "add_slip")
+            for part in ("config", "session_store", "output_router", *slips):
                 setattr(creature.agent, part, getattr(agent, part))
             for body in (b"one", b"two"):
                 rel = f"canvas_images/{body.decode()}/a.png"
@@ -104,6 +105,10 @@ class TestPearls:
             }
             restored = await ask("restore_pearl", **where)
             assert len(restored["pearls"][0]["versions"]) == 3
+            assert "version 2 -> version 3" in agent.waiting_slip("canvas", "p").text
+            errors = [{"message": "x", "line": 1}]
+            told = await ask("report_page_errors", **where, errors=errors)
+            assert told == {"told": False}
         finally:
             store.close()
             await adapter._engine.shutdown()

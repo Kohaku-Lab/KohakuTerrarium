@@ -79,7 +79,7 @@
           </el-button>
         </div>
         <ul v-if="usage.length" class="mt-2 space-y-1 text-[12px] font-mono">
-          <li v-for="u in usage" :key="u.path" class="text-warm-500 dark:text-warm-400 truncate">
+          <li v-for="u in usage" :key="u.path" class="text-warm-500 truncate">
             <span v-if="u.kind === 'creature'" class="i-carbon-bot mr-1 align-middle" />
             <span v-else class="i-carbon-network-4 mr-1 align-middle" />
             {{ u.name }} <span class="text-warm-400">— {{ u.path }}</span>

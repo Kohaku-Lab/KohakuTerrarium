@@ -137,7 +137,7 @@ export default {
     "remote.pages.link": "Or scan the QR code, or open this link in that browser:",
     "remote.pages.linkHere":
       "Or open this link in a browser on this computer; other devices cannot reach this KT:",
-    "remote.pages.refused": "Refused: {name} ({n} requests)",
+    "remote.pages.refused": ({ name, n }) => `Refused: ${name} (${n} request${n === 1 ? "" : "s"})`,
     "remote.pages.refusedHint":
       "If this website is yours, allow it with a code. If your own proxy leads here and checks who gets in, let everything through.",
     "remote.pages.nameless": "a page without an address",
@@ -879,7 +879,8 @@ export default {
     "remote.pages.link": "Oder scanne den QR-Code oder öffne diesen Link in dem Browser:",
     "remote.pages.linkHere":
       "Oder öffne diesen Link in einem Browser auf diesem Computer; andere Geräte erreichen dieses KT nicht:",
-    "remote.pages.refused": "Abgelehnt: {name} ({n} Anfragen)",
+    "remote.pages.refused": ({ name, n }) =>
+      `Abgelehnt: ${name} (${n} ${n === 1 ? "Anfrage" : "Anfragen"})`,
     "remote.pages.refusedHint":
       "Ist das deine Website, erlaube sie mit einem Code. Führt dein eigener Proxy hierher und prüft, wer hineinkommt, lass alles durch.",
     "remote.pages.nameless": "eine Seite ohne Adresse",

@@ -18,6 +18,7 @@ from typing import Any
 
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
+from kohakuterrarium.terrarium.graph.attendance import with_attendance
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from kohakuterrarium.utils.logging import get_logger
 
@@ -79,8 +80,7 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
     """
     members = cluster_members_for(service, graph_id)
     if members:
-        seen: set[str] = set()
-        out: list[ChannelInfo] = []
+        found: dict[str, ChannelInfo] = {}
         for member, chans in await _ask_members(
             service, members, lambda svc, sid: svc.list_channels(sid)
         ):
@@ -88,11 +88,9 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
                 logger.warning("list_channels failed on %s", member, exc_info=chans)
                 continue
             for ch in chans:
-                if ch.name in seen:
-                    continue
-                seen.add(ch.name)
-                out.append(ch)
-        return tuple(out)
+                known = found.get(ch.name)
+                found[ch.name] = ch if known is None else with_attendance(known, ch)
+        return tuple(found.values())
     try:
         node_id = await service._resolve_graph_home(graph_id)
     except KeyError:

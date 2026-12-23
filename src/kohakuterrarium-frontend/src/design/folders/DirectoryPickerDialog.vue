@@ -17,20 +17,20 @@
     </div>
 
     <div v-else class="mb-3">
-      <p class="mb-2 text-xs text-warm-500 dark:text-warm-400">
+      <p class="mb-2 text-xs text-warm-500">
         {{ t("workspaceResume.remotePathHint", { node: onNode }) }}
       </p>
       <input v-model="selectedPath" data-testid="remote-workspace-path" class="w-full rounded border border-warm-300 bg-white px-3 py-2 font-mono text-sm text-warm-800 outline-none focus:border-iolite dark:border-warm-700 dark:bg-warm-900 dark:text-warm-100" :placeholder="t('workspaceResume.remotePathPlaceholder')" @keyup.enter="pick(selectedPath)" />
     </div>
 
-    <div v-if="error" class="mb-3 px-3 py-2 rounded bg-coral/10 text-coral text-xs border border-coral/20">
+    <div v-if="error" class="mb-3 px-3 py-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light text-xs border border-coral/20">
       {{ error }}
     </div>
 
     <div v-if="!remote" class="relative min-h-24" :aria-busy="loading">
       <!-- Roots view -->
       <div v-if="!current" :class="['flex flex-col gap-2 transition-opacity', showLoading && 'opacity-50']">
-        <div class="text-[11px] uppercase tracking-wider text-warm-500 dark:text-warm-400 font-medium">
+        <div class="text-[11px] uppercase tracking-wider text-warm-500 font-medium">
           {{ t("studio.picker.allowedRoots") }}
         </div>
         <button v-for="r in roots" :key="r.path" :disabled="isBlocked(r.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(r.path) ? 'opacity-50 cursor-not-allowed border-warm-200 dark:border-warm-700' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800']" @click="browseTo(r.path)">

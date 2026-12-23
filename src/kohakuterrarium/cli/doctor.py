@@ -24,8 +24,10 @@ from kohakuterrarium.llm.profiles.resolve import (
     get_default_model,
     resolve_controller_llm,
 )
+from kohakuterrarium.packages.locations import shown_name
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -113,7 +115,7 @@ def doctor_cli(
 
     run(
         "installed packages",
-        lambda: ", ".join(p.get("name", "?") for p in list_packages()) or "(none)",
+        lambda: ", ".join(shown_name(p["name"]) for p in list_packages()) or "(none)",
     )
 
     # Shim status is informational and never raises for missing installations.
@@ -143,7 +145,7 @@ def doctor_cli(
             warnings.extend(report.warnings)
             return (
                 f"{report.name} [model={report.model_identifier}, "
-                f"{len(report.tools)} tools, {len(report.plugins)} plugins]"
+                f"{counted(len(report.tools), 'tool')}, {counted(len(report.plugins), 'plugin')}]"
             )
 
         run(f"creature builds ({target})", _build)

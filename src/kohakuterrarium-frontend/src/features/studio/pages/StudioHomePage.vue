@@ -14,7 +14,7 @@
 
       <!-- Picker card -->
       <div class="rounded-xl border border-warm-200 dark:border-warm-800 bg-white dark:bg-warm-900 p-5 mb-6">
-        <div class="text-[11px] uppercase tracking-wider font-medium text-warm-500 dark:text-warm-400 mb-3">
+        <div class="text-[11px] uppercase tracking-wider font-medium text-warm-500 mb-3">
           {{ t("studio.home.openWorkspace") }}
         </div>
         <div class="flex gap-2 mb-3">
@@ -29,23 +29,23 @@
             {{ t("studio.home.useCwd") }}
           </KButton>
         </div>
-        <p class="text-[11px] text-warm-500 dark:text-warm-500">
+        <p class="text-[11px] text-warm-500">
           {{ t("studio.home.hint") }}
         </p>
-        <div v-if="error" class="mt-3 px-3 py-2 rounded bg-coral/10 text-coral text-xs border border-coral/20">{{ t("studio.home.errorOpen") }} {{ error }}</div>
+        <div v-if="error" class="mt-3 px-3 py-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light text-xs border border-coral/20">{{ t("studio.home.errorOpen") }} {{ error }}</div>
       </div>
 
       <!-- Recent -->
       <div>
         <div class="flex items-center justify-between mb-2">
-          <div class="text-[11px] uppercase tracking-wider font-medium text-warm-500 dark:text-warm-400">
+          <div class="text-[11px] uppercase tracking-wider font-medium text-warm-500">
             {{ t("studio.home.recent") }}
           </div>
           <button v-if="ws.recent.length" class="text-[11px] text-warm-500 hover:text-warm-700 dark:hover:text-warm-300" @click="ws.clearRecent()">
             {{ t("studio.common.delete") }}
           </button>
         </div>
-        <div v-if="!ws.recent.length" class="text-xs text-warm-500 dark:text-warm-500 py-3">
+        <div v-if="!ws.recent.length" class="text-xs text-warm-500 py-3">
           {{ t("studio.home.noRecent") }}
         </div>
         <ul v-else class="flex flex-col gap-1">
@@ -75,6 +75,7 @@ import KInput from "@/features/studio/common/KInput.vue"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { metaAPI } from "@/features/studio/api/api"
 import { useStudioNav } from "@/features/studio/store/useStudioNav"
+import { configAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
@@ -125,10 +126,10 @@ function onPick(path) {
 async function openCwd() {
   error.value = ""
   try {
-    const { data } = await (await import("axios")).default.get("/api/configs/server-info")
-    if (data?.cwd) {
-      pathInput.value = data.cwd
-      await openPath(data.cwd)
+    const { cwd } = await configAPI.getServerInfo()
+    if (cwd) {
+      pathInput.value = cwd
+      await openPath(cwd)
     }
   } catch (e) {
     error.value = e?.message || String(e)

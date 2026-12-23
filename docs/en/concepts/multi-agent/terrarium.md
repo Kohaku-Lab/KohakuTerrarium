@@ -219,7 +219,7 @@ management concerns above the engine, use [`Studio`](../studio.md).
   agent and have that agent orchestrate the team.
 - **Deterministic pipeline edges via output wiring.** Declare in the
   creature's config that its turn-end output flows to the next stage
-  automatically, with no dependency on the LLM remembering `send_message`.
+  automatically, with no dependency on the LLM remembering `send_channel`.
 - **Hot-plug specialists.** Add a new creature mid-session without
   restart; the existing channels pick it up. Available imperatively
   on `Terrarium`, or to a creature inside the graph through
@@ -235,7 +235,7 @@ management concerns above the engine, use [`Studio`](../studio.md).
 Channels are the original (and still correct) answer for **conditional
 and optional traffic**: a critic that approves *or* revises, a status
 broadcast anyone may read, a group-chat side-channel. They rely on the
-creature calling `send_message`.
+creature calling `send_channel`.
 
 Output wiring is a separate, framework-level path: a creature declares
 `output_wiring` in its config, and at turn-end the runtime emits a

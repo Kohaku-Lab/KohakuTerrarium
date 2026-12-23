@@ -42,6 +42,7 @@ export const INSIDE_TOOLS = [
   { id: "canvas", icon: "i-carbon-image", open: "widget" },
   { id: "graph", icon: "i-carbon-network-3", open: "tab" },
   { id: "terminal", icon: "i-carbon-terminal", open: "side" },
+  { id: "screen", icon: "i-carbon-screen", open: "side" },
   { id: "search", icon: "i-carbon-search", open: "widget" },
   { id: "usage", icon: "i-carbon-meter", open: "widget" },
   { id: "scratchpad", icon: "i-carbon-notebook", open: "widget" },

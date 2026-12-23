@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from "pinia"
 import { flushPromises, shallowMount } from "@vue/test-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { reactive, ref, shallowRef } from "vue"
@@ -9,9 +10,6 @@ vi.mock("@/features/session/chat/useComposerSend", () => ({
 }))
 vi.mock("@/features/session/chat/useTranscriptViewport", () => ({
   useTranscriptViewport: () => state.viewport,
-}))
-vi.mock("@/features/session/chat/useBottomFootprint", () => ({
-  useBottomFootprint: () => ({}),
 }))
 vi.mock("@/features/session/model/v2Strings", () => ({ useV2T: () => (key) => key }))
 vi.mock("@/platform/i18n/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
@@ -59,7 +57,10 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null } = {}) 
   })
 }
 
-beforeEach(() => (wrapper = null))
+beforeEach(() => {
+  setActivePinia(createPinia())
+  wrapper = null
+})
 afterEach(() => wrapper?.unmount())
 
 describe("ChatColumn jump to latest", () => {

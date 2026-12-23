@@ -74,9 +74,15 @@ export function channelMembers(instance, channel, rootName = null) {
     .sort((a, b) => Number(b.privileged) - Number(a.privileged) || a.name.localeCompare(b.name))
 }
 
-/** Whether chat tab `key` belongs to an agent outside KT, which has no model of its own here. */
-export function isGuestTab(instance, key, rootName = null) {
-  return (instance?.creatures || []).some((c) => c.guest && tabKeyFor(c.name, rootName) === key)
+/** Whether chat tab `key` belongs to a creature that is in the session. */
+export function hasCreatureTab(instance, key, rootName = null) {
+  return (instance?.creatures || []).some((c) => tabKeyFor(c.name, rootName) === key)
+}
+
+/** The agent outside KT that chat tab `key` belongs to, or null; it has no model of its own here. */
+export function guestOfTab(instance, key, rootName = null) {
+  const guests = (instance?.creatures || []).filter((c) => c.guest)
+  return guests.find((c) => tabKeyFor(c.name, rootName) === key) || null
 }
 
 /**
@@ -163,6 +169,7 @@ export const MORE_ITEMS = [
   { id: "plugins", icon: "i-carbon-plug", target: "widget" },
   { id: "search", icon: "i-carbon-search", target: "widget" },
   { id: "terminal", icon: "i-carbon-terminal", target: "side" },
+  { id: "screen", icon: "i-carbon-screen", target: "side" },
   { id: "graph", icon: "i-carbon-network-3", target: "side" },
 ]
 

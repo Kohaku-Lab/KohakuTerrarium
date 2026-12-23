@@ -2,7 +2,7 @@
   <div class="h-full flex flex-col">
     <!-- Optional pool header with title + search -->
     <div v-if="title || searchable" class="kt-v2-line shrink-0 px-3 py-2 border-b">
-      <div v-if="title" class="text-[11px] uppercase tracking-wider font-medium text-warm-500 dark:text-warm-400 mb-1.5">
+      <div v-if="title" class="text-[11px] uppercase tracking-wider font-medium text-warm-500 mb-1.5">
         {{ title }}
       </div>
       <div v-if="searchable" class="relative">

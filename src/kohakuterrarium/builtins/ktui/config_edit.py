@@ -20,8 +20,8 @@ from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.models.offers import model_label
 from kohakuterrarium.llm.discovery import discover_models, supports_discovery
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend
+from kohakuterrarium.llm.profiles.removal import presets_of
 from kohakuterrarium.llm.profiles.resolve import (
-    delete_backend,
     delete_profile,
     load_backends,
     load_presets,
@@ -31,8 +31,10 @@ from kohakuterrarium.llm.profiles.resolve import (
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES, choice_for_transport
 from kohakuterrarium.studio.identity.api_keys import get_existing_key
+from kohakuterrarium.studio.identity.llm.backends import remove_backend
 from kohakuterrarium.studio.identity.llm.default import resolve_and_set_default
 from kohakuterrarium.studio.identity.llm.profiles import save_discovered_model
+from kohakuterrarium.studio.identity.llm.uses import told
 from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
 from kohakuterrarium.utils.logging import get_logger
 
@@ -70,10 +72,12 @@ def provider_rows() -> list[dict]:
 
 
 def model_rows() -> list[dict]:
+    providers = load_backends()
     rows = [
         {
             "label": f"{provider}/{name}" if provider else name,
-            "detail": one_line(preset.model, 40),
+            "detail": one_line(preset.model, 40)
+            + ("" if provider in providers else " · its provider is gone"),
             "value": f"cfg:model:{provider}/{name}",
         }
         for (provider, name), preset in sorted(load_presets().items())
@@ -173,9 +177,7 @@ class ConfigEdit:
                 await shell.sign_in.provider(name)
                 return None
             if choice == "delete":
-                if await shell.panel(Confirm(question=f"Delete provider {name}?")):
-                    delete_backend(name)
-                    shell.app.notify(f"provider {name} deleted", "success")
+                await self._delete_provider(name)
                 return None
             if choice != "edit":
                 return None
@@ -238,6 +240,36 @@ class ConfigEdit:
         if backend is None and not get_existing_key(new):
             await shell.sign_in.key(new)
         return new
+
+    async def _delete_provider(self, name: str) -> None:
+        """Ask, with its presets by name and as a choice when it has any."""
+        shell = self.shell
+        own = await asyncio.to_thread(presets_of, name)
+        if own:
+            too = "its preset" if len(own) == 1 else f"its {len(own)} presets"
+            choice = await self._menu(
+                f"Delete provider {name}? Its presets: {', '.join(own)}",
+                [
+                    ("provider", "delete the provider, keep the presets"),
+                    ("presets", f"delete the provider and {too} too"),
+                    ("no", "cancel"),
+                ],
+            )
+            if choice not in ("provider", "presets"):
+                return
+        else:
+            choice = "provider"
+            if not await shell.panel(Confirm(question=f"Delete provider {name}?")):
+                return
+        deleted = await asyncio.to_thread(remove_backend, name, choice == "presets")
+        if deleted is None:
+            shell.app.notify(f"provider {name} is not there any more", "error")
+            return
+        shell.app.notify(
+            " ".join([f"provider {name} deleted.", *told(deleted)]),
+            "warning" if deleted.without_model else "success",
+            10 if told(deleted) else 3,
+        )
 
     # -- models ---------------------------------------------------------
 

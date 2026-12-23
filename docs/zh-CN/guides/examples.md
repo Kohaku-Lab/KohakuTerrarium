@@ -26,7 +26,7 @@ kt run examples/agent-apps/<name>
 |---|---|---|
 | `swe_agent` | 程式开发代理 | 偏重工具使用的生物，接近 `kt-biome/creatures/swe` |
 | `discord_bot` | 群组聊天机器人 | 自定义 Discord I/O、短暂型、原生工具调用 |
-| `planner_agent` | 规划－执行－反思 | 草稿区状态机 + 评审子代理 |
+| `planner_agent` | 规划－执行－反思 | 记忆状态机 + 评审子代理 |
 | `monitor_agent` | 触发器驱动 | `input: none` + 计时器触发器，没有用户介入 |
 | `conversational` | 串流 ASR/TTS | Whisper 输入、TTS 输出、记忆 |
 | `rp_agent` | 角色扮演 | 以记忆为优先的设计、启动触发器、角色提示词 |
@@ -65,6 +65,16 @@ kt run examples/terrariums/<name> --mode tui
 | `webhook_notifier` | Fire-and-forget 回呼、`inject_event`、`switch_model` | 进阶 |
 
 相关指南：[插件指南](plugins.md)。完整逐字段说明请见 `examples/plugins/README.md`。
+
+## `examples/packages/`：可安装的扩展
+
+包把 Python 后端模块与网页界面的 UI 结合起来，不需要修改生物设置。请装在提供你网页界面的后端上；安装与多用户启用的细节见各包的 README。
+
+| 包 | 模式 | 展示什么 |
+|---|---|---|
+| [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | 包自己的设置页 + 应用浮层 | 以用户为范围的图集库、导入 Codex V1/V2、知道当前的会话、可拖拽 / 悬停 / 点击的动画 |
+
+相关指南：[包](packages.md)、[UI 扩展](ui-extensions.md)。
 
 ## `examples/code/`：Python 嵌入
 

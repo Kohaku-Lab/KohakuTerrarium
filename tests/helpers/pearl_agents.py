@@ -3,6 +3,8 @@
 from types import SimpleNamespace
 from typing import Any
 
+from kohakuterrarium.core.agent.slips import AgentSlipsMixin
+from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.testing.output import OutputRecorder
@@ -22,13 +24,15 @@ class PageOutput(OutputRecorder):
         self.widget_events.append(event)
 
 
-class RecordedAgent:
-    """Router, session output and branch position, without a model."""
+class RecordedAgent(AgentSlipsMixin):
+    """Router, session output, conversation and branch position, without a model."""
 
     def __init__(self, store: Any, name: str = "alice") -> None:
         self.config = SimpleNamespace(name=name)
         self.session_store = store
+        self._init_slips_state()
         self.compact_rounds = 0
+        self.controller = SimpleNamespace(conversation=Conversation())
         self.page = PageOutput()
         self.output_router = OutputRouter(self.page)
         self.recorder = SessionOutput(name, store, self)

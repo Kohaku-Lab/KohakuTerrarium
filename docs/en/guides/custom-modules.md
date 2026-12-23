@@ -32,6 +32,7 @@ Contract (`kohakuterrarium.modules.tool.base`):
 - optionally provide `prompt_contribution()` for a short prompt hint
 - optionally mark `is_concurrency_safe = False` if this tool should be serialized against other unsafe tools
 - set `changes_nothing = True` when a call only reads, talks to the user or the team, or keeps the agent's own notes; approvals (`permgate` with `skip_unchanging`) then let it run without asking
+- set `shows_draft = True` and override `draft(arguments)` to let clients show what a call writes while the model still writes it (`canvas` does)
 - optionally set `media_policy = MediaPolicy(...)` to say how images / video / audio in results are stored and shown
 - optionally override `get_full_documentation()` (loaded by the `info` framework command)
 
@@ -411,7 +412,7 @@ as cursors. An override should call `super().bind_host(...)`.
 
 ## Chat apps
 
-*New in 3.0.* A chat app lets people talk to a creature from outside KT: from
+A chat app lets people talk to a creature from outside KT: from
 Discord, Telegram or your company's chat. At present a [Gem](gems.md) can be reached
 this way. Your class speaks the protocol of the app; KT does the rest: who is heard,
 messages that come close together, what goes to which place, and that nothing is lost

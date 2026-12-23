@@ -1,0 +1,77 @@
+"""Tell a creature with its next message what the user changed in its pearls."""
+
+from difflib import SequenceMatcher
+from typing import Any
+
+from kohakuterrarium.session.pearls.book import KeptVersion, PearlBook
+from kohakuterrarium.session.pearls.failed import forget_failure
+from kohakuterrarium.session.pearls.texts import changes_between
+
+SOURCE = "canvas"
+# A longer change is only counted; the creature can read the new version.
+MAX_SHOWN_CHANGE = 1500
+
+
+async def tell_change(
+    agent: Any, book: PearlBook, before: KeptVersion, now: KeptVersion
+) -> None:
+    """Note that the user made ``now`` from ``before``.
+
+    A pearl changed again while its note still waits has one note, from the version
+    the creature knows; brought back to that one, it has none. Nobody is woken.
+    """
+    forget_failure(agent, now.pearl_id)
+    waiting = agent.waiting_slip(SOURCE, now.pearl_id)
+    if waiting is not None:
+        first = await book.version(now.pearl_id, waiting.meta.get("from"))
+        before = first or before
+    if _same(before, now):
+        if waiting is not None:
+            agent.withdraw_slip(waiting.id)
+        return
+    agent.add_slip(
+        change_note(before, now),
+        source=SOURCE,
+        key=now.pearl_id,
+        in_summary=True,
+        meta={"from": before.number, "to": now.number},
+        lasting=True,
+    )
+
+
+def change_note(before: KeptVersion, now: KeptVersion) -> str:
+    """What the creature reads about the user's change of one pearl."""
+    said = f'[canvas] The user changed {now.kind} {now.pearl_id} "{now.title}"'
+    said += f": version {before.number} -> version {now.number}"
+    if before.title != now.title:
+        said += f', renamed from "{before.title}"'
+    if now.kind == "image" or before.content == now.content:
+        return said + ("" if before.data == now.data else ", with other data")
+    added, removed = _line_counts(before.text, now.text)
+    said += f" (+{added} -{removed} lines)"
+    changes = changes_between(before.text, now.text)
+    if len(changes) <= MAX_SHOWN_CHANGE:
+        return f"{said}\n{changes}"
+    return f"{said}; read it before you change it"
+
+
+def _same(before: KeptVersion, now: KeptVersion) -> bool:
+    return (before.title, before.content, before.data) == (
+        now.title,
+        now.content,
+        now.data,
+    )
+
+
+def _line_counts(before: str, now: str) -> tuple[int, int]:
+    """How many lines were added and removed."""
+    added = removed = 0
+    matcher = SequenceMatcher(None, before.splitlines(), now.splitlines(), False)
+    for tag, a, b, c, d in matcher.get_opcodes():
+        if tag != "equal":
+            removed += b - a
+            added += d - c
+    return added, removed
+
+
+__all__ = ["change_note", "tell_change"]

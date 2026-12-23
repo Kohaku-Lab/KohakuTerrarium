@@ -467,7 +467,7 @@ class TestApiStudioJourney:
             "/api/studio/validate/creature", json={"config": creature_config}
         )
         assert resp.status_code == 200
-        assert resp.json() == {"ok": True, "errors": []}
+        assert resp.json() == {"ok": True, "errors": [], "warnings": []}
 
         # A config referencing a non-existent builtin tool fails
         # validation with the exact ``unknown_builtin_tool`` code.
@@ -596,9 +596,10 @@ class TestApiStudioJourney:
         # every creature (the ``goal`` composition + the ``drive_runtime``
         # prompt contributor); every other builtin (sandbox, budget, permgate,
         # …) stays off until explicitly toggled.
-        # The UI plugins, repeat_guard and persistent are on by default on
+        # The UI plugins, computer, repeat_guard and persistent are on by default on
         # every creature.
         terrarium_defaults = {
+            "computer",
             "goal",
             "drive_runtime",
             "persistent",

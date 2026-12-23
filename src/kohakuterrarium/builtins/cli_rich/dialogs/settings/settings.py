@@ -35,9 +35,9 @@ from kohakuterrarium.llm.profiles.api_keys import (
     get_api_key,
     save_api_key,
 )
+from kohakuterrarium.llm.profiles.removal import presets_of
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.profiles.resolve import (
-    delete_backend,
     delete_profile,
     get_default_model,
 )
@@ -49,6 +49,8 @@ from kohakuterrarium.llm.profiles.resolve import (
     set_default_model,
 )
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES, choice_for_transport
+from kohakuterrarium.studio.identity.llm.backends import remove_backend
+from kohakuterrarium.studio.identity.llm.uses import told
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -94,6 +96,8 @@ class ConfirmState:
     message: str
     action: str
     context: dict[str, Any] = field(default_factory=dict)
+    # The label of a second yes (key ``p``) that takes more along.
+    also: str = ""
 
 
 class SettingsOverlay:
@@ -233,6 +237,7 @@ class SettingsOverlay:
                     "model": e["model"],
                     "provider": provider,
                     "available": e.get("available", True),
+                    "provider_missing": e.get("provider_missing", False),
                     "is_default": is_default,
                     "user_defined": (provider, name) in user_keys,
                 }
@@ -293,6 +298,10 @@ class SettingsOverlay:
             return self.drive_section.handle_text(char)
         if self.mode == "confirm":
             if char in ("y", "Y"):
+                self._confirm_apply(True)
+                return True
+            if char in ("p", "P") and self._confirm and self._confirm.also:
+                self._confirm.context["also"] = True
                 self._confirm_apply(True)
                 return True
             if char in ("n", "N"):
@@ -408,6 +417,9 @@ class SettingsOverlay:
             self.mode = "form"
             return
         if self.tab == "Models":
+            if row.get("provider_missing"):
+                self._flash = f"{row['name']}: its provider is gone"
+                return
             if not row.get("available"):
                 self._flash = f"{row['name']}: provider has no key configured"
                 return
@@ -448,10 +460,13 @@ class SettingsOverlay:
             if row.get("built_in"):
                 self._flash = f"{row['name']}: built-in, cannot delete"
                 return
+            own = presets_of(row["name"])
+            more = f" Its presets: {', '.join(own)}" if own else ""
             self._confirm = ConfirmState(
-                message=f"Delete provider {row['name']}?",
+                message=f"Delete provider {row['name']}?{more}",
                 action="delete_provider",
                 context={"name": row["name"]},
+                also="Yes, and its presets too" if own else "",
             )
             self.mode = "confirm"
             return
@@ -708,10 +723,14 @@ class SettingsOverlay:
                 self._flash = f"Cleared key: {state.context['provider']}"
                 self._refresh_tab("Keys")
             elif state.action == "delete_provider":
-                delete_backend(state.context["name"])
-                self._flash = f"Deleted provider: {state.context['name']}"
-                self._refresh_tab("Providers")
-                self._refresh_tab("Keys")
+                name = state.context["name"]
+                deleted = remove_backend(name, state.context.get("also", False))
+                if deleted is None:
+                    self._flash = f"Provider not found: {name}"
+                    return
+                self._flash = " ".join([f"Deleted provider: {name}.", *told(deleted)])
+                for tab in ("Providers", "Keys", "Models"):
+                    self._refresh_tab(tab)
             elif state.action == "delete_preset":
                 delete_profile(state.context["name"], state.context.get("provider", ""))
                 identifier = (

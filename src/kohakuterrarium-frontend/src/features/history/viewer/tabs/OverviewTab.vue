@@ -11,7 +11,7 @@
           <Field :label="t('sessionViewer.overview.started')" :value="formatDate(summary.created_at)" />
           <Field :label="t('sessionViewer.overview.lastActive')" :value="formatDate(summary.last_active)" />
           <Field :label="t('sessionViewer.overview.status')">
-            <span :class="statusClass">{{ summary.status || "—" }}</span>
+            <span :class="statusClass">{{ statusText }}</span>
           </Field>
           <Field :label="t('sessionViewer.overview.format')" :value="`v${summary.format_version || 1}`" />
         </div>
@@ -51,7 +51,7 @@
           <button v-for="ht in summary.hot_turns" :key="`${ht.agent}:${ht.turn_index}`" class="text-left flex items-center gap-2 text-[12px] px-2 py-1.5 rounded hover:bg-warm-100 dark:hover:bg-warm-800" @click="openTurn(ht)">
             <span class="font-mono text-warm-500 w-12 shrink-0">#{{ ht.turn_index }}</span>
             <span class="font-mono text-warm-400 w-20 shrink-0 truncate">{{ ht.agent }}</span>
-            <span class="text-warm-700 dark:text-warm-300">{{ ht.cost_usd != null ? `$${Number(ht.cost_usd).toFixed(3)}` : `${formatTokens((Number(ht.tokens_in) || 0) + (Number(ht.tokens_out) || 0))} tok` }}</span>
+            <span class="text-warm-700 dark:text-warm-300">{{ ht.cost_usd != null ? `$${Number(ht.cost_usd).toFixed(3)}` : t("sessionViewer.tokens.count", { n: formatTokens((Number(ht.tokens_in) || 0) + (Number(ht.tokens_out) || 0)) }) }}</span>
           </button>
         </div>
       </div>
@@ -78,11 +78,11 @@
         <div class="text-[11px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.errors") }} / {{ t("sessionViewer.overview.compacts") }}</div>
         <div v-if="(summary.error_turns || []).length" class="flex flex-wrap gap-1.5 items-center">
           <span class="text-coral text-[11px] mr-1">{{ t("sessionViewer.overview.errors") }}:</span>
-          <button v-for="ti in summary.error_turns" :key="`err-${ti}`" class="px-1.5 py-0.5 rounded bg-coral/10 text-coral hover:bg-coral/20 font-mono text-[11px]" @click="openTurn({ turn_index: ti })">#{{ ti }}</button>
+          <button v-for="ti in summary.error_turns" :key="`err-${ti}`" class="px-1.5 py-0.5 rounded bg-coral/10 text-coral-shadow dark:text-coral-light hover:bg-coral/20 font-mono text-[11px]" @click="openTurn({ turn_index: ti })">#{{ ti }}</button>
         </div>
         <div v-if="(summary.compact_turns || []).length" class="flex flex-wrap gap-1.5 items-center">
           <span class="text-amber text-[11px] mr-1">{{ t("sessionViewer.overview.compacts") }}:</span>
-          <button v-for="ti in summary.compact_turns" :key="`comp-${ti}`" class="px-1.5 py-0.5 rounded bg-amber/10 text-amber hover:bg-amber/20 font-mono text-[11px]" @click="openTurn({ turn_index: ti })">#{{ ti }}</button>
+          <button v-for="ti in summary.compact_turns" :key="`comp-${ti}`" class="px-1.5 py-0.5 rounded bg-amber/10 text-amber-shadow dark:text-amber-light hover:bg-amber/20 font-mono text-[11px]" @click="openTurn({ turn_index: ti })">#{{ ti }}</button>
         </div>
       </div>
     </div>
@@ -96,6 +96,7 @@ import { useRoute, useRouter } from "vue-router"
 import SessionIdentityCard from "@/features/history/viewer/tabs/SessionIdentityCard.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
+import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
@@ -111,12 +112,16 @@ const lineageDescription = computed(() => {
   if (!lin || typeof lin !== "object") return ""
   const fork = lin.fork
   if (fork && fork.parent_session_id) {
-    return t("sessionViewer.overview.lineageForkedFrom", {
-      parent: fork.parent_session_id,
-      at: fork.fork_point ?? "?",
-    })
+    const shown = { parent: fork.parent_session_id, at: fork.fork_turn }
+    return t(fork.fork_turn == null ? "sessionViewer.overview.lineageFrom" : "sessionViewer.overview.lineageForkedFrom", shown)
   }
   return ""
+})
+
+const STATUSES = ["running", "paused", "completed", "crashed", "error"]
+const statusText = computed(() => {
+  const status = summary.value.status
+  return STATUSES.includes(status) ? t(`sessionViewer.status.${status}`) : status || "—"
 })
 
 const statusClass = computed(() => {
@@ -130,7 +135,7 @@ const statusClass = computed(() => {
 function formatDate(iso) {
   if (!iso) return "—"
   try {
-    return new Date(iso).toLocaleString()
+    return dateText(new Date(iso))
   } catch {
     return iso
   }

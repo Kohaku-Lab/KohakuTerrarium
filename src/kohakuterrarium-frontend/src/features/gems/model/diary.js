@@ -10,6 +10,10 @@ export const whyText = (why, t) =>
     ? why.text
     : t(`gems.why.${why.kind}${why.text ? "Text" : ""}`, { text: why.text })
 
+/** The words for what kept a wake from its end. */
+export const troubleText = (trouble, t) =>
+  !trouble ? "" : trouble.kind === "other" ? trouble.text : t(`gems.trouble.${trouble.kind}`)
+
 const onlyQuiet = (day) => day.rows.length === 1 && !!day.rows[0].quiet
 
 /**

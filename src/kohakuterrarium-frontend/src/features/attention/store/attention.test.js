@@ -308,6 +308,7 @@ describe("chat attention", () => {
         payload: {
           prompt: "Allow tool: bash?",
           detail: "ls -la",
+          tool: "bash",
           options: [
             { id: "allow_once", label: "Allow once", style: "primary" },
             { id: "bad" },
@@ -327,6 +328,8 @@ describe("chat attention", () => {
     expect(edges[0]).toMatchObject({
       kind: "waiting-input",
       eventId: "gate1",
+      tool: "bash",
+      subagent: "",
       prompt: "Allow tool: bash?",
       detail: "ls -la",
       options: [

@@ -17,6 +17,7 @@ from kohakuterrarium.llm.codex.format import (
 )
 from kohakuterrarium.llm.openai.sanitize import strip_kt_extras, strip_surrogates
 from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
+from kohakuterrarium.llm.responses.progress import ResponsesCallProgress
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.responses.tools import function_tool
 from kohakuterrarium.llm.responses.usage import responses_usage
@@ -126,6 +127,7 @@ async def stream_ws_turn(
     output_text: list[str] = []
     reasoning = ResponsesReasoningCollector()
     outcome = ResponsesOutcome()
+    progress = ResponsesCallProgress()
     limit = base_event.get("max_output_tokens")
     ending: Any = None
     recovery = kwargs.get("_ws_recovery") or WSRecovery(provider._retry_policy)
@@ -153,6 +155,7 @@ async def stream_ws_turn(
             async for event in stream:
                 reasoning.consume(event)
                 outcome.consume(event)
+                await progress.consume(event)
                 etype = getattr(event, "type", "")
                 if etype == "response.output_text.delta":
                     piece = strip_surrogates(event.delta)

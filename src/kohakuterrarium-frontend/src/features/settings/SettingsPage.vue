@@ -45,11 +45,7 @@
                 <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
                   <template #actions>
                     <el-button size="small" @click="startEditBackend(backend)">{{ t("common.edit") }}</el-button>
-                    <el-popconfirm :title="t('settings.backends.deleteConfirm')" @confirm="deleteBackend(backend.name)">
-                      <template #reference
-                        ><el-button size="small" :aria-label="t('settings.providers.removeProvider')"><span class="i-carbon-trash-can" /></el-button
-                      ></template>
-                    </el-popconfirm>
+                    <el-button size="small" :aria-label="t('settings.providers.removeProvider')" @click="deleteBackend(backend.name)"><span class="i-carbon-trash-can" /></el-button>
                   </template>
                 </component>
                 <div v-if="showBackendForm && editingBackendName === backend.name" class="border-t border-warm-100 dark:border-warm-800 pt-3">
@@ -161,6 +157,7 @@
             <div class="kt-v2-card p-5 max-md:p-3">
               <SpawnSettingsPanel />
             </div>
+            <div class="kt-v2-card p-5 max-md:p-3 empty:hidden"><NodeSettingsPanel /></div>
             <div class="kt-v2-card p-5 max-md:p-3">
               <DriveSettingsPanel @open-drives="onOpenDrives" />
             </div>
@@ -209,6 +206,7 @@ import OAuthProviderRow from "@/features/settings/providers/OAuthProviderRow.vue
 import PackageProviderRow from "@/features/settings/providers/PackageProviderRow.vue"
 import QwenEndpoint from "@/features/settings/providers/QwenEndpoint.vue"
 import ProviderKeyRow from "@/features/settings/providers/ProviderKeyRow.vue"
+import { deleteProvider } from "@/features/settings/providers/deletion/deleteProvider"
 import MCPServerEditModal from "@/features/settings/modals/MCPServerEditModal.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import AppearanceSection from "@/features/settings/sections/AppearanceSection.vue"
@@ -220,6 +218,7 @@ import SitesPane from "@/features/settings/sections/SitesPane.vue"
 import { registerBuiltinSettingsSections } from "@/features/settings/builtinSections"
 import RemoteSection from "@/features/settings/remote/RemoteSection.vue"
 import SessionSummaryPanel from "@/features/settings/sections/SessionSummaryPanel.vue"
+import NodeSettingsPanel from "@/features/settings/NodeSettingsPanel.vue"
 import SpawnSettingsPanel from "@/features/settings/SpawnSettingsPanel.vue"
 import SoftwareSection from "@/features/settings/software/SoftwareSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
@@ -531,16 +530,21 @@ async function saveBackend() {
   }
 }
 
+let closed = false
+let asking = false
+// The question belongs to this page: it goes with it, also when the layout changes.
+onBeforeUnmount(() => {
+  closed = true
+  if (asking) ElMessageBox.close()
+})
 async function deleteBackend(name) {
-  try {
-    await settingsAPI.deleteBackend(name)
-    ElMessage.success(t("settings.provider.deleted", { name }))
-    if (editingBackendName.value === name) closeBackendForm()
-    await loadBackends()
-    await loadKeys()
-  } catch (err) {
-    ElMessage.error(err.response?.data?.detail || t("settings.provider.deleteFailed"))
-  }
+  asking = true
+  const deleted = await deleteProvider(t, name, () => !closed)
+  asking = false
+  if (!deleted) return
+  if (editingBackendName.value === name) closeBackendForm()
+  await loadBackends()
+  await loadKeys()
 }
 
 // ───────── MCP ─────────

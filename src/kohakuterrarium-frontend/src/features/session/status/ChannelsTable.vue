@@ -7,7 +7,7 @@
           <span class="block truncate text-sm font-medium text-warm-800 dark:text-warm-100">{{ row.name }}</span>
           <span class="block truncate text-xs text-warm-500">{{ row.senders.join(", ") || "—" }} → {{ row.listeners.join(", ") || "—" }}</span>
         </span>
-        <span v-if="chat.unreadCounts[`ch:${row.name}`]" class="px-2 rounded-full bg-amber text-white text-[11px] leading-5 font-bold shrink-0">{{ chat.unreadCounts[`ch:${row.name}`] }}</span>
+        <span v-if="chat.unreadCounts[`ch:${row.name}`]" class="px-2 rounded-full bg-amber-shadow text-white text-[11px] leading-5 font-bold shrink-0">{{ chat.unreadCounts[`ch:${row.name}`] }}</span>
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
       </button>
     </div>
@@ -27,7 +27,7 @@
           <td class="px-2 py-2 text-warm-600 dark:text-warm-300">{{ row.senders.join(", ") || "—" }}</td>
           <td class="px-2 py-2 text-warm-600 dark:text-warm-300">{{ row.listeners.join(", ") || "—" }}</td>
           <td class="px-2 py-2 text-right">
-            <span v-if="chat.unreadCounts[`ch:${row.name}`]" class="px-1.5 rounded-full bg-amber text-white text-[10px] font-bold">{{ chat.unreadCounts[`ch:${row.name}`] }}</span>
+            <span v-if="chat.unreadCounts[`ch:${row.name}`]" class="px-1.5 rounded-full bg-amber-shadow text-white text-[10px] font-bold">{{ chat.unreadCounts[`ch:${row.name}`] }}</span>
           </td>
           <td class="px-4 py-2 text-right">
             <button class="px-2 py-0.5 rounded border kt-v2-line text-warm-600 dark:text-warm-300 hover:text-iolite hover:border-iolite/40" @click.stop="openChat(row.name)">{{ t("status.openChat") }}</button>

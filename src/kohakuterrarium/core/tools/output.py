@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import quote
 
 from kohakuterrarium.core.constants import TOOL_OUTPUT_PREVIEW_CHARS
+from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.llm.message import (
     ContentPart,
     FilePart,
@@ -487,6 +488,8 @@ def _is_media_file_part(part: FilePart) -> bool:
 
 
 def _render_file_placeholder(part: FilePart) -> str:
+    if is_pointing(part):
+        return pointing_text(part.content)
     label = part.name or part.path or "file"
     if part.content:
         return f"[file: {label}]\n{part.content}"

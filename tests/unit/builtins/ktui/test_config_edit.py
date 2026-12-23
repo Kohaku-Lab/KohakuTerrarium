@@ -197,3 +197,31 @@ async def test_what_a_form_cannot_take_is_said_beside_its_field():
         {"name": "is needed", "connect_timeout": "takes seconds"}
     ]
     assert "files" in [r["label"] for r in mcp_rows()]
+
+
+@pytest.mark.parametrize(
+    "answer, there, kept",
+    [("provider", False, True), ("presets", False, False), ("no", True, True)]
+    + [(None, True, True)],
+)
+async def test_deleting_a_provider_offers_its_presets_too(answer, there, kept):
+    save_backend(LLMBackend("relay", "openai"))
+    save_profile(LLMPreset("fast", "m1", "relay"))
+    shell = SimpleNamespace(panel=AsyncMock(side_effect=["delete", answer]), app=Mock())
+    await ConfigEdit(shell).act("provider:relay")
+    asked = shell.panel.await_args_list[1].args[0]
+    assert "Its presets: fast" in asked.title
+    assert ("relay" in load_backends()) is there
+    assert (("relay", "fast") in load_presets()) is kept
+    gone = [row["detail"] for row in model_rows() if row["label"] == "relay/fast"]
+    expected = "m1" if there else "m1 · its provider is gone"
+    assert gone == ([expected] if kept else [])
+    assert shell.app.notify.called is not there
+
+
+async def test_a_provider_without_presets_is_a_plain_question():
+    save_backend(LLMBackend("relay", "openai"))
+    shell = SimpleNamespace(panel=AsyncMock(side_effect=["delete", True]), app=Mock())
+    await ConfigEdit(shell).act("provider:relay")
+    assert shell.panel.await_args_list[1].args[0].question == "Delete provider relay?"
+    assert "relay" not in load_backends()

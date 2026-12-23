@@ -7,6 +7,8 @@
  * script, style, font and image loading from bare HTTPS hosts.
  */
 
+import { placePointer } from "./placePointer.js"
+
 const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
 
 /** Keep only bare host names; anything else could widen the policy. */
@@ -104,8 +106,11 @@ export function themeCss(theme) {
  * A page that is not a frame (a VS Code editor-tab webview) installs
  * ``window.__ktTransport = {post, accept}`` first; the bootstrap takes it and
  * removes it, so the app's own code never reaches the transport.
+ *
+ * `linesBefore` is how many lines stand before the app's document; the line of
+ * a script error counts from there, and is 0 when it is not in the document.
  */
-export function bootstrapScript(init) {
+export function bootstrapScript(init, linesBefore = 0) {
   return `(function(){
 var init=${scriptJson(init)};
 var tx=window.__ktTransport||null;try{delete window.__ktTransport}catch(e){window.__ktTransport=undefined}
@@ -127,7 +132,7 @@ if(m.method==="kt/theme"){kt.theme=m.params;applyTheme(m.params);emit("theme",m.
 else if(m.method==="kt/data"){kt.data=m.params.data;emit("data",kt.data)}
 else if(m.method==="kt/state"){state=m.params.state||{};emit("state",kt.state.get())}
 else if(m.method==="kt/viewport"){kt.viewport=m.params;emit("viewport",m.params)}});
-window.addEventListener("error",function(e){note("kt/error",{message:String(e.message||"script error"),line:e.lineno||0})});
+window.addEventListener("error",function(e){if(/^ResizeObserver loop/.test(e.message))return;note("kt/error",{message:String(e.message||"script error"),line:Math.max(0,(e.lineno||0)-${linesBefore})})});
 window.addEventListener("unhandledrejection",function(e){note("kt/error",{message:String(e.reason&&e.reason.message||e.reason)})});
 var ro=typeof ResizeObserver==="function"?new ResizeObserver(function(){size()}):null,watched=false;
 function size(){var b=document.body;if(!b){note("kt/resize",{height:Math.ceil(document.documentElement.scrollHeight)});return}
@@ -141,15 +146,29 @@ kt.ready=call("ui/initialize",{protocolVersion:"kt-app/1"}).then(function(r){if(
 })();`
 }
 
-/** The full srcdoc: CSP meta first, then the bridge, theme and the app document. */
-export function buildSrcdoc({ html, hosts, init, theme, bridge = true }) {
-  const head = [
+/** Lets the host ask for a place in the page: `kt/point` turns pointing on, `kt/pointed` answers. */
+export function pointerScript() {
+  return `(function(){
+function tell(params){parent.postMessage({jsonrpc:"2.0",method:"kt/pointed",params:params},"*")}
+var pointer=(${placePointer})(document.documentElement,{onPlace:tell,onCancel:function(){tell({cancelled:true})}});
+window.addEventListener("message",function(e){var m=e.data;if(e.source===parent&&m&&m.jsonrpc==="2.0"&&m.method==="kt/point")pointer.set(!!(m.params&&m.params.on))});
+})();`
+}
+
+/**
+ * The full srcdoc: CSP meta first, then the bridge, theme and the app document.
+ * In a `pointable` one the user can point at a place.
+ */
+export function buildSrcdoc({ html, hosts, init, theme, bridge = true, pointable = false }) {
+  const head = (linesBefore) => [
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts))}">`,
     `<meta charset="utf-8">`,
     `<style>${themeCss(theme)}</style>`,
+    ...(pointable ? [`<script>${pointerScript()}</script>`] : []),
+    ...(bridge ? [`<script>${bootstrapScript(init, linesBefore)}</script>`] : []),
   ]
-  if (bridge) head.push(`<script>${bootstrapScript(init)}</script>`)
-  return head.join("") + String(html ?? "")
+  const linesBefore = head(0).join("").split("\n").length - 1
+  return head(linesBefore).join("") + String(html ?? "")
 }
 
 /**

@@ -71,11 +71,34 @@ Flow:
 - **Live zone never shrinks during compaction.** New turns accrete
   onto the live zone while the summary is in flight; the splice
   accounts for that.
-- **Summaries stack.** The next compaction produces a summary that
-  includes the previous summary, so history degrades gracefully rather
-  than getting lost.
+- **Summaries stack.** The next compaction writes one summary from the
+  previous summary and the newer messages, and is told to carry every fact
+  over and how many words it has. A check without a model then compares the
+  two: facts of the previous summary with an exact value (number, code,
+  date, address, path, quoted code) that the new one lacks go behind it word
+  for word, under `### Carried Over`. The list takes at most a quarter of the
+  room of a summary, and newer text holds over it. A value that the first
+  summary after it leaves out is not covered; notes are for those.
+- **What the summarizer reads.** A tool result of more than 500 characters is
+  shortened to its beginning and its end. Behind the messages stands that the
+  conversation goes on, with the beginning of what the same turn says next, so
+  that an answered question is not called open.
 - **Opt-out per creature.** `compact.enabled: false` disables automatic
   triggers while leaving the explicit `/compact` command available.
+
+## Editing or rerunning after a compaction
+
+A user who edits or reruns a message that stands behind a summary keeps that
+summary, so the request begins with the same text as before the edit. The rule
+is chronological: every summary in front of the message must match one
+`compact_complete` record, by round, text and source, and that record must be
+older than the message. The messages up to the edited one are then taken from
+the conversation as it is.
+
+In every other case the framework rebuilds the messages from the last fitting
+checkpoint or from the event log: the message itself went into a summary, the
+record is missing or not unique, or the message is on another branch. A summary
+that contains the edited message is never kept.
 
 ## Cancellation and terminal events
 

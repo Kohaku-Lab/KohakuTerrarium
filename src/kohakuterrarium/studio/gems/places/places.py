@@ -300,6 +300,7 @@ class GemPlaces:
             {
                 "kind": "message",
                 "wake": True,
+                "place": place.address,
                 "session": place.address,
                 "title": f"{link.app} {place.where}".strip(),
                 "path": "",

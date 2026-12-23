@@ -1,7 +1,7 @@
 """Crash-tolerant run records: what each creature was doing, per process boot.
 
 ``state["run:<agent>"]`` = {state, turn_id, started_at, last_beat, ended_at,
-boot_id}; ``state`` is ``started`` / ``active`` (beat every
+boot_id, left_to_user?}; ``state`` is ``started`` / ``active`` (beat every
 :data:`BEAT_INTERVAL` s) / ``idle`` / ``stopped``. The ``state`` table writes
 straight to SQLite (WAL, no cache), so the last record survives a killed
 process. ``meta["lifecycle"]`` = {live, stop_reason, boot_id, updated_at,
@@ -21,6 +21,10 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 BOOT_ID = uuid.uuid4().hex[:16]
+# The boots of the node processes that this process started.
+_node_boots: set[str] = set()
+# Those of them whose process has not ended.
+_running_node_boots: set[str] = set()
 # Identity of the hosting server (``port:<requested port>``); None outside
 # a web server. Several servers can share one config dir and live list.
 SERVER_KEY: str | None = None
@@ -39,6 +43,24 @@ STOP_CRASH = "crash"
 STOP_AWAY = "away"
 
 _frozen: set[str] = set()
+
+
+def new_node_boot() -> str:
+    """A boot id for a node process of this one."""
+    boot_id = uuid.uuid4().hex[:16]
+    _node_boots.add(boot_id)
+    _running_node_boots.add(boot_id)
+    return boot_id
+
+
+def end_node_boot(boot_id: str) -> None:
+    """Note that the node process of ``boot_id`` runs no more."""
+    _running_node_boots.discard(boot_id)
+
+
+def is_this_boot(boot_id: Any) -> bool:
+    """Whether ``boot_id`` is of this process or of a node process it started."""
+    return boot_id == BOOT_ID or boot_id in _node_boots
 
 
 def _store_key(store: Any) -> str:
@@ -103,6 +125,16 @@ def write_run(
     return record
 
 
+def leave_to_user(store: Any, agent: str) -> None:
+    """Note that the turn of ``agent`` that was cut off goes on only when asked to.
+
+    The next turn starts a new record without the note.
+    """
+    record = read_run(store, agent)
+    if record is not None and not is_frozen(store):
+        store.state[f"{RUN_PREFIX}{agent}"] = {**record, "left_to_user": True}
+
+
 def classify(record: dict | None, boot_id: str | None = None) -> str:
     """``idle`` | ``stopped`` | ``interrupted`` for a record left by an earlier boot.
 
@@ -145,15 +177,22 @@ def set_lifecycle(store: Any, *, live: bool, stop_reason: str | None = None) -> 
     return record
 
 
+def _running_boots() -> set[str]:
+    return {BOOT_ID, *_running_node_boots}
+
+
 def stop_reason(lifecycle: dict, boot_id: str | None = None) -> str | None:
-    """Why a session is not running now: ``user`` / ``shutdown`` / ``crash`` / None (live)."""
+    """Why a session is not running now: ``user`` / ``shutdown`` / ``crash`` / None (live).
+
+    It is live in the boot ``boot_id``, else in this process or a node process of it.
+    """
     if not lifecycle:
         return None
     if not lifecycle.get("live"):
         return lifecycle.get("stop_reason") or STOP_USER
     if lifecycle.get("stop_reason") == STOP_SHUTDOWN:
         return STOP_SHUTDOWN
-    if lifecycle.get("boot_id") != (boot_id or BOOT_ID):
+    if lifecycle.get("boot_id") not in ({boot_id} if boot_id else _running_boots()):
         return STOP_CRASH
     return None
 

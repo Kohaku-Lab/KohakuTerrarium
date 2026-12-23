@@ -26,6 +26,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
     nobody_answered,
 )
 from kohakuterrarium.modules.output.widgets.question import summarize_question
+from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import waiting_for_person
 
@@ -165,6 +166,8 @@ class WidgetRegistry:
             wid = evt.get("widget_id")
             if not isinstance(wid, str) or (wid in self._records):
                 continue
+            if wid in restored and is_carried(evt):
+                continue
             match evt.get("type"):
                 case "widget":
                     renderer = str(evt.get("renderer") or "")
@@ -300,6 +303,11 @@ class WidgetService(LegacyWidgetsMixin):
             or self.registry.has_waiter()
         )
 
+    def waited_for(self) -> set[str]:
+        """The ids of the widgets that a tool or plugin here waits on."""
+        asked = {record.widget_id for record in self.registry.waiting()}
+        return asked | set(self.pending_replies.copy())
+
     def pending_question(self) -> dict[str, Any] | None:
         """The oldest question that waits for the user, in short, with the
         ``count`` of all that wait, or ``None``."""
@@ -334,12 +342,14 @@ class WidgetService(LegacyWidgetsMixin):
         routing: Routing = "agent",
         version: int = 1,
         interactive: bool = True,
+        unseen: bool = False,
     ) -> WidgetHandle:
         """Emit a new widget and return its handle.
 
         Raises :class:`RendererUnavailable` when no attached output reports
-        ``renderer`` at ``version`` or higher. Cancelled while emitting, the
-        widget is closed.
+        ``renderer`` at ``version`` or higher, unless it may stay ``unseen``
+        until a client that draws it reads the session. Cancelled while
+        emitting, the widget is closed.
         """
         record, event = self._new_widget(
             renderer,
@@ -351,6 +361,7 @@ class WidgetService(LegacyWidgetsMixin):
             routing=routing,
             version=version,
             interactive=interactive,
+            unseen=unseen,
         )
         try:
             await self._router.emit_widget(event)
@@ -377,6 +388,7 @@ class WidgetService(LegacyWidgetsMixin):
         :meth:`open` and raises what it raises.
         """
         record, event = self._new_widget(renderer, spec, **open_options)
+        event.payload["asks"] = True
         widget_id = record.widget_id
         consumer = self._add_consumer(widget_id, names, once=True)
         try:
@@ -405,10 +417,11 @@ class WidgetService(LegacyWidgetsMixin):
         routing: Routing = "agent",
         version: int = 1,
         interactive: bool = True,
+        unseen: bool = False,
     ) -> tuple[WidgetRecord, OutputEvent]:
         """Register a widget record and build the event that opens it."""
         supported = self._router.ui_renderers().get(renderer, 0)
-        if supported < version:
+        if supported < version and not unseen:
             raise RendererUnavailable(
                 f"no attached output renders {renderer!r} v{version}"
             )
@@ -521,6 +534,8 @@ class WidgetService(LegacyWidgetsMixin):
 
     def submit_message(self, msg: WidgetMessage) -> str:
         """Route one message; return ``accepted``, ``dropped``, ``unknown`` or ``rate_limited``."""
+        if self.close_abandoned(msg.widget_id):
+            return "unknown"
         record = self._lookup(msg.widget_id)
         if (record is not None and record.legacy is not None) or (
             record is None and msg.widget_id in self.pending_replies

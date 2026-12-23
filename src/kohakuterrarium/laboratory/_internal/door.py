@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 
 from kohakuterrarium.laboratory._internal.handshake import read_hello, refuse_token
 from kohakuterrarium.laboratory._internal.host import HostEngine
+from kohakuterrarium.laboratory._internal.protocol import HelloPayload
 from kohakuterrarium.laboratory._internal.transport.base import (
     Connection,
     Server,
@@ -21,12 +22,19 @@ FindHost = Callable[[str], Awaitable[HostEngine | None]]
 class Door:
     """Listens for workers and hands each to the host its token belongs to."""
 
+    WHAT = "workers"
+
     def __init__(self, transport: Transport, find_host: FindHost) -> None:
         self._transport = transport
         self._find_host = find_host
         self._server: Server | None = None
         self._accepting: asyncio.Task | None = None
         self._greeting: set[asyncio.Task] = set()
+
+    @property
+    def server(self) -> Server | None:
+        """What listens, while the door is open."""
+        return self._server
 
     @property
     def is_open(self) -> bool:
@@ -36,7 +44,7 @@ class Door:
         """Listen at an address; raises when it is taken."""
         self._server = await self._transport.serve(f"{bind_host}:{bind_port}")
         self._accepting = asyncio.create_task(self._accept(self._server))
-        logger.info("workers can connect", address=f"{bind_host}:{bind_port}")
+        logger.info("listening", door=self.WHAT, address=f"{bind_host}:{bind_port}")
 
     async def close(self) -> None:
         """Stop listening, and part from the workers that came through."""
@@ -58,6 +66,11 @@ class Door:
         except Exception:
             logger.exception("no more workers can connect")
 
+    async def _let_in(
+        self, host: HostEngine, conn: Connection, hello: HelloPayload
+    ) -> None:
+        await host.accept(conn, hello)
+
     async def _greet(self, conn: Connection) -> None:
         try:
             hello = await read_hello(conn)
@@ -67,7 +80,7 @@ class Door:
             if host is None:
                 await refuse_token(conn, hello)
             else:
-                await host.accept(conn, hello)
+                await self._let_in(host, conn, hello)
         except BaseException as exc:
             await conn.close()
             if not isinstance(exc, Exception):
@@ -75,4 +88,15 @@ class Door:
             logger.exception("a worker could not connect")
 
 
-__all__ = ["Door", "FindHost"]
+class NodeDoor(Door):
+    """The door for the node processes that this server started."""
+
+    WHAT = "own node process"
+
+    async def _let_in(
+        self, host: HostEngine, conn: Connection, hello: HelloPayload
+    ) -> None:
+        await host.accept_own_node(conn, hello)
+
+
+__all__ = ["Door", "FindHost", "NodeDoor"]

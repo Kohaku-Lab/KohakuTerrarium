@@ -139,7 +139,7 @@ describe("palette guard", () => {
     expect(read("style.css")).toContain("--el-color-success: var(--kg-mark-sage)")
     const line = read("features/chat/message/row/chat-transcript-section.css")
     expect(line).toMatch(
-      /\.kt-transcript-processing \{[^}]*--kt-color-amber[^}]*color: var\(--kt-attention\)/,
+      /\.kt-transcript-processing__dot \{[^}]*background: var\(--kg-mark-amber\)/,
     )
     expect(read("features/chat/message/row/conversation-message.css")).toMatch(
       /--kt-conversation-attention: var\(--kt-color-amber/,
@@ -162,5 +162,12 @@ describe("palette guard", () => {
     for (const name of ALLOWED.keys()) {
       expect(() => statSync(join(SRC, name))).not.toThrow()
     }
+  })
+})
+
+describe("Element Plus colours", () => {
+  it.each(["primary", "success", "warning", "danger", "error"])("%s is a gem", (name) => {
+    const css = readFileSync("src/style.css", "utf8")
+    expect(css).toMatch(new RegExp(`--el-color-${name}: var\\(--kg-mark-\\w+\\);`))
   })
 })

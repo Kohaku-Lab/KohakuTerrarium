@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuvault import TextVault
 
+from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.utils.logging import get_logger
@@ -21,7 +22,12 @@ Row = tuple[str, dict[str, Any]]
 
 
 def event_row(key: str, namespace: str, event: dict) -> Row | None:
-    """The searchable text of an event and what a hit tells about it."""
+    """The searchable text of an event and what a hit tells about it.
+
+    A changed note is no message, so its text is left to the memory.
+    """
+    if event.get("type") == CHANGED_EVENT:
+        return None
     text = event.get("content") or event.get("output") or event.get("text") or ""
     if not isinstance(text, str) or len(text) < MIN_CHARS or is_carried(event):
         return None

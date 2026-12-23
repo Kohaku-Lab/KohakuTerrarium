@@ -13,6 +13,7 @@ from kohakuterrarium.llm.base import ToolSchema
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.openai.ws import build_ws_request
 from kohakuterrarium.llm.responses.ws import ResponsesWSError
+from kohakuterrarium.llm.stream.tool_progress import observe_tool_call_progress
 
 pytestmark = pytest.mark.real_llm_provider
 
@@ -340,6 +341,28 @@ class TestProviderWebsocketMode:
         async for chunk in provider._raw_stream_chat(MESSAGES):
             chunks.append(chunk)
         return chunks
+
+    async def test_a_call_is_reported_while_it_is_written(self):
+        provider = make_provider(extra_body={"websocket_mode": True})
+        item = Ev(type="function_call", call_id="c1", name="write", arguments="")
+        delta = Ev(
+            type="response.function_call_arguments.delta",
+            output_index=0,
+            delta="x" * 3000,
+        )
+        added = Ev(type="response.output_item.added", output_index=0, item=item)
+        provider._client.responses.connection.scripts = [[added, delta, completed()]]
+        seen = []
+
+        async def record(report):
+            seen.append(report)
+
+        with observe_tool_call_progress(record):
+            await self._drive(provider)
+        assert [(one["name"], one["chars"]) for one in seen] == [
+            ("write", 0),
+            ("write", 3000),
+        ]
 
     async def test_ws_turn_streams_and_collects_state(self):
         provider = make_provider(extra_body={"websocket_mode": True})

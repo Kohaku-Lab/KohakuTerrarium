@@ -122,6 +122,8 @@ class SessionIndex:
         self._search.enable_auto_pack()
         self._meta = KVault(self._path, table="meta", page_size=PAGE_SIZE)
         self._meta.enable_auto_pack()
+        self._pearls = KVault(self._path, table="pearls", page_size=PAGE_SIZE)
+        self._pearls.enable_auto_pack()
         self._closed = False
         self._stamp_schema()
 
@@ -284,6 +286,7 @@ class SessionIndex:
         """
         with self._write_lock:
             self._mark_changed(filename)
+            self._pearls.delete(filename)
             existing = self._entries.get(filename, _ABSENT)
             if existing is _ABSENT:
                 return False
@@ -315,6 +318,10 @@ class SessionIndex:
                 self._search.clear()
             except Exception as exc:  # noqa: BLE001
                 logger.warning("clear search failed", error=str(exc), exc_info=True)
+            try:
+                self._pearls.clear()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("clear pearls failed", error=str(exc), exc_info=True)
 
     def get(self, filename: str) -> dict[str, Any] | None:
         entry = self._entries.get(filename)
@@ -349,6 +356,11 @@ class SessionIndex:
 
     def count(self) -> int:
         return len(self._entries)
+
+    @property
+    def folders(self) -> tuple[Path, ...]:
+        """The session folder it lists, as the one part of a list of folders."""
+        return (Path(self._path).parent,)
 
     def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
         """Session count and latest ``last_active`` per ``(node_id, pwd)``.
@@ -455,6 +467,16 @@ class SessionIndex:
     def meta_put(self, key: str, value: Any) -> None:
         self._meta.put(key, value)
 
+    def known_pearls(self, filename: str) -> dict[str, Any] | None:
+        """What :meth:`keep_pearls` stored for a session file."""
+        return self._pearls.get(filename, None)
+
+    def keep_pearls(self, filename: str, record: dict[str, Any]) -> None:
+        """Store the pearl list of a session file that is still in the index."""
+        with self._write_lock:
+            if self._entries.get(filename) is not None:
+                self._pearls.put(filename, record)
+
     def close(self) -> None:
         """Release native SQLite handles immediately.
 
@@ -476,7 +498,7 @@ class SessionIndex:
 
     def _close_tables(self) -> None:
         """Dispose native handles after the shared writer has drained."""
-        for table in (self._entries, self._search, self._meta):
+        for table in (self._entries, self._search, self._meta, self._pearls):
             try:
                 dispose(table)
             except Exception as exc:  # noqa: BLE001

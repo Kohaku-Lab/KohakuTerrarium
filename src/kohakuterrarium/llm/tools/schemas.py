@@ -488,26 +488,32 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         },
         "required": ["question"],
     },
-    "show_app": {
+    "canvas": {
         "type": "object",
         "properties": {
-            "title": {"type": "string", "description": "App title (required to open)"},
-            "html": {
+            "action": {"type": "string", "enum": ["make", "edit", "read"]},
+            "kind": {
                 "type": "string",
-                "description": "Full HTML document or body fragment",
+                "enum": ["page", "doc", "code", "image"],
+                "description": "make: HTML page, Markdown doc, code or image",
             },
-            "data": {
-                "type": "object",
-                "description": "JSON the app reads as kt.data",
-            },
-            "update": {"type": "string", "description": "App id to change"},
-            "read": {
+            "title": {
                 "type": "string",
-                "description": "App id whose current document to return",
+                "description": "Name the user sees; for code a file name",
             },
-            "patch": {
+            "content": {"type": "string", "description": "The whole text"},
+            "path": {
+                "type": "string",
+                "description": "Local file instead of content; images need it",
+            },
+            "pearl": {"type": "string", "description": "edit, read: id from make"},
+            "version": {
+                "type": "integer",
+                "description": "edit: the version your change starts from",
+            },
+            "edits": {
                 "type": "array",
-                "description": "With update: {find, replace} edits to the document",
+                "description": "edit: exact replacements instead of content",
                 "items": {
                     "type": "object",
                     "properties": {
@@ -517,18 +523,23 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                     "required": ["find", "replace"],
                 },
             },
+            "data": {
+                "type": "object",
+                "description": "page: JSON it reads as kt.data",
+            },
             "surface": {
                 "type": "string",
                 "enum": ["canvas", "chat"],
-                "description": "Where to show it. Default canvas.",
+                "description": "page: default canvas",
             },
             "wait_for": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "Message names to wait for; returns the first",
+                "description": "page: kt.send names to wait for",
             },
             "timeout_s": {"type": "number", "description": "Bound the wait"},
         },
+        "required": ["action"],
     },
     "adjust_view": {
         "type": "object",
@@ -623,16 +634,6 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         },
         "required": ["job_id"],
     },
-    "canvas_image": {
-        "type": "object",
-        "properties": {
-            "path": {
-                "type": "string",
-                "description": "Local image path to put on the Studio canvas",
-            },
-        },
-        "required": ["path"],
-    },
     "group_send": {
         "type": "object",
         "properties": {
@@ -652,7 +653,7 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         "properties": {
             "channel": {
                 "type": "string",
-                "description": "Channel name (must be wired as outgoing for the caller).",
+                "description": "A channel you may send on, as listed in your prompt.",
             },
             "message": {
                 "type": "string",

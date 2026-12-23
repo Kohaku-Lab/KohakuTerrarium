@@ -437,9 +437,10 @@ class TestProgStudioJourney:
             # A Drive-enabled Terrarium turns on its always-on Drive plugins on
             # every creature (the ``goal`` composition + the ``drive_runtime``
             # prompt contributor); every other builtin stays off until toggled.
-            # The UI plugins, repeat_guard and persistent are on by default on
+            # The UI plugins, computer, repeat_guard and persistent are on by default on
             # every creature.
             terrarium_defaults = {
+                "computer",
                 "goal",
                 "drive_runtime",
                 "persistent",
@@ -737,7 +738,7 @@ class TestProgStudioJourney:
             assert studio.identity.llm.delete_profile("house-model", "openai") is True
             assert studio.identity.llm.list_profiles() == []
             # The user backend deletes cleanly; built-ins cannot be deleted.
-            assert studio.identity.llm.delete_backend("acme") is True
+            assert studio.identity.llm.delete_backend("acme").name == "acme"
             with pytest.raises(ValueError):
                 studio.identity.llm.delete_backend("openai")
 

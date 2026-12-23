@@ -3,7 +3,7 @@
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import get_optional_user
@@ -11,6 +11,7 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.link.door import OpenSession, open_sessions
 from kohakuterrarium.api.link.keys import LinkKeys
+from kohakuterrarium.link.lines import invitation_text
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -18,9 +19,13 @@ router = APIRouter()
 
 
 class InvitationPayload(BaseModel):
-    """What the invited agent is in the session."""
+    """What the invited agent is in the session, and where it reaches this server.
+
+    Without ``at`` it is the address the request came to.
+    """
 
     privileged: bool = False
+    at: str = ""
 
 
 async def _open(service: TerrariumService, session_id: str) -> OpenSession:
@@ -35,10 +40,11 @@ async def _open(service: TerrariumService, session_id: str) -> OpenSession:
 async def invite_guest(
     session_id: str,
     payload: InvitationPayload,
+    request: Request,
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
-    """Create a one-time code; it is shown only in this answer."""
+    """Create a one-time code, shown only in this answer; ``text`` is for the agent."""
     session = await _open(service, session_id)
     code, link = await asyncio.to_thread(
         lambda: LinkKeys().invite(
@@ -50,6 +56,7 @@ async def invite_guest(
     )
     return {
         "code": code,
+        "text": invitation_text(code, payload.at or str(request.base_url)),
         "guest_id": link.guest_id,
         "privileged": link.privileged,
         "expires_at": link.expires_at,

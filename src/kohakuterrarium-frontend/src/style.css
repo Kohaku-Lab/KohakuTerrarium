@@ -142,7 +142,7 @@ html.dark {
   --color-surface-alt: #1e1c1a;
   --color-border: #3d3835;
   --color-text: #e8e0d8;
-  --color-text-muted: #8a8078;
+  --color-text-muted: var(--kg-muted);
   --color-text-faint: #5a5550;
 }
 
@@ -150,6 +150,15 @@ html.dark {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+}
+
+/* A field with a border width draws it flat, not as the browser's inset frame. */
+:where(input, textarea, select) {
+  border-style: solid;
+}
+/* The browser's own check boxes, sliders and pickers follow the dark page. */
+html.dark :where(input, textarea, select) {
+  color-scheme: dark;
 }
 
 /* Reset browser default button styling */
@@ -424,6 +433,39 @@ body {
   }
 }
 
+/* The controls of Element Plus at the size of a finger, on the pages for touch
+ * and in every dialog. A switch keeps its look and takes taps from around it. */
+@media (pointer: coarse) {
+  :is(.kt-tap, .el-dialog, .el-drawer)
+    :is(.el-select__wrapper, .el-radio, .el-checkbox, input[type="range"]) {
+    min-height: 44px;
+  }
+  :is(.kt-tap, .el-dialog, .el-drawer) :is(.el-segmented__item, .el-radio-button__inner) {
+    min-height: 40px;
+  }
+  :is(.kt-tap, .el-dialog, .el-drawer) .el-switch {
+    position: relative;
+  }
+  :is(.kt-tap, .el-dialog, .el-drawer) .el-switch::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, (100% - 44px) / 2) 0;
+  }
+  :is(.el-dialog, .el-drawer) .el-button:not(.is-link, .is-text) {
+    min-height: 40px;
+  }
+  :is(.el-dialog, .el-drawer) .el-input {
+    --el-input-height: 44px;
+  }
+  .el-select-dropdown__item {
+    height: auto;
+    padding-block: 5px;
+  }
+  .el-dropdown-menu__item {
+    min-height: 44px;
+  }
+}
+
 /* Safari on iPhone and iPad zooms into a field with smaller text. */
 @supports (-webkit-touch-callout: none) {
   .kt-tap :is(input, textarea, select) {
@@ -487,6 +529,14 @@ body {
     width: calc(100% - 32px) !important;
     max-width: 100vw !important;
   }
+  .el-message-box__btns .el-button {
+    min-height: 44px;
+  }
+}
+
+/* The page itself never scrolls, so a dialog takes no scrollbar's width off it. */
+body[class*="-parent--hidden"] {
+  width: 100% !important;
 }
 
 code,
@@ -530,6 +580,34 @@ pre,
   --el-color-success-light-8: color-mix(in srgb, var(--kg-mark-sage) 20%, var(--el-bg-color));
   --el-color-success-light-9: color-mix(in srgb, var(--kg-mark-sage) 10%, var(--el-bg-color));
   --el-color-success-dark-2: var(--kg-ink-sage);
+  --el-color-warning: var(--kg-mark-amber);
+  --el-color-warning-light-3: color-mix(in srgb, var(--kg-mark-amber) 70%, var(--el-bg-color));
+  --el-color-warning-light-5: color-mix(in srgb, var(--kg-mark-amber) 50%, var(--el-bg-color));
+  --el-color-warning-light-7: color-mix(in srgb, var(--kg-mark-amber) 30%, var(--el-bg-color));
+  --el-color-warning-light-8: color-mix(in srgb, var(--kg-mark-amber) 20%, var(--el-bg-color));
+  --el-color-warning-light-9: color-mix(in srgb, var(--kg-mark-amber) 10%, var(--el-bg-color));
+  --el-color-warning-dark-2: var(--kg-ink-amber);
+  --el-color-danger: var(--kg-mark-coral);
+  --el-color-danger-light-3: color-mix(in srgb, var(--kg-mark-coral) 70%, var(--el-bg-color));
+  --el-color-danger-light-5: color-mix(in srgb, var(--kg-mark-coral) 50%, var(--el-bg-color));
+  --el-color-danger-light-7: color-mix(in srgb, var(--kg-mark-coral) 30%, var(--el-bg-color));
+  --el-color-danger-light-8: color-mix(in srgb, var(--kg-mark-coral) 20%, var(--el-bg-color));
+  --el-color-danger-light-9: color-mix(in srgb, var(--kg-mark-coral) 10%, var(--el-bg-color));
+  --el-color-danger-dark-2: var(--kg-ink-coral);
+  --el-color-error: var(--kg-mark-coral);
+  --el-color-error-light-3: color-mix(in srgb, var(--kg-mark-coral) 70%, var(--el-bg-color));
+  --el-color-error-light-5: color-mix(in srgb, var(--kg-mark-coral) 50%, var(--el-bg-color));
+  --el-color-error-light-7: color-mix(in srgb, var(--kg-mark-coral) 30%, var(--el-bg-color));
+  --el-color-error-light-8: color-mix(in srgb, var(--kg-mark-coral) 20%, var(--el-bg-color));
+  --el-color-error-light-9: color-mix(in srgb, var(--kg-mark-coral) 10%, var(--el-bg-color));
+  --el-color-error-dark-2: var(--kg-ink-coral);
+  --el-color-info: var(--kg-mark-off);
+  --el-color-info-light-3: color-mix(in srgb, var(--kg-mark-off) 70%, var(--el-bg-color));
+  --el-color-info-light-5: color-mix(in srgb, var(--kg-mark-off) 50%, var(--el-bg-color));
+  --el-color-info-light-7: color-mix(in srgb, var(--kg-mark-off) 30%, var(--el-bg-color));
+  --el-color-info-light-8: color-mix(in srgb, var(--kg-mark-off) 20%, var(--el-bg-color));
+  --el-color-info-light-9: color-mix(in srgb, var(--kg-mark-off) 10%, var(--el-bg-color));
+  --el-color-info-dark-2: var(--kg-muted);
   --el-bg-color: var(--color-surface);
   --el-bg-color-overlay: var(--color-surface);
   --el-bg-color-page: var(--color-bg);
@@ -540,6 +618,7 @@ pre,
   --el-border-color: var(--color-border);
   --el-border-color-light: var(--color-border);
   --el-border-color-lighter: var(--color-border);
+  --el-border-color-hover: var(--kg-line-strong);
   --el-text-color-primary: var(--color-text);
   --el-text-color-regular: var(--color-text);
   --el-text-color-secondary: var(--color-text-muted);
@@ -560,7 +639,7 @@ html.dark {
   --el-border-color-lighter: #3d3835;
   --el-text-color-primary: #e8e0d8;
   --el-text-color-regular: #e8e0d8;
-  --el-text-color-secondary: #8a8078;
+  --el-text-color-secondary: var(--color-text-muted);
   --el-text-color-placeholder: #5a5550;
   --el-mask-color: rgba(0, 0, 0, 0.7);
 }
@@ -599,6 +678,34 @@ html.dark .el-switch.is-checked .el-switch__core {
 .el-button--primary:is(.is-text, .is-link, .is-plain) {
   --el-button-text-color: var(--kg-ink-iolite);
 }
+.el-button--danger {
+  --kt-solid: var(--kg-solid-coral);
+  --kt-ink: var(--kg-ink-coral);
+}
+.el-button--warning {
+  --kt-solid: var(--kg-solid-amber);
+  --kt-ink: var(--kg-ink-amber);
+}
+:is(.el-button--danger, .el-button--warning):not(.is-plain, .is-text, .is-link) {
+  --el-button-bg-color: var(--kt-solid);
+  --el-button-border-color: var(--kt-solid);
+  --el-button-hover-text-color: var(--el-color-white);
+  --el-button-hover-bg-color: color-mix(in srgb, var(--kt-solid) 85%, black);
+  --el-button-hover-border-color: color-mix(in srgb, var(--kt-solid) 85%, black);
+  --el-button-active-bg-color: color-mix(in srgb, var(--kt-solid) 75%, black);
+  --el-button-active-border-color: color-mix(in srgb, var(--kt-solid) 75%, black);
+  --el-button-disabled-bg-color: color-mix(in srgb, var(--kt-solid) 50%, var(--el-bg-color));
+  --el-button-disabled-border-color: transparent;
+}
+:is(.el-button--danger, .el-button--warning):is(.is-plain, .is-text, .is-link) {
+  --el-button-text-color: var(--kt-ink);
+  --el-button-hover-text-color: var(--kt-ink);
+}
+:is(.el-button--danger, .el-button--warning).is-plain:hover {
+  --el-button-hover-text-color: var(--el-color-white);
+  --el-button-hover-bg-color: var(--kt-solid);
+  --el-button-hover-border-color: var(--kt-solid);
+}
 .el-link--primary {
   --el-link-text-color: var(--kg-ink-iolite);
 }
@@ -608,8 +715,41 @@ html.dark .el-switch.is-checked .el-switch__core {
 .el-tag--success {
   --el-tag-text-color: var(--kg-ink-sage);
 }
+.el-tag--warning {
+  --el-tag-text-color: var(--kg-ink-amber);
+}
+.el-tag--danger {
+  --el-tag-text-color: var(--kg-ink-coral);
+}
+.el-message--warning {
+  --el-message-text-color: var(--kg-ink-amber);
+}
+.el-message--error {
+  --el-message-text-color: var(--kg-ink-coral);
+}
 .el-message--success {
   --el-message-text-color: var(--kg-ink-sage);
+}
+:is(.el-tag--info, .el-message--info) {
+  --el-tag-text-color: var(--kg-muted);
+  --el-message-text-color: var(--kg-text-2);
+}
+.el-switch__label.is-active {
+  color: var(--kg-ink-iolite);
+}
+/* A box or circle that is not chosen still shows its outline. */
+.el-checkbox {
+  --el-checkbox-input-border: 1px solid var(--kg-mark-off);
+}
+.el-radio {
+  --el-radio-input-border: 1px solid var(--kg-mark-off);
+}
+/* The words of an empty field, in Element Plus and in the browser's own fields. */
+:is(.el-input, .el-textarea, .el-select, .el-date-editor) {
+  --el-text-color-placeholder: var(--color-text-muted);
+}
+:where(input, textarea)::placeholder {
+  color: var(--color-text-muted);
 }
 
 /* Element Plus specific component overrides */

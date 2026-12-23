@@ -243,7 +243,7 @@ class _PendingCreature:
 
 
 class TestHandlePendingOp:
-    def test_edit_commits_and_acks(self):
+    async def test_edit_commits_and_acks(self):
         creature = _PendingCreature("alice", edit_ok=True)
         q = asyncio.Queue()
         chat_mod._handle_pending_op(
@@ -273,7 +273,7 @@ class TestHandlePendingOp:
         )
         assert q.get_nowait()["status"] == "already_sent"
 
-    def test_cancel_commits_and_acks(self):
+    async def test_cancel_commits_and_acks(self):
         creature = _PendingCreature("alice", cancel_ok=True)
         q = asyncio.Queue()
         chat_mod._handle_pending_op(
@@ -382,6 +382,9 @@ class TestSendChannelHistory:
             chat_mod._send_channel_history(q, env)
             frame = q.get_nowait()
             assert (frame["content"], frame["history"]) == ("hi", True)
+            # A replayed message keeps the time at which it was sent.
+            sent = env.shared_channels.get("chat").history[0].timestamp
+            assert frame["ts"] == sent.timestamp()
         finally:
             await t.shutdown()
 
@@ -957,7 +960,9 @@ async def test_membership_changes_during_attach_and_disconnect():
             )
             await asyncio.sleep(0)
             assert len(router._secondary_outputs) == before[0]["bob"] + 1
-            engine._creatures["alice"] = SimpleNamespace(creature_id="alice")
+            engine._creatures["alice"] = SimpleNamespace(
+                creature_id="alice", name="alice"
+            )
             engine._emit(EngineEvent(kind=EventKind.TOPOLOGY_CHANGED))
             await asyncio.sleep(0)
             assert len(router._secondary_outputs) == before[0]["bob"]

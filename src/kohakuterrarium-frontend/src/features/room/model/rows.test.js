@@ -1,0 +1,155 @@
+import { describe, expect, it, vi } from "vitest"
+
+import {
+  clockOf,
+  comingsAfter,
+  copyableOf,
+  findRow,
+  inLanguage,
+  isMine,
+  momentOf,
+  opensRun,
+  opensTime,
+  quoteOf,
+  readableOf,
+  textOf,
+} from "./rows"
+
+const at = (time, extra = {}) => ({
+  role: "channel",
+  sender: "ann",
+  senderId: "ann_1",
+  timestamp: new Date(time).toISOString(),
+  ...extra,
+})
+
+describe("who joined and left", () => {
+  const T = Date.UTC(2026, 11, 23, 12)
+  const rows = [0, 10, 20].map((s) => at(T + s * 1000, { id: `r${s}`, message_id: `m${s}` }))
+  const line = (name, joined, s) => ({ creature_id: `${name}_1`, name, joined, ts: T / 1000 + s })
+  const shown = (lines, from = rows) => Object.fromEntries(comingsAfter(from, lines))
+
+  it("stands after the message before it, leaving first", () => {
+    const lines = [line("ann", true, 5), line("bob", true, 5), line("cy", false, 6)]
+    expect(shown(lines)).toEqual({
+      m0: [
+        { joined: false, names: ["cy"] },
+        { joined: true, names: ["ann", "bob"] },
+      ],
+    })
+    expect(shown([line("ann", false, 99)])).toEqual({ m20: [{ joined: false, names: ["ann"] }] })
+  })
+
+  it("is not told of the start, nor of what was undone before the next message", () => {
+    expect(shown([line("ann", true, -1)])).toEqual({})
+    expect(shown([line("ann", false, 11), line("ann", true, 12)])).toEqual({})
+    expect(shown([line("ann", false, 11), line("ann", true, 21)])).toEqual({
+      m10: [{ joined: false, names: ["ann"] }],
+      m20: [{ joined: true, names: ["ann"] }],
+    })
+    expect(shown([line("ann", true, 5)], [])).toEqual({})
+  })
+
+  it("passes a message that has no time yet", () => {
+    const waiting = { ...rows[2], id: "w", message_id: "w", timestamp: "" }
+    expect(shown([line("ann", false, 30)], [...rows, waiting])).toHaveProperty("m20")
+  })
+})
+
+describe("rows of a channel", () => {
+  it("are the user's only without a sender id, whatever a creature is called", () => {
+    expect(isMine({ sender: "human" })).toBe(true)
+    expect(isMine({ sender: "human", senderId: "c_1" })).toBe(false)
+    expect(isMine({ sender: "ann" })).toBe(false)
+  })
+
+  it("show the time at the start, after a pause and on a new day", () => {
+    const first = at("2026-12-23T12:00:00")
+    expect(opensTime(first, null)).toBe(true)
+    expect(opensTime(at("2026-12-23T12:20:00"), first)).toBe(false)
+    expect(opensTime(at("2026-12-23T12:26:00"), first)).toBe(true)
+    expect(opensTime(at("2026-12-24T00:05:00"), at("2026-12-23T23:55:00"))).toBe(true)
+    expect(opensTime({ role: "channel", timestamp: "" }, null)).toBe(false)
+  })
+
+  it("name the sender again after another one or a pause, not in between", () => {
+    const first = at("2026-12-23T12:00:00")
+    expect(opensRun(at("2026-12-23T12:01:00"), first)).toBe(false)
+    expect(opensRun(at("2026-12-23T12:01:00", { sender: "bob" }), first)).toBe(true)
+    expect(opensRun(at("2026-12-23T12:01:00", { senderId: "ann_2" }), first)).toBe(true)
+    expect(opensRun(at("2026-12-23T13:00:00"), first)).toBe(true)
+  })
+
+  it("say the day in words for today and yesterday, else as a date", () => {
+    const now = new Date("2026-12-23T18:00:00")
+    const say = (time) => momentOf(at(time), "en", now)
+    expect(say("2026-12-23T09:05:00")).toMatch(/^Today 09:05/)
+    expect(say("2026-12-22T23:59:00")).toMatch(/^Yesterday 11:59/)
+    expect(say("2026-12-03T09:05:00")).toMatch(/^Dec 3, 09:05/)
+    expect(say("2025-12-23T09:05:00")).toContain("2025")
+    expect(momentOf({ timestamp: "" }, "en", now)).toBe("")
+  })
+
+  it("write the time as the browser's region does, in the language of the page", () => {
+    const languages = vi.spyOn(navigator, "languages", "get")
+    const now = new Date("2026-12-23T18:00:00")
+    const noon = at("2026-12-23T14:05:00")
+    languages.mockReturnValue(["zh-TW", "en-GB"])
+    expect([clockOf(noon, "en"), momentOf(noon, "en", now)]).toEqual(["14:05", "Today 14:05"])
+    languages.mockReturnValue(["en-US"])
+    expect(clockOf(noon, "en")).toMatch(/^02:05\sPM$/)
+    expect(clockOf(noon, "de")).toBe("14:05")
+    languages.mockRestore()
+  })
+
+  it("quote on one line without marks, inline UI as a word, and copy without it", () => {
+    const text = "**Which** one?\n\n<ui>\n<button>Go</button>\n</ui>\n`a`"
+    const row = { sender: "ann", senderId: "ann_1", content: text }
+    expect(quoteOf(row)).toEqual({
+      sender: "ann",
+      sender_id: "ann_1",
+      text: "Which one? [inline UI] a",
+    })
+    expect(textOf(row)).toBe(text)
+    expect(readableOf(row)).toBe("**Which** one?\n\n[inline UI]\n`a`")
+    expect(copyableOf(row)).toBe("**Which** one?\n\n\n`a`")
+    expect(quoteOf({ sender: "a", content: "x".repeat(500) }).text).toHaveLength(160)
+  })
+
+  it("give inline UI behind text as a word too, not the one of an example", () => {
+    const says = (content) => readableOf({ content })
+    expect(says('Which? <ui title="Pick"><button>Go</button></ui> Now.')).toBe(
+      "Which? [inline UI] Now.",
+    )
+    const example = "Write:\n```\n<ui>\n<button>Go</button>\n</ui>\n```\nthen <uint8>"
+    expect(says(example)).toBe(example)
+    expect(copyableOf({ content: example })).toBe(example)
+    const only = "<ui>\n<button>Go</button>\n</ui>"
+    expect(says(only)).toBe("[inline UI]")
+    expect(copyableOf({ content: only })).toBe(only)
+  })
+
+  it("quote what a table, list or link says, and name parts in the user's language", () => {
+    const line = (content) => quoteOf({ content }).text
+    expect(
+      line("## Plan\n\n| Line | Stops |\n|---|:--|\n| North | 6 |\n\nSee [spec](https://e.org)."),
+    ).toBe("Plan Line Stops North 6 See spec.")
+    // The server's quote is already one line, cut anywhere.
+    expect(line("Plan: | Line | Stops | |---|--")).toBe("Plan: Line Stops")
+    expect(line("- [x] done\n- [ ] open")).toBe("done open")
+    expect(line("a | b in #design, 3 > 2")).toBe("a | b in #design, 3 > 2")
+    expect(line("> so be it\n\nyes: a || b || c")).toBe("so be it yes: a || b || c")
+    const t = (key) =>
+      ({ "room.part.ui": "UI", "room.part.image": "Bild", "room.part.file": "Datei" })[key]
+    expect(inLanguage("Go: [inline UI] [image map.png] [file: a.md] [image] [x]", t)).toBe(
+      "Go: [UI] [Bild map.png] [Datei a.md] [Bild] [x]",
+    )
+  })
+
+  it("are found by the id answers name, old ones by the page's", () => {
+    const rows = [{ id: "p1" }, { id: "p2", message_id: "m2" }]
+    expect(findRow(rows, "m2")).toBe(rows[1])
+    expect(findRow(rows, "p1")).toBe(rows[0])
+    expect(findRow([{}], "")).toBe(null)
+  })
+})

@@ -2,7 +2,7 @@
 
 A creature without a model gets a waiting question above the input: the ways to
 connect one, what was found on this computer first. It never takes the keys by
-itself. Messages sent meanwhile wait and go out once a model answers.
+itself. Messages sent meanwhile wait in the session file and go out once a model answers.
 """
 
 import asyncio
@@ -20,7 +20,9 @@ from kohakuterrarium.llm.deferred_provider import (
     DeferredLLMProvider,
 )
 from kohakuterrarium.llm.demo.provider import DemoProvider
+from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.packages.resolve import resolve_package_path
+from kohakuterrarium.studio.node.attach.kept_inputs import KeptInput, run_detached
 from kohakuterrarium.studio.setup.connect.choice import described
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import practice_folder
@@ -37,6 +39,11 @@ PICK = "pick"
 LESSONS = "lessons"
 # how often the offer checks whether a model was set up another way
 CHECK_SECONDS = 1.0
+
+
+def _plain(content: Any) -> Any:
+    """Content of a message as a session file holds it."""
+    return content if isinstance(content, str) else content_parts_to_dicts(content)
 
 
 def missing_model(agent: Any) -> str:
@@ -60,7 +67,7 @@ class Setup:
         self._lessons = Lessons(
             shell, self._flow, self._lang, self._leave_for, self.open
         )
-        self._held: dict[str, tuple[str, str, Any]] = {}
+        self._held: dict[str, tuple[Entry, str, Any]] = {}
         self._answered = False
 
     @property
@@ -275,6 +282,8 @@ class Setup:
         shell.next_creature, shell.next_folder = creature, folder
         held = "\n\n".join(said for _, said, _ in self._held.values())
         shell.draft = held or first
+        for pending_id in list(self._held):
+            self.forget(pending_id)
         shell.exit()
 
     async def _start(self, creature: str, first: str = "") -> bool:
@@ -301,22 +310,29 @@ class Setup:
             return False
         pending_id = uuid4().hex
         content = self._shell.composing.content(said, entry)
-        self._held[pending_id] = (entry.creature.creature_id, said, content)
+        self._held[pending_id] = (entry, said, content)
+        kept = KeptInput(entry.creature, pending_id)
+        kept.entry = {"content": _plain(content)}
+        run_detached(kept.leave_unsent())
         entry.view.queue(pending_id, said)
         self._shell.app.notify(self._text("ktui.held"), "info")
         return True
 
     def forget(self, pending_id: str) -> bool:
         """Take back a held message; False when it is not one."""
-        return self._held.pop(pending_id, None) is not None
+        held = self._held.pop(pending_id, None)
+        if held is not None:
+            run_detached(KeptInput(held[0].creature, pending_id).settle())
+        return held is not None
 
     def _release_held(self) -> None:
         held, self._held = self._held, {}
-        for pending_id, (creature_id, said, content) in held.items():
-            entry = self._shell.entries.get(creature_id)
+        for pending_id, (asked, said, content) in held.items():
+            entry = self._shell.entries.get(asked.creature.creature_id)
             if entry is not None:
                 entry.view.unqueue(pending_id)
-                self._shell.deliver(entry, said, content)
+                kept = KeptInput(entry.creature, pending_id)
+                self._shell.deliver(entry, said, content, kept=kept)
 
     # -- the first answer -----------------------------------------------
 

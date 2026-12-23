@@ -18,6 +18,8 @@ from kohakuterrarium.api.auth.host_paths import creature_limits
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user, set_folders
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.gems.keeper import GemKeeper
+from kohakuterrarium.studio.gems.ops import hosts
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from tests.helpers.gem_life import CREATURE
@@ -57,7 +59,13 @@ def _wakes(client, gem="ruby"):
 
 def _keepers(client):
     """Who keeps the open conversations, the same as History says."""
-    opened = client.get("/api/sessions/open").json()
+    opened = []
+
+    def named():
+        opened[:] = client.get("/api/sessions/open").json()
+        return all(row["saved_name"] for row in opened)
+
+    _until(named)
     saved = client.get("/api/sessions?refresh=true").json()["sessions"]
     names = {row["saved_name"]: row["kept_by"] for row in opened}
     assert names == {row["name"]: row["kept_by"] for row in saved}
@@ -72,6 +80,9 @@ def test_a_gem_over_http_and_after_a_restart(folder):
     with TestClient(create_app()) as client:
         keeper = client.app.state.gem_keeper
         assert client.get(GEMS).json() == [] and not keeper.has_any()
+        # Unknown until it has looked; then nobody is there.
+        assert GemKeeper(client.app).may_have_any()
+        _until(lambda: not keeper.may_have_any())
         offer = client.get(f"{GEMS}/options").json()
         assert offer["defaults"]["rhythm"] == "day" and offer["everywhere"] is True
         assert client.post(GEMS, json={"name": ""}).status_code == 400
@@ -190,7 +201,8 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
             lambda: client.get(f"{GEMS}/agate/diary", headers=cat).json()["entries"]
         )
         assert entries[0]["outcome"] == "done", entries[0]["error"]
-        host = app.state.gem_keeper._hosts["3"]
+        engine = app.state.scopes.peek(3).engine
+        host = hosts._places[engine].host
         (gem,) = host.living()
         agent = gem.session.creature.agent
         assert agent.limits is not None
@@ -208,6 +220,7 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
         # Its administrator opens the folder: it holds without a restart.
         with connection() as conn:
             set_folders(conn, 3, [str(outside)])
+        client.get(GEMS, headers=cat)
         assert not host._reach.refuses(str(outside))
 
 

@@ -285,6 +285,8 @@ function _mapSession(data) {
     creature_id: c.creature_id || c.agent_id || "",
     status: c.running ? "running" : "idle",
     running: !!c.running,
+    // Its last turn ended with its process and waits to be continued.
+    turn_cut_off: !!c.turn?.cut_off,
     is_privileged: !!c.is_privileged,
     // An agent outside KT that visits the session: `{last_seen, waiting}`.
     guest: c.guest || null,
@@ -313,6 +315,9 @@ function _mapSession(data) {
     name: ch.name,
     type: ch.type || "broadcast",
     description: ch.description || "",
+    direct: ch.direct,
+    // Who joined and left it, oldest first.
+    attendance: ch.attendance || [],
     message_count: ch.qsize || ch.message_count || 0,
   }))
   // Pick the "primary" creature for legacy single-target panels:

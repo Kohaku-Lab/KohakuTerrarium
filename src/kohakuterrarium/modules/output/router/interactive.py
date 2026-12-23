@@ -16,6 +16,7 @@ class OutputRouterInteractiveMixin:
 
     _attended = False
     _attended_nearby: Callable[[], bool] | None = None
+    _answered_from_afar: Callable[[], bool] | None = None
 
     @property
     def attended(self) -> bool:
@@ -34,6 +35,15 @@ class OutputRouterInteractiveMixin:
     def look_nearby(self, attended: Callable[[], bool]) -> None:
         """Ask ``attended`` too, while nobody has been here."""
         self._attended_nearby = attended
+
+    @property
+    def answered_from_afar(self) -> bool:
+        """Whether somebody answers here now without an output of this router."""
+        return self._answered_from_afar is not None and self._answered_from_afar()
+
+    def ask_from_afar(self, answered: Callable[[], bool]) -> None:
+        """Let ``answered`` say whether somebody takes questions from elsewhere."""
+        self._answered_from_afar = answered
 
     def note_answerer(self, output: Any) -> None:
         """Count ``output`` if it declares ``supports_interactive = True``."""

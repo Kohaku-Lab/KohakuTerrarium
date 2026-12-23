@@ -76,7 +76,8 @@ Behaviour:
   following `.link` pointers for editable installs.
 - A session is auto-created under `~/.kohakuterrarium/sessions/` with
   extension `.kohakutr` unless `--no-session` is set.
-- On exit, prints a `kt resume <name>` hint.
+- On exit, prints a `kt resume <name>` hint. A session in which nothing happened is
+  not kept, so there is no hint.
 - In Rich CLI mode, Ctrl+C interrupts the current turn; when idle, press Ctrl+C twice (or Ctrl+D / `/exit`) to shut down cleanly.
 
 One task, then exit (`--task` / `--task-file`):
@@ -137,7 +138,7 @@ Behaviour:
 
 ### `kt list`
 
-List installed packages and local agents.
+List installed packages and local creatures.
 
 ```
 kt list [--path agents]
@@ -226,7 +227,7 @@ kt setup --check [--json]
 - `--start`: `ready` begins with the creatures of kt-biome, `own` creates a
   plain creature of yours.
 - `--approvals`: `ask` or `free`: whether creatures ask before they change something;
-  see [Asking before changes](../guides/configuration.md#asking-before-changes).
+  see [Asking before changes](../guides/asking-before-changes.md).
 - `--tutorial`: five short lessons in a practice folder (`practice` in the config
   folder): a creature, a question before a change, a channel, background work, and a
   session that is closed and resumed. Without a model it is a demo whose answers were
@@ -235,7 +236,7 @@ kt setup --check [--json]
 - `--if-needed`: do nothing when KT was set up or used before.
 - `--json`: print the result as JSON.
 - `--forget NAME`: stop using the login of another program, until you choose it again.
-- `--lang`: `en`, `zh-TW` or `zh-CN`. Default: the language of the system.
+- `--lang`: `en`, `zh-TW`, `zh-CN`, `ja`, `ko` or `de`. Default: the language of the system.
 
 Before anything is saved, KT sends one short request to the model. When no answer
 comes back, nothing is changed. Exit codes: `0` connected, `1` failed or left,
@@ -444,8 +445,13 @@ kt config provider edit <name>
 #### `kt config provider delete`
 
 ```
-kt config provider delete <name>
+kt config provider delete <name> [--presets | --no-presets]
 ```
+
+`--presets` deletes the provider's presets too; `--no-presets` keeps them. Without
+either, a terminal shows their names and asks, and a script keeps them. Kept
+presets work again when a provider of that name is added. The command says which
+settings, for example the default model or a Gem, have no working model now.
 
 ### `kt config llm` (aliases: `kt config model`, `kt config preset`)
 
@@ -553,6 +559,25 @@ follows a change from its next spawn on.
 
 ```
 kt config spawn {show | set first <number|unlimited|default> | set ratio <0-1|default>}
+```
+
+### `kt config node`
+
+Show or choose where the creatures of a server run
+([Node process](configuration.md#node-process-nodejson)). A server reads it when it
+starts.
+
+```
+kt config node {show | set process <same|separate|default>}
+```
+
+### `kt config logs`
+
+Show or set after how many days KT deletes its own log files
+([Log files](configuration.md#log-files-logsjson)); `0` keeps all.
+
+```
+kt config logs {show | set keep_days <days|default>}
 ```
 
 ### `kt config drive`
@@ -759,7 +784,13 @@ Run the native desktop build (requires pywebview).
 
 ```
 kt app [--port 8001] [--log-level ...]
+kt app --quit
 ```
+
+- While a Gem lives in it, KT keeps running after the window is closed; the next `kt app`
+  opens a window on it. See [the guide](../guides/desktop-app.md#kt-app-and-a-gem).
+- `--quit`: end a KT that runs without a window. While a window is open it changes
+  nothing and exits with 1; quit it there.
 
 ### `kt serve`
 
@@ -889,9 +920,10 @@ kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
 | `--session-dir` | path | `<home-dir>/sessions` | Where session files go. |
 | `--heartbeat-interval` | seconds | `5.0` | Time between heartbeats. |
 | `--log-level` | as `kt run` | | |
+| `--at-login` | `on`, `off` or `status` | (none) | Start this worker by itself whenever you log in (Windows, macOS); `status`, also meant by no value, says how it stands. See [Laboratory](../guides/laboratory.md#start-a-worker-when-you-log-in). |
 
-`kt lab-client` can also take the host, token and name from `KT_HOST_URL`,
-`KT_HOST_TOKEN` and `KT_CLIENT_NAME`; `kt client` needs them as flags.
+The host, token and name can also come from `KT_HOST_URL`, `KT_HOST_TOKEN` and
+`KT_CLIENT_NAME`, or from `client.yaml` in the config folder.
 
 ### `kt service`
 
@@ -963,8 +995,8 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-Remove the commands, their entry on your PATH and the runtime that the installer put in
-place.
+Remove the commands, their entry on your PATH, the start of workers at login and the
+runtime that the installer put in place.
 
 ```
 kt self-uninstall [--purge] [-y|--yes]
@@ -1093,12 +1125,14 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | `<PROVIDER>_API_KEY` | Whatever `api_key_env` each provider references. |
 | `KT_LOOP_STALL_MS` | Server processes: log where the event loop is once it has not responded for this many milliseconds. Default `500`, at least `20`; `0` turns it off. See [Serving](../guides/serving.md#when-the-server-stops-responding). |
 | `KT_LOOP_STALL_LOG_SECONDS` | Server processes: the shortest time between two such log records. Default `10`. |
+| `KT_NODE_PROCESS` | Server processes: `separate` runs the creatures in a process of their own, `same` in the server. Goes before `node.json`; see [Node process](configuration.md#node-process-nodejson). |
 | `KT_<SHELL>_PATH` | Override a specific shell executable (for example, `KT_BASH_PATH`); takes precedence over `KT_SHELL_PATH`. |
 | `KT_SHELL_PATH` | Generic shell executable override used by the `bash` tool when no per-shell override is set. |
 | `KT_CONFIG_DIR` | Where settings, keys, sessions, packages and the web daemon's state files live (default `~/.kohakuterrarium`). |
 | `KT_SESSION_DIR` | Override the session directory for CLI, Studio, and the web API (default `<KT_CONFIG_DIR>/sessions`). Generated artifacts follow their session into sibling `*.artifacts/` directories. |
 | `KT_SWITCH_INTERVAL_MS` | Server processes (`kt web`, `kt serve`, `kt app`, lab workers): how long a busy Python thread keeps the interpreter before others get a turn. Default `0.1`; `python` keeps Python's own 5 ms. A higher value makes requests slower while a long session is being read. |
 | `KT_GC_THRESHOLDS` | Server processes: garbage-collection thresholds as `gen0,gen1,gen2`. Default `50000,20,10`; `python` keeps Python's own. A full collection stops every thread, about 0.1 s per million objects. Higher values collect less often, and objects that refer to each other in a cycle stay in memory longer. |
+| `KT_STARTUP_TRACE`, `KT_STARTUP_ORIGIN_NS` | Write the milestones of a start to a file; see [Measuring startup](../dev/testing.md#measuring-startup). |
 
 ## Exit codes
 

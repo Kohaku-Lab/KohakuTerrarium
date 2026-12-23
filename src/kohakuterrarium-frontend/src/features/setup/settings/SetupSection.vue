@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-6" data-test="setup-section">
-    <p v-if="!view" class="m-0 text-sm" :class="setup.failed ? 'text-coral' : 'text-warm-500'">{{ t(setup.failed ? "setup.unreachable" : "common.loading") }}</p>
+    <p v-if="!view" class="m-0 text-sm" :class="setup.failed ? 'text-[var(--kg-ink-coral)]' : 'text-warm-500'">{{ t(setup.failed ? "setup.unreachable" : "common.loading") }}</p>
     <template v-else-if="view.audience === 'guest' || connecting">
       <button v-if="view.audience !== 'guest'" type="button" class="kt-tap-around self-start flex items-center gap-1 bg-transparent border-none text-sm text-iolite" data-test="setup-section-back" @click="connecting = false"><span class="i-carbon-chevron-left" />{{ t("setup.section") }}</button>
       <SetupScreen again class="!mx-0" />
@@ -33,7 +33,7 @@
           <KButton data-test="setup-remove-practice" :disabled="busy" @click="removePractice">{{ t("setup.removePractice") }}</KButton>
         </SettingsRow>
       </SettingsGroup>
-      <p v-if="error" class="m-0 text-sm text-coral" role="alert" data-test="setup-section-error">{{ error }}</p>
+      <p v-if="error" class="m-0 text-sm text-[var(--kg-ink-coral)]" role="alert" data-test="setup-section-error">{{ error }}</p>
     </template>
   </div>
 </template>

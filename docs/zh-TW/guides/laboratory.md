@@ -14,6 +14,19 @@ Laboratory 層讓一個**主機**行程協調執行在遠端 **worker** 機器
 上的生物。本指南是實用 how-to。設計理由請見
 [概念 → Laboratory](../concepts/laboratory.md)。
 
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 讓其他機器加入 | | | 在第一台機器上 `kt serve start --mode lab-host` |
+| 加入一台機器 | 設定 → **站點** → **啟動用戶端…** 會寫出指令 | | 在第二台機器上 `kt lab-client` |
+| 在那台機器上啟動生物 | **新工作階段** → **執行於** | | |
+| 給它自己的金鑰 | 設定 → **提供者** → **管理位置** | | 在那台機器上以它的 `KT_CONFIG_DIR` 執行 `kt login` |
+| 中斷或封鎖 | 設定 → **站點** → 那台機器的選單 | | |
+| 讓被封鎖的機器重新加入 | 設定 → **站點** → 那一列 → **解除封鎖** | | |
+
+伺服器以 `--mode lab-host` 執行時，才會出現 **站點**、**執行於** 與 **管理位置**。
+
 ## 何時使用
 
 在以下情況使用 lab-host 模式：
@@ -108,6 +121,36 @@ token，請重新啟動它。
 KohakuTerrarium on the host"。所以更新時先更新主機。`GET
 /api/lab/status` 會給出主機和每個已連線 worker 的 `lab_version` 與
 `kt_version`。
+
+## 登入時啟動 worker
+
+在 Windows 和 macOS 上，worker 可以在你每次登入那台電腦時自己啟動。把它的
+指令再執行一次，最後加上 `--at-login on`；設定已經存在資料夾裡時，只要指明
+資料夾：
+
+```bash
+kt lab-client --host ws://192.168.1.10:8100 --token <token> --name gpu1 \
+  --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login on
+
+kt lab-client --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login       # 開著還是關著？
+kt lab-client --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login off
+```
+
+- 需要登入：電腦重新開機後，在你登入之前 worker 不會在線。沒有打開之前它是關著
+  的，也不需要系統管理員權限。
+- 位址、token 和名稱存在該資料夾的 `client.yaml`。系統的啟動項目和指令列裡都
+  沒有 token。在 macOS 上只有你能讀這個檔案；在 Windows 上它的存取權限和所在
+  資料夾相同。
+- 每個資料夾有自己的項目，所以同一台電腦的多個 worker 都能啟動。`off` 只移除該
+  資料夾的項目。執行中的 worker 會繼續到你登出；`--at-login` 會顯示結束它的指令。
+- 它不開視窗，輸出寫到資料夾裡的 `at-login/worker.log`。失敗或被主機拒絕時，
+  5 秒後重新啟動，之後每次等待加倍，最長 10 分鐘。
+- 更新 KohakuTerrarium 不影響它。當初安裝用的 Python 不見時，`--at-login` 會說
+  這個項目指向不存在的東西；再執行 `--at-login on` 就會重新設好。
+
+Windows 把項目存在你使用者的 `Run` 機碼，也可以在「啟動應用程式」清單裡關掉它；
+macOS 存在 `~/Library/LaunchAgents`。Linux 上由 [systemd unit](deployment-systemd.md)
+隨電腦啟動 worker。
 
 ## 機器之間的加密
 
@@ -285,11 +328,14 @@ from kohakuterrarium.studio.deploy import deploy_creature_to_node
 
 target_path = await deploy_creature_to_node(
     node.laboratory,     # 來自步驟 1 的節點
-    node_id="worker-gpu-1",
-    src=Path("/home/user/creatures/researcher"),
+    "worker-gpu-1",
+    Path("/home/user/creatures/researcher"),
 )
 info = await service.add_creature(target_path, on_node="worker-gpu-1")
 ```
+
+改動後再送一次即可：檔案會放進獨立的資料夾，執行中的生物仍用自己的那份。
+請一律使用回傳的路徑。
 
 對於 inline `AgentConfig`（任何地方都沒有資料夾在磁碟上），
 直接傳 config 物件，它會以打包過的 dict 形式跨越線路：

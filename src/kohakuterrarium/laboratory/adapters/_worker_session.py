@@ -6,7 +6,8 @@ then until the controller has everything; stores remain available for resume.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Collection, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -57,10 +58,12 @@ class _Ending:
     """A session that no longer runs and is still being sent.
 
     ``records`` is set once the controller has its records, or cannot get them.
+    ``pump`` is what still sends the events of its last run.
     """
 
     records: asyncio.Event = field(default_factory=asyncio.Event)
     task: asyncio.Task | None = None
+    pump: asyncio.Task | None = None
 
 
 class WorkerSessionAttacher:
@@ -84,6 +87,7 @@ class WorkerSessionAttacher:
         self._session_dir.mkdir(parents=True, exist_ok=True)
         self._graph_tees: dict[str, SessionEventTee] = {}
         self._ending: dict[str, _Ending] = {}
+        self._deleting: set[str] = set()
         # By file, the sessions that ran before a restart.
         self._ran_before: dict[str, str] = {}
         self._catching_up: asyncio.Task | None = None
@@ -100,6 +104,7 @@ class WorkerSessionAttacher:
         )
         engine._ended_session = self._listed.get
         engine._records_sent = self.records_sent
+        engine._deleting_ended = self.deleting
         # adopt_session bypasses the per-creature attach hook, so observe direct
         # store registration to install a tee for resumed graphs.
         self._wrap_engine_session_stores()
@@ -166,6 +171,7 @@ class WorkerSessionAttacher:
                 await self._confirm(graph_id)
 
         ending = self._keep_until_done(graph_id, finish, tee.records_sent)
+        ending.pump = pump
         ending.task.add_done_callback(lambda _: pump.cancel())
 
     async def _confirm(self, graph_id: str) -> None:
@@ -204,9 +210,9 @@ class WorkerSessionAttacher:
     async def records_sent(self, session_id: str) -> None:
         """Return once the controller has every record of a session that ended here.
 
-        One that runs, or that nobody here knows, is not waited for.
+        One that runs, is being deleted, or that nobody here knows, is not waited for.
         """
-        if session_id in self._graph_tees:
+        if session_id in self._graph_tees or session_id in self._deleting:
             return
         ending = self._ending.get(session_id)
         if ending is None and (path := self._listed.get(session_id)) is not None:
@@ -277,7 +283,11 @@ class WorkerSessionAttacher:
 
         async def complete_all() -> None:
             for session_id, path in waiting:
-                if session_id in self._graph_tees or session_id not in self._listed:
+                if (
+                    session_id in self._graph_tees
+                    or session_id in self._deleting
+                    or session_id not in self._listed
+                ):
                     continue
                 ending = self._ending.get(session_id)
                 ending = ending or self._complete(session_id, path)
@@ -484,6 +494,25 @@ class WorkerSessionAttacher:
                 graph_id,
                 exc_info=True,
             )
+
+    @asynccontextmanager
+    async def deleting(self, session_id: str) -> AsyncIterator[None]:
+        """Neither read nor send an ended session while its files are deleted.
+
+        It is forgotten afterwards, unless the deletion failed.
+        """
+        self._deleting.add(session_id)
+        try:
+            if (ending := self._ending.pop(session_id, None)) is not None:
+                ending.records.set()
+                work = [*filter(None, (ending.task, ending.pump))]
+                for task in work:
+                    task.cancel()
+                await asyncio.wait(work)
+            yield
+            self._listed.remove(session_id)
+        finally:
+            self._deleting.discard(session_id)
 
     async def withdraw(self, graph_id: str, names: Collection[str]) -> None:
         """Have the mirror of a deleted session deleted; only ``names`` recorded in it."""

@@ -59,7 +59,7 @@ Drag a divider to change a width; ktui remembers it.
 | --- | --- |
 | `enter` | Send. While a turn runs, the message is queued. |
 | `ctrl+s`, `ctrl+enter` | Send now, ahead of the running turn. |
-| `ctrl+x` | Cancel the last queued message. |
+| `ctrl+x` | Cancel the last queued message. One that says "not sent" (KT stopped before a turn took it) goes back into the input. |
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |
 | `@` | Name a file, which is attached, or a creature. |
@@ -76,6 +76,9 @@ The last line of the screen shows the keys that work where you are. `F1` lists a
 
 `ctrl+k` finds creatures, channels, running work, commands, models, plugins and settings by a few
 letters. `/` in an empty input lists the commands alone.
+
+`ctrl+k` and the name of a setting, such as `API keys`, opens it in every layout, and `/settings` lists
+them. What the Settings page only shows (environment, cost, packages) is there in full screen.
 
 What waits for you is at the top of the list. Choosing it opens the question; it does not answer it.
 
@@ -128,7 +131,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | --- | --- |
 | `/agents` | Creatures, sub-agents, jobs and approvals. |
 | `/config` | The settings. |
-| `/setup`, `/login <provider>` | Connect a model; sign in to a provider. |
+| `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/theme`, `/renderer` | Colours and layout, remembered. |
 | `/resume` | Go on with another saved session. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |

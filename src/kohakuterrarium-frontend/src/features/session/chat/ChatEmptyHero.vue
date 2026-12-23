@@ -15,7 +15,7 @@ import { useV2T } from "@/features/session/model/v2Strings"
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
 import { useDensity } from "@/platform/device/useDensity"
 
-/** The greeting above the centered composer of an empty conversation, naming the creature or channel; the keyboard hint is left out on phones. */
+/** The greeting above the centered composer of an empty conversation, naming the creature; the keyboard hint is left out on phones. */
 const props = defineProps({
   tabKey: { type: String, default: null },
 })
@@ -23,9 +23,5 @@ const props = defineProps({
 const ctx = useSessionV2()
 const t = useV2T()
 const { isCompact } = useDensity()
-const title = computed(() => {
-  const key = props.tabKey || ""
-  if (key.startsWith("ch:")) return t("hero.channel", { name: key.slice(3) })
-  return t("hero.title", { name: creatureNameFor(key, ctx.chat._rootSourceName) || t("hero.anyone") })
-})
+const title = computed(() => t("hero.title", { name: creatureNameFor(props.tabKey || "", ctx.chat._rootSourceName) || t("hero.anyone") }))
 </script>

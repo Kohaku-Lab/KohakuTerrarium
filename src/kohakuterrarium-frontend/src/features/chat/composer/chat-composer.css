@@ -17,7 +17,7 @@
 }
 
 .kt-chat-composer__chip {
-  max-width: 12rem;
+  max-width: min(18rem, 100%);
   padding: 0.25rem 0.5rem;
   border: 1px solid currentColor;
   border-radius: 0.5rem;

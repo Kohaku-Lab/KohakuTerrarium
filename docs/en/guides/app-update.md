@@ -1,82 +1,69 @@
 ---
 title: App update
-summary: How the KohakuTerrarium desktop app updates itself. Release-bundle download, side-by-side versioned installs, atomic pointer swap, custom mirrors, channels.
+summary: How the desktop app and the one-line install update KohakuTerrarium. Ready-made releases, versions side by side, going back, channels, mirrors.
 tags:
   - guides
   - update
-  - briefcase
   - desktop
 ---
 
 # App update
 
-The KohakuTerrarium desktop app updates itself by **downloading a
-pre-built release tarball** for your platform + Python ABI, extracting
-it side-by-side with the current install, smoke-testing it, and
-atomically flipping a small pointer file to switch which version
-launches next. The model is borrowed from native-app updaters like
-Squirrel / Velopack / Sparkle: small, transactional, and one
-HTTPS GET + one extract per update.
+The desktop app and the [one-line install](terminal-commands.md) update KohakuTerrarium by themselves:
+the launcher downloads a ready-made release for your system, checks it, puts it beside the version you
+have, and switches over at the next start. An install made with `pip`, `pipx` or `git` is updated with
+that tool instead.
 
-Crucially, your machine does **not** run `pip`, `venv`, `git`, or
-`ensurepip` to update. Those exist on the build machine; you receive
-the result.
+An update runs no `pip`, `venv` or `git` on your machine.
 
-## The mental model
+## Where to set it
+
+| To do | Web page, desktop app | Command line |
+|---|---|---|
+| See the version, check, update | Settings → **Software** → **Check for updates**, **Update to …** | `kt self-update --check-only`, `kt self-update` |
+| Go back to the version before | Settings → **Software** → **Roll back to …** | `kt self-update --rollback` |
+| Choose what happens at start | Settings → **Software** → **Automatic updates** | |
+| Choose the channel | Settings → **Software** → **Update channel** | `kt self-update --channel <name>` |
+| Stay on one version, use a mirror | Settings → **Software** → **Advanced** | `--pin <version>`, `--feed-url <url>` |
+| Update the window itself | Settings → **Desktop** → [App updates](desktop-app.md#updates) | |
+
+## How it works
+
+The launcher is a small program that uses only the Python standard library. It knows which version is
+active, downloads and unpacks releases, and starts the active one:
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│  Briefcase desktop bundle                                    │
-│  ┌────────────────────────────────────────────────────────┐  │
-│  │  Launcher (~50KB Python, urllib + hashlib + tarfile)   │  │
-│  │  - reads runtime/active                                │  │
-│  │  - downloads + extracts release tarballs               │  │
-│  │  - exec's into versions/<active>/scripts/kt            │  │
-│  └────────────────────────────────────────────────────────┘  │
-│  + bundled-release/kohakuterrarium-<v>-<plat>-py<X.Y>.tar.zst│  ← offline first-launch
-└──────────────────────────────────────────────────────────────┘
-
-User home (~/.kohakuterrarium/):
+~/.kohakuterrarium/
 ├── app-settings.json
 └── runtime/
-    ├── active                      ← pointer JSON
+    ├── active                      ← which version is active
     ├── versions/
-    │   ├── 1.5.0/                  ← extracted release tree
+    │   ├── 3.0.0/                  ← one unpacked release
     │   │   ├── site-packages/
     │   │   ├── scripts/kt
     │   │   └── manifest.json
-    │   ├── 1.5.1/
-    │   └── 1.5.2-nightly-2026-05-19/
-    └── manifest-cache/
-        ├── stable.json
-        ├── beta.json
-        └── nightly.json
+    │   └── 3.0.1/
+    └── manifest-cache/             ← the last manifest of each channel
 ```
 
-Each version lives in its own directory. Switching versions means
-rewriting the 50-byte `active` pointer (atomic on POSIX and Windows).
-The currently-running process is unaffected; the new version takes
-effect on next launch.
+Each version lives in its own directory. Switching versions means rewriting the small `active` file in
+one step. The running process is unaffected; the new version takes effect at the next start.
 
 ## First launch
 
-If the bundle was shipped with `bundled-release/<tarball>`, first
-launch extracts that offline tarball into `versions/<v>/` and points
-`active` at it. You can then update to a newer version from the GUI
-or CLI when network is available.
+The desktop app carries one release. Its first start unpacks that release into `versions/` and makes it
+active, without network. When a newer app is installed over an older one, the release it carries becomes
+active too if it is newer than the one in use.
 
-Without a bundled tarball (developer install / minimal bundle), first
-launch resolves the configured channel manifest over the network,
-downloads + verifies + extracts the matching artifact, and writes the
-pointer. If no network is available either, the launcher surfaces a
-"network required for first launch" error rather than silently bricking.
+Without a carried release, as in the one-line install, the first start downloads the newest release of
+the channel. Without network it stops with the message that the first launch needs it.
 
 ## Updating
 
 | Surface | How |
 |---|---|
-| Admin → Updates tab in the desktop app | Settings + "Check now" + "Update" buttons |
-| `kt self-update` | CLI parity |
+| **Settings → Software** | **Check for updates**, then **Update to …** |
+| `kt self-update` | Update now |
 | `kt self-update --check-only` | Resolve + print latest; exit 0 if newer, 1 if up-to-date |
 | `kt self-update --dry-run` | Resolve + print what would be installed |
 | `kt self-update --rollback` | Revert pointer to the previous installed version |
@@ -92,8 +79,8 @@ quit and relaunch the app; the new pointer is read on next launch.
 | `beta` | Pre-release candidates | helping us validate the next major |
 | `nightly` | Daily automatic builds | cutting-edge / contributors |
 
-The channel selector lives in **Admin → Updates → Channel** and in
-`kt self-update --channel <name>` (sticky; written back to settings).
+Choose it in **Settings → Software → Update channel** or with
+`kt self-update --channel <name>`; the choice is kept.
 
 ## Pinned version
 
@@ -104,8 +91,8 @@ Useful when:
   to report + wait for a fix.
 - A managed deployment standardises on a known version across nodes.
 
-`kt self-update --pin 1.5.0` sets it; `--pin ""` clears it. The GUI
-exposes a dropdown populated from the channel manifest.
+`kt self-update --pin 3.0.0` sets it; `--pin ""` clears it. **Settings → Software →
+Advanced → Pinned version** offers the versions of the channel.
 
 ## Custom feeds (mirrors / offline servers)
 
@@ -117,8 +104,7 @@ own HTTPS server. The launcher needs:
 - The tarball URLs inside the manifest pointing at wherever you've
   staged the artifacts (your mirror, intranet, S3-like store…).
 
-Switch to a custom feed via **Admin → Updates → Release feed →
-Custom mirror**, paste the base URL, or via CLI:
+Choose **Settings → Software → Advanced → Release source → Custom mirror** and paste the base URL, or:
 
 ```
 kt self-update --feed-url https://internal.mirror/kt --channel stable
@@ -135,17 +121,17 @@ the default GitHub Releases feed.
 {
   "schema": 1,
   "channel": "stable",
-  "generated_at": "2026-05-19T00:00:00Z",
+  "generated_at": "2027-01-19T00:00:00Z",
   "releases": [
     {
-      "version": "1.5.1",
-      "build_id": "20260519-153000-abc1234",
-      "release_notes_url": "https://your.mirror/notes/1.5.1.md",
+      "version": "3.0.1",
+      "build_id": "20270119-153000-abc1234",
+      "release_notes_url": "https://your.mirror/notes/3.0.1.md",
       "artifacts": [
         {
           "platform": "linux-x64",
           "py_abi": "cp313",
-          "url": "https://your.mirror/dl/kohakuterrarium-1.5.1-linux-x64-py3.13.tar.zst",
+          "url": "https://your.mirror/dl/kohakuterrarium-3.0.1-linux-x64-py3.13.tar.zst",
           "sha256": "9f86d0...",
           "size_bytes": 178234567
         }
@@ -164,9 +150,9 @@ Platform tags: `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`,
 |---|---|
 | `manual` | Never check; you update from the UI explicitly |
 | `notify-on-launch` | Check daily; show a banner if newer is available |
-| `auto-on-launch` | Check + install before exec-ing the framework |
+| `auto-on-launch` | Check and install before KohakuTerrarium starts |
 
-Set via **Admin → Updates → Update mode**.
+Set it in **Settings → Software → Automatic updates**.
 
 ## Rollback
 
@@ -177,9 +163,8 @@ the pointer to the most-recent non-active version. No re-download.
 kt self-update --rollback
 ```
 
-Or click **Rollback to <prev>** in the Admin → Updates tab. GC keeps
-the active + previous + `update.keep-versions` most-recent (default
-3, so up to 5 versions on disk).
+Or click **Roll back to …** in **Settings → Software**. After an update the launcher keeps the active
+version and the `update.keep-versions` most recent others (default 3), and removes older ones.
 
 ## Settings file
 
@@ -200,9 +185,9 @@ the active + previous + `update.keep-versions` most-recent (default
     "keep-versions": 3
   },
   "runtime": {
-    "active-version": "1.5.1",
-    "active-build-id": "20260519-153000-abc1234",
-    "last-check-at": "2026-05-19T12:34:56Z",
+    "active-version": "3.0.1",
+    "active-build-id": "20270119-153000-abc1234",
+    "last-check-at": "2027-01-19T12:34:56Z",
     "last-check-error": null
   }
 }
@@ -211,14 +196,12 @@ the active + previous + `update.keep-versions` most-recent (default
 Hand-editing is fine; invalid fields fall back to defaults with a
 one-line warning rather than wedging the launcher.
 
-`--reset-settings` overwrites with defaults; `--reset-runtime` wipes
-`runtime/versions/` and re-runs first install.
+**Settings → Desktop → Repair runtime** in the desktop app empties `runtime/versions/` and installs again.
 
 ## What the launcher does NOT depend on
 
 - `pip`: not bundled, not invoked
-- `venv` / `ensurepip`: not used (the briefcase shell strips these
-  on Windows anyway, which is why the previous design didn't work)
+- `venv` / `ensurepip`: not used
 - `git`: not invoked
 - PyPI: only the configured feed (github_releases or custom) is queried
 - Any third-party HTTP client: `urllib` only

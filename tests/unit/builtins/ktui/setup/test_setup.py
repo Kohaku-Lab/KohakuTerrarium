@@ -17,7 +17,12 @@ from kohakuterrarium.llm.deferred_provider import (
     NO_MODEL_CHOSEN,
     DeferredLLMProvider,
 )
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.demo.provider import DemoProvider
+from kohakuterrarium.llm.message import TextPart
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.typed_inputs import left_waiting
+from kohakuterrarium.studio.node.attach import kept_inputs
 from kohakuterrarium.studio.setup import approvals, state
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import practice_folder
@@ -37,9 +42,11 @@ class _Shell:
     def __init__(self, *answers):
         self.answers = list(answers)
         self.panels, self.sent, self.notices, self.queued = [], [], [], []
+        self.kept = []
         self.engine = SimpleNamespace(list_creatures=list)
-        self.creature = SimpleNamespace(creature_id="c")
-        self.agent = SimpleNamespace(llm=DeferredLLMProvider("no key. Do this."))
+        llm = DeferredLLMProvider("no key. Do this.")
+        self.agent = SimpleNamespace(llm=llm, session_store=None)
+        self.creature = SimpleNamespace(creature_id="c", name="c", agent=self.agent)
         self.focused = self.view = self.interactions = self.app = self
         self.settings = self.composing = self
         self.entries = {"c": self}
@@ -67,8 +74,9 @@ class _Shell:
     def unqueue(self, pending_id):
         self.queued.remove(pending_id)
 
-    def deliver(self, entry, text, content):
+    def deliver(self, entry, text, content, *, kept):
         self.sent.append(content)
+        self.kept.append(kept.input_id)
 
     def notify(self, text, level):
         self.notices.append(text)
@@ -78,6 +86,19 @@ class _Shell:
 
     def exit(self):
         self.left = True
+
+
+@pytest.fixture
+def store(tmp_path):
+    opened = SessionStore(tmp_path / "s.kohakutr")
+    yield opened
+    opened.close(update_status=False)
+
+
+async def _on_disk(store):
+    """The messages of the creature in its session file."""
+    await asyncio.gather(*kept_inputs._running)
+    return {one["id"]: one["content"] for one in left_waiting(store, "c")}
 
 
 @pytest.fixture
@@ -110,22 +131,41 @@ async def _offered(shell):
 
 
 @pytest.mark.parametrize("elsewhere", [True, False])
-async def test_held_messages_go_out_once_the_offer_ends(view, monkeypatch, elsewhere):
+async def test_held_messages_go_out_once_the_offer_ends(
+    view, monkeypatch, store, elsewhere
+):
     monkeypatch.setattr(mod, "CHECK_SECONDS", 0.01)
     shell = _Shell()
+    shell.agent.session_store = store
     setup, task = await _offered(shell)
     assert shell.notices == ["Connect a model · no key"]
     assert setup.hold(shell, "one") and setup.hold(shell, "two")
     assert setup.hold(shell, "three") and setup.forget(shell.queued.pop())
     assert not setup.forget("a queued one of the creature")
     assert shell.sent == []
+    kept = await _on_disk(store)
+    assert kept == dict(zip(shell.queued, ["<one>", "<two>"]))
     if elsewhere:
         shell.agent.llm = object()
     else:
         shell.asked.put_nowait(mod.LATER)
     await asyncio.wait_for(task, 5)
     assert shell.sent == ["<one>", "<two>"] and shell.queued == []
+    assert shell.kept == list(kept)
+    assert await _on_disk(store) == kept, "until a turn had them"
     assert not setup.hold(shell, "four")
+
+
+async def test_a_held_message_stays_in_the_file_when_the_user_leaves(view, store):
+    shell = _Shell()
+    shell.agent.session_store = store
+    setup, task = await _offered(shell)
+    shell.content = lambda text, entry: [TextPart(text=text)]
+    assert setup.hold(shell, "one")
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    assert list((await _on_disk(store)).values()) == [[{"type": "text", "text": "one"}]]
+    assert shell.sent == []
 
 
 async def test_the_offer_names_a_reason_only_when_a_model_was_chosen(view):
@@ -197,10 +237,63 @@ async def test_after_the_lessons_a_model_is_offered_where_none_answers(
 
     shell = _Shell("start" if answers else "connect")
     lessons = Lessons(shell, SetupFlow(), "en", left.append, connect)
-    await lessons._after({"after": [], "texts": {"title": {"text": "Tutorial"}}})
+    await lessons._after({"texts": {"title": {"text": "Tutorial"}}})
     offered = [action["id"] for action in shell.panels[0].actions]
     assert offered == ["start" if answers else "connect", "stay"]
     assert bool(left) is answers and bool(opened) is not answers
+
+
+async def test_after_the_lessons_the_terminal_names_its_own_ways():
+    shell = _Shell("stay")
+    lessons = Lessons(shell, SetupFlow(), "en", None, None)
+    await lessons._after({"texts": {"title": {"text": "Tutorial"}}})
+    body = shell.panels[0].body
+    assert "**Work in a folder of your own**" in body
+    assert "`kt serve tunnel`" in body and "`kt marketplace search`" in body
+
+
+async def test_a_step_that_fails_is_said_and_the_lesson_stays(monkeypatch):
+    guide = object()
+    now = {
+        "id": "channel",
+        "number": 3,
+        "last": False,
+        "done": False,
+        "step": "review",
+        "title": {"text": "Channels"},
+        "say": {"text": "say"},
+        "action": {"text": "Add reviewer"},
+    }
+    texts = {name: {"text": name} for name in ("next", "leave", "finish")}
+
+    class Tutorial:
+        lesson = now
+
+        def __init__(self, service):
+            pass
+
+        def guide(self):
+            return guide
+
+        async def view(self, lang):
+            lesson = {**now, "total": 5} if Tutorial.lesson else None
+            return {"lesson": lesson, "texts": texts, "demo_text": None}
+
+        async def act(self, lang):
+            raise InvalidRequestError("no room")
+
+    def leave():
+        Tutorial.lesson = None
+
+    fake = SimpleNamespace(Tutorial=Tutorial, leave=leave)
+    monkeypatch.setattr("kohakuterrarium.builtins.ktui.setup.lessons.run", fake)
+    shell = _Shell()
+    shell.creature = guide
+    for choice in ("act", "leave"):
+        shell.asked.put_nowait(choice)
+    lessons = Lessons(shell, SetupFlow(), "en", None, None)
+    assert await asyncio.wait_for(lessons.lead(), 10)
+    assert shell.notices == ["3/5  Channels", "no room", "3/5  Channels"]
 
 
 def test_the_card_of_a_creature_shows_its_folder_as_it_is():
@@ -257,19 +350,21 @@ async def test_the_approvals_question_comes_once_a_model_answers(
     assert approvals.asks() is asks and approvals.answered() is bool(answer)
 
 
-async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch):
+async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch, store):
     async def connect(self, source):
         creature = "@kt-claude-code/creatures/claude"
         return {"creature": creature, "model": "", "text": {"text": "Connected"}}
 
     monkeypatch.setattr(Steps, "connect", connect)
     shell = _Shell("start")
+    shell.agent.session_store = store
     setup, task = await _offered(shell)
     setup.hold(shell, "one")
     shell.asked.put_nowait("login")
     await asyncio.wait_for(task, 5)
     assert shell.next_creature == "@kt-claude-code/creatures/claude" and shell.left
     assert shell.sent == [] and shell.draft == "one"
+    assert await _on_disk(store) == {}, "it goes along to the new session"
     following = _Shell()
     following.draft, following.agent.llm = shell.draft, object()
     following.set_text = following.notices.append

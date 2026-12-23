@@ -27,6 +27,7 @@ from kohakuterrarium.studio.persistence.projects.store import (
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SessionIndexEntry,
 )
+from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 
 
@@ -314,3 +315,19 @@ def test_strict_view_raises_on_corrupt_file_and_lenient_view_ignores_it(
         list_projects(index)
     view, _ = session_scope(index, None)
     assert [p["saved"] for p in view.projects()] == [False]
+
+
+def test_the_folder_a_gem_lives_in_is_no_project(index, config, tmp_path):
+    home = tmp_path / "gems" / "ruby" / "home"
+    work = tmp_path / "work"
+    for folder in (home, work, tmp_path / "gems-of-mine"):
+        folder.mkdir(parents=True)
+    _session(index, "own", str(home))
+    _session(index, "task", str(work))
+    _session(index, "other", str(tmp_path / "gems-of-mine"))
+    live = [("", str(home)), ("", str(work))]
+    listed = list_projects(index, live=live)
+    assert sorted(p["name"] for p in listed["projects"]) == ["gems-of-mine", "work"]
+    assert listed["unassigned"]["session_count"] == 1
+    joined = JoinedIndex((index, None))
+    assert len(list_projects(joined)["projects"]) == 2

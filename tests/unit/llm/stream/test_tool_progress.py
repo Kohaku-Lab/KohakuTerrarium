@@ -42,14 +42,37 @@ class TestThrottle:
         progress = ToolCallProgress(step=100)
         with observe_tool_call_progress(record):
             await progress.update(0, "", 10)
-            await progress.update(0, "show_app", 10)
-            await progress.update(0, "show_app", 90)
-            await progress.update(0, "show_app", 110)
+            await progress.update(0, "canvas", 10)
+            await progress.update(0, "canvas", 90)
+            await progress.update(0, "canvas", 110)
             await progress.update(1, "read", 5)
         assert seen == [
-            {"index": 0, "name": "show_app", "chars": 10},
-            {"index": 0, "name": "show_app", "chars": 110},
+            {"index": 0, "name": "canvas", "chars": 10},
+            {"index": 0, "name": "canvas", "chars": 110},
             {"index": 1, "name": "read", "chars": 5},
+        ]
+
+    async def test_text_comes_often_only_for_the_tools_that_show_it(self):
+        seen, record = _recorder()
+        now = [10.0]
+        progress = ToolCallProgress(step=100, clock=lambda: now[0])
+
+        async def grow(name, *sizes):
+            for size in sizes:
+                now[0] += 0.1
+                await progress.update(0, name, size, lambda: "x" * size)
+
+        with observe_tool_call_progress(record, {"canvas"}.__contains__):
+            await grow("canvas", 1, 2, 3, 3, 3, 4, 200)
+            await grow("write", 1, 2, 3, 4, 5)
+            await grow("write", 0)
+        assert [(p["name"], p["chars"], p.get("arguments")) for p in seen] == [
+            ("canvas", 1, "x"),
+            ("canvas", 3, "xxx"),
+            ("canvas", 4, "xxxx"),
+            ("canvas", 200, "x" * 200),
+            ("write", 1, None),
+            ("write", 0, None),
         ]
 
     async def test_only_the_observing_task_hears_reports(self):
@@ -71,7 +94,7 @@ class TestProviders:
     async def test_openai_stream_reports_argument_growth(self):
         html = "<p>" + "x" * 5000 + "</p>"
         chunks = [
-            _Chunk(_Delta(tool_calls=[_ToolDelta(0, id="c1", name="show_app")])),
+            _Chunk(_Delta(tool_calls=[_ToolDelta(0, id="c1", name="canvas")])),
             *(
                 _Chunk(_Delta(tool_calls=[_ToolDelta(0, arguments=html[i : i + 1000])]))
                 for i in range(0, len(html), 1000)
@@ -86,7 +109,7 @@ class TestProviders:
             ):
                 pass
         assert [p["chars"] for p in seen] == [0, 3000]
-        assert {p["name"] for p in seen} == {"show_app"}
+        assert {p["name"] for p in seen} == {"canvas"}
 
     async def test_anthropic_stream_reports_tool_use_json_growth(self):
         pieces = ['{"html": "', "y" * 2500, '"}']
@@ -95,7 +118,7 @@ class TestProviders:
             SimpleNamespace(
                 type="content_block_start",
                 index=0,
-                content_block={"type": "tool_use", "id": "t1", "name": "show_app"},
+                content_block={"type": "tool_use", "id": "t1", "name": "canvas"},
             ),
             *(
                 SimpleNamespace(
@@ -123,14 +146,14 @@ class TestProviders:
             ):
                 pass
         assert [p["chars"] for p in seen] == [10, 2510]
-        assert provider.last_tool_calls[0].name == "show_app"
+        assert provider.last_tool_calls[0].name == "canvas"
 
 
 class TestControllerPath:
     async def test_progress_reaches_the_websocket_and_is_never_recorded(self, tmp_path):
         html = "z" * 4500
         chunks = [
-            _Chunk(_Delta(tool_calls=[_ToolDelta(0, id="c1", name="show_app")])),
+            _Chunk(_Delta(tool_calls=[_ToolDelta(0, id="c1", name="canvas")])),
             _Chunk(_Delta(tool_calls=[_ToolDelta(0, arguments=html[:2500])])),
             _Chunk(_Delta(tool_calls=[_ToolDelta(0, arguments=html[2500:])])),
         ]
@@ -156,8 +179,8 @@ class TestControllerPath:
                 frames.append(queue.get_nowait())
             progress = [f for f in frames if f["type"] == "tool_args_progress"]
             assert [(f["name"], f["chars"]) for f in progress] == [
-                ("show_app", 0),
-                ("show_app", 2500),
+                ("canvas", 0),
+                ("canvas", 2500),
             ]
             assert all(f["type"] != "activity" for f in frames)
             assert not any(

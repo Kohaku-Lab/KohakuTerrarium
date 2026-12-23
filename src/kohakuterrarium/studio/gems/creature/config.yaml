@@ -22,6 +22,7 @@ tools:
   - { name: info, type: builtin }
   - { name: skill, type: builtin }
   - { name: search_history, type: builtin }
+  - { name: canvas, type: builtin }
   - { name: web_fetch, type: builtin }
   - { name: web_search, type: builtin }
   - { name: stop_task, type: builtin }

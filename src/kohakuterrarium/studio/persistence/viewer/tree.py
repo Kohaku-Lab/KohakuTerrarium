@@ -74,6 +74,7 @@ def build_tree_payload(store: SessionStore, session_name: str) -> dict[str, Any]
                 "type": "session",
                 "label": str(child_id),
                 "fork_point": child.get("fork_point"),
+                "fork_turn": child.get("fork_turn"),
                 "fork_created_at": child.get("fork_created_at"),
                 "is_child_stub": True,
             }

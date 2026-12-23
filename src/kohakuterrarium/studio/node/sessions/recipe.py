@@ -8,6 +8,7 @@ transaction, so a failure rolls the whole merge back without splitting the
 graph. The session's creature cap is kept.
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -24,8 +25,12 @@ from kohakuterrarium.terrarium.service.node.registry import node_op
 
 
 @node_op("sessions.apply_recipe")
-async def apply_recipe(service: Any, *, session_id: str, config_path: str) -> list[str]:
+async def apply_recipe(
+    service: Any, *, session_id: str, config_path: str, apart: Sequence[str] = ()
+) -> list[str]:
     """Apply ``config_path``'s recipe into ``session_id``; return the added creature ids.
+
+    No creature gets an id of ``apart``.
 
     A relative ``config_path`` resolves against the session's working
     folder. Raises ``NotFoundError`` for an unknown session;
@@ -69,16 +74,17 @@ async def apply_recipe(service: Any, *, session_id: str, config_path: str) -> li
             await engine.start(creature_id)
 
     created: list[str] = []
-    await engine.apply_recipe(
-        recipe,
-        graph=session_id,
-        pwd=pwd,
-        strict=False,
-        start=False,
-        session=False,
-        io="none",
-        created_ids=created,
-        on_applied=bind_and_start,
-    )
+    with engine._recipe_identities.apart_from(apart):
+        await engine.apply_recipe(
+            recipe,
+            graph=session_id,
+            pwd=pwd,
+            strict=False,
+            start=False,
+            session=False,
+            io="none",
+            created_ids=created,
+            on_applied=bind_and_start,
+        )
     await engine.enroll_members(session_id)
     return created

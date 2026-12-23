@@ -42,6 +42,13 @@ def set_remote_preset(provider: str, name: str, preset: LLMPreset) -> None:
     _remote_presets[(provider, name)] = preset
 
 
+def forget_remote_preset(provider: str, name: str) -> None:
+    """Drop the host's preset ``name``, of any provider when ``provider`` is empty."""
+    for key in [k for k in _remote_presets if k[1] == name]:
+        if provider in ("", key[0]):
+            del _remote_presets[key]
+
+
 def clear_remote_presets() -> None:
     """Invalidate all host-resolved preset entries."""
     _remote_presets.clear()

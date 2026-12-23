@@ -6,6 +6,7 @@ from contextlib import closing
 import pytest
 
 import kohakuterrarium.session.store.text_index as text_index
+from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.session.store import SessionStore
 
 
@@ -67,6 +68,7 @@ def test_short_and_missing_texts_are_not_indexed(store):
     store.append_event("a", "x", {"content": "needle"})
     store.append_event("a", "x", {"content": [{"type": "text", "text": "needle here"}]})
     store.append_event("a", "x", {})
+    store.append_event("a", CHANGED_EVENT, {"text": "a needle in a note"})
     store.save_channel_message("ops", {"sender": "b", "content": "needle"})
     assert _found(store, "needle") == []
 

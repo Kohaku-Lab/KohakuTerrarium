@@ -431,6 +431,7 @@ def _matches(entry: dict, fact: dict) -> bool:
 # Mapping from tier root → set of tier roots it MAY NOT import.
 FORBIDDEN_TIER_TARGETS: dict[str, set[str]] = {
     "browser": {"studio", "api", "cli"},
+    "computer": {"studio", "api", "cli"},
     "core": {"studio", "api", "cli"},
     "bootstrap": {"studio", "api", "cli"},
     "compose": {"studio", "api", "cli"},
@@ -445,6 +446,7 @@ FORBIDDEN_TIER_TARGETS: dict[str, set[str]] = {
 # ``TYPE_CHECKING``; importing the package root counts as tier "".
 ALLOWED_TIER_TARGETS: dict[str, set[str]] = {
     "browser": {"browser", "errors", "utils"},
+    "computer": {"computer", "errors", "utils"},
 }
 
 

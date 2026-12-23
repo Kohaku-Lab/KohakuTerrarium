@@ -1,9 +1,11 @@
 """A computer as a node: alone, with workers at its door, and stopped."""
 
 import asyncio
+from contextlib import asynccontextmanager
 
 import pytest
 
+from kohakuterrarium.laboratory._internal.client import BlockedError
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.node.host import HostNode
@@ -92,6 +94,66 @@ async def test_every_part_stops_whatever_fails(tmp_path, monkeypatch):
     assert node._membership.cancelled() or node._membership.done()
     with pytest.raises(RuntimeError, match="stopped"):
         await node.open()
+
+
+async def test_a_blocked_machine_stays_out_until_it_is_unblocked(tmp_path):
+    """Under another name too, and after a restart of the host."""
+
+    @asynccontextmanager
+    async def started():
+        """The laboratory of a host started anew, and a door to join it at."""
+        node = _node(tmp_path)
+
+        async def host_of(_token):
+            return await node.open()
+
+        door = Door(WebSocketTransport(), host_of)
+        await door.open("127.0.0.1", 0)
+        try:
+            yield await node.open(), door
+        finally:
+            await door.close()
+            await node.stop()
+
+    async def can_join(door, name, machine=""):
+        try:
+            await (await join(door, name, machine=machine)).stop()
+        except BlockedError:
+            return False
+        return True
+
+    async with started() as (host, door):
+        workers = [
+            await join(door, name, machine=machine)
+            for name, machine in (("a", "bad"), ("b", "bad"), ("c", "good"))
+        ]
+        await host.block_client("a")
+        assert host.alive_clients() == {"c"}
+        await host.block_client("silent")
+        await host.block_client("later")
+        for one in workers:
+            await one.stop()
+
+    async with started() as (host, door):
+        assert host.blocked_clients() == {"a", "b", "silent", "later"}
+        assert not await can_join(door, "a", "bad")
+        assert not await can_join(door, "another-name", "bad")
+        assert not await can_join(door, "a")
+        assert not await can_join(door, "silent")
+        assert await can_join(door, "a", "good")
+        # A block by name alone learns the machine.
+        assert not await can_join(door, "later", "late")
+
+    async with started() as (host, door):
+        assert not await can_join(door, "another-name", "late")
+        host.unblock_client("a")
+        host.unblock_client("later")
+        assert await can_join(door, "b", "bad")
+        assert await can_join(door, "later", "late")
+
+    async with started() as (host, door):
+        assert host.blocked_clients() == {"silent"}
+        assert await can_join(door, "a", "bad")
 
 
 async def test_a_worker_is_greeted_until_it_leaves(tmp_path):

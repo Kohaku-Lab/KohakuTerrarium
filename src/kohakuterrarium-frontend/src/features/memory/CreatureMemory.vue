@@ -5,23 +5,23 @@
       <div v-if="error" class="shrink-0 px-3 py-1 text-[11px] text-coral" role="alert">{{ error }}</div>
       <div class="flex-1 min-h-0 overflow-y-auto px-3 py-2 flex flex-col gap-1.5">
         <div v-if="!notes.length && !loading && !adding" class="py-4 px-2 text-center text-warm-400">
-          <div class="text-warm-500 dark:text-warm-400">{{ t("memory.empty") }}</div>
+          <div class="text-warm-500">{{ t("memory.empty") }}</div>
           <div class="mt-1 text-[11px] leading-relaxed">{{ t("memory.emptyHint", { name: creature }) }}</div>
         </div>
         <MemoryNote v-for="note in own" :key="note.name" :note="note" :write="write" :can-share="hasTeam" :can-keep="!!keptFor" />
         <template v-if="team.length">
-          <div class="mt-1.5 text-[10px] text-warm-500 dark:text-warm-400" :title="t('memory.team.hint')" data-test="memory-team">{{ t("memory.team.title") }}</div>
+          <div class="mt-1.5 text-[10px] text-warm-500" :title="t('memory.team.hint')" data-test="memory-team">{{ t("memory.team.title") }}</div>
           <MemoryNote v-for="note in team" :key="`team:${note.name}`" :note="note" :write="write" :can-keep="!!keptFor" />
         </template>
         <template v-if="kept.length">
-          <div class="mt-1.5 text-[10px] text-warm-500 dark:text-warm-400" :title="t('memory.kept.hint')" data-test="memory-kept">{{ keptTitle }}</div>
+          <div class="mt-1.5 text-[10px] text-warm-500" :title="t('memory.kept.hint')" data-test="memory-kept">{{ keptTitle }}</div>
           <MemoryNote v-for="note in kept" :key="`kept:${note.name}`" :note="note" :write="write" :can-share="hasTeam" />
-          <div v-if="keptFor?.path" class="text-[10px] leading-relaxed text-warm-500 dark:text-warm-400" data-test="memory-files">
+          <div v-if="keptFor?.path" class="text-[10px] leading-relaxed text-warm-500" data-test="memory-files">
             {{ t("memory.kept.files") }} <span class="font-mono break-all select-all">{{ keptFor.path }}</span>
           </div>
         </template>
       </div>
-      <div v-if="deleted" class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-[11px] text-warm-500 dark:text-warm-400" role="status" data-test="memory-deleted">
+      <div v-if="deleted" class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-[11px] text-warm-500" role="status" data-test="memory-deleted">
         <span class="truncate">{{ t("memory.deleted", { name: deleted.name }) }}</span>
         <button class="shrink-0 text-iolite dark:text-iolite-light hover:underline" @click="undo">{{ t("memory.undo") }}</button>
       </div>

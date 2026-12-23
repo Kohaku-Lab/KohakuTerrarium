@@ -11,13 +11,15 @@
             <button class="text-xs text-warm-500 hover:underline shrink-0" @click="editingId = null">{{ t("composer.cancelEdit") }}</button>
           </template>
           <template v-else>
-            <span class="text-warm-500 dark:text-warm-400 truncate flex-1">{{ qm.content }}</span>
-            <span v-if="qm.undelivered" class="text-coral text-xs shrink-0" :title="it('machine.undeliveredHint', { machine: qm.waitsFor })" data-test="queue-undelivered">{{ it("machine.undelivered") }}</span>
-            <span v-else-if="qm.waitsFor" class="text-warm-500 dark:text-warm-400 text-xs shrink-0" :title="it('machine.waitsForHint', { machine: qm.waitsFor })" data-test="queue-waits">{{ it("machine.waitsFor", { machine: qm.waitsFor, time: momentLabel(qm.waitsSince, locale) }) }}</span>
-            <span v-else class="text-warm-300 dark:text-warm-600 text-xs shrink-0">{{ it("chat.queued") }}</span>
-            <button v-if="reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey, { sendNow: true })" />
+            <span class="text-warm-500 truncate flex-1">{{ qm.content }}</span>
+            <span v-if="qm.undelivered" class="text-coral-shadow dark:text-coral-light text-xs shrink-0" :title="it('machine.undeliveredHint', { machine: qm.waitsFor })" data-test="queue-undelivered">{{ it("machine.undelivered") }}</span>
+            <span v-else-if="qm.waitsFor" class="text-warm-500 text-xs shrink-0" :title="it('machine.waitsForHint', { machine: qm.waitsFor })" data-test="queue-waits">{{ it("machine.waitsFor", { machine: qm.waitsFor, time: momentLabel(qm.waitsSince, locale) }) }}</span>
+            <span v-else-if="qm.unsent" class="text-coral-shadow dark:text-coral-light text-xs shrink-0" :title="it('chat.unsentHint')" data-test="queue-unsent">{{ it("chat.unsent") }}</span>
+            <span v-else class="text-warm-500 text-xs shrink-0">{{ it("chat.queued") }}</span>
+            <button v-if="qm.unsent && reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.unsentSend')" :aria-label="it('chat.unsentSend')" :disabled="qm.cancelling" data-test="queue-send-unsent" @click="chat.sendUnsentMessage(tabKey, qm.eventId)" />
+            <button v-else-if="reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueSendNow')" :aria-label="it('chat.queueSendNow')" :disabled="qm.cancelling" @click="chat.interrupt(tabKey, { sendNow: true })" />
             <button v-if="!qm.locked && reachable(qm)" class="i-carbon-edit text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.queueEdit')" :disabled="qm.cancelling" @click="startEdit(qm)" />
-            <button v-if="qm.waitsFor || reachable(qm)" class="i-carbon-close text-warm-400 hover:text-coral text-sm shrink-0" :title="it(qm.waitsFor ? 'machine.takeBack' : 'chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
+            <button v-if="qm.waitsFor || reachable(qm)" class="i-carbon-close text-warm-400 hover:text-coral text-sm shrink-0" :title="it(qm.waitsFor || qm.unsent ? 'machine.takeBack' : 'chat.queueCancel')" :disabled="qm.cancelling" @click="cancelQueued(qm)" />
           </template>
         </div>
       </template>
@@ -35,9 +37,7 @@
     <p v-if="movePending" class="text-xs text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
     <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" :aria-controls="slashMenuId" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
       <template #toolbar>
-        <span v-if="guest" class="flex items-center gap-1.5 px-2 min-w-0 text-xs text-warm-500" data-test="composer-guest"
-          ><GuestMark /><span class="truncate">{{ it("guests.mark") }}</span></span
-        >
+        <GuestPresence v-if="guest" class="px-2 text-xs text-warm-500" :session-id="chat._instanceGraphId || chat._instanceId" :guest-id="guest.creature_id" />
         <PhoneModelChip v-else-if="isCompact" />
         <ComposerModelPicker v-else :tab-key="tabKey" />
         <ActionButtons target="composer" :context="composerActionContext" button-class="w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10" icon-class="text-sm" />
@@ -45,7 +45,7 @@
         <ComposerContextMeter v-if="!guest" :tab-key="tabKey" />
       </template>
       <template #suggestions><SlashCommandMenu :id="slashMenuId" :open="slash.open.value" :loading="slash.loading.value" :error="slash.error.value" :entries="slash.entries.value" :selected-index="slash.selectedIndex.value" @choose="composer.pick($event)" @select-index="slash.selectedIndex.value = $event" /></template>
-      <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
+      <template #attachment-icon="{ attachment }"><span class="shrink-0" :class="attachmentIcon(attachment)" /></template>
       <template #remove-icon><span class="i-carbon-close" /></template>
       <template #file-icon><span class="i-carbon-add" /></template>
       <template #image-icon><span class="i-carbon-image" /></template>
@@ -62,8 +62,8 @@
 <script setup>
 import { computed, nextTick, ref, useId } from "vue"
 
-import GuestMark from "@/design/GuestMark.vue"
 import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vue"
+import GuestPresence from "@/features/guests/GuestPresence.vue"
 import WaitingEventRow from "@/features/chat/message/row/WaitingEventRow.vue"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
@@ -101,8 +101,8 @@ const emit = defineEmits(["show-pending", "pick-file"])
 const QUEUE_VISIBLE = 5
 const { t: it, locale } = useI18n()
 const t = useV2T()
-const { isCompact } = useDensity()
-const guest = computed(() => !!props.composer.guest?.value)
+const { isCompact, byFinger } = useDensity()
+const guest = computed(() => props.composer.guest?.value || null)
 const { slash, inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
 const attaching = ref(false)
@@ -142,6 +142,9 @@ function composerActionContext() {
     },
   }
 }
+
+const ICONS = { image: "i-carbon-image text-iolite dark:text-iolite-light", pointing: "i-carbon-touch-1 text-iolite dark:text-iolite-light" }
+const attachmentIcon = ({ kind }) => ICONS[kind] || "i-carbon-document text-aquamarine"
 
 function attachFiles(files, kind) {
   attaching.value = false
@@ -199,7 +202,7 @@ function onKeydown(e) {
     dismiss: slash.dismiss,
   })
   if (handled) return
-  if (shouldSendOnEnter(e, { isCompact: isCompact.value })) {
+  if (shouldSendOnEnter(e, { isTouch: byFinger.value })) {
     e.preventDefault()
     send()
   }

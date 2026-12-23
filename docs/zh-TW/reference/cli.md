@@ -63,7 +63,7 @@ Positional：
 
 - `@package/...` 會解析到 `~/.kohakuterrarium/packages/<pkg>/...`，遇到 `.link` 指標會跟 (給 editable 安裝用)。
 - 除非有 `--no-session`，會在 `~/.kohakuterrarium/sessions/` 自動建一個 `.kohakutr` 工作階段。
-- 離開時會印 `kt resume <name>` 提示。
+- 離開時會印 `kt resume <name>` 提示。什麼都沒發生的工作階段不會保留，也就沒有提示。
 - 在 Rich CLI 模式下，Ctrl+C 會中斷目前 turn；閒置時按兩次 Ctrl+C（或 Ctrl+D / `/exit`）會乾淨退出。
 
 執行一個任務後結束（`--task` / `--task-file`）：
@@ -194,13 +194,13 @@ kt setup --check [--json]
 - `--url`：相容 OpenAI 的伺服器位址。
 - `--model`：要用的模型。伺服器有好幾個模型時必填。
 - `--start`：`ready` 用 kt-biome 的生物開始，`own` 建立一隻你自己的簡單生物。
-- `--approvals`：`ask` 或 `free`，生物改東西之前是否先詢問；見[改東西前先詢問](../guides/configuration.md#改東西前先詢問)。
+- `--approvals`：`ask` 或 `free`，生物改東西之前是否先詢問；見[改東西前先詢問](../guides/asking-before-changes.md)。
 - `--tutorial`：在練習資料夾（設定資料夾裡的 `practice`）上五堂短課：生物、改東西前的詢問、頻道、背景工作，以及關掉再回來的工作階段。沒有模型時是示範，回答事先寫好，工具、檔案和詢問都是真的。
 - `--check`：只說明是否已接上模型。已接上時結束代碼為 `0`。
 - `--if-needed`：KT 已經設定過或用過時，什麼都不做。
 - `--json`：以 JSON 印出結果。
 - `--forget NAME`：不再使用另一個程式的登入。
-- `--lang`：`en`、`zh-TW` 或 `zh-CN`。預設為系統語言。
+- `--lang`：`en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。預設為系統語言。
 
 儲存之前，KT 會送一個簡短的請求給模型；沒有得到回答，就什麼都不改。結束代碼：`0` 已接上，`1` 失敗或離開，`2` 缺少資訊。
 
@@ -387,8 +387,10 @@ kt config provider edit <name>
 #### `kt config provider delete`
 
 ```
-kt config provider delete <name>
+kt config provider delete <name> [--presets | --no-presets]
 ```
+
+`--presets` 會一起刪除該 provider 的 preset，`--no-presets` 會保留它們。兩者都沒給時，在終端機裡會列出名稱並詢問，在指令稿裡則保留。保留的 preset 在重新加入同名 provider 後就能繼續使用。指令會說明哪些設定（例如預設模型或某個 Gem）現在沒有可用的模型。
 
 ### `kt config llm` (別名：`kt config model`、`kt config preset`)
 
@@ -482,6 +484,23 @@ kt config key delete <provider>
 
 ```
 kt config spawn {show | set first <數字|unlimited|default> | set ratio <0-1|default>}
+```
+
+### `kt config node`
+
+顯示或選擇伺服器的生物在哪裡執行（[節點程序](configuration.md#節點程序-nodejson)）。
+伺服器在啟動時讀取。
+
+```
+kt config node {show | set process <same|separate|default>}
+```
+
+### `kt config logs`
+
+顯示或設定 KT 幾天後刪除自己的[記錄檔](configuration.md#記錄檔-logsjson)；`0` 表示全部保留。
+
+```
+kt config logs {show | set keep_days <天數|default>}
 ```
 
 ### `kt config drive`
@@ -664,7 +683,11 @@ kt web [flags]
 
 ```
 kt app [--port 8001] [--log-level ...]
+kt app --quit
 ```
+
+- 裡面住著 Gem 時，關閉視窗後 KT 會繼續執行；下一次 `kt app` 會打開它的視窗。見[指南](../guides/desktop-app.md#kt-app-與-gem)。
+- `--quit`：結束沒有視窗的 KT。視窗還開著時不做任何事，並以 1 結束；請在視窗裡結束。
 
 ### `kt serve`
 
@@ -788,8 +811,9 @@ kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
 | `--session-dir` | path | `<home-dir>/sessions` | 工作階段檔的位置。 |
 | `--heartbeat-interval` | 秒 | `5.0` | 心跳間隔。 |
 | `--log-level` | 同 `kt run` | | |
+| `--at-login` | `on`、`off` 或 `status` |（無）| 每次登入時自己啟動這個 worker（Windows、macOS）；`status` 說明目前狀態，不給值也一樣。見 [Laboratory](../guides/laboratory.md#登入時啟動-worker)。 |
 
-`kt lab-client` 也能從 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME` 取得 host、token 與名稱；`kt client` 則必須用旗標給。
+host、token 與名稱也能來自 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME`，或設定目錄裡的 `client.yaml`。
 
 ### `kt service`
 
@@ -856,7 +880,7 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安裝器放置的指令、它們在 PATH 裡的項目與執行環境。
+移除安裝器放置的指令、它們在 PATH 裡的項目、worker 的登入啟動項目與執行環境。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]
@@ -974,12 +998,14 @@ kt mcp logout <name> [--agent <path>]
 | `<PROVIDER>_API_KEY` | 每個 provider 的 `api_key_env` 指到的變數。 |
 | `KT_LOOP_STALL_MS` | 伺服器行程：事件迴圈超過這麼多毫秒沒有回應時，記錄它停在哪裡。預設 `500`，最小 `20`；設為 `0` 則關閉。見[服務部署](../guides/serving.md#伺服器停止回應時)。 |
 | `KT_LOOP_STALL_LOG_SECONDS` | 伺服器行程：兩筆此類記錄之間的最短間隔（秒）。預設 `10`。 |
+| `KT_NODE_PROCESS` | 伺服器行程：`separate` 讓生物在自己的程序裡執行，`same` 則在伺服器裡。優先於 `node.json`；見[節點程序](configuration.md#節點程序-nodejson)。 |
 | `KT_<SHELL>_PATH` | 覆寫指定 shell 的 executable（例如 `KT_BASH_PATH`）；優先於 `KT_SHELL_PATH`。 |
 | `KT_SHELL_PATH` | 在沒有指定 shell 專用覆寫時，覆寫 `bash` 工具使用的 shell executable。 |
 | `KT_CONFIG_DIR` | 設定、金鑰、工作階段、套件與 web daemon 狀態檔所在的目錄（預設 `~/.kohakuterrarium`）。 |
 | `KT_SESSION_DIR` | 覆寫 web API 的工作階段目錄 (預設 `~/.kohakuterrarium/sessions`)。 |
 | `KT_SWITCH_INTERVAL_MS` | 伺服器行程（`kt web`、`kt serve`、`kt app`、lab worker）：忙碌的 Python 執行緒佔用直譯器多久後讓給其他執行緒。預設 `0.1`；設為 `python` 則保留 Python 內建的 5 ms。數值越大，讀取長工作階段期間其他請求越慢。 |
 | `KT_GC_THRESHOLDS` | 伺服器行程：垃圾回收門檻，格式為 `gen0,gen1,gen2`。預設 `50000,20,10`；設為 `python` 則保留 Python 內建的值。一次完整回收會暫停所有執行緒，每百萬個物件約 0.1 秒。數值越大回收越少，互相參照成環的物件也會在記憶體中停留更久。 |
+| `KT_STARTUP_TRACE`、`KT_STARTUP_ORIGIN_NS` | 把啟動過程的各個時間點寫進檔案；見[測量啟動時間](../dev/testing.md#測量啟動時間)。 |
 
 ## Exit code
 

@@ -2,10 +2,10 @@ import { flushPromises, mount, shallowMount } from "@vue/test-utils"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { nextTick, reactive, ref } from "vue"
 
-const density = vi.hoisted(() => ({ compact: false }))
+const density = vi.hoisted(() => ({ compact: false, finger: false }))
 vi.mock("@/platform/device/useDensity", async () => {
   const { ref } = await import("vue")
-  return { useDensity: () => ({ isCompact: ref(density.compact) }) }
+  return { useDensity: () => ({ isCompact: ref(density.compact), byFinger: ref(density.finger) }) }
 })
 vi.mock("@/platform/i18n/locale", async (importOriginal) => ({
   ...(await importOriginal()),
@@ -54,6 +54,29 @@ describe("ChatComposerBar", () => {
     expect(
       wrapper.find("button[title='Send now (stops the current reply)']").attributes("aria-label"),
     ).toBe("Send now (stops the current reply)")
+    wrapper.unmount()
+  })
+
+  it("sends a message that a restart left unsent, or takes it back", async () => {
+    const row = { id: "u_1", eventId: "c_1", content: "hi", unsent: true, locked: true }
+    const chat = reactive({
+      queuedMessagesByTab: { alice: [row] },
+      messagesByTab: {},
+      interrupt: vi.fn(),
+      sendUnsentMessage: vi.fn(),
+      cancelQueuedMessage: vi.fn(async () => true),
+    })
+    const composer = makeComposer()
+    const wrapper = shallowMount(ChatComposerBar, { props: { composer, chat, tabKey: "alice" } })
+
+    expect(wrapper.find("[data-test=queue-unsent]").text()).toBe("not sent")
+    await wrapper.find("[data-test=queue-send-unsent]").trigger("click")
+    expect(chat.sendUnsentMessage).toHaveBeenCalledWith("alice", "c_1")
+    expect(chat.interrupt).not.toHaveBeenCalled()
+
+    await wrapper.find("button[title='Take the message back']").trigger("click")
+    await flushPromises()
+    expect(composer.inputText.value).toBe("hi")
     wrapper.unmount()
   })
 
@@ -211,6 +234,26 @@ async function clickCancel(wrapper, index = 0) {
   await flushPromises()
   await nextTick()
 }
+
+describe("Enter in the phone layout", () => {
+  afterEach(() => Object.assign(density, { compact: false, finger: false }))
+
+  function pressEnter(finger, init = {}) {
+    Object.assign(density, { compact: true, finger })
+    const composer = { ...makeComposer(), send: vi.fn() }
+    const { wrapper } = mountBar({ chat: queuedChat([]), composer })
+    const event = new KeyboardEvent("keydown", { key: "Enter", cancelable: true, ...init })
+    wrapper.findComponent({ name: "ChatComposer" }).vm.$emit("keydown", event)
+    wrapper.unmount()
+    return [composer.send.mock.calls.length, event.defaultPrevented]
+  }
+
+  it("sends in a narrow window and makes a new line under a finger", () => {
+    expect(pressEnter(false)).toEqual([1, true])
+    expect(pressEnter(false, { shiftKey: true })).toEqual([0, false])
+    expect(pressEnter(true)).toEqual([0, false])
+  })
+})
 
 describe("what can be added to a message on a phone", () => {
   afterEach(() => (density.compact = false))

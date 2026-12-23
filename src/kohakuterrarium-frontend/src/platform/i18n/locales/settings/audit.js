@@ -32,17 +32,22 @@ export default {
     "audit.devices.unused.title": "Paired devices not used for {days} days",
     "audit.devices.unused.meaning":
       "They can still get in. The date is the last use; remove a device you no longer have.",
-    "audit.accounts.full.title":
-      "{count} accounts besides the administrators may do everything here",
+    "audit.accounts.full.title": ({ count }) =>
+      `${count} account${count === 1 ? "" : "s"} besides the administrators may do everything here`,
     "audit.accounts.full.meaning":
       "They can run commands and in effect read everything on this computer. A limited account gets only the folders you name.",
     "audit.level.note": "Only for your information",
+    "audit.level.chosen": "Follows from your settings",
     "audit.reach.page_refused.title": "Refused: requests of the website {page} ({count})",
     "audit.reach.page_refused.meaning":
       "It is the website that was refused last since KohakuTerrarium started. If it is yours, allow it with a code under Use from outside.",
-    "audit.reach.public_allowed.title": "Requests from the internet are answered without a login",
+    "audit.reach.public_allowed.title":
+      "Requests from the internet and of websites are answered without a login",
     "audit.reach.public_allowed.meaning":
-      "refuse_public_without_login is off. If a tunnel or a proxy leads here, anyone who finds its address can run commands on this computer.",
+      "“I protect it myself” is chosen. Whoever your tunnel or proxy lets through, and a website open in a browser on this computer, can run commands here.",
+    "audit.reach.token_local.title": "This computer is not asked for the server token",
+    "audit.reach.token_local.meaning":
+      "Requests from this computer are answered without it, also those of a website open in a browser here. Other computers need the token.",
     "audit.accounts.open_registration.title": "Anyone who can open the page can make an account",
     "audit.accounts.open_registration.meaning":
       "Registration is open. With an invitation link you decide who joins.",
@@ -103,12 +108,16 @@ export default {
     "audit.accounts.full.meaning":
       "它們能執行指令，實際上讀得到這台電腦上的所有內容。受限的帳號只碰得到你指定的資料夾。",
     "audit.level.note": "只是讓你知道",
+    "audit.level.chosen": "依照你的設定",
     "audit.reach.page_refused.title": "已拒絕：網站 {page} 的請求（{count} 個）",
     "audit.reach.page_refused.meaning":
       "這是 KohakuTerrarium 啟動後最近一次被拒絕的網站。如果是你自己的，請在「在外面使用」用代碼允許它。",
-    "audit.reach.public_allowed.title": "來自網際網路的請求不用登入就會得到回應",
+    "audit.reach.public_allowed.title": "來自網際網路和其他網站的請求不用登入就會得到回應",
     "audit.reach.public_allowed.meaning":
-      "refuse_public_without_login 是關的。如果有通道或代理伺服器通到這裡，找到位址的人都能在這台電腦上執行指令。",
+      "你選了「我自己有擋」。你的通道或代理放進來的人，以及這台電腦的瀏覽器裡開著的網站，都能在這裡執行指令。",
+    "audit.reach.token_local.title": "這台電腦不用伺服器權杖",
+    "audit.reach.token_local.meaning":
+      "從這台電腦發出的請求不用權杖就會得到回應，在這裡的瀏覽器裡開著的網站也一樣。別的電腦需要權杖。",
     "audit.accounts.open_registration.title": "能打開頁面的人都能自己註冊帳號",
     "audit.accounts.open_registration.meaning": "註冊是開放的。改用邀請連結，就由你決定誰能加入。",
     "audit.lab.unencrypted.title": "沒有加密就連上的機器",
@@ -168,12 +177,16 @@ export default {
     "audit.accounts.full.meaning":
       "它们能执行命令，实际上能读到这台电脑上的所有内容。受限的账号只能接触你指定的文件夹。",
     "audit.level.note": "只是让你知道",
+    "audit.level.chosen": "依照你的设置",
     "audit.reach.page_refused.title": "已拒绝：网站 {page} 的请求（{count} 个）",
     "audit.reach.page_refused.meaning":
       "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“在外面使用”用代码允许它。",
-    "audit.reach.public_allowed.title": "来自互联网的请求不用登录就会得到回应",
+    "audit.reach.public_allowed.title": "来自互联网和其他网站的请求不用登录就会得到回应",
     "audit.reach.public_allowed.meaning":
-      "refuse_public_without_login 是关的。如果有隧道或代理服务器通到这里，找到地址的人都能在这台电脑上执行命令。",
+      "你选了“我自己有保护”。你的隧道或代理放进来的人，以及这台电脑的浏览器里开着的网站，都能在这里执行命令。",
+    "audit.reach.token_local.title": "这台电脑不用服务器令牌",
+    "audit.reach.token_local.meaning":
+      "从这台电脑发出的请求不用令牌就会得到回应，在这里的浏览器里开着的网站也一样。别的电脑需要令牌。",
     "audit.accounts.open_registration.title": "能打开页面的人都能自己注册账号",
     "audit.accounts.open_registration.meaning": "注册是开放的。改用邀请链接，就由你决定谁能加入。",
     "audit.lab.unencrypted.title": "没有加密就连上的机器",
@@ -238,12 +251,17 @@ export default {
     "audit.accounts.full.meaning":
       "コマンドを実行でき、実質的にこのコンピューターのすべての内容を読めます。制限付きアカウントが使えるのは、指定したフォルダーだけです。",
     "audit.level.note": "お知らせだけです",
+    "audit.level.chosen": "設定どおりの状態です",
     "audit.reach.page_refused.title": "拒否しました: サイト {page} のリクエスト（{count} 件）",
     "audit.reach.page_refused.meaning":
       "KohakuTerrarium の起動後、最後に拒否されたサイトです。自分のサイトなら「外出先で使う」でコードを使って許可してください。",
-    "audit.reach.public_allowed.title": "インターネットからのリクエストにログインなしで応答します",
+    "audit.reach.public_allowed.title":
+      "インターネットやほかのサイトからのリクエストにログインなしで応答します",
     "audit.reach.public_allowed.meaning":
-      "refuse_public_without_login がオフです。トンネルやプロキシがここにつながっていると、アドレスを見つけた人は誰でもこのコンピューターでコマンドを実行できます。",
+      "「自分で保護している」が選ばれています。トンネルやプロキシが通した人と、このコンピューターのブラウザで開いているサイトは、ここでコマンドを実行できます。",
+    "audit.reach.token_local.title": "このコンピューターではサーバートークンを求めません",
+    "audit.reach.token_local.meaning":
+      "このコンピューターからのリクエストには、ここのブラウザで開いているサイトのものも含めて、トークンなしで応答します。ほかのコンピューターにはトークンが必要です。",
     "audit.accounts.open_registration.title": "ページを開ける人は誰でもアカウントを作れます",
     "audit.accounts.open_registration.meaning":
       "登録が開放されています。招待リンクを使えば、誰が参加するかを決められます。",
@@ -308,12 +326,17 @@ export default {
     "audit.accounts.full.meaning":
       "명령을 실행할 수 있고 사실상 이 컴퓨터의 모든 내용을 읽을 수 있습니다. 제한된 계정은 지정한 폴더만 사용합니다.",
     "audit.level.note": "참고용",
+    "audit.level.chosen": "설정에 따른 상태",
     "audit.reach.page_refused.title": "거부함: {page} 사이트의 요청 ({count}건)",
     "audit.reach.page_refused.meaning":
       "KohakuTerrarium이 시작된 뒤 마지막으로 거부된 사이트입니다. 내 사이트라면 ‘밖에서 사용’에서 코드로 허용하세요.",
-    "audit.reach.public_allowed.title": "인터넷에서 온 요청에 로그인 없이 응답합니다",
+    "audit.reach.public_allowed.title":
+      "인터넷과 다른 웹사이트에서 온 요청에 로그인 없이 응답합니다",
     "audit.reach.public_allowed.meaning":
-      "refuse_public_without_login이 꺼져 있습니다. 터널이나 프록시가 여기로 이어지면 주소를 아는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다.",
+      "‘내가 직접 보호함’이 선택되어 있습니다. 터널이나 프록시가 들여보낸 사람과 이 컴퓨터의 브라우저에 열린 웹사이트는 여기에서 명령을 실행할 수 있습니다.",
+    "audit.reach.token_local.title": "이 컴퓨터에는 서버 토큰을 요구하지 않습니다",
+    "audit.reach.token_local.meaning":
+      "이 컴퓨터에서 온 요청에는 토큰 없이 응답하며, 여기 브라우저에 열린 웹사이트의 요청도 마찬가지입니다. 다른 컴퓨터에는 토큰이 필요합니다.",
     "audit.accounts.open_registration.title":
       "페이지를 열 수 있는 사람은 누구나 계정을 만들 수 있습니다",
     "audit.accounts.open_registration.meaning":
@@ -321,7 +344,7 @@ export default {
     "audit.lab.unencrypted.title": "암호화 없이 연결된 기기",
     "audit.lab.unencrypted.meaning":
       "중간 네트워크에 있는 다른 사람이 laboratory 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
-    "audit.approvals.off.title": "새 세션에서 creature가 바꾸기 전에 묻지 않습니다",
+    "audit.approvals.off.title": "새 세션에서 크리처가 바꾸기 전에 묻지 않습니다",
     "audit.approvals.off.meaning": "묻지 않고 파일을 바꾸고 명령을 실행합니다.",
     "audit.creatures.free.title": "묻지 않고 바꾸는 실행 중인 크리처",
     "audit.creatures.free.meaning": "묻지 않고 파일을 바꾸고 명령을 실행합니다.",
@@ -339,7 +362,7 @@ export default {
       "명령을 가둘 수 있는 것은 macOS와 최신 Linux뿐입니다. 여기서는 파일과 웹 도구는 확인하지만 셸 명령이 하는 일은 확인하지 못합니다.",
     "audit.browser.own_servers.title": "KohakuTerrarium 자체를 열 수 있는 브라우저",
     "audit.browser.own_servers.meaning":
-      "creature가 방문한 웹 페이지가 KohakuTerrarium을 조작할 수 있습니다. 브라우저 플러그인 옵션에서 allow_host_api를 끌 수 있습니다.",
+      "크리처가 방문한 웹 페이지가 KohakuTerrarium을 조작할 수 있습니다. 브라우저 플러그인 옵션에서 allow_host_api를 끌 수 있습니다.",
   },
   de: {
     "audit.section": "Prüfen",
@@ -375,17 +398,22 @@ export default {
     "audit.devices.unused.title": "Gekoppelte Geräte, die seit {days} Tagen niemand benutzt hat",
     "audit.devices.unused.meaning":
       "Sie kommen weiterhin herein. Das Datum ist die letzte Nutzung; entferne Geräte, die du nicht mehr hast.",
-    "audit.accounts.full.title": "{count} Konten außer den Administratoren dürfen hier alles",
+    "audit.accounts.full.title": ({ count }) =>
+      `${count === 1 ? "1 Konto außer den Administratoren darf" : `${count} Konten außer den Administratoren dürfen`} hier alles`,
     "audit.accounts.full.meaning":
       "Sie können Befehle ausführen und praktisch alles auf diesem Computer lesen. Ein eingeschränktes Konto bekommt nur die Ordner, die du nennst.",
     "audit.level.note": "Nur zur Information",
+    "audit.level.chosen": "Folgt aus deinen Einstellungen",
     "audit.reach.page_refused.title": "Abgelehnt: Anfragen der Website {page} ({count})",
     "audit.reach.page_refused.meaning":
       "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Von außen nutzen“ mit einem Code.",
     "audit.reach.public_allowed.title":
-      "Anfragen aus dem Internet werden ohne Anmeldung beantwortet",
+      "Anfragen aus dem Internet und von Websites werden ohne Anmeldung beantwortet",
     "audit.reach.public_allowed.meaning":
-      "refuse_public_without_login ist aus. Führt ein Tunnel oder ein Proxy hierher, kann jeder, der die Adresse findet, auf diesem Computer Befehle ausführen.",
+      "„Ich schütze es selbst“ ist gewählt. Wen dein Tunnel oder Proxy durchlässt, und eine Website, die in einem Browser auf diesem Computer offen ist, kann hier Befehle ausführen.",
+    "audit.reach.token_local.title": "Dieser Computer wird nicht nach dem Server-Token gefragt",
+    "audit.reach.token_local.meaning":
+      "Anfragen von diesem Computer werden ohne Token beantwortet, auch die einer Website, die hier in einem Browser offen ist. Andere Computer brauchen das Token.",
     "audit.accounts.open_registration.title": "Wer die Seite öffnen kann, kann ein Konto anlegen",
     "audit.accounts.open_registration.meaning":
       "Die Registrierung ist offen. Mit einem Einladungslink entscheidest du, wer dazukommt.",

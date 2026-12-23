@@ -132,7 +132,7 @@ export function reduceAttention(state, event) {
   return next
 }
 
-/** The question and answer buttons of a confirm prompt, as `{ prompt, detail, options }`. */
+/** The question and answer buttons of a confirm prompt, as `{ prompt, detail, options }`, and of an approval its tool. */
 function confirmPrompt(event) {
   if (event.type !== "confirm" || !Array.isArray(event.payload?.options)) return {}
   const options = event.payload.options
@@ -143,6 +143,9 @@ function confirmPrompt(event) {
     prompt: String(event.payload.prompt ?? ""),
     detail: String(event.payload.detail ?? ""),
     options,
+    ...(event.payload.tool
+      ? { tool: event.payload.tool, subagent: event.payload.subagent || "" }
+      : {}),
   }
 }
 

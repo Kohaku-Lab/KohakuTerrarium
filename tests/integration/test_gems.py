@@ -14,9 +14,11 @@ import pytest
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import stored_key
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.testing.chat_app import FakeChat
@@ -172,6 +174,10 @@ class TestGemsIntegration:
         kept, folder = life.ruby.gem.state.session_path, life.ruby.folder.path
         await life.host.remove("Ruby")
         assert Path(kept).exists() and not folder.exists()
+        # It is listed by what the user made the Gem for, not by its first wake.
+        left = SessionStore(kept)
+        assert saved_summary(left.load_meta())["text"] == "keep the project tidy"
+        left.close(update_status=False)
         assert life.host.living() == []
         with pytest.raises(NotFoundError):
             life.host.get("ruby")
@@ -332,11 +338,13 @@ class TestGemsIntegration:
             call("kt_send", to="#work", text="Tomorrow at nine."),
             "I answered there.",
         ]
-        before = len(chat.messages["dm"])
+        before, read = len(chat.messages["dm"]), len(minds.read)
         chat.write("#work", "ann", "when is it?", at=clock.now(), to_bot=True)
         await quiet()
         await until(lambda: line("#work", "Ruby: Tomorrow at nine."))
-        assert "ann (to you): when is it?" in minds.read[-2]
+        await life.settled()
+        words, sent = minds.read[read:]
+        assert "ann (to you): when is it?" in words and "when is it?" not in sent
         assert "nothing of this\nconversation" in minds.prompts[-1]
         assert len(chat.messages["dm"]) == before
         assert not any("status?" in text for text in chat.texts("#work"))

@@ -31,6 +31,7 @@ from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.codex.provider import CODEX_BASE_URL, CodexOAuthProvider
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
 from kohakuterrarium.llm.responses.ws import ResponsesWSError
+from kohakuterrarium.llm.stream.tool_progress import observe_tool_call_progress
 
 pytestmark = [
     pytest.mark.skipif(not cp.HAS_OPENAI, reason="openai SDK not installed"),
@@ -1327,6 +1328,46 @@ class TestWebsocketMode:
         ):
             chunks.append(chunk)
         return chunks
+
+    @pytest.mark.parametrize("websocket", [True, False])
+    async def test_a_call_is_reported_while_it_is_written(self, websocket):
+        raw = json.dumps({"kind": "page", "content": "<p>" + "x" * 5000})
+        item = _Ev(type="function_call", call_id="c", name="canvas", arguments="")
+        events = [
+            _Ev(type="response.output_item.added", output_index=1, item=item),
+            *(
+                _Ev(
+                    type="response.function_call_arguments.delta",
+                    output_index=1,
+                    delta=raw[at : at + 1500],
+                )
+                for at in range(0, len(raw), 1500)
+            ),
+            _ws_completed(),
+        ]
+        p = self._provider({"websocket_mode": websocket})
+        p._client.responses.connection.scripts = [events]
+
+        async def create(**kwargs):
+            async def stream():
+                for event in events:
+                    yield event
+
+            return stream()
+
+        if not websocket:
+            p._client.responses.create = create
+        seen = []
+
+        async def record(report):
+            seen.append(report)
+
+        with observe_tool_call_progress(record, lambda name: name == "canvas"):
+            await self._drive(p)
+        assert [one["name"] for one in seen] == ["canvas"] * len(seen)
+        assert len(seen) >= 2
+        assert all(raw.startswith(one["arguments"]) for one in seen)
+        assert seen[-1]["chars"] >= 3000
 
     async def test_ws_turn_streams_and_collects_state(self):
         p = self._provider()

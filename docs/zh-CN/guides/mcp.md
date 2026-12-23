@@ -17,6 +17,15 @@ MCP 是一种 client-server 协定，可通过 stdio 或 HTTP 暴露工具（以
 
 概念先读：[tool 概念](../concepts/modules/tool.md)。MCP 工具本质上「就只是工具」，只是以动态方式暴露。
 
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | ktui | 命令行 |
+|---|---|---|---|
+| 为每只生物加入服务器 | 设置 → **MCP 服务器** | `ctrl+k` → **MCP servers** | `kt config mcp add` |
+| 修改或移除 | 设置 → **MCP 服务器** → 该服务器 | `ctrl+k` → **MCP servers** | `kt config mcp edit <name>`、`kt config mcp delete <name>` |
+| 只给一只生物 | **Studio** → 该生物 | | 生物设置的 `mcp_servers:` |
+| 看一只生物有哪些服务器 | | | `kt mcp list --agent <path>` |
+
 ## 宣告服务器的两个位置
 
 ### 每个 agent 各自宣告

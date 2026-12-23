@@ -2,6 +2,7 @@ import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, toRaw, watch } from "vue"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
+import { readSummary, rowFor, runningRow } from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
 import { chatNameActions } from "./names"
@@ -37,6 +38,7 @@ import {
   runsAsCommand,
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
+import { channelRow } from "@/features/chat/store/channelRow"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
@@ -52,13 +54,19 @@ import { createHistoryPageController } from "@/features/chat/store/history/pageC
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
+import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
-import { legacyKindOf, widgetFromMessage } from "@/features/chat/widgets/widgetModel"
+import {
+  isOpenQuestion,
+  legacyKindOf,
+  widgetFromMessage,
+} from "@/features/chat/widgets/widgetModel"
 import { helloRenderers, watchHelloRenderers } from "@/ext/kinds/widgets"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
-import { asShown } from "@/features/chat/store/inbound/inboundMessage"
+import { asShown, isRestartNote, RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { syncQueuedMessages } from "@/features/chat/store/inbound/waitingEvents"
+import { nextToolDraft } from "@/features/chat/tools/toolDraft"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
@@ -73,6 +81,27 @@ const COMMAND_INVENTORY_TTL_MS = 30_000
 // guard alive forever — after this many incomplete retries the guard is
 // dropped and the view reconciles to whatever the backend has.
 const BRANCH_RESYNC_MAX_RETRIES = 40
+
+/** The row of a trigger that fired; its content may be text or a list of parts. */
+function _triggerMessage(data, id, timestamp) {
+  const channel = data.channel || ""
+  const sender = data.sender || ""
+  const why = Array.isArray(data.why) && data.why.length ? data.why : null
+  const reason = why ? (data.detail || "").replace(/^\[gem\] /, "") : ""
+  const label = channel ? `channel: ${channel}` : reason || data.trigger_id || data.name || ""
+  return {
+    id,
+    role: "trigger",
+    content: sender ? `${label} from ${sender}` : label,
+    triggerContent: extractTextPreview(data.content, Infinity),
+    triggerName: data.trigger_id || "",
+    triggerUiName: data.ui_name || "",
+    why,
+    channel,
+    sender,
+    timestamp,
+  }
+}
 
 /** Transcript marker for a turn that a Drive delivery started. */
 function _driveTurnMessage(data, id, timestamp) {
@@ -307,7 +336,9 @@ function _rememberSentInput(store, id) {
 function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
   const reason = close.reason || ""
   if (message.role === "ui_event") {
-    if (message.replied) return
+    const unanswered = reason === "timeout" || reason === "cancelled"
+    if (message.replied && (recorded || !unanswered)) return
+    if (unanswered) _takeBackAnswer(message)
     if (reason === "timeout") {
       message.timedOut = true
       return
@@ -327,6 +358,19 @@ function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
   message.closed = true
   message.closeReason = reason
   message.awaiting = false
+}
+
+/** Nobody got the answer that ``message`` shows as given. */
+function _takeBackAnswer(message) {
+  message.replied = false
+  message.repliedActionId = ""
+  message.repliedValues = null
+}
+
+/** The server knows of nobody who waits for the answer to ``message``. */
+function _answeredTooLate(message) {
+  _takeBackAnswer(message)
+  if (isOpenQuestion(message)) message.cancelled = true
 }
 
 /** Replay one recorded widget row onto its message. */
@@ -656,6 +700,20 @@ function toolResultPayload(result, data = {}) {
     result,
     resultParts: parts ? markRaw(parts) : parts,
     resultMeta: resultMeta ? markRaw(resultMeta) : resultMeta,
+  }
+}
+
+function _restartRow(evt, id) {
+  return {
+    id,
+    role: "trigger",
+    content: "",
+    triggerContent: normalizeMessageContent(evt.content).content || "",
+    triggerName: RESTARTED,
+    triggerUiName: "",
+    channel: "",
+    sender: "",
+    timestamp: "",
   }
 }
 
@@ -1128,6 +1186,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   const pendingJobs = {}
   const interactiveMessages = new Map()
   const widgetMessages = new Map()
+  // Closes that stand before the row of a widget: a new branch repeats that row.
+  const earlyCloses = new Map()
 
   // Positional ids ("h_" + result.length) shift whenever an earlier
   // event is hidden (compact_replace ranges, branch filtering), which
@@ -1399,41 +1459,17 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     return tc
   }
 
-  function findCompactMessage(round, preferRunning = false) {
-    for (let i = result.length - 1; i >= 0; i--) {
-      const msg = result[i]
-      if (msg.role !== "compact") continue
-      if (round && msg.round === round) {
-        if (!preferRunning || msg.status === "running") return msg
-      }
-    }
-    if (!preferRunning) return null
-    for (let i = result.length - 1; i >= 0; i--) {
-      const msg = result[i]
-      if (msg.role === "compact" && msg.status === "running") return msg
-    }
-    return null
-  }
-
-  function upsertCompactMessage(round, summary, status, messagesCompacted) {
-    const existing =
-      findCompactMessage(round, status === "done") || findCompactMessage(round, false)
-    if (existing) {
-      existing.round = round
-      existing.summary = summary
-      existing.status = status
-      existing.messagesCompacted = messagesCompacted
-      return existing
-    }
-    const compact = {
-      id: stableId("compact_"),
-      role: "compact",
+  function upsertCompactMessage(evt, status) {
+    const round = evt.compact_round || evt.round || 0
+    const fields = {
       round,
-      summary,
+      ...(status === "done" ? readSummary(evt) : { summary: "" }),
       status,
-      messagesCompacted,
-      timestamp: "",
+      messagesCompacted: evt.messages_compacted || 0,
     }
+    const existing = rowFor(result, round, status)
+    if (existing) return Object.assign(existing, fields)
+    const compact = { id: stableId("compact_"), role: "compact", ...fields, timestamp: "" }
     result.push(compact)
     return compact
   }
@@ -1503,6 +1539,12 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         continue
       }
       cur = null
+      if (isRestartNote(evt)) {
+        const note = _restartRow(evt, stableId("h_"))
+        pushKeyed(note, evt)
+        if (key) _seenUserRender.set(key, note)
+        continue
+      }
       const normalized = normalizeMessageContent(evt.content)
       const userMessage = {
         id: stableId("h_"),
@@ -1603,14 +1645,17 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       addHistoryKey(message, evt)
       result.push(message)
       widgetMessages.set(message.eventId, message)
+      const close = earlyCloses.get(message.eventId)
+      if (close) _applyWidgetRow(message, "widget_close", close)
     } else if (
       t === "widget_update" ||
       t === "widget_state" ||
       t === "widget_message" ||
       t === "widget_close"
     ) {
-      const target = widgetMessages.get(evt.widget_id)
+      const target = widgetMessages.get(evt.widget_id) || interactiveMessages.get(evt.widget_id)
       if (target) _applyWidgetRow(target, t, evt)
+      else if (t === "widget_close") earlyCloses.set(evt.widget_id, evt)
     } else if (t === "pearl_version") {
       if (!evt.version_id) continue
       const message = _pearlMessage(evt)
@@ -1650,22 +1695,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       const at = evt.activity_type
       if (at === "trigger_fired") {
         cur = null
-        const ch = evt.channel || ""
-        const sender = evt.sender || ""
-        pushKeyed(
-          {
-            id: stableId("h_"),
-            role: "trigger",
-            content: ch ? `channel: ${ch}${sender ? ` from ${sender}` : ""}` : evt.name,
-            triggerContent: evt.content || "",
-            triggerName: evt.trigger_id || "",
-            triggerUiName: evt.ui_name || "",
-            channel: ch,
-            sender,
-            timestamp: "",
-          },
-          evt,
-        )
+        pushKeyed(_triggerMessage(evt, stableId("h_"), ""), evt)
       } else if (at === "drive_turn") {
         cur = null
         pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
@@ -1838,22 +1868,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       )
     } else if (t === "trigger_fired") {
       cur = null
-      const ch = evt.channel || ""
-      const sender = evt.sender || ""
-      pushKeyed(
-        {
-          id: stableId("h_"),
-          role: "trigger",
-          content: ch ? `channel: ${ch}${sender ? ` from ${sender}` : ""}` : "",
-          triggerContent: evt.content || "",
-          triggerName: evt.trigger_id || "",
-          triggerUiName: evt.ui_name || "",
-          channel: ch,
-          sender,
-          timestamp: "",
-        },
-        evt,
-      )
+      pushKeyed(_triggerMessage(evt, stableId("h_"), ""), evt)
     } else if (t === "tool_call") {
       addTool(evt.name, "tool", evt.args || {}, evt.call_id || evt.job_id, _evtStartedTs(evt))
       if (cur) addHistoryKey(cur, evt)
@@ -1935,51 +1950,22 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         )
       }
     } else if (t === "channel_message") {
-      const normalized = normalizeMessageContent(evt.content)
-      const channelMessage = {
-        id: stableId("ch_"),
-        ...(evt.message_id != null ? { message_id: evt.message_id } : {}),
-        role: "channel",
-        sender: evt.sender || "",
-        content: normalized.content,
-        contentParts: normalized.contentParts,
-        rawContent: normalized.rawContent,
-        timestamp: "",
-      }
+      const channelMessage = channelRow(evt, normalizeMessageContent(evt.content), stableId("ch_"))
       addHistoryKey(channelMessage, evt)
       result.push(channelMessage)
     } else if (t === "compact_summary" || t === "compact_complete") {
-      cur = null
-      addHistoryKey(
-        upsertCompactMessage(
-          evt.compact_round || evt.round || 0,
-          evt.summary || "",
-          "done",
-          evt.messages_compacted || 0,
-        ),
-        evt,
-      )
+      // The answer being written goes on: the row stands where it started, or behind it.
+      addHistoryKey(upsertCompactMessage(evt, "done"), evt)
     } else if (t === "compact_replace") {
       // Wave C state-bearing event. Used by replay_conversation and
       // by v1→v2 migration to mark the boundary where pre-compact
       // history was replaced with a summary. Render as a compact
       // bubble — NOT as a plain assistant message.
       cur = null
-      addHistoryKey(
-        upsertCompactMessage(
-          evt.round || 0,
-          evt.summary_text || evt.summary || "",
-          "done",
-          evt.messages_compacted || 0,
-        ),
-        evt,
-      )
+      addHistoryKey(upsertCompactMessage(evt, "done"), evt)
     } else if (t === "compact_start") {
       cur = null
-      addHistoryKey(
-        upsertCompactMessage(evt.compact_round || evt.round || 0, "", "running", 0),
-        evt,
-      )
+      addHistoryKey(upsertCompactMessage(evt, "running"), evt)
     } else if (t === "background_result") {
       cur = null
       pushKeyed(
@@ -1994,8 +1980,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     } else if (t === "compact_skipped") {
       // Terminal for a started round that didn't complete — without it
       // the bubble from compact_start spins forever on replay.
-      cur = null
-      const skipped = findCompactMessage(evt.compact_round || evt.round || 0, true)
+      const skipped = runningRow(result, evt.compact_round || evt.round || 0)
       if (skipped) {
         skipped.status = "skipped"
         skipped.reason = evt.reason || ""
@@ -2153,7 +2138,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     const ti = evt?.turn_index
     const bi = evt?.branch_id
     if (typeof ti !== "number") continue
-    if (evt.type === "user_input" || evt.type === "user_message") {
+    if ((evt.type === "user_input" || evt.type === "user_message") && !isRestartNote(evt)) {
       const key = `${ti}/${bi}`
       if (seenUserKey.has(key)) continue
       seenUserKey.add(key)
@@ -2466,6 +2451,8 @@ const _chatStoreOptions = {
     processingByTab: {},
     modelRecoveryByTab: {},
     toolArgsProgressByTab: {},
+    // Tab -> what a tool call writes for the user to see, see `tools/toolDraft.js`.
+    toolDraftByTab: {},
     /** @type {Object<string, {prompt: number, completion: number, total: number, cached: number}>} Per-source token usage */
     tokenUsage: {},
     /**
@@ -2483,6 +2470,8 @@ const _chatStoreOptions = {
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
     unreadCounts: {},
+    /** @type {Object<string, string>} The first message of a channel that came while it was not shown */
+    firstUnreadByTab: {},
     attentionByTab: {},
     /**
      * Per-tab raw event log cached from the last ``getHistory`` so
@@ -2958,6 +2947,7 @@ const _chatStoreOptions = {
       this.subagentUsageByJob = {}
       this.runningJobs = {}
       this.unreadCounts = {}
+      this.firstUnreadByTab = {}
       this.attentionByTab = {}
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
@@ -2966,6 +2956,7 @@ const _chatStoreOptions = {
       this.processingByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
+      this.toolDraftByTab = {}
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}
       this._pendingBranchPathByTab = {}
@@ -3334,8 +3325,11 @@ const _chatStoreOptions = {
       return skill ? { type: "skill", name: skill.name } : null
     },
 
-    /** Send `text` (a string or content parts) to `tab`, the active conversation by default. */
-    async send(text, { tab = this.activeTab } = {}) {
+    /**
+     * Send `text` (a string or content parts) to `tab`, the active conversation by default.
+     * In a channel, `replyTo` is the id of the message it answers.
+     */
+    async send(text, { tab = this.activeTab, replyTo = "" } = {}) {
       if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
@@ -3372,6 +3366,7 @@ const _chatStoreOptions = {
             tab.slice(3),
             contentParts,
             "human",
+            ...(replyTo ? [replyTo] : []),
           ),
         )
         return
@@ -3583,6 +3578,7 @@ const _chatStoreOptions = {
         // The follow-up marker only describes frames on this connection.
         this._queuedFollowUpByTab = {}
         this.toolArgsProgressByTab = {}
+        this.toolDraftByTab = {}
         this._releaseBranchOperations()
         if (event?.reason === "node lost") this._notifyWorkerDisconnect()
         if (!autoReconnect) {
@@ -3911,6 +3907,7 @@ const _chatStoreOptions = {
         }
         return
       }
+      if (source) this._updateToolDraft(source, data)
       if (source) this._updateModelRecovery(source, data)
       if (data.type === "model_recovery") return
       if (data.type === "tool_args_progress") {
@@ -4086,7 +4083,8 @@ const _chatStoreOptions = {
         if (source) {
           this.processingByTab[source] = false
           delete this._queuedFollowUpByTab[source]
-          this._failBranchOperation(source, data.content || "Branch operation failed")
+          if (this.branchOperationByTab[source])
+            this._failBranchOperation(source, data.content || "Branch operation failed")
           delete this._pendingBranchPathByTab[source]
         }
       }
@@ -4180,12 +4178,7 @@ const _chatStoreOptions = {
         }
         return
       }
-      // status === "unknown": agent already moved on (timeout,
-      // resume, etc.). Don't flag superseded — the user's reply was
-      // just too late, surface as timed out.
-      if (data.status === "unknown" && !target.replied) {
-        target.timedOut = true
-      }
+      if (data.status === "unknown") _answeredTooLate(target)
     },
 
     _findWidgetMessage(tab, eventId) {
@@ -4293,8 +4286,7 @@ const _chatStoreOptions = {
           if (!target.replied) target.superseded = true
           break
         case "unknown":
-          target.replied = false
-          target.timedOut = true
+          _answeredTooLate(target)
           break
         case "dropped":
         case "rate_limited":
@@ -4430,6 +4422,12 @@ const _chatStoreOptions = {
       }
     },
 
+    /** Send a message that a restart left unsent. */
+    sendUnsentMessage(tab, eventId) {
+      if (this._ws?.readyState !== WebSocket.OPEN) return
+      this._ws.send(JSON.stringify({ type: "input_send", target: tab, event_id: eventId }))
+    },
+
     /**
      * Cancel a still-queued mid-turn message by id (UXI-08a). Marks the
      * entry cancelling and lets the ``input_cancel_ack`` remove it; with no
@@ -4491,7 +4489,8 @@ const _chatStoreOptions = {
       for (const row of queue) {
         if (row.waitsFor && list.some((item) => item.id === row.eventId)) delete row.waitsFor
       }
-      const synced = syncQueuedMessages(queue, list, (id) => rows.some((row) => row.eventId === id))
+      const said = (id) => !!id && rows.some((row) => row.eventId === id)
+      const synced = syncQueuedMessages(queue, list, said)
       if (synced.length !== queue.length || synced.some((row, i) => row !== queue[i])) {
         this.queuedMessagesByTab[source] = synced
       }
@@ -4730,7 +4729,9 @@ const _chatStoreOptions = {
         // the agent's flush-after-interrupt) will pick those messages
         // up as fresh inputs.
         const queued = source ? this.queuedMessagesByTab[source] || [] : []
-        const confirmed = queued.filter((msg) => msg.backendQueued).map((msg) => msg.eventId)
+        const confirmed = queued
+          .filter((msg) => msg.backendQueued && !msg.unsent)
+          .map((msg) => msg.eventId)
         if (source && confirmed.length) {
           this._queuedFollowUpByTab[source] = { ids: confirmed, holding: false }
         }
@@ -4789,9 +4790,7 @@ const _chatStoreOptions = {
 
       if (at === "compact_start") {
         const round = data.compact_round || data.round || 0
-        const existing = [...msgs]
-          .reverse()
-          .find((msg) => msg.role === "compact" && msg.round === round)
+        const existing = rowFor(msgs, round, "running")
         if (existing) {
           existing.summary = ""
           existing.status = "running"
@@ -4822,13 +4821,7 @@ const _chatStoreOptions = {
 
       if (at === "compact_skipped") {
         const round = data.compact_round || data.round || 0
-        const existing =
-          [...msgs]
-            .reverse()
-            .find(
-              (msg) => msg.role === "compact" && msg.round === round && msg.status === "running",
-            ) ||
-          [...msgs].reverse().find((msg) => msg.role === "compact" && msg.status === "running")
+        const existing = runningRow(msgs, round)
         if (existing) {
           existing.status = "skipped"
           existing.reason = data.reason || ""
@@ -4838,23 +4831,21 @@ const _chatStoreOptions = {
 
       if (at === "compact_complete") {
         const round = data.compact_round || data.round || 0
-        const existing =
-          [...msgs].reverse().find((msg) => msg.role === "compact" && msg.round === round) ||
-          [...msgs].reverse().find((msg) => msg.role === "compact" && msg.status === "running")
+        const fields = {
+          round,
+          ...readSummary(data),
+          status: "done",
+          messagesCompacted: data.messages_compacted || 0,
+        }
+        const existing = rowFor(msgs, round, "done")
         if (existing) {
-          existing.round = round
-          existing.summary = data.summary || ""
-          existing.messagesCompacted = data.messages_compacted || 0
-          existing.status = "done"
+          Object.assign(existing, fields)
           return
         }
         msgs.push({
           id: "compact_" + round + "_" + Date.now(),
           role: "compact",
-          round,
-          summary: data.summary || "",
-          status: "done",
-          messagesCompacted: data.messages_compacted || 0,
+          ...fields,
           timestamp: new Date().toISOString(),
         })
         return
@@ -4899,21 +4890,7 @@ const _chatStoreOptions = {
       }
 
       if (at === "trigger_fired") {
-        const channel = data.channel || ""
-        const sender = data.sender || ""
-        const label = channel ? `channel: ${channel}` : name
-        const from = sender ? ` from ${sender}` : ""
-        msgs.push({
-          id: "trig_" + Date.now(),
-          role: "trigger",
-          content: `${label}${from}`,
-          triggerContent: data.content || "",
-          triggerName: data.trigger_id || "",
-          triggerUiName: data.ui_name || "",
-          channel,
-          sender,
-          timestamp: new Date().toISOString(),
-        })
+        msgs.push(_triggerMessage(data, "trig_" + Date.now(), new Date().toISOString()))
         return
       }
 
@@ -5343,6 +5320,24 @@ const _chatStoreOptions = {
     toolArgsProgressForTab(tab) {
       const state = this.toolArgsProgressByTab[tab]
       return state && this._frameMatchesViewedBranch(tab, state) ? state : null
+    },
+
+    _updateToolDraft(tab, frame) {
+      const before = this.toolDraftByTab[tab] || null
+      const next = nextToolDraft(before, frame)
+      if (next) {
+        if (next !== before) this.toolDraftByTab[tab] = next
+      } else if (before) delete this.toolDraftByTab[tab]
+    },
+
+    /** The draft of the tool call being written in ``tab``, or null. */
+    toolDraftForTab(tab) {
+      const draft = this.toolDraftByTab[tab]
+      return draft && this._frameMatchesViewedBranch(tab, draft) ? draft : null
+    },
+
+    dropToolDraft(tab) {
+      delete this.toolDraftByTab[tab]
     },
 
     modelRecoveryForTab(tab) {
@@ -6581,6 +6576,11 @@ const _chatStoreOptions = {
       this.messagesByTab[tab] = next
       this._rebuildMessageIndexes(tab)
       this._touchPearls(tab)
+      const queue = this.queuedMessagesByTab[tab]
+      if (queue?.length) {
+        const said = new Set((next || []).map((row) => row.eventId).filter(Boolean))
+        this.queuedMessagesByTab[tab] = queue.filter((message) => !said.has(message.eventId))
+      }
     },
 
     _touchPearls(tab) {
@@ -6782,12 +6782,14 @@ const _chatStoreOptions = {
       const rows = this.messagesByTab[source]
       const queue = this.queuedMessagesByTab[source] || []
       const queuedIndex = this._inputEchoMatch(queue, data, true)
-      if (queuedIndex >= 0 && (!queue[queuedIndex].waitsFor || this.processingByTab[source])) {
-        Object.assign(queue[queuedIndex], normalized, { _inputEchoConfirmed: true })
-        delete queue[queuedIndex].waitsFor
+      const row = queue[queuedIndex]
+      if (row && (!(row.waitsFor || row.unsent) || this.processingByTab[source])) {
+        Object.assign(row, normalized, { _inputEchoConfirmed: true })
+        delete row.waitsFor
+        delete row.unsent
         return
       }
-      // What waited for a machine that is back starts a turn at once.
+      // What waited for a machine that is back, or for the user, starts a turn at once.
       if (queuedIndex >= 0) queue.splice(queuedIndex, 1)
       const idx = this._inputEchoMatch(rows, data)
       const fields = {
@@ -6887,19 +6889,12 @@ const _chatStoreOptions = {
         if (data.message_id && this._hasChannelMessage(tabKey, data.message_id)) {
           return
         }
-        const normalized = normalizeMessageContent(data.content)
-        const pushed = {
-          id: data.message_id || "ch_" + Date.now(),
-          role: "channel",
-          sender: data.sender,
-          content: normalized.content,
-          contentParts: normalized.contentParts,
-          rawContent: normalized.rawContent,
-          timestamp: data.timestamp,
-        }
+        const id = data.message_id || "ch_" + Date.now()
+        const pushed = channelRow(data, normalizeMessageContent(data.content), id)
         existing.push(pushed)
         this._indexMessage(tabKey, pushed)
         if (!this.visibleTabs.includes(tabKey)) {
+          if (!this.unreadCounts[tabKey]) this.firstUnreadByTab[tabKey] = id
           this.unreadCounts[tabKey] = (this.unreadCounts[tabKey] || 0) + 1
         }
       }
@@ -6924,16 +6919,18 @@ const _chatStoreOptions = {
 
     /** Move queued messages for ``source`` from its hold queue into the
      *  main message list. Other tabs' queues are untouched — they each
-     *  flush on their own ``processing_start``. What waits for a machine stays. */
+     *  flush on their own ``processing_start``. What waits for a machine, and what
+     *  was not sent, stays. */
     _promoteQueuedMessages(source) {
       if (!source) return
       const queue = this.queuedMessagesByTab[source]
       if (!queue || !queue.length) return
       const msgs = this.messagesByTab[source]
       if (!msgs) return
-      const waits = queue.filter((msg) => msg.waitsFor)
+      const stays = (msg) => msg.waitsFor || msg.unsent
+      const waits = queue.filter(stays)
       for (const msg of queue) {
-        if (msg.waitsFor) continue
+        if (stays(msg)) continue
         delete msg.queued
         delete msg.queuedTab
         const existing = msg.eventId
@@ -7282,6 +7279,7 @@ const _chatStoreOptions = {
       this.subagentUsageByJob = {}
       this.runningJobs = {}
       this.unreadCounts = {}
+      this.firstUnreadByTab = {}
       this.attentionByTab = {}
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
@@ -7291,6 +7289,7 @@ const _chatStoreOptions = {
       this.eventsByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
+      this.toolDraftByTab = {}
       this._localCommandResultsByTab = {}
       this._pendingCommandResultContextsByTab = {}
       this._commandResultDispatchSeq = 0
@@ -7346,6 +7345,7 @@ const _chatStoreOptions = {
       this._browsedBranchByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
+      this.toolDraftByTab = {}
       this.branchOperationErrorByTab = {}
       this._branchResyncPendingByTab = {}
       this._streamingBranchByTab = {}

@@ -41,7 +41,10 @@ tags:
   工具結果、trigger 觸發、頻道訊息、token 使用量）。永不改寫。
 - `messages`：每個 agent 與分支最近一次儲存的訊息列表，切成共用的段
   （透過 msgpack，可保留 tool-call 結構）。
-- `state`：草稿區與各 agent 的計數器。
+- `state`：記憶裡的筆記（方便快速啟動）與各 agent 的計數器。以 `memory_changed`
+  事件的日誌為準。為以後的工作階段保留的筆記是工作階段以外的檔案，這裡只記錄生物
+  讀過哪些。團隊筆記每則一列，鍵是 `team_note:<name>`，並記下它接在哪些改動之後，
+  所以兩個關係圖不論先後都能合併。
 - `channels`：頻道訊息歷史。
 - `subagents`：已生成子代理的對話快照，會在銷毀前儲存。
 - `jobs`：工具／子代理執行紀錄（狀態、參數、結果）。
@@ -55,12 +58,14 @@ tags:
 1. 載入 `meta` → 取得 session id、config path、生物清單。
 2. 載入該 agent 儲存的對話 → 重建 agent 的
    `Conversation` 物件。
-3. 載入 `state[agent]:*` → 還原草稿區。
+3. 載入 `state[agent]:*` → 還原記憶。
 4. 載入 `type == "trigger_state"` 的 events → 透過
    `from_resume_dict` 重新建立 triggers。
 5. 將事件重播給 output module 的 `on_resume` → 為 TTY 使用者
    重繪 scrollback。
 6. 載入 `subagents[parent:name:run]` → 重新接回子代理對話。
+7. 關閉上一個程序留下、還沒回答的問題與核准：記錄一筆原因為 `cancelled` 的
+   `widget_close`。它不屬於任何回合，所以在每個顯示這張卡片的分支都有效。
 
 ### 重新回答的回合
 
@@ -142,6 +147,17 @@ SQLite 每次提交都會把動到的頁整頁寫出，所以寫入量取決於�
   能辨識它。
 - **Resume 可選擇停用。** `--no-session` 會完全停用這個 store。
 
+## 編輯、重新執行與切換分支怎麼改動歷史
+
+這三種操作都先在一份副本（`PreparedHistorySource`）上進行，內容包括訊息、輪次、
+分支與它的上層分支、上下文的起點，以及壓縮的狀態。框架在副本上找到那則訊息，
+補上之後才到的工具結果，並重建受影響的摘要。完成之後，agent 才一次換上整份副本。
+
+- **準備失敗時什麼都不變。** 訊息不存在或不能編輯時，對話和選定的分支都維持原樣。
+- **期間歷史有變動就重新準備。** 副本在事件迴圈之外製作。如果這時 agent 的歷史
+  已經不同，就再準備一次；第三次直接在事件迴圈上進行，期間不會有任何變動。
+- **這不是交易。** 換上副本之後，如果寫入事件失敗，記憶體中的對話已經是改動後的內容。
+
 ## 列表用 sidecar
 
 `.kohakutr` 檔案是資料的來源，但用來「列表」的形狀不對：
@@ -204,7 +220,7 @@ Sidecar 是可以直接刪除的；下次呼叫 `get_session_index_default` 就�
 
 ## 程式碼中的位置
 
-- `src/kohakuterrarium/session/store.py`：`SessionStore` API。
+- `src/kohakuterrarium/session/store/`：`SessionStore` API。
 - `src/kohakuterrarium/session/output/output.py`：`SessionOutput` 透過
   `OutputModule` 協定記錄事件，因此控制器層不需要特別處理。
 - `src/kohakuterrarium/session/resume/resume.py`：重建路徑。

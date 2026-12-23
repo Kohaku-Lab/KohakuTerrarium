@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium.drive.requests import DrivePatch
 
 class _Session:
     session_id = "s1"
+    base_url = "http://box:9"
 
     def __init__(self, error=None):
         self.error = error
@@ -136,8 +137,8 @@ async def test_agents_outside_kt_go_through_the_guest_routes(monkeypatch):
     await engine.remove_manager("m1")
     await engine.remove_guest("g1")
     assert session.calls == [
-        (f"{guests}/invitations", {"privileged": True}),
-        (f"{managing}/invitations", {}),
+        (f"{guests}/invitations", {"privileged": True, "at": session.base_url}),
+        (f"{managing}/invitations", {"at": session.base_url}),
         (f"{managing}/m1", None),
         (f"{guests}/g1", None),
         "read again",

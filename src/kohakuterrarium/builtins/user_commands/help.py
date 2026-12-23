@@ -24,7 +24,7 @@ _TERMINAL_KEYS = [
     "  Ctrl+K / Ctrl+U    Kill to end / start of line",
     "  Ctrl+Y             Yank (paste kill-ring)",
     "",
-    "  Esc                Interrupt the running agent",
+    "  Esc                Interrupt the running creature",
     "  Ctrl+C             Clear input, or Ctrl+C again to interrupt",
     "  Ctrl+D             Quit",
     "  Ctrl+L             Clear the screen",

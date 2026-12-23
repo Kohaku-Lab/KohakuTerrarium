@@ -32,7 +32,7 @@ group instead. See [Splitting tabs](split-tabs.md).
 
 ### The dock
 
-The dock in the chat opens a small floating widget: drives, jobs, canvas, usage, agents, channels,
+The dock in the chat opens a small floating widget: drives, jobs, canvas, usage, creatures, channels,
 memory, plugins, search, and the panels of extensions. The pin moves a widget to the side view.
 
 ### The side view
@@ -62,6 +62,11 @@ its own.
 The same pages in a shell made for touch: one page at a time, a strip of creatures above the composer,
 and a header with a way back.
 
+History lists every saved session under the day it was last active. A tap opens the chat of a running
+session, and any other one for reading, with **Resume** below it. The three dots hold everything else.
+Order, project and the machine to resume on are behind the button beside the search line; pulling the
+list down reads it again.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |
@@ -78,7 +83,7 @@ itself.
 ## Command palette
 
 Open with Ctrl+K. It matches loosely against every command: the pages and tools of the session on
-screen, the running agents, and the commands of extensions.
+screen, the running creatures, and the commands of extensions.
 
 Prefixes: `>` commands (default), `@` mentions, `#` sessions, `/` slash commands.
 
@@ -93,11 +98,12 @@ remain independent of this selector.
 
 ## Canvas
 
-Shows the pages and images a creature made, and what you put there with **Open in canvas**. See
-[What the canvas shows](chat-widgets.md#what-the-canvas-shows).
+Shows the pages, documents, code and images a creature made, and what you put there with
+**Open in canvas**. See
+[Canvas](canvas.md).
 
-Closing an entry with × is remembered in this browser for the session. When the creature publishes it
-again, it comes back.
+What you take off the list under **Also on the canvas** stays away in this browser for the session. When
+the creature publishes it again, it comes back. Pearls stay on the list.
 
 ## See also
 

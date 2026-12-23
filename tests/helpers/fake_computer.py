@@ -1,0 +1,182 @@
+"""A computer made of plain values, for tests without a real screen.
+
+``FakePlace`` opens ``FakeScreen`` connections to one ``FakeDesktop`` per desk.
+A desktop is an image, a list of windows, words and files. ``on[kind]`` is called
+with the desktop and the step whenever a step of that kind is done; it may change
+the desktop, answer a script, or raise.
+"""
+
+import io
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from PIL import Image, ImageDraw
+
+from kohakuterrarium.computer.errors import ScreenLostError
+from kohakuterrarium.computer.linux.names import desk_name
+from kohakuterrarium.computer.places.protocol import (
+    CAN_SET_UP,
+    READY,
+    Desk,
+    DeskInfo,
+    Features,
+    PlaceState,
+    Window,
+    Words,
+)
+from kohakuterrarium.computer.steps.kinds import KINDS
+
+SIZE = (400, 300)
+
+
+@dataclass
+class FakeDesktop:
+    image: Image.Image = field(default_factory=lambda: Image.new("RGB", SIZE, "white"))
+    windows: list[Window] = field(default_factory=list)
+    words: list[Words] = field(default_factory=list)
+    files: set[str] = field(default_factory=set)
+    steps: list[dict[str, Any]] = field(default_factory=list)
+    on: dict[str, Callable[["FakeDesktop", dict], Any]] = field(default_factory=dict)
+    let_go: int = 0
+    lost: bool = False
+
+    def paint(self, box: tuple[int, int, int, int], colour: str) -> None:
+        ImageDraw.Draw(self.image).rectangle(box, fill=colour)
+
+    def open_window(self, title: str, box=(10, 10, 100, 80)) -> None:
+        self.windows.append(Window(str(len(self.steps) + 100), title, *box))
+
+    def kinds(self) -> list[str]:
+        return [step["do"] for step in self.steps]
+
+
+class FakeScreen:
+    def __init__(self, desktop: FakeDesktop) -> None:
+        self.desktop = desktop
+        self.closed = False
+        self._seen: bytes | None = None
+
+    @property
+    def size(self) -> tuple[int, int]:
+        return self.desktop.image.size
+
+    @property
+    def alive(self) -> bool:
+        return not self.desktop.lost and not self.closed
+
+    def _alive(self) -> FakeDesktop:
+        if not self.alive:
+            raise ScreenLostError("the connection to the screen ended")
+        return self.desktop
+
+    async def picture(self, region=None, *, pointer: bool = True) -> bytes:
+        image = self._alive().image
+        if region:
+            x, y, width, height = region
+            image = image.crop((x, y, x + width, y + height))
+        return _saved(image, "PNG")
+
+    async def view(self, *, fresh: bool = False) -> bytes | None:
+        picture = _saved(self._alive().image, "JPEG")
+        if picture == self._seen and not fresh:
+            return None
+        self._seen = picture
+        return picture
+
+    async def windows(self) -> list[Window]:
+        return list(self._alive().windows)
+
+    async def words(self, region=None) -> list[Words]:
+        return list(self._alive().words)
+
+    async def exists(self, path: str) -> bool:
+        return path in self._alive().files
+
+    async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
+        desktop = self._alive()
+        desktop.steps.append(step)
+        act = desktop.on.get(step["do"])
+        answer = act(desktop, step) if act is not None else None
+        if hasattr(answer, "__await__"):
+            answer = await answer
+        if step["do"] == "run":
+            return answer or {"exit": 0, "text": "", "cut": False}
+        return None
+
+    async def let_go(self) -> None:
+        self.desktop.let_go += 1
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+class FakePlace:
+    def __init__(self, id: str = "fake.desk", shared: bool = False) -> None:
+        self.id = id
+        self.features = Features(
+            steps=frozenset(KINDS), shared=shared, about="a desktop made of values"
+        )
+        self.status = PlaceState(READY)
+        self.desktops: dict[str, FakeDesktop] = {}
+        self.asked: dict[str, Desk] = {}
+        self.running: set[str] = set()
+        self.screens: list[FakeScreen] = []
+
+    async def state(self) -> PlaceState:
+        return self.status
+
+    async def set_up(self, report) -> None:
+        self.status = PlaceState(READY)
+
+    async def open(self, desk: Desk) -> FakeScreen:
+        name = self.desk_id(desk)
+        self.asked.setdefault(name, desk)
+        desktop = self.desktops.setdefault(name, FakeDesktop())
+        if desktop.lost:
+            desktop = self.desktops[name] = FakeDesktop()
+        self.running.add(name)
+        self.screens.append(FakeScreen(desktop))
+        return self.screens[-1]
+
+    async def stop(self, desk: Desk) -> None:
+        self.running.discard(self.desk_id(desk))
+
+    def desk_id(self, desk: Desk) -> str:
+        return f"fake-{desk_name(desk)}"
+
+    async def remove(self, desk_id: str) -> None:
+        self.running.discard(desk_id)
+        self.desktops.pop(desk_id, None)
+        self.asked.pop(desk_id, None)
+
+    async def clear(self) -> None:
+        self.desktops.clear()
+        self.asked.clear()
+        self.running.clear()
+        self.status = PlaceState(CAN_SET_UP, "system_missing")
+
+    async def desks(self, sizes: bool = True) -> list[DeskInfo]:
+        return [
+            DeskInfo(
+                self.id,
+                name,
+                desk.session,
+                desk.creature,
+                name in self.running,
+                2_500_000 if sizes else None,
+            )
+            for name, desk in self.asked.items()
+        ]
+
+    @property
+    def desktop(self) -> FakeDesktop:
+        """The only desktop there is."""
+        (desktop,) = self.desktops.values()
+        return desktop
+
+
+def _saved(image: Image.Image, kind: str) -> bytes:
+    out = io.BytesIO()
+    image.save(out, kind)
+    return out.getvalue()

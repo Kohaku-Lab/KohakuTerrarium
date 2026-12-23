@@ -26,11 +26,13 @@ from kohakuterrarium.laboratory.protocols import (
 )
 from kohakuterrarium.session.artifact_sync.receive import ArtifactReceiver
 from kohakuterrarium.session.artifact_sync.send import ArtifactTee
+from kohakuterrarium.session.machines import MACHINE_KEYS, ends_left_by
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.utils.logging import get_logger
@@ -40,7 +42,7 @@ logger = get_logger(__name__)
 NAMESPACE = "terrarium.session.sync"
 
 # What tells about the mirror's own file, never taken from its worker.
-_OWN_META = frozenset({"on_node", "format_version"})
+_OWN_META = frozenset({*MACHINE_KEYS, "format_version"})
 
 # Events read from the store at once when the mirror is brought up to date.
 _HISTORY_BATCH = 256
@@ -474,7 +476,10 @@ class SessionEventTee:
                     self._held[agent] = self._read_to[agent] = seq + 1
 
     async def _read(self, read: Callable[[SessionStore], Any]) -> Any:
-        """Run ``read`` off the loop on the store, or on its file once closed."""
+        """Run ``read`` off the loop on the store, or on its file once closed.
+
+        The file is closed again before a cancelled read ends.
+        """
         if not self._store._closed:
             try:
                 return await self._store.run(read, self._store)
@@ -489,7 +494,7 @@ class SessionEventTee:
             finally:
                 store.close(update_status=False)
 
-        return await asyncio.to_thread(from_file)
+        return await finish_owned(asyncio.to_thread(from_file))
 
     async def _send(self, wire_type: str, body: dict[str, Any]) -> None:
         """Deliver one item, retrying with bounded backoff until the link is up.
@@ -589,7 +594,7 @@ async def complete_mirror(
     ends = await mirror_ends(node, session_id)
     if ends is None:
         return True
-    store = await asyncio.to_thread(SessionStore.open_readonly, path)
+    store = await open_owned_store(SessionStore.open_readonly, path)
     try:
         if not await store.run(_continues, store, ends):
             logger.warning("session-sync: %r was continued elsewhere", session_id)
@@ -742,15 +747,22 @@ class SessionMirrorWriter:
         """The name the user gave a session, empty when it has none here."""
         return self._saved(session_id, "name") if _is_file_name(session_id) else ""
 
+    def ends_left_by(self, session_id: str, node: str) -> dict[str, int] | None:
+        """What a session had when another machine took it from ``node``, if known."""
+        if not _is_file_name(session_id):
+            return None
+        return ends_left_by(self._meta_of(session_id, MACHINE_KEYS), node)
+
     def _saved(self, session_id: str, key: str) -> str:
         """What the file of a session says under ``key``, empty without a file."""
+        return str(self._meta_of(session_id, (key,)).get(key) or "")
+
+    def _meta_of(self, session_id: str, keys: tuple[str, ...]) -> Mapping[str, Any]:
+        """The metadata of a session with at least ``keys``, empty without a file."""
         if session_id in self._stores:
-            meta = self.store_for(session_id).meta
-        elif (path := self.path_of(session_id)).exists():
-            meta = read_session_meta(path, keys=(key,))
-        else:
-            return ""
-        return str(meta.get(key) or "")
+            return self.store_for(session_id).meta
+        path = self.path_of(session_id)
+        return read_session_meta(path, keys=keys) if path.exists() else {}
 
     def _may_write(self, session_id: str, sender: str) -> bool:
         """Whether ``sender`` has the session, or is the first to send it."""

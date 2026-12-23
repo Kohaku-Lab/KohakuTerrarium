@@ -10,10 +10,12 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.studio.sessions.remote_meta import own_name
+from kohakuterrarium.terrarium.creature.ids import name_with_machine
 from kohakuterrarium.terrarium.creature.naming import (
     rename_creature as _rename_live_creature,
 )
 from kohakuterrarium.terrarium.graph.manifest import save_display_name
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.logging import get_logger
 
@@ -81,10 +83,56 @@ def show_creature_as(engine: "Terrarium", creature: "Creature", name: str) -> No
         logger.warning("creature name persist failed", error=str(exc))
 
 
+def _graph_of(service: "TerrariumService", creature_id: str) -> str:
+    """The graph of a creature on any machine; empty where there is only this one."""
+    names = getattr(service, "names", None)
+    return next((place[0] for place in names.get(creature_id)), "") if names else ""
+
+
+def _teammates(service: "TerrariumService", graph_id: str) -> set[str]:
+    """The graphs on other machines that make a team with this one."""
+    if not graph_id or getattr(service, "names", None) is None:
+        return set()
+    return record_of(service).team_of(service, graph_id) - {graph_id}
+
+
+def of_team(
+    service: "TerrariumService", *, graph_id: str = "", creature_id: str = ""
+) -> dict[str, bool]:
+    """What a rename tells a machine about a team that goes on on other ones."""
+    graph_id = graph_id or _graph_of(service, creature_id)
+    return {"in_team": True} if _teammates(service, graph_id) else {}
+
+
+def free_in_team(service: "TerrariumService", creature_id: str, name: str) -> str:
+    """``name``, with its machine when a teammate on another one is called that already.
+
+    A number follows when that is taken too.
+    """
+    graph_id = _graph_of(service, creature_id)
+    teammates = _teammates(service, graph_id)
+    if not teammates:
+        return name
+    names, record = service.names, record_of(service)
+
+    def is_taken(called: str) -> bool:
+        places = {*names.get(called), *record.names.get(called, ())}
+        return any(place[0] in teammates for place in places)
+
+    if not is_taken(name):
+        return name
+    node = next(place[1] for place in names.get(creature_id) if place[0] == graph_id)
+    name = free = name_with_machine(name, node)
+    number = 2
+    while is_taken(free):
+        free, number = f"{name}_{number}", number + 1
+    return free
+
+
 async def rename_remote_creature(
     service: "TerrariumService", creature_id: str, name: str
 ) -> dict:
-    """Rename a creature on its machine and return its status.
+    """Rename a creature on its machine and return its status, with the name it got.
 
     A machine with an older KohakuTerrarium keeps the name; there only the session
     is shown under the new one.
@@ -96,7 +144,9 @@ async def rename_remote_creature(
     home_lookup = getattr(service, "_home", None)
     if not isinstance(home_lookup, dict) or creature_id not in home_lookup:
         raise KeyError(f"creature {creature_id!r} not found")
-    args = {"creature_id": creature_id, "name": name}
+    name = free_in_team(service, creature_id, name)
+    team = of_team(service, creature_id=creature_id)
+    args = {"creature_id": creature_id, "name": name, **team}
     try:
         status = await service.node_call(
             "sessions.rename_creature", args, creature=creature_id
@@ -106,7 +156,7 @@ async def rename_remote_creature(
     # The host finds creatures by name too.
     known = await service.list_creatures()
     session_id = status["graph_id"]
-    alone = sum(info.graph_id == session_id for info in known) == 1
+    alone = not team and sum(info.graph_id == session_id for info in known) == 1
     if (meta := meta_registry.get(session_id)) is not None:
         if meta.get("creature_id") == creature_id:
             meta["creature_name"] = name
@@ -125,6 +175,7 @@ async def rename_remote_session(
     node = meta["on_node"]
     if node in service.connected_nodes():
         args = {"session_id": session_id, "name": name}
+        args |= of_team(service, graph_id=session_id)
         try:
             await service.node_call("sessions.rename", args, node=node)
         except NodeOperationError:

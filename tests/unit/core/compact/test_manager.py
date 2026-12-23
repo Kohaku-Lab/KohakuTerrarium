@@ -21,8 +21,8 @@ from kohakuterrarium.core.compact.branch import (
     summary_source_path,
     current_path,
 )
+from kohakuterrarium.core.compact.carry import CARRIED
 from kohakuterrarium.core.compact.manager import (
-    COMPACT_PROMPT,
     DEFAULT_KEEP_RECENT,
     DEFAULT_MAX_TOKENS,
     DEFAULT_TARGET,
@@ -40,10 +40,12 @@ from kohakuterrarium.core.compact.text import (
     EARLIER_SUMMARY_PREFIX,
     format_messages_for_summary,
     split_for_summary,
+    summary_prompt,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.elide import estimate_messages_tokens
 from kohakuterrarium.core.conversation.slips import WORKING_SLIP
+from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.llm.message import create_message
 from kohakuterrarium.session.store import SessionStore
@@ -828,7 +830,8 @@ class TestSummarize:
         assert out == "summary text"
         # Compact prompt prepended.
         sent_messages = llm.calls[0][0]
-        assert sent_messages[0]["content"] == COMPACT_PROMPT
+        assert sent_messages[0]["content"] == summary_prompt(16_000)
+        assert llm.calls[0][1]["max_tokens"] == 16_000
 
     async def test_summary_never_quotes_a_note_meant_for_the_model(self):
         llm = _LLM(
@@ -955,6 +958,54 @@ class TestRunCompact:
         # snapshot_event_id set to max event_id.
         assert store.state["alice:snapshot_event_id"] == 5
         assert "alice:last_compact_time" in store.state
+
+    async def test_the_summarizer_is_told_how_the_conversation_goes_on(self):
+        conv, llm = _build_conversation(n_user=10), _LLM(chunks=["S"])
+        await _build_mgr(conversation=conv, llm=llm)._run_compact()
+        asked = llm.calls[0][0][1]["content"]
+        summarized, after = asked.split("the conversation goes on")
+        # The cut lies before a user message: the next turn is none of its business.
+        kept = conv.get_messages()[2]
+        assert kept.role == "user"
+        assert f"[user]: {kept.content}" not in asked and "They begin" not in after
+
+    async def test_a_fact_the_next_summary_leaves_out_is_carried_over(self):
+        conv, store = _build_conversation(n_user=10), _Store()
+        router = _Router()
+        llm = _LLM(chunks=["### Key Facts\n- Serial K12179\n- Valve 4002 EUR"])
+        mgr = _build_mgr(conversation=conv, llm=llm, store=store, router=router)
+        await mgr._run_compact()
+        first = conv.get_messages()[1].content
+        assert CARRIED not in first
+
+        for number in range(10, 20):
+            conv.append("user", f"u{number}")
+            conv.append("assistant", f"a{number}")
+        llm.chunks = ["### Key Facts\n- Valve 4002 EUR"]
+        await mgr._run_compact()
+        second = conv.get_messages()[1].content
+        assert "K12179" in second.split(CARRIED)[1]
+        assert second.count("4002 EUR") == 1
+
+        # What the output shows and the session keeps is the text the model reads.
+        shown = [meta["summary"] for kind, _, meta in router.calls if "summary" in meta]
+        assert "K12179" in shown[-1]
+
+    async def test_a_carried_list_keeps_to_a_part_of_the_summary_room(self):
+        conv = _build_conversation(n_user=10)
+        facts = "\n".join(f"- Part {n} serial K{n}" for n in range(10_000, 12_000))
+        llm = _LLM(chunks=["### Key Facts\n" + facts])
+        mgr = _build_mgr(conversation=conv, llm=llm)
+        mgr.config.max_tokens = 32_000
+        await mgr._run_compact()
+        for number in range(10, 20):
+            conv.append("user", f"u{number}")
+            conv.append("assistant", f"a{number}")
+        llm.chunks = ["Nothing."]
+        await mgr._run_compact()
+        text = conv.get_messages()[1].content
+        assert "K10000" in text and "K11999" not in text
+        assert text_tokens(text.split("Nothing.")[1]) <= 500
 
     async def test_plugin_veto(self):
         conv = _build_conversation(n_user=10)
@@ -1150,7 +1201,9 @@ class TestSpliceSafety:
         await mgr._run_compact()
         assert mgr._compact_count == 1
         summary_inputs = "".join(str(messages) for messages, _kw in llm.calls)
-        assert "I will run bash now" not in summary_inputs, (
+        summarized, after = summary_inputs.split("the conversation goes on")
+        assert "I will run bash now" in after
+        assert "I will run bash now" not in summarized, (
             "announcement kept raw in the live zone must not ALSO be " "summarized"
         )
         final = [str(m.content) for m in conv.get_messages()]

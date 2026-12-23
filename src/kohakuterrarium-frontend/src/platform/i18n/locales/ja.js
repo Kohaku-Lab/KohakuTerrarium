@@ -30,7 +30,7 @@ export default {
   "settings.providers.removeProvider": "プロバイダーを削除",
 
   "lab.library.title": "ライブラリ",
-  "common.agent": "エージェント",
+  "common.agent": "クリーチャー",
   "common.cached": "キャッシュ済み",
   "common.cancel": "キャンセル",
   "common.back": "戻る",
@@ -94,10 +94,6 @@ export default {
   "sessions.deleteFailed": "削除に失敗しました: {message}",
   "sessions.buildEmbeddings": "埋め込みを構築",
   "sessions.rebuildEmbeddings": "埋め込みを再構築",
-
-  "sessionViewer.find.noIndex":
-    "このセッションにはベクトルインデックスがありません。意味検索・ハイブリッド検索を有効にするにはインデックスを構築してください。",
-  "sessionViewer.find.buildEmbeddings": "埋め込みを構築",
 
   "indexBuild.titleBuild": ({ name }) => `埋め込みを構築 — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `埋め込みを再構築 — ${name}`,
@@ -268,6 +264,14 @@ export default {
   "settings.desktop.summonUnavailable":
     "このショートカットは使用できません。他のアプリが使用している可能性があります。",
   "settings.desktop.trayTitle": "トレイで実行を続ける",
+  "settings.desktop.trayGem":
+    "ここには Gem が住んでいるので、これをオフにしても KT はトレイに残ります。",
+  "settings.desktop.stayTitle": "ここには Gem が住んでいます",
+  "settings.desktop.stayHint":
+    "ウィンドウを閉じても KT は動き続けます。KT を終了すると、次に開くまで Gem も含めてすべて止まります。",
+  "settings.desktop.stayQuit": "KT を終了",
+  "settings.desktop.stayAsk":
+    "KT は終了し、次に KT を開くまでここの Gem は眠ります。終了しますか？",
   "settings.desktop.trayHint":
     "ウィンドウを閉じても終了せず非表示になるので、クリーチャーは動き続けます。トレイアイコンに待機中の項目が表示されます。終了はトレイのメニューから行います。",
   "settings.desktop.updateTitle": "アプリの更新",
@@ -318,7 +322,6 @@ export default {
   "settings.backends.name": "プロバイダー名",
   "settings.backends.backendType": "バックエンドの種類",
   "settings.backends.baseUrl": "ベース URL",
-  "settings.backends.deleteConfirm": "このプロバイダーを削除しますか？",
   "settings.backends.providerName": "プロバイダーの識別名",
   "settings.backends.providerNameHint":
     "プロバイダー固有のツールが照合に使う互換キーです。既定はプロバイダー名です。「codex」にすると、自分のエンドポイントで Codex 互換ツールを使えます。",
@@ -481,7 +484,7 @@ export default {
   "chat.processingRetryBg": "KohakUwUing... (再試行を待機中… + バックグラウンド{n}件)",
   "chat.processingStreaming": "KohakUwUing... (ストリーミング中)",
   "chat.processingStreamingBg": "KohakUwUing... (ストリーミング中 + バックグラウンド{n}件)",
-  "chat.writingApp": "アプリを作成中… {size}",
+  "chat.writingCanvas": "キャンバスに書き込み中… {size}",
   "chat.writingTool": "{tool} の引数を作成中… {size}",
   "app.reload": "再読み込み",
   "app.source": "ソースを表示",
@@ -520,12 +523,19 @@ export default {
   "chat.file.noData": "このファイルには表示するデータがありません。",
   "app.loading": "アプリを読み込み中…",
   "app.scriptError": "アプリでエラーが発生しました: {error}",
+  "app.errorAtLine": "{line} 行目: {message}",
+  "app.errorTold": "クリーチャーにも伝わります。",
   "app.dismiss": "閉じる",
   "app.sent": "アプリが送信: {name}",
   "app.openLinkTitle": "アプリのリンクを開きますか？",
   "app.open": "開く",
   "app.cancel": "キャンセル",
   "chat.processingWaitingBg": "KohakUwUing... (バックグラウンド{n}件を待機中)",
+  "chat.row.serverRestarted": "サーバーが再起動しました。クリーチャーは続きから作業します。",
+  "chat.unsent": "未送信",
+  "chat.unsentHint":
+    "このメッセージが処理される前に KT が停止しました。送信するか、取り消してください。",
+  "chat.unsentSend": "このメッセージを送信",
   "chat.queued": "待機中",
   "chat.waitingResult": "{name} の結果",
   "chat.waitingTrigger": "トリガー",
@@ -533,6 +543,7 @@ export default {
   "chat.selectTab": "タブを選択...",
   "chat.sendToChannel": "{channel} チャンネルに送信...",
   "chat.messagePlaceholder": "メッセージを入力...",
+  "chat.creatureGone": "{name} はもうこのセッションにいません",
   "chat.closeTab": "{tab} タブを閉じる",
   "chat.compactContext": "コンテキストを圧縮",
   "chat.clearContext": "コンテキストを消去",
@@ -1330,8 +1341,6 @@ export default {
   "studio.module.hooks.group.subagent": "サブエージェント",
   "studio.module.hooks.group.event": "イベント",
   "studio.module.hooks.group.other": "その他",
-  "sessionViewer.trace.turn.loadMore": "さらにイベントを読み込む",
-  "sessionViewer.detail.title": "イベントの詳細",
 
   // ─── Cluster (lab-host マルチノード UI) ──────────────────────────
   "cluster.pill.hostOnly": "LAB · ホストのみ",
@@ -1360,8 +1369,11 @@ export default {
   "cluster.settings.disconnected": "{node} を切断しました",
   "cluster.settings.block": "ブロック",
   "cluster.settings.blockConfirm":
-    "{node} をブロックしますか？ ブロックを解除するまで再び参加できません。",
+    "{node} をブロックしますか？ ブロックを解除するまで、このマシンは別の名前でも参加できません。",
   "cluster.settings.blocked": "{node} をブロックしました",
+  "cluster.settings.isBlocked": "ブロック中",
+  "cluster.settings.unblock": "ブロック解除",
+  "cluster.settings.unblocked": "{node} のブロックを解除しました",
   "cluster.settings.spawnClient": "クライアントを起動…",
   "cluster.settings.rotateToken": "ペアリングトークンを更新",
   "cluster.settings.rotateConfirm":
@@ -1383,6 +1395,8 @@ export default {
   "cluster.wizard.copyFailed": "クリップボードを使えません。コマンドを手でコピーしてください。",
   "cluster.wizard.runHint":
     "ワーカーで実行してください。ワーカーは自分の ~/.kohakuterrarium を使い、準備ができると接続します。",
+  "cluster.wizard.atLogin":
+    "そのコンピューターにログインするたびにワーカーを自動で起動するには、同じコマンドの最後に --at-login on を付けてもう一度実行します（Windows、macOS）。Linux では kt service install --client を使います。",
 
   "common.back": "戻る",
   "resumeImages.title": "過去の画像を読み込めません",
@@ -1535,6 +1549,7 @@ export default {
   "shell.tab.closeRight": "右側のタブを閉じる",
   "shell.tab.moveToWindow": "新しいウィンドウに移す",
   "shell.tab.dashboardLocked": "ダッシュボードのタブは閉じられません",
+  "shell.tab.suffix.talk": "チャット",
   "shell.tab.suffix.watch": "監視",
   "shell.tab.suffix.creature": "クリーチャー",
   "shell.tab.suffix.module": "モジュール",

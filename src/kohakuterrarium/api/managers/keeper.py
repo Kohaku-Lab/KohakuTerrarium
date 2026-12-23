@@ -1,13 +1,13 @@
-"""Keeps a host beside every engine whose account has managers of its whole KT.
+"""Keeps the managers of every account at work, on the node the account works in.
 
-An engine of an account can be replaced while the server runs. The keeper looks once
-a minute, so its managers go on in the new one, and those of a closed account stop.
+A node can be replaced while the server runs, and its process can start again. The
+keeper looks once a minute, and at once when a process comes back, so that its
+managers go on there; those of a closed account stop.
 """
 
 import asyncio
-from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Generic, Protocol, TypeVar
+from typing import Any
 
 from fastapi import HTTPException
 
@@ -18,55 +18,51 @@ from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.scopes import _user_session_dir
 from kohakuterrarium.api.auth.users import get_user_by_id, list_users
 from kohakuterrarium.api.deps import _session_dir, has_accounts, service_of
-from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 TEND_EVERY_S = 60
+STOP_WITHIN_S = 20
 SHARED = ""
 
 
-class Host(Protocol):
-    """The managers of one account in one engine."""
+class AccountManagers:
+    """Asks the managers of one kind of one account."""
 
-    engine: Any
+    def __init__(self, keeper: "Keeper", user: User | None) -> None:
+        self._keeper = keeper
+        self._user = user
 
-    def living(self) -> Sequence[Any]:
-        """Those who are there now."""
-
-    async def start(self) -> None: ...
-
-    async def stop(self) -> None: ...
-
-    async def tend(self) -> None:
-        """Bring in who was saved and is not there yet."""
+    async def ask(self, name: str, /, **args: Any) -> Any:
+        """Run the operation ``name`` of their :class:`studio.manage.hosts.Hosts`."""
+        return await self._keeper.ask(self._user, name, **args)
 
 
-HostT = TypeVar("HostT", bound=Host)
-
-
-class Keeper(Generic[HostT]):
-    """All hosts of one kind in a server, by account.
+class Keeper:
+    """The managers of one kind in a server, by account.
 
     The empty name is a server without accounts.
     """
 
+    #: The kind whose operations are asked.
+    KIND = ""
     #: What a caller without a login is told.
     WHOSE = "Log in: this belongs to an account"
 
     def __init__(self, app: Any) -> None:
         self._app = app
-        self._hosts: dict[str, HostT] = {}
-        self._lock = asyncio.Lock()
+        # The service whose node was asked last, and how many managers are there.
+        self._asked: dict[str, Any] = {}
+        self._living: dict[str, int] = {}
         self._task: asyncio.Task | None = None
-
-    def _make(self, service: Any, reach: Reach) -> HostT:
-        """A host that has not started."""
-        raise NotImplementedError
+        self._has_looked = False
+        self._look = asyncio.Event()
+        self._lock = asyncio.Lock()
 
     def _has_saved(self, session_dir: Path) -> bool:
-        """Whether an account needs a host before somebody asks (requires blocking)."""
+        """Whether an account needs them before somebody asks (requires blocking)."""
         raise NotImplementedError
 
     def start(self, after: asyncio.Task | None = None) -> None:
@@ -75,64 +71,100 @@ class Keeper(Generic[HostT]):
 
     def has_any(self) -> bool:
         """Whether somebody is there who will need this server again."""
-        return any(host.living() for host in list(self._hosts.values()))
+        return any(self._living.values())
+
+    def may_have_any(self) -> bool:
+        """The same, and true until the first look has told."""
+        return not self._has_looked or self.has_any()
 
     async def stop(self) -> None:
         if self._task is not None:
             self._task.cancel()
             await asyncio.gather(self._task, return_exceptions=True)
         async with self._lock:
-            hosts, self._hosts = list(self._hosts.values()), {}
-            for host in hosts:
-                await host.stop()
+            for name in list(self._asked):
+                await self._part_from(name)
 
-    async def host(self, user: User | None) -> HostT:
-        """The host for the account of a request, started when it is needed."""
+    def of(self, user: User | None) -> AccountManagers:
+        """The managers for the account of a request."""
         isolated = self._isolated
         if isolated and user is None:
             raise HTTPException(401, self.WHOSE)
-        async with self._lock:
-            return await self._host_for(user if isolated else None)
+        return AccountManagers(self, user if isolated else None)
+
+    async def ask(self, user: User | None, operation: str, /, **args: Any) -> Any:
+        name, service = _name(user), self._service(user)
+        if self._asked.get(name) is not service:
+            async with self._lock:
+                await self._move_to(name, service)
+        account = await asyncio.to_thread(self._account, user)
+        found = await ask_here(
+            service, f"{self.KIND}.{operation}", account=account, **args
+        )
+        self._living[name] = found["living"]
+        return found["answer"]
+
+    async def _move_to(self, name: str, service: Any) -> None:
+        if self._asked.get(name) is service:
+            return
+        await self._part_from(name)
+        self._asked[name] = service
+        if (directory := directory_of(service)) is not None:
+            directory.on_start.append(self._look.set)
+
+    async def _part_from(self, name: str, *, closed: bool = False) -> None:
+        """Stop them on the node that was asked last.
+
+        A node process that ends stops its own; it goes on when only the account is
+        ``closed``.
+        """
+        self._living.pop(name, None)
+        service = self._asked.pop(name, None)
+        if service is None or (directory_of(service) is not None and not closed):
+            return
+        try:
+            await asyncio.wait_for(
+                ask_here(service, f"{self.KIND}.stop"), STOP_WITHIN_S
+            )
+        except Exception:  # noqa: BLE001 - the others stop all the same
+            logger.exception("The managers of an account did not stop", kind=self.KIND)
 
     async def _keep(self, after: asyncio.Task | None) -> None:
         if after is not None:
             await asyncio.wait([after])
         while True:
+            self._look.clear()
             try:
                 await self.tend()
             except Exception:  # noqa: BLE001 - the next look may do better
-                logger.exception(
-                    "Looking after the hosts failed", keeper=type(self).__name__
-                )
-            await asyncio.sleep(TEND_EVERY_S)
+                logger.exception("Looking after the managers failed", kind=self.KIND)
+            self._has_looked = True
+            try:
+                await asyncio.wait_for(self._look.wait(), TEND_EVERY_S)
+            except asyncio.TimeoutError:
+                pass
 
     async def tend(self) -> None:
-        """Bring the hosts in step with the accounts and engines there are now."""
+        """Bring the managers in step with the accounts and nodes there are now."""
         if not self._isolated:
             accounts: list[User | None] = [None]
         else:
             accounts = await asyncio.to_thread(_active_users)
+        known = {_name(user) for user in accounts}
         async with self._lock:
-            known = {_name(user) for user in accounts}
-            for name in set(self._hosts) - known:
-                await self._hosts.pop(name).stop()
-            for user in accounts:
-                if _name(user) in self._hosts or await asyncio.to_thread(
-                    self._has_saved, self._folder(user)
-                ):
-                    await (await self._host_for(user)).tend()
-
-    async def _host_for(self, user: User | None) -> HostT:
-        service = self._service(user)
-        host = self._hosts.get(_name(user))
-        if host is not None:
-            if host.engine is service.engine:
-                return host
-            await host.stop()
-        reach = await asyncio.to_thread(self._reach, user)
-        host = self._hosts[_name(user)] = self._make(service, reach)
-        await host.start()
-        return host
+            for name in set(self._asked) - known:
+                await self._part_from(name, closed=True)
+        needed = [
+            user
+            for user in accounts
+            if _name(user) in self._asked
+            or await asyncio.to_thread(self._has_saved, self._folder(user))
+        ]
+        for user in needed:
+            # Their node processes start side by side.
+            self._service(user)
+        for user in needed:
+            await self.ask(user, "tend")
 
     @property
     def _isolated(self) -> bool:
@@ -144,16 +176,18 @@ class Keeper(Generic[HostT]):
     def _folder(self, user: User | None) -> Path:
         return Path(_session_dir()) if user is None else _user_session_dir(user.id)
 
-    def _reach(self, user: User | None) -> Reach:
+    def _account(self, user: User | None) -> dict[str, Any]:
+        """What the operations have to know of an account."""
         if user is None:
-            return Reach(session_dir=self._folder(None))
-        return Reach(
-            session_dir=self._folder(user),
-            owner=str(user.id),
-            user_id=user.id,
-            folder=str(account_folder(user.id) or ""),
-            refuses=lambda path: self._paths_now(user.id).refuses(path),
-        )
+            return {"session_dir": str(self._folder(None)), "folders": None}
+        paths = self._paths_now(user.id)
+        return {
+            "session_dir": str(self._folder(user)),
+            "owner": str(user.id),
+            "user_id": user.id,
+            "folder": str(account_folder(user.id) or ""),
+            "folders": None if paths.everything else paths.scope.given,
+        }
 
     def _paths_now(self, user_id: int) -> HostPaths:
         """What an account may name at present; its administrator can change it."""
@@ -173,4 +207,4 @@ def _active_users() -> list[User]:
         return [user for user in list_users(conn) if user.is_active]
 
 
-__all__ = ["Keeper"]
+__all__ = ["AccountManagers", "Keeper"]

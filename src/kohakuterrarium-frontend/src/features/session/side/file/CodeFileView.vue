@@ -1,14 +1,14 @@
 <template>
-  <div ref="scroller" class="kt-file-code h-full overflow-auto" tabindex="0" data-test="file-code">
+  <div ref="scroller" class="kt-file-code h-full overflow-auto" :class="picking ? 'kt-file-code--picking' : ''" tabindex="0" data-test="file-code" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="giveUp" @pointerleave="onLeave">
     <div v-if="wrapped" class="kt-file-code__rows">
-      <div v-for="(row, i) in wrapped" :key="i" class="kt-file-code__row" :class="range && i + 1 >= range.from && i + 1 <= range.to ? 'kt-file-code__row--marked' : ''" :data-line="i + 1">
+      <div v-for="(row, i) in wrapped" :key="i" class="kt-file-code__row" :class="marked && i + 1 >= marked.from && i + 1 <= marked.to ? 'kt-file-code__row--marked' : ''" :data-line="i + 1">
         <span class="kt-file-code__number" aria-hidden="true">{{ i + 1 }}</span>
         <!-- eslint-disable-next-line vue/no-v-html -->
         <code class="hljs" v-html="row" />
       </div>
     </div>
     <div v-else class="relative flex min-w-max min-h-full">
-      <div v-if="range" class="kt-file-code__range" :style="{ top: `calc(var(--pad) + ${range.from - 1} * var(--row))`, height: `calc(${range.to - range.from + 1} * var(--row))` }" data-test="file-code-range" />
+      <div v-if="marked" class="kt-file-code__range" :style="{ top: `calc(var(--pad) + ${marked.from - 1} * var(--row))`, height: `calc(${marked.to - marked.from + 1} * var(--row))` }" data-test="file-code-range" />
       <pre class="kt-file-code__gutter" aria-hidden="true">{{ numbers }}</pre>
       <!-- eslint-disable-next-line vue/no-v-html -->
       <pre class="kt-file-code__text"><code class="hljs" v-html="html" /></pre>
@@ -22,16 +22,19 @@ import { computed, nextTick, ref, watch } from "vue"
 import { countLines, highlightFile, htmlLines } from "@/features/session/model/files/codeLines"
 import "@/features/chat/message/code-theme.css"
 
-/** A read-only text file with line numbers; `line`..`endLine` is marked and scrolled to. `wrap` breaks long lines, unless the file has too many. */
+/** A read-only text file with line numbers; `line`..`endLine` is marked and scrolled to. `wrap` breaks long lines, unless the file has too many. While `picking`, a click or drag takes lines and emits `pick` with `{from, to}`. */
 const props = defineProps({
   text: { type: String, required: true },
   language: { type: String, default: "" },
   line: { type: Number, default: null },
   endLine: { type: Number, default: null },
   wrap: { type: Boolean, default: false },
+  picking: { type: Boolean, default: false },
 })
+const emit = defineEmits(["pick"])
 
 const ROW_PX = 20
+const PAD_PX = 10
 const MAX_WRAPPED = 5000
 const scroller = ref(null)
 const html = computed(() => highlightFile(props.text, props.language))
@@ -42,6 +45,49 @@ const range = computed(() => {
   if (!props.line || props.line > lines.value) return null
   return { from: props.line, to: Math.min(lines.value, Math.max(props.line, props.endLine || 0)) }
 })
+
+// The lines under the pointer; `start` is where a press began.
+const picked = ref(null)
+let start = 0
+const marked = computed(() => picked.value || range.value)
+
+function lineAt(event) {
+  const row = event.target.closest?.("[data-line]")
+  if (row) return Number(row.dataset.line)
+  const { top } = scroller.value.getBoundingClientRect()
+  const line = Math.floor((event.clientY - top + scroller.value.scrollTop - PAD_PX) / ROW_PX) + 1
+  return Math.min(lines.value, Math.max(1, line))
+}
+function mark(event) {
+  const line = lineAt(event)
+  const from = start || line
+  picked.value = { from: Math.min(from, line), to: Math.max(from, line) }
+}
+function onDown(event) {
+  if (!props.picking || event.button) return
+  start = lineAt(event)
+  mark(event)
+}
+function onMove(event) {
+  // A finger that moves scrolls.
+  if (props.picking && event.pointerType !== "touch") mark(event)
+}
+function onUp(event) {
+  if (!props.picking || !start) return
+  mark(event)
+  const lines = picked.value
+  start = 0
+  picked.value = null
+  emit("pick", lines)
+}
+function onLeave() {
+  if (!start) picked.value = null
+}
+function giveUp() {
+  start = 0
+  picked.value = null
+}
+watch(() => props.picking, giveUp)
 
 watch(
   () => [range.value, props.text, props.wrap],
@@ -66,6 +112,10 @@ watch(
   background: var(--kg-code);
   color: var(--kg-text);
   font-size: 12px;
+}
+.kt-file-code--picking {
+  cursor: crosshair;
+  user-select: none;
 }
 .kt-file-code__gutter,
 .kt-file-code__text,

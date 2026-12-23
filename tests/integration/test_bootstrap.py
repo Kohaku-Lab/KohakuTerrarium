@@ -344,16 +344,19 @@ class TestBootstrapIntegration:
         # the entries are ``memory``, which every creature has, ``skill``
         # (auto-registered by _init_controller because skill discovery
         # always produces a registry) and the
-        # default-on ``ui.apps`` plugin's ``show_app``, which the model does
+        # default-on ``ui.apps`` plugin's ``canvas``, which the model does
         # not see while no client draws ``kt.app``, and the default-on
-        # ``persistent`` plugin's ``wake_later``, hidden while the mode is off.
+        # ``persistent`` plugin's ``wake_later``, hidden while the mode is off, and
+        # the ``computer`` plugin's two tools.
         assert sorted(agent.registry.list_tools()) == [
+            "canvas",
+            "computer_do",
+            "computer_look",
             "memory",
-            "show_app",
             "skill",
             "wake_later",
         ]
-        assert "show_app" not in agent.get_system_prompt()
+        assert "canvas" not in agent.get_system_prompt()
         assert "wake_later" not in agent.get_system_prompt()
 
         # _init_executor -> executor + session wired off the registry.
@@ -901,7 +904,9 @@ class TestBootstrapIntegration:
             "memory",
             "read",
             "skill",
-            "show_app",
+            "canvas",
+            "computer_do",
+            "computer_look",
             "wake_later",
         }
         assert "read" in agent.executor._tools

@@ -23,8 +23,8 @@
         <!-- Summary -->
         <div class="card p-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-[12px]">
           <Stat :label="t('sessionViewer.diff.shared')" :value="String(result.shared_prefix_length)" />
-          <Stat :label="`${result.a.session_name}`" :value="`${result.a.total_messages} msgs`" />
-          <Stat :label="`${result.b.session_name}`" :value="`${result.b.total_messages} msgs`" />
+          <Stat :label="`${result.a.session_name}`" :value="t('sessionViewer.diff.messages', { n: result.a.total_messages })" />
+          <Stat :label="`${result.b.session_name}`" :value="t('sessionViewer.diff.messages', { n: result.b.total_messages })" />
           <Stat :label="t('sessionViewer.diff.changed')" :value="result.identical ? '0' : `${result.a_only.length}+${result.b_only.length}`" />
         </div>
 

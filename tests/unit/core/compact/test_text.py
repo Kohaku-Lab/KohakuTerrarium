@@ -14,6 +14,8 @@ from kohakuterrarium.core.compact.text import (
     extract_message_text,
     format_messages_for_summary,
     summary_input,
+    summary_prompt,
+    what_follows,
 )
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
@@ -179,3 +181,54 @@ def test_summary_input_reads_as_one_conversion_of_all_messages():
     assert text == format_messages_for_summary(whole.get_messages())
     assert text.startswith("[user]: first\n\n[user]: u0\n\n[user]: p1\n\n[tool]: t3")
     assert summary_input([]) == ""
+
+
+def test_the_summary_prompt_names_the_room_and_keeps_the_facts_of_the_one_before():
+    small, large = summary_prompt(2_000), summary_prompt(16_000)
+    assert "Stay below 700 words" in small and "Stay below 5600 words" in large
+    for text in (small, large):
+        assert "Carry every fact in it over with its exact value" in text
+        assert "Never point to it" in text
+        assert "merge its information" not in text
+
+
+def test_a_summary_reads_the_beginning_and_the_end_of_a_long_tool_result():
+    text = "FIRST" + "x" * 100_000 + "LAST"
+    message = create_message("tool", text, tool_call_id="1")
+    short = format_messages_for_summary([message])
+    assert short.startswith("[tool]: FIRSTx") and "xLAST\n" in short
+    assert f"({len(text)} chars total)" in short and len(short) < 600
+    whole = create_message("tool", "y" * 500, tool_call_id="1")
+    assert format_messages_for_summary([whole]) == "[tool]: " + "y" * 500
+
+
+def test_what_follows_shows_the_first_messages_that_stay():
+    text = what_follows(
+        [
+            create_message("assistant", "The firmware\nis 9.12.0."),
+            create_message("assistant", "x" * 1000),
+            create_message("assistant", "far away"),
+        ]
+    )
+    assert "conversation goes on" in text
+    assert "[assistant]: The firmware is 9.12.0." in text
+    assert "x" * 300 + "..." in text and "x" * 301 not in text
+    assert "far away" not in text
+
+
+def test_what_follows_shows_nothing_of_the_next_turn():
+    answer = create_message("assistant", "ANSWER")
+    text = what_follows([answer, create_message("user", "NEXT-TURN"), answer])
+    assert text.count("ANSWER") == 1 and "NEXT-TURN" not in text
+    later = what_follows([create_message("user", "NEXT-TURN"), answer])
+    assert "conversation goes on" in later
+    assert "ANSWER" not in later and "NEXT-TURN" not in later
+
+
+def test_what_follows_says_nothing_of_a_tool_result_or_an_empty_message():
+    call = create_message("assistant", "", tool_calls=[{"id": "1"}])
+    result = create_message("tool", "RAW", tool_call_id="1")
+    text = what_follows([call, result])
+    assert "conversation goes on" in text
+    assert "RAW" not in text and "They begin" not in text
+    assert what_follows([]) == ""

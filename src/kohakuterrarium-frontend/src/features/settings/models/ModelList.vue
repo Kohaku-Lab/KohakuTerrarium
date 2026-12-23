@@ -23,15 +23,16 @@
     <div class="flex-1 min-h-0 overflow-y-auto p-2">
       <section v-for="group in groups" :key="group.provider" class="mb-3" :data-provider="group.provider">
         <h3 class="px-2 py-1 flex items-center gap-2 kt-text-caption uppercase tracking-wider text-warm-500">
-          <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="group.ready ? 'bg-aquamarine' : 'bg-warm-300 dark:bg-warm-600'" :title="group.ready ? t('settings.models.ready') : t('settings.models.noKey')" />
+          <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="group.ready ? 'bg-aquamarine' : 'bg-warm-300 dark:bg-warm-600'" :title="t(group.ready ? 'settings.models.ready' : group.missing ? 'switcher.providerMissing' : 'settings.models.noKey')" />
           <span class="flex-1 min-w-0 truncate">{{ group.provider }}</span>
           <span>{{ group.presets.length }}</span>
         </h3>
         <div v-for="preset in group.presets" :key="presetKey(preset)" class="group relative">
-          <button type="button" class="w-full min-h-14 px-3 py-2 rounded-lg text-left flex flex-col gap-0.5 transition-colors" :class="[presetKey(preset) === selectedKey ? 'bg-iolite/10' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800', preset.available === false && 'opacity-60']" :aria-current="presetKey(preset) === selectedKey ? 'true' : undefined" data-model-row @click="emit('select', preset)">
+          <button type="button" class="w-full min-h-14 px-3 py-2 rounded-lg text-left flex flex-col gap-0.5 transition-colors" :class="[presetKey(preset) === selectedKey ? 'bg-iolite/10' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800', preset.available === false && 'opacity-75']" :aria-current="presetKey(preset) === selectedKey ? 'true' : undefined" data-model-row @click="emit('select', preset)">
             <span class="flex items-center gap-1.5 min-w-0 pr-7">
               <span class="kt-text-body font-medium truncate" :class="presetKey(preset) === selectedKey ? 'text-iolite dark:text-iolite-light' : 'text-warm-800 dark:text-warm-100'">{{ preset.name }}</span>
               <span v-if="preset.is_default" class="chip-aqua shrink-0">{{ t("settings.models.isDefault") }}</span>
+              <span v-if="preset.provider_missing" class="chip-amber shrink-0" data-provider-missing>{{ t("switcher.providerMissing") }}</span>
               <span v-if="preset.source === 'user'" class="chip-iolite shrink-0">{{ t("settings.models.user") }}</span>
             </span>
             <span class="kt-text-caption font-mono text-warm-500 truncate">{{ preset.model }}</span>

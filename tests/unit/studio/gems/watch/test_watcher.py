@@ -1,6 +1,9 @@
 """``studio/manage/watch``: what a Gem hears of, and what leaves it asleep."""
 
 import asyncio
+import time
+
+import pytest
 
 from tests.helpers.waiting import wait_until
 
@@ -51,16 +54,28 @@ async def test_a_session_that_makes_much_news_is_told_together(life, ruby):
     assert calm <= len(life.wakes(start)) <= calm + 5 + 3600 / longest
 
 
-async def test_what_the_user_interrupts_is_no_reason(life, ruby):
+@pytest.mark.parametrize("slow", ["", "file", "wake"])
+async def test_what_the_user_interrupts_is_no_reason(life, ruby, monkeypatch, slow):
     creature = await life.creature("helper", "Mine")
     await life.service.toggle_plugin(creature.creature_id, "permgate", False)
-    path = str(life.engine._session_stores[creature.graph_id].path)
-    ruby.watcher.follow(path, always=True)
+    store = life.engine._session_stores[creature.graph_id]
+    ruby.watcher.follow(str(store.path), always=True)
+    if slow == "file":
+        write = store.append_event
+        monkeypatch.setattr(store, "append_event", _slowly(write))
     task = asyncio.create_task(creature.agent.run("[direct from me] ask first"))
     await wait_until(
         lambda: (creature.turn_status() or {}).get("state") == "waiting",
         what="the question",
     )
+    if slow == "wake":
+        ready = ruby.session.ready
+
+        async def late():
+            await asyncio.sleep(0.2)
+            return await ready()
+
+        monkeypatch.setattr(ruby.session, "ready", late)
     await life.settled()
     start = life.clock.now() + 1
     await life.pass_time(60)
@@ -69,6 +84,14 @@ async def test_what_the_user_interrupts_is_no_reason(life, ruby):
     await life.service.interrupt(creature.creature_id)
     await task
     assert await _wakes_after(life, start) == []
+
+
+def _slowly(write):
+    def slow(*args, **kwargs):
+        time.sleep(0.2)
+        return write(*args, **kwargs)
+
+    return slow
 
 
 async def test_a_creature_that_moves_to_another_graph_is_followed(life, ruby):

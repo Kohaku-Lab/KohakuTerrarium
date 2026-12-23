@@ -25,7 +25,7 @@
           </div>
         </template>
         <template v-else>
-          <p v-if="remote.status.code_voided" class="kt-text-body text-coral" role="alert">{{ t("remote.pair.voided") }}</p>
+          <p v-if="remote.status.code_voided" class="kt-text-body text-[var(--kg-ink-coral)]" role="alert">{{ t("remote.pair.voided") }}</p>
           <p v-else class="kt-text-body text-warm-600 dark:text-warm-300">{{ t("remote.pair.another") }}</p>
           <div>
             <KButton variant="primary" :disabled="remote.busy" data-action="code" @click="remote.newCode()">{{ t("remote.pair.show") }}</KButton>

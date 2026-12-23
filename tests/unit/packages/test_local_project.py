@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.cli.packages import list_cli
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages import locations as loc_mod
 from kohakuterrarium.packages.install import uninstall_package, update_package
@@ -159,3 +160,21 @@ class TestDiscovery:
     ):
         root = ensure_local_project()
         assert packages_scan._build_package_root_map() == {str(root): ""}
+
+
+class TestShownName:
+    def test_kt_list_names_the_local_project_and_leaves_other_names(
+        self, pkg_dir, capsys
+    ):
+        root = ensure_local_project()
+        other = pkg_dir / "other"
+        other.mkdir(parents=True)
+        (other / "kohaku.yaml").write_text(
+            "name: other\nversion: 2.0.0\n", encoding="utf-8"
+        )
+
+        list_cli(str(pkg_dir / "no-agents"))
+
+        lines = capsys.readouterr().out.splitlines()
+        assert lines[lines.index(f"    {root}") - 1] == "  Local project v0.1.0"
+        assert "  other v2.0.0" in lines

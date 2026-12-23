@@ -14,6 +14,12 @@ from kohakuterrarium.browser.actions import is_neutral
 from kohakuterrarium.browser.errors import BrowserError
 from kohakuterrarium.browser.results import wrap_untrusted
 from kohakuterrarium.browser.session.types import BrowserResult
+from kohakuterrarium.builtins.tools.arguments import (
+    ArgumentError,
+    bool_arg,
+    int_arg,
+    text_arg,
+)
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -35,46 +41,6 @@ NO_PLUGIN = (
     "creature; enable the plugin named 'browser'"
 )
 FAILED = "the browser call did not succeed; the result below says why"
-_TRUE = {"true", "1", "yes", "y", "on"}
-_FALSE = {"false", "0", "no", "n", "off", ""}
-
-
-class ArgumentError(ValueError):
-    """A tool argument is missing or malformed; the message names it and the fix."""
-
-
-def text_arg(args: dict[str, Any], name: str) -> str | None:
-    """A stripped non-empty string argument, or ``None`` when absent or blank."""
-    value = args.get(name)
-    if value is None:
-        return None
-    if not isinstance(value, str):
-        raise ArgumentError(f"{name} must be a string")
-    return value.strip() or None
-
-
-def bool_arg(args: dict[str, Any], name: str, default: bool = False) -> bool:
-    """A boolean argument; text formats may send ``"true"`` / ``"false"``."""
-    value = args.get(name)
-    if value is None:
-        return default
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str) and value.strip().lower() in _TRUE | _FALSE:
-        return value.strip().lower() in _TRUE
-    raise ArgumentError(f"{name} must be true or false")
-
-
-def int_arg(args: dict[str, Any], name: str, *, minimum: int = 1) -> int | None:
-    """A whole-number argument of at least ``minimum``; text formats may send digits."""
-    value = args.get(name)
-    if value is None or value == "":
-        return None
-    if isinstance(value, str) and value.strip().lstrip("-").isdigit():
-        value = int(value.strip())
-    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
-        raise ArgumentError(f"{name} must be a whole number of at least {minimum}")
-    return value
 
 
 def files_list(value: Any) -> list[str]:
@@ -227,3 +193,21 @@ def tab_schema() -> dict[str, str]:
 def tab_arg(args: dict[str, Any]) -> str | None:
     """The ``tab`` argument: a tab id such as ``t2``, or ``None`` for the active tab."""
     return text_arg(args, TAB_ARG)
+
+
+__all__ = [
+    "ArgumentError",
+    "BODY_ARG",
+    "BrowserTool",
+    "ERROR_ORIGIN",
+    "NO_PLUGIN",
+    "TAB_ARG",
+    "bool_arg",
+    "files_list",
+    "guarded_path",
+    "int_arg",
+    "session_metadata",
+    "tab_arg",
+    "tab_schema",
+    "text_arg",
+]

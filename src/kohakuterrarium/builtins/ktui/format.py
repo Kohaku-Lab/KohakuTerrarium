@@ -4,12 +4,14 @@ import json
 import re
 from typing import Any
 
+import kohakuterrarium.studio.setup.texts as texts
 from kohakuterrarium.core.jobs.label import (
     canonical_tool_name,
     delivery_labels,
     delivery_summary,
 )
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.history.inbound import RESTARTED
 
 # The argument that best identifies a call, per tool; other tools show their first string.
 _KEY_ARGS: dict[str, tuple[str, ...]] = {
@@ -22,6 +24,7 @@ _KEY_ARGS: dict[str, tuple[str, ...]] = {
     "glob": ("pattern",),
     "grep": ("pattern",),
     "web_fetch": ("url",),
+    "canvas": ("title", "path", "pearl"),
     "web_search": ("query",),
 }
 
@@ -100,7 +103,12 @@ def waiting_line(item: dict) -> tuple[str, str]:
     """The row (text, tone) of an event that waits for the creature's next round."""
     said = one_line(item.get("preview", ""), 70)
     sender = str(item.get("from", "") or "")
+    if sender == RESTARTED:
+        return f"  queued · {restart_line()}", "faint"
     match item.get("kind"):
+        case "user" if item.get("unsent"):
+            line = texts.text("chat.unsent", texts.system_language(), said=said)
+            return f"  {line}", "attention"
         case "user":
             return f"  queued · {said}", "faint"
         case "channel":
@@ -112,8 +120,15 @@ def waiting_line(item: dict) -> tuple[str, str]:
     return f"  queued · {source}: {said}", "faint"
 
 
+def restart_line() -> str:
+    """What a restart of the server says in the chat."""
+    return texts.text("chat.restarted", texts.system_language())
+
+
 def trigger_line(data: dict, name: str = "") -> str:
     """The line of a fired trigger."""
+    if data.get("trigger_id") == RESTARTED:
+        return f"↻ {restart_line()}"
     said = one_line(content_display_text(data.get("content", "")), 100)
     return f"⚡ {name or 'trigger'}: {said}"
 

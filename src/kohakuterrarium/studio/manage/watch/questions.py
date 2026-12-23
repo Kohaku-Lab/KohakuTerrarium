@@ -23,6 +23,10 @@ class Questions:
         self._listener = listener
         self._since: dict[str, tuple[float, Question]] = {}
 
+    def takes(self, creature: Any) -> bool:
+        """Whether the manager is told of what ``creature`` asks, and answers it."""
+        return self._cares_about(creature.graph_id)
+
     def look(self, session_id: str | None, now: float) -> None:
         """Note when the questions of that session were first seen."""
         if session_id is None or not self._cares_about(session_id):

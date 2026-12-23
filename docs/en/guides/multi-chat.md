@@ -1,3 +1,11 @@
+---
+title: Multi-chat groups
+summary: Two conversations side by side in a session, and tab groups in the chat panel.
+tags:
+  - guides
+  - chat
+---
+
 # Multi-chat groups
 
 ## Two conversations in a session
@@ -36,8 +44,8 @@ to watch (or talk to) more than one at a time:
 
 Multi-chat groups are **always available**: there is no flag, no
 opt-in, no toggle. Users who never drag a tab see exactly one group
-with one tab strip (visually identical to before this feature), but
-the gestures below are live the whole time. Drag a tab to split.
+with one tab strip; the gestures below work the whole time. Drag a
+tab to split.
 
 ## Splitting
 
@@ -98,6 +106,10 @@ cancelled text is appended on a new line, the same line break Shift+Enter
 inserts, so several cancelled messages stack in the order they were cancelled.
 The text is put back only when the cancellation is confirmed; a message that
 was already sent is not returned.
+
+A message still queued when KT stops or crashes is sent once KT has brought the
+session back. When you open the session yourself instead, the message stands above
+the input as **not sent**: send it or take it back.
 
 ## Persistence
 

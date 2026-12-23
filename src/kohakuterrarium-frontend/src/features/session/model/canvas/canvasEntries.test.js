@@ -7,6 +7,7 @@ const pearl = (id, at) => ({
   pearl_id: id,
   title: id,
   kind: "page",
+  versions: [],
   latest: { made_at: at },
 })
 const local = (sourceId, content, type = "code") => ({ sourceId, content, type, name: sourceId })
@@ -25,6 +26,26 @@ describe("canvasEntries", () => {
     ui: { renderer: "kt.ui", spec: {} },
   }
   const widget = (id) => messages[id] || null
+  it("lists what is being written first, named after the pearl it changes", () => {
+    const draft = (more) => ({ pearl: "", kind: "", title: "", text: "x", ...more })
+    const old = { ...pearl("w1", 5), creature: "a", kind: "doc", title: "Plan" }
+    const entries = canvasEntries({
+      drafts: [
+        { creature: "a", draft: draft({ pearl: "w1" }) },
+        { creature: "b", draft: draft({ kind: "page" }) },
+        { creature: "c", draft: draft({ kind: "code", title: "a.py" }) },
+      ],
+      pearls: [old],
+      untitled: "Untitled",
+    })
+    expect(entries.map((one) => [one.key, one.name, one.draft?.kind])).toEqual([
+      ["draft:a", "Plan", "doc"],
+      ["draft:b", "Untitled", "page"],
+      ["draft:c", "a.py", "code"],
+      ["pearl:a:w1", "Plan", undefined],
+    ])
+  })
+
   const keys = (options) => canvasEntries(options).map((entry) => entry.key)
 
   it("lists pearls newest first, then only what has no record", () => {
@@ -35,6 +56,17 @@ describe("canvasEntries", () => {
       "local:file:outside",
       "local:widget:ui",
       "local:pin:1",
+    ])
+  })
+
+  it("shows a generated picture once, as the pearl that holds it", () => {
+    const artifact = "generated_images/ab/a red fox.png"
+    const url = "/api/sessions/s/artifacts/generated_images/ab/a%20red%20fox.png"
+    const fox = { ...pearl("i1", 1), kind: "image", versions: [{ artifact }] }
+    const pictures = [local("m1:image:0", url, "image"), local("m2:image:0", "data:x", "image")]
+    expect(keys({ pearls: [fox], locals: pictures, recorded: true })).toEqual([
+      "pearl:a:i1",
+      "local:m2:image:0",
     ])
   })
 

@@ -80,13 +80,16 @@ src/kohakuterrarium-frontend/src/
 
 ## WebSocket 協定
 
-### Chat (`/ws/creatures/{agent_id}` 或 `/ws/terrariums/{id}`)
-已存在，由 `features/chat/store/chat.js` 管理。串流文字 chunk、tool start/done、token usage、session info、壓縮事件。
+### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)
+
+由 `features/chat/store/chat.js` 管理。串流文字 chunk、工具的開始與結束、token 用量、session info 與壓縮事件。
+
+上游模型的恢復以暫時的 `type: "model_recovery"` frame 表示，帶有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 與 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本機與遠端接上時，`session_info.model_recovery` 欄位帶有目前的快照。`chatRecovery.js` 拒絕過時的 request / sequence 標記，並在回合結束時清除；chat store 只在所看的分支上顯示。這些 frame 不進入事件重播環，也不進入工作階段的對話記錄。它們描述的是與模型的連線，與瀏覽器的 `wsStatus` 無關。
 
 ### Logs (`/ws/logs`)
 Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line 會解析成 `{ts, level, module, text}`。
 
-### Terminal (`/ws/terminal/{agent_id}`)
+### Terminal (`/ws/sessions/{session_id}/creatures/{creature_id}/pty`)
 代理工作目錄下的 PTY shell。訊息：
 - Client → Server：`{type: "input", data: "..."}`、`{type: "resize", rows, cols}`
 - Server → Client：`{type: "output", data: "..."}`、`{type: "error", data: "..."}`
@@ -103,20 +106,30 @@ Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line
 
 屬於某個套件的檢視請做成 [UI 擴充](../guides/ui-extensions.md)。
 
+## 畫布的發布
+
+畫布偵測器既看對話記錄的增長，也看工具結果的替換，所以 controller 閒置時，背景完成的工作仍能更新較早的訊息。工具 job 在即時事件與保存的歷史中都保留 `canvas_preview` metadata。較早的記錄沒有這個 metadata 時，成功的 `canvas` 圖片結果會直接提供圖片與路徑。
+
+關閉畫布的記錄存在瀏覽器裡，依接上的對象區分。工具 job 的 ID 用來辨認同一份發布，不論訊息是即時還是重播、路徑是相對還是解析後的。由訊息得來的圖片與文字區塊仍使用訊息 ID，因此從即時轉為歷史、重新編號之後，關閉狀態只能盡力保留。
+
 ## 可調整的檢視（`kt.view`）
 
 啟用 `ui.view` 外掛的生物可以對使用者開著的檢視提出變更（issue #626）。相關程式在 `features/chat/widgets/view/`：
 
-- `views.js` 是檢視註冊表，目前僅供內部使用。檢視在掛載期間註冊 `{id, kind, owner, title, state(), revision(), actions}`，卸載時註銷。`owner` 是檢視所屬的 chat scope；live inspector 透過 `provideViewOwner` 提供它，沒有 owner 的檢視不會註冊。action 是 `{title, args, describe(args) -> {from, to}, apply(args) -> undoArgs | null}`；`apply` 回傳時 `revision()` 必須已經反映這次變更。
+- `views.js` 是檢視註冊表，目前僅供內部使用。檢視在掛載期間註冊 `{id, kind, owner, title, state(), revision(), actions}`，也可以有 `target()`（目前顯示的生物），卸載時註銷。`owner` 是檢視所屬的 chat scope；live inspector 透過 `provideViewOwner` 提供它，沒有 owner 的檢視不會註冊。action 是 `{title, args, describe(args) -> {from, to}, apply(args) -> undoArgs | null}`；`apply` 回傳時 `revision()` 必須已經反映這次變更。
 - `viewController.js` 是 `kt.view` renderer 的 `onOpen` / `onClose` / `onAck`。它只處理 `inputs` 由本 chat store 送出的 widget（`store.ownsInput(ids)`）；帶 `target()` 的檢視只提供給該生物的 chat 分頁（`store.creatureForTab(tab)` 會把 `root` 別名對應過去）。每個 widget 有一筆生命週期紀錄（open，送出成功後為 replied），關閉後留下墓碑，因此最多回覆一次。每個檢視最多一個待處理提議，新的提議會先取消舊的。
-- 套用會立即變更檢視並回覆 `applied`；收到該回覆的 `widget_ack`（狀態 `accepted`）才算確認。送出失敗、`CONFIRM_GRACE_MS`（3 秒）內沒有 `accepted`、或 store 先斷線時，若檢視仍是套用後的狀態就回滾，提議列用一行說明。只有確認的變更才提供復原；revision 變動、關閉提示或套用下一個提議時復原消失。檢視 revision 來自 `nextViewRevision()`，同一視窗內只增不減。
+- 套用會立即變更檢視並回覆 `applied`；收到該回覆的 `widget_ack`（狀態 `accepted`）才算確認（`dropped`、`unknown`、`rate_limited` 的 ack 單獨不作決定，因為叢集裡每個 worker 都可能各回一次）。送出失敗、`CONFIRM_GRACE_MS`（3 秒）內沒有 `accepted`、或 store 先斷線時，若檢視仍是套用後的狀態就回滾，提議列用一行說明。只有確認的變更才提供復原；revision 變動、關閉提示或套用下一個提議時復原消失。檢視 revision 來自 `nextViewRevision()`，同一視窗內只增不減。放棄連線的 store 會撤回待處理的提議，不作回覆。
 - `ViewProposalBar.vue` 顯示待處理的提議（套用 / 取消），套用後提供本地復原。檢視把它放在自己的控制項上方。
 - `register.js` 註冊 renderer。由 `main.js` 呼叫，所以 dashboard 會宣告 `kt.view`，共用 chat 套件不會。renderer 在所有視窗中都是 `hidden`：檢視上的提議列就是介面，工具呼叫區塊是聊天中的紀錄。
 
-目前唯一的檢視是 Trace 分頁（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，狀態 `{errors_only, agent}`，target 是選擇器目前顯示的 agent，action `set_errors_only`。任何 Trace 篩選條件（包括選擇器）變動或重新綁定 session 時 revision 都會前進。新增檢視照同樣的方式：在 setup 中註冊、卸載時註銷，並透過檢視自己的狀態套用變更，讓使用者和生物走同一條路。
+目前唯一的檢視是 Trace 分頁（`features/history/viewer/trace/traceView.js`）：`session.trace:<owner>`，狀態 `{errors_only, agent}`，target 是選擇器目前顯示的 agent，action `set_errors_only`。任何 Trace 篩選條件（包括選擇器）變動或重新綁定 session 時 revision 都會前進。選擇器的值是 session namespace，等於作為 chat 分頁名稱的生物名稱；附加 agent 的 namespace 不會對應到任何分頁，所以不會提供。新增檢視照同樣的方式：在 setup 中註冊、卸載時註銷，並透過檢視自己的狀態套用變更，讓使用者和生物走同一條路。
 
 ## 主題
 
 `platform/theme/theme.js` 管 dark/light 模式。元件用 `useThemeStore().dark` 反應式讀取。CSS 以 `html.dark` class 做暗色覆寫。UnoCSS 的 `dark:` prefix 整個 app 都通。
+
+Studio 在它的 `ChatTranscriptSection` 實例上加 `kt-conversation-host`，提供共用的對話配色。共用的對話元件沿用宿主的 token，不自己建立另一個配色範圍。VS Code 提供自己的範圍，把 token 對應到編輯器的主題變數。
+
+在 scoped 的 Vue 樣式裡使用全域暗色選擇器時，把完整的選擇器放進 `:global(...)`，例如 `:global(html.dark .kt-chat-composer__shell)`。把 `:global(.dark) :deep(...)` 組合起來，可能編譯成單獨的 `.dark` 規則而失去目標元件的選擇器。
 
 Vditor 與 xterm.js 各自有主題系統，兩邊都 watch `themeStore.dark`、呼叫它們各自的主題切換 API。

@@ -3,9 +3,11 @@
 import asyncio
 import shutil
 from collections.abc import Sequence
+from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import STAGING_FOLDER
 from kohakuterrarium.studio.node.sessions.handles import has_session
@@ -26,7 +28,7 @@ async def delete_saved(
 ) -> dict[str, Any]:
     """Delete the files of sessions, a running one after it was stopped.
 
-    ``artifacts`` includes their pictures, videos and other files.
+    ``artifacts`` includes their pictures, videos, other files and desktops.
     """
     engine = service.engine
     files: set[Path] = set()
@@ -35,22 +37,31 @@ async def delete_saved(
             files.add(Path(store.path))
         if has_session(engine, session_id):
             await stop_session(service, session_id=session_id, end_conversation=True)
-    files |= await asyncio.to_thread(_files_of, engine, session_ids)
-    return {"files": await asyncio.to_thread(_delete, files, artifacts)}
+    async with AsyncExitStack() as unread:
+        for session_id in session_ids:
+            await unread.enter_async_context(engine._deleting_ended(session_id))
+        files |= await asyncio.to_thread(files_of, engine, session_ids)
+        if artifacts:
+            await delete_desks_of(session_ids)
+        return {"files": await asyncio.to_thread(_delete, files, artifacts)}
 
 
 @node_op("sessions.saved_files")
 async def saved_files(service: Any, *, session_ids: Sequence[str]) -> dict[str, int]:
-    """How many pictures, videos and other files sessions have here, and their size."""
+    """How many pictures, videos and other files sessions have here, their size, and
+    how many desktops."""
 
     def count() -> dict[str, int]:
-        files, size = count_files(_files_of(service.engine, session_ids))
+        files, size = count_files(files_of(service.engine, session_ids))
         return {"files": files, "bytes": size}
 
-    return await asyncio.to_thread(count)
+    counts, desks = await asyncio.gather(
+        asyncio.to_thread(count), desks_of(session_ids)
+    )
+    return counts | {"desks": len(desks)}
 
 
-def _files_of(engine: Any, session_ids: Sequence[str]) -> set[Path]:
+def files_of(engine: Any, session_ids: Sequence[str]) -> set[Path]:
     """The files of sessions made here, and the copies sent here to be resumed."""
     wanted = set(session_ids)
     found = {path for one in wanted if (path := engine._ended_session(one))}
@@ -86,4 +97,4 @@ def _delete(files: set[Path], artifacts: bool) -> int:
     return deleted
 
 
-__all__ = ["delete_saved", "saved_files"]
+__all__ = ["delete_saved", "files_of", "saved_files"]

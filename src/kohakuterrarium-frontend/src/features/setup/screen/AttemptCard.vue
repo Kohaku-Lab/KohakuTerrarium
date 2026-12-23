@@ -18,7 +18,7 @@
     <ProblemCard v-if="state.problem" :problem="state.problem" :address="request?.base_url || ''" @act="(id, value) => $emit('act', id, value)" @copy="copy" />
     <p v-if="state.error" :class="ERROR" role="alert" data-test="setup-error">{{ state.error }}</p>
 
-    <button type="button" :class="LINK" class="self-start" data-test="setup-cancel" @click="$emit('cancel')">{{ t(state.running ? "common.cancel" : "common.back") }}</button>
+    <button type="button" :class="LINK" class="self-start -ml-1" data-test="setup-cancel" @click="$emit('cancel')">{{ t(state.running ? "common.cancel" : "common.back") }}</button>
   </div>
 </template>
 

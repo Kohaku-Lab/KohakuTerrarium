@@ -103,9 +103,7 @@ stand behind the summary word for word. About 2,000 tokens of notes
 return whole, the newest first; a longer one returns by its beginning and
 the rest by name and first line, which `read` completes. Each says how many
 turns ago it was written and edited, and the creature is told that a later
-change, in the summary or the messages, holds over a note. Before a context
-is compacted, the creature is shown its notes once and asked to add what is
-missing and correct what is out of date.
+change, in the summary or the messages, holds over a note.
 
 You read, change and delete the same notes in the Memory panel of the web
 page, on the Work page of `ktui`, or with `/memory`. The creature is told
@@ -155,7 +153,7 @@ with their creature. A creature alone in its graph is not offered this.
 
 ## How we implement it
 
-- `session/store.py`: KohakuVault-backed persistent store.
+- `session/store/`: KohakuVault-backed persistent store.
 - `session/output/output.py`: the output consumer that writes events.
 - `session/resume/resume.py`: replay into a freshly built agent.
 - `session/search/index.py`: FTS5 queries and vector search.

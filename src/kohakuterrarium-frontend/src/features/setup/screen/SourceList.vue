@@ -1,25 +1,28 @@
 <template>
   <div class="flex flex-col gap-4" data-test="setup-sources">
-    <section v-for="part in parts" :key="part.id" class="flex flex-col gap-2">
-      <h3 class="kt-text-caption m-0 uppercase tracking-wider text-warm-500">{{ part.title }}</h3>
-      <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
-        <div v-for="source in part.sources" :key="source.id" :data-test="`setup-source-${source.id}`">
-          <button type="button" :class="ROW" :disabled="disabled(source)" :aria-expanded="typed(source) ? open === source.id : undefined" @click="pick(source)">
-            <span :class="ICONS[source.kind] || 'i-carbon-password'" class="mt-0.5 shrink-0 text-lg text-iolite" aria-hidden="true" />
-            <span class="flex-1 min-w-0">
-              <span class="block text-sm font-medium text-warm-800 dark:text-warm-100">{{ source.title.text }}</span>
-              <span class="block text-[13px] leading-5 text-warm-500 break-words"
-                ><component :is="i % 2 ? 'code' : 'span'" v-for="(piece, i) in source.detail.text.split('`')" :key="i">{{ piece }}</component></span
-              >
-              <span v-if="source.usable" class="block mt-1 text-[13px] leading-5 text-iolite">{{ source.button }}</span>
-              <span v-if="source.usable" class="block text-[13px] leading-5 text-warm-500">{{ source.terms }}</span>
-            </span>
-            <span v-if="!disabled(source)" :class="typed(source) ? (open === source.id ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down') : 'i-carbon-chevron-right'" class="mt-1 shrink-0 text-warm-400" aria-hidden="true" />
-          </button>
-          <ValueForm v-if="typed(source) && open === source.id" class="px-4 pb-4" :kind="source.kind" @send="(value) => $emit('pick', source, value)" />
+    <template v-for="part in parts" :key="part.id">
+      <slot v-if="part.id === 'other'" />
+      <section class="flex flex-col gap-2">
+        <h3 class="kt-text-caption m-0 uppercase tracking-wider text-warm-500">{{ part.title }}</h3>
+        <div class="kt-v2-card divide-y divide-[var(--v2-line)] overflow-hidden">
+          <div v-for="source in part.sources" :key="source.id" :data-test="`setup-source-${source.id}`">
+            <button type="button" :class="ROW" :disabled="disabled(source)" :aria-expanded="typed(source) ? open === source.id : undefined" @click="pick(source)">
+              <span :class="ICONS[source.kind] || 'i-carbon-password'" class="mt-0.5 shrink-0 text-lg text-iolite" aria-hidden="true" />
+              <span class="flex-1 min-w-0">
+                <span class="block text-sm font-medium text-warm-800 dark:text-warm-100">{{ source.title.text }}</span>
+                <span class="block text-[13px] leading-5 text-warm-500 break-words"
+                  ><component :is="i % 2 ? 'code' : 'span'" v-for="(piece, i) in source.detail.text.split('`')" :key="i">{{ piece }}</component></span
+                >
+                <span v-if="source.usable" class="block mt-1 text-[13px] leading-5 text-iolite">{{ source.button }}</span>
+                <span v-if="source.usable" class="block text-[13px] leading-5 text-warm-500">{{ source.terms }}</span>
+              </span>
+              <span v-if="!disabled(source)" :class="typed(source) ? (open === source.id ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down') : 'i-carbon-chevron-right'" class="mt-1 shrink-0 text-warm-400" aria-hidden="true" />
+            </button>
+            <ValueForm v-if="typed(source) && open === source.id" class="px-4 pt-3 pb-4" :kind="source.kind" @send="(value) => $emit('pick', source, value)" />
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </template>
   </div>
 </template>
 
@@ -31,6 +34,7 @@ import ValueForm from "@/features/setup/screen/ValueForm.vue"
 /**
  * Every way to a model: what was found on the host, then the others. A key or
  * an address is typed under its row. `pick` carries the source and that value.
+ * The default slot stands before the other ways.
  */
 const props = defineProps({ view: { type: Object, required: true } })
 const emit = defineEmits(["pick"])
