@@ -71,6 +71,18 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
 | `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
 
+## What is open
+
+The list of **Settings → Check**; with accounts it takes the admin role or the admin
+token. Nothing is refused because of a finding.
+
+| Route | |
+|---|---|
+| `GET /api/audit` | `{findings, silent}`. A finding is `{id, level, values, items, fix, title, meaning, node}`: `level` is `others` (other people can use it) or `owner`; `items` name where it holds; `node` is the connected machine, empty for the host. `silent` names machines that gave no answer. |
+| `POST /api/audit/ask` | New sessions of `{node?}` ask before creatures change something. |
+| `POST /api/audit/forget` | A session asks about a tool again that it always allows: `{node?, creature, tool}`. |
+| `PUT /api/auth/admin/registration` | Who may make an account, kept in `config.toml`; takes the admin role: `{mode}` is `open`, `invite_only` or `admin_only`. |
+
 ## Terrariums
 
 ### `POST /api/terrariums`
@@ -833,6 +845,9 @@ complete.
 
 - Query params: `path` (required), `replace` (default `false`).
 - Response: `{"success": true, "size"}`.
+- With `session` and `creature` the file is an attachment of a message, of any size:
+  `path` is its name, it is saved in `attachments/` of that creature's working
+  directory under a name not taken yet, and the response carries the full `path`.
 - Errors: `path` exists and `replace` is not set → `409`; over 512 MB → `413`.
 
 ### `POST /api/files/rename`

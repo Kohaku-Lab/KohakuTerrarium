@@ -4422,6 +4422,15 @@ const _chatStoreOptions = {
         this._historyMutationSeqByTab[source] = (this._historyMutationSeqByTab[source] || 0) + 1
         return key
       }
+      if (at === "tool_waiting") {
+        const job = this.runningJobs[data.job_id]
+        if (job?.tab === source) {
+          job.waitingFor = data.waiting_for
+            ? { name: data.waiting_for_tool || "", about: data.waiting_for_about || "" }
+            : null
+        }
+        return data.job_id || ""
+      }
       if (
         ["tool_done", "tool_error", "subagent_done", "subagent_error", "task_promoted"].includes(at)
       ) {

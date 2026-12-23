@@ -158,7 +158,12 @@ class TestRead:
         ],
     )
     async def test_a_refused_url_raises_before_anything_runs(self, tmp_path, url):
-        session, driver = reader(tmp_path, block_hosts=["evil.test"])
+        session, driver = reader(
+            tmp_path,
+            block_hosts=["evil.test"],
+            allow_loopback=False,
+            allow_private=False,
+        )
         with pytest.raises(NavigationBlockedError):
             await session.read_page(url)
         assert driver.plans == [] and session.state == "new"
@@ -749,7 +754,11 @@ class TestOneShot:
     async def test_options_reach_the_session(self):
         driver = ScriptedDriver(site)
         with pytest.raises(NavigationBlockedError, match="loopback"):
-            await read_page("http://127.0.0.1:9/", BrowserOptions(), driver=driver)
+            await read_page(
+                "http://127.0.0.1:9/",
+                BrowserOptions(allow_loopback=False),
+                driver=driver,
+            )
         got = await read_page(
             NEWS,
             BrowserOptions(allow_hosts=("news.test",)),

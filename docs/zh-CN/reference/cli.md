@@ -57,7 +57,7 @@ Positional：
 | `--task-file` | path | （无） | 同 `--task`，从文件读取输入（`-` = stdin）。 |
 | `--task-foreground` | flag | （无） | 配合 `--task`：所有工具和子代理调用都在前台执行，不向模型提供后台执行。等同于在 creature 配置里写 `background_jobs: false`。 |
 | `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台作业及其后续回合也计入。没有人能回答的问题也计入时间。 |
-| `--task-background-wait` | 秒 | `3600` | 只剩后台作业在运行的时间超过这个值就放弃。`0` 表示第一个回合结束后就退出，`inf` 表示没有上限。 |
+| `--task-background-wait` | 秒 | (无) | 只剩后台作业在运行的时间超过这个值就放弃。`0` 表示第一个回合结束后就退出。 |
 
 行为：
 
@@ -75,8 +75,8 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
 
 - creature 把输入当作一个回合执行（包含工具和子代理）。仍在运行的后台作业会让
   进程继续等待：作业的结果会开启新的回合，没有这类作业后进程才退出。只剩后台
-  作业在运行时，stderr 会列出它们的名字；自己不会结束的作业（例如开发服务器）
-  会让进程一直等到 `--task-background-wait` 到期。
+  作业在运行时，stderr 会列出它们的名字，之后每小时再列一次；自己不会结束的作业（例如开发服务器）
+  会让进程一直等到你停下它，或给定的 `--task-background-wait` 到期。
 - stdout 只输出最后一段有内容的回复。日志、错误和会话提示输出到 stderr。creature 配置的输入和
   默认输出不会挂载。
 - 退出码：`0` 运行完成；`1` 运行失败（或 creature 无法启动，包括模型没有凭证）；
@@ -204,7 +204,7 @@ kt setup --check [--json]
 
 ### `kt doctor`
 
-检查环境：配置目录、已安装套件、终端指令、桌面窗口支持、默认模型。全部通过时退出码才是 `0`。
+检查环境：配置目录、已安装套件、终端指令、桌面窗口支持、默认模型。全部通过时退出码才是 `0`。检查之后会列出现在开放的内容，和 **设置 → 检查** 是同一份清单：读取这台电脑上正在运行的服务器；没有服务器时，只看这台电脑本身。这份清单不影响退出码。
 
 ```
 kt doctor [target] [--llm NAME] [--ping]
@@ -898,7 +898,7 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 说明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 问答式配置，或用 `--non-interactive` 搭配下列旗标。 |
-| `kt mcp-serve start [--wait 30]` | `--wait`：等待公开地址响应的秒数。 |
+| `kt mcp-serve start [--wait 30]` | `--wait`：等待公开地址响应的秒数。会把当前目录注册为工作区。 |
 | `kt mcp-serve restart [--wait 30]` | 应用变更后的配置。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |

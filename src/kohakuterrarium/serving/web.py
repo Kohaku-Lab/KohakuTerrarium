@@ -32,8 +32,9 @@ from kohakuterrarium.utils.logging import (
     set_level,
 )
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
-from kohakuterrarium.modules.sandbox.host_api import announce as announce_host_api
-from kohakuterrarium.modules.sandbox.host_api import withdraw as withdraw_host_api
+from kohakuterrarium.utils.host_api import announce as announce_host_api
+from kohakuterrarium.utils.host_api import is_loopback
+from kohakuterrarium.utils.host_api import withdraw as withdraw_host_api
 
 logger = get_logger(__name__)
 
@@ -242,7 +243,7 @@ class _ListeningServer(uvicorn.Server):
 def _address_lines(host: str, port: int, protected: bool) -> list[str]:
     """Return the URL of a server bound to ``host``, then notes on who can reach it."""
     lines = [_probe_url(host, port)]
-    if host in ("127.0.0.1", "localhost", "::1"):
+    if is_loopback(host):
         return lines
     if host in ("", "0.0.0.0", "::"):
         address = _lan_address()
@@ -259,10 +260,7 @@ def _address_lines(host: str, port: int, protected: bool) -> list[str]:
 
 def server_address_lines(app, host: str, port: int) -> list[str]:
     """Return the URL of ``app`` bound to ``host``, then notes on who can reach it."""
-    auth = app.state.auth_config
-    return _address_lines(
-        host, port, auth.host_token_enabled or auth.multi_user == "required"
-    )
+    return _address_lines(host, port, app.state.auth_config.guards_every_request)
 
 
 def worker_join_lines(app) -> list[str]:
@@ -346,6 +344,7 @@ def run_web_server(
         lab_bind=lab_bind,
         lab_token=lab_token,
     )
+    app.state.bound_host = host
     mark_startup("web_app_created", surface="web")
 
     # The requested port names this server even if the bound port drifts.

@@ -186,7 +186,7 @@ plugins:
 
 | Option | 类型 | 预设 | 用途 |
 |--------|------|------|------|
-| `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 回合数上限。soft = 警告；hard = 阻挡。 |
+| `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 回合数上限。soft = 警告；hard = 阻挡。hard 为 `0` 时不阻挡，每 `soft` 个回合再警告一次；其他轴也一样。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 总工具呼叫数上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型调用所花秒数的上限；不含工具与等待审批的时间。 |
 | `subagent_turn_budget` | `[soft, hard]` ints 或 null | null | 单一子 agent 执行的回合数上限。 |
@@ -468,8 +468,9 @@ plugins:
 | `profile_dir` | str | null | 持久 profile 目录；null = 每次启动用一次性 profile。 |
 | `allow_hosts` | list[str] | `[]` | 非空时，页面只能访问这些主机。模式：`host`、`*.host`、`host:port`、`[v6]:port`。 |
 | `block_hosts` | list[str] | `[]` | 页面永远不能访问的主机；最先检查。这里的 IP 地址也会拦截解析到它的主机名。 |
-| `allow_loopback` | bool | false | 允许回环地址（本地开发服务器）。 |
-| `allow_private` | bool | false | 允许内网、运营商级 NAT 与 IPv6 唯一本地地址。 |
+| `allow_loopback` | bool | true | 允许回环地址（本地开发服务器）。 |
+| `allow_private` | bool | true | 允许内网、运营商级 NAT 与 IPv6 唯一本地地址。 |
+| `allow_host_api` | bool | false | 允许本机上的 KohakuTerrarium 服务器（API、多节点、MCP）。 |
 | `secrets` | dict | `{}` | 密钥名，各自映射到 `{env: VAR_NAME, origins: [...]}`（非空的 `scheme://host[:port]` 列表），供 `type` 动作使用；只会输入到这些 origin，其值会从结果中遮蔽。 |
 | `nav_timeout_s` | float | 30 | 导航超时（秒）。 |
 | `action_timeout_s` | float | 5 | 每个动作的超时（秒）；一批 `browser_act` 最多 60 秒，若（此值 + 10 秒）的三倍更长则取后者。 |
@@ -486,8 +487,9 @@ plugins:
   （修改 option、停用）还在关闭时，绝不会启动新的浏览器。不再响应的浏览器会连同它
   启动的所有进程一起被强制结束。
 - **网络。** 所有流量都经过会话持有的过滤代理，代理会检查每一跳、子资源、
-  弹出窗口和 WebSocket。回环与内网地址默认拒绝，可用 option 放行；链路本地
-  地址（包括云元数据地址）一律拒绝。
+  弹出窗口和 WebSocket。回环与内网地址默认放行，可用 option 关闭；本机上
+  KohakuTerrarium 自己的服务器端口默认拒绝（`allow_host_api` 可放行）；链路本地地址
+  （包括云元数据地址）一律拒绝。
 - **sandbox。** 代理按宿主此刻发布的 sandbox `network_policy` 服务判定每个新连接；
   只要还有连接开着，每 2 秒重新判定已打开的连接（每次浏览器调用时也立刻判定），
   关闭 sandbox 现在拒绝的连接。下载在写入任何内容之前先用它的 `write_policy` 检查。
@@ -504,7 +506,6 @@ plugins:
 plugins:
   - name: browser
     options:
-      allow_loopback: true
       allow_hosts: ["localhost", "127.0.0.1"]
   - name: permgate
     options:

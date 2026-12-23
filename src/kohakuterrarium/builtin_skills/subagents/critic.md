@@ -28,8 +28,6 @@ the whole system is correct. Partial or blocked reviews are explicit.
 
 - Inspection tools only: read, glob, grep, tree. No modifications or delegation.
 - Does not run builds or test suites; reading tests does not establish they pass.
-- Budget plugin: 8/12 soft/hard model calls and 24/40 tool calls. The absolute
-  loop cap is 14 model calls, leaving room for text reporting after tools stop.
-- Emergency whole-run timeout: 600 seconds. No automatic compaction or extension
-  is enabled by this preset.
+- Reminded to finish every 12 model calls and every 40 tool calls; nothing stops it.
+- No automatic compaction or extension is enabled by this preset.
 - Inherits the parent's model unless the creature explicitly overrides it.

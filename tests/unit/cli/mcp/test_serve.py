@@ -12,7 +12,7 @@ import pytest
 from kohakuterrarium.cli.mcp import serve as mcp_serve
 from kohakuterrarium.cli.mcp.serve import add_mcp_serve_subparser, mcp_serve_cli
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
-from kohakuterrarium.mcp_server.records import write_json
+from kohakuterrarium.mcp_server.records import workspace_identity, write_json
 from kohakuterrarium.utils.file.lock import FileLock
 
 
@@ -189,3 +189,39 @@ def test_rotate_is_explicit_noninteractive_and_never_prints_credentials(
         assert result["state"] == "stopped" and result["running"] is False
     else:
         assert "start" in output and "url" in output
+
+
+def test_start_makes_the_current_folder_a_workspace(tmp_path, monkeypatch, capsys):
+    store = EndpointStore(tmp_path / "home")
+    parser = argparse.ArgumentParser()
+    add_mcp_serve_subparser(parser.add_subparsers())
+    args = parser.parse_args(["mcp-serve", "start", "--home-dir", str(store.home_dir)])
+    monkeypatch.setattr(
+        mcp_serve,
+        "start",
+        lambda store, *, wait: {"state": "offline", "home_dir": str(store.home_dir)},
+    )
+    project, user = tmp_path / "my project", tmp_path / "user"
+    twin, inner = tmp_path / "b" / "my project", project / "src"
+    for folder in (inner, twin, user):
+        folder.mkdir(parents=True)
+    monkeypatch.setattr(mcp_serve.Path, "home", lambda: user)
+
+    def run_in(folder):
+        monkeypatch.chdir(folder)
+        mcp_serve_cli(args)
+        out = capsys.readouterr().out
+        return out, {name: e.path for name, e in store.registry.read().items()}
+
+    out, entries = run_in(project)
+    assert "setup first" in out and entries == {}, "nothing before setup"
+    store.configure(public_origin="https://example.com", tunnel="external")
+    out, entries = run_in(project)
+    assert "now the workspace my-project." in out
+    assert entries == {"my-project": workspace_identity(project)}
+    for known in (project, inner, user, tmp_path.anchor):
+        out, after = run_in(known)
+        assert after == entries and "workspace" not in out
+    out, entries = run_in(twin)
+    assert "now the workspace my-project-2." in out
+    assert entries["my-project-2"] == workspace_identity(twin)

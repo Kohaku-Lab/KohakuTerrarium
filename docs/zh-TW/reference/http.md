@@ -57,6 +57,17 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
 | `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |
 
+## 開放了什麼
+
+**設定 → 檢查** 的清單；啟用帳戶時需要管理員角色或管理員權杖。不會因為清單裡的任何一項而拒絕什麼。
+
+| 路由 | |
+|---|---|
+| `GET /api/audit` | `{findings, silent}`。每一項是 `{id, level, values, items, fix, title, meaning, node}`：`level` 為 `others`（別人用得到）或 `owner`；`items` 指出是哪裡；`node` 是已連線的機器，主機本身為空。`silent` 列出沒有回應的機器。 |
+| `POST /api/audit/ask` | `{node?}` 上的新工作階段，在 creature 改東西之前先詢問。 |
+| `POST /api/audit/forget` | 工作階段對一個一律允許的工具再次詢問：`{node?, creature, tool}`。 |
+| `PUT /api/auth/admin/registration` | 誰能建立帳戶，存在 `config.toml`；需要管理員角色：`{mode}` 為 `open`、`invite_only` 或 `admin_only`。 |
+
 ## Terrarium
 
 ### `POST /api/terrariums`
@@ -727,6 +738,8 @@ creature 只在發出請求的使用者自己的 engine 中尋找。錯誤會帶
 
 - Query 參數：`path` (必填)、`replace` (預設 `false`)。
 - Response：`{"success": true, "size"}`。
+- 帶 `session` 和 `creature` 時，檔案是訊息的附件，大小不限：`path` 是檔名，存進該生物工作目錄的
+  `attachments/`，不會蓋掉同名檔案，回應裡的 `path` 是完整路徑。
 - 錯誤：`path` 已存在且沒有設定 `replace` → `409`；超過 512 MB → `413`。
 
 ### `POST /api/files/rename`

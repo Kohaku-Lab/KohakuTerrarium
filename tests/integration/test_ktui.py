@@ -657,6 +657,15 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: "gate" in "\n".join(app.screen()), "the running gate tool"
             )
+            # a call that waits for the lock of another job says for which one
+            tell = creature.agent.output_router.notify_activity
+            waits = {"job_id": next(iter(shell.focused.view.jobs))}
+            held = {"waiting_for": "bash_6ebd80aa", "waiting_for_about": "npm run dev"}
+            tell("tool_waiting", "", metadata={**waits, **held})
+            told = "waiting for bash[6ebd80] npm run dev"
+            await _until(lambda: told in "\n".join(app.screen()), "the wait")
+            tell("tool_waiting", "", metadata={**waits, "waiting_for": ""})
+            await _until(lambda: told not in "\n".join(app.screen()), "its end")
             await _type(app, "and then this")
             await _until(
                 lambda: "queued reply" in _seen(app), "the queued message's answer"

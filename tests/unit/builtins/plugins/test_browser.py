@@ -596,15 +596,14 @@ class TestHostResources:
             headless=False,
             profile_dir=str(tmp_path / "profile"),
             channel="chrome",
-            allow_loopback=True,
-            allow_private=True,
         )
         context = tool_context(plugin, tmp_path, environment=restricted())
         result = await call(plugin, "browser_snapshot", {}, context)
         assert not result.success
-        for name in ("headless", "profile_dir", "channel", "allow_loopback"):
+        for name in ("headless", "profile_dir", "channel"):
             assert name in result.error, result.error
-        assert "allow_private" in result.error and "executable_path" not in result.error
+        assert "allow_private" not in result.error
+        assert "executable_path" not in result.error
         assert driver.plans == [], "refused, not silently downgraded"
         await plugin.on_unload()
 
@@ -633,6 +632,20 @@ class TestHostResources:
         assert (await call(plugin, "browser_snapshot", {}, context)).success
         assert driver.plans[0].headless is True
         assert driver.plans[0].candidates == (Candidate("bundled chromium"),)
+        await plugin.on_unload()
+
+    async def test_a_restriction_closes_local_addresses_at_the_next_call(
+        self, tmp_path
+    ):
+        plugin, driver = await loaded(tmp_path, allow_loopback=True)
+        free = tool_context(plugin, tmp_path)
+        local = {"url": "http://127.0.0.1:5173/"}
+        assert (await call(plugin, "browser_navigate", local, free)).success
+        fenced = tool_context(plugin, tmp_path, environment=restricted())
+        refused = await call(plugin, "browser_navigate", local, fenced)
+        assert not refused.success and "loopback" in refused.error
+        assert not plugin.session.policy.check_address("192.168.1.9", 80)
+        assert (await call(plugin, "browser_navigate", local, free)).success
         await plugin.on_unload()
 
     async def test_an_unrestricted_engine_may_fall_back_to_system_browsers(

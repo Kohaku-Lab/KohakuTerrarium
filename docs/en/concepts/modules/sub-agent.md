@@ -31,10 +31,10 @@ just the summary.
 But that budget is now configurable. Sub-agents can have their own
 multi-axis runtime budget (turns, tool calls, and optionally walltime),
 let them run unbounded, or make them share the same legacy iteration
-budget as the parent. The builtin inspection helpers use soft/hard model calls
-`8/12`, tool calls `24/40`, an absolute 14-call cap, and a 600-second whole-run
-timeout. They do not opt into automatic compaction. Service presets retain their
-separate defaults. Limits are ceilings, not goals; partial reports name gaps.
+budget as the parent. The builtin inspection helpers are only reminded to
+finish, every 12 model calls and every 40 tool calls. They do not opt into
+automatic compaction. Service presets retain their separate defaults. Partial
+reports name gaps.
 
 A second reason: **specialisation**. A `critic` sub-agent prompted
 specifically for review decisions will outperform a general agent

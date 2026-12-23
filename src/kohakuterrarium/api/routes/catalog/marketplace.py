@@ -65,6 +65,7 @@ def _entry_to_dict(entry: MarketplaceEntry) -> dict[str, Any]:
                 "notes_url": v.notes_url,
                 "yanked": v.yanked,
                 "commit": v.commit,
+                "fits": marketplace.fits(entry, v),
             }
             for v in entry.versions
         ],

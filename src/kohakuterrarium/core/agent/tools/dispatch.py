@@ -164,7 +164,8 @@ class AgentToolsMixin(AgentRuntimeToolsMixin):
             controller.conversation.append(
                 "tool",
                 f"[{tool_name} running in background as job {job_id}. "
-                "The result will arrive as a separate message.]",
+                "The result will arrive as a separate message."
+                f"{self.executor.background_note(job_id)}]",
                 tool_call_id=tool_call_id,
                 name=tool_name,
                 metadata={"job_id": job_id, "tool_result_phase": "final"},

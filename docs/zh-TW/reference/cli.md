@@ -57,7 +57,7 @@ Positional：
 | `--task-file` | path |（無）| 同 `--task`，從檔案讀取輸入（`-` = stdin）。 |
 | `--task-foreground` | flag |（無）| 搭配 `--task`：所有工具與子代理呼叫都在前景執行，不向模型提供背景執行。等同於在 creature 設定裡寫 `background_jobs: false`。 |
 | `--task-timeout` | 秒 |（無）| 超過這個時間就放棄任務，背景工作及其後續回合也計入。沒有人能回答的問題也計入時間。 |
-| `--task-background-wait` | 秒 | `3600` | 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一個回合結束後就結束，`inf` 表示沒有上限。 |
+| `--task-background-wait` | 秒 | (無) | 只剩背景工作在執行的時間超過這個值就放棄。`0` 表示第一個回合結束後就結束。 |
 
 行為：
 
@@ -75,8 +75,8 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
 
 - creature 把輸入當作一個回合執行（包含工具與子代理）。仍在執行的背景工作會讓
   行程繼續等待：工作的結果會開啟新的回合，沒有這類工作後行程才結束。只剩背景
-  工作在執行時，stderr 會列出它們的名字；自己不會結束的工作（例如開發伺服器）
-  會讓行程一直等到 `--task-background-wait` 到期。
+  工作在執行時，stderr 會列出它們的名字，之後每小時再列一次；自己不會結束的工作（例如開發伺服器）
+  會讓行程一直等到你停下它，或給定的 `--task-background-wait` 到期。
 - stdout 只輸出最後一段有內容的回覆。日誌、錯誤與工作階段提示輸出到 stderr。creature 設定的輸入與
   預設輸出不會掛載。
 - 結束碼：`0` 執行完成；`1` 執行失敗（或 creature 無法啟動，包括模型沒有憑證）；
@@ -204,7 +204,7 @@ kt setup --check [--json]
 
 ### `kt doctor`
 
-檢查環境：設定目錄、已安裝套件、終端機指令、桌面視窗支援、預設模型。全部通過時結束碼才是 `0`。
+檢查環境：設定目錄、已安裝套件、終端機指令、桌面視窗支援、預設模型。全部通過時結束碼才是 `0`。檢查之後會列出現在開放的事，和 **設定 → 檢查** 是同一份清單：讀取這台電腦上正在執行的伺服器；沒有伺服器時，只看這台電腦本身。這份清單不影響結束碼。
 
 ```
 kt doctor [target] [--llm NAME] [--ping]
@@ -896,7 +896,7 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 說明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 問答式設定，或用 `--non-interactive` 搭配下列旗標。 |
-| `kt mcp-serve start [--wait 30]` | `--wait`：等待公開位址回應的秒數。 |
+| `kt mcp-serve start [--wait 30]` | `--wait`：等待公開位址回應的秒數。會把目前目錄註冊為工作區。 |
 | `kt mcp-serve restart [--wait 30]` | 套用變更後的設定。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |

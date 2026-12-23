@@ -99,7 +99,8 @@ def test_the_admin_token_is_asked_for_when_there_is_one(host):
     guest = host(multi_user="optional", admin_token="secret")
     ann, root = _account("ann"), _account("root", "admin")
     assert guest.get("/api/setup", headers=ann).json()["reason"] == "not_ready"
-    assert guest.get("/api/setup", headers=root).json()["reason"] == "admin_token"
+    assert guest.get("/api/setup", headers=root).json()["audience"] == "owner"
+    assert guest.get("/api/setup").json()["reason"] == "admin_token"
     client = host(admin_token="secret")
     assert client.get("/api/setup").json()["reason"] == "admin_token"
     token = {"X-Admin-Token": "secret"}

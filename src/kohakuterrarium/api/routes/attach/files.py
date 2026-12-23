@@ -134,9 +134,25 @@ async def upload_file(
     request: Request,
     path: str,
     replace: bool = False,
+    session: str | None = None,
+    creature: str | None = None,
+    service: Callable[[], TerrariumService] = Depends(get_service_factory),
     paths: HostPaths = Depends(get_host_paths),
 ):
-    """Save the request body, the bytes of one file, as ``path``."""
+    """Save the request body, the bytes of one file, as ``path``.
+
+    With ``session`` and ``creature`` the file is an attachment of a message:
+    ``path`` is its name, and the answer says where it was saved.
+    """
+    if _is_scoped(session, creature):
+        return await scoped_files.save_attachment(
+            service(),
+            session,
+            creature,
+            path,
+            request.stream(),
+            check=lambda target: paths.check(target, "write"),
+        )
     await asyncio.to_thread(paths.check, path, "write")
     return await workspace_files.upload_file(path, request.stream(), replace=replace)
 

@@ -93,6 +93,8 @@ export default {
     "library.confirm.license": "License",
     "library.confirm.framework": "Framework",
     "library.confirm.any": "any",
+    "library.confirm.untried":
+      "The author has not tried this version with your KohakuTerrarium (they name {range}).",
     "library.confirm.source": "Source",
     "library.installing": "Installing {name} …",
     "library.installedOk": "Installed {name}.",
@@ -207,6 +209,8 @@ export default {
     "library.confirm.license": "授權",
     "library.confirm.framework": "框架版本",
     "library.confirm.any": "不限",
+    "library.confirm.untried":
+      "作者還沒在你的 KohakuTerrarium 版本上試過這一版（標示的範圍是 {range}）。",
     "library.confirm.source": "來源",
     "library.installing": "正在安裝 {name}…",
     "library.installedOk": "已安裝 {name}。",
@@ -319,6 +323,8 @@ export default {
     "library.confirm.license": "许可证",
     "library.confirm.framework": "框架版本",
     "library.confirm.any": "不限",
+    "library.confirm.untried":
+      "作者还没在你的 KohakuTerrarium 版本上试过这一版（标示的范围是 {range}）。",
     "library.confirm.source": "来源",
     "library.installing": "正在安装 {name}…",
     "library.installedOk": "已安装 {name}。",
@@ -434,6 +440,8 @@ export default {
     "library.confirm.license": "ライセンス",
     "library.confirm.framework": "フレームワーク",
     "library.confirm.any": "指定なし",
+    "library.confirm.untried":
+      "作者はこのバージョンをお使いの KohakuTerrarium で試していません（対象は {range}）。",
     "library.confirm.source": "取得元",
     "library.installing": "{name} をインストール中…",
     "library.installedOk": "{name} をインストールしました。",
@@ -551,6 +559,8 @@ export default {
     "library.confirm.license": "라이선스",
     "library.confirm.framework": "프레임워크",
     "library.confirm.any": "제한 없음",
+    "library.confirm.untried":
+      "작성자가 이 버전을 현재 KohakuTerrarium에서 시험하지 않았습니다(표시된 범위: {range}).",
     "library.confirm.source": "소스",
     "library.installing": "{name} 설치 중…",
     "library.installedOk": "{name}을(를) 설치했습니다.",
@@ -668,6 +678,8 @@ export default {
     "library.confirm.license": "Lizenz",
     "library.confirm.framework": "Framework",
     "library.confirm.any": "beliebig",
+    "library.confirm.untried":
+      "Der Autor hat diese Version nicht mit deinem KohakuTerrarium ausprobiert (angegeben ist {range}).",
     "library.confirm.source": "Quelle",
     "library.installing": "{name} wird installiert…",
     "library.installedOk": "{name} ist installiert.",

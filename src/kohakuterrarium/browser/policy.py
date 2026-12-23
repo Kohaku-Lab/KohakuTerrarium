@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 ExternalCheck = Callable[[str, int], str | None]
+OwnServerCheck = Callable[[IPAddress, int], bool]
 
 WEB_SCHEMES = {"http": 80, "https": 443}
 FLAG_CLASSES = {"loopback": "allow_loopback"} | {
@@ -231,8 +232,9 @@ class NetworkPolicy:
     """Which URLs, hosts and resolved addresses browser traffic may reach.
 
     ``external_check(host, port)`` returns ``None`` to allow or a reason to
-    deny; it is consulted after the host lists. Host patterns are parsed
-    and validated at construction.
+    deny; it is consulted after the host lists. ``own_server(address, port)``
+    tells a server of this program, which pages may not reach. Host patterns
+    are parsed and validated at construction.
     """
 
     allow_hosts: tuple[HostPattern, ...] = ()
@@ -240,6 +242,7 @@ class NetworkPolicy:
     allow_loopback: bool = False
     allow_private: bool = False
     external_check: ExternalCheck | None = field(default=None, compare=False)
+    own_server: OwnServerCheck | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "allow_hosts", _patterns(self.allow_hosts))
@@ -303,7 +306,7 @@ class NetworkPolicy:
     def check_address(
         self, address: str | IPAddress, port: int | None = None
     ) -> Decision:
-        """Judge a resolved address: IP-literal ``block_hosts``, then its special-use class.
+        """Judge a resolved address: IP-literal ``block_hosts``, special-use class, own servers.
 
         A block pattern with a port applies only when ``port`` is given and
         equal; an IPv4-mapped IPv6 address counts as its IPv4 address.
@@ -322,10 +325,14 @@ class NetworkPolicy:
                     "blocked_host",
                     f"address {address} is in block_hosts ({pattern.text})",
                 )
-        if kind is None:
-            return ALLOWED
         flag = FLAG_CLASSES.get(kind)
-        if flag is not None and getattr(self, flag):
+        if kind is None or (flag is not None and getattr(self, flag)):
+            if port and self.own_server is not None and self.own_server(same, port):
+                return _deny(
+                    "own_server",
+                    f"port {port} is KohakuTerrarium's own server on this machine "
+                    "(set allow_host_api to permit)",
+                )
             return ALLOWED
         hint = f" (set {flag} to permit)" if flag else ""
         return _deny(kind, f"address {address} is {kind.replace('_', '-')}{hint}")

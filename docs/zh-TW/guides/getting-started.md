@@ -73,7 +73,7 @@ npm run build --prefix src/kohakuterrarium-frontend
 kt setup
 ```
 
-它會列出在你的電腦上找到的東西（Codex CLI 的 ChatGPT 登入、Grok 登入、環境變數裡的 key、Ollama 或 LM Studio、已登入的 Claude Code 或 Google Antigravity），以及其他方式：登入、貼上 key，或你自己的模型伺服器。其他程式的登入，要你同意之後才會讀取。接著它送出一個簡短的請求，確認模型真的會回答，成功了才儲存。最後選擇用現成的生物或自己的生物，第一次對話就會開啟。
+它會列出在你的電腦上找到的東西（Codex CLI 的 ChatGPT 登入、Grok 登入、環境變數裡的 key、Ollama 或 LM Studio、已登入的 Claude Code 或 Google Antigravity），以及其他方式：登入、貼上 key，或你自己的模型伺服器。其他程式的登入，只有你選擇它或它的模型時才會讀取；`kt setup --forget` 可以收回。接著它送出一個簡短的請求，確認模型真的會回答，成功了才儲存。最後選擇用現成的生物或自己的生物，第一次對話就會開啟。
 
 接下來兩節是手動做同樣的事。
 

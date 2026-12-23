@@ -68,7 +68,7 @@ Flags:
 | `--task-file` | path | (none) | Like `--task`, reading the input from a file (`-` = stdin). |
 | `--task-foreground` | flag | (none) | With `--task`: run every tool and sub-agent call in the foreground; the model is not offered background execution. Same as `background_jobs: false` in the creature config. |
 | `--task-timeout` | seconds | (none) | Give up on the task after this long, background jobs and their follow-up turns included. A question nobody can answer counts too. |
-| `--task-background-wait` | seconds | `3600` | Give up when only background jobs have been running for this long. `0` exits after the first turn, `inf` sets no limit. |
+| `--task-background-wait` | seconds | (none) | Give up when only background jobs have been running for this long. `0` exits after the first turn. |
 
 Behaviour:
 
@@ -90,8 +90,8 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   A background job that is still running keeps the process alive: its
   result starts a further turn, and the process exits when no such job is
   left. While only background jobs are running, their names are printed to
-  stderr; a job that never ends by itself, such as a development server,
-  keeps the process until `--task-background-wait` expires.
+  stderr, again every hour; a job that never ends by itself, such as a development server,
+  keeps the process until you stop it or a given `--task-background-wait` expires.
 - The last reply that says anything is the only thing written to stdout.
   Logs, errors and the session hint go to stderr. The creature's configured input and default
   output are not mounted.
@@ -228,7 +228,7 @@ kt setup --check [--json]
 - `--check`: only say whether a model is connected. Exit code `0` when it is.
 - `--if-needed`: do nothing when KT was set up or used before.
 - `--json`: print the result as JSON.
-- `--forget NAME`: stop using the login of another program.
+- `--forget NAME`: stop using the login of another program, until you choose it again.
 - `--lang`: `en`, `zh-TW` or `zh-CN`. Default: the language of the system.
 
 Before anything is saved, KT sends one short request to the model. When no answer
@@ -239,7 +239,9 @@ comes back, nothing is changed. Exit codes: `0` connected, `1` failed or left,
 
 Check the setup: config folder, installed packages, terminal commands, desktop
 window support, and the default model. Exit code `0` only when every check
-passed.
+passed. After the checks it lists what is open: the same list as **Settings →
+Check**, read from the servers that run on this computer, or from the computer
+itself when none runs. The list never changes the exit code.
 
 ```
 kt doctor [target] [--llm NAME] [--ping]
@@ -1001,7 +1003,7 @@ Offer KT's tools to other programs as an authenticated MCP server. See
 | Command | Notes |
 |---|---|
 | `kt mcp-serve setup [flags]` | Questions and answers, or the flags below with `--non-interactive`. |
-| `kt mcp-serve start [--wait 30]` | `--wait`: seconds to wait until the public address answers. |
+| `kt mcp-serve start [--wait 30]` | `--wait`: seconds to wait until the public address answers. Registers the current folder as a workspace. |
 | `kt mcp-serve restart [--wait 30]` | Applies changed settings. |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |

@@ -1,8 +1,9 @@
 """Create, validate, refresh, and delete browser sessions.
 
-Session identifiers are short-lived, high-entropy values rotated at login and stored
-verbatim so request-time ``last_seen`` updates can address rows directly. Validation
-requires an active user, future absolute expiry, and optional idle-window freshness.
+Session identifiers are high-entropy values rotated at login and stored verbatim so
+request-time ``last_seen`` updates can address rows directly. Validation requires an
+active user, a future expiry, which every use moves on, and optional idle-window
+freshness.
 """
 
 import sqlite3
@@ -89,20 +90,36 @@ def get_session_user(
     return user_from_row(row)
 
 
-def touch_last_seen(conn: sqlite3.Connection, session_id: str) -> None:
-    """Refresh ``last_seen`` when it is out of date, without failing authentication."""
+def touch_last_seen(
+    conn: sqlite3.Connection, session_id: str, *, expire_hours: int
+) -> None:
+    """Record a use when the last one is out of date, without failing authentication.
+
+    The session then ends ``expire_hours`` from now.
+    """
     if not session_id:
         return
     try:
         conn.execute(
-            "UPDATE sessions SET last_seen = ? WHERE session_id = ? "
+            "UPDATE sessions SET last_seen = ?, expires_at = ? WHERE session_id = ? "
             "AND (last_seen IS NULL OR last_seen < ?)",
-            (_iso_now(), session_id, iso_last_use_due()),
+            (_iso_now(), _iso_in(expire_hours), session_id, iso_last_use_due()),
         )
         conn.commit()
     except sqlite3.Error:
         # Activity telemetry must not turn an otherwise valid request into an error.
         pass
+
+
+def session_expiry(
+    conn: sqlite3.Connection, session_id: str, user_id: int
+) -> str | None:
+    """When a session of ``user_id`` ends; None when it is not theirs."""
+    row = conn.execute(
+        "SELECT expires_at FROM sessions WHERE session_id = ? AND user_id = ?",
+        (session_id, user_id),
+    ).fetchone()
+    return row["expires_at"] if row else None
 
 
 def delete_session(conn: sqlite3.Connection, session_id: str) -> bool:
@@ -134,5 +151,6 @@ __all__ = [
     "gc_expired",
     "get_session_user",
     "iso_last_use_due",
+    "session_expiry",
     "touch_last_seen",
 ]

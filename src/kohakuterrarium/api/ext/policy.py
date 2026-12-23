@@ -3,7 +3,6 @@
 import hashlib
 import os
 
-from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.packages.slots.ui import UISlot
 from kohakuterrarium.studio.identity import ui_extensions
 
@@ -39,16 +38,9 @@ def desktop_pet(slot: UISlot) -> bool:
         return False
 
 
-def default_enabled(auth_config: AuthConfig) -> bool:
-    """Packages contribute UI by default only on single-user hosts."""
-    return not auth_config.multi_user_enabled
-
-
-def slot_enabled(slot: UISlot, auth_config: AuthConfig) -> bool:
-    """True when ``slot`` is valid and allowed to contribute UI."""
-    if slot.error:
-        return False
-    return ui_extensions.is_enabled(slot.package, default=default_enabled(auth_config))
+def slot_enabled(slot: UISlot) -> bool:
+    """True when ``slot`` is valid and nobody switched its package's UI off."""
+    return not slot.error and ui_extensions.is_enabled(slot.package)
 
 
 def dev_overrides() -> dict[str, str]:

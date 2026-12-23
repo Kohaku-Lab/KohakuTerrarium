@@ -18,8 +18,8 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "timeout": {
                 "type": "number",
                 "description": (
-                    "Maximum total call time in seconds, including lock waiting "
-                    "(0 = no timeout)."
+                    "End the command after this many seconds, lock waiting included "
+                    "(0 = never). Unset, it moves to the background after 60 s."
                 ),
             },
             "allow_concurrent": {
@@ -38,7 +38,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             "code": {"type": "string", "description": "Python code to execute"},
             "timeout": {
                 "type": "number",
-                "description": "Maximum execution time in seconds (0 = no timeout).",
+                "description": (
+                    "End the code after this many seconds (0 = never). "
+                    "Unset, it moves to the background after 60 s."
+                ),
             },
         },
         "required": ["code"],

@@ -20,7 +20,7 @@
         <div class="text-[13px] font-medium text-warm-800 dark:text-warm-100">{{ statusText }}</div>
         <div v-if="checkedText" class="text-[12px] text-warm-500">{{ checkedText }}</div>
       </div>
-      <div v-if="update.managed.value" class="flex items-center gap-2 flex-wrap">
+      <div v-if="update.managed.value && auth.mayChangeHost" class="flex items-center gap-2 flex-wrap">
         <KButton v-if="update.status.value === 'available'" variant="primary" size="sm" :disabled="update.busy.value" data-action="update" @click="update.startUpdate()">{{ updateLabel }}</KButton>
         <KButton size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
         <KButton v-if="update.canRollback.value" size="sm" variant="ghost" data-action="rollback" @click="update.rollBack()">{{ t("software.action.rollback", { version: update.previous.value.version }) }}</KButton>
@@ -34,7 +34,10 @@ import { computed } from "vue"
 
 import BrandMark from "@/components/shell/BrandMark.vue"
 import KButton from "@/components/common/ActionButton.vue"
+import { useAuthStore } from "@/stores/auth"
 import { useI18n } from "@/utils/i18n"
+
+const auth = useAuthStore()
 
 const props = defineProps({
   update: { type: Object, required: true },

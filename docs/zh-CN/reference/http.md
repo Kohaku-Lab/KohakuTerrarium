@@ -54,6 +54,17 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供设置。 |
 | `POST /api/setup/withdraw` | 不再使用另一个程序的登录：`{source}`。 |
 
+## 开放了什么
+
+**设置 → 检查** 的清单；启用账户时需要管理员角色或管理员令牌。不会因为清单里的任何一项而拒绝什么。
+
+| 路由 | |
+|---|---|
+| `GET /api/audit` | `{findings, silent}`。每一项是 `{id, level, values, items, fix, title, meaning, node}`：`level` 为 `others`（别人能用到）或 `owner`；`items` 指出是哪里；`node` 是已连接的机器，主机本身为空。`silent` 列出没有回应的机器。 |
+| `POST /api/audit/ask` | `{node?}` 上的新会话，在 creature 改动之前先询问。 |
+| `POST /api/audit/forget` | 会话对一个始终允许的工具再次询问：`{node?, creature, tool}`。 |
+| `PUT /api/auth/admin/registration` | 谁能创建账户，保存在 `config.toml`；需要管理员角色：`{mode}` 为 `open`、`invite_only` 或 `admin_only`。 |
+
 ## Terrarium
 
 ### `POST /api/terrariums`
@@ -729,6 +740,8 @@ creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{
 
 - Query 参数：`path` (必填)、`replace` (默认 `false`)。
 - Response：`{"success": true, "size"}`。
+- 带 `session` 和 `creature` 时，文件是消息的附件，大小不限：`path` 是文件名，存进该生物工作目录的
+  `attachments/`，不会覆盖同名文件，响应里的 `path` 是完整路径。
 - 错误：`path` 已存在且没有设置 `replace` → `409`；超过 512 MB → `413`。
 
 ### `POST /api/files/rename`

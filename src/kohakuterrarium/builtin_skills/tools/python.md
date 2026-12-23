@@ -14,10 +14,12 @@ Executes a Python snippet in a subprocess and returns whatever it prints.
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | code | string | yes | Python source to run |
-| timeout | number | no | Seconds; 0 disables |
+| timeout | number | no | End the code after this many seconds; 0 = never |
 | run_in_background | boolean | no | Return immediately; the result arrives in a later turn |
 
 ## Behavior
 
 - Only stdout comes back, so a value you want to see must be printed.
+- Without `timeout`, code still running after 60 seconds goes on in the
+  background and its result arrives in a later turn.
 - Each call is a fresh process; nothing persists between calls.

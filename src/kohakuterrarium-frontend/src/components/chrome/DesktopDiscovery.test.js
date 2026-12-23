@@ -183,7 +183,6 @@ const COMMANDS = ["kt", "kt-cli", "kt-tui"]
 
 function shimsStatus(overrides = {}) {
   return {
-    local: true,
     supported: true,
     commands: COMMANDS,
     installed: [],
@@ -261,15 +260,6 @@ describe("DesktopFirstRun terminal command", () => {
   it("hides the terminal command row when the app does not support shims", async () => {
     shell()
     shimsApi.status.mockResolvedValue(shimsStatus({ supported: false }))
-    const wrapper = mountFirstRun()
-    await flushPromises()
-    expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it("hides the terminal command row for a browser on another machine", async () => {
-    shell()
-    shimsApi.status.mockResolvedValue(shimsStatus({ local: false }))
     const wrapper = mountFirstRun()
     await flushPromises()
     expect(wrapper.find('[data-first-run="terminal"]').exists()).toBe(false)

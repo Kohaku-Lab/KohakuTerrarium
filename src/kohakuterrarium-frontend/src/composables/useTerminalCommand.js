@@ -31,11 +31,7 @@ export function useTerminalCommand({ sourceDevelopment }) {
       shims.value.installed.length === shims.value.commands.length,
   )
   const showTerminal = computed(
-    () =>
-      sourceDevelopment.value === false &&
-      available.value &&
-      shims.value.supported &&
-      shims.value.local,
+    () => sourceDevelopment.value === false && available.value && shims.value.supported,
   )
 
   async function loadShims() {
