@@ -21,7 +21,7 @@
         <div v-else-if="mod.error" class="h-full flex flex-col items-center justify-center gap-2 text-warm-500 px-6">
           <div class="i-carbon-warning text-2xl text-coral" />
           <div class="text-sm text-coral">{{ mod.error.message || t("studio.common.error") }}</div>
-          <KButton variant="ghost" size="sm" @click="reload">{{ t("studio.common.confirm") }}</KButton>
+          <KButton variant="ghost" size="sm" @click="reload">{{ t("common.retry") }}</KButton>
         </div>
         <template v-else>
           <SkillDocEditor v-if="activeTab === 'doc'" :kind="kindParam" :name="nameParam" @dirty-change="onDocDirtyChange" @saving-change="onDocSavingChange" @saved="onDocSaved" @close="onTabClose('doc')" />
