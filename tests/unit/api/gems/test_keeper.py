@@ -13,7 +13,7 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
+from kohakuterrarium.api.auth.scopes import Scopes, user_is_admin
 from kohakuterrarium.api.auth.host_paths import creature_limits
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user, set_folders
@@ -57,7 +57,7 @@ def _wakes(client, gem="ruby"):
 def test_a_gem_over_http_and_after_a_restart(folder):
     with TestClient(create_app()) as client:
         keeper = client.app.state.gem_keeper
-        assert client.get(GEMS).json() == [] and not keeper.has_gems()
+        assert client.get(GEMS).json() == [] and not keeper.has_any()
         assert client.get(f"{GEMS}/options").json()["defaults"]["rhythm"] == "day"
         assert client.post(GEMS, json={"name": ""}).status_code == 400
         body = {"name": "Ruby", "creature": str(folder / "jewel")}
@@ -95,12 +95,12 @@ def test_a_gem_over_http_and_after_a_restart(folder):
     set_service(None)
     with TestClient(create_app()) as client:
         keeper = client.app.state.gem_keeper
-        assert _until(keeper.has_gems)
+        assert _until(keeper.has_any)
         (row,) = client.get(GEMS).json()
         assert row["purpose"] == "tidy" and row["error"] == ""
         assert client.post(f"{GEMS}/ruby/open").json()["session_id"]
         assert client.delete(f"{GEMS}/ruby").json() == {"status": "removed"}
-        assert not keeper.has_gems()
+        assert not keeper.has_any()
         assert client.get(GEMS).json() == []
 
 
@@ -125,7 +125,7 @@ def test_every_account_has_its_own_gems(accounts, monkeypatch):
     ann, ben = _headers(1), _headers(2)
     app = create_app()
     with TestClient(app) as client:
-        app.state.engine_pool = EnginePool(max_active=4, admin_resolver=user_is_admin)
+        app.state.scopes = Scopes(max_active=4, admin_resolver=user_is_admin)
         app.state.auth_config = AuthConfig(multi_user="optional", bcrypt_rounds=4)
         assert client.get(GEMS).status_code == 401
         assert client.post(GEMS, json={"name": "X"}).status_code == 401
@@ -149,7 +149,7 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
     outside = accounts / "elsewhere"
     outside.mkdir()
     with TestClient(app) as client:
-        app.state.engine_pool = EnginePool(
+        app.state.scopes = Scopes(
             max_active=4,
             admin_resolver=user_is_admin,
             limits_resolver=partial(creature_limits, app),
@@ -182,8 +182,10 @@ def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
         assert not host._reach.refuses(str(outside))
 
 
-def test_a_laboratory_host_has_none(folder):
-    app = create_app()
-    app.state.gem_keeper = None
-    answer = TestClient(app).get(GEMS)
-    assert answer.status_code == 409 and "server of its own" in answer.text
+def test_gems_live_on_a_laboratory_host_too(folder):
+    app = create_app(lab_mode="lab-host", lab_bind="127.0.0.1:0", lab_token="t")
+    with TestClient(app) as client:
+        body = {"name": "Ruby", "creature": str(folder / "jewel")}
+        assert client.post(GEMS, json=body).json()["id"] == "ruby"
+        (first,) = _until(lambda: _wakes(client))
+        assert first["reasons"] == ["your first wake-up"]

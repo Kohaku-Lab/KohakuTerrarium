@@ -18,9 +18,29 @@ if TYPE_CHECKING:
     )
     from kohakuterrarium.terrarium.service.dto import CreatureInfo
 
+# The name of this computer among the nodes.
+HOST_NODE = "_host"
+
 # Two worker graphs that are one team, and a channel one worker hears of another.
 Link = frozenset[tuple[str, str]]
 Subscription = tuple[str, str, str, str]
+
+
+@dataclass(frozen=True)
+class Bridge:
+    """A channel that the graph ``hearer`` hears of the graph ``sender``."""
+
+    hearer: tuple[str, str]
+    sender: tuple[str, str]
+    channel: str
+
+    @property
+    def link(self) -> Link:
+        return frozenset({self.hearer, self.sender})
+
+    @property
+    def subscription(self) -> tuple[str, str, str, str]:
+        return (self.hearer[0], *self.sender, self.channel)
 
 
 @dataclass(frozen=True)
@@ -44,13 +64,23 @@ class HostRecord:
     left: dict[str, float] = field(default_factory=dict)
     # What the absent workers' creatures are called: name -> (graph, worker, creature).
     names: dict[str, set[tuple[str, str, str]]] = field(default_factory=dict)
-    # Worker -> its creatures as it listed them last.
+    # Worker -> its creatures as far as is known: listed last, or added since.
     creatures: dict[str, tuple["CreatureInfo", ...]] = field(default_factory=dict)
     # Connected workers that said what they run since they joined.
     listed: set[str] = field(default_factory=set)
     resumed: dict[str, Resumed] = field(default_factory=dict)
     links: dict[Link, int] = field(default_factory=dict)
     subscriptions: dict[Subscription, int] = field(default_factory=dict)
+    # Channels to pass on again once both graphs run: the process of one has ended.
+    unheard: set[Bridge] = field(default_factory=set)
+    # Graphs in a team that their workers, started again, do not run yet.
+    awaited: set[tuple[str, str]] = field(default_factory=set)
+    # Worker -> the key of its process when it listed its creatures last.
+    processes: dict[str, str] = field(default_factory=dict)
+    # Workers that joined and are still asked what they run.
+    joining: set[str] = field(default_factory=set)
+    # Workers that told the teams they had before this host started.
+    told_teams: set[str] = field(default_factory=set)
     # The worker a saved session names, empty when none; asked in a dispute.
     saved_owner: Callable[[str], str] = lambda _graph_id: ""
     # The name the user gave a session, empty when none.
@@ -75,6 +105,18 @@ class HostRecord:
             if node_id in key[:2]:
                 self.subscriptions[key] = count
 
+    def add_creature(self, node_id: str, info: "CreatureInfo") -> None:
+        """Know a creature that was just started, before its worker lists it."""
+        self.drop_creature(info.creature_id)
+        self.creatures[node_id] = (*self.creatures.get(node_id, ()), info)
+
+    def drop_creature(self, creature_id: str) -> None:
+        """Forget a creature that was removed."""
+        for node_id, listed in self.creatures.items():
+            if any(one.creature_id == creature_id for one in listed):
+                kept = (one for one in listed if one.creature_id != creature_id)
+                self.creatures[node_id] = tuple(kept)
+
     def reported(
         self,
         service: "MultiNodeTerrariumService",
@@ -86,6 +128,7 @@ class HostRecord:
         """
         back = {}
         self.listed |= set(reports)
+        self._await_restarted(service, reports)
         for node in reports:
             self.left.pop(node, None)
         for one, (node, graph) in list(self.away.items()):
@@ -98,26 +141,76 @@ class HostRecord:
                 service._home.setdefault(one, node)
         for link, refs in list(self.links.items()):
             if any(
-                graph not in reports.get(node, (graph,))
-                or self.is_elsewhere(graph, node)
+                self._is_gone(node, graph, reports) or self.is_elsewhere(graph, node)
                 for node, graph in link
             ):
                 del self.links[link]
-            elif all(node in reports for node, _graph in link):
+            elif all(graph in reports.get(node, ()) for node, graph in link):
                 del self.links[link]
                 service._cluster_links.add(link)
                 service._cluster_link_refs[link] = refs
         for key, count in list(self.subscriptions.items()):
             hearer, sender, graph, _channel = key
-            if graph not in reports.get(sender, (graph,)):
+            if self._is_gone(sender, graph, reports):
                 del self.subscriptions[key]
-            elif hearer in reports and sender in reports:
+            elif hearer in reports and graph in reports.get(sender, ()):
                 service._cross_subs[key] = self.subscriptions.pop(key)
         return back
+
+    def _await_restarted(
+        self,
+        service: "MultiNodeTerrariumService",
+        reports: Mapping[str, Collection[str]],
+    ) -> None:
+        """Note which graphs of teams ended with the process of their worker."""
+        self.awaited -= {
+            (n, graph) for n, graph in self.awaited if graph in reports.get(n, ())
+        }
+        process_of = getattr(service._host, "client_instance", lambda _node: None)
+        for node, runs in reports.items():
+            before, now = self.processes.get(node), process_of(node) or ""
+            self.processes[node] = now
+            if before == now or node == HOST_NODE:
+                continue
+            for link in self.links:
+                ended = {end for end in link if end[0] == node and end[1] not in runs}
+                if ended:
+                    self.awaited |= ended
+                    self.unheard |= self._bridges(service, link)
+
+    def _bridges(self, service: "MultiNodeTerrariumService", link: Link) -> set[Bridge]:
+        """The channels that pass between the two graphs of a link."""
+        ends = tuple(link)
+        return {
+            Bridge(hearer, sender, key[3])
+            for key in {*self.subscriptions, *service._cross_subs}
+            for hearer, sender in (ends, ends[::-1])
+            if key[:3] == (hearer[0], *sender)
+        }
+
+    def _is_gone(
+        self, node: str, graph: str, reports: Mapping[str, Collection[str]]
+    ) -> bool:
+        """Whether a graph has ended for good, and not only with its process."""
+        return (
+            node != HOST_NODE
+            and graph not in reports.get(node, (graph,))
+            and (node, graph) not in self.awaited
+        )
 
     def holder(self, one: str) -> str | None:
         """The worker that is away with a creature or graph."""
         return self.away.get(one, (None,))[0]
+
+    def worker_of(self, graph_id: str) -> str | None:
+        """The worker of a graph that is away or has not listed what it runs yet.
+
+        After a start of this host only the links of a team may name it.
+        """
+        linked = (node for link in self.links for node, g in link if g == graph_id)
+        return self.holder(graph_id) or next(
+            (node for node in linked if node != HOST_NODE), None
+        )
 
     def absent_workers(self) -> list[dict[str, Any]]:
         """The workers that are away: when each was last seen, and its sessions."""
@@ -136,6 +229,17 @@ class HostRecord:
             graph in graph_ids and self.away.get(creature) == (node, graph)
             for graph, node, creature in self.names.get(name, ())
         )
+
+    def place_away(
+        self, name: str, graph_ids: Collection[str]
+    ) -> tuple[str, str] | None:
+        """Graph and absent worker of the one creature with that name or id."""
+        held = {(graph, node) for graph, node, _creature in self.names.get(name, ())}
+        if name in self.away:
+            node, graph = self.away[name]
+            held.add((graph, node))
+        here = {one for one in held if one[0] in graph_ids and one[0] in self.away}
+        return here.pop() if len(here) == 1 else None
 
     def team_of(self, service: "MultiNodeTerrariumService", graph_id: str) -> set[str]:
         """The graphs of one team, those of absent workers included."""
@@ -171,6 +275,12 @@ class HostRecord:
             key: count
             for key, count in self.subscriptions.items()
             if key[2] not in gone
+        }
+        self.awaited = {end for end in self.awaited if end[1] not in gone}
+        self.unheard = {
+            one
+            for one in self.unheard
+            if not any(graph in gone for _node, graph in one.link)
         }
 
 
@@ -232,6 +342,7 @@ def resumed_on(
 
 
 __all__ = [
+    "Bridge",
     "GraphHeld",
     "HostRecord",
     "Resumed",

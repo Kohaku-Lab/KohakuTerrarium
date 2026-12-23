@@ -50,6 +50,7 @@ from fastapi.testclient import TestClient
 import kohakuterrarium.api.routes.persistence.preflight_metadata as _preflight_metadata
 import kohakuterrarium.api.routes.persistence.resume.cluster as _resume_cluster
 from kohakuterrarium import tool
+from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import get_service_legacy, set_service
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
@@ -67,7 +68,6 @@ from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.search.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.studio.catalog.packages import packages as _catalog_packages_ops
-from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.search import build as _search_build
 from kohakuterrarium.studio.sessions.search import search as _memory_search
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
@@ -606,10 +606,22 @@ class TestApiIntegration:
         # surfaces a typed schema error.
         resp = client.post(
             "/api/studio/validate/creature",
-            json={"config": {"name": "ok", "system_prompt": "hi"}},
+            json={
+                "config": {
+                    "name": "ok",
+                    "system_prompt": "hi",
+                    "subagents": [
+                        "explore",
+                        {"name": "critic", "temperature": 0.2},
+                    ],
+                }
+            },
         )
         assert resp.status_code == 200
         assert resp.json()["ok"] is True
+        (unused,) = resp.json()["warnings"]
+        assert unused["field"] == "subagents[1]"
+        assert "`temperature`" in unused["message"]
         resp = client.post(
             "/api/studio/validate/creature",
             json={"config": {"name": 123}},
@@ -1671,9 +1683,10 @@ class TestApiIntegration:
         assert resp.status_code == 200
         # No tool / sub-agent jobs remain after a completed direct turn.
         assert resp.json() == []
-        resp = client.post(f"{base}/interrupt")
-        assert resp.status_code == 200
-        assert resp.json() == {"status": "interrupted"}
+        for body in (None, {"send_now": True}):
+            resp = client.post(f"{base}/interrupt", json=body)
+            assert resp.status_code == 200
+            assert resp.json() == {"status": "interrupted"}
         resp = client.post(f"{base}/tasks/no-such-job/stop")
         assert resp.status_code == 404
         resp = client.post(f"{base}/promote/no-such-job")
@@ -3625,7 +3638,7 @@ def test_session_dir_env_isolation(client: TestClient, tmp_path: Path) -> None:
     into ``tmp_path`` so the suite never touches the user's real
     session directory."""
     assert os.environ["KT_SESSION_DIR"].startswith(str(tmp_path))
-    assert lifecycle._session_dir() == os.environ["KT_SESSION_DIR"]
+    assert deps._session_dir() == os.environ["KT_SESSION_DIR"]
 
 
 async def test_managed_local_engine_receives_settings_derived_drive_runtime(
@@ -3806,13 +3819,11 @@ class _IntegMultiNodeService:
 
     Just enough Protocol surface for the routes under test: ``_home``
     + ``connected_nodes`` mark it multi-node, ``get_creature_info`` is
-    id-only (the real Protocol contract), ``coordination_engine`` is a
-    bare agent-free :class:`Terrarium` the app lifespan attaches its
-    runtime prompt to.
+    id-only (the real Protocol contract), ``engine`` is one without creatures.
     """
 
-    def __init__(self, coordination_engine, infos, *, homes=None):
-        self.coordination_engine = coordination_engine
+    def __init__(self, engine, infos, *, homes=None):
+        self.engine = engine
         self._by_id = {i.creature_id: i for i in infos}
         # creature_id → worker node id (defaults all to worker-1).
         self._home = {
@@ -3962,9 +3973,7 @@ class TestMultiNodeApiIntegration:
         # Regression: the graph editor's cross-molecule wire posts
         # ``/api/sessions/topology/{a}/merge/{b}``. With creatures on
         # two different workers the route must resolve both graphs
-        # through the service and bridge via ``service.connect`` — the
-        # pre-fix route walked the empty host coordination engine and
-        # returned 404 for every cross-node merge.
+        # through the service and bridge via ``service.connect``.
         from kohakuterrarium.terrarium.service.service import CreatureInfo
 
         session_dir = tmp_path / "sessions"

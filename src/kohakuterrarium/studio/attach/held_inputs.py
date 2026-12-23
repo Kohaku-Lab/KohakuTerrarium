@@ -1,19 +1,16 @@
 """Input at the server for a creature whose machine is silent or away."""
 
-import asyncio
-import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
-from kohakuterrarium.laboratory.delivery.held import Delivery
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.node.attach.input_ops import CONFIRMS_INPUT
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
-from kohakuterrarium.terrarium.service.limited import typing_as
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
+from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
+from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
+from kohakuterrarium.terrarium.multi_node.sending import Message, sends
 
 
 @dataclass
@@ -38,76 +35,101 @@ def confirmed_as(frame: dict[str, Any], sent_as: str | None = None) -> dict[str,
     return {**frame, CONFIRMS_INPUT: sent_as or uuid4().hex}
 
 
-def hand_over(
-    service: Any,
-    authority: CommandAuthority,
-    place: ChatPlace,
-    node: str,
-    frame: dict[str, Any],
-) -> tuple[Any, asyncio.Future[Delivery]]:
-    """Send an input without its client, now or when a machine has the creature again.
+def input_message(
+    authority: CommandAuthority, place: ChatPlace, node: str, frame: dict[str, Any]
+) -> Message:
+    """An input as a message that needs no client any more.
 
     ``frame`` comes from :func:`confirmed_as`; ``node`` is the machine that had the
     creature last.
     """
-    creature = place.creature_id
-    args = {**place.to_args(authority), "frame": frame}
-    with typing_as(authority):
-        message, sending = service.messages.put(
-            creature,
-            lambda worker: worker.node_call("attach.input", args, creature=creature),
-            lambda: service.home_of(creature) or node,
-            {"input": frame, "typed_at": time.time()},
-        )
-
-    def note(done: asyncio.Future) -> None:
-        if not done.cancelled() and done.result() is Delivery.LOST:
-            logger.warning(
-                "input not delivered",
-                creature_id=creature,
-                machine=node,
-                reason=str(message.failure),
-            )
-
-    sending.add_done_callback(note)
-    return message, sending
+    body = {"session_id": place.session_id, "called": place.called, "frame": frame}
+    return Message("input", place.creature_id, body, node, authority)
 
 
-def _held(service: Any, creature_id: str) -> Iterator[tuple[Any, float]]:
+@sends("input")
+async def _send_input(worker: Any, message: Message) -> Any:
+    body, creature = message.body, message.target
+    place = ChatPlace(body["session_id"], creature, body["called"])
+    args = {**place.to_args(message.rights), "frame": body["frame"]}
+    return await worker.node_call("attach.input", args, creature=creature)
+
+
+def _held(service: Any, creature_id: str | None = None) -> Iterator[Message]:
     messages = getattr(service, "messages", None)
-    if messages is None:
-        return
-    for message, seconds in messages.waiting(creature_id):
-        if "input" in message.about:
-            yield message, seconds
+    waiting = messages.waiting(creature_id) if messages is not None else ()
+    return (message for message in waiting if message.kind == "input")
+
+
+def _shown(service: Any, message: Message) -> dict[str, Any]:
+    frame = message.body["frame"]
+    return {
+        "event_id": frame.get("event_id"),
+        "creature_id": message.target,
+        "content": frame.get("content"),
+        "typed_at": message.typed_at,
+        "machine": service.messages.home_of(message),
+    }
 
 
 def waiting_inputs(service: Any, creature_id: str) -> list[dict[str, Any]]:
     """The inputs that wait for a creature's machine, in the order they arrive in."""
-    return [
-        {
-            "event_id": message.about["input"].get("event_id"),
-            "content": message.about["input"].get("content"),
-            "typed_at": message.about["typed_at"],
-            "machine": message.home(),
-            "seconds_left": seconds,
-        }
-        for message, seconds in _held(service, creature_id)
-    ]
+    return [_shown(service, message) for message in _held(service, creature_id)]
+
+
+def inputs_of_session(service: Any, session_id: str) -> list[dict[str, Any]]:
+    """The inputs typed in a session that wait for a machine, the first one first."""
+    waiting = [m for m in _held(service) if m.body["session_id"] == session_id]
+    waiting.sort(key=lambda message: message.typed_at)
+    return [_shown(service, message) for message in waiting]
+
+
+def addressee(service: Any, session_id: str, called: str) -> tuple[str, str] | None:
+    """The creature id and machine of an input that waits, by the names it was sent to.
+
+    A server that was started again may know a creature from nothing else.
+    """
+    for message in _held(service):
+        if message.body["session_id"] != session_id:
+            continue
+        if called in (message.target, message.body["called"]):
+            return message.target, service.messages.home_of(message)
+    return None
+
+
+def saved_addressee(
+    service: Any, session_id: str, called: str
+) -> tuple[str, str] | None:
+    """The creature id and machine in the copy of a session whose machine is away.
+
+    Reads the file of the copy (requires blocking).
+    """
+    mirror = getattr(service, "mirror", None)
+    node = mirror.owner_of(session_id) if mirror is not None else ""
+    if not node or node == HOST_NODE or node in service.connected_nodes():
+        return None
+    meta = read_session_meta(mirror.path_of(session_id), keys=(MANIFEST_KEY,))
+    for creature in (meta.get(MANIFEST_KEY) or {}).get("creatures") or ():
+        if called in (creature["creature_id"], creature["name"]):
+            return creature["creature_id"], node
+    return None
 
 
 def take_back(service: Any, creature_id: str, event_id: str) -> bool:
     """Withdraw a waiting input; False when it is gone or on its way."""
-    for message, _seconds in _held(service, creature_id):
-        if message.about["input"].get("event_id") == event_id:
-            return service.messages.withdraw(creature_id, message)
+    for message in _held(service, creature_id):
+        if message.body["frame"].get("event_id") == event_id:
+            return service.messages.withdraw(message)
     return False
 
 
 __all__ = [
     "ChatPlace",
+    "addressee",
     "confirmed_as",
-    "hand_over",
+    "input_message",
+    "inputs_of_session",
+    "saved_addressee",
     "take_back",
     "waiting_inputs",
 ]

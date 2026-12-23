@@ -82,7 +82,7 @@ async def test_a_host_makes_a_token_shows_it_and_keeps_it():
 
     app = app_of()
     async with app.router.lifespan_context(app):
-        host = app.state.lab_host_engine
+        host = app.state.lab_door
         for wrong in ("", "guess"):
             with pytest.raises(AuthFailedError):
                 await join(host, "worker", wrong)

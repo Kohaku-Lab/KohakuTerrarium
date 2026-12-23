@@ -46,6 +46,16 @@ class RemoteMirrorRollbackError(RuntimeError):
     """Controller mirror rollback could not be made durable."""
 
 
+def snapshot_mirror(path: Path) -> RemoteMirrorSnapshot:
+    """What a saved file and its row say of its machine now. Reads both."""
+    original_meta = read_session_meta(path)
+    return RemoteMirrorSnapshot(
+        path=path,
+        meta={key: original_meta.get(key, _MISSING) for key in _MIRROR_KEYS},
+        index_row=get_session_index_default(path.parent).get(path.name),
+    )
+
+
 def persist_remote_workspace_meta(
     path: Path,
     worker_meta: dict[str, Any],
@@ -69,12 +79,7 @@ def persist_remote_workspace_meta(
     if cluster_members is not None:
         updates["cluster_members"] = cluster_members
     index = get_session_index_default(path.parent)
-    original_meta = read_session_meta(path)
-    snapshot = RemoteMirrorSnapshot(
-        path=path,
-        meta={key: original_meta.get(key, _MISSING) for key in _MIRROR_KEYS},
-        index_row=index.get(path.name),
-    )
+    snapshot = snapshot_mirror(path)
     store: SessionStore | None = SessionStore(path, writer_lock=True)
     try:
         store.meta.update(updates)
@@ -194,5 +199,6 @@ __all__ = [
     "RemoteMirrorSnapshot",
     "persist_remote_workspace_meta",
     "rollback_remote_workspace_meta",
+    "snapshot_mirror",
     "worker_workspace_preflight",
 ]

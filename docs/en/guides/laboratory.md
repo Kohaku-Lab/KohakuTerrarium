@@ -52,16 +52,17 @@ kt serve start --mode lab-host \
 Flags:
 
 - `--mode lab-host`: accept worker connections in addition to the
-  normal web stack. The host runs **no creatures by default** in
-  lab-host mode; every spawn must target a worker (or fall back to
-  the recipe-only coordination engine).
+  normal web stack. Creatures run on the host as they do without this
+  mode, unless you choose a worker for them.
 - `--lab-bind host:port`: the WebSocket endpoint workers connect
   to. Use a bind address reachable from your workers; for
   production put it behind nginx / Cloudflare with TLS termination.
 - `--lab-token`: shared secret. Every worker presents this in its
   Hello handshake; mismatched tokens are rejected. Without it the
   host makes one, keeps it in `<KT_CONFIG_DIR>/host-token` and shows
-  the command that joins a worker with it.
+  the command that joins a worker with it. With user accounts each account
+  has workers of its own, see
+  [Workers of an account](authentication.md#layer-4-user-accounts).
 - `--home-dir`: re-homes `KT_CONFIG_DIR`. API keys, OAuth tokens,
   LLM profiles, MCP servers, sessions all live under here. Defaults
   to `~/.kohakuterrarium` when omitted.
@@ -147,11 +148,15 @@ its OpenAI key in:
 3. The host's identity store (via the Lab APP `studio.identity`
    namespace), only if (1) and (2) miss.
 
-The host lends a login only while it starts a creature, applies a recipe,
-resumes a session or switches a model on that worker, and only the login that
-model uses; for a recipe, the logins of the models its creatures name. If the
-host cannot read the config of a creature, because it lies on the worker, it
-does not know the login and lends at most two.
+The host lends a login while it starts a creature, applies a recipe,
+resumes a session or switches a model on that worker: the logins of the models
+named there, those of sub-agents and of compaction included. If the host cannot
+read the config of a creature, because it lies on the worker, it lends the logins
+the worker asks for, at most eight.
+
+A worker gets a login it was lent again at any time, so a sub-agent with a model
+of its own can start hours later. A key you remove or change on the host is
+replaced on the worker after its next use, 30 seconds or more after it was lent.
 
 A Codex login is lent as an access token without the refresh token;
 the worker asks the host for a new one when it runs out. After the
@@ -167,9 +172,8 @@ other workers only for channel messages.
 ### From the UI
 
 In the dashboard's "New creature" modal, the **Run on** picker shows
-the connected workers, including when only one is connected. The initial
-selection uses an available worker; the coordination host cannot execute a
-creature. If the selected worker disconnects, choose a site again before
+the host and the connected workers. The host is selected at first. If the
+selected worker disconnects, choose a site again before
 starting. Pick a worker, configure as usual, click Start.
 Creature choices reload from the selected worker's installed
 packages and local configuration roots (`KT_CREATURES_DIRS`, `./creatures`, and
@@ -188,8 +192,7 @@ POST /api/sessions/active/creature
 }
 ```
 
-(In lab-host mode, `on_node` is required for `start_creature`;
-spawning on the host is rejected because the host runs no agents.)
+Without `on_node`, or with `_host`, the creature runs on the host.
 
 `config_path` can also be a package reference such as
 `@kt-biome/creatures/general`. The selected worker resolves it using its own
@@ -241,78 +244,49 @@ async def my_spawn(service: TerrariumService = Depends(get_service)):
     return {"creature_id": info.creature_id}
 ```
 
-In lab-host mode the injected `service` is the running
-`MultiNodeTerrariumService`. **You cannot just call `get_service()`
-at module load**; it's a dependency provider whose result depends
-on the API boot path (`api/app.py`'s startup hook calls
-`set_service(...)` only when `--mode lab-host` was passed).
+The injected `service` is the `MultiNodeTerrariumService` of the account
+that sends the request, or the only one on a server without accounts. It is
+the same class in every mode; `connected_nodes()` is empty while no worker is
+connected. **You cannot just call `get_service()` at module load**; it's a
+dependency provider and needs a request.
 
 #### B) You're EMBEDDING a lab-host inside your own Python program
 
 If you're writing a daemon / Python entry point and want to drive a
-multi-node cluster directly (no FastAPI), build the host + service
-yourself, the same way `api/app.py` does at boot:
+multi-node cluster directly (no FastAPI), build the node of the host
+and the address its workers connect to, the same way the server does:
 
 ```python
 import asyncio
 
-from kohakuterrarium.laboratory._internal.host import HostEngine
+from kohakuterrarium.api.node import make_node
+from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
-from kohakuterrarium.laboratory.config import HostConfig
-from kohakuterrarium.laboratory.adapters import (
-    StudioCatalogAdapter,
-    StudioIdentityAdapter,
-    TerrariumBroadcastAdapter,
-    TerrariumOutputWireAdapter,
-)
-from kohakuterrarium.session.sync import SessionMirrorWriter
-from kohakuterrarium.terrarium import (
-    MultiNodeTerrariumService,
-    Terrarium,
-)
 from kohakuterrarium.utils.config_dir import config_dir
+
+TOKEN = "shared-secret"
 
 
 async def main():
-    # 1. Lab transport: accept worker WebSocket connections.
-    host = HostEngine(
-        HostConfig(
-            bind_host="0.0.0.0",
-            bind_port=8100,
-            token="shared-secret",
-            heartbeat_timeout_seconds=30.0,
-        ),
-        WebSocketTransport(),
-    )
-    await host.start()
+    # 1. The node of this computer: its engine, the service your app uses,
+    #    what its workers ask it for, and the copies of their sessions.
+    node = make_node(config_dir() / "sessions")
+    service = node.service
 
-    # 2. Coordination engine: a bare Terrarium that holds cross-node
-    #    channel objects and (optionally) recipe-spawned creatures.
-    #    Workers do the real agent work; this engine never receives
-    #    add_creature for worker-bound spawns.
-    coord = Terrarium(session_dir=str(config_dir() / "sessions"))
+    # 2. Where workers connect. Of a token the function gives the host it
+    #    belongs to; a server with accounts has one node for each.
+    async def host_of(token: str):
+        return await node.open() if token == TOKEN else None
 
-    # 3. The Protocol surface Studio / your app consumes.
-    service = MultiNodeTerrariumService(host=host, coordination_engine=coord)
+    door = Door(WebSocketTransport(), host_of)
+    await door.open("0.0.0.0", 8100)
 
-    # 4. Host-side adapters workers query (identity, catalog, the
-    #    cross-node broadcast / output-wire forwarders, the session
-    #    mirror writer that absorbs worker session-event sync).
-    StudioIdentityAdapter(host)
-    StudioCatalogAdapter(host, is_host=True)
-    TerrariumBroadcastAdapter(coord, host)
-    TerrariumOutputWireAdapter(coord, host)
-    SessionMirrorWriter(host, config_dir() / "sessions" / "mirror")
-
-    # 5. Wait for at least one worker to connect (workers register
-    #    themselves on Hello/Welcome handshake).
+    # 3. Wait for at least one worker to connect.
     while not list(service.connected_nodes()):
         await asyncio.sleep(0.5)
     print("connected nodes:", list(service.connected_nodes()))
 
-    # 6. Now spawn. ``on_node`` MUST name a connected worker;
-    #    spawning on the host is rejected by start_creature in
-    #    lab-host mode (the coordination engine is recipe-only).
+    # 4. Spawn on a worker. Without ``on_node`` the creature runs here.
     info = await service.add_creature(
         "/abs/path/to/creature/on/worker/disk",
         on_node="worker-gpu-1",
@@ -320,11 +294,12 @@ async def main():
     )
     print(info.creature_id, info.graph_id, info.home_node)
 
-    # 7. Drive chat over the Protocol.
+    # 5. Drive chat over the Protocol.
     async for token in service.chat(info.creature_id, "hello"):
         print(token, end="", flush=True)
 
-    await host.stop()
+    await door.close()
+    await node.stop()
 
 
 asyncio.run(main())
@@ -344,7 +319,7 @@ from pathlib import Path
 from kohakuterrarium.studio.deploy import deploy_creature_to_node
 
 target_path = await deploy_creature_to_node(
-    host,                # the HostEngine from step 1
+    node.laboratory,     # the node from step 1
     node_id="worker-gpu-1",
     src=Path("/home/user/creatures/researcher"),
 )
@@ -425,6 +400,11 @@ The route auto-discovers `members` from the primary's persisted
 `cluster_members` meta when you omit it, saved at `stop_session`
 time so cluster topology survives a complete restart.
 
+A session that runs already, here or on a worker, is not resumed again: the answer
+is the running session, with `"already_running": true` and its machine in
+`on_node`, whatever machine or folder the request names. Members of a team that
+still run stay as they are, and the others join them.
+
 > Resume requires every named worker to be connected. If one is
 > offline you get `404 not a connected lab node`; reconnect the
 > worker and retry, or name another worker.
@@ -437,6 +417,27 @@ worker's `config://resume/` scope, then calls the worker's
 graph and reattaches the session store. Subsequent events flow
 back to the host mirror as normal.
 
+## Files and pictures
+
+The page asks the host only; the host fetches a file from the machine that has it,
+over the connection the worker opened. No port has to be opened on a worker.
+
+- Pictures and other files a session keeps (`<session>.artifacts/`) are copied to
+  the host with the session's record. They stay visible while the worker is away.
+- A picture that a message names by its path is read on the machine of its
+  conversation, never from the host's disk. While that machine is away it says so.
+- When a session goes on on another machine, its pictures are there before its
+  creatures start. Files over 8 MB follow once it runs.
+- A picture in a channel message goes along to creatures on other machines, made
+  smaller above 2 MB.
+- Other files stay where they are until you open or download them. Downloads have
+  no size limit, videos can jump, and an interrupted download can go on as long as
+  the file has not changed.
+- Files go in small pieces, fewer at a time on a slow line, so that chat text keeps
+  arriving meanwhile. When the connection ends, the transfer ends with an error, and
+  an unfinished upload leaves no file.
+- With accounts, an account's folder limits hold on every machine.
+
 ## When a worker is away
 
 A worker that loses its connection keeps running its creatures and joins
@@ -444,16 +445,19 @@ again by itself. Until then the host remembers what it runs:
 
 - Its creatures, their ids and its sessions stay its own. Another worker
   that names one of them is ignored, and new creatures get other ids.
-- A team that spans it is a team again as soon as it is back.
+- A team that spans it is a team again as soon as it is back. When its process was
+  started again, the team is back once you resume the sessions that ran there.
 - What was recorded meanwhile is sent to the host's mirror.
 - `group_status` still lists its creatures, as they were known last and with
-  the time it left.
+  the time it left. The other group tools change nothing that needs it, and say
+  so.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
-  After an hour they are given up, and the creature that sent a message is
-  told. They do not
-  outlive the sender's process. When you send one yourself, a note names the
-  machines that did not confirm it.
+  They wait as long as it takes, on disk, so that they also outlive a restart of
+  the sender's machine; a direct message or a wired output then goes on once the
+  sender's session is resumed. The sender is told when the receiver was removed
+  or no longer listens. `group_status` shows a creature how many of its messages
+  wait, and for whom.
 - The list of saved sessions marks what ran there as `machine away`. Once the
   worker is back they are running again, or, if its process was killed, `cut
   off`.
@@ -469,8 +473,9 @@ lost. A note says that the message waits, and it arrives once, in order, when th
 worker answers again or is back, also when you have closed the page. While the
 worker is away the chat shows its creatures as `away`, and your message above
 the text box, where you can take it back. When the session goes on on another
-worker, the message arrives there. It waits at the host for up
-to an hour and does not outlive the host's process. On a worker with an older
+worker, the message arrives there. It waits at the host for as long as it takes,
+also over a restart of the host, and the chat shows since when. It is sent with
+the rights your account has when it goes out, and it is gone when you delete the session. On a worker with an older
 KohakuTerrarium, what had not arrived when it hung is lost.
 
 You need not wait for it: resume its session on another connected worker.
@@ -481,8 +486,9 @@ and the name of the worker (`Meeting notes (worker-1)`), which you can open and 
 are never merged.
 
 The host remembers this until it is restarted. After a restart it asks each worker
-that connects which sessions it runs, so they are back in the lists under their
-names. The saved session still says which worker it belongs to, so of two running copies the
+that connects which sessions it runs and which channels they share with other
+machines, so they are back in the lists under their names and in their teams. A
+session of the host itself joins its team again when it is resumed. The saved session still says which worker it belongs to, so of two running copies the
 other one stops, and is always kept as a separate session.
 
 ## Common workflows
@@ -555,7 +561,7 @@ won't appear in the host's logs.
 
 | Symptom | Likely cause |
 |---------|--------------|
-| `"on_node" is required` on spawn | You're in lab-host mode and tried to spawn on the host. Pick a connected worker. A selected recipe runs wholly on that worker; it is not split across workers automatically. |
+| A creature runs on the host instead of a worker | The request named no `on_node`. Pick the worker under **Run on**. A recipe runs wholly on the machine you pick; it is not split across machines automatically. |
 | Worker connects then immediately disconnects | Token mismatch. Hello/Welcome handshake logs the rejection at INFO. |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | The mirror file pre-dates 1.5.x meta-sync ordering. Spawn the creature fresh and resume from the new file. |
 | Codex `re-login due to process mismatch` errors | The worker's own Codex login was renewed elsewhere. Log Codex in **on the worker** via Settings → Providers (with Manage on: set to that worker). |
@@ -570,7 +576,7 @@ won't appear in the host's logs.
   `on_node` (POST body field for spawns, `?node=` query for
   identity routes). See [HTTP API reference](../reference/http.md).
 - Python: `kohakuterrarium.terrarium.MultiNodeTerrariumService`
-  (lab-host mode), `RemoteTerrariumService` (per-worker handle),
+  (this computer and its workers), `RemoteTerrariumService` (per-worker handle),
   `kohakuterrarium.laboratory._internal.client.ClientConnector` (the worker's
   client object; drive your own embedded worker).
 - Concepts: [Laboratory](../concepts/laboratory.md): wire format,

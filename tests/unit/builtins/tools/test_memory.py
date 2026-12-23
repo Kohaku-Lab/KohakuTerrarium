@@ -8,9 +8,12 @@ import pytest
 from kohakuterrarium.builtins.tools.memory import MemoryTool
 from kohakuterrarium.builtins.tools.scratchpad_tool import ScratchpadTool
 from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
-from kohakuterrarium.core.memory.model import CREATURE, KEPT, USER
+from kohakuterrarium.core.memory.model import CREATURE, KEPT, TEAM, USER
 from kohakuterrarium.core.session import Session
+from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.llm.tools.build import tool_parameters
 from kohakuterrarium.modules.tool.base import ToolContext
+from tests.helpers.team import join_team
 
 
 @pytest.fixture
@@ -174,8 +177,47 @@ async def test_a_kept_note_changed_by_someone_else_is_shown_first(context, kept)
     assert await _call(tool, context, **call) == "Saved kept note 'plan'"
 
 
-async def test_a_place_that_is_not_there(context):
+async def test_a_place_that_is_not_there(context, notes):
     tool = MemoryTool()
     assert "Unknown place" in await _call(tool, context, action="read", where="x")
     said = await _call(tool, context, action="read", where=KEPT)
     assert "no kept notes here" in said
+    said = await _call(tool, context, action="write", name="a", content="x", where=TEAM)
+    assert said == "There is no team here. Use session"
+    context.agent = SimpleNamespace(config=SimpleNamespace(name="a"))
+    team = join_team(context.agent, notes)
+    said = await _call(tool, context, action="read", where="x")
+    assert not team.shared() and said == "Unknown place 'x'. Use session"
+
+
+async def test_a_team_note_is_found_before_a_kept_one(context, notes, kept):
+    team, tool = join_team(context.agent, notes, object()), MemoryTool()
+    await kept.write("plan", "kept", CREATURE)
+    notes.write("plan", "own", CREATURE)
+    share = {"name": "plan", "content": "shared", "where": TEAM}
+    assert await _call(tool, context, action="write", **share) == (
+        "Saved team note 'plan'"
+    )
+    assert (notes.get("plan"), kept.get("plan").text) == (None, "kept")
+    await _call(tool, context, action="edit", name="plan", old="shared", content="s")
+    assert await _call(tool, context, action="read", name="plan") == "s"
+    listed = await _call(tool, context, action="read")
+    assert "- plan (team, 1 char" in listed and "- plan (kept, 4 char" in listed
+    said = await _call(tool, context, action="delete", name="plan")
+    assert said == "Deleted team note 'plan'" and team.current() == {}
+
+
+def test_the_model_is_offered_a_team_only_while_it_has_one():
+    tool, registry = MemoryTool(), Registry()
+    registry.register_tool(tool)
+
+    def where():
+        return tool_parameters(registry, "memory")["properties"]["where"]
+
+    alone = where()
+    assert alone["enum"] == ["session", "kept"] and "team" not in str(alone)
+    tool.has_team = lambda: True
+    assert where()["enum"] == ["session", "team", "kept"]
+    assert "your team has the note too" in where()["description"]
+    tool.has_team = lambda: False
+    assert where() == alone

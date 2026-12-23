@@ -19,9 +19,9 @@ export function createHostMediaResolver(options = {}) {
   const { request, getFence, filePathOf } = options
   const ownerKey = () => (typeof options.getOwner === 'function' ? JSON.stringify(options.getOwner()) : null)
   // A ``file://`` reference is media a tool looked at rather than produced. It is
-  // not a same-origin route, so the Host cannot fetch it directly; the shared
-  // ``fileReferencePath`` helper (injected by the bridge) turns it into the local
-  // path the Host canonicalizes into its one fixed raw-file route. Kept as an
+  // not a same-origin route, so the Host cannot fetch it directly; the helper
+  // injected by the bridge turns it into a local path or the raw-file route, which
+  // the Host canonicalizes into its one fixed raw-file route. Kept as an
   // injected seam so this module stays free of the shared package and directly
   // importable by the unit tests.
   const localPath = (value) => (typeof filePathOf === 'function' ? filePathOf(value) : '')
@@ -215,7 +215,7 @@ export function createHostMediaResolver(options = {}) {
       const path = localPath(value)
       return path ? prepare(path, opts) : ''
     }
-    return prepare(value, opts)
+    return prepare(localPath(value) || value, opts)
   }
   api.resolveMedia = (value, opts = {}) => {
     if (DATA_OR_BLOB.test(value)) return value

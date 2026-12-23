@@ -18,11 +18,14 @@ engine.
 | `__init__.py` | Package marker                                                                                                                |
 | `app.py`      | `create_app(creatures_dirs, terrariums_dirs, static_dir)`: FastAPI factory + CORS + router registration + optional SPA mount |
 | `main.py`     | Uvicorn entrypoint (`python -m kohakuterrarium.api.main`), default port 8001                                                  |
-| `deps.py`     | `get_engine()`: singleton `Terrarium` dependency                                                                             |
+| `deps.py`     | `get_service()`: the `MultiNodeTerrariumService` of the account a request comes from                                          |
+| `node.py`     | `make_node()`: a `HostNode` (engine, service, workers) for one account, or for a server without accounts                      |
+| `lifespan.py` | What a server starts and stops, in one order: nodes, the address for workers, restored sessions, Gems, remote access          |
 | `schemas.py`  | Pydantic request/response models (`TerrariumCreate`, `AgentChat`, `ChannelSend`, `FileWrite`, ...)                            |
 | `routes/`     | REST endpoints (one file per resource); see `routes/README.md`                                                                |
 | `ws/`         | WebSocket handlers for streaming events; see `ws/README.md`                                                                   |
 | `link/`       | The door of agents outside KT: invitations and keys (`keys.py`), seating and requests (`door.py`), `/api/link` (`routes.py`)  |
+| `managers/`  | `Keeper`: one host of managers (Gems, Symbionts) per account engine; `gems/` and `symbionts/` each have their own            |
 
 ## Dependency direction
 
@@ -40,7 +43,8 @@ imports from `api/`.
 ## Key entry points
 
 - `create_app(...)`: build and configure a FastAPI instance
-- `get_engine()`: dependency-injected singleton `Terrarium`
+- `get_service()`: the service of the caller; routes ask everything through it
+- `shared_node()`: the node of a server without accounts
 
 ## Notes
 
@@ -49,9 +53,10 @@ imports from `api/`.
 - When `static_dir` is supplied to `create_app`, a catch-all `GET
 /{full_path:path}` serves the Vue SPA's `index.html` (real files under
   `static_dir/assets/` are served first, so hashed bundles win).
-- The engine singleton is created on the first `get_engine()` call and
-  shut down via FastAPI lifespan; `main.py` uses uvicorn's default
-  lifespan integration, so `engine.shutdown()` runs on SIGTERM.
+- The node of a server without accounts is made at the first call that needs
+  it; with accounts `auth/scopes.py` makes one for each. `lifespan.py` stops
+  them all; `main.py` uses uvicorn's default lifespan integration, so that
+  also happens on SIGTERM.
 - `deps.py` reads `KT_SESSION_DIR` (default `~/.kohakuterrarium/sessions`)
   to choose where the engine stores `.kohakutr` files.
 

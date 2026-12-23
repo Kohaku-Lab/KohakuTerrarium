@@ -3,13 +3,14 @@
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.graph.part import graph_part
 from kohakuterrarium.terrarium.tools.context import GroupContext, machine_links
 
 HOST_MACHINE = "_host"
 HELD_NOTE = (
-    "The machine is away or cannot be reached. The message is delivered when it is "
-    "back; you are told if it is given up."
+    "The machine is away or cannot be reached. The message waits until it is back; "
+    "you are told if the receiver is gone by then."
 )
 
 
@@ -32,6 +33,18 @@ class SentDirect:
         return {**fared, "message_id": self.message_id}
 
 
+@dataclass(frozen=True)
+class DrivesElsewhere:
+    """What the other machines of a group answered to a Drive tool.
+
+    ``cards`` are for the caller's chat; ``missing`` says why a machine is left out.
+    """
+
+    results: list[ToolResult]
+    cards: list[dict[str, Any]]
+    missing: list[str]
+
+
 class GroupLink(Protocol):
     """This machine's way to ask the host for a group; ``engine._group_link``."""
 
@@ -44,6 +57,19 @@ class GroupLink(Protocol):
 
     async def send(self, caller: Any, to: str, message: Any) -> SentDirect:
         """Send ``message`` of ``caller`` to a creature on another machine."""
+
+    def waiting_of(self, creature_id: str) -> list[str]:
+        """Where the messages of a creature wait to go, one entry for each."""
+
+    async def act(
+        self, caller: Any, tool: str, args: dict[str, Any]
+    ) -> ToolResult | None:
+        """Have the host run a group tool; None when it cannot be asked."""
+
+    async def drives(
+        self, caller: Any, tool: str, args: dict[str, Any]
+    ) -> DrivesElsewhere | None:
+        """Use a Drive tool on the other machines; None when the host cannot be asked."""
 
 
 @dataclass(frozen=True)
@@ -90,6 +116,7 @@ def _marked(part: dict[str, Any]) -> dict[str, Any]:
 
 
 __all__ = [
+    "DrivesElsewhere",
     "GroupLink",
     "SentDirect",
     "WholeGroup",

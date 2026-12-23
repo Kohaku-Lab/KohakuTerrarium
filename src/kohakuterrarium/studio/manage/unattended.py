@@ -13,7 +13,7 @@ GATE = "permgate"
 
 
 def started_by(store: Any) -> dict[str, Any]:
-    """Who started the session of ``store``: kind, id and call; empty for a user's."""
+    """Who started the session of ``store``: kind, id, name and call; empty for a user's."""
     try:
         mark = store.meta.get(STARTED_BY)
     except Exception:  # noqa: BLE001 - a closed store names nobody
@@ -21,9 +21,11 @@ def started_by(store: Any) -> dict[str, Any]:
     return mark if isinstance(mark, dict) else {}
 
 
-async def mark_started(store: Any, kind: str, manager: str, call: str) -> None:
+async def mark_started(
+    store: Any, kind: str, manager: str, call: str, *, name: str = ""
+) -> None:
     """Write down who started the session of ``store``."""
-    mark = {"kind": kind, "id": manager, "call": call, "seen": []}
+    mark = {"kind": kind, "id": manager, "name": name, "call": call, "seen": []}
     await store.run(store.meta.__setitem__, STARTED_BY, mark)
 
 

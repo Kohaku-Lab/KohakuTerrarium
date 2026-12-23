@@ -7,30 +7,55 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestAbortedError,
     RequestEndedError,
     RequestTimeoutError,
+    ServiceNotAvailableError,
 )
-from kohakuterrarium.terrarium.graph.part import part_from_infos
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
+from kohakuterrarium.terrarium.multi_node.group.changes import (
+    ClusterChanges,
+    absence,
+    lost,
+    too_old,
+)
 from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
-from kohakuterrarium.terrarium.multi_node.group.node import DELIVER, PART
-from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.multi_node.group.node import DELIVER, DRIVES
+from kohakuterrarium.terrarium.multi_node.group.parts import (
+    gather_parts,
+    is_there,
+    part_of,
+)
+from kohakuterrarium.terrarium.multi_node.routing import may_return
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.context import (
+    GroupContext,
     GroupToolError,
     resolve_group_target,
 )
+from kohakuterrarium.terrarium.tools.lifecycle import (
+    GroupControlNodeTool,
+    GroupRemoveNodeTool,
+)
 from kohakuterrarium.terrarium.tools.permission import message_refusal
-from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.terrarium.tools.wire import GroupWireTool
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
         MultiNodeTerrariumService,
     )
 
-logger = get_logger(__name__)
-
-PART_SECONDS = 4.0
 DELIVER_SECONDS = 5.0
+DRIVES_SECONDS = 15.0
+
+_TOOLS = {
+    tool().tool_name: tool
+    for tool in (
+        GroupChannelTool,
+        GroupControlNodeTool,
+        GroupRemoveNodeTool,
+        GroupWireTool,
+    )
+}
 
 
 class UnknownAskerError(PermissionError):
@@ -41,7 +66,7 @@ class GroupHost:
     """Answers the machines for their creatures; ``machine`` is who really asks."""
 
     def __init__(self, service: "MultiNodeTerrariumService") -> None:
-        self._service = service
+        self.service = service
 
     async def parts(self, machine: str, creature_id: str) -> list[dict[str, Any]]:
         """Every part of the graph a creature is in, its own one first.
@@ -49,40 +74,16 @@ class GroupHost:
         Each names its ``machine``. One that is away says since when and one that
         does not answer is ``silent``; both hold what is known from before.
         """
-        service = self._service
+        service = self.service
         if service.home_of(creature_id) is None:
             await service.list_creatures()
         if service.home_of(creature_id) != machine:
             raise UnknownAskerError(f"{machine!r} does not run {creature_id!r}")
-        own = await self._part_of(machine, creature_id=creature_id)
+        own = await part_of(service, machine, creature_id=creature_id)
         if own is None:
             raise UnknownAskerError(f"{creature_id!r} is in no graph")
-        record = service._record
-        others = record.team_of(service, own["graph_id"]) - {own["graph_id"]}
-        homes = graph_homes(service)
-        if any(g not in homes and record.holder(g) is None for g in others):
-            await service.list_creatures()
-            homes = graph_homes(service)
-        asked = {g: homes[g] for g in sorted(others) if g in homes}
-        answers = await ask_each(
-            (graph_id, self._part_of(node, graph_id=graph_id))
-            for graph_id, node in asked.items()
-        )
-        parts = [{**own, "machine": machine}]
-        for graph_id, answer in answers:
-            if isinstance(answer, BaseException):
-                logger.debug("no part", graph_id=graph_id, error=str(answer))
-                known = self._last_known(asked[graph_id], graph_id)
-                answer = {**known, "silent": True}
-            if answer is not None:
-                parts.append({**answer, "machine": asked[graph_id]})
-        for graph_id in sorted(others - set(asked)):
-            node = record.holder(graph_id)
-            if node is not None:
-                part = self._last_known(node, graph_id)
-                away = record.left.get(node, 0.0)
-                parts.append({**part, "machine": node, "away_since": away})
-        return parts
+        team = service._record.team_of(service, own["graph_id"])
+        return [own, *await gather_parts(service, team - {own["graph_id"]})]
 
     async def send(
         self,
@@ -96,19 +97,18 @@ class GroupHost:
         """Bring a ``group_send`` message to a creature on another machine.
 
         ``to`` with an id: it arrived. ``away``: the machine it waits for.
-        ``refused``: why it may not go. ``unknown``: the graph has no such creature.
+        ``refused``: why it may not go. ``unknown``: the graph has no such creature;
+        ``may_return`` says that it may get one again.
         """
         try:
-            parts = await self.parts(machine, creature_id)
+            parts, gctx = await self._joined(machine, creature_id)
         except RequestTimeoutError:
             return {"away": machine}
-        gctx = joined_context(parts, creature_id)
-        if gctx is None:
-            raise UnknownAskerError(f"{creature_id!r} is in no graph")
         try:
             target = resolve_group_target(gctx, to)
         except GroupToolError as exc:
-            return {"unknown": str(exc)}
+            back = may_return(self.service, gctx.caller.graph_id)
+            return {"unknown": str(exc), "may_return": back}
         refusal = message_refusal(gctx, target)
         if refusal:
             return {"refused": refusal}
@@ -121,19 +121,20 @@ class GroupHost:
             "message": message,
             "message_id": message_id,
         }
-        return await self._deliver(target.machine, target.creature_id, args)
+        return await self.deliver(target.machine, target.creature_id, args)
 
-    async def _deliver(
+    async def deliver(
         self, machine: str, creature_id: str, args: dict[str, Any]
     ) -> dict[str, Any]:
-        service = self._service
+        """Hand a message to a machine; answers as :meth:`send` does."""
+        service = self.service
         if machine not in service._remotes:
             return {"away": machine}
         call = service.node_call(DELIVER, args, node=machine, timeout=DELIVER_SECONDS)
         try:
             refusal = await while_heard(service._host, machine, call)
         except NodeOperationError:
-            return {"refused": _too_old(machine)}
+            return {"refused": too_old(machine)}
         except (NodeLostError, RequestAbortedError):
             return {"away": machine}
         except KeyError:
@@ -144,17 +145,71 @@ class GroupHost:
             return {"away": machine}
         return {"refused": refusal} if refusal else {"to": creature_id}
 
-    async def _part_of(self, node: str, **which: str) -> dict[str, Any] | None:
-        call = self._service.node_call(PART, which, node=node, timeout=PART_SECONDS)
-        return await while_heard(self._service._host, node, call)
+    async def act(
+        self, machine: str, *, creature_id: str, tool: str, args: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Run a group tool that changes the graph, for a creature of ``machine``."""
+        async with self.service._cluster_lock():
+            parts, gctx = await self._joined(machine, creature_id)
+            gctx.changes = ClusterChanges(self, parts, gctx)
+            result = await _TOOLS[tool]()._run(gctx, args)
+        return {"output": result.output, "error": result.error}
 
-    def _last_known(self, node: str, graph_id: str) -> dict[str, Any]:
-        known = self._service._record.creatures.get(node, ())
-        return part_from_infos(graph_id, [c for c in known if c.graph_id == graph_id])
+    async def drives(
+        self, machine: str, *, creature_id: str, tool: str, args: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Use a Drive tool on the other machines of a creature's graph.
 
+        ``answers`` holds what each that has the Drive said, ``missing`` why others
+        could not be asked.
+        """
+        parts, gctx = await self._joined(machine, creature_id)
+        others = [part for part in parts if part["graph_id"] != gctx.caller.graph_id]
+        assignee = str(args.get("assignee") or "").strip()
+        if assignee and args.get("action") == "create":
+            try:
+                target = resolve_group_target(gctx, assignee)
+            except GroupToolError as exc:
+                return {"answers": [{"error": str(exc)}], "missing": []}
+            others = [part for part in others if part["graph_id"] == target.graph_id]
+        there = [part for part in others if is_there(part)]
+        missing = [absence(part) for part in others if not is_there(part)]
+        shared = {"tool": tool, "args": args, "caller_id": creature_id, "parts": parts}
+        asked = await ask_each(
+            (part["machine"], self._ask_drives(part, shared)) for part in there
+        )
+        answers = []
+        for node, answer in asked:
+            match answer:
+                case NodeOperationError() | ServiceNotAvailableError():
+                    missing.append(too_old(node))
+                case NodeLostError() | RequestTimeoutError():
+                    missing.append(lost(node))
+                case BaseException():
+                    answers.append({"error": f"on machine {node!r}: {answer}"})
+                case dict():
+                    answers.append(answer)
+        return {"answers": answers, "missing": missing}
 
-def _too_old(machine: str) -> str:
-    return f"KohakuTerrarium on machine {machine!r} is too old to take messages"
+    async def _ask_drives(self, part: dict[str, Any], shared: dict[str, Any]) -> Any:
+        node, service = part["machine"], self.service
+        call = service.node_call(
+            DRIVES,
+            {**shared, "graph_id": part["graph_id"]},
+            node=node,
+            timeout=DRIVES_SECONDS,
+        )
+        return await while_heard(service._host, node, call)
+
+    async def _joined(
+        self, machine: str, creature_id: str
+    ) -> tuple[list[dict[str, Any]], GroupContext]:
+        """The whole graph of a creature, and its place in it."""
+        parts = await self.parts(machine, creature_id)
+        gctx = joined_context(parts, creature_id)
+        if gctx is None:
+            raise UnknownAskerError(f"{creature_id!r} is in no graph")
+        return parts, gctx
 
 
 __all__ = ["GroupHost", "UnknownAskerError"]

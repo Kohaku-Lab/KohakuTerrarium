@@ -114,7 +114,7 @@ CLI 裡最慢的互動動作。
 | `/spawn <recipe>` | 啟動一個新 creature（僅特權焦點） |
 | `/jobs` | 列出焦點 creature 正在執行的 jobs |
 | `/channels` | 列出焦點 creature 參與的 channels |
-| `/memory` | 顯示焦點 creature 記憶裡的筆記；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 可查看與修改，`keep <name>` 讓以後的工作階段也有這則筆記 |
+| `/memory` | 顯示焦點 creature 記憶裡的筆記；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 可查看與修改，`share <name>` 分享給整個 graph，`keep <name>` 讓以後的工作階段也有這則筆記 |
 
 ## Ctrl+A：agent 總覽
 

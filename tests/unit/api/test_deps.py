@@ -1,15 +1,21 @@
 """Unit tests for :mod:`kohakuterrarium.api.deps`."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.api import deps as mod
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.api.deps import (
     _session_dir,
-    get_engine,
     get_service_legacy as get_service,
+    has_accounts,
+    node_of,
     set_service,
+    shared_node,
+    stop_shared,
 )
 
 
@@ -77,101 +83,60 @@ class TestServiceSingleton:
         set_service(svc2)
         assert get_service() is svc2
 
-    def test_get_service_lazy_creates_local(self, monkeypatch):
-        """When no service is installed, get_service constructs a default."""
-        created = []
+    def test_the_first_call_makes_a_node_and_later_ones_use_it(self, tmp_path):
+        service = get_service()
+        assert get_service() is service is shared_node().service
+        assert service.connected_nodes() == ()
+        assert shared_node().session_dir == Path(_session_dir())
+        assert not (shared_node().session_dir / "mirror").exists()
 
-        def fake_terrarium(session_dir=None, **drive_kwargs):
-            # deps now forwards the host's resolved Drive kwargs into the engine
-            # (design §8.4); the stub accepts and records them.
-            created.append((session_dir, drive_kwargs))
+    async def test_the_node_stops_and_the_next_call_makes_another(self):
+        node = shared_node()
+        await stop_shared()
+        with pytest.raises(RuntimeError, match="stopped"):
+            await node.open()
+        assert shared_node() is not node
+        await stop_shared()
 
-            class _T:
-                pass
+    async def test_a_given_service_stops_with_its_engine(self):
+        stopped = []
 
-            return _T()
+        async def shutdown():
+            stopped.append(True)
 
-        class _Local:
-            def __init__(self, engine):
-                self.engine = engine
-                self.lookup_set = False
+        set_service(SimpleNamespace(engine=SimpleNamespace(shutdown=shutdown)))
+        await stop_shared()
+        assert stopped == [True]
 
-            def set_runtime_graph_meta_lookup(self, fn):
-                self.lookup_set = True
 
-        monkeypatch.setattr(
-            mod,
-            "_runtime_types",
-            lambda: (_Local, fake_terrarium, lambda *_args: {}),
+# ── one node per account ─────────────────────────────────────────
+
+
+def test_without_accounts_everybody_gets_the_shared_node():
+    state = SimpleNamespace(scopes=Scopes(), auth_config=AuthConfig())
+    assert not has_accounts(state)
+    assert node_of(state, None) is shared_node()
+    assert state.scopes.live_user_ids() == []
+
+
+async def test_with_accounts_nobody_gets_the_shared_node():
+    state = SimpleNamespace(
+        scopes=Scopes(), auth_config=AuthConfig(multi_user="optional")
+    )
+    assert has_accounts(state)
+    ann, ben = (
+        User(
+            id=number,
+            username=name,
+            role="user",
+            is_active=True,
+            created_at="",
+            last_login_at=None,
         )
-        svc = get_service()
-        assert isinstance(svc, _Local)
-        assert svc.lookup_set is True
-        # Second call returns the same instance.
-        assert get_service() is svc
-
-
-# ── get_engine ───────────────────────────────────────────────────
-
-
-class _FakeEngine:
-    def __init__(self):
-        self._runtime_prompt = self
-        self.attached = False
-
-    def attach(self):
-        self.attached = True
-
-
-class TestGetEngine:
-    def test_get_engine_from_local_service(self, monkeypatch):
-        from kohakuterrarium.terrarium import LocalTerrariumService
-
-        engine = _FakeEngine()
-        local = LocalTerrariumService.__new__(LocalTerrariumService)
-        # ``engine`` is a property; back-fill the private slot instead.
-        local._engine = engine
-        set_service(local)
-        out = get_engine()
-        assert out is engine
-        assert engine.attached
-
-    def test_get_engine_missing_in_labhost_raises(self):
-        # A lab-host service with no coordination engine — get_engine
-        # can't fall back to anything, so it raises and the route is
-        # told to migrate to Depends(get_service).
-        class _Svc:
-            pass
-
-        set_service(_Svc())  # No ``coordination_engine`` attribute.
-        with pytest.raises(RuntimeError, match="lab-host mode"):
-            get_engine()
-
-    def test_get_engine_labhost_uses_coordination_engine(self, monkeypatch):
-        # In lab-host mode the host runs no agent engine — get_engine
-        # falls back to the (agent-free) coordination engine so
-        # unmigrated Depends(get_engine) routes still resolve.
-        engine = _FakeEngine()
-
-        class _Svc:
-            pass
-
-        svc = _Svc()
-        svc.coordination_engine = engine
-        set_service(svc)
-        out = get_engine()
-        assert out is engine
-
-    def test_get_engine_dedupes_warning(self, monkeypatch):
-        # First call emits a warning; second from the same line does not.
-        engine = _FakeEngine()
-
-        class _Svc:
-            pass
-
-        svc = _Svc()
-        svc.coordination_engine = engine
-        set_service(svc)
-        get_engine()
-        # Second call should not raise.
-        get_engine()
+        for number, name in ((1, "ann"), (2, "ben"))
+    )
+    nodes = [node_of(state, who) for who in (ann, ben, None)]
+    assert len({id(node) for node in (*nodes, shared_node())}) == 4
+    assert len({node.session_dir for node in nodes}) == 3
+    assert node_of(state, ann) is nodes[0]
+    await state.scopes.evict_all_async()

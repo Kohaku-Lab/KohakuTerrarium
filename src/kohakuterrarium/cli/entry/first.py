@@ -22,6 +22,14 @@ def first_session(flow: SetupFlow) -> str:
     return creature
 
 
+def plain_session(flow: SetupFlow) -> str:
+    """Prepare a session without any package and return its plain creature."""
+    creature = asyncio.run(flow.choose_start("own"))
+    flow.begin()
+    enter_first_folder(flow)
+    return creature
+
+
 def enter_first_folder(flow: SetupFlow) -> Path:
     """Move to the practice folder when this one is no place to work in."""
     folder = flow.first_folder(Path.cwd())
@@ -31,4 +39,4 @@ def enter_first_folder(flow: SetupFlow) -> Path:
     return folder
 
 
-__all__ = ["enter_first_folder", "first_session"]
+__all__ = ["enter_first_folder", "first_session", "plain_session"]

@@ -52,6 +52,7 @@ const isSession = computed(() => ["attach", "inspector", "session-viewer"].inclu
 const sessionTitle = useSessionTitle({
   target: () => (isSession.value && props.tab.kind !== "session-viewer" ? props.tab.target : null),
   savedName: () => (props.tab.kind === "session-viewer" ? props.tab.name : null),
+  given: () => [props.tab.config_name],
 })
 function blockEditingPointer(event) {
   if (!editingName.value || event.target?.closest?.("[data-test=inline-name-input]")) return
@@ -193,15 +194,12 @@ const iconClass = computed(
       settings: "i-carbon-settings",
       "code-editor": "i-carbon-code",
       graph: "i-carbon-network-3",
+      symbiont: "i-carbon-partnership",
     })[props.tab.kind] ??
     extensionTabMeta(props.tab.kind)?.icon ??
     "i-carbon-circle-outline",
 )
 
-const sessionLabel = computed(() => {
-  if (sessionTitle.label.value) return sessionTitle.label.value
-  if (props.tab.kind === "session-viewer") return props.tab.config_name || props.tab.name || "session"
-  return props.tab.config_name ?? props.tab.target ?? (props.tab.kind === "inspector" ? "agent" : "attach")
-})
+const sessionLabel = computed(() => sessionTitle.name.value || "session")
 const label = computed(() => tabTitle(props.tab, t))
 </script>

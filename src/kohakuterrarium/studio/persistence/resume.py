@@ -11,9 +11,14 @@ from pathlib import Path
 
 from kohakuterrarium.errors import SessionNotFoundError
 from kohakuterrarium.session.migrations import discover_versions
+from kohakuterrarium.session.readonly.ends import saved_event_ends
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.resume.target import resolve_resume_path
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.running import running_session
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions import live as _live
@@ -30,6 +35,10 @@ from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.terrarium import TerrariumService
+from kohakuterrarium.terrarium.multi_node.bridges import hear_again
+from kohakuterrarium.terrarium.multi_node.claims import ids_apart
+from kohakuterrarium.terrarium.multi_node.record import resumed_on
+from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
 from kohakuterrarium.studio._runtime import as_engine
 
 logger = get_logger(__name__)
@@ -52,7 +61,9 @@ async def resume_session(
     The returned handle is indistinguishable from a freshly started session to
     Studio listing and lookup APIs. With ``restore_runs``, creatures whose run
     record says ``stopped`` are stopped again after adoption. ``closed_members`` are
-    creatures that may not resume in their saved folder.
+    creatures that may not resume in their saved folder. A session that a worker ran
+    before belongs to this computer from then on, under the same id. One that runs
+    already, here or on a worker, stays as it is and is the answer.
     """
     engine = as_engine(service)
     path = Path(path)
@@ -61,23 +72,36 @@ async def resume_session(
     if not path.exists() and not discover_versions(path):
         raise SessionNotFoundError(f"Session not found: {path}")
     path = await asyncio.to_thread(resolve_resume_path, path)
+    if (running := await running_session(service, path)) is not None:
+        return running
     classes = (
         await asyncio.to_thread(_read_classes_or_empty, path) if restore_runs else {}
     )
-    sid = await engine.adopt_session(
-        path,
-        pwd=pwd_override,
-        workspace_overrides=workspace_overrides,
-        llm=llm,
-        missing_images=missing_images,
-        image_repair_confirmation=image_repair_confirmation,
-        **({"closed_members": closed_members} if closed_members else {}),
-    )
+    saved_id = normalize_session_stem(path)
+    from_worker = await asyncio.to_thread(_is_of_worker, path)
+    options = {"closed_members": closed_members} if closed_members else {}
+    known = None
+    if from_worker:
+        options["graph_id"] = saved_id
+        known = await asyncio.to_thread(saved_event_ends, path)
+    with ids_apart(service, resumes=saved_id):
+        sid = await engine.adopt_session(
+            path,
+            pwd=pwd_override,
+            workspace_overrides=workspace_overrides,
+            llm=llm,
+            missing_images=missing_images,
+            image_repair_confirmation=image_repair_confirmation,
+            **options,
+        )
     _drop_replay_history(engine, sid)
 
     # Lifecycle registries must contain resumed graphs so listing and lookup
     # treat them like newly started sessions.
     store = engine._session_stores.get(sid)
+    if from_worker and store is not None:
+        await store.run(_take_from_worker, store)
+        resumed_on(service, sid, HOST_NODE, known)
     meta = await store.run(store.load_meta) if store is not None else {}
     kind = _resolve_session_kind(meta)
     meta_for(service)[sid] = {
@@ -99,6 +123,7 @@ async def resume_session(
     _summary.track(engine)
     if classes:
         await apply_run_classes(engine, sid, classes, nudge=False)
+    await hear_again(service)
 
     logger.info(
         "Resumed session registered with studio",
@@ -107,6 +132,18 @@ async def resume_session(
         path=str(path),
     )
     return _build_session_handle(engine, sid, meta_for(service))
+
+
+def _is_of_worker(path: Path) -> bool:
+    """Whether a worker has a saved session. Reads the file."""
+    node = read_session_meta(path, keys=("on_node",)).get("on_node")
+    return bool(node) and node != HOST_NODE
+
+
+def _take_from_worker(store: SessionStore) -> None:
+    """Have the file of a session name this computer, without its former team."""
+    store.meta["on_node"] = HOST_NODE
+    store.meta.pop("cluster_members", None)
 
 
 def _read_classes_or_empty(path: Path) -> dict[str, str]:

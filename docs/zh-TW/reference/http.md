@@ -173,9 +173,9 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 移除一隻生物。Response：`{"status": "removed"}`。
 
-### `POST /api/terrariums/{terrarium_id}/creatures/{name}/interrupt`
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt`
 
-打斷生物當前的 `agent.process()`，但不終止生物本身。Response：`{"status": "interrupted", "creature": <name>}`。
+打斷生物目前的回合，但不終止生物本身。可選 body：`{"send_now": true}` 表示這個回合為使用者的訊息讓路，模型會得知哪些請求被打斷；不帶它時只是停止回合。Response：`{"status": "interrupted"}`。
 
 ### `GET /api/terrariums/{terrarium_id}/creatures/{name}/jobs`
 
@@ -516,9 +516,9 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
-生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；保留的筆記還可能是 `creature:<name>`，檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記：`{"kind": "project" | "creature" | "folder", "name"}`，不能保留時為 `null`。
+生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；團隊與保留的筆記還可能是 `creature:<name>`，保留的檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session`、`team` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記、放在哪個資料夾：`{"kind": "project" | "creature" | "folder", "name", "path"}`，不能保留時為 `null`；`team` 為 true 表示 graph 裡有其他生物會看到團隊筆記。
 
-`PUT` 接受 `{"name", "text", "base", "where"}` 並回傳筆記；工作階段的筆記以 `"where": "kept"` 儲存就會移過去；`text: null` 刪除該筆記。帶上 `base`（你編輯的那一版的 `change_id`，新筆記用 `""`）時，若筆記在那之後改過就不動它，並放在 `conflict` 回傳；不帶則一律儲存。不能用的名字回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
+`PUT` 接受 `{"name", "text", "base", "where"}` 並回傳筆記；工作階段的筆記以 `"where": "team"` 或 `"kept"` 儲存就會移過去；`text: null` 刪除該筆記。帶上 `base`（你編輯的那一版的 `change_id`，新筆記用 `""`）時，若筆記在那之後改過就不動它，並放在 `conflict` 回傳；不帶則一律儲存。不能用的名字回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 
 #### 由誰建立，以及生成上限
 
@@ -623,7 +623,7 @@ job 不存在時回傳 404。
 
 ## Gem
 
-呼叫者帳號的 [Gem](../guides/gems.md)。開啟帳號時，未登入得到 401；laboratory host 回答 409。
+呼叫者帳號的 [Gem](../guides/gems.md)。開啟帳號時，未登入得到 401。
 
 | Method + path | 用途 |
 |---|---|
@@ -643,6 +643,23 @@ job 不存在時回傳 404。
 | `POST /api/gems/{gem_id}/chat/links` | 連接機器人：`app`、`token`、`language`。不行時是 400，並用一句話說明該按哪裡。 |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再問一次應用並重新連線；或移除機器人與它的 token。 |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 為 2，`group` 為 10）、`shows_typing`；或忘掉這個地點。 |
+
+---
+
+## 共生者
+
+在 KT 外面管理呼叫者帳號的整個 KT 的代理，見[共生者](../guides/symbionts.md#整個-kt)。帳號和 laboratory host 的規則和 Gem 相同。
+
+| 方法與路徑 | 用途 |
+|---|---|
+| `GET /api/symbionts` | `symbionts`：`id`、`name`、`here`、`waiting`、`last_seen`、`left`、`unread`、`open_work`，已離開的也在內；`invitations`：`guest_id`、`expires_at`。 |
+| `POST /api/symbionts/invitations` | 一次性的 `code`，只在這個回應裡給，另有 `guest_id` 和 `expires_at`。 |
+| `DELETE /api/symbionts/{id}` | 請它離開，或收回邀請；紀錄保留。 |
+| `DELETE /api/symbionts/{id}/record` | 刪除已離開的那一位的紀錄。 |
+| `GET /api/symbionts/{id}/timeline` | `entries`（新的在前）和 `more`。查詢參數：`limit`、`before`（一個 `seq`）。 |
+| `GET /api/symbionts/{id}/work` | 它的清單。 |
+| `POST /api/symbionts/{id}/messages` | 使用者寫給它的話：`text`。 |
+| `POST /api/symbionts/{id}/read` | 使用者已看過到 `seq` 為止的內容。 |
 
 ---
 
@@ -760,6 +777,11 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 帶 `download=true` 時沒有上限。
 回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙箱化的 `Content-Security-Policy`，
 限定範圍時 HTML 以 `text/plain` 傳回。
+
+- `conversation` 與 `speaker` 指出顯示該檔案的 session 和生物，檔案便在該 session 所在的機器上
+  讀取；那台機器沒有連線時傳回 `503`，code 為 `away`。
+- `Range` 與 `If-Range` 對本伺服器和其他機器的檔案都有效：傳回 `206` 與所要的部分，檔案沒有該部分
+  時傳回 `416`。對其他機器的檔案一次要求多個範圍時，傳回整個檔案。檔案在傳送途中改變時，回應會中斷。
 
 ### `GET /api/files/space`
 

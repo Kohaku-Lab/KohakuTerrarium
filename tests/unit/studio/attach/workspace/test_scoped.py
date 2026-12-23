@@ -10,12 +10,14 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.errors import WorkspaceFileError
-from kohakuterrarium.studio.attach.workspace import machine, scoped
+from kohakuterrarium.laboratory.delivery import pace
+from kohakuterrarium.studio.attach.workspace import scoped
 from kohakuterrarium.studio.node.files import conversation
 from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.limited import acting_as
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.utils.limits import Limits
 from tests.helpers.node_link import WORKER, node_under_test
@@ -76,7 +78,10 @@ async def read_raw(service, *where, limit=scoped.MAX_SHOWN_BYTES, **rule):
     source = await scoped.open_file(service, *where, limit=limit, **rule)
     if source.path is not None:
         return source.path.read_bytes(), source.media_type
-    return b"".join([part async for part in source.parts]), source.media_type
+    return (
+        b"".join([part async for part in source.read(0, source.size)]),
+        source.media_type,
+    )
 
 
 async def code_of(world, path, creature_id="alice", session=None, read=None):
@@ -262,12 +267,13 @@ async def test_a_name_taken_over_reads_the_folder_of_its_new_owner(tmp_path):
         folder.mkdir()
         (folder / "who.txt").write_text(member.creature_id, encoding="utf-8")
         member.agent.executor = SimpleNamespace(_working_dir=folder)
+    service = LocalTerrariumService(engine)
     rename_creature(engine, sam, "max")
     rename_creature(engine, rex, "sam")
     for shown, owner in (("sam", "rex"), ("max", "sam")):
-        got = await scoped.read_file(engine, sam.graph_id, shown, "who.txt")
+        got = await scoped.read_file(service, sam.graph_id, shown, "who.txt")
         assert got["content"] == owner
-        raw = await read_raw(engine, sam.graph_id, shown, "who.txt")
+        raw = await read_raw(service, sam.graph_id, shown, "who.txt")
         assert raw[0] == owner.encode()
 
 
@@ -296,7 +302,7 @@ class TestAttachments:
             assert saved.parent == folder and saved.read_bytes() == b"abcd", name
 
     async def test_a_large_file_arrives_whole_in_parts(self, world, monkeypatch):
-        monkeypatch.setattr(machine, "PART_BYTES", 1000)
+        monkeypatch.setattr(pace, "PIECE_BYTES", 1000)
         data = os.urandom(50_123)
         saved = await scoped.save_attachment(
             world.service, world.g1, "alice", "big.bin", chunks(data[:7], data[7:])
@@ -304,7 +310,7 @@ class TestAttachments:
         assert Path(saved["path"]).read_bytes() == data
 
     async def test_an_upload_that_breaks_off_leaves_nothing(self, world, monkeypatch):
-        monkeypatch.setattr(machine, "PART_BYTES", 2)
+        monkeypatch.setattr(pace, "PIECE_BYTES", 2)
         folder = world.root / "attachments"
 
         def kept():

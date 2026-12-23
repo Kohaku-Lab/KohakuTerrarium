@@ -12,8 +12,9 @@ Four optional, independent gates that stack at the API server boundary:
 In `required` mode `login_gate.UserLoginMiddleware` closes every `/api/*` and
 `/ws/*` path to anonymous callers, in standalone and lab-host mode alike. A route
 that must work before login is added to `PUBLIC_PATHS` there and to the table in
-`tests/unit/api/auth/test_login_gate.py`. In lab-host mode all users share one
-multi-node service, so accounts do not separate their sessions.
+`tests/unit/api/auth/test_login_gate.py`. Each account has a node of its own in every
+mode (`scopes.py`), and workers of its own: `worker_tokens.py` finds the account of
+the token a worker shows.
 
 `public_requests.py` refuses requests from the internet while neither a host token nor
 required accounts are set (`refuse_public_without_login`). `entrance_mark.py` names the
@@ -33,9 +34,9 @@ store, or any module below `src/kohakuterrarium/api/`.**
 
 A request that reaches a handler may carry `request.state.user` (an
 authenticated User dataclass), but the handler hands that user's
-identity off to `engine_pool.get_or_create(user.id)` and then operates
-on the returned `Terrarium` exactly as the standalone code path
-operates on its single global engine.  The engine itself never sees
+identity off to `Scopes.get_or_create(user.id)` and then operates
+on the service of the returned node exactly as the standalone code path
+operates on its single one.  The engine itself never sees
 the user.
 
 This isolation has two payoffs:
@@ -60,5 +61,5 @@ importer must be added to the allowlist with a written reason.
 See `plans/1.5.0-roadmap/03-frontend-backend-connection/`:
 
 - `README.md`: index + phases at a glance
-- `design.md`: canonical design (capabilities, schema, engine pool, deployment shapes)
+- `design.md`: canonical design (capabilities, schema, deployment shapes)
 - `implementation-plan.md`: phase-by-phase work breakdown

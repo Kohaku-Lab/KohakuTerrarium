@@ -1,27 +1,29 @@
 """Expose lab node discovery, status, and creature deployment routes.
 
-The namespace returns 404 for standalone services rather than representing the
-host as a one-node cluster. Node summaries tolerate unreachable workers so
+The namespace returns 404 while no worker may connect. Node summaries tolerate unreachable workers so
 operators can still see cluster membership and degraded status.
 """
 
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.studio.deploy import DeployError, deploy_creature_to_node
+from kohakuterrarium.terrarium import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
 
 
-def _multi_node_service(service: TerrariumService):
-    """Return the multi-node service or 404 if we're standalone."""
-    if not hasattr(service, "connected_nodes"):
+def nodes_service(
+    request: Request, service: TerrariumService = Depends(get_service)
+) -> MultiNodeTerrariumService:
+    """Dependency: the service of the caller; 404 while no worker may connect."""
+    if getattr(request.app.state, "lab_mode", "") != "lab-host":
         raise HTTPException(
             404,
             "Node routes are lab-host-only; current mode is standalone.",
@@ -30,13 +32,12 @@ def _multi_node_service(service: TerrariumService):
 
 
 @router.get("")
-async def list_nodes(service: TerrariumService = Depends(get_service)):
-    """List the host and connected workers with best-effort creature counts.
+async def list_nodes(multi: MultiNodeTerrariumService = Depends(nodes_service)):
+    """List this computer and the connected workers with best-effort creature counts.
 
     Nodes are asked concurrently, so the answer takes one request timeout at most.
     """
-    multi = _multi_node_service(service)
-    nodes = list(multi.connected_nodes())
+    nodes = [multi.node_id, *multi.connected_nodes()]
     return {"nodes": await asyncio.gather(*(_node_entry(multi, n) for n in nodes))}
 
 
@@ -60,10 +61,11 @@ async def _node_entry(multi: Any, node_id: str) -> dict[str, Any]:
 
 
 @router.get("/{node_id}/status")
-async def node_status(node_id: str, service: TerrariumService = Depends(get_service)):
+async def node_status(
+    node_id: str, multi: MultiNodeTerrariumService = Depends(nodes_service)
+):
     """Return one node's status, creature count, and optional Drive state."""
-    multi = _multi_node_service(service)
-    if node_id not in multi.connected_nodes():
+    if node_id not in (multi.node_id, *multi.connected_nodes()):
         raise HTTPException(404, f"unknown node: {node_id!r}")
     try:
         svc = multi.service_for(node_id)
@@ -97,14 +99,13 @@ class DeployCreatureRequest(BaseModel):
 async def deploy_creature(
     node_id: str,
     req: DeployCreatureRequest,
-    service: TerrariumService = Depends(get_service),
+    multi: MultiNodeTerrariumService = Depends(nodes_service),
 ):
     """Copy a local creature workspace to a worker and return its remote path.
 
     The returned absolute path is suitable for a subsequent ``add_creature``
     request on that worker.
     """
-    multi = _multi_node_service(service)
     if node_id == "_host":
         raise HTTPException(
             400, "Cannot deploy to '_host' — host already has the workspace"

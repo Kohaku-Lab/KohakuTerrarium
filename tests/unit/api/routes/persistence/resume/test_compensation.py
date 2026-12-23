@@ -43,9 +43,7 @@ def _resume_boundaries(monkeypatch):
 
 
 def _request():
-    return SimpleNamespace(
-        app=SimpleNamespace(state=SimpleNamespace(session_mirror=None))
-    )
+    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
 
 
 class _Host:
@@ -62,6 +60,8 @@ class _Host:
 
 
 class _Service:
+    mirror = None
+
     def __init__(self, host, nodes=("w1",)):
         self.host = host
         self._nodes = nodes
@@ -72,6 +72,9 @@ class _Service:
 
     def connected_nodes(self):
         return tuple(self._nodes)
+
+    async def list_creatures(self):
+        return ()
 
     async def disconnect(self, left, right, *, channel=None):
         self.disconnect_calls.append((left, right, channel))
@@ -187,6 +190,7 @@ async def test_single_roster_cancellation_restores_pre_refresh_state(
 
     async def push(**_kwargs):
         assert [claim.ids for claim in service._id_claims] == [{"saved"}]
+        service.list_creatures = list_creatures
         return _worker_result("new-sid", "alice", "cid-alice")
 
     async def list_creatures():
@@ -194,7 +198,6 @@ async def test_single_roster_cancellation_restores_pre_refresh_state(
         raise asyncio.CancelledError
 
     monkeypatch.setattr(resume_mod, "_push_and_resume_member", push)
-    service.list_creatures = list_creatures
 
     with pytest.raises(asyncio.CancelledError):
         await resume_mod._resume_session(
@@ -230,6 +233,7 @@ async def test_single_response_failure_restores_pre_refresh_state(
     registry["unrelated"] = {"name": "keep"}
 
     async def push(**_kwargs):
+        service.list_creatures = list_creatures
         return _worker_result("new-sid", "alice", "cid-alice")
 
     async def list_creatures():
@@ -245,7 +249,6 @@ async def test_single_response_failure_restores_pre_refresh_state(
         "_build_single_remote_response",
         fail_response,
     )
-    service.list_creatures = list_creatures
 
     with pytest.raises(HTTPException) as raised:
         await resume_mod._resume_session(
@@ -291,6 +294,7 @@ async def test_cluster_post_roster_failure_restores_pre_refresh_state(
 
     async def push(*, on_node, **_kwargs):
         claimed.append([sorted(claim.ids) for claim in service._id_claims])
+        service.list_creatures = list_creatures
         return results[on_node]
 
     host = _Host()
@@ -320,7 +324,6 @@ async def test_cluster_post_roster_failure_restores_pre_refresh_state(
         raise RuntimeError("relink failed")
 
     monkeypatch.setattr(resume_mod, "_push_and_resume_member", push)
-    service.list_creatures = list_creatures
     service.connect = connect
     operation = resume_mod._resume_session(
         "sid-a",

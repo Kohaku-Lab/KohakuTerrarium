@@ -12,7 +12,15 @@ import asyncio
 from dataclasses import replace
 from typing import Any
 
-from kohakuterrarium.core.controller.context import format_events_for_context
+from kohakuterrarium.core.agent.turn.requests import (
+    INPUT_TYPES,
+    attach_request_slips,
+)
+from kohakuterrarium.core.controller.context import (
+    format_events_for_context,
+    message_slips,
+)
+from kohakuterrarium.core.conversation.slips import slips_after_drop, slips_metadata
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.tools.output import render_content_text
@@ -78,8 +86,15 @@ class ExternalTurnMixin:
         )
 
     def _external_inputs(self, events: list[TriggerEvent]) -> list[ExternalInput]:
-        inputs = (self._external_input(event) for event in events)
-        return [item for item in inputs if item is not None]
+        inputs = []
+        for event in events:
+            item = self._external_input(event)
+            if item is not None and event.slip is not None:
+                text = f"{event.slip.text}\n\n{item.text}"
+                item = replace(item, text=text)
+            if item is not None:
+                inputs.append(item)
+        return inputs
 
     def _with_slips(self, inputs: list[ExternalInput]) -> list[ExternalInput]:
         """Put what waits for the model in front of the turn's first input."""
@@ -97,11 +112,16 @@ class ExternalTurnMixin:
         content = format_events_for_context(events)
         if not content:
             return
+        slips = message_slips(events, content)
         if not self.supports("images") and isinstance(content, list):
-            content = [p for p in content if not isinstance(p, (ImagePart, FilePart))]
+            kept = [not isinstance(p, (ImagePart, FilePart)) for p in content]
+            slips = slips_after_drop(slips, kept)
+            content = [part for part, keep in zip(content, kept) if keep]
             content = content or [TextPart(text=IMAGE_OMITTED)]
         controller.conversation.append(
-            "user", content, metadata=self._message_origin(events)
+            "user",
+            content,
+            metadata={**self._message_origin(events), **slips_metadata(slips)},
         )
 
     def _mirror_assistant_message(self, controller: Any) -> None:
@@ -188,7 +208,10 @@ class ExternalTurnMixin:
             if not claimed:
                 await inbox.wait_put()
                 continue
-            inputs = self._external_inputs([env.event for env in claimed])
+            events = [env.event for env in claimed]
+            recorded = [event for event in events if event.type in INPUT_TYPES]
+            attach_request_slips(events, recorded, working=True)
+            inputs = self._external_inputs(events)
             if inputs:
                 try:
                     await self.steer(inputs)
@@ -212,6 +235,9 @@ class ExternalTurnMixin:
         events = [env.event for env in claimed]
         self._mirror_user_message(self.controller, events)
         await self._show_claimed(events)
+        for event in events:
+            if event.slip is not None:
+                self._record_slip(event.slip)
 
     def _interrupt_active_turn(self) -> None:
         """Mark the turn interrupted, cancel awaited KT jobs, and ask the harness to stop."""

@@ -1,6 +1,7 @@
 """Render a ``group_status`` snapshot as the text report the model reads."""
 
 import json
+from collections import Counter
 from datetime import datetime
 from typing import Any
 
@@ -26,6 +27,8 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
     elsewhere = _elsewhere(snapshot)
     if elsewhere:
         sections.append(elsewhere)
+    if snapshot.get("waiting"):
+        sections.append(_waiting(snapshot["waiting"]))
     sections.append(_members(snapshot["creatures"], me["creature_id"], labels))
     sections.append(_channels(snapshot["channels"], labels))
     if snapshot["output_edges"]:
@@ -71,14 +74,20 @@ def _elsewhere(snapshot: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _waiting(places: list[str]) -> str:
+    """The caller's messages that wait for a machine, counted by place."""
+    counted = [f"{number} for {place}" for place, number in Counter(places).items()]
+    return f"Your messages that wait for a machine: {', '.join(counted)}."
+
+
 def _machine(part: dict[str, Any]) -> str:
     """The name of a machine, and since when it is away."""
     if "away_since" in part:
-        return f"{part['machine']} (away{_since(part['away_since'])})"
+        return f"{part['machine']} (away{away_since(part['away_since'])})"
     return f"{part['machine']} (no answer)" if part.get("silent") else part["machine"]
 
 
-def _since(at: float) -> str:
+def away_since(at: float) -> str:
     """`` since 10:32`` in local time, with the date when that was another day."""
     if not at:
         return ""

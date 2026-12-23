@@ -15,6 +15,7 @@ from kohakuterrarium.core.agent.history.beside import (
     look_up_beside,
     prepare_beside,
 )
+from kohakuterrarium.core.agent.history.carry import carry_turn
 from kohakuterrarium.core.agent.history.last_answer import (
     held_turn,
     prepare_before_last_answer,
@@ -34,7 +35,6 @@ from kohakuterrarium.core.agent.history.raw_history import (
     prepare_raw_prefix_for_target,
     raw_target_content,
 )
-from kohakuterrarium.core.agent.turn.inbound import carry_joined_messages
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
@@ -51,12 +51,14 @@ from kohakuterrarium.core.compact.branch import (
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.conversation.locator import (
     INBOUND_KIND,
+    feedback_jobs,
     is_answerable_message,
     is_user_turn_message,
-    opens_reply,
+    joined_answer,
     place_in_turn,
 )
 from kohakuterrarium.core.event_inbox import EventEnvelope
+from kohakuterrarium.core.conversation.slips import bound_slips
 from kohakuterrarium.core.conversation.source import (
     PreparedHistorySource,
     prepare_branch_source,
@@ -340,7 +342,7 @@ class AgentMessagesMixin:
         conv = source.adopt(self, copy=False)
         removed = conv.truncate_from(last_user + 1)
         for message in removed:
-            if is_answerable_message(message) and not opens_reply(message):
+            if joined_answer(message):
                 conv.append_message(message)
         self._branch_id = next_branch
         question = self._move_turn_to_branch(
@@ -371,20 +373,28 @@ class AgentMessagesMixin:
                 question.metadata["event_id"] = event_id
         opening = self._carry_opening_slips(conv.get_messages())
         turn = conv.get_messages()[opening:]
+        kept_slips = self._keep_slips(turn[1:])
+        jobs = feedback_jobs(conv.get_messages())
         if self.session_store is not None and (
-            turn[0].metadata.get("kind") == INBOUND_KIND
-            or any(is_answerable_message(message) for message in turn[1:])
+            jobs
+            or len(turn) > 1
+            or turn[0].metadata.get("kind") == INBOUND_KIND
+            or bound_slips(turn[0].metadata)
         ):
             await self.session_store.run(
-                carry_joined_messages,
-                self.session_store,
-                self.config.name,
-                self._turn_index,
-                (source.branch_id, self._branch_id),
-                [tuple(p) for p in getattr(self, "_parent_branch_path", [])],
+                partial(
+                    carry_turn,
+                    self.session_store,
+                    self.config.name,
+                    self._turn_index,
+                    (source.branch_id, self._branch_id),
+                    [tuple(p) for p in getattr(self, "_parent_branch_path", [])],
+                    jobs=jobs,
+                    slips=kept_slips,
+                )
             )
-        for message in turn[1:]:
-            self._carry_slips(message)
+            if (inline_ui := self.output_router.inline_ui) is not None:
+                inline_ui.look_again()
         persist_branch_view(
             self.session_store, self.config.name, live_branch_path(self)
         )

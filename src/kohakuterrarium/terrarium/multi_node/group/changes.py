@@ -1,0 +1,270 @@
+"""What the group tools do to a graph on several machines, carried out by each."""
+
+from collections.abc import Iterable, Mapping
+from contextlib import suppress
+from typing import TYPE_CHECKING, Any
+
+from kohakuterrarium.core.channel import generate_message_id
+from kohakuterrarium.errors import KTError
+from kohakuterrarium.laboratory._internal.app.heard import while_heard
+from kohakuterrarium.laboratory._internal.client import (
+    RequestTimeoutError,
+    ServiceNotAvailableError,
+)
+from kohakuterrarium.terrarium.graph.ownership import descendants
+from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
+from kohakuterrarium.terrarium.multi_node.group.settle import Settled, settle
+from kohakuterrarium.terrarium.service.node.link import NodeLostError
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from kohakuterrarium.terrarium.tools.changes import ChangeRefused
+from kohakuterrarium.terrarium.tools.context import GroupContext
+from kohakuterrarium.terrarium.tools.status_text import away_since
+
+if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
+
+CHANGE_SECONDS = 30.0
+
+
+class MachineLostError(KTError):
+    """A machine stopped answering in the middle of a change."""
+
+
+class ClusterChanges:
+    """:class:`~kohakuterrarium.terrarium.tools.changes.LocalChanges` for a joined graph."""
+
+    def __init__(
+        self, group: "GroupHost", parts: list[dict[str, Any]], gctx: GroupContext
+    ) -> None:
+        self._group = group
+        self._service = group.service
+        self._parts = parts
+        self._gctx = gctx
+
+    def out_of_reach(self, creatures: Iterable[Any] = (), channel: str = "") -> str:
+        """Which machine of these creatures, or of the channel, cannot act now."""
+        needed = {self._part_of(one.creature_id)["graph_id"] for one in creatures}
+        for part in self._parts:
+            if part["graph_id"] in needed or _has(part, channel):
+                if why := absence(part):
+                    return f"{why}. Nothing was changed; try again when it is back."
+        return ""
+
+    async def control(self, creature_id: str, action: str) -> dict[str, Any]:
+        return await self._on(creature_id, "control", action=action)
+
+    async def remove(self, creature_id: str, *, subtree: bool = False) -> None:
+        going = [creature_id]
+        if subtree:
+            graph = self._gctx.graph
+            going = [*reversed(descendants(graph, creature_id)), creature_id]
+            # So that it starts nothing new while its team goes.
+            with suppress(ChangeRefused):
+                await self.control(creature_id, "stop")
+        changed: list[str] = []
+        try:
+            for one in going:
+                changed += (await self._on(one, "remove"))["graph_ids"]
+                self._service.forget_creature(one)
+        finally:
+            await self._service.list_creatures()
+            await self._settle(changed)
+
+    async def create_channel(
+        self, graph_id: str, name: str, **settings: Any
+    ) -> dict[str, Any]:
+        part = self._part_of(self._gctx.caller.creature_id)
+        return await self._ask(
+            part, "create_channel", graph_id=graph_id, name=name, **settings
+        )
+
+    async def update_channel(
+        self, _graph_id: str, name: str, **settings: Any
+    ) -> dict[str, Any]:
+        done = {}
+        for part in self._having(name):
+            done = await self._ask(
+                part, "update_channel", graph_id=part["graph_id"], name=name, **settings
+            )
+        return done
+
+    async def delete_channel(self, _graph_id: str, name: str) -> dict[str, Any]:
+        changed: list[str] = []
+        try:
+            for part in self._having(name):
+                done = await self._ask(
+                    part, "delete_channel", graph_id=part["graph_id"], name=name
+                )
+                changed += done["graph_ids"]
+        finally:
+            settled = await self._settle(changed)
+        return {"delta_kind": _kind(settled)}
+
+    async def wire(
+        self,
+        _graph_id: str,
+        creature_id: str,
+        channel: str,
+        direction: str,
+        *,
+        caller_id: str = "",
+    ) -> dict[str, Any]:
+        """Declare the channel on the creature's machine where needed, then wire it.
+
+        Who made a channel is known on that creature's machine.
+        """
+        part = self._part_of(creature_id)
+        graph_id, missing = part["graph_id"], not _has(part, channel)
+        beside = [p for p in self._having(channel) if p["machine"] == part["machine"]]
+        edge = {"creature_id": creature_id, "channel": channel, "direction": direction}
+        if missing and beside:
+            done = await self._join_beside(beside[0], edge)
+        else:
+            if missing:
+                info = self._gctx.graph.channels[channel]
+                await self._ask(
+                    part,
+                    "create_channel",
+                    graph_id=graph_id,
+                    name=channel,
+                    description=info.description,
+                    closed=info.closed,
+                )
+            done = await self._ask(part, "wire", graph_id=graph_id, **edge)
+        settled = await self._settle([])
+        if settled.failures:
+            raise KTError(
+                f"it is wired, but messages do not pass between the machines yet: "
+                f"{'; '.join(settled.failures)}. Wire it again to try once more."
+            )
+        return done
+
+    async def unwire(
+        self, creature_id: str, channel: str, direction: str, *, caller_id: str = ""
+    ) -> dict[str, Any]:
+        done = await self._on(
+            creature_id, "unwire", channel=channel, direction=direction
+        )
+        return {"delta_kind": _kind(await self._settle(done["graph_ids"]))}
+
+    def output_wires(self, creature_id: str) -> list[dict[str, Any]]:
+        edges = self._part_of(creature_id)["output_edges"]
+        return [edge for edge in edges if edge["from"] == creature_id]
+
+    async def wire_output(
+        self, creature_id: str, target: dict[str, Any]
+    ) -> dict[str, Any]:
+        return await self._on(creature_id, "wire_output", target=target)
+
+    async def unwire_output(self, creature_id: str, edge_id: str) -> dict[str, Any]:
+        return await self._on(creature_id, "unwire_output", edge_id=edge_id)
+
+    async def tell(self, source: Any, target: Any, message: str, kind: str) -> bool:
+        args = {
+            "creature_id": target.creature_id,
+            "sender": source.name,
+            "from_guest": source.is_guest,
+            "message": message,
+            "message_id": generate_message_id(),
+            "kind": kind,
+        }
+        answer = await self._group.deliver(target.machine, target.creature_id, args)
+        return "to" in answer
+
+    async def _join_beside(
+        self, beside: Mapping[str, Any], edge: dict[str, str]
+    ) -> dict[str, Any]:
+        """Wire a creature to a channel of another part on its own machine.
+
+        The two parts become one graph there. A user of the channel takes the other
+        end for it, and gives an end it did not have back.
+        """
+        users = next(c for c in beside["channels"] if c["name"] == edge["channel"])
+        role, back = (
+            ("senders", "send")
+            if edge["direction"] == "listen"
+            else ("listeners", "listen")
+        )
+        has_end = users[role]
+        other = (has_end or users["listeners"] or users["senders"])[0]
+        done = await self._ask(
+            beside, "wire", graph_id=beside["graph_id"], caller_id=other, **edge
+        )
+        if not has_end:
+            given = {"creature_id": other, "channel": edge["channel"]}
+            await self._ask(beside, "unwire", direction=back, **given)
+        await self._service.list_creatures()
+        return done
+
+    async def _settle(self, changed: Iterable[str]) -> Settled:
+        """Let links and subscriptions follow, and go on from what is there now."""
+        settled = await settle(self._service, self._parts, changed)
+        self._parts = settled.parts
+        for part in self._parts:
+            for one in part["creatures"]:
+                member = self._gctx.engine._creatures.get(one["creature_id"])
+                if member is not None:
+                    member.graph_id = part["graph_id"]
+        return settled
+
+    def _part_of(self, creature_id: str) -> dict[str, Any]:
+        for part in self._parts:
+            if any(one["creature_id"] == creature_id for one in part["creatures"]):
+                return part
+        raise ChangeRefused(f"{creature_id!r} is no longer in your graph")
+
+    def _having(self, channel: str) -> list[dict[str, Any]]:
+        return [part for part in self._parts if _has(part, channel)]
+
+    async def _on(self, creature_id: str, change: str, **args: Any) -> dict[str, Any]:
+        part = self._part_of(creature_id)
+        return await self._ask(part, change, creature_id=creature_id, **args)
+
+    async def _ask(
+        self, part: Mapping[str, Any], change: str, **args: Any
+    ) -> dict[str, Any]:
+        """Have the machine of a part do one step."""
+        machine, service = part["machine"], self._service
+        call = service.node_call(
+            CHANGE,
+            {"change": change, "args": args},
+            node=machine,
+            timeout=CHANGE_SECONDS,
+        )
+        try:
+            return await while_heard(service._host, machine, call)
+        except (NodeOperationError, ServiceNotAvailableError) as exc:
+            raise ChangeRefused(too_old(machine)) from exc
+        except (NodeLostError, RequestTimeoutError) as exc:
+            raise MachineLostError(lost(machine)) from exc
+
+
+def too_old(machine: str) -> str:
+    return f"KohakuTerrarium on machine {machine!r} is too old to do this"
+
+
+def lost(machine: str) -> str:
+    return (
+        f"machine {machine!r} stopped answering, so it is not known whether this was "
+        "done there; group_status shows it"
+    )
+
+
+def absence(part: Mapping[str, Any]) -> str:
+    """That a part's machine is away or silent, empty while it is there."""
+    if "away_since" in part:
+        return f"machine {part['machine']!r} is away{away_since(part['away_since'])}"
+    if part.get("silent"):
+        return f"machine {part['machine']!r} does not answer"
+    return ""
+
+
+def _has(part: Mapping[str, Any], channel: str) -> bool:
+    return any(one["name"] == channel for one in part["channels"])
+
+
+def _kind(settled: Settled) -> str:
+    return "split" if len(settled.groups) > 1 else "nothing"
+
+
+__all__ = ["ClusterChanges", "MachineLostError", "absence", "lost", "too_old"]

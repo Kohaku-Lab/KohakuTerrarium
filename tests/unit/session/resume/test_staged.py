@@ -9,9 +9,11 @@ TOKEN = "0123456789abcdef" * 2
 
 def test_a_copy_tells_the_name_it_was_sent_under():
     staged = staged_path(TOKEN, "night_ab12.kohakutr")
-    assert staged == f"resume/{TOKEN}-night_ab12.kohakutr"
-    for path in (staged, f"C:/kt/{staged}".replace("/", "\\"), f"/home/kt/{staged}"):
-        assert sent_name(path) == "night_ab12.kohakutr"
+    assert staged == f"resume/{TOKEN}/night_ab12.kohakutr"
+    older = f"resume/{TOKEN}-night_ab12.kohakutr"
+    for one in (staged, older):
+        for path in (one, f"C:/kt/{one}".replace("/", "\\"), f"/home/kt/{one}"):
+            assert sent_name(path) == "night_ab12.kohakutr"
 
 
 @pytest.mark.parametrize(

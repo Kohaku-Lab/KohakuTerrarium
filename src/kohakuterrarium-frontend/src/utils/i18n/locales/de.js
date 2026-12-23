@@ -785,6 +785,8 @@ export default {
   "studio.creature.detail.remove": "Entfernen",
   "studio.creature.detail.wired": "eingebunden",
 
+  "studio.creature.validation.warnings": ({ count }) =>
+    count === 1 ? "1 Einstellung ohne Wirkung" : `${count} Einstellungen ohne Wirkung`,
   "studio.creature.validation.title": ({ count }) =>
     count === 1
       ? "1 Fehler – vor dem Speichern beheben"
@@ -1029,6 +1031,7 @@ export default {
   "chat.file.notImage": "Diese Datei ist kein anzeigbares Bild.",
   "chat.file.remote":
     "Das KohakuTerrarium auf der Maschine dieser Kreatur ist zu alt, um ihre Dateien hier zu zeigen. Aktualisiere es dort.",
+  "chat.file.away": "Die Maschine, auf der diese Datei liegt, ist gerade nicht verbunden.",
   "chat.file.notRunning":
     "Starten Sie diese Sitzung, um Dateien aus ihrem Arbeitsverzeichnis zu lesen.",
   "chat.file.invalid": "Das ist kein gültiger Dateipfad.",

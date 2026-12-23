@@ -72,7 +72,7 @@ activity and session records a normal turn produces.
 | `async open_harness()` | always | after the agent starts (retried on the next turn if it fails) |
 | `async close_harness()` | always | after the agent stops |
 | `async run_turn(inputs)` | `converse` | once per turn, with a list of `ExternalInput` |
-| `async steer(inputs)` | `steer` | input that arrives while a turn runs |
+| `async steer(inputs)` | `steer` | input that arrives while a turn runs; a user's message begins with KT's note that the current task still stands |
 | `async interrupt_turn()` | `interrupt` | the user interrupts the running turn |
 | `harness_state() -> dict` | `resume` | after every turn and on stop; saved in the session |
 | `async restore_harness(state)` | `resume` | before the first turn of a resumed session |

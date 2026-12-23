@@ -10,8 +10,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
 
-from kohakuterrarium.errors import MediaReferenceError
-from kohakuterrarium.session.store.records.artifacts import resolve_artifact_file
+from kohakuterrarium.errors import MediaReferenceError, NotFoundError
+from kohakuterrarium.session.store.records.artifacts import (
+    artifacts_folder,
+    carried_name,
+    resolve_artifact_file,
+)
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -59,6 +63,12 @@ def store_media_scope(store: Any):
         yield
 
 
+def written_path(url: str) -> str:
+    """The path in a ``file://`` reference, as the system it came from writes it."""
+    path = unquote(urlparse(url).path)
+    return path[1:] if re.match(r"/[A-Za-z]:", path) else path
+
+
 def artifact_reference(url: str) -> tuple[str, str] | None:
     """Decode an artifact URL into a safe namespace and relative filename."""
     match = _ARTIFACT_URL_RE.match(url)
@@ -85,17 +95,26 @@ def file_reference_path(url: str) -> Path | None:
 
 
 def session_media_path(url: str, *, session_path: Path) -> Path | None:
-    """Resolve local file or artifact URLs within an explicit session root."""
+    """Resolve local file or artifact URLs within an explicit session root.
+
+    A file that came along from another machine goes before one of this disk, and
+    the session's own copy stands in for an artifact of a session that is gone.
+    """
+    own = artifacts_folder(session_path)
     file_path = file_reference_path(url)
     if file_path is not None:
-        return file_path
+        carried = own / carried_name(written_path(url))
+        return carried if carried.is_file() else file_path
     reference = artifact_reference(url)
     if reference is None:
         return None
     namespace, filename = reference
-    return resolve_artifact_file(
-        session_path.parent / f"{namespace}.artifacts", filename
-    )
+    try:
+        return resolve_artifact_file(
+            session_path.parent / f"{namespace}.artifacts", filename
+        )
+    except NotFoundError:
+        return resolve_artifact_file(own, filename)
 
 
 def _image_mime(data: bytes) -> str | None:
@@ -109,6 +128,13 @@ def _image_mime(data: bytes) -> str | None:
     if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
         return "image/webp"
     return None
+
+
+def media_type(path: Path, data: bytes) -> str:
+    """The MIME type of the media file ``path`` that holds ``data``."""
+    return _image_mime(data) or _ARTIFACT_MIME_BY_EXT.get(
+        path.suffix.lower(), "application/octet-stream"
+    )
 
 
 def resolve_media_url(url: str, path_resolver: Callable[[str], Path | None]) -> str:
@@ -128,10 +154,9 @@ def resolve_media_url(url: str, path_resolver: Callable[[str], Path | None]) -> 
             exc_info=True,
         )
         return url
-    mime = _image_mime(data) or _ARTIFACT_MIME_BY_EXT.get(
-        path.suffix.lower(), "application/octet-stream"
+    return (
+        f"data:{media_type(path, data)};base64,{base64.b64encode(data).decode('ascii')}"
     )
-    return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
 
 
 def prepare_image_urls(

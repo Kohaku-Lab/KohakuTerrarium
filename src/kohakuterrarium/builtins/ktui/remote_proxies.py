@@ -11,7 +11,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
@@ -23,13 +23,18 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteTriggers,
     RemoteWidgets,
 )
+from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.modules.user_command.base import ui_notify
+from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.remote import RemoteSession
 
 logger = get_logger(__name__)
+
+# What a server calls itself among the machines of its sessions.
+HOST_NODE = "_host"
 
 NOT_HERE = "not available while attached to a server (use the web UI)"
 
@@ -150,9 +155,7 @@ class RemoteAgent:
         self.remote_env: dict[str, str] | None = None
         self.system_prompt = ""
         # its memory as last read, the newest note first
-        self.remote_notes: list[dict[str, Any]] = []
-        # whether it can keep notes for later sessions
-        self.keeps_notes = False
+        self.remote_memory: dict[str, Any] = {"notes": [], "kept": None, "team": False}
         self._processing_task = _Running(self)
         # the turn the server is on (from its frames), for <ui> block state
         self._turn_index: int | None = None
@@ -186,8 +189,9 @@ class RemoteAgent:
             frame["event_id"] = pending_id
         self.session.send_frame(frame)
 
-    def interrupt(self) -> None:
-        self.session.spawn(self.session.post(self._path("interrupt")))
+    def interrupt(self, *, send_now: bool = False) -> None:
+        body = {"send_now": True} if send_now else None
+        self.session.spawn(self.session.post(self._path("interrupt"), body))
 
     def cancel_pending(self, pending_id: str) -> bool:
         self.session.send_frame({"type": "input_cancel", "event_id": pending_id})
@@ -289,11 +293,14 @@ class RemoteAgent:
         self._take_memory(body or {})
 
     def _take_memory(self, body: dict[str, Any]) -> None:
-        self.remote_notes = list(body.get("notes") or [])
-        self.keeps_notes = bool(body.get("kept"))
+        self.remote_memory = {
+            "notes": list(body.get("notes") or []),
+            "kept": body.get("kept"),
+            "team": bool(body.get("team")),
+        }
 
     async def change_note(self, change: dict[str, Any]) -> dict | None:
-        """Save, keep or delete a note; returns the newer one that stopped it."""
+        """Save, move or delete a note; returns the newer one that stopped it."""
         body = await self.session.put(self._path("memory"), change)
         self._take_memory(body or {})
         return (body or {}).get("conflict")
@@ -362,12 +369,25 @@ class RemoteCreature:
         self.creature_id = str(info.get("creature_id") or info.get("agent_id") or "")
         self.name = str(info.get("name", ""))
         self.graph_id = str(info.get("graph_id") or session.session_id)
+        self._session = session
+        self._home = str(info.get("home_node") or HOST_NODE)
         self.agent = RemoteAgent(session, info)
         self._wiring(info)
 
     def update(self, info: dict) -> None:
         self.agent.update(info)
         self._wiring(info)
+
+    def media_place(self) -> MediaPlace:
+        """Where the pictures of this creature are, seen from this computer."""
+        server = self._session.base_url
+        here = is_loopback(urlsplit(server).hostname or "")
+        return MediaPlace(
+            server=server,
+            conversation=self.graph_id,
+            speaker=self.creature_id,
+            elsewhere=not here or self._home != HOST_NODE,
+        )
 
     def _wiring(self, info: dict) -> None:
         self.listen_channels = list(info.get("listen_channels") or [])
@@ -486,8 +506,29 @@ class RemoteEngine:
 
     async def guests(self) -> dict[str, Any]:
         """The agents outside KT that were invited (``guests``) and the invitations nobody
-        used yet (``invitations``)."""
-        return await self.session.get(f"/api/sessions/{self.session.session_id}/guests")
+        used yet (``invitations``): into this session, and to manage KT (``whole_kt``).
+        ``manageable`` says whether the server lets anybody manage it from outside."""
+        listed = await self.session.get(
+            f"/api/sessions/{self.session.session_id}/guests"
+        )
+        guests, invitations = [*listed["guests"]], [*listed["invitations"]]
+        try:
+            managing = await self.session.get("/api/symbionts")
+        except RemoteError as exc:
+            # A laboratory host, or a server from before there were any.
+            if exc.status not in (404, 409):
+                raise
+            managing = None
+        for one in (managing or {}).get("symbionts", ()):
+            if not one["left"]:
+                guests.append({**one, "guest_id": one["id"], "whole_kt": True})
+        for one in (managing or {}).get("invitations", ()):
+            invitations.append({**one, "whole_kt": True})
+        return {
+            "guests": guests,
+            "invitations": invitations,
+            "manageable": managing is not None,
+        }
 
     async def invite_guest(self, privileged: bool) -> dict[str, Any]:
         """A one-time ``code``; the server gives it out only here."""
@@ -495,6 +536,13 @@ class RemoteEngine:
             f"/api/sessions/{self.session.session_id}/guests/invitations",
             {"privileged": privileged},
         )
+
+    async def invite_manager(self) -> dict[str, Any]:
+        """As :meth:`invite_guest`, for one that manages the whole KT."""
+        return await self.session.post("/api/symbionts/invitations", {})
+
+    async def remove_manager(self, guest_id: str) -> None:
+        await self.session.delete(f"/api/symbionts/{guest_id}")
 
     async def remove_guest(self, guest_id: str) -> None:
         await self.session.delete(

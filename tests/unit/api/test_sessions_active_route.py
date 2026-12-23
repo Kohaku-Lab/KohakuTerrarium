@@ -3,6 +3,8 @@
 import asyncio
 from pathlib import Path
 
+from unittest.mock import AsyncMock
+
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -249,7 +251,9 @@ class TestRenameRoutes:
         monkeypatch.setattr(
             active_mod.lifecycle,
             "rename_creature",
-            lambda svc, cid, name: {"creature_id": cid, "name": name},
+            AsyncMock(
+                side_effect=lambda svc, cid, name: {"creature_id": cid, "name": name}
+            ),
         )
         client = TestClient(self._app())
         resp = client.post("/active/agents/cid-1/rename", json={"name": "new"})
@@ -280,7 +284,9 @@ class TestRenameRoutes:
         monkeypatch.setattr(
             active_mod.lifecycle,
             "rename_session",
-            lambda svc, sid, name: _session(session_id=sid, name=name),
+            AsyncMock(
+                side_effect=lambda svc, sid, name: _session(session_id=sid, name=name)
+            ),
         )
         client = TestClient(self._app())
         resp = client.post("/active/terrariums/g1/rename", json={"name": "renamed"})
@@ -310,7 +316,9 @@ class TestRenameRoutes:
         monkeypatch.setattr(
             active_mod.lifecycle,
             "rename_creature",
-            lambda svc, cid, name: {"creature_id": cid, "name": name},
+            AsyncMock(
+                side_effect=lambda svc, cid, name: {"creature_id": cid, "name": name}
+            ),
         )
         client = TestClient(self._app())
         resp = client.post("/active/g1/creatures/cid-1/rename", json={"name": "x"})

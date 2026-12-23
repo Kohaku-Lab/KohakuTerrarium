@@ -5,14 +5,12 @@ again. User documentation: `docs/en/guides/gems.md`.
 
 ```
 gems/
-├── record/      what is on disk, one folder per Gem: gem.json (model, settings), work,
-│                results, diary and news; folder.py puts them together
-├── rhythm/      times (every way to write a time), plan (next_wake, due), clock
-├── watch/       watcher (which sessions did something), read (their news), questions
-│                (closes what nobody answered)
+├── record/      what is on disk, one folder per Gem: gem.json (model, settings), results;
+│                folder.py puts them together with the list, the diary and the news
+├── rhythm/      times (every way to write a time), plan (next_wake, due)
 ├── talk/        prompt (the system prompt section), wake_text (what a wake reads)
 ├── host/        host (all Gems of one engine), gem (one life: the loop and its wakes),
-│                session, turn, desk (its tools' other side), letters (group_send to it)
+│                session, turn, desk (its tools' other side)
 ├── places/      the chat apps a Gem is reached through: reads its session for the door
 │                of studio/chat, hears for it
 ├── creature/    the default creature of a Gem and of the sessions it starts
@@ -22,7 +20,9 @@ gems/
 - The tools and the prompt section reach the creature through the builtin plugin
   `gems`, which finds the `Desk` in the environment of the graph.
 - What the tools do is in `studio/manage/`, which knows no Gem: its caller brings a
-  `Book` (list, user, whom it follows).
+  `Book` (list, user, whom it follows). What any manager needs is there too: `record/`
+  (list, numbered entries), `watch/` (which sessions did something, their news, questions
+  nobody answered) and `letters.py` (group_send to a manager by its name).
 - `rhythm/plan.py:next_wake` is a pure function of the record and the present time. It
   returns a time for every state, at the latest on the local day after the last wake.
 - One process lets a Gem live: `host.py` holds the lock of its folder. The API server

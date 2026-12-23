@@ -12,10 +12,11 @@ import time
 from contextlib import suppress
 from typing import Any
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
-from kohakuterrarium.api.deps import get_service_legacy as get_service
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -23,12 +24,11 @@ router = APIRouter()
 
 
 @router.websocket("/ws/runtime/graph")
-async def runtime_graph_stream(websocket: WebSocket):
+async def runtime_graph_stream(
+    websocket: WebSocket, service: TerrariumService = Depends(get_service)
+):
     """Stream runtime graph events for graph-editor data wiring."""
     await accept_with_auth_echo(websocket)
-    # Not user-scoped: isolation applies to creature-scoped routes, not to the
-    # shared topology view.
-    service = get_service()
     queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=1000)
 
     async def enqueue(payload: dict[str, Any]) -> None:

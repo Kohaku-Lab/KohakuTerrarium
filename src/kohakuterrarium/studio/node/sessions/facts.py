@@ -19,6 +19,7 @@ _META = (
     "terrarium_name",
     "config_path",
     "created_at",
+    "started_by",
 )
 
 
@@ -53,6 +54,13 @@ def _facts(engine: Any, graph_ids: list[str]) -> dict[str, dict[str, Any]]:
         graph_id: _fact(engine, graph_id, stores.get(graph_id))
         for graph_id in graph_ids
     }
+
+
+@node_op("sessions.bridges")
+async def bridges(service: Any) -> list[dict[str, Any]]:
+    """The channels between sessions here and sessions on other nodes."""
+    adapter = getattr(service.engine, "_broadcast_adapter", None)
+    return adapter.bridges() if adapter is not None else []
 
 
 @node_op("sessions.live_facts")

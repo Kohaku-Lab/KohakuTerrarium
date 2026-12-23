@@ -21,6 +21,7 @@
       <div class="px-3 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
+      <SymbiontRows touch />
       <template v-if="items.length">
         <LabCap :title="t('touch.lab.waiting')" :count="openCount(items)" />
         <WaitingRow v-for="item in items" :key="item.key" :item="item" :session="waiting.sessionName(item.sessionId)" @click="pickWaiting(item)" />
@@ -97,6 +98,7 @@ import { openCount } from "@/components/shell/touch/waiting/model"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { useShellKind } from "@/composables/useShellKind"
 import { useClusterStore } from "@/stores/cluster"
+import { SymbiontRows } from "@/features/symbionts/lazy"
 import { useConversationsStore } from "@/stores/conversations"
 import { usePaletteStore } from "@/stores/palette"
 import { railGroups } from "@/stores/tabKindRegistry"

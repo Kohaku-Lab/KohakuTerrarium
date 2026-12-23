@@ -15,8 +15,8 @@ class _FakeService:
     def __init__(self):
         self.calls = []
 
-    async def interrupt(self, cid):
-        self.calls.append(("interrupt", cid))
+    async def interrupt(self, cid, *, send_now=False):
+        self.calls.append(("interrupt", cid, send_now))
 
     async def list_jobs(self, cid):
         self.calls.append(("list_jobs", cid))
@@ -35,7 +35,8 @@ class TestCreatureCtl:
     async def test_interrupt(self):
         svc = _FakeService()
         await interrupt(svc, "s", "cid")
-        assert svc.calls == [("interrupt", "cid")]
+        await interrupt(svc, "s", "cid", send_now=True)
+        assert svc.calls == [("interrupt", "cid", False), ("interrupt", "cid", True)]
 
     async def test_list_jobs(self):
         svc = _FakeService()

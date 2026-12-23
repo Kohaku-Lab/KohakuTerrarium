@@ -7,6 +7,7 @@ sub-agents and attached agents.
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.session.history.replay import dedupe_adjacent_duplicate_events
+from kohakuterrarium.session.store.events.carried import without_carried
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -162,7 +163,7 @@ def _subagent_tokens_from_events(
     pending_updates: dict[str, dict] = {}
     result_rows: list[dict] = []
     anonymous: list[dict] = []
-    for evt in events:
+    for evt in without_carried(events):
         etype = evt.get("type")
         if etype not in ("subagent_result", "subagent_token_usage"):
             continue

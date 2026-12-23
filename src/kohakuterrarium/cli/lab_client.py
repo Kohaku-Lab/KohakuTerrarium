@@ -13,6 +13,10 @@ import asyncio
 import os
 import signal
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from typing import Any
 
 from kohakuterrarium import __version__
 from kohakuterrarium.cli._config_layers import load_layered_config
@@ -24,6 +28,7 @@ from kohakuterrarium.laboratory.adapters import (
     StudioDeployAdapter,
     StudioIdentityAdapter,
     StudioSettingsAdapter,
+    TeamNotesLink,
     TerrariumBroadcastAdapter,
     TerrariumEventsAdapter,
     TerrariumFilesAdapter,
@@ -121,38 +126,42 @@ def lab_client_cli(args: argparse.Namespace) -> int:
         return 1
 
 
-async def _run_worker(args: argparse.Namespace) -> None:
-    """Worker process body — start client, attach adapters, wait."""
-    logger.info(
-        "lab-client boot",
-        client_name=args.name,
-        host_url=args.host,
-        token_present=bool(args.token),
-        heartbeat_interval=args.heartbeat_interval,
-        session_dir=args.session_dir or "(default)",
-    )
+@dataclass(frozen=True)
+class RunningWorker:
+    """The parts of a worker that is connected to its host."""
+
+    client: ClientConnector
+    engine: Terrarium
+    identity_cache: IdentityCache
+
+
+@asynccontextmanager
+async def running_worker(
+    config: ClientConfig,
+    *,
+    session_dir: str | None = None,
+    drive_kwargs: dict[str, Any] | None = None,
+) -> AsyncIterator[RunningWorker]:
+    """A worker of the host that ``config`` names, connected while the block runs.
+
+    ``drive_kwargs`` are the engine's Drive settings, else those of this machine.
+    """
     client = ClientConnector(
-        ClientConfig(
-            client_name=args.name,
-            host_url=args.host,
-            token=args.token,
-            heartbeat_interval_seconds=args.heartbeat_interval,
-        ),
-        WebSocketTransport(),
-        framework_version=__version__,
+        config, WebSocketTransport(), framework_version=__version__
     )
     # Drive settings are node-local; invalid or disabled settings resolve to a
     # Drive-disabled engine rather than preventing worker startup.
     register_group_hooks()
-    drive_kwargs = _drive_settings.resolve_drive_kwargs()
+    if drive_kwargs is None:
+        drive_kwargs = _drive_settings.resolve_drive_kwargs()
     engine = Terrarium(**drive_kwargs)
     # The runtime adapter needs the attacher at construction time so newly
     # spawned creatures persist locally and mirror events to the controller.
     session_attacher = WorkerSessionAttacher(
         engine,
         client,
-        session_dir=args.session_dir or None,
-        worker_name=args.name,
+        session_dir=session_dir,
+        worker_name=config.client_name,
     )
     # Pre-warmed synchronous resolvers let LLM construction use controller-held
     # credentials without performing network I/O from the synchronous lookup.
@@ -174,12 +183,13 @@ async def _run_worker(args: argparse.Namespace) -> None:
     node_adapter = TerrariumNodeAdapter(engine, client)
     # The engine reference lets channel persistence find the cross-node
     # forwarder without importing Laboratory code into Terrarium channels.
-    TerrariumBroadcastAdapter(engine, client)
+    channels = TerrariumBroadcastAdapter(engine, client)
     # Workers receive forwarded output events; the controller owns cluster-wide
     # target resolution. The engine reference avoids an import cycle.
-    TerrariumOutputWireAdapter(engine, client)
+    wires = TerrariumOutputWireAdapter(engine, client)
+    TeamNotesLink(engine, client)
     # The group tools ask the controller for the parts of a graph on other workers.
-    TerrariumGroupAdapter(engine, client)
+    group = TerrariumGroupAdapter(engine, client)
     # Deploy and file operations must share one adapter to avoid registering the
     # ``terrarium.files`` namespace twice.
     files_adapter = TerrariumFilesAdapter(engine, client)
@@ -198,6 +208,53 @@ async def _run_worker(args: argparse.Namespace) -> None:
     # enforced by the host before requests reach the authenticated Lab peer.
     StudioSettingsAdapter(engine, client)
 
+    try:
+        await client.start()
+        session_attacher.catch_up()
+        # What creatures here sent to a machine that is away outlives this process.
+        for sender in (channels, wires, group):
+            sender.keep_on(session_attacher.shelf)
+        yield RunningWorker(client, engine, identity_cache)
+    finally:
+        # Session tees finish before the client, which sends their last events.
+        try:
+            await session_attacher.finish()
+        except Exception:  # pragma: no cover - defensive
+            pass
+        # Resolver registration is process-global and must not leak into later runs.
+        try:
+            clear_api_key_resolver()
+        except Exception:  # pragma: no cover - defensive
+            pass
+        try:
+            clear_codex_resolver()
+            clear_codex_lender()
+        except Exception:  # pragma: no cover - defensive
+            pass
+        await node_adapter.adetach()
+        await client.stop()
+        for sender in (channels, wires, group):
+            sender.detach()
+        session_attacher.shelf.close()
+        await engine.shutdown()
+
+
+async def _run_worker(args: argparse.Namespace) -> None:
+    """Worker process body — run the worker until a signal stops it."""
+    logger.info(
+        "lab-client boot",
+        client_name=args.name,
+        host_url=args.host,
+        token_present=bool(args.token),
+        heartbeat_interval=args.heartbeat_interval,
+        session_dir=args.session_dir or "(default)",
+    )
+    config = ClientConfig(
+        client_name=args.name,
+        host_url=args.host,
+        token=args.token,
+        heartbeat_interval_seconds=args.heartbeat_interval,
+    )
     stop_event = asyncio.Event()
     loop = asyncio.get_event_loop()
 
@@ -220,36 +277,19 @@ async def _run_worker(args: argparse.Namespace) -> None:
 
     watchdog = LoopWatchdog()
     watchdog.start()
-    await client.start()
-    session_attacher.catch_up()
-    # ``name`` is reserved by LogRecord, so structured context uses client_name.
-    logger.info("lab-client connected", client_name=args.name, host=args.host)
-    print(f"lab-client {args.name!r} connected to {args.host}")
     try:
-        await stop_event.wait()
-    except (asyncio.CancelledError, KeyboardInterrupt):
-        # Some platforms still surface Ctrl+C directly; defer it so cleanup can await.
-        pass
+        async with running_worker(config, session_dir=args.session_dir or None):
+            # ``name`` is reserved by LogRecord, so the context uses client_name.
+            logger.info("lab-client connected", client_name=args.name, host=args.host)
+            print(f"lab-client {args.name!r} connected to {args.host}")
+            try:
+                await stop_event.wait()
+            except (asyncio.CancelledError, KeyboardInterrupt):
+                # Some platforms still surface Ctrl+C directly; defer it so
+                # cleanup can await.
+                pass
     finally:
-        # Session tees finish before the client, which sends their last events.
-        try:
-            await session_attacher.finish()
-        except Exception:  # pragma: no cover - defensive
-            pass
-        # Resolver registration is process-global and must not leak into later runs.
-        try:
-            clear_api_key_resolver()
-        except Exception:  # pragma: no cover - defensive
-            pass
-        try:
-            clear_codex_resolver()
-            clear_codex_lender()
-        except Exception:  # pragma: no cover - defensive
-            pass
-        await node_adapter.adetach()
-        await client.stop()
-        await engine.shutdown()
         watchdog.stop()
 
 
-__all__ = ["lab_client_cli"]
+__all__ = ["RunningWorker", "lab_client_cli", "running_worker"]

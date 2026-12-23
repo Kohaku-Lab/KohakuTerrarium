@@ -522,6 +522,14 @@ class TestSubagentTokensFromEvents:
         ]
         assert _subagent_tokens_from_events(events) == {}
 
+    def test_a_failed_run_that_a_new_branch_repeats_is_no_second_run(self):
+        failed = {"type": "subagent_result", "name": "explore", "error": "x"}
+        events = [
+            {**failed, "job_id": "j1", "prompt_tokens": 5},
+            {**failed, "job_id": "j1", "carried": True},
+        ]
+        assert len(_subagent_tokens_from_events(events)["explore"]) == 1
+
     def test_event_without_name_is_skipped(self):
         # A subagent_result with tokens but no resolvable name is dropped.
         events = [{"type": "subagent_result", "job_id": "j1", "prompt_tokens": 5}]

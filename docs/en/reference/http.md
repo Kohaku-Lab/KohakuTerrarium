@@ -206,10 +206,12 @@ Add a creature at runtime.
 
 Remove a creature. Response: `{"status": "removed"}`.
 
-### `POST /api/terrariums/{terrarium_id}/creatures/{name}/interrupt`
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt`
 
-Interrupt the creature's current `agent.process()` without terminating
-it. Response: `{"status": "interrupted", "creature": <name>}`.
+Interrupt the creature's current turn without terminating it. Optional body:
+`{"send_now": true}` says that the turn makes way for a message of the user, and
+the model is told which requests were cut off. Without it the turn is only
+stopped. Response: `{"status": "interrupted"}`.
 
 ### `GET /api/terrariums/{terrarium_id}/creatures/{name}/jobs`
 
@@ -559,7 +561,9 @@ Serve a binary artifact stored under the session's sibling
   `generated_images/cat.png`).
 - Absolute paths and traversal (`..`) are rejected with `400`.
 - Missing session artifacts or files return `404`.
-- Response is a `FileResponse` with MIME type guessed from the filename.
+- The MIME type is guessed from the filename; `Range` works as in
+  `GET /api/files/raw`.
+- An artifact of a session on another machine that is not copied yet is read there.
 
 This is the HTTP surface used to read generated images persisted by
 tools such as `image_gen`.
@@ -616,15 +620,17 @@ Read `{"type", "name", "schema", "options"}`, or apply
 
 The notes in a creature's memory, newest first: `{"notes": [{"name", "text",
 "where", "by", "at", "change_id", "secret", "after_web"}]}`. `by` is
-`creature`, `user`, or `earlier` for a note of an older session; for a kept note
-also `creature:<name>`, and `outside` when its file was edited by hand; `secret` is
+`creature`, `user`, or `earlier` for a note of an older session; for a team or kept
+note also `creature:<name>`, and `outside` when a kept note's file was edited by hand; `secret` is
 `masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
-content from the web was read. `where` is `session` or `kept`. Beside the notes,
-`kept` says who shares the kept ones: `{"kind": "project" | "creature" |
-"folder", "name"}`, or `null` when nothing can be kept.
+content from the web was read. `where` is `session`, `team` or `kept`. Beside the
+notes, `kept` says who shares the kept ones and in which folder they lie:
+`{"kind": "project" | "creature" | "folder", "name", "path"}`, or `null` when
+nothing can be kept; `team` is true while others in the graph would see a team
+note.
 
 `PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
-the session saved with `"where": "kept"` moves there; `text: null`
+the session saved with `"where": "team"` or `"kept"` moves there; `text: null`
 deletes the note. With `base`, the `change_id` you edited (`""` for a new
 note), a note that changed since is left as it is and comes back in `conflict`;
 without it the text is saved in any case. A name that cannot be used is a 400.
@@ -741,7 +747,7 @@ token needed).
 ## Gems
 
 The [Gems](../guides/gems.md) of the caller's account. With accounts on, a caller who is not
-logged in gets 401; a laboratory host answers 409.
+logged in gets 401.
 
 | Method + path | Purpose |
 |---|---|
@@ -761,6 +767,24 @@ logged in gets 401; a laboratory host answers 409.
 | `POST /api/gems/{gem_id}/chat/links` | Connect a bot: `app`, `token`, `language`. 400 with a sentence that says what to click. |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | Ask the app again and reconnect; or remove the bot with its token. |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | Change `kind` (`mine`, `group`), `everybody`, `people` (`{id: name}`), `collect_seconds` (`null`: 2 in `mine`, 10 in `group`), `shows_typing`; or forget the place. |
+
+---
+
+## Symbionts
+
+Agents outside KT that manage the whole KT of the caller's account; see
+[Symbionts](../guides/symbionts.md#the-whole-kt). Accounts and laboratory hosts: as for Gems.
+
+| Method + path | Purpose |
+|---|---|
+| `GET /api/symbionts` | `symbionts`: `id`, `name`, `here`, `waiting`, `last_seen`, `left`, `unread`, `open_work`, those that left included; `invitations`: `guest_id`, `expires_at`. |
+| `POST /api/symbionts/invitations` | A one-time `code`, given only in this answer, with `guest_id` and `expires_at`. |
+| `DELETE /api/symbionts/{id}` | End its stay, or take back an invitation; the record is kept. |
+| `DELETE /api/symbionts/{id}/record` | Delete the record of one that has left. |
+| `GET /api/symbionts/{id}/timeline` | `entries`, newest first, and `more`. Query: `limit`, `before` (a `seq`). |
+| `GET /api/symbionts/{id}/work` | Its list. |
+| `POST /api/symbionts/{id}/messages` | Words of the user: `text`. |
+| `POST /api/symbionts/{id}/read` | The user has seen everything up to the entry `seq`. |
 
 ---
 
@@ -894,6 +918,14 @@ A file's bytes with its media type. Same query params, confinement and errors as
 `GET /api/files/read`, with a 32 MB limit when confined, unless `download=true`. Responses carry
 `X-Content-Type-Options: nosniff`; HTML, SVG and XML also carry a sandboxing
 `Content-Security-Policy`, and a confined read returns HTML as `text/plain`.
+
+- `conversation` and `speaker` name the session and creature that show the file. It
+  is then read on the machine of that session; `503` with the code `away` when that
+  machine is not connected.
+- `Range` and `If-Range` work for files of this server and of other machines: `206`
+  with the part, `416` when the file has none of it. A file of another machine
+  answers several ranges at once with the whole file. When it changes on the way,
+  the response breaks off.
 
 ### `GET /api/files/space`
 

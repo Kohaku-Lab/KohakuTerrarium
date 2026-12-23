@@ -1,10 +1,10 @@
-"""The group tools of a graph on several machines, between a worker and the host."""
+"""The group tools of a graph on several machines, between the machines and the host."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.channel import generate_message_id
-from kohakuterrarium.core.events import create_error_event
 from kohakuterrarium.laboratory._internal.app.app import (
     AppMessage,
     error_body,
@@ -13,12 +13,16 @@ from kohakuterrarium.laboratory._internal.app.app import (
 from kohakuterrarium.laboratory._internal.client import (
     RequestFailedError,
     RequestRefusedError,
+    RequestTimeoutError,
     ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
+from kohakuterrarium.laboratory.delivery.telling import absent_sender, tell_sender
 from kohakuterrarium.laboratory.protocols import LabNode
-from kohakuterrarium.terrarium.tools.across import SentDirect
+from kohakuterrarium.modules.tool.base import ToolResult
+from kohakuterrarium.terrarium.tools.across import DrivesElsewhere, SentDirect
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -30,10 +34,17 @@ logger = get_logger(__name__)
 NAMESPACE = "terrarium.group"
 _PARTS = "parts"
 _SEND = "send"
+_ACT = "act"
+_DRIVES = "drives"
 _NOT_THERE = "not_there"
 
 REQUEST_SECONDS = 15.0
-_QUOTED_CHARS = 200
+# A change may stop a creature on another machine and wait for a change before it.
+CHANGE_SECONDS = 120.0
+_UNSURE = (
+    "the host stopped answering, so it is not known whether this was done; "
+    "group_status shows it once the host is back"
+)
 
 
 class TerrariumGroupHostAdapter:
@@ -63,6 +74,14 @@ class TerrariumGroupHostAdapter:
                         message=body["message"],
                         message_id=body["message_id"],
                     )
+                case "act" | "drives":
+                    run = self._group.act if msg.type == _ACT else self._group.drives
+                    return await run(
+                        msg.sender_node,
+                        creature_id=body["creature_id"],
+                        tool=body["tool"],
+                        args=body["args"],
+                    )
         except PermissionError as exc:
             return error_body(_NOT_THERE, str(exc))
         return error_body("unknown_type", f"unknown group request {msg.type!r}")
@@ -70,24 +89,40 @@ class TerrariumGroupHostAdapter:
 
 @dataclass(eq=False)
 class _Direct:
-    """A message on its way; ``machine`` is the one it waits for."""
+    """A message on its way; ``machine`` is the one it waits for, once known."""
 
     caller_id: str
+    graph_id: str
     to: str
     content: Any
     message_id: str
+    waited: bool = False
     machine: str = ""
     target_id: str = ""
     refusal: str = ""
 
 
+def _packed(_key: Any, direct: _Direct) -> dict[str, Any]:
+    return asdict(direct)
+
+
+def _unpacked(data: Mapping[str, Any], _number: int) -> tuple[Any, _Direct]:
+    direct = _Direct(**{**data, "waited": True})
+    return (direct.caller_id, direct.to), direct
+
+
 class TerrariumGroupAdapter:
-    """Asks on a worker; a message for a machine that is away waits here."""
+    """Asks for the creatures of one machine, a worker or the host itself.
+
+    A message for a machine that is away waits here.
+    """
 
     def __init__(self, engine: "Terrarium", lab_node: LabNode) -> None:
         self._engine = engine
         self._node = lab_node
-        self._held = HeldMessages(self._deliver, self._give_up)
+        self._held = HeldMessages(
+            self._deliver, self._give_up, pack=_packed, unpack=_unpacked
+        )
         engine._group_link = self
 
     def detach(self) -> None:
@@ -97,7 +132,7 @@ class TerrariumGroupAdapter:
 
     @property
     def machine(self) -> str:
-        return str(getattr(self._node, "client_id", "") or "")
+        return getattr(self._node, "client_id", None) or HOST_NODE_ID
 
     async def parts(self, creature_id: str) -> list[dict[str, Any]] | None:
         try:
@@ -111,28 +146,107 @@ class TerrariumGroupAdapter:
         return answer["parts"]
 
     async def send(self, caller: Any, to: str, message: Any) -> SentDirect:
-        direct = _Direct(caller.creature_id, to, message, generate_message_id())
-        key = (caller.creature_id, to)
+        caller_id, message_id = caller.creature_id, generate_message_id()
+        direct = _Direct(caller_id, caller.graph_id, to, message, message_id)
+        key = (caller_id, to)
         outcome = await self._held.send(key, direct)
         if outcome is Delivery.LOST:
             return SentDirect(to, refusal=direct.refusal or "message not delivered")
         if outcome is Delivery.HELD:
-            waiting = [one.machine for one, _left in self._held.waiting(key)]
-            machine = next(filter(None, waiting), "the host")
-            return SentDirect(to, direct.message_id, held_for=machine)
+            return SentDirect(to, direct.message_id, held_for=self._awaited(key))
         return SentDirect(direct.target_id, direct.message_id)
 
-    async def _ask(self, type_: str, body: dict[str, Any]) -> dict[str, Any]:
+    def keep_on(self, shelf: MessageShelf) -> None:
+        """Keep messages that wait on disk, and go on with those of before."""
+        self._held.keep_on(shelf.line("direct"))
+
+    def waiting_of(self, creature_id: str) -> list[str]:
+        """Where the messages of a creature wait to go, one entry for each."""
+        return [
+            f"{one.to} on {self._awaited(key)}"
+            for key, one in self._held.everything()
+            if one.caller_id == creature_id
+        ]
+
+    def _awaited(self, key: Any) -> str:
+        """The machine that the messages of a queue wait for."""
+        machines = (one.machine for one in self._held.waiting(key))
+        return next(filter(None, machines), "the host")
+
+    async def act(
+        self, caller: Any, tool: str, args: dict[str, Any]
+    ) -> ToolResult | None:
+        answer = await self._change(_ACT, caller, tool, args)
+        if answer is None:
+            return None
+        failed = answer.get("error")
+        return ToolResult(
+            output=answer.get("output") or "",
+            error=failed["message"] if isinstance(failed, dict) else failed,
+            exit_code=None if failed else 0,
+        )
+
+    async def drives(
+        self, caller: Any, tool: str, args: dict[str, Any]
+    ) -> DrivesElsewhere | None:
+        answer = await self._change(_DRIVES, caller, tool, args)
+        if answer is None:
+            return None
+        if "answers" not in answer:
+            return DrivesElsewhere([], [], [answer["error"]["message"]])
+        answers = answer["answers"]
+        return DrivesElsewhere(
+            results=[
+                ToolResult(
+                    output=one.get("output") or "",
+                    error=one.get("error"),
+                    exit_code=None if one.get("error") else 0,
+                    metadata=one.get("metadata") or {},
+                )
+                for one in answers
+            ],
+            cards=[card for one in answers for card in one.get("cards") or ()],
+            missing=answer["missing"],
+        )
+
+    async def _change(
+        self, type_: str, caller: Any, tool: str, args: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        """The host's answer; None only when nothing can have been changed."""
+        if self.machine != HOST_NODE_ID and not self._node.link:
+            return None
+        body = {"creature_id": caller.creature_id, "tool": tool, "args": args}
+        try:
+            return await self._ask(type_, body, CHANGE_SECONDS)
+        except (RequestRefusedError, ServiceNotAvailableError) as exc:
+            logger.info("the host does not run group tools now", reason=str(exc))
+            return None
+        except RequestFailedError as exc:
+            return error_body("failed", f"the host failed: {exc}")
+        except RequestTimeoutError as exc:
+            logger.warning("no answer from the host", tool=tool, reason=str(exc))
+            return error_body("no_answer", _UNSURE)
+
+    async def _ask(
+        self, type_: str, body: dict[str, Any], seconds: float = REQUEST_SECONDS
+    ) -> dict[str, Any]:
         return await self._node.request(
             to_node=HOST_NODE_ID,
             namespace=NAMESPACE,
             type=type_,
             body=body,
-            timeout=REQUEST_SECONDS,
+            timeout=seconds,
         )
 
     async def _deliver(self, _key: Any, direct: _Direct) -> Delivery:
-        """Try once. A creature that is not found is waited for once it was away."""
+        """Try once. One that waited goes on waiting while its sender's session does
+        not run and while the creature it is for may come back.
+        """
+        caller = self._engine._creatures.get(direct.caller_id)
+        if caller is not None:
+            direct.graph_id = caller.graph_id
+        elif direct.waited:
+            return absent_sender(self._engine, direct.graph_id)
         body = {
             "creature_id": direct.caller_id,
             "to": direct.to,
@@ -141,24 +255,26 @@ class TerrariumGroupAdapter:
         }
         try:
             answer = await self._ask(_SEND, body)
-        except (
-            RequestFailedError,
-            RequestRefusedError,
-            ServiceNotAvailableError,
-        ) as exc:
+        except ServiceNotAvailableError as exc:
+            # A host that stops serves its other parts for a moment longer.
+            if direct.waited:
+                return Delivery.HELD
+            direct.refusal = str(exc)
+            return Delivery.LOST
+        except (RequestFailedError, RequestRefusedError) as exc:
             direct.refusal = str(exc)
             return Delivery.LOST
         except Exception:  # noqa: BLE001 - no answer: the host is away
-            direct.machine = direct.machine or "the host"
+            direct.waited = True
             return Delivery.HELD
         if answer.get("to"):
             direct.target_id = answer["to"]
             return Delivery.ARRIVED
         if answer.get("away"):
-            direct.machine = answer["away"]
+            direct.waited, direct.machine = True, answer["away"]
             return Delivery.HELD
-        missing = "unknown" in answer or error_kind(answer) == _NOT_THERE
-        if missing and direct.machine:
+        may_return = answer.get("may_return") or error_kind(answer) == _NOT_THERE
+        if may_return and direct.waited:
             return Delivery.HELD
         error = answer.get("error") or {}
         direct.refusal = (
@@ -166,20 +282,18 @@ class TerrariumGroupAdapter:
         )
         return Delivery.LOST
 
-    def _give_up(self, _key: Any, direct: _Direct) -> None:
+    def _give_up(self, _key: Any, direct: _Direct) -> bool:
         """Tell the sender of a held message that it did not arrive."""
         logger.warning(
             "direct message given up", to=direct.to, message_id=direct.message_id
         )
-        sender = self._engine._creatures.get(direct.caller_id)
-        if sender is None or not sender.is_running:
-            return
-        reason = direct.refusal or f"{direct.machine} stayed away too long"
         text = (
             f"Your message {direct.message_id} to {direct.to!r} was not delivered: "
-            f"{reason}. The message was: {str(direct.content)[:_QUOTED_CHARS]}"
+            f"{direct.refusal}."
         )
-        sender.agent.post_event(create_error_event("message_not_delivered", text))
+        return tell_sender(
+            self._engine, direct.caller_id, direct.graph_id, text, direct.content
+        )
 
 
 __all__ = ["NAMESPACE", "TerrariumGroupAdapter", "TerrariumGroupHostAdapter"]

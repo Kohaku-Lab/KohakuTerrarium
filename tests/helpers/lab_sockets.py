@@ -5,6 +5,7 @@ import ssl
 from contextlib import asynccontextmanager
 
 from kohakuterrarium.laboratory._internal.client import ClientConnector
+from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
@@ -12,28 +13,29 @@ from kohakuterrarium.laboratory.config import ClientConfig, HostConfig
 TOKEN = "lab-token"
 
 
-def address_of(host: HostEngine) -> str:
+def address_of(host: HostEngine | Door) -> str:
     """The URL a worker on this machine reaches ``host`` at."""
     return f"ws://127.0.0.1:{host._server.local_addr[1]}/"
 
 
 async def join(
-    host: HostEngine,
+    host: HostEngine | Door,
     name: str,
     token: str = TOKEN,
     *,
     over: "Wire | None" = None,
     kt_version: str = "",
 ) -> ClientConnector:
-    """Connect a worker called ``name``, which beats as often as the host expects.
+    """Connect a worker called ``name``, which beats as often as a host expects.
 
     Raises when the host refuses it.
     """
+    settings = getattr(host, "_config", None) or HostConfig()
     config = ClientConfig(
         client_name=name,
         host_url=over.address if over is not None else address_of(host),
         token=token,
-        heartbeat_interval_seconds=host._config.heartbeat_interval_seconds,
+        heartbeat_interval_seconds=settings.heartbeat_interval_seconds,
         reconnect_initial_delay_seconds=0.1,
     )
     client = ClientConnector(config, WebSocketTransport(), framework_version=kt_version)

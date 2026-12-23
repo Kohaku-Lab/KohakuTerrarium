@@ -49,7 +49,7 @@ describe("ChatComposerBar", () => {
 
     await wrapper.find("button[title='Send now (stops the current reply)']").trigger("click")
 
-    expect(chat.interrupt).toHaveBeenCalledWith("alice")
+    expect(chat.interrupt).toHaveBeenCalledWith("alice", { sendNow: true })
     expect(chat.cancelQueuedMessage).not.toHaveBeenCalled()
     expect(
       wrapper.find("button[title='Send now (stops the current reply)']").attributes("aria-label"),
@@ -86,7 +86,13 @@ describe("ChatComposerBar", () => {
   })
 
   it("names the machine a message waits for, and lets it only be taken back", async () => {
-    const waits = { id: "u_1", eventId: "c_1", content: "hi", waitsFor: "desk" }
+    const waits = {
+      id: "u_1",
+      eventId: "c_1",
+      content: "hi",
+      waitsFor: "desk",
+      waitsSince: Date.now(),
+    }
     const chat = reactive({
       awayMachine: "desk",
       queuedMessagesByTab: {
@@ -99,7 +105,7 @@ describe("ChatComposerBar", () => {
     const wrapper = shallowMount(ChatComposerBar, {
       props: { composer: makeComposer(), chat, tabKey: "alice" },
     })
-    expect(wrapper.find("[data-test='queue-waits']").text()).toBe("waits for desk")
+    expect(wrapper.find("[data-test='queue-waits']").text()).toMatch(/^waits for desk since .*\d/)
     expect(wrapper.find("[data-test='queue-undelivered']").text()).toBe("not delivered")
     const titles = () => wrapper.findAll("button[title]").map((b) => b.attributes("title"))
     const back = "Take the message back"

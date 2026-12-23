@@ -16,7 +16,7 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
     _reset_migration_state_for_tests,
 )
-from kohakuterrarium.api.auth.engine_pool import EnginePool
+from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.api.auth.routes import router as auth_router
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.auth.users import create_user
@@ -44,7 +44,7 @@ def app(tmp_path, monkeypatch) -> FastAPI:
     set_service(None)
 
     app = FastAPI()
-    app.state.engine_pool = EnginePool(max_active=4)
+    app.state.scopes = Scopes(max_active=4)
     app.state.auth_config = AuthConfig(multi_user="required", bcrypt_rounds=_ROUNDS)
     app.include_router(auth_router, prefix="/api/auth")
     app.include_router(io_mod.router)
@@ -90,10 +90,10 @@ class TestChatSocketUnderMultiUser:
                 _login(client, name)
                 with client.websocket_connect(CHAT_URL) as ws:
                     assert ws.receive_json() == {"type": "attached"}
-            engines[name] = attached[-1]._engine
+            engines[name] = attached[-1].engine
 
         assert engines["alice"] is not engines["bob"]
-        pool = app.state.engine_pool
+        pool = app.state.scopes
         live = set(pool.live_user_ids())
         assert len(live) == 2 and None not in live
 
@@ -103,7 +103,7 @@ class TestChatSocketUnderMultiUser:
             with client.websocket_connect(CHAT_URL) as ws:
                 assert ws.receive_json() == {"type": "attached"}
         assert len(attached) == 1
-        assert app.state.engine_pool.live_user_ids() == []
+        assert app.state.scopes.live_user_ids() == []
 
 
 class _WhoAmI(BaseUserCommand):
@@ -141,7 +141,7 @@ def test_a_command_has_the_same_rights_by_socket_and_by_endpoint(
                 user = create_user(conn, "ann", "x", role=role, bcrypt_rounds=_ROUNDS)
             _login(client, "ann")
             user_id, principal = user.id, f"user:{user.id}"
-            engine = app.state.engine_pool.get_or_create(user_id)
+            engine = app.state.scopes.get_or_create(user_id).engine
         else:
             engine = Terrarium()
             set_service(LocalTerrariumService(engine))

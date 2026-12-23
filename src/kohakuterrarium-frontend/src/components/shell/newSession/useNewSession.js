@@ -9,7 +9,6 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { rememberConfig } from "@/components/shell/newSession/lastConfig"
 import { lastWorkdir, rememberWorkdir } from "@/components/shell/newSession/lastWorkdir"
-import { useClusterStore } from "@/stores/cluster"
 import { useTabsStore } from "@/stores/tabs"
 import { configAPI, projectsAPI } from "@/utils/api"
 import { randomNameFor } from "@/utils/randomName"
@@ -18,37 +17,24 @@ const KINDS = ["creature", "terrarium"]
 
 export function useNewSession(initial = {}) {
   const tabs = useTabsStore()
-  const cluster = useClusterStore()
 
   const mode = ref(KINDS.includes(initial.mode) ? initial.mode : KINDS[0])
   const name = ref(initial.name || "")
   const namePlaceholder = ref(randomNameFor(mode.value))
-  const onNode = ref(initialNode(mode.value))
+  const onNode = ref("_host")
   const pwd = ref(initial.pwd || "")
   const pwdTouched = ref(Boolean(initial.pwd))
   const projects = ref([])
   const nodeProjects = computed(() => {
-    const node = onNode.value || (cluster.isCluster ? "" : "_host")
-    if (!node) return []
-    return projects.value.filter((p) => !p.hidden && (p.node || "_host") === node)
+    return projects.value.filter((p) => !p.hidden && (p.node || "_host") === onNode.value)
   })
   const configPath = ref(initial.config || "")
   const starting = ref(false)
   const error = ref("")
   let pwdRequest = 0
 
-  function initialNode(kind) {
-    // A cluster runs work on a worker: creatures pick one (SitePicker fills it), recipes wait for a choice.
-    if (!cluster.isCluster) return "_host"
-    return kind === "creature" ? "_host" : ""
-  }
-
-  const siteReady = computed(() => {
-    if (!onNode.value) return false
-    return !(cluster.isCluster && mode.value === "terrarium" && onNode.value === "_host")
-  })
   const canSubmit = computed(
-    () => !starting.value && siteReady.value && !!pwd.value.trim() && !!configPath.value.trim(),
+    () => !starting.value && !!onNode.value && !!pwd.value.trim() && !!configPath.value.trim(),
   )
 
   function setMode(next) {
@@ -57,7 +43,6 @@ export function useNewSession(initial = {}) {
     configPath.value = ""
     error.value = ""
     if (!name.value.trim()) namePlaceholder.value = randomNameFor(next)
-    onNode.value = initialNode(next)
   }
 
   function rerollName() {
@@ -98,7 +83,7 @@ export function useNewSession(initial = {}) {
     { flush: "sync" },
   )
 
-  /** Start this creature or recipe; another kind may need another machine. */
+  /** Start this creature or recipe. */
   function choose({ kind, configPath: path }) {
     setMode(kind)
     configPath.value = path

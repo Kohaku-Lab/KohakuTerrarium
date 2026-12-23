@@ -5,13 +5,32 @@ configuration continues to use the core dataclass system, so fields and defaults
 must remain aligned with ``kohakuterrarium/core/config/types.py``.
 """
 
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
-class InputConfigIn(BaseModel):
+class _ConfigIn(BaseModel):
+    """A mapping of a config file: other keys are kept, an empty key is not set."""
+
     model_config = ConfigDict(extra="allow")
+
+    # Keys that loading refuses when they are empty.
+    _null_refused: ClassVar[frozenset[str]] = frozenset()
+
+    @model_validator(mode="before")
+    @classmethod
+    def _without_empty_keys(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        return {
+            key: value
+            for key, value in data.items()
+            if value is not None or key in cls._null_refused
+        }
+
+
+class InputConfigIn(_ConfigIn):
     type: str = "cli"
     module: str | None = None
     class_name: str | None = None
@@ -19,8 +38,7 @@ class InputConfigIn(BaseModel):
     options: dict[str, Any] = Field(default_factory=dict)
 
 
-class TriggerConfigIn(BaseModel):
-    model_config = ConfigDict(extra="allow")
+class TriggerConfigIn(_ConfigIn):
     type: str
     module: str | None = None
     class_name: str | None = None
@@ -29,8 +47,7 @@ class TriggerConfigIn(BaseModel):
     name: str | None = None
 
 
-class ToolConfigItemIn(BaseModel):
-    model_config = ConfigDict(extra="allow")
+class ToolConfigItemIn(_ConfigIn):
     name: str
     type: str = "builtin"
     module: str | None = None
@@ -39,8 +56,9 @@ class ToolConfigItemIn(BaseModel):
     options: dict[str, Any] = Field(default_factory=dict)
 
 
-class SubAgentConfigItemIn(BaseModel):
-    model_config = ConfigDict(extra="allow")
+class SubAgentConfigItemIn(_ConfigIn):
+    """A sub-agent entry; a plain string names a built-in one."""
+
     name: str
     type: str = "builtin"
     module: str | None = None
@@ -53,17 +71,20 @@ class SubAgentConfigItemIn(BaseModel):
     model: str = ""
     options: dict[str, Any] = Field(default_factory=dict)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _from_name(cls, data: Any) -> Any:
+        return {"name": data} if isinstance(data, str) else data
 
-class OutputConfigItemIn(BaseModel):
-    model_config = ConfigDict(extra="allow")
+
+class OutputConfigItemIn(_ConfigIn):
     type: str = "stdout"
     module: str | None = None
     class_name: str | None = None
     options: dict[str, Any] = Field(default_factory=dict)
 
 
-class OutputConfigIn(BaseModel):
-    model_config = ConfigDict(extra="allow")
+class OutputConfigIn(_ConfigIn):
     type: str = "stdout"
     module: str | None = None
     class_name: str | None = None
@@ -71,12 +92,15 @@ class OutputConfigIn(BaseModel):
     named_outputs: dict[str, OutputConfigItemIn] = Field(default_factory=dict)
 
 
-class AgentConfigIn(BaseModel):
+class AgentConfigIn(_ConfigIn):
     """Validate a complete creature configuration submitted through Studio."""
 
-    model_config = ConfigDict(extra="allow")
+    _null_refused: ClassVar[frozenset[str]] = frozenset(
+        {"tools", "subagents", "triggers", "pwd_guard", "mcp_tool_listing"}
+    )
 
-    name: str
+    # Without a name a creature has that of its folder.
+    name: str | None = None
     version: str = "1.0"
     base_config: str | None = None
 
@@ -100,7 +124,8 @@ class AgentConfigIn(BaseModel):
 
     tool_doc_mode: str = "standard"
     mcp_tool_listing: Literal["compact", "full"] = "compact"
-    pwd_guard: Literal["warn", "block", "off"] = "warn"
+    # An unquoted ``off`` in YAML is the boolean False.
+    pwd_guard: Literal["warn", "block", "off", False] = "warn"
     include_tools_in_prompt: bool = True
     include_hints_in_prompt: bool = True
 
@@ -119,10 +144,10 @@ class AgentConfigIn(BaseModel):
     tool_format: str | dict = "bracket"
     session_key: str | None = None
     mcp_servers: list[dict[str, Any]] = Field(default_factory=list)
-    plugins: list[dict[str, Any]] = Field(default_factory=list)
-    memory: dict[str, Any] = Field(default_factory=dict)
+    plugins: list[dict[str, Any] | str] = Field(default_factory=list)
+    memory: dict[str, Any] | bool = Field(default_factory=dict)
     history: dict[str, Any] = Field(default_factory=dict)
-    output_wiring: list[dict[str, Any]] = Field(default_factory=list)
+    output_wiring: list[dict[str, Any] | str] = Field(default_factory=list)
 
 
 def canonical_order() -> list[str]:

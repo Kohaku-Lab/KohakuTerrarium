@@ -68,11 +68,11 @@ LLM 可以带参数调用的具名能力。shell 指令、文件编辑、网页�
 
 ## Memory / 记忆
 
-Creature 的笔记：用 `memory` 工具写下、有名字的短文本。旧消息被摘要之后，笔记会一字不差地跟在摘要后面。你可以在“记忆”面板或用 `/memory` 查看和修改。笔记属于一个会话；*保留*的笔记在以后的会话也有，通常是同一个项目文件夹里的。完整说明：[历史与压缩](modules/history-and-compaction.md#creature-的记忆)。
+Creature 的笔记：用 `memory` 工具写下、有名字的短文本。旧消息被摘要之后，笔记会一字不差地跟在摘要后面。你可以在“记忆”面板或用 `/memory` 查看和修改。笔记属于一个会话；*团队*笔记由一个 graph 的所有 Creature 共用，*保留*的笔记在以后的会话也有，通常是同一个项目文件夹里的。完整说明：[历史与压缩](modules/history-and-compaction.md#creature-的记忆)。
 
 ## Slip / 纸条
 
-放在某条消息旁边、只给模型看的文本，你看到的对话里不会出现。KT 用纸条告诉 Creature 你改了哪条笔记；插件用 `PluginContext.add_slip()` 加入。
+放在某条消息旁边、只给模型看的文本，你看到的对话里不会出现。KT 用纸条告诉 Creature 你改了哪条笔记、几条消息是分别发送的，或“立即发送”打断了哪项工作；插件用 `PluginContext.add_slip()` 加入。
 
 ## Plugin / 插件
 
@@ -211,8 +211,8 @@ Studio 与 Terrarium 之间的网络层，让一个主机能够协调远端工
 ## Host / 主机
 
 运行 `kt serve start --mode lab-host` 的进程。拥有 Studio + HostEngine
-（Lab 的服务端）。接受工作节点连接；在 lab-host 模式下 **默
-认不运行任何生物**（recipe 可使用 coordination engine）。
+（Lab 的服务端）。接受工作节点连接，自己也运行生物：它就是节点
+`_host`。其他服务器也是主机，只是没有供工作节点连接的地址。
 
 ## Worker / 工作节点
 

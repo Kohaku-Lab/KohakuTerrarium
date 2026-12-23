@@ -21,7 +21,7 @@ from kohakuterrarium.core.config.load import (
     _parse_input_config,
     _parse_output_config,
     _parse_output_config_item,
-    _parse_subagent_config,
+    parse_subagent_config,
     _parse_tool_config,
     _parse_trigger_config,
     _render_prompt_context,
@@ -306,12 +306,12 @@ class TestParseOutputConfig:
 
 class TestParseSubagentConfig:
     def test_string_shorthand(self):
-        c = _parse_subagent_config("explore")
+        c = parse_subagent_config("explore")
         assert c.name == "explore"
         assert c.type == "builtin"
 
     def test_dict_form(self):
-        c = _parse_subagent_config(
+        c = parse_subagent_config(
             {
                 "name": "custom",
                 "type": "custom",

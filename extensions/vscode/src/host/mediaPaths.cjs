@@ -23,9 +23,10 @@ const RAW_ROUTE_PREFIX = '/api/files/raw?path='
 // file fetch of its own text.
 const API_PREFIX = '/api/'
 const CONTROL_PATTERN = /[\u0000-\u001f\u007f]/
-// The fixed raw-file route. The query carries one percent-encoded local path with
-// no further separators, so a webview can never smuggle a second parameter.
-const RAW_ROUTE = /^\/api\/files\/raw\?path=([^&#\s]+)$/
+// The fixed raw-file route. The query carries one percent-encoded local path and,
+// for media of a conversation, the session and creature that show it (the server
+// reads the file on their machine). No other parameter is accepted.
+const RAW_ROUTE = /^\/api\/files\/raw\?path=([^&#\s]+)(?:&conversation=([^&#\s]+)&speaker=([^&#\s]*))?$/
 const PERCENT_RUN = /(?:%[0-9A-Fa-f]{2})+/g
 const HEX = /%[0-9A-Fa-f]{2}/g
 const UTF8 = new TextDecoder('utf-8', { fatal: false })
@@ -89,7 +90,11 @@ function canonicalRawRoute(value, maxPathLength = DEFAULT_LIMITS.maxPathLength) 
   const match = typeof value === 'string' ? RAW_ROUTE.exec(value) : null
   if (!match) return null
   const raw = rawFilePath(unquoteOnce(match[1]), maxPathLength)
-  return raw ? `${RAW_ROUTE_PREFIX}${encodeURIComponent(raw)}` : null
+  if (!raw) return null
+  const route = `${RAW_ROUTE_PREFIX}${encodeURIComponent(raw)}`
+  if (match[2] === undefined) return route
+  const [conversation, speaker] = [match[2], match[3]].map((one) => encodeURIComponent(unquoteOnce(one)))
+  return `${route}&conversation=${conversation}&speaker=${speaker}`
 }
 
 // The one route the Host will fetch for a media reference: a canonical artifact

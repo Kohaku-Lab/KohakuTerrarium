@@ -29,6 +29,7 @@ from kohakuterrarium.studio.persistence.projects import (
 )
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
+from kohakuterrarium.studio.persistence.session_index.entry import starter_name
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
@@ -130,6 +131,7 @@ def _live_rows(
                 "node_id": listing.node_id,
                 "creatures": list(session.creatures),
                 "last_active": str(meta.get("last_active") or session.created_at or ""),
+                "started_by": starter_name(meta),
             }
         )
     return rows, live_paths, live_conversation_ids
@@ -163,6 +165,7 @@ def _dormant_row(row: dict[str, Any]) -> dict[str, Any]:
         "last_active": str(row.get("last_active", "") or ""),
         "pwd_change_pending": row.get("pwd_change_pending", False),
         "pwd_change_error": row.get("pwd_change_error"),
+        "started_by": str(row.get("started_by") or ""),
     }
 
 
@@ -181,7 +184,9 @@ def _saved_conversation_paths(path: Path, session_dir: Path) -> list[Path]:
             sid = member.get("sid") if isinstance(member, dict) else None
             if not isinstance(sid, str) or not sid:
                 continue
-            candidate = resolve_session_path_in(sid, session_dir=session_dir)
+            candidate = resolve_session_path_in(
+                str(member.get("file") or sid), session_dir=session_dir
+            )
             if candidate is None:
                 continue
             candidate_store = SessionStore.open_readonly(candidate)

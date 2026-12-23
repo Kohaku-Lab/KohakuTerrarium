@@ -1,7 +1,7 @@
 """Elide stale tool-result content from a conversation.
 
-Tool results are kept verbatim only for the LATEST feedback round —
-the trailing run of tool-feedback messages. Every earlier round is
+Tool results are kept verbatim only until the model has answered them:
+those behind its last message stay. Every earlier round is
 reduced in place to a short head plus a recovery notice that names the
 originating tool call (name + arguments), so the controller sees WHAT
 it called and can re-run exactly that call instead of guessing. Full
@@ -67,18 +67,17 @@ def _stub(text: str, desc: str = "a tool") -> str:
 
 
 def elide_stale_tool_results(conversation: Any) -> int:
-    """Stub out every tool-feedback message before the latest round.
+    """Stub out every tool-feedback message before the model's last message.
 
-    The latest round is the trailing run of tool-feedback messages; when
-    the conversation ends with anything else (assistant reply, fresh user
-    input), every tool result is stale. Content is rewritten in place —
+    What follows that message the model has not read yet, also when the user
+    added something behind it. Content is rewritten in place —
     role, ``tool_call_id`` and message order are preserved, so provider
     pairing and index-based edit/regen flows are unaffected. Returns the
     number of messages elided.
     """
     messages = conversation.get_messages()
     tail = len(messages)
-    while tail > 0 and _is_tool_feedback(messages[tail - 1]):
+    while tail > 0 and getattr(messages[tail - 1], "role", None) != "assistant":
         tail -= 1
 
     elided = 0

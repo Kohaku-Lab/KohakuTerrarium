@@ -49,7 +49,7 @@ class WorkPage:
         self.memory = Memory(shell)
         self.frame = ListDetail(shell)
         # the entry the list is on: ask:<id>, job|trace:<creature>:<job>, drive:<id>,
-        # note:<creature>:<name>, kept:<creature>:<name>, art:<creature>:<number>, or none: while there is nothing
+        # note:<creature>:<name>, team: and kept: the same, art:<creature>:<number>, or none: while there is nothing
         self.at = ""
         self._groups: Groups = []
         self._detail: tuple[str, Detail] | None = None
@@ -166,7 +166,9 @@ class WorkPage:
                 art = entry.view.artifacts
                 if int(job_id) < len(art):
                     return Media(shell, art[int(job_id)], entry.view.media)
-            case "note" | "kept" if self.memory.find(cid, job_id, kind) is not None:
+            case "note" | "team" | "kept" if (
+                self.memory.find(cid, job_id, kind) is not None
+            ):
                 return NoteDetail(shell, self.memory, cid, job_id, kind)
             case "drive":
                 row = self._drive(rest)

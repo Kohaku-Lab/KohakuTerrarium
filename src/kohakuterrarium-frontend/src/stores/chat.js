@@ -54,6 +54,7 @@ import { useStatusStore } from "@/stores/status"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/utils/api"
 import { apiErrorDetail } from "@/utils/apiErrors"
 import { createHistoryPageController } from "@/stores/historyPageController"
+import { carriedEvents } from "@/stores/chatCarry"
 import { backgroundResultFields } from "@/utils/backgroundResult"
 import { conflictCodeText, translate } from "@/utils/i18n"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/utils/projectMove"
@@ -364,6 +365,20 @@ function normalizeMessageContent(content) {
     content: typeof content === "string" ? content : extractTextContent(content),
     contentParts,
     rawContent,
+  }
+}
+
+/** A message of the user as a row; `at` is when it was typed, in milliseconds. */
+function inputRow(content, eventId, at) {
+  const normalized = normalizeMessageContent(content)
+  return {
+    id: "u_" + at,
+    role: "user",
+    content: normalized.content,
+    contentParts: normalized.contentParts,
+    rawContent: normalized.rawContent,
+    eventId,
+    timestamp: new Date(at).toISOString(),
   }
 }
 
@@ -851,9 +866,6 @@ function _answerForEvents(events, key, compute) {
   cache.answers.set(key, answer)
   return answer
 }
-
-/** Events that add a message to a turn that is already open. */
-const JOINED_EVENT_TYPES = new Set(["inbound_message", "user_input_injected"])
 
 /** Whether the viewed branches of earlier turns lead to ``branchId`` of ``turnIndex``. */
 function _branchMatchesViewedAncestors(events, view, turnIndex, branchId, fallbackPath) {
@@ -3190,8 +3202,11 @@ const _chatStoreOptions = {
       this.ensureVisibleHistory(tab)
     },
 
-    /** Interrupt the active tab's agent. Also stops its streaming flag. */
-    async interrupt(tab) {
+    /**
+     * Interrupt the active tab's agent. Also stops its streaming flag.
+     * `sendNow` is for a waiting message: the agent is told what it cut off.
+     */
+    async interrupt(tab, { sendNow = false } = {}) {
       if (!this._instanceId) return
       const target = tab || this.activeTab
       if (!target || target.startsWith("ch:")) return
@@ -3206,7 +3221,7 @@ const _chatStoreOptions = {
           // Unified routing: every session has a session_id (graph_id)
           // and creatures keyed by name. ``interruptCreature`` works
           // for both solo (1-creature graph) and multi-creature.
-          await terrariumAPI.interruptCreature(this._instanceGraphId, target)
+          await terrariumAPI.interruptCreature(this._instanceGraphId, target, { sendNow })
           if (generation === this._instanceGeneration) {
             await this._resyncHistory(target, { generation })
             // The frames of this interrupt can outdate the read above.
@@ -3366,21 +3381,11 @@ const _chatStoreOptions = {
         )
         return
       }
-      const normalized = normalizeMessageContent(contentParts)
       // Client-minted stable id so a message that gets buffered mid-turn
       // can be edited / cancelled by id (UXI-08a). The backend echoes it
       // as the pending id; the ``input_queued`` ack confirms the slot.
       const eventId = `c_${now}_${Math.random().toString(36).slice(2, 8)}`
-      const msg = {
-        id: "u_" + now,
-        role: "user",
-        content: normalized.content,
-        contentParts: normalized.contentParts,
-        rawContent: normalized.rawContent,
-        eventId,
-        _inputEchoPending: true,
-        timestamp: new Date(now).toISOString(),
-      }
+      const msg = { ...inputRow(contentParts, eventId, now), _inputEchoPending: true }
       const target = tab
       const payload = { type: "input", target, content: contentParts, event_id: eventId }
       const branchView = this.branchViewByTab[tab]
@@ -3408,6 +3413,12 @@ const _chatStoreOptions = {
       // indicator and interrupt button appear immediately on the
       // correct tab even before the first chunk arrives.
       this.processingByTab[target] = true
+    },
+
+    /** The queue row of a message that waits and that this page did not send. */
+    _waitingRow(tab, waiting) {
+      const row = inputRow(waiting.content, waiting.event_id, waiting.typed_at * 1000)
+      return { ...row, id: "u_" + waiting.event_id, queued: true, queuedTab: tab }
     },
 
     _removeUnacceptedInput(tab, eventId) {
@@ -5359,10 +5370,10 @@ const _chatStoreOptions = {
      * branch metadata were missing (callers can still proceed; the
      * navigator will catch up on resync).
      *
-     * ``joinedFrom`` names the branch whose joined messages (the user's
-     * and others') the new one keeps.
+     * ``carriedFrom`` names the branch whose earlier answers and joined
+     * messages (the user's and others') the new one keeps.
      */
-    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId, joinedFrom }) {
+    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId, carriedFrom }) {
       if (!tab || typeof turnIndex !== "number" || typeof branchId !== "number") {
         return false
       }
@@ -5412,29 +5423,23 @@ const _chatStoreOptions = {
         parent_branch_path: parentPath,
         _optimistic: true,
       }
-      const joined = events
-        .filter(
-          (evt) =>
-            JOINED_EVENT_TYPES.has(evt?.type) &&
-            evt.turn_index === turnIndex &&
-            evt.branch_id === joinedFrom,
-        )
-        .map((evt, index) => ({
-          ...evt,
-          event_id: baseId - 2 - index,
-          branch_id: branchId,
-          parent_branch_path: parentPath,
-          _optimistic: true,
-        }))
+      const carried = carriedEvents(events, turnIndex, carriedFrom).map((evt, index) => ({
+        ...evt,
+        event_id: baseId - 2 - index,
+        branch_id: branchId,
+        parent_branch_path: parentPath,
+        carried: true,
+        _optimistic: true,
+      }))
       const processingStart = {
         type: "processing_start",
-        event_id: baseId - 2 - joined.length,
+        event_id: baseId - 2 - carried.length,
         turn_index: turnIndex,
         branch_id: branchId,
         parent_branch_path: parentPath,
         _optimistic: true,
       }
-      this._setEvents(tab, [...events, userInput, userMessage, ...joined, processingStart])
+      this._setEvents(tab, [...events, userInput, userMessage, ...carried, processingStart])
       this._historyMutationSeqByTab[tab] = (this._historyMutationSeqByTab[tab] || 0) + 1
       return true
     },
@@ -5769,7 +5774,7 @@ const _chatStoreOptions = {
           branchId: predictedBranch,
           content: originalContent,
           requestId: owner.requestId,
-          joinedFrom: targetUserMsg?.locator?.branchId ?? knownLatestBranch,
+          carriedFrom: targetUserMsg?.locator?.branchId ?? knownLatestBranch,
         })
         if (injected) {
           if (!this.branchViewByTab[tab]) this.branchViewByTab[tab] = {}

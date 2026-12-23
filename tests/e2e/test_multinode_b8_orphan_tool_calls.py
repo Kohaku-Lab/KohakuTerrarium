@@ -1,44 +1,11 @@
-"""B8 — multi-node creature tool calls render as orphan on host mirror.
+"""Tool calls of a creature on a worker stay whole in the host's copy.
 
-User-reported symptom:
-    "multi node creature have weirdly high amount of orphan tool call!
-     this may means lot of cross node tooling stuff is problematic"
+The host rebuilds a conversation from the events it mirrors. Every tool result
+there has the call that announced it, so ``sanitize_orphan_tool_pairs`` drops
+nothing and warns about nothing.
 
-User clarification:
-    "all the tool are success and agent DO receive content" — i.e. the
-    tool actually executes and the agent's conversation receives the
-    result.  The orphan flag is an **observability / pairing** artefact
-    in the host's session-event mirror, not a functional delivery bug.
-
-Mechanism (see ``temp/bugs/B8.md`` Stage 3):
-    * The worker writes ``tool_call`` and ``tool_result`` events
-      (`session/output/output.py:_handle_tool_start`/`_handle_tool_done`),
-      both keyed by ``call_id == metadata["job_id"]``. Within the
-      events table these pair correctly.
-    * The runtime does NOT emit a corresponding ``assistant_tool_calls``
-      event (the live conversation snapshot carries the provider-side
-      ``tool_call_id`` advertisement, and snapshots are not mirrored
-      because ``SessionEventTee`` only subscribes to ``append_event``).
-    * The host mirror therefore has a ``tool_result`` with a
-      ``call_id`` that no preceding ``assistant_tool_calls`` event
-      announced. When ``session/history/replay.py:replay_conversation``
-      rebuilds the message list from that mirror, every ``role=tool``
-      message lacks an announcing assistant; then
-      ``Conversation.sanitize_orphan_tool_pairs`` drops it as orphan
-      and logs ``"dropped orphan tool-result message"``.
-
-The test pins both halves:
-
-  1. The tool actually delivered (worker conversation has the result;
-     WS stream has ``tool_start`` + ``tool_done`` typed-mirror frames
-     with matching ``job_id``).
-  2. The host mirror's replayed conversation triggers the orphan
-     warning when run through the sanitiser — i.e. every tool call
-     surfaces as orphan to Studio's mirror-based surfaces.
-
-The framework logger sets ``propagate=False`` on the
-``kohakuterrarium`` root; we attach a plain ``logging.Handler``
-directly to ``kohakuterrarium.core.conversation.conversation`` for capture.
+The ``kohakuterrarium`` logger does not propagate, so a handler is attached to
+``kohakuterrarium.core.conversation.conversation`` directly.
 """
 
 import asyncio
@@ -147,7 +114,7 @@ async def _drain_chat_turn(
 class TestMultinodeB8OrphanToolCalls:
     """Mirror-based history surfaces tool calls as orphan on multi-node."""
 
-    async def test_tool_calls_replay_as_orphan_on_host_mirror(
+    async def test_tool_calls_replay_whole_from_the_host_mirror(
         self, tmp_path, monkeypatch
     ):
         # KT_SESSION_DIR controls where the host writes its session
@@ -304,16 +271,8 @@ class TestMultinodeB8OrphanToolCalls:
                         f"tool_result for an unpaired call: {synthetic!r}"
                     )
 
-                    # --- Half 2b: REPLAY through the mirror is broken --
-                    # When Studio's mirror-based history surface
-                    # (viewer / fork / persistence) rebuilds the
-                    # conversation from these events, every tool_result
-                    # lacks an announcing ``assistant_tool_calls`` event
-                    # (the runtime never emits one — see B8.md Stage 3).
-                    # Pushing the result through the orphan sanitiser
-                    # then drops each tool message and logs a WARNING.
-                    # B8: that WARNING fires; the user sees it as "high
-                    # orphan rate".
+                    # --- Half 2b: the conversation rebuilt from the mirror,
+                    # as the viewer and fork do it, keeps every tool message.
                     messages = replay_conversation(normalized)
                     # Sanity: replay produced at least one role=tool
                     # message — otherwise this test isn't even hitting
@@ -342,12 +301,6 @@ class TestMultinodeB8OrphanToolCalls:
                     surviving_tool_msgs = [
                         m for m in sanitised if m.get("role") == "tool"
                     ]
-                    # B8 assertion: the orphan sanitiser must NOT drop
-                    # any tool result message replayed from the host
-                    # mirror, AND it must NOT log an orphan warning.
-                    # Today both fail: the assistant tool_calls
-                    # advertisement is missing from the event stream,
-                    # so every tool message is dropped as orphan.
                     assert not orphan_warns, (
                         "B8: replaying host-mirror events through the "
                         "orphan sanitiser dropped one or more tool-result "

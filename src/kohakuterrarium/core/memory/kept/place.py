@@ -34,7 +34,7 @@ class Place:
 
     def to_dict(self) -> dict[str, str]:
         """The place as clients name it."""
-        return {"kind": self.kind, "name": self.name}
+        return {"kind": self.kind, "name": self.name, "path": str(self.path)}
 
 
 def place_of(agent: Any, working_dir: Path) -> Place:

@@ -10,6 +10,7 @@ access rather than silently presenting a partial implementation.
 import asyncio
 from typing import Any
 
+from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.deploy import deploy_creature_to_node
 from kohakuterrarium.studio.files import RemoteFiles
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
@@ -82,11 +83,9 @@ class _RemoteNodeDriveSettings:
 
 
 class _LocalNodeDriveSettings:
-    """Manage host-process Drive settings for a local runtime service.
+    """Drive settings of this computer, applied to its live engine.
 
-    Settings are stored in the host configuration and applied to its live engine.
-    A laboratory coordination host has no agent engine, so applying there reports
-    ``restart_required`` instead of configuring an inapplicable runtime.
+    A runtime without an engine here gets ``restart_required`` instead.
     """
 
     def __init__(self, runtime: TerrariumService, node_id: str = "_host") -> None:
@@ -127,8 +126,6 @@ class _LocalNodeDriveSettings:
         }
 
     async def apply(self) -> dict[str, Any]:
-        # Coordination-only hosts expose no agent engine; treat that state as a
-        # deferred application rather than an invalid settings document.
         try:
             engine = self._runtime.engine
         except Exception:
@@ -269,14 +266,17 @@ class NodeMap:
         return handle
 
     def __contains__(self, node_id: str) -> bool:
-        return node_id in self._service.connected_nodes()
+        return node_id in self.keys()
 
     def __iter__(self):
-        for node_id in self._service.connected_nodes():
-            yield node_id
+        yield from self.keys()
 
     def keys(self) -> tuple[str, ...]:
-        return self._service.connected_nodes()
+        """This computer, when it runs creatures, and the connected workers."""
+        workers = self._service.connected_nodes()
+        if local_service(self._service) is None:
+            return workers
+        return (self._service.node_id, *workers)
 
 
 def build_node_map_if_multi_node(service) -> "NodeMap | None":

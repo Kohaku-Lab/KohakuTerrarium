@@ -14,7 +14,6 @@ from starlette.middleware import Middleware
 from starlette.responses import JSONResponse
 from starlette.testclient import WebSocketDenialResponse
 
-from kohakuterrarium.api import app as app_mod
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.asset_token import mint_asset_token
 from kohakuterrarium.api.auth.config import AuthConfig
@@ -76,6 +75,7 @@ FOR_USERS = {
     # The caller's own account, preferences, package state and Gems.
     "/api/gems": "own Gems",
     "/api/gems/": "own Gems",
+    "/api/symbionts/": "own Symbionts",
     "/api/auth/login": "own account",
     "/api/auth/logout": "own account",
     "/api/auth/register": "own account",
@@ -264,8 +264,9 @@ def _refusal(client, method, path, headers) -> tuple[int, str] | None:
         answer = client.request(method, path, headers=headers)
     if answer.status_code in (401, 403):
         return answer.status_code, answer.json()["detail"]["error"]
-    # 409: a workspace route without an open workspace, also before its handler.
-    assert answer.status_code in (PASSED, 409), (method, path, answer.status_code)
+    # Before the handler too: no workspace is open, or no Gem has that name.
+    missing = 404 if path.startswith("/api/gems/") else 409
+    assert answer.status_code in (PASSED, missing), (method, path, answer.status_code)
     return None
 
 
@@ -320,6 +321,9 @@ class TestHostWideRoutes:
 
     def test_an_admin_token_stands_in_for_the_role(self, accounts):
         app = _app("lab-host", admin_token="secret")
+        # Without a login the workers are those of the first administrator.
+        with connection() as conn:
+            create_user(conn, "boss", "x", role="admin", bcrypt_rounds=ROUNDS)
         routes = _changing(app)
         with _at_the_computer(app) as client:
             user = _bearer()
@@ -438,23 +442,3 @@ def test_a_multi_node_service_is_not_handed_to_anonymous_callers(accounts, mode)
         assert anonymous == (401, REFUSAL, "user")
     else:
         assert anonymous == (200, {"shared": True}, None)
-
-
-@pytest.mark.parametrize(
-    ("lab_mode", "mode", "warnings"),
-    [
-        ("lab-host", "required", 1),
-        ("lab-host", "optional", 1),
-        ("lab-host", "off", 0),
-        ("standalone", "required", 0),
-    ],
-)
-def test_start_warns_when_accounts_do_not_separate_users(
-    accounts, monkeypatch, lab_mode, mode, warnings
-):
-    said = []
-    monkeypatch.setattr(app_mod.logger, "warning", lambda text, **_: said.append(text))
-    app = _app(lab_mode, mode)
-    with TestClient(app):
-        pass
-    assert sum("do not separate users" in text for text in said) == warnings

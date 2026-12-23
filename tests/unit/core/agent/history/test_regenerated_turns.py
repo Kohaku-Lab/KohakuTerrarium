@@ -70,7 +70,15 @@ async def a_message_that_joins(turns):
 
 
 async def the_user_who_adds_something(turns):
-    await with_tool(turns, "question", "and this")
+    """The tool ends in the background just before the message joins."""
+    await turns.start("question")
+    await turns.join("and this")
+
+
+async def the_user_who_is_answered_first(turns):
+    """The tool ends in the background after the answer to the message."""
+    await turns.start("question")
+    await turns.join_first("and this")
 
 
 async def a_finished_job(turns):
@@ -84,6 +92,7 @@ TURNS = {
     a_message_that_wakes: ["early", "first"],
     a_message_that_joins: [CALL_GATE, "first"],
     the_user_who_adds_something: [CALL_GATE, "first"],
+    the_user_who_is_answered_first: [CALL_GATE, "early", "first"],
     a_finished_job: ["early", "first"],
 }
 

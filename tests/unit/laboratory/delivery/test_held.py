@@ -1,4 +1,4 @@
-"""Messages wait for a target that is away, in order, and are given up after a while."""
+"""Messages wait for a target that is away, in order, also over the end of a process."""
 
 import asyncio
 
@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from tests.helpers.waiting import wait_until
 
 
@@ -17,9 +18,12 @@ class Target:
         self.got: list = []
         self.given_up: list = []
         self.refuses: set = set()
+        self.asked: list = []
+        self.sender_there = True
 
     async def deliver(self, _target, message):
         await asyncio.sleep(0)
+        self.asked.append(message)
         if not self.there:
             return Delivery.HELD
         if message in self.refuses:
@@ -29,6 +33,7 @@ class Target:
 
     def give_up(self, target, message):
         self.given_up.append((target, message))
+        return self.sender_there
 
 
 async def test_messages_wait_and_arrive_in_order():
@@ -49,18 +54,74 @@ async def test_messages_wait_and_arrive_in_order():
     assert not held._pumps and not held._queues
 
 
-async def test_a_message_is_given_up_after_the_time_it_may_wait():
-    target = Target()
-    target.there = False
+def _line(tmp_path, target):
+    """What a process has: its messages, on the shelf that the next one opens."""
     held = HeldMessages(
-        target.deliver, target.give_up, hold_seconds=0.2, retry_seconds=0.02
+        target.deliver,
+        target.give_up,
+        pack=lambda name, message: {"to": name, "text": message},
+        unpack=lambda data, _number: (data["to"], data["text"]),
+        retry_seconds=0.02,
     )
-    assert await held.send("t", "old") is Delivery.HELD
-    await asyncio.sleep(0.12)
-    assert await held.send("t", "new") is Delivery.HELD
-    await wait_until(lambda: target.given_up == [("t", "old")])
-    target.there = True
-    await wait_until(lambda: target.got == ["new"])
+    shelf = MessageShelf(tmp_path / "waiting.db")
+    held.keep_on(shelf.line("test"))
+    return held, shelf
+
+
+async def test_what_waits_goes_on_in_the_next_process(tmp_path):
+    target = Target()
+    held, shelf = _line(tmp_path, target)
+    assert await held.send("t", 0) is Delivery.ARRIVED
+    target.there = False
+    for message in (1, 2, 3, 4):
+        assert await held.send("t", message) is Delivery.HELD
+    await wait_until(lambda: held.withdraw("t", 2))
+    held.close()
+    shelf.close()
+    await asyncio.sleep(0)
+
+    target.there, target.refuses = True, {3}
+    held, shelf = _line(tmp_path, target)
+    assert held.everything() == [("t", 1), ("t", 3), ("t", 4)]
+    await wait_until(lambda: target.got == [0, 1, 4])
+    # Its sender knew that it waits, so it is told of the end in this process.
+    assert target.given_up == [("t", 3)]
+    await wait_until(lambda: shelf.line("test").everything() == [])
+    shelf.close()
+
+
+async def test_a_sender_that_cannot_be_told_yet_is_told_later(tmp_path):
+    target = Target()
+    target.there, target.sender_there = False, False
+    held, shelf = _line(tmp_path, target)
+    assert await held.send("t", "lost") is Delivery.HELD
+    target.there, target.refuses = True, {"lost"}
+    await wait_until(lambda: len(target.given_up) > 2)
+    # It is not sent again meanwhile, and stays on disk.
+    asked = len(target.asked)
+    await wait_until(lambda: len(target.given_up) > 4)
+    assert len(target.asked) == asked
+    assert len(shelf.line("test").everything()) == 1
+    target.sender_there = True
+    await wait_until(lambda: not held.has_waiting("t"))
+    assert shelf.line("test").everything() == []
+    shelf.close()
+
+
+async def test_a_message_that_another_process_sent_is_not_sent_again(tmp_path):
+    first, second = Target(), Target()
+    first.there = second.there = False
+    held, shelf = _line(tmp_path, first)
+    assert await held.send("t", "once") is Delivery.HELD
+    other, other_shelf = _line(tmp_path, second)
+    assert other.waiting("t") == ["once"]
+    first.there = True
+    await wait_until(lambda: first.got == ["once"] and not held.has_waiting("t"))
+    second.there = True
+    await wait_until(lambda: not other.has_waiting("t"))
+    assert second.got == [] and second.given_up == []
+    shelf.close()
+    other_shelf.close()
 
 
 async def test_a_message_can_be_taken_back_while_it_waits():
@@ -69,9 +130,8 @@ async def test_a_message_can_be_taken_back_while_it_waits():
     held = HeldMessages(target.deliver, target.give_up, retry_seconds=0.02)
     for message in ("one", "two", "three"):
         assert await held.send("t", message) is Delivery.HELD
-    waiting = held.waiting("t")
-    assert [message for message, _ in waiting] == ["one", "two", "three"]
-    assert all(3590 < seconds <= 3600 for _, seconds in waiting)
+    assert held.waiting("t") == ["one", "two", "three"]
+    assert held.targets() == ["t"]
     await asyncio.sleep(0.01)
     assert held.withdraw("t", "two")
     assert not held.withdraw("t", "two")
@@ -89,7 +149,7 @@ async def test_a_message_on_its_way_is_not_taken_back():
         await arrived.wait()
         return Delivery.ARRIVED
 
-    held = HeldMessages(deliver, lambda *_: None)
+    held = HeldMessages(deliver, lambda *_: True)
     first, second = held.put("t", 1), held.put("t", 2)
     await trying.wait()
     assert not held.withdraw("t", 1)

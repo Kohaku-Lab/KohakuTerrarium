@@ -70,6 +70,11 @@ class AgentSlipsMixin:
         turn, branch, _ = output_turn(self, SLIP_EVENT)
         return (turn, branch) if turn and branch else None
 
+    def _live_pairs(self) -> set[Pair]:
+        """The turns and branches the current history consists of."""
+        live = {tuple(pair) for pair in self._parent_branch_path}
+        return live | {(self._turn_index, self._branch_id)}
+
     async def before_model_request(self) -> None:
         """Bring the system prompt up to date and place what waits for the model."""
         self.apply_pending_prompt_refresh()
@@ -86,8 +91,7 @@ class AgentSlipsMixin:
         messages = self.controller.conversation.get_messages()
         if not messages:
             return []
-        live = {tuple(pair) for pair in self._parent_branch_path}
-        live.add((self._turn_index, self._branch_id))
+        live = self._live_pairs()
         waiting = [s for s in self._waiting_slips if s.pair is None or s.pair in live]
         self._waiting_slips = []
         # The notes need to know a waiting block of theirs before they add changes.
@@ -97,19 +101,24 @@ class AgentSlipsMixin:
             self._record_slip(slip)
         return placed
 
-    def _carry_slips(self, message: Any) -> None:
-        """Record the slips of a message again for the branch it now opens."""
-        for slip in placed_slips(message.metadata):
-            self._record_slip(slip)
-
     def _carry_opening_slips(self, messages: list[Any]) -> int:
-        """Carry the slips of the message that opened the turn; return its index.
+        """Record the slips of the message that opened the turn again for its new branch.
 
-        Messages of others may follow it in the same turn.
+        Those of the user's messages go with the records of these messages. Messages
+        of others may follow it in the same turn. Returns its index.
         """
         opening = max(turn_opening_index(messages, self._turn_index), 0)
-        self._carry_slips(messages[opening])
+        for slip in placed_slips(messages[opening].metadata):
+            if slip.back is None:
+                self._record_slip(slip)
         return opening
+
+    def _keep_slips(self, messages: list[Any]) -> set[str]:
+        """Note the slips of messages the new branch keeps, and return their ids."""
+        slips = [slip for m in messages for slip in placed_slips(m.metadata)]
+        for slip in slips:
+            mark_slip(self, slip, self._slip_pair())
+        return {slip.id for slip in slips}
 
     def _record_slip(self, slip: Slip) -> None:
         output = getattr(self, "_session_output", None)

@@ -414,9 +414,8 @@ class TestAuthEmptyTokenAcceptsAnything:
 
 
 # ──────────────────────────────────────────────────────────────────
-# Drive multi-node invariants (Phase H): single canonical writer, the
-# host coordination engine is never a Drive runtime, and settings scope
-# never configures the agent-free host engine (design §8.5, §10).
+# Drive multi-node invariants: single canonical writer, and settings that
+# say what they were applied to (design §8.5, §10).
 # ──────────────────────────────────────────────────────────────────
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod  # noqa: E402
@@ -445,38 +444,14 @@ from tests.integration.test_laboratory import (  # noqa: E402
 )
 
 
-class TestDriveHostCoordinationEngineIsDriveFree:
-    async def test_coordination_engine_owns_no_drive_manager(self):
-        # The lab-host coordination engine hosts cross-node channel objects,
-        # never agents; even when workers run Drive, it must own no DriveManager
-        # and expose no Drive writer surface (design §8.5), so it is built with
-        # Drive disabled.
-        host = await _start_host(port=140)
-        coord = Terrarium(drive_config=DriveRuntimeConfig(enabled=False))
-        try:
-            svc = MultiNodeTerrariumService(host=host, coordination_engine=coord)
-            assert getattr(coord, "drives", None) is None
-            assert svc.coordination_engine is coord
-            with pytest.raises(RuntimeError):
-                _ = svc.engine  # host runs no agent engine → cannot be a writer
-        finally:
-            await coord.shutdown()
-            await host.stop()
-
-
 class TestDriveSettingsScope:
-    async def test_apply_on_agentless_host_reports_restart_not_live(self):
-        # Applying host Drive settings must never silently configure the
-        # agent-free coordination engine as a live runtime; with no host agent
-        # engine the result is restart_required, not applied_live (design §8.4).
+    async def test_apply_without_an_engine_reports_restart_not_live(self):
         host = await _start_host(port=141)
-        coord = Terrarium()
         try:
-            svc = MultiNodeTerrariumService(host=host, coordination_engine=coord)
+            svc = MultiNodeTerrariumService(host=host)
             result = await _LocalNodeDriveSettings(svc, "_host").apply()
             assert result["result"] == "restart_required"
         finally:
-            await coord.shutdown()
             await host.stop()
 
 
@@ -495,7 +470,7 @@ class TestDriveSingleCanonicalWriter:
 
         host = await _start_host(port=142)
         coord = Terrarium()
-        service = MultiNodeTerrariumService(host=host, coordination_engine=coord)
+        service = MultiNodeTerrariumService(host=host, engine=coord)
 
         async def worker(name, sdir):
             client = await _start_client(port=142, name=name, token="secret")

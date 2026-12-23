@@ -14,19 +14,19 @@ ACQUIRE = {"as_engine", "host_engine_or_none", "get_engine"}
 INTERNALS = {"_creatures", "_topology", "_environments", "_session_stores"}
 SERVICES = {"service", "svc", "here", "runtime", "local"}
 
-# Runs beside the engine: the operations of a node, and the Gem that lives in it.
+# Runs beside the engine: the operations of a node, and the managers that live in it.
 NODE_SIDE = (
     "studio/node/",
     "studio/audit/creatures.py",
     "studio/gems/",
     "studio/manage/",
+    "studio/symbionts/",
 )
 
 # File → what it still does itself.
 EXCEPTIONS = {
-    "api/app.py": "builds the engine of a standalone server",
-    "api/deps.py": "hands out the engine of a standalone server",
-    "api/gems/keeper.py": "gives each account's engine its Gem",
+    "api/deps.py": "starts and stops the node of a server without accounts",
+    "api/managers/keeper.py": "gives each account's engine its Gem or Symbionts",
     "api/ext/__init__.py": "current_engine for packages",
     "studio/_runtime.py": "wraps an engine given in place of a service",
     "studio/facade_sessions.py": "the Python facade works beside its engine",

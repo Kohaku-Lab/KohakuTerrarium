@@ -36,8 +36,8 @@ class AuthConfig:
     """User-isolation mode: ``off``, ``optional``, or ``required``.
 
     Required mode closes every ``/api/*`` and ``/ws/*`` path to anonymous callers
-    except the few needed before login. Users have separate sessions on a single
-    host; in lab-host mode they share all of them.
+    except the few needed before login. Every user has sessions and workers of
+    their own.
     """
 
     registration: str = "admin_only"

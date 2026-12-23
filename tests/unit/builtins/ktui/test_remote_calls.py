@@ -101,16 +101,44 @@ async def test_the_team_edits_reach_the_routes_of_the_server():
     assert set(session.calls[1::2]) == {"read again"}
 
 
-async def test_agents_outside_kt_go_through_the_guest_routes():
+async def test_agents_outside_kt_go_through_the_guest_routes(monkeypatch):
     session = _Session()
     engine = RemoteEngine(session)
-    await engine.guests()
+    guests, managing = "/api/sessions/s1/guests", "/api/symbionts"
+    left = {"id": "m0", "name": "gone", "left": 5.0}
+    here = {"id": "m1", "name": "claude", "left": None}
+    answers = {
+        guests: {"guests": [{"guest_id": "g1"}], "invitations": []},
+        managing: {"symbionts": [left, here], "invitations": [{"guest_id": "m2"}]},
+    }
+
+    async def get(path):
+        answer = answers[path]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(session, "get", get, raising=False)
+    listed = await engine.guests()
+    assert [g["guest_id"] for g in listed["guests"]] == ["g1", "m1"]
+    assert listed["guests"][1]["whole_kt"] and listed["invitations"][0]["whole_kt"]
+    assert listed["manageable"]
+    # A laboratory host is managed by nobody; any other failure is told.
+    answers[managing] = RemoteError("a laboratory host", 409)
+    listed = await engine.guests()
+    assert not listed["manageable"] and len(listed["guests"]) == 1
+    answers[managing] = RemoteError("broken", 500)
+    with pytest.raises(RemoteError):
+        await engine.guests()
+
     await engine.invite_guest(True)
+    await engine.invite_manager()
+    await engine.remove_manager("m1")
     await engine.remove_guest("g1")
-    guests = "/api/sessions/s1/guests"
     assert session.calls == [
-        (guests, {}),
         (f"{guests}/invitations", {"privileged": True}),
+        (f"{managing}/invitations", {}),
+        (f"{managing}/m1", None),
         (f"{guests}/g1", None),
         "read again",
     ]

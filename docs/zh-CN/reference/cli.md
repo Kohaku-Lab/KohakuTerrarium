@@ -226,12 +226,12 @@ kt open <path>...
 
 ### `kt link`
 
-邀请在 KT 外面运行的 Agent（Claude Code、Codex 等）进入运行中服务器的一个会话。见[共生者](../guides/symbionts.md)。
+邀请在 KT 外面运行的 Agent（Claude Code、Codex 等）进入运行中服务器的一个会话，或管理整个 KT。见[共生者](../guides/symbionts.md)。
 
 ```
-kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
-kt link list [--session NAME] [--url URL]
-kt link remove NAME [--session NAME] [--url URL]
+kt link invite [--privileged] [--at URL] [--session NAME | --kt] [--url URL]
+kt link list [--session NAME | --kt] [--url URL]
+kt link remove NAME [--session NAME | --kt] [--url URL]
 ```
 
 - `invite`：打印要交给 Agent 的那一行。代码只能用一次，10 分钟内有效。
@@ -240,6 +240,7 @@ kt link remove NAME [--session NAME] [--url URL]
 - `--privileged`：Agent 可以改动整张图，和你自己加入的 Creature 相同。
 - `--at`：Agent 在另一台机器时，它连到这个服务器的地址。
 - `--session`：会话的 id 或名称；只开着一个时不必写。
+- `--kt`：不是一个会话，而是整个 KT：Agent 和 Gem 一样管理它。
 - `--url`：要询问的 KT 服务器；默认是这台机器上 `kt serve` 启动的那个。
 
 Agent 自己用的是 `kt-link`（`kt link` 后面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一个程序）；

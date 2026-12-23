@@ -12,6 +12,7 @@ import { activeLayoutStore } from "@/composables/useActiveLayout"
 import { toggleHud } from "@/ext/hud"
 import { useLayoutStore } from "@/stores/layout"
 import { usePaletteStore } from "@/stores/palette"
+import { useTabsStore } from "@/stores/tabs"
 import { useI18n } from "@/utils/i18n"
 import { fireLayoutEditRequested, fireLayoutSaveAsRequested } from "@/utils/layoutEvents"
 
@@ -78,6 +79,7 @@ function workbenchCommands(layout) {
 export function useBuiltinCommands() {
   const layout = useLayoutStore()
   const palette = usePaletteStore()
+  const tabs = useTabsStore()
   const { isV2 } = useUiVersion()
   const { t } = useI18n()
 
@@ -90,6 +92,19 @@ export function useBuiltinCommands() {
         icon: "i-carbon-dashboard",
         keywords: "agents hud overlay running creatures tokens",
         handler: () => toggleHud(),
+      }),
+    { immediate: true },
+  )
+
+  watch(
+    () => t("symbionts.invite"),
+    (label) =>
+      palette.register({
+        id: "symbionts:invite",
+        label,
+        icon: "i-carbon-partnership",
+        keywords: "symbiont kt-link claude code codex outside agent",
+        handler: () => tabs.openTab({ kind: "symbiont", id: "symbiont" }),
       }),
     { immediate: true },
   )

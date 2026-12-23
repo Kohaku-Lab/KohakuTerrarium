@@ -625,6 +625,7 @@ export default {
   "chat.file.notImage": "This file is not an image that can be shown.",
   "chat.file.remote":
     "The KohakuTerrarium on the creature's machine is too old to show its files here. Update it there.",
+  "chat.file.away": "The machine this file is on is not connected right now.",
   "chat.file.notRunning": "Start this session to read files from its working directory.",
   "chat.file.invalid": "This is not a valid file path.",
   "chat.file.failed": "Could not read the file: {error}",
@@ -1005,6 +1006,8 @@ export default {
   "studio.creature.detail.remove": "Remove",
   "studio.creature.detail.wired": "wired",
 
+  "studio.creature.validation.warnings": ({ count }) =>
+    `${count} setting${count === 1 ? "" : "s"} without effect`,
   "studio.creature.validation.title": ({ count }) =>
     `${count} validation ${count === 1 ? "error" : "errors"} — fix before saving`,
 

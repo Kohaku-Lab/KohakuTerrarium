@@ -127,7 +127,8 @@ import { useChatStore } from "@/stores/chat"
 
 import MarkdownRenderer from "../../public/chat/MarkdownRenderer.vue"
 import { useFileLinks } from "../../public/chat/fileLinks.js"
-import { safeArtifactUrl, safeMediaParts } from "../../public/chat/mediaRefs.js"
+import { safeArtifactUrl } from "../../public/chat/mediaRefs.js"
+import { useMediaParts } from "../../public/chat/mediaResolver.js"
 import { usePlatformOrigin } from "../../public/chat/platformOrigin.js"
 import { useI18n } from "../../utils/i18n"
 import SubagentConversationPanel from "../subagents/SubagentConversationPanel.vue"
@@ -150,6 +151,7 @@ const messageTab = inject("messageTab", null)
 const toolRenderer = computed(() => toolRenderers.get(props.tc.name) || builtinToolBody(props.tc))
 const { t } = useI18n()
 const openFile = useFileLinks()
+const shownMedia = useMediaParts()
 const argPieces = computed(() => toolArgPieces(props.tc))
 // The shared platform-origin seam (installed by the host) owns the origin
 // tool-result Markdown links resolve against. It is left uninstalled by the
@@ -157,7 +159,7 @@ const argPieces = computed(() => toolArgPieces(props.tc))
 // explicit value so its opaque document origin is never treated as backend.
 const platformOrigin = usePlatformOrigin()
 const markdownOrigin = computed(() => (platformOrigin !== undefined ? platformOrigin : typeof window !== "undefined" ? window.location.origin : null))
-const mediaParts = computed(() => safeMediaParts(props.tc.resultParts))
+const mediaParts = computed(() => shownMedia(props.tc.resultParts))
 // The tool's media policy (``session_metadata.media``) decides whether its
 // media is pinned above the fold; absent metadata keeps the pinned default.
 const mediaPinned = computed(() => props.tc.resultMeta?.media?.pinned !== false)

@@ -15,7 +15,7 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.engine_pool import EnginePool
+from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.ws import changes as changes_mod
@@ -190,7 +190,7 @@ def accounts(tmp_path, monkeypatch):
         for name in ("alice", "bob"):
             create_user(conn, name, "x", bcrypt_rounds=_ROUNDS)
     app = create_app()
-    app.state.engine_pool = EnginePool(max_active=4)
+    app.state.scopes = Scopes(max_active=4)
     app.state.auth_config = AuthConfig(multi_user="required", bcrypt_rounds=_ROUNDS)
     yield app
     set_service(None)

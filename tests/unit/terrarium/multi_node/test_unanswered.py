@@ -34,7 +34,8 @@ async def cluster():
     InProcTransport._clear_registry()
     host = HostEngine(HostConfig(bind_host="h", bind_port=1), InProcTransport())
     await host.start()
-    service = MultiNodeTerrariumService(host=host)
+    here = Terrarium()
+    service = MultiNodeTerrariumService(host=host, engine=here)
     workers = {}
     for name in ("w1", SILENT):
         config = ClientConfig(client_name=name, host_url="h:1", token="")
@@ -51,6 +52,7 @@ async def cluster():
             await worker.stop()
         await host.stop()
         await engine.shutdown()
+        await here.shutdown()
         InProcTransport._clear_registry()
 
 
@@ -61,6 +63,7 @@ async def test_the_lists_show_the_other_nodes_and_name_the_silent_one(cluster, c
     for sid, node in ((alice.graph_id, "w1"), (lost, SILENT)):
         meta_for(service)[sid] = {"name": sid, "on_node": node, "creature_id": "c"}
     app = FastAPI()
+    app.state.lab_mode = "lab-host"
     app.dependency_overrides[get_service] = lambda: service
     app.include_router(active.router, prefix="/active")
     app.include_router(nodes.router, prefix="/nodes")
@@ -77,8 +80,8 @@ async def test_the_lists_show_the_other_nodes_and_name_the_silent_one(cluster, c
                 (lost, SILENT),
             }
             assert answer.headers["X-KT-Unanswered-Nodes"] == "w%C3%B6rker%2C%202"
-        assert [r["status"] for r in rows] == ["online", "unreachable"]
-        assert rows[1]["error"] == (
+        assert [r["status"] for r in rows] == ["online", "online", "unreachable"]
+        assert rows[2]["error"] == (
             f"node {SILENT!r} does not offer 'terrarium.runtime'"
         )
         # A list that is read again and again does not fill the log.
@@ -97,7 +100,7 @@ async def test_the_lists_show_the_other_nodes_and_name_the_silent_one(cluster, c
         answer = await client.get("/active")
         assert "X-KT-Unanswered-Nodes" not in answer.headers
         rows = (await client.get("/nodes")).json()["nodes"]
-        assert [r["status"] for r in rows] == ["online", "online"]
+        assert [r["status"] for r in rows] == ["online"] * 3
         await late.shutdown()
 
 

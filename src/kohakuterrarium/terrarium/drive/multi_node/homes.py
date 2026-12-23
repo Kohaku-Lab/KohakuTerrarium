@@ -298,10 +298,20 @@ async def _resolve_service_home(
     fence: Callable[[str], None] | None = None,
     use_cache: bool = True,
 ) -> VerifiedHome | None:
-    """Resolve within a stable membership generation, retrying one raced change."""
+    """Resolve within a stable membership generation, retrying one raced change.
+
+    What this computer runs is its own; workers are asked for the rest.
+    """
+    local = getattr(service, "local", None)
+    here = None if local is None else service.node_id
+    if here and local.engine.drives is not None and await probe(here):
+        generation = _topology_generation(service)
+        cache.clear_quarantine(kind, object_id)
+        cache.bind_home(kind, object_id, here, generation=generation)
+        return VerifiedHome(here, generation)
     for attempt in range(2):
         generation = _topology_generation(service)
-        nodes = list(service._remotes.keys())
+        nodes = [node for node in service._remotes if node != here]
         try:
             home = await resolve_unique_home(
                 cache,
@@ -330,6 +340,18 @@ async def _resolve_service_home(
     raise AssertionError("unreachable")
 
 
+def _refuse_move(
+    service: Any, cache: DriveRouteCache, drive_id: str, home_node: str
+) -> None:
+    """Refuse a home other than the last one, unless this computer was the last.
+
+    This computer knows of itself that it writes to the drive no more.
+    """
+    last = cache.last_drive_home(drive_id)
+    if last not in (None, home_node, getattr(service, "node_id", None)):
+        raise DriveHomeMovedError(drive_id, old_home=last, new_home=home_node)
+
+
 async def resolve_drive_home(
     service: Any,
     drive_id: str,
@@ -353,9 +375,7 @@ async def resolve_drive_home(
         return view is not None
 
     def fence(home_node: str) -> None:
-        last = cache.last_drive_home(drive_id)
-        if last is not None and last != home_node:
-            raise DriveHomeMovedError(drive_id, old_home=last, new_home=home_node)
+        _refuse_move(service, cache, drive_id, home_node)
 
     home = await _resolve_service_home(
         service,
@@ -470,11 +490,16 @@ async def fanout_list_views(
         for view in views:
             drive_id = view.record.drive_id
             homes_of.setdefault(drive_id, set()).add(node_id)
-            by_id[drive_id] = view
+            by_id.setdefault(drive_id, view)
     connected = list(service._remotes.keys())
+    here = getattr(service, "node_id", None)
     complete = not failed_nodes and _topology_generation(service) == generation
     integrity: DriveRouteIntegrityError | None = None
     for drive_id, listed in homes_of.items():
+        if here in listed:
+            cache.clear_quarantine("drive", drive_id)
+            cache.bind_home("drive", drive_id, here, generation=generation)
+            continue
         if not complete:
             cache.quarantine("drive", drive_id)
             continue
@@ -483,9 +508,7 @@ async def fanout_list_views(
             return node_id in _listed
 
         def fence(home_node: str, _drive_id: str = drive_id) -> None:
-            last = cache.last_drive_home(_drive_id)
-            if last is not None and last != home_node:
-                raise DriveHomeMovedError(_drive_id, old_home=last, new_home=home_node)
+            _refuse_move(service, cache, _drive_id, home_node)
 
         try:
             await resolve_unique_home(

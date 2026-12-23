@@ -1,14 +1,11 @@
 """Cross-node connect / disconnect coverage for
 :mod:`kohakuterrarium.terrarium.multi_node.service`.
 
-The lab-host runs no agents — a *cross-node* link is between two
-**workers**.  These tests put alice on worker-1 and bob on worker-2,
-give the host's coordination engine a fake ``_broadcast_adapter``, and
-drive the cross-node branches.
+These tests put alice on worker-1 and bob on worker-2, give the engine of this
+computer a fake ``_broadcast_adapter``, and drive the cross-node branches.
 """
 
 import asyncio
-from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -18,6 +15,7 @@ from kohakuterrarium.terrarium.graph.identity import GraphNameConflictError
 from kohakuterrarium.terrarium.multi_node.replication import record_cross_sub
 
 from tests.unit.terrarium.multi_node.test_service import (
+    _give_adapter,
     _info,
     _make_service,
 )
@@ -156,34 +154,30 @@ class TestCrossNodeConnect:
         assert len(cross_svc._cluster_links) == 1
 
     async def test_connect_explicit_channel(self, cross_svc):
-        cross_svc._coordination_engine = SimpleNamespace(
-            _broadcast_adapter=_FakeBroadcast()
-        )
+        _give_adapter(cross_svc, _FakeBroadcast())
         result = await cross_svc.connect("alice", "bob", channel="chat")
         assert isinstance(result, ConnectionResult)
         assert result.delta_kind == "cross_node"
         assert result.channel == "chat"
         # Broadcast subscription recorded both sides.
-        bcast = cross_svc._coordination_engine._broadcast_adapter
+        bcast = cross_svc.local.engine._broadcast_adapter
         assert bcast.subscribed == [("w2", "w1", "g-w1", "chat", "g-w2")]
 
     async def test_connect_auto_channel_name(self, cross_svc):
-        cross_svc._coordination_engine = SimpleNamespace(
-            _broadcast_adapter=_FakeBroadcast()
-        )
+        _give_adapter(cross_svc, _FakeBroadcast())
         result = await cross_svc.connect("alice", "bob")
         # Auto-generated channel name: <send_name>_to_<recv_name>.
         assert "_to_" in result.channel
 
     async def test_connect_no_broadcast_adapter(self, cross_svc):
         # _broadcast_adapter is None → cross-sub branch is skipped.
-        cross_svc._coordination_engine = SimpleNamespace(_broadcast_adapter=None)
+        _give_adapter(cross_svc, None)
         result = await cross_svc.connect("alice", "bob", channel="chat")
         assert result.delta_kind == "cross_node"
 
-    async def test_connect_no_coordination_engine(self, cross_svc):
-        # No coordination engine at all → cross-sub branch is skipped.
-        cross_svc._coordination_engine = None
+    async def test_connect_without_an_engine_here(self, cross_svc):
+        # No engine of this computer → cross-sub branch is skipped.
+        cross_svc.local = None
         result = await cross_svc.connect("alice", "bob", channel="chat")
         assert result.delta_kind == "cross_node"
 
@@ -192,16 +186,14 @@ class TestCrossNodeConnect:
             async def proxy_subscribe(self, **kw):
                 raise RuntimeError("bad")
 
-        cross_svc._coordination_engine = SimpleNamespace(
-            _broadcast_adapter=_BadBroadcast()
-        )
+        _give_adapter(cross_svc, _BadBroadcast())
         # Should not raise — subscription failure is logged then swallowed.
         result = await cross_svc.connect("alice", "bob", channel="chat")
         assert result.delta_kind == "cross_node"
 
     async def test_connect_add_channel_failure_tolerated(self, cross_svc):
         """add_channel raising on either side is logged + ignored."""
-        cross_svc._coordination_engine = SimpleNamespace(_broadcast_adapter=None)
+        _give_adapter(cross_svc, None)
 
         async def _bad_add(gid, name, description=""):
             raise RuntimeError("already exists")
@@ -216,9 +208,7 @@ class TestCrossNodeDisconnect:
     async def test_disconnect_keeps_cluster_link_until_last_channel_is_removed(
         self, cross_svc
     ):
-        cross_svc._coordination_engine = SimpleNamespace(
-            _broadcast_adapter=_FakeBroadcast()
-        )
+        _give_adapter(cross_svc, _FakeBroadcast())
         await cross_svc.connect("alice", "bob", channel="chat")
         await cross_svc.connect("alice", "bob", channel="review")
         link = frozenset({("w1", "g-w1"), ("w2", "g-w2")})
@@ -230,16 +220,14 @@ class TestCrossNodeDisconnect:
         assert link not in cross_svc._cluster_links
 
     async def test_disconnect_explicit_channel(self, cross_svc):
-        cross_svc._coordination_engine = SimpleNamespace(
-            _broadcast_adapter=_FakeBroadcast()
-        )
+        _give_adapter(cross_svc, _FakeBroadcast())
         # Pre-record a cross-sub so disconnect can drop it.  The key is
         # (receiver_home, sender_home, sender_graph_id, channel).
         record_cross_sub(cross_svc, "w2", "w1", "g-w1", "chat")
         result = await cross_svc.disconnect("alice", "bob", channel="chat")
         assert isinstance(result, DisconnectionResult)
         assert result.delta_kind == "cross_node"
-        bcast = cross_svc._coordination_engine._broadcast_adapter
+        bcast = cross_svc.local.engine._broadcast_adapter
         assert bcast.unsubscribed == [("w2", "w1", "g-w1", "chat", "g-w2")]
 
     async def test_disconnect_no_channel_raises(self, cross_svc):
@@ -247,7 +235,7 @@ class TestCrossNodeDisconnect:
             await cross_svc.disconnect("alice", "bob")
 
     async def test_disconnect_no_broadcast_adapter(self, cross_svc):
-        cross_svc._coordination_engine = SimpleNamespace(_broadcast_adapter=None)
+        _give_adapter(cross_svc, None)
         result = await cross_svc.disconnect("alice", "bob", channel="chat")
         assert result.delta_kind == "cross_node"
 
@@ -256,9 +244,7 @@ class TestCrossNodeDisconnect:
             async def proxy_unsubscribe(self, **kw):
                 raise RuntimeError("bad")
 
-        cross_svc._coordination_engine = SimpleNamespace(
-            _broadcast_adapter=_BadBroadcast()
-        )
+        _give_adapter(cross_svc, _BadBroadcast())
         result = await cross_svc.disconnect("alice", "bob", channel="chat")
         assert result.delta_kind == "cross_node"
 

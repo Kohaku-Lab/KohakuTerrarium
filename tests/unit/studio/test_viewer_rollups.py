@@ -975,3 +975,17 @@ class TestOwnRollupsOrDerived:
             assert rows[0]["tokens_in"] == 42
         finally:
             s.close()
+
+
+def test_what_a_new_branch_repeats_is_counted_once():
+    failed = {"type": "subagent_result", "name": "explore", "error": "x"}
+    rows = [
+        {"type": "tool_call", "call_id": "one", "turn_index": 1, "ts": 1.0},
+        {**failed, "job_id": "sa", "tokens_in": 5, "turn_index": 1, "ts": 2.0},
+    ]
+    again = [{**row, "carried": True, "ts": 3.0} for row in rows]
+    again[1].pop("tokens_in")
+    once, twice = (derive_turns_from_events(e, "a") for e in (rows, [*rows, *again]))
+    assert twice == once
+    assert (once[0]["tool_calls"], once[0]["tokens_in"]) == (1, 5)
+    assert len(once[0]["subagent_breakdown"]) == 1
