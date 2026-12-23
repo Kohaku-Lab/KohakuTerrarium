@@ -239,13 +239,14 @@ async def _logical_graph_aliases(
     return aliases
 
 
-async def _guard_cross_node_name_conflicts(
+async def guard_names_across(
     service: "MultiNodeTerrariumService",
     sender_home: str,
     sender_graph: str,
     receiver_home: str,
     receiver_graph: str,
 ) -> None:
+    """Refuse to link two sessions in which the same creature name is used."""
     sender_members = _logical_graph_members(service, sender_home, sender_graph)
     receiver_members = _logical_graph_members(service, receiver_home, receiver_graph)
     if sender_members & receiver_members:
@@ -292,7 +293,7 @@ async def cross_node_connect(
         raise KeyError(sender_id)
     if info_recv is None:
         raise KeyError(receiver_id)
-    await _guard_cross_node_name_conflicts(
+    await guard_names_across(
         service,
         sender_home,
         info_send.graph_id,
@@ -490,6 +491,7 @@ __all__ = [
     "ensure_channel_replicated",
     "forget_graphs",
     "graphs_with_channel",
+    "guard_names_across",
     "local_broadcast_adapter",
     "record_cluster_link",
     "record_cross_sub",

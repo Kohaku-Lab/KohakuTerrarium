@@ -97,6 +97,9 @@ class GraphEdit:
         entry = self.shell.entries.get(cid)
         if entry is None:
             raise Refused("that creature is gone")
+        if (away := absence_of(entry.creature)) is not None:
+            name = entry.view.name
+            raise Refused(f"{name} can be changed once {away.machine} is back")
         graph_id = entry.creature.graph_id
         await engine.wire_creature(graph_id, cid, channel, direction, enabled=on)
 
