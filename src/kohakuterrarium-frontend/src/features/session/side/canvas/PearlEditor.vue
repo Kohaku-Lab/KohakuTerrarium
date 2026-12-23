@@ -17,7 +17,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref } from "vue"
+import { computed, defineAsyncComponent, onBeforeUnmount, ref } from "vue"
 import { ElMessage } from "element-plus"
 
 import { pearlLanguage } from "@/features/canvas/cards/pearlText"
@@ -55,6 +55,10 @@ function change(patch) {
   if (pearls.drafts[props.pearl.key]) pearls.setDraft(props.pearl.key, patch)
 }
 
+const flush = () => editor.value?.flush?.()
+window.addEventListener("pagehide", flush)
+onBeforeUnmount(() => window.removeEventListener("pagehide", flush))
+
 function drop() {
   last.value = draft.value
   pearls.setDraft(props.pearl.key, null)
@@ -65,7 +69,7 @@ function report(key, error) {
 }
 
 async function save() {
-  editor.value?.flush?.()
+  flush()
   if (!ready.value) return
   if (!draft.value.content.trim()) return ElMessage.warning(t("pearl.noText"))
   saving.value = true
@@ -82,7 +86,7 @@ async function save() {
 
 async function compare() {
   if (comparing.value) return void (comparing.value = false)
-  editor.value?.flush?.()
+  flush()
   const { scope, pearl_id, latest } = props.pearl
   try {
     const { text, html } = await pearlsAPI.version(scope, pearl_id, latest.version_id)

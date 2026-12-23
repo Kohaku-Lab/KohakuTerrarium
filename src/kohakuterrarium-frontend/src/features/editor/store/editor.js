@@ -5,6 +5,8 @@
  * closing a file on creature A doesn't close it on creature B. The
  * v1 page-routed flow lands on the ``editor:default`` singleton, so
  * existing callers (legacy editor page) see no behavioural change.
+ *
+ * A file with unsaved text is kept on this device and open again after a reload.
  */
 
 import { defineStore, getActivePinia } from "pinia"
@@ -13,13 +15,36 @@ import { getCurrentInstance } from "vue"
 import { injectScope, disposeScopeStore, registerScopeDisposer } from "@/platform/scope/useScope"
 import { THIS_SERVER, filesAt } from "@/features/session/model/files/filesAt"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
+import { keepWork, readKept } from "@/platform/prefs/keptWork"
 
 registerUnsaved("files", () =>
   Object.entries(getActivePinia()?.state.value || {}).some(
     ([id, state]) =>
-      id.startsWith("editor:") && Object.values(state.openFiles || {}).some((file) => file.dirty),
+      id.startsWith("editor:") &&
+      Object.values(state.openFiles || {}).some(
+        (file) => file.dirty && (file.keptRevision ?? -1) !== file.revision,
+      ),
   ),
 )
+
+const _keptKey = (storeId) => `kt.v2.files.drafts.${storeId.slice("editor:".length)}`
+const _isKeptFile = (file) =>
+  [file?.content, file?.diskContent, file?.node].every((part) => typeof part === "string")
+
+/** Keep the unsaved text of `path` on this device, or drop what it holds of a saved or closed file. */
+function _keep(store, path) {
+  const file = store.openFiles[path]
+  const { content, diskContent = "", language = "", node = THIS_SERVER } = file || {}
+  const entry = file?.dirty ? { content, diskContent, language, node } : null
+  if (keepWork(_keptKey(store.$id), path, entry) && entry) file.keptRevision = file.revision
+}
+
+/** The open files a new store of `storeId` starts with. */
+function _keptFiles(storeId) {
+  const kept = Object.entries(readKept(_keptKey(storeId), _isKeptFile))
+  const state = { dirty: true, revision: 0, keptRevision: 0, saveError: "", conflict: false }
+  return Object.fromEntries(kept.map(([path, file]) => [path, { ...file, ...state }]))
+}
 
 const _treeRequests = new WeakMap()
 
@@ -133,6 +158,7 @@ const _editorStoreOptions = {
         const remaining = Object.keys(this.openFiles)
         this.activeFilePath = remaining.length ? remaining[remaining.length - 1] : null
       }
+      _keep(this, path)
     },
 
     async saveFile(path) {
@@ -157,6 +183,7 @@ const _editorStoreOptions = {
             file.diskContent = submittedText
             file.saveError = ""
             file.conflict = false
+            _keep(this, path)
           }
         } catch (err) {
           console.error("Failed to save file:", err)
@@ -184,6 +211,7 @@ const _editorStoreOptions = {
       if (!file || (expected && file !== expected)) return
       file.content = content
       this.markEdited(path, file)
+      _keep(this, path)
     },
 
     async refreshTree() {
@@ -265,7 +293,8 @@ const _editorStoreOptions = {
     /**
      * Bring an open buffer in line with the file on disk: a clean buffer
      * reloads; a dirty one whose file changed since it was read or saved
-     * is flagged `conflict` (kept as typed until the user reverts or saves).
+     * is flagged `conflict` (kept as typed until the user reverts or saves),
+     * or counts as saved when the file holds the same text.
      */
     async syncFromDisk(path) {
       const file = this.openFiles[path]
@@ -273,13 +302,11 @@ const _editorStoreOptions = {
       if (!file.dirty) return this.refreshFile(path)
       try {
         const data = await filesAt(file.node).readFile(path)
-        if (
-          this.openFiles[path] === file &&
-          file.dirty &&
-          file.diskContent != null &&
-          data.content !== file.diskContent
-        )
-          file.conflict = true
+        if (this.openFiles[path] !== file || !file.dirty) return
+        if (file.diskContent == null || data.content === file.diskContent) return
+        if (data.content !== file.content) return void (file.conflict = true)
+        Object.assign(file, { diskContent: data.content, dirty: false, conflict: false })
+        _keep(this, path)
       } catch (err) {
         console.error("Failed to check file on disk:", err)
       }
@@ -309,6 +336,7 @@ const _editorStoreOptions = {
           file.diskContent = data.content
           file.saveError = ""
           file.conflict = false
+          _keep(this, path)
         }
       } catch (err) {
         if (!state.disposed && state.reads.get(path) === request)
@@ -327,7 +355,13 @@ function _factoryFor(scope) {
   const key = scope || "default"
   let useFn = _editorFactories.get(key)
   if (!useFn) {
-    useFn = defineStore(`editor:${key}`, _editorStoreOptions)
+    const id = `editor:${key}`
+    const state = () => {
+      const openFiles = _keptFiles(id)
+      const activeFilePath = Object.keys(openFiles).at(-1) ?? null
+      return { ..._editorStoreOptions.state(), openFiles, activeFilePath }
+    }
+    useFn = defineStore(id, { ..._editorStoreOptions, state })
     _editorFactories.set(key, useFn)
     if (scope) {
       registerScopeDisposer(scope, (pinia) => {

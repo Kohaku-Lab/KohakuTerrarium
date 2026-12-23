@@ -13,6 +13,7 @@ import { computed, getCurrentInstance, ref } from "vue"
 
 import { disposeScopeStore, injectScope, registerScopeDisposer } from "@/platform/scope/useScope"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+import { keepWork, readKept } from "@/platform/prefs/keptWork"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 
 export const pearlKey = (creature, pearlId) => `pearl:${creature}:${pearlId}`
@@ -34,7 +35,7 @@ function setupPearlStore(scope) {
     const open = ref(saved.open === true)
     // What the user is writing, by entry key: `{basedOn, title, content}`, kept until saved or dropped.
     const draftsPrefKey = `kt.v2.canvas.drafts.${scope || "default"}`
-    const drafts = ref(readDrafts())
+    const drafts = ref(readKept(draftsPrefKey, isDraft))
     const requests = new Map()
 
     const pearls = computed(() =>
@@ -49,14 +50,12 @@ function setupPearlStore(scope) {
       ),
     )
 
-    function readDrafts() {
-      const kept = Object.entries(readLocalJsonPref(draftsPrefKey, null) || {})
-      return Object.fromEntries(kept.filter(([, draft]) => isDraft(draft)))
-    }
-
     /** Whether this device holds everything the user is writing. */
     function draftsAreKept() {
-      return JSON.stringify(readDrafts()) === JSON.stringify(drafts.value)
+      const kept = readKept(draftsPrefKey, isDraft)
+      return Object.entries(drafts.value).every(
+        ([key, draft]) => JSON.stringify(kept[key]) === JSON.stringify(draft),
+      )
     }
 
     function remember() {
@@ -160,7 +159,7 @@ function setupPearlStore(scope) {
     function setDraft(key, patch) {
       const { [key]: before, ...others } = drafts.value
       drafts.value = patch ? { ...others, [key]: { ...before, ...patch } } : others
-      writeLocalJsonPref(draftsPrefKey, Object.keys(drafts.value).length ? drafts.value : null)
+      keepWork(draftsPrefKey, key, drafts.value[key])
     }
 
     /** Whether a version came after the one the draft of `pearl` started from. */

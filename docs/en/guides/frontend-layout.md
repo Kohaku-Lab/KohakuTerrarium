@@ -50,7 +50,7 @@ See [Multi-chat](multi-chat.md).
 
 Files, editor and chat stand side by side; files and chat fold away. A click on an edit of the creature
 opens its difference. Markdown files (`.md`, `.markdown`, `.mdx`) can be edited as code or as rich text.
-Ctrl+S saves.
+Ctrl+S saves. Text that is not saved yet stays on this device and is there again after a reload.
 
 ### Asking about lines of a file
 

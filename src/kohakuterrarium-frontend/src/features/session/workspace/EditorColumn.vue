@@ -35,8 +35,8 @@
       <DiffView v-if="currentDiff" :original="currentDiff.old" :modified="currentDiff.new" :language="languageOf(currentDiff.path)" />
       <template v-else-if="editor.activeFile">
         <FileViewHost v-if="activeView" :key="activeView.key" :view="activeView" :path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" />
-        <VditorEditor v-else-if="isMarkdown && richMarkdown" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" @edit="onEdit" @change="onChange" @save="onSave" />
-        <MonacoEditor v-else :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" :place="place" @edit="onEdit" @change="onChange" @save="onSave" @mark="mark = $event">
+        <VditorEditor v-else-if="isMarkdown && richMarkdown" ref="writing" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" @edit="onEdit" @change="onChange" @save="onSave" />
+        <MonacoEditor v-else ref="writing" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" :place="place" @edit="onEdit" @change="onChange" @save="onSave" @mark="mark = $event">
           <template #mark><AskAboutButton @ask="ask" /></template>
         </MonacoEditor>
       </template>
@@ -221,6 +221,15 @@ function onChange(content, buffer, path) {
 function onEdit(buffer, path) {
   editor.markEdited(path, buffer)
 }
+
+// A reload keeps what was typed up to the last key.
+const writing = ref(null)
+const flush = () => writing.value?.flush?.()
+window.addEventListener("pagehide", flush)
+onBeforeUnmount(() => window.removeEventListener("pagehide", flush))
+
+// A file kept over a reload may have changed on disk meanwhile.
+for (const path of editor.openFilePaths) if (editor.openFiles[path].dirty) void editor.syncFromDisk(path)
 
 function onSave(buffer, path) {
   if (editor.openFiles[path] === buffer) editor.saveFile(path)
