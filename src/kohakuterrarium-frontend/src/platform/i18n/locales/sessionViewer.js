@@ -29,6 +29,7 @@ export default {
     "sessionViewer.tree.parent": "Parent",
     "sessionViewer.tree.child": "Child fork",
     "sessionViewer.tree.attached": "Attached creature",
+    "sessionViewer.tree.merged": "Joined with this one",
     "sessionViewer.tree.atTurn": "at turn {n}",
     "sessionViewer.tree.standalone": "Standalone session — no forks or attached creatures.",
 
@@ -202,6 +203,7 @@ export default {
     "sessionViewer.tree.parent": "來源",
     "sessionViewer.tree.child": "分支",
     "sessionViewer.tree.attached": "附屬生物",
+    "sessionViewer.tree.merged": "已併入這裡",
     "sessionViewer.tree.atTurn": "在第 {n} 輪",
     "sessionViewer.tree.standalone": "獨立的工作階段，沒有分支，也沒有附屬生物。",
 
@@ -371,6 +373,7 @@ export default {
     "sessionViewer.tree.parent": "来源",
     "sessionViewer.tree.child": "分支",
     "sessionViewer.tree.attached": "附属生物",
+    "sessionViewer.tree.merged": "已并入这里",
     "sessionViewer.tree.atTurn": "在第 {n} 轮",
     "sessionViewer.tree.standalone": "独立的会话，没有分支，也没有附属生物。",
 
@@ -540,6 +543,7 @@ export default {
     "sessionViewer.tree.parent": "分岐元",
     "sessionViewer.tree.child": "分岐",
     "sessionViewer.tree.attached": "付属クリーチャー",
+    "sessionViewer.tree.merged": "ここに統合",
     "sessionViewer.tree.atTurn": "ターン {n}",
     "sessionViewer.tree.standalone": "単独のセッションです。分岐も付属クリーチャーもありません。",
 
@@ -713,6 +717,7 @@ export default {
     "sessionViewer.tree.parent": "원본",
     "sessionViewer.tree.child": "분기",
     "sessionViewer.tree.attached": "딸린 크리처",
+    "sessionViewer.tree.merged": "여기에 합쳐짐",
     "sessionViewer.tree.atTurn": "턴 {n}에서",
     "sessionViewer.tree.standalone": "독립된 세션입니다. 분기도 딸린 크리처도 없습니다.",
 
@@ -886,6 +891,7 @@ export default {
     "sessionViewer.tree.parent": "Ursprung",
     "sessionViewer.tree.child": "Abzweigung",
     "sessionViewer.tree.attached": "Angehängte Kreatur",
+    "sessionViewer.tree.merged": "Hiermit vereint",
     "sessionViewer.tree.atTurn": "bei Runde {n}",
     "sessionViewer.tree.standalone":
       "Eigenständige Sitzung ohne Abzweigungen und angehängte Kreaturen.",

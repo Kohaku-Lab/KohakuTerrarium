@@ -38,9 +38,12 @@ import asyncio
 import base64
 import json
 import os
+import re
 import shutil
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 import httpx
@@ -56,6 +59,7 @@ from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import get_service_legacy, set_service
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
@@ -65,6 +69,7 @@ from kohakuterrarium.api.routes.catalog import _deps as _catalog_deps
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
+from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.packages.resolve import resolve_package_path
@@ -3744,6 +3749,29 @@ terrarium:
         )
         assert resp.status_code == 200
         dave_sid = resp.json()["session_id"]
+        dave_id = resp.json()["agent_id"]
+        resp = client.post(
+            f"/api/sessions/{dave_sid}/creatures/{dave_id}/chat",
+            json={"message": "only a walrus knows"},
+        )
+        assert resp.status_code == 200
+
+        def listed(**query) -> list[str]:
+            query = {"refresh": "true", "limit": 100, **query}
+            rows = client.get("/api/sessions", params=query).json()["sessions"]
+            return [row["name"] for row in rows]
+
+        def in_terminal() -> set[str]:
+            """What the list of ``kt resume`` offers."""
+            with monkeypatch.context() as asked, StringIO() as said:
+                asked.setattr("builtins.input", lambda _: "0")
+                with redirect_stdout(said):
+                    resolve_session(None)
+                rows = re.findall(r"^  \d+\. (\S+)", said.getvalue(), re.M)
+            return {normalize_session_stem(Path(row)) for row in rows}
+
+        apart = listed()
+        [dave_file] = listed(search="walrus")
         resp = client.post(f"/api/sessions/topology/{cd_sid}/merge/{dave_sid}")
         assert resp.status_code == 200
         merged_sid = resp.json()["session_id"]
@@ -3752,6 +3780,17 @@ terrarium:
         assert resp.status_code == 404, resp.text
         resp = client.get(f"/api/sessions/active/{merged_sid}/creatures")
         assert {c["name"] for c in resp.json()} == {"alice", "carol", "dave"}
+        # The list has the one it went into, a search for its words too, and that
+        # one names it.
+        [team_file] = listed(search="walrus")
+        assert team_file != dave_file
+        went_in = {*apart} - {*listed()}
+        assert dave_file in went_in and len(listed()) == len(apart) - 1
+        assert in_terminal() == {*listed()}
+        tree = client.get(f"/api/sessions/{team_file}/tree").json()
+        merged = {node["id"] for node in tree["nodes"] if node.get("is_merged_stub")}
+        assert merged == went_in
+        assert client.get(f"/api/sessions/{dave_file}/history").status_code == 200
 
         # Whole-log reads of the running session answer what its file answers
         # once it has stopped.
@@ -3796,6 +3835,27 @@ terrarium:
                 assert seen and [r["turn_index"] for r in rows] == [
                     r["turn_index"] for r in seen
                 ]
+        # Its file was kept: without the one it went into it is listed again.
+        assert not went_in & {*listed()}
+        assert client.delete(f"/api/sessions/{team_file}").status_code == 200
+        assert went_in <= {*listed()}
+        assert in_terminal() == {*listed()}
+        # It does not count as running or crashed, and goes on as a session of its
+        # own, also a second time.
+        rows = client.get("/api/sessions", params={"limit": 100}).json()["sessions"]
+        ended = {row["stop_reason"] for row in rows if row["name"] in went_in}
+        assert ended == {"user"}
+        for words in ("a walrus again", "a walrus once more"):
+            resp = client.post(f"/api/sessions/{dave_file}/resume")
+            assert resp.status_code == 200, resp.text
+            alone = resp.json()["instance_id"]
+            [dave] = client.get(f"/api/sessions/active/{alone}/creatures").json()
+            assert dave["name"] == "dave"
+            url = f"/api/sessions/{alone}/creatures/{dave['creature_id']}"
+            assert client.post(f"{url}/chat", json={"message": words}).is_success
+            assert client.delete(f"/api/sessions/active/{alone}").is_success
+        said = client.get(f"/api/sessions/{dave_file}/history/dave").text
+        assert "only a walrus knows" in said and "a walrus once more" in said
 
 
 def test_session_dir_env_isolation(client: TestClient, tmp_path: Path) -> None:

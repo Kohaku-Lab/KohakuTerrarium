@@ -27,9 +27,9 @@ async def lab_status(
     fit, and ``kt_version``, which may differ. A client's ``private`` is False when
     others on the network between can read what is sent.
 
-    ``away`` lists the workers that were connected since the host started and are
-    not now, each with ``last_seen`` (seconds since the epoch), its sessions, as
-    ``removed`` those whose creatures it removes once it is back, and its other
+    ``away`` lists the workers that were connected and are not now; of those before
+    this host started, the ones with open sessions. Each has ``last_seen`` (seconds
+    since the epoch), its sessions, as ``removed`` those whose creatures it removes once it is back, and its other
     ``creatures`` with what it does to each then (``stop``, ``kill``, ``pause`` or "").
 
     The route performs no worker round trips, so it is safe for frequent

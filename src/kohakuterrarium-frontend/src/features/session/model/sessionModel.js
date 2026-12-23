@@ -83,6 +83,7 @@ export function channelMembers(instance, channel, rootName = null) {
       guest: !!c.guest,
       sends: (c.send_channels || []).includes(channel),
       listens: (c.listen_channels || []).includes(channel),
+      site: c.home_node || "",
       ...absenceIn(c),
     }))
     .filter((m) => m.sends || m.listens)

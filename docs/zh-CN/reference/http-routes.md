@@ -195,7 +195,7 @@ tags:
 | `PUT /api/sessions/{session_name}/summary/text` |  | `{text}` |
 | `GET /api/sessions/{session_name}/timeline` | Compact per-event timing spans for the trace-tab lane overview. | `?agent, limit` |
 | `PUT /api/sessions/{session_name}/title` | Name a session; a running one is renamed live, empty text clears the name. | `{title}` |
-| `GET /api/sessions/{session_name}/tree` |  |  |
+| `GET /api/sessions/{session_name}/tree` | The session with its forks, attached agents and what was merged into it. |  |
 | `GET /api/sessions/{session_name}/turns` |  | `?agent, from_turn, to_turn, limit, offset, aggregate` |
 
 ## 项目
@@ -616,7 +616,7 @@ tags:
 | `GET /api/persistence/viewer/{session_name}/export` | Stream a session transcript in `md`, `html`, or `jsonl`. | `?format, agent` |
 | `GET /api/persistence/viewer/{session_name}/summary` |  | `?agent` |
 | `GET /api/persistence/viewer/{session_name}/timeline` | Compact per-event timing spans for the trace-tab lane overview. | `?agent, limit` |
-| `GET /api/persistence/viewer/{session_name}/tree` |  |  |
+| `GET /api/persistence/viewer/{session_name}/tree` | The session with its forks, attached agents and what was merged into it. |  |
 | `GET /api/persistence/viewer/{session_name}/turns` |  | `?agent, from_turn, to_turn, limit, offset, aggregate` |
 | `GET /api/registry` | List installed catalog entries without blocking the event loop. |  |
 | `POST /api/registry/install` | Install a package from a git URL. | `{url*, name}` |

@@ -402,6 +402,8 @@ def get_session(service: "TerrariumService", session_id: str) -> Session:
             config_path=meta.get("config_path", ""),
             home_node=home,
         )
+    if (away := record_of(service).holder(session_id)) is not None:
+        raise KeyError(f"machine {away!r} is not connected")
     # Non-primary cluster IDs were normalized above, so this ID is unknown.
     raise KeyError(f"session {session_id!r} not found")
 

@@ -307,6 +307,7 @@ class MultiNodeTerrariumService(
         self.group.kin.forget(node_id)
         self._drive_routes.purge_node(node_id)
         self._membership_epoch = getattr(self, "_membership_epoch", 0) + 1
+        teams_changed(self)
 
     def connected_nodes(self) -> tuple[str, ...]:
         """The connected workers; this computer is not among them."""
@@ -517,7 +518,7 @@ class MultiNodeTerrariumService(
         await self.group.kin.close()
         await self.team_sync.close()
         if (teams := getattr(self, "saved_teams", None)) is not None:
-            await teams.settled()
+            await teams.close()
         if self.local is not None:
             await self.local.shutdown()
 
