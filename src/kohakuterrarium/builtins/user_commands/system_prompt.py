@@ -13,7 +13,7 @@ from kohakuterrarium.modules.user_command.base import (
 class SystemPromptCommand(BaseUserCommand):
     name = "system_prompt"
     aliases = ["sysprompt", "system-prompt"]
-    description = "Show the agent's current effective system prompt (read-only)."
+    description = "Show the creature's current effective system prompt (read-only)."
     layer = CommandLayer.AGENT
 
     async def _execute(
@@ -25,7 +25,7 @@ class SystemPromptCommand(BaseUserCommand):
         get_prompt = getattr(agent, "get_system_prompt", None)
         if not callable(get_prompt):
             return UserCommandResult(
-                error="This agent does not expose get_system_prompt."
+                error="This creature does not expose get_system_prompt."
             )
         try:
             text = get_prompt() or ""

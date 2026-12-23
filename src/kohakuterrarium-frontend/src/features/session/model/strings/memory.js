@@ -204,7 +204,7 @@ export default {
     "memory.by.creature": "크리처",
     "memory.by.code": "프로그램",
     "memory.by.earlier": "이전 기록",
-    "memory.by.subagent": "서브 에이전트 {name}",
+    "memory.by.subagent": "하위 에이전트 {name}",
     "memory.secret.maybe": "키나 비밀번호가 들어 있을 수 있습니다. 모델이 이 내용을 읽습니다.",
     "memory.secret.masked": "저장하기 전에 키를 가렸습니다.",
     "memory.afterWeb": "웹 페이지를 읽은 뒤 작성되어 그 내용을 옮겼을 수 있습니다.",

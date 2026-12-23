@@ -146,7 +146,7 @@ class TestAgentOverlayRender:
         ansi = app.agent_overlay_ansi(80)
         assert ansi != ""
         # Overlay panel always shows the section headers + footer hint.
-        assert "Agent view" in ansi or "select" in ansi.lower()
+        assert "Creatures" in ansi or "select" in ansi.lower()
 
 
 class TestComposerCallbacks:

@@ -33,7 +33,7 @@ export default {
   "settings.providers.removeProvider": "Anbieter entfernen",
 
   "lab.library.title": "Bibliothek",
-  "common.agent": "Agent",
+  "common.agent": "Kreatur",
   "common.cached": "Im Cache",
   "common.cancel": "Abbrechen",
   "common.back": "Zurück",
@@ -86,7 +86,7 @@ export default {
   "sessions.resumePhase.compacting": "Sitzung wird verdichtet",
   "sessions.resumePhase.loading": "Kreaturen werden wiederhergestellt",
 
-  "sessions.total": ({ count }) => `${count} Sitzungen insgesamt`,
+  "sessions.total": ({ count }) => `${count} ${count === 1 ? "Sitzung" : "Sitzungen"} insgesamt`,
   "sessions.prev": "Zurück",
   "sessions.next": "Weiter",
   "sessions.yesterday": "Gestern",
@@ -877,8 +877,9 @@ export default {
 
   // ─── Cluster (lab-host Multi-Node-Oberfläche) ────────────────────
   "cluster.pill.hostOnly": "LAB · nur Host",
-  "cluster.pill.sites": ({ n }) => `LAB · ${n} Standorte`,
-  "cluster.pill.tooltip": ({ n }) => `Lab-Cluster: ${n} verbundene Standorte — klicken für Details`,
+  "cluster.pill.sites": ({ n }) => `LAB · ${n} ${n === 1 ? "Standort" : "Standorte"}`,
+  "cluster.pill.tooltip": ({ n }) =>
+    `Lab-Cluster: ${n} ${n === 1 ? "verbundener Standort" : "verbundene Standorte"} — klicken für Details`,
   "cluster.popover.title": "Verbundene Standorte",
   "cluster.popover.close": "Schließen",
   "cluster.site.host": "Host",
@@ -980,7 +981,8 @@ export default {
   "chat.disconnected": "Verbindung getrennt – wird neu verbunden…",
   "chat.dropToAttach": "Dateien zum Anhängen ablegen",
   "chat.queueShowMore": "+{count} weitere warten",
-  "chat.showEarlier": "{count} frühere Nachrichten zeigen",
+  "chat.showEarlier": ({ count }) =>
+    `${count} ${count === 1 ? "frühere Nachricht" : "frühere Nachrichten"} zeigen`,
   "chat.queueCollapse": "Weniger zeigen",
   "chat.queueEdit": "Wartende Nachricht bearbeiten",
   "chat.queueCancel": "Wartende Nachricht verwerfen",
@@ -993,7 +995,8 @@ export default {
   "chat.attachFile": "Datei anhängen",
   "chat.attachImage": "Bild anhängen",
   "chat.moreActions": "Weitere Aktionen",
-  "chat.toolBatchHeader": "{count} Werkzeugaufrufe",
+  "chat.toolBatchHeader": ({ count }) =>
+    `${count} ${count === 1 ? "Werkzeugaufruf" : "Werkzeugaufrufe"}`,
   "chat.toolBatchExpand": "Werkzeugaufrufe ausklappen",
   "chat.toolBatchCollapse": "Werkzeugaufrufe einklappen",
   "chat.cumulativeInputTokens": "Eingabe-Token insgesamt",
@@ -1037,7 +1040,8 @@ export default {
   "chat.processing": "KohakUwUing...",
   "chat.bgResultTool": "Ergebnis eines Hintergrund-Werkzeugs eingetroffen: {label}",
   "chat.bgResultSubagent": "Ergebnis eines Hintergrund-Sub-Agenten eingetroffen: {label}",
-  "chat.bgResultMany": "{count} Hintergrundergebnisse eingetroffen",
+  "chat.bgResultMany": ({ count }) =>
+    `${count} ${count === 1 ? "Hintergrundergebnis" : "Hintergrundergebnisse"} eingetroffen`,
   "chat.processingRecovery": "KohakUwUing... (Verbindung zum Modell wird wiederhergestellt…)",
   "chat.processingRecoveryBg":
     "KohakUwUing... (Verbindung zum Modell wird wiederhergestellt… + {n} im Hintergrund)",
@@ -1063,8 +1067,8 @@ export default {
 
   "common.back": "Zurück",
   "resumeImages.title": "Frühere Bilder nicht verfügbar",
-  "resumeImages.summary":
-    "{total} Verweise sind nicht verfügbar: {files} Originaldateien und {artifacts} Kopien in der Sitzung. {repairable} davon lassen sich durch Notizen ersetzen.",
+  "resumeImages.summary": ({ total, files, artifacts, repairable }) =>
+    `${total === 1 ? "1 Verweis ist" : `${total} Verweise sind`} nicht verfügbar: ${files} ${files === 1 ? "Originaldatei" : "Originaldateien"} und ${artifacts} ${artifacts === 1 ? "Kopie" : "Kopien"} in der Sitzung. Durch Notizen ersetzbar: ${repairable}.`,
   "resumeImages.worker": "Geprüft auf Worker: {node}",
   "resumeImages.turn": "Runde {turn_index}",
   "resumeImages.more": "{count} weitere nicht gezeigt.",
@@ -1314,7 +1318,8 @@ export default {
   "settings.desktop.diagnosticsSaved": "Gespeichert unter {path}",
   "settings.desktop.diagnosticsFailed": "Die Datei konnte nicht gespeichert werden.",
   "settings.desktop.backendUptime": "läuft seit {time}",
-  "settings.desktop.backendRestarts": "{count} Neustarts",
+  "settings.desktop.backendRestarts": ({ count }) =>
+    `${count} ${count === 1 ? "Neustart" : "Neustarts"}`,
   "deepLink.install.title": "Paket installieren?",
   "deepLink.install.body": "Ein Link möchte dieses Paket aus dem Marktplatz installieren:",
   "deepLink.install.warning":
@@ -1447,7 +1452,8 @@ export default {
   "graph.node.toolCount": ({ count }) => (count === 1 ? "1 Werkzeug" : `${count} Werkzeuge`),
   "graph.node.subagentCount": ({ count }) => (count === 1 ? "1 Sub-Agent" : `${count} Sub-Agenten`),
   "graph.channel.members": "{senders} rein · {listeners} raus",
-  "graph.channel.summary": "{senders} senden · {listeners} hören zu · {messages} Nachrichten",
+  "graph.channel.summary": ({ senders, listeners, messages }) =>
+    `${senders} ${senders === 1 ? "sendet" : "senden"} · ${listeners} ${listeners === 1 ? "hört" : "hören"} zu · ${messages} ${messages === 1 ? "Nachricht" : "Nachrichten"}`,
   "graph.channel.latest": "Zuletzt von {sender}",
   "graph.channel.postPlaceholder": "Selbst in diesen Kanal schreiben…",
   "graph.channel.noMembers": "Mit diesem Kanal ist keine Kreatur verbunden.",

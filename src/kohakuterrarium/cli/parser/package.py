@@ -4,19 +4,19 @@ from typing import Any
 
 
 def add_list(subparsers: Any) -> None:
-    parser = subparsers.add_parser("list", help="List available agents")
+    parser = subparsers.add_parser("list", help="List available creatures")
     parser.add_argument(
         "--path",
         default="agents",
-        help="Path to agents directory",
+        help="Path to the folder of local creatures",
     )
 
 
 def add_info(subparsers: Any) -> None:
-    parser = subparsers.add_parser("info", help="Show agent info")
+    parser = subparsers.add_parser("info", help="Show creature info")
     parser.add_argument(
         "agent_path",
-        help="Path to agent config folder",
+        help="Path to creature config folder",
     )
 
 

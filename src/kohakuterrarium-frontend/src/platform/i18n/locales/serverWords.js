@@ -15,7 +15,7 @@ export default {
     "chat.slash.command.env.description":
       "列出處理程序環境變數（憑證類變數會遮蔽）。可選子字串過濾：/env [<filter>]",
     "chat.slash.command.exit.description": "結束工作階段",
-    "chat.slash.command.fork.description": "將目前工作階段分岔到新檔案",
+    "chat.slash.command.fork.description": "將目前工作階段分支到新檔案",
     "chat.slash.command.goal.description": "管理持久化目標驅動（set/show/list/pause/…）",
     "chat.slash.command.help.description": "顯示可用命令",
     "chat.slash.command.jobs.description": "列出目前聚焦的生物正在執行的作業",
@@ -98,7 +98,7 @@ export default {
     "chat.slash.command.env.description":
       "列出进程环境变量（凭据类变量会被隐去）。可选子串过滤：/env [<filter>]",
     "chat.slash.command.exit.description": "退出会话",
-    "chat.slash.command.fork.description": "将当前会话分叉到新文件",
+    "chat.slash.command.fork.description": "将当前会话分支到新文件",
     "chat.slash.command.goal.description": "管理持久化目标驱动（set/show/list/pause/…）",
     "chat.slash.command.help.description": "显示可用命令",
     "chat.slash.command.jobs.description": "列出当前聚焦的生物正在运行的作业",

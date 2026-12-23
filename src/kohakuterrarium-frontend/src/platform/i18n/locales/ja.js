@@ -30,7 +30,7 @@ export default {
   "settings.providers.removeProvider": "プロバイダーを削除",
 
   "lab.library.title": "ライブラリ",
-  "common.agent": "エージェント",
+  "common.agent": "クリーチャー",
   "common.cached": "キャッシュ済み",
   "common.cancel": "キャンセル",
   "common.back": "戻る",

@@ -9,14 +9,14 @@ tags:
 
 # Chat widgets
 
-A **widget** is interactive UI an agent puts into the conversation: an app in
+A **widget** is interactive UI a creature puts into the conversation: an app in
 the canvas, a card in the chat, a form in the side panel. Widgets are drawn by
 **renderers** in the web interface, and partly in the terminal, and talk back
-to the agent with messages.
+to the creature with messages.
 
-Two optional builtin plugins let the agent answer with more than text:
+Two optional builtin plugins let the creature answer with more than text:
 
-| Plugin | How the agent uses it | Renderer | What the agent writes |
+| Plugin | How the creature uses it | Renderer | What the creature writes |
 |---|---|---|---|
 | `ui.declarative` | inline, in every reply | `kt.ui` | `<ui>` component tags mixed with Markdown |
 | `ui.apps` | the `show_app` tool | `kt.app` | one HTML document, run in a sandboxed frame |
@@ -98,7 +98,7 @@ Here is the split:
   `diagram`.
 - `send="…"` on a button or form sends that text as the user's next message.
   Everything else (sliders, tabs, toggles) runs in the browser without
-  waking the agent.
+  waking the creature.
 
 The markup converts to the `kt.ui` v1 spec, so the same validator,
 expression language and components serve both. Python and the frontend run
@@ -224,14 +224,14 @@ The app is one HTML document. Inside it, `window.kt` gives:
 |---|---|
 | `kt.data` | JSON the tool passed as `data` |
 | `kt.state.get()` / `kt.state.set(patch)` | state kept with the app across reloads and resume |
-| `kt.send(name, data)` | a message to the agent; needs a recent user click in the app |
+| `kt.send(name, data)` | a message to the creature; needs a recent user click in the app |
 | `kt.openLink(url)` | opens a link after the user confirms |
 | `kt.on("theme" \| "data" \| "state", fn)` | changes pushed by the host |
 
 Style apps with the dashboard tokens: `--kt-bg`, `--kt-fg`, `--kt-muted`,
 `--kt-card`, `--kt-border`, `--kt-accent`, `--kt-font`, `--kt-mono`.
 
-A message the tool is not waiting for reaches the agent as an ordinary
+A message the tool is not waiting for reaches the creature as an ordinary
 `widget_event` trigger, marked as untrusted content. With `wait_for`, the
 tool call returns the first matching message instead, or a script error the
 app hit while the call was waiting.
@@ -256,7 +256,7 @@ app hit while the call was waiting.
 `show_app(update=<id>, html=...)` replaces the document;
 `show_app(update=<id>, patch=[{find, replace}])` edits it, each `find`
 matching exactly once. After context compaction old documents are shortened
-in the conversation, and a patch is refused until the agent calls
+in the conversation, and a patch is refused until the creature calls
 `show_app(read=<id>)` again. With a session store, documents are kept as
 session artifacts (`apps/docs/<sha256>.html`), so `read` and `patch` work
 after a resume.

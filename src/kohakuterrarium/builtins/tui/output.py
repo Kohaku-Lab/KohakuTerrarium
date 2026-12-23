@@ -31,6 +31,7 @@ from kohakuterrarium.core.session import get_session
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
+from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -519,7 +520,7 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
             case "context_cleared":
                 msgs_cleared = metadata.get("messages_cleared", 0)
                 self._tui.add_system_notice(
-                    f"Context cleared ({msgs_cleared} messages removed)",
+                    f"Context cleared ({counted(msgs_cleared, 'message')} removed)",
                     command="Clear",
                     target=t,
                 )

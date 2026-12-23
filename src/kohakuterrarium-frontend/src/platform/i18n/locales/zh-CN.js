@@ -40,7 +40,7 @@ export default {
   "settings.providers.more": "更多操作",
   "settings.providers.removeProvider": "移除提供者",
 
-  "common.agent": "生物配置",
+  "common.agent": "生物",
   "common.cached": "已缓存",
   "common.cancel": "取消",
   "resumeImages.title": "历史图片不可用",

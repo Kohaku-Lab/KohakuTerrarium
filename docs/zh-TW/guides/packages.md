@@ -355,7 +355,7 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # 這次呼叫繞過快取
 ## 探索指令
 
 ```bash
-kt list                         # 已安裝套件 + 本地 agent
+kt list                         # 已安裝套件 + 本地生物
 kt info path/or/@pkg/creature   # 單一設定的細節
 kt extension list               # 所有套件提供的工具/外掛/preset
 kt extension info my-pack       # 套件 metadata + 內容物
