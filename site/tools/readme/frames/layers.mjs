@@ -9,8 +9,8 @@ const WORDS = {
   'jar.p': ['a team', '一隊生物', '一队生物'],
   creature: ['creature', '生物', '生物'],
   'creature.p': ['an agent', '一個 agent', '一个 agent'],
-  parts: ['parts', '部分', '部分'],
-  'parts.p': ['change any of them', '每一塊都能換', '每一块都能换'],
+  parts: ['inside', '內部', '内部'],
+  'parts.p': ['change any part', '每一塊都能換', '每一块都能换'],
   names: [
     ['prompt', 'model', 'tools', 'plugins', 'memory', 'triggers', 'sub-agents', 'in, out'],
     ['提示詞', '模型', '工具', '外掛', '記憶', '觸發器', '子代理', '輸入輸出'],
@@ -47,16 +47,16 @@ export function layers({ theme, lang, tall }) {
     const step = 206
     const sides = [[[22, 88, 6, 14], [148, 88, 164, 14]], [[63, 124, 25, 25], [107, 124, 145, 25]], [[30, 149, 2, 2], [140, 149, 168, 2]]]
     return page(358, 3 * step + SIDE, t('title'), [
-      sides.map((pair, n) => pair.map(([x, y, to, down]) => line(`M${x} ${n * step + y}L${to} ${(n + 1) * step + down}`, { dashed: true }))),
+      sides.map((pair, n) => pair.map(([x, y, to, down]) => line(`M${x} ${n * step + y}L${to} ${(n + 1) * step + down}`, { colour: 'trace', dashed: true }))),
       drawn.map((draw, n) => draw(0, n * step)),
       names.map((name, n) => [write(196, n * step + 82, t(name), { size: 17, bold: true }), write(196, n * step + 104, t(`${name}.p`), { size: 14, colour: 'quiet' })]),
     ])
   }
   const step = 220
   return page(830, 226, t('title'), [
-    line(`M148 72L${step + 12} 12`, { dashed: true }), line(`M148 98L${step + 12} 158`, { dashed: true }),
-    line(`M${step + 143} 37L${2 * step + 60} 5`, { dashed: true }), line(`M${step + 143} 71L${2 * step + 34} 152`, { dashed: true }),
-    line(`M${2 * step + 128} 12L${3 * step} 2`, { dashed: true }), line(`M${2 * step + 128} 158L${3 * step} 168`, { dashed: true }),
+    line(`M148 72L${step + 12} 12`, { colour: 'trace', dashed: true }), line(`M148 98L${step + 12} 158`, { colour: 'trace', dashed: true }),
+    line(`M${step + 143} 37L${2 * step + 60} 5`, { colour: 'trace', dashed: true }), line(`M${step + 143} 71L${2 * step + 34} 152`, { colour: 'trace', dashed: true }),
+    line(`M${2 * step + 128} 12L${3 * step} 2`, { colour: 'trace', dashed: true }), line(`M${2 * step + 128} 158L${3 * step} 168`, { colour: 'trace', dashed: true }),
     drawn.map((draw, n) => draw(n * step, 0)),
     names.map((name, n) => [write(n * step + 85, 198, t(name), { size: 17, bold: true, at: 'middle' }), write(n * step + 85, 219, t(`${name}.p`), { size: 14, colour: 'quiet', at: 'middle' })]),
   ])

@@ -5,6 +5,7 @@ const PAIRS = {
   text: ['#24211d', '#f3efe9'],
   quiet: ['#655e57', '#a8a29a'],
   line: ['#cdc5ba', '#4a4540'],
+  trace: ['#a89f94', '#857d75'],
   amber: ['#d4920a', '#d4920a'],
   aquamarine: ['#4c9989', '#4c9989'],
   sapphire: ['#0f52ba', '#6f9be6'],
