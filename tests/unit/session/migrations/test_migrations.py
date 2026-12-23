@@ -11,7 +11,6 @@ from kohakuterrarium.session.migrations import (
     MIGRATORS,
     _chain,
     _strip_version_suffix,
-    _version_from_suffix,
     discover_versions,
     ensure_latest_version,
     migrate,
@@ -39,19 +38,6 @@ class TestStripVersionSuffix:
 
     def test_no_suffix(self):
         assert _strip_version_suffix(Path("a.kohakutr")) == Path("a.kohakutr")
-
-
-class TestVersionFromSuffix:
-    def test_parses(self):
-        assert _version_from_suffix(Path("a.kohakutr.v3")) == 3
-
-    def test_no_suffix(self):
-        assert _version_from_suffix(Path("a.kohakutr")) is None
-
-    def test_non_numeric_suffix_returns_none(self):
-        # The regex matches ``.v<digits>`` only — a non-matching suffix
-        # like ``.vX`` simply yields no match → None.
-        assert _version_from_suffix(Path("a.kohakutr.vX")) is None
 
 
 class TestPathForVersion:

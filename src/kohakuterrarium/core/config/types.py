@@ -221,10 +221,11 @@ class AgentConfig:
 
     plugins: list[dict[str, Any]] = field(default_factory=list)
 
+    # The creature's memory; ``enabled: False`` takes its tool away.
     memory: dict[str, Any] = field(default_factory=dict)
 
-    # The creature's notes; False takes the tool and what it attaches away.
-    notes: bool = True
+    # Search of the session's history: ``embedding`` holds its model settings.
+    history: dict[str, Any] = field(default_factory=dict)
 
     # Targets that receive a ``creature_output`` TriggerEvent at turn-end.
     output_wiring: list[OutputWiringEntry] = field(default_factory=list)

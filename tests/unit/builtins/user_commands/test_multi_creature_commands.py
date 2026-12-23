@@ -13,7 +13,7 @@ import pytest
 from kohakuterrarium.builtins.user_commands import (
     ChannelsCommand,
     JobsCommand,
-    NotesCommand,
+    MemoryCommand,
     SpawnCommand,
     StartCommand,
     StopCommand,
@@ -216,15 +216,15 @@ class TestNotes:
     @pytest.mark.asyncio
     async def test_a_creature_without_session_state_is_an_error(self):
         c = _FakeCreature(creature_id="c1", name="alice")
-        result = await NotesCommand().execute("", _ctx(agent=c.agent))
+        result = await MemoryCommand().execute("", _ctx(agent=c.agent))
         assert result.error == "no focused creature"
 
     @pytest.mark.asyncio
     async def test_shows_every_note_whole_and_one_by_name(self):
         c = _FakeCreature(creature_id="c1", name="alice")
         c.agent.session = Session(key="notes")
-        command, ctx = NotesCommand(), _ctx(agent=c.agent)
-        assert (await command.execute("", ctx)).output == "No notes yet"
+        command, ctx = MemoryCommand(), _ctx(agent=c.agent)
+        assert (await command.execute("", ctx)).output == "The memory is empty"
 
         long = "\n".join(f"L{i}" for i in range(200))
         notes = c.agent.session.scratchpad.notes
@@ -238,8 +238,8 @@ class TestNotes:
         assert "no note 'x'" in (await command.execute("x", ctx)).error
 
     def test_the_former_names_still_reach_it(self):
-        for name in ("notes", "scratchpad", "pad"):
-            assert isinstance(get_builtin_user_command(name), NotesCommand)
+        for name in ("memory", "scratchpad", "pad"):
+            assert isinstance(get_builtin_user_command(name), MemoryCommand)
 
 
 # ── /spawn ───────────────────────────────────────────────────────────

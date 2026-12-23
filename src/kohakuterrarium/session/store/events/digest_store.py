@@ -284,6 +284,21 @@ class EventDigestMixin:
         self._flush_events_cache()
         return [key for _, key in self._seq_index.rows(self.events, agent)]
 
+    def event_count(self, agent: str, *, rescan: bool = False) -> int:
+        """How many events ``agent`` has recorded.
+
+        ``rescan`` also finds events another process appended to the file.
+        """
+        self._flush_events_cache()
+        if rescan:
+            self._seq_index.clear()
+        return self._seq_index.count(self.events, agent)
+
+    def event_keys(self, agent: str, start: int, stop: int) -> list[str]:
+        """``agent``'s event keys at positions ``start`` to ``stop`` of its log."""
+        self._flush_events_cache()
+        return self._seq_index.keys_at(self.events, agent, start, stop)
+
     def get_events_from_seq(self, agent: str, seq: int) -> list[dict]:
         """``agent``'s events whose sequence is at least ``seq``, in sequence order."""
         self._flush_events_cache()

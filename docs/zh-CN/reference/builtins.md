@@ -160,11 +160,12 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 - 参数：`action`（`get` | `set` | `delete` | `list`）、`key`、`value`。
 
- **`search_memory`**：对 session 已索引事件进行 FTS／semantic／auto 搜索。可依 agent 过滤。
+ **`search_history`**：搜索本会话之前说过、做过的事。每个命中都附带前后的事件；工具事件各占一行。`search_memory` 是它的旧名，在配置和调用中仍然有效。
 
-- 参数：`query`（或 `anchor`）、`anchor`、`before`、`after`、`offset`、
+- 参数：`query` 或 `anchor`；过滤条件 `types`、`tool`、`rounds`、`agent`；
+  `before` / `after`（默认 1，使用 anchor 时为 3）、`full`、`offset`、
   `scope`（`selected` 或 `raw`）、
-  `mode`（`auto`、`fts`、`semantic` 或 `hybrid`）、`k`（默认 5）、`agent`。
+  `mode`（`auto`、`fts`、`semantic` 或 `hybrid`）、`k`（默认 5）。
 
 ### 通信
 

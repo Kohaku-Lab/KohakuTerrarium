@@ -11,11 +11,11 @@ from kohakuterrarium.core.notes.model import (
 )
 
 AFTER_SUMMARY = (
-    "[Your notes at this point, word for word. "
-    "Where the summary above differs, the notes are right.]"
+    "[Your memory at this point, word for word. "
+    "Where the summary above differs, the memory is right.]"
 )
-PLAIN = "[Your notes, word for word.]"
-END = "[End of notes]"
+PLAIN = "[Your memory, word for word.]"
+END = "[End of memory]"
 
 # Attached after a compaction: this many tokens, or this part of the window.
 BLOCK_TOKENS = 2000

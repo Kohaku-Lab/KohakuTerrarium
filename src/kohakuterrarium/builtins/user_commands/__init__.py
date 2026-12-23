@@ -22,7 +22,7 @@ from kohakuterrarium.builtins.user_commands.help import HelpCommand
 from kohakuterrarium.builtins.user_commands.jobs import JobsCommand
 from kohakuterrarium.builtins.user_commands.model import ModelCommand
 from kohakuterrarium.builtins.user_commands.module import ModuleCommand
-from kohakuterrarium.builtins.user_commands.notes import NotesCommand
+from kohakuterrarium.builtins.user_commands.memory import MemoryCommand
 from kohakuterrarium.builtins.user_commands.plugin import PluginCommand
 from kohakuterrarium.builtins.user_commands.regen import RegenCommand
 from kohakuterrarium.builtins.user_commands.repair_images import RepairImagesCommand
@@ -55,7 +55,7 @@ __all__ = [
     "JobsCommand",
     "ModelCommand",
     "ModuleCommand",
-    "NotesCommand",
+    "MemoryCommand",
     "PluginCommand",
     "RegenCommand",
     "RepairImagesCommand",

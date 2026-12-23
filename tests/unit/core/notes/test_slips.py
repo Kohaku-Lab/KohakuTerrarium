@@ -13,12 +13,12 @@ from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 
 
-def _agent(*answers, notes=True, enabled=True):
+def _agent(*answers, memory=True, enabled=True):
     agent = Agent(
         AgentConfig(
             name="a",
             system_prompt="s",
-            notes=notes,
+            memory={"enabled": memory},
             compact={"max_tokens": 1000, "threshold": 0.8, "enabled": enabled},
         ),
         llm=ScriptedLLM([ScriptEntry("ok", usage=usage) for usage in answers]),
@@ -56,8 +56,8 @@ async def test_only_the_newest_change_of_others_is_told_once(agent):
     notes.write("found", "BY-HELPER", subagent_author("explore"))
     await agent.run("x")
     said = _last(agent)
-    assert "The user changed your notes. 'plan' now says:]\nSECOND\n" in said
-    assert "Sub-agent explore changed your notes. 'found' now says" in said
+    assert "The user changed your memory. 'plan' now says:]\nSECOND\n" in said
+    assert "Sub-agent explore changed your memory. 'found' now says" in said
     assert "FIRST" not in said and "OWN" not in said
     await agent.run("y")
     assert _last(agent) == "y"
@@ -87,7 +87,7 @@ async def test_a_long_note_is_announced_and_still_counts_as_unread(agent):
 
 
 @pytest.mark.parametrize(
-    ("tokens", "notes", "enabled", "reminded"),
+    ("tokens", "memory", "enabled", "reminded"),
     [
         (650, True, True, True),
         (600, True, True, False),
@@ -96,10 +96,10 @@ async def test_a_long_note_is_announced_and_still_counts_as_unread(agent):
     ],
 )
 async def test_the_reminder_comes_once_before_a_compaction(
-    tokens, notes, enabled, reminded
+    tokens, memory, enabled, reminded
 ):
     usage = {"prompt_tokens": tokens}
-    async with _agent(usage, notes=notes, enabled=enabled) as agent:
+    async with _agent(usage, memory=memory, enabled=enabled) as agent:
         await agent.run("one")
         await agent.run("two")
         assert (REMINDER in _last(agent)) is reminded

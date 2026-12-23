@@ -174,7 +174,7 @@ _BUILTIN_COMMAND_NAMES = {
     "jobs",
     "model",
     "module",
-    "notes",
+    "memory",
     "plugin",
     "regen",
     "repair-images",

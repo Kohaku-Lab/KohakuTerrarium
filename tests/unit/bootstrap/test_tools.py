@@ -226,21 +226,21 @@ class TestInitTools:
         assert reg.get_tool("bash").tool_name == "bash"
 
     @pytest.mark.parametrize(
-        ("listed", "notes", "expected"),
+        ("listed", "memory", "expected"),
         [
-            ([], True, ["notes"]),
-            (["notes"], True, ["notes"]),
-            (["scratchpad"], True, ["scratchpad"]),
-            ([], False, []),
-            (["notes"], False, ["notes"]),
+            ([], {}, ["memory"]),
+            (["memory"], {}, ["memory"]),
+            (["scratchpad"], {"embedding": {}}, ["scratchpad"]),
+            ([], {"enabled": False}, []),
+            (["memory"], {"enabled": False}, ["memory"]),
         ],
     )
-    def test_every_creature_gets_notes_unless_told_otherwise(
-        self, listed, notes, expected
+    def test_every_creature_gets_a_memory_unless_told_otherwise(
+        self, listed, memory, expected
     ):
         registry = Registry()
         tools = [ToolConfigItem(name=name) for name in listed]
-        init_tools(AgentConfig(name="t", tools=tools, notes=notes), registry, None)
+        init_tools(AgentConfig(name="t", tools=tools, memory=memory), registry, None)
         assert registry.list_tools() == expected
         for name in expected:
             assert registry.get_origin(name).kind == "builtin"

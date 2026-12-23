@@ -830,3 +830,17 @@ class TestSpawnLimits:
     def test_limits_survive_the_saved_config(self):
         config = AgentConfig(name="x", spawn=SpawnConfig(generations=1, total=4))
         assert unpack_agent_config(pack_agent_config(config)).spawn == config.spawn
+
+
+@pytest.mark.parametrize(
+    ("written", "memory"),
+    [
+        ("false", {"enabled": False}),
+        ("true", {"enabled": True}),
+        ("{folder: x}", {"folder": "x"}),
+    ],
+)
+def test_memory_is_a_block_or_switched_off(tmp_path, written, memory):
+    path = tmp_path / "config.yaml"
+    path.write_text(f"name: a\nmemory: {written}\n", encoding="utf-8")
+    assert load_agent_config(tmp_path).memory == memory

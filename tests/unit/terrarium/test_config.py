@@ -11,7 +11,6 @@ from kohakuterrarium.terrarium.config import (
     ChannelConfig,
     CreatureConfig,
     _find_terrarium_config,
-    _format_channel_block,
     _parse_channels,
     _parse_creature,
     load_terrarium_config,
@@ -34,36 +33,6 @@ class TestCreatureConfig:
         assert c.send_channels == []
         assert c.output_log is False
         assert c.output_log_size == 100
-
-
-# ── _format_channel_block ────────────────────────────────────────
-
-
-class TestFormatChannelBlock:
-    def test_unknown_channel_returns_empty(self):
-        out = _format_channel_block("nope", {}, set(), set())
-        assert out == ""
-
-    def test_listen_only(self):
-        ch_by_name = {"a": ChannelConfig(name="a", channel_type="queue")}
-        out = _format_channel_block("a", ch_by_name, {"a"}, set())
-        assert "listen" in out
-        assert "send" not in out
-
-    def test_send_only(self):
-        ch_by_name = {"a": ChannelConfig(name="a", channel_type="broadcast")}
-        out = _format_channel_block("a", ch_by_name, set(), {"a"})
-        assert "send" in out
-        assert "broadcast" in out
-
-    def test_listen_and_send_with_description(self):
-        ch_by_name = {
-            "a": ChannelConfig(name="a", channel_type="queue", description="docs")
-        }
-        out = _format_channel_block("a", ch_by_name, {"a"}, {"a"})
-        assert "listen" in out
-        assert "send" in out
-        assert "docs" in out
 
 
 # ── _parse_creature ──────────────────────────────────────────────

@@ -298,5 +298,5 @@ class TestSlips:
             await creature.run("three")
             await creature.run("four")
         assert heard[0] == "one" and heard[3] == "four"
-        assert "The user changed your notes" in heard[1] and heard[1].endswith("two")
+        assert "The user changed your memory" in heard[1] and heard[1].endswith("two")
         assert heard[2].startswith(PLAIN) and "SHIP" in heard[2]

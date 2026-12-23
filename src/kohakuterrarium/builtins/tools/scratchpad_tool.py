@@ -1,8 +1,8 @@
-"""The notes tool under its former name and arguments."""
+"""The memory tool under its former name and arguments."""
 
 from typing import Any
 
-from kohakuterrarium.builtins.tools.notes import (
+from kohakuterrarium.builtins.tools.memory import (
     caller,
     conflict_result,
     scratchpad_of,

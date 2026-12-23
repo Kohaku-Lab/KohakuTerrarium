@@ -68,7 +68,7 @@ def about(shell: "KtuiShell", team: Team, at: Spot) -> list[Section]:
     kept = list(notes.current().values()) if notes is not None else []
     if kept:
         rows = [(note.name, one_line(note.text, 200)) for note in reversed(kept)]
-        out.append(("Notes", rows))
+        out.append(("Memory", rows))
     return out
 
 

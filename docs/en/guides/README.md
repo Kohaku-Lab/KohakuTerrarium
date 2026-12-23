@@ -49,7 +49,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 ## Persist and search
 
 - [Sessions](sessions.md): persistence model and resume.
-- [Memory](memory.md): embedding providers, FTS and vector search, `search_memory` tool.
+- [History search](history-search.md): embedding providers, FTS and vector search, `search_history` tool.
 
 ## Run it somewhere
 

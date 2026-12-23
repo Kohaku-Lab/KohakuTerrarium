@@ -6,7 +6,7 @@ reduced in place to a short head plus a recovery notice that names the
 originating tool call (name + arguments), so the controller sees WHAT
 it called and can re-run exactly that call instead of guessing. Full
 outputs stay in the session event log, so the agent can re-run the tool
-or use ``search_memory`` to get them back.
+or use ``search_history`` to get them back.
 """
 
 from typing import Any
@@ -65,7 +65,7 @@ def _stub(text: str, desc: str = "a tool") -> str:
     dropped = len(text) - HEAD_CHARS
     return (
         f"{text[:HEAD_CHARS]}\n… {ELISION_MARKER} — {dropped} chars dropped "
-        f"from {desc}. Re-run the tool or use search_memory if the full output is needed again]"
+        f"from {desc}. Re-run the tool or use search_history if the full output is needed again]"
     )
 
 

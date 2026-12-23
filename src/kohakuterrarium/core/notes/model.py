@@ -7,8 +7,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-# The tool's name; the panel's name is the locale key ``notes.title``.
-TOOL_NAME = "notes"
+# Notes are the entries of a creature's memory. The web shows ``memory.title``.
+TOOL_NAME = "memory"
 FORMER_TOOL_NAME = "scratchpad"  # with its own arguments, for old configurations
 
 CHANGED_EVENT = "note_changed"

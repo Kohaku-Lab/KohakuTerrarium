@@ -21,7 +21,7 @@ from kohakuterrarium.core.notes.render import (
 from kohakuterrarium.core.notes.store import Notes, notes_of
 from kohakuterrarium.core.slips.model import Slip
 
-NOTES_SOURCE = "notes"
+NOTES_SOURCE = "memory"
 BLOCK_KEY = "block"
 REMINDER_KEY = "reminder"
 _CHANGE_KEY = "change:session:"
@@ -31,7 +31,7 @@ REMIND_AT = 0.8
 REMINDER = (
     "[Much of the context is used, and it will be summarized before it is full. A "
     "summary loses exact values, wording and open points. Write what you still need "
-    "into your notes now, unless it is there already, then go on with your task.]"
+    "into your memory now, unless it is there already, then go on with your task.]"
 )
 
 
@@ -86,7 +86,7 @@ def _budget(agent: Any) -> int:
 
 def _change_slip(change: NoteChange, budget: int) -> Slip:
     who = author(change)
-    head = f"[{who[:1].upper()}{who[1:]} changed your notes."
+    head = f"[{who[:1].upper()}{who[1:]} changed your memory."
     meta: dict[str, Any] = {"name": change.name, "where": "session"}
     key = f"{_CHANGE_KEY}{change.name}"
     if change.text is None:

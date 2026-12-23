@@ -36,7 +36,7 @@ class NativeNotesLLM(ScriptedLLM):
         if text.startswith("CALL "):
             self.last_tool_calls = [
                 NativeToolCall(
-                    id=f"n{self.call_count}", name="notes", arguments=text[5:]
+                    id=f"n{self.call_count}", name="memory", arguments=text[5:]
                 )
             ]
         else:
@@ -49,7 +49,7 @@ def _native(**args: str) -> str:
 
 def _bracket(content: str = "", **args: str) -> str:
     lines = "".join(f"@@{key}={value}\n" for key, value in args.items())
-    return f"[/notes]\n{lines}{content}\n[notes/]"
+    return f"[/memory]\n{lines}{content}\n[memory/]"
 
 
 def _texts(agent: Any) -> dict[str, str]:
@@ -93,7 +93,7 @@ async def _exercise_slips(
 ) -> None:
     """The user changes notes between turns, during a turn, and after a clear."""
     notes = notes_of(agent)
-    said = "The user changed your notes"
+    said = "The user changed your memory"
 
     def placed() -> list[dict]:
         events = agent.session_store.get_events("keeper")
@@ -173,7 +173,7 @@ async def exercise_notes(root: Path, tool_format: str) -> None:
         creature = await engine.add_creature(str(config), llm=llm, pwd=folder)
         service = LocalTerrariumService(engine)
         agent = creature.agent
-        assert "notes" in agent.registry.list_tools()
+        assert "memory" in agent.registry.list_tools()
         for turn in range(1, 6):
             assert (await creature.run(f"turn {turn}", timeout=5)).ok
         assert _texts(agent) == {"plan": "NOTE-TWO"}

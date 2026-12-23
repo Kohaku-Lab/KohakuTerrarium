@@ -470,7 +470,7 @@ class TestMultinodeDeepProbes:
         primary, then IMMEDIATELY wire b→ch2 (no warm-up gap).
 
         The agent investigation flagged a read-after-write race in
-        ``_ensure_channel_replicated`` / ``_find_channel_elsewhere`` —
+        ``_ensure_channel_replicated`` / ``find_channel_elsewhere`` —
         ch2 may not yet be visible via fan-out ``list_channels``
         immediately after ``add_channel`` returns, causing the wire
         to fail with 400.

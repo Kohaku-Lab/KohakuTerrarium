@@ -23,6 +23,7 @@ from kohakuterrarium.modules.plugin.base import (
     PluginContext,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.tool_names import current_tool_name, current_tool_names
 
 logger = get_logger(__name__)
 
@@ -73,7 +74,7 @@ class PermGatePlugin(BasePlugin):
                 "default": False,
                 "doc": (
                     "Do not ask about tools that change nothing: reading, "
-                    "searching, notes and messages. A tool named in "
+                    "searching, memory and messages. A tool named in "
                     "gated_tools is asked about all the same."
                 ),
             },
@@ -124,7 +125,7 @@ class PermGatePlugin(BasePlugin):
             policy = PermGatePlugin(**deepcopy(self.get_options()))
             policy._session_approvals = self._session_approvals
             policy._context = self._context
-            tool_name = kwargs.get("tool_name", "")
+            tool_name = current_tool_name(kwargs.get("tool_name", ""))
             if not policy._asks_about(tool_name, kwargs.get("tool")):
                 return
             host = self._context.host_agent if self._context is not None else None
@@ -142,8 +143,8 @@ class PermGatePlugin(BasePlugin):
 
     def refresh_options(self) -> None:
         """Re-derive cached fields from :attr:`options`."""
-        self._gated = list(self.options.get("gated_tools") or [])
-        self._allowlist = set(self.options.get("allowlist") or [])
+        self._gated = current_tool_names(self.options.get("gated_tools") or [])
+        self._allowlist = set(current_tool_names(self.options.get("allowlist") or []))
         self._skip_unchanging = bool(self.options.get("skip_unchanging"))
         ts = self.options.get("timeout_s")
         self._timeout_s = float(ts) if ts is not None else None
@@ -173,6 +174,7 @@ class PermGatePlugin(BasePlugin):
         ``tool`` is None for a call that another harness runs under the name of
         the built-in tool it resembles.
         """
+        tool_name = current_tool_name(tool_name)
         if tool_name in self._allowlist:
             return False
         if tool_name in self._gated:
@@ -204,7 +206,7 @@ class PermGatePlugin(BasePlugin):
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
         """Gate the tool call on user consent."""
-        tool_name = kwargs.get("tool_name", "")
+        tool_name = current_tool_name(kwargs.get("tool_name", ""))
         if not self._asks_about(tool_name, kwargs.get("tool")):
             return None
 

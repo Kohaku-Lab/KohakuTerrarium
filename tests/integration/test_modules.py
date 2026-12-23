@@ -653,7 +653,7 @@ class TestModulesIntegration:
         ]
         assert mgr.disable("tool_visibility") is True
         assert {s.name for s in agent.controller._get_native_tool_schemas()} == {
-            "notes",
+            "memory",
             "recorder",
             "skill",
             "visibility_probe",
@@ -733,7 +733,7 @@ class TestModulesIntegration:
             assert ctx.compact_manager is agent.compact_manager
             # No session store attached in this harness → None, not a crash.
             assert ctx.session_store is None
-            assert ctx.session_memory is None
+            assert ctx.history_index is None
             # get_state / set_state degrade to no-op without a store.
             ctx.set_state("k", "v")
             assert ctx.get_state("k") is None
