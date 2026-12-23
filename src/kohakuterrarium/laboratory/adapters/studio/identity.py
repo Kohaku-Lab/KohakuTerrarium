@@ -1,11 +1,26 @@
-"""Expose host identity records and Codex operations to laboratory workers."""
+"""Serve the identity records and logins of a node to the laboratory.
+
+A worker answers the host, which manages the worker's own logins this way. The
+host answers workers, which get the logins their creatures use and nothing else.
+"""
 
 from typing import Any
 
+from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
+from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
+from kohakuterrarium.laboratory.adapters.studio.lending import (
+    CODEX,
+    LoginLending,
+    LoginNotLentError,
+)
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.laboratory.profile_record import profile_record
-from kohakuterrarium.llm.codex.auth import CodexTokens
+from kohakuterrarium.llm.codex.auth import (
+    CodexTokens,
+    refresh_subscription_tokens,
+)
+from kohakuterrarium.llm.codex.claims import account_id_from_id_token
 from kohakuterrarium.studio.identity.api_keys import (
     get_existing_key,
     list_keys_payload,
@@ -30,12 +45,13 @@ logger = get_logger(__name__)
 
 
 class StudioIdentityAdapter:
-    """Serve controller-local identity state through ``studio.identity``."""
+    """Serve the identity state of this node through ``studio.identity``."""
 
     NAMESPACE = "studio.identity"
 
     def __init__(self, lab_node: LabRegistrar) -> None:
         self._node = lab_node
+        self._lending = LoginLending(lab_node)
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         logger.info("lab adapter registered", namespace=self.NAMESPACE)
 
@@ -46,6 +62,10 @@ class StudioIdentityAdapter:
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any]:
         try:
             return await self._handle(msg)
+        except LoginNotLentError as e:
+            return {"error": {"kind": "not_allowed", "message": str(e)}}
+        except LLMNotConfiguredError as e:
+            return {"error": {"kind": "not_found", "message": str(e)}}
         except KeyError as e:
             return {"error": {"kind": "not_found", "message": str(e)}}
         except (LookupError,) as e:
@@ -56,9 +76,17 @@ class StudioIdentityAdapter:
             logger.exception("studio.identity handler failed: %s", msg.type)
             return {"error": {"kind": "identity", "message": str(e)}}
 
+    def _check_lent(
+        self, msg: AppMessage, provider: Any, *, renewable: bool = False
+    ) -> None:
+        """Raise when a worker asks for a login its creatures do not use."""
+        if msg.sender_node != HOST_NODE_ID and isinstance(provider, str):
+            self._lending.check(msg.sender_node, provider, renewable=renewable)
+
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         match msg.type:
             case "get_api_key":
+                self._check_lent(msg, msg.body.get("provider"))
                 return self._op_get_api_key(msg.body)
             case "get_profile":
                 return self._op_get_profile(msg.body)
@@ -69,7 +97,8 @@ class StudioIdentityAdapter:
             case "list_mcp_servers":
                 return {"servers": load_servers()}
             case "get_codex_token":
-                return self._op_get_codex_token()
+                self._check_lent(msg, CODEX, renewable=True)
+                return await self._op_get_codex_token()
             case "list_keys":
                 return {"providers": list_keys_payload()}
             case "save_key":
@@ -105,18 +134,19 @@ class StudioIdentityAdapter:
             raise KeyError(f"no API key configured for provider {provider!r}")
         return {"key": key}
 
-    def _op_get_codex_token(self) -> dict[str, Any]:
-        """Return stored Codex OAuth tokens or report them as missing."""
+    async def _op_get_codex_token(self) -> dict[str, Any]:
+        """Return a valid Codex access token, without what could renew it."""
         tokens = CodexTokens.load()
         if tokens is None or not tokens.access_token:
             raise KeyError("no Codex tokens configured on the host")
+        if tokens.is_expired():
+            tokens = await refresh_subscription_tokens(tokens)
         return {
             "tokens": {
                 "access_token": tokens.access_token,
-                "refresh_token": tokens.refresh_token,
                 "expires_at": tokens.expires_at,
-                "id_token": tokens.id_token,
-                "account_id": tokens.account_id,
+                "account_id": tokens.account_id
+                or account_id_from_id_token(tokens.id_token),
             }
         }
 

@@ -17,6 +17,7 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
+from kohakuterrarium.terrarium.multi_node.routing import bind_home
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 
@@ -382,10 +383,8 @@ async def resume_cluster(
             published_creature_ids = creature_ids or (
                 [str(creature_id)] if creature_id else []
             )
-            home = getattr(service, "_home", None)
-            if isinstance(home, dict):
-                for cid in published_creature_ids:
-                    home[cid] = node
+            for cid in published_creature_ids:
+                bind_home(service, cid, node)
             register_session_meta(
                 service,
                 new_sid,
