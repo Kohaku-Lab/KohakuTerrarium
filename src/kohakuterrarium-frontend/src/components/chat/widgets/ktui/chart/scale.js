@@ -26,7 +26,7 @@ export function splitUnit(label) {
 }
 
 /** The distance between two grid lines: 1, 2 or 5 times a power of ten. */
-function niceStep(span, count) {
+export function niceStep(span, count) {
   const raw = span / count
   const power = 10 ** Math.floor(Math.log10(raw))
   const share = raw / power
@@ -92,10 +92,16 @@ export function valueFormat(unit, locale) {
   }
 }
 
+function charWidth(char) {
+  if (char.codePointAt(0) > 0x2e7f) return 1
+  if (/[.,:;'|!ijlt ]/.test(char)) return 0.34
+  return /[0-9A-Z%$€£¥mw]/.test(char) ? 0.68 : 0.58
+}
+
 /** About how wide `text` is at `size` pixels; CJK characters are square. */
 export function textWidth(text, size = 12) {
   let ems = 0
-  for (const char of text) ems += char.codePointAt(0) > 0x2e7f ? 1 : 0.58
+  for (const char of text) ems += charWidth(char)
   return ems * size
 }
 

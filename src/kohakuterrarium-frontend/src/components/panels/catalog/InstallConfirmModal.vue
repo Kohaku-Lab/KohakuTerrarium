@@ -48,7 +48,7 @@
         <span>{{ t("library.installing", { name: `${pkg.name}@${selectedTag}` }) }}</span>
       </section>
 
-      <section v-if="phase === 'success'" class="flex items-center gap-2 py-2 text-sage-shadow dark:text-sage-light text-[12px] font-medium">
+      <section v-if="phase === 'success'" class="flex items-center gap-2 py-2 text-sage-ink text-[12px] font-medium">
         <span class="i-carbon-checkmark-filled text-[14px]" />
         <span>{{ t("library.installedOk", { name: installedName || pkg.name }) }}</span>
       </section>

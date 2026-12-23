@@ -8,6 +8,12 @@ import { finite, splitUnit } from "./scale.js"
 export const MAX_COLORS = SERIES_TOKENS.length
 export const OTHERS_COLOR = "var(--kg-mark-off)"
 
+/** A value as a creature may write it: a template gives "3" where 3 is meant. */
+function value(v) {
+  if (Array.isArray(v)) return v.map(value)
+  return typeof v === "string" && /^-?\d+(?:\.\d+)?$/.test(v.trim()) ? Number(v) : v
+}
+
 /** The colour of series `i`: the four gems in their order, then the quiet grey of "others". */
 export function seriesColor(i) {
   return i < MAX_COLORS ? `var(--kg-${SERIES_TOKENS[i]})` : OTHERS_COLOR
@@ -27,7 +33,7 @@ export function readSeries(raw, title, unnamed) {
   const series = raw.map((s, i) => ({
     key: i,
     name: shared ? split[i].name : labels[i],
-    data: Array.isArray(s?.data) ? s.data : [],
+    data: Array.isArray(s?.data) ? s.data.map(value) : [],
     quiet: many && i > 0,
     color: many && i > 0 ? OTHERS_COLOR : seriesColor(i),
   }))

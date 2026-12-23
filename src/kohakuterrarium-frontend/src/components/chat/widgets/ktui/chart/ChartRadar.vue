@@ -65,7 +65,7 @@ const legend = computed(() => {
 
 const count = computed(() => Math.max(3, props.labels.length, ...all.value.map((s) => s.data.length)))
 const low = computed(() => (finite(props.min) ? props.min : 0))
-const high = computed(() => (finite(props.max) ? props.max : valueScale(values.value).high))
+const high = computed(() => (finite(props.max) ? props.max : valueScale(values.value, { count: 5 }).high))
 
 function polar(i, share) {
   const angle = -Math.PI / 2 + (i / count.value) * Math.PI * 2

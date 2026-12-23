@@ -26,6 +26,9 @@ export function mermaidTheme(dark) {
   })
   return {
     darkMode: dark,
+    fontFamily: "inherit",
+    useGradient: false,
+    dropShadow: "none",
     background: gem.card,
     primaryColor: wash("iolite"),
     primaryBorderColor: gem["mark-iolite"],

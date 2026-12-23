@@ -54,7 +54,7 @@
         <span class="i-carbon-renew animate-spin text-[10px]" />
         {{ layout.saving || "saving…" }}
       </span>
-      <span v-else-if="status === 'saved'" class="text-sage-shadow dark:text-sage-light flex items-center gap-1">
+      <span v-else-if="status === 'saved'" class="text-sage-ink flex items-center gap-1">
         <span class="i-carbon-checkmark text-[10px]" />
         {{ layout.saved || "saved" }}
       </span>

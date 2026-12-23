@@ -122,7 +122,7 @@
               <div class="flex items-center gap-2 text-[9px] text-warm-400 font-mono">
                 <span>{{ t("state.roundMessages", { round: c.round, count: c.messagesCompacted }) }}</span>
                 <span class="flex-1" />
-                <span class="px-1 rounded" :class="c.status === 'done' ? 'bg-sage/10 text-sage-shadow dark:text-sage-light' : 'bg-amber/10 text-amber'">
+                <span class="px-1 rounded" :class="c.status === 'done' ? 'bg-sage/10 text-sage-ink' : 'bg-amber/10 text-amber'">
                   {{ statusLabel(c.status, c.status) }}
                 </span>
               </div>

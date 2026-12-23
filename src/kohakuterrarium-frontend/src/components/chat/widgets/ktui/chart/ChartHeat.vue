@@ -4,7 +4,7 @@
     <figcaption v-if="title" class="ktui-section-title">{{ title }}</figcaption>
     <div v-if="!values.length" class="ktui-chart-empty" data-test="ktui-chart-empty">{{ t("chat.chart.empty") }}</div>
     <template v-else>
-      <div class="ktui-heatmap" :style="{ gridTemplateColumns: `minmax(0, max-content) repeat(${columnCount}, minmax(2rem, 1fr))` }" role="table" :aria-label="title || t('chat.chart.name')">
+      <div class="ktui-heatmap" :style="{ gridTemplateColumns: `max-content repeat(${columnCount}, minmax(2rem, 1fr))` }" role="table" :aria-label="title || t('chat.chart.name')">
         <span />
         <span v-for="(label, i) in columnLabels" :key="`h${i}`" class="ktui-heatmap-head" role="columnheader" :title="label">{{ label }}</span>
         <template v-for="(row, r) in rows" :key="`r${r}`">
@@ -38,7 +38,7 @@ const props = defineProps({
 })
 
 // The share of the full colour from which a cell needs white text.
-const STRONG = 0.55
+const STRONG = 0.74
 
 const t = useKtUiText()
 const locale = useChartLocale()

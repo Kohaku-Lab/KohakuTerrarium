@@ -80,6 +80,16 @@ const DARK = {
 /** Token name -> colour, for `"light"` and `"dark"`. */
 export const GEM_TOKENS = { light: LIGHT, dark: DARK }
 
+/** The gems as words on a dark terminal: stronger than ink, which is its bright row. */
+export const TERMINAL_DARK = {
+  coral: "#e48a8a",
+  sage: "#7cc493",
+  amber: "#e6a92a",
+  sapphire: "#6f9be6",
+  iolite: "#9d94f0",
+  aquamarine: "#73c2b1",
+}
+
 /** Colours of the first four series of a chart, in their order. */
 export const SERIES_TOKENS = ["mark-iolite", "mark-aquamarine", "mark-amber", "mark-taaffeite"]
 

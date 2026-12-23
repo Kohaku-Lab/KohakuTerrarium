@@ -1,23 +1,19 @@
-import { GEM_TOKENS } from "@/public/chat/gemTokens.js"
+import { GEM_TOKENS, TERMINAL_DARK } from "@/public/chat/gemTokens.js"
 
-const COLORS = {
+const PAGE = {
   background: "code",
   foreground: "text",
   cursor: "text",
   cursorAccent: "code",
   selectionBackground: "line-strong",
-  red: "ink-coral",
-  green: "ink-sage",
-  yellow: "ink-amber",
-  blue: "ink-sapphire",
-  magenta: "ink-iolite",
-  cyan: "ink-aquamarine",
-  brightRed: "ink-coral",
-  brightGreen: "ink-sage",
-  brightYellow: "ink-amber",
-  brightBlue: "ink-sapphire",
-  brightMagenta: "ink-taaffeite",
-  brightCyan: "ink-aquamarine",
+}
+const HUES = {
+  red: "coral",
+  green: "sage",
+  yellow: "amber",
+  blue: "sapphire",
+  magenta: "iolite",
+  cyan: "aquamarine",
 }
 // Black and white of a terminal are its page and its text, so they trade places in light.
 const GREYS = {
@@ -27,11 +23,14 @@ const GREYS = {
 
 /** The xterm theme for a light or dark page: warm stone, with the gems as its 16 colours. */
 export function terminalTheme(dark) {
-  const mode = dark ? "dark" : "light"
-  return Object.fromEntries(
-    Object.entries({ ...COLORS, ...GREYS[mode] }).map(([name, token]) => [
-      name,
-      GEM_TOKENS[mode][token],
-    ]),
-  )
+  const gem = GEM_TOKENS[dark ? "dark" : "light"]
+  const theme = {}
+  for (const [name, token] of Object.entries({ ...PAGE, ...GREYS[dark ? "dark" : "light"] }))
+    theme[name] = gem[token]
+  for (const [name, stone] of Object.entries(HUES)) {
+    theme[name] = dark ? TERMINAL_DARK[stone] : gem[`ink-${stone}`]
+    theme[`bright${name[0].toUpperCase()}${name.slice(1)}`] = gem[`ink-${stone}`]
+  }
+  theme.brightMagenta = gem["ink-taaffeite"]
+  return theme
 }

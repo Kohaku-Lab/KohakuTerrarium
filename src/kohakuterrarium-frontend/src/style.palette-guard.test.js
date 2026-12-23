@@ -4,7 +4,7 @@ import { join, relative } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import unoConfig from "../uno.config.js"
-import { GEM_TOKENS } from "./public/chat/gemTokens.js"
+import { GEM_TOKENS, TERMINAL_DARK } from "./public/chat/gemTokens.js"
 
 const SRC = "src"
 const SKIP_DIRS = new Set(["node_modules", "locales"])
@@ -48,6 +48,10 @@ const BANNED = [
     pattern: /#(?:e8a33d|d9534f|f56c6c|409eff)\b/gi,
   },
   {
+    reason: "a small dot or bar in iolite is a mark; bg-iolite is the solid under white text",
+    pattern: /\b[wh]-(?:0\.5|1|1\.5|2)\s[^"\n]*\bbg-iolite(?![\w/-])/g,
+  },
+  {
     reason: "a dark line or word in iolite takes its token by itself",
     pattern: /dark:(?:[\w-]+:)*(?:border|ring|outline|stroke)-iolite-light/g,
   },
@@ -59,6 +63,7 @@ const KNOWN = new Set(
     ),
     ...Object.values(GEM_TOKENS.light),
     ...Object.values(GEM_TOKENS.dark),
+    ...Object.values(TERMINAL_DARK),
   ].map((color) => color.toLowerCase()),
 )
 const COLOR = /#([0-9a-f]{6})\b|rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/gi

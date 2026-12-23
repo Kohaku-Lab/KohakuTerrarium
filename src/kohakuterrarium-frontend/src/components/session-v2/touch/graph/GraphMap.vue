@@ -39,7 +39,7 @@
               ><span class="truncate"># {{ row.channel.name }}</span></span
             >
           </button>
-          <span v-else class="kt-v2-canvas absolute left-3 pr-1.5 text-[13px] leading-5 font-semibold pointer-events-none" :class="[row.kind === 'wire' ? 'text-sapphire dark:text-sapphire-light' : 'text-sage-shadow dark:text-sage-light', row.dim ? 'opacity-35' : '']" :style="{ top: `${top(i) + 4}px` }">{{ t(`touch.graph.${row.kind}`) }}</span>
+          <span v-else class="kt-v2-canvas absolute left-3 pr-1.5 text-[13px] leading-5 font-semibold pointer-events-none" :class="[row.kind === 'wire' ? 'text-sapphire dark:text-sapphire-light' : 'text-sage-ink', row.dim ? 'opacity-35' : '']" :style="{ top: `${top(i) + 4}px` }">{{ t(`touch.graph.${row.kind}`) }}</span>
         </template>
       </div>
     </div>

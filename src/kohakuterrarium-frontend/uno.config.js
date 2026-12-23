@@ -73,6 +73,7 @@ export default defineConfig({
       /^(border(?:-[trbl])?|outline|ring|stroke|fill|accent)-iolite(?:\/(\d+))?$/,
       ([, line, percent]) => ({ [LINES[line]]: token("mark-iolite", percent) }),
     ],
+    [/^text-sage-ink$/, () => ({ color: token("ink-sage") })],
     ["bg-iolite-mark", { "background-color": token("mark-iolite") }],
   ],
   theme: {

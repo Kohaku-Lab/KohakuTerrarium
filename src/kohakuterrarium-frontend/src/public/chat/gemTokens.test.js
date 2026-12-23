@@ -42,13 +42,17 @@ describe("gem tokens", () => {
 
   it("lets iolite utilities follow the mode, and filled buttons keep their solid", async () => {
     const uno = await createGenerator({ rules: unoConfig.rules, theme: unoConfig.theme })
-    const { css } = await uno.generate("text-iolite border-iolite/40 ring-iolite bg-iolite-mark", {
-      preflights: false,
-    })
+    const { css } = await uno.generate(
+      "text-iolite border-iolite/40 ring-iolite bg-iolite-mark text-sage-ink",
+      {
+        preflights: false,
+      },
+    )
     expect(css).toContain("color:var(--kg-ink-iolite)")
     expect(css).toContain("color-mix(in srgb, var(--kg-mark-iolite) 40%, transparent)")
     expect(css).toContain("--un-ring-color:var(--kg-mark-iolite)")
     expect(css).toContain("background-color:var(--kg-mark-iolite)")
+    expect(css).toContain("color:var(--kg-ink-sage)")
     expect(unoConfig.theme.colors.iolite.DEFAULT.toLowerCase()).toBe("#5a4fcf")
   })
 

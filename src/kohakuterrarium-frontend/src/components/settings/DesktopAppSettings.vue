@@ -74,7 +74,7 @@
         </SettingsRow>
         <SettingsRow data-setting="diagnostics" :title="t('settings.desktop.diagnosticsTitle')" :hint="t('settings.desktop.diagnosticsHint')">
           <template #detail>
-            <div v-if="diagnosticsResult?.ok" class="mt-1 text-[12px] text-sage-shadow dark:text-sage-light" data-diagnostics-result>{{ t("settings.desktop.diagnosticsSaved", { path: diagnosticsResult.path }) }}</div>
+            <div v-if="diagnosticsResult?.ok" class="mt-1 text-[12px] text-sage-ink" data-diagnostics-result>{{ t("settings.desktop.diagnosticsSaved", { path: diagnosticsResult.path }) }}</div>
             <div v-else-if="diagnosticsResult" class="mt-1 text-[12px] text-coral" data-diagnostics-result>{{ t("settings.desktop.diagnosticsFailed") }}</div>
           </template>
           <KButton size="sm" :disabled="diagnosticsBusy" data-diagnostics-export @click="exportBundle">{{ t("settings.desktop.diagnosticsExport") }}</KButton>

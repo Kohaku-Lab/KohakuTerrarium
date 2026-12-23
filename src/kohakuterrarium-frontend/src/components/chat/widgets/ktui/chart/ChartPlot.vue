@@ -25,7 +25,7 @@
           </g>
           <path v-if="at" :d="`M${xOf(at.i)},${top}V${bottom}`" class="ktui-chart-cross" />
           <circle v-for="p in readPoints" :key="`r${p.key}`" :cx="p.x" :cy="p.y" r="4.5" :fill="p.color" class="ktui-chart-dot" />
-          <text v-for="(label, i) in endLabels" :key="`e${i}`" :x="right + 10" :y="label.y" dominant-baseline="central" class="ktui-chart-end" data-test="ktui-chart-end">{{ label.text }}</text>
+          <text v-for="(label, i) in endLabels" :key="`e${i}`" :x="right + 4" :y="label.y" dominant-baseline="central" class="ktui-chart-end" data-test="ktui-chart-end">{{ label.text }}</text>
         </template>
       </svg>
       <ChartTip v-if="tip" :tip="tip" :width="width" />
@@ -42,7 +42,7 @@ import ChartFrame from "./ChartFrame.vue"
 import ChartTip from "./ChartTip.vue"
 import { areaPath, barPath, linePath, lonePoints, spreadLabels } from "./geometry.js"
 import { useChartPointer } from "./pointer.js"
-import { axisFormat, finite, fitText, splitUnit, textWidth, unitOnTicks, valueFormat, valueScale } from "./scale.js"
+import { axisFormat, finite, fitText, niceStep, splitUnit, textWidth, unitOnTicks, valueFormat, valueScale } from "./scale.js"
 import { OTHERS_COLOR, foldStack, numbers, readSeries, stackSegments } from "./series.js"
 import { useChartBox } from "./useChartBox.js"
 import { useChartLocale } from "./useChartLocale.js"
@@ -63,6 +63,10 @@ const BAR = { max: 24, gap: 2, share: 0.72 }
 const MAX_LABEL = 120
 // Up to this many bars get their value written on them, or their long names beside them.
 const FEW = 12
+// Names shorter than this stay under upright bars, where some may be left out.
+const SHORT_NAME = 28
+// The line a name takes above its bar when it has no room beside it.
+const NAME_LINE = 16
 const TIP_ROWS = 8
 
 const t = useKtUiText()
@@ -97,11 +101,12 @@ const spoken = computed(() => props.title || note.value || t("chat.chart.name"))
 
 // Few bars with long names lie down, so that every name can be read; dates and numbers stay in a row.
 const widestName = computed(() => Math.max(0, ...names.value.map((name) => textWidth(name, FONT))))
-const flat = computed(() => isBar.value && count.value <= FEW && !names.value.every((name) => /^\d/.test(name)) && widestName.value > (width.value - 40) / Math.max(1, count.value) - EDGE)
+const flat = computed(() => isBar.value && count.value <= FEW && !names.value.every((name) => /^\d/.test(name)) && widestName.value > SHORT_NAME && widestName.value > (width.value - 40) / Math.max(1, count.value) - EDGE)
 const group = computed(() => (props.kind === "stacked" ? 1 : Math.max(1, shown.value.length)))
+const above = computed(() => flat.value && widestName.value > width.value * 0.38)
 const fullHeight = computed(() => {
   if (!flat.value) return Math.max(80, props.height)
-  return Math.max(props.height, count.value * (group.value * 18 + 14) + FOOT)
+  return Math.max(props.height, count.value * (group.value * 18 + 14 + (above.value ? NAME_LINE : 0)) + FOOT)
 })
 
 const scale = computed(() =>
@@ -118,10 +123,10 @@ const writeValues = computed(() => {
 })
 const widestValue = computed(() => (writeValues.value ? Math.max(...values.value.map((v) => textWidth(full.value(v), FONT))) + EDGE : 0))
 
-const nameRoom = computed(() => Math.min(widestName.value, width.value * 0.38) + EDGE)
+const nameRoom = computed(() => (above.value ? 0 : widestName.value + EDGE))
 const left = computed(() => {
   if (flat.value) return nameRoom.value + (values.value.some((v) => v < 0) ? widestValue.value : 0)
-  return Math.max(...scale.value.ticks.map((v) => textWidth(axisText.value(v), FONT))) + EDGE
+  return Math.max(...scale.value.ticks.map((v) => textWidth(axisText.value(v), FONT))) + EDGE + 2
 })
 const top = computed(() => (writeValues.value && !flat.value ? 18 : EDGE))
 const bottom = computed(() => fullHeight.value - FOOT - (writeValues.value && !flat.value && values.value.some((v) => v < 0) ? 14 : 0))
@@ -139,7 +144,7 @@ const endNames = computed(() => {
   return at && { room, labels: wanted.map((s, i) => ({ y: at[i], text: fitText(s.name, MAX_LABEL, FONT) })) }
 })
 const endLabels = computed(() => endNames.value?.labels ?? [])
-const right = computed(() => width.value - (endNames.value ? endNames.value.room + 14 : flat.value ? Math.max(EDGE, widestValue.value) : EDGE))
+const right = computed(() => width.value - (endNames.value ? endNames.value.room + 8 : flat.value ? Math.max(EDGE, widestValue.value) : EDGE))
 
 const legend = computed(() => {
   if (shown.value.length < 2) return []
@@ -166,10 +171,10 @@ const xScale = computed(() =>
     : null,
 )
 const slot = computed(() => (flat.value ? fullHeight.value - FOOT : right.value - left.value) / Math.max(1, count.value))
-const inset = computed(() => Math.min(16, (right.value - left.value) / 10))
+const inset = computed(() => Math.min(isScatter.value ? 16 : 8, (right.value - left.value) / 10))
 const spread = (share) => left.value + inset.value + share * (right.value - left.value - 2 * inset.value)
 function xOf(i) {
-  if (isBar.value) return (flat.value ? 0 : left.value) + (i + 0.5) * slot.value
+  if (isBar.value) return (flat.value ? 0 : left.value) + (i + 0.5) * slot.value + (above.value ? NAME_LINE / 2 : 0)
   return spread(count.value > 1 ? i / (count.value - 1) : 0.5)
 }
 const xOfValue = (v) => spread((v - xScale.value.low) / (xScale.value.high - xScale.value.low))
@@ -189,10 +194,12 @@ const placeTicks = computed(() => {
     const write = axisFormat(xScale.value, "", locale.value)
     return xScale.value.ticks.map((v, i) => ({ i, x: xOfValue(v), y, text: write(v), anchor: "middle" }))
   }
-  if (flat.value) return names.value.map((name, i) => ({ i, x: nameRoom.value - EDGE, y: xOf(i) + 4, text: fitText(name, nameRoom.value - EDGE, FONT), anchor: "end" }))
+  if (above.value) return names.value.map((name, i) => ({ i, x: 0, y: barStart(i, 0) - 6, text: fitText(name, width.value, FONT), anchor: "start" }))
+  if (flat.value) return names.value.map((name, i) => ({ i, x: nameRoom.value - EDGE, y: xOf(i) + 4, text: name, anchor: "end" }))
   const per = isBar.value ? slot.value : (xOf(count.value - 1) - xOf(0)) / Math.max(1, count.value - 1) || width.value
   const longest = Math.min(widestName.value, MAX_LABEL)
-  const step = Math.max(1, Math.ceil((longest + LABEL_GAP) / per))
+  const fewest = Math.max(1, Math.ceil((longest + LABEL_GAP) / per))
+  const step = fewest > 6 ? niceStep(fewest, 1) : fewest
   return names.value.flatMap((name, i) => {
     if (i % step) return []
     const text = fitText(name, MAX_LABEL, FONT)
@@ -204,7 +211,7 @@ const placeTicks = computed(() => {
 
 const thick = computed(() => {
   const gap = (group.value - 1) * BAR.gap
-  const size = Math.min(BAR.max, (slot.value * BAR.share - gap) / group.value)
+  const size = Math.min(BAR.max, ((slot.value - (above.value ? NAME_LINE : 0)) * BAR.share - gap) / group.value)
   return size >= 3 ? { size, gap: BAR.gap } : { size: Math.max(0.75, (slot.value * 0.8) / group.value), gap: 0 }
 })
 const barStart = (i, s) => xOf(i) - (group.value * thick.value.size + (group.value - 1) * thick.value.gap) / 2 + s * (thick.value.size + thick.value.gap)
