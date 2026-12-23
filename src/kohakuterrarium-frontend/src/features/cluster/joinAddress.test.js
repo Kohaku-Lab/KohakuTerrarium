@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { labJoinAddress } from "./joinAddress"
+import { joinEncryption, labJoinAddress } from "./joinAddress"
 
 describe("labJoinAddress", () => {
   it("is plain ws at the laboratory's own port, whatever the page uses", () => {
@@ -12,5 +12,20 @@ describe("labJoinAddress", () => {
 
   it("falls back to the default port of the laboratory", () => {
     expect(labJoinAddress("https://kt.example/", null)).toBe("ws://kt.example:8100")
+  })
+})
+
+describe("joinEncryption", () => {
+  it.each([
+    ["wss://kt.example/lab", "encrypted"],
+    ["ws://192.168.1.10:8100", "unencrypted"],
+    ["ws://kt.example:8100", "unencrypted"],
+    ["ws://127.0.0.1:8100", ""],
+    ["ws://localhost:8100", ""],
+    ["ws://[::1]:8100", ""],
+    ["wss", ""],
+    ["", ""],
+  ])("%s: %s", (address, said) => {
+    expect(joinEncryption(address)).toBe(said)
   })
 })
