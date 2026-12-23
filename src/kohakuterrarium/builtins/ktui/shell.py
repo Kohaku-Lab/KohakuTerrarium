@@ -25,6 +25,7 @@ from kohakuterrarium.builtins.ktui.frame.chrome import Chrome
 from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
+from kohakuterrarium.builtins.ktui.everywhere import Everywhere
 from kohakuterrarium.builtins.ktui.forms import Forms
 from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.frame.widths import is_narrow
@@ -320,10 +321,12 @@ class KtuiShell(ShellInput):
             consumer = asyncio.create_task(self._consume())
             watcher = asyncio.create_task(self._watch_engine())
             ticker = asyncio.create_task(self._tick())
+            follower = asyncio.create_task(Everywhere(self).follow())
             await self._done.wait()
             consumer.cancel()
             watcher.cancel()
             ticker.cancel()
+            follower.cancel()
         finally:
             # a session in a server keeps running when ktui leaves it
             if not getattr(self.engine, "keeps_running", False):

@@ -29,6 +29,11 @@
           </button>
         </li>
       </ul>
+      <ul v-if="done.set.length" class="m-0 mt-1.5 p-0 list-none kt-text-caption">
+        <li v-for="(one, i) in done.set" :key="i">
+          <a :href="`/?open=${one.page}`" class="kt-tap-around text-warm-600 dark:text-warm-400 hover:underline" data-test="diary-set"><span class="i-carbon-settings-adjust mr-1.5" />{{ t("gems.did.set", { what: one.text }) }}</a>
+        </li>
+      </ul>
       <ul v-if="open && done.others.length" class="m-0 mt-1.5 pl-4 kt-text-caption text-warm-600 dark:text-warm-400">
         <li v-for="(one, i) in done.others" :key="i">{{ deedText(one) }}</li>
       </ul>

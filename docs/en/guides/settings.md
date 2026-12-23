@@ -33,6 +33,10 @@ Theme, language, zoom, reading size and notifications belong to the browser you 
 them in, so your phone and your computer can differ. KT keeps the last choice, and a
 new browser starts with it. The layout belongs to one device alone.
 
+When you ask a [Gem](gems.md#ask-it-about-kt) or an agent that manages KT to change one of
+these, all your browsers take it, and ktui takes the theme and the notifications. What you
+choose on a device afterwards stays there.
+
 Everything else on the settings pages belongs to KT and is the same everywhere.
 
 A browser shows notifications only after you allowed them there. The desktop app

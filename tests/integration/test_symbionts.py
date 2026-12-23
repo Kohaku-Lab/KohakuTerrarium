@@ -156,6 +156,25 @@ class TestSymbionts:
             (item,) = await page("GET", f"/{row['id']}/work")
             assert (item["id"], item["session"]) == ("g1", here)
 
+            # The user asked it for a dark page and a key: the first it does, for every
+            # browser of the user, the second is theirs.
+            assert "look: " in await kt_link("call", "kt_look", '{"at": "settings"}')
+            # The server is this process, and says that it made the file of the updates.
+            capsys.readouterr()
+            change = {"setting": "look", "values": {"theme": "dark"}}
+            said = await kt_link("call", "kt_set", json.dumps(change))
+            assert "theme: system → dark" in said and "Back: kt_set(" in said
+            async with httpx.AsyncClient(timeout=30) as http:
+                prefs = (await http.get(f"{server.url}/api/settings/ui-prefs")).json()
+            assert prefs["values"]["theme"] == "dark"
+            assert list(prefs["values"]["kt.everywhere"]) == ["theme"]
+            said = await kt_link("call", "kt_set", '{"setting": "keys", "values": {}}')
+            assert "(/?open=settings/providers/keys)" in said
+            entries = (await page("GET", f"/{row['id']}/timeline"))["entries"]
+            assert [e["text"] for e in entries if e.get("do") == "set"] == [
+                "theme: system → dark"
+            ]
+
             # The user writes to it, and a creature by its name; it answers the user.
             waiting = asyncio.create_task(kt_link("wait"))
             await _is_waiting(page)

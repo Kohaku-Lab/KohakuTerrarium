@@ -9,6 +9,7 @@ from typing import Any
 
 from kohakuterrarium.studio.identity.ui_prefs import load_prefs
 from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.manage.know.settings.write.kinds import Writer
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.page_links import page_address
 
@@ -16,6 +17,11 @@ logger = get_logger(__name__)
 
 NOT_KNOWN = "not known from here"
 SET, NOT_SET = "set", "not set"
+
+# Why a manager does not change a group: what ``by_user`` of an entry says.
+ACCESS = "Keys, logins and who gets in are in the hands of the user."
+ON_THE_PAGE = "The user sets this."
+NOTHING = "There is nothing to set here."
 
 
 @dataclass(frozen=True)
@@ -43,6 +49,11 @@ class Here:
         """Whether the user is the one who sets up this KT for everybody."""
         return self.server.get("runs_host", self.reach.user_id is None)
 
+    @property
+    def changes_host(self) -> bool:
+        """Whether the page lets this user change the KT of everybody without a token."""
+        return self.server.get("changes_host", self.runs_host)
+
 
 Read = Callable[[Here], Any]
 
@@ -59,6 +70,10 @@ class Entry:
     documentation whose table says where it is set, and ``matters_in`` are others whose
     readers want to know its value. ``host`` marks what only the one
     who runs the KT sees.
+
+    A manager changes the group with ``write`` when its user asks for it; ``own`` marks
+    values that belong to the user and not to the whole KT. Where it does not,
+    ``by_user`` says why. ``part`` tells about one thing of the group by its name.
     """
 
     id: str
@@ -72,6 +87,14 @@ class Entry:
     cards: tuple[str, ...] = ()
     matters_in: tuple[str, ...] = ()
     there: Callable[[Here], bool] = lambda here: True
+    write: Writer | None = None
+    own: bool = False
+    by_user: str = ""
+    part: Callable[[str], list[str]] | None = None
+
+    def may_write(self, here: Here) -> bool:
+        """Whether a manager of this user can change it."""
+        return self.write is not None and (self.own or here.changes_host)
 
     def address(self, here: Here) -> str:
         """What a link in a chat needs to open it; empty without a page."""
@@ -114,7 +137,10 @@ def counted(names: list[str], most: int = 12) -> str:
 
 
 __all__ = [
+    "ACCESS",
+    "NOTHING",
     "NOT_KNOWN",
+    "ON_THE_PAGE",
     "Entry",
     "Here",
     "counted",

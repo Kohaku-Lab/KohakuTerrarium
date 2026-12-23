@@ -99,7 +99,8 @@ If you were invited to the whole KT, you sit in no session and manage all of the
 - `kt-link wait` ends when the user or a creature writes to you, and when a session you
   started, wrote to or listen to ends its turn, fails or asks something.
 - `kt-link tools` lists the rest: kt_look finds saved sessions, projects and creatures to
-  start, kt_change stops sessions and changes their graph, kt_work keeps your list.
+  start, kt_change stops sessions and changes their graph, kt_set changes a setting,
+  kt_work keeps your list.
 - `kt-link read` without a session is your own record, also of what you missed.
 - A question about KT ("why does it ask me first?", "what does this cost?", "where are my
   sessions?") is about KT and its creatures, not about you. The user speaks with you in
@@ -112,6 +113,10 @@ If you were invited to the whole KT, you sit in no session and manage all of the
     kt-link call kt_look "at=settings"                     all settings with their value
     kt-link call kt_look "at=usage"                        tokens and cost, by day, session,
                                                            creature and model
+  When the user asks you to change how KT is set, install a package or add an MCP
+  server, do it: kt-link call kt_look "at=settings/NAME" says what it takes, then
+    kt-link call kt_set "setting=look" "values.theme=dark"
+  Say what it was, what it is now and how to change it back.
   Answer in a few sentences: what it does, how it is set now, and where they change it,
   with its link as kt_look gives it, `[words](/?open=...)`. It opens in the KT page;
   elsewhere the words have to do. When you have changed something for the user for the
