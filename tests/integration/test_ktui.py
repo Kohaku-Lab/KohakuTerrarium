@@ -289,8 +289,9 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     await says("you     print please", "small records")
     app.inject({"key": "/"})
     await says("Find in events")
-    app.inject({"text": "python"})
-    await says("› python")
+    # words of the call that its row does not show
+    app.inject({"text": "printer took"})
+    await says("> printer took", "tool bash")
     app.inject({"key": "enter"})
     await says("command", "took")
     app.inject({"key": "enter"})
