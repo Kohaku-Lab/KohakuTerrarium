@@ -270,6 +270,9 @@ A graph on one node never asks the host.
 
 - While a node that a change needs is away, nothing changes and the answer says
   since when. It is not carried out later either. A `group_send` message waits.
+- When a creature is removed while the node of one of its children is away, that
+  child goes to the creator above when its node is back, unless the host was
+  restarted in between.
 - Without the host a creature still changes the part of its team on its own node.
 - When a node's part of a graph falls apart but creatures elsewhere still connect
   the pieces, they stay one graph.

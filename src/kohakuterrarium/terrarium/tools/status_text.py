@@ -52,8 +52,10 @@ def _elsewhere(snapshot: dict[str, Any]) -> str:
     lines = []
     own, *others = snapshot.get("machines") or [{}]
     if others:
-        machines = [f"{own['machine']} (yours)", *(_machine(part) for part in others)]
-        lines.append(f"This group runs on several machines: {', '.join(machines)}.")
+        named = {part["machine"]: _machine(part) for part in others}
+        machines = {**named, own["machine"]: f"{own['machine']} (yours)"}
+        first = [machines.pop(own["machine"]), *machines.values()]
+        lines.append(f"This group runs on several machines: {', '.join(first)}.")
         if any("away_since" in part or part.get("silent") for part in others):
             lines.append("Of a machine that is away you see what was known last.")
     unseen = snapshot.get("unseen") or {}
