@@ -342,7 +342,6 @@ class AgentTurnMixin:
             future.set_result(TurnOutcome(status="rejected", was_primary=False))
         else:
             self._event_inbox.put(env)
-            self._flush_trigger_backlog_stash()
         return env
 
     async def _withdraw_awaiting(self, env: EventEnvelope) -> None:

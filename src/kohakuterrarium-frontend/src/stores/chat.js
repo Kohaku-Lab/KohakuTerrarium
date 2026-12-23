@@ -60,6 +60,8 @@ import { ensureBuiltinWidgetRenderers } from "@/components/chat/widgets/builtin"
 import { legacyKindOf, widgetFromMessage } from "@/components/chat/widgets/widgetModel"
 import { helloRenderers, watchHelloRenderers } from "@/ext/widgets"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/utils/uiPrefs"
+import { asShown } from "@/utils/inboundMessage"
+import { syncQueuedMessages } from "@/utils/waitingEvents"
 import { openSocket } from "@/utils/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
@@ -1421,7 +1423,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     return compact
   }
 
-  for (const evt of events) {
+  for (const logged of events) {
+    const evt = asShown(logged)
     const t = evt.type
     const jobId = evt.job_id || evt.call_id || ""
     if (jobId && (t === "tool_call" || t === "subagent_call")) {
@@ -2571,6 +2574,9 @@ const _chatStoreOptions = {
      * @type {Object<string, Array<{id: string, content: string, timestamp: string}>>}
      */
     queuedMessagesByTab: {},
+    // Events the backend holds for the next round of a tab's creature; see
+    // ``utils/waitingEvents.js``. Never part of the transcript.
+    waitingByTab: {},
     /** @type {number} Monotonic token to ignore stale history/WS callbacks after instance switches */
     _instanceGeneration: 0,
     /** @type {Record<string, {active: boolean, expectedBranchByTurn?: Record<string, number>}>} Tabs needing canonical replay after regen/edit streaming finishes */
@@ -2917,6 +2923,7 @@ const _chatStoreOptions = {
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
+      this.waitingByTab = {}
       this.processingByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
@@ -4409,6 +4416,19 @@ const _chatStoreOptions = {
       queue.splice(idx, 1)
     },
 
+    /** Take over the backend's list of events that wait for ``source``. */
+    _applyWaiting(source, waiting) {
+      if (!source) return
+      const list = Array.isArray(waiting) ? waiting : []
+      this.waitingByTab[source] = list
+      const queue = this.queuedMessagesByTab[source] || []
+      const rows = this.messagesByTab[source] || []
+      const synced = syncQueuedMessages(queue, list, (id) => rows.some((row) => row.eventId === id))
+      if (synced.length !== queue.length || synced.some((row, i) => row !== queue[i])) {
+        this.queuedMessagesByTab[source] = synced
+      }
+    },
+
     _trackRunningJob(source, data) {
       if (data.replay || data.history) return null
       const at = data.activity_type
@@ -4507,7 +4527,13 @@ const _chatStoreOptions = {
         return
       }
 
+      if (at === "event_queue") {
+        this._applyWaiting(source, data.waiting)
+        return
+      }
+
       if (at === "session_info") {
+        if (Array.isArray(data.waiting)) this._applyWaiting(source, data.waiting)
         if (Object.prototype.hasOwnProperty.call(data, "model_recovery")) {
           if (data.model_recovery) {
             this._updateModelRecovery(source, { ...data.model_recovery, type: "model_recovery" })
@@ -4646,6 +4672,11 @@ const _chatStoreOptions = {
       // fetch must not be reverted to "running" by the stale replay).
       if (runningKey === null) {
         this._historyMutationSeqByTab[source] = (this._historyMutationSeqByTab[source] || 0) + 1
+      }
+
+      // A notice stands between two rounds: the text after it is a new reply.
+      if (["wire_inbound", "background_result", "trigger_fired"].includes(at)) {
+        this._closeStreamingAssistant(source)
       }
 
       if (at === "wire_inbound") {
@@ -7144,6 +7175,7 @@ const _chatStoreOptions = {
       this._attentionStreamTextByTab = {}
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
+      this.waitingByTab = {}
       this.processingByTab = {}
       this.eventsByTab = {}
       this.modelRecoveryByTab = {}

@@ -18,7 +18,7 @@ from kohakuterrarium.terrarium.guest.seat import record_of
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 from kohakuterrarium.terrarium.tools.permission import join_refusal
-from kohakuterrarium.terrarium.wiring.output import notify_inbound_delivery
+from kohakuterrarium.terrarium.wiring.output import inbound_notice
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -114,10 +114,10 @@ async def _to_creature(
         raise InvalidRequestError(f"{target.name} is stopped.")
     message_id = _record(guest, target.name, text)
     reply = ReplyCapture() if ask else None
-    delivery = deliver_direct(guest, target, text, "group_send", reply=reply)
+    deliver_direct(guest, target, text, "group_send", reply=reply)
     if reply is not None:
         answer = asyncio.create_task(
-            _return_answer(guest, target, reply, delivery, message_id),
+            _return_answer(guest, target, reply, message_id),
             name=f"guest-answer-{message_id}",
         )
         _awaited.add(answer)
@@ -147,11 +147,9 @@ async def _return_answer(
     guest: "Creature",
     target: "Creature",
     reply: ReplyCapture,
-    delivery: asyncio.Task,
     asked: str,
 ) -> None:
     """Hand the guest the text of the turn its question caused."""
-    await asyncio.wait({delivery})
     if not reply.joined:
         reply.close()
     parts = []
@@ -165,8 +163,7 @@ async def _return_answer(
         source_event_type="answer",
     )
     event.context["reply_to"] = asked
-    notify_inbound_delivery(
-        guest.agent,
+    event.notice = inbound_notice(
         source=target.name,
         to=guest.name,
         content=text,
@@ -174,4 +171,4 @@ async def _return_answer(
         source_event_type="answer",
         turn_index=0,
     )
-    await guest.agent._process_event(event)
+    guest.agent.post_event(event)

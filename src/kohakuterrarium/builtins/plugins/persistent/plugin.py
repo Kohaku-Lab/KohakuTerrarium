@@ -27,7 +27,7 @@ from kohakuterrarium.builtins.plugins.persistent.state import (
     Wake,
 )
 from kohakuterrarium.builtins.plugins.persistent.tool import TOOL_NAME, WakeLaterTool
-from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginContext,
@@ -75,7 +75,6 @@ class PersistentPlugin(BasePlugin):
         self._state = PersistentState()
         self._changed = asyncio.Event()
         self._scheduler: asyncio.Task | None = None
-        self._deliveries: set[asyncio.Task] = set()
         self._turn_kind = ""
         self._turn_tool_calls = 0
         self._tool = WakeLaterTool(self)
@@ -288,7 +287,11 @@ class PersistentPlugin(BasePlugin):
         return None if due is None else max(0.0, due - self._clock())
 
     async def _run(self) -> None:
-        """Sleep until something is due, then deliver it once the agent is idle."""
+        """Sleep until something is due, then queue it for the agent.
+
+        A wake is queued when it is due, also during a turn; a check only makes
+        sense for an idle agent and waits for one.
+        """
         while True:
             self._changed.clear()
             delay = self._next_delay()
@@ -297,7 +300,7 @@ class PersistentPlugin(BasePlugin):
                 continue
             except asyncio.TimeoutError:
                 pass
-            if self._busy():
+            if self._busy() and not self._takes_wake():
                 await asyncio.sleep(self._busy_poll_s)
                 continue
             try:
@@ -332,17 +335,17 @@ class PersistentPlugin(BasePlugin):
             type=EventType.TIMER,
             content=text,
             context={"trigger": "persistent", WAKE_CONTEXT_KEY: kind},
-        )
-        stage = getattr(agent, "_stage_trigger_notice", None)
-        if callable(stage):
-            stage(
-                event,
+            notice=EventNotice(
+                "trigger_fired",
                 f"[persistent] {kind}",
-                {"trigger_id": "persistent", "event_type": event.type, "content": text},
-            )
-        task = asyncio.create_task(agent.inject_event(event), name="persistent_wake")
-        self._deliveries.add(task)
-        task.add_done_callback(self._deliveries.discard)
+                {
+                    "trigger_id": "persistent",
+                    "event_type": EventType.TIMER,
+                    "content": text,
+                },
+            ),
+        )
+        agent.post_event(event)
         logger.info("Persistent wake delivered", wake_kind=kind)
 
     # ── host access ──────────────────────────────────────────────────
@@ -356,6 +359,14 @@ class PersistentPlugin(BasePlugin):
         if agent is None or not getattr(agent, "_running", False):
             return True
         return self._in_turn()
+
+    def _takes_wake(self) -> bool:
+        """Whether a scheduled wake is due that the running turn can take."""
+        agent = self._agent()
+        if agent is None or not getattr(agent, "_running", False):
+            return False
+        now = self._clock()
+        return any(wake.due <= now for wake in self._state.wakes)
 
     def _in_turn(self) -> bool:
         lock = getattr(self._agent(), "_processing_lock", None)

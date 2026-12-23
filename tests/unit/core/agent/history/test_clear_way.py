@@ -406,15 +406,12 @@ class TestClearDuringGeneratingTurn:
         finally:
             await agent.stop()
 
-    async def test_requeue_in_front_returns_drained_run_to_inbox(self, tmp_path):
-        """The exact drained-batch race for ``_requeue_in_front``.
-
-        Two fire-and-forget NON-stackable events land back-to-back so ONE
-        drain claims both into a single two-run batch. The first run's turn
-        is mid-flight when the clear flow takes the hold; the consumer must
-        requeue the not-yet-run second envelope to the inbox FRONT (order
-        kept), then process: interrupted first turn → rerun → second run —
-        no envelope lost or duplicated."""
+    async def test_a_turn_waiting_behind_the_cleared_one_runs_after_the_rerun(
+        self, tmp_path
+    ):
+        """Two events that each keep their own turn land back-to-back. The first
+        turn is mid-flight when the clear flow takes the hold; the second stays
+        queued, then runs once: interrupted first turn → rerun → second."""
         agent = Agent(
             _cfg(tmp_path),
             llm=ScriptedLLM(
@@ -434,11 +431,9 @@ class TestClearDuringGeneratingTurn:
             second = create_user_input_event("second")
             second.stackable = False
             second_future: asyncio.Future = asyncio.get_running_loop().create_future()
-            # Back-to-back without an await: one drain claims both.
             agent._event_inbox.put(_make_env(first))
             agent._event_inbox.put(EventEnvelope(second, future=second_future))
-            # The first run's turn is now generating; the batch (with the
-            # second, not-yet-run envelope) is held by the consumer.
+            # The first turn is generating; the second waits in the inbox.
             for _ in range(400):
                 await asyncio.sleep(0.01)
                 if _active_run(agent) is not None and any(
@@ -448,29 +443,12 @@ class TestClearDuringGeneratingTurn:
                     break
             else:
                 raise AssertionError("first turn never started")
-            assert len(agent._event_inbox) == 0
-
-            requeued: list[tuple[list, list]] = []
-            orig = agent._requeue_in_front
-
-            def spy(batch, run):
-                requeued.append(
-                    (
-                        [env.event.content for env in batch],
-                        [env.event.content for env in run],
-                    )
-                )
-                return orig(batch, run)
-
-            agent._requeue_in_front = spy
+            assert len(agent._event_inbox) == 1
             await asyncio.wait_for(
                 agent.regenerate_last_response(on_busy="clear"), timeout=30
             )
-            # (1) The consumer requeued exactly the drained second run.
-            assert requeued == [(["first", "second"], ["second"])]
             await _drain_turn(agent)
-            # (3) Nothing lost or duplicated; the requeued run's future
-            # resolved (the requeued envelope ran exactly once).
+            # Nothing lost or duplicated; the second turn ran exactly once.
             assert len(agent._event_inbox) == 0
             assert second_future.done()
             assert second_future.result().status == "ok"
@@ -480,7 +458,7 @@ class TestClearDuringGeneratingTurn:
                 if m.role == "user"
             ]
             assert users == ["first", "second"]
-            # (2) Order: interrupted first run (no reply) → rerun → second.
+            # Order: interrupted first run (no reply) → rerun → second.
             assistants = [
                 m.get_text_content()
                 for m in agent.controller.conversation.get_messages()

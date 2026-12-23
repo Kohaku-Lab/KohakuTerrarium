@@ -115,6 +115,7 @@ class ChannelTrigger(BaseTrigger):
                 self._registry = self._session.channels
             else:
                 self._registry = get_channel_registry()
+        self.subscribe()
         logger.debug("Channel trigger started", channel=self.channel_name)
 
     def to_resume_dict(self) -> dict[str, Any]:
@@ -140,11 +141,31 @@ class ChannelTrigger(BaseTrigger):
             ignore_sender_id=data.get("ignore_sender_id"),
         )
 
-    async def _on_stop(self) -> None:
-        """Clean up subscription and log stop."""
+    def subscribe(self) -> None:
+        """Receive every message that is sent on the broadcast channel from now on."""
+        if self._subscription is not None or self._registry is None:
+            return
+        channel = self._registry.get(self.channel_name)
+        if isinstance(channel, AgentChannel):
+            self._subscription = channel.subscribe(
+                self.subscriber_id or f"trigger_{self.channel_name}_{id(self):x}"
+            )
+
+    def release(self) -> list[TriggerEvent]:
+        """Stop listening and return what was received but not read yet."""
+        unread = self.drain_ready() if self._subscription is not None else []
+        self._running = False
+        self._unsubscribe()
+        return unread
+
+    def _unsubscribe(self) -> None:
         if self._subscription is not None:
             self._subscription.unsubscribe()
             self._subscription = None
+
+    async def _on_stop(self) -> None:
+        """Clean up subscription and log stop."""
+        self._unsubscribe()
         logger.debug("Channel trigger stopped", channel=self.channel_name)
 
     async def wait_for_trigger(self) -> TriggerEvent | None:
@@ -158,9 +179,7 @@ class ChannelTrigger(BaseTrigger):
             try:
                 # Bounded receives let stop requests terminate an otherwise idle wait.
                 if isinstance(channel, AgentChannel):
-                    if self._subscription is None:
-                        sub_id = self.subscriber_id or f"trigger_{self.channel_name}"
-                        self._subscription = channel.subscribe(sub_id)
+                    self.subscribe()
                     msg = await self._subscription.receive(timeout=1.0)
                 else:
                     msg = await channel.receive(timeout=1.0)
@@ -175,15 +194,13 @@ class ChannelTrigger(BaseTrigger):
 
     def drain_ready(self) -> list[TriggerEvent]:
         """Drain queued messages while applying the normal sender filters."""
-        if not self._running or self._registry is None:
-            return []
-        channel = self._registry.get_or_create(self.channel_name)
-        if isinstance(channel, AgentChannel):
-            source: Any = self._subscription
-        else:
-            source = channel
+        source: Any = self._subscription
         if source is None:
-            return []
+            if not self._running or self._registry is None:
+                return []
+            source = self._registry.get_or_create(self.channel_name)
+            if isinstance(source, AgentChannel):
+                return []
         events: list[TriggerEvent] = []
         while True:
             msg = source.try_receive()
