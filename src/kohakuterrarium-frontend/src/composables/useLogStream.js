@@ -12,7 +12,7 @@
 
 import { onMounted, onUnmounted, ref } from "vue"
 
-import { wsUrl as _wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 const BUFFER_SIZE = 5000
 
@@ -35,7 +35,7 @@ export function useLogStream({ autoConnect = true } = {}) {
     closedByCaller = false
     let socket
     try {
-      socket = new WebSocket(_wsUrl("/ws/logs"))
+      socket = openSocket("/ws/logs")
     } catch (err) {
       error.value = String(err)
       scheduleReconnect()

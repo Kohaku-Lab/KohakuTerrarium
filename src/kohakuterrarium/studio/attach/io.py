@@ -7,6 +7,7 @@ channel history and live messages through the same websocket.
 
 import asyncio
 import time
+from dataclasses import asdict
 from functools import partial
 from typing import Any
 
@@ -39,6 +40,11 @@ from kohakuterrarium.studio.attach.widget_frames import (
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
 from kohakuterrarium.studio.sessions.find import find_addressed
 from kohakuterrarium.terrarium import TerrariumService
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.creature.typed_input import (
+    is_typed_command,
+    run_typed_command,
+)
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.utils.logging import get_logger
 
@@ -223,6 +229,7 @@ async def _attach_io_remote(
     service: "TerrariumService",
     creature_info: Any,
     session_id: str,
+    authority: CommandAuthority = CommandAuthority(),
 ) -> None:
     """Proxy a full-fidelity attachment to the creature's remote worker.
 
@@ -239,7 +246,7 @@ async def _attach_io_remote(
         demux=service.demux,
         target_node=home,
         namespace="terrarium.attach",
-        body={"creature_id": cid, "session_id": session_id},
+        body={"creature_id": cid, "session_id": session_id, **asdict(authority)},
     )
 
 
@@ -264,8 +271,12 @@ async def attach_io(
     service: "TerrariumService",
     session_id: str,
     creature_id: str,
+    *,
+    authority: CommandAuthority = CommandAuthority(),
 ) -> None:
     """Run a local or proxied creature attachment until disconnection.
+
+    A typed command runs with ``authority``; no client frame can change it.
 
     Local creatures receive secondary output sinks directly. Remote creatures are
     attached through their worker because the controller has no local agent router.
@@ -290,7 +301,9 @@ async def attach_io(
                 break
         if primary is not None:
             try:
-                await attach_io_cluster(websocket, service, primary, creature_id)
+                await attach_io_cluster(
+                    websocket, service, primary, creature_id, authority
+                )
                 return
             except KeyError:
                 # A stale cluster view degrades to a single-worker attachment.
@@ -298,7 +311,7 @@ async def attach_io(
         info = await find_session_creature(service, session_id, creature_id)
         if info is None:
             raise KeyError(creature_id)
-        await _attach_io_remote(websocket, service, info, session_id)
+        await _attach_io_remote(websocket, service, info, session_id, authority)
         return
     agent = creature.agent
 
@@ -524,6 +537,19 @@ async def attach_io(
                     pending_id,
                     branch_view=data.get("branch_view"),
                     wake=partial(engine.wake, target_creature),
+                    command=(
+                        partial(
+                            run_typed_command,
+                            target_agent,
+                            content,
+                            creature_id=target_creature.creature_id,
+                            authority=authority,
+                            service=service,
+                            engine=engine,
+                        )
+                        if is_typed_command(target_agent, content)
+                        else None
+                    ),
                 )
             )
             input_tasks.append(task)

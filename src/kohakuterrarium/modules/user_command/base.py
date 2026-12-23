@@ -97,6 +97,11 @@ class UserCommandContext:
     output_fn: Callable[[str], None] | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 
+    @property
+    def in_terminal(self) -> bool:
+        """Whether the command was typed in a terminal front end of the agent."""
+        return bool(self.extra.get("terminal", True))
+
     async def wake_for_rerun(self) -> None:
         """Start the addressed creature if its engine holds it stopped."""
         engine, creature_id = self.extra.get("engine"), self.extra.get("creature_id")
