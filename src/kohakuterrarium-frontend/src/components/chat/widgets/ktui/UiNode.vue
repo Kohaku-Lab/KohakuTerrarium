@@ -71,7 +71,7 @@
     <UiFileData v-else-if="fromFile && type === 'chart'" v-slot="plot" :src="fileSrc" :chart="fileChart">
       <UiChart :kind="node.kind" :labels="plot.labels" :series="plot.series" v-bind="chartLook" />
     </UiFileData>
-    <UiChart v-else-if="type === 'chart'" :kind="node.kind" :labels="listOf(node.labels)" :series="seriesOf(node.series)" v-bind="chartLook" />
+    <UiChart v-else-if="type === 'chart'" :kind="node.kind" :labels="filled(node.labels)" :series="seriesOf(node.series)" v-bind="chartLook" />
     <UiDiagram v-else-if="type === 'diagram'" :source="text(node.source)" :title="node.title ? text(node.title) : ''" />
     <UiExtra v-else-if="EXTRA_TYPES.has(type)" :node="node" :scope="scope" :path="path" />
 
@@ -202,12 +202,17 @@ function listOf(value) {
   return Array.isArray(out) ? out : []
 }
 
+/** A list with the templates inside it filled in, nested lists included. */
+function filled(value) {
+  return resolveDeep(listOf(value), props.scope)
+}
+
 function optionsOf(value) {
   return normalizeOptions(listOf(value))
 }
 
 function seriesOf(value) {
-  return listOf(value).map((s) => (s && typeof s === "object" ? { name: display(s.name ?? ""), data: Array.isArray(valueOf(s.data)) ? valueOf(s.data) : [] } : { name: "", data: [] }))
+  return listOf(value).map((s) => (s && typeof s === "object" ? { name: display(s.name ?? ""), data: filled(s.data) } : { name: "", data: [] }))
 }
 
 function num(value, fallback) {

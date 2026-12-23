@@ -43,7 +43,7 @@ const SPEC = {
       {
         type: "chart",
         kind: "bar",
-        labels: ["a", "b"],
+        labels: ["a", "of {{ people }}"],
         series: [{ name: "s", data: [1, "{{ people }}"] }],
       },
       {
@@ -103,6 +103,8 @@ describe("kt.ui renderer", () => {
     expect(cells).toEqual(["tea", "2", "cake", "1"])
     expect(wrapper.find('[data-test="ktui-chart"]').attributes("data-kind")).toBe("bar")
     expect(wrapper.findAll("path.ktui-chart-mark")).toHaveLength(2)
+    expect(wrapper.findAll(".ktui-chart-value").map((v) => v.text())).toEqual(["1", "3"])
+    expect(wrapper.findAll('[data-test="ktui-chart-place"]')[1].text()).toBe("of 3")
     expect(wrapper.find("img").exists()).toBe(false)
     expect(wrapper.text()).toContain("remote: Only an image inside the working directory")
   })

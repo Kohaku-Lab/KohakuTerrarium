@@ -90,10 +90,7 @@ describe("kt.ui charts", () => {
       series: [{ data: many }],
     })
     expect(w.findAll("path.ktui-chart-mark")).toHaveLength(199)
-    const shown = texts(w, "place")
-    expect(shown[0]).toBe("0")
-    expect(shown.length).toBeGreaterThan(4)
-    expect(shown.length).toBeLessThan(14)
+    expect(texts(w, "place")).toEqual(["0", "50", "100", "150"])
     expect(w.findAll(".ktui-chart-value")).toHaveLength(0)
   })
 
