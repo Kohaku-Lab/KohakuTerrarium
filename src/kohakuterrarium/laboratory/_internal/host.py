@@ -399,6 +399,11 @@ class HostEngine:
             self._pending_request_targets.pop(request_id, None)
             self._pending_asks.pop(request_id, None)
 
+    def lab_version_of(self, node_id: str) -> str:
+        """The laboratory version of a connected client, empty for any other."""
+        client = self._clients.get(node_id)
+        return client.lab_version if client is not None else ""
+
     def patience_with(self, node_id: str) -> float:
         """Seconds until a node counts as silent when nothing more comes from it.
 

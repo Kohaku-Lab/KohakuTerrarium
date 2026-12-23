@@ -15,7 +15,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
-from kohakuterrarium.laboratory.adapters.delivery import held
+from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.sessions.remote_meta import (

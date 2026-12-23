@@ -3986,6 +3986,8 @@ const _chatStoreOptions = {
         this._handlePearlVersion(source, data)
       } else if (data.type === "widget_ack") {
         this._handleWidgetAck(source, data)
+      } else if (data.type === "input_waits") {
+        noteDelivery({ held_for: [data.machine] })
       } else if (data.type === "input_queued") {
         this._handlePendingAck(source, data, "queued")
       } else if (data.type === "input_edit_ack") {

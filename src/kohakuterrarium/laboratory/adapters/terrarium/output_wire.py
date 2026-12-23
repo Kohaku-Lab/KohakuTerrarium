@@ -12,12 +12,13 @@ from typing import Any
 from kohakuterrarium.core.channel import generate_message_id
 from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
+from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
     RequestFailedError,
     RequestRefusedError,
 )
-from kohakuterrarium.laboratory.adapters.delivery.held import Delivery, HeldMessages
-from kohakuterrarium.laboratory.adapters.delivery.seen import SeenMessages
+from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
+from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.utils.logging import get_logger
 
@@ -128,7 +129,8 @@ class TerrariumOutputWireAdapter:
         """Try once to hand an event to its target."""
         peer, body = message
         try:
-            result = await self._request(peer, _MSG_INJECT, body)
+            request = self._request(peer, _MSG_INJECT, body)
+            result = await while_heard(self._messenger, peer, request)
         except (RequestRefusedError, RequestFailedError):
             return Delivery.LOST
         except Exception:

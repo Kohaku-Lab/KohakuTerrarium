@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
 from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.laboratory._internal.app.heard import NodeSilentError
 from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
@@ -328,6 +329,17 @@ def unheard_home(
     return None
 
 
+async def holder_of_graph(service: "MultiNodeTerrariumService", graph_id: str) -> str:
+    """As :func:`resolve_graph_home`, and the worker on record when that is silent."""
+    try:
+        return await resolve_graph_home(service, graph_id)
+    except NodeSilentError:
+        holder = graph_homes(service).get(graph_id)
+        if holder is None:
+            raise
+        return holder
+
+
 async def resolve_graph_home(
     service: "MultiNodeTerrariumService", graph_id: str
 ) -> str:
@@ -555,6 +567,7 @@ __all__ = [
     "bind_home",
     "creature_graph_id",
     "graph_homes",
+    "holder_of_graph",
     "list_creatures_fanout",
     "purge_node_caches",
     "resolve_cluster_target",

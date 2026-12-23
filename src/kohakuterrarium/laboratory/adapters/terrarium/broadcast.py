@@ -12,12 +12,13 @@ from typing import Any
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.events import create_error_event
 from kohakuterrarium.laboratory._internal.app.app import AppMessage, error_kind
+from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
     RequestFailedError,
     RequestRefusedError,
 )
-from kohakuterrarium.laboratory.adapters.delivery.held import Delivery, HeldMessages
-from kohakuterrarium.laboratory.adapters.delivery.seen import SeenMessages
+from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
+from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.logging import get_logger
@@ -91,13 +92,14 @@ class TerrariumBroadcastAdapter:
         """Try once to hand a message to a peer."""
         graph_id, channel = body["graph_id"], body["channel"]
         try:
-            answer = await self._node.request(
+            request = self._node.request(
                 to_node=peer,
                 namespace=self.NAMESPACE,
                 type="inject",
                 body=body,
                 timeout=self.REQUEST_TIMEOUT,
             )
+            answer = await while_heard(self._node, peer, request)
         except (RequestRefusedError, RequestFailedError) as exc:
             reason = str(exc)
         except Exception:

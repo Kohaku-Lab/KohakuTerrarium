@@ -32,8 +32,16 @@ async def refuse_client(websocket: WebSocket, **reason: Any) -> None:
         logger.debug("the client left before the refusal", error=str(exc))
 
 
+# Passes a frame of the client on to the node.
+TakeFrame = Callable[[dict[str, Any]], Awaitable[None]]
+
+
 async def bridge_stream(
-    websocket: WebSocket, stream: NodeStream, *, show: ShowFrame | None = None
+    websocket: WebSocket,
+    stream: NodeStream,
+    *,
+    show: ShowFrame | None = None,
+    take: TakeFrame | None = None,
 ) -> None:
     """Pass frames both ways until the client leaves or the stream ends.
 
@@ -41,7 +49,7 @@ async def bridge_stream(
     says so.
     """
     outgoing = asyncio.create_task(_send_frames(websocket, stream, show))
-    incoming = asyncio.create_task(_receive_frames(websocket, stream))
+    incoming = asyncio.create_task(_receive_frames(websocket, take or stream.send))
     try:
         await asyncio.wait({outgoing, incoming}, return_when=asyncio.FIRST_COMPLETED)
     finally:
@@ -65,9 +73,9 @@ async def bridge_stream(
         await websocket.close()
 
 
-async def _receive_frames(websocket: WebSocket, stream: NodeStream) -> None:
+async def _receive_frames(websocket: WebSocket, take: TakeFrame) -> None:
     while True:
-        await stream.send(await websocket.receive_json())
+        await take(await websocket.receive_json())
 
 
 async def _send_frames(
