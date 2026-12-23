@@ -1,4 +1,4 @@
-import { axolotl } from './axolotl.mjs'
+import { body } from './body.mjs'
 
 const count = (value) => (Array.isArray(value) ? value.length : Number(value) || 0)
 const counts = ({ prompt = false, model = false, tools = 0, triggers = 0, subagents = 0 } = {}) => ({ prompt, model, tools: count(tools), triggers: count(triggers), subagents: count(subagents) })
@@ -19,7 +19,7 @@ const counts = ({ prompt = false, model = false, tools = 0, triggers = 0, subage
 export function drawCreature(creature = {}, { size = 64, state = 'idle', part = size <= 22 ? 'head' : 'whole', flip = false, still = false, label = '' } = {}) {
   const { coat = 'state', privileged = false, own } = creature
   const detail = size <= 22 ? 0 : size <= 44 ? 1 : 2
-  const inside = axolotl({ ...counts(creature), privileged, own: counts(own) }, { state, detail, part })
+  const inside = body({ ...counts(creature), privileged, own: counts(own) }, { state, detail, part })
   const name = label ? ` role="img" aria-label="${escape(label)}"` : ' aria-hidden="true"'
   const classes = `kc kc-coat-${coat} kc-is-${state}${still ? ' kc-still' : ''}`
   return `<svg class="${classes}" width="${size}" height="${size}" viewBox="0 0 100 100"${name}>${flip ? `<g transform="translate(100 0) scale(-1 1)">${inside}</g>` : inside}</svg>`

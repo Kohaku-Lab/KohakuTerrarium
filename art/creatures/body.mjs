@@ -1,7 +1,7 @@
 import { at, curve, dot, line, mix, path, polar, range, spine, turn } from './shapes.mjs'
 
 /**
- * The axolotl. Its coat is the prompt, its branched horns are the model, the
+ * The creature. Its coat is the prompt, its branched horns are the model, the
  * spines of its crest are tools, its whiskers are triggers, and the small fish
  * beside it are sub-agents. Idle it sleeps curled up, working it swims, waiting
  * it stands up and raises a hand.
@@ -18,7 +18,7 @@ const width = (s) => {
   return mix(from, to, (s - a) / (b - a))
 }
 
-export function axolotl(creature, { state, detail, part }) {
+export function body(creature, { state, detail, part }) {
   if (part === 'head') return portrait(creature, { state, detail })
   const { tools, subagents, privileged, own } = creature
   const pose = POSES[state]
