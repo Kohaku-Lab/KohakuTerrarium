@@ -21,12 +21,17 @@ let onPage = null
 let traversing = null
 let syncTimer = null
 let listening = false
+// Whether this page was used since it loaded, and the entries left alone until then.
+let used = false
+let spare = 0
 
 const depth = () => Math.max(0, window.history.state?.[DEPTH] || 0)
 const levels = () => (pages ? pages.length - 1 : 0) + overlays.reduce((n, o) => n + o.levels, 0)
 
 // Chrome's Back skips an entry that the page left without ever being touched.
 const mayAdd = () => navigator.userActivation?.hasBeenActive ?? true
+// Until then an entry too many may belong to a window that a reload opens again.
+const mayDrop = () => used || mayAdd()
 
 /** The entry's own fields, without ours when there is nothing to say. */
 function stateAt(level) {
@@ -41,6 +46,8 @@ function sync() {
   syncTimer = null
   if (traversing !== null) return
   const extra = depth() - levels()
+  spare = mayDrop() ? 0 : Math.max(0, extra)
+  if (spare) return
   if (extra > 0) {
     traversing = setTimeout(settle, TRAVERSAL_MS)
     window.history.go(-extra)
@@ -72,7 +79,9 @@ function onPopState() {
     settle()
     return
   }
-  let over = levels() - depth()
+  used = true
+  let over = levels() - depth() + spare
+  spare = 0
   // From the top down; one that refuses to close stays open and gets its entry again.
   for (const overlay of [...overlays].reverse()) {
     for (let level = overlay.levels; level > 0 && over > 0; level -= 1, over -= 1) overlay.close()
@@ -85,7 +94,8 @@ function onPopState() {
 }
 
 function onGesture() {
-  if (depth() < levels()) scheduleSync()
+  used = true
+  if (depth() !== levels()) scheduleSync()
 }
 
 function listen() {
@@ -139,7 +149,8 @@ export function _resetTouchHistoryForTests() {
   clearTimeout(traversing)
   clearTimeout(syncTimer)
   traversing = syncTimer = null
-  listening = false
+  listening = used = false
+  spare = 0
   window.removeEventListener("popstate", onPopState)
   for (const type of GESTURES) window.removeEventListener(type, onGesture, { capture: true })
 }
