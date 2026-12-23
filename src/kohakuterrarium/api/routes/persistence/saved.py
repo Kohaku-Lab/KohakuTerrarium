@@ -60,6 +60,9 @@ from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_st
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions.lifecycle import end_session
 from kohakuterrarium.studio.sessions.registry import release_stale_store
+from kohakuterrarium.terrarium.multi_node.record import awaited_graphs
+from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -228,6 +231,14 @@ async def _stop_live_session_holders(
         # A store left open by a failed resume survives the stop above; closing
         # it here is what actually frees the writer lock.
         release_stale_store(service, path)
+        _release_copy(service, normalize_session_stem(path))
+
+
+def _release_copy(service: Any, session_id: str) -> None:
+    """Close the copy of a worker's session, unless a worker runs it."""
+    mirror = getattr(service, "mirror", None)
+    if mirror is not None and session_id not in graph_homes(service):
+        mirror.release(session_id)
 
 
 @router.delete("/{session_name}")
@@ -276,6 +287,7 @@ async def delete_session(
     if messages is not None:
         names = {normalize_session_stem(Path(path)) for path in deleted_paths}
         messages.forget(names | {session_name})
+        forget_graphs(service, names & awaited_graphs(service))
     # File deletion also removes the corresponding session-index entries.
     return {
         "status": "deleted",

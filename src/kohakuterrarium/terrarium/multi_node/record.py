@@ -289,6 +289,11 @@ def record_of(service: object) -> HostRecord:
     return getattr(service, "_record", None) or HostRecord()
 
 
+def awaited_graphs(service: object) -> set[str]:
+    """Graphs of teams that ended with their worker's process and can be resumed."""
+    return {graph_id for _node, graph_id in record_of(service).awaited}
+
+
 def is_being_resumed(service: object, graph_id: str) -> bool:
     """Whether a resume of the graph runs: which worker gets it is not settled yet."""
     claims = getattr(service, "_id_claims", ())
@@ -346,6 +351,7 @@ __all__ = [
     "GraphHeld",
     "HostRecord",
     "Resumed",
+    "awaited_graphs",
     "held_before",
     "is_being_resumed",
     "put_back",
