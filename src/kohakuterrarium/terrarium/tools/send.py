@@ -19,7 +19,6 @@ from typing import Any
 import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.channel import ChannelMessage
-from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -27,7 +26,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
 )
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
-from kohakuterrarium.terrarium.graph.ownership import descendants
+from kohakuterrarium.terrarium.tools.across import link_of
 from kohakuterrarium.terrarium.tools.common import (
     err,
     missing_channel_error,
@@ -36,15 +35,12 @@ from kohakuterrarium.terrarium.tools.common import (
     resolve_target_or_error,
 )
 from kohakuterrarium.terrarium.tools.deliver import deliver_direct
-from kohakuterrarium.terrarium.tools.permission import join_refusal
+from kohakuterrarium.terrarium.tools.permission import join_refusal, message_refusal
 
 
-def _same_line(gctx: Any, target: Any) -> bool:
-    """Whether the target is the caller's parent or on the caller's team."""
-    caller_id = gctx.caller.creature_id
-    return gctx.graph.parent_links.get(
-        caller_id
-    ) == target.creature_id or target.creature_id in descendants(gctx.graph, caller_id)
+def _with_outside(gctx: Any, refusal: str) -> str:
+    outside = ", ".join(group_hooks.outside_names(gctx.engine))
+    return f"{refusal}. Outside the group: {outside}" if outside else refusal
 
 
 @register_builtin("group_send")
@@ -94,25 +90,20 @@ class GroupSendTool(BaseTool):
         if target_error is not None:
             if group_hooks.write_outside(gctx.engine, gctx.caller, to_id, message):
                 return ok({"delivered": True, "to": to_id})
-            outside = ", ".join(group_hooks.outside_names(gctx.engine))
-            if outside:
-                return err(f"{target_error.error}. Outside the group: {outside}")
-            return target_error
+            link = link_of(gctx)
+            if link is not None:
+                sent = await link.send(gctx.caller, to_id, message)
+                if sent.refusal:
+                    return err(_with_outside(gctx, sent.refusal))
+                return ok(sent.to_dict())
+            return err(_with_outside(gctx, target_error.error or ""))
         if target.creature_id == gctx.caller.creature_id:
             return err("group_send cannot target the caller itself")
         if not target.is_running:
             return err(f"target {target.name!r} is not running")
-        if not (
-            gctx.caller.is_privileged
-            or target.is_privileged
-            or is_guest(target)
-            or _same_line(gctx, target)
-        ):
-            return err(
-                "non-privileged creatures can only group_send to privileged "
-                "creatures, to the creature that spawned them and to creatures "
-                f"they spawned; {target.name!r} is none of these"
-            )
+        refusal = message_refusal(gctx, target)
+        if refusal:
+            return err(refusal)
         deliver_direct(gctx.caller, target, message, "group_send")
         # Generate a tracking id for the model's reference; the
         # underlying TriggerEvent doesn't carry one of its own.

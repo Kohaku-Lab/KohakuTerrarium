@@ -15,11 +15,13 @@ def deliver_direct(
     event_type: str,
     *,
     reply: ReplyCapture | None = None,
+    other_machine: bool = False,
 ) -> None:
     """Put ``message`` on ``target``'s queue as ``[direct from <source>]``.
 
     The receiver's chat shows it where a turn of the receiver takes it.
     ``reply`` collects the text ``target`` answers with, and the target is told so.
+    ``other_machine`` marks a source that does not run here.
     """
     sender = f"{source.name}, an agent outside KT" if is_guest(source) else source.name
     prompt = f"[direct from {sender}] {message}"
@@ -41,5 +43,6 @@ def deliver_direct(
         with_content=True,
         source_event_type=event_type,
         turn_index=0,
+        cross_node=other_machine,
     )
     target.agent.post_event(event, **({"capture": reply} if reply else {}))

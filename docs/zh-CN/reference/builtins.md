@@ -229,10 +229,11 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 - **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。
   参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
 - **`group_send`**：绕过频道，直接送消息给一只 Creature：呼叫者的创建者、自己的团队
-  或特权节点。
+  或特权节点，在其他机器上也可以。那台机器离线时消息会等待（`held_for`）。
   参数：`to`（必填）、`message`（必填）。
 - **`group_status`**：成员（状态、由谁生成、下面可以有多少）、频道（监听者、发送者、由谁
-  建立、是否关闭）、输出接线、还能生成多少，以及可生成的 Creature。
+  建立、是否关闭）、输出接线、还能生成多少，以及可生成的 Creature。列出所有机器上
+  的成员，以及机器从何时起离线。
   参数：`include_history`、`history_limit`、`include_spawnable`。
 - **`group_add_node`**：生成一只 Creature 作为呼叫者的孩子，可附上第一件任务。呼叫者
   下面不能有 Creature 时没有这个工具。配置文件中的 `group_spawn_child` 是同一个工具。

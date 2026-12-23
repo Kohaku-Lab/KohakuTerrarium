@@ -293,21 +293,13 @@ class TerrariumRuntimeAdapter:
                 return {"node_id": live}
 
             case "list_creatures":
-                return {
-                    "creatures": [
-                        pack_creature_info(creature_to_info(c))
-                        for c in self._engine.list_creatures()
-                    ]
-                }
+                found = await service.list_creatures()
+                return {"creatures": [pack_creature_info(info) for info in found]}
 
             case "get_creature_info":
                 # Fan-out reads use null to mean "not on this node" and continue elsewhere.
-                cid = msg.body["creature_id"]
-                try:
-                    creature = self._engine.get_creature(cid)
-                except KeyError:
-                    return {"creature_info": None}
-                return {"creature_info": pack_creature_info(creature_to_info(creature))}
+                info = await service.get_creature_info(msg.body["creature_id"])
+                return {"creature_info": info and pack_creature_info(info)}
 
             case "list_graphs":
                 return {
@@ -335,14 +327,12 @@ class TerrariumRuntimeAdapter:
                 }
 
             case "creature_status":
-                try:
-                    status = self._engine.status(msg.body["creature_id"])
-                except KeyError:
-                    return {"status": None}
-                return {"status": status}
+                return {
+                    "status": await service.creature_status(msg.body["creature_id"])
+                }
 
             case "status_snapshot":
-                return {"status": self._engine.status()}
+                return {"status": await service.status_snapshot()}
 
             case "apply_recipe":
                 llm = msg.body.get("llm")

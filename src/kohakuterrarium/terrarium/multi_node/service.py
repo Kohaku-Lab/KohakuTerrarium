@@ -64,6 +64,7 @@ from kohakuterrarium.terrarium.multi_node.replication import (
 )
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
+from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
 from kohakuterrarium.terrarium.multi_node.record import HostRecord
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
     MultiNodeRuntimeOptionsMixin,
@@ -146,6 +147,8 @@ class MultiNodeTerrariumService(
         self._retiring: dict[tuple[str, str], asyncio.Task] = {}
         self._remotes: dict[str, RemoteTerrariumService] = {}
         self.messages = MessagesToWorkers(host, self._remotes)
+        # Answers the group tools of a graph on several workers.
+        self.group = GroupHost(self)
         self._membership_epoch = 0
         self._home: dict[str, str] = {}  # creature_id → node_id
         self._drive_routes = DriveRouteCache()  # drive/delivery/proposal → home

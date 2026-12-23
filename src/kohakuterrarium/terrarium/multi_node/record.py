@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
         MultiNodeTerrariumService,
     )
+    from kohakuterrarium.terrarium.service.dto import CreatureInfo
 
 # Two worker graphs that are one team, and a channel one worker hears of another.
 Link = frozenset[tuple[str, str]]
@@ -43,6 +44,8 @@ class HostRecord:
     left: dict[str, float] = field(default_factory=dict)
     # What the absent workers' creatures are called: name -> (graph, worker, creature).
     names: dict[str, set[tuple[str, str, str]]] = field(default_factory=dict)
+    # Worker -> its creatures as it listed them last.
+    creatures: dict[str, tuple["CreatureInfo", ...]] = field(default_factory=dict)
     # Connected workers that said what they run since they joined.
     listed: set[str] = field(default_factory=set)
     resumed: dict[str, Resumed] = field(default_factory=dict)

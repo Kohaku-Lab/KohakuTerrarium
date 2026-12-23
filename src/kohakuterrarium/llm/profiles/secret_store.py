@@ -10,8 +10,8 @@ import os
 from pathlib import Path
 from types import ModuleType
 
-from kohakuterrarium.llm.profiles import changes
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -62,14 +62,15 @@ def backend_name() -> str:
     return type(_keyring().get_keyring()).__name__
 
 
+_settings_file = ParsedFile(json.loads)
+
+
 def configured_mode() -> str:
     """The chosen store: the environment override, else the saved choice, else the file."""
     chosen = os.environ.get(MODE_ENV, "")
     if not chosen:
         try:
-            chosen = json.loads(_settings_path().read_text(encoding="utf-8")).get(
-                "mode", ""
-            )
+            chosen = _settings_file.read(_settings_path()).get("mode", "")
         except (OSError, ValueError, AttributeError):
             chosen = ""
     return chosen if chosen in MODES else MODE_FILE
@@ -110,7 +111,6 @@ def _write_index(providers: list[str]) -> None:
     path = _index_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(sorted(set(providers))), encoding="utf-8")
-    changes.note()
 
 
 def get(provider: str) -> str:

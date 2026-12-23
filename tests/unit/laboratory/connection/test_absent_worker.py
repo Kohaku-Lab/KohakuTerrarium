@@ -10,71 +10,23 @@ import pytest
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.laboratory.delivery import held
-from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
-    TerrariumBroadcastAdapter,
-)
-from kohakuterrarium.laboratory.adapters.terrarium.output_wire import (
-    TerrariumOutputWireAdapter,
-)
-from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
-    TerrariumRuntimeAdapter,
-)
 from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
 from kohakuterrarium.session.sync import SessionMirrorWriter
-from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.claims import claim_ids
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.multi_node.record import held_before, resumed_on
 from kohakuterrarium.terrarium.multi_node.routing import resolve_graph_home
-from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.service.wire import pack_creature_info
 from kohakuterrarium.terrarium.tools.send import SendChannelTool
-from tests.helpers.lab_sockets import Heard, Wire, join, laboratory
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from tests.helpers.lab_sockets import Heard
+from tests.helpers.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
-
-
-@asynccontextmanager
-async def two_workers():
-    """A service with an engine on ``w1``, whose line can be cut, and on ``w2``."""
-    async with laboratory("w2") as (host, w2), Wire(host) as wire:
-        w1 = await join(host, "w1", over=wire)
-        coordination = Terrarium()
-        service = MultiNodeTerrariumService(host=host, coordination_engine=coordination)
-        TerrariumBroadcastAdapter(coordination, host)
-        relay = TerrariumOutputWireAdapter(coordination, host)
-        relay.set_name_cache(service._creature_name_cache)
-        relay.set_cluster_members(lambda one: service._record.team_of(service, one))
-        relay.set_is_away(service._record.is_away)
-        engines, links = {}, []
-        for node in (w1, w2):
-            engine = engines[node.client_id] = Terrarium()
-            TerrariumRuntimeAdapter(engine, node)
-            TerrariumBroadcastAdapter(engine, node)
-            TerrariumOutputWireAdapter(engine, node)
-            service.add_remote(node.client_id)
-
-        async def leave():
-            links.append(w1.link)
-            wire.cut_at_worker()
-            service.drop_remote("w1")
-
-        async def come_back():
-            wire.repair()
-            await wait_until(lambda: w1.link not in (0, links[-1]), timeout=10)
-            service.add_remote("w1")
-
-        service.leave, service.come_back, service.w2 = leave, come_back, w2
-        try:
-            yield service, engines, w1, w2
-        finally:
-            await w1.stop()
-            for engine in (*engines.values(), coordination):
-                await engine.shutdown()
 
 
 async def test_a_team_is_one_again_when_its_absent_worker_is_back():
@@ -138,21 +90,6 @@ async def test_what_an_absent_worker_runs_stays_its_own_until_the_user_moves_it(
         resumed_on(service, alice.graph_id, "w2")
         assert await service.list_creatures() == (alice,)
         assert service._home[alice.creature_id] == "w2"
-
-
-async def team_of_two(service, engines):
-    """``a`` on ``w1`` hears ``b`` on ``w2`` on the channel news."""
-    a = await service.add_creature(AgentConfig(name="a"), on_node="w1")
-    b = await service.add_creature(AgentConfig(name="b"), on_node="w2")
-    await service.connect(b.creature_id, a.creature_id, channel="news")
-    return engines["w1"].get_creature(a.creature_id), engines["w2"].get_creature(
-        b.creature_id
-    )
-
-
-def read_by(creature):
-    """All that the creature's model was given."""
-    return str(creature.agent.controller.conversation.to_messages())
 
 
 async def test_a_sender_is_told_that_a_message_waits_and_that_it_was_given_up(
