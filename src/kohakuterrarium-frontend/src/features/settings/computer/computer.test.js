@@ -185,6 +185,19 @@ describe("ComputerSection", () => {
     expect(row("windows.background").text()).toMatch(/One creature at a time.*can reach your files/)
   })
 
+  it("tells the stage in the language of the page, and an unknown one as it came", async () => {
+    const android = place("android", "setting_up", {
+      detail: "downloading emulator, 12 of 456 MB",
+    })
+    serve([place("linux.docker", "setting_up", { detail: "step 3 of 9" }), android])
+    const { row } = await open()
+    expect(row("linux.docker").text()).toContain("Step 3 of 9.")
+    expect(row("android").text()).toContain("Downloading emulator: 12 of 456 MB.")
+    android.detail = "polishing the glass"
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(row("android").text()).toContain("polishing the glass")
+  })
+
   it("leaves out the places of other systems", async () => {
     serve([
       place("linux.docker", "ready"),
