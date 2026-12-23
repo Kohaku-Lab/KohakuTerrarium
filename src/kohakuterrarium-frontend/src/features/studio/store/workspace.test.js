@@ -109,6 +109,46 @@ describe("studio workspace store", () => {
     expect(store.error).toBeNull()
   })
 
+  it("opens the folders in the order they are picked", async () => {
+    const answers = []
+    workspaceAPI.open.mockImplementation(
+      (root) => new Promise((done) => answers.push(() => done({ ...summary, root }))),
+    )
+    const store = useStudioWorkspaceStore()
+    const both = [store.open("/a"), store.open("/b")]
+    // The server hears of the second one only after it has opened the first.
+    await vi.waitFor(() => expect(answers).toHaveLength(1))
+    answers[0]()
+    await vi.waitFor(() => expect(answers).toHaveLength(2))
+    answers[1]()
+    await Promise.all(both)
+    expect(store.root).toBe("/b")
+  })
+
+  it.each([
+    ["hydrate", { ...summary, root: "/old" }],
+    ["hydrate", Object.assign(new Error("no workspace"), { status: 409 })],
+    ["refresh", { ...summary, root: "/old" }],
+    ["openFirst", { ...summary, root: "/old" }],
+    ["openFirst", new Error("gone")],
+  ])("%s() that answers after a folder was opened changes nothing", async (read, answer) => {
+    workspaceAPI.open.mockImplementation(async (root) => ({ ...summary, root }))
+    const store = useStudioWorkspaceStore()
+    await store.open("/old")
+    let settle
+    const asked = read === "openFirst" ? workspaceAPI.open : workspaceAPI.get
+    asked.mockReturnValueOnce(
+      new Promise((done, fail) => {
+        settle = () => (answer instanceof Error ? fail(answer) : done(answer))
+      }),
+    )
+    const reading = store[read]()
+    await store.open("/new")
+    settle()
+    await reading
+    expect(store.root).toBe("/new")
+  })
+
   it("clearRecent() wipes the list", async () => {
     workspaceAPI.open.mockResolvedValueOnce(summary)
     const store = useStudioWorkspaceStore()

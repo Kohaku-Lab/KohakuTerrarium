@@ -321,6 +321,27 @@ class TestWaitingMessages:
             assert adapter.peers_for("g", "news") == {"q"}
             await wait_until(lambda: node.told() == [("q", "one")])
 
+    async def test_they_follow_one_that_moved_while_the_speaker_did_not_run(
+        self, tmp_path
+    ):
+        session = SimpleNamespace(meta={}, path=None, close=lambda **_how: None)
+        async with self._process(tmp_path) as (adapter, _node):
+            adapter._engine._session_stores["g"] = session
+            await self._hear(adapter, "p")
+            await self._hear(adapter, "s", graph="another")
+            adapter._engine._session_stores.clear()
+
+        async with self._process(tmp_path) as (adapter, node):
+            adapter._engine._session_stores["g"] = session
+            how = await self._send(adapter, "one")
+            assert how == {"p": Delivery.HELD, "s": Delivery.HELD}
+            node.answers["q"] = {"ok": True}
+            await self._hear(adapter, "q")
+            assert adapter.peers_for("g", "news") == {"q", "s"}
+            await wait_until(lambda: node.told() == [("q", "one")])
+            assert adapter.waiting_of("a") == ["channel news on s"]
+            adapter._engine._session_stores.clear()
+
     async def test_what_nobody_hears_any_more_is_given_up(self, tmp_path):
         async with self._process(tmp_path) as (adapter, node):
             await self._hear(adapter, "p")

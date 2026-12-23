@@ -5,6 +5,8 @@ import { expect, it } from "vitest"
 
 import { CONTROLS, controlOf } from "@/features/pointing/controls"
 import { DONE } from "@/features/pointing/pointing"
+import { WORDS } from "@/features/pointing/words"
+import { messages } from "@/platform/i18n/locales"
 
 const NAMES = /data-control(?:-as)?="(?:[^"`]*`([^`$]*)\$\{|[^"]*?'([^']+)'|([^"`?]+)")/g
 
@@ -31,18 +33,15 @@ function filesOfPage() {
   return [...texts].filter(([file]) => file.endsWith(".vue")).map(([, text]) => text)
 }
 
-function namesInPages() {
-  return filesOfPage()
-    .flatMap((text) => [...text.matchAll(NAMES)])
-    .map((found) => found[1] || found[2] || found[3])
-}
+/** The controls of a component. */
+const namesIn = (text) => [...text.matchAll(NAMES)].map((found) => found[1] || found[2] || found[3])
 
 it("finds every listed control in a page, and lists every control of the pages", () => {
   const listed = Object.keys(CONTROLS)
   // `setup.value:key` written out is one of `setup.value:`.
-  const inPages = namesInPages().map(
-    (name) => listed.find((one) => CONTROLS[one] === controlOf(name)) || name,
-  )
+  const inPages = filesOfPage()
+    .flatMap(namesIn)
+    .map((name) => listed.find((one) => CONTROLS[one] === controlOf(name)) || name)
   expect([...new Set(inPages)].sort()).toEqual(listed.sort())
 })
 
@@ -52,5 +51,29 @@ it("knows for every control where it is, what it does and what ends a step on it
     expect(DONE, name).toContain(control.done)
     expect(control.what, name).toBeTruthy()
     if (control.behind) expect(CONTROLS, name).toHaveProperty([control.behind])
+  }
+})
+
+/** Whether a component asks for the text `key`, also when it puts the key together. */
+const asksFor = (text, key) =>
+  [...text.matchAll(/["'`]([\w.-]+(?:\$\{[^}]*\}[\w.-]*)*)["'`]/g)].some(([, asked]) => {
+    const parts = asked.split(/\$\{[^}]*\}/).map((part) => part.replaceAll(".", "\\."))
+    return new RegExp(`^${parts.join("\\w+")}$`).test(key)
+  })
+
+it("knows the words of every control by a text of the component that has it", () => {
+  expect(Object.keys(WORDS)).toEqual(Object.keys(CONTROLS))
+  const pages = filesOfPage()
+  for (const [name, keys] of Object.entries(WORDS)) {
+    const having = pages.filter((text) =>
+      namesIn(text).some((one) => controlOf(one) === CONTROLS[name] || one === name),
+    )
+    for (const key of [keys].flat()) {
+      expect(
+        having.some((text) => asksFor(text, key)),
+        `${name}: ${key}`,
+      ).toBe(true)
+      expect(messages.en, key).toHaveProperty([key])
+    }
   }
 })

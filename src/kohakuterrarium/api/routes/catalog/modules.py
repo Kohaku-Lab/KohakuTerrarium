@@ -65,6 +65,12 @@ def _check_kind(kind: str) -> None:
         )
 
 
+def _loaded(ws: Workspace, module: dict) -> dict:
+    """``module`` for the editor, with what a copy of its file would be worth."""
+    loads = ws.loads_as_copy(module["kind"], module["name"])
+    return {**module, "copy_loads": loads}
+
+
 @router.get("/{kind}")
 async def list_modules(kind: str, ws: Workspace = Depends(get_workspace)) -> list[dict]:
     _check_kind(kind)
@@ -77,7 +83,7 @@ async def load_module(
 ) -> dict:
     _check_kind(kind)
     try:
-        return ws.load_module(kind, name)
+        return _loaded(ws, ws.load_module(kind, name))
     except FileNotFoundError:
         raise HTTPException(
             404,
@@ -241,7 +247,7 @@ async def save_module(
 ) -> dict:
     _check_kind(kind)
     try:
-        return ws.save_module(kind, name, body.model_dump())
+        return _loaded(ws, ws.save_module(kind, name, body.model_dump()))
     except ValueError as e:
         raise _refused(e)
 

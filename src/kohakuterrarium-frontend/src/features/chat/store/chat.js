@@ -2594,6 +2594,7 @@ const _chatStoreOptions = {
       configName: "",
       configRef: "",
       compactThreshold: 0,
+      contextLimit: 0,
       // Lab cluster site that hosts this session ("_host" or
       // worker-id). Set from the session payload at attach time.
       homeNode: "_host",
@@ -3083,6 +3084,7 @@ const _chatStoreOptions = {
         configName: instance.creature_config_name || instance.creatures?.[0]?.config_name || "",
         configRef: instance.config_ref || instance.creatures?.[0]?.config_ref || "",
         compactThreshold: instance.compact_threshold || 0,
+        contextLimit: instance.context_limit || 0,
         maxContext: instance.max_context || 0,
         contextWindow: instance.context_window || null,
         // Cluster site this session runs on.  Backend payload now
@@ -3110,6 +3112,7 @@ const _chatStoreOptions = {
           maxContext: c.max_context || 0,
           contextWindow: c.context_window || null,
           compactThreshold: c.compact_threshold || 0,
+          contextLimit: c.context_limit || 0,
         }
         this.modelByTab[c.name] = info
         this.capabilitiesByTab[c.name] = c.capabilities || null
@@ -4755,6 +4758,7 @@ const _chatStoreOptions = {
         if (data.max_context != null) info.maxContext = data.max_context
         if (data.context_window !== undefined) info.contextWindow = data.context_window
         if (data.compact_threshold != null) info.compactThreshold = data.compact_threshold
+        if (data.max_context != null) info.contextLimit = data.context_limit || data.max_context
         const tab = source || data.agent_name || ""
         if (tab && data.branch_view) this._adoptAuthoritativeBranchView(tab, data.branch_view)
         if (tab && data.token_usage)
@@ -4783,7 +4787,10 @@ const _chatStoreOptions = {
           if (data.agent_name) this.sessionInfo.agentName = data.agent_name
           if (data.config_name) this.sessionInfo.configName = data.config_name
           if (data.config_ref) this.sessionInfo.configRef = data.config_ref
-          if (data.max_context != null) this.sessionInfo.maxContext = data.max_context
+          if (data.max_context != null) {
+            this.sessionInfo.maxContext = data.max_context
+            this.sessionInfo.contextLimit = data.context_limit || data.max_context
+          }
           if (data.context_window !== undefined)
             this.sessionInfo.contextWindow = data.context_window
           if (data.compact_threshold != null)
@@ -7446,6 +7453,7 @@ const _chatStoreOptions = {
         configName: "",
         configRef: "",
         compactThreshold: 0,
+        contextLimit: 0,
         maxContext: 0,
         contextWindow: null,
         homeNode: "_host",

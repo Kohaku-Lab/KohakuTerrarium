@@ -149,12 +149,7 @@ export default defineComponent({
                     "reasoning-summary-row inline-flex items-center gap-2 min-w-0 align-middle",
                 },
                 [
-                  h("span", [
-                    t("chat.row.thinking"),
-                    part.source
-                      ? h("span", { class: "reasoning-source" }, ` · ${part.source}`)
-                      : null,
-                  ]),
+                  h("span", t("chat.row.thinking")),
                   h(
                     "span",
                     {

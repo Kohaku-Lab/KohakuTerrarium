@@ -212,20 +212,24 @@ class TestSymbionts:
                 await says(type="here", place="history", layout="phone", visible=True)
                 await says(type="guide", guide=link, at=1, ended="")
 
-                shown = await kt_link(*guide)
-                assert (
-                    "The user has KT open now" in shown and "- provider.name (" in shown
+                reading = asyncio.create_task(kt_link(*guide))
+                words = {"provider.name": "名稱", "library.search": 'Find\n"it"'}
+                await says(
+                    type="answer", ask=(await hears())["ask"], controls=[], words=words
                 )
+                shown = await reading
+                assert "The user has KT open now" in shown
+                assert '- provider.name (filled) "名稱": ' in shown
 
                 # Then in the page that is open now, which says what is in view.
                 looking = asyncio.create_task(kt_link(*at_page))
                 asked = await hears()
                 assert asked["type"] == "look"
                 names = ["library.search", "no.such"]
-                await says(type="answer", ask=asked["ask"], controls=names)
+                await says(type="answer", ask=asked["ask"], controls=names, words=words)
                 said = await looking
                 assert "looks at KT on a phone" in said and "at history." in said
-                assert "In view there now: library.search\n" in said
+                assert "library.search \"Find 'it'\"\n" in said
                 assert "is at step 2 of 2: Put the key in here" in said
                 assert "- way.open: (click): " in said
                 showing = asyncio.create_task(kt_link("call", "kt_point", *steps[2:]))

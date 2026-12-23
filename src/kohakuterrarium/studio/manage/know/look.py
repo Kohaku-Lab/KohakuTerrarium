@@ -61,7 +61,7 @@ async def _with_controls(here: Here, entries: list[Entry], text: str) -> str:
     """After ``text``, the controls of ``entries`` when the user has the page open."""
     if not entries or not has_page(here.service):
         return text
-    ways = await asyncio.to_thread(ways_to_show, here, entries)
+    ways = await ways_to_show(here, entries)
     return f"{text}\n\n{ways}" if ways else text
 
 

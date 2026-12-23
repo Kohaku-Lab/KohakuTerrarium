@@ -196,7 +196,11 @@ class KtuiOutput(BaseOutputModule):
         all of it was drawn, since the transcript showed something else."""
         view, running = self.view, self.agent.processing
         before = view.usage
-        known = {"model": before.model, "max_context": before.max_context}
+        known = {
+            "model": before.model,
+            "max_context": before.max_context,
+            "context_limit": before.context_limit,
+        }
         recorded = Recorded(Usage(**known))
         branches = shown_branches(self.agent)
         replay(recorded, events, branches, dividers=False, running=running)
@@ -360,9 +364,7 @@ class KtuiOutput(BaseOutputModule):
                 view.usage.model = (
                     md.get("llm_name") or md.get("model") or view.usage.model
                 )
-                view.usage.max_context = int(
-                    md.get("max_context") or view.usage.max_context
-                )
+                view.usage.take_sizes(md)
             case "compact_start":
                 view.render("compact_start", int(md.get("round", 0) or 0))
             case "compact_complete" | "compact_skipped":

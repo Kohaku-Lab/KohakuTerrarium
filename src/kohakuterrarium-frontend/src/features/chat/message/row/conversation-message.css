@@ -100,11 +100,6 @@
   font-size: 0.75rem;
 }
 
-.reasoning-source {
-  margin-left: 0.25rem;
-  color: var(--kt-conversation-muted);
-}
-
 .kt-conversation-reasoning pre,
 .kt-conversation-banner pre {
   margin: 0.5rem 0 0;

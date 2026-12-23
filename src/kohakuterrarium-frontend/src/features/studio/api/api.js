@@ -70,8 +70,10 @@ export const metaAPI = {
 
 export const workspaceAPI = {
   get: () => run(http.get("/workspace")),
-  /** `path` is a folder or an `@pkg` ref; "@" opens (and creates) the local project. */
-  open: (path) => run(http.post("/workspace/open", { path })),
+  /** `path` is a folder or an `@pkg` ref; "@" opens (and creates) the local project.
+   *  With `unlessOpen` the server keeps the folder it has open, and answers with that one. */
+  open: (path, { unlessOpen = false } = {}) =>
+    run(http.post("/workspace/open", unlessOpen ? { path, unless_open: true } : { path })),
   close: () => run(http.post("/workspace/close")),
   project: () => run(http.get("/workspace/project")),
 }

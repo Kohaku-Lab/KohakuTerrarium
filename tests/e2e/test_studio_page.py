@@ -36,6 +36,7 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
     tool = package / "modules" / "tools" / "knock.py"
     tool.parent.mkdir(parents=True)
     tool.write_text(TOOL, "utf-8")
+    (tool.parent / "ring.py").write_text("from .knock import Knock\n", "utf-8")
     project = tmp_path / "home" / "kt" / "project"
     errors = []
     with kt.serve() as server:
@@ -81,7 +82,12 @@ def test_a_creature_of_a_package_is_changed_in_a_copy(tmp_path, browser):
         page.goto(f"{server.url}/?open=studio")
         page.locator("[data-test=studio-ws-switch]").click(timeout=SHOWN)
         page.locator("[data-test=studio-ws-pkg-crew]").click()
+        page.get_by_text("ring", exact=True).first.click(timeout=SHOWN)
+        note.get_by_text("A copy of this file alone does not work").wait_for(
+            timeout=SHOWN
+        )
         page.get_by_text("knock", exact=True).first.click(timeout=SHOWN)
+        note.get_by_text("alone does not work").wait_for(state="hidden", timeout=SHOWN)
         page.locator("[data-test=module-copy]").click(timeout=SHOWN)
         note.wait_for(state="hidden", timeout=SHOWN)
         page.get_by_text("module: @/modules/tools/knock.py").wait_for(timeout=SHOWN)

@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from kohakuterrarium.utils import host_api
+from kohakuterrarium.utils import host_api, process_name as naming
 from kohakuterrarium.utils.process_name import process_name
 
 
@@ -20,6 +20,7 @@ from kohakuterrarium.utils.process_name import process_name
 )
 def test_the_command_is_named_without_what_is_private(monkeypatch, argv, name):
     monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setattr(naming, "own_port", lambda: None)
     assert process_name() == name
 
 

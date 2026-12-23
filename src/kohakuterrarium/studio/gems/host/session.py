@@ -188,10 +188,8 @@ class GemSession:
         if agent._path_guard.mode == "warn":
             # No folder is outside for somebody who looks after all of them.
             agent._path_guard.mode = "off"
-        # Every wake reads the whole conversation again; an outside agent keeps its own.
-        if agent.compact_manager is not None:
-            at_most = self._gem.settings.compact_at or None
-            agent.compact_manager.config.at_most = at_most
+        # Every wake reads the whole conversation again.
+        agent.keep_conversation_to(self._gem.settings.compact_at or None)
         environment = self._engine._environments[self.id]
         environment.register(DESK_KEY, self._desk)
         for name, wanted in ((GemsPlugin.name, True), (GATE, False)):

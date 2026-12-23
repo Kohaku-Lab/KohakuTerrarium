@@ -129,9 +129,9 @@ const status = computed(() => statusStyle(props.creature.status))
 const sessionName = computed(() => props.view.model.sessions.find((s) => s.id === props.creature.sessionId)?.name || props.creature.sessionId)
 const tabKey = computed(() => (props.creature.root ? "root" : props.creature.name))
 const contextLabel = computed(() => {
-  const { contextTokens, maxContext } = props.creature
-  if (!maxContext) return formatTokens(contextTokens)
-  return `${formatTokens(contextTokens)} / ${formatTokens(maxContext)} · ${percentOf(contextTokens, maxContext)}%`
+  const { contextTokens, contextLimit } = props.creature
+  if (!contextLimit) return formatTokens(contextTokens)
+  return `${formatTokens(contextTokens)} / ${formatTokens(contextLimit)} · ${percentOf(contextTokens, contextLimit)}%`
 })
 
 const channelRows = computed(() => {

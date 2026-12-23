@@ -12,8 +12,7 @@ from kohakuterrarium.core.conversation.continuation import (
     selected_branch_view,
 )
 from kohakuterrarium.core.token_ledger import (
-    context_window,
-    model_context_window,
+    context_figures,
     token_snapshot,
 )
 from kohakuterrarium.external.access import creature_capabilities
@@ -72,7 +71,6 @@ def session_info_frame(creature: Any) -> dict[str, Any]:
         llm_name = ""
     llm = getattr(agent, "llm", None)
     model = getattr(llm, "model", "") or getattr(agent.config, "model", "") or ""
-    max_context, compact_at = context_window(agent)
     tokens = token_snapshot(agent)
     return {
         "type": "activity",
@@ -83,9 +81,7 @@ def session_info_frame(creature: Any) -> dict[str, Any]:
         "agent_name": creature.name,
         "config_name": getattr(creature, "config_name", ""),
         "config_ref": getattr(creature, "config_ref", None),
-        "max_context": max_context,
-        "context_window": model_context_window(agent),
-        "compact_threshold": compact_at,
+        **context_figures(agent),
         "token_usage": tokens["token_usage"],
         "context_tokens": tokens["context_tokens"],
         "capabilities": creature_capabilities(agent),
@@ -514,6 +510,7 @@ _STREAM_METADATA_KEYS = (
     "max_context",
     "context_window",
     "compact_threshold",
+    "context_limit",
     "error_type",
     "command",
     "stopped",

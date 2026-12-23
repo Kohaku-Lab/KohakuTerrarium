@@ -19,6 +19,8 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestFailedError,
     RequestRefusedError,
 )
+from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
+from kohakuterrarium.laboratory.adapters.terrarium.hearers import Hearers
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
 from kohakuterrarium.laboratory.delivery.pictures import with_pictures
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
@@ -27,12 +29,15 @@ from kohakuterrarium.laboratory.delivery.telling import tell_sender
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.subscribing import (
+    GROUP_NAMESPACE,
     NAMESPACE,
     SubscribesOthers,
 )
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+HOST_SECONDS = 5.0
 
 # The answer of a node that never heard a channel since it started: the session that
 # did may still be resumed there, and subscribes again then.
@@ -53,6 +58,8 @@ class _Forward:
     message: dict[str, Any]
     session: str | None
     waited: bool = False
+    # The host said once that the peer does not hear the channel any more.
+    doubted: bool = False
 
 
 def _packed(key: Key, forward: _Forward) -> dict[str, Any]:
@@ -102,6 +109,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             self._deliver, self._give_up, pack=_packed, unpack=_unpacked
         )
         self._seen = SeenMessages()
+        self._hearers = Hearers(engine)
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         # Engine discovery avoids an import cycle in the persistence hook.
         engine._broadcast_adapter = self
@@ -125,12 +133,18 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
     def _heard_as(self, graph_id: str, channel: str) -> dict[str, str]:
         """The peers that hear a channel of a graph here, each with the id it knows
         the graph by: that of an earlier one until the host has followed.
+
+        Those that heard it when the graph ran before are among them.
         """
         found = dict.fromkeys(self._subs.get((graph_id, channel), ()), graph_id)
         for (own, name), peers in self._subs.items():
             if name == channel and graph_id in self._now(own, channel):
                 found = dict.fromkeys(peers, own) | found
-        return found
+        before = self._hearers.of(graph_id, channel) - {self._own_node()}
+        return dict.fromkeys(before, graph_id) | found
+
+    def _own_node(self) -> str:
+        return getattr(self._node, "client_id", None) or HOST_NODE_ID
 
     def _now(self, graph_id: str, channel: str) -> set[str]:
         """The graphs here that have the channel of one a peer subscribed to."""
@@ -235,6 +249,14 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         if key in self._ended:
             return Delivery.LOST
         if key in self._not_yet:
+            if await self._is_awaited(key, booked=True) is not False:
+                forward.doubted = False
+            elif forward.doubted:
+                self._unsubscribe(*key)
+                return Delivery.LOST
+            else:
+                # Its team may be on the way back: only a second no counts.
+                forward.doubted = True
             return self._wait(forward)
         while True:
             place = self._moved.get(key, key[:2])
@@ -274,6 +296,8 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 return self._wait(forward)
             reason = str(answer["error"])
             if error_kind(answer) == "not_found":
+                if await self._is_awaited(key, booked=False):
+                    return self._wait(forward)
                 self._unsubscribe(peer, graph_id, channel)
         logger.warning(
             "channel message not delivered",
@@ -283,6 +307,31 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
             reason=reason,
         )
         return Delivery.LOST
+
+    async def _is_awaited(self, key: Key, *, booked: bool) -> bool | None:
+        """Whether the host expects that a peer will hear a channel, None if unknown.
+
+        With ``booked`` it is enough that the peer is to hear it, whatever runs.
+        """
+        peer, graph_id = self._moved.get(key, key[:2])
+        body = {
+            "peer": peer,
+            "graph_id": graph_id,
+            "channel": key[2],
+            "booked": booked,
+        }
+        try:
+            answer = await self._node.request(
+                to_node=HOST_NODE_ID,
+                namespace=GROUP_NAMESPACE,
+                type="is_awaited",
+                body=body,
+                timeout=HOST_SECONDS,
+            )
+        except Exception as exc:  # noqa: BLE001 - it is asked again
+            logger.debug("the host does not say who will hear", error=str(exc))
+            return None
+        return answer.get("awaited") if isinstance(answer, dict) else None
 
     @staticmethod
     def _wait(forward: _Forward) -> Delivery:
@@ -335,6 +384,7 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
 
     def _unsubscribe(self, peer: str, graph_id: str, channel: str) -> None:
         """Send a peer no more messages of a channel."""
+        self._hearers.forget(graph_id, channel, peer)
         self._heard_in.pop((graph_id, channel, peer), None)
         key = (peer, graph_id, channel)
         if self._held.has_waiting(key) and key not in self._moved:
@@ -347,16 +397,17 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
 
     def _follow(self, peer: str, graph_id: str, channel: str, heard_in: str) -> None:
         """Send what waits for ``heard_in`` to ``peer``, where it was resumed."""
-        for own, name, before in list(self._heard_in):
-            key = (own, name, before)
-            if (own, name) != (graph_id, channel) or before == peer:
-                continue
-            if self._heard_in[key] == {heard_in}:
-                waiting = (before, graph_id, channel)
-                if self._held.has_waiting(waiting):
-                    self._moved[waiting] = (peer, graph_id)
-                    self._not_yet.discard(waiting)
-                self._unsubscribe(before, graph_id, channel)
+        listened = self._hearers.only_in(graph_id, channel, heard_in) | {
+            before
+            for (own, name, before), graphs in self._heard_in.items()
+            if (own, name) == (graph_id, channel) and graphs == {heard_in}
+        }
+        for before in listened - {peer}:
+            waiting = (before, graph_id, channel)
+            if self._held.has_waiting(waiting):
+                self._moved[waiting] = (peer, graph_id)
+                self._not_yet.discard(waiting)
+            self._unsubscribe(before, graph_id, channel)
 
     def _follow_own(self, peer: str, graph_id: str, channel: str) -> None:
         """Send what waits for ``peer`` by the id it knows this graph by from now on."""
@@ -484,7 +535,9 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
                 self._moved.pop(subscriber, None)
                 self._heard_of[graph_id, channel] = self._members(graph_id)
                 self._follow_own(*subscriber)
-                if heard_in := msg.body.get("heard_in"):
+                heard_in = msg.body.get("heard_in")
+                self._hearers.note(graph_id, channel, msg.sender_node, heard_in)
+                if heard_in:
                     self._follow(*subscriber, heard_in)
                     key = (graph_id, channel, msg.sender_node)
                     self._heard_in.setdefault(key, set()).add(heard_in)

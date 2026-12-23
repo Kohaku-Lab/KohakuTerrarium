@@ -242,14 +242,17 @@ _LEGACY_MODEL_PROVIDER_PREFERENCE: list[str] = [
 ]
 
 
-def get_default_model() -> str:
-    """Return an unambiguous default identifier, upgrading legacy bare names."""
+def get_default_model(with_provider: str = "") -> str:
+    """Return an unambiguous default identifier, upgrading legacy bare names.
+
+    ``with_provider`` counts as available: what the default is once it has its key.
+    """
     backends: dict[str, LLMBackend] = {}
 
     def available(provider: str) -> bool:
         if not backends:
             backends.update(load_backends())
-        return _is_available(provider, backends)
+        return provider == with_provider or _is_available(provider, backends)
 
     return _default_model(available)
 

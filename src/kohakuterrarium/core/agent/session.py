@@ -27,7 +27,7 @@ from kohakuterrarium.core.conversation.pinned import (
     sync_with_store as sync_pinned_with_store,
 )
 from kohakuterrarium.core.known_files.record import load_known_files
-from kohakuterrarium.core.token_ledger import context_window, model_context_window
+from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.modules.plugin.creature import CreatureInfo
 from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to_session
 from kohakuterrarium.session.attach.agent import (
@@ -105,7 +105,6 @@ class AgentSessionMixin:
             or getattr(getattr(self.llm, "config", None), "model", "")
             or "(no model)"
         )
-        max_context, compact_at = context_window(self)
         # ``llm_name`` carries the canonical ``provider/name[@variations]``
         # identifier so CLI banners, the web ModelSwitcher pill, and
         # future ``/model`` invocations all show the same selector form.
@@ -121,9 +120,7 @@ class AgentSessionMixin:
                 "model": model,
                 "llm_name": llm_identifier,
                 "agent_name": shown_name(self),
-                "max_context": max_context,
-                "context_window": model_context_window(self),
-                "compact_threshold": compact_at,
+                **context_figures(self),
             },
         )
 
