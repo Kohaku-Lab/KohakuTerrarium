@@ -1,11 +1,20 @@
-"""The creature's memory: named notes."""
+"""The creature's memory: named notes, of the session or kept for later ones."""
 
 from typing import Any
 
 from kohakuterrarium.builtins.tools.registry import register_builtin
-from kohakuterrarium.core.memory.model import CREATURE, TOOL_NAME, subagent_author
+from kohakuterrarium.core.memory.kept.notes import KeptNotes, kept_of
+from kohakuterrarium.core.memory.model import (
+    CREATURE,
+    KEPT,
+    SESSION,
+    TOOL_NAME,
+    NoteChange,
+    subagent_author,
+)
 from kohakuterrarium.core.memory.render import author_name, list_lines
 from kohakuterrarium.core.memory.store import NoteConflict
+from kohakuterrarium.core.memory.where import find_note, move_to_kept
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.core.session import get_scratchpad
 from kohakuterrarium.modules.tool.base import (
@@ -37,7 +46,8 @@ def conflict_result(conflict: NoteConflict) -> ToolResult:
     who = author_name(note.by) or "you"
     return ToolResult(
         error=(
-            f"Not saved: {who} changed note '{note.name}' after you last saw it. "
+            f"Not saved: {who} changed {_label(note.name, note.where == KEPT)} "
+            "after you last saw it. "
             f"It says now:\n{note.text}"
         )
     )
@@ -69,21 +79,47 @@ class MemoryTool(BaseTool):
         self, args: dict[str, Any], context: ToolContext | None = None
     ) -> ToolResult:
         pad = scratchpad_of(context)
+        kept = kept_of(context.agent) if context is not None else None
         by = caller(context)
         name = str(args.get("name") or "").strip()
         content = str(args.get("content") or "")
+        where = str(args.get("where") or "")
+        if where not in ("", SESSION, KEPT):
+            return ToolResult(error=f"Unknown place {where!r}. Use session or kept")
+        if where == KEPT and kept is None:
+            return ToolResult(error="There are no kept notes here. Use a file")
+        if kept is not None:
+            await kept.refresh()
+        note = find_note(pad.notes, kept, name, where)
+        in_kept = where == KEPT or (note is not None and note.where == KEPT)
         try:
             match args.get("action"):
+                case "write" if not content.strip():
+                    return ToolResult(
+                        error="content is empty. Use delete to remove a note"
+                    )
+                case "write" if in_kept:
+                    return _saved(
+                        await move_to_kept(pad.notes, kept, name, content, by)
+                    )
                 case "write":
                     return _write(pad, name, content, by)
                 case "edit":
-                    note = pad.notes.edit(name, str(args.get("old") or ""), content, by)
-                    return _saved(note.name, note.secret)
+                    old = str(args.get("old") or "")
+                    if in_kept:
+                        return _saved(await kept.edit(name, old, content, by))
+                    return _saved(pad.notes.edit(name, old, content, by))
                 case "read":
-                    return _read(pad, name, by)
+                    return _read(pad, kept, name, note, by, where)
                 case "delete":
-                    found = pad.notes.delete(name, by)
-                    text = f"Deleted note '{name}'" if found else _missing(name)
+                    found = (
+                        await kept.delete(name, by)
+                        if in_kept
+                        else pad.notes.delete(name, by)
+                    )
+                    text = (
+                        f"Deleted {_label(name, in_kept)}" if found else _missing(name)
+                    )
                     return ToolResult(output=text, exit_code=0)
                 case action:
                     return ToolResult(
@@ -96,18 +132,19 @@ class MemoryTool(BaseTool):
 
 
 def _write(pad: Scratchpad, name: str, content: str, by: str) -> ToolResult:
-    if not content.strip():
-        return ToolResult(error="content is empty. Use delete to remove a note")
     if pad.is_code_entry(name):
         pad.set(name, content)
-        return _saved(name, "")
-    note = pad.notes.write(name, content, by)
-    return _saved(note.name, note.secret)
+        return ToolResult(output=f"Saved {_label(name)}", exit_code=0)
+    return _saved(pad.notes.write(name, content, by))
 
 
-def _saved(name: str, secret: str) -> ToolResult:
-    text = f"Saved note '{name}'"
-    if secret == MASKED:
+def _label(name: str, in_kept: bool = False) -> str:
+    return f"kept note '{name}'" if in_kept else f"note '{name}'"
+
+
+def _saved(note: NoteChange) -> ToolResult:
+    text = f"Saved {_label(note.name, note.where == KEPT)}"
+    if note.secret == MASKED:
         text += ". A key in it was masked: note where the key is kept instead"
     return ToolResult(output=text, exit_code=0)
 
@@ -116,21 +153,29 @@ def _missing(name: str) -> str:
     return f"There is no note '{name}'"
 
 
-def _read(pad: Scratchpad, name: str, by: str) -> ToolResult:
-    if pad.is_code_entry(name):
+def _read(
+    pad: Scratchpad,
+    kept: KeptNotes | None,
+    name: str,
+    note: NoteChange | None,
+    by: str,
+    where: str,
+) -> ToolResult:
+    if pad.is_code_entry(name) and where != KEPT:
         return ToolResult(output=str(pad.get(name)), exit_code=0)
-    current = pad.notes.current()
-    if not name:
-        return ToolResult(
-            output=list_lines(current.values()) or "(no notes)", exit_code=0
-        )
-    note = current.get(name)
     if note is None:
-        listed = list_lines(current.values())
+        shown = list(kept.current().values()) if kept and where != SESSION else []
+        if where != KEPT:
+            shown += pad.notes.current().values()
+        listed = list_lines(shown)
+        if not name:
+            return ToolResult(output=listed or "(no notes)", exit_code=0)
         return ToolResult(
             output=_missing(name) + (f". Notes:\n{listed}" if listed else ""),
             exit_code=0,
         )
-    if by == CREATURE:
+    if note.where == KEPT:
+        kept.mark_read(note, by)
+    elif by == CREATURE:
         pad.notes.mark_seen([note], pad.notes.now())
     return ToolResult(output=note.text, exit_code=0)

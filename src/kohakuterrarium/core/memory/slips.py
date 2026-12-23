@@ -6,10 +6,16 @@ from typing import Any
 from kohakuterrarium.core.compact.window import request_tokens
 from kohakuterrarium.core.conversation.slips import placed_slips
 from kohakuterrarium.core.conversation.text_size import text_tokens
+from kohakuterrarium.core.memory.compaction import kept_notes
+from kohakuterrarium.core.memory.kept.notes import kept_of
 from kohakuterrarium.core.memory.model import (
+    CREATURE,
     FORMER_TOOL_NAME,
+    KEPT,
+    OUTSIDE,
     TOOL_NAME,
     NoteChange,
+    Pair,
 )
 from kohakuterrarium.core.memory.render import (
     PLAIN,
@@ -18,13 +24,13 @@ from kohakuterrarium.core.memory.render import (
     first_line,
     render_block,
 )
-from kohakuterrarium.core.memory.store import Notes, notes_of
+from kohakuterrarium.core.memory.store import Notes, notes_of, told_ids
 from kohakuterrarium.core.slips.model import Slip
 
 NOTES_SOURCE = "memory"
 BLOCK_KEY = "block"
 REMINDER_KEY = "reminder"
-_CHANGE_KEY = "change:session:"
+_CHANGE_KEY = "change"
 
 # The reminder comes at this part of the size at which compaction starts.
 REMIND_AT = 0.8
@@ -35,9 +41,11 @@ REMINDER = (
 )
 
 
-def slip_changes(agent: Any, slip: Slip) -> list[NoteChange]:
-    """The changes of notes that ``slip`` shows in full."""
-    return notes_of(agent).by_ids(slip.meta.get("changes") or ())
+def mark_slip(agent: Any, slip: Slip, pair: Pair | None) -> None:
+    """Note what the creature has read, and heard of, with ``slip``."""
+    if slip.source == NOTES_SOURCE:
+        ids = [*(slip.meta.get("changes") or ()), *(slip.meta.get("told") or ())]
+        notes_of(agent).mark_ids(ids, pair)
 
 
 def block_slip(agent: Any) -> Slip | None:
@@ -45,10 +53,12 @@ def block_slip(agent: Any) -> Slip | None:
     notes = notes_of(agent)
     if notes is None:
         return None
-    text, whole = render_block(notes.current().values(), _budget(agent), PLAIN)
+    current, kept = list(notes.current().values()), kept_notes(agent)
+    text, whole = render_block(current, _budget(agent), PLAIN, kept)
     if not text:
         return None
-    meta = {"changes": [change.id for change in whole]}
+    named = [note for note in (*current, *kept) if note not in whole]
+    meta = {"changes": [note.id for note in whole], "told": told_ids(named)}
     return Slip(text, NOTES_SOURCE, BLOCK_KEY, meta=meta)
 
 
@@ -61,19 +71,13 @@ def note_slips(agent: Any, waiting: Iterable[Slip] = ()) -> list[Slip]:
     known = [slip for message in messages for slip in placed_slips(message.metadata)]
     known = [slip for slip in (*known, *waiting) if slip.source == NOTES_SOURCE]
     keys = {slip.key for slip in known}
-    slips = []
+    slips: list[Slip] = []
     begins = all(message.role != "assistant" for message in messages)
     if begins and BLOCK_KEY not in keys and (block := block_slip(agent)):
         slips.append(block)
         known.append(block)
-    told = {i for slip in known for i in slip.meta.get("changes") or ()}
-    told |= {slip.meta["told"] for slip in known if slip.meta.get("told")}
-    if BLOCK_KEY not in {slip.key for slip in slips}:
-        slips += [
-            _change_slip(change, _budget(agent))
-            for change in notes.unseen()
-            if change.id not in told
-        ]
+    if BLOCK_KEY not in {slip.key for slip in (*slips, *waiting)}:
+        slips += _change_slips(agent, notes)
     if REMINDER_KEY not in keys and _nearly_full(agent, notes):
         slips.append(Slip(REMINDER, NOTES_SOURCE, REMINDER_KEY))
     return slips
@@ -84,25 +88,68 @@ def _budget(agent: Any) -> int:
     return block_budget(getattr(config, "max_tokens", 0) or 0)
 
 
-def _change_slip(change: NoteChange, budget: int) -> Slip:
-    who = author_name(change.by)
-    head = f"[{who[:1].upper()}{who[1:]} changed your memory."
-    meta: dict[str, Any] = {"name": change.name, "where": "session"}
-    key = f"{_CHANGE_KEY}{change.name}"
-    if change.text is None:
-        text = f"{head} The note '{change.name}' is deleted.]"
-        return Slip(text, NOTES_SOURCE, key, meta={**meta, "changes": [change.id]})
-    if text_tokens(change.text) <= budget:
-        text = (
-            f"{head} '{change.name}' now says:]\n" f"{change.text}\n[End of the note]"
+def _change_slips(agent: Any, notes: Notes) -> list[Slip]:
+    """One slip for each change the creature neither read nor heard of."""
+    budget, kept = _budget(agent), kept_of(agent)
+    slips = [
+        (
+            _moved_slip(change, _head(change, notes))
+            if change.text is None and kept is not None and kept.get(change.name)
+            else _change_slip(change, _head(change, notes), [change.id], budget)
         )
-        return Slip(text, NOTES_SOURCE, key, meta={**meta, "changes": [change.id]})
+        for change in notes.unseen()
+        if not notes.was_told(change)
+    ]
+    for change in kept.unseen() if kept is not None else ():
+        if not notes.was_told(change):
+            # A new note of another session is only named, a changed one is shown.
+            other = change.by.startswith(f"{CREATURE}:") and not kept.knows(change.name)
+            ids, size = kept.ids(change), 0 if other else budget
+            slips.append(_change_slip(change, _head(change, notes), ids, size))
+    return slips
+
+
+def _head(change: NoteChange, notes: Notes) -> str:
+    """Who changed the memory, as the slip begins."""
+    if change.where == KEPT and change.text is None and change.by == OUTSIDE:
+        return "[Your memory changed."
+    if change.where == KEPT and change.by.startswith(f"{CREATURE}:"):
+        replaced = notes.was_read(change.id)
+        who = "an answer that was replaced" if replaced else "another session"
+    else:
+        who = author_name(change.by)
+    return f"[{who[:1].upper()}{who[1:]} changed your memory."
+
+
+def _moved_slip(change: NoteChange, head: str) -> Slip:
+    """A note of the session is gone while a kept one of that name is there."""
     text = (
-        f"{head} '{change.name}' now has {len(change.text)} characters and "
+        f"{head} Of '{change.name}' there is now only the kept note, which later "
+        "sessions have too.]"
+    )
+    key = f"{_CHANGE_KEY}:{change.where}:{change.name}"
+    meta = {"name": change.name, "where": KEPT, "changes": [change.id]}
+    return Slip(text, NOTES_SOURCE, key, meta=meta)
+
+
+def _change_slip(change: NoteChange, head: str, ids: list[str], budget: int) -> Slip:
+    meta: dict[str, Any] = {"name": change.name, "where": change.where}
+    key = f"{_CHANGE_KEY}:{change.where}:{change.name}"
+    kept = change.where == KEPT
+    if change.text is None:
+        note = "kept note" if kept else "note"
+        text = f"{head} The {note} '{change.name}' is deleted.]"
+        return Slip(text, NOTES_SOURCE, key, meta={**meta, "changes": ids})
+    subject = f"The kept note '{change.name}'" if kept else f"'{change.name}'"
+    if text_tokens(change.text) <= budget:
+        text = f"{head} {subject} now says:]\n{change.text}\n[End of the note]"
+        return Slip(text, NOTES_SOURCE, key, meta={**meta, "changes": ids})
+    text = (
+        f"{head} {subject} now has {len(change.text)} characters and "
         f"begins: {first_line(change.text)}\n"
         "Read the note before you rely on it.]"
     )
-    return Slip(text, NOTES_SOURCE, key, meta={**meta, "told": change.id})
+    return Slip(text, NOTES_SOURCE, key, meta={**meta, "told": told_ids([change])})
 
 
 def _nearly_full(agent: Any, notes: Notes) -> bool:

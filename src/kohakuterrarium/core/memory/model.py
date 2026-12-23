@@ -15,11 +15,13 @@ CHANGED_EVENT = "memory_changed"
 SEEN_EVENT = "memory_seen"
 
 SESSION = "session"
+KEPT = "kept"  # a file in the KT folder, there for later sessions
 
 CREATURE = "creature"
 USER = "user"
 CODE = "code"
 EARLIER = "earlier"  # taken over from a scratchpad saved before notes existed
+OUTSIDE = "outside"  # the file of a kept note, edited by hand
 
 MAX_NAME_CHARS = 200
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")

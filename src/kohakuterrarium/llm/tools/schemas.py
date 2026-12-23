@@ -299,6 +299,11 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
                 "type": "string",
                 "description": "Exact text to replace, found once (edit)",
             },
+            "where": {
+                "type": "string",
+                "enum": ["session", "kept"],
+                "description": "kept: later sessions have the note too",
+            },
         },
         "required": ["action"],
     },
