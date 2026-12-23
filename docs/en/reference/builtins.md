@@ -307,6 +307,7 @@ on its own team: itself, the creatures it spawned, and the ones they spawned. A
 [privileged node](../concepts/glossary.md#privileged-node) uses them on the
 whole graph, except on other privileged nodes. The full rules are in
 [privileged node](../concepts/multi-agent/privileged-node.md#who-may-do-what).
+They reach members on other machines too; one that is away is not changed.
 
 - **`send_channel`**: Broadcast a message to a channel the caller is
   wired to send on.

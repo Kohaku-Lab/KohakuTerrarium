@@ -226,7 +226,8 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 的每隻生物都有，會造成變更的那些用在自己的團隊上：自己、它生成的生物，以及它們再
 生成的生物。[特權節點](../concepts/glossary.md#privileged-node--特權節點)則用在整張
 圖上，其他特權節點除外。完整規則見
-[特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。
+[特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。其他機器上的成員
+也適用；離線的機器不會被變更。
 
 - **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。
   參數：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
