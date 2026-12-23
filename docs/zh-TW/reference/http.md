@@ -623,7 +623,7 @@ job 不存在時回傳 404。
 
 ## Gem
 
-呼叫者帳號的 [Gem](../guides/gems.md)。開啟帳號時，未登入得到 401；laboratory host 回答 409。
+呼叫者帳號的 [Gem](../guides/gems.md)。開啟帳號時，未登入得到 401。
 
 | Method + path | 用途 |
 |---|---|

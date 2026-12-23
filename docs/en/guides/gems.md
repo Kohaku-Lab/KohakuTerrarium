@@ -174,7 +174,9 @@ A Gem is a folder `gems/<id>/` next to your sessions: `gem.json` (description,
 settings, state), its list, its results and its diary. Its conversation is an
 ordinary session. `kt gem remove` deletes the folder and leaves every session.
 
-With accounts on, every account has its own Gems. A laboratory host has none yet.
+With accounts on, every account has its own Gems. On a
+[laboratory](laboratory.md) host they live on the host and look after the sessions
+there, not after those of the workers.
 
 ## See also
 

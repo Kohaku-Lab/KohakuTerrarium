@@ -747,7 +747,7 @@ token needed).
 ## Gems
 
 The [Gems](../guides/gems.md) of the caller's account. With accounts on, a caller who is not
-logged in gets 401; a laboratory host answers 409.
+logged in gets 401.
 
 | Method + path | Purpose |
 |---|---|

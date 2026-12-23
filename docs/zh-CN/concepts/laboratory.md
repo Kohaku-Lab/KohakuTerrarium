@@ -21,10 +21,10 @@ tags:
 
 ## 两套层级，一个心智模型
 
-KohakuTerrarium 有两种运行模式；除了网络跳转之外，分层方式完全
-相同。
+每个服务器都是一个 laboratory 的主机。有没有工作节点，除了网络跳转之外，
+分层方式完全相同。
 
-### 独立模式
+### 一台电脑
 
 ```
 user-facing UI (web / CLI / TUI / desktop)
@@ -34,16 +34,19 @@ user-facing UI (web / CLI / TUI / desktop)
    (catalog · identity · sessions · persistence · editors · attach)
       │
       ▼
+    MultiNodeTerrariumService   ← 认识所有节点；这里只有 `_host`
+      │
+      ▼
     Terrarium           ← 运行时引擎：图、通道、热插拔
       │
       ▼
     Creatures           ← 真正的 Agent（LLM + 工具 + …）
 ```
 
-单进程、没有网络、没有 import 任何 Lab 模块。这是 `kt serve`
-默认启动的形态。
+单进程、没有网络：没有端口等待工作节点，这台电脑上的生物也不会等待
+其他机器。这是 `kt serve` 默认启动的形态。`kt run` 直接使用引擎。
 
-### 多节点（lab-host + lab-clients）
+### 有工作节点（`--mode lab-host` + lab-clients）
 
 ```
         ┌────────────────── HOST PROCESS ──────────────────┐
@@ -54,10 +57,11 @@ user-facing UI (web / CLI / TUI / desktop)
         │       │                                          │
         │       ▼                                          │
         │  MultiNodeTerrariumService                       │
-        │   (composes LocalTerrariumService + N remotes)   │
-        │       │                                          │
-        │       ▼                                          │
-        │  HostEngine (Lab L1–L4)                          │
+        │       │                     │                    │
+        │       ▼                     ▼                    │
+        │  node `_host`:        HostEngine (Lab L1–L4),    │
+        │  Terrarium,           one node per worker        │
+        │  Creatures                  │                    │
         └───────┬───────────────────────────────┬──────────┘
                 │ ws://host:8100                │
                 │                               │
@@ -85,11 +89,16 @@ Studio 仍然只调用一个 `TerrariumService` Protocol。在 Protocol
 背后，`MultiNodeTerrariumService` 把每个生物粒度的操作 fan-out
 并路由到正确的节点。Studio 永远不会 import Lab。
 
-主机进程也可以运行 Agent，即一个 "coordination engine"：保留一
-个本地 Terrarium，用于跨节点通道路由，以及在没有指定目标工作节
-点时托管由 recipe 生成的生物。工作节点是完全相同的进程（同样的
-`Terrarium` 类、同样的适配器、同样的 session store 布局）；它们
-配置上唯一的差异是主动外连，而不是接受连接。
+这台电脑和其他节点一样也是一个节点，id 是 `_host`：生物在它上面运行，
+一个团队也可以横跨它和工作节点。service 直接询问它，不经过网络。工作节点
+运行同样的 `Terrarium` 类，session store 布局也相同；它们主动外连，而不是
+接受连接。
+
+`laboratory/node/host.py:HostNode` 持有属于一个主机的一切：引擎、service、
+已连接的工作节点，以及它们会话的副本。没有账户的服务器只有一个。启用
+[用户账户](../guides/authentication.md#第-4-层用户账户)时每个账户有自己的，
+彼此不共享任何东西。`--mode lab-host` 为所有账户的工作节点打开同一个地址；
+工作节点出示的 token 决定它加入哪一个主机。
 
 ## 为什么用 WebSocket
 
@@ -456,7 +465,7 @@ Resume 时，`_resume_terrarium_into_engine` 先重建 recipe 描述
 | 场景 | 状态 |
 |------|------|
 | 1 工作节点上 1 生物 | ✅ 已测试（journey 32d） |
-| coordination engine 上的 recipe 生成的多生物图 | ✅ 使用标准的 `_resume_terrarium_into_engine` |
+| 主机上由 recipe 生成的多生物图 | ✅ 使用标准的 `_resume_terrarium_into_engine` |
 | N=2 工作节点、每个 1 生物、跨节点桥接的集群 | ✅ 已测试（journey 32g / CF-6） |
 | 3+ 工作节点的集群 | ⚠ 未测试（机制相同，只是成员更多） |
 | 每个工作节点带多个生物的集群 | ⚠ 未测试但应该可以工作：每个工作节点的 resume 各自独立地重建自己的图 |
@@ -496,8 +505,8 @@ login**，会在 *那个工作节点上* 跑 OAuth 流程，所以浏览器在
 相同的「在运行它的节点上解析」规则。
 
 每个 worker 在它自己的 `KT_CONFIG_DIR` 下拥有自己的 `drive-settings.yaml`。
-一个 worker 在启动时从*它本地的* Studio 设置解析器构建它的 `Terrarium`——
-host 的协调引擎不是 worker creature 的 Drive home，它保持 Drive 禁用。
+一个 worker 在启动时从*它本地的* Studio 设置解析器构建它的 `Terrarium`；
+host 的设置只适用于 host 上的 creature。
 一次设置读/写携带一个 **目标节点**：
 
 ```text
@@ -561,7 +570,7 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
 | 术语 | 含义 |
 |------|------|
 | **Lab / Laboratory** | `kohakuterrarium.laboratory` 包；网络层。 |
-| **Host / 主机** | 运行 `kt serve start --mode lab-host` 的进程。拥有 Studio + `HostEngine`。也可能通过 coordination engine 托管 Agent。 |
+| **Host / 主机** | 运行 `kt serve start --mode lab-host` 的进程。拥有 Studio + `HostEngine`，自己也作为节点 `_host` 运行生物。 |
 | **Worker / 工作节点** | 运行 `kt lab-client` 的进程。托管生物，通过 Lab 适配器把它们暴露出来。 |
 | **Node / 节点** | 主机或工作节点，即任何说 Lab 协议的进程。通过 `node_id`（`_host` 或 client 的 `--name`）寻址。 |
 | **Adapter / 适配器** | 实现一个或多个 APP 命名空间的类（例如 `TerrariumRuntimeAdapter` 服务 `terrarium.runtime` 命名空间）。 |
