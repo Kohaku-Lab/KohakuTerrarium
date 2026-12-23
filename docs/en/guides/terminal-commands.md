@@ -43,7 +43,7 @@ own:
 
 On Windows the installer adds the commands' folder to your user PATH. On Linux and macOS
 `~/.local/bin` is usually on PATH already; when it is not, the installer adds one marked line
-to your shell's startup file, which `kt self-uninstall` takes out again.
+to your shell's startup file. `kt self-uninstall` takes either out again.
 
 At the end the installer opens [`kt setup`](../reference/cli.md#kt-setup) in the same
 terminal. Leaving it does not undo the install.

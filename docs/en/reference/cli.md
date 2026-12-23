@@ -953,7 +953,8 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-Remove the commands and the runtime that the installer put in place.
+Remove the commands, their entry on your PATH and the runtime that the installer put in
+place.
 
 ```
 kt self-uninstall [--purge] [-y|--yes]

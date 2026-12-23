@@ -852,7 +852,7 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安裝器放置的指令與執行環境。
+移除安裝器放置的指令、它們在 PATH 裡的項目與執行環境。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]
