@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 DEMO = {"type": "demo"}
 # Whose key page is named where a key is asked for; more do not fit one line.
 _KEY_PAGES = ("openrouter", "openai")
+_ADDRESS = "http://127.0.0.1:11434 · https://api.example.com/v1"
 
 
 class Steps:
@@ -74,7 +75,7 @@ class Steps:
 
     async def _address(self, source: dict[str, Any]) -> ConnectRequest | None:
         """The address, and for one outside this network its API and its key."""
-        address = await self._ask("ktui.address")
+        address = await self._ask("ktui.address", hint=_ADDRESS)
         if not address:
             return None
         api, key = "", ""
@@ -117,6 +118,23 @@ class Steps:
     async def _after_problem(
         self, request: ConnectRequest, problem: dict[str, Any]
     ) -> ConnectRequest | dict[str, Any] | None:
+        name = await self.solve(problem)
+        if name in ("retry", "new_code"):
+            return request
+        if name == "demo":
+            return DEMO
+        if name.startswith(("edit_", "choose_")):
+            action = next(a for a in problem["actions"] if a["id"] == name)
+            if value := await self._value(name, action, request):
+                return changed(request, name, value)
+            return await self._after_problem(request, problem)
+        return None
+
+    async def solve(self, problem: dict[str, Any]) -> str:
+        """Show a problem; the id of the action that goes on, empty when it was closed.
+
+        Actions that only tell or open something are carried out here.
+        """
         said = [problem["cause"]["text"]]
         if problem["detail"]:
             said.append(
@@ -133,10 +151,6 @@ class Steps:
                 ],
             )
             name = str(await self._shell.panel(card) or "")
-            if name in ("retry", "new_code"):
-                return request
-            if name == "demo":
-                return DEMO
             if name in PAGES:
                 said.append(actions[name]["url"])
                 if has_browser():
@@ -146,11 +160,8 @@ class Steps:
             elif name == "open_settings_file":
                 file = problem["title"]["values"]["file"]
                 said.append(literal(config_path() / file))
-            elif name.startswith(("edit_", "choose_")):
-                if value := await self._value(name, actions[name], request):
-                    return changed(request, name, value)
             else:
-                return None
+                return name
 
     def _inform(self, action: dict[str, Any]) -> str:
         if command := action.get("command"):
@@ -166,7 +177,9 @@ class Steps:
             case "edit_key":
                 return await self._ask("ktui.key", secret=True)
             case "edit_address":
-                return await self._ask("ktui.address", value=request.base_url)
+                return await self._ask(
+                    "ktui.address", value=request.base_url, hint=_ADDRESS
+                )
             case "choose_provider":
                 items = [(p["name"], p["id"]) for p in action["providers"]]
                 return await self._pick(action["label"], items)

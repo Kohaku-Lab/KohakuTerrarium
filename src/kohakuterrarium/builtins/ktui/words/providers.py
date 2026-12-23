@@ -539,6 +539,7 @@ WORDS = {
         "입력해서 제공자나 모델로 필터 · 제공자 {n}곳의 목록을 읽는 중…",
         "tippen filtert nach Anbieter oder Modell · liest die Listen von {n} Anbietern…",
     ),
+    "no model": ("沒有模型", "没有模型", "モデルなし", "모델 없음", "kein Modell"),
     "no models configured": (
         "還沒有設定模型",
         "还没有设置模型",
