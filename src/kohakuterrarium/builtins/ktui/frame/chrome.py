@@ -120,7 +120,7 @@ class Chrome:
         self.logs.capture()
 
     def release(self) -> None:
-        self.logs.release()
+        self.logs.give_back()
         self.drives.close()
 
     # -- state ----------------------------------------------------------
