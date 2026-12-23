@@ -9,6 +9,7 @@ import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
 import { awayActions } from "./away"
 import { secondTabActions } from "./secondTab"
+import { shownTabActions } from "./shownTabs"
 import { unansweredActions } from "./unanswered"
 import { ackLiveWidget, closeAllLiveWidgets, closeLiveWidget, openLiveWidget } from "./liveWidgets"
 
@@ -2512,6 +2513,7 @@ const _chatStoreOptions = {
     /** @type {string | null} The conversation beside the active one, see chatSecondTab.js. */
     secondTab: null,
     secondTabShown: false,
+    shownTabs: [],
     /** @type {string[]} */
     tabs: [],
     /**
@@ -2828,9 +2830,11 @@ const _chatStoreOptions = {
      * ``chat.processingByTab[tab]`` directly.
      */
     processing: (state) => (state.activeTab ? !!state.processingByTab[state.activeTab] : false),
-    /** The conversations on screen: the active one and the one beside it. */
+    /** The conversations on screen: the active one, the one beside it and those shown elsewhere. */
     visibleTabs: (state) =>
-      [state.activeTab, state.secondTabShown ? state.secondTab : null].filter(Boolean),
+      [state.activeTab, state.secondTabShown ? state.secondTab : null, ...state.shownTabs].filter(
+        Boolean,
+      ),
     /** True when any tab is currently streaming. */
     anyProcessing: (state) => Object.values(state.processingByTab).some(Boolean),
     /**
@@ -2948,6 +2952,7 @@ const _chatStoreOptions = {
     ...widgetStateActions,
     ...chatNameActions,
     ...secondTabActions,
+    ...shownTabActions,
     ...awayActions,
     ...unansweredActions,
     isWorkspaceMovePending(runtimeId) {
