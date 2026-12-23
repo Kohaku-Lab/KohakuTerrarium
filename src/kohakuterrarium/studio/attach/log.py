@@ -11,7 +11,7 @@ from pathlib import Path
 
 from fastapi import WebSocket, WebSocketDisconnect
 
-from kohakuterrarium.utils.logging import _default_log_dir, get_logger
+from kohakuterrarium.utils.logging import current_log_path, get_logger
 
 logger = get_logger(__name__)
 
@@ -20,21 +20,6 @@ logger = get_logger(__name__)
 _LINE_RE = re.compile(
     r"^\[(?P<ts>[^\]]+)\]\s+\[(?P<module>[^\]]+)\]\s+\[(?P<level>[^\]]+)\]\s+(?P<text>.*)$"
 )
-
-
-def _find_current_process_log() -> Path | None:
-    """Locate the newest log file whose filename identifies this process."""
-    log_dir = _default_log_dir()
-    if not log_dir.exists():
-        return None
-    pid = os.getpid()
-    marker = f"pid{pid}_"
-    candidates = [p for p in log_dir.glob("*.log") if marker in p.name]
-    if not candidates:
-        return None
-    # PID reuse can leave older matches, so modification time breaks the tie.
-    candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-    return candidates[0]
 
 
 def _parse_line(raw: str) -> dict[str, str]:
@@ -81,7 +66,6 @@ async def _tail_file(path: Path, websocket: WebSocket) -> None:
             if not line.strip():
                 continue
             await websocket.send_json({"type": "line", **_parse_line(line)})
-        fh.seek(0, os.SEEK_END)
 
         # EOF is temporary because the process continues appending to the file.
         while True:
@@ -98,7 +82,7 @@ async def _tail_file(path: Path, websocket: WebSocket) -> None:
 async def run_log_attach(websocket: WebSocket) -> None:
     """Attach the websocket to the current server process log."""
     await websocket.accept()
-    path = _find_current_process_log()
+    path = current_log_path()
     if path is None:
         await websocket.send_json(
             {"type": "error", "text": "no log file found for current process"}
