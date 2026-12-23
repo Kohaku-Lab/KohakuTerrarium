@@ -114,7 +114,7 @@ class Page {
       }
     say(help.waiting())
     try {
-      if (!(await help.start())) throw Object.assign(Error('KT is not installed'), { code: 'KT_NOT_RUNNING' })
+      if (!(await help.start({ byItself: !mustStart }))) throw Object.assign(Error('KT is not installed'), { code: 'KT_NOT_RUNNING' })
     } catch (error) {
       throw Object.assign(error, { failedStart: error.code !== 'KT_NOT_RUNNING' })
     }

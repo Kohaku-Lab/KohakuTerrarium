@@ -13,6 +13,9 @@ const { requiresToken, supported } = require('./search.cjs')
 
 const JOIN_PATH = '/api/desktop/join'
 const JOIN_MS = 2000
+// A server that ended less than this ago may be starting again, which takes about as long as the wait.
+const JUST_NOW_MS = 10_000
+const WAIT_MS = 3000
 
 /** The headers that open the KT at `connection`: its host token, and the pass of the app. */
 const credentials = ({ token, pass }) => ({
@@ -20,9 +23,11 @@ const credentials = ({ token, pass }) => ({
   ...(pass ? { 'X-KT-Program-Pass': pass } : {}),
 })
 
+const announcements = (env) => path.join(configFolder(env), 'runtime', 'host-api')
+
 /** The ports on which the running KTs of this user serve, as each of them wrote down. */
 async function announcedPorts(env) {
-  const names = await fs.readdir(path.join(configFolder(env), 'runtime', 'host-api')).catch(() => [])
+  const names = await fs.readdir(announcements(env)).catch(() => [])
   const found = names.map((name) => /^(\d+)-(\d+)$/.exec(name)).filter((match) => match && isPidAlive(Number(match[1])))
   return [...new Set(found.map((match) => Number(match[2])))]
 }
@@ -49,12 +54,15 @@ async function join(key, port) {
   return supported(capabilities) ? { endpoint, capabilities, source: 'app', requiresToken: requiresToken(capabilities), pass } : null
 }
 
-/** The KT of the desktop app, or the one of it at `endpoint`; null when there is none to join. */
-async function joinApp({ env = process.env, endpoint = '' } = {}) {
-  const key = await fs.readFile(path.join(configFolder(env), 'remote-access', 'control.key'), 'utf8').then(
+const readKey = (env) =>
+  fs.readFile(path.join(configFolder(env), 'remote-access', 'control.key'), 'utf8').then(
     (text) => text.trim(),
     () => '',
   )
+
+/** The KT of the desktop app, or the one of it at `endpoint`; null when there is none to join. */
+async function joinApp({ env = process.env, endpoint = '' } = {}) {
+  const key = await readKey(env)
   if (!key) return null
   for (const port of await announcedPorts(env)) {
     if (endpoint && Number(new URL(endpoint).port) !== port) continue
@@ -64,4 +72,15 @@ async function joinApp({ env = process.env, endpoint = '' } = {}) {
   return null
 }
 
-module.exports = { credentials, joinApp }
+/** The same for one that ended just now, after the time it takes to start again; null at once for any other. */
+async function joinReturningApp({ env = process.env, wait = WAIT_MS } = {}) {
+  const changed = await fs.stat(announcements(env)).then(
+    ({ mtimeMs }) => mtimeMs,
+    () => 0,
+  )
+  if (Math.abs(Date.now() - changed) > JUST_NOW_MS || !(await readKey(env))) return null
+  await new Promise((resolve) => setTimeout(resolve, wait))
+  return joinApp({ env })
+}
+
+module.exports = { credentials, joinApp, joinReturningApp }
