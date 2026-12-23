@@ -63,6 +63,7 @@ from kohakuterrarium.laboratory.adapters import (
     StudioDeployAdapter,
     TerrariumBroadcastAdapter,
     TerrariumFilesAdapter,
+    TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
     TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
@@ -603,6 +604,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         engine = Terrarium(session_dir=folder) if autosession else Terrarium()
         attacher = WorkerSessionAttacher(engine, client, session_dir=folder)
         TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
+        TerrariumNodeAdapter(engine, client)
         sessions_of[name] = TerrariumSessionAdapter(
             engine, client, session_attacher=attacher
         )
