@@ -34,9 +34,11 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
 
 def _room(snapshot: dict[str, Any]) -> str:
     """How many creatures the caller's line and the group hold, with the limits."""
-    used, limit = snapshot["team"]
-    team = f"{used} of {limit}" if limit is not None else str(used)
-    text = f"Spawned in your line: {team}."
+    room = snapshot["team"]
+    team = f"{room.used} of {room.limit}" if room.limit is not None else str(room.used)
+    text = f"Creatures below you: {team}."
+    if room.limit is not None and room.left < room.limit - room.used:
+        text += f" Those above you leave room for {room.left} more."
     if snapshot["max_creatures"]:
         group = sum(1 for c in snapshot["creatures"] if c.get("in_my_graph", True))
         text += f" Group: {group} of {snapshot['max_creatures']}."
@@ -61,11 +63,11 @@ def _members(creatures: list[dict[str, Any]], me: str, labels: dict[str, str]) -
         if parent:
             whose = "you" if parent == me else labels.get(parent, parent)
             facts.append(f"child of {whose}")
-        left = c.get("generations_left")
-        if left == 0:
+        limit = c.get("spawn_limit")
+        if limit == 0:
             facts.append("cannot spawn")
-        elif left is not None:
-            facts.append(f"may grow {left} more generation{'' if left == 1 else 's'}")
+        elif limit is not None:
+            facts.append(f"at most {limit} below it")
         if not c.get("in_my_graph", True):
             facts.append(f"other graph {c['graph_id']}")
         lines.append(f"- {labels[c['creature_id']]}{you}: {', '.join(facts)}")

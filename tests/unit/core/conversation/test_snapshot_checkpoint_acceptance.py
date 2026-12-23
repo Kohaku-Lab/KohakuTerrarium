@@ -961,3 +961,31 @@ def test_input_recorded_before_the_checkpoint_is_kept_once(store, answered, held
     asked = [m["content"] for m in prepared["messages"] if m["role"] == "user"]
     assert asked == ["go", "next"]
     assert _calls(prepared["messages"]) == (["b", "c"] if answered else ["b"])
+
+
+@pytest.mark.parametrize("answered", [True, False])
+@pytest.mark.parametrize("held", [True, False])
+def test_a_creatures_message_recorded_before_the_checkpoint_is_kept_once(
+    store, answered, held
+):
+    """The same for a message of another creature, which opens no turn of its own."""
+    text = "[direct from lead] look at this"
+    events = [_event(1, "user_message", 1, content="go"), *_round(6, "b")]
+    events.append(_event(20, "inbound_message", 1, content=text))
+    if answered:
+        events += _round(21, "c")
+    messages = [_SUMMARY, _user("go", 1), _reply("b"), _result("b")]
+    if held:
+        messages.append(_user(text, 1, kind="inbound_message"))
+    store.save_branch_snapshot(
+        "alice",
+        messages,
+        branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
+        watermark=20,
+    )
+
+    prepared = _prepare(store, events, {1: 1})
+
+    asked = [m["content"] for m in prepared["messages"] if m["role"] == "user"]
+    assert asked == ["go", text]
+    assert _calls(prepared["messages"]) == (["b", "c"] if answered else ["b"])

@@ -12,6 +12,7 @@ from kohakuterrarium.core.compact.branch import (
     is_summary_message,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.conversation.locator import is_user_turn_message
 from kohakuterrarium.core.conversation.source import (
     PreparedHistorySource,
     copy_conversation,
@@ -104,7 +105,7 @@ def _accepted_native_prefix(
     matches = [
         i
         for i, message in enumerate(messages)
-        if message.role == "user"
+        if is_user_turn_message(message)
         and message.metadata.get("kind") != "tool_results"
         and message.metadata.get("turn_index") == turn
         and message.metadata.get("branch_id") == branch

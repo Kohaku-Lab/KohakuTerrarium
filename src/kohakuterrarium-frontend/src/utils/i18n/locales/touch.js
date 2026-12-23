@@ -235,8 +235,9 @@ export default {
     "touch.settings.device": "This device",
     "touch.session.inside": "Inside: creatures, jobs and tools",
     "touch.session.conversations": "Conversations",
-    "touch.session.someBusy": "{n} creatures, {busy} working",
-    "touch.session.allIdle": "{n} creatures, all idle",
+    "touch.session.someBusy": ({ n, busy }) =>
+      `${n} creature${n === 1 ? "" : "s"}, ${busy} working`,
+    "touch.session.allIdle": ({ n }) => (n === 1 ? "1 creature, idle" : `${n} creatures, all idle`),
     "touch.session.busy": "working",
     "touch.session.idle": "idle",
     "touch.session.stopped": "stopped",
@@ -1497,8 +1498,9 @@ export default {
     "touch.settings.device": "Dieses Gerät",
     "touch.session.inside": "Inhalt: Kreaturen, Aufgaben, Werkzeuge",
     "touch.session.conversations": "Unterhaltungen",
-    "touch.session.someBusy": "{n} Kreaturen, {busy} arbeiten",
-    "touch.session.allIdle": "{n} Kreaturen, alle frei",
+    "touch.session.someBusy": ({ n, busy }) =>
+      `${n === 1 ? "1 Kreatur" : `${n} Kreaturen`}, ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"}`,
+    "touch.session.allIdle": ({ n }) => (n === 1 ? "1 Kreatur, frei" : `${n} Kreaturen, alle frei`),
     "touch.session.busy": "arbeitet",
     "touch.session.idle": "frei",
     "touch.session.stopped": "gestoppt",

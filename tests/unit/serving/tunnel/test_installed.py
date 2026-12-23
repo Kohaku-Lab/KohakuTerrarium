@@ -14,7 +14,7 @@ def _nothing_kept(monkeypatch):
 
 def test_only_absolute_folders_of_the_path_count(tmp_path, monkeypatch):
     program = launcher(tmp_path / "here", "ngrok")
-    monkeypatch.chdir(tmp_path / "here")
+    monkeypatch.chdir(program.parent)
     monkeypatch.setenv("PATH", os.pathsep.join([".", ""]))
     assert installed.installed_program("ngrok") is None
     monkeypatch.setenv("PATH", os.pathsep.join([".", str(program.parent)]))
@@ -24,7 +24,7 @@ def test_only_absolute_folders_of_the_path_count(tmp_path, monkeypatch):
 def test_an_answer_is_kept_for_a_while_but_a_removed_program_is_noticed(
     tmp_path, monkeypatch
 ):
-    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setenv("PATH", str(tmp_path / "programs"))
     assert installed.installed_program("ngrok") is None
     program = launcher(tmp_path, "ngrok")
     assert installed.installed_program("ngrok") is None

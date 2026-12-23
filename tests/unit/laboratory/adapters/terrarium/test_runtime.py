@@ -337,10 +337,10 @@ class TestLifecycleOps:
                 graph=alice.graph_id,
                 parent_creature_id="alice",
             )
-            body = {"creature_id": "kid", "limits": {"generations": 0}}
+            body = {"creature_id": "kid", "limits": {"limit": 0}}
             assert await adapter._dispatch(_msg("set_spawn_budget", body)) == {}
-            assert engine.get_creature("kid").generations == 0
-            body["limits"] = {"generations": -3}
+            assert engine.get_creature("kid").spawn.limit == 0
+            body["limits"] = {"limit": -3}
             out = await adapter._dispatch(_msg("set_spawn_budget", body))
             assert out["error"]["kind"] == "invalid"
             out = await adapter._dispatch(

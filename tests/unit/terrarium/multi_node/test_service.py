@@ -507,8 +507,8 @@ class TestLifecycle:
 
     async def test_a_spawn_budget_goes_to_the_creatures_node(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})
-        await svc.set_spawn_budget("c1", generations=0)
-        call = ("set_spawn_budget", "c1", {"generations": 0})
+        await svc.set_spawn_budget("c1", ratio=0.25)
+        call = ("set_spawn_budget", "c1", {"ratio": 0.25})
         assert call in svc._remotes["w1"].calls
 
     async def test_start_stop(self):

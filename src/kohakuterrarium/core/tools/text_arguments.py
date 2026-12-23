@@ -22,8 +22,8 @@ def decode_tool_call(event: ToolCallEvent, registry: Registry | None) -> ToolCal
     """``event`` under the tool's current name, its list and object arguments decoded."""
     if registry is None:
         return event
-    name = registry.current_name(event.name)
-    args = decode_text_arguments(event.args, tool_parameters(registry, name))
+    name, args = registry.current_call(event.name, event.args)
+    args = decode_text_arguments(args, tool_parameters(registry, name))
     return ToolCallEvent(name=name, args=args, raw=event.raw)
 
 

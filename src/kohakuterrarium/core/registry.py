@@ -6,7 +6,11 @@ from kohakuterrarium.modules.tool.base import Tool, ToolInfo
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
 from kohakuterrarium.utils.limits import current_limits, runs_code
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.tool_names import RENAMED_TOOLS, current_tool_name
+from kohakuterrarium.utils.tool_names import (
+    IMPLIED_ARGUMENTS,
+    RENAMED_TOOLS,
+    current_tool_name,
+)
 
 logger = get_logger(__name__)
 
@@ -48,6 +52,15 @@ class Registry:
         if tool_name in self._tools:
             return tool_name
         return current_tool_name(tool_name)
+
+    def current_call(
+        self, tool_name: str, args: dict[str, Any]
+    ) -> tuple[str, dict[str, Any]]:
+        """A call as one of the registered tool, with what a former name implied."""
+        name = self.current_name(tool_name)
+        if name == tool_name:
+            return name, args
+        return name, {**args, **IMPLIED_ARGUMENTS.get(tool_name, {})}
 
     def callable_names(self) -> set[str]:
         """Every name a call may use: the registered ones and their former names."""

@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable, Coroutine
 
 from fastapi import WebSocket, WebSocketDisconnect
 
+from kohakuterrarium.studio.node.attach.pty.console_host import console_host_of
 from kohakuterrarium.studio.node.attach.pty.router import _find_shell
 from kohakuterrarium.utils.logging import get_logger
 
@@ -25,10 +26,21 @@ else:
 
 # How long the output of an ended shell may take to come to its end.
 _DRAIN_SECONDS = 5.0
+# How often the read of an ended shell is cancelled until it ends.
+_CANCEL_SECONDS = 0.05
+# How long programs that write on may keep their console after the shell.
+_WRITERS_SECONDS = 1.0
 # The threads of winpty use the handles of a console for a moment after its end;
 # released earlier, Windows gives the handles to others and a thread can hang.
 _RELEASE_SECONDS = 0.2
 _endings: set[asyncio.Task] = set()
+
+
+def _stop(pid: int) -> None:
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except OSError:
+        logger.debug("Terminal process had already ended", pid=pid)
 
 
 async def _until_one_ends(
@@ -102,10 +114,17 @@ async def conpty_session(websocket: WebSocket, cwd: str) -> None:
             return None
 
     def _drain():
-        """Read what is left; the console is closed after its last output."""
+        """Read until the output ends; winpty closes the console after that."""
         while (data := _blocking_read()) is not None:
             if not data and pty.iseof():
                 return
+
+    def _cancel_read():
+        """End the read that waits for output; one that finds output goes on."""
+        try:
+            pty.cancel_io()
+        except Exception as e:
+            logger.debug("No ConPTY read to cancel", error=str(e))
 
     async def read_pty():
         try:
@@ -138,13 +157,20 @@ async def conpty_session(websocket: WebSocket, cwd: str) -> None:
     async def end() -> None:
         # The programs the shell started end with the console, which closes after it.
         if pty.isalive():
-            try:
-                os.kill(pty.pid, signal.SIGTERM)
-            except OSError:
-                logger.debug("ConPTY shell had already ended", pid=pty.pid)
+            _stop(pty.pid)
         rest = loop.run_in_executor(None, _drain)
-        if not (await asyncio.wait({rest}, timeout=_DRAIN_SECONDS))[0]:
-            logger.warning("ConPTY output did not end", pid=pty.pid)
+        started = loop.time()
+        host_stopped = False
+        while not (await asyncio.wait({rest}, timeout=_CANCEL_SECONDS))[0]:
+            waited = loop.time() - started
+            if waited >= _DRAIN_SECONDS:
+                logger.warning("ConPTY output did not end", pid=pty.pid)
+                break
+            if waited >= _WRITERS_SECONDS and not host_stopped:
+                host_stopped = True
+                if (host := console_host_of(pty.pid)) is not None:
+                    _stop(host)
+            _cancel_read()
         await asyncio.sleep(_RELEASE_SECONDS)
         logger.info("ConPTY session ended")
 

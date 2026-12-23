@@ -274,7 +274,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 生物的 CRUD：
 
-- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=None, parent_creature_id=None, generations=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
+- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=None, parent_creature_id=None, spawn_limit=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
   - `config`：路徑 / `@pkg/...` 參照、`AgentConfig`、`CreatureConfig`，
     或一個已建好的 `Creature` (對已建好的生物傳建構期 kwargs 會拋錯)。
   - `session`：持久化控制：傳路徑就在那個檔案建立 store；
@@ -284,7 +284,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   - `is_privileged`：這隻生物用 `group_*` 工具變更整張圖，而不只是自己的團隊。
     `None` (預設) 表示是，除非 `parent_creature_id` 指明了生成它的生物。
     不會把已建好的生物降權。
-  - `generations`：它還能再生成幾代；只能降低創建者與設定給它的額度。
+  - `spawn_limit`：它底下可以活著多少生物；只能降低它在這條線的位置與設定給它的數字。
   - `io`：路徑或 `AgentConfig` 預設為 `"config"` (執行宣告的輸入與輸出)，
     `CreatureConfig` 預設為 `"none"`，傳 `io="config"` 才使用它宣告的輸入。
   - `llm` / `strict` / `tools` / `plugins`：契約同 `Agent.build`。
@@ -292,8 +292,9 @@ async for ev in agent.run_stream("Refactor utils.py"):
 - `await engine.remove_creature(creature, *, subtree=False)`：停止 + 移除；可能觸發
   圖的自動分割。它的孩子與頻道交給它的創建者；`subtree=True` 會把它底下的全部一起
   移除。
-- `await engine.set_spawn_budget(creature, *, generations=..., total=...)`：變更它的
-  團隊還能長多大；數字或 `"unlimited"`。降低 `generations` 也會降低它底下的生物。
+- `await engine.set_spawn_budget(creature, *, limit=..., first=..., ratio=...)`：變更它
+  底下可以活著多少生物 (`limit`)，或整條線每一隻的規則 (`first`、`ratio`)。
+  `"unlimited"` 表示不限，`"default"` 清除設定。
 - `engine.get_creature(creature_id) -> Creature` / `engine.list_creatures() -> list[Creature]`
 - Pythonic 存取：`engine[id]`、`id in engine`、`for c in engine`、`len(engine)`。
 

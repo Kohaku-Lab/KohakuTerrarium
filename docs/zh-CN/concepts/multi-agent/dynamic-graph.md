@@ -74,8 +74,8 @@ recipe 里特殊处理。
 | `Terrarium.disconnect(a, b, ...)` | 可能分裂 | 分裂侧的记账 |
 
 同样的 mutation 也透过[组工具](../glossary.md#group-tools--组工具)
-（`group_add_node`、`group_remove_node`、`group_start_node`、
-`group_stop_node`、`group_channel`、`group_wire`）暴露给图中的
+（`group_add_node`、`group_remove_node`、`group_control_node`、
+`group_channel`、`group_wire`）暴露给图中的
 Creature。它们合在一起就是图内的**图编辑器**：Creature 靠呼叫工具在执行中
 演化自己的团队，[特权节点](privileged-node.md)则演化整张图，每一次 mutation
 都会发出 `EngineEvent`，让 observer 与运行时提示词保持同步。
@@ -140,7 +140,7 @@ Creature。它们合在一起就是图内的**图编辑器**：Creature 靠呼�
 
 Creature 变更自己的团队：它生成的 Creature、它们再生成的 Creature，以及它们建立的
 频道。[特权节点](privileged-node.md)变更整张图，其他特权节点除外。用户加入的
-Creature 是特权；生成出来的不是，它们还能再生成多少受代数与总数限制。会把图切成
+Creature 是特权；生成出来的不是，下面可以活着多少 Creature [有上限](privileged-node.md#团队可以长多大)。会把图切成
 两半的变更留给特权节点与用户。完整表格见
 [特权节点](privileged-node.md#谁可以做什么)。
 

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.utils.tool_names import current_tool_names
+from kohakuterrarium.utils.tool_names import current_tool_names, whole_tool_names
 
 
 @dataclass(frozen=True)
@@ -18,7 +18,7 @@ class _Gate:
     @classmethod
     def of(cls, options: dict[str, Any]) -> "_Gate":
         gated = frozenset(current_tool_names(options.get("gated_tools") or []))
-        allowed = frozenset(current_tool_names(options.get("allowlist") or []))
+        allowed = frozenset(whole_tool_names(options.get("allowlist") or []))
         return cls(
             named=gated - allowed - {"*"},
             allowed=allowed,
