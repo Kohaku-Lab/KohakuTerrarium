@@ -41,7 +41,7 @@ The same agent, as a library, is four lines:
 ```python
 from kohakuterrarium import Agent
 
-agent = await Agent.build("@kt-biome/creatures/swe")
+agent = await Agent.build("@kt-biome/creatures/swe", io="headless")
 await agent.start()
 result = await agent.run("Explain what this codebase does.")  # -> TurnResult
 print(result.text, result.usage)
@@ -324,7 +324,7 @@ Plus **plugins**, which modify the connections *between* modules without forking
 ### Environment and session
 
 - **Environment**: shared terrarium state (shared channels).
-- **Session**: private creature state (scratchpad, private channels, sub-agent state).
+- **Session**: private creature state (memory, private channels, sub-agent state).
 
 Private by default, shared by opt-in.
 
@@ -348,6 +348,7 @@ async def main():
         "@kt-biome/creatures/general",
         llm="default",            # profile name, preset, or a provider instance
         tools=[count_words],      # plain functions become agent tools
+        io="headless",            # the script prints the answer itself
     )
     await agent.start()
     result = await agent.run("How many words in the README?", timeout=300)
@@ -481,7 +482,7 @@ with SessionReader("runs/student-42.kohakutr") as r:
         print(turn.user_text, "->", turn.assistant_text[:80], turn.tool_calls)
 ```
 
-`.kohakutr` files store conversation, tool calls, events, scratchpad, sub-agent state, channel messages, jobs, resumable triggers, and config metadata.
+`.kohakutr` files store conversation, tool calls, events, memory, sub-agent state, channel messages, jobs, resumable triggers, and config metadata.
 
 See [Sessions](docs/en/guides/sessions.md), [History search](docs/en/guides/history-search.md).
 

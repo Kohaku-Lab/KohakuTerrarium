@@ -12,6 +12,7 @@ from kohakuterrarium.builtins.ktui.pages.graph.picture import state
 from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Spot, Team
 from kohakuterrarium.builtins.ktui.pages.sections import Section
 from kohakuterrarium.builtins.ktui.pages.settings.facts import estimate
+from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -66,11 +67,10 @@ def about(shell: "KtuiShell", team: Team, at: Spot) -> list[Section]:
     if entry is None:
         return out
     out.append((entry.view.name, _creature(shell, team, cid)))
-    pad = getattr(entry.agent, "scratchpad", None)
-    kept = pad.to_dict() if pad is not None else {}
-    if kept:
-        rows = [(key, one_line(str(value), 200)) for key, value in kept.items()]
-        out.append(("Scratchpad", rows))
+    if notes := notes_in(entry):
+        out.append(
+            ("Memory", [(note["name"], one_line(note["text"], 200)) for note in notes])
+        )
     return out
 
 

@@ -19,6 +19,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pairing.devices import UNUSED_DAYS
 from kohakuterrarium.api.remote_access.ways.home import PLACE as HOME
+from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.studio.audit.finding import OTHERS, OWNER, Finding
 from kohakuterrarium.studio.audit.report import on_node, report
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -94,6 +95,15 @@ def remote_findings(remote: RemoteAccess) -> list[Finding]:
     return found
 
 
+def machine_findings(laboratory: HostEngine | None) -> list[Finding]:
+    """The connected machines whose messages others on the network can read."""
+    names = laboratory.unencrypted_clients() if laboratory is not None else []
+    if not names:
+        return []
+    items = tuple({"label": name} for name in names)
+    return [Finding("lab.unencrypted", OTHERS, items=items, fix="lab_guide")]
+
+
 @router.get("")
 async def read_audit(
     request: Request,
@@ -105,6 +115,7 @@ async def read_audit(
     reach = [
         *login_findings(config, bound),
         *await asyncio.to_thread(account_findings, config),
+        *machine_findings(getattr(request.app.state, "lab_host_engine", None)),
         *remote_findings(request.app.state.remote_access),
     ]
     logins = [{**f.as_dict(), "node": ""} for f in reach]

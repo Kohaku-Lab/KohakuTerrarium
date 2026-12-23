@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
+from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
 from kohakuterrarium.api.auth import router as auth_router
@@ -169,6 +170,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     ctl as sessions_creatures_ctl,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    memory as sessions_creatures_memory,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
     model as sessions_creatures_model,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
@@ -271,6 +275,7 @@ async def lifespan(app: FastAPI):
                 heartbeat_timeout_seconds=30.0,
             ),
             WebSocketTransport(),
+            framework_version=__version__,
         )
         await host_engine.start()
         host_api.announce(bind_port, host_api.LAB)
@@ -982,6 +987,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_chat.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_memory.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_state.router, prefix="/api/sessions", tags=["sessions"]

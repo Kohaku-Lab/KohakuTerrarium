@@ -161,7 +161,7 @@ class TestFromTheGuest:
         llm = script(bob, "fine")
         guest, cursor = await seated(engine, ada)
         sent = await handle(engine, guest, "send", {"to": "@bob", "text": "hi"})
-        assert sent["to"] == "@bob"
+        assert sent["to"] == "bob"
         await until(lambda: llm.call_count == 1)
         heard = llm.call_log[0][-1]["content"]
         assert heard == "[direct from claude, an agent outside KT] hi"
@@ -214,7 +214,7 @@ class TestFromTheGuest:
     @pytest.mark.parametrize(
         "to, text, error, says",
         [
-            ("@nobody", "x", NotFoundError, "@ada, @bob"),
+            ("@nobody", "x", NotFoundError, "ada, bob"),
             ("#nothing", "x", NotFoundError, "#plans"),
             ("@bob", "  ", InvalidRequestError, "empty"),
             ("@claude", "x", InvalidRequestError, "own name"),

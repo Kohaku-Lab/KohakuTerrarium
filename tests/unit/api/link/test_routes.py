@@ -172,7 +172,7 @@ class TestCalls:
         assert [c["name"] for c in here["creatures"]] == ["ada"]
         missing = call(client, one, "send", to="@eve", text="hi")
         assert missing.status_code == 404
-        assert "@ada" in missing.json()["detail"]
+        assert "Here: ada" in missing.json()["detail"]
         bad = call(client, one, "send", to="@ada", text=" ")
         assert bad.status_code == 400
 

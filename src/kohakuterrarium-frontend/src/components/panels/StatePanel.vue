@@ -14,9 +14,6 @@
         <span class="text-xs font-medium text-warm-500 dark:text-warm-400 flex-1">
           {{ activeLabel }}
         </span>
-        <button v-if="activeTab === 'scratchpad'" class="w-6 h-6 flex items-center justify-center rounded text-warm-400 hover:text-warm-600 dark:hover:text-warm-300 transition-colors" :title="t('common.refresh')" @click="refreshScratchpad">
-          <div class="i-carbon-renew text-sm" />
-        </button>
       </div>
 
       <div class="flex-1 overflow-y-auto px-3 py-2 text-xs">
@@ -24,18 +21,18 @@
         <template v-if="activeTab === 'drives'">
           <div class="flex items-center gap-1 mb-2 text-[10px] flex-wrap">
             <button v-for="s in DRIVE_SCOPES" :key="s" class="px-2 py-0.5 rounded transition-colors" :class="driveScope === s ? 'bg-iolite/10 text-iolite' : 'text-warm-400 hover:text-warm-600'" :disabled="s === 'mine' && !activeCreatureId" :data-testid="`state-drive-scope-${s}`" @click="driveScope = s">
-              {{ t(`state.drivesScope.${s}`) }}
+              {{ sessionText(`state.drivesScope.${s}`) }}
             </button>
             <span class="flex-1" />
-            <button class="px-2 py-0.5 rounded text-iolite hover:bg-iolite/10 transition-colors disabled:opacity-50 flex items-center gap-1" :disabled="!sessionId || !createKinds.length" :title="createKinds.length ? '' : t('state.drivesUnavailable')" data-testid="state-new-goal" @click="openCreate"><span class="i-carbon-add text-[11px]" />{{ t("state.newGoal") }}</button>
-            <button class="px-2 py-0.5 rounded text-warm-500 hover:text-warm-700 dark:hover:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800 transition-colors flex items-center gap-1" :title="t('state.openDrivesPanel')" data-testid="state-open-drives" @click="openFullPanel"><span class="i-carbon-launch text-[11px]" />{{ t("state.openDrivesPanel") }}</button>
+            <button class="px-2 py-0.5 rounded text-iolite hover:bg-iolite/10 transition-colors disabled:opacity-50 flex items-center gap-1" :disabled="!sessionId || !createKinds.length" :title="createKinds.length ? '' : sessionText('state.drivesUnavailable')" data-testid="state-new-goal" @click="openCreate"><span class="i-carbon-add text-[11px]" />{{ sessionText("state.newGoal") }}</button>
+            <button class="px-2 py-0.5 rounded text-warm-500 hover:text-warm-700 dark:hover:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800 transition-colors flex items-center gap-1" :title="sessionText('state.openDrivesPanel')" data-testid="state-open-drives" @click="openFullPanel"><span class="i-carbon-launch text-[11px]" />{{ sessionText("state.openDrivesPanel") }}</button>
           </div>
 
-          <div v-if="drives.loading && !driveRows.length" class="text-warm-400 py-6 text-center">{{ t("state.loading") }}</div>
+          <div v-if="drives.loading && !driveRows.length" class="text-warm-400 py-6 text-center">{{ sessionText("state.loading") }}</div>
           <div v-else-if="drives.error" class="text-coral py-4 text-[11px]">{{ drives.error }}</div>
           <div v-else-if="driveRows.length === 0" class="text-warm-400 py-6 text-center text-[11px]">
-            <p>{{ effectiveScope === "mine" ? t("state.noDrives") : t("state.noDrivesInGraph") }}</p>
-            <p v-if="runtimeEnabled === false" class="mt-1 text-[10px] opacity-80">{{ t("state.drivesUnavailable") }}</p>
+            <p>{{ effectiveScope === "mine" ? sessionText("state.noDrives") : sessionText("state.noDrivesInGraph") }}</p>
+            <p v-if="runtimeEnabled === false" class="mt-1 text-[10px] opacity-80">{{ sessionText("state.drivesUnavailable") }}</p>
           </div>
           <div v-else class="flex flex-col -mx-3">
             <DriveSummaryRow v-for="r in driveRows" :key="r.drive_id" :record="r" :selected="drives.selectedId === r.drive_id" :flags="drives.deliveryFlags[r.drive_id]" @select="drives.select" />
@@ -48,33 +45,15 @@
           </div>
         </template>
 
-        <!-- Scratchpad tab -->
-        <template v-else-if="activeTab === 'scratchpad'">
-          <div v-if="loading && !entries.length" class="text-warm-400 py-6 text-center">{{ t("state.loading") }}</div>
-          <div v-else-if="errorMsg" class="text-coral py-4 text-[11px]">
-            {{ errorMsg }}
-          </div>
-          <div v-else-if="entries.length === 0" class="text-warm-400 py-6 text-center">{{ t("state.scratchpadEmpty") }}</div>
-          <div v-else class="flex flex-col gap-2">
-            <div v-for="[key, value] in entries" :key="key" class="flex flex-col gap-0.5 rounded border border-warm-200 dark:border-warm-700 px-2 py-1.5">
-              <div class="flex items-center gap-2">
-                <span class="text-iolite font-mono text-[10px]">{{ key }}</span>
-                <span class="flex-1" />
-                <button class="text-warm-400 hover:text-coral transition-colors" :title="t('state.deleteEntry')" @click="deleteKey(key)">
-                  <div class="i-carbon-close text-[10px]" />
-                </button>
-              </div>
-              <div class="text-warm-600 dark:text-warm-400 font-mono text-[11px] break-all">
-                {{ value }}
-              </div>
-            </div>
-          </div>
+        <!-- Memory tab -->
+        <template v-else-if="activeTab === 'memory'">
+          <CreatureMemory :session="routingId || ''" :creature="terrariumTarget || ''" :revision="chat.memoryRevision" />
         </template>
 
         <!-- History search tab -->
         <template v-else-if="activeTab === 'history'">
           <div class="flex flex-col gap-2">
-            <el-input v-model="memQuery" :placeholder="t('state.searchHistory')" size="small" clearable @keyup.enter="runHistorySearch">
+            <el-input v-model="memQuery" :placeholder="sessionText('state.searchHistory')" size="small" clearable @keyup.enter="runHistorySearch">
               <template #append>
                 <el-button @click="runHistorySearch">
                   <div class="i-carbon-search text-[11px]" />
@@ -86,25 +65,25 @@
                 {{ m }}
               </button>
             </div>
-            <div v-if="memLoading" class="text-warm-400 text-center py-4 text-[11px]">{{ t("state.searching") }}</div>
+            <div v-if="memLoading" class="text-warm-400 text-center py-4 text-[11px]">{{ sessionText("state.searching") }}</div>
             <div v-else-if="memError" class="text-coral text-[11px] py-2">
               {{ memError }}
             </div>
-            <div v-else-if="memSearched && memResults.length === 0" class="text-warm-400 text-center py-4 text-[11px]">{{ t("state.noHistoryResults", { query: memQuery }) }}</div>
+            <div v-else-if="memSearched && memResults.length === 0" class="text-warm-400 text-center py-4 text-[11px]">{{ sessionText("state.noHistoryResults", { query: memQuery }) }}</div>
             <div v-else-if="!memSearched" class="text-warm-400 text-center py-4 text-[11px]">
-              <p>{{ t("state.historyPrompt") }}</p>
-              <p class="mt-1 text-[9px] opacity-70">{{ t("state.historyHint") }}</p>
+              <p>{{ sessionText("state.historyPrompt") }}</p>
+              <p class="mt-1 text-[9px] opacity-70">{{ sessionText("state.historyHint") }}</p>
             </div>
             <div v-else class="flex flex-col gap-1.5">
               <div v-for="(r, i) in memResults" :key="i" class="flex flex-col gap-0.5 rounded border border-warm-200 dark:border-warm-700 px-2 py-1.5">
                 <div class="flex items-center gap-2 text-[9px] text-warm-400 font-mono">
-                  <span>{{ r.agent || t("state.agentFallback") }}</span>
+                  <span>{{ r.agent || sessionText("state.agentFallback") }}</span>
                   <span>·</span>
                   <span>{{ r.block_type }}</span>
                   <span>·</span>
                   <span>r{{ r.round }}b{{ r.block }}</span>
                   <span class="flex-1" />
-                  <span>{{ t("state.score") }} {{ r.score?.toFixed ? r.score.toFixed(2) : r.score }}</span>
+                  <span>{{ sessionText("state.score") }} {{ r.score?.toFixed ? r.score.toFixed(2) : r.score }}</span>
                 </div>
                 <div class="text-[11px] text-warm-700 dark:text-warm-300 break-words line-clamp-3">
                   {{ r.content }}
@@ -116,11 +95,11 @@
 
         <!-- Compaction tab — reads chat store's compact messages -->
         <template v-else-if="activeTab === 'compact'">
-          <div v-if="compactions.length === 0" class="text-warm-400 py-6 text-center text-[11px]">{{ t("state.noCompactions") }}</div>
+          <div v-if="compactions.length === 0" class="text-warm-400 py-6 text-center text-[11px]">{{ sessionText("state.noCompactions") }}</div>
           <div v-else class="flex flex-col gap-2">
             <div v-for="c in compactions" :key="c.id" class="rounded border border-warm-200 dark:border-warm-700 px-2 py-1.5 text-[11px]">
               <div class="flex items-center gap-2 text-[9px] text-warm-400 font-mono">
-                <span>{{ t("state.roundMessages", { round: c.round, count: c.messagesCompacted }) }}</span>
+                <span>{{ sessionText("state.roundMessages", { round: c.round, count: c.messagesCompacted }) }}</span>
                 <span class="flex-1" />
                 <span class="px-1 rounded" :class="c.status === 'done' ? 'bg-sage/10 text-sage-ink' : 'bg-amber/10 text-amber'">
                   {{ statusLabel(c.status, c.status) }}
@@ -140,18 +119,19 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from "vue"
+import { computed, ref } from "vue"
 
 import DriveDetail from "@/components/drives/DriveDetail.vue"
 import DriveEditor from "@/components/drives/DriveEditor.vue"
 import DriveSummaryRow from "@/components/drives/DriveSummaryRow.vue"
+import CreatureMemory from "@/components/memory/CreatureMemory.vue"
 import { useDriveActions } from "@/composables/useDriveActions"
 import { useDrivesLive } from "@/composables/useDrivesLive"
 import { useChatStore } from "@/stores/chat"
 import { useDrivesStore } from "@/stores/drives"
-import { useScratchpadStore } from "@/stores/scratchpad"
 import { driveSettingsAPI } from "@/utils/driveSettingsApi"
 import { useI18n } from "@/utils/i18n"
+import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { fireOpenDrives, fireOpenDrivesDrawer } from "@/utils/layoutEvents"
 import { sessionAPI } from "@/utils/api"
 
@@ -159,24 +139,24 @@ const props = defineProps({
   instance: { type: Object, default: null },
 })
 
-const scratchpad = useScratchpadStore()
 const chat = useChatStore()
-const { t, statusLabel } = useI18n()
+const { statusLabel } = useI18n()
+const sessionText = useV2T()
 
 // Drives come first: the commitment a creature is pursuing is the state a
-// user wants to see before its scratchpad.
+// user wants to see before its memory.
 const tabs = computed(() => [
-  { id: "drives", label: t("state.tab.drives"), icon: "i-carbon-flow" },
-  { id: "scratchpad", label: t("state.tab.scratchpad"), icon: "i-carbon-notebook" },
-  { id: "history", label: t("state.tab.history"), icon: "i-carbon-data-base" },
-  { id: "compact", label: t("state.tab.compact"), icon: "i-carbon-compare" },
+  { id: "drives", label: sessionText("state.tab.drives"), icon: "i-carbon-flow" },
+  { id: "memory", label: sessionText("memory.title"), icon: "i-carbon-notebook" },
+  { id: "history", label: sessionText("state.tab.history"), icon: "i-carbon-data-base" },
+  { id: "compact", label: sessionText("state.tab.compact"), icon: "i-carbon-compare" },
 ])
 const activeTab = ref("drives")
 
 const activeLabel = computed(() => tabs.value.find((t) => t.id === activeTab.value)?.label || "")
 
 // Unified routing — ``instance.id`` is always the canonical
-// session_id (graph_id). The scratchpad / triggers / env / prompt
+// session_id (graph_id). The memory / triggers / env / prompt
 // endpoints all live under ``/sessions/{sid}/creatures/{target}/...``
 // and accept a creature name or id as ``target``. Solo sessions just
 // have one creature in the roster; the same routing works.
@@ -187,21 +167,10 @@ const terrariumTarget = computed(() => {
   if (creatures.value.length === 0) return null
   // Multi-creature: per-creature panels are scoped to the active tab.
   // Solo: there's only one creature, default to its name so the
-  // scratchpad panel opens automatically without forcing a tab click.
+  // memory panel opens automatically without forcing a tab click.
   if (creatures.value.length > 1) return chat.terrariumTarget
   return chat.terrariumTarget || creatures.value[0].name
 })
-const scratchpadTarget = computed(() => terrariumTarget.value)
-const scratchpadKey = computed(() => {
-  const id = routingId.value
-  if (!id) return null
-  return scratchpadTarget.value ? `${id}:${scratchpadTarget.value}` : id
-})
-// Scratchpad is inspectable whenever we have a session and a target
-// creature to scope to. ``terrariumTarget`` already resolves the
-// active creature for solo sessions (defaults to the only creature
-// in the roster) so there's no need to fork on instance.type here.
-const canInspectScratchpad = computed(() => !!routingId.value && !!scratchpadTarget.value)
 
 // ── Drives ────────────────────────────────────────────────────
 const sessionId = computed(() => props.instance?.graph_id || props.instance?.id || "")
@@ -275,35 +244,6 @@ function openFullPanel() {
   fireOpenDrivesDrawer(detail)
 }
 
-// ── Scratchpad ────────────────────────────────────────────────
-const entries = computed(() => {
-  const id = routingId.value
-  if (!id || !canInspectScratchpad.value) return []
-  return Object.entries(scratchpad.getFor(id, scratchpadTarget.value)).filter(([k]) => k !== "_plan" && !/^__.*__$/.test(k))
-})
-
-const loading = computed(() => {
-  const key = scratchpadKey.value
-  return key ? !!scratchpad.loading[key] : false
-})
-
-const errorMsg = computed(() => {
-  if (!scratchpadTarget.value && (props.instance?.creatures?.length || 0) > 1) {
-    return t("state.scratchpadUnavailable")
-  }
-  const key = scratchpadKey.value
-  return key ? scratchpad.error[key] || "" : ""
-})
-
-function refreshScratchpad() {
-  if (routingId.value && canInspectScratchpad.value) scratchpad.fetch(routingId.value, scratchpadTarget.value)
-}
-
-async function deleteKey(key) {
-  if (!routingId.value || !canInspectScratchpad.value) return
-  await scratchpad.patch(routingId.value, { [key]: null }, scratchpadTarget.value)
-}
-
 // ── History search ─────────────────────────────────────────────
 const memQuery = ref("")
 const memMode = ref("auto")
@@ -325,7 +265,7 @@ async function runHistorySearch() {
   }
   const name = chat.sessionInfo.sessionId || props.instance?.session_id || props.instance?.id
   if (!name) {
-    memError.value = t("state.noSessionId")
+    memError.value = sessionText("state.noSessionId")
     return
   }
   memLoading.value = true
@@ -352,43 +292,5 @@ const compactions = computed(() => {
   if (!tab) return []
   const msgs = chat.messagesByTab?.[tab] || []
   return msgs.filter((m) => m.role === "compact")
-})
-
-// Fetch on mount and when routingId changes.
-watch(
-  [routingId, scratchpadTarget],
-  ([id]) => {
-    if (id && canInspectScratchpad.value) scratchpad.fetch(id, scratchpadTarget.value)
-  },
-  { immediate: true },
-)
-
-// Auto-refetch scratchpad when processing stops (tool calls that
-// modify scratchpad happen during processing). Also refetch when
-// runningJobs count changes (tool completions).
-watch(
-  () => [chat.processing, Object.keys(chat.runningJobs).length],
-  ([processing, _jobCount], [prevProcessing]) => {
-    // Refetch when processing ends (agent finished a turn) or
-    // when a job completes (job count decreased).
-    if ((!processing && prevProcessing) || routingId.value) {
-      refreshScratchpad()
-    }
-  },
-)
-// Also refetch on new messages arriving.
-watch(
-  () => {
-    const tab = chat.activeTab
-    if (!tab) return 0
-    return chat.messagesByTab?.[tab]?.length || 0
-  },
-  () => {
-    refreshScratchpad()
-  },
-)
-
-onMounted(() => {
-  refreshScratchpad()
 })
 </script>

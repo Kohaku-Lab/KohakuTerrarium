@@ -102,6 +102,11 @@ async def test_closing_ends_the_wait_as_a_timeout(asker):
 
 async def test_a_message_carries_its_sender(asker):
     _, creature, _ = asker
-    await send_direct(creature, "count", sender="Ruby", kind="kt_send")
-    messages = creature.agent.controller.conversation.snapshot_messages()
-    assert any("[direct from Ruby] count" in str(m) for m in messages)
+    send_direct(creature, "count", sender="Ruby", kind="kt_send")
+    conversation = creature.agent.controller.conversation
+    await wait_until(
+        lambda: any(
+            "[direct from Ruby] count" in str(m)
+            for m in conversation.snapshot_messages()
+        )
+    )

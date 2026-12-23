@@ -5,7 +5,8 @@ import { SUPPORTED_LOCALES } from "@/stores/locale"
 
 const SOURCES = Object.entries({
   ...import.meta.glob("../**/*.{vue,js}", { query: "?raw", import: "default", eager: true }),
-  ...import.meta.glob("../../settings/sections/AppearanceSection.vue", {
+  ...import.meta.glob("../../memory/*.{vue,js}", { query: "?raw", import: "default", eager: true }),
+  ...import.meta.glob("../../{settings/sections/AppearanceSection,panels/StatePanel}.vue", {
     query: "?raw",
     import: "default",
     eager: true,

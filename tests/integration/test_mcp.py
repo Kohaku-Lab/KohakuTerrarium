@@ -54,7 +54,7 @@ from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.core.agent.mcp import init_mcp
+from kohakuterrarium.core.agent.mcp import CALL_TOOLS, RESOURCE_TOOLS, init_mcp
 from kohakuterrarium.core.config.load import build_agent_config
 from kohakuterrarium.core.config.types import (
     AgentConfig,
@@ -1047,12 +1047,8 @@ class TestMcpIntegration:
             agent_path=workdir,
             input=InputConfig(type="none"),
             output=OutputConfig(type="stdout"),
-            tools=[
-                ToolConfigItem(name="mcp_call", type="builtin"),
-                ToolConfigItem(name="mcp_list", type="builtin"),
-                ToolConfigItem(name="mcp_list_resources", type="builtin"),
-                ToolConfigItem(name="mcp_read_resource", type="builtin"),
-            ],
+            # The other meta-tools come with the server; this entry stays as is.
+            tools=[ToolConfigItem(name="mcp_call", type="builtin", doc_mode="full")],
             mcp_servers=[
                 {
                     "name": "greeter",
@@ -1079,6 +1075,10 @@ class TestMcpIntegration:
             assert agent._mcp_manager is not None
             servers = agent._mcp_manager.list_servers()
             assert [s["name"] for s in servers] == ["greeter"]
+            assert sorted(agent.registry.list_tools()) == sorted(
+                {*agent.registry.list_tools(), *CALL_TOOLS, *RESOURCE_TOOLS}
+            )
+            assert agent.registry.get_tool("mcp_call").config.doc_mode == "full"
             assert servers[0]["status"] == "connected"
             assert sorted(t["name"] for t in servers[0]["tools"]) == [
                 "explode",
@@ -1189,6 +1189,8 @@ class TestMcpIntegration:
             agent.set_tool_enabled("mcp_list", False)
             assert len(refresh_calls) == 1
             agent.refresh_system_prompt = original_refresh
+            agent._inject_mcp_tools_into_prompt()
+            assert agent.is_tool_enabled("mcp_list") is False
             disabled_prompt = agent.get_system_prompt()
             assert "Use mcp_list() to discover tools" not in disabled_prompt
             assert "- greeter —" in disabled_prompt
@@ -1255,6 +1257,40 @@ class TestMcpIntegration:
             )
             assert not last.error
             assert agent.get_system_prompt() == custom
+
+            # A creature without servers has no meta-tools until it is
+            # connected to one; a config may leave one of them out.
+            def meta_tools(creature):
+                names = creature.agent.registry.list_tools()
+                return sorted(name for name in names if name.startswith("mcp_"))
+
+            scripted_llm["script"] = [scripted_llm["script"][0], "greeted again"]
+            plain = await engine.add_creature(
+                AgentConfig(name="plain", agent_path=workdir, tool_format="bracket"),
+                io="headless",
+            )
+            assert meta_tools(plain) == []
+            assert "MCP" not in plain.agent.get_system_prompt()
+            tool_ctx.agent = plain.agent
+            joined = await mcp_connect._execute(
+                {**server_args, "name": "greeter"}, context=tool_ctx
+            )
+            assert joined.error is None
+            assert meta_tools(plain) == sorted([*CALL_TOOLS, *RESOURCE_TOOLS])
+            turn = await plain.run("say hello again", timeout=60)
+            assert turn.text.endswith("greeted again")
+            assert "Hello, Kohaku!" in str(plain.agent.llm.call_log[-1])
+
+            partial = await engine.add_creature(
+                AgentConfig(
+                    name="partial",
+                    agent_path=workdir,
+                    mcp_servers=[{**server_args, "name": "greeter"}],
+                    disable_provider_tools=["mcp_list", "mcp_read_resource"],
+                ),
+                io="headless",
+            )
+            assert meta_tools(partial) == ["mcp_call", "mcp_list_resources"]
 
         # Engine __aexit__ stopped the creature; the manager's servers
         # were connected for the whole run.

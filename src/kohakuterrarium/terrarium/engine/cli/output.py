@@ -3,6 +3,7 @@
 import sys
 
 from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
@@ -102,7 +103,7 @@ def _group_resume_events(events: list[dict]) -> list[dict]:
     turns: list[dict] = []
     current: dict = {"user": "", "text": "", "tools": []}
 
-    for evt in events:
+    for evt in map(as_shown, events):
         etype = evt.get("type", "")
         eid = evt.get("event_id")
         if isinstance(eid, int) and eid not in live_ids:

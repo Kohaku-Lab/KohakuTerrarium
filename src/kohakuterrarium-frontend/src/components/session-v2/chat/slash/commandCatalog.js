@@ -33,7 +33,7 @@ const GROUPS = [
       spawn: "text",
       stop: "more",
       start: "more",
-      scratchpad: "nothing",
+      memory: "more",
       triggers: "nothing",
       exit: "nothing",
     },

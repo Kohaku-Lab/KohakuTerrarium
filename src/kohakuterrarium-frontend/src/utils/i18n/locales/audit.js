@@ -13,6 +13,7 @@ export default {
     "audit.failed": "The list could not be read.",
     "audit.fix.remote": "Open the settings",
     "audit.fix.guide": "Set up a login",
+    "audit.fix.lab_guide": "Set up encryption",
     "audit.fix.invite_only": "Invitation only",
     "audit.fix.ask": "Ask first",
     "audit.fix.library": "Open the list",
@@ -42,6 +43,9 @@ export default {
     "audit.accounts.open_registration.title": "Anyone who can open the page can make an account",
     "audit.accounts.open_registration.meaning":
       "Registration is open. With an invitation link you decide who joins.",
+    "audit.lab.unencrypted.title": "Machines connected without encryption",
+    "audit.lab.unencrypted.meaning":
+      "Others on the network between can read what is sent: the laboratory token, conversations and model logins. This does not matter inside a VPN.",
     "audit.approvals.off.title": "New sessions do not ask before creatures change something",
     "audit.approvals.off.meaning": "Files are changed and commands run without a question to you.",
     "audit.creatures.free.title": "Running creatures that change things without asking",
@@ -73,6 +77,7 @@ export default {
     "audit.failed": "讀不到清單。",
     "audit.fix.remote": "打開設定",
     "audit.fix.guide": "設定登入",
+    "audit.fix.lab_guide": "設定加密",
     "audit.fix.invite_only": "改成只限邀請",
     "audit.fix.ask": "改成先問",
     "audit.fix.library": "看清單",
@@ -100,6 +105,9 @@ export default {
       "refuse_public_without_login 是關的。如果有通道或代理伺服器通到這裡，找到位址的人都能在這台電腦上執行指令。",
     "audit.accounts.open_registration.title": "能打開頁面的人都能自己註冊帳號",
     "audit.accounts.open_registration.meaning": "註冊是開放的。改用邀請連結，就由你決定誰能加入。",
+    "audit.lab.unencrypted.title": "沒有加密就連上的機器",
+    "audit.lab.unencrypted.meaning":
+      "中間網路上的其他人讀得到傳輸的內容：laboratory 的 token、對話和模型登入資訊。在 VPN 裡則沒有影響。",
     "audit.approvals.off.title": "新的 session 裡，creature 要改東西時不會先問",
     "audit.approvals.off.meaning": "它們會直接改檔案、執行指令，不會先問你。",
     "audit.creatures.free.title": "這些正在跑的 creature 不問就改東西",
@@ -131,6 +139,7 @@ export default {
     "audit.failed": "无法读取清单。",
     "audit.fix.remote": "打开设置",
     "audit.fix.guide": "设置登录",
+    "audit.fix.lab_guide": "设置加密",
     "audit.fix.invite_only": "改为仅限邀请",
     "audit.fix.ask": "改为先问",
     "audit.fix.library": "查看清单",
@@ -158,6 +167,9 @@ export default {
       "refuse_public_without_login 是关的。如果有隧道或代理服务器通到这里，找到地址的人都能在这台电脑上执行命令。",
     "audit.accounts.open_registration.title": "能打开页面的人都能自己注册账号",
     "audit.accounts.open_registration.meaning": "注册是开放的。改用邀请链接，就由你决定谁能加入。",
+    "audit.lab.unencrypted.title": "没有加密就连上的机器",
+    "audit.lab.unencrypted.meaning":
+      "中间网络上的其他人能读到传输的内容：laboratory 的 token、对话和模型登录信息。在 VPN 里则没有影响。",
     "audit.approvals.off.title": "新的 session 里，creature 要改动时不会先问",
     "audit.approvals.off.meaning": "它们会直接修改文件、执行命令，不会先问你。",
     "audit.creatures.free.title": "这些正在运行的 creature 不问就改动",
@@ -190,6 +202,7 @@ export default {
     "audit.failed": "一覧を読み込めませんでした。",
     "audit.fix.remote": "設定を開く",
     "audit.fix.guide": "ログインを設定",
+    "audit.fix.lab_guide": "暗号化を設定",
     "audit.fix.invite_only": "招待制にする",
     "audit.fix.ask": "先に確認する",
     "audit.fix.library": "一覧を開く",
@@ -222,6 +235,9 @@ export default {
     "audit.accounts.open_registration.title": "ページを開ける人は誰でもアカウントを作れます",
     "audit.accounts.open_registration.meaning":
       "登録が開放されています。招待リンクを使えば、誰が参加するかを決められます。",
+    "audit.lab.unencrypted.title": "暗号化なしで接続しているマシン",
+    "audit.lab.unencrypted.meaning":
+      "途中のネットワークにいる人が、laboratory のトークン、会話、モデルのログイン情報など、送られる内容を読めます。VPN の中であれば問題ありません。",
     "audit.approvals.off.title": "新しいセッションでは、creature が変更の前に確認しません",
     "audit.approvals.off.meaning": "確認なしでファイルを変更し、コマンドを実行します。",
     "audit.creatures.free.title": "実行中の creature のうち、確認せずに変更するもの",
@@ -257,6 +273,7 @@ export default {
     "audit.failed": "목록을 읽지 못했습니다.",
     "audit.fix.remote": "설정 열기",
     "audit.fix.guide": "로그인 설정",
+    "audit.fix.lab_guide": "암호화 설정",
     "audit.fix.invite_only": "초대받은 사람만",
     "audit.fix.ask": "먼저 묻기",
     "audit.fix.library": "목록 열기",
@@ -286,6 +303,9 @@ export default {
       "페이지를 열 수 있는 사람은 누구나 계정을 만들 수 있습니다",
     "audit.accounts.open_registration.meaning":
       "가입이 열려 있습니다. 초대 링크를 쓰면 누가 들어올지 직접 정할 수 있습니다.",
+    "audit.lab.unencrypted.title": "암호화 없이 연결된 기기",
+    "audit.lab.unencrypted.meaning":
+      "중간 네트워크에 있는 다른 사람이 laboratory 토큰, 대화, 모델 로그인 정보 등 전송되는 내용을 읽을 수 있습니다. VPN 안에서는 문제가 되지 않습니다.",
     "audit.approvals.off.title": "새 세션에서 creature가 바꾸기 전에 묻지 않습니다",
     "audit.approvals.off.meaning": "묻지 않고 파일을 바꾸고 명령을 실행합니다.",
     "audit.creatures.free.title": "묻지 않고 바꾸는 실행 중인 creature",
@@ -319,6 +339,7 @@ export default {
     "audit.failed": "Die Liste konnte nicht gelesen werden.",
     "audit.fix.remote": "Einstellungen öffnen",
     "audit.fix.guide": "Anmeldung einrichten",
+    "audit.fix.lab_guide": "Verschlüsselung einrichten",
     "audit.fix.invite_only": "Nur mit Einladung",
     "audit.fix.ask": "Vorher fragen",
     "audit.fix.library": "Liste öffnen",
@@ -350,6 +371,9 @@ export default {
     "audit.accounts.open_registration.title": "Wer die Seite öffnen kann, kann ein Konto anlegen",
     "audit.accounts.open_registration.meaning":
       "Die Registrierung ist offen. Mit einem Einladungslink entscheidest du, wer dazukommt.",
+    "audit.lab.unencrypted.title": "Ohne Verschlüsselung verbundene Maschinen",
+    "audit.lab.unencrypted.meaning":
+      "Andere im Netz dazwischen können mitlesen, was gesendet wird: das Token des Laboratory, Unterhaltungen und Modell-Anmeldungen. In einem VPN spielt das keine Rolle.",
     "audit.approvals.off.title": "Neue Sitzungen fragen nicht, bevor Creatures etwas ändern",
     "audit.approvals.off.meaning":
       "Dateien werden geändert und Befehle ausgeführt, ohne dich zu fragen.",

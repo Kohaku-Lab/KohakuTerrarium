@@ -9,6 +9,8 @@ import json
 from typing import Any
 
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
+from kohakuterrarium.core.notes.compaction import NOTES_CHARS
+from kohakuterrarium.core.notes.model import CHANGED_EVENT
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
 from kohakuterrarium.utils.logging import get_logger
 
@@ -43,15 +45,20 @@ class SessionActivityMixin:
         "cache_stats": "_handle_cache_stats",
         "assistant_reasoning": "_handle_assistant_reasoning",
         "scratchpad_write": "_handle_scratchpad_write",
-        # Suppress duplicate activity rows for input already persisted by the agent.
-        "user_input_injected": "_handle_user_input_injected",
+        # Suppress duplicate activity rows for what the agent persists itself.
+        "user_input_injected": "_handle_already_recorded",
+        CHANGED_EVENT: "_handle_already_recorded",
         # Shown while it lasts; ``tool_wait`` keeps how long it took.
         "tool_waiting": "_skip_activity",
+        "event_queue": "_skip_activity",
     }
 
     def _record_activity(
         self, activity_type: str, name: str, detail: str, metadata: dict
     ) -> None:
+        if metadata.get("logged"):
+            # Its record in the log holds this notice.
+            return
         handler_name = self._ACTIVITY_HANDLERS.get(activity_type)
         if handler_name:
             getattr(self, handler_name)(name, detail, metadata)
@@ -374,6 +381,7 @@ class SessionActivityMixin:
                 "turn_index": metadata.get("turn_index"),
                 "branch_id": metadata.get("branch_id"),
                 "parent_branch_path": metadata.get("parent_branch_path"),
+                NOTES_CHARS: metadata.get(NOTES_CHARS, 0),
             },
         )
         self._persist_context_fill(metadata)
@@ -538,9 +546,7 @@ class SessionActivityMixin:
             },
         )
 
-    def _handle_user_input_injected(
-        self, name: str, detail: str, metadata: dict
-    ) -> None:
+    def _handle_already_recorded(self, name: str, detail: str, metadata: dict) -> None:
         # The agent already wrote the canonical event with branch attribution.
         return
 

@@ -50,12 +50,12 @@ describe("arrangeCommands", () => {
   })
 
   it("keeps the place and page of a command that got a new name", () => {
-    const renamed = command("memory", { aliases: ["pad", "scratchpad"] })
+    const renamed = command("retry", { aliases: ["again", "regen"] })
     const [entry] = arrangeCommands(
       { commands: [renamed], skills: [] },
-      { opens: (name) => name === "scratchpad" },
+      { opens: (name) => name === "regen" },
     )
-    expect(entry).toMatchObject({ group: "session", opens: "scratchpad", takes: "nothing" })
+    expect(entry).toMatchObject({ group: "talk", opens: "regen", takes: "nothing" })
   })
 
   it("puts what the user uses most first, whatever it is", () => {

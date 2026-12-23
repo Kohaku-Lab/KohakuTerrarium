@@ -278,7 +278,10 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
             screen = "\n".join(app.screen())
             return all(w in screen for w in words)
 
-        await _until(there, " and ".join(words))
+        try:
+            await _until(there, " and ".join(words))
+        except AssertionError as late:
+            raise AssertionError(f"{late}; it shows:\n" + "\n".join(app.screen()))
 
     app.inject({"key": "alt+4"})
     await says("this terminal", "↑↓ pick")
@@ -286,8 +289,8 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     await says("you     print please", "small records")
     app.inject({"key": "/"})
     await says("Find in events")
-    app.inject({"text": "printer"})
-    await says("› printer")
+    app.inject({"text": "python"})
+    await says("› python")
     app.inject({"key": "enter"})
     await says("command", "took")
     app.inject({"key": "enter"})
@@ -576,6 +579,34 @@ async def _read_a_running_job(shell: KtuiShell, app: App, name: str) -> None:
     app.inject({"key": "esc"})
     await _until(lambda: shell.chrome.page == "chat", "the conversation again")
     assert shell.focused.view.name == name and "> xyz" not in "\n".join(app.screen())
+
+
+async def _change_a_note(shell: KtuiShell, app: App) -> None:
+    """The creature's memory on the Work page: a note is read, edited, and deleted from its
+    menu. Ends in the conversation."""
+
+    def screen() -> str:
+        return "\n".join(app.screen())
+
+    await _type(app, "/memory set plan LINE ONE")
+    await _until(lambda: "Saved note 'plan'" in screen(), "the note")
+    app.inject({"key": "alt+3"})
+    await _until(lambda: "≡ plan" in screen(), "the note in the list")
+    shell.chrome.choose(f"note:{shell.focus_id}:plan")
+    await _until(lambda: "changed by you" in screen(), "who wrote it")
+    app.inject({"key": "e"})
+    await _until(lambda: "Note plan" in screen(), "the text to edit")
+    app.inject({"text": " MORE"}, {"key": "enter"})
+    await _until(lambda: "Note plan" not in screen(), "saved")
+    await _until(lambda: screen().count("LINE ONE MORE") >= 2, "listed and read as new")
+    app.inject({"key": "enter"})
+    await _until(lambda: "delete" in screen(), "what can be done with it")
+    app.inject({"key": "down"}, {"key": "enter"})
+    await _until(lambda: "≡ plan" not in screen(), "gone")
+    app.inject({"key": "esc"}, {"key": "alt+1"})
+    await _until(lambda: shell.chrome.page == "chat", "the conversation again")
+    await _type(app, "/memory")
+    await _until(lambda: "The memory is empty" in screen(), "nothing left")
 
 
 def _kept_output(engine: Terrarium, name: str) -> Path:
@@ -1556,6 +1587,7 @@ class TestKtuiWorkflow:
             assert KtuiConfig.load(saved).panes["rail"]["width"] == divider + 6
 
             await _read_a_running_job(shell, app, "helper")
+            await _change_a_note(shell, app)
             # a call whose output is not there yet says so, and shows it once it ended
             await _type(app, "work quietly")
             await _until(lambda: shell.focused.view.jobs, "the quiet call")
@@ -1822,6 +1854,7 @@ class TestKtuiWorkflow:
         await _until(lambda: "back again" in screen(), "talk after the reconnect")
 
         await _read_a_running_job(shell, app, "alice")
+        await _change_a_note(shell, app)
         await _read_records(shell, app)
 
         # the Graph page changes the graph in the server, and a dropped connection leaves it shown

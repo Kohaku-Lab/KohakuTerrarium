@@ -15,8 +15,9 @@ from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
 from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
 from kohakuterrarium.core.agent.model import AgentModelMixin
-from kohakuterrarium.core.agent.observability import init_branch_state
+from kohakuterrarium.core.agent.observability import init_branch_state, wire_notes
 from kohakuterrarium.core.agent.session import AgentSessionMixin
+from kohakuterrarium.core.agent.slips import AgentSlipsMixin
 from kohakuterrarium.core.agent.startup import AgentStartupMixin
 from kohakuterrarium.core.agent.tools.enablement import AgentToolEnablementMixin
 from kohakuterrarium.core.agent.tools.gate import AgentToolGateMixin
@@ -28,6 +29,7 @@ from kohakuterrarium.core.agent.turn.event_loop import AgentEventLoopMixin
 from kohakuterrarium.core.agent.turn.handlers import AgentHandlersMixin
 from kohakuterrarium.core.agent.turn.interrupt import AgentInterruptMixin
 from kohakuterrarium.core.agent.turn.run import AgentTurnMixin
+from kohakuterrarium.core.agent.turn.waiting import AgentWaitingMixin
 from kohakuterrarium.core.config.load import AgentConfig, load_agent_config
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.session import Session
@@ -57,11 +59,13 @@ class Agent(
     AgentExtensionsMixin,
     AgentInitMixin,
     AgentEventLoopMixin,
+    AgentWaitingMixin,
     AgentHandlersMixin,
     AgentCallEndsMixin,
     AgentMessagesMixin,
     AgentModelMixin,
     AgentCompactMixin,
+    AgentSlipsMixin,
     AgentLifecycleMixin,
     AgentToolGateMixin,
     AgentPluginToolsMixin,
@@ -178,6 +182,7 @@ class Agent(
         attach_session_helpers(self)
 
         init_branch_state(self)
+        self._init_slips_state()
 
         # Environment and session (explicit or auto-created in _init_executor)
         self.environment: "Environment | None" = environment
@@ -199,6 +204,7 @@ class Agent(
             attach_recovery_hooks(self, self.llm)
             self._init_registry()
             self._init_executor()
+            wire_notes(self)
             # Instance-injected tools (E7) — registered BEFORE the
             # controller so they land in the initial system prompt.
             for tool_instance in tools or []:

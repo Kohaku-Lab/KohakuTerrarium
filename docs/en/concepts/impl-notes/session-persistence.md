@@ -44,7 +44,8 @@ with tables:
   rewritten.
 - `conversation`: one row per (agent, turn-boundary) snapshot of the
   message list (via msgpack, preserves tool-call structures).
-- `state`: scratchpad and per-agent counters.
+- `state`: the notes of the memory, for a quick start, and per-agent
+  counters. The log of `note_changed` events is what counts.
 - `channels`: channel message history.
 - `subagents`: conversation snapshots for spawned sub-agents, saved
   before destruction.
@@ -61,7 +62,7 @@ with tables:
 1. Load `meta` → session id, config path, creature list.
 2. Load `conversation[agent]` snapshot → rebuild the agent's
    `Conversation` object.
-3. Load `state[agent]:*` → restore scratchpad.
+3. Load `state[agent]:*` → restore the memory.
 4. Load events with `type == "trigger_state"` → re-create triggers via
    `from_resume_dict`.
 5. Replay events to the output module's `on_resume` → paints

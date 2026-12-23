@@ -69,13 +69,14 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `mcp_servers` | list | `[]` | no | Per-agent MCP servers. See [MCP servers](#mcp-servers-in-agent-config). |
 | `plugins` | list | `[]` | no | Plugins. See [Plugins](#plugins). |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
+| `memory` | bool \| dict | `true` | no | `false` leaves out the [`memory`](builtins.md#interactive-and-memory) tool; `{enabled: false}` says the same. |
 | `history` | dict | `{}` | no | Search of the session history: `history.embedding.{provider,model}`. See [History search](#history-search). |
 | `spawn` | dict | `{}` | no | How many creatures may live below others: `first`, `ratio`, `limit`. See [Spawn limits](#spawn-limits). |
 | `output_wiring` | list | `[]` | no | Per-creature automatic round-output routing. See [Output wiring](#output-wiring). |
 | `skills` | list[str] | `[]` | no | Package-skill opt-in list. Package skills default disabled unless named here; `"*"` enables all discovered package skills. |
 | `skill_index_budget_bytes` | int | `4096` | no | Byte budget for the auto-invoke procedural-skill index in the system prompt. |
 | `framework_hint_overrides` | dict[str,str] | `{}` | no | Creature-level override map for built-in framework-hint prose blocks. |
-| `disable_provider_tools` | list[str] | `[]` | no | Opt out of provider-native tools auto-injected by the active backend. |
+| `disable_provider_tools` | list[str] | `[]` | no | Leave out tools a creature gets by itself: the provider-native ones of the active backend and the MCP meta-tools. |
 | `max_iterations` | int \| null | `null` | no | Shared iteration budget for the parent controller and inheriting sub-agents. |
 | `sanitize_orphan_tool_calls` | bool | `true` | no | Drop orphan tool-call/tool-result fragments before sending history to the provider. |
 | `pwd_guard` | str | `"warn"` | no | File access outside the working directory: `warn` (allowed; the result says so the first time a path is used), `block` (always refused), or `off` (no check). The working directory is a default, not a sandbox; use the `sandbox` plugin for real capability limits. |
@@ -489,7 +490,8 @@ subagents:
 ```
 
 YAML-only inline config: use `type: custom` without `module`/`config`; unknown
-entry fields are forwarded into `SubAgentConfig.from_dict`:
+entry fields are forwarded into `SubAgentConfig.from_dict`. An entry with its own
+prompt, module or tools but no `type: custom` is a `ConfigError` in strict mode:
 
 ```yaml
 subagents:
@@ -617,8 +619,8 @@ Notes:
 - Unknown / stopped targets are logged and skipped; they never raise
   into the source creature's turn-finalisation.
 - The source's `_finalize_processing` runs to completion immediately;
-  each target's `_process_event` runs in its own `asyncio.Task` so a
-  slow receiver doesn't block the source.
+  the event is queued at each target at once, so a slow receiver doesn't
+  block the source.
 
 ### Termination
 
@@ -1403,6 +1405,13 @@ On Linux and macOS the files that hold secrets (`api_keys.yaml`,
 readable by their owner only (mode `0600`), and an existing file with wider
 access is narrowed when KT next reads it. On Windows they keep the access rules
 of the user's profile folder.
+
+The login of the Codex CLI (`~/.codex/auth.json`, or under `CODEX_HOME`) is used
+only after you chose it, and KT makes no copy of it. Its refresh token works
+once, so KT writes a renewed login back to that file: nothing else in it
+changes, its permissions stay, and a login the CLI renewed first is taken
+instead. When the file cannot be written, KT does not renew the login and says
+so. The logins of the Grok CLI and OpenCode are only read.
 
 ---
 
