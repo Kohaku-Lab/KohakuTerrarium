@@ -30,12 +30,15 @@
       <span class="flex-1 min-w-0">{{ t("ws.conflict") }}</span>
       <button class="shrink-0 hover:underline" @click="editor.revertFile(editor.activeFilePath)">{{ t("ws.reload") }}</button>
     </div>
+    <OldLines v-if="oldLines" :text="oldLines" @close="oldLines = ''" />
     <div class="flex-1 min-h-0">
       <DiffView v-if="currentDiff" :original="currentDiff.old" :modified="currentDiff.new" :language="languageOf(currentDiff.path)" />
       <template v-else-if="editor.activeFile">
         <FileViewHost v-if="activeView" :key="activeView.key" :view="activeView" :path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" />
         <VditorEditor v-else-if="isMarkdown && richMarkdown" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" @edit="onEdit" @change="onChange" @save="onSave" />
-        <MonacoEditor v-else :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" @edit="onEdit" @change="onChange" @save="onSave" />
+        <MonacoEditor v-else :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" :place="place" @edit="onEdit" @change="onChange" @save="onSave" @mark="mark = $event">
+          <template #mark><AskAboutButton @ask="ask" /></template>
+        </MonacoEditor>
       </template>
       <div v-else class="h-full flex flex-col items-center justify-center gap-2 px-6 text-center text-warm-400 text-sm">
         <span class="i-carbon-document text-3xl opacity-30" />
@@ -47,24 +50,38 @@
 
 <script setup>
 import { ElMessageBox } from "element-plus"
-import { computed, ref } from "vue"
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
+import { findPlace } from "@/features/canvas/pointing/fileReference"
 import MonacoEditor from "@/features/editor/MonacoEditor.vue"
 import { VditorEditor } from "@/features/editor/lazyVditor"
+import { fileKind } from "@/features/session/model/files/fileKind"
+import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
+import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
+import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { baseName, languageOf } from "@/features/session/model/workspace/languageOf"
 import { useV2T } from "@/features/session/model/v2Strings"
+import AskAboutButton from "@/features/session/side/file/AskAboutButton.vue"
+import OldLines from "@/features/session/side/file/OldLines.vue"
 import DiffView from "@/features/session/workspace/DiffView.vue"
+import { fullPath, pathKey } from "@/features/session/touch/files/changes"
 import FileViewHost from "@/ext/kinds/FileViewHost.vue"
 import { defaultFileView, fileViewsFor } from "@/ext/kinds/fileViews"
 import { useEditorStore } from "@/features/editor/store/editor"
+import { readWorkspaceText } from "@/platform/api/workspaceFiles"
 
 /**
  * The workspace editor: open-file tabs of the session's editor store,
  * Monaco (or the rich markdown editor), and read-only diff tabs for an
- * agent edit's before / after.
+ * agent edit's before / after. Marked lines can go into the draft; `ask` is
+ * emitted before they do.
  */
+const emit = defineEmits(["ask"])
+
 const t = useV2T()
+const ctx = useSessionV2()
 const editor = useEditorStore()
+const askAbout = useAskAbout(ctx)
 const diffs = ref([])
 const activeDiff = ref(null)
 const richFiles = ref(new Set())
@@ -110,6 +127,59 @@ function showDiff({ path, old, new: next }) {
   activeDiff.value = id
 }
 
+// The lines the user marked in the open file: `{from, to, quote}`.
+const mark = shallowRef(null)
+const opened = computed(() => {
+  const file = editor.activeFile
+  if (activeDiff.value || !file) return null
+  const { from, to, quote } = mark.value || {}
+  return { path: editor.activeFilePath, machine: file.node, unsaved: file.dirty, ...(from ? { lines: [from, to], quote } : {}) }
+})
+const owner = {}
+watch(opened, (file) => ctx.viewing.show(owner, file), { immediate: true })
+onBeforeUnmount(() => ctx.viewing.show(owner, null))
+
+function ask() {
+  const { quote, ...file } = opened.value
+  emit("ask")
+  void askAbout({ ...file, ...quote() })
+}
+
+// Where a link or a reference leads in the open file, and what it said there when that is gone.
+const place = shallowRef(null)
+const oldLines = ref("")
+watch(
+  () => editor.activeFilePath,
+  () => {
+    mark.value = place.value = null
+    oldLines.value = ""
+  },
+  { flush: "sync" },
+)
+
+/** Open a text file that a conversation names, at its lines; false for what the editor cannot show. */
+async function openNamed({ path, line, endLine, place: said, machine, scope }) {
+  if (!["text", "markdown", "html"].includes(fileKind(path))) return false
+  const node = machine || creaturePlace(ctx, scope.creature).node
+  try {
+    if (!machine) path = (await readWorkspaceText(scope, path)).path
+  } catch {
+    return false
+  }
+  path = editor.openFilePaths.find((open) => pathKey(fullPath("", open)) === pathKey(fullPath("", path))) || path
+  const wasOpen = !!editor.openFiles[path]
+  await editor.openFile(path, node)
+  if (editor.activeFilePath !== path) return false
+  if (wasOpen) await editor.syncFromDisk(path)
+  activeDiff.value = null
+  if (!line && !said) return true
+  showCode(path)
+  const lines = said?.lines || (line ? [line, endLine || line] : null)
+  place.value = findPlace(editor.activeFile.content, { ...said, lines })
+  oldLines.value = place.value ? "" : said?.text || ""
+  return true
+}
+
 function closeDiff(id) {
   diffs.value = diffs.value.filter((d) => d.id !== id)
   if (activeDiff.value === id) activeDiff.value = diffs.value.at(-1)?.id || null
@@ -131,6 +201,12 @@ function toggleView(view) {
   viewChoice.value = { ...viewChoice.value, [path]: activeView.value?.key === view.key ? "code" : view.key }
 }
 
+/** Show the text of a file, not its rendered page. */
+function showCode(path) {
+  viewChoice.value = { ...viewChoice.value, [path]: "code" }
+  richFiles.value = new Set([...richFiles.value].filter((one) => one !== path))
+}
+
 function toggleRich() {
   const next = new Set(richFiles.value)
   if (next.has(editor.activeFilePath)) next.delete(editor.activeFilePath)
@@ -150,5 +226,5 @@ function onSave(buffer, path) {
   if (editor.openFiles[path] === buffer) editor.saveFile(path)
 }
 
-defineExpose({ openFile, showDiff })
+defineExpose({ openFile, openNamed, showDiff })
 </script>

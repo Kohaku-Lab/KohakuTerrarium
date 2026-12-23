@@ -113,7 +113,7 @@ watch(
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact })
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, onSent: () => viewport.followAfterSend() })
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, viewing: ctx.viewing, onSent: () => viewport.followAfterSend() })
 room.useViewport(viewport)
 if (!props.second) useFirstMessage({ chat, tabKey, composer })
 

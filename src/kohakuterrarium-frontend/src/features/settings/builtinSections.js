@@ -25,7 +25,7 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-color-palette",
     group: "general",
     order: 10,
-    keywords: ["theme", "dark", "language", "zoom", "font"],
+    keywords: ["theme", "dark", "language", "zoom", "font", "workspace", "open file"],
   },
   {
     id: "notifications",

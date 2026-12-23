@@ -5,7 +5,6 @@
  * null when they are not known. Pure functions.
  */
 
-const MAX_QUOTE = 20
 const CONTEXT = 3
 export const SIGNS = { added: "+", removed: "−", context: "" }
 const PATCH_SIGNS = { added: "+", removed: "-", context: " " }
@@ -24,24 +23,15 @@ export function gapBefore(hunks, i) {
 /** The number a line goes by: where it is now, or where it was when it is gone. */
 export const lineNumber = (line) => line.new ?? line.old ?? null
 
-/** `path`, `path:12` or `path:12-30` for lines `from`..`to` of a hunk. */
-export function placeOf(path, hunk, from, to) {
-  const lines = hunk.lines.slice(from, to + 1)
-  const now = lines.map((line) => line.new).filter((n) => n != null)
-  const numbers = now.length ? now : lines.map(lineNumber).filter((n) => n != null)
-  if (!numbers.length) return path
-  const [first, last] = [numbers[0], numbers[numbers.length - 1]]
-  return first === last ? `${path}:${first}` : `${path}:${first}-${last}`
-}
-
-/** Lines `from`..`to` of a hunk as they go into a message, under the place they are from. */
-export function quoteLines(path, hunk, from, to) {
-  const all = hunk.lines.slice(from, to + 1)
-  const lines = all.slice(0, MAX_QUOTE).map((line) => PATCH_SIGNS[line.kind] + line.text)
-  if (all.length > MAX_QUOTE) lines.push(`… (${all.length - MAX_QUOTE} more)`)
-  const ticks = lines.join("\n").match(/`+/g) || []
-  const fence = "`".repeat(Math.max(3, ...ticks.map((run) => run.length + 1)))
-  return `${placeOf(path, hunk, from, to)}\n${fence}diff\n${lines.join("\n")}\n${fence}\n`
+/** Lines `from`..`to` of a hunk: `lines`, their first and last number or null, and `rows`, each behind its sign. */
+export function partOf(hunk, from, to) {
+  const part = hunk.lines.slice(from, to + 1)
+  const now = part.map((line) => line.new).filter((n) => n != null)
+  const numbers = now.length ? now : part.map(lineNumber).filter((n) => n != null)
+  return {
+    lines: numbers.length ? [numbers[0], numbers[numbers.length - 1]] : null,
+    rows: part.map((line) => PATCH_SIGNS[line.kind] + line.text),
+  }
 }
 
 /** The part of hunk `h` from its first to its last change, without the unchanged lines around them. */
