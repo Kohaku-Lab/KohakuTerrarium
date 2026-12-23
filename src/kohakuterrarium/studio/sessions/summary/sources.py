@@ -27,6 +27,8 @@ SUMMARY_PROMPT = (
 )
 
 _SPACE = re.compile(r"\s+")
+# Who sent a prompt that is not of the user; no part of what it is about.
+_SENDER = re.compile(r"^\[direct from [^\]\n]*\]\s*")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s|(?<=[。！？])")
 
 
@@ -43,6 +45,7 @@ def first_prompt(messages: list | None) -> str:
     for message in messages or []:
         if is_user_prompt(message):
             text = flatten_text(message.get("content"), 2000).strip()
+            text = _SENDER.sub("", text)
             if text:
                 return text
     return ""

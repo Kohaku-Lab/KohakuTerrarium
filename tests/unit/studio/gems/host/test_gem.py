@@ -1,6 +1,7 @@
 """``studio/gems/host/gem.py``, ``session.py`` and ``turn.py``: odd moments of a life."""
 
 import asyncio
+from collections import deque
 
 import pytest
 
@@ -10,6 +11,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.manage.unattended import started_by
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import mark_live
 from kohakuterrarium.studio.sessions.summary import writer
@@ -34,6 +36,18 @@ async def test_the_gem_of_kt_makes_a_page_while_nobody_looks(life):
     assert result.error is None and "nobody is looking" in result.output
     (pearl,) = list_pearls(agent.session_store, agent.config.name)
     assert (pearl["kind"], pearl["title"]) == ("page", "Week")
+
+
+async def test_its_chat_says_why_it_woke(life, ruby):
+    agent, frames = ruby.session.creature.agent, asyncio.Queue()
+    agent.output_router.add_secondary(StreamOutput("web", frames, deque()))
+    ruby.wake_now()
+    await life.settled()
+    live = [frames.get_nowait() for _ in range(frames.qsize())]
+    (shown,) = [f for f in live if f.get("activity_type") == "trigger_fired"]
+    logged = [e for _, e in agent.session_store.get_all_events() if e.get("notice")]
+    asked = [{"kind": "asked", "text": ""}]
+    assert shown["why"] == logged[-1]["notice"]["why"] == asked
 
 
 async def _hang(life, ruby):

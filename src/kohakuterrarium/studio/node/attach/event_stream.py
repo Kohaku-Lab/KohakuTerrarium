@@ -471,6 +471,8 @@ _STREAM_METADATA_KEYS = (
     "task",
     "trigger_id",
     "event_type",
+    # Why a Gem woke up.
+    "why",
     "drive_id",
     "drive_kind",
     "delivery_reason",

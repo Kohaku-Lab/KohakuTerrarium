@@ -30,6 +30,11 @@ def test_heuristic_is_the_cleaned_first_real_prompt():
     assert len(sources.heuristic_text(long)) <= sources.HEURISTIC_LIMIT
 
 
+def test_who_sent_the_first_prompt_is_not_what_it_is_about():
+    asked = [{"role": "user", "content": "[direct from Opal] Tidy the notes"}]
+    assert sources.heuristic_text(asked) == "Tidy the notes"
+
+
 def test_compaction_text_takes_the_first_sentence():
     text = "## The user is building a parser. They asked for tests. More."
     assert sources.compaction_text(text) == "The user is building a parser."
