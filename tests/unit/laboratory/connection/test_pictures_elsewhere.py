@@ -178,7 +178,8 @@ async def test_the_page_shows_a_picture_at_once_and_while_its_machine_is_away(
         large = os.urandom(700_000)
         store.write_artifact("more/large.bin", large)
         copies = kt.saved / "mirror" / f"{session_id}.artifacts"
-        await wait_until(lambda: (copies / "more" / "large.bin").exists(), timeout=30)
+        arrived = [copies / "more" / "large.bin", copies / url.split("/artifacts/")[1]]
+        await wait_until(lambda: all(one.exists() for one in arrived), timeout=30)
         kt.service.drop_remote("w1")
         assert (await kt.http.get(url)).content == PIXEL
         answer = await kt.http.get(
@@ -214,6 +215,27 @@ async def test_pictures_go_along_when_the_session_goes_on_elsewhere(
         await move(kt, session_id, "w1")
         _, sent = seen_by_model(the_creature(kt, "w1"))
         assert sent == [PIXEL, PIXEL + b"disk", PIXEL + b"new"]
+
+
+async def test_a_picture_named_by_the_last_events_goes_along_too(tmp_path, monkeypatch):
+    late = tmp_path / "late.png"
+    late.write_bytes(PIXEL + b"late")
+    async with machines(tmp_path, monkeypatch, "w1", "w2") as kt:
+        session_id = await session_with(kt, "w1", PIXEL)
+        continue_in = SessionMirrorWriter.continue_in
+
+        def last_events_first(self, saved_id, path):
+            picture = {"type": "image_url", "image_url": {"url": late.as_uri()}}
+            self.store_for(saved_id).append_event(
+                "alpha", "user_message", {"content": [picture]}, turn_index=2
+            )
+            continue_in(self, saved_id, path)
+
+        monkeypatch.setattr(SessionMirrorWriter, "continue_in", last_events_first)
+        await move(kt, session_id, "w2")
+        late.write_bytes(b"something else")
+        _, sent = seen_by_model(the_creature(kt, "w2"))
+        assert sent == [PIXEL, PIXEL + b"late"]
 
 
 async def test_a_picture_still_on_its_way_to_the_host_goes_along_too(

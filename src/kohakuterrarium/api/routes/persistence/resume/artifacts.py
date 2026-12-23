@@ -2,7 +2,8 @@
 
 import asyncio
 import shutil
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Any
 from uuid import uuid4
@@ -102,15 +103,21 @@ async def send_artifacts(
     return start
 
 
-async def bring_pictures(
+def bringing_pictures(
     service: Any, mirror: Any, work: WorkFolders, path: Path, target: str
-) -> None:
-    """Copy pictures the history names, and the session does not hold, into it.
+) -> Callable[[], Awaitable[None]]:
+    """What copies pictures the history names, and the session does not hold, into it.
 
-    They are read where the session ran before, as far as the caller may read
-    there. One that cannot be had stays missing.
+    They are read where the session runs at this call, as far as the caller may
+    read there. One that cannot be had stays missing.
     """
     source = mirror.owner_of(normalize_session_stem(path)) if mirror else ""
+    return partial(_bring_all, service, work, path, source, target)
+
+
+async def _bring_all(
+    service: Any, work: WorkFolders, path: Path, source: str, target: str
+) -> None:
     try:
         urls = await asyncio.to_thread(history_image_urls, path)
     except Exception as exc:
@@ -195,4 +202,4 @@ async def _save(source: FileSource, into: Path) -> None:
         await asyncio.to_thread(partial.unlink, missing_ok=True)
 
 
-__all__ = ["bring_pictures", "send_artifacts"]
+__all__ = ["bringing_pictures", "send_artifacts"]

@@ -3,7 +3,7 @@
 import pytest
 
 from kohakuterrarium.api.auth.host_paths import HostPaths
-from kohakuterrarium.api.routes.persistence.resume.artifacts import bring_pictures
+from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import carried_name
@@ -34,14 +34,13 @@ def saved(tmp_path, monkeypatch):
 
 async def test_an_operator_takes_every_picture_along(saved):
     path, (private, outside) = saved
-    await bring_pictures(
-        None, None, WorkFolders(HostPaths(everything=True)), path, "w1"
-    )
+    work = WorkFolders(HostPaths(everything=True))
+    await bringing_pictures(None, None, work, path, "w1")()
     assert (private.read_bytes(), outside.read_bytes()) == (b"keys.png", b"open.png")
 
 
 async def test_others_take_only_what_they_may_read(saved):
     path, (private, outside) = saved
-    await bring_pictures(None, None, WorkFolders(HostPaths()), path, "w1")
+    await bringing_pictures(None, None, WorkFolders(HostPaths()), path, "w1")()
     assert outside.read_bytes() == b"open.png"
     assert not private.exists()
