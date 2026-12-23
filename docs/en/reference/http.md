@@ -772,6 +772,16 @@ Query params: `root` (required), `depth` (default `3`, clamped `1..10`).
 Response: recursive object
 `{"name", "path", "type": "directory"|"file", "children": [...], "size"}`.
 
+### `GET /api/files/find`
+
+Files below a folder by a part of their name or path, at most 30, the best match
+first. Hidden and git-ignored files are left out. The names of a folder are kept for
+half a minute.
+
+Query params: `root` (required), `query`.
+
+Response: `{"children": [{"path", "name"}]}`; `name` is the path below `root`.
+
 ### `GET /api/files/browse`
 
 Directory-browse view for filesystem UI. With accounts on, the caller's own work

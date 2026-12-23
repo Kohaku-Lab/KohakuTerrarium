@@ -47,6 +47,7 @@ export function useComposerSend({
   pages = {},
   answering = null,
   viewing = null,
+  named = null,
   onSent,
 }) {
   const { t } = useI18n()
@@ -119,7 +120,7 @@ export function useComposerSend({
     const pointing = attachments.value.find((one) => one.kind === "pointing")
     if (pointing) return t(pointedFile(pointing.existingPart) ? "reference.ask" : "pearl.point.ask")
     if (chat.awayMachine) return t("machine.composer", { machine: chat.awayMachine })
-    return t("chat.messagePlaceholder")
+    return t(named ? "reference.placeholder" : "chat.messagePlaceholder")
   })
   const labels = computed(() => ({
     attach: t("touch.attach.title"),
@@ -200,6 +201,28 @@ export function useComposerSend({
     inputText.value = join(inputText.value)
     attachments.value = [...files, ...attachments.value]
     nextTick(() => composerEl.value?.resize?.())
+  }
+
+  // The open file goes with what is said to a creature of KT.
+  const said = (tab) =>
+    viewing && !tab.startsWith("ch:") && !guest.value ? { viewing: viewing.said(tab) } : {}
+
+  /** Send `text` with `files` at once; the draft stays as it is. */
+  async function sendBeside(text, files) {
+    const tab = tabKey.value
+    if (!tab || movePending.value) return
+    if (chat._ws?.readyState !== WebSocket.OPEN && !chat.machineMissing) {
+      ElMessage.error(v2t("composer.notConnected"))
+      return
+    }
+    try {
+      const parts = await buildMessageParts(text, files)
+      const pending = chat.send(parts, { tab, ...said(tab) })
+      onSent?.()
+      await pending
+    } catch (err) {
+      ElMessage.error(errorText(err))
+    }
   }
 
   async function send() {
@@ -315,7 +338,7 @@ export function useComposerSend({
         const pending = chat.send(parts, {
           tab: sendTab,
           ...(replyTo ? { replyTo } : {}),
-          ...(viewing && !isChannel && !guest.value ? { viewing: viewing.said(sendTab) } : {}),
+          ...said(sendTab),
         })
         let outcome = viaHttp ? null : await pending
         if (composerRevision.value === revision && sameComposer()) {
@@ -427,11 +450,13 @@ export function useComposerSend({
     processing,
     placeholder,
     viewing,
+    named,
     guest,
     labels,
     slash,
     pick: (entry, how) => (slash.choose(entry, how) ? send() : undefined),
     send,
+    sendBeside,
     compact,
     clear,
     interrupt: () => chat.interrupt(tabKey.value),

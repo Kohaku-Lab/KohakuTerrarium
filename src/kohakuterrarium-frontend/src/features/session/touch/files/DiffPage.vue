@@ -14,7 +14,8 @@
       <button v-if="!loading && !error && !hunks.length && entry?.status !== 'deleted'" type="button" class="kt-v2-line mx-4 min-h-11 px-4 border rounded-xl text-[15px] font-medium text-iolite dark:text-iolite-light active:bg-warm-200/60 dark:active:bg-warm-800" data-test="diff-open" @click="openWhole">{{ t("touch.files.whole") }}</button>
       <UnifiedDiff v-if="hunks.length" :hunks="hunks" :wrap="wrap" :picked="picked" askable :expandable="!rebuilt" @pick="picked = $event" @expand="expand" />
     </div>
-    <footer v-if="picked" :class="FOOT" class="gap-1" data-test="diff-ask-bar">
+    <SayAbout v-if="picked" class="kt-v2-chrome kt-v2-line shrink-0 border-t !px-3 pt-2" @say="say" />
+    <footer v-if="picked" :class="FOOT" class="gap-1 !border-t-0" data-test="diff-ask-bar">
       <button type="button" :class="ACTION" :aria-label="t('touch.files.lineUp')" data-test="diff-line-up" @click="step(-1)"><span class="i-carbon-chevron-up text-xl" /></button>
       <button type="button" :class="ACTION" :aria-label="t('touch.files.lineDown')" data-test="diff-line-down" @click="step(1)"><span class="i-carbon-chevron-down text-xl" /></button>
       <button type="button" class="flex-1 min-w-0 h-12 px-3 rounded-xl bg-iolite text-white active:bg-iolite-shadow flex flex-col items-center justify-center" data-test="diff-ask" @click="ask">
@@ -41,6 +42,7 @@ import { creaturePlace } from "@/features/session/model/files/reference/creature
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { baseName } from "@/features/session/model/workspace/languageOf"
+import SayAbout from "@/features/session/touch/files/SayAbout.vue"
 import { callHunks, fullPath, pathBelow, pathKey, writtenFiles } from "@/features/session/touch/files/changes"
 import { ACTION, FOOT, NOTE } from "@/features/session/touch/files/look"
 import { useChanges } from "@/features/session/touch/files/useChanges"
@@ -64,7 +66,7 @@ const CONTEXTS = [3, 25, 150, 100_000]
 const ctx = useSessionV2()
 const { t } = useI18n()
 const changes = useChanges(ctx)
-const askAbout = useAskAbout(ctx)
+const about = useAskAbout(ctx)
 
 const scroller = ref(null)
 const wrap = ref(true)
@@ -175,12 +177,14 @@ const go = (i) => ctx.openSide("diff", { ...list.value[i], list: list.value, at:
 const openWhole = () => ctx.openSide("file", { path: props.payload.path, scope: { session: ctx.sessionId.value, creature: props.payload.creature } })
 
 const part = computed(() => picked.value && partOf(hunks.value[picked.value.hunk], picked.value.from, picked.value.to))
-function ask() {
+function chosen() {
   const { lines, rows } = part.value
   const { path, creature } = props.payload
   const machine = creaturePlace(ctx, creature).node
-  void askAbout({ path, machine, lines, diff: true, ...quoteLines((n) => rows[n - 1], 1, rows.length) }, asked.value)
+  return { path, machine, lines, diff: true, ...quoteLines((n) => rows[n - 1], 1, rows.length) }
 }
+const ask = () => about.ask(chosen(), asked.value)
+const say = (text) => about.say(chosen(), text, asked.value)
 </script>
 
 <style scoped>

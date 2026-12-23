@@ -1,6 +1,7 @@
 import { expect, it } from "vitest"
 
-import { begunMention, mentionable, withMention } from "./mentions"
+import { mentionable } from "./mentions"
+import { begunMention, withPicked } from "@/features/session/chat/mention/begunWord"
 
 const begun = (text) => begunMention(text, text.length)
 
@@ -26,9 +27,9 @@ it("lists names that begin with the word first, then those that wrote last", () 
 })
 
 it("writes the name with one space after it and the caret behind", () => {
-  expect(withMention("hi @te there", 3, 6, "tester")).toEqual({
+  expect(withPicked("hi @te there", 3, 6, "@tester")).toEqual({
     text: "hi @tester there",
     caret: 11,
   })
-  expect(withMention("hi", 2, 2, "ann").text).toBe("hi @ann ")
+  expect(withPicked("hi", 2, 2, "@ann").text).toBe("hi @ann ")
 })

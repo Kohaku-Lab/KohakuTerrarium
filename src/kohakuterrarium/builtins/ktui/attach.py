@@ -2,23 +2,26 @@
 
 * ``@`` completes creature names (several creatures) and paths under the focused creature's
   working directory; a folder keeps completing.
-* Files become attachments, as the web's paperclip: every ``@path`` in a message that names
-  an existing file, ``/attach <path>``, and alt+v (an image on the clipboard). They show as
-  chips on the input box; backspace in an empty input drops the last one. On send they become
-  content parts the way the web builds them: images as ``image_url`` data URLs, text files
-  inline, other files by path.
+* Every ``@path`` in a message that names an existing file tells the creature where that
+  file is; its content is not sent.
+* ``/attach <path>`` and alt+v (an image on the clipboard) attach files, as the web's
+  paperclip. They show as chips on the input box; backspace in an empty input drops the last
+  one. On send they become content parts the way the web builds them: images as
+  ``image_url`` data URLs, text files inline, other files by path.
 * ctrl+g opens the draft in ``$VISUAL`` / ``$EDITOR``.
 * Each conversation keeps its own unsent draft: switching creature or channel swaps it.
 """
 
 import asyncio
 import base64
+import json
 import os
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.format import size_text
+from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.llm.media.preparation import shrink_image
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.utils.logging import get_logger
@@ -105,6 +108,19 @@ def mentioned_files(text: str, root: Path) -> list[Path]:
         if path.is_file() and path not in out:
             out.append(path)
     return out
+
+
+def place_part(path: Path, root: Path) -> FilePart:
+    """A content part that says where ``path`` is, relative to ``root`` when it is below."""
+    place = path.relative_to(root) if path.is_relative_to(root) else path
+    said = {"target": "file", "path": place.as_posix()}
+    return FilePart(
+        name=path.name,
+        mime=POINTING_MIME,
+        content=json.dumps(said, ensure_ascii=False),
+        encoding="utf-8",
+        is_inline=True,
+    )
 
 
 def to_part(path: Path) -> Any:
@@ -325,14 +341,14 @@ class ComposerHelper:
             self.shell.composer.update(attachments=[p.name for p in self.files])
 
     def content(self, text: str, entry: "Entry") -> str | list:
-        """The message to send: plain text, or text plus the attached and mentioned files."""
+        """The message to send: plain text, or text plus the attached files and the places
+        of the mentioned ones."""
         files = list(self.files)
-        for path in mentioned_files(text, working_dir(entry.agent)):
-            if path not in files:
-                files.append(path)
+        root = working_dir(entry.agent)
+        named = [path for path in mentioned_files(text, root) if path not in files]
         self.files.clear()
         self.show()
-        if not files:
+        if not files and not named:
             return text
         parts: list[Any] = [TextPart(text=text)] if text.strip() else []
         for path in files:
@@ -340,4 +356,5 @@ class ComposerHelper:
                 parts.append(to_part(path))
             except (OSError, ValueError) as exc:
                 self.shell.app.notify(str(exc), "warning")
+        parts += [place_part(path, root) for path in named]
         return parts if len(parts) > (1 if text.strip() else 0) else text

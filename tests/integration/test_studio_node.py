@@ -209,6 +209,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("files.read", path=note, **closed)
     await ask("files.part", path=note, offset=1, size=9000, **closed)
     await ask("files.rename", old_path=note, new_path=note + "2", **closed)
+    found = await ask("files.find", root=folder, query="a.t", **closed)
+    assert [one["name"] for one in found["children"]] == ["a.txt2"]
     tree = await ask("files.tree", root=folder, depth=1, **closed)
     assert [entry["name"] for entry in tree["children"]] == ["a.txt2"]
     assert (await ask("files.space", path=folder, **closed))["free"] > 0

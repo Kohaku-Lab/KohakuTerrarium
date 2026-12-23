@@ -6,14 +6,16 @@
 </template>
 
 <script setup>
-import { quoteLines } from "@/features/canvas/pointing/fileReference"
 import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
 import { suggestionOptions } from "@/features/editor/suggestions"
+import { useLineMark } from "@/features/editor/useLineMark"
+import { useI18n } from "@/platform/i18n/i18n"
 import { useThemeStore } from "@/platform/theme/theme"
 
 /**
  * The text editor. `mark` tells which lines the user marked, `{from, to, quote}` with
- * `quote()` giving what stands there, or null; the slot `mark` lies beside them.
+ * `quote()` giving what stands there, or null; the slot `mark` lies beside them,
+ * and `ask` is the key or menu entry to ask about them.
  * `place` (`{from, to}`) is scrolled to and coloured until the user puts the cursor elsewhere.
  */
 const props = defineProps({
@@ -24,10 +26,11 @@ const props = defineProps({
   place: { type: Object, default: null },
 })
 
-const emit = defineEmits(["edit", "change", "save", "mark"])
+const emit = defineEmits(["edit", "change", "save", "mark", "ask"])
 
 const containerEl = ref(null)
 const theme = useThemeStore()
+const { t } = useI18n()
 
 let editor = null
 let changeTimeout = null
@@ -36,40 +39,9 @@ let loadedPath = ""
 let suppressChange = false
 let disposed = false
 
-const MARK_SETTLES_MS = 120
-const markEl = shallowRef(null)
-const marked = shallowRef(null)
-let markTimer = null
-let markAt = null
+const lineMark = useLineMark({ onMark: (mark) => emit("mark", mark), onAsk: useSlots().mark && (() => emit("ask")), label: t("reference.askThis") })
+const { el: markEl, marked } = lineMark
 let colored = null
-
-/** Take over the selection; one that is still being drawn has no slot yet. */
-function readMark(selection) {
-  clearTimeout(markTimer)
-  marked.value = markAt = null
-  editor.layoutContentWidget(markWidget)
-  if (!selection || selection.isEmpty()) return emit("mark", null)
-  const from = selection.startLineNumber
-  // A selection that ends before a line's first character does not hold that line.
-  const to = selection.endColumn === 1 ? Math.max(from, selection.endLineNumber - 1) : selection.endLineNumber
-  const model = editor.getModel()
-  const lineAt = (n) => (n <= model.getLineCount() ? model.getLineContent(n) : "")
-  const mark = { from, to, quote: () => (model.isDisposed() ? { text: "", cut: false } : quoteLines(lineAt, from, to)) }
-  emit("mark", mark)
-  markTimer = setTimeout(() => {
-    marked.value = mark
-    const upwards = selection.getDirection() === 1
-    markAt = { position: selection.getPosition(), preference: upwards ? [1, 2] : [2, 1] }
-    editor.layoutContentWidget(markWidget)
-  }, MARK_SETTLES_MS)
-}
-
-const markWidget = {
-  getId: () => "kt.mark",
-  getDomNode: () => markEl.value,
-  getPosition: () => markAt,
-  suppressMouseDown: true,
-}
 
 function showPlace() {
   colored?.clear()
@@ -167,10 +139,8 @@ onMounted(async () => {
     changeTimeout = setTimeout(flushChange, 300)
   })
 
-  markEl.value = document.createElement("div")
-  editor.addContentWidget(markWidget)
-  editor.onDidChangeCursorSelection(({ selection, source }) => {
-    readMark(selection)
+  lineMark.attach(monaco, editor)
+  editor.onDidChangeCursorSelection(({ source }) => {
     if (source === "mouse" || source === "keyboard") colored?.clear()
   })
   showPlace()
@@ -193,7 +163,7 @@ watch(
       const model = editor.getModel()
       if (model) {
         replaceContent(props.content)
-        readMark(null)
+        lineMark.clear()
         const language = mapLanguage(props.language)
         editor.updateOptions(suggestionOptions(language))
         loadMonaco().then((m) => {
@@ -233,7 +203,7 @@ defineExpose({ flush: flushChange })
 
 onBeforeUnmount(() => {
   disposed = true
-  clearTimeout(markTimer)
+  lineMark.forget()
   emit("mark", null)
   flushChange()
   if (editor) {

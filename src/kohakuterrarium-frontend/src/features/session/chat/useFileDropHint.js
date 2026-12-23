@@ -1,10 +1,13 @@
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue"
 
-const hasFiles = (event) => Array.from(event.dataTransfer?.types || []).includes("Files")
+import { carriesFile } from "@/features/session/model/files/reference/fileDrag"
+
+const fromOutside = (event) => Array.from(event.dataTransfer?.types || []).includes("Files")
+const hasFiles = (event) => fromOutside(event) || carriesFile(event)
 
 /**
  * The "drop files to attach" hint of a drop zone: `dragOver` is true while a file drag is over
- * the zone, and `onFiles(fileList)` receives what is dropped on it. The hint also clears when a
+ * the zone, and `onFiles(fileList)` receives what is dropped on it from outside the page. The hint also clears when a
  * child consumes the drop or the drag is cancelled, so it never outlives the drag.
  */
 export function useFileDropHint(onFiles) {
@@ -31,7 +34,7 @@ export function useFileDropHint(onFiles) {
   }
   function onDrop(event) {
     reset()
-    if (!hasFiles(event)) return
+    if (!fromOutside(event)) return
     event.preventDefault()
     onFiles(event.dataTransfer?.files || [])
   }
