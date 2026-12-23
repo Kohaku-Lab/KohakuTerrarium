@@ -79,7 +79,7 @@ class PermGatePlugin(BasePlugin):
                 "default": False,
                 "doc": (
                     "Do not ask about tools that change nothing: reading, "
-                    "searching, notes and messages. A tool named in "
+                    "searching, memory and messages. A tool named in "
                     "gated_tools is asked about all the same."
                 ),
             },

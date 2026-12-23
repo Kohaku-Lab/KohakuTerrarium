@@ -606,21 +606,6 @@ export const terrariumAPI = {
     return data
   },
 
-  async getScratchpad(id, target) {
-    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/scratchpad`)
-    return data
-  },
-
-  async patchScratchpad(id, target, updates) {
-    const { data } = await api.patch(
-      `/sessions/${id}/creatures/${encodeTarget(target)}/scratchpad`,
-      {
-        updates,
-      },
-    )
-    return data
-  },
-
   async getEnv(id, target) {
     const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/env`)
     return data

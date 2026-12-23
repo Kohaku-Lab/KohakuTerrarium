@@ -240,11 +240,11 @@ Writes happen on:
 - every tool call, text chunk, trigger fire, and token-usage emission
   (event log),
 - end of each turn (conversation snapshot),
-- scratchpad write,
+- memory change,
 - channel send.
 
 Resume (`session/resume/resume.py`): load `meta`, load the conversation
-snapshot per agent, restore scratchpad/state, restore triggers, replay
+snapshot per agent, restore memory/state, restore triggers, replay
 events to the output module (for scrollback), reattach sub-agent
 conversations. Non-resumable state (open files, LLM connections, TUI,
 asyncio tasks) is rebuilt from config.

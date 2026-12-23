@@ -14,6 +14,7 @@ from kohakuterrarium.core.agent.turn.inbound import (
     is_inbound,
 )
 from kohakuterrarium.core.conversation.locator import is_user_turn_message
+from kohakuterrarium.core.conversation.slips import placed_slips
 from kohakuterrarium.core.events import (
     TriggerEvent,
     create_creature_output_event,
@@ -185,6 +186,31 @@ class TestEditAndRegenerate:
             texts = rebuilt(store)
             assert texts.count(("user", TASK_AS_READ)) == 1
             assert texts[-1] == ("assistant", "again")
+
+    async def test_a_new_answer_keeps_the_slips_of_the_whole_turn(
+        self, tmp_path, store
+    ):
+        async with queued_turns(tmp_path, ["a", "b", "again"], store=store) as turns:
+            turns.agent.add_slip("with the question", source="t", key="one")
+            turns.send("first")
+            await turns.settle()
+            turns.agent.add_slip("with the task", source="t", key="two")
+            await deliver(turns, LONG_TASK)
+            await turns.settle()
+            await turns.agent.regenerate_last_response()
+            await turns.settle()
+            messages = replay_conversation(
+                store.get_events("queued"), include_metadata=True
+            )
+            placed = {
+                m["content"]: [s.text for s in placed_slips(m["metadata"])]
+                for m in messages
+                if m["role"] == "user"
+            }
+            assert placed == {
+                "first": ["with the question"],
+                TASK_AS_READ: ["with the task"],
+            }
 
     async def test_a_new_answer_to_the_first_task_keeps_it(self, tmp_path, store):
         async with queued_turns(tmp_path, ["a", "again"], store=store) as turns:

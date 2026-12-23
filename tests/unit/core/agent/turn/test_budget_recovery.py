@@ -16,11 +16,16 @@ from kohakuterrarium.core.controller.context import (
     format_events_for_context,
 )
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.conversation.slips import WORKING_SLIP, slips_metadata
+from kohakuterrarium.core.conversation.slips import (
+    WORKING_SLIP,
+    put_slip,
+    slips_metadata,
+)
 from kohakuterrarium.core.events import (
     create_tool_complete_event,
     create_user_input_event,
 )
+from kohakuterrarium.core.slips.model import Slip
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.message import (
     FilePart,
@@ -214,6 +219,20 @@ def _noted_conversation():
 
 def _texts(message):
     return [part.get("text", part["type"]) for part in message["content"]]
+
+
+def test_emergency_drop_keeps_the_slip_of_a_dropped_tool_result():
+    conv = Conversation()
+    conv.append("user", "go")
+    call = {"id": "c", "type": "function", "function": {"name": "t"}}
+    conv.append("assistant", "", tool_calls=[call])
+    tool = conv.append("tool", "result", tool_call_id="c", name="t")
+    put_slip(tool.role, tool.metadata, Slip("still true", "notes"))
+    _, recovered = drop_last_tool_round(conv.to_messages(slips=True))
+    _sync(conv, recovered)
+    assert [m.role for m in conv.get_messages()] == ["user", "user"]
+    assert conv.to_messages(slips=True)[-1]["content"].endswith("still true")
+    assert "still true" not in conv.to_messages()[-1]["content"]
 
 
 @pytest.mark.parametrize("change", [None, "injection", "resolved file"])

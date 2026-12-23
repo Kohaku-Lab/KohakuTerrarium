@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.terrarium.service import service as svc_mod
@@ -349,16 +350,7 @@ class TestPerCreatureOps:
 
     async def test_patch_scratchpad(self):
         svc, c = _build_service()
-        data = {}
-
-        def setter(k, v):
-            data[k] = v
-
-        c.agent.scratchpad = SimpleNamespace(
-            to_dict=lambda: dict(data),
-            set=setter,
-            delete=lambda k: data.pop(k, None),
-        )
+        c.agent.scratchpad = Scratchpad()
         out = await svc.patch_scratchpad("cid", {"k": "v"})
         assert out == {"k": "v"}
 

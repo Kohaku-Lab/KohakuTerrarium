@@ -322,7 +322,7 @@ kt run @package/path/to/creature
 ### 環境與工作階段
 
 - **環境 (Environment)**：生態瓶的共享狀態 (共用頻道)。
-- **工作階段 (Session)**：生物的私有狀態 (scratchpad、私有頻道、子代理狀態)。
+- **工作階段 (Session)**：生物的私有狀態 (記憶、私有頻道、子代理狀態)。
 
 預設私有，共享需明確 opt-in。
 
@@ -476,7 +476,7 @@ with SessionReader("runs/student-42.kohakutr") as r:
         print(turn.user_text, "->", turn.assistant_text[:80], turn.tool_calls)
 ```
 
-`.kohakutr` 檔案儲存對話、工具呼叫、事件、scratchpad、子代理狀態、頻道訊息、job、可恢復的觸發器與設定 metadata。
+`.kohakutr` 檔案儲存對話、工具呼叫、事件、記憶、子代理狀態、頻道訊息、job、可恢復的觸發器與設定 metadata。
 
 見[工作階段](docs/zh-TW/guides/sessions.md)、[歷史搜尋](docs/zh-TW/guides/history-search.md)。
 

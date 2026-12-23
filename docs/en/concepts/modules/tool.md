@@ -125,7 +125,7 @@ execution and instead passed to the provider as native capabilities.
 Each tool execution receives a `ToolContext` carrying:
 
 - the creature's working directory,
-- the session (scratchpad, private channels),
+- the session (memory, private channels),
 - the environment (shared channels, if any),
 - file guards (read-before-write, path safety),
 - file-read-state (for dedup),
@@ -135,7 +135,7 @@ Each tool execution receives a `ToolContext` carrying:
 Built-in tools include shell (`bash`), Python (`python`), file ops
 (`read`, `write`, `edit`, `multi_edit`), search (`glob`, `grep`,
 `tree`), web (`web_fetch`, `web_search`), communication
-(`send_message`), memory (`scratchpad`,
+(`send_message`), memory (`memory`,
 `search_history`), introspection (`info`, `stop_task`), provider-native
 media (`image_gen` with a Codex login), and graph management
 (`group_add_node`, `group_channel`, `group_wire`, …; registered on every
@@ -146,8 +146,8 @@ creature of a terrarium).
 - **Tools as message busses.** `send_message` writes to a channel; a
   `ChannelTrigger` on another creature reads it. Two tools + one
   trigger reproduce a group-chat pattern with zero new primitives.
-- **Tools as state handles.** The `scratchpad` tool is a classic KV
-  API; any cooperating tools can rendezvous through it.
+- **Tools as state handles.** `context.session.scratchpad` is a classic
+  KV API; any cooperating tools can rendezvous through it.
 - **Tools that install triggers.** Any universal trigger class
   (`TimerTrigger`, `ChannelTrigger`, `SchedulerTrigger` by default) can
   be exposed as a tool of its own: listing it under `tools:` with

@@ -19,7 +19,7 @@ Core general-purpose tools:
 | `glob`                                         | Find files by glob pattern                                                                |
 | `grep`                                         | Search file contents with regex and type filtering                                        |
 | `tree`                                         | List directory structure with frontmatter summaries                                       |
-| `scratchpad`                                   | Session-scoped key-value working memory                                                   |
+| `memory`                                       | The creature's notes, which return word for word after compaction (`scratchpad`: former form) |
 | `ask_user`                                     | Request human input mid-execution                                                         |
 | `send_message`                                 | Send a message to a named channel                                                         |
 | `info`                                         | Load full documentation for a tool or sub-agent on demand                                 |

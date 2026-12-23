@@ -132,6 +132,8 @@ class HostOutputMixin:
                 str(payload.get("detail") or ""),
                 metadata=dict(payload),
             )
+            if kind == "compact_done":
+                self.creature.repeat_notes()
             return
         if kind not in TOOL_ACTIVITY_KINDS:
             raise ValueError(

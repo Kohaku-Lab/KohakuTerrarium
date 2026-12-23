@@ -1,0 +1,50 @@
+/** The memory of creatures as last read from the server, by session and creature. */
+
+import { defineStore } from "pinia"
+import { ref } from "vue"
+
+import { memoryAPI } from "@/utils/memoryApi"
+
+const keyOf = (session, creature) => `${session}:${creature}`
+
+export const useMemoryStore = defineStore("memory", () => {
+  // key -> {notes, loading, error}
+  const entries = ref({})
+  const requests = new Map()
+
+  function patch(key, change) {
+    const old = entries.value[key] || { notes: [], loading: false, error: "" }
+    entries.value = { ...entries.value, [key]: { ...old, ...change } }
+  }
+
+  function getFor(session, creature) {
+    return entries.value[keyOf(session, creature)] || null
+  }
+
+  /** Read the notes; an answer overtaken by a later request is dropped. */
+  async function load(session, creature) {
+    if (!session || !creature) return
+    const key = keyOf(session, creature)
+    const request = (requests.get(key) || 0) + 1
+    requests.set(key, request)
+    patch(key, { loading: true })
+    let change
+    try {
+      change = { notes: (await memoryAPI.read(session, creature)).notes, error: "" }
+    } catch (err) {
+      change = { error: err?.response?.data?.detail || err?.message || String(err) }
+    }
+    if (requests.get(key) === request) patch(key, { ...change, loading: false })
+  }
+
+  /** Save or delete one note; returns the newer note that stopped it, or null. */
+  async function write(session, creature, note) {
+    const key = keyOf(session, creature)
+    const answer = await memoryAPI.write(session, creature, note)
+    requests.set(key, (requests.get(key) || 0) + 1)
+    patch(key, { notes: answer.notes, loading: false, error: "" })
+    return answer.conflict
+  }
+
+  return { entries, getFor, load, write }
+})
