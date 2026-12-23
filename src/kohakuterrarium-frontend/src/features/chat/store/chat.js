@@ -5,6 +5,7 @@ import { extractReasoning, mergeReasoningSegments } from "@/features/chat/messag
 import { readSummary, rowFor, runningRow } from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
+import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
 import { awayActions } from "./away"
 import { secondTabActions } from "./secondTab"
@@ -50,6 +51,7 @@ import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { useStatusStore } from "@/features/session/store/status"
 import { agentAPI, sessionAPI, terrariumAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { costIn, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
@@ -195,7 +197,6 @@ function _accumulateAttentionStreamText(accumulated, chunk) {
  * when the user is viewing a different branch, and a text-less turn
  * summaries to "" instead of surfacing a stale earlier turn.
  */
-const WIDGET_STATE_DEBOUNCE_MS = 500
 const SENT_INPUT_IDS_MAX = 128
 
 // Resolvers of in-flight queued-message cancels, keyed by the message's event id.
@@ -2453,7 +2454,7 @@ const _chatStoreOptions = {
     toolArgsProgressByTab: {},
     // Tab -> what a tool call writes for the user to see, see `tools/toolDraft.js`.
     toolDraftByTab: {},
-    /** @type {Object<string, {prompt: number, completion: number, total: number, cached: number}>} Per-source token usage */
+    /** @type {Object<string, {prompt: number, completion: number, total: number, cached: number, cost: object}>} Per-source token usage and its cost */
     tokenUsage: {},
     /**
      * Latest CUMULATIVE token snapshot per sub-agent ``job_id``. The
@@ -2466,6 +2467,8 @@ const _chatStoreOptions = {
      * @type {Object<string, {prompt: number, completion: number, total: number, cached: number}>}
      */
     subagentUsageByJob: {},
+    /** What the server counted for all sub-agents of the session, see `keepSubagentUsage`. */
+    savedSubagentUsage: null,
     /** @type {Object<string, {name: string, type: string, startedAt: number}>} Running background jobs */
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
@@ -2704,26 +2707,22 @@ const _chatStoreOptions = {
       return state.messagesByTab[state.activeTab] || []
     },
     /**
-     * Session token totals INCLUDING sub-agents: every creature's own
-     * usage (``tokenUsage``, parent-controller LLM only) plus each
-     * sub-agent job's latest cumulative snapshot. The two are disjoint
-     * on the backend, so this sums each exactly once (UXI-03).
+     * What all sub-agents used: their jobs as seen here, or the saved
+     * session's when that is more (this page loads only a part of the history).
      */
-    sessionTokenTotals: (state) => {
-      const totals = { prompt: 0, completion: 0, cached: 0, total: 0 }
-      for (const u of Object.values(state.tokenUsage || {})) {
-        totals.prompt += u.prompt || 0
-        totals.completion += u.completion || 0
-        totals.cached += u.cached || 0
-        totals.total += u.total || 0
-      }
-      for (const u of Object.values(state.subagentUsageByJob || {})) {
-        totals.prompt += u.prompt || 0
-        totals.completion += u.completion || 0
-        totals.cached += u.cached || 0
-        totals.total += u.total || 0
-      }
-      return totals
+    subagentUsage: (state) => {
+      const seen = sumUsage(Object.values(state.subagentUsageByJob || {}))
+      const saved = state.savedSubagentUsage
+      return saved && saved.total > seen.total ? saved : seen
+    },
+    /**
+     * Session token totals INCLUDING sub-agents: every creature's own
+     * usage (``tokenUsage``, parent-controller LLM only) plus that of the
+     * sub-agents. The two are disjoint on the backend, so this counts each
+     * exactly once (UXI-03).
+     */
+    sessionTokenTotals() {
+      return sumUsage([...Object.values(this.tokenUsage || {}), this.subagentUsage])
     },
     hasRunningJobs: (state) => Object.keys(state.runningJobs).length > 0,
     // Jobs owned by one tab must not light up indicators / stop
@@ -2856,6 +2855,7 @@ const _chatStoreOptions = {
 
   actions: {
     ...inlineUiActions,
+    ...widgetStateActions,
     ...chatNameActions,
     ...secondTabActions,
     ...awayActions,
@@ -2945,6 +2945,7 @@ const _chatStoreOptions = {
       this.inlineUiStateByTab = {}
       this.tokenUsage = {}
       this.subagentUsageByJob = {}
+      this.savedSubagentUsage = null
       this.runningJobs = {}
       this.unreadCounts = {}
       this.firstUnreadByTab = {}
@@ -3789,6 +3790,7 @@ const _chatStoreOptions = {
             total: prev.total + (evt.total_tokens || 0),
             cached: prev.cached + (evt.cached_tokens || 0),
             lastPrompt: evt.prompt_tokens || prev.lastPrompt,
+            cost: sumCosts([prev.cost, costIn(evt, evt.total_tokens)]),
           }
         }
         // Sub-agent cumulative snapshots persist as ``subagent_token_usage``
@@ -3812,6 +3814,7 @@ const _chatStoreOptions = {
         cached: Number(usage.cached) || 0,
         total: Number(usage.total) || prompt + completion,
         lastPrompt: Number(contextTokens) || 0,
+        cost: costIn(usage, prompt + completion),
         backend: true,
       }
     },
@@ -3847,6 +3850,7 @@ const _chatStoreOptions = {
         completion: Number(data.completion_tokens) || 0,
         cached: Number(data.cached_tokens) || 0,
         total,
+        cost: costIn(data, total),
       }
     },
 
@@ -4210,6 +4214,7 @@ const _chatStoreOptions = {
         const existing = this._findWidgetMessage(tab, data.update_target)
         if (existing) {
           _applyWidgetPatch(existing, payload)
+          if (payload.state) this._forgetOwnWidgetState(tab, data.update_target)
           return
         }
         if (!payload.renderer) return
@@ -4266,6 +4271,8 @@ const _chatStoreOptions = {
       const target = this._findWidgetMessage(source || "", data.event_id)
       if (target?.role === "widget" && data.state && typeof data.state === "object") {
         target.state = { ...data.state }
+        this._forgetOwnWidgetState(source || "", data.event_id)
+        this._keepOwnWidgetStates(source || "")
       }
     },
 
@@ -4277,6 +4284,7 @@ const _chatStoreOptions = {
       const kind = data.kind || "message"
       if (target.role === "widget") {
         target.lastAck = { kind, status: data.status || "" }
+        if (kind === "state") this._forgetOwnWidgetState(source || "", data.event_id)
         return
       }
       if (kind !== "message") return
@@ -4320,24 +4328,6 @@ const _chatStoreOptions = {
         data: data || {},
         origin: origin === "app" ? "app" : "renderer",
       })
-    },
-
-    /** Merge ``patch`` into a widget's state now and send it, debounced per widget. */
-    setWidgetState(tab, eventId, patch) {
-      if (!patch || typeof patch !== "object") return
-      const target = this._findWidgetMessage(tab, eventId)
-      if (target?.role === "widget") target.state = { ...target.state, ...patch }
-      if (!this._widgetStateTimers) this._widgetStateTimers = markRaw(new Map())
-      const timers = this._widgetStateTimers
-      const key = `${tab}|${eventId}`
-      const pending = timers.get(key)
-      if (pending) clearTimeout(pending.timer)
-      const state = { ...(pending?.state || {}), ...patch }
-      const timer = setTimeout(() => {
-        timers.delete(key)
-        this._sendWidgetFrame({ type: "widget_state", target: tab, event_id: eventId, state })
-      }, WIDGET_STATE_DEBOUNCE_MS)
-      timers.set(key, { timer, state })
     },
 
     /** Announce this client's widget renderers on the current socket. */
@@ -4700,6 +4690,7 @@ const _chatStoreOptions = {
             total: prev.total + (data.total_tokens || 0),
             cached: prev.cached + (data.cached_tokens || 0),
             lastPrompt: data.prompt_tokens || prev.lastPrompt,
+            cost: sumCosts([prev.cost, costIn(data, data.total_tokens)]),
           }
         }
         if (onScreen) return
@@ -6576,6 +6567,7 @@ const _chatStoreOptions = {
         }
       }
       this.messagesByTab[tab] = next
+      this._keepOwnWidgetStates(tab)
       this._rebuildMessageIndexes(tab)
       this._touchPearls(tab)
       const queue = this.queuedMessagesByTab[tab]
@@ -7279,6 +7271,7 @@ const _chatStoreOptions = {
       this.inlineUiStateByTab = {}
       this.tokenUsage = {}
       this.subagentUsageByJob = {}
+      this.savedSubagentUsage = null
       this.runningJobs = {}
       this.unreadCounts = {}
       this.firstUnreadByTab = {}
@@ -7367,8 +7360,7 @@ const _chatStoreOptions = {
       this._helloWatchStop?.()
       this._helloWatchStop = null
       closeAllLiveWidgets(this)
-      for (const { timer } of this._widgetStateTimers?.values() || []) clearTimeout(timer)
-      this._widgetStateTimers?.clear()
+      this._clearOwnWidgetStates()
       this._clearInlineUiTimers()
       this._reconnectDelay = RECONNECT_MS
       this._autoReconnect = true

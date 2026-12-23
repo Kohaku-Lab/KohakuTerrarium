@@ -79,6 +79,9 @@ WORDS = {
         "이 세션의 제공자 기본 도구 옵션 확인 또는 재정의(예: /tool_options <tool> <option>=<value>)"
     ),
     "List active triggers (read-only).": "활성 트리거 나열(읽기 전용).",
+    "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
+        "보내지 않은 메시지: 나열, send [NUMBER]로 보내기, drop [NUMBER]으로 버리기"
+    ),
     "Show or switch the creature's working directory: /workspace [<path>]": (
         "크리처의 작업 디렉터리 표시 또는 전환: /workspace [<path>]"
     ),
@@ -402,6 +405,18 @@ WORDS = {
     "Failed to list triggers: {error}": "트리거를 나열할 수 없습니다: {error}",
     "No active triggers.": "활성 트리거가 없습니다.",
     "Active triggers ({n}):": "활성 트리거({n}):",
+    # /unsent
+    "{n} message was not sent: {first}": "보내지 않은 메시지 {n}개: {first}",
+    "{n} messages were not sent: {first}, …": "보내지 않은 메시지 {n}개: {first}, …",
+    "(/unsent send sends, /unsent drop discards)": "(/unsent send로 보내기, /unsent drop으로 버리기)",
+    "Not sent:": "보내지 않음:",
+    "Every message was sent": "모든 메시지를 보냈습니다",
+    "No unsent message {number}": "보내지 않은 메시지 {number}이(가) 없습니다",
+    "Nothing left to do": "남은 것이 없습니다",
+    "Sent: {text}": "보냄: {text}",
+    "Dropped: {text}": "버림: {text}",
+    "Sent {messages}": "{messages} 보냄",
+    "Dropped {messages}": "{messages} 버림",
     # /repair-images
     "Replaced {n} missing historical image with a text note. Retry your message.": (
         "기록에서 누락된 이미지 {n}개를 텍스트로 바꿨습니다. 메시지를 다시 보내세요."

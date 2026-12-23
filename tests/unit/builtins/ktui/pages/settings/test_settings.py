@@ -313,13 +313,17 @@ async def test_what_changes_elsewhere_is_followed_and_a_form_is_not_drawn_over(
     engine, shell, page = await _shown(tmp_path, Place(page="settings", item="cost"))
     try:
         usage = shell.focused.view.usage
-        usage.model, usage.tokens_in, usage.cached = "gpt-4o", 1_000_000, 0
+        usage.model = "gpt-4o"
+        usage.add({"prompt_tokens": 1_000_000})
         shell.forms.is_open = True
         page.refresh()
         assert page.frame.values["cost"] == "nothing yet"
         shell.forms.is_open = False
         page.refresh()
-        assert page.frame.values["cost"] == "$2.5000"
+        assert page.frame.values["cost"] == "$2.50"
+        usage.report({"job_id": "j", "prompt_tokens": 10, "covered_tokens": 10})
+        page.refresh()
+        assert page.frame.values["cost"] == "$2.50 · subscription"
     finally:
         await engine.shutdown()
 

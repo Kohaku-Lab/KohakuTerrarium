@@ -148,25 +148,29 @@ class _EngineDriveSink:
         creature = self._engine._creatures.get(creature_id)
         return creature is not None and creature.withdraw_event(delivery_id)
 
-    async def _give(
-        self, creature_id: str, event: Any, delivery_id: str
-    ) -> DeliveryOutcome:
+    def takes_deliveries(self, creature_id: str) -> bool:
+        """Whether the creature runs, or rests by itself, and has its saved state.
+
+        Paused creatures remain running but cannot admit turns; treating them as
+        stopped defers delivery without consuming the retry budget.
+        """
         creature = self._engine._creatures.get(creature_id)
-        # Paused creatures remain running but cannot admit turns; treating them
-        # as stopped defers delivery without consuming the retry budget.
         if (
             creature is None
             or creature.stop_requested
             or getattr(creature, "paused", False)
+            or not getattr(creature, "restoration_ready", True)
         ):
+            return False
+        return creature.is_running or creature.is_naturally_idle()
+
+    async def _give(
+        self, creature_id: str, event: Any, delivery_id: str
+    ) -> DeliveryOutcome:
+        if not self.takes_deliveries(creature_id):
             return DeliveryOutcome.rejected_stopped()
-        # Delivery must wait until restoration finishes so persisted state is
-        # available before the creature handles the Drive.
-        if not getattr(creature, "restoration_ready", True):
-            return DeliveryOutcome.rejected_stopped()
+        creature = self._engine._creatures[creature_id]
         if not creature.is_running:
-            if not creature.is_naturally_idle():
-                return DeliveryOutcome.rejected_stopped()
             await creature.start(requested=False)
             if creature.stop_requested or not creature.is_running:
                 return DeliveryOutcome.rejected_stopped()

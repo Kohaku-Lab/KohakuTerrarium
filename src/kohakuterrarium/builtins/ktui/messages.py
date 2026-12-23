@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.ktui.replay import (
     replay,
     shown_branches,
 )
+from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.session.history.replay import collect_branch_metadata
 from kohakuterrarium.utils.logging import get_logger
 
@@ -162,6 +163,7 @@ class MessageActions:
         """The creature's transcript again from history, on the branch now selected: its
         last turns (a re-run from an older message, or ``everything``: all of it)."""
         view = entry.view
+        used, view.usage = view.usage, Usage(model=view.usage.model)
         view.reset(self.shell.chrome.chatting)
         replay(
             view,
@@ -171,6 +173,10 @@ class MessageActions:
             dividers=False,
             last_turns=None if (everything or until) else RESUME_TURNS,
         )
+        # What was used stays; what fills the context is that of the branch.
+        if used.tokens_in or used.tokens_out:
+            used.last_prompt = view.usage.last_prompt
+            view.usage = used
         self.shell.refresh()
 
     async def _run(self, entry: "Entry", turn: int, coro: Any) -> None:

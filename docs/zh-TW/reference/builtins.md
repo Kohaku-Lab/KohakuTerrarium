@@ -364,6 +364,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/clear` | | 清除對話。工作階段的記錄仍保留歷史。 |
 | `/compact` | | 立刻壓縮上下文。 |
 | `/regen` | `/regenerate`, `/retry` | 重新回答上一輪，成為新的分支。 |
+| `/unsent [send\|drop] [編號]` | | 列出未傳送的訊息，傳送或捨棄它們。沒有編號就是全部。 |
 | `/edit <message_index> <new content>` | | 修改過去的使用者訊息，並從那裡重新執行，成為新的分支。 |
 | `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出一輪的分支或選擇其中一個。新訊息與恢復的工作階段都從所選的分支繼續。 |
 | `/fork [event_id] [--name name]` | | 把工作階段複製成新的 `.kohakutr` 檔案，目前這個不變。 |

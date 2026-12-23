@@ -153,6 +153,11 @@ as there was a turn, a message in a channel, a goal or another drive, a name, a 
 to the graph, or a message that still waits. A file named with `--session <path>`
 always stays, and so does one that cannot be read.
 
+A message that was sent but never reached a turn stands above the input after a resume
+as **not sent**. In the web page and ktui it is sent or taken back there. `--mode cli`
+and `--mode tui` name it in one line at the start: `/unsent` lists such messages,
+`/unsent send` sends them and `/unsent drop` discards them.
+
 ### Runtime storage boundaries
 
 Keep session storage directories and their ancestor directories in place while the

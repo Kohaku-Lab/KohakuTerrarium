@@ -158,6 +158,7 @@ class TestGemsIntegration:
         await self._others(life, minds)
         await self._asked_about_kt(life, minds)
         await self._asked_to_change_kt(life, minds)
+        await self._asked_what_it_costs(life, minds)
         await self._chat_apps(life, minds, install_fake_chat(monkeypatch))
 
         # Rest: nothing until the next morning; then removed, its session stays.
@@ -340,6 +341,21 @@ class TestGemsIntegration:
         now = {p: p.read_bytes() for p in kept}
         assert now == kept and approvals.asks()
         assert len(life.wakes()) == wakes
+        save_prefs({"kt-locale": None})
+
+    async def _asked_what_it_costs(self, life: Life, minds: Minds) -> None:
+        """One look says what all sessions used, also the ones at work, and who used it."""
+        save_prefs({"kt-locale": "en"})
+        minds.gem = [call("kt_look", at="usage"), "Not much."]
+        before = len(minds.read)
+        await life.ruby.session.creature.agent.inject_input("cost?", source="chat")
+        await until(lambda: not minds.gem)
+        await life.settled()
+        _, page = minds.read[before:]
+        today = re.search(r"^Today: (\S+) in.*, (\S+) out: .+$", page, re.M)
+        assert today and today[1] != "0", page
+        assert re.search(r"^- Ruby: \S+ in", page, re.M)
+        assert "By session:" in page and "guide/cost" in page
         save_prefs({"kt-locale": None})
 
     async def _chat_apps(self, life: Life, minds: Minds, chat: FakeChat) -> None:

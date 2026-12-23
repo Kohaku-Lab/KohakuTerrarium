@@ -35,7 +35,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     package_backends,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.logging import get_logger
@@ -53,7 +53,7 @@ _snapshot: ContextVar[tuple[dict[str, Any], bool] | None] = ContextVar(
 
 def _profiles_path() -> Path:
     """Resolve the profile store against the current configuration root."""
-    return config_dir() / "llm_profiles.yaml"
+    return config_path() / "llm_profiles.yaml"
 
 
 def catalog_backend(name: str) -> LLMBackend:
@@ -79,13 +79,22 @@ _BUILTIN_PROVIDER_NAMES: set[str] = {
 }
 
 
+# Providers a plan with a fixed price pays, not the tokens.
+SUBSCRIPTION_PROVIDERS = frozenset(
+    {"codex", "grok-subscription", "kimi-code", "glm-coding", "opencode-go"}
+)
+
+
 def is_builtin_backend(backend: LLMBackend) -> bool:
     """Whether settings should present this record as a managed built-in."""
     if backend.name not in CATALOG_ENDPOINTS:
         return backend.name in _BUILTIN_PROVIDER_NAMES
     default = catalog_backend(backend.name)
     return catalog_kind(backend.base_url) == backend.name and backend == replace(
-        default, base_url=backend.base_url, parallel=backend.parallel
+        default,
+        base_url=backend.base_url,
+        parallel=backend.parallel,
+        subscription=backend.subscription,
     )
 
 
@@ -308,6 +317,29 @@ def _built_in_providers() -> dict[str, LLMBackend]:
             api_key_env="GLM_CODING_API_KEY",
         ),
     }
+
+
+def is_subscription(provider: str) -> bool:
+    """Whether a subscription pays for the tokens of ``provider``.
+
+    The provider's own record says it first, then the package that brings its type.
+    """
+    if not provider:
+        return False
+    try:
+        backend = load_backends().get(provider)
+        if backend is not None and backend.subscription is not None:
+            return backend.subscription
+        kind = _normalize_backend_type(backend.backend_type) if backend else provider
+        descriptor = package_backend(kind)
+    except ConfigError:
+        backend, kind, descriptor = None, provider, None
+    if descriptor is not None:
+        return descriptor.by_subscription
+    if kind == "codex" and backend is not None and backend.base_url:
+        # An endpoint of one's own takes an API key, not the Codex login.
+        return False
+    return not SUBSCRIPTION_PROVIDERS.isdisjoint({provider, kind})
 
 
 def effective_native_tools(backend: LLMBackend) -> list[str]:

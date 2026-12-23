@@ -10,7 +10,7 @@
         <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full border-2 border-solid border-amber" />{{ t("gems.setup.dotFixed") }}</span>
         <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-aquamarine" />{{ t("gems.setup.dotOwn") }}</span>
       </span>
-      <span :class="HINT">{{ priced ? t("gems.setup.costHint", { model }) : t("gems.setup.costUnknown") }}</span>
+      <span :class="HINT">{{ hint }}</span>
     </div>
     <div class="flex flex-col gap-1.5">
       <span :class="LABEL">{{ t("gems.setup.times") }}</span>
@@ -33,6 +33,7 @@ import { RHYTHMS, WAKES, costOf, roughly } from "@/features/gems/model/rhythm"
 import ChoiceRow from "@/features/gems/setup/ChoiceRow.vue"
 import DayLine from "@/features/gems/setup/DayLine.vue"
 import { HINT, LABEL } from "@/features/gems/setup/words"
+import { useModelPrices } from "@/platform/cost/modelPrice"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** How the Gem spends its day: the rhythm, what that costs about, and the times that are fixed. */
@@ -45,13 +46,19 @@ const draft = defineModel("draft", { type: Object, required: true })
 const { t } = useI18n()
 
 const model = computed(() => draft.value.model || props.standard)
-const priced = computed(() => costOf("day", model.value) !== null)
+const priceOf = useModelPrices(() => [model.value])
+const known = computed(() => priceOf(model.value))
+const hint = computed(() => {
+  if (model.value && !known.value) return ""
+  if (!known.value?.price) return t("gems.setup.costUnknown")
+  return t(known.value.subscription ? "gems.setup.costSubscription" : "gems.setup.costHint", { model: model.value })
+})
 const own = (kind) => props.slots[kind] || ["09:00", "21:00"]
 const timesOf = (kind) => (kind === draft.value.settings.rhythm && draft.value.settings.slots.length ? draft.value.settings.slots : own(kind))
 const times = computed(() => timesOf(draft.value.settings.rhythm))
 
 function price(kind) {
-  const cost = costOf(kind, model.value)
+  const cost = costOf(kind, known.value?.price)
   return cost !== null ? t("gems.setup.aDay", { usd: roughly(cost) }) : t("gems.setup.wakes", { n: WAKES[kind] })
 }
 

@@ -272,6 +272,11 @@ class TestGetStatusBranches:
             "completion": 100,
             "cached": 50,
             "total": 1000,
+            # Saved without a cost, by a model without a known price.
+            "cost_usd": 0,
+            "covered_usd": 0,
+            "covered_tokens": 0,
+            "unpriced_tokens": 1000,
         }
         assert out["context_tokens"] == 400
 

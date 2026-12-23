@@ -4,6 +4,7 @@ Core retains no metric state and depends on no aggregation backend. Subscriber
 failures are isolated because telemetry must never interrupt an agent turn.
 """
 
+from collections.abc import Mapping
 from typing import Any, Protocol
 
 from kohakuterrarium.utils.logging import get_logger
@@ -32,6 +33,7 @@ class MetricsSubscriber(Protocol):
         cache_read: int,
         cache_write: int,
         agent: str | None = None,
+        cost: Mapping[str, float] | None = None,
     ) -> None: ...
 
     def observe_tool(
@@ -100,6 +102,7 @@ class MetricsHook:
         cache_read: int = 0,
         cache_write: int = 0,
         agent: str | None = None,
+        cost: Mapping[str, float] | None = None,
     ) -> None:
         self._fanout(
             "observe_tokens",
@@ -110,6 +113,7 @@ class MetricsHook:
             cache_read,
             cache_write,
             agent=agent,
+            cost=cost,
         )
 
     def observe_tool(

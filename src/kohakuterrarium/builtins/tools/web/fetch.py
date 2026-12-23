@@ -3,15 +3,8 @@
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import html2text
-import httpx
-
-from kohakuterrarium.browser.egress import blocked_hops
-from kohakuterrarium.browser.launch import NETWORK_ARGS
-from kohakuterrarium.browser.policy import NetworkPolicy as BrowserPolicy
-from kohakuterrarium.browser.proxy import FilteringProxy
 from kohakuterrarium.builtins.tools.network import (
     HOP_HOOKS,
     HopRefused,
@@ -31,7 +24,18 @@ from kohakuterrarium.builtins.tools.web.deepseek import (
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.llm.profiles.api_keys import has_api_key
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.logging import get_logger, log_dir
+
+if TYPE_CHECKING:
+    from kohakuterrarium.browser.proxy import FilteringProxy
+
+html2text = deferred_module("html2text")
+httpx = deferred_module("httpx")
+filtering = deferred_module("kohakuterrarium.browser.proxy")
+launch = deferred_module("kohakuterrarium.browser.launch")
+BrowserPolicy = deferred("kohakuterrarium.browser.policy:NetworkPolicy")
+blocked_hops = deferred("kohakuterrarium.browser.egress:blocked_hops")
 
 logger = get_logger(__name__)
 
@@ -193,13 +197,13 @@ class _SkipBackend(Exception):
 
 
 @asynccontextmanager
-async def _policy_proxy() -> AsyncIterator[FilteringProxy | None]:
+async def _policy_proxy() -> "AsyncIterator[FilteringProxy | None]":
     """The proxy a browser must use under a network policy; None without one."""
     policy = active_policy()
     if policy is None:
         yield None
         return
-    proxy = FilteringProxy(
+    proxy = filtering.FilteringProxy(
         BrowserPolicy(
             allow_loopback=True, allow_private=True, external_check=policy.check
         )
@@ -211,7 +215,7 @@ async def _policy_proxy() -> AsyncIterator[FilteringProxy | None]:
         await proxy.close()
 
 
-def _refuse_blocked_page(proxy: FilteringProxy, url: str, result: Any) -> None:
+def _refuse_blocked_page(proxy: "FilteringProxy", url: str, result: Any) -> None:
     """Refuse a page the proxy did not let through, or that led to such a page."""
     led_to = getattr(result, "redirected_url", None)
     for hop in blocked_hops(proxy.recent(), [url, led_to or url]):
@@ -240,7 +244,7 @@ async def _fetch_crawl4ai(url: str) -> str:
             headless=True,
             verbose=False,
             proxy_config={"server": proxy.url} if proxy else None,
-            extra_args=list(NETWORK_ARGS) if proxy else None,
+            extra_args=list(launch.NETWORK_ARGS) if proxy else None,
         )
         async with AsyncWebCrawler(
             config=browser_cfg, logger=crawl4ai_logger

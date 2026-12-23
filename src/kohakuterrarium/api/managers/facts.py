@@ -7,23 +7,21 @@ most whether one is set.
 from typing import Any
 
 from kohakuterrarium.api.auth.config import AuthConfig
-from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.users import list_users
 from kohakuterrarium.api.deps import has_accounts
-from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.routes.identity.audit import (
     account_findings,
     login_findings,
     machine_findings,
     remote_findings,
+    users_of,
 )
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.utils.host_api import own_port
 
 
 def server_facts(app: Any, user: User | None, service: Any) -> dict[str, Any]:
-    """The facts for one account; blocks.
+    """The facts for one account; blocks. Asked often, so it searches for nothing.
 
     ``runs_host`` says whether it sees the settings of the whole KT; without that,
     only what concerns the account itself is in it.
@@ -40,23 +38,25 @@ def server_facts(app: Any, user: User | None, service: Any) -> dict[str, Any]:
     if not runs_host:
         return facts
     bound = getattr(state, "bound_host", "")
+    users = users_of(config)
     facts["address"] = _address(bound, own_port())
     facts["accounts"] |= {
         "mode": config.multi_user,
         "registration": config.registration,
-        "count": _count_users() if accounts else 0,
+        "count": sum(one.is_active for one in users) if accounts else 0,
         "host_token": config.host_token_enabled,
         "admin_token": config.admin_token_enabled,
     }
     findings = [
         *login_findings(config, bound or "127.0.0.1"),
-        *account_findings(config),
+        *account_findings(users),
         *machine_findings(getattr(service, "host", None)),
     ]
     remote = getattr(state, "remote_access", None)
     if remote is not None:
-        facts["remote"] = _remote(remote)
-        findings += remote_findings(remote)
+        overview = remote.overview()
+        facts["remote"] = _remote(overview)
+        findings += remote_findings(overview)
     facts["logins"] = [finding.as_dict() for finding in findings]
     return facts
 
@@ -65,19 +65,13 @@ def _address(host: str, port: int | None) -> str:
     return f"http://{host}:{port}" if host and port else ""
 
 
-def _count_users() -> int:
-    with connection() as conn:
-        return sum(user.is_active for user in list_users(conn))
-
-
-def _remote(remote: RemoteAccess) -> dict[str, Any]:
-    status = remote.status()
+def _remote(overview: dict[str, Any]) -> dict[str, Any]:
     return {
-        "state": status["state"],
-        "way": status["way"],
-        "address": status["address"],
-        "devices": [device["page"] or device["name"] for device in status["devices"]],
-        "public": status["public"]["allowed"],
+        "state": overview["state"],
+        "way": overview["way"],
+        "address": overview["address"],
+        "devices": [one["page"] or one["name"] for one in overview["devices"]],
+        "public": overview["public"]["allowed"],
     }
 
 

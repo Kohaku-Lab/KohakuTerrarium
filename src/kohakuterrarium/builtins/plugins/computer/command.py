@@ -3,7 +3,6 @@
 from typing import Any
 
 from kohakuterrarium.builtins.command_words import Say
-from kohakuterrarium.computer.desks import kept_desks, remove_desk
 from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.places.protocol import DeskInfo
 from kohakuterrarium.modules.user_command.base import (
@@ -12,6 +11,10 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
     UserCommandResult,
 )
+from kohakuterrarium.utils.deferred import deferred
+
+kept_desks = deferred("kohakuterrarium.computer.desks:kept_desks")
+remove_desk = deferred("kohakuterrarium.computer.desks:remove_desk")
 
 USAGE = (
     "/computer [list] shows the desktops that are kept, /computer reset "

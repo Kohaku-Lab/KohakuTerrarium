@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
 import unoConfig from "../uno.config.js"
+import { GEM_TOKENS } from "@/features/chat/message/gemTokens"
 
 const THEME_COLORS = unoConfig.theme.colors
 const SHARED_CSS = [
@@ -52,13 +53,16 @@ describe("gem colour variables", () => {
 
   it("declares no raw palette colour in shared chat css outside a var() fallback", () => {
     const allowed = new Set(["#fff", "#ffffff", ...Object.values(flattenTheme())])
+    const gems = GEM_TOKENS.light
     for (const file of SHARED_CSS) {
       const css = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")
       const withoutFallbacks = css.replace(/var\([^()]*?,\s*#[0-9a-fA-F]{3,8}\)/g, "var(...)")
       const rawHex = withoutFallbacks.match(/#[0-9a-fA-F]{3,8}\b/g) || []
       const offenders = rawHex.filter((hex) => !["#fff", "#ffffff"].includes(hex.toLowerCase()))
       expect(offenders, `${file}: raw hex outside var() fallback`).toEqual([])
-      for (const [, hex] of css.matchAll(/var\([^()]*?,\s*(#[0-9a-fA-F]{3,8})\)/g)) {
+      for (const [, name, hex] of css.matchAll(/var\(--kg-([a-z0-9-]+),\s*(#[0-9a-fA-F]{3,8})\)/g))
+        expect(hex.toLowerCase(), `${file}: fallback drift for --kg-${name}`).toBe(gems[name])
+      for (const [, hex] of css.matchAll(/var\((?!--kg-)[^()]*?,\s*(#[0-9a-fA-F]{3,8})\)/g)) {
         expect(
           allowed.has(hex.toLowerCase()),
           `${file}: fallback ${hex} is not a theme colour`,

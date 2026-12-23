@@ -72,7 +72,7 @@ import LabMiniGraph from "@/features/lab/shared/LabMiniGraph.vue"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { creatureState, rosterPending } from "@/features/session/model/sessionModel"
-import { useUsage } from "@/features/session/model/status/useUsage"
+import { useContextFill } from "@/features/session/model/status/useUsage"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { waitersOf } from "@/features/shell/waiting/asks"
@@ -110,7 +110,7 @@ const canvas = useSessionCanvas()
 const live = useGraphLiveStore()
 const conversations = useConversationsStore()
 const { store: drives } = useSessionDrives(ctx)
-const { activeContext } = useUsage(ctx)
+const { activeContext } = useContextFill(ctx)
 const title = useSessionTitle({ target: () => ctx.instanceId.value, given: () => [ctx.instance.value?.config_name, ctx.instance.value?.creatures?.[0]?.name] })
 
 const name = title.name

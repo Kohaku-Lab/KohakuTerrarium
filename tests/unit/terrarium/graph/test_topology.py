@@ -22,6 +22,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     set_listen,
     set_member_group,
     set_send,
+    successor,
     update_channel,
 )
 
@@ -273,6 +274,13 @@ class TestParentLinks:
         assert delta.kind == "merge"
         merged = s.graph_of("a")
         assert merged.parent_links == {"a_kid": "a", "b_kid": "b"}
+
+        assert (merged.graph_id, successor(s.went_on, g2)) == (g1, g1)
+        add_creature(s, "c")
+        connect(s, "c", "a", channel="further")
+        assert successor(s.went_on, g2) == s.graph_of("a").graph_id != g1
+        assert successor(s.went_on, s.graph_of("a").graph_id) is None
+        disconnect(s, "c", "a", channel="further")
 
         delta = disconnect(s, "a", "b", channel="bridge")
         assert delta.kind == "split"

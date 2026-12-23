@@ -9,7 +9,7 @@ from typing import Any
 from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
 from kohakuterrarium.computer.places.protocol import Region, Screen, Window
 from kohakuterrarium.computer.steps.conditions import Judge
-from kohakuterrarium.computer.steps.kinds import KINDS
+from kohakuterrarium.computer.steps.kinds import KINDS, STOP
 
 WAIT_S = 15.0
 CHECK_S = 2.0
@@ -18,7 +18,6 @@ WINDOW_MOMENT_S = 0.03
 SETTLE_STILL_MS = 250.0
 SETTLE_S = 1.5
 REPEAT_TIMES = 100
-GO, STOP = "go", "stop"
 
 # Called before each step; raises ``StepStopped`` when the list must not go on.
 Gate = Callable[[], None]

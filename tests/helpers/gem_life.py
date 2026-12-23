@@ -21,6 +21,8 @@ MONDAY = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()
 HOUR, DAY = 3600, 86400
 # Nobody has moved for so many real seconds.
 QUIET_S = 0.03
+# What every model call of the test reports.
+CALL_USAGE = {"prompt_tokens": 1000, "completion_tokens": 10, "total_tokens": 1010}
 CREATURE = """\
 name: {name}
 system_prompt: You are {name}.
@@ -85,7 +87,7 @@ class Mind(ScriptedLLM):
         self._minds = minds
 
     def _find_entry(self, messages: list[dict]) -> ScriptEntry:
-        return ScriptEntry(self._minds.answer(messages))
+        return ScriptEntry(self._minds.answer(messages), usage=dict(CALL_USAGE))
 
     async def chat(self, messages, **kwargs):
         hold = self._minds.hold
