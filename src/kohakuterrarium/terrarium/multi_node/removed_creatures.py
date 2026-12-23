@@ -1,12 +1,13 @@
 """The creatures that a machine still has to remove or stop once it is back."""
 
 import asyncio
-from collections.abc import Collection, Hashable
+from collections.abc import AsyncIterator, Collection, Hashable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.multi_node.notes import Notes
-from kohakuterrarium.terrarium.tools.changes import SESSION_STOPS
+from kohakuterrarium.terrarium.tools.changes import SESSION_STOPS, ChangeRefused
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.service.dto import CreatureInfo
@@ -70,6 +71,8 @@ class RemovedCreatures(Notes[RemovedCreature]):
         #: Held by who carries notes out; ``under_way`` are those of that run.
         self.lock = asyncio.Lock()
         self.under_way: set[Hashable] = set()
+        # Those that their machine is told at this moment, set once it has answered.
+        self._being_told: dict[str, asyncio.Event] = {}
 
     def names(self) -> set[str]:
         """What the creatures to remove are called, by id and by name."""
@@ -107,6 +110,38 @@ class RemovedCreatures(Notes[RemovedCreature]):
         for note in self.of([graph_id]):
             if note.is_hold:
                 self._take_off(note.key)
+
+    @asynccontextmanager
+    async def telling(self, note: RemovedCreature) -> AsyncIterator[None]:
+        """While the machine is told to carry out a note."""
+        answered = self._being_told[note.creature_id] = asyncio.Event()
+        try:
+            yield
+        finally:
+            del self._being_told[note.creature_id]
+            answered.set()
+
+    @asynccontextmanager
+    async def set_aside(self, creature_id: str) -> AsyncIterator[None]:
+        """While a creature is told something newer than its note, which is dropped then.
+
+        One that its machine is being told goes first. When the machine gives no answer
+        to the newer, the note holds again.
+        """
+        key = (creature_id, False)
+        note, _number = self._notes.get(key, (None, None))
+        self._take_off(key)
+        if creature_id in self._being_told:
+            await self._being_told[creature_id].wait()
+            note = None
+        try:
+            yield
+        except ChangeRefused:
+            raise
+        except BaseException:
+            if note is not None and key not in self._notes:
+                self.add(note)
+            raise
 
     def withdraw(self, creature_id: str) -> None:
         """Drop the note of a creature that was started or controlled since."""
