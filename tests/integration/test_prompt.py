@@ -39,6 +39,7 @@ from kohakuterrarium.builtins.plugins.apps.plugin import (
 )
 from kohakuterrarium.builtins.plugins.ui_declarative import UiDeclarativePlugin
 from kohakuterrarium.builtins.tools.files.read import ReadTool
+from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
@@ -415,6 +416,15 @@ class TestPromptIntegration:
             assert "canvas" not in agent.registry.list_tools()
             assert "`canvas`" not in agent.get_system_prompt()
             assert PRESENTING not in agent.get_system_prompt()
+
+            # A listed canvas stays without a client that draws pages; how to
+            # write a page is said only while one is attached.
+            agent.add_tool(CanvasTool())
+            web.set_client_renderers({})
+            live = agent.get_system_prompt()
+            assert "- `canvas`:" in live and "about 400px" not in live
+            web.set_client_renderers({"kt.app": 1})
+            assert "about 400px" in agent.get_system_prompt()
             agent.output_router.remove_secondary(web)
         finally:
             await agent.stop()

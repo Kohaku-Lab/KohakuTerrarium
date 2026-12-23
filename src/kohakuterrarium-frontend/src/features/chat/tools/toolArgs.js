@@ -55,11 +55,16 @@ function fileTarget(call, args, value) {
   return target
 }
 
-/** `[{text, file}]`: pieces to show in order; `file` is `{path, line, endLine}` on the path's piece. */
-export function toolArgPieces(call) {
+/**
+ * `[{text, file}]`: pieces to show in order; `file` is `{path, line, endLine}` on the
+ * path's piece. `carded`: a call that ended well has a card with its title.
+ */
+export function toolArgPieces(call, { carded = false } = {}) {
   if (!call.args) return []
   const args = argsOf(call)
-  const shownKeys = CARD_TOOL_ARGS[call.name]
+  let shownKeys = CARD_TOOL_ARGS[call.name]
+  if (shownKeys && carded && call.status === "done")
+    shownKeys = shownKeys.filter((key) => key !== "title")
   if (!args) return shownKeys ? [] : [{ text: String(call.args).slice(0, 80), file: null }]
   if (
     !shownKeys &&

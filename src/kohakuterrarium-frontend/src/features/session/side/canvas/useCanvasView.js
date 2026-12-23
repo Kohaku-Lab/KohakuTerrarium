@@ -122,7 +122,8 @@ export function useCanvasView() {
 
   const actions = computed(() => {
     const entry = active.value
-    if (!entry || entry.local?.type === "widget" || entry.local?.type === "ktui") return []
+    if (!entry || entry.draft || entry.local?.type === "widget" || entry.local?.type === "ktui")
+      return []
     const running = isPage.value && !editing.value && !source.value && !comparing.value
     return [
       running && { id: "reload", icon: "i-carbon-renew", label: t("pearl.reload") },

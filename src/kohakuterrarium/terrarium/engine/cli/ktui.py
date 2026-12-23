@@ -35,11 +35,8 @@ async def run_engine_with_ktui(
     focus_creature_id: str,
     store: SessionStore | None = None,
     renderer: str | None = None,
-) -> bool:
-    """Runs ktui on the engine until the user leaves; ``renderer`` overrides the saved one.
-
-    Returns whether a message the user sent still waits for a model.
-    """
+) -> None:
+    """Runs ktui on the engine until the user leaves; ``renderer`` overrides the saved one."""
     config = KtuiConfig.load()
     renderer = renderer or os.environ.get(RENDERER_ENV)
     if renderer:
@@ -54,7 +51,8 @@ async def run_engine_with_ktui(
 
     shell = KtuiShell(engine, focus_creature_id, config)
     for creature in [focus, *(c for c in graph if c is not focus)]:
-        shell.attach(creature)
+        entry = shell.attach(creature)
+        entry.view.wait_for(creature.agent.waiting_events)
 
     # from here nothing prints over the UI: stray output and warnings go to the Logs tab
     shell.chrome.capture()
@@ -81,7 +79,6 @@ async def run_engine_with_ktui(
             request_session(shell.next_session)
         if shell.next_creature:
             request_creature(shell.next_creature, shell.draft, shell.next_folder)
-        return shell.setup.holds_messages
     finally:
         shell.chrome.release()
         if store is not None:

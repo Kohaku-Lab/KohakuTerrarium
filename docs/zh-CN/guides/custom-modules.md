@@ -34,6 +34,7 @@ KohakuTerrarium 每个可扩展的介面都是一个 Python 协议。你实作�
 - 选用：以 `media_policy = MediaPolicy(...)` 说明结果里的图片、视频、音频如何存放与显示
 - 选用：覆盖 `get_full_documentation()`（由 `info` 框架命令加载）
 - 如果调用只读取、与用户或队伍对话、或只记代理自己的笔记，设 `changes_nothing = True`；审批（开了 `skip_unchanging` 的 `permgate`）便不会询问它
+- 设 `shows_draft = True` 并实现 `draft(arguments)`，客户端便能在模型还在写调用时显示已写出的内容（例如 `canvas`）
 
 最小工具：
 
@@ -145,6 +146,8 @@ class ShowBoardTool(BaseTool):
 ```
 
 没有任何连着的输出报告全部列出的 renderer 时，模型看不到这个工具：原生工具 schema 与提示词里所有列出工具的区段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。客户端连上或离开而使可见的工具改变时，system prompt 会重建；一轮进行中时等到下一次 LLM 请求才重建。工具一直保持注册，所以恰好在离开时发送的调用仍会到达它；那时请返回文字内容。
+
+没有界面也有用、只是 `prompt_contribution()` 讲的是怎么画的工具，改为声明 `guidance_renderers`：工具一直可见，列出的 renderer 一个都没有连着时，只省去这段指引。
 
 ### 工具结果里的媒体
 

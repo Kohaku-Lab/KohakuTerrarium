@@ -1,11 +1,12 @@
 <template>
   <el-dialog v-model="visible" :title="t('cluster.wizard.title')" width="560px">
     <div class="space-y-3 text-[13px]">
-      <p class="text-warm-500 dark:text-warm-400">{{ t("cluster.wizard.description") }}</p>
+      <p class="text-warm-500">{{ t("cluster.wizard.description") }}</p>
 
       <div>
         <label class="block text-[11px] text-warm-400 mb-1">{{ t("cluster.wizard.hostUrl") }}</label>
         <el-input v-model="hostUrl" size="small" placeholder="ws://10.0.0.1:8100" />
+        <p v-if="encryption" class="text-[11px] text-warm-400 mt-1">{{ t(`cluster.wizard.${encryption}`) }}</p>
       </div>
 
       <div>
@@ -17,6 +18,11 @@
       <div>
         <label class="block text-[11px] text-warm-400 mb-1">{{ t("cluster.wizard.workerName") }}</label>
         <el-input v-model="workerName" size="small" placeholder="worker-1" />
+      </div>
+
+      <div>
+        <el-checkbox v-model="atLogin" size="small" data-test="wizard-at-login">{{ t("cluster.login.choose") }}</el-checkbox>
+        <p v-if="atLogin" class="text-[11px] text-warm-400">{{ t("cluster.login.chosen") }}</p>
       </div>
 
       <div class="rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 p-3">
@@ -48,7 +54,7 @@ import { useHostsStore } from "@/platform/hosts/hosts"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { nodesAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
-import { labJoinAddress } from "@/features/cluster/joinAddress"
+import { joinEncryption, labJoinAddress } from "@/features/cluster/joinAddress"
 
 const props = defineProps({ modelValue: { type: Boolean, default: false } })
 const emit = defineEmits(["update:modelValue"])
@@ -64,6 +70,8 @@ const visible = computed({
 const hostUrl = ref("")
 const token = ref("")
 const workerName = ref("worker-1")
+const atLogin = ref(false)
+const encryption = computed(() => joinEncryption(hostUrl.value))
 
 async function fillAddress() {
   const page = hosts.activeHost?.url || window.location.href
@@ -83,6 +91,7 @@ const commandText = computed(() => {
   const t1 = token.value || "<paste-token-here>"
   const u = hostUrl.value || "ws://<host>:8100"
   const n = workerName.value || "worker-1"
+  if (atLogin.value) return `kt service install --client --name ${n} --host-url ${u} --host-token ${t1}`
   return `kt client --host ${u} --token ${t1} --name ${n}`
 })
 

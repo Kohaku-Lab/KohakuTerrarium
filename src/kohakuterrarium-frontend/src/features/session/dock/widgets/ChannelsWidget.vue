@@ -6,7 +6,7 @@
       <button class="min-w-0 flex-1 text-left" @click="open(r)">
         <div class="flex items-center gap-1.5 text-[13px] text-warm-800 dark:text-warm-100 min-w-0">
           <InlineName class="truncate font-medium" :value="r.name" :disabled="!ctx.canRenameChannel(r)" :rename="(name) => ctx.renameChannel(r, name)" />
-          <span v-if="r.unread" class="px-1.5 rounded-full bg-amber text-white text-[9px] leading-4 font-bold shrink-0">{{ r.unread }}</span>
+          <span v-if="r.unread" class="px-1.5 rounded-full bg-amber-shadow text-white text-[9px] leading-4 font-bold shrink-0">{{ r.unread }}</span>
         </div>
         <div class="text-[11px] text-warm-400 truncate">{{ preview(r) || t("widget.channels.members", { n: r.members }) }}</div>
         <div v-if="mode === 'side'" class="mt-1 flex flex-wrap gap-1">

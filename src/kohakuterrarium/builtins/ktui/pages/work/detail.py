@@ -62,7 +62,9 @@ class Question(Detail):
         waited = clock(time.monotonic() - self.pending.created)
         name = self.pending.view.name
         parts = [f"waiting {waited}", name] if name else [f"waiting {waited}"]
-        return " · ".join(parts) + self.pending.deadline()
+        if until := self.pending.deadline():
+            parts.append(f"answer by {until}")
+        return " · ".join(parts)
 
 
 class Media(Detail):

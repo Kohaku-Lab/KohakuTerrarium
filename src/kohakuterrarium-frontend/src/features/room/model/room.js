@@ -11,7 +11,14 @@ import { provideMentions } from "@/features/chat/markdown/mentions"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { isCreatureBusy } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
-import { channelOf, copyableOf, findRow, isMine, messageId } from "@/features/room/model/rows"
+import {
+  channelOf,
+  comingsAfter,
+  copyableOf,
+  findRow,
+  isMine,
+  messageId,
+} from "@/features/room/model/rows"
 import { useRoomMembers } from "@/features/room/model/useRoomMembers"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -132,6 +139,12 @@ export function provideRoom({ ctx, tabKey, touch }) {
     }
   }
 
+  // ── Who joined and left ──────────────────────────────────────────
+  const comings = computed(() => {
+    const known = (ctx.instance.value?.channels || []).find((c) => c.name === channel.value)
+    return comingsAfter(rows.value, known?.attendance || [])
+  })
+
   // ── State under the last message ─────────────────────────────────
   const workingLine = computed(() => {
     if (!channel.value) return ""
@@ -175,6 +188,7 @@ export function provideRoom({ ctx, tabKey, touch }) {
     insertName: (name) => composer?.insertName(name),
     workingLine,
     unheard,
+    comings,
     /** The parts of the column the room works with: `{ focus, insertName }` and its viewport. */
     useComposer: (value) => (composer = value),
     useViewport: (value) => (viewport = value),

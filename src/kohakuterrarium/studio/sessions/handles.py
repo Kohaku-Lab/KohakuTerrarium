@@ -9,12 +9,28 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from kohakuterrarium.terrarium.graph.attendance import attendance_rows
+from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from kohakuterrarium.utils.file.look import is_dir
 
 
 def now_iso() -> str:
     """UTC ISO-8601 timestamp, the format of ``created_at``."""
     return datetime.now(timezone.utc).isoformat()
+
+
+def channel_row(info: ChannelInfo) -> dict[str, Any]:
+    """The JSON fields of one graph channel."""
+    return {
+        "name": info.name,
+        "type": "broadcast",
+        "description": info.description,
+        "scope": "shared",
+        "direct": info.direct,
+        "creator": info.creator,
+        "closed": info.closed,
+        "attendance": attendance_rows(info),
+    }
 
 
 @dataclass

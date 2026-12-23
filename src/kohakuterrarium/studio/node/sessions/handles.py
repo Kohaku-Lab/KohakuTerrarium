@@ -2,7 +2,11 @@
 
 from typing import Any
 
-from kohakuterrarium.studio.sessions.handles import Session, SessionListing
+from kohakuterrarium.studio.sessions.handles import (
+    Session,
+    SessionListing,
+    channel_row,
+)
 from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.creature.naming import graph_members
@@ -63,6 +67,16 @@ def session_listings(engine: Terrarium) -> list[SessionListing]:
     return listings
 
 
+def _channels(engine: Terrarium, graph: Any) -> list[dict[str, Any]]:
+    """The channels of a graph, also those that nobody but its creatures knows."""
+    env = engine._environments.get(graph.graph_id)
+    live = env.shared_channels.get_channel_info() if env is not None else []
+    return [
+        channel_row(known) if (known := graph.channels.get(info["name"])) else info
+        for info in live
+    ]
+
+
 def session_handle(engine: Terrarium, session_id: str) -> Session:
     """The :class:`Session` of a live graph; ``KeyError`` when there is none."""
     graph = _graph(engine, session_id)
@@ -72,12 +86,11 @@ def session_handle(engine: Terrarium, session_id: str) -> Session:
     for status in creatures:
         # Every creature in a graph shares the graph's home site.
         status["home_node"] = home_node
-    env = engine._environments.get(session_id)
     return Session(
         session_id=session_id,
         name=_shown_name(engine, session_id),
         creatures=creatures,
-        channels=env.shared_channels.get_channel_info() if env is not None else [],
+        channels=_channels(engine, graph),
         created_at=meta.get("created_at", ""),
         config_path=meta.get("config_path", ""),
         pwd=meta.get("pwd", ""),

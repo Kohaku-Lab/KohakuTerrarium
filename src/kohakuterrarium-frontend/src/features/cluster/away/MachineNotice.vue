@@ -17,7 +17,7 @@
             </select>
             <button type="button" class="h-8 px-3 rounded-lg text-[13px] whitespace-nowrap bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-60 flex items-center gap-1.5" :disabled="busy" data-test="machine-resume" @click="resume"><span :class="busy ? 'i-carbon-renew animate-spin' : 'i-carbon-play'" />{{ busy ? resumeLabel(t, sessionName) : t("machine.takeover.resumeOn", { machine: target }) }}</button>
           </div>
-          <p class="m-0 text-xs leading-[18px] text-warm-500 dark:text-warm-400" :class="strip ? 'min-w-0 flex-1 basis-44' : 'max-w-72 text-center sm:text-left'" data-test="machine-on-return">{{ onReturn(machine) }}</p>
+          <p class="m-0 text-xs leading-[18px] text-warm-500" :class="strip ? 'min-w-0 flex-1 basis-44' : 'max-w-72 text-center sm:text-left'" data-test="machine-on-return">{{ onReturn(machine) }}</p>
         </div>
 
         <WaitingMessages v-if="!strip && sessionId" :session-id="sessionId" />

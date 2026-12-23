@@ -2,9 +2,9 @@
   <InboundMessages v-if="row.messages" :messages="row.messages" waiting data-testid="waiting-event" />
   <div v-else class="flex items-center gap-2 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 text-sm" data-testid="waiting-event">
     <span class="i-carbon-time text-amber/60 text-xs shrink-0" />
-    <span class="text-warm-500 dark:text-warm-400 shrink-0 max-w-[45%] truncate">{{ title }}</span>
-    <span class="text-warm-500 dark:text-warm-400 truncate flex-1">{{ row.kind === "job" ? "" : row.preview }}</span>
-    <span class="text-warm-300 dark:text-warm-600 text-xs shrink-0">{{ t("chat.queued") }}</span>
+    <span class="text-warm-500 shrink-0 max-w-[45%] truncate">{{ title }}</span>
+    <span class="text-warm-500 truncate flex-1">{{ row.kind === "job" ? "" : row.preview }}</span>
+    <span class="text-warm-500 text-xs shrink-0">{{ t("chat.queued") }}</span>
   </div>
 </template>
 

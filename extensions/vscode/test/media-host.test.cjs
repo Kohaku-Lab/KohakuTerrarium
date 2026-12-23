@@ -1,11 +1,11 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs/promises')
-const os = require('node:os')
 const path = require('node:path')
 const test = require('node:test')
 
 const { MediaHost, MAX_CANCELLED_REQUESTS } = require('../src/host/mediaHost.cjs')
 const { MediaSpool } = require('../src/host/mediaSpool.cjs')
+const { tempFolder } = require('./tempFolder.cjs')
 
 const REF = '/api/sessions/graph_1/artifacts/generated_videos/clip.mp4'
 const TOKEN = 'host-secret-token'
@@ -46,7 +46,7 @@ function pngResponse(bytes = 'media-bytes') {
 }
 
 async function build({ openEditor = null, saveAs = null, fetchImpl = null, limits = {} } = {}) {
-  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-mediahost-'))
+  const base = tempFolder('kt-mediahost-')
   const spool = new MediaSpool({
     base: 'http://127.0.0.1:8000',
     token: TOKEN,
@@ -430,7 +430,7 @@ test('releaseView keeps the path mapping so a later tab close reclaims the spool
 
 test('onEditorLeaseChange reports the editor lease count on open and close', async () => {
   const counts = []
-  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'kt-mediahost-'))
+  const base = tempFolder('kt-mediahost-')
   const spool = new MediaSpool({
     base: 'http://127.0.0.1:8000',
     token: TOKEN,
