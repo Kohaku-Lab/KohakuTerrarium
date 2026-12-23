@@ -62,5 +62,14 @@ def absence_in(info: dict[str, Any]) -> Absence | None:
     return Absence(machine, float(info["away_since"]), held)
 
 
+def session_away(machines: list[dict[str, Any]], session_id: str) -> Absence | None:
+    """The machine that has a session, of those a server says are away."""
+    for one in machines:
+        if session_id in (one.get("sessions") or ()):
+            held = str((one.get("stopping") or {}).get(session_id) or "")
+            return Absence(str(one["node_id"]), float(one.get("last_seen") or 0), held)
+    return None
+
+
 def absence_of(creature: Any) -> Absence | None:
     return getattr(creature, "absence", None)

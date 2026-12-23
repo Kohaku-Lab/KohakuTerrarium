@@ -12,7 +12,10 @@ class RemoteError(RuntimeError):
 
 
 class NotRunning(RemoteError):
-    """The server is there and does not run the attached session."""
+    """The server is there and does not run the attached session.
 
-    def __init__(self) -> None:
-        super().__init__("this session does not run in the server now")
+    ``away``: the machine that has it is away, in words.
+    """
+
+    def __init__(self, away: str = "") -> None:
+        super().__init__(away or "this session does not run in the server now")

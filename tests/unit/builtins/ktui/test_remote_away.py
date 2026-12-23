@@ -7,7 +7,8 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.deps import get_service, get_service_factory
+from kohakuterrarium.api.routes import lab_status
 from kohakuterrarium.api.routes.sessions_v2 import active, topology
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     chat,
@@ -30,9 +31,12 @@ from tests.helpers.waiting import wait_until
 @asynccontextmanager
 async def _page(service):
     app = FastAPI()
-    app.dependency_overrides[get_service] = lambda: service
+    app.dependency_overrides[get_service] = service
+    app.dependency_overrides[get_service_factory] = lambda: service
     for routes in (chat, ctl, command, memory, state, waiting):
         app.include_router(routes.router, prefix="/api/sessions")
+    app.state.lab_mode, app.state.lab_bind = "lab-host", ""
+    app.include_router(lab_status.router, prefix="/api/lab")
     app.include_router(active.router, prefix="/api/sessions/active")
     app.include_router(topology.router, prefix="/api/sessions/topology")
     transport = httpx.ASGITransport(app=app)
@@ -50,7 +54,7 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
 ):
     async with (
         host_and_worker(tmp_path, monkeypatch) as one,
-        _page(one.service) as http,
+        _page(lambda: one.service) as http,
     ):
         lead = await one.service.add_creature(
             AgentConfig(name="lead"), is_privileged=True
@@ -136,12 +140,38 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         await wait_until(lambda: shown.agent.remote_env is not None)
 
 
+async def test_a_session_on_an_absent_machine_says_where_it_is(tmp_path, monkeypatch):
+    """Also of a server that was started again meanwhile."""
+    async with (
+        host_and_worker(tmp_path, monkeypatch) as one,
+        _page(lambda: one.service) as http,
+    ):
+        far = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="far"), on_node="w1"
+        )
+        copy = one.service.mirror.path_of(far.session_id)
+        await wait_until(lambda: copy.exists(), timeout=10)
+        await one.leave()
+        words = r"runs on w1, away since \d\d:\d\d; the session is there again"
+        for _host in range(2):
+            terminal = RemoteSession("http://kt", far.session_id)
+            await terminal.http.aclose()
+            terminal.http = http
+            with pytest.raises(NotRunning, match=words):
+                await terminal.open()
+            await one.restart_host()
+        await one.come_back()
+        await wait_until(lambda: lifecycle.list_sessions(one.service), timeout=10)
+        await terminal.open()
+        assert [c.name for c in terminal.creatures.values()] == ["far"]
+
+
 async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
     tmp_path, monkeypatch
 ):
     async with (
         host_and_worker(tmp_path, monkeypatch) as one,
-        _page(one.service) as http,
+        _page(lambda: one.service) as http,
     ):
         far = await lifecycle.start_creature(
             one.service, config=AgentConfig(name="far"), on_node="w1"
