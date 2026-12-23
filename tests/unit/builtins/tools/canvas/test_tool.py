@@ -468,7 +468,9 @@ class TestImages:
         assert "version 2" in changed.output[0].text
         store.append_event("alice", "tool_result", dict(changed.metadata))
         found = await _pearl(agent, store)
-        assert found["kind"] == "image" and len(found["versions"]) == 2
+        assert found["kind"] == "image"
+        shown = [r.metadata["canvas_preview"]["version_id"] for r in (made, changed)]
+        assert shown == [v["version_id"] for v in found["versions"]]
         read = await tool._execute({"action": "read", "pearl": pearl}, ctx)
         (image,) = [p for p in read.output if isinstance(p, ImagePart)]
         assert image.url.endswith("/b.png")

@@ -161,6 +161,8 @@ class SubAgent:
 
         self._running = False
         self._ended_calls: list[CallEnd] = []
+        # What the calls of this round changed in files, by position.
+        self._changes: dict[int, dict[str, Any]] = {}
         self._cancelled = False
         self._start_time: datetime | None = None
         self._turns = 0
@@ -684,16 +686,18 @@ class SubAgent:
         if self.on_tool_activity:
             # Results are positional: attribute each preview to its own call so
             # several calls to the same tool don't all report the first block.
-            for tc, content in zip(tool_calls, tool_results):
+            for index, (tc, content) in enumerate(zip(tool_calls, tool_results)):
                 result = render_content_text(content)
                 prefix = f"[{tc.name}]"
+                change = self._changes.get(index)
+                extra = [{"change": change}] if change else []
                 if result.startswith(prefix):
                     if result.startswith(f"{prefix} Error:"):
                         error_msg = result.split("Error:", 1)[-1].strip()[:100]
-                        self.on_tool_activity("tool_error", tc.name, error_msg)
+                        self.on_tool_activity("tool_error", tc.name, error_msg, *extra)
                     else:
                         preview = result[len(prefix) :].strip()[:100]
-                        self.on_tool_activity("tool_done", tc.name, preview)
+                        self.on_tool_activity("tool_done", tc.name, preview, *extra)
                 else:
                     self.on_tool_activity("tool_done", tc.name, "")
 
@@ -828,6 +832,7 @@ class SubAgent:
     ) -> list[str | list[ContentPart]]:
         """Execute tool calls and return one formatted result per call."""
         results: list[str | list[ContentPart]] = []
+        self._changes = {}
 
         for tool_call in tool_calls:
             tool = self.registry.get_tool(tool_call.name)
@@ -902,6 +907,8 @@ class SubAgent:
                 result_metadata = (
                     result.metadata if isinstance(result.metadata, dict) else {}
                 )
+                if change := result_metadata.get("change"):
+                    self._changes[len(results)] = change
                 normalized = normalize_tool_output(
                     result.output,
                     max_output=max_output,

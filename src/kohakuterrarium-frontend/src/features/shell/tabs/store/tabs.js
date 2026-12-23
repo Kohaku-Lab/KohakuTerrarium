@@ -210,6 +210,13 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
+    /** Remember which list of the Library is shown. */
+    setLibraryView(id, view) {
+      if (!this.byId[id]) return
+      this.byId[id].view = view
+      this._dirty()
+    },
+
     /** Add or activate a tab. New tabs land in the focused group. */
     openTab(spec) {
       this._ensureTree()

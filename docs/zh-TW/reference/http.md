@@ -789,6 +789,21 @@ Response：`{"path", "root", "reason", "status", "kind", "added", "removed", "bi
 行上還可能有 `cr` (以 CRLF 結尾)、`no_newline` (檔案結尾沒有換行) 或 `cut` (超過 2000 個字元)。
 最多回傳 5000 行，`truncated` 表示有省略。沒有改動的檔案 `status` 為 `null`。`reason` 還可能是 `too_large`。
 
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/undo`
+
+復原生物用檔案工具改過的行，或再做一次。生物執行中才能用，在它所在的機器上進行；生物在下一次輸入時得知。
+
+Body：`{"changes": [...], "again": false, "texts": {}}`。`changes` 是工具結果的 `change` 欄位，舊的在前；每個可帶 `only`，
+也就是要處理的位置編號 (新檔案是位置 `0`；要再做一次時，`made` 需要它的 `text`)。`texts` 是開著但未存檔的檔案內容，以路徑為鍵。
+
+Response：`{"done": ["<change id>:<number>"], "refused": [{"key", "path", "reason"}], "texts": {path: text}}`。
+`texts` 是復原後的未存檔內容。`reason` 為 `changed` (那幾行已經不一樣)、`unclear` (同樣的行出現多次)、`unsaved`、`missing`、
+`exists`、`denied` 或 `lost` (改動沒有保存)。
+
+### `GET /api/sessions/{session_id}/creatures/{creature_id}/undone`
+
+Response：`{"undone": ["<change id>:<number>"]}`，目前已復原的位置。
+
 ---
 
 ## 設定

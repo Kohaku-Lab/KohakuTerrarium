@@ -21,7 +21,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 const KEY = Symbol("kt-session-canvas")
 const RELOAD_DELAY_MS = 120
 
-/** Provide the canvas of `ctx`; while `phone` is true it never opens by itself. */
+/** Provide the canvas of `ctx`; while `phone` is true a new pearl does not open it. */
 export function provideSessionCanvas(ctx, { phone }) {
   const pearls = usePearlStore()
   const locals = useCanvasStore()
@@ -262,16 +262,15 @@ function showWanted(ctx, canvas) {
 }
 
 /**
- * Open the canvas again when it was open before a reload, and for the first
- * entry a creature makes or begins, but only while the side is free and never on a
- * phone. When nothing came of what it began, close it again.
+ * Open the canvas again when it was open before a reload, and, except on a phone,
+ * for the first entry a creature makes or begins; both only while the side is free. When nothing came of what it began, close it again.
  */
 function openWhenFirst(ctx, canvas, ready, phone) {
   const { pearls, entries, settled } = canvas
   let reopen = pearls.open
   let hadEntries = false
   let onlyDrafts = false
-  const free = () => !ctx.side.value && !phone.value
+  const free = () => !ctx.side.value
 
   watch(
     () => ctx.side.value,
@@ -308,7 +307,7 @@ function openWhenFirst(ctx, canvas, ready, phone) {
       onlyDrafts = !kept
       if (hadEntries) return
       hadEntries = true
-      if (free()) canvas.show(entries.value[0].key)
+      if (free() && !phone.value) canvas.show(entries.value[0].key)
     },
     { immediate: true },
   )

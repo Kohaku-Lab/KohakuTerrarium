@@ -133,6 +133,9 @@ watch(
   },
 )
 
+// Text typed in the last moment reaches the owner before the page goes.
+defineExpose({ flush: flushChange })
+
 onBeforeUnmount(() => {
   flushChange()
   disposed = true

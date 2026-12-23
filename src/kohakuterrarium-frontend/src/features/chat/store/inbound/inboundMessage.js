@@ -7,7 +7,8 @@ export const isRestartNote = (event) => event.source === "resume"
 /**
  * A logged `inbound_message` as the activity that shows it: a message of another
  * creature as `activity:wire_inbound`, a firing as `trigger_fired`, the types
- * that sessions of earlier versions store. Any other event is returned as it is.
+ * that sessions of earlier versions store, and what a page of the canvas sent as
+ * `activity:page_message`. Any other event is returned as it is.
  */
 export function asShown(event) {
   const notice = event.notice

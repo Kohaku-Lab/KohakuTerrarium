@@ -5,6 +5,7 @@
       <header class="kt-diff__head kt-v2-line kt-v2-chrome kt-diff__side flex items-center gap-2 pl-3 border-y">
         <span class="flex-1 min-w-0 truncate font-mono text-[12.5px] text-warm-600 dark:text-warm-400">{{ headOf(hunk) }}</span>
         <button v-if="askable" type="button" class="h-11 shrink-0 px-3 flex items-center gap-1.5 text-[13px] font-medium text-iolite dark:text-iolite-light active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="t('touch.files.askPart')" :data-test="`diff-ask-${h}`" @click="$emit('pick', changedPart(hunks, h))"><span class="i-carbon-chat text-base" />{{ t("touch.files.ask") }}</button>
+        <slot name="actions" :index="h" />
       </header>
       <div @click="onLine($event, h)">
         <div v-for="block in blocksOf(hunk)" :key="block.from" class="kt-diff__block" :style="{ containIntrinsicBlockSize: `auto ${block.lines.length * 22}px` }">
@@ -30,6 +31,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * lines wrap under their own start, or with `wrap` off the block is as wide as
  * the longest (its scroller is then an inline-size container). `pick` gives the tapped line or what a hunk changes as
  * `{ hunk, from, to }`; `expand` asks for the lines left out before a hunk.
+ * The slot `actions` lies in the head of hunk number `index`.
  */
 const props = defineProps({
   hunks: { type: Array, required: true },

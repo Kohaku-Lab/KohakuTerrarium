@@ -171,6 +171,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     subagents as sessions_creatures_subagents,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    undo as sessions_creatures_undo,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
     waiting as sessions_creatures_waiting,
 )
 from kohakuterrarium.api.studio import build_studio_router
@@ -638,6 +641,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_state.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_undo.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_subagents.router, prefix="/api/sessions", tags=["sessions"]

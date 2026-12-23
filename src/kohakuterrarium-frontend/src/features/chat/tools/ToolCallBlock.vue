@@ -131,6 +131,7 @@ import { holdsTurn } from "@/features/shell/waiting/model"
 import SubagentConversationPanel from "@/features/chat/subagent/SubagentConversationPanel.vue"
 import SubagentUsage from "./SubagentUsage.vue"
 import { builtinToolBody } from "./bodies/builtinToolBodies.js"
+import { isMediaPinned } from "./pinnedMedia.js"
 import { toolName } from "./chatToolGrouping.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
@@ -165,9 +166,7 @@ const argPieces = computed(() => toolArgPieces(props.tc, { carded: Boolean(pearl
 const platformOrigin = usePlatformOrigin()
 const markdownOrigin = computed(() => (platformOrigin !== undefined ? platformOrigin : typeof window !== "undefined" ? window.location.origin : null))
 const mediaParts = computed(() => shownMedia(props.tc.resultParts))
-// The tool's media policy (``session_metadata.media``) decides whether its
-// media is pinned above the fold; absent metadata keeps the pinned default.
-const mediaPinned = computed(() => props.tc.resultMeta?.media?.pinned !== false)
+const mediaPinned = computed(() => isMediaPinned(props.tc, Boolean(pearlHost)))
 const pinnedMediaParts = computed(() => (mediaPinned.value ? mediaParts.value : []))
 const collapsibleMediaParts = computed(() => (mediaPinned.value ? [] : mediaParts.value))
 const detailParts = computed(() => (Array.isArray(props.tc.resultParts) ? props.tc.resultParts : []).filter((part) => part?.type !== "image_url" && !(part?.type === "file" && part.file?.mime?.startsWith("video/"))))
