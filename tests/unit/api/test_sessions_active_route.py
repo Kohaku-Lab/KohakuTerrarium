@@ -707,7 +707,7 @@ class TestSessionCreatureCrud:
         assert cfg.name == "alice"
         assert cfg.config_data["base_config"] == "/x"
         assert cfg.base_dir == Path("/work/team")
-        assert captured["kw"] == {"is_privileged": True}
+        assert captured["kw"] == {"is_privileged": True, "watched": False}
 
     @pytest.mark.parametrize(
         "error, status",
