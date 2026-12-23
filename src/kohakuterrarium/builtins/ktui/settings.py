@@ -379,7 +379,7 @@ class Settings:
             {
                 "label": "Another model…",
                 "value": "other",
-                "detail": current or "tried: DeepSeek V4.1 Flash",
+                "detail": current or "tried: openrouter/deepseek-v4.1-flash-1214",
             },
         ]
         items[bool(current)]["current"] = True

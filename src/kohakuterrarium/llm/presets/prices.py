@@ -214,6 +214,12 @@ PRICES: dict[str, Price] = {
             }.items()
         },
     ),
+    # A version with a price of its own at OpenRouter.
+    "deepseek-v4.1-flash-1214": Price(
+        Rates(0.02, 0.1, 0.018),
+        source="https://openrouter.ai/deepseek/deepseek-v4.1-flash-1214",
+        read_on="2026-12-24",
+    ),
     **_made_by(
         "https://docs.z.ai/guides/overview/pricing",
         {
