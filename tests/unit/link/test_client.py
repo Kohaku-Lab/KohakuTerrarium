@@ -1,5 +1,6 @@
 """``kt-link``: what it remembers, prints and does when KT is away."""
 
+import io
 import json
 import os
 import re
@@ -378,6 +379,22 @@ class TestOther:
         )
         assert main(["call", "group_status", "{broken"]) == 1
         assert "not JSON" in capsys.readouterr().err
+
+    def test_a_call_that_lost_something_on_its_way(self, kt, capsys, monkeypatch):
+        class Empty:
+            buffer = io.BytesIO(b"")
+
+        monkeypatch.setattr(client.sys, "stdin", Empty)
+        assert main(["spawn", "do the work"]) == 1
+        assert "The task is missing" in capsys.readouterr().err
+        assert main(["call", "group_status", "{at:fox}"]) == 1
+        assert 'write \\" for "' in capsys.readouterr().err
+        assert main(["call", "group_status", '{"at":']) == 1
+        assert "quotes" not in capsys.readouterr().err
+        assert "call" not in [verb for verb, _body in kt.asked]
+        kt.answers["call"] = [{"text": "done", "failed": False}]
+        assert main(["call", "group_status"]) == 0
+        assert kt.asked[-1] == ("call", {"tool": "group_status", "args": {}})
 
     def test_every_command_of_the_instructions_exists(self):
         named = set(re.findall(r"kt-link ([a-z]+)", client.SKILL))
