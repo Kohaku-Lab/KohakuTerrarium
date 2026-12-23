@@ -603,7 +603,8 @@ Two invariants carry over from the rest of the Lab design:
   folder, computes per-file SHA, pushes via `terrarium.files`,
   atomic rename into `recipe://<name>/...`. Re-pushes are
   idempotent via the hash check, so a worker that already has a
-  recipe doesn't redownload it.
+  recipe doesn't redownload it. Files that changed since, or another
+  recipe of the same name, go into a folder of their own beside it.
 - **`terrarium.node`**: node operations. Studio asks them by name and
   they run on the node that hosts the creature, with the same code for
   the local engine and for a worker: chat, terminal, reading and watching

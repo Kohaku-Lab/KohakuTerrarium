@@ -1359,8 +1359,11 @@ export default {
   "cluster.settings.disconnected": "{node} を切断しました",
   "cluster.settings.block": "ブロック",
   "cluster.settings.blockConfirm":
-    "{node} をブロックしますか？ ブロックを解除するまで再び参加できません。",
+    "{node} をブロックしますか？ ブロックを解除するまで、このマシンは別の名前でも参加できません。",
   "cluster.settings.blocked": "{node} をブロックしました",
+  "cluster.settings.isBlocked": "ブロック中",
+  "cluster.settings.unblock": "ブロック解除",
+  "cluster.settings.unblocked": "{node} のブロックを解除しました",
   "cluster.settings.spawnClient": "クライアントを起動…",
   "cluster.settings.rotateToken": "ペアリングトークンを更新",
   "cluster.settings.rotateConfirm":

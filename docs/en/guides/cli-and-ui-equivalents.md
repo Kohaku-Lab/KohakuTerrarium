@@ -89,6 +89,7 @@ Legend:
 | `kt client` / `kt lab-client` | Settings → Sites → **Spawn client…** writes the exact command | ⚠️ (you paste it on the worker host's terminal) |
 | Disconnect a worker | Settings → Sites → row menu → **Disconnect** | ✅ |
 | Block a worker | Settings → Sites → row menu → **Block** | ✅ |
+| Unblock a worker | Settings → Sites → the row of the blocked worker → **Unblock** | ✅ |
 | Rotate pairing token | Settings → Sites → **Rotate pairing token** | ✅ |
 
 ## Deployment / OS service

@@ -77,8 +77,13 @@ async def remove_creature(
     return True
 
 
-def rename_creature(service: Any, creature_id: str, name: str) -> dict[str, Any]:
-    """Rename a creature and return its status; alone in its session, that too."""
+def rename_creature(
+    service: Any, creature_id: str, name: str, *, in_team: bool = False
+) -> dict[str, Any]:
+    """Rename a creature and return its status; alone in its session, that too.
+
+    With ``in_team`` it has teammates on other machines, so it is not alone.
+    """
     name = (name or "").strip()
     if not name:
         raise ValueError("name must not be empty")
@@ -93,7 +98,7 @@ def rename_creature(service: Any, creature_id: str, name: str) -> dict[str, Any]
         exclude_id=creature.creature_id,
     )
     _naming.show_creature_as(engine, creature, name)
-    if len(engine.get_graph(session_id).resident_ids) == 1:
+    if not in_team and len(engine.get_graph(session_id).resident_ids) == 1:
         meta = meta_for(engine).get(session_id)
         if meta is not None:
             meta["name"] = name
@@ -101,14 +106,19 @@ def rename_creature(service: Any, creature_id: str, name: str) -> dict[str, Any]
     return creature.get_status()
 
 
-def rename_session(service: Any, session_id: str, name: str) -> Session:
-    """Show a session under ``name``; a creature alone in it takes the name too."""
+def rename_session(
+    service: Any, session_id: str, name: str, *, in_team: bool = False
+) -> Session:
+    """Show a session under ``name``; a creature alone in it takes the name too.
+
+    With ``in_team`` there are more creatures of it on other machines.
+    """
     engine = service.engine
     if not has_session(engine, session_id):
         raise KeyError(f"session {session_id!r} not found")
     meta_for(engine).setdefault(session_id, {})["name"] = name
     creature_ids = list(engine.get_graph(session_id).resident_ids)
-    if len(creature_ids) == 1 and creature_ids[0] in engine:
+    if not in_team and len(creature_ids) == 1 and creature_ids[0] in engine:
         _naming.show_creature_as(engine, engine.get_creature(creature_ids[0]), name)
     _naming.persist_session_name(service, session_id, name)
     return session_handle(engine, session_id)
@@ -146,14 +156,18 @@ async def remove_creature_op(
 
 @node_op("sessions.rename")
 async def rename_session_op(
-    service: Any, *, session_id: str, name: str
+    service: Any, *, session_id: str, name: str, in_team: bool = False
 ) -> dict[str, Any]:
-    renamed = await asyncio.to_thread(rename_session, service, session_id, name)
+    renamed = await asyncio.to_thread(
+        rename_session, service, session_id, name, in_team=in_team
+    )
     return renamed.to_dict()
 
 
 @node_op("sessions.rename_creature")
 async def rename_creature_op(
-    service: Any, *, creature_id: str, name: str
+    service: Any, *, creature_id: str, name: str, in_team: bool = False
 ) -> dict[str, Any]:
-    return await asyncio.to_thread(rename_creature, service, creature_id, name)
+    return await asyncio.to_thread(
+        rename_creature, service, creature_id, name, in_team=in_team
+    )

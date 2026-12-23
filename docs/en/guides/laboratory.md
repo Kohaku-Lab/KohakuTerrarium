@@ -24,6 +24,7 @@ how-to. For the design rationale see
 | Start a creature on it | **New session** → **Run on** | | |
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
 | Disconnect or block it | Settings → **Sites** → the machine's menu | | |
+| Let a blocked machine join again | Settings → **Sites** → its row → **Unblock** | | |
 
 ## When to use it
 
@@ -331,11 +332,14 @@ from kohakuterrarium.studio.deploy import deploy_creature_to_node
 
 target_path = await deploy_creature_to_node(
     node.laboratory,     # the node from step 1
-    node_id="worker-gpu-1",
-    src=Path("/home/user/creatures/researcher"),
+    "worker-gpu-1",
+    Path("/home/user/creatures/researcher"),
 )
 info = await service.add_creature(target_path, on_node="worker-gpu-1")
 ```
+
+Send the folder again after a change: the files then go into a folder of their
+own, so creatures that run keep theirs. Always use the path you get back.
 
 For inline `AgentConfig` (no folder on disk anywhere), pass the
 config object directly; it crosses the wire as a packed dict:

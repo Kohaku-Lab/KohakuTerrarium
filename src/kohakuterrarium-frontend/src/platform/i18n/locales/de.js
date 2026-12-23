@@ -903,8 +903,11 @@ export default {
   "cluster.settings.disconnected": "{node} getrennt",
   "cluster.settings.block": "Sperren",
   "cluster.settings.blockConfirm":
-    "{node} sperren? Bis du die Sperre aufhebst, kann er nicht wieder beitreten.",
+    "{node} sperren? Bis du die Sperre aufhebst, kann der Rechner unter keinem Namen wieder beitreten.",
   "cluster.settings.blocked": "{node} gesperrt",
+  "cluster.settings.isBlocked": "Gesperrt",
+  "cluster.settings.unblock": "Entsperren",
+  "cluster.settings.unblocked": "{node} entsperrt",
   "cluster.settings.spawnClient": "Client starten…",
   "cluster.settings.rotateToken": "Kopplungs-Token erneuern",
   "cluster.settings.rotateConfirm":

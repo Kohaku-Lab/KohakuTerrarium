@@ -2,6 +2,8 @@
 export default {
   en: {
     "sessionDelete.files": "Also delete its pictures, videos and other files ({n}, {size})",
+    "sessionDelete.filesAway":
+      "Also delete the pictures, videos and other files it may have on {machine}",
     "sessionDelete.filesAndDesks":
       "Also delete its pictures, videos and other files ({n}, {size}) and its creatures' desktops ({desks})",
     "sessionDelete.desks": "Also delete its creatures' desktops ({n})",
@@ -18,6 +20,7 @@ export default {
   },
   "zh-TW": {
     "sessionDelete.files": "一併刪除它的圖片、影片與其他檔案（{n} 個，{size}）",
+    "sessionDelete.filesAway": "一併刪除它在 {machine} 上可能有的圖片、影片與其他檔案",
     "sessionDelete.filesAndDesks":
       "一併刪除它的圖片、影片與其他檔案（{n} 個，{size}），以及其中生物的桌面（{desks} 個）",
     "sessionDelete.desks": "一併刪除其中生物的桌面（{n} 個）",
@@ -32,6 +35,7 @@ export default {
   },
   "zh-CN": {
     "sessionDelete.files": "同时删除它的图片、视频和其他文件（{n} 个，{size}）",
+    "sessionDelete.filesAway": "同时删除它在 {machine} 上可能有的图片、视频和其他文件",
     "sessionDelete.filesAndDesks":
       "同时删除它的图片、视频和其他文件（{n} 个，{size}），以及其中生物的桌面（{desks} 个）",
     "sessionDelete.desks": "同时删除其中生物的桌面（{n} 个）",
@@ -46,6 +50,7 @@ export default {
   },
   ja: {
     "sessionDelete.files": "画像、動画、その他のファイルも削除する（{n} 件、{size}）",
+    "sessionDelete.filesAway": "{machine} にあるかもしれない画像、動画、その他のファイルも削除する",
     "sessionDelete.filesAndDesks":
       "画像、動画、その他のファイルも削除する（{n} 件、{size}）、クリーチャーのデスクトップ（{desks} 件）も",
     "sessionDelete.desks": "クリーチャーのデスクトップも削除する（{n} 件）",
@@ -64,6 +69,7 @@ export default {
   },
   ko: {
     "sessionDelete.files": "이미지, 동영상 및 기타 파일도 삭제 ({n}개, {size})",
+    "sessionDelete.filesAway": "{machine}에 있을 수 있는 이미지, 동영상 및 기타 파일도 삭제",
     "sessionDelete.filesAndDesks":
       "이미지, 동영상 및 기타 파일도 삭제 ({n}개, {size}), 크리처의 데스크톱({desks}개) 포함",
     "sessionDelete.desks": "크리처의 데스크톱도 삭제 ({n}개)",
@@ -82,6 +88,8 @@ export default {
   },
   de: {
     "sessionDelete.files": "Auch Bilder, Videos und andere Dateien löschen ({n}, {size})",
+    "sessionDelete.filesAway":
+      "Auch Bilder, Videos und andere Dateien löschen, die sie vielleicht auf {machine} hat",
     "sessionDelete.filesAndDesks":
       "Auch Bilder, Videos und andere Dateien löschen ({n}, {size}) sowie die Desktops der Kreaturen ({desks})",
     "sessionDelete.desks": "Auch die Desktops der Kreaturen löschen ({n})",

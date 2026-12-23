@@ -150,9 +150,14 @@ async def _delete(app: App, name: str) -> None:
         lines.append(
             f"Its pictures, videos and other files: {about['files']} ({size})."
         )
+    elif about["node"] and not about["shown_elsewhere"]:
+        lines.append(
+            f"{literal(about['node'])} may have pictures, videos and other files of it."
+        )
     if desks := await count_desks(sessions):
         lines.append(f"Its creatures' desktops: {desks}.")
-    if desks or (about["files"] and not about["shown_elsewhere"]):
+    files = (about["files"] or about["node"]) and not about["shown_elsewhere"]
+    if desks or files:
         actions[0]["label"] = "Delete, keep these"
         actions.insert(1, {"id": "all", "label": "Delete with these"})
     if about["pearls"]:
