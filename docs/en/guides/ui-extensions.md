@@ -851,7 +851,9 @@ class PackageUI(UIOwnerMixin):                     # referenced by ui.handler
   it. It is a `UICallContext` (exported from `kohakuterrarium.api.ext`):
   `user_id`, `role`, `owner`, `creature_id`, `multi_user` (whether the host
   runs multi-user mode) and `is_admin` (the admin role under multi-user
-  mode, else the admin token — the same rule as `require_admin`). On a WS
+  mode, else the admin token — the same rule as `require_admin`). Its `data_dir`
+  is the caller's folder for the owner's files, created when missing; a plugin
+  has the same one at `PluginContext.data_dir()`. On a WS
   subscribe, `ui_state(context)` runs once so the owner can refuse.
 - **Errors**: raise `OwnerArgumentError` for a bad action or arguments
   (400 `bad_request`) and `OwnerForbiddenError` when the caller may not do

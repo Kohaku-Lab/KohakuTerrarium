@@ -10,6 +10,7 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.llm.dialect import configured_api_dialect, validate_api_dialect
+from kohakuterrarium.llm.demo.profile import demo_profile, is_demo
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.api_keys import KEYS_PATH as KEYS_PATH
 from kohakuterrarium.llm.profiles.api_keys import KT_DIR as KT_DIR
@@ -107,6 +108,8 @@ def save_backend(backend: LLMBackend, *, preserve_api_dialect: bool = False) -> 
         and previous
     ):
         backend = replace(backend, api_dialect=previous.api_dialect)
+    if backend.parallel is None and previous:
+        backend = replace(backend, parallel=previous.parallel)
     presets = load_presets(include_remote=False)
     backends[backend.name] = backend
     _save_yaml(
@@ -306,6 +309,8 @@ def _upgrade_bare_default(bare: str) -> str:
 
 @profile_update()
 def set_default_model(model_name: str) -> None:
+    if is_demo(model_name):
+        raise ValueError("The demo is no model and cannot be the default")
     login_consent.choose(model_name.partition("/")[0])
     _save_yaml(
         _serialize_user_data(
@@ -488,6 +493,9 @@ def _write_profile(
         )
         preset.inherit_context_fold(existing_preset)
 
+    if preset.background is None and existing_preset is not None:
+        preset = replace(preset, background=existing_preset.background)
+
     if not preset.provider:
         raise ValueError("Preset provider is required")
     check_preset(preset)
@@ -630,6 +638,8 @@ def _get_profile_from_selector(
     extra_selections: dict[str, str] | None = None,
     provider: str = "",
 ) -> LLMProfile | None:
+    if is_demo(name):
+        return demo_profile(name)
     base_name, selector_selections = parse_variation_selector(name)
     preset = _get_preset_definition(base_name, provider)
     if preset is None:
@@ -870,6 +880,7 @@ def list_all() -> list[dict[str, Any]]:
             ),
             "variation_groups": deepcopy(preset.variation_groups if preset else {}),
             "selected_variations": dict(profile.selected_variations or {}),
+            "background": bool(preset and preset.background),
         }
 
     catalog = get_all_presets()

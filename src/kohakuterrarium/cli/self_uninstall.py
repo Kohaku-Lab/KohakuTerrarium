@@ -1,6 +1,6 @@
 """``kt self-uninstall`` — remove what the one-line installer put on this machine.
 
-Removes the ``kt`` / ``kt-ui`` / ``kt-cli`` / ``kt-tui`` wrappers, the line ``install.sh`` added
+Removes the ``kt`` wrappers (``kt shims``), the line ``install.sh`` added
 to the shell's start file, and the launcher runtime
 (``~/.kohakuterrarium/runtime``: the terminal install's interpreter and launcher, and the
 release trees). Config, sessions and packages stay unless ``--purge`` removes the whole

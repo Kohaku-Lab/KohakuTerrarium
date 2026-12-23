@@ -91,6 +91,7 @@ from kohakuterrarium.api.routes import lab_clients as lab_clients_route
 from kohakuterrarium.api.routes import lab_status as lab_status_route
 from kohakuterrarium.api.routes import metrics as metrics_route
 from kohakuterrarium.api.routes import nodes as nodes_route
+from kohakuterrarium.api.link.routes import router as link_router
 from kohakuterrarium.api.routes import setup as setup_route
 from kohakuterrarium.api.routes.attach import files as catalog_attach_files
 from kohakuterrarium.api.routes.attach import policies as attach_policies
@@ -154,6 +155,7 @@ from kohakuterrarium.api.routes import runtime_graph as runtime_graph_route
 from kohakuterrarium.api.routes.sessions_v2 import (
     active as sessions_active,
     drives as sessions_drives,
+    guests as sessions_guests,
     search as sessions_search,
     topology as sessions_topology,
     wiring as sessions_wiring,
@@ -702,6 +704,7 @@ def create_app(
     )
 
     app.include_router(setup_route.router, prefix="/api/setup", tags=["setup"])
+    app.include_router(link_router, prefix="/api/link", tags=["link"])
 
     # Session-facing and concern-specific prefixes mount the same router objects,
     # preserving the frontend contract without a forwarding shim.
@@ -1002,6 +1005,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_command.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_guests.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_drives.router, prefix="/api/sessions", tags=["sessions"]

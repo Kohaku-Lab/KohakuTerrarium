@@ -7,6 +7,7 @@ import {
   channelMembers,
   conversationOptions,
   dockItems,
+  isGuestTab,
 } from "./sessionModel"
 import { SIDE_KINDS, TAB_IDS, WIDGET_IDS } from "./registry"
 
@@ -44,6 +45,7 @@ describe("conversationOptions", () => {
         name: "coordinator",
         status: "stopped",
         privileged: true,
+        guest: false,
         creature: instance.creatures[1],
       },
       {
@@ -52,10 +54,24 @@ describe("conversationOptions", () => {
         name: "worker",
         status: "running",
         privileged: false,
+        guest: false,
         creature: instance.creatures[0],
       },
     ])
     expect(conversationOptions(instance, null).map((o) => o.key)).toEqual(["coordinator", "worker"])
+  })
+
+  it("tells an agent outside KT from a creature of the session", () => {
+    const instance = {
+      creatures: [
+        { name: "ada", is_privileged: true },
+        { name: "claude", guest: { waiting: true } },
+      ],
+    }
+    expect(conversationOptions(instance).map((o) => o.guest)).toEqual([false, true])
+    expect(isGuestTab(instance, "claude", "ada")).toBe(true)
+    expect(isGuestTab(instance, "root", "ada")).toBe(false)
+    expect(isGuestTab(instance, "ch:claude")).toBe(false)
   })
 
   it("does not treat a creature named root as privileged by name alone", () => {
@@ -79,6 +95,7 @@ describe("channelMembers", () => {
         key: "root",
         status: "running",
         privileged: true,
+        guest: false,
         sends: true,
         listens: false,
       },
@@ -87,6 +104,7 @@ describe("channelMembers", () => {
         key: "alpha",
         status: "running",
         privileged: false,
+        guest: false,
         sends: true,
         listens: true,
       },
@@ -95,6 +113,7 @@ describe("channelMembers", () => {
         key: "worker",
         status: "stopped",
         privileged: false,
+        guest: false,
         sends: false,
         listens: true,
       },

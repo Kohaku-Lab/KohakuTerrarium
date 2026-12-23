@@ -20,6 +20,7 @@ export default {
     "touch.ask.endCut": "The rest is too long to show.",
     "touch.ask.always": "Always allow {tool} in this session",
     "touch.ask.alwaysRun": "Always allow {tool} in this run",
+    "touch.ask.never": "Never ask again",
     "touch.ask.notSent": "Not sent: the session is not connected. Try again in a moment.",
     "touch.lab.waiting": "Waiting for you",
     "touch.lab.start": "New session: what should it do?",
@@ -277,6 +278,7 @@ export default {
     "touch.ask.endCut": "後面的內容太長，沒有顯示。",
     "touch.ask.always": "這個工作階段都允許 {tool}",
     "touch.ask.alwaysRun": "這次執行都允許 {tool}",
+    "touch.ask.never": "之後都不要再問",
     "touch.ask.notSent": "沒有送出：工作階段還沒連上，請稍後再試。",
     "touch.lab.waiting": "等你決定",
     "touch.lab.start": "新工作階段：要做什麼？",
@@ -525,6 +527,7 @@ export default {
     "touch.ask.endCut": "后面的内容太长，没有显示。",
     "touch.ask.always": "这个会话都允许 {tool}",
     "touch.ask.alwaysRun": "这次执行都允许 {tool}",
+    "touch.ask.never": "以后都不要再问",
     "touch.ask.notSent": "没有送出：会话还没连上，请稍后再试。",
     "touch.lab.waiting": "等你决定",
     "touch.lab.start": "新会话：要做什么？",
@@ -773,6 +776,7 @@ export default {
     "touch.ask.endCut": "残りは長すぎて表示できません。",
     "touch.ask.always": "このセッションでは {tool} を常に許可",
     "touch.ask.alwaysRun": "今回の実行では {tool} を常に許可",
+    "touch.ask.never": "今後は確認しない",
     "touch.ask.notSent":
       "送信できませんでした。セッションに接続していません。少し待ってからお試しください。",
     "touch.lab.waiting": "あなたの判断待ち",
@@ -1028,6 +1032,7 @@ export default {
     "touch.ask.endCut": "나머지는 너무 길어 표시되지 않습니다.",
     "touch.ask.always": "이 세션에서 {tool} 항상 허용",
     "touch.ask.alwaysRun": "이번 실행에서 {tool} 항상 허용",
+    "touch.ask.never": "다시 묻지 않기",
     "touch.ask.notSent":
       "보내지 못했습니다. 세션이 연결되어 있지 않습니다. 잠시 후 다시 시도하세요.",
     "touch.lab.waiting": "결정 대기",
@@ -1280,6 +1285,7 @@ export default {
     "touch.ask.endCut": "Der Rest ist zu lang für die Anzeige.",
     "touch.ask.always": "{tool} in dieser Sitzung immer erlauben",
     "touch.ask.alwaysRun": "{tool} in diesem Lauf immer erlauben",
+    "touch.ask.never": "Nie mehr fragen",
     "touch.ask.notSent":
       "Nicht gesendet: Die Sitzung ist nicht verbunden. Versuche es gleich noch einmal.",
     "touch.lab.waiting": "Wartet auf dich",

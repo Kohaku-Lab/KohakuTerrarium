@@ -22,6 +22,7 @@ external/
 ├── turn.py       ExternalTurnMixin     run_turn instead of the controller loop; steer; interrupt
 ├── model.py      ExternalModelMixin    agent.llm from the bound profile; queued set_model; no compaction
 ├── history.py    ExternalHistoryMixin  regen/edit/rewind/branch refusal; prompt-change notice
+├── guest.py      GuestCreature: the seat of an agent outside KT (used by terrarium/guest)
 └── host/         ExternalHost (self.host), assembled from:
     ├── output.py   emit_text / emit_thought / emit_activity / emit_usage / emit_image / end_turn
     ├── tools.py    tools / execute_tool / subagents / run_subagent

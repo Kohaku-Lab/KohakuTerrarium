@@ -145,6 +145,7 @@ class _FakeGraph:
     def __init__(self, gid, creatures=None):
         self.graph_id = gid
         self.creature_ids = set(creatures or [])
+        self.resident_ids = list(self.creature_ids)
 
 
 class _FakeEngine:

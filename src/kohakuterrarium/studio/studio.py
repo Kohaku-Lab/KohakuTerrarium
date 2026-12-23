@@ -60,6 +60,7 @@ from kohakuterrarium.studio.identity.llm import native_tools as _identity_native
 from kohakuterrarium.studio.identity.llm import profiles as _identity_profiles
 from kohakuterrarium.studio.identity.mcp import servers as _identity_mcp
 from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.studio.setup.tutorial.run import Tutorial
 from kohakuterrarium.studio.nodes import NodeMap, build_node_map_if_multi_node
 from kohakuterrarium.terrarium import LocalTerrariumService, TerrariumService
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -124,6 +125,7 @@ class Studio:
         self.editors = _EditorsNS(self)
         self.attach = _AttachNS(self)
         self.setup = SetupFlow()
+        self.tutorial = Tutorial(self._service)
 
     @property
     def service(self) -> TerrariumService:

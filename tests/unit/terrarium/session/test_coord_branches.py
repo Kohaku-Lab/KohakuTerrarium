@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session import coord as sc
 from tests.helpers.event_copy import copy_events_into
-from kohakuterrarium.terrarium.graph.topology import TopologyDelta
+from kohakuterrarium.terrarium.graph.topology import GraphTopology, TopologyDelta
 
 # ---------------------------------------------------------------------------
 # copy_events_into — flush failure tolerance + branch-path preservation
@@ -190,7 +190,7 @@ class TestApplyMergeEviction:
     def test_dropped_graph_store_is_evicted(self, tmp_path):
         """After a merge the dropped graph's store reference is removed
         from the engine — only the surviving graph keeps a store."""
-        graphs = {"g1": SimpleNamespace(graph_id="g1", creature_ids={"c1"})}
+        graphs = {"g1": GraphTopology(graph_id="g1", creature_ids={"c1"})}
         eng = SimpleNamespace(
             _session_stores={},
             _topology=SimpleNamespace(graphs=graphs),
@@ -229,7 +229,7 @@ class TestRefreshMetaBranches:
     def test_skips_missing_creature(self, tmp_path):
         """A creature_id in graph membership but absent from
         ``engine._creatures`` is skipped — agents list omits it."""
-        graphs = {"g1": SimpleNamespace(graph_id="g1", creature_ids={"c1", "ghost"})}
+        graphs = {"g1": GraphTopology(graph_id="g1", creature_ids={"c1", "ghost"})}
         eng = SimpleNamespace(
             _topology=SimpleNamespace(graphs=graphs),
             _creatures={"c1": _Creature("alice")},
@@ -245,7 +245,7 @@ class TestRefreshMetaBranches:
     def test_meta_write_failure_is_tolerated(self, tmp_path):
         """A store whose meta write raises does not break the split
         refresh."""
-        graphs = {"g1": SimpleNamespace(graph_id="g1", creature_ids={"c1"})}
+        graphs = {"g1": GraphTopology(graph_id="g1", creature_ids={"c1"})}
         eng = SimpleNamespace(
             _topology=SimpleNamespace(graphs=graphs),
             _creatures={"c1": _Creature("alice")},
@@ -266,7 +266,7 @@ class TestRefreshMetaBranches:
 
 class TestAttachStoreBranches:
     def test_skips_missing_creature(self, tmp_path):
-        graphs = {"g1": SimpleNamespace(graph_id="g1", creature_ids={"c1", "ghost"})}
+        graphs = {"g1": GraphTopology(graph_id="g1", creature_ids={"c1", "ghost"})}
         creature = _Creature("alice")
         eng = SimpleNamespace(
             _topology=SimpleNamespace(graphs=graphs),
@@ -292,7 +292,7 @@ class TestAttachStoreBranches:
                 self.agent = _BareAgent()
 
         creature = _BareCreature()
-        graphs = {"g1": SimpleNamespace(graph_id="g1", creature_ids={"c1"})}
+        graphs = {"g1": GraphTopology(graph_id="g1", creature_ids={"c1"})}
         eng = SimpleNamespace(
             _topology=SimpleNamespace(graphs=graphs),
             _creatures={"c1": creature},

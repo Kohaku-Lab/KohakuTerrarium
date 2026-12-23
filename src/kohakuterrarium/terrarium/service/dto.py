@@ -16,6 +16,7 @@ from kohakuterrarium.external.access import (
     creature_capabilities,
     normalize_capabilities,
 )
+from kohakuterrarium.external.types import is_guest
 
 
 class _BranchExecutionResult(TypedDict, total=False):
@@ -152,6 +153,8 @@ class CreatureInfo:
     capabilities: dict[str, bool] = field(
         default_factory=lambda: normalize_capabilities(None), compare=False
     )
+    # Contact with the outside agent when the creature is a guest's seat.
+    guest: dict[str, Any] | None = field(default=None, compare=False)
 
 
 def _channel_message_to_dict(m: Any) -> dict[str, Any]:
@@ -215,6 +218,7 @@ def creature_to_info(creature: CreatureLike) -> CreatureInfo:
         token_usage=tokens["token_usage"],
         context_tokens=tokens["context_tokens"],
         capabilities=creature_capabilities(agent),
+        guest=agent.presence() if is_guest(agent) else None,
     )
 
 

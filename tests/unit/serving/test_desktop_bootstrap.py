@@ -63,6 +63,27 @@ def test_the_window_is_configured_before_it_is_created(monkeypatch):
     assert seen and seen[0]["ALLOW_DOWNLOADS"] is True
 
 
+def test_a_server_that_starts_slowly_is_waited_for_while_it_lives(
+    tmp_path, monkeypatch
+):
+    state, clock = tmp_path / "state.json", [0.0]
+    ended = []
+
+    def sleep(_seconds):
+        clock[0] += 10
+        if clock[0] == 90:
+            state.write_text('{"status": "ready", "port": 5}', encoding="utf-8")
+
+    monkeypatch.setattr(
+        desktop, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep)
+    )
+    child = SimpleNamespace(poll=lambda: 1 if ended else None)
+    assert desktop._wait_for_server(child, state)["port"] == 5
+    state.write_text("{}", encoding="utf-8")
+    ended.append(True)
+    assert "exited" in desktop._wait_for_server(child, state)["error"]
+
+
 def test_without_a_native_backend_the_app_opens_in_the_browser(monkeypatch, capsys):
     served = []
     timers = []

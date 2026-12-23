@@ -5,7 +5,7 @@
 # Installs, for this user only (no admin rights):
 #   %USERPROFILE%\.kohakuterrarium\runtime\terminal\   a Python of its own and the launcher
 #   %USERPROFILE%\.kohakuterrarium\runtime\versions\   the release, shared with the desktop app
-#   %LOCALAPPDATA%\KohakuTerrarium\bin\                kt, kt-ui, kt-cli, kt-tui (put on PATH)
+#   %LOCALAPPDATA%\KohakuTerrarium\bin\                kt, kt-ui, kt-cli, kt-tui, kt-link (put on PATH)
 #
 # Options as environment variables (irm | iex takes no arguments):
 #   KT_CHANNEL        stable (default), beta or nightly
@@ -125,6 +125,7 @@ function Install-KohakuTerrarium {
     Write-Host ""
     Write-Host "KohakuTerrarium is installed."
     if (-not $env:KT_NO_SETUP -and (Test-KtTerminal)) {
+        Write-Host "Opening the setup; the first start takes a little longer."
         & (Join-Path $bin "kt.cmd") setup --if-needed  # leaving it is no failure
         $global:LASTEXITCODE = 0
     }

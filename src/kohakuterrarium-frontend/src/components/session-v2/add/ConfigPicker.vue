@@ -8,7 +8,10 @@
     <div class="flex-1 min-h-0 overflow-y-auto py-1">
       <div v-if="loading" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("add.loading") }}</div>
       <div v-else-if="error" class="px-3 py-4 text-xs text-coral" role="alert">{{ error }}</div>
-      <div v-else-if="!filtered.length" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("add.noConfigs") }}</div>
+      <div v-else-if="!filtered.length" class="px-3 py-6 text-center text-xs text-warm-400">
+        {{ t("add.noConfigs") }}
+        <button v-if="!rows.length" type="button" class="block mx-auto mt-1 min-h-8 bg-transparent border-none text-xs text-iolite hover:underline" data-test="add-library" @click="openLibrary">{{ it("setup.library") }}</button>
+      </div>
       <button v-for="r in filtered" :key="r.path" type="button" class="w-full text-left px-3 py-2 flex items-start gap-2.5 hover:bg-warm-100 dark:hover:bg-warm-800/60" :class="modelValue === r.path ? 'bg-iolite/10' : ''" :data-test="`add-config-${r.name}`" @click="$emit('update:modelValue', r.path)">
         <span class="kt-v2-b mt-0.5 w-3.5 h-3.5 rounded-full border-2 shrink-0" :class="modelValue === r.path ? 'border-iolite bg-iolite-mark' : 'border-warm-300 dark:border-warm-600'" />
         <span class="min-w-0 flex-1">
@@ -25,13 +28,16 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { useTabsStore } from "@/stores/tabs"
 import { configAPI } from "@/utils/api"
+import { useI18n } from "@/utils/i18n"
 
 /**
  * A filterable single-choice list of creature configs (`kind="creature"`) or
  * terrarium recipes (`kind="terrarium"`); `modelValue` is the chosen path.
  * `onNode` lists the creature configs of that machine; with `siteRequired`
- * and no `onNode` it lists nothing and asks for a machine.
+ * and no `onNode` it lists nothing and asks for a machine. Without any it
+ * leads to the library and emits `left`.
  */
 const props = defineProps({
   kind: { type: String, default: "creature" },
@@ -39,9 +45,10 @@ const props = defineProps({
   onNode: { type: String, default: "" },
   siteRequired: { type: Boolean, default: false },
 })
-const emit = defineEmits(["update:modelValue", "picked"])
+const emit = defineEmits(["update:modelValue", "picked", "left"])
 
 const t = useV2T()
+const { t: it } = useI18n()
 const rows = ref([])
 const loading = ref(false)
 const error = ref("")
@@ -52,6 +59,11 @@ const filtered = computed(() => {
   if (!q) return rows.value
   return rows.value.filter((r) => `${r.name} ${r.description || ""} ${r.path}`.toLowerCase().includes(q))
 })
+
+function openLibrary() {
+  useTabsStore().openTab({ kind: "catalog", id: "catalog" })
+  emit("left")
+}
 
 let request = 0
 async function load() {

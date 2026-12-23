@@ -1,13 +1,28 @@
 """What ktui asked for on its way out: another saved session, or a creature to start."""
 
-from collections.abc import Callable
+import os
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from pathlib import Path
 
 from kohakuterrarium.cli.resume import resume_cli
 from kohakuterrarium.cli.run import run_agent_cli
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     take_next_creature,
+    take_next_folder,
     take_next_session,
 )
+
+
+@contextmanager
+def _working_in(folder: str) -> Iterator[None]:
+    """Work in ``folder`` meanwhile; empty stays here."""
+    here = Path.cwd()
+    os.chdir(folder or here)
+    try:
+        yield
+    finally:
+        os.chdir(here)
 
 
 def run_and_follow(
@@ -16,6 +31,7 @@ def run_and_follow(
     llm: str | None = None,
     log_level: str = "INFO",
     log_stderr: str = "auto",
+    io_mode: str = "ktui",
 ) -> int:
     """Run ``start``, then what the user chose inside ktui, until they leave.
 
@@ -28,18 +44,19 @@ def run_and_follow(
                 session,
                 None,
                 log_level,
-                io_mode="ktui",
+                io_mode=io_mode,
                 llm=llm,
                 log_stderr=log_stderr,
             )
         elif creature := take_next_creature():
-            code = run_agent_cli(
-                creature,
-                log_level,
-                session="__auto__",
-                io_mode="ktui",
-                log_stderr=log_stderr,
-            )
+            with _working_in(take_next_folder()):
+                code = run_agent_cli(
+                    creature,
+                    log_level,
+                    session="__auto__",
+                    io_mode=io_mode,
+                    log_stderr=log_stderr,
+                )
         else:
             return code
 

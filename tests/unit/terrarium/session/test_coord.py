@@ -18,7 +18,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session import coord as sc
 from kohakuterrarium.terrarium.session.autosession import close_attached_stores
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
-from kohakuterrarium.terrarium.graph.topology import TopologyDelta
+from kohakuterrarium.terrarium.graph.topology import GraphTopology, TopologyDelta
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.session.precopy import PreparedCopies
@@ -439,7 +439,7 @@ class _FakeCreature:
 
 def _make_engine(tmp_path, *, session_dir=True):
     creatures = {"c1": _FakeCreature()}
-    graphs = {"g1": SimpleNamespace(graph_id="g1", creature_ids={"c1"})}
+    graphs = {"g1": GraphTopology(graph_id="g1", creature_ids={"c1"})}
     eng = SimpleNamespace(
         _session_stores={},
         _topology=SimpleNamespace(graphs=graphs),
@@ -532,7 +532,7 @@ class TestApplyMerge:
         # ``_owned_sessions`` follows the merge to the surviving id so
         # shutdown can still find + close the survivor.
         eng = _make_engine(tmp_path)
-        eng._topology.graphs["g2"] = SimpleNamespace(graph_id="g2", creature_ids=set())
+        eng._topology.graphs["g2"] = GraphTopology(graph_id="g2", creature_ids=set())
         # ``g1`` file lives at the merge target path → the reuse branch,
         # so ``s1`` is the survivor and ``s2`` is superseded.
         s1 = SessionStore(str(tmp_path / "g1.kohakutr"))
@@ -600,7 +600,7 @@ class TestApplyMerge:
         import kohakuterrarium.terrarium.graph.snapshot as topo_snap
 
         eng = _make_engine(tmp_path)
-        eng._topology.graphs["g2"] = SimpleNamespace(graph_id="g2", creature_ids=set())
+        eng._topology.graphs["g2"] = GraphTopology(graph_id="g2", creature_ids=set())
         s1 = SessionStore(str(tmp_path / "g1.kohakutr"))
         s1.init_meta("s1", "agent", "/p", "/w", ["alice"])
         s2 = SessionStore(str(tmp_path / "g2.kohakutr"))
@@ -616,7 +616,7 @@ class TestApplyMerge:
             }
         }
         # Live graph g1 with empty topology (the merged graph).
-        eng._topology.graphs["g1"] = SimpleNamespace(
+        eng._topology.graphs["g1"] = GraphTopology(
             graph_id="g1",
             creature_ids=set(),
             channels={},
@@ -667,8 +667,8 @@ class TestApplySplit:
     def test_split_with_persistence(self, tmp_path):
         eng = _make_engine(tmp_path)
         # Add additional graphs in topology for new ids.
-        eng._topology.graphs["a"] = SimpleNamespace(graph_id="a", creature_ids={"c1"})
-        eng._topology.graphs["b"] = SimpleNamespace(graph_id="b", creature_ids=set())
+        eng._topology.graphs["a"] = GraphTopology(graph_id="a", creature_ids={"c1"})
+        eng._topology.graphs["b"] = GraphTopology(graph_id="b", creature_ids=set())
         parent = SessionStore(str(tmp_path / "p.kohakutr"))
         parent.init_meta("p", "agent", "/p", "/w", ["alice"])
         parent.append_event("alice", "x", {"v": 1})
@@ -692,7 +692,7 @@ class TestApplySplit:
 
     def test_split_without_persistence_keeps_parent_on_first(self, tmp_path):
         eng = _make_engine(tmp_path, session_dir=False)
-        eng._topology.graphs["a"] = SimpleNamespace(graph_id="a", creature_ids={"c1"})
+        eng._topology.graphs["a"] = GraphTopology(graph_id="a", creature_ids={"c1"})
         parent = SessionStore(str(tmp_path / "p.kohakutr"))
         parent.init_meta("p", "agent", "/p", "/w", ["alice"])
         eng._session_stores["g1"] = parent
@@ -716,8 +716,8 @@ class TestApplySplit:
         # become owned so shutdown closes the stores that now hold the
         # history (else they leak with the parent id stuck in the set).
         eng = _make_engine(tmp_path)
-        eng._topology.graphs["a"] = SimpleNamespace(graph_id="a", creature_ids={"c1"})
-        eng._topology.graphs["b"] = SimpleNamespace(graph_id="b", creature_ids=set())
+        eng._topology.graphs["a"] = GraphTopology(graph_id="a", creature_ids={"c1"})
+        eng._topology.graphs["b"] = GraphTopology(graph_id="b", creature_ids=set())
         parent = SessionStore(str(tmp_path / "g1.kohakutr"))
         parent.init_meta("p", "agent", "/p", "/w", ["alice"])
         parent.append_event("alice", "x", {"v": 1})

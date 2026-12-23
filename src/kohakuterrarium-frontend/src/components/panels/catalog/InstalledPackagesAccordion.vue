@@ -165,10 +165,13 @@ function latestFor(pkg) {
   const latest = market?.versions?.find((v) => !v.yanked)?.tag
   return latest || ""
 }
+/** A tag is written with a leading v, the version of a manifest without. */
+const plain = (version) => String(version).replace(/^v(?=\d)/, "")
+
 function hasUpdate(pkg) {
   const latest = latestFor(pkg)
   if (!latest || latest === "main" || latest === "master") return false
-  return pkg.version && pkg.version !== "?" && pkg.version !== latest
+  return pkg.version && pkg.version !== "?" && plain(pkg.version) !== plain(latest)
 }
 function canUpdate(pkg) {
   // Editable installs can't be git-updated.  Non-editable packages

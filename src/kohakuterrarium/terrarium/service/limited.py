@@ -105,6 +105,11 @@ def received(type_: str, body: Mapping[str, Any]) -> Iterator[str]:
         yield unlimited_type(type_)
 
 
+def without_caller(body: Mapping[str, Any]) -> dict[str, Any]:
+    """The body of a request as its sender wrote it."""
+    return {key: value for key, value in body.items() if key != _CALLER}
+
+
 __all__ = [
     "acting_as",
     "addressed",
@@ -113,4 +118,5 @@ __all__ = [
     "rights_here",
     "typing_as",
     "unlimited_type",
+    "without_caller",
 ]

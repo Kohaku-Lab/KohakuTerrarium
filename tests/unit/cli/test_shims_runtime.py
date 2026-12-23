@@ -14,7 +14,7 @@ import pytest
 
 from kohakuterrarium.cli import shims
 
-NAMES = ("kt", "kt-ui", "kt-cli", "kt-tui")
+NAMES = ("kt", "kt-ui", "kt-cli", "kt-tui", "kt-link")
 
 
 @pytest.fixture
