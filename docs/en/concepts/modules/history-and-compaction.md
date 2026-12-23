@@ -153,7 +153,7 @@ with their creature. A creature alone in its graph is not offered this.
 
 ## How we implement it
 
-- `session/store.py`: KohakuVault-backed persistent store.
+- `session/store/`: KohakuVault-backed persistent store.
 - `session/output/output.py`: the output consumer that writes events.
 - `session/resume/resume.py`: replay into a freshly built agent.
 - `session/search/index.py`: FTS5 queries and vector search.
