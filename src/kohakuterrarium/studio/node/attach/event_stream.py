@@ -263,7 +263,8 @@ class StreamOutput(OutputModule):
 
         History holds a text segment only once it ends, so a viewer attaching
         mid-segment would otherwise see the reply from the middle. The frame
-        stays out of the replay ring: it restates chunks already logged there.
+        stays out of the replay ring: it restates chunks already logged there, and says
+        so to a viewer that comes back and shows some of them.
         """
         output = getattr(self._agent, "_session_output", None)
         read = getattr(output, "open_text", None)
@@ -271,6 +272,7 @@ class StreamOutput(OutputModule):
         if not text:
             return
         frame = {"type": "text", "content": text, "source": self._src}
+        frame["restated"] = True
         frame["ts"] = time.time()
         ti, bi = self._current_turn_branch()
         if ti is not None:

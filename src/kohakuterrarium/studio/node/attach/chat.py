@@ -435,6 +435,7 @@ class ChatConnection:
                 self._refuse(
                     called,
                     f"Cannot route to creature {called!r}: not found in this session.",
+                    event_id=data.get("event_id"),
                 )
                 return False
         module = (
@@ -452,7 +453,13 @@ class ChatConnection:
             try:
                 workspace.require_input_available()
             except WorkspaceMoveError as exc:
-                self._refuse(source, str(exc), code=exc.code, status=409)
+                self._refuse(
+                    source,
+                    str(exc),
+                    code=exc.code,
+                    status=409,
+                    event_id=data.get("event_id"),
+                )
                 return False
         self._start_input(target, content, source, data)
         return True
