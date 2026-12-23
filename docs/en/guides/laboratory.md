@@ -132,10 +132,11 @@ its OpenAI key in:
 3. The host's identity store (via the Lab APP `studio.identity`
    namespace), only if (1) and (2) miss.
 
-The host lends a login only while it starts a creature, applies a
-recipe, resumes a session or switches a model on that worker, and only the login that
-model uses. If the creature's config lies on the worker, the host
-cannot read which one that is and lends at most two.
+The host lends a login only while it starts a creature, applies a recipe,
+resumes a session or switches a model on that worker, and only the login that
+model uses; for a recipe, the logins of the models its creatures name. If the
+host cannot read the config of a creature, because it lies on the worker, it
+does not know the login and lends at most two.
 
 A Codex login is lent as an access token without the refresh token;
 the worker asks the host for a new one when it runs out. After the

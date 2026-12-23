@@ -48,11 +48,16 @@ def _creature_selectors(body: dict[str, Any]) -> list[str] | None:
     return [*config_models(config.get("value") or {}), body.get("llm") or ""]
 
 
+def _recipe_selectors(body: dict[str, Any]) -> list[str] | None:
+    models = body.get("models")
+    return None if models is None else [*models, body.get("llm") or ""]
+
+
 # Requests that make a worker build a model, and the selectors each names; None
 # when only the worker can read them. A node operation goes by its own name.
 LOGIN_REQUESTS: dict[tuple[str, str], Callable[[dict[str, Any]], list[str] | None]] = {
     ("terrarium.runtime", "add_creature"): _creature_selectors,
-    ("terrarium.runtime", "apply_recipe"): lambda body: [body.get("llm") or ""],
+    ("terrarium.runtime", "apply_recipe"): _recipe_selectors,
     ("terrarium.runtime", "switch_model"): lambda body: [body.get("model") or ""],
     ("terrarium.session", "resume"): lambda body: list(body.get("models") or ()),
 }

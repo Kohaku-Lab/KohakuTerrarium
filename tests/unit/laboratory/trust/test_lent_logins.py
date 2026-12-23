@@ -8,13 +8,21 @@ import kohakuterrarium.llm.codex.auth as codex_auth
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.laboratory._internal.client import RequestRefusedError
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
-from kohakuterrarium.laboratory.adapters import StudioIdentityAdapter
+from kohakuterrarium.laboratory.adapters import (
+    StudioDeployAdapter,
+    StudioIdentityAdapter,
+    TerrariumFilesAdapter,
+    TerrariumRuntimeAdapter,
+)
 from kohakuterrarium.laboratory.adapters.studio import identity as identity_module
 from kohakuterrarium.laboratory.adapters.studio.lending import LOGIN_REQUESTS
 from kohakuterrarium.laboratory.identity_cache import IdentityCache
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 from kohakuterrarium.studio.identity.api_keys import get_existing_key, set_key
+from kohakuterrarium.studio.sessions.remote_terrarium import start_remote_terrarium
+from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.lab_sockets import join, laboratory
 from tests.helpers.waiting import wait_until
 
@@ -84,7 +92,14 @@ async def test_a_worker_gets_the_keys_its_creature_uses():
             "openai"
         }
         assert await during("switch_model", model="mine") == {"deepseek"}
-        assert await during("apply_recipe", recipe_path="/r", llm=None) == set()
+        recipe = {"recipe_path": "/r", "llm": None}
+        assert await during("apply_recipe", **recipe, models=[]) == set()
+        named = ["mine", "openai/gpt-6"]
+        assert await during("apply_recipe", **recipe, models=named) == {
+            "deepseek",
+            "openai",
+        }
+        assert len(await during("apply_recipe", **recipe, models=None)) == 2
         assert await during("add_creature", **inline(llm_profile="mine")) == {
             "deepseek"
         }
@@ -116,6 +131,49 @@ async def test_a_worker_gets_the_keys_its_creature_uses():
             type="switch_model",
             body={"model": "openai/gpt-6"},
         ) == {"key": "refused"}
+
+
+async def test_the_members_of_a_recipe_get_the_logins_of_their_own_models(
+    monkeypatch, tmp_path
+):
+    base = tmp_path / "team" / "base"
+    base.mkdir(parents=True)
+    (base / "config.yaml").write_text("name: base\nllm: mine\n", encoding="utf-8")
+    recipe = tmp_path / "team" / "terrarium.yaml"
+    recipe.write_text(
+        "terrarium:\n"
+        "  name: team\n"
+        "  root: {model: gpt-6, provider: openai}\n"
+        "  creatures:\n"
+        "    - {name: cat, base_config: ./base}\n",
+        encoding="utf-8",
+    )
+    # The worker finds none of the keys in its own files.
+    monkeypatch.setattr(
+        "kohakuterrarium.laboratory.identity_cache._read_local_api_key", lambda _: ""
+    )
+    async with laboratory("worker") as (host, worker):
+        StudioIdentityAdapter(host)
+        engine, cache = Terrarium(), IdentityCache(worker)
+        TerrariumRuntimeAdapter(engine, worker, identity_cache=cache)
+        files = TerrariumFilesAdapter(engine, worker)
+        StudioDeployAdapter(engine, worker, files_adapter=files)
+        service = MultiNodeTerrariumService(host=host)
+        service.add_remote("worker")
+        try:
+            session = await start_remote_terrarium(
+                service,
+                config_path=str(recipe.parent),
+                name=None,
+                pwd=str(tmp_path),
+                llm=None,
+                on_node="worker",
+            )
+            assert {one["name"] for one in session.creatures} == {"cat", "root"}
+            lent = {name for name in KEYS if cache.sync_api_key(name)}
+            assert lent == {"deepseek", "openai"}
+        finally:
+            await engine.shutdown()
 
 
 async def test_a_job_has_its_logins_until_it_ends(monkeypatch):

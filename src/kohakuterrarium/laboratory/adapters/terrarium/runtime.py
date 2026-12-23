@@ -1,5 +1,6 @@
 """Expose a Terrarium engine through the ``terrarium.runtime`` namespace."""
 
+import asyncio
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,8 @@ from kohakuterrarium.terrarium.creature.ops import (
     agent_execute_command,
 )
 from kohakuterrarium.terrarium.graph.identity import GraphIdentityError
+from kohakuterrarium.terrarium.config import load_terrarium_config
+from kohakuterrarium.terrarium.recipe.models import recipe_models
 from kohakuterrarium.terrarium.recipe.discard import discard_recipe_graph_shielded
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
@@ -188,6 +191,18 @@ class TerrariumRuntimeAdapter:
         if prov:
             await cache.prefetch_for_provider(prov)
 
+    async def _prepare_recipe(self, recipe_path: str, llm: str | None) -> None:
+        """Get what the models of a recipe need from the controller, if it has it."""
+        if self._identity_cache is None:
+            return
+        try:
+            recipe = await asyncio.to_thread(load_terrarium_config, recipe_path)
+        except Exception:  # applying the recipe reports it
+            return
+        models = await asyncio.to_thread(recipe_models, recipe) or ()
+        for selector in dict.fromkeys([*models, llm or ""]):
+            await self.prepare_model(selector)
+
     async def prepare_model(self, selector: str) -> None:
         """Get what building a model needs from the controller, if it has it."""
         if self._identity_cache is None:
@@ -318,7 +333,6 @@ class TerrariumRuntimeAdapter:
                 llm = msg.body.get("llm")
                 if llm is not None and not isinstance(llm, str):
                     raise ValueError("llm must be a selector string")
-                await self._prewarm_profile_by_selector(llm or "")
                 recipe_path = str(msg.body.get("recipe_path") or "")
                 if not recipe_path:
                     raise ValueError("recipe_path is required")
@@ -329,6 +343,7 @@ class TerrariumRuntimeAdapter:
                 persist = msg.body.get("persist", False)
                 if not isinstance(persist, bool):
                     raise ValueError("persist must be a boolean")
+                await self._prepare_recipe(recipe_path, llm)
                 ids = self._engine._recipe_identities
                 with ids.avoiding(msg.body.get("taken_ids", [])):
                     graph = await self._engine.apply_recipe(

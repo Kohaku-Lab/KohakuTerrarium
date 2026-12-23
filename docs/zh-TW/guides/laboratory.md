@@ -129,8 +129,8 @@ OpenAI key：
    namespace），只有在 (1) 和 (2) 都 miss 的情況下。
 
 主機只在為該 worker 啟動生物、套用 recipe、resume session 或切換模型
-期間借出登入資訊，而且只借出該模型使用的那一個。如果生物的設定放在 worker 上，主機
-無從得知是哪一個，此時最多借出兩個。
+期間借出登入資訊，而且只借出該模型使用的那一個；recipe 則是其中生物所指定的模型用到的那些。
+如果生物的設定放在 worker 上，主機無從得知是哪一個，此時最多借出兩個。
 
 Codex 登入以 access token 的形式借出，不含 refresh token；過期後
 worker 會向主機要新的。worker 重新啟動後，需要再次啟動生物或選擇模型
