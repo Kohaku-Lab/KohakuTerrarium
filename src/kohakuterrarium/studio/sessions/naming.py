@@ -41,6 +41,17 @@ def name_in_meta(
     )
 
 
+def show_remote_session_as(
+    service: "TerrariumService", session_id: str, name: str
+) -> None:
+    """Show a session that runs on another machine under a user-chosen name."""
+    meta = meta_for(service).get(session_id)
+    if meta is None or not meta.get("on_node"):
+        return
+    meta["creature_name"] = own_name(meta)
+    meta["name"] = name
+
+
 def persist_session_name(
     service: "TerrariumService", session_id: str, name: str
 ) -> None:

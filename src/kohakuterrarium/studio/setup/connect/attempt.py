@@ -101,8 +101,14 @@ class Attempt:
         if self._request.kind == "program":
             await self._connect_program()
             return
-        self._check("credentials", "running")
+        if self._has_login:
+            self._check("credentials", "running")
         await self._connect_model(await self._target())
+
+    @property
+    def _has_login(self) -> bool:
+        """Whether KT reads a key or a login for this; an own server has neither."""
+        return self._request.kind not in ("server", "program")
 
     async def _connect_program(self) -> None:
         program = PROGRAMS.get(self._request.provider)
@@ -147,7 +153,8 @@ class Attempt:
             if target.key:
                 trials.enter_context(trial_key(target.provider, target.key))
             await self._read_login(target)
-            self._check("credentials", "ok")
+            if self._has_login:
+                self._check("credentials", "ok")
 
             self._say("notice", "notice.request", provider=name)
             self._check("service", "running", provider=name)

@@ -1,6 +1,7 @@
 """Short display strings for ktui: tool arguments, results, durations and token counts."""
 
 import json
+import re
 from typing import Any
 
 from kohakuterrarium.core.jobs.label import (
@@ -23,6 +24,14 @@ _KEY_ARGS: dict[str, tuple[str, ...]] = {
     "web_fetch": ("url",),
     "web_search": ("query",),
 }
+
+
+_MARKS = re.compile(r"([\\`*_\[\]<>~])")
+
+
+def literal(text: Any) -> str:
+    """``text`` for a Markdown body that shows it as it is, such as a path."""
+    return _MARKS.sub(r"\\\1", str(text or ""))
 
 
 # the noun of a tool-call group's header: "5 tool calls"

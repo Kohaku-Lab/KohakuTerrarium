@@ -201,6 +201,9 @@ async def test_a_server_with_several_models_asks_which(server):
     notice = next(event for event in chosen if event["type"] == "notice")
     assert f"to 127.0.0.1:{server.port} to see" in notice["text"]["text"]
     assert chosen[-1]["type"] == "done" and server.chats[-1]["model"] == "b"
+    # nothing is said about a login: a server of one's own has none
+    checks = list(dict.fromkeys(e["check"] for e in chosen if e["type"] == "check"))
+    assert checks == ["service", "answer"]
 
 
 async def test_a_server_without_models_suggests_one(server):

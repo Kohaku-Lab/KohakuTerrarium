@@ -20,7 +20,7 @@ vi.mock("../screen/SetupScreen.vue", () => ({
 }))
 
 import SetupSection from "./SetupSection.vue"
-import { setup } from "../state"
+import { connectModel, connecting, setup } from "../state"
 
 const view = (extra = {}) =>
   ownerView({ needed: false, fresh: false, connected: true, model: "m/x", ...extra })
@@ -54,6 +54,17 @@ describe("SetupSection", () => {
     await click(section, "setup-choose-ask", view())
     expect(api.approvals).toHaveBeenLastCalledWith("ask")
     expect(at(section, "setup-asks-ask").exists()).toBe(true)
+  })
+
+  it("opens on the ways to connect a model when that was asked for elsewhere", async () => {
+    connectModel()
+    const section = await open(view({ connected: false, model: "" }))
+    expect(at(section, "setup-screen").exists()).toBe(true)
+    await click(section, "setup-section-back")
+    expect(section.text()).not.toContain("Creature: general")
+    connectModel()
+    section.unmount()
+    expect(connecting.value).toBe(false)
   })
 
   it("stops using the login of another application", async () => {
