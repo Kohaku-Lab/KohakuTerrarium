@@ -147,6 +147,8 @@ class ShowBoardTool(BaseTool):
 
 沒有任何連著的輸出回報全部列出的 renderer 時，模型看不到這個工具：原生工具 schema 與提示詞裡所有列出工具的區段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。用戶端連上或離開而使可見的工具改變時，system prompt 會重建；一輪進行中時等到下一次 LLM 請求才重建。工具一直保持註冊，所以恰好在離開時送出的呼叫仍會到達它；那時請回傳文字內容。
 
+沒有介面也有用、只是 `prompt_contribution()` 講的是怎麼畫的工具，改為宣告 `guidance_renderers`：工具一直可見，列出的 renderer 一個都沒有連著時，只省去這段指引。
+
 ### 工具結果裡的媒體
 
 回傳 `ImagePart` / `FilePart` 媒體的工具，可用
