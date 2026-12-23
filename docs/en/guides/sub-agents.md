@@ -33,7 +33,8 @@ file the parent read, edited or was shown, KT adds one line with the full path:
 [Known files with these names: bar.py = src/deep/bar.py]
 ```
 
-The sub-agent's block in the chat shows the line too. `group_send` and
+The sub-agent's block in the chat shows the line too, and a message you type to
+a running sub-agent gets one the same way. `group_send` and
 `group_add_node` do the same; a creature in another folder or on another machine
 is told whose folder the files are in, with absolute paths.
 

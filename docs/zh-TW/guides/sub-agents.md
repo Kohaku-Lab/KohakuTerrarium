@@ -27,7 +27,7 @@ tags:
 [Known files with these names: bar.py = src/deep/bar.py]
 ```
 
-聊天裡子代理的區塊也會顯示這一行。`group_send` 與 `group_add_node` 也是如此；在其他目錄或其他機器上的生物會得知這些檔案在誰的目錄裡，並附上絕對路徑。
+聊天裡子代理的區塊也會顯示這一行；你寫給執行中子代理的訊息也一樣。`group_send` 與 `group_add_node` 也是如此；在其他目錄或其他機器上的生物會得知這些檔案在誰的目錄裡，並附上絕對路徑。
 
 ## 內建任務型子代理
 

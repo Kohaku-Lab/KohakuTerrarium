@@ -1424,6 +1424,11 @@ class TestModulesIntegration:
             )
             assert agent.subagent_manager.get_result(fine) is not None
             assert "Known files" not in str(reader_llm.call_log[-1][1]["content"])
+            # What a user types to it while it runs is explained the same way.
+            typed = await agent.subagent_manager.spawn("reader", "Wait.")
+            agent.subagent_manager.get_live_subagent(typed).push_message("See 设计.py")
+            await agent.subagent_manager.wait_for(typed)
+            assert "the right one" in str(reader_llm.call_log[-1][-1]["content"])
 
             class MediaReferenceTool(BaseTool):
                 media_policy = MediaPolicy(persist=False, pinned=False)

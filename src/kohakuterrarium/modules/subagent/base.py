@@ -23,7 +23,7 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.llm.media.reference import session_media_scope, store_media_scope
 from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.known_files.handover import with_note
+from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.output import (
     discard_raw_output_file,
@@ -1022,8 +1022,9 @@ class SubAgent:
             )
 
     def push_message(self, content: str) -> None:
-        """Queue a live user message without changing task completion semantics."""
+        """Queue a live user message, with a line about known files it names."""
         if content:
+            content = with_note(content, task_note(content, self.known_files))
             self._inbox.put_nowait({"role": "user", "content": content})
 
     def _drain_inbox_into_conversation(self) -> int:
