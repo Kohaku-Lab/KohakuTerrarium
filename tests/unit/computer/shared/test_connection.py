@@ -84,3 +84,22 @@ async def test_a_screen_knows_its_size_from_the_start():
         assert screen.size == (64, 48)
     finally:
         await screen.close()
+
+
+class AnsweringHand:
+    def __init__(self, **answers) -> None:
+        self.answers = answers
+
+    async def ask(self, op, **values):
+        return {op: self.answers[op]}
+
+
+async def test_the_words_of_a_line_come_with_their_own_boxes():
+    box = {"y": 5, "width": 20, "height": 10}
+    line = {"text": "File Edit", "x": 10, "y": 5, "width": 60, "height": 10}
+    parts = [{"text": "File", "x": 10, **box}, {"text": "Edit", "x": 50, **box}]
+    # a desktop made by an older version names only the line
+    hand = AnsweringHand(words=[{**line, "parts": parts}, line])
+    new, old = await LinuxScreen(hand, (100, 100)).words()
+    assert [part.center for part in new.parts] == [(20, 10), (60, 10)]
+    assert (new.text, new.center, old.parts) == ("File Edit", old.center, ())
