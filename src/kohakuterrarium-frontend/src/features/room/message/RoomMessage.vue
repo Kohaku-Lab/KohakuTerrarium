@@ -23,6 +23,13 @@
       <span v-if="pull" class="room-pull" :style="{ opacity: Math.min(1, -pull / 52) }" aria-hidden="true"><span class="i-carbon-reply" /></span>
     </div>
     <div v-if="unheard" class="room-unheard" data-test="room-unheard">{{ t("room.unheard") }}</div>
+    <div v-if="room && message.answeredBy?.length" class="room-answered" data-test="room-answered">
+      {{ t("room.answered") }}
+      <template v-for="(name, i) in message.answeredBy" :key="name"
+        ><span v-if="i">{{ t("room.and") }}</span
+        ><button type="button" class="room-more kt-tap-around" :title="t('room.openAnswer', { name })" @click="room.openAnswer(name, id)">{{ name }}</button></template
+      >
+    </div>
     <div v-for="{ joined, names } in comings" :key="joined" class="room-coming" data-test="room-coming">{{ t(joined ? "room.nowIn" : "room.nowOut", { names: listText(names, locale) }) }}</div>
   </article>
 </template>
@@ -302,6 +309,18 @@ function onContextMenu(event) {
   border-radius: 50%;
   background: var(--kg-wash-iolite);
   color: var(--kg-ink-iolite);
+}
+.room-answered {
+  padding: 0.25rem 0 0 var(--room-gutter);
+  color: var(--kg-muted);
+  font-size: var(--kt-fs-caption);
+}
+.room-row--mine .room-answered {
+  text-align: end;
+}
+.room-answered .room-more {
+  min-height: 0;
+  font-size: inherit;
 }
 .room-unheard {
   padding-top: 0.25rem;

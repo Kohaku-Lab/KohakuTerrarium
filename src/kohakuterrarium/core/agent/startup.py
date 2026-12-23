@@ -140,6 +140,7 @@ class AgentStartupMixin:
                     "event_type": event.type,
                     "channel": channel,
                     "sender": sender,
+                    "message_id": ctx.get("message_id", ""),
                     "content": content[:2000],
                 },
             )
