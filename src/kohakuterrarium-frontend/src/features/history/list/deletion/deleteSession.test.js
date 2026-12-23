@@ -17,6 +17,7 @@ const nothing = {
   files: 0,
   bytes: 0,
   shown_elsewhere: false,
+  desks: 0,
   pearls: 0,
   node: "",
   node_away: false,
@@ -91,6 +92,24 @@ describe("deleting a session", () => {
     expect(api.delete).toHaveBeenCalledTimes(3)
   })
 
+  it("names the desktops in the same box, and alone when the files must stay", async () => {
+    await ask({ files: 2, bytes: 10, desks: 1 }, (question) => {
+      expect(part(question, "files").text()).toContain("desktops (1)")
+      expect(part(question, "files").text()).toContain("(2, 10 B)")
+      expect(part(question, "files").find("input").element.checked).toBe(false)
+    })
+    api.delete.mockResolvedValueOnce({ artifacts: "kept", desks_left: 1 })
+    await ask({ files: 2, shown_elsewhere: true, desks: 3 }, async (question) => {
+      expect(part(question, "files-shared").exists()).toBe(true)
+      expect(part(question, "files").text()).toBe("Also delete its creatures' desktops (3)")
+      await part(question, "files").find("input").setValue(true)
+    })
+    expect(api.delete).toHaveBeenLastCalledWith("s1", { artifacts: true })
+    expect(messages.success).toHaveBeenLastCalledWith(
+      "Session deleted; a desktop could not be deleted and stays in the settings",
+    )
+  })
+
   it("says what happens to the copy on another machine", async () => {
     await ask({ node: "studio-pc" }, (question) =>
       expect(part(question, "machine").text()).toBe("The copy on studio-pc is deleted too."),
@@ -103,6 +122,23 @@ describe("deleting a session", () => {
     expect(messages.success).toHaveBeenLastCalledWith(
       "Session deleted · The copy on studio-pc is deleted the next time it connects",
     )
+  })
+
+  it("offers the files that only a machine that is away may have", async () => {
+    const away = { node: "studio-pc", node_away: true }
+    await ask(away, (question) => {
+      expect(part(question, "files").text()).toContain("it may have on studio-pc")
+      return part(question, "files").find("input").setValue(true)
+    })
+    expect(api.delete).toHaveBeenLastCalledWith("s1", { artifacts: true })
+    await ask({ ...away, files: 2, bytes: 10 }, (question) =>
+      expect(part(question, "files").text()).toContain("(2, 10 B)"),
+    )
+    for (const about of [
+      { ...away, shown_elsewhere: true },
+      { ...away, node_away: false },
+    ])
+      await ask(about, (question) => expect(part(question, "files").exists()).toBe(false))
   })
 
   it("deletes nothing when the question is closed, and tells a failure", async () => {

@@ -46,6 +46,7 @@ from kohakuterrarium.laboratory._internal.backpressure import (
     BackpressureError,
     BoundedSendBuffer,
 )
+from kohakuterrarium.laboratory._internal.blocked import BlockedMachines
 from kohakuterrarium.laboratory._internal.control import (
     ControlError,
     parse_control,
@@ -107,6 +108,8 @@ class ConnectedClient:
     is_disconnecting: bool = False
     # Random key of its process, or of this connection when it sent none.
     instance: str = field(default_factory=new_request_id)
+    # The id of its computer, empty when it sent none.
+    machine: str = ""
     # Its laboratory version, and its KohakuTerrarium version when it sent one.
     lab_version: str = ""
     kt_version: str = ""
@@ -134,7 +137,7 @@ class HostEngine:
         self._transport = transport
         self._framework_version = framework_version
         self._auth = TokenAuth(config.token)
-        self._blocked_clients: set[str] = set()
+        self.blocked = BlockedMachines()
         self._membership = Membership(
             heartbeat_timeout_seconds=config.heartbeat_timeout_seconds
         )
@@ -296,14 +299,24 @@ class HostEngine:
             name for name, client in self._clients.items() if not client.is_private
         )
 
-    def block_client_id(self, client_id: str) -> None:
-        self._blocked_clients.add(client_id)
+    async def block_client(self, client_id: str) -> None:
+        """Part from the client ``client_id``, and keep its computer out."""
+        client = self._clients.get(client_id)
+        machine = client.machine if client else ""
+        self.blocked.add(client_id, machine)
+        out = [client] if client else []
+        for other in list(self._clients.values()):
+            if machine and other.machine == machine and other is not client:
+                self.blocked.add(other.client_id, machine)
+                out.append(other)
+        for one in out:
+            await self._disconnect_client(one, reason="operator-block")
 
-    def unblock_client_id(self, client_id: str) -> None:
-        self._blocked_clients.discard(client_id)
+    def unblock_client(self, client_id: str) -> None:
+        self.blocked.remove(client_id)
 
     def blocked_clients(self) -> set[str]:
-        return set(self._blocked_clients)
+        return self.blocked.names()
 
     @property
     def addressing(self) -> AddressDirectory:
@@ -601,13 +614,13 @@ class HostEngine:
                 ),
             )
             return False
-        if client_id in self._blocked_clients:
+        if self.blocked.blocks(client_id, hello.machine):
             _log.warning("rejecting client: blocked", client_name=client_id)
             await refuse(
                 conn,
                 hello,
                 reason="blocked",
-                detail=f"client name {client_id!r} is blocked by operator policy",
+                detail=f"the machine of {client_id!r} is blocked by operator policy",
             )
             return False
         # The process that has the name connects again: its old connection is dead.
@@ -661,6 +674,7 @@ class HostEngine:
             send_buffer=BoundedSendBuffer(
                 maxsize=self._config.backpressure_buffer_size
             ),
+            machine=hello.machine,
         )
         if hello.instance:
             client.instance = hello.instance

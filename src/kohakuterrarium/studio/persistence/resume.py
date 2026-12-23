@@ -6,11 +6,12 @@ layer adds lifecycle metadata and returns a ``Session`` handle.
 
 import asyncio
 import os
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import SessionNotFoundError
+from kohakuterrarium.session.machines import given_to
 from kohakuterrarium.session.migrations import discover_versions
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -88,6 +89,7 @@ async def resume_session(
         image_repair_confirmation=image_repair_confirmation,
         closed_members=list(closed_members),
         from_worker=from_worker,
+        ends=known,
         apart=ids_taken(service, resumes=normalize_session_stem(path)),
     )
     session = Session(**resumed)
@@ -122,9 +124,13 @@ async def _resume(
     image_repair_confirmation: str | None = None,
     closed_members: Collection[str] = (),
     from_worker: bool = False,
+    ends: Mapping[str, int] | None = None,
     apart: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """Adopt a saved session; no id that it gives is one of ``apart``."""
+    """Adopt a saved session; no id that it gives is one of ``apart``.
+
+    ``ends`` counts the events it had until then.
+    """
     engine = as_engine(service)
     file = Path(path)
     classes = (
@@ -151,7 +157,7 @@ async def _resume(
     # treat them like newly started sessions.
     store = engine._session_stores.get(sid)
     if from_worker and store is not None:
-        await store.run(_take_from_worker, store)
+        await store.run(_take_from_worker, store, ends)
     meta = await store.run(store.load_meta) if store is not None else {}
     kind = _resolve_session_kind(meta)
     meta_for(service)[sid] = {
@@ -189,9 +195,9 @@ def _is_of_worker(path: Path) -> bool:
     return bool(node) and node != HOST_NODE
 
 
-def _take_from_worker(store: SessionStore) -> None:
+def _take_from_worker(store: SessionStore, ends: Mapping[str, int] | None) -> None:
     """Have the file of a session name this computer, without its former team."""
-    store.meta["on_node"] = HOST_NODE
+    store.meta.update(given_to(store.meta, HOST_NODE, ends))
     store.meta.pop("cluster_members", None)
 
 

@@ -154,6 +154,7 @@ class TestPersistenceSaved:
             "bytes": 3,
             "shown_elsewhere": False,
             "pearls": 1,
+            "desks": 0,
             "node": "",
             "node_away": False,
         }

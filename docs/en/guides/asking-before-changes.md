@@ -16,10 +16,10 @@ that on or off, for the whole KT or one creature, and for choosing which tools n
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Ask, or never ask, in the whole KT | Settings → **Setup and tutorial** | Settings (`alt+5`) → **Ask before changes** | `kt setup --approvals ask` or `free` |
+| Ask, or never ask, in the whole KT | Settings → **Setup and tutorial** | `ctrl+k` → **Ask before changes** | `kt setup --approvals ask` or `free` |
 | Answer a question | In the chat | `F2` | |
-| Choose which tools need no answer | Settings → **Tools & Plugins** → `permgate` | | |
-| Switch it for one running creature | The session's Settings → **Tools & Plugins** → `permgate` | Settings → **Plugins** → `permgate` | |
+| Choose which tools need no answer | Settings → **Tools & Plugins** → **Plugins** → `permgate` | | |
+| Switch it for one running creature | The session's Settings → **Tools & Plugins** → **Plugins** → `permgate` | `/plugin` → `permgate` | |
 | Fix it in a creature's own config | | | [`permgate`](../reference/builtin-plugins.md#permgate) under `plugins:` |
 
 ## When a creature asks

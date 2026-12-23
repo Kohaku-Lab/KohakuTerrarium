@@ -92,6 +92,8 @@ class HelloPayload:
             connection it makes. Empty when the client sends none.
         private: Whether nobody can read the connection where it leaves the client;
             None when the client does not say.
+        machine: Id of the computer of the client, the same at every start. Empty
+            when the client sends none.
     """
 
     protocol_version: str
@@ -101,6 +103,7 @@ class HelloPayload:
     capabilities: tuple[str, ...] = field(default_factory=tuple)
     instance: str = ""
     private: bool | None = None
+    machine: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to a plain dict for embedding in an envelope payload."""
@@ -112,6 +115,7 @@ class HelloPayload:
             "capabilities": list(self.capabilities),
             "instance": self.instance,
             "private": self.private,
+            "machine": self.machine,
         }
 
     @classmethod
@@ -146,6 +150,7 @@ class HelloPayload:
             capabilities=capabilities,
             instance=str(data.get("instance") or ""),
             private=None if data.get("private") is None else bool(data["private"]),
+            machine=str(data.get("machine") or ""),
         )
 
 

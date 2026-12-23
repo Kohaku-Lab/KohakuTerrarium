@@ -1212,8 +1212,12 @@ export default {
     `断开 ${node}？该 worker 可以使用有效令牌重新连接。`,
   "cluster.settings.disconnected": ({ node }) => `已断开 ${node}`,
   "cluster.settings.block": "封锁",
-  "cluster.settings.blockConfirm": ({ node }) => `封锁 ${node}？解除封锁前无法重新加入。`,
+  "cluster.settings.blockConfirm": ({ node }) =>
+    `封锁 ${node}？解除封锁前，这台机器换名字也无法重新加入。`,
   "cluster.settings.blocked": ({ node }) => `已封锁 ${node}`,
+  "cluster.settings.isBlocked": "已封锁",
+  "cluster.settings.unblock": "解除封锁",
+  "cluster.settings.unblocked": ({ node }) => `已解除封锁 ${node}`,
   "cluster.settings.spawnClient": "启动客户端…",
   "cluster.settings.rotateToken": "轮换配对令牌",
   "cluster.settings.rotateConfirm": "轮换配对令牌？新加入必须使用新令牌；现有连接不会被剔除。",

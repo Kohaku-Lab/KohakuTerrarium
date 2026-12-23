@@ -159,13 +159,13 @@ terrarium:
 
 - **明確分工的專家團隊。** 兩隻 `swe` 生物透過 `tasks` / `review` / `feedback` 頻道拓樸協作，而 reviewer 角色則由 prompt 驅動。
 - **面向使用者的特權節點。** 見 [privileged-node](privileged-node.md)。它讓使用者只和一隻 agent 對話，再由那隻 agent 去編排整個團隊。
-- **透過輸出接線建立確定性的 pipeline 邊。** 在生物設定裡宣告它的回合結束輸出要自動流向下一階段，不需要依賴 LLM 記得呼叫 `send_message`。
+- **透過輸出接線建立確定性的 pipeline 邊。** 在生物設定裡宣告它的回合結束輸出要自動流向下一階段，不需要依賴 LLM 記得呼叫 `send_channel`。
 - **熱插拔專家。** 不需重啟，就能在工作階段中途加入新生物；現有頻道會直接接上。可以透過命令式 API（`Terrarium.add_creature`、`connect`、`disconnect`）使用，也可以由圖中的生物透過[群組工具](../glossary.md#group-tools--群組工具)（`group_add_node`、`group_channel`、`group_wire`、…）呼叫。
 - **非破壞式監看。** 用 `EventFilter` 訂閱引擎事件流：頻道訊息會和拓樸、生命週期、工具事件一起流過來，而不會與任何 consumer 競爭。
 
 ## 與頻道並存的輸出接線
 
-頻道是原本的答案，而且現在仍然是正確答案，適合處理**條件性與選用流量**：會批准*或*要求修改的 critic、任何人都可讀的狀態廣播、群聊式側通道。這些都依賴生物自己呼叫 `send_message`。
+頻道是原本的答案，而且現在仍然是正確答案，適合處理**條件性與選用流量**：會批准*或*要求修改的 critic、任何人都可讀的狀態廣播、群聊式側通道。這些都依賴生物自己呼叫 `send_channel`。
 
 輸出接線則是另一條框架層級的路徑：生物在設定裡宣告 `output_wiring`，執行期就會在回合結束時，把 `creature_output` TriggerEvent 直接送進目標的事件佇列。沒有頻道、沒有工具呼叫：這個事件走的是和其他 trigger 相同的路徑。
 

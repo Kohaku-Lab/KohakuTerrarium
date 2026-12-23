@@ -1,25 +1,30 @@
-"""Delete the copy that another machine has of a deleted session."""
+"""Delete the copies that other machines have of a deleted session."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.studio.persistence.deletion import (
     Deletion,
     WorkerCopy,
     copy_deleted,
     delete_saved,
     describe_deletion,
+    session_ids,
     waiting_copies,
-    worker_copy,
+    worker_copies,
 )
 from kohakuterrarium.studio.persistence.store import session_targets_of
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions import older_worker
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -52,18 +57,38 @@ def is_connected(service: Any, node: str) -> bool:
 async def describe(
     service: Any, name: str, session_dir: Path, *, run: Run = asyncio.to_thread
 ) -> dict[str, Any] | None:
-    """What deleting a session concerns, on this computer and on its machine.
+    """What deleting a session concerns, on this computer and on its machines.
 
-    ``node_away`` says that the copy there is deleted when the machine is back.
+    ``node`` names the machines with a copy. With ``node_away`` it names only those
+    that are away, whose copies are deleted when they are back.
     """
     found = await run(describe_deletion, name, session_dir)
     if found is None:
         return None
-    ids, node = found.pop("session_ids"), found["node"]
-    connected = is_connected(service, node)
-    if node and connected and not found["files"]:
-        found |= await _files_there(service, node, ids)
-    return found | {"node_away": bool(node) and not connected}
+    ids, nodes = found.pop("session_ids"), found.pop("nodes")
+    away = [node for node in nodes if not is_connected(service, node)]
+    found["desks"] = await count_desks(await run(_ids_of, name, session_dir))
+    present = [node for node in nodes if node not in away]
+    answers = await asyncio.gather(
+        *(_files_there(service, node, ids) for node in present)
+    )
+    for node, there in zip(present, answers, strict=True):
+        found["desks"] += there.pop("desks", 0)
+        if node == nodes[0] and not found["files"]:
+            found |= there
+    return found | {"node": ", ".join(away or nodes), "node_away": bool(away)}
+
+
+def _ids_of(name: str, session_dir: Path) -> set[str]:
+    return session_ids(session_targets_of(name, session_dir))
+
+
+async def count_desks(sessions: set[str]) -> int:
+    """How many desktops of these sessions are kept; 0 when no place answers soon."""
+    try:
+        return len(await asyncio.wait_for(desks_of(sessions), _ASK_SECONDS))
+    except asyncio.TimeoutError:
+        return 0
 
 
 async def _files_there(service: Any, node: str, ids: list[str]) -> dict[str, int]:
@@ -86,17 +111,19 @@ async def delete_session(
     *,
     artifacts: bool = False,
     run: Run = asyncio.to_thread,
-) -> tuple[Deletion, bool]:
-    """Delete a session that does not run, here and on the machine that ran it.
+) -> tuple[Deletion, list[str]]:
+    """Delete a session that does not run, here and on the machines that ran it.
 
-    Returns what was deleted and whether nothing is left to do on that machine.
+    With ``artifacts`` its pictures, other files and desktops go too.
+    Returns what was deleted and the machines that still have to delete their copy.
     """
     mirror = mirror_of(service, session_dir)
+    own = await run(_ids_of, name, session_dir) if artifacts else set()
     ids: tuple[str, ...] = ()
     if mirror is not None:
         targets = await run(session_targets_of, name, session_dir)
-        if targets and (copy := await run(worker_copy, targets, session_dir)):
-            ids = copy.session_ids
+        if targets and (copies := await run(worker_copies, targets, session_dir)):
+            ids = copies[0].session_ids
             mirror.drop(ids)
     try:
         done = await run(partial(delete_saved, name, session_dir, artifacts=artifacts))
@@ -107,9 +134,14 @@ async def delete_session(
     gone = {normalize_session_stem(path) for path in done.files}
     record_of(service).deleted_channels.forget(gone)
     record_of(service).heirs.settle(gone)
-    if done.worker is None:
-        return done, True
-    return done, await delete_copy(service, session_dir, done.worker)
+    if done.files and own:
+        done = replace(done, desks_left=await delete_desks_of(own))
+    waiting = []
+    # One after the other: two workers of one computer may share their folders.
+    for copy in done.workers:
+        if not await delete_copy(service, session_dir, copy):
+            waiting.append(copy.node)
+    return done, waiting
 
 
 async def delete_copy(service: Any, session_dir: Path, copy: WorkerCopy) -> bool:
@@ -118,12 +150,14 @@ async def delete_copy(service: Any, session_dir: Path, copy: WorkerCopy) -> bool
         return False
     ids = list(copy.session_ids)
     try:
-        await service.node_call(
-            "sessions.delete_saved",
-            {"session_ids": ids, "artifacts": copy.artifacts},
-            node=copy.node,
-            timeout=_SECONDS,
-        )
+        if not await _delete_there(service, copy):
+            logger.warning(
+                "a machine with an older KohakuTerrarium keeps its copy of a session "
+                "in a folder that cannot be reached",
+                node_id=copy.node,
+                session_ids=ids,
+            )
+            return False
     except Exception as exc:  # noqa: BLE001 - it is tried again at the next join
         logger.warning(
             "a machine did not delete its copy of a session",
@@ -138,6 +172,23 @@ async def delete_copy(service: Any, session_dir: Path, copy: WorkerCopy) -> bool
         metas.pop(session_id, None)
     forget_graphs(service, ids)
     return True
+
+
+async def _delete_there(service: Any, copy: WorkerCopy) -> bool:
+    """Have a connected machine delete its copy; False when it is too old to find it."""
+    if service.service_for(copy.node).knows_message_ids:
+        args = {"session_ids": list(copy.session_ids), "artifacts": copy.artifacts}
+        try:
+            await service.node_call(
+                "sessions.delete_saved", args, node=copy.node, timeout=_SECONDS
+            )
+            return True
+        except NodeOperationError:
+            pass
+    # A machine from before the operations does not answer a request for one.
+    return await older_worker.delete_there(
+        service.host, copy.node, copy.session_ids, artifacts=copy.artifacts
+    )
 
 
 async def delete_waiting_copies(

@@ -25,6 +25,7 @@ async def join(
     *,
     over: "Wire | None" = None,
     kt_version: str = "",
+    machine: str = "",
 ) -> ClientConnector:
     """Connect a worker called ``name``, which beats as often as a host expects.
 
@@ -37,6 +38,7 @@ async def join(
         token=token,
         heartbeat_interval_seconds=settings.heartbeat_interval_seconds,
         reconnect_initial_delay_seconds=0.1,
+        machine=machine,
     )
     client = ClientConnector(config, WebSocketTransport(), framework_version=kt_version)
     await client.start()

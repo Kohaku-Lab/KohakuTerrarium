@@ -16,12 +16,12 @@ what was spent, knowing what spends it, and setting limits.
 
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
-| Tokens and estimated cost of an open session | The session's Settings → **Cost** | Settings (`alt+5`) → **Cost** | |
-| Tokens per turn of a saved session | History → the session → **Cost** | | |
+| Tokens and estimated cost of an open session | The session's Settings → **Cost** | In full screen (`ctrl+t`): Settings (`alt+5`) → **Cost** | |
+| Tokens per turn of a saved session | **History** → **View** → **Cost** | | |
 | What is left of a Codex or Grok subscription | Settings → **Account** | | |
 | A cheaper model | [Models and keys](models-and-keys.md) | `/model` | `kt model default <name>` |
 | Who writes the session summaries | Settings → **Creature runtime** → **Session summaries** | | |
-| Stop a creature at a limit | **Tools & Plugins** → `budget` | Settings → **Plugins** → `budget` | [`budget`](../reference/builtin-plugins.md#budget) under `plugins:` |
+| Stop a creature at a limit | The session's Settings → **Tools & Plugins** → **Plugins** → `budget` | `/plugin` → `budget` | [`budget`](../reference/builtin-plugins.md#budget) under `plugins:` |
 
 ## How the estimate is made
 

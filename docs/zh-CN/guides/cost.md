@@ -15,12 +15,12 @@ tags:
 
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
-| 看打开中会话的 token 与估计费用 | 会话的设置 → **费用** | Settings（`alt+5`）→ **Cost** | |
-| 看已保存会话每一轮的 token | 历史 → 那个会话 → **Cost** | | |
+| 看打开中会话的 token 与估计费用 | 会话的设置 → **费用** | 全屏（`ctrl+t`）的 Settings（`alt+5`） → **Cost** | |
+| 看已保存会话每一轮的 token | **历史** → **查看** → **Cost** | | |
 | 看 Codex 或 Grok 订阅还剩多少 | 设置 → **账户** | | |
 | 换便宜一点的模型 | [模型与密钥](models-and-keys.md) | `/model` | `kt model default <name>` |
 | 会话摘要由谁撰写 | 设置 → **生物运行** → **会话摘要** | | |
-| 让生物在上限停下来 | **工具与插件** → `budget` | Settings → **Plugins** → `budget` | `plugins:` 底下的 [`budget`](../reference/builtin-plugins.md#budget) |
+| 让生物在上限停下来 | 会话的设置 → **工具与插件** → **插件** → `budget` | `/plugin` → `budget` | `plugins:` 底下的 [`budget`](../reference/builtin-plugins.md#budget) |
 
 ## 估计费用怎么算
 

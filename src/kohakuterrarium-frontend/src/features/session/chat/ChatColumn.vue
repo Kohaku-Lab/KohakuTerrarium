@@ -3,12 +3,15 @@
     <SideConversationHost :side="composer.sideConversation" />
     <ConversationStrip v-if="strip" :narrow="narrow" />
     <div v-if="empty" class="flex-1 min-h-0 flex flex-col items-center pb-6 px-4" :class="$slots.above ? 'justify-center' : 'justify-end'">
-      <ChatEmptyHero :tab-key="tabKey" />
+      <RoomEmpty v-if="room.channel.value" />
+      <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
-    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="narrow ? 'kt-v2-transcript--narrow' : ''" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :reconnecting="chat.wsStatus === 'reconnecting' && !chat.machineMissing && !addressClosed" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || viewport.hasOlderHistory.value" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="viewport.earlierState.value" :earlier-status="earlierStatus" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
+    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="{ 'kt-v2-transcript--narrow': narrow, 'kt-v2-transcript--room': room.channel.value }" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :reconnecting="chat.wsStatus === 'reconnecting' && !chat.machineMissing && !addressClosed" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || viewport.hasOlderHistory.value" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="viewport.earlierState.value" :earlier-status="earlierStatus" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
     <Teleport v-if="viewport.viewportEl.value" :to="viewport.viewportEl.value">
-      <JumpToLatest :show="!empty && !viewport.isNearBottom.value" @jump="jumpToLatest" />
+      <RoomPill v-if="room.channel.value && (room.pill.value || newBelow)" :has-new="newBelow" @latest="jumpToLatest" />
+      <JumpToLatest v-else :show="!empty && !viewport.isNearBottom.value" @jump="jumpToLatest" />
     </Teleport>
+    <RoomActions v-if="room.menu.value" :key="messageId(room.menu.value.row)" />
     <div ref="composerAreaEl" class="shrink-0" :class="$slots.above ? 'kt-v2-chrome' : ''">
       <slot v-if="$slots.above" name="above" :at-end="viewport.isNearBottom.value" :find="viewport.scrollToMessage" />
       <div :class="$slots.above ? 'px-2.5 pt-1.5 pb-2' : empty ? 'px-4' : 'px-4 pb-4 pt-2'" data-test="v2-composer-area">
@@ -18,7 +21,8 @@
             <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
           </div>
           <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" />
-          <ChatComposerBar :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
+          <RoomComposer v-if="room.channel.value" :composer="composer" :tab-key="tabKey" :move-pending="movePending" @pick-file="ctx.openSide('files', { pick: true })" />
+          <ChatComposerBar v-else :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
         </div>
       </div>
     </div>
@@ -32,9 +36,16 @@
 <script setup>
 import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, provide, ref, useSlots, watch } from "vue"
 
+import RoomEmpty from "@/features/room/RoomEmpty.vue"
+import RoomComposer from "@/features/room/composer/RoomComposer.vue"
+import RoomActions from "@/features/room/message/RoomActions.vue"
+import RoomPill from "@/features/room/message/RoomPill.vue"
+import { provideRoom } from "@/features/room/model/room"
+import { isMine, messageId } from "@/features/room/model/rows"
 import SideConversationHost from "@/features/chat/subagent/SideConversationHost.vue"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
+import { provideScreenLink } from "@/features/chat/tools/screenLink"
 import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
 import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
@@ -46,7 +57,7 @@ import { useBottomFootprint } from "@/features/session/chat/useBottomFootprint"
 import { useComposerSend } from "@/features/session/chat/useComposerSend"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
-import { SenderFiles, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
+import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useFirstMessage } from "@/features/shell/newSession/firstMessage"
@@ -57,6 +68,7 @@ import { approvalOf } from "@/features/shell/waiting/approval"
 import { isOpenPrompt } from "@/features/shell/waiting/model"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
+import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { addressClosed } from "@/platform/ws/addressClosed"
 
@@ -64,6 +76,7 @@ import { addressClosed } from "@/platform/ws/addressClosed"
  * One chat column of the session: the transcript of the active
  * conversation (or, as `second`, of the one beside it) in a centered reading
  * column and the composer under it; an empty conversation shows a greeting with the composer centered.
+ * A channel is a room (`features/room/`) with its own composer.
  * `narrow` fits it to the Workspace tab's side column; `strip` shows the
  * conversation chips above it where no rail lists them. On a phone the
  * `above` slot (props `atEnd`, `find(messageId)`) lies on the composer, which
@@ -89,6 +102,7 @@ const tabKey = computed(() => (props.second ? chat.secondTab : chat.activeTab) |
 const column = props.second ? ctx.secondColumn : ctx.column
 const instanceId = computed(() => ctx.instance.value?.id || chat._instanceId || null)
 provideConversationFiles(ctx, () => tabKey.value)
+provideScreenLink(() => ctx.openSide("screen", { creature: fileScope(ctx, tabKey.value).creature }))
 
 watch(
   () => [tabKey.value, chat._instanceGeneration, chat.wsStatus, chat._historyLoaded],
@@ -96,9 +110,11 @@ watch(
   { immediate: true },
 )
 
+const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact })
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions })
 const movePending = computed(() => chat.isWorkspaceMovePending?.(instanceId.value) ?? false)
-const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), onSent: () => viewport.followAfterSend() })
+const composer = useComposerSend({ chat, tabKey, instance: ctx.instance, attachments: column.attachments, movePending, pages: commandPages(ctx, tabKey), answering: room.answering, onSent: () => viewport.followAfterSend() })
+room.useViewport(viewport)
 if (!props.second) useFirstMessage({ chat, tabKey, composer })
 
 const columnEl = ref(null)
@@ -149,8 +165,9 @@ const runningJobs = computed(() => chat.runningJobCountForTab(tabKey.value))
 const recovery = computed(() => chat.modelRecoveryForTab?.(tabKey.value))
 const toolArgs = computed(() => chat.toolArgsProgressForTab?.(tabKey.value) || null)
 const streaming = computed(() => viewport.processing.value && chat.viewsRunningBranch(tabKey.value))
-const showProcessing = computed(() => !!recovery.value || runningJobs.value > 0 || streaming.value)
+const showProcessing = computed(() => !!room.workingLine.value || !!recovery.value || runningJobs.value > 0 || streaming.value)
 const processingLabel = computed(() => {
+  if (room.channel.value) return room.workingLine.value
   const n = runningJobs.value
   if (recovery.value) {
     const key = recovery.value === "waiting" ? "chat.processingRetry" : "chat.processingRecovery"
@@ -163,6 +180,16 @@ const processingLabel = computed(() => {
   if (n) return it("chat.processingWaitingBg", { n })
   return it("chat.processing")
 })
+
+// Whether a creature wrote to the channel while the reader was further up.
+const newBelow = ref(false)
+watch([tabKey, viewport.isNearBottom], ([tab, near], [before] = []) => (near || tab !== before) && (newBelow.value = false))
+watch(
+  () => room.rows.value.at(-1),
+  (last, before) => {
+    if (last && before && last !== before && room.rows.value.includes(before) && !isMine(last) && !viewport.isNearBottom.value) newBelow.value = true
+  },
+)
 
 const detailPending = ref(null)
 async function loadHistoryDetail(key) {
@@ -256,7 +283,7 @@ function insertInDraft(text) {
 }
 
 // The shown column's actions serve the pages and sheets that lie over it.
-const columnActions = { compact: () => composer.compact(), clear: () => composer.clear(), insert: insertInDraft }
+const columnActions = { composer, compact: () => composer.compact(), clear: () => composer.clear(), insert: insertInDraft, focus: () => composer.composerEl.value?.focus() }
 const listen = () => {
   window.addEventListener("keydown", onGlobalKeydown)
   column.actions.value = columnActions
@@ -297,5 +324,23 @@ onUnmounted(unlisten)
 }
 .kt-v2-transcript--narrow :deep(.kt-conversation-list) {
   max-width: none;
+}
+/* The rows of a channel set their own distances. */
+.kt-v2-transcript--room :deep(.kt-conversation-list) {
+  gap: 0;
+}
+.kt-v2-transcript--room :deep(.kt-transcript-message-anchor) {
+  margin-bottom: 0;
+}
+.kt-v2-transcript--room :deep(.kt-transcript-processing) {
+  padding: 0.875rem 0 0;
+}
+@media (pointer: coarse) {
+  .kt-v2-transcript--room :deep(.kt-transcript-viewport) {
+    padding-inline: 0;
+  }
+  .kt-v2-transcript--room :deep(.kt-conversation-list) {
+    padding-inline: 0.875rem;
+  }
 }
 </style>

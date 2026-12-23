@@ -218,6 +218,16 @@ describe("SetupScreen", () => {
     expect(sessions.first).toHaveBeenCalledWith("")
   })
 
+  it("offers the demo before the other ways, under what was found here", async () => {
+    const found = [source("server", { models: ["a"] })]
+    const other = [source("key")]
+    const screen = await open(ownerView({ found, other }))
+    const order = screen
+      .findAll('[data-test^="setup-source-"], [data-test="setup-demo"]')
+      .map((part) => part.attributes("data-test"))
+    expect(order).toEqual(["setup-source-server", "setup-demo", "setup-source-key"])
+  })
+
   it("plays the demo, or the tutorial once a model is connected", async () => {
     const screen = await open()
     await click(screen, "setup-demo")

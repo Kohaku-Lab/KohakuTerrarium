@@ -32,8 +32,8 @@ contributes the tools; nothing about it is built into the framework core.
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
 | Install what it needs | | | `pip install "kohakuterrarium[browser-use]"`, `playwright install chromium` |
-| Switch it on for a running creature, change its options | The session's **Settings** → **Tools & Plugins** → `browser` | Settings (`alt+5`) → **Plugins** → `browser` | |
-| Default for every new session | Settings → **Tools & Plugins** → `browser` | | |
+| Switch it on for a running creature, change its options | The session's **Settings** → **Tools & Plugins** → **Plugins** → `browser` | `/plugin` → `browser` | |
+| Default for every new session | Settings → **Tools & Plugins** → **Plugins** → `browser` | | |
 | Part of a creature | **Studio** → the creature | | `plugins:` in its config |
 
 ## Install

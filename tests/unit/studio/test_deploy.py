@@ -3,10 +3,13 @@
 import asyncio
 import base64
 import hashlib
+from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.studio import deploy as deploy_mod
+from kohakuterrarium.studio.sessions import lifecycle
+from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.loop_witness import LoopWitness
 
 
@@ -124,3 +127,43 @@ class TestDeployCreatureToNode:
                 ]
             },
         }
+
+
+class TestSentAgain:
+    """Against the folder of a real worker."""
+
+    async def test_changed_files_get_a_folder_of_their_own(self, tmp_path, monkeypatch):
+        """What a creature there may use stays as it is."""
+        source = tmp_path / "src" / "ann"
+        source.mkdir(parents=True)
+        async with host_and_worker(tmp_path, monkeypatch) as one:
+            seen = {}
+            for text in ("name: a", "name: b", "name: a", "name: b"):
+                (source / "config.yaml").write_text(text)
+                sent = await deploy_mod.deploy_creature_to_node(
+                    one.service.host, "w1", source
+                )
+                assert seen.setdefault(text, sent) == sent
+            assert len(set(seen.values())) == 2
+            for text, folder in seen.items():
+                assert (Path(folder) / "config.yaml").read_text() == text
+
+    async def test_two_recipes_whose_files_are_called_the_same(
+        self, tmp_path, monkeypatch
+    ):
+        async with host_and_worker(tmp_path, monkeypatch) as one:
+            for team in ("reds", "blues"):
+                folder = tmp_path / team
+                member = folder / "creatures" / "ann"
+                member.mkdir(parents=True)
+                (member / "config.yaml").write_text("name: ann\n")
+                recipe = folder / "terrarium.yaml"
+                recipe.write_text(
+                    f"terrarium:\n  name: {team}\n  creatures:\n"
+                    f"    - {{ name: {team}-ann, base_config: ./creatures/ann }}\n"
+                )
+                started = await lifecycle.start_terrarium(
+                    one.service, config_path=str(recipe), on_node="w1"
+                )
+                [ann] = started.creatures
+                assert ann["name"] == f"{team}-ann"

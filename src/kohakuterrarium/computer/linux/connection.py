@@ -1,0 +1,130 @@
+"""Talk to the program beside a Linux screen over its stdin and stdout."""
+
+import asyncio
+import json
+import subprocess
+from collections.abc import Sequence
+from typing import Any
+
+from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+# One answer is one line; a picture of a large screen stays below this.
+LINE_BYTES = 64 * 1024 * 1024
+CLOSE_S = 3.0
+STDERR_CHARS = 600
+
+
+class HandConnection:
+    """Requests one at a time, each answered by one line.
+
+    A cancelled request is stopped at the other end too, and its answer is taken
+    off the line before the next request goes out.
+    """
+
+    def __init__(self, process: asyncio.subprocess.Process) -> None:
+        self._process = process
+        self._lock = asyncio.Lock()
+        self._number = 0
+        self._said = ""
+        self._errors = asyncio.create_task(self._keep_errors())
+        self._clearing: asyncio.Task | None = None
+
+    @classmethod
+    async def start(cls, command: Sequence[str]) -> "HandConnection":
+        process = await asyncio.create_subprocess_exec(
+            *command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            limit=LINE_BYTES,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        connection = cls(process)
+        try:
+            await connection.ask("ready")
+        except BaseException:
+            await asyncio.shield(connection.close())
+            raise
+        return connection
+
+    @property
+    def alive(self) -> bool:
+        return self._process.returncode is None
+
+    async def ask(self, op: str, **values: Any) -> dict[str, Any]:
+        """Send one request and return its answer; an ``error`` in it raises."""
+        async with self._lock:
+            if self._clearing is not None:
+                await asyncio.shield(self._clearing)
+            self._number += 1
+            number = self._number
+            request = {"id": number, "op": op, **values}
+            exchange = asyncio.create_task(self._exchange(request))
+            try:
+                answer = await asyncio.shield(exchange)
+            except asyncio.CancelledError:
+                self._clearing = asyncio.create_task(self._clear(exchange))
+                raise
+        if "error" in answer:
+            raise ScreenError(answer["error"])
+        return answer
+
+    async def close(self) -> None:
+        """Let the program end by closing its input; end it when it does not."""
+        if self._process.stdin is not None:
+            self._process.stdin.close()
+        try:
+            await asyncio.wait_for(self._process.wait(), CLOSE_S)
+        except asyncio.TimeoutError:
+            self._process.kill()
+            await self._process.wait()
+        await asyncio.wait({self._errors}, timeout=CLOSE_S)
+
+    async def _exchange(self, request: dict[str, Any]) -> dict[str, Any]:
+        await self._send(request)
+        return await self._answer(request["id"])
+
+    async def _clear(self, exchange: asyncio.Task) -> None:
+        """Stop the running request and take its answer; then allow new ones."""
+        try:
+            await self._send({"id": 0, "op": "cancel"})
+            await exchange
+            self._number += 1
+            await self._exchange({"id": self._number, "op": "ready"})
+        except ScreenLostError as exc:
+            logger.debug("The screen was gone while a request was stopped", error=exc)
+        finally:
+            self._clearing = None
+
+    async def _send(self, request: dict[str, Any]) -> None:
+        writer = self._process.stdin
+        try:
+            writer.write(json.dumps(request).encode("utf-8") + b"\n")
+            await writer.drain()
+        except (ConnectionError, RuntimeError):
+            raise self._lost() from None
+
+    async def _answer(self, number: int) -> dict[str, Any]:
+        while True:
+            try:
+                line = await self._process.stdout.readline()
+            except (ValueError, ConnectionError) as exc:
+                raise ScreenLostError(f"the screen's answer was cut: {exc}") from exc
+            if not line:
+                await asyncio.wait({self._errors}, timeout=CLOSE_S)
+                raise self._lost()
+            answer = json.loads(line)
+            if answer.get("id") == number:
+                return answer
+
+    async def _keep_errors(self) -> None:
+        while chunk := await self._process.stderr.read(4096):
+            self._said = (self._said + chunk.decode("utf-8", "replace"))[-STDERR_CHARS:]
+
+    def _lost(self) -> ScreenLostError:
+        said = self._said.strip().splitlines()
+        reason = f": {said[-1]}" if said else ""
+        return ScreenLostError(f"the connection to the screen ended{reason}")

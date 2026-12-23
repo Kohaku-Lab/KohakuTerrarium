@@ -31,8 +31,8 @@ browser 外掛。
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
 |---|---|---|---|
 | 安裝它需要的東西 | | | `pip install "kohakuterrarium[browser-use]"`、`playwright install chromium` |
-| 為執行中的一隻生物打開、改選項 | 工作階段的 **設定** → **工具與外掛** → `browser` | Settings（`alt+5`）→ **Plugins** → `browser` | |
-| 每個新工作階段的預設 | 設定 → **工具與外掛** → `browser` | | |
+| 為執行中的一隻生物打開、改選項 | 工作階段的 **設定** → **工具與外掛** → **外掛** → `browser` | `/plugin` → `browser` | |
+| 每個新工作階段的預設 | 設定 → **工具與外掛** → **外掛** → `browser` | | |
 | 寫進生物本身 | **Studio** → 該生物 | | 生物設定的 `plugins:` |
 
 ## 安裝

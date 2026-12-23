@@ -1,6 +1,6 @@
 ---
 title: Desktop app
-summary: The installed app (Windows and macOS) and `kt app`: what each contains, how the local server is protected, the terminal command, and first-run approval.
+summary: The installed app (Windows, macOS and Linux) and `kt app`: what each contains, how the local server is protected, the terminal command, and first-run approval.
 tags:
   - guides
   - desktop
@@ -15,11 +15,11 @@ between them.
 
 | | Installed app | `kt app` |
 |---|---|---|
-| Get it | `.msi` / `.exe` (Windows), `.dmg` (macOS) from the release page | `pip install kohakuterrarium` |
+| Get it | `.msi` / `.exe` (Windows), `.dmg` (macOS), `.AppImage` / `.deb` / `.rpm` (Linux) from the release page | `pip install kohakuterrarium` |
 | Window | Tauri (system webview) | pywebview |
 | Python | bundled with the app | your interpreter |
 | Updates | new releases install through the launcher's update flow, without reinstalling ([App update](app-update.md)) | `pip install -U` |
-| Platforms | Windows, macOS | Windows, macOS, Linux (best effort) |
+| Platforms | Windows, macOS on Apple silicon, Linux (x64, arm64) | Windows, macOS, Linux (best effort) |
 
 ## Where to set it
 

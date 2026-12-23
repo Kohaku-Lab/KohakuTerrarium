@@ -37,6 +37,9 @@ describe("messages of other creatures", () => {
       channel: "team",
       text: "two",
     })
+    expect(inboundOf(said("p", "carol", [{ type: "text", text: "in parts" }])).text).toBe(
+      "in parts",
+    )
     expect(inboundOf({ id: "t", role: "trigger", content: "clock", triggerContent: "tick" })).toBe(
       null,
     )

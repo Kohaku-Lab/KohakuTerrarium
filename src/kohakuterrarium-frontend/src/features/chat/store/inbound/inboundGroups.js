@@ -3,6 +3,10 @@
  * Those that follow each other were taken (or will be) at one step: one row shows them.
  */
 
+import { extractTextPreview } from "@/features/chat/message/multimodal"
+
+/** The name the user has in a channel. */
+const USER = "human"
 const WAITING_KINDS = new Set(["message", "wire", "channel"])
 
 /** A row of the conversation as the message another creature sent; null for any other row. */
@@ -22,7 +26,7 @@ export function inboundOf(message) {
       id: message.id,
       from: message.sender || "",
       channel: message.channel,
-      text: message.triggerContent || "",
+      text: extractTextPreview(message.triggerContent, Infinity),
     }
   }
   return null
@@ -52,16 +56,17 @@ export function inboundRuns(rows, isInbound) {
   return runs
 }
 
-/** What stands for a sender: its name, or the channel when no name came along. */
-export function senderOf(message) {
+/** What stands for a sender: `you` for the user, its name, or the channel without one. */
+export function senderOf(message, you = USER) {
+  if (message.from === USER && message.channel) return you
   return message.from || (message.channel ? `#${message.channel}` : "")
 }
 
 /** `[{ name, count }]` in the order in which the senders first wrote. */
-export function sendersOf(messages) {
+export function sendersOf(messages, you = USER) {
   const counts = new Map()
   for (const message of messages) {
-    const name = senderOf(message)
+    const name = senderOf(message, you)
     counts.set(name, (counts.get(name) || 0) + 1)
   }
   return [...counts].map(([name, count]) => ({ name, count }))

@@ -1182,8 +1182,12 @@ export default {
   "cluster.settings.disconnectConfirm": "中斷 {node}？該工作節點可使用有效的權杖重新連線。",
   "cluster.settings.disconnected": ({ node }) => `已中斷 ${node}`,
   "cluster.settings.block": "封鎖",
-  "cluster.settings.blockConfirm": ({ node }) => `封鎖 ${node}？在解除封鎖前無法重新加入。`,
+  "cluster.settings.blockConfirm": ({ node }) =>
+    `封鎖 ${node}？在解除封鎖前，這台機器換名字也無法重新加入。`,
   "cluster.settings.blocked": ({ node }) => `已封鎖 ${node}`,
+  "cluster.settings.isBlocked": "已封鎖",
+  "cluster.settings.unblock": "解除封鎖",
+  "cluster.settings.unblocked": ({ node }) => `已解除封鎖 ${node}`,
   "cluster.settings.spawnClient": "啟動用戶端…",
   "cluster.settings.rotateToken": "輪換配對權杖",
   "cluster.settings.rotateConfirm": "輪換配對權杖？新加入必須使用新權杖；現有連線不會中斷。",

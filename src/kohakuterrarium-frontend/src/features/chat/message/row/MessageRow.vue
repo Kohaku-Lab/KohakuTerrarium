@@ -208,8 +208,7 @@
         {{ message.sender.charAt(0).toUpperCase() }}
       </span>
       <span class="text-xs font-semibold" :style="{ color: senderGemColor }">{{ message.sender }}</span>
-      <component :is="siteChipNode" v-if="siteChipNode" />
-      <span class="text-[10px] text-warm-400">{{ message.timestamp }}</span>
+      <span class="text-[10px] text-warm-400">{{ clock }}</span>
     </div>
     <div class="pl-7 text-body">
       <template v-if="message.contentParts?.length">
@@ -254,6 +253,8 @@ import ToolCallBlock from "@/features/chat/tools/ToolCallBlock.vue"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import UIEventBlock from "@/features/chat/message/UIEventBlock.vue"
 import PearlCard from "@/features/canvas/cards/PearlCard.vue"
+import PointingChip from "@/features/canvas/pointing/PointingChip.vue"
+import { isPointing } from "@/features/canvas/pointing/pointing"
 import { WakeWords } from "@/features/gems/lazy"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost.js"
 import WidgetBlock from "@/features/chat/widgets/WidgetBlock.vue"
@@ -274,19 +275,18 @@ import { GEM } from "@/design/format/colors"
 import { useI18n } from "@/platform/i18n/i18n"
 import { around } from "@/platform/i18n/around"
 import { inboundOf } from "@/features/chat/store/inbound/inboundGroups"
+import { clockOf } from "@/features/room/model/rows"
 import { readSkillTurn } from "@/features/chat/message/skillTurn"
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 // Host seam: the pieces a host owns (copy platform, UI-event reply transport,
-// optional site adornment/home-node resolver, markdown origin). Absent =>
+// markdown origin). Absent =>
 // browser defaults, so the Dashboard leaves it uninstalled and the VS Code
 // webview installs the Host-backed implementations.
 const hostActions = useMessageActions()
 const writeClipboard = hostActions?.writeClipboard || copyText
 const markdownOrigin = hostActions?.markdownOrigin ?? null
-const renderSiteChip = hostActions?.renderSiteChip || null
-const resolveHomeNode = hostActions?.resolveHomeNode || (() => "")
 
 // Module-scoped so colors are stable across all MessageRow instances.
 // If this were declared inside <script setup>, each message would have
@@ -385,6 +385,7 @@ function renderSharedContentPart(part) {
       name: part.meta?.source_name || part.file?.name || "",
     })
   }
+  if (isPointing(part)) return h(PointingChip, { part, tab: messageTab.value })
   if (part.type === "file" && part.file?.mime?.startsWith("video/")) {
     return h(VideoFilePreview, { file: part.file })
   }
@@ -472,9 +473,7 @@ const actionContext = () => messageInfo.value
 const skillTurn = computed(() => (props.message.role === "user" ? readSkillTurn(messageInfo.value.text) : null))
 
 const senderGemColor = computed(() => _gemForSender(props.message.sender))
-
-const senderHomeNode = computed(() => resolveHomeNode(props.message))
-const siteChipNode = computed(() => (renderSiteChip ? renderSiteChip(senderHomeNode.value) : null))
+const clock = computed(() => clockOf(props.message, locale.value))
 
 // ── Message actions (copy / edit / regenerate / branch navigators) ──
 const { editing, editText, editAttachments, editTextRestricted, editTextareaEl, editImageInputEl, editFileInputEl, editSaving, editError, branchOperationBusy, branchOperationError, branchOperationPhase, ownsBranchOperation, copyMessage, copyAssistantText, startEdit, cancelEdit, onEditFileChange, removeEditAttachment, confirmEdit, regenerate, hasUserGroups, hasPrevUserGroup, hasNextUserGroup, goToPrevUserGroup, goToNextUserGroup, hasAssistantBranches, hasPrevAssistantBranch, hasNextAssistantBranch, goToPrevAssistantBranch, goToNextAssistantBranch } = useMessageRowActions({ props, chat, messageTab, writeClipboard, t })

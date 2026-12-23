@@ -1,0 +1,86 @@
+"""Talking to a program over its stdin and stdout, against a real small program."""
+
+import asyncio
+import sys
+
+import pytest
+
+from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
+from kohakuterrarium.computer.linux.connection import HandConnection
+from kohakuterrarium.computer.linux.screen import LinuxScreen
+
+# Answers like the hand: ``slow`` runs until ``cancel`` arrives.
+PROGRAM = """
+import json, queue, sys, threading
+asked, stop = queue.Queue(), threading.Event()
+def read():
+    for line in sys.stdin:
+        request = json.loads(line)
+        stop.set() if request["op"] == "cancel" else asked.put(request)
+    asked.put(None)
+threading.Thread(target=read, daemon=True).start()
+while (request := asked.get()) is not None:
+    answer = {"id": request["id"]}
+    match request["op"]:
+        case "ready": stop.clear()
+        case "size": answer |= {"width": 64, "height": 48}
+        case "slow": answer["ended"] = stop.wait(20)
+        case "bad": answer["error"] = "there is no key 'x'"
+        case "die": sys.exit("Xlib.error: display is gone")
+        case "echo": answer["said"] = request["text"]
+    print(json.dumps(answer), flush=True)
+"""
+COMMAND = [sys.executable, "-c", PROGRAM]
+
+
+@pytest.fixture
+async def hand():
+    connection = await HandConnection.start(COMMAND)
+    yield connection
+    await connection.close()
+    assert not connection.alive
+
+
+async def test_answers_come_to_the_one_who_asked(hand):
+    texts = ["琥珀", "b\nc", "d"]
+    answers = await asyncio.gather(*(hand.ask("echo", text=text) for text in texts))
+    assert [answer["said"] for answer in answers] == texts
+
+
+async def test_an_error_is_raised_and_the_connection_goes_on(hand):
+    with pytest.raises(ScreenError, match="no key 'x'"):
+        await hand.ask("bad")
+    assert (await hand.ask("echo", text="on"))["said"] == "on"
+
+
+async def test_a_cancelled_request_is_stopped_over_there(hand):
+    slow = asyncio.create_task(hand.ask("slow"))
+    await asyncio.sleep(0.1)
+    slow.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await slow
+    # the next request gets its own answer, and long before the slow one would end
+    answer = await asyncio.wait_for(hand.ask("echo", text="next"), 10)
+    assert answer["said"] == "next"
+
+
+async def test_the_end_of_the_program_is_a_lost_screen_with_its_last_words(hand):
+    with pytest.raises(ScreenLostError, match="display is gone"):
+        await hand.ask("die")
+    with pytest.raises(ScreenLostError):
+        await hand.ask("echo", text="x")
+
+
+async def test_a_program_that_cannot_start_says_why():
+    with pytest.raises(ScreenLostError, match="no such container"):
+        await HandConnection.start(
+            [sys.executable, "-c", "import sys; sys.exit('no such container')"]
+        )
+
+
+async def test_a_screen_knows_its_size_from_the_start():
+    screen = await LinuxScreen.connect(COMMAND)
+    try:
+        assert screen.size == (64, 48)
+    finally:
+        await screen.close()

@@ -331,20 +331,21 @@ question of that creature; `count` is how many it has.
 
 Delete a session. Accepts stem or full filename. With `?artifacts=true` its
 pictures, videos and other files are deleted too, unless another saved session
-may show them; by default they stay. The copy on the machine that ran the session
-is deleted as well, with its files under the same rule: at once, or when that
-machine is back.
+may show them; by default they stay. The copies on every machine that ran the
+session are deleted as well, with their files under the same rule: at once, or when
+the machine is back.
 
 Response: `{"status": "deleted", "name", "files", "artifacts", "node",
 "node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
-`node` names the machine with a copy (empty without one), and `node_waits` says
-that it still has to delete it.
+`node` names the machines with a copy, separated by commas (empty without one).
+With `node_waits` it names those that still have to delete theirs.
 
 ### `GET /api/sessions/{session_name}/deletion`
 
 What deleting a session concerns, for the question before it: `files` and `bytes`
 (its pictures, videos and other files), `shown_elsewhere` (another saved session
-may show them, so they stay), `pearls`, `node` and `node_away`.
+may show them, so they stay), `pearls`, `node` (the machines with a copy) and
+`node_away` (then `node` names only those that are away).
 
 ### `POST /api/sessions/{session_name}/resume`
 
@@ -1268,7 +1269,8 @@ Outbound:
 - `{"type": "line", "ts", "level", "module", "text"}`: streamed.
 - `{"type": "error", "text"}`.
 
-The server first replays the last ~200 lines, then streams new ones.
+The server first replays the last ~200 lines, then streams new ones. The file is made
+with the first line; until then only `meta` is sent.
 
 ### `WS /ws/daemon/logs`
 
@@ -1448,6 +1450,12 @@ At least one of `message` or `content` must be provided.
 |---|---|---|
 | `type` | `"file"` | yes |
 | `file` | FilePayload | yes |
+
+A file with the `mime` `application/vnd.kt.pointing+json` is a place the user
+points at on the canvas. Its `content` is the JSON object
+`{"pearl_id", "title", "kind", "version", "place": {"element", "text", "lines": [from, to], "box": [left, top, right, bottom], "of"}}`;
+every field of `place` is optional, and `box` holds shares of the width and height
+from 0 to 1 of what `of` names (`page`, `canvas`, `img` or `video`).
 
 ### `ScratchpadPatch`
 

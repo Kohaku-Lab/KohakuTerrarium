@@ -28,6 +28,10 @@ class DeployError(RuntimeError):
     """Raised when a creature bundle cannot be safely deployed."""
 
 
+class BundleConflictError(DeployError):
+    """The folder there holds other files under the same names."""
+
+
 def read_folder(root: Path) -> dict[str, bytes]:
     """The files of a folder by portable relative path.
 
@@ -87,7 +91,8 @@ async def push_bundle(
     """Put a bundle into the folder ``name`` of a machine; returns its path there.
 
     The machine rejects files that differ from what the folder holds already.
-    Conflicts, partial commits and errors there surface as :class:`DeployError`.
+    They surface as :class:`BundleConflictError`, partial commits and errors there as
+    another :class:`DeployError`.
     """
     target = ""
     for group in in_requests(files):
@@ -113,7 +118,7 @@ async def _push(
         )
     conflicts = response.get("conflicts", [])
     if conflicts:
-        raise DeployError(
+        raise BundleConflictError(
             f"deploy to {target_node!r} aborted; hash conflicts on: {conflicts}"
         )
     # A partially committed directory is not a valid creature snapshot.
@@ -137,6 +142,7 @@ async def _push(
 
 __all__ = [
     "MAX_BUNDLE_FILE_BYTES",
+    "BundleConflictError",
     "DeployError",
     "WireFiles",
     "in_requests",

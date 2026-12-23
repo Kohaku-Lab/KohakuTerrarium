@@ -9,8 +9,8 @@ import re
 from typing import Any
 
 from kohakuterrarium.studio.persistence.session_index.exchange import (
-    flatten_text,
     is_user_prompt,
+    prompt_text,
     recent_exchanges,
 )
 
@@ -27,8 +27,6 @@ SUMMARY_PROMPT = (
 )
 
 _SPACE = re.compile(r"\s+")
-# Who sent a prompt that is not of the user; no part of what it is about.
-_SENDER = re.compile(r"^\[direct from [^\]\n]*\]\s*")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s|(?<=[。！？])")
 
 
@@ -44,8 +42,7 @@ def one_line(text: str, limit: int = SUMMARY_LIMIT) -> str:
 def first_prompt(messages: list | None) -> str:
     for message in messages or []:
         if is_user_prompt(message):
-            text = flatten_text(message.get("content"), 2000).strip()
-            text = _SENDER.sub("", text)
+            text = prompt_text(message.get("content"), 2000)
             if text:
                 return text
     return ""

@@ -21,11 +21,11 @@ Concept primer: [boundaries](../concepts/boundaries.md). Packages are how the fr
 |---|---|---|---|
 | Find and install | **Library** → **Browse** | | `kt marketplace search`, `kt install @<name>` |
 | Install from a URL or a folder | **Library** → **Install from source** | | `kt install <url or folder>` |
-| See what is installed | **Library** → **Installed** | Settings (`alt+5`) → **Packages** | `kt list` |
+| See what is installed | **Library** → **Installed** | In full screen (`ctrl+t`): Settings (`alt+5`) → **Packages** | `kt list` |
 | Update | **Library** → **Installed** → **Update** | | `kt update <name>`, `kt update --all` |
 | Uninstall | **Library** → **Installed** → **Uninstall** | | `kt uninstall <name>` |
 | Change the files of a package | **Library** → **Installed** → **Edit files** | | `kt edit @<package>/creatures/<name>` |
-| Add another marketplace | **Library** → **Browse** → **Marketplace sources** | | `kt marketplace add` |
+| Add another marketplace | **Library** → the gear, **Marketplace sources** | | `kt marketplace add` |
 
 ## The official pack: `kt-biome`
 

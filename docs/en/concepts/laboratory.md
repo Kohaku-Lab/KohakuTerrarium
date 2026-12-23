@@ -273,7 +273,9 @@ may be starting on another node.
   since when. It is not carried out later either. A `group_send` message waits.
 - When a creature is removed while the node of one of its children is away, that
   child goes to the creator above when its node is back. The host keeps a note of
-  it in its session folder, so it may be restarted in between.
+  it in its session folder, so it may be restarted in between. If that creator is
+  removed as well after such a restart, before the node is back, the child may be left
+  without a creator.
 - A channel that you delete yourself is deleted on the nodes that are there. One
   that is away deletes it when it is back, unless the graph has a new channel of
   that name by then. A note in the host's session folder waits for that, also over
@@ -603,7 +605,8 @@ Two invariants carry over from the rest of the Lab design:
   folder, computes per-file SHA, pushes via `terrarium.files`,
   atomic rename into `recipe://<name>/...`. Re-pushes are
   idempotent via the hash check, so a worker that already has a
-  recipe doesn't redownload it.
+  recipe doesn't redownload it. Files that changed since, or another
+  recipe of the same name, go into a folder of their own beside it.
 - **`terrarium.node`**: node operations. Studio asks them by name and
   they run on the node that hosts the creature, with the same code for
   the local engine and for a worker: chat, terminal, reading and watching
