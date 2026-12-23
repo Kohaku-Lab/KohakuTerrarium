@@ -37,9 +37,9 @@ from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui import interactions
 from kohakuterrarium.builtins.ktui import shell as ktui_shell
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
+from kohakuterrarium.builtins.ktui import view as ktui_view
 from kohakuterrarium.builtins.ktui.pages.work import output as output_page
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
-from kohakuterrarium.builtins.ktui.view import WORTH_LISTING
 from kohakuterrarium.builtins.ktui.words import WORDS, say
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.agent import Agent
@@ -1936,7 +1936,9 @@ class TestKtuiWorkflow:
 
             await _read_a_running_job(shell, app, "helper")
             await _change_a_note(shell, app)
-            # a call whose output is not there yet says so, and shows it once it ended
+            # a call whose output is not there yet says so, and shows it once it ended;
+            # too short for the list, it stays there while it is read
+            monkeypatch.setattr(ktui_view, "WORTH_LISTING", 600)
             await _type(app, "work quietly")
             await _until(lambda: shell.focused.view.jobs, "the quiet call")
             app.inject({"key": "alt+3"})
@@ -1944,10 +1946,6 @@ class TestKtuiWorkflow:
                 lambda: "output appears when it ends" in "\n".join(app.screen()),
                 "the sentence",
             )
-            # a call this long stays in the list once it ended
-            quiet = next(iter(shell.focused.view.jobs.values()))
-            await _until(lambda: quiet.took() >= WORTH_LISTING, "a call worth listing")
-            assert "output appears when it ends" in "\n".join(app.screen())
             gate.gate.set()
             await _until(lambda: "gate opened" in "\n".join(app.screen()), "its output")
             assert "output appears" not in "\n".join(app.screen())
@@ -1964,6 +1962,9 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: "› ✓ gate" in "\n".join(app.screen()), "the list on it still"
             )
+            # left, it is gone
+            app.inject({"key": "down"})
+            await _until(lambda: "✓ gate" not in "\n".join(app.screen()), "gone")
             app.inject({"key": "esc"})
             await _until(lambda: shell.chrome.page == "chat", "the chat again")
             app.inject({"resize": (100, 30)})
@@ -1978,6 +1979,16 @@ class TestKtuiWorkflow:
             await _type(app, "/stop")
             await _until(lambda: not helper.is_running, "helper stopped")
             await _until(lambda: not kept.exists(), "what its stopped call wrote gone")
+            # narrow, a dot tells how a creature is only by its colour: without, a mark does
+            app.inject({"resize": (80, 30)})
+            await _until(lambda: "● helper" in "\n".join(app.screen()), "the tabs")
+            with monkeypatch.context() as plain:
+                plain.setenv("NO_COLOR", "1")
+                shell.refresh()
+                await _until(lambda: "○ helper" in "\n".join(app.screen()), "stopped")
+                assert "● root" in "\n".join(app.screen())
+            app.inject({"resize": (100, 30)})
+            await _until(lambda: "creatures" in "\n".join(app.screen()), "the rail")
             await _type(app, "/start")
             await _until(lambda: helper.is_running, "helper started again")
 

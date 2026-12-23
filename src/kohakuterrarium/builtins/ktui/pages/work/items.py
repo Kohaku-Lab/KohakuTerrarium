@@ -14,6 +14,7 @@ from kohakuterrarium.terrarium.drive.status_change import actor_text, change_tex
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
+    from kohakuterrarium.builtins.ktui.view_state import Job
 
 NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "goals"
 MEMORY = "memory"
@@ -34,8 +35,12 @@ STATUS_TONE = {
 Groups = list[tuple[str, list[Entry]]]
 
 
-def groups(shell: "KtuiShell", drives: list[dict]) -> Groups:
-    """Every group with something in it; at least one entry that says there is nothing."""
+def groups(
+    shell: "KtuiShell", drives: list[dict], at: str = "", read: "Job | None" = None
+) -> Groups:
+    """Every group with something in it; at least one entry that says there is nothing.
+    ``at``: the entry the list is on, ``read``: its call; it stays while the list is on it.
+    """
     over = [d for d in drives if d["status"] in TERMINAL_STATUSES]
     found = [
         (NEEDS_YOU, waiting(shell)),
@@ -47,7 +52,7 @@ def groups(shell: "KtuiShell", drives: list[dict]) -> Groups:
         (MEMORY, memory(shell)),
         (TEAM_MEMORY, shared_memory(shell, TEAM)),
         (KEPT_MEMORY, shared_memory(shell, KEPT)),
-        (FINISHED, finished(shell, over)),
+        (FINISHED, finished(shell, over, at, read)),
         (MEDIA, media(shell)),
     ]
     return [(title, entries) for title, entries in found if entries] or [
@@ -90,11 +95,17 @@ def running(shell: "KtuiShell") -> list[Entry]:
     return [made for _, made in sorted(found, key=lambda f: f[0])]
 
 
-def finished(shell: "KtuiShell", drives: list[dict]) -> list[Entry]:
-    """Tool calls that took a while, sub-agents and goals, the newest first."""
+def finished(
+    shell: "KtuiShell", drives: list[dict], at: str = "", read: "Job | None" = None
+) -> list[Entry]:
+    """Tool calls that took a while, sub-agents and goals, the newest first, with the one
+    the list is on (see :func:`groups`)."""
     found = []
     for cid, entry in shell.entries.items():
-        for job in entry.view.finished:
+        calls = list(entry.view.finished)
+        if read is not None and read.ended and at == f"job:{cid}:{read.job_id}":
+            calls += [] if read in calls else [read]
+        for job in calls:
             item = (job.name, job.detail, job.took(), f"job:{cid}:{job.job_id}")
             found.append((job.ended or 0.0, _done(job.status, *item)))
         for t in entry.view.traces.items.values():
@@ -102,9 +113,9 @@ def finished(shell: "KtuiShell", drives: list[dict]) -> list[Entry]:
                 item = (t.name, t.task, t.took(), f"trace:{cid}:{t.job_id}")
                 found.append((t.ended or 0.0, _done(t.status, *item)))
     found.sort(key=lambda f: f[0], reverse=True)
-    return [made for _, made in found[:FINISHED_SHOWN]] + [
-        _goal(shell, d) for d in drives
-    ]
+    shown = [made for _, made in found[:FINISHED_SHOWN]]
+    shown += [made for _, made in found[FINISHED_SHOWN:] if made.action == at]
+    return shown + [_goal(shell, d) for d in drives]
 
 
 def _done(status: str, name: str, about: str, took: float, action: str) -> Entry:
