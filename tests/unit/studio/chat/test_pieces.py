@@ -75,3 +75,19 @@ def test_a_very_long_text_becomes_a_file(tmp_path):
     assert message.text.startswith("0 p") and len(message.text) <= 200
     assert message.files == (whole,) and not message.quiet
     assert whole.read_text(encoding="utf-8") == text.strip()
+
+
+def test_many_files_are_several_messages(tmp_path):
+    app = FakeChatApp("t")
+    app.files_limit, app.upload_limit = 2, 25
+    paths = [tmp_path / f"{n}.txt" for n in range(5)]
+    for path, size in zip(paths, (10, 10, 10, 20, 1), strict=True):
+        path.write_bytes(b"0" * size)
+    messages = outgoing(app, "Look", files=[str(path) for path in paths])
+    assert [[f.name for f in m.files] for m in messages] == [
+        ["0.txt", "1.txt"],
+        ["2.txt"],
+        ["3.txt", "4.txt"],
+    ]
+    assert [m.text for m in messages] == ["Look", "", ""]
+    assert [m.quiet for m in messages] == [True, True, False]

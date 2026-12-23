@@ -57,6 +57,8 @@ class Wire:
         # Messages that were dealt with, and the texts of those that were heard.
         self._known: deque[str] = deque(maxlen=KNOWN)
         self._texts: dict[str, str] = {}
+        # From where a place is still to be read, as reading it failed.
+        self._unread: dict[str, str] = {}
         self._connection: Connection = join(kind, token, self._events.put_nowait)
         self._task = asyncio.create_task(self._run(), name=f"chat_wire_{link.id}")
         for place in record.places:
@@ -85,6 +87,7 @@ class Wire:
 
     async def shut(self, place: Place) -> None:
         self.passers_by.pop(place.key, None)
+        self._unread.pop(place.key, None)
         delivery = self.deliveries.pop(place.key, None)
         if delivery is not None:
             await delivery.stop()
@@ -119,11 +122,12 @@ class Wire:
         """Read what was written while there was no connection."""
         again = False
         for place in [p for p in self._record.places if p.link == self.link.id]:
-            if not place.seen:
+            since = self._unread.setdefault(place.key, place.seen)
+            if not since:
                 continue
             delivery = self.deliveries[place.key]
             try:
-                missed = await self.app.history(place.id, place.seen)
+                missed = await self.app.history(place.id, since)
             except ChatRefused as exc:
                 delivery.problem = str(exc)
                 continue
@@ -133,6 +137,9 @@ class Wire:
                 continue
             for message in missed:
                 await self._arrive(message)
+            if missed:
+                place.seen = delivery.newest = missed[-1].id
+            del self._unread[place.key]
             delivery.look()
         if again:
             asyncio.get_running_loop().call_later(

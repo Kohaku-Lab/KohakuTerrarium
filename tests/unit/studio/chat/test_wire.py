@@ -1,6 +1,7 @@
 """``studio/chat/wire.py``: who is heard, and what is caught up."""
 
 from kohakuterrarium.studio.chat.wire import Wire
+from kohakuterrarium.testing.chat_app import FakeChatApp
 
 from tests.helpers.fake_chat import until
 
@@ -77,6 +78,26 @@ async def test_a_history_that_fails_is_read_later(house, chat, monkeypatch):
     await until(lambda: chat.online)
     chat.messages = messages
     assert (await _heard(house, 1)) == [("dm", ["missed"], False)]
+
+
+async def test_a_live_message_does_not_hide_what_was_missed(house, chat, monkeypatch):
+    monkeypatch.setattr("kohakuterrarium.studio.chat.wire.CATCH_UP_AGAIN_S", 0.3)
+    await _linked(house, "dm")
+    await house.leave()
+    house.write("dm", "ann", "missed")
+    history, broken = FakeChatApp.history, [ConnectionError("away")]
+
+    async def history_later(self, place, after):
+        if broken:
+            raise broken.pop()
+        return await history(self, place, after)
+
+    monkeypatch.setattr(FakeChatApp, "history", history_later)
+    await house.enter()
+    await until(lambda: not broken)
+    last = house.write("dm", "ann", "live")
+    await until(lambda: sum(len(t) for _, t, _ in house.listener.heard) == 2)
+    assert house.door.record.places[0].seen == last.id
 
 
 async def test_corrections(house, chat):

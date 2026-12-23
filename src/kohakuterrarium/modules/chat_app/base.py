@@ -23,6 +23,10 @@ class ChatRefused(KTError):
         self.fix = fix
 
 
+class MessageRefused(ChatRefused):
+    """This one message is never accepted; the ones after it may be."""
+
+
 class NotNow(KTError):
     """Nothing may be sent to this place at present; it is tried again later.
 
@@ -111,6 +115,9 @@ class ChatApp(ABC):
     text_limit: int = 2000
     # The largest file that can be sent, in bytes.
     file_limit: int = 10 * 1024 * 1024
+    # How many files go with one message, and how many bytes they are together.
+    files_limit: int = 10
+    upload_limit: int = 25 * 1024 * 1024
     # Whether a text may appear there that the user wrote in KT.
     shows_user: bool = True
     # What the user does to get a token, one sentence each; links in Markdown.
@@ -132,7 +139,8 @@ class ChatApp(ABC):
         """Send one message and return its id.
 
         ``key`` is the same when the same message is sent again. Any error that is
-        not :class:`ChatRefused` or :class:`NotNow` means it may have arrived.
+        not :class:`ChatRefused` or :class:`NotNow` means it may have arrived;
+        :class:`MessageRefused` passes over this message alone.
         """
 
     @abstractmethod
@@ -161,6 +169,7 @@ __all__ = [
     "ChatMessage",
     "ChatRefused",
     "Connected",
+    "MessageRefused",
     "NotNow",
     "Outgoing",
     "PlaceInfo",

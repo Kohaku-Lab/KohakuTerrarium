@@ -14,6 +14,14 @@ SORRY: dict[str, str] = {
     "de": "⚠️ Ich konnte gerade nicht antworten. Ich versuche es weiter und antworte, "
     "sobald es geht; den Grund zeigt KT.",
 }
+NOT_ACCEPTED: dict[str, str] = {
+    "en": "⚠️ A message was not accepted here. You can read it in KT.",
+    "zh-TW": "⚠️ 有一則訊息這裡不接受，可以在 KT 裡看到。",
+    "zh-CN": "⚠️ 有一条消息这里不接受，可以在 KT 里看到。",
+    "ja": "⚠️ ここでは受け付けられなかったメッセージがあります。KT で読めます。",
+    "ko": "⚠️ 여기서 받아들여지지 않은 메시지가 있습니다. KT에서 볼 수 있습니다.",
+    "de": "⚠️ Eine Nachricht wurde hier nicht angenommen. In KT ist sie zu lesen.",
+}
 LANGUAGES = tuple(SORRY)
 
 _KANA = re.compile(r"[\u3041-\u30ff]")
@@ -43,4 +51,4 @@ def language_of(text: str, setup: str) -> str:
     return setup
 
 
-__all__ = ["LANGUAGES", "SORRY", "language_of"]
+__all__ = ["LANGUAGES", "NOT_ACCEPTED", "SORRY", "language_of"]

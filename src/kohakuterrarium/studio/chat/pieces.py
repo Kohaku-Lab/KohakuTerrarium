@@ -39,17 +39,32 @@ def outgoing(
         whole.parent.mkdir(parents=True, exist_ok=True)
         whole.write_text(text, encoding="utf-8")
         parts, attached = parts[:1], [whole, *attached]
-    last = max(len(parts), 1) - 1
+    loads = _loads(app, attached)
+    # The last text and the first files are one message.
+    texts = [*parts, *[""] * max(len(loads) - bool(parts), 0)]
+    files_of = [()] * (len(texts) - len(loads)) + loads
     return [
         Outgoing(
-            text=part,
+            text=text,
             speaker=speaker,
-            files=tuple(attached) if number == last else (),
-            quiet=quiet or number < last,
+            files=load,
+            quiet=quiet or number < len(texts),
         )
-        for number, part in enumerate(parts or [""])
-        if part or attached
+        for number, (text, load) in enumerate(zip(texts, files_of, strict=True), 1)
     ]
+
+
+def _loads(app: ChatApp, files: list[Path]) -> list[tuple[Path, ...]]:
+    """The files of each message, as many together as the app takes."""
+    loads: list[tuple[Path, ...]] = []
+    room = 0
+    for path in files:
+        size = path.stat().st_size
+        if not loads or len(loads[-1]) >= app.files_limit or size > room:
+            loads, room = [*loads, ()], app.upload_limit
+        loads[-1] = (*loads[-1], path)
+        room -= size
+    return loads
 
 
 def split_text(text: str, limit: int) -> list[str]:

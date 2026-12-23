@@ -6,11 +6,13 @@ from typing import Any
 from kohakuterrarium.modules.chat_app.base import (
     ChatApp,
     ChatRefused,
+    MessageRefused,
     NotNow,
     Outgoing,
 )
 from kohakuterrarium.studio.chat.pieces import outgoing
 from kohakuterrarium.studio.chat.record import ChatRecord, Link, Place
+from kohakuterrarium.studio.chat.texts import NOT_ACCEPTED, language_of
 from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.utils.logging import get_logger
 
@@ -71,6 +73,10 @@ class Delivery:
             except NotNow as exc:
                 self._not_sent()
                 again = exc.again_in
+            except MessageRefused as exc:
+                logger.warning("A chat app refuses one message", error=exc.message)
+                await self._pass_over(entry)
+                continue
             except ChatRefused as exc:
                 self._not_sent()
                 self.problem, again = str(exc), REFUSED_WAIT_S
@@ -122,6 +128,20 @@ class Delivery:
             self._record.save()
         place.sent, place.parts = seq, 0
         self._record.save()
+
+    async def _pass_over(self, entry: dict[str, Any]) -> None:
+        """Leave this entry out and say so in the place."""
+        lang = language_of(entry["text"], self._link.language)
+        self.place.sending = None
+        self.place.sent, self.place.parts = entry["seq"], 0
+        self._record.save()
+        try:
+            key = f"{self._link.id}-{entry['seq']}-no"
+            self.newest = await self._app.send(
+                self.place.id, Outgoing(NOT_ACCEPTED[lang]), key
+            )
+        except Exception as exc:  # noqa: BLE001 - KT has the message
+            logger.debug("Nothing was said about a refused message", error=str(exc))
 
     async def _find(self, message: Outgoing, after: str) -> str:
         """The id of ``message`` when the place has it already."""

@@ -2,7 +2,11 @@
 
 import pytest
 
-from kohakuterrarium.modules.chat_app.base import ChatRefused, NotNow
+from kohakuterrarium.modules.chat_app.base import (
+    ChatRefused,
+    MessageRefused,
+    NotNow,
+)
 from kohakuterrarium.testing.chat_app import FakeChatApp
 
 from tests.helpers.fake_chat import until
@@ -108,6 +112,16 @@ async def test_a_refusal_is_shown_and_goes_away(dm, chat):
     await _all_sent(dm)
     assert _bot(chat) == ["Ruby: one", "Ruby: two"]
     assert dm.door.problem_of(place) == ""
+
+
+async def test_a_message_that_is_never_taken_holds_up_nothing(dm, chat):
+    chat.troubles = [MessageRefused("Blocked by the server's rules.")]
+    dm.door.say("bad", source="1")
+    dm.door.say("good", source="2")
+    await until(lambda: "Ruby: good" in chat.texts("dm"))
+    assert "Ruby: bad" not in chat.texts("dm")
+    assert [text for text in chat.texts("dm") if "A message was not" in text]
+    assert "good" in chat.texts("dm")[-1], "the notice stands where the message was"
 
 
 async def test_one_place_in_trouble_does_not_stop_the_other(dm, chat):
