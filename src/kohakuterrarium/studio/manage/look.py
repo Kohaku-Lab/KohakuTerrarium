@@ -9,6 +9,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import projects, startables
+from kohakuterrarium.studio.manage.know.look import know, place_of
 from kohakuterrarium.studio.manage.targets import (
     find_running,
     members,
@@ -38,6 +39,8 @@ async def look(
     at = str(args.get("at") or "").strip()
     search = str(args.get("search") or "").strip()
     last = max(1, min(int(args.get("last") or 3), 20))
+    if (place := place_of(at)) is not None:
+        return Outcome(await know(service, reach, *place, search))
     if search:
         return Outcome(await asyncio.to_thread(_saved, reach, search, None))
     match at:
@@ -51,8 +54,6 @@ async def look(
             return Outcome(await asyncio.to_thread(_catalog))
         case "projects":
             return Outcome(await asyncio.to_thread(_projects, reach))
-        case "machines":
-            return Outcome("Only this computer.")
     session, rest = split_address(at)
     session_id = find_running(service, session)
     if session_id is not None:

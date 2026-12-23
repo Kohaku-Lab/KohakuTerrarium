@@ -1,17 +1,17 @@
 <template>
   <SectionShell :title="t('settings.section.remote')" :hint="t('settings.desc.remote')" :error="remote.error" bare>
     <div class="flex flex-col gap-6">
-      <SettingsGroup v-if="remote.self.device" data-test="remote-device">
+      <SettingsGroup data-place="this-device" v-if="remote.self.device" data-test="remote-device">
         <SettingsRow :title="t('remote.self.title', { name: remote.self.device.name || t('remote.device.unknown') })" :hint="t('remote.self.hint')">
           <KButton size="sm" :disabled="leaving" data-action="leave" @click="leave">{{ t("remote.self.leave") }}</KButton>
         </SettingsRow>
       </SettingsGroup>
       <template v-if="remote.status">
-        <SettingsGroup :title="t('remote.ways.title')" :description="t('remote.ways.hint')" data-test="remote-switch">
+        <SettingsGroup data-place="ways" :title="t('remote.ways.title')" :description="t('remote.ways.hint')" data-test="remote-switch">
           <WayRow v-for="way in remote.status.ways" :key="way.id" :way="way" />
         </SettingsGroup>
         <PairingCard v-if="remote.status.state === 'open'" />
-        <SettingsGroup v-if="remote.status.devices.length" :title="t('remote.devices.title')" :description="t('remote.devices.hint')">
+        <SettingsGroup data-place="devices" v-if="remote.status.devices.length" :title="t('remote.devices.title')" :description="t('remote.devices.hint')">
           <DeviceRow v-for="device in remote.status.devices" :key="device.id" :device="device" />
         </SettingsGroup>
         <OtherPages />

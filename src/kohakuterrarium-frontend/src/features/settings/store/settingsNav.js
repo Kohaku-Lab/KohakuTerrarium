@@ -9,7 +9,10 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 const STORAGE_KEY = "kt.settings.section"
 const DEFAULT_SECTION = "providers"
-const MAX_FRAMES = 40
+// A section that is loaded on its first use takes a moment.
+const MAX_FRAMES = 180
+const SHOWN_MS = 2400
+const KEEP_MS = 150
 
 function remembered() {
   try {
@@ -45,12 +48,34 @@ export function selectSection(id) {
   }
 }
 
+/**
+ * Draw a frame around the card somebody was led to, for a moment. Until then it stays in
+ * its place while the cards above it are filled, unless the user moves the page.
+ */
+function markShown(card) {
+  const again = setInterval(() => card.scrollIntoView({ block: "start" }), KEEP_MS)
+  const moves = ["wheel", "touchstart", "pointerdown", "keydown"]
+  const leave = () => {
+    clearInterval(again)
+    for (const name of moves) window.removeEventListener(name, leave, true)
+  }
+  for (const name of moves) window.addEventListener(name, leave, true)
+  card.classList.add("kt-place-shown")
+  setTimeout(() => {
+    leave()
+    card.classList.remove("kt-place-shown")
+  }, SHOWN_MS)
+}
+
 function revealAnchor(anchor) {
   let frames = 0
   const reveal = () => {
-    const target = document.getElementById(anchor)
+    const target =
+      document.getElementById(anchor) ||
+      document.querySelector(`[data-place=${JSON.stringify(anchor)}]`)
     if (target) {
       target.scrollIntoView({ block: "start" })
+      if (target.dataset.place) markShown(target)
       return
     }
     frames += 1
@@ -66,9 +91,14 @@ export function openSettingsPage() {
   tabs.activateTab("settings")
 }
 
-/** Open the settings tab on ``id``, scrolling to the element ``anchor`` once it has rendered. */
+/**
+ * Open the settings tab on ``id``, scrolling to ``anchor`` once it has rendered: the
+ * ``data-place`` of a card, or the id of an element.
+ */
 export function openSettingsSection(id, { anchor = "" } = {}) {
-  openSettingsPage()
+  const tabs = useTabsStore()
+  tabs.openTab({ kind: "settings", id: "settings", section: id })
+  tabs.activateTab("settings")
   markDirectOpen()
   selectSection(id)
   if (anchor) revealAnchor(anchor)
