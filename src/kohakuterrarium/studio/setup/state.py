@@ -38,7 +38,6 @@ class SetupState:
     lesson: str = ""
     lessons_done: tuple[str, ...] = ()
     practice_dir: str = ""
-    approvals: str = ""
 
 
 def load() -> SetupState:

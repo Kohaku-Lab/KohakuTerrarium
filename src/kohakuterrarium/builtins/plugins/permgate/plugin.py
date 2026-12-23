@@ -5,10 +5,10 @@ output-event bus. Empty ``gated_tools`` means every non-allowlisted tool.
 """
 
 from copy import deepcopy
-from types import SimpleNamespace
 from typing import Any, Callable
 from uuid import uuid4
 
+import kohakuterrarium.builtins.plugins.permgate.asking as asking
 from kohakuterrarium.builtins.plugins.permgate.arguments import (
     describe_args,
     shown_args,
@@ -24,6 +24,15 @@ from kohakuterrarium.modules.plugin.base import (
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# session state: the tools "Always allow" let through
+_ALLOWED = "allowed"
+_NEVER_ASK = {
+    "id": "never_ask",
+    "label": "Never ask again",
+    "description": "no creature asks any more; Settings turns it back on",
+    "style": "secondary",
+}
 
 
 class PermGatePlugin(BasePlugin):
@@ -104,33 +113,25 @@ class PermGatePlugin(BasePlugin):
             "surface": surface if surface in ("modal", "chat") else "modal",
         }
         self.refresh_options()
-        # Session approvals intentionally disappear when the plugin instance ends.
+        # What "Always allow" let through here; the session keeps it as well.
         self._session_approvals: set[str] = set()
         self._context: PluginContext | None = None
+        self._turned_on_by_hand = False
 
     def fork_tool_policy(self) -> Callable[..., Any]:
-        """Gate a sub-agent with live options and approvals private to its run."""
-        approvals: set[str] = set()
+        """Gate a sub-agent with live options and the approvals of the session."""
 
         async def gate(args: dict, **kwargs: Any) -> None:
             policy = PermGatePlugin(**deepcopy(self.get_options()))
-            policy._session_approvals = self._session_approvals | approvals
+            policy._session_approvals = self._session_approvals
+            policy._context = self._context
             tool_name = kwargs.get("tool_name", "")
-            if (
-                not policy._gates_tool(tool_name, kwargs.get("tool"))
-                or tool_name in policy._session_approvals
-            ):
+            if not policy._asks_about(tool_name, kwargs.get("tool")):
                 return
-            parent_context = self._context
-            host = parent_context.host_agent if parent_context is not None else None
-            router = getattr(host, "output_router", None)
-            if router is None:
+            host = self._context.host_agent if self._context is not None else None
+            if getattr(host, "output_router", None) is None:
                 raise PluginBlockError("permgate: approval output is unavailable")
-            policy._context = PluginContext(
-                _host_agent=SimpleNamespace(output_router=router)
-            )
             await policy.pre_tool_execute(args, **kwargs)
-            approvals.update(policy._session_approvals - self._session_approvals)
 
         return gate
 
@@ -150,8 +151,14 @@ class PermGatePlugin(BasePlugin):
         surface = self.options.get("surface", "modal")
         self._surface = surface if surface in ("modal", "chat") else "modal"
 
+    def turned_on_by_hand(self) -> None:
+        self._turned_on_by_hand = True
+
     async def on_load(self, context: PluginContext) -> None:
         self._context = context
+        if self._turned_on_by_hand:
+            self._turned_on_by_hand = False
+            asking.turned_on_by_hand(asking.file_for(context))
         host = context.host_agent
         if host is not None and getattr(host, "output_router", None) is None:
             logger.warning(
@@ -178,12 +185,29 @@ class PermGatePlugin(BasePlugin):
         tool = tool or get_builtin_tool(tool_name)
         return not getattr(tool, "changes_nothing", False)
 
+    def _asks_about(self, tool_name: str, tool: Any = None) -> bool:
+        """Whether this call needs an answer that nobody has given yet."""
+        if not tool_name or not self._gates_tool(tool_name, tool):
+            return False
+        if tool_name in self._session_approvals:
+            return False
+        ctx = self._context
+        if ctx is None:
+            return True
+        allowed = ctx.get_session_state(_ALLOWED) or []
+        return tool_name not in allowed and not asking.is_off(asking.file_for(ctx))
+
+    def _always_allow(self, tool_name: str) -> None:
+        """Remember ``tool_name`` for every creature and sub-agent of the session."""
+        self._session_approvals.add(tool_name)
+        ctx = self._context
+        known = set(ctx.get_session_state(_ALLOWED) or [])
+        ctx.set_session_state(_ALLOWED, sorted(known | {tool_name}))
+
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
         """Gate the tool call on user consent."""
         tool_name = kwargs.get("tool_name", "")
-        if not tool_name or not self._gates_tool(tool_name, kwargs.get("tool")):
-            return None
-        if tool_name in self._session_approvals:
+        if not self._asks_about(tool_name, kwargs.get("tool")):
             return None
 
         ctx = self._context
@@ -195,6 +219,7 @@ class PermGatePlugin(BasePlugin):
         asker = f" (sub-agent {subagent})" if subagent else ""
         shown = shown_args(args)
         event_id = f"permgate_{uuid4().hex[:12]}"
+        choice_file = asking.file_for(ctx)
         event = OutputEvent(
             type="confirm",
             interactive=True,
@@ -217,9 +242,8 @@ class PermGatePlugin(BasePlugin):
                     },
                     {
                         "id": "allow_session",
-                        "label": (
-                            "Always allow in this run" if subagent else "Always allow"
-                        ),
+                        "label": "Always allow",
+                        "description": f"{tool_name}, in this session",
                         "style": "secondary",
                     },
                     {
@@ -227,13 +251,16 @@ class PermGatePlugin(BasePlugin):
                         "label": "Deny",
                         "style": "danger",
                     },
+                    *([_NEVER_ASK] if choice_file is not None else []),
                 ],
                 "default": "deny",
             },
         )
 
         try:
-            reply = await ctx.emit_and_wait(event, timeout_s=self._timeout_s)
+            router = getattr(ctx.host_agent, "output_router", None)
+            with asking.on_screen(event_id, choice_file, router):
+                reply = await ctx.emit_and_wait(event, timeout_s=self._timeout_s)
         except Exception as e:
             # Approval failures are fail-closed so tools never execute implicitly.
             raise PluginBlockError(
@@ -243,7 +270,10 @@ class PermGatePlugin(BasePlugin):
         action = reply.action_id
 
         if action == "allow_session":
-            self._session_approvals.add(tool_name)
+            self._always_allow(tool_name)
+            return None
+        if action == "never_ask" and choice_file is not None:
+            asking.turn_off(choice_file)
             return None
         if action == "allow_once":
             return None

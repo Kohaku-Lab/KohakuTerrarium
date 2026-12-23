@@ -14,7 +14,7 @@ from kohakuterrarium.studio.identity.module_defaults import (
     load_defaults,
     patch_defaults,
 )
-from kohakuterrarium.studio.setup import approvals, state
+from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.utils.config_dir import config_dir
 
 
@@ -43,7 +43,7 @@ def test_an_install_in_use_keeps_working_without_questions():
     _save_a_session()
     assert not approvals.asks() and not approvals.decide()
     assert approvals.gate_defaults() == {}
-    assert state.load().approvals == "own"
+    assert approvals.answered()
 
 
 @pytest.mark.parametrize("enabled", [True, False])
@@ -65,6 +65,23 @@ def test_turning_it_off_and_on_keeps_what_the_user_allowed():
     assert approvals.asks()
     assert _gate(watched=True)["options"]["allowlist"] == ["bash"]
     assert _gate(watched=False) == {}
+
+
+def test_the_question_of_setup_is_open_until_it_was_answered():
+    assert not approvals.answered()
+    approvals.decide()
+    assert not approvals.answered() and approvals.asks()
+    approvals.choose(True)
+    assert approvals.answered()
+
+
+def test_the_gate_edited_in_settings_ends_never():
+    approvals.choose(False)
+    patch_defaults("plugin", "permgate", {}, enabled=True)
+    approvals.default_changed("tool", "bash", True)
+    assert not approvals.asks()
+    approvals.default_changed("plugin", "permgate", True)
+    assert approvals.asks() and approvals.answered()
 
 
 def test_other_defaults_stay_out_of_the_gate_and_of_nobody():

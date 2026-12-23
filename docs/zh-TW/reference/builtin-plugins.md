@@ -359,8 +359,9 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 字元會寫成跳脫序列。超過 64 KB 的值會截斷：該項帶有 `truncated: true` 與
 `size`（整個值的位元組數），`detail` 在那個值的最後一行寫明，整份內容的
 `truncated` 也為 true。選項為 `allow_once`、
-`allow_session`（「Always allow」）與 `deny`。`allow_session` 在這個外掛
-實例存續期間不再詢問該工具，不會持久化。其他任何結果（拒絕、取消、
+`allow_session`（「Always allow」）、`deny` 與 `never_ask`（「Never ask again」）。
+`allow_session` 讓整個工作階段不再詢問該工具：其中每隻 creature 與子代理都算，恢復後也一樣。
+`never_ask` 讓[整個 KT](../guides/configuration.md#改東西前先詢問) 不再詢問。其他任何結果（拒絕、取消、
 `timeout_s` 內沒有回應、bus 錯誤）都會拋 `PluginBlockError`，讓 agent
 把它當成普通工具失敗處理。
 
@@ -374,7 +375,7 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 
 由帶 permgate 的 creature 衍生出來的 creature（`group_add_node`）也執行 permgate，它再衍生的也一樣。它以衍生當下衍生者的
 選項為起點，即使自身設定沒有啟用 permgate。自身設定只能更嚴格：只有兩邊都放行
-的工具才不詢問，`timeout_s` 取較短的一方。「Always allow」不會傳下去。問題出現在
+的工具才不詢問，`timeout_s` 取較短的一方。「Always allow」屬於工作階段，對它同樣有效。問題出現在
 衍生的 creature 自己的輸出上，creature 清單會顯示它在等待。沒有人能回答時，呼叫
 會等到 `timeout_s` 到時為止。沒有 permgate 的衍生者不傳遞任何設定。由使用者啟動的
 creature 不受影響。

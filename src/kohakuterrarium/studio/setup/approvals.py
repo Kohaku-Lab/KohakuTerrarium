@@ -1,17 +1,18 @@
-"""Whether sessions a person watches ask before they change something.
+"""Whether creatures a person watches ask before they change something.
 
-The choice is stored as the ``permgate`` entry of the new-session defaults, so
-Settings shows it and can change it. It is marked for watched sessions: a script
-or a scheduled run has nobody who could answer.
+The user's answer applies to the whole KT. New sessions get it as the
+``permgate`` entry of the new-session defaults, marked for watched sessions: a
+script or a scheduled run has nobody who could answer. "Never" also silences
+every gate that is already running.
 """
 
 from typing import Any
 
+import kohakuterrarium.builtins.plugins.permgate.asking as asking
 from kohakuterrarium.studio.identity.module_defaults import (
     load_defaults,
     patch_defaults,
 )
-from kohakuterrarium.studio.setup import state
 from kohakuterrarium.utils.saved_sessions import any_saved_session
 
 GATE = "permgate"
@@ -23,28 +24,43 @@ def decide() -> bool:
     A new install asks. One that has saved sessions or its own setting for the
     gate keeps what it has.
     """
-    if not state.load().approvals:
+    if not _choice():
         if _configured():
-            state.update(approvals="own")
+            asking.save(asking.host_file(), asking.OWN)
         else:
-            choose(True)
+            _set_default(True)
+            asking.save(asking.host_file(), asking.DEFAULT)
     return asks()
 
 
 def asks() -> bool:
     """What :func:`decide` answers, without settling it."""
-    if state.load().approvals or _configured():
+    if _choice() == asking.FREE:
+        return False
+    if _choice() or _configured():
         return bool(_entry().get("enabled"))
     return True
 
 
+def answered() -> bool:
+    """Whether the user's wish is known, so that setup need not ask for it."""
+    known = _choice()
+    return known != asking.DEFAULT if known else _configured()
+
+
 def choose(ask: bool) -> None:
-    """Turn asking on or off for the sessions that start from now on."""
-    options: dict[str, Any] = {}
-    if ask and not _entry().get("options"):
-        options = {"gated_tools": [], "allowlist": [], "skip_unchanging": True}
-    patch_defaults("plugin", GATE, options, enabled=ask, watched_only=ask)
-    state.update(approvals="ask" if ask else "free")
+    """The user's answer: ask in the sessions from now on, or never ask again."""
+    _set_default(ask)
+    if ask:
+        asking.save(asking.host_file(), asking.ASK)
+    else:
+        asking.turn_off(asking.host_file())
+
+
+def default_changed(module_type: str, name: str, enabled: bool | None) -> None:
+    """The gate's entry was edited in Settings, which is an answer as well."""
+    if (module_type, name) == ("plugin", GATE) and enabled is not None:
+        asking.save(asking.host_file(), asking.OWN)
 
 
 def gate_defaults() -> dict[str, Any]:
@@ -52,6 +68,17 @@ def gate_defaults() -> dict[str, Any]:
     decide()
     entry = _entry()
     return {"plugin": {GATE: entry}} if entry else {}
+
+
+def _set_default(ask: bool) -> None:
+    options: dict[str, Any] = {}
+    if ask and not _entry().get("options"):
+        options = {"gated_tools": [], "allowlist": [], "skip_unchanging": True}
+    patch_defaults("plugin", GATE, options, enabled=ask, watched_only=ask)
+
+
+def _choice() -> str:
+    return asking.load(asking.host_file())
 
 
 def _configured() -> bool:
@@ -62,4 +89,12 @@ def _entry() -> dict[str, Any]:
     return load_defaults(watched=True).get("plugin", {}).get(GATE, {})
 
 
-__all__ = ["GATE", "asks", "choose", "decide", "gate_defaults"]
+__all__ = [
+    "GATE",
+    "answered",
+    "asks",
+    "choose",
+    "decide",
+    "default_changed",
+    "gate_defaults",
+]

@@ -298,6 +298,11 @@ class Terrarium:
         return self._drive_runtime
 
     @property
+    def session_dir(self) -> str | None:
+        """Where new sessions are saved by themselves, or None."""
+        return self._session_dir
+
+    @property
     def host_resources(self) -> bool:
         """Whether creatures here may use host-wide resources.
 
