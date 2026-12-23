@@ -3,6 +3,7 @@
 import pytest
 
 from kohakuterrarium.modules.chat_app.base import (
+    ChatApp,
     ChatRefused,
     MessageRefused,
     NotNow,
@@ -100,6 +101,25 @@ async def test_not_now_waits_for_the_next_word_from_there(dm, chat):
     chat.troubles = [NotNow(again_in=0.05)]
     dm.door.say("soon", source="2")
     await until(lambda: "Ruby: soon" in _bot(chat))
+
+
+async def test_anybody_there_opens_the_way(dm, chat):
+    dm.write("#work", "ann", "hi", to_bot=True)
+    await until(lambda: len(dm.door.record.places) == 2)
+    dm.finish()
+    chat.troubles = [NotNow()]
+    dm.door.say("late answer", source="1", to=[dm.door.find("#work").key])
+    await until(lambda: not chat.troubles)
+    assert "Ruby: late answer" not in chat.texts("#work")
+    dm.write("#work", "eve", "somebody who is not heard")
+    await until(lambda: "Ruby: late answer" in chat.texts("#work"))
+
+
+async def test_without_a_history_it_is_sent_again(dm, chat, monkeypatch):
+    monkeypatch.setattr(FakeChatApp, "history", ChatApp.history)
+    chat.troubles = ["lost"]
+    dm.door.say("answer", source="1")
+    await until(lambda: chat.texts("dm").count("Ruby: answer") == 2)
 
 
 async def test_a_refusal_is_shown_and_goes_away(dm, chat):

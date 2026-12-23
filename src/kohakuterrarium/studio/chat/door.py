@@ -189,6 +189,7 @@ class ChatDoor:
                     "name": link.name,
                     "owner": link.owner_name,
                     "invite_url": link.invite_url,
+                    "pair": _pair(link),
                     "state": wire.state if wire else "problem",
                     "problems": [*([problem] if problem else []), *link.problems],
                     "places": [
@@ -268,13 +269,13 @@ class ChatDoor:
             self._broken[link.id] = str(exc)
             return
         self._wires[link.id] = Wire(
-            link, kind, token, self.record, self._outbox, self.inbox
+            link, kind, token, self.record, self._outbox, self.inbox, self.say
         )
 
     async def _typing(self, place: Place) -> None:
         wire = self._wires.get(place.link)
         if wire is not None:
-            await wire.app.typing(place.id)
+            await wire.app.typing(place.target)
 
     def _show_place(self, place: Place, wire: Wire | None) -> dict[str, Any]:
         passed = wire.passers_by.get(place.key, {}) if wire else {}
@@ -323,8 +324,19 @@ async def _check(kind: type[ChatApp], token: str) -> ChatAccount:
 
 def _describe(link: Link, account: ChatAccount) -> None:
     link.account_id, link.name = account.id, account.name
-    link.owner_id, link.owner_name = account.owner_id, account.owner_name
     link.invite_url, link.problems = account.invite_url, list(account.problems)
+    link.pair_url = account.pair_url
+    if account.owner_id:
+        link.owner_id, link.owner_name = account.owner_id, account.owner_name
+    elif not link.owner_id:
+        link.code = link.code or secrets.token_hex(8)
+
+
+def _pair(link: Link) -> dict[str, str] | None:
+    """What the owner still has to send to the bot, and the link that does it."""
+    if not link.code:
+        return None
+    return {"code": link.code, "url": link.pair_url.replace("{code}", link.code)}
 
 
 __all__ = ["ChatDoor"]

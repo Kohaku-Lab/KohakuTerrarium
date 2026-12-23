@@ -42,12 +42,19 @@ class TurnOver:
 class Conversation:
     """Reads events in order and keeps what belongs to user and creature.
 
-    Turns that a trigger opens are the creature's own; what it says in them counts
-    from the moment the user joins in. One object reads a session on, call by call.
+    A turn is the creature's own unless something in it shows that it is for the
+    user: a message of the user, from there on, or the end of a job that was started
+    for the user. A message that waits for its answer keeps the turn for the user
+    when something else comes in between. One object reads a session on, call by call.
     """
 
-    def __init__(self, to_user: bool = False) -> None:
-        self.to_user = to_user
+    def __init__(self) -> None:
+        # Whether what is said now is for the user.
+        self._to_user = False
+        # Whether the user has written and has no answer yet.
+        self._asked = False
+        # Jobs that were started for the user.
+        self._jobs: set[str] = set()
         # Where another object can go on: the end of the last whole turn.
         self.settled: dict[str, Any] = {}
         self._words: list[str] = []
@@ -64,18 +71,28 @@ class Conversation:
             number = int(event.get("event_id") or 0)
             match event.get("type"):
                 case "user_input" | "user_input_injected":
-                    self.to_user, self._answered = True, False
+                    self._to_user, self._answered = True, False
+                    self._asked = True
                     key = str(event.get("pending_id") or "")
                     text = user_words(event.get("content"))
                     found.append(Said(number, text, by_user=True, key=key))
-                case "trigger_fired":
-                    self.to_user = False
+                case (
+                    "inbound_message" | "trigger_fired" | "activity:wire_inbound"
+                ) if not self._asked:
+                    self._to_user = False
+                case "activity:background_result":
+                    done = {str(job.get("job_id")) for job in event.get("jobs") or ()}
+                    if done & self._jobs:
+                        self._to_user = True
+                    self._jobs -= done
                 case "assistant_round_start":
                     self._words, self._calls = [], False
                 case "text_chunk":
                     self._words.append(str(event.get("content") or ""))
                 case "tool_call" | "subagent_call":
                     self._calls = True
+                    if self._to_user:
+                        self._jobs.add(str(event.get("job_id") or event.get("call_id")))
                 case "tool_result":
                     self._made += made_by(event)
                 case "assistant_image":
@@ -84,10 +101,11 @@ class Conversation:
                     text, files = pictures_of(shown_text("".join(self._words)))
                     self._words = []
                     self._answered = not self._calls
+                    self._asked = self._asked and self._calls
                     if not self._calls:
                         files += [url for url in self._made if url not in files]
                         self._made = []
-                    if self.to_user and (text or files):
+                    if self._to_user and (text or files):
                         found.append(
                             Said(number, text, quiet=self._calls, files=tuple(files))
                         )
@@ -96,19 +114,16 @@ class Conversation:
                 case "activity:interrupt":
                     self._stop = True
                 case "processing_end":
-                    if self._made and self.to_user:
+                    if self._made and self._to_user:
                         found.append(Said(number, "", files=tuple(self._made)))
                     self._made = []
                     stopped = self._stop and not self._answered
                     failed = self._error and not self._answered and not stopped
-                    found.append(TurnOver(number, failed, stopped, self.to_user))
+                    found.append(TurnOver(number, failed, stopped, self._to_user))
                     self._words, self._answered = [], False
                     self._error = self._stop = False
-                    self.settled = {
-                        "event": number,
-                        "ts": event.get("ts") or 0,
-                        "to_user": self.to_user,
-                    }
+                    self._to_user = self._asked = False
+                    self.settled = {"event": number, "ts": event.get("ts") or 0}
         return found
 
 

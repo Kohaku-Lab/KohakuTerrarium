@@ -87,8 +87,14 @@ kt gem chat Ruby                                 # 有哪些地点，谁会被�
 kt gem chat Ruby --place work --hear Eve         # Eve 在那里写过，让它听 Eve 的
 kt gem chat Ruby --place work --everybody on
 kt gem chat Ruby --place ruby --kind mine
+kt gem chat Ruby --place work --collect 30       # 等 30 秒，看还有没有话
+kt gem chat Ruby --place work --typing off
 kt gem chat Ruby --disconnect Rubybot            # 移除机器人与它的 token
 ```
+
+接连写来的几条消息会一起回答。在 `mine` 的地点，Gem 等到 2 秒内没有新消息为止，你还在输入时会等
+久一点；群组则收集 10 秒。Gem 一开始处理，应用里就会显示它正在输入；在群组里只有有人对它说话时
+才显示。
 
 KT 关着时你写的话，启动后会读到。模型连不上时，机器人只说一次，恢复后马上回答。Gem 做的图片
 会跟着回答一起送出，文件最大 10 MB。其他聊天应用可以由扩展包加入，见

@@ -40,8 +40,10 @@ def outgoing(
         whole.write_text(text, encoding="utf-8")
         parts, attached = parts[:1], [whole, *attached]
     loads = _loads(app, attached)
-    # The last text and the first files are one message.
-    texts = [*parts, *[""] * max(len(loads) - bool(parts), 0)]
+    # The last text and the first files are one message where that is possible.
+    caption = app.text_limit if app.caption_limit is None else app.caption_limit
+    together = bool(parts) and len(parts[-1]) <= caption
+    texts = [*parts, *[""] * max(len(loads) - together, 0)]
     files_of = [()] * (len(texts) - len(loads)) + loads
     return [
         Outgoing(
