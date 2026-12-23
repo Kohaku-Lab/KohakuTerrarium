@@ -1,9 +1,12 @@
 """Unit tests for the migration runner."""
 
 import sqlite3
+import tomllib
+from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.api.auth import migrations
 from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
@@ -214,3 +217,15 @@ class TestCustomConnection:
         tables = {row[0] for row in cur.fetchall()}
         assert {"users", "sessions", "api_tokens", "invitations"}.issubset(tables)
         conn.close()
+
+
+def test_an_installed_package_has_every_migration():
+    """The build copies the files that ``pyproject.toml`` lists, no others."""
+    root = Path(__file__).parents[4]
+    listed = tomllib.loads((root / "pyproject.toml").read_text("utf-8"))
+    data = listed["tool"]["setuptools"]["package-data"]
+    folder = Path(migrations.__file__).parent
+    packed = {
+        path for pattern in data[migrations.__name__] for path in folder.glob(pattern)
+    }
+    assert packed >= {path for _version, path in migrations._list_migrations()}

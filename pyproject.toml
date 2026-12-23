@@ -203,6 +203,7 @@ exclude = ["kohakuterrarium-frontend*"]
 "kohakuterrarium.studio.editors" = ["templates_data/*.j2"]
 "kohakuterrarium.cli" = ["scaffold/ui_extension/*.tmpl"]
 "kohakuterrarium.studio.editors.starters" = ["data/*/*.yaml"]
+"kohakuterrarium.api.auth.migrations" = ["*.sql"]
 "kohakuterrarium.packaging.systemd" = ["*.template"]
 "kohakuterrarium" = ["web_dist/**/*", "app_icons/*", "bundled_packages/**/*"]
 
