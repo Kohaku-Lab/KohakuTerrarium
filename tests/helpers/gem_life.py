@@ -52,6 +52,10 @@ class Minds:
         self.read: list[str] = []
         self.prompts: list[str] = []
         self.down = False
+        # So many calls of the Gem's model fail from now on.
+        self.fails = 0
+        # Whether a call waits for ``hold``.
+        self.held = False
         self.hold: asyncio.Event | None = None
 
     def release(self) -> None:
@@ -65,7 +69,9 @@ class Minds:
             return self._worker(last)
         self.prompts.append(system)
         self.read.append(last)
-        if self.down:
+        failing = self.fails > 0
+        self.fails -= self.fails > 0
+        if self.down or failing:
             raise ConnectionError("the model is not reachable")
         said = self.gem.pop(0) if self.gem else "Nothing to do."
         return said(last) if callable(said) else said
@@ -92,7 +98,9 @@ class Mind(ScriptedLLM):
     async def chat(self, messages, **kwargs):
         hold = self._minds.hold
         if hold is not None and "Your life as a Gem" in str(messages[0]):
+            self._minds.held = True
             await hold.wait()
+            self._minds.held = False
         async for chunk in super().chat(messages, **kwargs):
             yield chunk
 
