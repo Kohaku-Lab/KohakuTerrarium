@@ -81,11 +81,25 @@ plugins:
 - **網路閘門**：當 `network=allow` 且設定了 `network_allowlist` 時，
   只有清單上的主機能過；否則在網路允許時全過。當 `network=deny` 時，
   所有網路工具呼叫都會拋 `PluginBlockError`。外掛內建一張以工具名稱
-  為鍵的表（`web_fetch`：其 `url` 參數；`web_search`：`duckduckgo.com`），
+  為鍵的表（`web_fetch`：其 `url` 參數；`web_search`：`duckduckgo.com`，
+  除非工具自己宣告主機），
   工具宣告的 `url_arguments`、`network_hosts`、`network_access` 會加到
   這張表上（見 [自訂模組](../guides/custom-modules.md#宣告網路使用)）。
   使用這些名稱的工具即使什麼都沒宣告也會受管制；每個主機或參數在一次
   呼叫中只檢查一次。
+- **內建工具需要列入允許清單的主機**（網頁本身之外）：
+
+  | 工具 | 主機 |
+  |---|---|
+  | `web_fetch`，`backend: auto` | 無；只有列出 `r.jina.ai` 時才會使用它 |
+  | `web_fetch`，`backend: deepseek` | `api.deepseek.com` |
+  | `web_search` | `duckduckgo.com`；`backend: codex` 為 `chatgpt.com`，DeepSeek 後端為 `api.deepseek.com` |
+  | `image_gen` | `chatgpt.com`，或 Codex 後端自己的 `base_url` 主機 |
+  | `grok_image_gen`、`video_gen` | `api.x.ai`（結果從 xAI 自己的主機下載） |
+
+  `web_fetch` 也會檢查每一次重新導向；它的瀏覽器（`crawl4ai`）在過濾代理之後
+  執行，因此指令碼與嵌入檔案同樣遵守政策。DuckDuckGo 搜尋只有在其他搜尋引擎的
+  主機也列出時才會詢問它們。
 - **網路政策服務**：啟用時外掛也透過 `runtime_services()` 發布
   `network_policy` 服務，供在工具 hook 之外建立連線的元件（例如過濾
   代理）使用。`check(host, port)` 回傳 `None` 表示允許，否則回傳簡短
