@@ -17,6 +17,7 @@ import { settingsAPI } from "@/platform/api/api"
 import { byGeneration } from "@/features/graph/model/data/spawn"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** The spawn limits of the whole KT, for every line whose topmost creature states none. */
 const { t } = useI18n()
@@ -34,11 +35,13 @@ async function save(values) {
   }
 }
 
-onMounted(async () => {
+async function load() {
   try {
     limits.value = await settingsAPI.getSpawn()
   } catch {
     /* A server without the setting shows none. */
   }
-})
+}
+onMounted(load)
+useServerChanged(["settings"], load)
 </script>

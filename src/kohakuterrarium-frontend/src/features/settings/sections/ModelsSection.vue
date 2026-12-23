@@ -45,6 +45,7 @@ import { useModelPresets } from "@/features/settings/models/useModelPresets"
 import { useInnerPage } from "@/features/settings/layout/innerPage"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Settings → Models: the preset list and the editor of the open preset, as a split view (a list-then-page flow on phones). */
 const props = defineProps({
@@ -64,6 +65,7 @@ const page = computed(() => isCompact.value && models.open.value)
 useInnerPage({ back: models.back, isOpen: page })
 
 onMounted(models.load)
+useServerChanged(["settings", "packages"], models.load)
 // A key saved or removed changes which presets are ready.
 watch(() => props.backends, models.load)
 

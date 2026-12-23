@@ -58,6 +58,7 @@ import { useDesktopPopout } from "@/features/shell/popout/useDesktopPopout"
 import { useDesktopSummon } from "@/features/shell/desktop/useDesktopSummon"
 import { useDocumentAttention } from "@/features/attention/store/useDocumentAttention"
 import { useWaitingNotices } from "@/features/shell/waiting/notices"
+import { useFollowSettings } from "@/features/settings/store/followSettings"
 import { useAttentionEffects } from "@/features/attention/store/useAttentionEffects"
 import { useKeyboardShortcuts } from "@/features/shell/commands/useKeyboardShortcuts"
 import { provideCodePin } from "@/features/chat/markdown/codePin"
@@ -137,6 +138,7 @@ useDesktopTrayMenu()
 useDocumentAttention()
 useAttentionEffects()
 useWaitingNotices()
+useFollowSettings()
 useBuiltinCommands()
 provideCodePin((block) => useCanvasStore().pinBlock(block))
 

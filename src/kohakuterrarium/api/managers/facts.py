@@ -23,7 +23,8 @@ from kohakuterrarium.utils.host_api import own_port
 def server_facts(app: Any, user: User | None, service: Any) -> dict[str, Any]:
     """The facts for one account; blocks. Asked often, so it searches for nothing.
 
-    ``runs_host`` says whether it sees the settings of the whole KT; without that,
+    ``runs_host`` says whether it sees the settings of the whole KT, ``changes_host``
+    whether it changes them with its login alone; without the first,
     only what concerns the account itself is in it.
     """
     state = app.state
@@ -32,6 +33,8 @@ def server_facts(app: Any, user: User | None, service: Any) -> dict[str, Any]:
     runs_host = not accounts or (user is not None and user.role == "admin")
     facts: dict[str, Any] = {
         "runs_host": runs_host,
+        # Without accounts the page asks everybody for the admin token, if there is one.
+        "changes_host": runs_host and (accounts or not config.admin_token_enabled),
         "accounts": {"on": accounts, "name": user.username if user else ""},
         "machines": _machines(state, service),
     }

@@ -34,7 +34,8 @@ export const attentionPrefDefaults = {
 
 const state = reactive({ ...attentionPrefDefaults })
 
-function hydrateAttentionPrefs() {
+/** Read the choices again from where this browser keeps them. */
+export function hydrateAttentionPrefs() {
   for (const [name, key] of Object.entries(ATTENTION_PREF_KEYS)) {
     state[name] = !!getHybridPrefSync(key, attentionPrefDefaults[name], { json: true })
   }
