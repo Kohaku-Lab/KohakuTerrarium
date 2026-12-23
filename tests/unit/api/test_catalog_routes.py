@@ -104,8 +104,12 @@ class TestServerInfoRoute:
 
         r = _client(server_info_mod.router).get(PREFIX)
         assert r.status_code == 200
-        # Route reports the live process cwd + platform verbatim.
-        assert r.json() == {"cwd": os.getcwd(), "platform": sys.platform}
+        # Without accounts a new session works where the server does.
+        assert r.json() == {
+            "cwd": os.getcwd(),
+            "workdir": os.getcwd(),
+            "platform": sys.platform,
+        }
 
 
 # ── /creatures_scan ────────────────────────────────────────────
