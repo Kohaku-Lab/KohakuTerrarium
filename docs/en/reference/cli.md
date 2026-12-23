@@ -708,7 +708,7 @@ wakes by itself. Gems live in the KT server: every command talks to the running
 one and starts one in the background when there is none.
 
 ```
-kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
 ```
 
 - `--json`: print what the server answers. `<gem>` is a name or an id.
@@ -723,6 +723,8 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | r
 | `rest` | `rest <gem> [--end]` | Rest until the next morning; `--end` ends the rest. |
 | `diary` | `diary <gem> [-n N]` | What it did, newest first (default 10 entries). |
 | `work` | `work <gem> [words ...] [--wake WHEN]` | Its open list; with words, a new entry. |
+| `connect` | `connect <gem> [--app APP]` | Connect a bot of a chat app such as Discord, step by step. `--app` chooses one when several are installed. See [the guide](../guides/gems.md#in-discord). |
+| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | Where it is connected and who is heard there; with flags, change it. |
 | `set` | `set <gem> <key=value ...>` | Change settings, see [the guide](../guides/gems.md#settings). |
 | `remove` | `remove <gem>` | Remove it with its list and diary. Its sessions stay. |
 

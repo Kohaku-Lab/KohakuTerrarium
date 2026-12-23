@@ -1,0 +1,139 @@
+"""Cut a long text into messages an app accepts."""
+
+import re
+from pathlib import Path
+
+from kohakuterrarium.modules.chat_app.base import ChatApp, Outgoing
+
+# A text longer than this many messages is sent as its beginning and a file.
+LONGEST = 5
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
+
+def outgoing(
+    app: ChatApp,
+    text: str,
+    *,
+    speaker: str = "",
+    files: list[str] | None = None,
+    quiet: bool = False,
+    whole: Path | None = None,
+) -> list[Outgoing]:
+    """The messages for ``text``; the files come with the last one.
+
+    ``whole`` is where a text that is too long is written, to be sent as a file.
+    """
+    attached, missing = [], []
+    for name in files or []:
+        path = Path(name)
+        if not path.is_file():
+            missing.append(f"📎 {path.name} ✗")
+        elif path.stat().st_size > app.file_limit:
+            megabytes = app.file_limit // (1024 * 1024)
+            missing.append(f"📎 {path.name} (> {megabytes} MB): {path}")
+        else:
+            attached.append(path)
+    text = "\n".join([text, *missing]).strip()
+    parts = split_text(text, app.text_limit)
+    if len(parts) > LONGEST and whole is not None:
+        whole.parent.mkdir(parents=True, exist_ok=True)
+        whole.write_text(text, encoding="utf-8")
+        parts, attached = parts[:1], [whole, *attached]
+    loads = _loads(app, attached)
+    # The last text and the first files are one message.
+    texts = [*parts, *[""] * max(len(loads) - bool(parts), 0)]
+    files_of = [()] * (len(texts) - len(loads)) + loads
+    return [
+        Outgoing(
+            text=text,
+            speaker=speaker,
+            files=load,
+            quiet=quiet or number < len(texts),
+        )
+        for number, (text, load) in enumerate(zip(texts, files_of, strict=True), 1)
+    ]
+
+
+def _loads(app: ChatApp, files: list[Path]) -> list[tuple[Path, ...]]:
+    """The files of each message, as many together as the app takes."""
+    loads: list[tuple[Path, ...]] = []
+    room = 0
+    for path in files:
+        size = path.stat().st_size
+        if not loads or len(loads[-1]) >= app.files_limit or size > room:
+            loads, room = [*loads, ()], app.upload_limit
+        loads[-1] = (*loads[-1], path)
+        room -= size
+    return loads
+
+
+def split_text(text: str, limit: int) -> list[str]:
+    """Parts of at most ``limit`` characters, cut between paragraphs where possible.
+
+    A code block that is too long is closed in one part and opened again in the next.
+    """
+    parts: list[str] = []
+    current = ""
+    for block in _blocks(text.strip()):
+        if len((current + block).strip()) <= limit:
+            current += block
+            continue
+        parts.append(current)
+        *full, current = _cut_block(block, limit)
+        parts += full
+    return [part.strip("\n") for part in [*parts, current] if part.strip()]
+
+
+def _blocks(text: str) -> list[str]:
+    """Paragraphs and code blocks, each with the line ends that follow it."""
+    blocks, lines, fence = [], [], ""
+    for line in text.splitlines(keepends=True):
+        mark = _FENCE.match(line)
+        if fence:
+            lines.append(line)
+            if mark and _closes(line, fence):
+                blocks, lines, fence = [*blocks, "".join(lines)], [], ""
+            continue
+        if mark:
+            blocks, lines, fence = [*blocks, "".join(lines)], [], mark.group(1)
+        lines.append(line)
+        if not line.strip():
+            blocks, lines = [*blocks, "".join(lines)], []
+    return [block for block in [*blocks, "".join(lines)] if block]
+
+
+def _closes(line: str, fence: str) -> bool:
+    mark = line.strip()
+    return mark.startswith(fence) and not mark.strip(fence[0])
+
+
+def _cut_block(block: str, limit: int) -> list[str]:
+    """One block in parts, cut between lines, else between words."""
+    if len(block.strip()) <= limit:
+        return [block]
+    mark = _FENCE.match(block)
+    lines = block.splitlines(keepends=True)
+    opening = closing = ""
+    if mark and len(lines[0]) < limit // 4:
+        opening, closing = lines[0], mark.group(1)
+        lines = lines[1:]
+        if lines and _closes(lines[-1], closing):
+            lines = lines[:-1]
+    room = limit - len(opening) - len(closing) - 1
+    parts, current = [], ""
+    for line in lines:
+        while len(current) + len(line.rstrip("\n")) > room:
+            if current.strip():
+                parts, current = [*parts, current], ""
+                continue
+            space = line.rfind(" ", room // 2, room)
+            at = space + 1 if space > 0 else room
+            parts, line = [*parts, line[:at]], line[at:]
+        current += line
+    parts.append(current)
+    if not closing:
+        return parts
+    return [f"{opening}{part.rstrip()}\n{closing}\n" for part in parts if part.strip()]
+
+
+__all__ = ["LONGEST", "outgoing", "split_text"]

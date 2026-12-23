@@ -48,6 +48,8 @@ class Desk:
         self._home = home
         self._changed = changed
         self.agent: Any = None
+        # Its chat apps; set by the Gem.
+        self.places: Any = None
         # What it did since the wake began, for the diary.
         self.did: list[dict[str, Any]] = []
 
@@ -57,7 +59,7 @@ class Desk:
         return agent is not None and agent is self.agent
 
     def prompt(self) -> str:
-        return prompt(self._gem)
+        return "\n\n".join(filter(None, (prompt(self._gem), self.places.prompt())))
 
     async def call(self, name: str, args: dict[str, Any]) -> Outcome:
         """Carry out one tool call of the Gem."""
@@ -72,10 +74,11 @@ class Desk:
 
     # The book
 
-    def tell(self, text: str) -> Outcome:
+    def tell(self, text: str, files: list[str]) -> Outcome:
         result = self._folder.results.add(
-            text, now=self._now(), settings=self._gem.settings
+            text, now=self._now(), settings=self._gem.settings, files=files
         )
+        self.places.told(result)
         when = ""
         if result["ring_at"] > self._now():
             zone = zone_of(self._gem.settings.timezone)
@@ -84,6 +87,9 @@ class Desk:
             f"The user has it{when}.",
             did={"do": "told", "result": result["id"], "text": text},
         )
+
+    def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
+        return self.places.post(address, text, files)
 
     def follow(self, path: str, *, always: bool) -> None:
         self._watcher.follow(path, always=always)
