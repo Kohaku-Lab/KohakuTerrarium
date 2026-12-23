@@ -1,6 +1,6 @@
 """Which machine continues a saved session, and which ones did before."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, MutableMapping
 from typing import Any
 
 HOST_NODE = "_host"
@@ -35,6 +35,19 @@ def given_to(
     return {_NOW: node, _BEFORE: before, _ENDS: kept}
 
 
+def is_of_worker(meta: Mapping[str, Any]) -> bool:
+    """Whether a worker has a saved session."""
+    return bool(meta.get(_NOW)) and meta.get(_NOW) != HOST_NODE
+
+
+def take_from_worker(
+    meta: MutableMapping[str, Any], ends: Mapping[str, int] | None
+) -> None:
+    """Have a session name this computer from now on, without its former team."""
+    meta.update(given_to(meta, HOST_NODE, ends))
+    meta[TEAM_KEY] = []
+
+
 def ends_left_by(meta: Mapping[str, Any], node: str) -> dict[str, int] | None:
     """What the session had when another machine took it from ``node``, if known."""
     return (meta.get(_ENDS) or {}).get(node)
@@ -54,5 +67,7 @@ __all__ = [
     "TEAM_KEY",
     "ends_left_by",
     "given_to",
+    "is_of_worker",
+    "take_from_worker",
     "workers_of",
 ]
