@@ -467,7 +467,7 @@ class TestApiStudioJourney:
             "/api/studio/validate/creature", json={"config": creature_config}
         )
         assert resp.status_code == 200
-        assert resp.json() == {"ok": True, "errors": []}
+        assert resp.json() == {"ok": True, "errors": [], "warnings": []}
 
         # A config referencing a non-existent builtin tool fails
         # validation with the exact ``unknown_builtin_tool`` code.
