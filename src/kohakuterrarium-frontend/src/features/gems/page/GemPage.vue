@@ -20,7 +20,7 @@
     </header>
     <div class="flex-1 min-h-0 flex">
       <main :key="view" class="flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5">
-        <p v-if="error" class="m-0 mb-3 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
+        <p v-if="error && !serverSilent" class="m-0 mb-3 kt-text-body text-coral-shadow dark:text-coral-light break-words" role="alert">{{ error }}</p>
         <p v-if="gem?.failures" class="m-0 mb-3 kt-text-body text-warm-700 dark:text-warm-200" data-test="gem-failed">
           <span class="i-carbon-warning-alt text-coral mr-1.5" />{{ t("gems.page.failed", { when: whenNext(gem.next_wake.at, t, locale.locale), error: troubleText(gem.trouble, t) }) }} <a v-if="gem.trouble?.kind === 'model'" :href="CONNECT" :class="LINK" data-test="gem-connect">{{ t("gems.setup.connect") }}</a>
         </p>
@@ -57,6 +57,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { filesAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { saveBlob } from "@/platform/clipboard/clipboardMedia"
+import { serverSilent } from "@/platform/ws/serverSilent"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** One Gem: what it does now or when it wakes, its diary, its list and its settings. Talking to it is a session like any other. */
