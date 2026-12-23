@@ -143,6 +143,16 @@ def _find(engine: "Terrarium", guest: "Creature", name: str) -> "Creature":
     return engine._creatures[found.target_id]
 
 
+async def answer_text(reply: ReplyCapture) -> str:
+    """What was written in the turn a question caused, once that turn is over."""
+    if not reply.joined:
+        reply.close()
+    parts = []
+    while (chunk := await reply.chunks.get()) is not None:
+        parts.append(chunk)
+    return "".join(parts).strip() or _NO_TEXT
+
+
 async def _return_answer(
     guest: "Creature",
     target: "Creature",
@@ -150,12 +160,7 @@ async def _return_answer(
     asked: str,
 ) -> None:
     """Hand the guest the text of the turn its question caused."""
-    if not reply.joined:
-        reply.close()
-    parts = []
-    while (chunk := await reply.chunks.get()) is not None:
-        parts.append(chunk)
-    text = "".join(parts).strip() or _NO_TEXT
+    text = await answer_text(reply)
     event = create_creature_output_event(
         source=target.name,
         target=guest.name,

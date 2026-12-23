@@ -52,6 +52,14 @@ const CHUNK_GROUPS = [
   ...views.groups,
 ]
 
+// Browsers keep a built file for good under its name. Hashes of 10 characters set these
+// names apart from those of 8, which may be kept with a type no page can use.
+const FILE_NAMES = {
+  entryFileNames: "assets/[name]-[hash:10].js",
+  chunkFileNames: "assets/[name]-[hash:10].js",
+  assetFileNames: "assets/[name]-[hash:10][extname]",
+}
+
 export default defineConfig({
   plugins: [
     VueRouter({
@@ -103,11 +111,13 @@ export default defineConfig({
       },
     },
   },
+  worker: { rollupOptions: { output: FILE_NAMES } },
   build: {
     outDir: "../kohakuterrarium/web_dist",
     emptyOutDir: true,
     rollupOptions: {
       output: {
+        ...FILE_NAMES,
         advancedChunks: { groups: CHUNK_GROUPS },
       },
     },

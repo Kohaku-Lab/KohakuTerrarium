@@ -24,7 +24,7 @@ from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_g
 from kohakuterrarium.studio.persistence.viewer.exchanges import build_exchanges_payload
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.registry import session_pwd
-from kohakuterrarium.terrarium.service.direct import question_of
+from kohakuterrarium.terrarium.service.direct import Question, question_of
 
 LISTED = 30
 LINE = 160
@@ -116,9 +116,13 @@ def _waiting(service: Any, caller: Caller) -> str:
             continue
         for creature in members(service, session_id):
             question = question_of(creature)
-            if question is None or question.is_approval:
+            if question is None:
                 continue
             word = session_name(service, session_id)
+            if question.is_approval:
+                if caller.kind == "symbiont":
+                    lines.append(_approval(question, word))
+                continue
             line = f'{question.id} from {creature.name} in {word} "{name}": '
             line += question.text
             if question.choices:
@@ -126,6 +130,12 @@ def _waiting(service: Any, caller: Caller) -> str:
                 line += f" [{' | '.join(labels)}]"
             lines.append(line)
     return "\n".join(lines) or "Nobody waits for an answer."
+
+
+def _approval(question: Question, session: str) -> str:
+    about = f": {cut(question.detail, EXCHANGE)}" if question.detail else ""
+    who = f"{session}/{question.creature.name}"
+    return f"{who} waits for approval of {question.tool}{about}"
 
 
 def _session(service: Any, session_id: str, rest: str, last: int) -> str:

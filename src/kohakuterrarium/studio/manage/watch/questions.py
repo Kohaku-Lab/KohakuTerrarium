@@ -2,8 +2,8 @@
 
 from typing import Any
 
-from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.manage.unattended import started_by
+from kohakuterrarium.studio.manage.watch.listener import Listener
 from kohakuterrarium.terrarium.service.direct import (
     Question,
     close_question,
@@ -15,11 +15,11 @@ logger = get_logger(__name__)
 
 
 class Questions:
-    """The waiting questions of a Gem's own session and of those it started."""
+    """The waiting questions of a manager's own session and of those it started."""
 
-    def __init__(self, engine: Any, gem: Gem) -> None:
+    def __init__(self, engine: Any, listener: Listener) -> None:
         self._engine = engine
-        self._gem = gem
+        self._listener = listener
         self._since: dict[str, tuple[float, Question]] = {}
 
     def look(self, session_id: str | None, now: float) -> None:
@@ -34,20 +34,20 @@ class Questions:
                 self._since[question.id] = (now, question)
 
     def next_due(self) -> float | None:
-        minutes = self._gem.settings.unanswered_minutes
+        minutes = self._listener.settings.unanswered_minutes
         if not minutes or not self._since:
             return None
         return min(since for since, _ in self._since.values()) + minutes * 60
 
     async def close_old(self, now: float) -> None:
         """Close what has waited too long; a creature may ask the next one then."""
-        limit = self._gem.settings.unanswered_minutes * 60
+        limit = self._listener.settings.unanswered_minutes * 60
         for question_id, (since, question) in list(self._since.items()):
             if not limit or since + limit > now:
                 continue
             del self._since[question_id]
             try:
-                await close_question(question, user=self._gem.name)
+                await close_question(question, user=self._listener.name)
             except Exception as exc:  # noqa: BLE001 - its creature may be gone
                 logger.warning("Question not closed", error=str(exc))
             self.look(question.creature.graph_id, now)
@@ -56,8 +56,8 @@ class Questions:
         store = self._engine._session_stores.get(session_id)
         if store is None:
             return False
-        own = str(store.path) == self._gem.state.session_path
-        return own or started_by(store).get("id") == self._gem.id
+        own = str(store.path) == self._listener.state.session_path
+        return own or started_by(store).get("id") == self._listener.id
 
 
 __all__ = ["Questions"]

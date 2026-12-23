@@ -377,6 +377,7 @@ function mapConversation(data, hostScope) {
     creatures: data.creatures || [],
     last_active: data.last_active || null,
     project: data.project || null,
+    started_by: data.started_by || "",
     turn: data.turn || null,
     waiting: data.waiting || [],
     asks: data.asks || [],

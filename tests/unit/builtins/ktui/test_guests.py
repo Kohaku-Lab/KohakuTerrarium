@@ -29,17 +29,31 @@ class _Engine:
             {**row, "guest_id": "g2", "name": "codex", "here": False},
         ]
         self.open_ = [{"guest_id": "i1", "privileged": True, "expires_at": time.time()}]
+        self.manageable = True
 
     async def guests(self):
         if self.error:
             raise self.error
-        return {"guests": list(self.guests_), "invitations": list(self.open_)}
+        return {
+            "guests": list(self.guests_),
+            "invitations": list(self.open_),
+            "manageable": self.manageable,
+        }
 
     async def invite_guest(self, privileged):
         self.calls.append(("invite", privileged))
         made = {"guest_id": "i2", "privileged": privileged, "expires_at": time.time()}
         self.open_.append(made)
         return {**made, "code": CODE}
+
+    async def invite_manager(self):
+        self.calls.append(("invite", "whole KT"))
+        made = {"guest_id": "i3", "whole_kt": True, "expires_at": time.time()}
+        self.open_.append(made)
+        return {**made, "code": CODE}
+
+    async def remove_manager(self, guest_id):
+        self.calls.append(("remove from KT", guest_id))
 
     async def remove_guest(self, guest_id):
         self.calls.append(("remove", guest_id))
@@ -115,6 +129,31 @@ async def test_the_invitation_has_the_rights_that_were_chosen(kind):
     assert kind in shell.asked[1].title
 
 
+async def test_one_is_invited_to_manage_the_whole_kt():
+    shell = _Shell("invite:whole-kt", "close")
+    await shell.guests.open()
+    assert shell.engine.calls == [("invite", "whole KT")]
+    assert f"kt-link join {CODE}\n" in shell.asked[1].body
+    assert "manages KT" in shell.asked[1].title
+
+
+async def test_a_server_nobody_can_manage_offers_only_the_session():
+    shell = _Shell(None)
+    shell.engine.manageable = False
+    await shell.guests.open()
+    values = [i["value"] for i in shell.asked[0].items]
+    assert values[:3] == ["invite:normal", "invite:privileged", "guest:g1"]
+
+
+async def test_one_that_manages_kt_is_taken_out_of_kt():
+    shell = _Shell("guest:m1")
+    row = {"guest_id": "m1", "name": "claude", "here": False, "whole_kt": True}
+    shell.engine.guests_.append(row)
+    await shell.guests.open()
+    assert ("remove from KT", "m1") in shell.engine.calls
+    assert not [c for c in shell.engine.calls if c[0] == "remove"]
+
+
 async def test_copying_keeps_the_card_and_takes_the_lines_that_are_shown():
     shell = _Shell("invite:normal", "copy", "machine", "copy", None)
     await shell.guests.open()
@@ -144,16 +183,16 @@ async def test_the_card_closes_when_the_agent_has_joined():
     assert shell.said == []
 
 
-@pytest.mark.parametrize("sure, calls", [(True, ["g1"]), (False, []), (None, [])])
-async def test_taking_one_out_asks_first(sure, calls):
-    shell = _Shell("guest:g1", sure)
+async def test_one_is_taken_out_at_once():
+    shell = _Shell("guest:g1")
     await shell.guests.open()
-    assert shell.asked[1].question == "Remove claude from the session?"
-    assert [c[1] for c in shell.engine.calls if c[0] == "remove"] == calls
+    assert len(shell.asked) == 1
+    assert ("remove", "g1") in shell.engine.calls
+    assert shell.said == [("removed claude", "success")]
 
 
 async def test_an_unused_invitation_is_taken_back():
-    shell = _Shell("invitation:i1", True)
+    shell = _Shell("invitation:i1")
     await shell.guests.open()
     assert ("remove", "i1") in shell.engine.calls
     assert shell.said == [("the invitation is taken back", "success")]

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.presets.store import get_child_models
@@ -111,6 +112,15 @@ def selector_resolves(selector: str) -> bool:
         return resolve_controller_llm({}, llm=selector) is not None
     except ValueError:
         return False
+
+
+def caller_llm(agent: Any) -> str | None:
+    """The model selector of a spawning creature, or None when it names no profile."""
+    get_ident = getattr(agent, "llm_identifier", None)
+    identifier = get_ident() if callable(get_ident) else ""
+    if not identifier or resolve_controller_llm({}, llm=identifier) is None:
+        return None
+    return identifier
 
 
 def resolve_spawn_model(

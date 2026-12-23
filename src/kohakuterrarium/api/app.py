@@ -42,6 +42,7 @@ from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.pages.gate import PageGateMiddleware
 from kohakuterrarium.api.remote_access.routes import router as remote_access_router
 from kohakuterrarium.api.static_assets import HashedAssets
+from kohakuterrarium.api.symbionts.keeper import SymbiontKeeper
 from kohakuterrarium.errors import (
     ConflictError,
     KTError,
@@ -67,6 +68,7 @@ from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.media_types import media_type
 
 logger = get_logger(__name__)
 
@@ -78,6 +80,7 @@ from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
 from kohakuterrarium.api.routes import gem_chat as gem_chat_route
 from kohakuterrarium.api.routes import gems as gems_route
+from kohakuterrarium.api.routes import symbionts as symbionts_route
 from kohakuterrarium.api.routes import health as health_route
 from kohakuterrarium.api.routes import jobs as jobs_route
 from kohakuterrarium.api.routes import lab_clients as lab_clients_route
@@ -400,6 +403,7 @@ def create_app(
     )
 
     app.state.gem_keeper = GemKeeper(app)
+    app.state.symbiont_keeper = SymbiontKeeper(app)
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
     # CORS, which answers preflights and lets pages of other origins read a refusal.
@@ -547,6 +551,9 @@ def create_app(
 
     app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
     app.include_router(gem_chat_route.router, prefix="/api/gems", tags=["gems"])
+    app.include_router(
+        symbionts_route.router, prefix="/api/symbionts", tags=["symbionts"]
+    )
 
     # The non-empty Studio prefix permits composite routers to expose empty-path
     # index routes under FastAPI's prefix/path validation rules.
@@ -837,8 +844,11 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
         app.mount("/assets", HashedAssets(directory=assets_dir), name="assets")
 
     index_html = static_dir / "index.html"
-    index_headers = {"Cache-Control": "no-cache"}
     static_dir_resolved = static_dir.resolve()
+
+    def _index() -> FileResponse:
+        headers = {"Cache-Control": "no-cache"}
+        return FileResponse(str(index_html), media_type="text/html", headers=headers)
 
     def _resolve_static_path(full_path: str) -> Path | None:
         """Return an existing file only when it resolves beneath ``static_dir``."""
@@ -861,13 +871,13 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
     async def spa_fallback(full_path: str):
         # Common case: ``GET /`` → index.html, no filesystem walk.
         if not full_path:
-            return FileResponse(str(index_html), headers=index_headers)
+            return _index()
         # Real-file path: off-load the existence check so a slow disk
         # doesn't stall the event loop.  ``FileResponse`` itself
         # streams via anyio's threadpool, so once we've decided what
         # to serve the body transfer is non-blocking.
         target = await run_in_io_executor(_resolve_static_path, full_path)
         if target is not None:
-            return FileResponse(str(target))
+            return FileResponse(str(target), media_type=media_type(target))
         # Everything else → index.html (Vue Router handles client-side routing).
-        return FileResponse(str(index_html), headers=index_headers)
+        return _index()

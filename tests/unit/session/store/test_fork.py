@@ -237,6 +237,26 @@ class TestPerformForkBadInputs:
 
 
 class TestPerformForkHappy:
+    def test_a_fork_is_not_of_the_team_on_other_machines(self, tmp_path):
+        helper = {"creature_id": "helper", "parent_elsewhere": "lead", "generation": 1}
+        plan = {"name": "plan", "creator_elsewhere": "lead"}
+        s = _store(tmp_path)
+        try:
+            s.append_event("helper", "user_message", {"content": "hi"})
+            s.meta["live_graph_manifest"] = {"creatures": [helper], "channels": [plan]}
+            s.flush()
+            child = perform_fork(s, str(tmp_path / "child.kohakutr"), at_event_id=1)
+            try:
+                assert child.meta["live_graph_manifest"] == {
+                    "creatures": [{"creature_id": "helper", "generation": 1}],
+                    "channels": [{"name": "plan"}],
+                }
+            finally:
+                child.close()
+            assert s.meta["live_graph_manifest"]["creatures"] == [helper]
+        finally:
+            s.close()
+
     def test_basic_fork(self, tmp_path):
         s = _store(tmp_path)
         try:

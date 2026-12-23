@@ -976,6 +976,24 @@ class TestLaboratoryMultiNodeService:
             assert f"Assignee: {bravo_info.creature_id}" in told.output
             await alpha_uses("group_channel", action="delete", channel="plan")
             assert "plan" not in bravo.listen_channels
+            # It starts a creature of its own beside bravo, and ends it again.
+            helper_dir = tmp_path / "helper"
+            helper_dir.mkdir()
+            (helper_dir / "config.yaml").write_text("name: helper\n", encoding="utf-8")
+            made = await alpha_uses(
+                "group_add_node",
+                config_path=str(helper_dir),
+                machine="w2",
+                task="count the files",
+            )
+            helper = w2_engine.get_creature(json.loads(made.output)["creature_id"])
+            assert helper.parent_creature_id == alpha_info.creature_id
+            await wait_until(
+                lambda: "count the files"
+                in str(helper.agent.controller.conversation.to_messages())
+            )
+            await alpha_uses("group_remove_node", creature_id="helper")
+            assert helper.creature_id not in w2_engine._creatures
             assert (
                 "ch2" in w1_engine.get_creature(alpha_info.creature_id).listen_channels
             )

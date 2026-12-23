@@ -110,6 +110,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     GraphTopology,
     TopologyDelta,
 )
+from kohakuterrarium.terrarium.tools.group import sync_group_tools
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -252,6 +253,9 @@ class MultiNodeTerrariumService(
         remote = RemoteTerrariumService(self._host, node_id, demux=self._demux)
         self._remotes[node_id] = remote
         self._membership_epoch = getattr(self, "_membership_epoch", 0) + 1
+        for creature in self.local.engine.list_creatures() if self.local else ():
+            # Its spawn tool names machines from the first worker on.
+            sync_group_tools(creature)
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:
@@ -276,6 +280,7 @@ class MultiNodeTerrariumService(
         if node_id not in self._remotes:
             return
         purge_node_caches(self, node_id)
+        self.group.kin.forget(node_id)
         self._drive_routes.purge_node(node_id)
         self._membership_epoch = getattr(self, "_membership_epoch", 0) + 1
 
@@ -407,8 +412,13 @@ class MultiNodeTerrariumService(
             raise GraphHomeIntegrityError(
                 f"{on_node!r} answered with graph {info.graph_id!r} of another worker"
             )
+        self.take_in(info, on_node)
+        return info
+
+    def take_in(self, info: CreatureInfo, on_node: str) -> None:
+        """Know a creature that was just added on a worker, before the next list."""
         if not bind_home(self, info.creature_id, on_node):
-            return info
+            return
         identity = (info.graph_id, on_node, info.creature_id)
         self._creature_name_cache.setdefault(info.creature_id, set()).add(identity)
         self._creature_name_cache.setdefault(info.name, set()).add(identity)
@@ -416,9 +426,10 @@ class MultiNodeTerrariumService(
         if config_name:
             self._creature_name_cache.setdefault(config_name, set()).add(identity)
         self._record.add_creature(on_node, info)
-        return info
 
     async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
+        if await self.group.remove(creature_id, subtree=subtree):
+            return
         await self._route_per_creature(
             creature_id, lambda svc: svc.remove_creature(creature_id, subtree=subtree)
         )
@@ -464,6 +475,7 @@ class MultiNodeTerrariumService(
         is stopped by its owner.
         """
         self.messages.close()
+        await self.group.kin.close()
         await self.team_sync.close()
         if self.local is not None:
             await self.local.shutdown()

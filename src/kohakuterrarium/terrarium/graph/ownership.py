@@ -4,7 +4,14 @@ Pure reads of a :class:`GraphTopology`; what a creature may do with the answers
 is decided in :mod:`kohakuterrarium.terrarium.tools.permission`.
 """
 
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
+
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
+
+if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.creature.host import Creature
+    from kohakuterrarium.terrarium.engine.engine import Terrarium
 
 
 def children_of(graph: GraphTopology, creature_id: str) -> list[str]:
@@ -45,3 +52,18 @@ def channel_users(graph: GraphTopology, channel: str) -> set[str]:
     """Every creature that listens to or sends on ``channel``."""
     edges = (graph.listen_edges, graph.send_edges)
     return {cid for edge in edges for cid, names in edge.items() if channel in names}
+
+
+def parent_elsewhere(engine: "Terrarium", creature: "Creature") -> str | None:
+    """The id of a creature's creator that lives on another machine."""
+    parent = getattr(creature, "parent_creature_id", None)
+    return parent if parent not in engine._creatures else None
+
+
+def kin_elsewhere(engine: "Terrarium", creature_id: str) -> Mapping[str, Any]:
+    """What the host told of a creature's creator and children on other machines.
+
+    ``machines`` they run on, the ``creator``'s name and whether it ``has_team``
+    there; empty without any.
+    """
+    return getattr(engine, "_kin_elsewhere", {}).get(creature_id, {})

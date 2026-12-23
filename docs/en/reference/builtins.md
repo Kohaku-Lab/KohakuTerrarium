@@ -327,7 +327,8 @@ They reach members on other machines too; one that is away is not changed.
   optional first task. Absent when the caller may have nobody below it.
   `group_spawn_child` in a config names the same tool.
   Args: `config_path` (required; path or `@pkg/creatures/<name>`), `name`,
-  `task`, `channels`, `spawn_limit`, `llm`, `pwd`.
+  `task`, `channels`, `spawn_limit`, `llm`, `pwd`, and `machine` where a host
+  connects several: the child runs there, with its folder sent along.
 - **`group_remove_node`**: Remove a creature. Its children and channels go to
   its creator unless `subtree` is true. A change that cuts the graph in two is
   left to privileged nodes; it then

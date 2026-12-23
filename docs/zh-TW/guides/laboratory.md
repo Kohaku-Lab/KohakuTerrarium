@@ -153,7 +153,7 @@ worker 會向主機要新的。worker 重新啟動後，需要再次啟動生物
 才會重新借出。若要讓 worker 不依賴主機，請在 worker 上登入 Codex。
 
 worker 只能向主機要求執行生物所需的內容，對其他 worker 只能收發頻道
-訊息。
+訊息。worker 上的生物可以請主機在另一個 worker 上啟動孩子，但不能在主機本身啟動。
 
 ## 在 worker 上生成生物
 

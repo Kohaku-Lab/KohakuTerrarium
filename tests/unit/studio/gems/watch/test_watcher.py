@@ -1,4 +1,4 @@
-"""``studio/gems/watch``: what a Gem hears of, and what leaves it asleep."""
+"""``studio/manage/watch``: what a Gem hears of, and what leaves it asleep."""
 
 import asyncio
 

@@ -1,13 +1,15 @@
 """``group_add_node`` — spawn a creature below the caller."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.config.load import load_agent_config
-from kohakuterrarium.llm.profiles.resolve import resolve_controller_llm
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.child_model import (
+    caller_llm,
     model_payload,
     resolve_spawn_model,
     spawn_config,
@@ -19,21 +21,26 @@ from kohakuterrarium.terrarium.spawn.budget import (
     spawn_limit,
     spawn_refusal,
 )
+from kohakuterrarium.terrarium.tools.across import host_link, link_of
 from kohakuterrarium.terrarium.tools.base import GroupTool
 from kohakuterrarium.terrarium.tools.channel import wire_member
 from kohakuterrarium.terrarium.tools.common import err, missing_channel_error, ok
 from kohakuterrarium.terrarium.tools.context import GroupContext, GroupToolError
-from kohakuterrarium.terrarium.tools.deliver import deliver_direct
+from kohakuterrarium.terrarium.tools.deliver import SPAWN_KIND, deliver_direct
 from kohakuterrarium.terrarium.tools.inherit import (
     child_working_dir,
     child_workspace_refusal,
     inherit_plugin_options,
 )
 from kohakuterrarium.terrarium.tools.permission import join_refusal
+from kohakuterrarium.terrarium.tools.spawn_elsewhere import SpawnAsked, spawn_elsewhere
 
 
 @register_builtin("group_add_node")
 class GroupAddNodeTool(GroupTool):
+    #: Whether the schema offers ``machine``: only where a host connects machines.
+    names_machines = True
+
     @property
     def tool_name(self) -> str:
         return "group_add_node"
@@ -46,156 +53,241 @@ class GroupAddNodeTool(GroupTool):
         )
 
     def get_parameters_schema(self) -> dict:
+        properties = {
+            "config_path": {
+                "type": "string",
+                "description": "Creature config path or @pkg/creatures/<name>",
+            },
+            "name": {"type": "string"},
+            "task": {"type": "string", "description": "Sent once it runs"},
+            "channels": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Existing channels it listens and sends on",
+            },
+            "spawn_limit": {
+                "type": "integer",
+                "description": "Creatures it may have below it; 0 for none",
+            },
+            "llm": {
+                "type": "string",
+                "description": "Default: the config's model, else yours",
+            },
+            "pwd": {"type": "string"},
+        }
+        if self.names_machines:
+            properties["machine"] = {
+                "type": "string",
+                "description": "Run it on this one; group_status lists them",
+            }
         return {
             "type": "object",
-            "properties": {
-                "config_path": {
-                    "type": "string",
-                    "description": "Creature config path or @pkg/creatures/<name>",
-                },
-                "name": {"type": "string"},
-                "task": {"type": "string", "description": "Sent once it runs"},
-                "channels": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Existing channels it listens and sends on",
-                },
-                "spawn_limit": {
-                    "type": "integer",
-                    "description": "Creatures it may have below it; 0 for none",
-                },
-                "llm": {
-                    "type": "string",
-                    "description": "Default: the config's model, else yours",
-                },
-                "pwd": {"type": "string"},
-            },
+            "properties": properties,
             "required": ["config_path"],
         }
 
     async def _run(self, gctx: GroupContext, args: dict[str, Any]) -> ToolResult:
-        # ``config_ref`` is the argument's name in calls to ``group_spawn_child``.
-        ref = str(args.get("config_path") or args.get("config_ref") or "").strip()
-        if not ref:
-            return err("config_path is required")
-        asked = args.get("spawn_limit")
         try:
-            asked = None if asked in (None, "") else int(asked)
-        except (TypeError, ValueError):
-            asked = -1
-        if asked is not None and asked < 0:
-            return err("spawn_limit must be a whole number from 0")
-        caller = gctx.caller
-        refusal = spawn_refusal(gctx.engine, caller)
-        if refusal:
-            return err(refusal)
-        channels = list(dict.fromkeys(args.get("channels") or []))
-        for channel in channels:
-            if channel not in gctx.graph.channels:
-                return missing_channel_error(gctx.graph, channel)
-            refusal = join_refusal(gctx, (), channel)
-            if refusal:
-                return err(refusal)
-        pwd = child_working_dir(_caller_pwd(gctx), args.get("pwd") or "")
-        pwd = pwd or _caller_pwd(gctx)
-        refusal = child_workspace_refusal(caller.agent, pwd)
+            asked = _read_args(args)
+        except ValueError as exc:
+            return err(str(exc))
+        link = host_link(gctx)
+        if not asked.machine or (link is not None and asked.machine == link.machine):
+            return await _spawn_here(gctx, asked)
+        if link is None:
+            return err(
+                f"machine {asked.machine!r} cannot be used: KohakuTerrarium is not "
+                "connected to other machines here"
+            )
+        return await spawn_elsewhere(gctx, asked, link)
+
+
+def _read_args(args: dict[str, Any]) -> SpawnAsked:
+    """The arguments; raises ``ValueError`` with what is wrong with them."""
+    # ``config_ref`` is the argument's name in calls to ``group_spawn_child``.
+    ref = str(args.get("config_path") or args.get("config_ref") or "").strip()
+    if not ref:
+        raise ValueError("config_path is required")
+    limit = args.get("spawn_limit")
+    try:
+        limit = None if limit in (None, "") else int(limit)
+    except (TypeError, ValueError):
+        limit = -1
+    if limit is not None and limit < 0:
+        raise ValueError("spawn_limit must be a whole number from 0")
+    return SpawnAsked(
+        config_path=ref,
+        name=(args.get("name") or "").strip(),
+        task=(args.get("task") or "").strip(),
+        channels=list(dict.fromkeys(args.get("channels") or [])),
+        spawn_limit=limit,
+        llm=args.get("llm"),
+        pwd=args.get("pwd") or "",
+        machine=str(args.get("machine") or "").strip(),
+    )
+
+
+async def _spawn_here(gctx: GroupContext, asked: SpawnAsked) -> ToolResult:
+    """Start the creature on this machine."""
+    pwd = child_working_dir(_caller_pwd(gctx), asked.pwd) or _caller_pwd(gctx)
+    async with _place(gctx, asked) as place:
+        if "refused" in place:
+            return err(place["refused"])
+        refusal = child_workspace_refusal(gctx.caller.agent, pwd)
         if refusal:
             return err(f"cannot spawn a creature in {pwd!r}: {refusal}")
+        return await _start_here(gctx, asked, pwd, place)
 
-        graph_id = caller.graph_id
 
-        def admit() -> None:
-            if caller.graph_id != graph_id or caller.creature_id not in gctx.engine:
-                raise GroupToolError("your group changed; try again")
-            late = spawn_refusal(gctx.engine, caller)
-            if late:
-                raise GroupToolError(late)
+@asynccontextmanager
+async def _place(
+    gctx: GroupContext, asked: SpawnAsked
+) -> AsyncIterator[dict[str, Any]]:
+    """The host's answer that the caller may have the child, held while it starts.
 
+    ``refused`` says why not. Empty when this machine decides alone: it has the
+    whole graph, or the host cannot be asked.
+    """
+    link = link_of(gctx)
+    held = None
+    if link is not None:
         try:
-            model = _caller_llm(gctx)
-            loaded = load_agent_config(ref)
-            choice = resolve_spawn_model(
-                loaded,
-                args.get("llm"),
-                model,
-                child_models=caller.agent.config.child_models,
-            )
-            child = await gctx.engine.add_creature(
-                spawn_config(ref, loaded, choice),
-                graph=graph_id,
-                pwd=pwd,
-                name=(args.get("name") or "").strip() or None,
-                is_privileged=False,
-                parent_creature_id=caller.creature_id,
-                spawn_limit=asked,
-                io="none",
-                # Started once it runs under its parent's plugin policies.
-                start=False,
-                _admit=admit,
-                **spawn_llm_args(choice, model),
-            )
-        except GroupToolError as exc:
-            return err(str(exc))
+            name = asked.name or load_agent_config(asked.config_path).name
         except Exception as exc:
-            return err(f"failed to spawn creature from {ref!r}: {exc}")
+            yield {"refused": _failed(asked, exc)}
+            return
+        held = await link.reserve(gctx.caller, name, asked.channels)
+    place = held or {}
+    if not held and (refusal := _refusal(gctx, asked)):
+        place = {"refused": refusal}
+    try:
+        yield place
+    finally:
+        if held and "ticket" in held:
+            await link.release(held["ticket"])
 
-        await group_hooks.attach_session_store(
-            gctx.engine, child, config_path=ref, config_type="agent"
+
+def _refusal(gctx: GroupContext, asked: SpawnAsked) -> str:
+    """Why the caller may not have the child, as far as this machine knows."""
+    refusal = spawn_refusal(gctx.engine, gctx.caller)
+    for channel in asked.channels:
+        if refusal:
+            break
+        if channel not in gctx.graph.channels:
+            return missing_channel_error(gctx.graph, channel).error
+        refusal = join_refusal(gctx, (), channel)
+    return refusal
+
+
+def _failed(asked: SpawnAsked, exc: Exception) -> str:
+    return f"failed to spawn creature from {asked.config_path!r}: {exc}"
+
+
+async def _start_here(
+    gctx: GroupContext, asked: SpawnAsked, pwd: str, place: dict[str, Any]
+) -> ToolResult:
+    """Build, start and wire the creature, and give it its task."""
+    caller, ref = gctx.caller, asked.config_path
+    graph_id = caller.graph_id
+
+    def admit() -> None:
+        if caller.graph_id != graph_id or caller.creature_id not in gctx.engine:
+            raise GroupToolError("your group changed; try again")
+        late = "" if place else spawn_refusal(gctx.engine, caller)
+        if late:
+            raise GroupToolError(late)
+
+    try:
+        model = caller_llm(caller.agent)
+        loaded = load_agent_config(ref)
+        choice = resolve_spawn_model(
+            loaded,
+            asked.llm,
+            model,
+            child_models=caller.agent.config.child_models,
         )
-        undone = await _inherit_then_start(gctx, child, pwd)
-        if undone:
-            return err(undone)
-        gctx.engine._emit(
-            EngineEvent(
-                kind=EventKind.PARENT_LINK_CHANGED,
-                creature_id=child.creature_id,
-                graph_id=child.graph_id,
-                payload={"parent": caller.creature_id, "change": "added"},
+        child = await gctx.engine.add_creature(
+            spawn_config(ref, loaded, choice),
+            graph=graph_id,
+            pwd=pwd,
+            name=asked.name or None,
+            is_privileged=False,
+            parent_creature_id=caller.creature_id,
+            spawn_limit=asked.spawn_limit,
+            io="none",
+            # Started once it runs under its parent's plugin policies.
+            start=False,
+            _admit=admit,
+            **spawn_llm_args(choice, model),
+        )
+    except GroupToolError as exc:
+        return err(str(exc))
+    except Exception as exc:
+        return err(_failed(asked, exc))
+
+    await group_hooks.attach_session_store(
+        gctx.engine, child, config_path=ref, config_type="agent"
+    )
+    undone = await _inherit_then_start(gctx, child, pwd)
+    if undone:
+        return err(undone)
+    gctx.engine._emit(
+        EngineEvent(
+            kind=EventKind.PARENT_LINK_CHANGED,
+            creature_id=child.creature_id,
+            graph_id=child.graph_id,
+            payload={"parent": caller.creature_id, "change": "added"},
+        )
+    )
+    for channel in asked.channels:
+        failure = await _wire(gctx, child, channel, across=bool(place))
+        if failure:
+            return err(
+                f"spawned {child.name!r} ({child.creature_id}) but could not wire "
+                f"it to {channel!r}; no task was delivered: {failure}"
             )
-        )
-        for channel in channels:
-            for direction in ("send", "listen"):
-                wired = await wire_member(gctx, child, channel, direction)
-                if wired.error:
-                    return err(
-                        f"spawned {child.name!r} ({child.creature_id}) but could "
-                        f"not wire it to {channel!r}; no task was delivered: "
-                        f"{wired.error}"
-                    )
-        task = (args.get("task") or "").strip()
-        if task:
-            deliver_direct(caller, child, task, "group_add_node")
-        await gctx.engine.checkpoint_graph(child.graph_id)
-        room, limit = room_below(gctx.engine, caller), spawn_limit(child)
-        return ok(
-            {
-                "creature_id": child.creature_id,
-                "name": child.name,
-                "graph_id": child.graph_id,
-                "parent_creature_id": child.parent_creature_id,
-                "spawn_limit": "unlimited" if limit is None else limit,
-                "team_size": (
-                    room.used if room.limit is None else f"{room.used} of {room.limit}"
-                ),
-                "task_delivered": bool(task),
-                "channels": channels,
-                **model_payload(choice),
-            }
-        )
+    if asked.task:
+        deliver_direct(caller, child, asked.task, SPAWN_KIND)
+    await gctx.engine.checkpoint_graph(child.graph_id)
+    limit = spawn_limit(child)
+    return ok(
+        {
+            "creature_id": child.creature_id,
+            "name": child.name,
+            "graph_id": child.graph_id,
+            "parent_creature_id": child.parent_creature_id,
+            "spawn_limit": "unlimited" if limit is None else limit,
+            "team_size": place.get("team_size")
+            or room_below(gctx.engine, caller).in_words,
+            "task_delivered": bool(asked.task),
+            "channels": asked.channels,
+            **model_payload(choice),
+        }
+    )
+
+
+async def _wire(gctx: GroupContext, child: Any, channel: str, *, across: bool) -> str:
+    """Put the child on a channel; why it failed, or empty.
+
+    ``across`` has the host do it: the channel may be on another machine.
+    """
+    link = link_of(gctx) if across else None
+    if link is not None:
+        args = {"action": "wire", "channel": channel, "direction": "both"}
+        args["creature_id"] = child.creature_id
+        done = await link.act(gctx.caller, "group_channel", args)
+        if done is not None:
+            return done.error or ""
+    for direction in ("send", "listen"):
+        wired = await wire_member(gctx, child, channel, direction)
+        if wired.error:
+            return wired.error
+    return ""
 
 
 def _caller_pwd(gctx: GroupContext) -> str:
     executor = getattr(gctx.caller.agent, "executor", None)
     return str(getattr(executor, "_working_dir", None) or "")
-
-
-def _caller_llm(gctx: GroupContext) -> str | None:
-    """Return the caller's model selector, or None when it names no profile."""
-    get_ident = getattr(gctx.caller.agent, "llm_identifier", None)
-    identifier = get_ident() if callable(get_ident) else ""
-    if not identifier or resolve_controller_llm({}, llm=identifier) is None:
-        return None
-    return identifier
 
 
 async def _inherit_then_start(gctx: GroupContext, child: Any, pwd: str) -> str:

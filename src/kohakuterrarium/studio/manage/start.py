@@ -103,7 +103,7 @@ async def _new_session(
     )
     store = as_engine(service)._session_stores.get(session.session_id)
     if store is not None:
-        await mark_started(store, caller.kind, caller.id, call_id)
+        await mark_started(store, caller.kind, caller.id, call_id, name=caller.name)
         await ungate(service, session.session_id)
     await record_owner(service, session, reach.owner)
     return session.session_id

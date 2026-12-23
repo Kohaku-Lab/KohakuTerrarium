@@ -252,8 +252,15 @@ name), so the frontend sees one connected component even though
 each worker keeps its own engine graph.
 
 Hot-plug works the same way: the service sends the new creature to the
-node it names. A creature spawned with `group_add_node` always runs on
-the node of the creature that spawned it.
+node it names. A creature spawned with `group_add_node` runs on the node of
+the creature that spawned it, or on the connected worker its `machine` names.
+
+For a child elsewhere the host checks the rules and the limits of the whole
+graph, holds a place for it, and has the other node start it. The creature's
+folder, its model choice and the plugin policies of its creator go along; a
+package must be installed there. The child gets an engine graph of its own,
+which the host links to its creator's, so both are one team without a channel.
+A limited account can name only workers where a folder is open to it.
 
 The other group tools and the Drive tools cover the whole graph. A node knows
 only its own part, so it asks the host (`terrarium.group`). The host gathers the

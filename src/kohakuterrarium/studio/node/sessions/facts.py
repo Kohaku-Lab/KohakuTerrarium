@@ -19,6 +19,7 @@ _META = (
     "terrarium_name",
     "config_path",
     "created_at",
+    "started_by",
 )
 
 

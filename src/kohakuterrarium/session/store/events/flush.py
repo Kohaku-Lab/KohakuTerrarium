@@ -85,10 +85,10 @@ class EventFlushPipeline:
                 if self._unflushed:
                     self._run_gate()
 
-    def appended(self) -> None:
-        """Count one buffered event and run the gate."""
+    def appended(self, count: int = 1) -> None:
+        """Count buffered events and run the gate."""
         with self._lock:
-            self._unflushed += 1
+            self._unflushed += count
             self._run_gate()
 
     def _run_gate(self) -> None:

@@ -4,6 +4,7 @@
       <span v-if="session.counts.busy" class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" />
       <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(session.status).dot" />
       <span class="flex-1 min-w-0 truncate text-[12px] text-warm-500 dark:text-warm-400" :title="name" data-test="lab-tile-name">{{ name }}</span>
+      <span v-if="startedBy" class="shrink-0 max-w-40 truncate text-[10px] px-1.5 rounded bg-taaffeite/10 text-taaffeite dark:text-taaffeite-light" data-test="lab-tile-started-by">{{ t("symbionts.startedBy", { name: startedBy }) }}</span>
       <span v-if="session.counts.error" class="shrink-0 text-[10px] px-1.5 rounded bg-coral/10 text-coral">{{ t("lab.session.errors", { n: session.counts.error }) }}</span>
       <span class="shrink-0 flex items-center gap-1.5 text-[11px] font-mono text-warm-500" :title="countsTitle" data-test="lab-tile-counts">
         <span class="flex items-center gap-0.5"><span class="i-carbon-bot text-xs" />{{ session.size }}</span>
@@ -41,6 +42,7 @@ import HistoryQuote from "@/components/shell/history/HistoryQuote.vue"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/composables/useFloatingMenu"
 import { useNearView } from "@/composables/useNearView"
+import { useConversationsStore } from "@/stores/conversations"
 import { useI18n } from "@/utils/i18n"
 
 /**
@@ -65,6 +67,8 @@ const open = ref(false)
 const graphEl = ref(null)
 const near = useNearView(graphEl, toRef(props, "scroller"))
 const name = computed(() => props.digest?.title || props.session.name)
+const conversations = useConversationsStore()
+const startedBy = computed(() => conversations.liveRows.find((row) => row.runtime_id === props.session.id)?.started_by || "")
 const waiting = useWaiting()
 const asks = computed(() => asksOf(waiting.items.value, props.session.id))
 const countsTitle = computed(() => [t("lab.count.creatures", { n: props.session.size }), props.session.counts.busy ? t("lab.count.working", { n: props.session.counts.busy }) : "", props.session.hosts.length > 1 ? t("lab.count.machines", { n: props.session.hosts.length }) : ""].filter(Boolean).join(" · "))

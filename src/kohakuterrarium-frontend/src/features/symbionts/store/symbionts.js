@@ -1,0 +1,52 @@
+/** Every Symbiont of this account, asked for again while something shows them. */
+
+import { defineStore } from "pinia"
+
+import { createVisibilityInterval } from "@/composables/visibilityInterval"
+import { symbiontsAPI } from "@/features/symbionts/api"
+
+const LOOK_MS = 10000
+
+let watchers = 0
+let interval = null
+
+export const useSymbiontsStore = defineStore("symbionts", {
+  state: () => ({
+    /** @type {object[]} rows of the list, as the server gives them */
+    symbionts: [],
+    /** @type {{guest_id: string, expires_at: number}[]} */
+    invitations: [],
+    loaded: false,
+    // Nobody can manage this KT from outside: an older server.
+    missing: false,
+    /** Ids whose record is deleted, or will be when the time to undo is over. */
+    forgotten: [],
+  }),
+  getters: {
+    here: (state) => state.symbionts.filter((one) => one.here),
+    byId: (state) => (id) => state.symbionts.find((one) => one.id === id) || null,
+  },
+  actions: {
+    async load() {
+      try {
+        const listed = await symbiontsAPI.list()
+        Object.assign(this, { ...listed, missing: false, loaded: true })
+      } catch (error) {
+        if (![404, 409].includes(error?.response?.status)) return
+        Object.assign(this, { symbionts: [], invitations: [], missing: true, loaded: true })
+      }
+    },
+    /** Keep the list fresh until the returned function is called. */
+    watch() {
+      watchers += 1
+      interval ||= createVisibilityInterval(() => this.load(), LOOK_MS, { immediate: true })
+      interval.start()
+      return () => {
+        watchers -= 1
+        if (watchers > 0) return
+        interval.stop()
+        interval = null
+      }
+    },
+  },
+})
