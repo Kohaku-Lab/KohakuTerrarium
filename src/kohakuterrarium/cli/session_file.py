@@ -68,7 +68,9 @@ def resolve_session(query: str | None, last: bool = False) -> Path | None:
             return None
         query = choice
 
-    matches = [s for s in sessions if query in normalize_session_stem(s)]
+    names = {s: normalize_session_stem(s) for s in sessions}
+    matches = [s for s in sessions if names[s] == query]
+    matches = matches or [s for s in sessions if query in names[s]]
     if len(matches) == 1:
         return matches[0]
     if len(matches) > 1:

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
 

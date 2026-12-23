@@ -18,6 +18,7 @@ from kohakuterrarium.laboratory.delivery.shelf import (
 )
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.session.sync import SAVED_PATHS_FILE
 from kohakuterrarium.studio.persistence.artifact_use import (
@@ -69,26 +70,26 @@ def describe_deletion(
     targets = session_targets_of(session_name, session_dir)
     if not targets:
         return None
-    folders = {artifacts_folder(path) for path in targets}
-    counts = [count_files(folder) for folder in folders]
+    files, size = count_files(targets)
     copy = worker_copy(targets, session_dir)
     return {
-        "files": sum(count for count, _size in counts),
-        "bytes": sum(size for _count, size in counts),
+        "files": files,
+        "bytes": size,
         "shown_elsewhere": is_shared(targets) if copy else shown_elsewhere(targets),
-        "pearls": sum(_pages(folder) for folder in folders),
+        "pearls": len({page for path in targets for page in _pages(path)}),
         "node": copy.node if copy else "",
         "session_ids": list(copy.session_ids) if copy else [],
     }
 
 
-def _pages(folder: Path) -> int:
-    return sum(1 for _ in folder.glob("apps/widgets/*.json"))
+def _pages(path: Path) -> set[str]:
+    return {page.name for page in artifacts_folder(path).glob("apps/widgets/*.json")}
 
 
 def worker_copy(targets: Collection[Path], session_dir: Path) -> WorkerCopy | None:
     """The copy that another machine has of the session with these files."""
-    nodes = [read_session_meta(p, keys=("on_node",)).get("on_node") for p in targets]
+    used = {current_file(path) for path in targets}
+    nodes = [read_session_meta(p, keys=("on_node",)).get("on_node") for p in used]
     node = next((str(one) for one in nodes if one and one != _HOST), "")
     if not node:
         return None

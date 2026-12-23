@@ -15,6 +15,8 @@ from kohakuterrarium.session.resume.target import (
 )
 from kohakuterrarium.session.store import SessionStore
 
+from tests.helpers.old_sessions import OLD_FORMAT
+
 
 def saved(path, agents=("alice",)):
     store = SessionStore(path)
@@ -41,7 +43,9 @@ def successor(source, target, **overrides):
 def test_a_noted_path_finds_the_file_in_use(tmp_path):
     old, new = tmp_path / "a.kohakutr", tmp_path / "a.kohakutr.v4"
     assert current_file(old) == old, "nothing is there"
-    saved(old).close(update_status=False)
+    store = saved(old)
+    store.meta["format_version"] = OLD_FORMAT
+    store.close(update_status=False)
     assert current_file(old) == current_file(tmp_path / "a.kohakutr.v3") == old
     saved(new).close(update_status=False)
     (tmp_path / "a.kohakutr.v99").touch()

@@ -24,6 +24,7 @@ from kohakuterrarium.builtins.ktui.servers import (
 )
 from kohakuterrarium.builtins.ktui.sessions import recent_sessions
 from kohakuterrarium.cli.select.select import enumerate_runnables
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import (
     delete_saved,

@@ -12,7 +12,10 @@ from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import keep, mark_live, release
-from kohakuterrarium.studio.sessions.registry import meta_for, release_stale_store
+from kohakuterrarium.studio.sessions.registry import (
+    register_session_meta,
+    release_stale_store,
+)
 from kohakuterrarium.studio.sessions.stop.marks import host_copies
 
 from tests.helpers.gem_life import MONDAY, new_life
@@ -58,7 +61,7 @@ async def test_a_worker_is_found_by_the_file_it_was_resumed_from(
     monkeypatch.setattr(f"{running}.running_here", lambda service, path: None)
     monkeypatch.setattr(f"{running}.graph_homes", lambda service: {session_id: "w1"})
     monkeypatch.setattr(life.service, "connected_nodes", lambda: ("w1",), raising=False)
-    meta_for(life.service)[session_id]["resumed_from"] = str(old)
+    register_session_meta(life.service, session_id, {"resumed_from": str(old)})
     new = Path(f"{old}.v{FORMAT_VERSION}")
     assert await where_running(life.service, new) == (session_id, "w1")
     other = old.with_name("other.kohakutr")
