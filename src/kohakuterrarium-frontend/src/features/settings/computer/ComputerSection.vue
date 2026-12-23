@@ -4,17 +4,17 @@
       <NodeScope v-model="node" />
       <KButton class="ml-auto" size="sm" icon="i-carbon-renew" data-test="computer-reload" @click="look">{{ t("common.refresh") }}</KButton>
     </div>
-    <div v-if="error" class="kt-v2-b rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 text-sm text-coral" role="alert">{{ error }}</div>
+    <div v-if="error" class="kt-v2-b rounded-lg border border-coral/30 bg-coral/10 px-3 py-2 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</div>
     <template v-if="settings">
-      <SettingsGroup :title="t('computer.places.title')" :description="t('computer.places.hint')">
+      <SettingsGroup data-place="computer-places" :title="t('computer.places.title')" :description="t('computer.places.hint')">
         <PlaceRow v-for="place in places" :key="place.id" :place="place" :busy="busy" @choose="choose(place, $event)" @set-up="setUp(place)" @clear="run(() => computerAPI.clear(node, place.id), true)" />
       </SettingsGroup>
-      <SettingsGroup :title="t('computer.new.title')" :description="t('computer.new.hint')">
+      <SettingsGroup data-place="computer-new" :title="t('computer.new.title')" :description="t('computer.new.hint')">
         <SettingsRow v-for="option in ['network', 'project_folder']" :key="option" :title="t(`computer.new.${option}`)" :hint="t(`computer.new.${option}.hint`)" inline>
           <el-switch :model-value="settings[option]" :disabled="busy" :aria-label="t(`computer.new.${option}`)" :data-option="option" @change="save({ [option]: $event })" />
         </SettingsRow>
       </SettingsGroup>
-      <SettingsGroup v-if="desks.length" :title="t('computer.desks.title')" :description="t('computer.desks.hint')" data-test="computer-desks">
+      <SettingsGroup data-place="computer-desks" v-if="desks.length" :title="t('computer.desks.title')" :description="t('computer.desks.hint')" data-test="computer-desks">
         <SettingsRow v-for="desk in desks" :key="`${desk.place}/${desk.id}`" :title="desk.creature" :hint="factsOf(desk)" :status="desk.running ? t('computer.desks.running') : ''" tone="ok" :data-desk="desk.id" inline>
           <template #detail>
             <div class="kt-text-caption mt-0.5 text-warm-500 truncate">{{ desk.about || t("computer.desks.unknown", { id: desk.session }) }}</div>

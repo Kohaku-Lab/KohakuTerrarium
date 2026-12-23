@@ -61,6 +61,7 @@ export const THEME_TOKENS = Object.freeze({
   "--kt-card": "--color-surface",
   "--kt-border": "--color-border",
   "--kt-accent": "--kg-solid-iolite",
+  "--kt-accent-text": "--kg-mark-iolite",
   "--kt-font": "--font-sans",
   "--kt-mono": "--font-mono",
 })
@@ -72,6 +73,7 @@ const THEME_FALLBACK = Object.freeze({
   "--kt-card": "#f7f4f1",
   "--kt-border": "#e2dcd6",
   "--kt-accent": "#5a4fcf",
+  "--kt-accent-text": "#5a4fcf",
   "--kt-font": "system-ui, sans-serif",
   "--kt-mono": "ui-monospace, monospace",
 })
@@ -106,8 +108,11 @@ export function themeCss(theme) {
  * A page that is not a frame (a VS Code editor-tab webview) installs
  * ``window.__ktTransport = {post, accept}`` first; the bootstrap takes it and
  * removes it, so the app's own code never reaches the transport.
+ *
+ * `linesBefore` is how many lines stand before the app's document; the line of
+ * a script error counts from there, and is 0 when it is not in the document.
  */
-export function bootstrapScript(init) {
+export function bootstrapScript(init, linesBefore = 0) {
   return `(function(){
 var init=${scriptJson(init)};
 var tx=window.__ktTransport||null;try{delete window.__ktTransport}catch(e){window.__ktTransport=undefined}
@@ -129,7 +134,7 @@ if(m.method==="kt/theme"){kt.theme=m.params;applyTheme(m.params);emit("theme",m.
 else if(m.method==="kt/data"){kt.data=m.params.data;emit("data",kt.data)}
 else if(m.method==="kt/state"){state=m.params.state||{};emit("state",kt.state.get())}
 else if(m.method==="kt/viewport"){kt.viewport=m.params;emit("viewport",m.params)}});
-window.addEventListener("error",function(e){note("kt/error",{message:String(e.message||"script error"),line:e.lineno||0})});
+window.addEventListener("error",function(e){if(/^ResizeObserver loop/.test(e.message))return;note("kt/error",{message:String(e.message||"script error"),line:Math.max(0,(e.lineno||0)-${linesBefore})})});
 window.addEventListener("unhandledrejection",function(e){note("kt/error",{message:String(e.reason&&e.reason.message||e.reason)})});
 var ro=typeof ResizeObserver==="function"?new ResizeObserver(function(){size()}):null,watched=false;
 function size(){var b=document.body;if(!b){note("kt/resize",{height:Math.ceil(document.documentElement.scrollHeight)});return}
@@ -157,14 +162,15 @@ window.addEventListener("message",function(e){var m=e.data;if(e.source===parent&
  * In a `pointable` one the user can point at a place.
  */
 export function buildSrcdoc({ html, hosts, init, theme, bridge = true, pointable = false }) {
-  const head = [
+  const head = (linesBefore) => [
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts))}">`,
     `<meta charset="utf-8">`,
     `<style>${themeCss(theme)}</style>`,
+    ...(pointable ? [`<script>${pointerScript()}</script>`] : []),
+    ...(bridge ? [`<script>${bootstrapScript(init, linesBefore)}</script>`] : []),
   ]
-  if (pointable) head.push(`<script>${pointerScript()}</script>`)
-  if (bridge) head.push(`<script>${bootstrapScript(init)}</script>`)
-  return head.join("") + String(html ?? "")
+  const linesBefore = head(0).join("").split("\n").length - 1
+  return head(linesBefore).join("") + String(html ?? "")
 }
 
 /**

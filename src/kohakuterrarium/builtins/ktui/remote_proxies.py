@@ -23,10 +23,12 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteTriggers,
     RemoteWidgets,
 )
+from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.language import system_language
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.remote import RemoteSession
@@ -331,7 +333,12 @@ class RemoteAgent:
             return await self._switch_model(args.strip())
         try:
             body = await self.session.post(
-                self._path("command"), {"command": name, "args": args.strip()}
+                self._path("command"),
+                {
+                    "command": name,
+                    "args": args.strip(),
+                    "language": system_language(),
+                },
             )
         except Exception as exc:
             return CommandResult(error=str(exc), success=False)
@@ -410,6 +417,10 @@ class RemoteEngine:
 
     def __init__(self, session: "RemoteSession"):
         self.session = session
+
+    @property
+    def moved(self) -> dict[str, Moved]:
+        return self.session.moved
 
     @property
     def remote_drives(self) -> RemoteDrives:

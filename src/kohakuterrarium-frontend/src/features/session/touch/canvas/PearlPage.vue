@@ -7,6 +7,7 @@
           ><span class="i-carbon-chevron-down text-xs text-warm-400 shrink-0"
         /></span>
         <span v-if="version" class="block truncate text-[12.5px] leading-4 text-warm-600 dark:text-warm-400">{{ t(`pearl.kind.${active.pearl.kind}`) }} · {{ t("pearl.version", { n: version.number }) }}</span>
+        <span v-else-if="active.draft" class="block truncate text-[12.5px] leading-4 text-amber-shadow dark:text-amber-light" data-test="canvas-draft">{{ t("pearl.writing", { size: formatBytes(active.draft.chars) }) }}</span>
       </button>
       <h1 v-else class="flex-1 min-w-0 px-1.5 truncate text-base font-semibold text-warm-800 dark:text-warm-100" data-test="touch-title">{{ v2t("side.canvas.title") }}</h1>
     </template>
@@ -19,6 +20,7 @@
     <p v-if="!active" class="px-4 py-6 text-sm text-warm-600 dark:text-warm-400" data-test="canvas-empty">{{ t("pearl.empty") }}. {{ t("pearl.emptyHint") }}</p>
     <div v-else class="flex-1 min-h-0">
       <PearlViewer v-if="active.pearl" :key="active.key" ref="viewer" :pearl="active.pearl" :version="version" :tab="canvas.tabOf(active.pearl.creature)" :source="source" :compare="comparing && older" :pointing="pointing" @pointed="pointed" />
+      <DraftViewer v-else-if="active.draft" :key="`${active.key}:${active.draft.index}`" :draft="active.draft" />
       <ArtifactViewer v-else :key="active.key" ref="viewer" :artifact="active.local" :source="source" />
     </div>
 
@@ -37,11 +39,13 @@
 import { computed, ref } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import ArtifactViewer from "@/features/session/side/canvas/ArtifactViewer.vue"
 import CanvasLists from "@/features/session/side/canvas/CanvasLists.vue"
+import DraftViewer from "@/features/session/side/canvas/DraftViewer.vue"
 import PearlNotice from "@/features/session/side/canvas/PearlNotice.vue"
 import PointingBar from "@/features/session/side/canvas/PointingBar.vue"
 import PearlViewer from "@/features/session/side/canvas/PearlViewer.vue"

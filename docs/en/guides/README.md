@@ -19,6 +19,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Getting Started](getting-started.md): install, authenticate, run your first creature, resume, and open the web UI.
 - [Models and keys](models-and-keys.md): connect a provider, store a key or sign in, choose the model.
 - [Asking before changes](asking-before-changes.md): whether creatures ask before they run a command or change a file.
+- [Settings of the app](settings.md): theme, language, notifications, log files, folders, and what is open to others.
 - [Cost](cost.md): what a session spends, and how to spend less.
 - [Terminal commands](terminal-commands.md): install with one line, `kt-ui` and its launcher, sessions that outlive the terminal.
 - [Terminal interface](ktui.md): the pages, keys and commands of ktui.

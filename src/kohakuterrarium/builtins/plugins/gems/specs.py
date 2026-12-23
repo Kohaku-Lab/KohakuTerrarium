@@ -13,20 +13,26 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
     {
         "name": "kt_look",
         "description": (
-            "See what is going on in KT. Use it before you answer about work, start "
-            "work or change a session. Without arguments it lists what runs."
+            "See what goes on in KT, how KT works and how it is set. Use it before you "
+            "answer about work or about KT, start work or change a session."
         ),
         "parameters": {
             "type": "object",
             "properties": {
                 "at": _text(
-                    "A session, session/creature or project; or 'waiting', 'recent', "
-                    "'catalog', 'projects'. Empty: all running sessions."
+                    "A session, session/creature, session/#channel or project; or "
+                    "'waiting', 'recent', "
+                    "'catalog', 'projects', 'machines'; 'guide' (the documentation, "
+                    "a page is 'guide/NAME'); 'settings' (all with their values, one "
+                    "is 'settings/NAME'). Empty: all running sessions."
                 ),
-                "search": _text("Words to find in saved and running sessions."),
+                "search": _text(
+                    "Words to find in saved and running sessions; with at='guide' or "
+                    "'settings' in these."
+                ),
                 "last": {
                     "type": "integer",
-                    "description": "How many exchanges of a session to read (3).",
+                    "description": "How many exchanges (3) or channel messages (10) to read.",
                 },
             },
         },
@@ -66,6 +72,9 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "a channel of a chat app, or 'user'."
                 ),
                 "text": _TEXT,
+                "reply_to": _text(
+                    "Id of the channel message this answers, as kt_look shows it."
+                ),
                 "files": {
                     "type": "array",
                     "items": _TEXT,

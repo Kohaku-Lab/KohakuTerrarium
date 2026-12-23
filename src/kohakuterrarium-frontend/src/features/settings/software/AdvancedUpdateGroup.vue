@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup :title="t('software.advanced.title')" data-test="software-advanced">
+  <SettingsGroup data-place="update-source" :title="t('software.advanced.title')" data-test="software-advanced">
     <template #action>
       <KButton size="sm" variant="ghost" :aria-expanded="open" data-advanced-toggle @click="open = !open">
         {{ open ? t("software.advanced.hide") : t("software.advanced.show") }}

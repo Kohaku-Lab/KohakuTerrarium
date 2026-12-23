@@ -64,6 +64,7 @@ from kohakuterrarium.terrarium.session.precopy import (
 from kohakuterrarium.terrarium.spawn.budget import Place, set_budget
 from kohakuterrarium.terrarium.spawn.settings import watch as watch_spawn_settings
 from kohakuterrarium.terrarium.tools.group import sync_group_tools
+from kohakuterrarium.terrarium.graph.attendance import STRUCTURE
 from kohakuterrarium.terrarium.graph.ownership import (
     children_of,
     descendants,
@@ -113,6 +114,7 @@ class Terrarium:
         host_resources: bool = True,
         data_dir: str | None = None,
         limits: Limits | None = None,
+        served: bool = False,
     ) -> None:
         """Create an engine.
 
@@ -129,7 +131,8 @@ class Terrarium:
         ``data_dir`` is where plugins of its creatures keep files that outlive a
         session; without it they use the config directory. The engine
         never reads Studio settings or ``~/.kohakuterrarium``. ``limits`` apply to
-        every creature it builds.
+        every creature it builds. ``served`` says that a server shows what its
+        creatures ask, so a question waits there while nobody looks.
         """
         self._pwd = pwd
         self._session_dir = session_dir
@@ -179,7 +182,9 @@ class Terrarium:
         self._owned_sessions: set[str] = set()
         self._subscribers: list[_observability.Subscriber] = []
         # Each says whether it takes the questions of a creature that nobody sees.
-        self._answerers: list[Callable[[Creature], bool]] = []
+        self._answerers: list[Callable[[Creature], bool]] = (
+            [lambda _creature: True] if served else []
+        )
         self._running = True
         self._shutting_down = False
         # Live runtime-graph prompt block — refreshed reactively when the
@@ -1267,6 +1272,8 @@ class Terrarium:
 
     def _emit(self, event: EngineEvent) -> None:
         """Fan out an event to every subscriber whose filter matches."""
+        if event.kind in STRUCTURE:
+            _checkpoint.note_attendance(self, event.ts)
         _observability.emit(self, event)
 
 

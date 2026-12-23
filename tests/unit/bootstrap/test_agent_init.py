@@ -584,6 +584,12 @@ class TestTrySlashCommandText:
         )
         assert result is None
 
+    async def test_a_command_answers_in_the_language_of_the_computer(self, monkeypatch):
+        monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
+        fake = SimpleNamespace(input=None, session=None, skills=None)
+        result = await AgentInitMixin._try_slash_command_text(fake, "/exit")
+        assert result.output == "Die Sitzung wird beendet."
+
     async def test_disabled_skill_returns_error_result(self, tmp_path):
         from kohakuterrarium.skills import Skill, SkillRegistry
 

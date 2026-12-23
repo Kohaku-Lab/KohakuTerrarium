@@ -30,6 +30,7 @@ from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteEngine,
 )
 from kohakuterrarium.builtins.ktui.servers import server_token
+from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.core.conversation.continuation import normalize_branch_view
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
@@ -58,6 +59,8 @@ class RemoteSession(FrameDispatch):
         self.creatures: dict[str, RemoteCreature] = {}
         self.channels: list[dict] = []
         self.channel_history: dict[str, list[dict]] = {}
+        # creatures that were here and go on in another session of the server, by id
+        self.moved: dict[str, Moved] = {}
         self.connected = False
         # frames to send; one leaves only once the socket took it (kept across a drop)
         self._outbox: deque[dict] = deque()
@@ -185,13 +188,19 @@ class RemoteSession(FrameDispatch):
             if not cid:
                 continue
             seen.add(cid)
+            self.moved.pop(cid, None)
             if cid in self.creatures:
                 self.creatures[cid].update(info)
             else:
                 self.creatures[cid] = RemoteCreature(self, info)
                 changed = True
-        for cid in [c for c in self.creatures if c not in seen]:
-            del self.creatures[cid]
+        gone = [c for c in self.creatures.values() if c.creature_id not in seen]
+        for creature, there in zip(
+            gone, await asyncio.gather(*map(self._other_session, gone))
+        ):
+            if there is not None:
+                self.moved[creature.creature_id] = there
+            self.creatures.pop(creature.creature_id, None)
             changed = True
         try:
             channels = await self.get(
@@ -215,6 +224,23 @@ class RemoteSession(FrameDispatch):
             self._rejoin_wanted = False
             self._rejoining = True
             self.spawn(self.drop())
+
+    async def _other_session(self, creature: RemoteCreature) -> Moved | None:
+        """The session that holds a creature which is no longer in this one."""
+        try:
+            there = await self.get(f"/api/sessions/active/{creature.creature_id}") or {}
+        except RemoteError:
+            return None
+        session_id = str(there.get("session_id") or "")
+        if session_id in ("", self.session_id):
+            return None
+        here = {c.get("name") for c in self.channels}
+        channels = [
+            c["name"]
+            for c in there.get("channels") or []
+            if c.get("name") in here and not c.get("direct")
+        ]
+        return Moved(creature.name, session_id, channels)
 
     async def history(self, creature: RemoteCreature) -> list[dict]:
         """The creature's recorded events, page by page from the newest (up to

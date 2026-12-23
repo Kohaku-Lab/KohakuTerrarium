@@ -13,6 +13,7 @@ from typing import Any, ClassVar
 from kohakuterrarium.builtins.tools.canvas.call import (
     SURFACES,
     CanvasCall,
+    current_arguments,
     parse_call,
     shortened_arguments,
 )
@@ -77,7 +78,9 @@ class CanvasTool(BaseTool):
     """
 
     changes_nothing = True
+    shows_draft: ClassVar[bool] = True
     needs_context: bool = True
+    guidance_renderers: ClassVar[frozenset[str]] = frozenset({RENDERER})
     path_arguments: ClassVar[dict[str, str]] = {"path": "read"}
 
     def __init__(
@@ -124,6 +127,17 @@ class CanvasTool(BaseTool):
             "what the user will keep, use or change. Not for project files - use write."
         )
 
+    def draft(self, arguments: dict[str, Any]) -> dict[str, Any] | None:
+        """The text of a new pearl or version, with what it is as far as known."""
+        try:
+            args = current_arguments(arguments)
+        except ValueError:
+            return None
+        if not args.get("content"):
+            return None
+        said = {key: args.get(key) or "" for key in ("pearl", "kind", "title")}
+        return {**said, "text": args["content"]}
+
     @property
     def execution_mode(self) -> ExecutionMode:
         return ExecutionMode.DIRECT
@@ -157,7 +171,7 @@ class CanvasTool(BaseTool):
         try:
             call = parse_call(args)
             if call.action == "make" and call.kind == "image":
-                return await self._make_image(call, context)
+                return await self._show_image(call, context)
             agent = getattr(context, "agent", None)
             if agent is None:
                 return ToolResult(error="canvas needs a running creature")
@@ -266,10 +280,23 @@ class CanvasTool(BaseTool):
         )
         return ToolResult(output=_made(kept, context), exit_code=0)
 
+    async def _show_image(
+        self, call: CanvasCall, context: ToolContext | None
+    ) -> ToolResult:
+        """Make an image, while nobody else changes the pearl it may already have."""
+        agent = getattr(context, "agent", None)
+        if agent is None:
+            return await self._make_image(call, context)
+        async with pearl_book(agent).lock:
+            return await self._make_image(call, context)
+
     async def _make_image(
         self, call: CanvasCall, context: ToolContext | None, pearl_id: str = ""
     ) -> ToolResult:
-        """Show an image file; the same file again is the next version of its pearl."""
+        """Show an image file; the same file again is the next version of its pearl.
+
+        Whoever calls it for a running creature holds the lock of its pearls.
+        """
         if not call.path:
             raise ValueError("an image needs the path of a local file")
         file = self._file(call.path, context)
@@ -352,7 +379,11 @@ class CanvasTool(BaseTool):
         if call.version is not None:
             return call.version == newest.number
         seen = self._seen.get(newest.pearl_id)
-        return seen is not None and not set(seen.ids).isdisjoint(newest.ids)
+        if seen is None:
+            # Since a restart: its own version takes edits, whose texts must match.
+            only_edits = call.edits is not None and not whole and call.data is None
+            return only_edits and newest.made_by == "creature"
+        return not set(seen.ids).isdisjoint(newest.ids)
 
     async def _carried(
         self, call: CanvasCall, book: PearlBook, newest: KeptVersion
@@ -432,7 +463,7 @@ class CanvasTool(BaseTool):
             if not changed:
                 book.rename(newest.pearl_id, title)
                 return newest
-        change = _change_of(call, text != newest.text)
+        change = _change_of(call, text != newest.text, data != newest.data)
         kept = await self._add(
             book,
             newest.pearl_id,
@@ -508,9 +539,9 @@ def _anybody_looks(context: ToolContext | None) -> bool:
     return RENDERER in router_renderers(router)
 
 
-def _change_of(call: CanvasCall, new_text: bool) -> dict[str, Any]:
+def _change_of(call: CanvasCall, new_text: bool, new_data: bool) -> dict[str, Any]:
     if not new_text:
-        return {"kind": "data"}
+        return {"kind": "data" if new_data else "renamed"}
     if call.edits is not None:
         return {"kind": "edited", "edits": len(call.edits)}
     return {"kind": "replaced"}

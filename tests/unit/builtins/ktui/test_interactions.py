@@ -112,6 +112,16 @@ async def test_every_key_goes_to_the_input_until_it_is_opened(shell):
     assert router.replies == [] and shell.interactions.count == 1
 
 
+async def test_the_notice_says_how_to_answer_in_the_language(shell, monkeypatch):
+    monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
+    _ask(shell, "a")
+    _ask(shell, "b")
+    hint = "F2 zum Antworten · alt+j zum nächsten"
+    await _until(lambda: hint in _screen(shell), "the notice")
+    shell.interactions.open_current()
+    await _until(lambda: "unten antworten" in _screen(shell), "the opened one")
+
+
 async def test_opened_it_declines_by_default_and_enter_answers(shell):
     router = _ask(shell, "a")
     shell.interactions.open_current()

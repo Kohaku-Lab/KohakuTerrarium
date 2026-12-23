@@ -105,6 +105,10 @@ class TestPearls:
             }
             restored = await ask("restore_pearl", **where)
             assert len(restored["pearls"][0]["versions"]) == 3
+            assert "version 2 -> version 3" in agent.waiting_slip("canvas", "p").text
+            errors = [{"message": "x", "line": 1}]
+            told = await ask("report_page_errors", **where, errors=errors)
+            assert told == {"told": False}
         finally:
             store.close()
             await adapter._engine.shutdown()

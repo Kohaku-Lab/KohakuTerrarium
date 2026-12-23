@@ -47,10 +47,12 @@ A creature that is spawned by one that asks, asks too.
 
 ## Ask or never ask
 
-- **Ask** holds for sessions started from then on.
-- **Never ask again** holds for every creature at once, running ones and those whose own config lists
-  `permgate` too, and lets through what is being asked right now. To be asked again, choose it in
-  Settings, or switch `permgate` on in a creature.
+The two answers stand in Settings → **Setup and tutorial**.
+
+- **Yes, ask me first** holds for sessions started from then on.
+- **No, never ask**, the same as **Never ask again** on a question, holds for every creature at once, running ones and those whose own config lists
+  `permgate` too, and lets through what is being asked right now. To be asked again, choose
+  **Yes, ask me first**, or switch `permgate` on in a creature.
 
 With accounts on, "Never ask again" on a question of an ordinary user's creature applies to that
 user's creatures only. The answer is stored in `approvals.json` in the config directory.

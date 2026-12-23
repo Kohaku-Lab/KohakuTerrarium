@@ -8,7 +8,7 @@
     <template #footer>
       <div class="flex justify-end gap-2">
         <button class="btn-secondary text-xs px-3 py-1.5" @click="$emit('close')">{{ t("common.cancel") }}</button>
-        <button class="btn-primary text-xs px-3 py-1.5 bg-coral hover:bg-coral-shadow" :disabled="stopping" @click="onStop">
+        <button class="btn-primary text-xs px-3 py-1.5 !bg-[var(--kg-solid-coral)] hover:!bg-coral-shadow" :disabled="stopping" @click="onStop">
           {{ stopping ? t("stopDialog.stopping") : t("common.stop") }}
         </button>
       </div>

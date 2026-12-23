@@ -50,6 +50,7 @@ from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
 from kohakuterrarium.terrarium.service.node.stream import NodePort
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.language import DEFAULT
 
 logger = get_logger(__name__)
 
@@ -233,6 +234,7 @@ class ChatConnection:
         """Connect the outputs and send the client what it needs to begin."""
         self._agent.output_router.add_secondary(self._output)
         self._output.put_open_text()
+        self._output.put_open_draft()
         siblings = list(self._sync_siblings())
         self._watching = asyncio.create_task(self._watch_siblings())
         env = self._engine._environments.get(self._creature.graph_id)
@@ -312,6 +314,7 @@ class ChatConnection:
                 module.set_client_renderers(self._output.ui_renderers())
                 sibling.agent.output_router.add_secondary(module)
                 module.put_open_text()
+                module.put_open_draft()
                 self._siblings[creature_id] = (sibling.agent, module)
             except Exception:
                 logger.warning("Failed to attach sibling output", exc_info=True)
@@ -482,6 +485,7 @@ class ChatConnection:
                 authority=self._authority,
                 service=self._service,
                 engine=self._engine,
+                language=str(data.get("language") or DEFAULT),
             )
         run = partial(
             _process_input,

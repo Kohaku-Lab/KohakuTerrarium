@@ -142,7 +142,7 @@ html.dark {
   --color-surface-alt: #1e1c1a;
   --color-border: #3d3835;
   --color-text: #e8e0d8;
-  --color-text-muted: #8a8078;
+  --color-text-muted: var(--kg-muted);
   --color-text-faint: #5a5550;
 }
 
@@ -150,6 +150,15 @@ html.dark {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+}
+
+/* A field with a border width draws it flat, not as the browser's inset frame. */
+:where(input, textarea, select) {
+  border-style: solid;
+}
+/* The browser's own check boxes, sliders and pickers follow the dark page. */
+html.dark :where(input, textarea, select) {
+  color-scheme: dark;
 }
 
 /* Reset browser default button styling */
@@ -592,6 +601,13 @@ pre,
   --el-color-error-light-8: color-mix(in srgb, var(--kg-mark-coral) 20%, var(--el-bg-color));
   --el-color-error-light-9: color-mix(in srgb, var(--kg-mark-coral) 10%, var(--el-bg-color));
   --el-color-error-dark-2: var(--kg-ink-coral);
+  --el-color-info: var(--kg-mark-off);
+  --el-color-info-light-3: color-mix(in srgb, var(--kg-mark-off) 70%, var(--el-bg-color));
+  --el-color-info-light-5: color-mix(in srgb, var(--kg-mark-off) 50%, var(--el-bg-color));
+  --el-color-info-light-7: color-mix(in srgb, var(--kg-mark-off) 30%, var(--el-bg-color));
+  --el-color-info-light-8: color-mix(in srgb, var(--kg-mark-off) 20%, var(--el-bg-color));
+  --el-color-info-light-9: color-mix(in srgb, var(--kg-mark-off) 10%, var(--el-bg-color));
+  --el-color-info-dark-2: var(--kg-muted);
   --el-bg-color: var(--color-surface);
   --el-bg-color-overlay: var(--color-surface);
   --el-bg-color-page: var(--color-bg);
@@ -602,6 +618,7 @@ pre,
   --el-border-color: var(--color-border);
   --el-border-color-light: var(--color-border);
   --el-border-color-lighter: var(--color-border);
+  --el-border-color-hover: var(--kg-line-strong);
   --el-text-color-primary: var(--color-text);
   --el-text-color-regular: var(--color-text);
   --el-text-color-secondary: var(--color-text-muted);
@@ -622,7 +639,7 @@ html.dark {
   --el-border-color-lighter: #3d3835;
   --el-text-color-primary: #e8e0d8;
   --el-text-color-regular: #e8e0d8;
-  --el-text-color-secondary: #8a8078;
+  --el-text-color-secondary: var(--color-text-muted);
   --el-text-color-placeholder: #5a5550;
   --el-mask-color: rgba(0, 0, 0, 0.7);
 }
@@ -712,6 +729,27 @@ html.dark .el-switch.is-checked .el-switch__core {
 }
 .el-message--success {
   --el-message-text-color: var(--kg-ink-sage);
+}
+:is(.el-tag--info, .el-message--info) {
+  --el-tag-text-color: var(--kg-muted);
+  --el-message-text-color: var(--kg-text-2);
+}
+.el-switch__label.is-active {
+  color: var(--kg-ink-iolite);
+}
+/* A box or circle that is not chosen still shows its outline. */
+.el-checkbox {
+  --el-checkbox-input-border: 1px solid var(--kg-mark-off);
+}
+.el-radio {
+  --el-radio-input-border: 1px solid var(--kg-mark-off);
+}
+/* The words of an empty field, in Element Plus and in the browser's own fields. */
+:is(.el-input, .el-textarea, .el-select, .el-date-editor) {
+  --el-text-color-placeholder: var(--color-text-muted);
+}
+:where(input, textarea)::placeholder {
+  color: var(--color-text-muted);
 }
 
 /* Element Plus specific component overrides */

@@ -1,5 +1,5 @@
 <template>
-  <SettingsGroup v-if="open || refused" :title="t('remote.public.title')">
+  <SettingsGroup data-place="public-requests" v-if="open || refused" :title="t('remote.public.title')">
     <SettingsRow v-if="open" :title="t('remote.public.allowed')" :hint="t('remote.public.allowedHint')" data-public="allowed">
       <KButton size="sm" :disabled="remote.busy" data-action="refuse-public" @click="remote.setPublic(false)">{{ t("remote.public.refuse") }}</KButton>
     </SettingsRow>

@@ -107,9 +107,10 @@ export function createAppBridge({
         break
       case "kt/error": {
         const message = String(params.message || "script error").slice(0, 500)
-        onError?.(message)
-        if (!empty && getWidget()?.awaiting)
-          host.send(APP_ERROR, { message, line: params.line || 0 }, "app")
+        const line = Number.isInteger(params.line) && params.line > 0 ? params.line : 0
+        const sent = !empty && Boolean(getWidget()?.awaiting)
+        if (sent) host.send(APP_ERROR, { message, line }, "app")
+        onError?.(message, line, sent)
         break
       }
       default:

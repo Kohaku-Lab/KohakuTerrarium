@@ -3,8 +3,9 @@
  * which canvas entry is open at which version. The open entry is remembered on
  * this device, so a reload shows it again.
  *
- * An entry key is `pearl:<creature>:<pearl id>` or `local:<source id>` (what the
- * open conversation put on the canvas without a record, see `features/canvas/store/canvas.js`).
+ * An entry key is `pearl:<creature>:<pearl id>`, `draft:<creature>` (what it writes
+ * now) or `local:<source id>` (what the open conversation put on the canvas without a
+ * record, see `features/canvas/store/canvas.js`).
  */
 
 import { defineStore } from "pinia"
@@ -15,6 +16,7 @@ import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
 
 export const pearlKey = (creature, pearlId) => `pearl:${creature}:${pearlId}`
+export const draftKey = (creature) => `draft:${creature}`
 export const localKey = (sourceId) => `local:${sourceId}`
 
 function setupPearlStore(scope) {

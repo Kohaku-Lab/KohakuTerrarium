@@ -3,6 +3,7 @@
 import os
 from typing import Any
 
+from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -34,9 +35,10 @@ class EnvCommand(BaseUserCommand):
     async def _execute(
         self, args: str, context: UserCommandContext
     ) -> UserCommandResult:
+        say = Say.to(context)
         agent = context.agent
         if agent is None:
-            return UserCommandResult(error="No agent context.")
+            return UserCommandResult(error=say("No agent context."))
         needle = (args or "").strip().lower()
         env = _redacted_env()
         if needle:
@@ -44,14 +46,17 @@ class EnvCommand(BaseUserCommand):
         if not env:
             return UserCommandResult(
                 output=(
-                    "No matching variables."
+                    say("No matching variables.")
                     if needle
-                    else "No environment variables visible."
+                    else say("No environment variables visible.")
                 )
             )
         ws = getattr(agent, "workspace", None)
         pwd = ws.get() if ws else os.getcwd()
-        lines = [f"Working directory: {pwd}", f"Environment ({len(env)} vars):"]
+        lines = [
+            say("Working directory: {path}", path=pwd),
+            say("Environment ({n} vars):", n=len(env)),
+        ]
         for k in sorted(env):
             lines.append(f"  {k}={env[k]}")
         return UserCommandResult(output="\n".join(lines))

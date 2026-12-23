@@ -561,6 +561,7 @@ export default {
   "chat.subagent.backToRuns": "Saved runs",
   "chat.subagent.sendFailed": "Failed to send message.",
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "Waiting for your answer",
   "chat.bgResultTool": "background tool result delivered: {label}",
   "chat.bgResultSubagent": "background sub-agent result delivered: {label}",
   "chat.bgResultMany": ({ count }) =>
@@ -609,6 +610,8 @@ export default {
   "chat.file.noData": "This file has no data to show.",
   "app.loading": "Loading app…",
   "app.scriptError": "The app hit an error: {error}",
+  "app.errorAtLine": "line {line}: {message}",
+  "app.errorTold": "The creature reads this too.",
   "app.dismiss": "Dismiss",
   "app.sent": "App sent: {name}",
   "app.openLinkTitle": "Open link from the app?",
@@ -1287,8 +1290,10 @@ export default {
   "cluster.wizard.hostUrl": "Host URL (ws://…)",
   "cluster.wizard.token": "Pairing token",
   "cluster.wizard.tokenPlaceholder": "Paste the freshly-rotated token",
-  "cluster.wizard.tokenHint":
-    "Token is sent over TLS — never paste it in chat or commit it to a repo.",
+  "cluster.wizard.tokenHint": "Never paste it in chat or commit it to a repo.",
+  "cluster.wizard.encrypted": "This connection is encrypted.",
+  "cluster.wizard.unencrypted":
+    "This connection is not encrypted: others on the network between can read the token, conversations and model logins. That is fine in a network of your own or a VPN; otherwise use a wss:// address.",
   "cluster.wizard.workerName": "Worker name",
   "cluster.wizard.command": "Command",
   "cluster.wizard.copy": "Copy",

@@ -4,7 +4,7 @@
       <span class="i-carbon-information text-warm-500" />
       <h3 class="text-sm font-semibold text-warm-700 dark:text-warm-200">{{ t("status.session") }}</h3>
       <span class="flex-1" />
-      <span class="text-[11px] px-2 py-0.5 rounded-full" :class="instance?.status === 'running' ? 'bg-aquamarine/10 text-aquamarine' : 'bg-warm-100 dark:bg-warm-800 text-warm-500'">{{ instance?.status ? statusLabel(instance.status) : "—" }}</span>
+      <span class="text-[11px] px-2 py-0.5 rounded-full" :class="instance?.status === 'running' ? 'bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light' : 'bg-warm-100 dark:bg-warm-800 text-warm-500'">{{ instance?.status ? statusLabel(instance.status) : "—" }}</span>
     </div>
     <dl class="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1.5 text-xs">
       <dt class="text-warm-400">{{ t("status.uptime") }}</dt>

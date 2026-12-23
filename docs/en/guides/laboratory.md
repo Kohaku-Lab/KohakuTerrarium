@@ -15,6 +15,9 @@ running on remote **worker** machines. This guide is the practical
 how-to. For the design rationale see
 [Concepts → Laboratory](../concepts/laboratory.md).
 
+To open this KT in the browser of another computer, with the creatures staying here, see
+[Use from outside](use-from-outside.md).
+
 ## Where to set it
 
 | To do | Web page, desktop app | ktui | Command line |
@@ -126,6 +129,49 @@ the host's or lower. A worker with a higher one is refused and says "the host
 is older than this machine: update KohakuTerrarium on the host". So when you
 update, update the host first. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
+
+## Start a worker when you log in
+
+On Windows and macOS a worker can come back by itself whenever you log in to its
+computer. It is off until you switch it on, in one of three ways:
+
+- Settings → **Sites**: a switch for each connected machine.
+- The **Spawn client…** dialog: tick the box, and it writes the command below.
+- On the worker's computer:
+
+```bash
+kt service install --client --name gpu1 --host-url ws://192.168.1.10:8100 --host-token <token>
+kt service status --client
+kt service uninstall --client --name gpu1
+```
+
+`install` starts the worker at once, in the background. `uninstall` ends it and
+keeps its folder. The switch in Settings changes only what happens at the next
+login; the worker runs on.
+
+- It needs a login: after a restart the worker is away until you log in. It needs
+  no administrator rights.
+- Address, token and name are kept in `client.yaml` of the worker's folder. The token
+  is neither in the entry of the system nor in the command line of the running worker. On macOS only you
+  can read the file; on Windows it has the access rights of its folder.
+- The folder is `~/.kohakuterrarium`, and `~/.kohakuterrarium-workers/<name>` for
+  another worker on the same computer. With `--home-dir` it is the folder with the
+  worker's name below that one.
+- It writes to `at-login/worker.log` in its folder. When it fails or the host
+  refuses it, it is started again after 5 seconds, then after twice as long each
+  time, up to 10 minutes.
+- After an update of KohakuTerrarium it starts the new version. When the Python it
+  was installed with is gone, `status` and Settings say so; install it again.
+- When you rotate the pairing token, connected workers that start at login get the
+  new one. For others, run `install` again with it. A token you gave the host
+  yourself applies again when the host restarts, so it is not passed on.
+
+Windows keeps the entry in the `Run` key of your user, where the list of startup
+apps can also switch it off; macOS keeps it in
+`~/Library/LaunchAgents`. Switching it off under Login Items of macOS works too, but
+`status` and Settings still show it as on. On Linux the
+same command installs a [systemd unit](deployment-systemd.md), which needs root and
+starts the worker with the computer.
 
 ## Encryption between the machines
 

@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from kohakuterrarium.builtins.command_words import translations
+
 
 @dataclass(frozen=True)
 class RuntimeCommand:
@@ -13,6 +15,7 @@ class RuntimeCommand:
     description: str
     source: str
     origin: str | None
+    description_i18n: dict[str, str] = field(default_factory=dict)
     type: Literal["command"] = "command"
 
     def to_dict(self) -> dict[str, Any]:
@@ -22,6 +25,7 @@ class RuntimeCommand:
             "description": self.description,
             "source": self.source,
             "origin": self.origin,
+            "description_i18n": dict(self.description_i18n),
         }
 
 
@@ -104,6 +108,7 @@ def build_command_inventory(agent: Any) -> RuntimeCommandInventory:
             description=str(getattr(command, "description", "") or ""),
             source=_command_source(provenance.get(name)),
             origin=_command_origin(provenance.get(name)),
+            description_i18n=translations(getattr(command, "description", "") or ""),
         )
         for name, command in sorted(commands.items())
     )

@@ -95,6 +95,7 @@ from kohakuterrarium.terrarium.service.wire import (
 )
 from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.language import DEFAULT
 
 logger = get_logger(__name__)
 
@@ -740,6 +741,7 @@ class RemoteTerrariumService(
         principal: str = "user:local",
         is_operator: bool = False,
         folders: OpenFolders | None = None,
+        language: str = DEFAULT,
     ) -> dict[str, Any]:
         # Args is conventionally a string; accept dict for forward compatibility.
         # The host-authorized principal/operator travel over the trusted
@@ -754,6 +756,7 @@ class RemoteTerrariumService(
                     "principal": principal,
                     "is_operator": is_operator,
                     "folders": asdict(folders) if folders is not None else None,
+                    "language": language,
                 },
             )
         )

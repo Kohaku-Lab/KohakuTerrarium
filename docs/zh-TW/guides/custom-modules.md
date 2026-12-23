@@ -34,6 +34,7 @@ KohakuTerrarium 每個可擴充的介面都是一個 Python 協定。你實作�
 - 選用：以 `media_policy = MediaPolicy(...)` 說明結果裡的圖片、影片、音訊如何存放與顯示
 - 選用：覆寫 `get_full_documentation()`（由 `info` 框架指令載入）
 - 如果呼叫只讀取、與使用者或隊伍對話、或只記代理自己的筆記，設 `changes_nothing = True`；審批（開了 `skip_unchanging` 的 `permgate`）便不會詢問它
+- 設 `shows_draft = True` 並實作 `draft(arguments)`，用戶端便能在模型還在寫呼叫時顯示已寫出的內容（例如 `canvas`）
 
 最小工具：
 
@@ -145,6 +146,8 @@ class ShowBoardTool(BaseTool):
 ```
 
 沒有任何連著的輸出回報全部列出的 renderer 時，模型看不到這個工具：原生工具 schema 與提示詞裡所有列出工具的區段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。用戶端連上或離開而使可見的工具改變時，system prompt 會重建；一輪進行中時等到下一次 LLM 請求才重建。工具一直保持註冊，所以恰好在離開時送出的呼叫仍會到達它；那時請回傳文字內容。
+
+沒有介面也有用、只是 `prompt_contribution()` 講的是怎麼畫的工具，改為宣告 `guidance_renderers`：工具一直可見，列出的 renderer 一個都沒有連著時，只省去這段指引。
 
 ### 工具結果裡的媒體
 
