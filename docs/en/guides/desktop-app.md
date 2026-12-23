@@ -75,6 +75,7 @@ diagnostics...**.
 
 **Settings → Desktop → Keep running in the tray** (off by default) makes closing the
 window hide it instead of quitting, so agents keep working. Quit from the tray menu.
+While a [Gem](gems.md) lives in the app, the window is hidden even with this off.
 **Start in the tray** (with start at login on) opens no window when the system starts
 the app at login. **Keep the computer awake** stops sleep while agents work (never,
 while agents work, or only on mains power). Settings are stored in

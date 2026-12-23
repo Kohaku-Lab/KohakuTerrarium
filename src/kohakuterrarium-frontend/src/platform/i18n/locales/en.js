@@ -363,6 +363,7 @@ export default {
   "settings.desktop.summonUnavailable":
     "That shortcut could not be used. Another app may already own it.",
   "settings.desktop.trayTitle": "Keep running in the tray",
+  "settings.desktop.trayGem": "A Gem lives here, so KT stays in the tray even with this off.",
   "settings.desktop.trayHint":
     "Closing the window hides it instead of quitting, so creatures keep working. The tray icon shows what is waiting for you; use its menu to quit.",
   "settings.desktop.updateTitle": "App updates",

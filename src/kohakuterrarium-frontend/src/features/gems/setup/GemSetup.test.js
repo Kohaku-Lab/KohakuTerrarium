@@ -3,7 +3,17 @@ import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-const { gems, config } = vi.hoisted(() => ({ gems: {}, config: {} }))
+const { gems, config, bridge } = vi.hoisted(() => ({
+  gems: {},
+  config: {},
+  bridge: {
+    getAutostart: vi.fn(),
+    setAutostart: vi.fn(),
+    getShellSettings: vi.fn(),
+    patchShellSettings: vi.fn(),
+  },
+}))
+vi.mock("@/platform/desktop/hostBridge", async (original) => ({ ...(await original()), ...bridge }))
 vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
 vi.mock("@/platform/api/api", () => ({
   default: {},
@@ -18,6 +28,7 @@ vi.mock("@/platform/api/api", () => ({
 import GemSetup from "@/features/gems/setup/GemSetup.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
+import { resetShellSettings } from "@/platform/desktop/useShellSettings"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 let wrapper
@@ -33,6 +44,11 @@ beforeEach(() => {
   setActivePinia(createPinia())
   Object.assign(gems, fakeGemsAPI())
   config.model = "claude/claude-opus-5-6"
+  resetShellSettings()
+  bridge.getAutostart.mockReset().mockResolvedValue(null)
+  bridge.setAutostart.mockReset().mockResolvedValue(true)
+  bridge.getShellSettings.mockReset().mockResolvedValue(null)
+  bridge.patchShellSettings.mockReset().mockResolvedValue({ gemLives: false })
   vi.stubGlobal("Notification", { permission: "default", requestPermission: vi.fn() })
   vi.stubGlobal("isSecureContext", true)
 })
@@ -82,6 +98,47 @@ it("shows the way to an agent from outside, on the first step only", async () =>
   expect(openTab).toHaveBeenCalledWith({ kind: "symbiont", id: "symbiont" })
   await step(2)
   expect(part("gem-invite-agent").exists()).toBe(false)
+})
+
+it("offers to start KT with the computer in the app, and does it only for a Gem that was made", async () => {
+  await open()
+  await step(4)
+  expect(wrapper.text()).toContain("Notifications need KT to be open")
+  expect(part("gem-with-computer").exists()).toBe(false)
+  wrapper.unmount()
+
+  bridge.getShellSettings.mockResolvedValue({ gemLives: false })
+  bridge.getAutostart.mockResolvedValue(false)
+  await open()
+  await step(4)
+  await flushPromises()
+  expect(part("gem-app-stays").text()).toContain("leaves KT in the tray")
+  gems.create.mockRejectedValueOnce(new Error("no"))
+  await part("gem-with-computer").trigger("click")
+  await part("gem-start").trigger("click")
+  await flushPromises()
+  expect(bridge.setAutostart).not.toHaveBeenCalled()
+  await part("gem-start").trigger("click")
+  await flushPromises()
+  expect(bridge.setAutostart).toHaveBeenCalledWith(true)
+  expect(bridge.patchShellSettings).toHaveBeenCalledWith({ startHidden: true })
+  wrapper.unmount()
+
+  bridge.setAutostart.mockClear()
+  await open()
+  await step(4)
+  await part("gem-start").trigger("click")
+  await flushPromises()
+  expect(bridge.setAutostart).not.toHaveBeenCalled()
+  wrapper.unmount()
+
+  // Someone who has it already is not asked.
+  bridge.getAutostart.mockResolvedValue(true)
+  await open()
+  await step(4)
+  await flushPromises()
+  expect(part("gem-app-stays").exists()).toBe(true)
+  expect(part("gem-with-computer").exists()).toBe(false)
 })
 
 it("names the branch after the Gem", async () => {
