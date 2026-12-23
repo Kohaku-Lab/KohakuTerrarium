@@ -7,6 +7,7 @@ real ``Agent`` on a ``ScriptedLLM`` inside a real ``Terrarium``.
 
 import asyncio
 import json
+import re
 import socket
 import sys
 import threading
@@ -604,6 +605,40 @@ async def _change_a_note(shell: KtuiShell, app: App) -> None:
     await _until(lambda: shell.chrome.page == "chat", "the conversation again")
     await _type(app, "/memory")
     await _until(lambda: "The memory is empty" in screen(), "nothing left")
+
+
+async def _invite_an_outside_agent(shell: KtuiShell, app: App, url: str) -> None:
+    """On the Graph page: ``i`` gives the line, the card closes once the agent used it, the
+    agent is in the picture with a mark of its own, and the same list takes it out again.
+    """
+    screen = lambda: "\n".join(app.screen())  # noqa: E731
+    app.inject({"key": "i"})
+    await _until(lambda: "Privileged" in screen(), "the two kinds")
+    app.inject({"key": "down"}, {"key": "enter"})
+    await _until(lambda: "kt-link join" in screen(), "the line to give away")
+    code = re.search(r"kt-link join (\S+)", screen()).group(1)
+    async with httpx.AsyncClient(base_url=f"{url}/api/link", timeout=30) as agent:
+        joined = await agent.post("/join", json={"code": code, "name": "claude"})
+        assert joined.status_code == 200, joined.text
+        await _until(lambda: "Give this to the agent" not in screen(), "the card shut")
+        await _until(lambda: "◇ claude" in screen(), "the agent in the picture")
+        assert "outside KT" in screen()
+        rows = {i["label"]: i["detail"] for i in shell.board.items(False)}
+        assert rows["◇ claude"].endswith("outside KT")
+        (seat,) = [e for e in shell.entries.values() if e.view.name == "claude"]
+        assert seat.creature.is_privileged
+
+        app.inject({"key": "i"})
+        await _until(lambda: "enter: remove" in screen(), "who was invited")
+        app.inject({"key": "down"}, {"key": "down"}, {"key": "enter"})
+        await _until(lambda: "Remove claude from the session?" in screen(), "the ask")
+        app.inject({"key": "y"})
+        await _until(lambda: len(shell.entries) == 1, "the agent gone")
+        await _until(lambda: "◇ claude" not in screen(), "and from the picture")
+        call = {"name": "who", "arguments": {}}
+        headers = {"Authorization": f"Bearer {joined.json()['key']}"}
+        refused = await agent.post("/call", json=call, headers=headers)
+        assert refused.status_code in (401, 403), refused.text
 
 
 def _kept_output(engine: Terrarium, name: str) -> Path:
@@ -1800,10 +1835,12 @@ class TestKtuiWorkflow:
         await _until(lambda: "served answer" in screen(), "the served reply")
 
         # a re-run made in the server: the transcript shows the new version
-        replies = [
-            i for i, m in shell.focused.view.messages.items() if m.kind == "assistant"
-        ]
-        shell.messages.handle("msg:retry", replies[-1])
+        def replies() -> list[int]:
+            shown = shell.focused.view.messages.items()
+            return [i for i, m in shown if m.kind == "assistant"]
+
+        await _until(lambda: bool(replies()), "the reply complete")
+        shell.messages.handle("msg:retry", replies()[-1])
         await _until(lambda: "served again" in screen(), "the re-run")
         await _until(lambda: "version 2/2" in screen(), "the version mark")
         # /branch typed by hand: the transcript shows the chosen version
@@ -1882,6 +1919,7 @@ class TestKtuiWorkflow:
         await _until(lambda: "at most 5 below each" in screen(), "the limits there")
         app.inject({"key": "u"})
         await _until(lambda: "ops" not in wired()[0], "undone in the server")
+        await _invite_an_outside_agent(shell, app, url)
         app.inject({"key": "alt+1"})
         await _until(lambda: "back again" in screen(), "the conversation")
 

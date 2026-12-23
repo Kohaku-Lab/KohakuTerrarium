@@ -112,3 +112,15 @@ def test_the_newest_messages_of_all_channels_are_below(here):
     assert latest[0][0] == "10:30 lead → #tasks"
     here.engine.history = {}
     assert list(dict(session(here, read(here), 0.0))) == ["Session"]
+
+
+def test_an_agent_outside_kt_has_no_model_or_tokens_to_tell():
+    seat = entry("claude", guest={"waiting": True, "last_seen": 0})
+    here = shell(entry("lead"), seat, send_edges={"claude": {"tasks"}})
+    team, spot = read(here), Spot(None, "claude")
+    ((title, rows),) = about(here, team, spot)
+    told = dict(rows)
+    assert (title, told["state"]) == ("claude", "waits for messages")
+    assert (told["agent"], told["sends"]) == ("runs outside KT", "#tasks")
+    assert not {"model", "provider", "context", "prompt"} & set(told)
+    assert brief(here, team, spot)[0] == "claude · waits for messages · runs outside KT"

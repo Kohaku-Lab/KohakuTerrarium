@@ -28,6 +28,7 @@ from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
 from kohakuterrarium.builtins.ktui.forms import Forms
 from kohakuterrarium.builtins.ktui.frame.look import paint
 from kohakuterrarium.builtins.ktui.frame.widths import is_narrow
+from kohakuterrarium.builtins.ktui.guests import Guests
 from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.keys.driver import Keys
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT
@@ -98,6 +99,7 @@ class KtuiShell(ShellInput):
         self.forms = Forms(self)
         self.config_edit = ConfigEdit(self)
         self.sign_in = SignIn(self)
+        self.guests = Guests(self)
         # the session /resume chose: the launcher resumes it after this one ends
         self.next_session: str | None = None
         # the creature setup chose: the launcher starts it after this session ends
