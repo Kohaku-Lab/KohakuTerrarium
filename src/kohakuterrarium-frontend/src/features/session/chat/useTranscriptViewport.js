@@ -97,9 +97,10 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
   const loadingEarlier = ref(false)
   const earlierFailed = ref(false)
 
-  /** What the top of the transcript shows: "loading", "failed", "more", "start", or "" before a load. */
+  /** What the top of the transcript shows: "loading", "failed", "away" where only a machine that is away has the messages, "more", "start", or "" before a load. */
   const earlierState = computed(() => {
     const page = tabKey.value ? chat.historyPageByTab?.[tabKey.value] : null
+    if (page?.loadFailed && chat.machineAwayAt?.(tabKey.value)) return "away"
     if (page?.loadFailed || (earlierFailed.value && hasEarlier.value)) return "failed"
     if (tabKey.value && !page && !chat._historyLoaded) return "loading"
     if (page && !page.initialized) return page.pending ? "loading" : ""
