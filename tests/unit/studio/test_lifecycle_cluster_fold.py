@@ -9,6 +9,8 @@ return a Session that unions creatures across cluster members so the
 frontend can render a single chat tab for the cluster.
 """
 
+import pytest
+
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
@@ -24,7 +26,7 @@ class _FakeMultiNodeService:
         connected: set[str] | None = None,
     ):
         self._cluster_links = cluster_links
-        self._connected = connected or set()
+        self._connected = {"w1", "w2", "w3"} if connected is None else connected
 
     def connected_nodes(self) -> set[str]:
         return set(self._connected)
@@ -323,3 +325,42 @@ class TestListSessionsClusterFold:
         primary = min(["ga", "gb"])
         assert listings[0].session_id == primary
         assert listings[0].creatures == 2
+
+
+class TestMachineAway:
+    """A session is active only while its machine is connected, and again after."""
+
+    def _team(self, links, connected):
+        svc = _FakeMultiNodeService(links, connected=connected)
+        for sid, node in (("ga", "w1"), ("gb", "w2")):
+            lifecycle.meta_for(svc)[sid] = {
+                "name": sid,
+                "on_node": node,
+                "creature_id": f"{sid}_cid",
+            }
+        return svc
+
+    async def test_it_is_not_active_while_away_and_is_as_before_after(self):
+        svc = self._team(set(), {"w1", "w2"})
+        before = lifecycle.get_session(svc, "ga").to_dict()
+
+        svc._connected = {"w2"}
+        for _ in range(2):
+            assert [s.session_id for s in lifecycle.list_sessions(svc)] == ["gb"]
+        for read in (lifecycle.get_session, lifecycle.list_creatures):
+            with pytest.raises(KeyError, match="machine 'w1' is not connected"):
+                read(svc, "ga")
+        with pytest.raises(KeyError, match="machine 'w1' is not connected"):
+            await lifecycle.stop_session(svc, "ga")
+
+        svc._connected = {"w1", "w2"}
+        assert [s.session_id for s in lifecycle.list_sessions(svc)] == ["ga", "gb"]
+        assert lifecycle.get_session(svc, "ga").to_dict() == before
+
+    def test_a_team_shows_the_members_whose_machine_is_there(self):
+        links = {frozenset({("w1", "ga"), ("w2", "gb")})}
+        svc = self._team(links, {"w1"})
+        [listing] = lifecycle.list_sessions(svc)
+        assert (listing.session_id, listing.creatures) == ("ga", 1)
+        shown = lifecycle.get_session(svc, "ga").creatures
+        assert [c["creature_id"] for c in shown] == ["ga_cid"]

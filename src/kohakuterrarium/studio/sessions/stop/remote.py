@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
+from kohakuterrarium.studio.sessions.remote_meta import is_away
 from kohakuterrarium.studio.sessions.stop import marks
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.utils.logging import get_logger
@@ -189,6 +190,8 @@ async def stop_session(
     ):
         meta.pop(session_id, None)
         raise KeyError(f"session {session_id!r} not found")
+    if is_away(service, entry):
+        raise KeyError(f"machine {entry['on_node']!r} is not connected")
     _remote_unload_targets(cluster_session_ids, meta)
     await _remote_creature_ids(service, cluster_session_ids, meta)
     await _update_remote_cluster_lifecycle(

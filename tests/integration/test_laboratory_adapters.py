@@ -868,14 +868,29 @@ class TestWorkerSessionResume:
             timeout=5,
         )
 
+        transport = httpx.ASGITransport(app=cluster.app)
+
+        async def active():
+            """What the session list and the session itself answer."""
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://kt"
+            ) as http:
+                rows = (await http.get("/active")).json()
+                one = await http.get(f"/active/{graph_id}")
+            listed = {row["session_id"]: row["node_id"] for row in rows}
+            shown = [c["creature_id"] for c in one.json().get("creatures", ())]
+            return listed, one.status_code, sorted(shown)
+
         # A short absence changes nothing, for the team neither.
+        before = await active()
+        assert before[1:] == (200, sorted([alpha, bravo]))
         service.drop_remote("w1")
         assert cluster_groups(service) == {}
+        assert await active() == ({stays.session_id: "w3"}, 404, [])
         service.add_remote("w1")
         await service.list_creatures()
         assert cluster_groups(service) == team
-
-        transport = httpx.ASGITransport(app=cluster.app)
+        assert await active() == before
 
         async def resume_while_listed(node, *, lost=False):
             """Resume on ``node``; the creatures are listed before its answer is here."""
