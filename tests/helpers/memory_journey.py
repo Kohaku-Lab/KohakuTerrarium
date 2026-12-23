@@ -156,6 +156,9 @@ async def _exercise_kept(
     _say(llm, call(action="write", name="build", content="USE-UV", where="kept"), "ok")
     await creature.run("turn E", timeout=5)
     assert _request(llm).count("Saved kept note") == 1
+    told = [r for r in await agent.conversation_records() if r.kind == "memory"]
+    assert (told[-1].name, told[-1].source) == ("build", "kept")
+    assert {r.source for r in told[:-1]} == {"session"}
     # The answer is replaced, its note stays: the next one hears of it.
     if call is _native:
         _say(llm, "instead")
