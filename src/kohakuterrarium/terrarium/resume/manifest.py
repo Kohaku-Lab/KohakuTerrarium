@@ -1,6 +1,7 @@
 """Atomic restoration of manifest-backed Terrarium graph sessions."""
 
 import os
+from collections.abc import Collection
 from copy import deepcopy
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
@@ -57,6 +58,7 @@ async def resume_manifest_into_engine(
     *,
     replacements: dict[str, str] | None = None,
     allow_valid_targets: bool = False,
+    closed_members: Collection[str] = (),
     llm: Any = None,
     io: str = "none",
     missing_images: MissingImagesPolicy = "warn",
@@ -99,6 +101,7 @@ async def resume_manifest_into_engine(
                 locked_manifest,
                 replacements,
                 allow_valid_targets=allow_valid_targets,
+                closed_members=closed_members,
             )
         except BaseException:
             store.close(update_status=False)

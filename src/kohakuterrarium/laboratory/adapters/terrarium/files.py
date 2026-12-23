@@ -7,6 +7,7 @@ import os
 import shutil
 import sys
 import uuid
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +26,9 @@ from kohakuterrarium.laboratory.adapters.terrarium.file_mutations import (
     write_bytes_enrolled,
 )
 from kohakuterrarium.laboratory.protocols import LabRegistrar
+from kohakuterrarium.studio.catalog.packages.scan import scan_worker_creatures
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -73,6 +76,20 @@ class _StreamingWrite:
         self.hasher = hashlib.sha256()
         self.received = 0
         self.next_seq = 0
+
+
+def _judge_sync(body: dict[str, Any]) -> dict[str, Any]:
+    """Judge ``paths`` of this machine for a caller with ``folders`` open to them."""
+    listed = scan_worker_creatures() if body["paths"] else []
+    judged = OpenFolders.from_body(body["folders"]).judge(
+        body["paths"],
+        access=body["access"],
+        base=body.get("base"),
+        readable=[
+            entry["path"] for entry in listed if not entry["path"].startswith("@")
+        ],
+    )
+    return asdict(judged)
 
 
 class TerrariumFilesAdapter:
@@ -158,6 +175,8 @@ class TerrariumFilesAdapter:
                 return await self._op_delete(msg.body)
             case "push_bundle":
                 return await self._op_push_bundle(msg.body)
+            case "judge":
+                return await asyncio.to_thread(_judge_sync, msg.body)
             case "getcwd":
                 return await self._op_getcwd(msg.body)
             case _:

@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING
 from kohakuterrarium.errors import WorkspaceMoveError
 from kohakuterrarium.modules.plugin.base import PluginLockedError
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
+from kohakuterrarium.utils.limits import limits_of
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
 
@@ -142,7 +143,7 @@ class WorkspaceController:
         mode = getattr(previous_guard, "mode", None) or getattr(
             agent.config, "pwd_guard", "warn"
         )
-        new_guard = PathBoundaryGuard(cwd=resolved, mode=mode)
+        new_guard = PathBoundaryGuard(resolved, mode, limits=limits_of(agent))
         for path in getattr(previous_guard, "session_allowed_paths", ()):
             new_guard.allow_session_path(path)
         new_state = FileReadState()

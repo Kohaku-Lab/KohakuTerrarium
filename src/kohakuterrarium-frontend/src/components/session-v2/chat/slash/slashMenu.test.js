@@ -9,6 +9,7 @@ import { commandPages } from "@/components/session-v2/chat/slash/commandPages"
 import { useComposerSend } from "@/components/session-v2/chat/useComposerSend"
 import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSectionTarget } from "@/components/session-v2/settings/useSectionTarget"
+import { useAccessStore } from "@/stores/access"
 import { useChatStore } from "@/stores/chat"
 import { consumeDirectOpen } from "@/stores/settingsNav"
 import { useTabsStore } from "@/stores/tabs"
@@ -119,6 +120,20 @@ describe("the slash menu of a session", () => {
     expect(composer.inputText.value).toBe("")
     expect(run).not.toHaveBeenCalled()
     expect(chat._ws.send).not.toHaveBeenCalled()
+  })
+
+  it("asks the server where the place is closed to a limited account", async () => {
+    useAccessStore().limited = true
+    await flushPromises()
+    await pick("env")
+    expect(ctx.tab.value).toBe("chat")
+    expect(composer.inputText.value).toBe("/env ")
+    await enter("/env")
+    expect(run.mock.calls).toEqual([["g1", "alice", "env", ""]])
+    composer.inputText.value = "/"
+    await flushPromises()
+    await pick("status")
+    expect(ctx.tab.value).toBe("status")
   })
 
   it("leaves an open widget open", async () => {

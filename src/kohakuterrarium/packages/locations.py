@@ -69,9 +69,12 @@ def project_dir() -> Path:
     return packages_dir().parent / "project"
 
 
-def ensure_local_project() -> Path:
-    """Create the local project (folders and a minimal ``kohaku.yaml``) if missing; return its root."""
-    root = project_dir()
+def ensure_local_project(root: Path | None = None) -> Path:
+    """Create a project (folders and a minimal ``kohaku.yaml``) if missing; return its root.
+
+    Without ``root`` it is the local project.
+    """
+    root = root or project_dir()
     for sub in ("creatures", "terrariums", "modules"):
         (root / sub).mkdir(parents=True, exist_ok=True)
     manifest = root / "kohaku.yaml"
@@ -95,6 +98,12 @@ def read_link(name: str) -> Path | None:
         return target
     logger.warning("Link target missing", package=name, target=str(target))
     return None
+
+
+def linked_folders() -> list[Path]:
+    """The folders of packages that are installed as a link."""
+    names = (file.stem for file in _packages_dir().glob(f"*{LINK_SUFFIX}"))
+    return [target for name in names if (target := read_link(name)) is not None]
 
 
 def write_link(name: str, target: Path) -> None:

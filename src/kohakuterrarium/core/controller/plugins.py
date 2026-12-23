@@ -7,6 +7,7 @@ from kohakuterrarium.commands.base import Command
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.packages.resolve import ensure_package_importable
 from kohakuterrarium.packages.walk import list_packages
+from kohakuterrarium.utils.limits import limits_of, runs_code
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -205,6 +206,11 @@ def _load_one_package_command(
     try:
         mod = importlib.import_module(module)
         cls = getattr(mod, class_name)
+        if limits_of(getattr(controller, "executor", None)) is not None and runs_code(
+            cls
+        ):
+            logger.info("Command left out: it runs code", command=name)
+            return
         cmd = cls()
     except Exception as e:
         logger.warning(

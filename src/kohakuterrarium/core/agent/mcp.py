@@ -13,6 +13,7 @@ from kohakuterrarium.mcp.listing import (
     one_line,
     server_instructions,
 )
+from kohakuterrarium.utils.limits import limits_of, under
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -27,7 +28,8 @@ async def init_mcp(agent: Any) -> None:
     The manager exists even without configured servers so the ``mcp_connect``
     runtime tool can establish connections later.
     """
-    agent._mcp_manager = MCPClientManager()
+    with under(limits_of(agent)):
+        agent._mcp_manager = MCPClientManager()
     mcp_configs = agent.config.mcp_servers
     if not mcp_configs:
         return
@@ -37,6 +39,9 @@ async def init_mcp(agent: Any) -> None:
             continue
         try:
             config = MCPServerConfig.from_entry(srv_data)
+            if not agent._mcp_manager.may_connect(config):
+                logger.info("MCP server left out: it runs code", server=config.name)
+                continue
             if config.name:
                 logger.info(
                     "MCP connecting",

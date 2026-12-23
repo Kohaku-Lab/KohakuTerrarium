@@ -11,7 +11,7 @@ union on graph merge, session-store copy on graph split).
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -69,6 +69,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     TopologyDelta,
     TopologyState,
 )
+from kohakuterrarium.utils.limits import Limits, current_limits, limits_of, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.terrarium.drive.store.store import DriveRepositoryClosedError
 
@@ -104,6 +105,7 @@ class Terrarium:
         drive_registrations: "tuple[Any, ...] | list[Any] | None" = None,
         drive_store: Any = None,
         host_resources: bool = True,
+        limits: Limits | None = None,
     ) -> None:
         """Create an engine.
 
@@ -117,11 +119,13 @@ class Terrarium:
         ``DriveRuntimeConfig(enabled=False)`` explicitly opts out, while an
         explicitly empty registration set is invalid for an enabled runtime.
         ``drive_store`` overrides the default in-memory repository. The engine
-        never reads Studio settings or ``~/.kohakuterrarium``.
+        never reads Studio settings or ``~/.kohakuterrarium``. ``limits`` apply to
+        every creature it builds.
         """
         self._pwd = pwd
         self._session_dir = session_dir
         self._host_resources = bool(host_resources)
+        self._limits = limits
         # Built by default; an explicitly disabled config opts out.
         self._drive_runtime = _drive_runtime.build_drive_runtime(
             self, drive_config, drive_registrations, drive_store
@@ -228,10 +232,12 @@ class Terrarium:
         missing_images: MissingImagesPolicy = "warn",
         image_repair_confirmation: str | None = None,
         graph_id: str | None = None,
+        closed_members: Collection[str] = (),
     ) -> str:
         """Adopt a saved session; ``io='headless'`` also silences default output.
 
         ``graph_id`` is the id the graph gets unless another live graph has it.
+        ``closed_members`` are creatures that may not resume in their saved folder.
         """
         kwargs = {
             "pwd": pwd,
@@ -245,7 +251,10 @@ class Terrarium:
             kwargs["workspace_overrides"] = workspace_overrides
         if graph_id is not None:
             kwargs["graph_id"] = graph_id
-        return await _resume.resume_into_engine(self, store, **kwargs)
+        if closed_members:
+            kwargs["closed_members"] = closed_members
+        with under(self.limits_for_new()):
+            return await _resume.resume_into_engine(self, store, **kwargs)
 
     @classmethod
     async def with_creature(
@@ -319,6 +328,25 @@ class Terrarium:
         """Change the host-resources flag for every creature in this engine."""
         self._host_resources = bool(allowed)
 
+    @property
+    def limits(self) -> Limits | None:
+        """What no creature of this engine may do; ``None`` without limits."""
+        return self._limits
+
+    def set_limits(self, limits: Limits | None) -> None:
+        """Change the limits: folders for creatures that run too, the rest for new ones."""
+        if self._limits is not None and limits is not None:
+            self._limits.follow(limits)
+            return
+        if self._limits is not None:
+            self._limits.forget()
+        self._limits = limits
+
+    def limits_for_new(self, parent_id: str | None = None) -> Limits | None:
+        """The limits of a creature about to be built: the engine's, the caller's or its parent's."""
+        parent = self._creatures.get(parent_id) if parent_id else None
+        return self._limits or current_limits() or limits_of(parent)
+
     def reconfigure_drives(self, drive_registrations) -> str:
         """Apply a Drive registry change; returns ``applied_live`` /
         ``restart_required`` / ``rejected``. Raises when the
@@ -360,30 +388,35 @@ class Terrarium:
         model when neither ``llm`` nor the config does. ``io`` is described at
         :func:`build_creature`.
         """
-        return await _engine_creature_add.add_creature(
-            self,
-            config,
-            graph=graph,
-            creature_id=creature_id,
-            llm=llm,
-            fallback_llm=fallback_llm,
-            pwd=pwd,
-            start=start,
-            is_privileged=is_privileged,
-            parent_creature_id=parent_creature_id,
-            spawn_limit=spawn_limit,
-            generation=_generation,
-            io=io,
-            strict=strict,
-            session=session,
-            name=name,
-            tools=tools,
-            plugins=plugins,
-            identity_reserved=_identity_reserved,
-            admit=_admit,
-            builder=build_creature,
-            sync_tools=sync_group_tools,
-        )
+        limits = self.limits_for_new(parent_creature_id)
+        if limits is not None and isinstance(config, Creature):
+            if getattr(config.agent, "limits", limits) is None:
+                raise ValueError("a creature built without limits cannot join here")
+        with under(limits):
+            return await _engine_creature_add.add_creature(
+                self,
+                config,
+                graph=graph,
+                creature_id=creature_id,
+                llm=llm,
+                fallback_llm=fallback_llm,
+                pwd=pwd,
+                start=start,
+                is_privileged=is_privileged,
+                parent_creature_id=parent_creature_id,
+                spawn_limit=spawn_limit,
+                generation=_generation,
+                io=io,
+                strict=strict,
+                session=session,
+                name=name,
+                tools=tools,
+                plugins=plugins,
+                identity_reserved=_identity_reserved,
+                admit=_admit,
+                builder=build_creature,
+                sync_tools=sync_group_tools,
+            )
 
     async def set_spawn_budget(
         self, creature: CreatureRef, **limits: int | float | str
@@ -873,7 +906,7 @@ class Terrarium:
 
         kwargs["before_start"] = open_session
         try:
-            with _checkpoint.suppress(self):
+            with _checkpoint.suppress(self), under(self.limits_for_new()):
                 topo = await _recipe.apply_recipe(self, recipe, **kwargs)
                 if topo is not None:
                     previous_store = self._session_stores.get(topo.graph_id)

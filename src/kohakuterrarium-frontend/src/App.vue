@@ -63,6 +63,7 @@ import { useDocumentAttention } from "@/composables/useDocumentAttention"
 import { useAttentionEffects } from "@/composables/useAttentionEffects"
 import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts"
 import { provideCodePin } from "@/public/chat/codePin"
+import { useAccess } from "@/composables/useAccess"
 import { useAuthStore } from "@/stores/auth"
 import { useCanvasStore } from "@/stores/canvas"
 import { useInstancesStore } from "@/stores/instances"
@@ -102,6 +103,8 @@ locale.init()
 watch(isCompact, (compact) => theme.setMobileMode(compact), { immediate: true })
 
 const auth = useAuthStore()
+
+useAccess()
 
 const instances = useInstancesStore()
 instances.fetchAll()

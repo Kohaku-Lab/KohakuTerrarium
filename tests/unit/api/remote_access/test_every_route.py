@@ -53,6 +53,7 @@ USUAL = {
     "/api/settings/drives/": "drives",
     "/api/settings/module-defaults/": "tools and plugins",
     "/api/settings/session-summary": "conversations",
+    "/api/settings/spawn": "how many creatures may be spawned",
     "/api/settings/ui-prefs": "look of the page",
     "/api/remote-access/self/leave": "the device itself",
     "/ws/": "live updates and the terminal",
