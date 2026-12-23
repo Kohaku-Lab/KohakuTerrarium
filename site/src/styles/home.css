@@ -49,6 +49,10 @@
   overflow: visible;
 }
 
+.hero .stage .w-svg {
+  overflow: visible;
+}
+
 .hero .stage.narrow {
   height: 640px;
 }

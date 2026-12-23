@@ -9,9 +9,9 @@ const WORKER = { tools: 18, triggers: 2 }
 const ROW = 0.48
 const UNDER = 0.665
 const WIDE = {
-  alone: { root: [0.068, ROW], tasks: [0.284, ROW], swe: [0.5, ROW], feedback: [0.716, UNDER], reviewer: [0.932, ROW] },
-  grown: { root: [0.068, ROW], tasks: [0.212, ROW], swe: [0.356, ROW], feedback: [0.5, UNDER], reviewer: [0.644, ROW], tester: [0.932, ROW] },
-  beside: { root: [0.068, ROW], tasks: [0.176, ROW], swe: [0.284, ROW], feedback: [0.392, UNDER], reviewer: [0.5, ROW], docs: [0.608, ROW], researcher: [0.716, ROW], critic: [0.932, ROW] },
+  alone: { root: [0.07, ROW], tasks: [0.284, ROW], swe: [0.5, ROW], feedback: [0.716, UNDER], reviewer: [0.93, ROW] },
+  grown: { root: [0.07, ROW], tasks: [0.212, ROW], swe: [0.356, ROW], feedback: [0.5, UNDER], reviewer: [0.644, ROW], tester: [0.93, ROW] },
+  beside: { root: [0.07, ROW], tasks: [0.176, ROW], swe: [0.284, ROW], feedback: [0.392, UNDER], reviewer: [0.5, ROW], docs: [0.608, ROW], researcher: [0.716, ROW], critic: [0.93, ROW] },
   bends: { wire: 0.05, child: 0.1, answer: 0.1, next: 0 },
 }
 const ZIGZAG = { root: [0.2, 0.2], tasks: [0.6, 0.18], swe: [0.77, 0.335], feedback: [0.51, 0.555], reviewer: [0.22, 0.48], tester: [0.77, 0.67], docs: [0.42, 0.665], researcher: [0.77, 0.67], critic: [0.22, 0.81] }
