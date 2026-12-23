@@ -10,7 +10,7 @@ export const LINK =
   "min-h-11 sm:min-h-8 bg-transparent border-none px-1 text-[13px] text-iolite dark:text-iolite-light hover:underline whitespace-nowrap"
 export const LABEL = "block mb-1.5 text-[13px] font-medium text-warm-700 dark:text-warm-200"
 export const HINT = "m-0 text-[13px] leading-5 text-warm-500 dark:text-warm-400"
-export const ERROR = "m-0 text-[13px] leading-5 text-coral-shadow dark:text-coral-light"
+export const ERROR = "m-0 text-[13px] leading-5 text-[var(--kg-ink-coral)]"
 
 /** Prints the token on the computer that runs the server. */
 export const TOKEN_COMMAND = "kt admin show-host-token --yes"
