@@ -1,12 +1,13 @@
 """Install the chat app in memory as a package, and wait for what happens in it."""
 
-import asyncio
 from typing import Any, Callable
 
 import yaml
 
 from kohakuterrarium.testing.chat_app import FakeChat, FakeChatApp
 from kohakuterrarium.utils.config_dir import config_dir
+
+from tests.helpers.waiting import wait_until
 
 
 def install_fake_chat(monkeypatch: Any) -> FakeChat:
@@ -28,9 +29,4 @@ def install_fake_chat(monkeypatch: Any) -> FakeChat:
 
 async def until(what: Callable[[], Any], seconds: float = 10) -> Any:
     """Wait until ``what`` is true, and return it."""
-    for _ in range(int(seconds / 0.01)):
-        found = what()
-        if found:
-            return found
-        await asyncio.sleep(0.01)
-    raise AssertionError("it did not happen")
+    return await wait_until(what, timeout=seconds)
