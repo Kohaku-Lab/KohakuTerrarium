@@ -403,16 +403,16 @@ session_key: shared-workspace
 
 這兩隻生物現在會共用 `Scratchpad` 與 `ChannelRegistry`。當多隻生物跑在同一個程序、又不想搭生態瓶時很方便。
 
-## 怎麼設定記憶 / embedding？
+## 怎麼設定歷史搜尋與 embedding？
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec
     model: "@retrieval"
 ```
 
-詳情看 [記憶](memory.md)。
+詳情看 [歷史搜尋](history-search.md)。
 
 ## 怎麼把生物釘在特定工作目錄？
 
@@ -434,4 +434,4 @@ kt run /path/to/creature
 
 - [Reference / configuration](../reference/configuration.md)：每個欄位、型別、預設值。
 - [撰寫生物](creatures.md)：資料夾結構與解剖。
-- [外掛](plugins.md)、[自訂模組](custom-modules.md)、[MCP](mcp.md)、[記憶](memory.md)：特定介面怎麼接。
+- [外掛](plugins.md)、[自訂模組](custom-modules.md)、[MCP](mcp.md)、[歷史搜尋](history-search.md)：特定介面怎麼接。

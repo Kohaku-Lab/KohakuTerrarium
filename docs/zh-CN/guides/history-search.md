@@ -1,23 +1,23 @@
 ---
-title: 记忆
-summary: 在会话储存之上建立 FTS5 + 向量记忆、选择 embedding 提供者，以及常见检索模式。
+title: 历史搜索
+summary: 对会话历史做关键字与向量搜索、选择 embedding 提供者，以及常见检索模式。
 tags:
  - guides
- - memory
+ - history
  - embedding
 ---
 
-# 记忆
+# 历史搜索
 
 给想要搜索过去会话事件的读者：无论是从 CLI、从 Python，还是让 agent 在执行时自己查。
 
 会话的事件日志，同时也是一个小型的本地知识库。替它建立搜索索引后，你会得到 FTS 关键字搜索（免费、快速）、语意搜索（需要 embedder），以及融合关键字和语义排名的混合搜索。Agent 可以通过内置的 `search_history` 工具查询当前会话的历史。
 
-概念先读：[记忆与压缩](../concepts/modules/memory-and-compaction.md)、[会话](sessions.md)。
+概念先读：[历史与压缩](../concepts/modules/history-and-compaction.md)、[会话](sessions.md)。
 
 ## 哪些内容可搜索
 
-Memory 将当前选中分支的用户输入、Trigger 内容、Assistant 文本、工具调用
+索引将当前选中分支的用户输入、Trigger 内容、Assistant 文本、工具调用
 及非空工具结果投影为可检索 Block。分支选择沿用 Resume 已保存的 Branch
 View，未指定时使用主干默认选择。内容准入不依赖 Processing 生命周期，
 因此迟到的后台结果和后续同步工具调用同样可以进入索引。非空 Error 与
@@ -74,16 +74,16 @@ kt embedding swe.kohakutr \
 
 增量建立：再次执行 `kt embedding` 时，只会索引新增事件。
 
-## 为旧 Session 重建记忆索引
+## 重建 Session 的搜索索引
 
 先关闭使用该 Session 的**全部读写进程**，包括外部进程。
 对整个 Session 执行重建，不需要逐个指定 Agent：
 
 ```bash
-kt memory rebuild SESSION
-kt memory rebuild SESSION --dry-run
-kt memory rebuild SESSION --vectors drop
-kt memory rebuild SESSION --vectors rebuild --provider sentence-transformer --model @best
+kt history rebuild SESSION
+kt history rebuild SESSION --dry-run
+kt history rebuild SESSION --vectors drop
+kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --model @best
 ```
 
 若存在旧向量，必须通过参数或交互提示明确选择：重新计算 Embedding
@@ -135,13 +135,13 @@ tools:
   - read
   - write
   - search_history
-memory:
+history:
   embedding:
     provider: model2vec
     model: "@base"
 ```
 
-当 LLM 调用 `search_history` 时，工具会对 *目前* 会话的索引执行搜索。这是 seamless-memory 的基本原语：agent 不需要额外搭 RAG 架构，就能查出自己（或队友）在前几轮说过什么。
+当 LLM 调用 `search_history` 时，工具会对 *目前* 会话的索引执行搜索。Agent 不需要额外搭 RAG 架构，就能查出自己（或队友）在前几轮说过什么。
 
 `search_memory` 是这个工具的旧名。使用旧名的配置、权限列表和已录制的会话都
 继续有效；模型只会看到新名称。
@@ -180,14 +180,16 @@ memory:
 
 如果你要对 *外部* 数据源做 RAG，请自己做一个 custom tool，或做一个会调用向量数据库的 [插件指南](plugins.md)。
 
-## 在Creature里设置记忆
+## 在Creature里设置历史搜索
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec       # 或 sentence-transformer、api、auto
     model: "@retrieval"      # preset 或 HF 路径
 ```
+
+写在 `memory:` 下的 `embedding` 是这些设置的旧位置，读法相同。
 
 实时搜索会按需刷新当前 Agent 的索引；FTS 不需要 Embedding Provider。
 
@@ -199,14 +201,14 @@ from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.source_events import sourced_events
 
 store = SessionStore("~/.kohakuterrarium/sessions/swe.kohakutr")
-memory = HistoryIndex(store.path, store=store)
+index = HistoryIndex(store.path, store=store)
 
-memory.index_events("swe", sourced_events(store, "swe"))
-results = memory.search("refactor", mode="fts", k=5)
+index.index_events("swe", sourced_events(store, "swe"))
+results = index.search("refactor", mode="fts", k=5)
 for r in results:
     print(r.agent, r.source_ref, r.content[:120])
 
-memory.close()
+index.close()
 store.close()
 ```
 
@@ -220,7 +222,7 @@ store.close()
 
 ## 延伸阅读
 
-- [会话](sessions.md)：记忆建立在 `.kohakutr` 格式之上。
+- [会话](sessions.md)：历史搜索建立在 `.kohakutr` 格式之上。
 - [插件指南](plugins.md)：seamless-memory 插件模式（`pre_llm_call` 检索）。
-- [参考 / CLI](../reference/cli.md)：`kt embedding`、`kt search`、`kt memory rebuild` 的旗标。
-- [概念 / 记忆与压缩](../concepts/modules/memory-and-compaction.md)：背后的设计理由。
+- [参考 / CLI](../reference/cli.md)：`kt embedding`、`kt search`、`kt history rebuild` 的旗标。
+- [概念 / 历史与压缩](../concepts/modules/history-and-compaction.md)：背后的设计理由。

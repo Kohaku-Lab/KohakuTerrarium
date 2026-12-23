@@ -428,9 +428,10 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 
 - Response：`{"session_name", "target", "meta", "messages", "events"}`。
 
-### `GET /api/sessions/{session_name}/memory/search`
+### `GET /api/sessions/{session_name}/search`
 
 在已存会话上跑 FTS5 / semantic / hybrid 搜索。
+旧路径 `/api/sessions/{session_name}/memory/search` 仍可使用。
 
 Query 参数：
 

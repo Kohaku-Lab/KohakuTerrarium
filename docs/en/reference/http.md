@@ -484,9 +484,10 @@ creature name, or `"ch:<channel_name>"`.
 
 - Response: `{"session_name", "target", "meta", "messages", "events"}`.
 
-### `GET /api/sessions/{session_name}/memory/search`
+### `GET /api/sessions/{session_name}/search`
 
 FTS5 / semantic / hybrid search over a saved session.
+`/api/sessions/{session_name}/memory/search` is the former path and still works.
 
 Query params:
 

@@ -1,19 +1,19 @@
 ---
-title: 記憶與壓縮
-summary: 工作階段儲存如何同時成為可搜尋的記憶，以及非阻塞壓縮如何把上下文維持在預算內。
+title: 歷史與壓縮
+summary: 工作階段儲存如何同時成為可搜尋的歷史，以及非阻塞壓縮如何把上下文維持在預算內。
 tags:
   - concepts
-  - memory
+  - history
   - compaction
 ---
 
-# 記憶與壓縮
+# 歷史與壓縮
 
 ## 它是什麼
 
 這裡其實是兩個彼此相關的系統：
 
-- **記憶。** `.kohakutr` 工作階段檔同時扮演執行期持久化與可搜尋知識庫。
+- **歷史。** `.kohakutr` 工作階段檔同時扮演執行期持久化與可搜尋知識庫。
   每個事件都會建立索引，用於全文搜尋（FTS5），也可選擇建立向量搜尋。
   Agent 可以透過 `search_history` 工具，從內部查詢這些內容。
 - **壓縮。** 長時間執行的生物終究會撐爆上下文視窗。自動壓縮會在背景
@@ -24,7 +24,7 @@ tags:
 
 ## 為什麼它存在
 
-### 記憶
+### 歷史
 
 多數 agent 框架把歷史當成暫時性的東西：它只服務當前的 LLM 呼叫，
 也許會為了「resume」而持久化，其餘情況下就消失了。這會丟掉大量訊號。
@@ -107,13 +107,13 @@ Embedding provider（`kt embedding`）：
   然後帶著這些上下文繼續。
 - **長時間 ambient 執行。** 一隻連跑數天的生物不會撞上上下文牆：壓縮會讓
   滾動摘要一直維持在最新 N 個回合之上。
-- **跨工作階段記憶。** 更進階的設定可以從 config 拉出 session store 路徑，
+- **跨工作階段歷史。** 更進階的設定可以從 config 拉出 session store 路徑，
   讓相關生物共用同一份儲存。
 
 ## 不要被它框住
 
 工作階段持久化是 opt-out（`--no-session`）。embeddings 是 opt-in。
-壓縮則是每隻生物各自 opt-out。生物完全可以不使用這些功能：記憶是方便性，
+壓縮則是每隻生物各自 opt-out。生物完全可以不使用這些功能：歷史搜尋是方便性，
 不是必要條件。
 
 ## 另見
@@ -121,4 +121,4 @@ Embedding provider（`kt embedding`）：
 - [impl-notes/session-persistence](../impl-notes/session-persistence.md)：雙儲存細節。
 - [impl-notes/non-blocking-compaction](../impl-notes/non-blocking-compaction.md)：atomic-splice 演算法。
 - [reference/cli.md：kt embedding, kt search, kt resume](../../reference/cli.md)：指令介面。
-- [guides/memory.md](../../guides/memory.md)：實作指南。
+- [guides/history-search.md](../../guides/history-search.md)：實作指南。

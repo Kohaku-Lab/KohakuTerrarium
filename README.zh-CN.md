@@ -477,7 +477,7 @@ with SessionReader("runs/student-42.kohakutr") as r:
 
 `.kohakutr` 文件保存对话、工具调用、事件、便笺、子代理状态、频道消息、任务、可恢复触发器和配置元数据。
 
-见[会话](docs/zh-CN/guides/sessions.md)、[记忆](docs/zh-CN/guides/memory.md)。
+见[会话](docs/zh-CN/guides/sessions.md)、[历史搜索](docs/zh-CN/guides/history-search.md)。
 
 ## 包、默认资源与示例
 
@@ -525,7 +525,7 @@ src/kohakuterrarium/
   terrarium/         # Runtime engine: creature graph, topology, channels, output wiring, hot-plug
   builtins/          # Built-in tools, sub-agents, I/O modules, TUI, user commands, CLI UI
   builtin_skills/    # Markdown skill manifests for on-demand docs
-  session/           # Session persistence, SessionReader, memory search, embeddings
+  session/           # Session persistence, SessionReader, history search, embeddings
   serving/           # Launch/transport helpers
   api/               # FastAPI HTTP + WebSocket adapters over Studio and Terrarium
   compose/           # Composition algebra primitives
@@ -553,7 +553,7 @@ docs/                           # Tutorials, guides, concepts, reference, dev
 [第一个生物](docs/zh-CN/tutorials/first-creature.md) · [第一个 Terrarium](docs/zh-CN/tutorials/first-terrarium.md) · [第一次 Python 嵌入](docs/zh-CN/tutorials/first-python-embedding.md) · [第一个自定义工具](docs/zh-CN/tutorials/first-custom-tool.md) · [第一个插件](docs/zh-CN/tutorials/first-plugin.md)
 
 ### 指南
-[快速上手](docs/zh-CN/guides/getting-started.md) · [生物](docs/zh-CN/guides/creatures.md) · [Terrarium](docs/zh-CN/guides/terrariums.md) · [会话](docs/zh-CN/guides/sessions.md) · [记忆](docs/zh-CN/guides/memory.md) · [配置](docs/zh-CN/guides/configuration.md) · [编程式用法](docs/zh-CN/guides/programmatic-usage.md) · [组合](docs/zh-CN/guides/composition.md) · [自定义模块](docs/zh-CN/guides/custom-modules.md) · [插件](docs/zh-CN/guides/plugins.md) · [MCP](docs/zh-CN/guides/mcp.md) · [包](docs/zh-CN/guides/packages.md) · [服务](docs/zh-CN/guides/serving.md) · [Laboratory](docs/zh-CN/guides/laboratory.md) · [Docker 部署](docs/zh-CN/guides/deployment-docker.md) · [systemd 部署](docs/zh-CN/guides/deployment-systemd.md) · [反向代理部署](docs/zh-CN/guides/deployment-reverse-proxy.md) · [示例](docs/zh-CN/guides/examples.md)
+[快速上手](docs/zh-CN/guides/getting-started.md) · [生物](docs/zh-CN/guides/creatures.md) · [Terrarium](docs/zh-CN/guides/terrariums.md) · [会话](docs/zh-CN/guides/sessions.md) · [历史搜索](docs/zh-CN/guides/history-search.md) · [配置](docs/zh-CN/guides/configuration.md) · [编程式用法](docs/zh-CN/guides/programmatic-usage.md) · [组合](docs/zh-CN/guides/composition.md) · [自定义模块](docs/zh-CN/guides/custom-modules.md) · [插件](docs/zh-CN/guides/plugins.md) · [MCP](docs/zh-CN/guides/mcp.md) · [包](docs/zh-CN/guides/packages.md) · [服务](docs/zh-CN/guides/serving.md) · [Laboratory](docs/zh-CN/guides/laboratory.md) · [Docker 部署](docs/zh-CN/guides/deployment-docker.md) · [systemd 部署](docs/zh-CN/guides/deployment-systemd.md) · [反向代理部署](docs/zh-CN/guides/deployment-reverse-proxy.md) · [示例](docs/zh-CN/guides/examples.md)
 
 ### 概念
 [术语表](docs/zh-CN/concepts/glossary.md) · [为什么是 KohakuTerrarium](docs/zh-CN/concepts/foundations/why-kohakuterrarium.md) · [什么是 Agent](docs/zh-CN/concepts/foundations/what-is-an-agent.md) · [组装一个 Agent](docs/zh-CN/concepts/foundations/composing-an-agent.md) · [模块](docs/zh-CN/concepts/modules/README.md) · [Agent 作为 Python 对象](docs/zh-CN/concepts/python-native/agent-as-python-object.md) · [组合代数](docs/zh-CN/concepts/python-native/composition-algebra.md) · [多 Agent](docs/zh-CN/concepts/multi-agent/README.md) · [模式](docs/zh-CN/concepts/patterns.md) · [边界](docs/zh-CN/concepts/boundaries.md)

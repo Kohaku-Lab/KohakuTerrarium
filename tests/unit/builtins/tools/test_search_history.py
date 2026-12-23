@@ -90,7 +90,7 @@ async def test_blocked_embedding_keeps_history_writes_and_close_available(
     finally:
         release.set()
         await asyncio.gather(task, return_exceptions=True)
-        memory = getattr(context.session, "_memory", None)
+        memory = getattr(context.session, "_history_index", None)
         if memory is not None:
             memory.close()
         await asyncio.to_thread(store.close, update_status=False)
@@ -118,7 +118,7 @@ async def test_fts_does_not_create_embedder(tmp_path, monkeypatch):
         assert "needle" in result.output
         assert calls == []
     finally:
-        memory = getattr(ctx.session, "_memory", None)
+        memory = getattr(ctx.session, "_history_index", None)
         if memory is not None:
             memory.close()
         store.close(update_status=False)

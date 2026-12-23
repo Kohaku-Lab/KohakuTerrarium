@@ -13,7 +13,7 @@ For readers persisting, resuming, or archiving agent runs.
 
 A session records a run's conversation, events, sub-agent conversations, channel history, scratchpad, job records, resumable triggers, and config metadata in a `.kohakutr` file. Resume reconstructs a creature from these records; it does not snapshot a running process or roll back external resources.
 
-Concept primer: [memory and compaction](../concepts/modules/memory-and-compaction.md), [session and environment](../concepts/modules/session-and-environment.md).
+Concept primer: [history and compaction](../concepts/modules/history-and-compaction.md), [session and environment](../concepts/modules/session-and-environment.md).
 
 ## The `.kohakutr` file
 
@@ -567,7 +567,7 @@ compact:
   compact_model: gpt-4o-mini  # cheaper model for the summarization pass
 ```
 
-Compaction runs in the background (see [concepts/modules/memory-and-compaction](../concepts/modules/memory-and-compaction.md)): the controller keeps running; when the new summary is ready, the conversation is swapped. Each compaction is logged as an event.
+Compaction runs in the background (see [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)): the controller keeps running; when the new summary is ready, the conversation is swapped. Each compaction is logged as an event.
 
 Manual compaction:
 
@@ -641,7 +641,7 @@ for row in page.rows:
     print(row["name"], row["last_active"], row["preview"])
 ```
 
-## Memory search
+## History search
 
 Sessions are also a searchable knowledge base. After building an index:
 
@@ -650,7 +650,7 @@ kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
 kt search swe "auth bug"
 ```
 
-The agent itself can search with the `search_history` tool. Full walk-through: [Memory](memory.md).
+The agent itself can search with the `search_history` tool. Full walk-through: [History search](history-search.md).
 
 ## Disabling persistence
 
@@ -694,8 +694,8 @@ No `.kohakutr` is created. This also disables compaction's ability to recover pr
 
 ## See also
 
-- [Memory](memory.md): FTS, semantic, and hybrid search over session history.
+- [History search](history-search.md): FTS, semantic, and hybrid search over session history.
 - [Configuration](configuration.md): compaction recipes and session flags.
 - [Programmatic Usage](programmatic-usage.md): driving agents and engines from Python.
 - [Reference / Python API](../reference/python.md#sessions): `SessionReader` / `SessionStore` signatures.
-- [Concepts / memory and compaction](../concepts/modules/memory-and-compaction.md): how compaction works.
+- [Concepts / history and compaction](../concepts/modules/history-and-compaction.md): how compaction works.

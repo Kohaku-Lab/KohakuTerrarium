@@ -1,19 +1,19 @@
 ---
-title: 記憶
-summary: 在工作階段儲存之上建立 FTS5 + 向量記憶、選擇 embedding 提供者，以及常見檢索模式。
+title: 歷史搜尋
+summary: 對工作階段歷史做關鍵字與向量搜尋、選擇 embedding 提供者，以及常見檢索模式。
 tags:
   - guides
-  - memory
+  - history
   - embedding
 ---
 
-# 記憶
+# 歷史搜尋
 
 給想要搜尋過去工作階段事件的讀者：無論是從 CLI、從 Python，還是讓 agent 在執行時自己查。
 
 工作階段的事件日誌，同時也是一個小型的本機知識庫。替它建立搜尋索引後，你會得到 FTS 關鍵字搜尋（免費、快速）、語意搜尋（需要 embedder），以及融合關鍵字與語意排名的混合搜尋。Agent 也可以透過內建的 `search_history` 工具，查詢目前工作階段的歷史。
 
-概念先讀：[記憶與壓縮](../concepts/modules/memory-and-compaction.md)、[工作階段](sessions.md)。
+概念先讀：[歷史與壓縮](../concepts/modules/history-and-compaction.md)、[工作階段](sessions.md)。
 
 ## 哪些內容可搜尋
 
@@ -73,7 +73,7 @@ kt embedding swe.kohakutr \
 
 舊版本的索引會在第一次搜尋時自動替換：先從事件建立新索引，再在背景移除
 舊索引。舊文字的空間會用於新資料，但檔案不會自行變小，舊向量的部分空間也仍被佔用；
-離線執行 [`kt memory rebuild`](../reference/cli.md) 會重建索引並全部收回。
+離線執行 [`kt history rebuild`](../reference/cli.md) 會重建索引並全部收回。
 
 ## 從 CLI 搜尋
 
@@ -105,7 +105,7 @@ tools:
   - read
   - write
   - search_history
-memory:
+history:
   embedding:
     provider: model2vec
     model: "@base"
@@ -148,14 +148,16 @@ memory:
 
 如果你要對 *外部* 資料源做 RAG，請自己做一個 custom tool，或做一個會呼叫向量資料庫的 [plugin](plugins.md)。
 
-## 在生物裡設定記憶
+## 在生物裡設定歷史搜尋
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec       # 或 sentence-transformer、api、auto
     model: "@retrieval"      # preset 或 HF 路徑
 ```
+
+寫在 `memory:` 底下的 `embedding` 是這些設定的舊位置，讀法相同。
 
 搜尋會視需要更新目前 agent 的索引；FTS 不需要 embedding 提供者。
 
@@ -167,14 +169,14 @@ from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.source_events import sourced_events
 
 store = SessionStore("~/.kohakuterrarium/sessions/swe.kohakutr")
-memory = HistoryIndex(store.path, store=store)
+index = HistoryIndex(store.path, store=store)
 
-memory.index_events("swe", sourced_events(store, "swe"))
-results = memory.search("refactor", mode="fts", k=5)
+index.index_events("swe", sourced_events(store, "swe"))
+results = index.search("refactor", mode="fts", k=5)
 for r in results:
     print(r.agent, r.source_ref, r.content[:120])
 
-memory.close()
+index.close()
 store.close()
 ```
 
@@ -188,7 +190,7 @@ store.close()
 
 ## 延伸閱讀
 
-- [工作階段](sessions.md)：記憶建立在 `.kohakutr` 格式之上。
+- [工作階段](sessions.md)：歷史搜尋建立在 `.kohakutr` 格式之上。
 - [外掛](plugins.md)：seamless-memory 外掛模式（`pre_llm_call` 檢索）。
 - [參考 / CLI](../reference/cli.md)：`kt embedding`、`kt search` 的旗標。
-- [概念 / 記憶與壓縮](../concepts/modules/memory-and-compaction.md)：背後的設計理由。
+- [概念 / 歷史與壓縮](../concepts/modules/history-and-compaction.md)：背後的設計理由。

@@ -483,7 +483,7 @@ with SessionReader("runs/student-42.kohakutr") as r:
 
 `.kohakutr` files store conversation, tool calls, events, scratchpad, sub-agent state, channel messages, jobs, resumable triggers, and config metadata.
 
-See [Sessions](docs/en/guides/sessions.md), [Memory](docs/en/guides/memory.md).
+See [Sessions](docs/en/guides/sessions.md), [History search](docs/en/guides/history-search.md).
 
 ## Packages, defaults, and examples
 
@@ -531,7 +531,7 @@ src/kohakuterrarium/
   terrarium/         # Runtime engine: creature graph, topology, channels, output wiring, hot-plug
   builtins/          # Built-in tools, sub-agents, I/O modules, TUI, user commands, CLI UI
   builtin_skills/    # Markdown skill manifests for on-demand docs
-  session/           # Session persistence, SessionReader, memory search, embeddings
+  session/           # Session persistence, SessionReader, history search, embeddings
   serving/           # Launch/transport helpers
   api/               # FastAPI HTTP + WebSocket adapters over Studio and Terrarium
   compose/           # Composition algebra primitives
@@ -559,7 +559,7 @@ Full docs live in [`docs/`](docs/en/README.md).
 [First Creature](docs/en/tutorials/first-creature.md) · [First Terrarium](docs/en/tutorials/first-terrarium.md) · [First Python Embedding](docs/en/tutorials/first-python-embedding.md) · [First Custom Tool](docs/en/tutorials/first-custom-tool.md) · [First Plugin](docs/en/tutorials/first-plugin.md)
 
 ### Guides
-[Getting Started](docs/en/guides/getting-started.md) · [Creatures](docs/en/guides/creatures.md) · [Terrariums](docs/en/guides/terrariums.md) · [Sessions](docs/en/guides/sessions.md) · [Memory](docs/en/guides/memory.md) · [Configuration](docs/en/guides/configuration.md) · [Programmatic Usage](docs/en/guides/programmatic-usage.md) · [Composition](docs/en/guides/composition.md) · [Custom Modules](docs/en/guides/custom-modules.md) · [Plugins](docs/en/guides/plugins.md) · [MCP](docs/en/guides/mcp.md) · [Packages](docs/en/guides/packages.md) · [Serving](docs/en/guides/serving.md) · [Laboratory](docs/en/guides/laboratory.md) · [Docker deployment](docs/en/guides/deployment-docker.md) · [systemd deployment](docs/en/guides/deployment-systemd.md) · [Reverse-proxy deployment](docs/en/guides/deployment-reverse-proxy.md) · [Examples](docs/en/guides/examples.md)
+[Getting Started](docs/en/guides/getting-started.md) · [Creatures](docs/en/guides/creatures.md) · [Terrariums](docs/en/guides/terrariums.md) · [Sessions](docs/en/guides/sessions.md) · [History search](docs/en/guides/history-search.md) · [Configuration](docs/en/guides/configuration.md) · [Programmatic Usage](docs/en/guides/programmatic-usage.md) · [Composition](docs/en/guides/composition.md) · [Custom Modules](docs/en/guides/custom-modules.md) · [Plugins](docs/en/guides/plugins.md) · [MCP](docs/en/guides/mcp.md) · [Packages](docs/en/guides/packages.md) · [Serving](docs/en/guides/serving.md) · [Laboratory](docs/en/guides/laboratory.md) · [Docker deployment](docs/en/guides/deployment-docker.md) · [systemd deployment](docs/en/guides/deployment-systemd.md) · [Reverse-proxy deployment](docs/en/guides/deployment-reverse-proxy.md) · [Examples](docs/en/guides/examples.md)
 
 ### Concepts
 [Glossary](docs/en/concepts/glossary.md) · [Why KohakuTerrarium](docs/en/concepts/foundations/why-kohakuterrarium.md) · [What is an agent](docs/en/concepts/foundations/what-is-an-agent.md) · [Composing an agent](docs/en/concepts/foundations/composing-an-agent.md) · [Modules](docs/en/concepts/modules/README.md) · [Agent as a Python object](docs/en/concepts/python-native/agent-as-python-object.md) · [Composition algebra](docs/en/concepts/python-native/composition-algebra.md) · [Multi-agent](docs/en/concepts/multi-agent/README.md) · [Patterns](docs/en/concepts/patterns.md) · [Boundaries](docs/en/concepts/boundaries.md)

@@ -477,7 +477,7 @@ with SessionReader("runs/student-42.kohakutr") as r:
 
 `.kohakutr` 檔案儲存對話、工具呼叫、事件、scratchpad、子代理狀態、頻道訊息、job、可恢復的觸發器與設定 metadata。
 
-見[工作階段](docs/zh-TW/guides/sessions.md)、[記憶](docs/zh-TW/guides/memory.md)。
+見[工作階段](docs/zh-TW/guides/sessions.md)、[歷史搜尋](docs/zh-TW/guides/history-search.md)。
 
 ## 套件、預設、範例
 
@@ -525,7 +525,7 @@ src/kohakuterrarium/
   terrarium/         # 執行期引擎：生物圖、拓樸、頻道、輸出接線、熱插拔
   builtins/          # 內建工具、子代理、I/O 模組、TUI、使用者指令、CLI UI
   builtin_skills/    # Markdown skill 檔 (按需載入的說明)
-  session/           # 工作階段持久化、SessionReader、記憶搜尋、embeddings
+  session/           # 工作階段持久化、SessionReader、歷史搜尋、embeddings
   serving/           # 啟動 / 傳輸輔助
   api/               # 基於 Studio 與 Terrarium 的 FastAPI HTTP / WebSocket adapter
   compose/           # 組合代數原語
@@ -553,7 +553,7 @@ docs/                           # 教學、使用指南、概念、參考、開�
 [第一隻生物](docs/zh-TW/tutorials/first-creature.md) · [第一個生態瓶](docs/zh-TW/tutorials/first-terrarium.md) · [第一次 Python 嵌入](docs/zh-TW/tutorials/first-python-embedding.md) · [第一個自訂工具](docs/zh-TW/tutorials/first-custom-tool.md) · [第一個外掛](docs/zh-TW/tutorials/first-plugin.md)
 
 ### 使用指南
-[快速開始](docs/zh-TW/guides/getting-started.md) · [撰寫生物](docs/zh-TW/guides/creatures.md) · [生態瓶](docs/zh-TW/guides/terrariums.md) · [工作階段](docs/zh-TW/guides/sessions.md) · [記憶](docs/zh-TW/guides/memory.md) · [設定檔](docs/zh-TW/guides/configuration.md) · [程式化使用](docs/zh-TW/guides/programmatic-usage.md) · [組合](docs/zh-TW/guides/composition.md) · [自訂模組](docs/zh-TW/guides/custom-modules.md) · [外掛](docs/zh-TW/guides/plugins.md) · [MCP](docs/zh-TW/guides/mcp.md) · [套件](docs/zh-TW/guides/packages.md) · [Serving](docs/zh-TW/guides/serving.md) · [Laboratory](docs/zh-TW/guides/laboratory.md) · [Docker 部署](docs/zh-TW/guides/deployment-docker.md) · [systemd 部署](docs/zh-TW/guides/deployment-systemd.md) · [反向代理部署](docs/zh-TW/guides/deployment-reverse-proxy.md) · [範例](docs/zh-TW/guides/examples.md)
+[快速開始](docs/zh-TW/guides/getting-started.md) · [撰寫生物](docs/zh-TW/guides/creatures.md) · [生態瓶](docs/zh-TW/guides/terrariums.md) · [工作階段](docs/zh-TW/guides/sessions.md) · [歷史搜尋](docs/zh-TW/guides/history-search.md) · [設定檔](docs/zh-TW/guides/configuration.md) · [程式化使用](docs/zh-TW/guides/programmatic-usage.md) · [組合](docs/zh-TW/guides/composition.md) · [自訂模組](docs/zh-TW/guides/custom-modules.md) · [外掛](docs/zh-TW/guides/plugins.md) · [MCP](docs/zh-TW/guides/mcp.md) · [套件](docs/zh-TW/guides/packages.md) · [Serving](docs/zh-TW/guides/serving.md) · [Laboratory](docs/zh-TW/guides/laboratory.md) · [Docker 部署](docs/zh-TW/guides/deployment-docker.md) · [systemd 部署](docs/zh-TW/guides/deployment-systemd.md) · [反向代理部署](docs/zh-TW/guides/deployment-reverse-proxy.md) · [範例](docs/zh-TW/guides/examples.md)
 
 ### 概念
 [詞彙表](docs/zh-TW/concepts/glossary.md) · [Why KohakuTerrarium](docs/zh-TW/concepts/foundations/why-kohakuterrarium.md) · [什麼是 agent](docs/zh-TW/concepts/foundations/what-is-an-agent.md) · [組合一個 agent](docs/zh-TW/concepts/foundations/composing-an-agent.md) · [模組](docs/zh-TW/concepts/modules/README.md) · [Agent 作為 Python 物件](docs/zh-TW/concepts/python-native/agent-as-python-object.md) · [組合代數](docs/zh-TW/concepts/python-native/composition-algebra.md) · [多代理](docs/zh-TW/concepts/multi-agent/README.md) · [模式](docs/zh-TW/concepts/patterns.md) · [邊界](docs/zh-TW/concepts/boundaries.md)

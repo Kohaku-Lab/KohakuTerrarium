@@ -565,9 +565,12 @@ kt model show <name>
 
 ---
 
-## Memory and search
+## History search: `kt history`
 
-### `kt embedding`
+`kt search` and `kt embedding` are short forms of `kt history search` and
+`kt history index`.
+
+### `kt history index`, `kt embedding`
 
 Build FTS and vector indices for a saved session. `<session>` accepts a
 name prefix, full filename, or path; the legacy `.kt` extension is also
@@ -583,12 +586,13 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 | `--model` | str | provider-dependent | Provider-specific model, including aliases like `@tiny`, `@best`, `@multilingual-best`. |
 | `--dimensions` | int | (none) | Matryoshka truncation (shorter vectors). |
 
-### `kt memory rebuild`
+### `kt history rebuild`, `kt memory rebuild`
 
-Rebuild derived memory indexes for an entire offline Session.
+Build the search index of an offline Session again and compact its file.
+The former name `kt memory rebuild` still works.
 
 ```bash
-kt memory rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
+kt history rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
                           [--provider auto|model2vec|sentence-transformer|api]
                           [--model ...] [--dimensions N]
 ```
@@ -596,13 +600,13 @@ kt memory rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
 Existing vectors require an explicit policy or interactive confirmation.
 Provider, model and dimensions apply to vector rebuilding. If maintenance
 fails after updates start, keep the Session offline until a rebuild succeeds
-or the backup is restored. See the [memory guide](../guides/memory.md) for
+or the backup is restored. See the [history search guide](../guides/history-search.md) for
 backup, compatibility and recovery.
 
-### `kt search`
+### `kt history search`, `kt search`
 
 Search a session's history. `<session>` accepts the same forms as
-`kt embedding` (legacy `.kt` also recognized). New events are indexed first,
+`kt history index` (legacy `.kt` also recognized). New events are indexed first,
 also while the session is running.
 
 ```

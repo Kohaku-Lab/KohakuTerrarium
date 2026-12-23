@@ -13,7 +13,7 @@ tags:
 
 会话把一次运行的对话、事件、子代理对话、频道历史、便笺、任务记录、可恢复触发器和配置元数据记录在 `.kohakutr` 文件中。恢复会根据这些记录重建生物 (creature)，而不是为运行中的进程创建快照，也不会回滚外部资源。
 
-概念入门：[记忆与压缩](../concepts/modules/memory-and-compaction.md)、
+概念入门：[历史与压缩](../concepts/modules/history-and-compaction.md)、
 [会话与环境](../concepts/modules/session-and-environment.md)。
 
 ### 压缩后的编辑与重新生成
@@ -390,7 +390,7 @@ compact:
   compact_model: gpt-4o-mini  # cheaper model for the summarization pass
 ```
 
-压缩在后台运行（见 [concepts/modules/memory-and-compaction](../concepts/modules/memory-and-compaction.md)）：
+压缩在后台运行（见 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)）：
 控制器继续干活；新摘要就绪后，对话被换入。每次压缩都记成一个事件。
 
 手动压缩：
@@ -455,7 +455,7 @@ for row in page.rows:
     print(row["name"], row["last_active"], row["preview"])
 ```
 
-## 记忆搜索
+## 历史搜索
 
 会话同时也是可搜索的知识库。建好索引之后：
 
@@ -464,7 +464,7 @@ kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
 kt search swe "auth bug"
 ```
 
-Agent 自己可以用 `search_history` 工具搜索。完整讲解：[记忆](memory.md)。
+Agent 自己可以用 `search_history` 工具搜索。完整讲解：[历史搜索](history-search.md)。
 
 ## 禁用持久化
 
@@ -496,8 +496,8 @@ kt run @kt-biome/creatures/swe --no-session
 
 ## 另请参阅
 
-- [记忆](memory.md)：对会话历史的 FTS、语义和混合搜索。
+- [历史搜索](history-search.md)：对会话历史的 FTS、语义和混合搜索。
 - [配置](configuration.md)：压缩配方和会话相关参数。
 - [编程式用法](programmatic-usage.md)：用 Python 驱动 Agent 和引擎。
 - [参考 / Python API](../reference/python.md#会话)：`SessionReader` / `SessionStore` 签名。
-- [概念 / 记忆与压缩](../concepts/modules/memory-and-compaction.md)：压缩的工作方式。
+- [概念 / 历史与压缩](../concepts/modules/history-and-compaction.md)：压缩的工作方式。

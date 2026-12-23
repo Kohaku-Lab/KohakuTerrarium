@@ -1,24 +1,24 @@
 ---
-title: Memory
-summary: FTS5 + vector memory over the session store, embedding provider choice, and retrieval patterns.
+title: History search
+summary: Keyword and vector search over the history of a session, embedding provider choice, and retrieval patterns.
 tags:
   - guides
-  - memory
+  - history
   - embedding
 ---
 
-# Memory
+# History search
 
 For readers who want to search past session events from the CLI, from Python, or from an agent at runtime.
 
 A session's event log is also a small local knowledge base. Building a search index over it gives you FTS keyword search (free, fast), semantic search (needs an embedder), and hybrid search that fuses keyword and semantic rankings. Agents can query the current session's history through the built-in `search_history` tool.
 
-Concept primer: [memory and compaction](../concepts/modules/memory-and-compaction.md), [sessions](sessions.md).
+Concept primer: [history and compaction](../concepts/modules/history-and-compaction.md), [sessions](sessions.md).
 
 ## What's searchable
 
-Memory projects selected-lineage user input, trigger content, assistant text,
-tool calls and nonempty tool results into searchable blocks. It follows the
+The index holds selected-lineage user input, trigger content, assistant text,
+tool calls and nonempty tool results as searchable blocks. It follows the
 same persisted branch view as Resume (or the default history selection).
 Content eligibility does not depend on whether the Agent is processing:
 late background results and synchronous follow-up calls are indexed too.
@@ -76,16 +76,16 @@ kt embedding swe.kohakutr \
 
 Incremental: running `kt embedding` again only indexes new events.
 
-## Rebuild an older Session's memory index
+## Rebuild a Session's search index
 
 Close **all** readers and writers of the Session, including external processes.
 Rebuild the whole Session, not individual agents:
 
 ```bash
-kt memory rebuild SESSION
-kt memory rebuild SESSION --dry-run
-kt memory rebuild SESSION --vectors drop
-kt memory rebuild SESSION --vectors rebuild --provider sentence-transformer --model @best
+kt history rebuild SESSION
+kt history rebuild SESSION --dry-run
+kt history rebuild SESSION --vectors drop
+kt history rebuild SESSION --vectors rebuild --provider sentence-transformer --model @best
 ```
 
 Existing vector rows require an explicit choice (or the interactive prompt):
@@ -146,13 +146,13 @@ tools:
   - read
   - write
   - search_history
-memory:
+history:
   embedding:
     provider: model2vec
     model: "@base"
 ```
 
-When the LLM calls `search_history`, the tool runs over the *current* session's index. This is the seamless-memory primitive: agents can look up what they (or their teammates) said in earlier rounds without explicit RAG scaffolding.
+When the LLM calls `search_history`, the tool runs over the *current* session's index. Agents can look up what they (or their teammates) said in earlier rounds without explicit RAG scaffolding.
 
 `search_memory` is the former name of the tool. Configs, permission lists and
 recorded sessions that use it keep working; models are shown the new name only.
@@ -203,14 +203,17 @@ covers only a part of the history.
 
 For RAG over *external* sources, build a custom tool or a [plugin](plugins.md) that calls your vector store.
 
-## Configuring memory in a creature
+## Configuring the search in a creature
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec       # or sentence-transformer, api, auto
     model: "@retrieval"       # preset or HF path
 ```
+
+`embedding` under `memory:` is the former place of these settings and is read the
+same way.
 
 Live searches refresh the current agent's index as needed; FTS does not require an embedding provider.
 
@@ -222,14 +225,14 @@ from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.source_events import sourced_events
 
 store = SessionStore("~/.kohakuterrarium/sessions/swe.kohakutr")
-memory = HistoryIndex(store.path, store=store)
+index = HistoryIndex(store.path, store=store)
 
-memory.index_events("swe", sourced_events(store, "swe"))
-results = memory.search("refactor", mode="fts", k=5)
+index.index_events("swe", sourced_events(store, "swe"))
+results = index.search("refactor", mode="fts", k=5)
 for r in results:
     print(r.agent, r.source_ref, r.content[:120])
 
-memory.close()
+index.close()
 store.close()
 ```
 
@@ -245,5 +248,5 @@ store.close()
 
 - [Sessions](sessions.md): the `.kohakutr` format that memory sits on top of.
 - [Plugins](plugins.md): seamless-memory plugin pattern (`pre_llm_call` retrieval).
-- [Reference / CLI](../reference/cli.md): `kt embedding`, `kt search`, and `kt memory rebuild` flags.
-- [Concepts / memory and compaction](../concepts/modules/memory-and-compaction.md): the design rationale.
+- [Reference / CLI](../reference/cli.md): `kt embedding`, `kt search`, and `kt history rebuild` flags.
+- [Concepts / history and compaction](../concepts/modules/history-and-compaction.md): the design rationale.

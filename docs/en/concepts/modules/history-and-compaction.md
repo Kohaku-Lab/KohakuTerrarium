@@ -1,19 +1,19 @@
 ---
-title: Memory & compaction
-summary: How the session store doubles as a searchable memory, and how non-blocking compaction keeps context in budget.
+title: History & compaction
+summary: How the session store doubles as a searchable history, and how non-blocking compaction keeps context in budget.
 tags:
   - concepts
-  - memory
+  - history
   - compaction
 ---
 
-# Memory and compaction
+# History and compaction
 
 ## What it is
 
 Two related systems:
 
-- **Memory.** The `.kohakutr` session file is simultaneously runtime
+- **History.** The `.kohakutr` session file is simultaneously runtime
   persistence and a searchable knowledge base. Every event gets
   indexed for full-text (FTS5) and, optionally, vector search.
   Agents can query this from inside themselves with the
@@ -28,7 +28,7 @@ accumulated history?*
 
 ## Why it exists
 
-### Memory
+### History
 
 Most agent frameworks treat history as transient: it exists for the
 current LLM call, maybe gets persisted for "resume," and otherwise
@@ -124,18 +124,18 @@ Embedding providers (`kt embedding`):
 - **Ambient long runs.** A creature running for days never hits the
   context wall: compaction keeps the rolling summary on top of the
   latest N turns.
-- **Cross-session memory.** A sophisticated setup can pull the session
+- **Cross-session history.** A sophisticated setup can pull the session
   store path from config and share it across related creatures.
 
 ## Don't be bounded
 
 Session persistence is opt-out (`--no-session`). Embeddings are opt-in.
 Compaction is opt-out per-creature. A creature can run with none of
-these; memory is a convenience, not a requirement.
+these; the history search is a convenience, not a requirement.
 
 ## See also
 
 - [impl-notes/session-persistence](../impl-notes/session-persistence.md): dual-store details.
 - [impl-notes/non-blocking-compaction](../impl-notes/non-blocking-compaction.md): atomic-splice algorithm.
 - [kt embedding, kt search, kt resume in reference/cli.md](../../reference/cli.md): command surfaces.
-- [guides/memory.md](../../guides/memory.md): how-to guide.
+- [guides/history-search.md](../../guides/history-search.md): how-to guide.

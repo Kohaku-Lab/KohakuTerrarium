@@ -1,19 +1,19 @@
 ---
-title: 记忆与压缩 (Memory and compaction)
-summary: 会话储存如何同时成为可搜寻的记忆，以及非阻塞压缩如何把上下文维持在预算内。
+title: 历史与压缩 (History and compaction)
+summary: 会话储存如何同时成为可搜寻的历史，以及非阻塞压缩如何把上下文维持在预算内。
 tags:
   - concepts
-  - memory
+  - history
   - compaction
 ---
 
-# 记忆与压缩
+# 历史与压缩
 
 ## 它是什么
 
 这里其实是两个彼此相关的系统：
 
-- **记忆**。 `.kohakutr` 会话档同时扮演运行时持久化与可搜寻知识库。
+- **历史**。 `.kohakutr` 会话档同时扮演运行时持久化与可搜寻知识库。
   每个事件都会建立索引，用于全文搜寻（FTS5），也可选择建立向量搜寻。
   Agent 可以透过 `search_history` 工具，从内部查询这些内容。
 - **压缩**。 长时间执行的 Creature终究会撑爆上下文视窗。自动压缩会在背景
@@ -24,7 +24,7 @@ tags:
 
 ## 为什么它存在
 
-### 记忆
+### 历史
 
 多数 Agent 框架把历史当成暂时性的东西：它只服务当前的 LLM 调用，
 也许会为了「resume」而持久化，其余情况下就消失了。这会丢掉大量讯号。
@@ -107,13 +107,13 @@ Embedding provider（`kt embedding`）：
   然后带着这些上下文继续。
 - **长时间 ambient 执行**。 一只连跑数天的 Creature不会撞上上下文墙：压缩会让
   滚动摘要一直维持在最新 N 个回合之上。
-- **跨会话记忆**。 更进阶的配置可以从 config 拉出 session store 路径，
+- **跨会话历史**。 更进阶的配置可以从 config 拉出 session store 路径，
   让相关Creature共享同一份储存。
 
 ## 不要被它框住
 
 会话持久化是 opt-out（`--no-session`）。embeddings 是 opt-in。
-压缩则是每个 Creature各自 opt-out。Creature完全可以不使用这些功能：记忆是方便性，
+压缩则是每个 Creature各自 opt-out。Creature完全可以不使用这些功能：历史搜索是方便性，
 不是必要条件。
 
 ## 另见
@@ -121,4 +121,4 @@ Embedding provider（`kt embedding`）：
 - [impl-notes/session-persistence](../impl-notes/session-persistence.md)：双储存细节。
 - [impl-notes/non-blocking-compaction](../impl-notes/non-blocking-compaction.md)：atomic-splice 演算法。
 - [reference/cli.md 的 kt embedding、kt search、kt resume 参考](../../reference/cli.md)：指令介面。
-- [guides/memory.md 指南](../../guides/memory.md)：实现指南。
+- [guides/history-search.md 指南](../../guides/history-search.md)：实现指南。

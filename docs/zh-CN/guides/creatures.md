@@ -66,7 +66,7 @@ tools:
 规则：所有字段都遵循同一套统一模型。
 
 - **纯量**：子层覆盖父层。
-- **字典** （`controller`、`input`、`output`、`memory`、`compact`……）：浅层合并。
+- **字典** （`controller`、`input`、`output`、`history`、`compact`……）：浅层合并。
 - **以识别键为准的列表 ** （`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`）：依 `name` 做 union。若名称冲突， ** 子层胜出**，并原地取代基底项目。没有 `name` 的项目则直接串接。
 - **提示词文件**：`system_prompt_file` 会沿著继承链串接；行内 `system_prompt` 最后附加。
 - `base_config` 可解析 `@pkg/...`、`creatures/<name>`（往上寻找专案根目录），或相对路径。

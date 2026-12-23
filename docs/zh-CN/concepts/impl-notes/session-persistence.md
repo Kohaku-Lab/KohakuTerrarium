@@ -91,7 +91,7 @@ v2 文件不会被原地改写。resume 时会在旁边写出一份 `.kohakutr.v
 带有旧表（`memory_fts`、`memory_vec_<n>d`）的文件照常打开。第一次搜寻会从
 事件建立新索引，然后在背景移除旧索引；由同一模型产生的旧向量会被沿用。旧文字
 的空间会用于新数据；向量扩展会保留已删除向量的区块，因此这部分空间以及更小的
-文件，都需要 `kt memory rebuild`。
+文件，都需要 `kt history rebuild`。
 
 ### 代理端 RAG
 
@@ -187,5 +187,5 @@ Sidecar 是可以直接删除的；下次调用 `get_session_index_default` 就�
 
 ## 另请参阅
 
-- [记忆与压缩](../modules/memory-and-compaction.md)：概念层面的说明。
+- [历史与压缩](../modules/history-and-compaction.md)：概念层面的说明。
 - [reference/cli.md 的 kt resume、kt search、kt embedding 参考](../../reference/cli.md)：用户可见介面。

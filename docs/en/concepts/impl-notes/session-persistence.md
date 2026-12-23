@@ -106,7 +106,7 @@ The first search builds the new index from the events and then removes the forme
 one in the background. Its vectors are used again when the same model made them.
 The pages of its texts are used for new data. The vector extension keeps the
 chunks of deleted vectors, so their space, and a smaller file, come only with
-`kt memory rebuild`.
+`kt history rebuild`.
 
 ### Agent-side RAG
 
@@ -215,7 +215,7 @@ themselves) does not already hold.
 
 ## See also
 
-- [Memory and compaction](../modules/memory-and-compaction.md): the
+- [History and compaction](../modules/history-and-compaction.md): the
   conceptual picture.
 - [Graph and sessions](graph-and-sessions.md): how a session store
   is rebuilt across terrarium merges and splits, and why the recipe
