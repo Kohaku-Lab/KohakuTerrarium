@@ -34,6 +34,14 @@ This guide covers:
 4. [What the canvas shows](#what-the-canvas-shows)
 5. [For package authors](#for-package-authors)
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Files |
+|---|---|---|---|
+| Switch inline UI or the canvas on for a running creature | The session's **Settings** → **Tools & Plugins** → `ui.declarative`, `ui.apps` | Settings (`alt+5`) → **Plugins** | |
+| Default for every new session | Settings → **Tools & Plugins** | | |
+| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+
 ## Presenting your answer
 
 With either plugin on and a client that can draw it, the system prompt gets a

@@ -75,19 +75,20 @@ provider-side prompt caching sees a stable prefix:
 | # | Section | Emitted when |
 | --- | --- | --- |
 | 1 | Creature base prompt | always |
-| 2 | `## Available Functions` | `tool_format != "native"` or `tool_doc_mode == "full"` |
-| 3 | `## Function Documentation` | any tool resolves to `full` |
-| 4 | `## Tool guidance` | some tool returns a `prompt_contribution()` |
-| 5 | Plugin contributions | a registered plugin returns content |
-| 6 | `## Skills` | the skill registry is non-empty |
-| 7 | `## Working with the group` | the creature is in a graph with channels or wires |
-| 8 | `## Your team` | the creature shares its graph with others |
-| 9 | `## Untrusted content` | `include_hints_in_prompt` |
-| 10 | `## Calling functions` | `tool_format != "native"` |
-| 11 | `## Output format` | `include_hints_in_prompt` and `tool_format != "native"` |
-| 12 | `## Execution model` | `include_hints_in_prompt` and a visible tool or sub-agent; see below |
+| 2 | `## Presenting your answer` | a plugin returns a `presentation_contribution()` |
+| 3 | `## Available Functions` | `tool_format != "native"` or `tool_doc_mode == "full"` |
+| 4 | `## Function Documentation` | any tool resolves to `full` |
+| 5 | `## Tool guidance` | some tool returns a `prompt_contribution()` |
+| 6 | Plugin contributions | a registered plugin returns content |
+| 7 | `## Skills` | the skill registry is non-empty |
+| 8 | `## Working with the group` | the creature is in a graph with channels or wires |
+| 9 | `## Your team` | the creature shares its graph with others |
+| 10 | `## Untrusted content` | `include_hints_in_prompt` |
+| 11 | `## Calling functions` | `tool_format != "native"` |
+| 12 | `## Output format` | `include_hints_in_prompt` and `tool_format != "native"` |
+| 13 | `## Execution model` | `include_hints_in_prompt` and a visible tool or sub-agent; see below |
 
-Sections 7 and 8 are rendered by `terrarium/runtime_prompt.py` into a
+Sections 8 and 9 are rendered by `terrarium/runtime_prompt.py` into a
 sentinel-bounded block and refreshed on every topology change, so they cannot go
 stale. A solo creature costs zero bytes for both; the moment it is wired, the
 block appears.
@@ -141,8 +142,7 @@ than written by hand, so they cannot drift from what the parser accepts.
 - **No duplication across payloads.** Anything the provider already carries as
   schema is not repeated in prose.
 - **Gates are two-way.** Each section's presence *and* absence is asserted in
-  `tests/unit/prompt/test_aggregator.py`; a block firing when its subject does
-  not exist is the failure mode this system had.
+  `tests/unit/prompt/test_aggregator.py`.
 - **Budgeted.** `tests/integration/test_prompt_budget.py` fails the build if the
   framework payload for the reference creature exceeds its target.
 - **Documentation cannot drift.** `tests/unit/test_tool_doc_shape.py` asserts

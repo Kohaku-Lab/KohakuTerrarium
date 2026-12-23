@@ -1,3 +1,12 @@
+---
+title: Web Chat goals and skill discovery
+summary: "Commands and skills in the chat of the web page: the / menu, what a typed command does, /goal and /btw."
+tags:
+  - guides
+  - chat
+  - commands
+---
+
 # Web Chat goals and skill discovery
 
 Type `/` at the start of an empty Web Chat composer to open the live command and skill menu for the selected creature. Continue typing to filter by name. Use Up/Down to move, Enter or Tab to select, Escape to close, or click an item.
@@ -22,14 +31,3 @@ In **Graph**, select a creature and click its model in the right-hand **Details*
 
 - `GET /api/sessions/{session_id}/creatures/{creature_id}/command-inventory`
 - `POST /api/sessions/{session_id}/creatures/{creature_id}/command`
-
-## Screenshot instructions
-
-No private/local screenshot file should be committed. For release notes or documentation screenshots:
-
-1. Start Web Chat with a creature that has `/goal` and at least one enabled, invocable skill.
-2. Select the creature tab and type `/` in an empty composer.
-3. Capture the Goal and Skills menu, with one keyboard-selected option visible.
-4. Type a filtering prefix and capture the narrowed menu.
-5. Select `/goal` and capture its inline result, or select a skill and capture the streamed response.
-6. Remove account names, tokens, filesystem paths, and private conversation content before publishing.
