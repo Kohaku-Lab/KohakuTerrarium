@@ -6,12 +6,14 @@ lost wakeups. Awaited envelopes resolve when their consuming turn ends.
 """
 
 import asyncio
+import itertools
+import time
 from collections import deque
 from collections.abc import Callable, Coroutine
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
-from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.pending_input import pending_id_of
 
 
@@ -32,6 +34,27 @@ class EventEnvelope:
     future: "asyncio.Future | None" = None
     capture: Any = None
     withdrawn: bool = False
+    number: int = field(default_factory=itertools.count(1).__next__)
+    queued_at: float = field(default_factory=time.monotonic)
+
+
+def keeps_own_turn(event: TriggerEvent) -> bool:
+    """Whether the event opens a turn of its own instead of joining another."""
+    return not event.stackable or bool((event.context or {}).get("await_turn"))
+
+
+def sender_key(event: TriggerEvent) -> tuple[str, str]:
+    """Identify who sent an event; events of one sender are taken in order."""
+    ctx = event.context or {}
+    if event.type == EventType.USER_INPUT:
+        return ("user", "")
+    if event.type.startswith("drive_"):
+        return ("drive", str(ctx.get("drive_id") or ""))
+    if event.job_id:
+        return ("job", event.job_id)
+    if sender := ctx.get("source") or ctx.get("sender"):
+        return ("creature", str(sender))
+    return (event.type, str(ctx.get("trigger_id") or ctx.get("trigger") or ""))
 
 
 class EventInbox:
@@ -41,6 +64,8 @@ class EventInbox:
         self._dq: deque[EventEnvelope] = deque()
         self._waiter: asyncio.Future | None = None
         self._put_waiter: asyncio.Future | None = None
+        # Called after every change of what is queued.
+        self.on_change: Callable[[], None] | None = None
 
     def __bool__(self) -> bool:
         return bool(self._dq)
@@ -51,15 +76,25 @@ class EventInbox:
     def empty(self) -> bool:
         return not self._dq
 
+    def envelopes(self) -> tuple[EventEnvelope, ...]:
+        """Every queued envelope, oldest first."""
+        return tuple(self._dq)
+
+    def _changed(self) -> None:
+        if self.on_change is not None:
+            self.on_change()
+
     def put(self, env: EventEnvelope) -> None:
         """Append (never blocks) and wake a parked consumer."""
         self._dq.append(env)
+        self._changed()
         self.wake()
 
     def put_front(self, envs: list[EventEnvelope]) -> None:
         """Return claimed envelopes to the front without changing their order."""
         for env in reversed(envs):
             self._dq.appendleft(env)
+        self._changed()
         self.wake()
 
     def wake(self) -> None:
@@ -72,21 +107,55 @@ class EventInbox:
         """Atomically claim every queued envelope on the event-loop thread."""
         items = list(self._dq)
         self._dq.clear()
+        self._changed()
         return items
 
-    def drain_foldable(self) -> list[EventEnvelope]:
-        """Claim the leading fire-and-forget stackable envelopes.
+    def opens_own_turn(self) -> bool:
+        """Whether the oldest event keeps the next turn for itself."""
+        return bool(self._dq) and keeps_own_turn(self._dq[0].event)
 
-        Awaited or non-stackable envelopes form a FIFO boundary and retain their
-        own turn rather than being folded into the live one.
+    def claim_run(self) -> list[EventEnvelope]:
+        """Claim what the next turn opens with; the rest stays queued.
+
+        That is the oldest envelope alone when it keeps its own turn, otherwise
+        everything that can share a turn.
         """
-        out: list[EventEnvelope] = []
-        while self._dq:
-            env = self._dq[0]
-            if env.future is not None or not env.event.stackable:
-                break
-            out.append(self._dq.popleft())
-        return out
+        if self.opens_own_turn():
+            run = [self._dq.popleft()]
+            self._changed()
+            return run
+        return self.drain_foldable()
+
+    def drain_foldable(
+        self, *, queued_before: float | None = None, after: int = 0
+    ) -> list[EventEnvelope]:
+        """Claim every envelope that may join a turn, oldest first.
+
+        An event that keeps its own turn stays, and so does everything its
+        sender queued after it. A rerun stays with everything behind it, and
+        ``queued_before`` leaves what arrived later than that moment, ``after``
+        what was made before the envelope of that number.
+        """
+        taken: list[EventEnvelope] = []
+        left: list[EventEnvelope] = []
+        held: set[tuple[str, str]] = set()
+        closed = False
+        for env in self._dq:
+            event = env.event
+            closed = closed or bool((event.context or {}).get("rerun"))
+            if queued_before is not None and env.queued_at > queued_before:
+                closed = True
+            sender = sender_key(event)
+            if keeps_own_turn(event) or env.number < after:
+                held.add(sender)
+            if closed or sender in held:
+                left.append(env)
+            else:
+                taken.append(env)
+        if taken:
+            self._dq = deque(left)
+            self._changed()
+        return taken
 
     async def wait_nonempty(self) -> None:
         """Park until enqueueing wakes the consumer.
@@ -131,6 +200,7 @@ class EventInbox:
         for env in self._dq:
             if pending_id_of(env.event) == pending_id:
                 env.event.content = content
+                self._changed()
                 return True
         return False
 
@@ -139,6 +209,7 @@ class EventInbox:
         for idx, env in enumerate(self._dq):
             if pending_id_of(env.event) == pending_id:
                 del self._dq[idx]
+                self._changed()
                 _reject_future(env, status="rejected")
                 return True
         return False
@@ -148,6 +219,7 @@ class EventInbox:
         for index, env in enumerate(self._dq):
             if env is target:
                 del self._dq[index]
+                self._changed()
                 return
 
     def remove_where(self, pred: Callable[[TriggerEvent], bool]) -> list[EventEnvelope]:
@@ -159,6 +231,7 @@ class EventInbox:
         removed = [env for env in self._dq if pred(env.event)]
         if removed:
             self._dq = deque(env for env in self._dq if not pred(env.event))
+            self._changed()
         return removed
 
 

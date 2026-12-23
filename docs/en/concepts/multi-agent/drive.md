@@ -231,7 +231,7 @@ attached; Drive requires an explicit ordering:
 
 ```text
 construct creature
--> restore conversation / scratchpad / plugin / session state
+-> restore conversation / memory / plugin / session state
 -> attach the graph SessionStore and Drive repository
 -> replay runtime topology
 -> start the creature

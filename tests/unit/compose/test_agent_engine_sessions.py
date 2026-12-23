@@ -16,6 +16,7 @@ import pytest
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
+from kohakuterrarium.builtins.inputs.cli import NonBlockingCLIInput
 from kohakuterrarium.compose.agent import (
     AgentFactory,
     AgentRunnable,
@@ -104,3 +105,28 @@ class TestAgentConstructorFromPath:
         async with await agent(str(agent_dir)) as a:
             assert isinstance(a, AgentRunnable)
             assert await a.run("hi") == _REPLY
+
+
+@pytest.mark.parametrize(
+    "io, reads, prints", [(None, False, 1), ("headless", False, 0), ("config", True, 1)]
+)
+async def test_a_piece_of_a_pipeline_does_not_read_the_keyboard(
+    tmp_path, monkeypatch, capsys, io, reads, prints
+):
+    config = _config(tmp_path)
+    config.input = InputConfig(type="cli_nonblocking")
+    started = []
+
+    async def start(self):
+        started.append(self)
+        self._running = True
+
+    monkeypatch.setattr(NonBlockingCLIInput, "start", start)
+    options = {} if io is None else {"io": io}
+
+    assert await factory(config, **options)("hi") == _REPLY
+    async with await agent(config, **options) as persistent:
+        assert await persistent("hi") == _REPLY
+
+    assert len(started) == (2 if reads else 0)
+    assert capsys.readouterr().out.count(_REPLY) == 2 * prints

@@ -62,7 +62,6 @@ def test_status_reports_the_file_store_and_an_available_keychain(vault):
     body = _client().get("/api/app/secret-store").json()
 
     assert body == {
-        "local": True,
         "mode": "file",
         "active": False,
         "available": True,
@@ -106,13 +105,13 @@ def test_an_unknown_mode_is_a_conflict(vault):
     assert response.status_code == 409
 
 
-def test_other_machines_cannot_move_the_keys(vault):
+def test_the_keys_are_moved_from_another_machine_too(vault):
     api_keys.save_api_key("openai", "sk-route-secret")
 
     response = _client("203.0.113.9").post(
         "/api/app/secret-store", json={"mode": "keychain"}
     )
 
-    assert response.status_code == 403
-    assert vault.items == {}
-    assert _client("203.0.113.9").get("/api/app/secret-store").json()["local"] is False
+    assert response.status_code == 200
+    assert response.json()["mode"] == "keychain"
+    assert "sk-route-secret" in str(vault.items)

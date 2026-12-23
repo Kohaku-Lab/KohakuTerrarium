@@ -16,6 +16,7 @@ class SchedulerTrigger(BaseTrigger):
 
     resumable = True
     universal = True
+    waits_for_turn = True
 
     setup_tool_name = "add_schedule"
     setup_description = (

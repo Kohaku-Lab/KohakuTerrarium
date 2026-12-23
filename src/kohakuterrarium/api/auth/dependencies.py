@@ -98,7 +98,7 @@ def get_optional_user(
     session_id = conn_info.cookies.get(SESSION_COOKIE_NAME, "")
 
     with connection() as conn:
-        # Session validation enforces both absolute and configured idle expiry.
+        # Session validation enforces both the expiry and the configured idle time.
         if session_id:
             user = get_session_user(
                 conn,
@@ -106,7 +106,7 @@ def get_optional_user(
                 idle_minutes=cfg.session_idle_minutes,
             )
             if user is not None:
-                touch_last_seen(conn, session_id)
+                touch_last_seen(conn, session_id, expire_hours=cfg.session_expire_hours)
                 return user
         # Bearer tokens are the fallback when no valid browser session exists.
         bearer = _bearer_token_from_header(authorization)
@@ -166,14 +166,15 @@ def verify_admin_token(
 ) -> None:
     """Gate a change of the host's configuration.
 
-    A configured admin token is always required. Without one, a host with user
-    accounts requires the admin role, and a host without accounts is open.
+    The admin role is enough, and so is the admin token. A host with neither
+    accounts nor an admin token is open.
     """
     cfg = get_auth_config(conn_info)
+    if holds_admin_token(conn_info) or (user is not None and user.role == "admin"):
+        return
     if cfg.admin_token_enabled:
-        if not holds_admin_token(conn_info):
-            raise _admin_token_required_error()
-    elif cfg.multi_user_enabled:
+        raise _admin_token_required_error()
+    if cfg.multi_user_enabled:
         _refuse_non_admin(user)
 
 

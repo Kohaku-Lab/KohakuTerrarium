@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.conversation.slips import without_slips
+from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
@@ -99,7 +100,7 @@ class SessionReader:
 
         turns: list[TurnView] = []
         current: TurnView | None = None
-        for evt in raw:
+        for evt in map(as_shown, raw):
             eid = evt.get("event_id")
             if isinstance(eid, int) and eid not in live_ids:
                 continue

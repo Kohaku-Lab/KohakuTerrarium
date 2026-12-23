@@ -26,6 +26,7 @@ async def grade_one(engine: Terrarium, folder: Path, gate: asyncio.Semaphore):
             AGENT,
             llm=MODEL,
             pwd=folder,  # Working directories remain isolated per creature.
+            io="headless",  # Concurrent creatures do not write to the console.
             session=folder
             / "scoring_session.kohakutr",  # Persist each submission independently.
         )

@@ -282,6 +282,14 @@ class TokenAccountant(BasePlugin):
         return None   # don't rewrite the response
 ```
 
+## Example: a model and a file of the plugin's own
+
+`examples/plugins/turn_journal.py` writes one line about every turn into a file
+per project. It reads `context.conversation()`, asks `context.background_model()`,
+reports the tokens with `context.record_usage("journal", usage)` and writes below
+`context.data_dir()`. See
+[What a plugin can ask of its creature](../reference/plugin-hooks.md#what-a-plugin-can-ask-of-its-creature).
+
 ## Example: seamless memory (agent inside plugin)
 
 A `pre_llm_call` plugin that retrieves relevant past events and prepends them to the messages. You can call a small nested agent to decide what's relevant; plugins are plain Python, so agents are legal inside them. See [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md).

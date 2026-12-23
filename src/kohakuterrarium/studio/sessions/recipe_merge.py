@@ -68,7 +68,7 @@ async def apply_recipe_to_session(
     if not recipe.creatures and recipe.root is None:
         raise InvalidRequestError(f"{config_path!r} defines no creatures")
     if recipe.root is not None and any(
-        engine.get_creature(cid).is_privileged for cid in graph.creature_ids
+        engine.get_creature(cid).is_privileged for cid in graph.resident_ids
     ):
         raise InvalidRequestError(
             "the recipe has a root, but this session already has a privileged node"

@@ -54,11 +54,12 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 | `startup_trigger` | dict | `null` | 否 | 启动时触发一次的trigger。`{prompt: "..."}`。 |
 | `termination` | dict | `null` | 否 | 终止条件。见 [终止](#终止)。 |
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 发送历史给 provider 前，移除孤立的 tool-call / tool-result 片段。 |
-| `pwd_guard` | str | `"warn"` | 否 | 工作目录之外的文件访问：`warn` (对某路径的第一次尝试会被拒绝并给出警告，重试则放行)、`block` (一律拒绝) 或 `off` (不检查)。工作目录只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
+| `pwd_guard` | str | `"warn"` | 否 | 工作目录之外的文件访问：`warn` (放行；第一次用到某个路径时，结果会注明)、`block` (一律拒绝) 或 `off` (不检查)。工作目录只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
 | `tool_format` | str \| dict | `"bracket"` | 否 | `bracket`、`xml`、`native`，或自定义 dict 格式。`native` 需要所配置的 LLM provider 支持结构化 tool calling。 |
 | `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#creature-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | Lifecycle 插件。见 [插件](#插件)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成 **替换** 而非合并的 key。例如 `[tools, subagents]`。 |
+| `memory` | bool \| dict | `true` | 否 | `false` 不带 [`memory`](builtins.md) 工具；`{enabled: false}` 意思相同。 |
 | `history` | dict | `{}` | 否 | 会话历史的搜索：`history.embedding.{provider,model}`。见 [历史搜索](#历史搜索)。 |
 | `spawn` | dict | `{}` | 否 | Creature 下面可以活着多少 Creature：`first`、`ratio`、`limit`。见 [生成上限](#生成上限)。 |
 | `output_wiring` | list | `[]` | 否 | 每只Creature的回合输出自动路由。见 [输出接线](#输出接线)。 |
@@ -197,7 +198,7 @@ Dict 字段：`{type, module?, class?, options?, ...型别专属 key}`。
 | `module` | str | （无） | 给 `custom` (例如 `./custom/tools/my_tool.py`) 或 `package` 用。 |
 | `class` | str | （无） | `custom`/`package` 时要 instantiate 的类别。YAML key 是 `class`；存在 dataclass 的 `class_name` 属性上。 |
 | `doc` | str | （无） | 覆盖 skill 文件档。 |
-| `options` | dict | `{}` | 工具专属选项。 |
+| `options` | dict | `{}` | 工具专属选项。`bash`、`python` 的 `background_after`（默认 60 秒，0 = 关闭）是没给 `timeout` 的命令转到后台的时间。 |
 
 工具 type：
 
@@ -238,7 +239,7 @@ subagents:
   - worker
 ```
 
-纯 YAML 内联配置：使用不带 `module`/`config` 的 `type: custom`；条目中未知字段会转发给 `SubAgentConfig.from_dict`：
+纯 YAML 内联配置：使用不带 `module`/`config` 的 `type: custom`；条目中未知字段会转发给 `SubAgentConfig.from_dict`。条目有自己的 prompt、module 或 tools 却没有 `type: custom` 时，严格模式会抛出 `ConfigError`：
 
 ```yaml
 subagents:
@@ -327,7 +328,7 @@ output_wiring:
 
 - 只有Creature跑在Terrarium里时才有意义。独立Creature设了 `output_wiring` 也不会发出任何东西 (resolver 是Terrarium runtime 挂上去的；独立代理拿到的是 空操作 resolver，只会 log 一次)。
 - 未知 / 停掉的目标会被记录日志后跳过；不会向源 Creature 的 turn finalisation 抛出异常。
-- 源头的 `_finalize_processing` 会立刻跑完：每个目标的 `_process_event` 各自在自己的 `asyncio.Task` 里跑，不会因为某个接收者慢就把源头卡住。
+- 源头的 `_finalize_processing` 会立刻跑完：事件会立刻排进每个目标的队列，不会因为某个接收者慢就把源头卡住。
 
 ### 终止
 
@@ -720,6 +721,8 @@ presets:
 
 `backend_type: openai` 的后端可用 `api_dialect` 指定网关实际接受的请求格式。预设中的同名字段优先于后端；两者都省略时，沿用原有的 URL 检测。`generic` 明确禁用厂商专用处理；`gemini` 省略会话缓存键、恢复工具调用的思考签名，并将工具返回的图片移到用户消息；`anthropic` 添加提示缓存标记；`opencode-go` 使用 Go 会话路由。它们不会更换客户端或凭据。同一网关服务多种模型时，可以只在 Gemini 预设中设置 `api_dialect: gemini`，其他预设继续继承后端设置。
 
+两个可选的标记说明插件可以怎么在生物旁边使用模型（[插件 hook](plugin-hooks.md)）：preset 上的 `background: true` 让它成为该供应商做这类工作的小模型，`background: false` 则排除它。backend 上的 `parallel: false` 表示它的服务器不该同时收到另一个请求；没写时，本机或私有网络上的服务器视为如此。
+
 内置 provider 名称 (`codex`、`openai`、`openrouter`、`anthropic`、`gemini`、`mimo`、`kimi-code`、`glm-coding`) 无法删除；它们的 base URL 与 `api_key_env` 是内置默认固定的。每只代理仍可通过 `controller.base_url` / `controller.api_key_env` 覆盖。
 
 `subagent_models` 允许用户不修改上游 creature 包，直接设置各 subagent 的默认模型。键会与最终的 `SubAgentConfig.name` 精确匹配。命中的用户配置会覆盖未设置的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接写在该 subagent 配置上的具体 selector 仍然优先；没有命中时继承父 LLM。该映射在创建 subagent 时读取，因此修改只影响之后创建的 job。Conversation 与 Inspector Trace 会记录每个新 job 实际绑定的模型，优先显示规范化 profile selector，缺失时回退到 raw model id。
@@ -864,6 +867,8 @@ anthropic: sk-ant-...
 解析顺序：存储的文件 → 环境变数 (`api_key_env`) → 空。
 
 在 Linux 与 macOS 上，存放密钥的文件（`api_keys.yaml`、`codex-auth.json`、`mcp_servers.yaml`、`config.toml` 与 `auth.db`）只有所有者能读写（权限 `0600`）；已有文件若权限更宽，KT 下次读取时会收紧。在 Windows 上，它们沿用用户资料夹的访问规则。
+
+Codex CLI 的登录（`~/.codex/auth.json`，或 `CODEX_HOME` 下）只有在你选用后才会使用，KT 不会另存一份。它的 refresh token 只能用一次，所以 KT 会把更新后的登录写回该文件：其他内容与权限都不变；如果 CLI 先更新了，就直接用 CLI 的。文件无法写入时，KT 不会更新登录，并会说明原因。Grok CLI 与 OpenCode 的登录只会读取。
 
 ---
 

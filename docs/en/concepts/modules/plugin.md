@@ -111,7 +111,7 @@ Two newer extension points live alongside the hook surface:
   are Python, and agents are Python, so this is legal. See
   [patterns](../patterns.md).
 - **Prompt composition.** A plugin whose `get_prompt_content` injects dynamic
-  instructions derived from scratchpad state or session metadata.
+  instructions derived from the creature's memory or session metadata.
 
 ## Don't be bounded
 

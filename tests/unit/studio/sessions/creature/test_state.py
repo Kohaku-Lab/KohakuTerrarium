@@ -6,6 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.core.notes.model import CREATURE
+from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.studio.sessions.creature import state as state_mod
 
 # ── _redacted_env ──────────────────────────────────────────────
@@ -27,20 +29,11 @@ class TestRedactedEnv:
 # ── helpers ────────────────────────────────────────────────────
 
 
-class _FakeScratchpad:
-    def __init__(self, initial=None):
-        self._d = dict(initial or {})
-        self.deleted: list[str] = []
-
-    def to_dict(self):
-        return dict(self._d)
-
-    def set(self, k, v):
-        self._d[k] = v
-
-    def delete(self, k):
-        self.deleted.append(k)
-        self._d.pop(k, None)
+def _pad(initial=None):
+    pad = Scratchpad()
+    for key, value in (initial or {}).items():
+        pad.set_as(key, value, CREATURE)
+    return pad
 
 
 class _FakeTriggerInfo:
@@ -122,7 +115,7 @@ def _agent(
     executor=None,
 ):
     return SimpleNamespace(
-        scratchpad=scratchpad or _FakeScratchpad(),
+        scratchpad=scratchpad or _pad(),
         trigger_manager=_FakeTriggerManager(triggers or []),
         workspace=workspace,
         native_tool_options=helper,
@@ -154,23 +147,23 @@ def _engine():
 
 class TestScratchpad:
     def test_get(self, monkeypatch):
-        agent = _agent(scratchpad=_FakeScratchpad({"k": "v"}))
+        agent = _agent(scratchpad=_pad({"k": "v"}))
         _install_find(monkeypatch, agent)
         out = state_mod.get_scratchpad(_engine(), "g", "c")
         assert out == {"k": "v"}
 
     def test_patch_set(self, monkeypatch):
-        agent = _agent(scratchpad=_FakeScratchpad())
+        agent = _agent(scratchpad=_pad())
         _install_find(monkeypatch, agent)
         out = state_mod.patch_scratchpad(_engine(), "g", "c", {"k": "new"})
         assert out == {"k": "new"}
 
     def test_patch_delete(self, monkeypatch):
-        sp = _FakeScratchpad({"k": "v"})
+        sp = _pad({"k": "v"})
         agent = _agent(scratchpad=sp)
         _install_find(monkeypatch, agent)
         state_mod.patch_scratchpad(_engine(), "g", "c", {"k": None})
-        assert sp.deleted == ["k"]
+        assert "k" not in sp
 
     def test_reserved_key_raises(self, monkeypatch):
         agent = _agent()

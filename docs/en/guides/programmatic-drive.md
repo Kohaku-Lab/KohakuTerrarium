@@ -273,7 +273,7 @@ the `.kohakutr` file. It lives in a dedicated **sidecar** paired with the
 session:
 
 ```text
-runs/run.kohakutr          <- conversation, events, scratchpad (KohakuVault)
+runs/run.kohakutr          <- conversation, events, memory (KohakuVault)
 runs/run.kohakutr.drives   <- the Drive repository (its own SQLite database)
 ```
 
@@ -308,7 +308,7 @@ engine = await Terrarium.resume(
 
 On resume, no Drive is delivered until the creature passes the
 [restoration barrier](../concepts/multi-agent/drive.md#the-restoration-barrier):
-conversation / scratchpad / plugin / session state restored, the Drive
+conversation / memory / plugin / session state restored, the Drive
 repository attached, topology replayed, the creature started, and its
 startup trigger settled. Only then does the manager reconcile
 assignments and reintroduce still-current Drives — as `drive_resume` for

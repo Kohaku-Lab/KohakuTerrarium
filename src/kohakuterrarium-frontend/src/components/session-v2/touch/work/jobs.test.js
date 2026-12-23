@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { durationLabel, findJob, jobLine, jobList, jobText } from "./jobs"
+import { waitingText } from "@/utils/jobWaiting"
 
 const call = (name, id, extra = {}) => ({
   type: "tool",
@@ -57,6 +58,17 @@ describe("jobList", () => {
     ])
     expect(running[0].part.args.task).toBe("look")
     expect(running[1].part).toBeUndefined()
+  })
+
+  it("says of a running job what it waits for", () => {
+    const waitingFor = { name: "bash", about: "npm run dev" }
+    const waiting = {
+      runningJobs: { edit_1: { name: "edit", waitingFor }, read_1: { name: "read" } },
+    }
+    const t = (key, { name }) => `${key} ${name}`
+    const said = (id) => waitingText(findJob(waiting, id), t)
+    expect(said("edit_1")).toBe("chat.call.waitingFor bash · npm run dev")
+    expect(said("read_1")).toBe("")
   })
 
   it("lists finished sub-agents, background work and long calls, but no small call and no running one", () => {

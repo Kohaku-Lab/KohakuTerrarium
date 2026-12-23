@@ -60,15 +60,19 @@ session 或圖的共用 environment 裡。一個 `send_message` 工具加上
 
 ## Session / 工作階段
 
-每隻生物的**私有**狀態：scratchpad、私有頻道、TUI 參照、正在跑的 job 的 store。序列化到 `.kohakutr` 檔案。一個生物實例對應一個工作階段。完整說明：[工作階段與環境](modules/session-and-environment.md)。
+每隻生物的**私有**狀態：記憶、私有頻道、TUI 參照、正在跑的 job 的 store。序列化到 `.kohakutr` 檔案。一個生物實例對應一個工作階段。完整說明：[工作階段與環境](modules/session-and-environment.md)。
 
 ## Environment / 環境
 
 整個生態瓶**共享**的狀態：共用頻道 registry 加上選用的共用 context dict。生物預設私有、共享需明確 opt-in，它們只看得到自己明確 listen 的共用頻道。完整說明：[工作階段與環境](modules/session-and-environment.md)。
 
-## Scratchpad / 草稿區
+## Memory / 記憶
 
-生物 session 裡的 key-value store。跨回合存活；用 `scratchpad` 工具讀寫。適合當作工作記憶，或合作中的工具之間的會合點。
+生物的筆記：用 `memory` 工具寫下、有名字的短文字。舊訊息被摘要之後，筆記會一字不差地跟在摘要後面。你可以在「記憶」面板或用 `/memory` 查看和修改。筆記屬於一個工作階段。完整說明：[歷史與壓縮](modules/history-and-compaction.md#生物的記憶)。
+
+## Slip / 紙條
+
+放在某則訊息旁邊、只給模型看的文字，你看到的對話裡不會出現。KT 用紙條告訴生物你改了哪則筆記；外掛用 `PluginContext.add_slip()` 加入。
 
 ## Plugin / 外掛
 

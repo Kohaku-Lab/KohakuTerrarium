@@ -17,6 +17,7 @@ from kohakuterrarium.core.compact.splice import (
     is_real_user_message,
     latest_user_index,
 )
+from kohakuterrarium.core.notes.compaction import NOTES_CHARS
 from kohakuterrarium.session.store.records.snapshot import snapshot_tag
 from kohakuterrarium.utils.logging import get_logger
 
@@ -74,6 +75,7 @@ class CompactRule:
     source_path: set[tuple[int, int]] | None
     source_recorded: bool = False
     result_event_ids: frozenset[int] = frozenset()
+    notes_chars: int = 0
 
     def covers(self, event_id: object, turn_index: object, branch_id: object) -> bool:
         """Whether this replacement swallows one event of its own branch."""
@@ -131,6 +133,7 @@ def compact_rule_from_event(evt: Mapping[str, Any]) -> CompactRule | None:
         source_path=compact_source_path_from_event(evt),
         source_recorded="compact_source_path" in evt,
         result_event_ids=frozenset(_result_ids(evt)),
+        notes_chars=int(evt.get(NOTES_CHARS) or 0),
     )
 
 

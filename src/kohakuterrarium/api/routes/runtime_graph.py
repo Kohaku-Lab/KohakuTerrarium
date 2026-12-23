@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.creature.naming import find_called, graph_members
 from kohakuterrarium.terrarium.creature.ops import saved_session_name
@@ -96,7 +97,7 @@ def _creatures_for_graph(
         except KeyError:
             continue
         raw_creatures.append((creature_id, creature))
-        if getattr(creature, "is_privileged", False):
+        if getattr(creature, "is_privileged", False) and not is_guest(creature):
             privileged_ids.append(creature_id)
 
     root_id = ""

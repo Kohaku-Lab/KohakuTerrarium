@@ -102,6 +102,7 @@ export function registerBuiltinSettingsSections() {
     if (!settingsGroups.has(group.id)) registerSettingsGroup(group)
   }
   for (const section of BUILTIN_SECTIONS) {
-    if (!settingsSections.has(section.id)) registerSettingsSection({ ...section, inline: true })
+    if (!settingsSections.has(section.id))
+      registerSettingsSection({ ...section, inline: !section.component })
   }
 }

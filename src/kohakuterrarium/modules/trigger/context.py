@@ -13,6 +13,8 @@ logger = get_logger(__name__)
 class ContextUpdateTrigger(BaseTrigger):
     """Fire after context changes settle for the configured debounce interval."""
 
+    waits_for_turn = True
+
     def __init__(
         self,
         prompt: str | None = None,

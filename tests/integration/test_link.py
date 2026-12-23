@@ -1,0 +1,210 @@
+"""Integration: an agent outside KT takes part in a session through ``kt-link``.
+
+The server, the engine and the client are the real ones; the client runs as the
+separate process an agent's shell tool would start. Only the models are scripted.
+"""
+
+import asyncio
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+import httpx
+import uvicorn
+
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.cli import _main as kt_cli
+from kohakuterrarium.cli.link import link_cli
+from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.link import client as link_client
+from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.testing.llm import ScriptedLLM
+
+from tests.helpers.waiting import wait_until
+
+CLIENT = str(Path(link_client.__file__))
+STAND_IN = str(Path(__file__).parents[1] / "helpers" / "stand_in_guest.py")
+
+
+def _config(name: str, folder: Path) -> AgentConfig:
+    return AgentConfig(
+        name=name,
+        model="scripted",
+        system_prompt="x",
+        agent_path=folder,
+        input=InputConfig(type="none"),
+        output=OutputConfig(type="none"),
+        include_hints_in_prompt=False,
+    )
+
+
+def _script(creature, *answers: str) -> ScriptedLLM:
+    llm = ScriptedLLM(list(answers))
+    creature.agent.llm = creature.agent.controller.llm = llm
+    return llm
+
+
+class _Machine:
+    """The machine of the outside agent: a shell with ``kt-link``."""
+
+    def __init__(self, folder: Path, **extra: str) -> None:
+        folder.mkdir()
+        self.folder = folder
+        self.env = {
+            name: value
+            for name, value in os.environ.items()
+            if name not in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "KT_LINK")
+        } | {"KT_LINK_HOME": str(folder / "links"), **extra}
+
+    async def start(self, *command: str) -> asyncio.subprocess.Process:
+        return await asyncio.create_subprocess_exec(
+            sys.executable,
+            *command,
+            cwd=self.folder,
+            env=self.env,
+            stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+
+    async def run(self, *words: str) -> tuple[int, str]:
+        process = await self.start(CLIENT, *words)
+        out, _ = await asyncio.wait_for(process.communicate(), 60)
+        return process.returncode, out.decode("utf-8").replace("\r\n", "\n")
+
+
+class TestLink:
+    async def test_an_outside_agent_visits_a_session(self, tmp_path, capsys):
+        sessions = tmp_path / "sessions"
+        engine = Terrarium(session_dir=str(sessions))
+        ada = await engine.add_creature(_config("ada", tmp_path), pwd=str(tmp_path))
+        bob = await engine.add_creature(
+            _config("bob", tmp_path),
+            pwd=str(tmp_path),
+            graph=ada.graph_id,
+            is_privileged=False,
+        )
+        await engine.connect(ada, bob, channel="plans")
+        graph_id = ada.graph_id
+        set_service(LocalTerrariumService(engine))
+        server = uvicorn.Server(
+            uvicorn.Config(create_app(), host="127.0.0.1", port=0, log_level="error")
+        )
+        serving = asyncio.create_task(server.serve())
+        await wait_until(lambda: server.started)
+        port = server.servers[0].sockets[0].getsockname()[1]
+        url = f"http://127.0.0.1:{port}"
+        http = httpx.AsyncClient(base_url=f"{url}/api/sessions", timeout=30)
+
+        async def post(path: str, json: dict) -> None:
+            answer = await http.post(path, json=json)
+            assert answer.status_code == 200, answer.text
+
+        async def user(*words: str) -> tuple[int, str]:
+            """What the user types: ``kt link ...``."""
+            parser = kt_cli._build_parser()
+            args = parser.parse_args(["link", *words, "--url", url])
+            code = await asyncio.to_thread(link_cli, args)
+            said = capsys.readouterr()
+            return code, said.out + said.err
+
+        agent = _Machine(tmp_path / "agent")
+        try:
+            # The user invites; the agent runs the line it is given.
+            code, text = await user("invite")
+            assert code == 0
+            [line] = re.findall(r"^  kt-link (join .*)$", text, re.MULTILINE)
+            code, said = await agent.run(*line.split(), "--name", "claude")
+            assert code == 0 and "You are claude" in said and "(normal)" in said
+            assert "claude  normal  seen 0m ago" in (await user("list"))[1]
+
+            # It is a member everybody sees, marked as a guest.
+            shown = (await http.get(f"/active/{graph_id}/creatures")).json()
+            [guest] = [c for c in shown if c.get("guest")]
+            assert guest["name"] == "claude" and guest["is_privileged"] is False
+            guest_id = guest.get("creature_id") or guest["agent_id"]
+
+            # Asking one creature: its written answer comes back.
+            model = _script(bob, "It is 42.")
+            code, said = await agent.run("ask", "bob", "how much?")
+            assert (code, said) == (0, "It is 42.\n")
+            assert "claude, an agent outside KT" in model.call_log[0][-1]["content"]
+            assert (await agent.run("wait", "--for", "0"))[1] == "No new messages.\n"
+
+            # The stand-in agent hears the user, a creature and a channel.
+            bob_model = _script(bob, "ok", "ok", "ok", "ok")
+            stand_in = await agent.start(STAND_IN, CLIENT)
+            await post(
+                f"/{graph_id}/creatures/{guest_id}/chat", json={"message": "hi there"}
+            )
+            chat = engine._session_stores[graph_id]
+            await wait_until(
+                lambda: "echo: hi there"
+                in [
+                    e.get("content")
+                    for e in chat.get_events("claude")
+                    if e.get("type") == "text_chunk"
+                ],
+                interval=0.1,
+            )
+            await post(
+                f"/topology/{graph_id}/channels/plans/send",
+                json={"content": "who takes part 2?", "sender": "human"},
+            )
+            await wait_until(
+                lambda: any(
+                    "echo: who takes part 2?" in str(call[-1]["content"])
+                    for call in bob_model.call_log
+                ),
+                interval=0.05,
+            )
+
+            # Gone is gone: nothing waits for it, and it reads again itself.
+            stand_in.kill()
+            await stand_in.wait()
+            code, before = await agent.run("read", "--last", "1", "--json")
+            since = json.loads(before)["ts"]
+            assert (await agent.run("leave"))[1] == "You left.\n"
+            assert guest_id not in engine._creatures
+            assert (await agent.run("who"))[0] == 1
+
+            code, text = await user("invite", "--privileged")
+            [line] = re.findall(r"^  kt-link (join .*)$", text, re.MULTILINE)
+            await post(
+                f"/topology/{graph_id}/channels/plans/send",
+                json={"content": "said while it was away", "sender": "human"},
+            )
+            code, said = await agent.run(*line.split(), "--name", "claude")
+            assert "You are claude in" in said and "(privileged)" in said
+            assert (await agent.run("wait", "--for", "0"))[1] == "No new messages.\n"
+            code, said = await agent.run("read", "--after", str(since))
+            assert said.rstrip().endswith("#plans human: said while it was away")
+
+            # KT restarts: the same key seats it again, with the same chat.
+            await engine.shutdown()
+            [saved] = sessions.glob("*.kohakutr")
+            engine = await Terrarium.resume(str(saved), pwd=str(tmp_path))
+            assert len(engine.list_creatures()) == 2
+            set_service(LocalTerrariumService(engine))
+            stand_in = await agent.start(STAND_IN, CLIENT)
+            await wait_until(lambda: len(engine.list_creatures()) == 3, interval=0.05)
+            [again] = [c for c in engine.list_creatures() if c.name == "claude"]
+            assert again.is_privileged
+
+            # The user takes it out: its key opens nothing any more.
+            await wait_until(lambda: again.agent.presence()["waiting"], interval=0.05)
+            assert (await user("remove", "claude"))[1] == "claude is out.\n"
+            out, _ = await asyncio.wait_for(stand_in.communicate(), 60)
+            assert stand_in.returncode == 1
+            assert b"Ask the user for a new invitation" in out
+            assert len(engine.list_creatures()) == 2
+            assert (await user("list"))[1] == "Nobody was invited.\n"
+        finally:
+            await http.aclose()
+            server.should_exit = True
+            await serving
+            await engine.shutdown()
+            set_service(None)

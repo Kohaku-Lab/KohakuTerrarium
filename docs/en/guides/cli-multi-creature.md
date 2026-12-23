@@ -118,7 +118,7 @@ visible context when you switch to it.
 ## Slash commands
 
 The pre-existing slash commands (`/clear`, `/model`, `/status`,
-`/scratchpad`, …) act on the **focused** creature. Topology-aware
+`/memory`, …) act on the **focused** creature. Topology-aware
 commands new in 1.5:
 
 | Command | What it does |
@@ -129,7 +129,7 @@ commands new in 1.5:
 | `/spawn <recipe>` | Spawn a new creature (privileged focus only) |
 | `/jobs` | List the focused creature's running jobs |
 | `/channels` | List channels the focused creature participates in |
-| `/scratchpad` | Show the focused creature's scratchpad |
+| `/memory` | Show the notes in the focused creature's memory; `/memory <name>`, `set <name> <text>`, `delete <name>` and `clear` read and change them |
 
 ## Ctrl+A: agent overlay
 

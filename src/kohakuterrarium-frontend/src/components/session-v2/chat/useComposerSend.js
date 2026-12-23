@@ -18,12 +18,14 @@ import {
   namePastedFile,
 } from "@/components/session-v2/chat/composerAttachments"
 import { useSlashMenu } from "@/components/session-v2/chat/slash/useSlashMenu"
+import { isGuestTab } from "@/components/session-v2/model/sessionModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useSideConversation } from "@/composables/useSideConversation"
 import { _parseSlashCommand } from "@/stores/chat"
 import { runsAsCommand } from "@/stores/chatCommandResults"
 import { useConversationsStore } from "@/stores/conversations"
 import { terrariumAPI } from "@/utils/api"
+import { attachmentSaver } from "@/utils/attachmentSaver"
 import { buildMessageParts } from "@/utils/chatAttachments"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 import { useI18n } from "@/utils/i18n"
@@ -79,10 +81,13 @@ export function useComposerSend({
       return false
     return tabKey.value ? !!chat.processingByTab[tabKey.value] : false
   })
+  // The open conversation is with an agent outside KT: no model or context to show.
+  const guest = computed(() => isGuestTab(instance.value, tabKey.value, chat._rootSourceName))
   const placeholder = computed(() => {
     const tab = tabKey.value
     if (!tab) return t("chat.selectTab")
     if (tab.startsWith("ch:")) return t("chat.sendToChannel", { channel: tab.slice(3) })
+    if (guest.value) return t("guests.placeholder", { name: tab })
     return t("chat.messagePlaceholder")
   })
   const labels = computed(() => ({
@@ -221,10 +226,13 @@ export function useComposerSend({
 
       let parts
       try {
-        parts = await buildMessageParts(sendText, sendAttachments)
+        parts = await buildMessageParts(sendText, sendAttachments, {
+          saveFile: attachmentSaver(chat, sendTab),
+        })
       } catch (err) {
         clearOwnedSlashTarget()
-        throw err
+        ElMessage.error(errorText(err))
+        return
       }
       if (!sameComposer()) return clearOwnedSlashTarget()
 
@@ -360,6 +368,7 @@ export function useComposerSend({
     composerEl,
     processing,
     placeholder,
+    guest,
     labels,
     slash,
     pick: (entry, how) => (slash.choose(entry, how) ? send() : undefined),

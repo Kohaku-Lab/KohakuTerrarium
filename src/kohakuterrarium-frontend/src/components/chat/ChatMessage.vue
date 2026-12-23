@@ -3,11 +3,13 @@
 </template>
 
 <script setup>
-import { h } from "vue"
+import { h, inject } from "vue"
 
 import { MessageRow, provideMessageActions } from "@kohakuterrarium/chat-ui"
 import SiteChip from "@/components/cluster/SiteChip.vue"
+import { useChatStore } from "@/stores/chat"
 import { useInstancesStore } from "@/stores/instances"
+import { attachmentSaver } from "@/utils/attachmentSaver"
 
 defineProps({
   message: { type: Object, required: true },
@@ -22,8 +24,10 @@ defineProps({
 // production MessageRow consumes. The Studio cluster store + SiteChip stay here
 // (never imported into the VS Code webview); the shared leaf only sees node ids.
 const instances = useInstancesStore()
+const chat = inject("chatStore", null) || useChatStore()
 provideMessageActions({
   markdownOrigin: window.location.origin,
+  saverFor: (tab) => attachmentSaver(chat, tab),
   renderSiteChip: (nodeId) => h(SiteChip, { nodeId }),
   resolveHomeNode: (message) => {
     if (message.role !== "channel") return ""

@@ -9,7 +9,7 @@ from contextlib import contextmanager
 import uvicorn
 
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
-from kohakuterrarium.modules.sandbox.host_api import announce, withdraw
+from kohakuterrarium.utils.host_api import announce, withdraw
 
 _START_SECONDS = 10
 _DRAIN_SECONDS = 2

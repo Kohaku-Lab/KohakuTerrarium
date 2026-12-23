@@ -29,7 +29,12 @@ class DelegationHistory(BaseOutputModule):
         self.on_activity_with_metadata(activity_type, detail, None)
 
     def on_activity_with_metadata(self, activity_type, detail, metadata) -> None:
-        if activity_type in {"thinking", "reasoning", "reasoning_delta"}:
+        if activity_type in {
+            "thinking",
+            "reasoning",
+            "reasoning_delta",
+            "event_queue",
+        }:
             return
         self.append(activity_type, detail=detail, metadata=metadata or {})
 

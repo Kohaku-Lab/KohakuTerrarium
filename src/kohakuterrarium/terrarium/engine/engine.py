@@ -36,6 +36,7 @@ from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.errors import HistoryMutationConflictError
 from kohakuterrarium.external.access import supports_history_edit
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.terrarium.channels.rename import rename_live_channel
@@ -105,6 +106,7 @@ class Terrarium:
         drive_registrations: "tuple[Any, ...] | list[Any] | None" = None,
         drive_store: Any = None,
         host_resources: bool = True,
+        data_dir: str | None = None,
         limits: Limits | None = None,
     ) -> None:
         """Create an engine.
@@ -118,12 +120,15 @@ class Terrarium:
         Drive is enabled by default with fresh generic and goal registrations.
         ``DriveRuntimeConfig(enabled=False)`` explicitly opts out, while an
         explicitly empty registration set is invalid for an enabled runtime.
-        ``drive_store`` overrides the default in-memory repository. The engine
+        ``drive_store`` overrides the default in-memory repository.
+        ``data_dir`` is where plugins of its creatures keep files that outlive a
+        session; without it they use the config directory. The engine
         never reads Studio settings or ``~/.kohakuterrarium``. ``limits`` apply to
         every creature it builds.
         """
         self._pwd = pwd
         self._session_dir = session_dir
+        self._data_dir = data_dir
         self._host_resources = bool(host_resources)
         self._limits = limits
         # Built by default; an explicitly disabled config opts out.
@@ -155,6 +160,8 @@ class Terrarium:
         self._workspace_move_stop_hook: (
             Callable[[Terrarium, str], Awaitable[None]] | None
         ) = None
+        # Guests somebody removed: they may not take their seat again.
+        self._dismissed_guests: set[str] = set()
         # graph_ids whose stores THIS engine minted (closed on shutdown).
         self._owned_sessions: set[str] = set()
         self._subscribers: list[_observability.Subscriber] = []
@@ -204,10 +211,13 @@ class Terrarium:
         drive_store: Any = None,
         missing_images: MissingImagesPolicy = "warn",
         image_repair_confirmation: str | None = None,
+        io: str = "none",
     ) -> "Terrarium":
         """Preflight and adopt a saved session into a fresh engine.
 
-        A failed preflight cannot create Drive/runtime side effects."""
+        ``io`` is the one of :meth:`add_creature`; by default the config's
+        output runs and its input does not. A failed preflight cannot create
+        Drive/runtime side effects."""
         return await _resume.resume_new_engine(
             cls,
             store,
@@ -219,6 +229,7 @@ class Terrarium:
             drive_store=drive_store,
             missing_images=missing_images,
             image_repair_confirmation=image_repair_confirmation,
+            io=io,
         )
 
     async def adopt_session(
@@ -234,7 +245,7 @@ class Terrarium:
         graph_id: str | None = None,
         closed_members: Collection[str] = (),
     ) -> str:
-        """Adopt a saved session; ``io='headless'`` also silences default output.
+        """Adopt a saved session; ``io`` is the one of :meth:`add_creature`.
 
         ``graph_id`` is the id the graph gets unless another live graph has it.
         ``closed_members`` are creatures that may not resume in their saved folder.
@@ -265,9 +276,11 @@ class Terrarium:
         drive_config: Any = None,
         drive_registrations: "tuple[Any, ...] | list[Any] | None" = None,
         drive_store: Any = None,
+        io: str | None = None,
     ) -> "tuple[Terrarium, Creature]":
         """Construct a Terrarium and add a single creature in one call; Drive
-        args go to the constructor. Returns ``(terrarium, creature)``::
+        args go to the constructor, ``io`` to :meth:`add_creature`. Returns
+        ``(terrarium, creature)``::
 
             t, alice = await Terrarium.with_creature("alice.yaml")
         """
@@ -277,7 +290,7 @@ class Terrarium:
             drive_registrations=drive_registrations,
             drive_store=drive_store,
         )
-        creature = await engine.add_creature(config)
+        creature = await engine.add_creature(config, io=io)
         return engine, creature
 
     # ------------------------------------------------------------------
@@ -314,6 +327,11 @@ class Terrarium:
     def session_dir(self) -> str | None:
         """Where new sessions are saved by themselves, or None."""
         return self._session_dir
+
+    @property
+    def data_dir(self) -> str | None:
+        """The folder of the account this engine runs for, or None."""
+        return self._data_dir
 
     @property
     def host_resources(self) -> bool:
@@ -461,12 +479,15 @@ class Terrarium:
         spawned it. ``subtree=True`` removes everything below it as well,
         deepest first. ``split=False`` keeps the remaining members in one graph;
         it is for undoing an add that just happened, so the graph returns exactly
-        to how it was. Raises ``KeyError`` when the creature is not in the engine.
+        to how it was. What a guest leaves behind always stays in one graph.
+        Raises ``KeyError`` when the creature is not in the engine.
         """
         cid = self._resolve_creature_id(creature)
         c = self._creatures.get(cid)
         if c is None:
             raise KeyError(f"creature {cid!r} not in engine")
+        if is_guest(c):
+            split = False
         if subtree:
             await c.stop(requested=False)
             while below := descendants(self.get_graph(c.graph_id), cid):
@@ -484,7 +505,7 @@ class Terrarium:
         if self._drive_runtime is not None:
             old_graph = self._topology.graphs.get(old_gid)
             members = (
-                frozenset(old_graph.creature_ids) - {cid}
+                frozenset(old_graph.resident_ids) - {cid}
                 if old_graph is not None
                 else frozenset()
             )
@@ -511,6 +532,8 @@ class Terrarium:
             self._creatures.pop(cid, None)
             for child in map(self._creatures.get, orphans):
                 child.parent_creature_id = heir
+            if is_guest(c) and not c.agent.left:
+                self._dismissed_guests.add(cid)
             _wiring.install_output_wiring_resolver(self)
             # Drop the environment + the graph's Drive manager if the graph went
             # away entirely (a split re-homes the manager instead).
@@ -539,6 +562,11 @@ class Terrarium:
             # Input woke it while its session was being copied.
             await c.stop(requested=False)
         await _checkpoint.checkpoint_many(self, delta.new_graph_ids)
+        if is_guest(c):
+            c.agent.announce()
+            left = self._topology.graphs.get(old_gid)
+            if left is not None and len(_topo.find_components(left)) > 1:
+                await self.enroll_members(old_gid)
         await self._drain_drive_topology()
 
     def capture_context(self, creature: CreatureRef) -> ContextSnapshot:

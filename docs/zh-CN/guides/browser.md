@@ -39,10 +39,10 @@ playwright install chromium
 plugins:
   - name: browser
     options:
-      allow_loopback: true      # 访问 localhost 上的开发服务器
+      headless: false           # 显示窗口
 ```
 
-不写 `options` 时全部使用默认值，浏览器只能访问公网站点。浏览器在第一次调用浏览器工具时才启动，而不是在 Creature 启动时。
+不写 `options` 时全部使用默认值：浏览器可以访问公网站点、本机上的服务器和局域网。浏览器在第一次调用浏览器工具时才启动，而不是在 Creature 启动时。
 
 ### 运行时
 
@@ -60,7 +60,7 @@ from kohakuterrarium.builtins.plugins.browser.plugin import BrowserPlugin
 
 agent = await Agent.build(
     "path/to/creature",
-    plugins=[BrowserPlugin(options={"allow_loopback": True})],
+    plugins=[BrowserPlugin(options={"headless": False})],
 )
 ```
 
@@ -151,8 +151,9 @@ Creature 的子代理共用它的浏览器。Creature 与子代理的调用在�
 | `profile_dir` | string | 无 | 持久 profile 目录。不设时每次启动都用全新的一次性 profile。 |
 | `allow_hosts` | list | `[]` | 非空时，页面只能访问这些主机。 |
 | `block_hosts` | list | `[]` | 页面永远不能访问的主机。先于 `allow_hosts` 检查。 |
-| `allow_loopback` | bool | `false` | 允许 `localhost` 及其他回环地址（本地开发服务器）。 |
-| `allow_private` | bool | `false` | 允许内网地址（10/8、172.16/12、192.168/16、运营商级 NAT、IPv6 唯一本地地址）。 |
+| `allow_loopback` | bool | `true` | 允许 `localhost` 及其他回环地址（本地开发服务器）。 |
+| `allow_private` | bool | `true` | 允许内网地址（10/8、172.16/12、192.168/16、运营商级 NAT、IPv6 唯一本地地址）。 |
+| `allow_host_api` | bool | `false` | 允许本机上的 KohakuTerrarium 服务器：网页界面及其 API、多节点端口、MCP 服务器。 |
 | `secrets` | map | `{}` | 密钥名，各自映射到 `{env: VAR_NAME, origins: [...]}`：存放它的环境变量，以及允许输入它的网页 origin，供 `type` 动作使用。见下文「密钥」。 |
 | `nav_timeout_s` | number | `30` | 导航超时（秒，大于 0，最多 3600）。 |
 | `action_timeout_s` | number | `5` | 每个动作和每次读取页面的超时（秒，大于 0，最多 3600）。一整批 `browser_act` 最多 60 秒，若（此值 + 10 秒）的三倍更长则取后者。 |
@@ -172,18 +173,17 @@ Creature 的子代理共用它的浏览器。Creature 与子代理的调用在�
 1. 只接受 `http` 和 `https`；
 2. 拒绝 `block_hosts` 中的主机；当 `allow_hosts` 非空时，再拒绝不在其中的主机；
 3. 当 sandbox 插件启用时，询问它（见下文）；
-4. 解析主机名并拒绝特殊地址：回环地址（除非 `allow_loopback`）；内网、运营商级 NAT 和 IPv6 唯一本地地址（除非 `allow_private`）；以及一律拒绝的链路本地地址（包括云元数据地址 `169.254.169.254`）、未指定地址、组播和保留地址段。嵌在 IPv6 地址里的 IPv4 地址按那个 IPv4 地址判断；
+4. 解析主机名并拒绝特殊地址：关闭 `allow_loopback` 时的回环地址；关闭 `allow_private` 时的内网、运营商级 NAT 和 IPv6 唯一本地地址；本机上 KohakuTerrarium 自己的服务器端口（除非 `allow_host_api`）；以及一律拒绝的链路本地地址（包括云元数据地址 `169.254.169.254`）、未指定地址、组播和保留地址段。嵌在 IPv6 地址里的 IPv4 地址按那个 IPv4 地址判断；
 5. 连接到它检查过的那个地址，所以第二次 DNS 应答无法把连接引到别处。
 
 被拦截的请求会收到代理返回的 403，下一次工具结果会在 `Blocked N requests` 下列出它及原因。如果一次导航的主页面（或其重定向链上的任何主机）被拦截，就会变成一个工具错误，写明 URL 和原因。如果 `browser_act` 的某个动作导向被拦截的页面（链接或表单重定向到被拦截的主机），该动作会报告为失败并写明主机与原因，其后的动作不会执行，结果会写 `Navigation blocked` 以及页面没有载入。`browser_navigate` 还会直接拒绝非 web 协议（`file:`、`javascript:`……）和内嵌账号密码的 URL。
 
-**本地开发服务器。** 回环地址默认被拦截。要测试本地应用，只需一个 option：`allow_loopback: true`。如果还想同时挡住整个互联网，再加上 `allow_hosts`：
+**本地开发服务器。** 打开本地应用不需要任何 option。只有 KohakuTerrarium 自己的服务器保持关闭，让网页无法操控它们；要测试网页界面本身，请设 `allow_host_api: true`。如果想挡住整个互联网，设置 `allow_hosts`：
 
 ```yaml
 plugins:
   - name: browser
     options:
-      allow_loopback: true
       allow_hosts: ["localhost", "127.0.0.1"]
 ```
 
@@ -275,7 +275,7 @@ origin 由协议、主机和可选的端口组成，例如 `https://staging.exam
 
 ## 多用户主机
 
-在启用了用户账户的服务器上，只有管理员的引擎可以使用主机资源。对其他所有用户（以及匿名槽位），浏览器只能以 headless 方式、用一次性 profile、自带的 Chromium 访问公网地址，且不能使用密钥。如果 Creature 的 options 要求更多（`headless: false`、`profile_dir`、`executable_path`、`channel`、`allow_loopback`、`allow_private` 或 `secrets`），每次浏览器调用都会在启动任何浏览器之前报错，并列出被拒绝的 options。这样的 Creature 绝不会退而使用已安装的 Chrome 或 Edge：没有自带的 Chromium 时，报错会提示运行 `playwright install chromium`；限制生效前已启动的浏览器会在下一次调用时被关闭。单用户主机、`kt run` 和 CLI 不受此限制。
+在启用了用户账户的服务器上，只有管理员的引擎可以使用主机资源。对其他所有用户（以及匿名槽位），浏览器只能以 headless 方式、用一次性 profile、自带的 Chromium 访问公网地址（不论 `allow_loopback` 与 `allow_private` 怎么写），且不能使用密钥。如果 Creature 的 options 要求更多（`headless: false`、`profile_dir`、`executable_path`、`channel` 或 `secrets`），每次浏览器调用都会在启动任何浏览器之前报错，并列出被拒绝的 options。这样的 Creature 绝不会退而使用已安装的 Chrome 或 Edge：没有自带的 Chromium 时，报错会提示运行 `playwright install chromium`；限制生效前已启动的浏览器会在下一次调用时被关闭。单用户主机、`kt run` 和 CLI 不受此限制。
 
 ## 在你自己的工具或代码里使用浏览器
 
@@ -331,7 +331,7 @@ async def summarize_page(url: str, context) -> str:
 
 ## 示例
 
-[`examples/agent-apps/web_tester`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/agent-apps/web_tester) 是一个检查本机上运行的网页应用的小型 Creature。它启用浏览器时打开了 `allow_loopback`，并把 `allow_hosts` 限定为 `localhost` 和 `127.0.0.1`；使用原生工具调用，让截图能送到模型；它的 prompt 要求只报告页面上确实显示出来的结果。
+[`examples/agent-apps/web_tester`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/agent-apps/web_tester) 是一个检查本机上运行的网页应用的小型 Creature。它启用浏览器，并把 `allow_hosts` 限定为 `localhost` 和 `127.0.0.1`；使用原生工具调用，让截图能送到模型；它的 prompt 要求只报告页面上确实显示出来的结果。
 
 ```bash
 kt run examples/agent-apps/web_tester --llm <你的预设>
@@ -342,7 +342,7 @@ kt run examples/agent-apps/web_tester --llm <你的预设>
 - **"the browser tools need Playwright, which is not installed"。** 安装 extra：`pip install "kohakuterrarium[browser-use]"`，然后运行 `playwright install chromium`。
 - **"no usable Chromium was found"。** 运行 `playwright install chromium`，或者用 `executable_path` 或 `channel` 指向一个已安装的 Chromium 系浏览器。
 - **"the browser needs the Proactor event loop on Windows"。** Playwright 以子进程方式启动它的驱动，而只有 Proactor 事件循环支持子进程。进程里有东西换成了 selector 循环：最常见的是带 `--reload` 启动的服务器（在 Windows 上，uvicorn 会让重载后的应用跑在 selector 循环上），或者设置了 `WindowsSelectorEventLoopPolicy` 的代码。去掉 `--reload` 启动服务器，或移除那个 policy。
-- **导航被拦截。** 报错会写明 URL 和原因。本地服务器请设 `allow_loopback: true`（局域网里的机器再加 `allow_private: true`）；主机不在 `allow_hosts` 里就把它加进去；也检查一下 sandbox 的 `network_allowlist`。链路本地地址无法放行。
+- **导航被拦截。** 报错会写明 URL 和原因。要访问自己的 KohakuTerrarium 服务器请设 `allow_host_api: true`；主机不在 `allow_hosts` 里就把它加进去；也检查一下 sandbox 的 `network_allowlist`。链路本地地址无法放行。
 - **每次调用都是 "dialog pending"。** 有一个 `confirm` 或 `prompt` 对话框开着。在 `browser_act` 里用 `dialog` 动作回答它（`accept` 为 true 或 false，prompt 用 `text`）。
 - **"ref eN is no longer on the page" / "now points at a different element"。** 页面在模型上次看过之后变了。重新快照，用新的 ref。
 - **"the browser tools need the browser plugin"。** 有某个 `browser_*` 工具被写在 `tools:` 下，却没有启用插件。改为启用 `browser` 插件，它会带上全部六个工具。

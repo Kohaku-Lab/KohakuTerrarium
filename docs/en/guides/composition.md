@@ -49,8 +49,8 @@ Combinators and methods:
 Two agent wrappers, both taking the same keywords:
 
 ```python
-await agent(config, *, engine=None, pwd=None, llm=None)   # -> AgentRunnable
-factory(config, *, engine=None, pwd=None, llm=None)       # -> AgentFactory
+await agent(config, *, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
+factory(config, *, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
 ```
 
 - `config`: an `AgentConfig`, a filesystem path, or an
@@ -63,6 +63,8 @@ factory(config, *, engine=None, pwd=None, llm=None)       # -> AgentFactory
 - `pwd`: working directory for the creature (no global chdir).
 - `llm`: profile name, `LLMProfile`, or provider instance; the same
   grammar as `Agent.build` / `Terrarium.add_creature`.
+- `io`: `"none"` (default) leaves out the config's input, `"headless"`
+  also its printing, `"config"` runs both.
 
 `agent(...)` is **persistent**: starts immediately, conversation
 accumulates across calls, must be closed (use `async with`).

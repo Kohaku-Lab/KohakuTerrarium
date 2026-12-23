@@ -138,7 +138,12 @@ class ScriptedLLM:
         return ChatResponse(
             content=content,
             finish_reason="stop",
-            usage={"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+            usage={
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "total_tokens": 0,
+                **self.last_usage,
+            },
             model="scripted-test",
         )
 

@@ -5,6 +5,7 @@ when the creature joins the engine and keys everything saved or registered for
 it: events, snapshots, state, plugin state, sub-agent runs, channel triggers.
 """
 
+import re
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.creature.ids import next_free
@@ -57,6 +58,27 @@ def is_renamed(creature: Any) -> bool:
     return creature.name != record_key(creature)
 
 
+def first_name(creature: Any) -> str:
+    """The name ``creature`` was created with."""
+    return getattr(creature, "created_name", "") or creature.name
+
+
+def saved_first_name(item: Any) -> str:
+    """The first name of a creature saved in a manifest.
+
+    A record key made from the creature's id was never its name, so what it is
+    shown as counts then.
+    """
+    if item.created_name:
+        return item.created_name
+    ids = (item.creature_id, *item.former_ids)
+    minted = any(
+        item.name == own or re.fullmatch(re.escape(own) + r"_\d+", item.name)
+        for own in ids
+    )
+    return item.display_name if minted and item.display_name else item.name
+
+
 def graph_members(engine: "Terrarium", graph_id: str) -> list[Any]:
     graph = engine._topology.graphs.get(graph_id)
     ids = sorted(graph.creature_ids) if graph is not None else ()
@@ -89,6 +111,8 @@ def pin_wiring(members: list[Any], name: str) -> None:
 def show_name(creature: Any, name: str) -> None:
     """Change only what ``creature`` is called."""
     old = creature.name
+    if name != old and not getattr(creature, "created_name", ""):
+        creature.created_name = old
     known = [*getattr(creature, "former_names", ()), old]
     creature.former_names = [n for n in dict.fromkeys(known) if n != name]
     creature.name = name

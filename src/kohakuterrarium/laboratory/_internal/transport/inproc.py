@@ -49,6 +49,10 @@ class InProcConnection:
     def heard_at(self) -> float:
         return self._heard_at
 
+    @property
+    def is_private(self) -> bool:
+        return True
+
     async def send_frame(self, data: bytes) -> None:
         if self._closed:
             raise ConnectionClosed(f"{self._name}: local side closed")

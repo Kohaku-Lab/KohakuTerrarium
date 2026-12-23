@@ -9,7 +9,13 @@ from typing import Any
 
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.conversation.slips import SLIPS_KEY, render_slips
+from kohakuterrarium.core.conversation.slips import (
+    SLIPS_KEY,
+    render_slips,
+    slips_message,
+    summary_slips,
+)
+from kohakuterrarium.core.notes.compaction import without_notes
 from kohakuterrarium.llm.message import content_display_text
 
 # Messages converted at once; a conversion holds the interpreter lock throughout.
@@ -83,13 +89,13 @@ def format_messages_for_summary(messages: list) -> str:
     """Format messages into text for the summarization prompt.
 
     Handles every ``msg.content`` shape :func:`extract_message_text`
-    does; very long tool results are truncated. Slips are included.
+    does; very long tool results are truncated. Slips meant for it are included.
     """
     parts = []
     for msg in messages:
         role = msg.role
-        slips = (getattr(msg, "metadata", None) or {}).get(SLIPS_KEY)
-        if slips:
+        slips = summary_slips((getattr(msg, "metadata", None) or {}).get(SLIPS_KEY))
+        if slips and role == "user":
             content = content_display_text(render_slips(msg.content, slips))
         else:
             content = extract_message_text(msg)
@@ -100,6 +106,8 @@ def format_messages_for_summary(messages: list) -> str:
 
         if content:
             parts.append(f"[{role}]: {content}")
+        if slips and role != "user":
+            parts.append(f"[user]: {slips_message(slips)['content']}")
 
     return "\n\n".join(parts)
 
@@ -109,7 +117,7 @@ def summary_input(messages: list) -> str:
     parts = []
     for start in range(0, len(messages), _SLICE):
         piece = Conversation()
-        piece._messages = messages[start : start + _SLICE]
+        piece._messages = without_notes(messages[start : start + _SLICE])
         snapshot = capture_context(piece, provider_safe=False)
         parts.append(
             format_messages_for_summary(snapshot.conversation().get_messages())

@@ -319,7 +319,7 @@ KEYS = (
     ),
     Key(
         "e",
-        "edit the goal",
+        "edit the goal or the note",
         WORK,
         (("e", "work_edit"),),
         _can("edit", "edit"),

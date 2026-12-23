@@ -25,7 +25,7 @@ class MarketplaceNotFoundError(MarketplaceError):
 
 
 class IncompatibleFrameworkError(MarketplaceError):
-    """A name exists but no version satisfies the running framework."""
+    """A name exists but no listed version can be installed."""
 
 
 class InvalidSpecError(MarketplaceError):

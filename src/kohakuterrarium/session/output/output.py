@@ -23,6 +23,7 @@ from kohakuterrarium.session.output.activity import (
     _token_metadata as _token_metadata,  # noqa: F401
 )
 from kohakuterrarium.session.output.assistant import AssistantOutputMixin
+from kohakuterrarium.session.output.notes import SessionNotesMixin
 from kohakuterrarium.session.output.widgets import SessionWidgetsMixin
 from kohakuterrarium.session.run_state import RunTracker
 from kohakuterrarium.session.store.records.resume_point import stage_point
@@ -43,7 +44,11 @@ _POSITIONS = itertools.count(time.time_ns() // 1000)
 
 
 class SessionOutput(
-    AssistantOutputMixin, SessionActivityMixin, SessionWidgetsMixin, OutputModule
+    AssistantOutputMixin,
+    SessionActivityMixin,
+    SessionNotesMixin,
+    SessionWidgetsMixin,
+    OutputModule,
 ):
     """Output module that records events to a SessionStore.
 
@@ -424,6 +429,8 @@ class SessionOutput(
                 pad = agent.session.scratchpad
                 if hasattr(pad, "to_dict"):
                     state_kwargs["scratchpad"] = pad.to_dict()
+                if hasattr(pad, "saved_entries"):
+                    state_kwargs["notes"] = pad.saved_entries()
         except Exception as e:
             # A controller-read failure must not abort persistence; the
             # dispatched unit rebuilds the conversation via event replay.
@@ -455,7 +462,8 @@ class SessionOutput(
         to_dict = getattr(scratchpad, "to_dict", None)
         if not callable(to_dict):
             return
-        snapshot = to_dict()
+        entries = getattr(scratchpad, "saved_entries", None)
+        snapshot = (to_dict(), entries() if callable(entries) else None)
         with self._scratchpad_lock:
             self._scratchpad_latest = snapshot
             self._scratchpad_pending = True
@@ -474,10 +482,16 @@ class SessionOutput(
                 if not self._scratchpad_pending:
                     self._scratchpad_scheduled = False
                     return
-                snapshot = self._scratchpad_latest
+                pad, notes = self._scratchpad_latest
                 self._scratchpad_pending = False
             try:
-                self._store.save_state(self._event_key_prefix, scratchpad=snapshot)
+                self._store.save_state(
+                    self._event_key_prefix, scratchpad=pad, notes=notes
+                )
+                # The notes themselves are in the event log.
+                flush = getattr(self._store, "flush", None)
+                if callable(flush):
+                    flush()
             except BaseException:
                 with self._scratchpad_lock:
                     self._scratchpad_scheduled = False

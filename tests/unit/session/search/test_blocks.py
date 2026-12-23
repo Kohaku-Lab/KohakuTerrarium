@@ -260,10 +260,18 @@ class TestExtractBlocks:
             "event_type": "channel_message",
             "content": "hay",
         }
-        blocks = extract_blocks("alice", [direct, announced, taken_in])
-        assert [(b.block_type, b.content) for b in blocks] == [
-            ("channel", text),
-            ("channel", "[trigger:ch1] hay"),
+        one_record = {
+            "type": "inbound_message",
+            "event_type": "channel_message",
+            "channel": "ch2",
+            "content": "[ch2] ann: straw",
+            "notice": {"activity": "trigger_fired", "content": "straw"},
+        }
+        blocks = extract_blocks("alice", [direct, announced, taken_in, one_record])
+        assert [(b.block_type, b.content, b.channel) for b in blocks] == [
+            ("channel", text, ""),
+            ("channel", "[trigger:ch1] hay", "ch1"),
+            ("channel", "[ch2] ann: straw", "ch2"),
         ]
 
     def test_trigger_fired_creates_round(self):

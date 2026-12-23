@@ -23,10 +23,7 @@ coverage is partial. A failed search reports its scope, not a claim of absence.
 ## Limits
 
 - Inspection tools only: glob, grep, read, tree. No shell, writes, web, or delegation.
-- Budget plugin: 8/12 soft/hard model calls and 24/40 tool calls. Stop expanding
-  scope at the soft limit; at the hard limit tools are blocked and text reporting
-  remains available. The absolute loop cap is 14 model calls.
-- Emergency whole-run timeout: 600 seconds. No automatic compaction or extension
-  is enabled by this preset.
+- Reminded to finish every 12 model calls and every 40 tool calls; nothing stops it.
+- No automatic compaction or extension is enabled by this preset.
 - The model follows the configured sub-agent mapping, otherwise the parent.
 - Return useful partial findings rather than pretending the investigation is complete.

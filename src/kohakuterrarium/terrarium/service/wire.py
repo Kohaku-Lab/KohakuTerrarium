@@ -109,6 +109,7 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "context_tokens": c.context_tokens,
         "turn": c.turn,
         "capabilities": dict(c.capabilities),
+        **({"guest": dict(c.guest)} if c.guest else {}),
     }
 
 
@@ -142,6 +143,7 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         # Older workers omit capabilities; decode as "fully capable" so the
         # UI keeps edit affordances visible rather than hiding them.
         capabilities=normalize_capabilities(d.get("capabilities")),
+        guest=dict(d["guest"]) if d.get("guest") else None,
     )
 
 
@@ -187,6 +189,7 @@ def pack_graph_topology(g: GraphTopology) -> dict[str, Any]:
         "parent_links": dict(g.parent_links),
         "member_groups": dict(g.member_groups),
         "max_creatures": g.max_creatures,
+        "guests": sorted(g.guests),
     }
 
 
@@ -204,6 +207,7 @@ def unpack_graph_topology(d: dict[str, Any]) -> GraphTopology:
         parent_links=dict(d.get("parent_links", {})),
         member_groups=dict(d.get("member_groups", {})),
         max_creatures=int(d.get("max_creatures") or 0),
+        guests=set(d.get("guests") or ()),
     )
 
 

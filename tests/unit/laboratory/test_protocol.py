@@ -7,7 +7,6 @@ from kohakuterrarium.laboratory._internal.envelope import Envelope, EnvelopeKind
 from kohakuterrarium.laboratory._internal.protocol import (
     HOST_NODE_ID,
     LAB_PROTOCOL_VERSION,
-    SUPPORTED_PROTOCOL_VERSIONS,
     HelloPayload,
     ProtocolError,
     RejectPayload,
@@ -18,7 +17,6 @@ from kohakuterrarium.laboratory._internal.protocol import (
     parse_hello,
     parse_reject,
     parse_welcome,
-    protocol_compatible,
 )
 
 _PACKER = DataPacker("msgpack")
@@ -29,27 +27,10 @@ _PACKER = DataPacker("msgpack")
 
 class TestConstants:
     def test_protocol_version(self):
-        assert LAB_PROTOCOL_VERSION == "1.0"
-
-    def test_supported_protocol_versions_includes_current(self):
-        assert LAB_PROTOCOL_VERSION in SUPPORTED_PROTOCOL_VERSIONS
+        assert LAB_PROTOCOL_VERSION == "1.1"
 
     def test_host_node_id(self):
         assert HOST_NODE_ID == "_host"
-
-
-# ── protocol_compatible ─────────────────────────────────────────
-
-
-class TestProtocolCompatible:
-    def test_known_compatible(self):
-        assert protocol_compatible("1.0")
-
-    def test_unknown_incompatible(self):
-        assert not protocol_compatible("99.0")
-
-    def test_custom_set(self):
-        assert protocol_compatible("2.0", local_supported={"1.0", "2.0"})
 
 
 # ── HelloPayload ─────────────────────────────────────────────────

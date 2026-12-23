@@ -268,5 +268,22 @@ class ImagePreparer:
                 return data, "image/jpeg"
 
 
+def shrink_image(data: bytes, max_bytes: int) -> tuple[bytes, str]:
+    """``data`` as an image of at most ``max_bytes``, with its media type.
+
+    What cannot be made smaller comes back unchanged, with an empty media type.
+    """
+    try:
+        return ImagePreparer._encode(data, max_bytes)
+    except (
+        OSError,
+        ValueError,
+        UnidentifiedImageError,
+        Image.DecompressionBombError,
+        Image.DecompressionBombWarning,
+    ):
+        return data, ""
+
+
 # Process-wide cache shared by every provider's outbound requests.
 IMAGE_PREPARER = ImagePreparer()
