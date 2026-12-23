@@ -1315,8 +1315,11 @@ class TestKtuiWorkflow:
             app.inject({"key": "alt+5"})
             await says("Your KT", "Model for helper", "1 of ", "openai · all")
             # what still arrives would change the page like a tab does
+            source = shell.chrome.pages.settings.source
             await _until(
-                lambda: "reading its list" not in "\n".join(app.screen()), "the lists"
+                lambda: "reading its list" not in "\n".join(app.screen())
+                and source.packages is not None,
+                "the lists",
             )
             await tab_shows("settings", 3)
             await find("repeat_guard", "Plugins for helper")
