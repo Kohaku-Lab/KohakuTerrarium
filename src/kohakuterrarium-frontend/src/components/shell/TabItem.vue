@@ -1,5 +1,5 @@
 <template>
-  <div class="group h-8 flex items-center gap-1.5 pl-3 pr-1.5 text-xs border-r border-warm-200 dark:border-warm-700 cursor-pointer select-none shrink-0" :class="active ? 'bg-[var(--kt-shell-tab-active)] dark:bg-warm-950 text-warm-800 dark:text-warm-200 border-b-2 border-b-iolite' : 'text-warm-600 dark:text-warm-500 hover:bg-warm-300/40 dark:hover:bg-warm-800/40'" :draggable="!editingName" @pointerdown="blockEditingPointer" @click="activate" @mousedown.middle.prevent="onMiddleClick" @dragstart="onDragStart" @dragend="onDragEnd" @dragover.prevent @drop.stop.prevent="!editingName && $emit('drop', $event)" @contextmenu.prevent="onContextMenu">
+  <div class="group h-8 flex items-center gap-1.5 pl-3 pr-1.5 text-xs border-r border-warm-200 dark:border-warm-700 cursor-pointer select-none shrink-0" :class="active ? 'bg-[var(--kt-shell-tab-active)] dark:bg-warm-950 text-warm-800 dark:text-warm-200 border-b-2 border-b-iolite' : 'text-warm-600 dark:text-warm-500 hover:bg-warm-300/40 dark:hover:bg-warm-800/40'" :data-tab-id="tab.id" :style="tabStyle" @pointerdown="onPointerDown" @click="activate" @mousedown.middle.prevent="onMiddleClick" @contextmenu.prevent="onContextMenu">
     <span :class="[iconClass, isDashboard ? 'text-iolite' : '']" class="text-sm shrink-0" />
     <InlineName v-if="isSession" class="truncate max-w-32" :value="sessionLabel" :disabled="!sessionTitle.canRename.value" :rename="sessionTitle.rename" @editing="editingName = $event" />
     <span v-else class="truncate max-w-32">{{ label }}</span>
@@ -22,7 +22,7 @@ import { tabMenuItems } from "@/components/shell/tabMenu"
 import { tabTitle } from "@/components/shell/tabs/tabTitle"
 import { runActionMenuId } from "@/ext/actions"
 import { nativeMenuSupported, showNativeMenu } from "@/utils/nativeMenu"
-import { dragOutPosition, endedOutsideWindow, moveTabToWindow } from "@/composables/useDesktopPopout"
+import { moveTabToWindow } from "@/composables/useDesktopPopout"
 import { contextMenuAnchor } from "@/composables/useFloatingMenu"
 import { useSplitDrag } from "@/composables/useSplitDrag"
 import { extensionTabMeta } from "@/ext/registry"
@@ -40,8 +40,11 @@ const props = defineProps({
   // When part of a tab-group, dragging emits the typed split-drag
   // payload so the tab can be moved/split across groups.
   groupId: { type: String, default: null },
+  // Horizontal slide while a tab drag hovers this strip; hidden while itself dragged.
+  shift: { type: Number, default: 0 },
+  dragging: { type: Boolean, default: false },
 })
-const emit = defineEmits(["activate", "close", "drop"])
+const emit = defineEmits(["activate", "close"])
 
 const tabs = useTabsStore()
 const editingName = ref(false)
@@ -56,13 +59,34 @@ function blockEditingPointer(event) {
   event.stopPropagation()
 }
 function activate() {
-  if (!editingName.value) emit("activate")
+  if (editingName.value) return
+  if (drag.consumeClick()) return
+  emit("activate")
 }
 function close() {
   if (!editingName.value) emit("close")
 }
+function onPointerDown(event) {
+  if (editingName.value) {
+    blockEditingPointer(event)
+    return
+  }
+  drag.onTabPointerDown(event, props.groupId, props.tab.id, {
+    title: isSession.value ? sessionLabel.value : label.value,
+    icon: iconClass.value,
+    active: props.active,
+    scope: props.tab.kind === "attach" ? props.tab.target : null,
+  })
+}
 const prefs = useAttentionPrefs()
 const drag = useSplitDrag()
+const tabStyle = computed(() => {
+  const style = {}
+  if (!drag.settling.value) style.transition = "transform 150ms"
+  if (props.shift) style.transform = `translateX(${props.shift}px)`
+  if (props.dragging) style.visibility = "hidden"
+  return style
+})
 const attentionTick = ref(0)
 let stopAttention
 
@@ -87,28 +111,6 @@ const menuPos = ref({ x: 0, y: 0 })
 const isDashboard = computed(() => props.tab.id === "dashboard")
 const tabIndex = computed(() => tabs.tabs.findIndex((t) => t.id === props.tab.id))
 const totalTabs = computed(() => tabs.tabs.length)
-
-function onDragStart(ev) {
-  if (editingName.value) {
-    ev.preventDefault()
-    return
-  }
-  if (props.groupId) {
-    // Group member → typed payload (sets text/plain too) so the tab
-    // can be moved or split across macro tab-groups.
-    drag.onTabDragStart(ev, props.groupId, props.tab.id)
-    return
-  }
-  ev.dataTransfer.effectAllowed = "move"
-  ev.dataTransfer.setData("text/plain", props.tab.id)
-}
-
-function onDragEnd(ev) {
-  drag.onTabDragEnd()
-  if (editingName.value) return
-  if (props.tab.kind !== "attach" || !popoutWindowsSupported() || !endedOutsideWindow(ev)) return
-  void moveTabToWindow(props.tab, dragOutPosition(ev))
-}
 
 function runMenuChoice(id) {
   const context = { id: props.tab.id, kind: props.tab.kind || "", label: props.tab.label || "" }

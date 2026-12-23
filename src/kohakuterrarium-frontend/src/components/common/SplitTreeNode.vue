@@ -16,7 +16,7 @@
     <template v-if="node.type === 'leaf'">
       <!-- flex-1 + min-h-0/min-w-0 so the leaf's own flex-col can shrink
            correctly inside deep nested splits. -->
-      <div class="flex-1 min-h-0 min-w-0">
+      <div :key="node.id" class="flex-1 min-h-0 min-w-0">
         <slot :id="node.id" name="leaf" :path="path" />
       </div>
     </template>

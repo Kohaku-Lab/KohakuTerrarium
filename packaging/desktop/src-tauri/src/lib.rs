@@ -26,6 +26,10 @@ mod overlay_viewport;
 #[cfg(windows)]
 mod page_drop;
 mod popout;
+#[cfg(windows)]
+mod popout_chip;
+#[cfg(windows)]
+mod popout_drag;
 mod runtime;
 mod settings;
 mod smoke;
@@ -72,7 +76,9 @@ pub fn run() {
                         tauri_plugin_window_state::StateFlags::all()
                             & !tauri_plugin_window_state::StateFlags::VISIBLE,
                     )
-                    .with_filter(|label| !overlay::is_overlay_label(label))
+                    .with_filter(|label| {
+                        !overlay::is_overlay_label(label) && label != popout::CHIP_LABEL
+                    })
                     .build(),
             );
     }
@@ -150,6 +156,9 @@ pub fn run() {
             popout::open_popout_window,
             popout::popout_ack,
             popout::popout_return,
+            popout::popout_dock,
+            popout::popout_ghost,
+            popout::popout_chip,
             chrome::set_window_chrome,
             context_menu::show_context_menu,
             os::keep_awake::set_keep_awake,
@@ -198,10 +207,11 @@ pub fn run() {
             if popout::is_popout_label(window.label()) {
                 match event {
                     tauri::WindowEvent::CloseRequested { .. } => {
-                        window
-                            .app_handle()
-                            .state::<popout::PopoutRegistry>()
-                            .forget(window.label());
+                        popout::close_requested(window.app_handle(), window.label())
+                    }
+                    #[cfg(windows)]
+                    tauri::WindowEvent::Moved(_) => {
+                        crate::popout_drag::moved(window.app_handle(), window.label())
                     }
                     // Windows reports file drops through `page_drop` instead.
                     tauri::WindowEvent::DragDrop(drag) if !popout::page_drops(window.label()) => {
@@ -232,7 +242,11 @@ pub fn run() {
                         let _ = main.eval(files::script(&files::detail(drag)));
                     }
                 }
-                tauri::WindowEvent::Destroyed => window.app_handle().exit(0),
+                tauri::WindowEvent::Destroyed => {
+                    #[cfg(windows)]
+                    crate::popout_chip::close(window.app_handle());
+                    window.app_handle().exit(0)
+                }
                 _ => {}
             }
         })
