@@ -94,10 +94,13 @@ def test_a_sub_agent_goes_by_its_name_not_by_its_jobs():
     view.traces = SimpleNamespace(end=lambda *args: ended.append(args))
     output = KtuiOutput(SimpleNamespace(), view)
     md = {"job_id": "agent_explore_1", "result": "found", "total_tokens": 9}
-    md["cost_usd"] = 0.25
+    md |= {"cost_usd": 0.25, "turns": 2, "duration": 3}
+    md |= {"prompt_tokens": 2500, "completion_tokens": 60, "cached_tokens": 2200}
     output.on_activity_with_metadata("subagent_done", "[agent_explore[1a]] found", md)
     assert view.rendered[0][:3] == ("subagent_end", "agent_explore_1", "explore")
     assert ended[0][0] == "agent_explore_1"
+    said = "2 turns · in 2.5k (cache 2.2k) · out 60 · 3.0s"
+    assert (ended[0][-1], view.rendered[0][-1]) == (said, said)
     assert view.usage.whole_cost()["cost_usd"] == 0.25
 
 

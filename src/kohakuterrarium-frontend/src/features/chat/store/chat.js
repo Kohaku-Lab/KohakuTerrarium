@@ -1454,6 +1454,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       if (opts?.total_tokens != null) tc.total_tokens = opts.total_tokens
       if (opts?.prompt_tokens != null) tc.prompt_tokens = opts.prompt_tokens
       if (opts?.completion_tokens != null) tc.completion_tokens = opts.completion_tokens
+      if (opts?.cached_tokens != null) tc.cached_tokens = opts.cached_tokens
       if (tc.jobId) completedJobs.add(tc.jobId)
       if (jobId) completedJobs.add(jobId)
     }
@@ -1758,6 +1759,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
               total_tokens: evt.total_tokens,
               prompt_tokens: evt.prompt_tokens,
               completion_tokens: evt.completion_tokens,
+              cached_tokens: evt.cached_tokens,
             },
             evt.job_id,
           ) || tool,
@@ -1783,6 +1785,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
               total_tokens: evt.total_tokens,
               prompt_tokens: evt.prompt_tokens,
               completion_tokens: evt.completion_tokens,
+              cached_tokens: evt.cached_tokens,
             },
             evt.job_id,
           ) || tool,
@@ -1931,11 +1934,21 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
             total_tokens: evt.total_tokens,
             prompt_tokens: evt.prompt_tokens,
             completion_tokens: evt.completion_tokens,
+            cached_tokens: evt.cached_tokens,
           },
           evt.job_id,
         ) || tool,
         evt,
       )
+    } else if (t === "subagent_token_usage") {
+      // What a sub-agent without a result yet has used so far.
+      const tool = evt.job_id ? findToolByJobId(evt.job_id) : null
+      if (tool?.kind === "subagent" && !completedJobs.has(evt.job_id)) {
+        tool.total_tokens = evt.total_tokens
+        tool.prompt_tokens = evt.prompt_tokens
+        tool.completion_tokens = evt.completion_tokens
+        tool.cached_tokens = evt.cached_tokens
+      }
     } else if (t === "subagent_tool") {
       const toolName = evt.tool_name || ""
       const saName = evt.subagent || ""
@@ -4957,6 +4970,7 @@ const _chatStoreOptions = {
         if (data.total_tokens != null) tc.total_tokens = data.total_tokens
         if (data.prompt_tokens != null) tc.prompt_tokens = data.prompt_tokens
         if (data.completion_tokens != null) tc.completion_tokens = data.completion_tokens
+        if (data.cached_tokens != null) tc.cached_tokens = data.cached_tokens
         if (at === "subagent_done") this._recordSubagentUsage(source, data.job_id, data)
       } else if (at === "tool_error" || at === "subagent_error") {
         let tc = this._findToolPart(source, msgs, name, data.job_id)
@@ -4997,6 +5011,7 @@ const _chatStoreOptions = {
         if (data.total_tokens != null) tc.total_tokens = data.total_tokens
         if (data.prompt_tokens != null) tc.prompt_tokens = data.prompt_tokens
         if (data.completion_tokens != null) tc.completion_tokens = data.completion_tokens
+        if (data.cached_tokens != null) tc.cached_tokens = data.cached_tokens
         if (at === "subagent_error") this._recordSubagentUsage(source, data.job_id, data)
       } else if (at === "subagent_token_update") {
         // Live token usage update from a running sub-agent
@@ -5008,6 +5023,7 @@ const _chatStoreOptions = {
           if (data.total_tokens) sa.total_tokens = data.total_tokens
           if (data.prompt_tokens) sa.prompt_tokens = data.prompt_tokens
           if (data.completion_tokens) sa.completion_tokens = data.completion_tokens
+          if (data.cached_tokens) sa.cached_tokens = data.cached_tokens
         }
       } else if (at?.startsWith("subagent_tool_")) {
         // Sub-agent internal tool activity: find parent by job_id or name
