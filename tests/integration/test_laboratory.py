@@ -364,7 +364,10 @@ class TestLaboratoryMultiNodeService:
             assert (await there.space(str(work)))["free"] > 0
             await there.rename(str(work / "a.bin"), str(work / "sub" / "b.bin"))
             opened = await there.open(str(work / "sub" / "b.bin"))
-            assert b"".join([part async for part in opened.parts]) == payload
+            assert (
+                b"".join([part async for part in opened.read(0, opened.size)])
+                == payload
+            )
             await there.write(str(work / "note.md"), "hello")
             assert (await there.read(str(work / "note.md")))["content"] == "hello"
             with pytest.raises(WorkspaceFileError, match="exist"):
