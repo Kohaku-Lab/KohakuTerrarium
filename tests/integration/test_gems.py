@@ -140,7 +140,7 @@ class TestGemsIntegration:
         await life.begin()
         await life.settled()
         (late,) = life.wakes(start)
-        assert len(late["reasons"]) > 1
+        assert len(late["reasons"]) == 1
         assert "This was due at" in minds.read[-1]
 
         # Its session file is gone: it goes on in a new one and says so.

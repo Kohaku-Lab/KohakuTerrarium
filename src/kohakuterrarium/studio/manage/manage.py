@@ -3,7 +3,7 @@
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.gems.specs import TOOL_SPECS
-from kohakuterrarium.errors import KTError
+from kohakuterrarium.errors import InvalidRequestError, KTError
 from kohakuterrarium.studio.manage.adjust import adjust
 from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.change import change
@@ -45,6 +45,7 @@ class Manage:
     ) -> Outcome:
         """Carry out one operation; ``worker`` is what it starts if none is named."""
         try:
+            _check_names(name, args)
             return await self._run(caller, name, args, book, call_id, worker)
         except (KTError, ValueError, KeyError, OSError) as exc:
             text = str(exc.args[0]) if isinstance(exc, KeyError) else str(exc)
@@ -86,6 +87,18 @@ class Manage:
             case "kt_work":
                 return book.work(args)
         return Outcome(f"There is no operation {name!r}", failed=True)
+
+
+def _check_names(name: str, args: dict[str, Any]) -> None:
+    """Refuse an argument the operation does not have, naming those it has."""
+    spec = next((spec for spec in TOOL_SPECS if spec["name"] == name), None)
+    known = spec["parameters"]["properties"] if spec else args
+    unknown = [key for key in args if key not in known]
+    if unknown:
+        raise InvalidRequestError(
+            f"{name} has no {', '.join(map(repr, unknown))}. It takes: "
+            f"{', '.join(known)}. Nothing was done."
+        )
 
 
 __all__ = ["Manage"]
