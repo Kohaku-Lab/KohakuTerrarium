@@ -84,18 +84,15 @@ async def test_cancelled_recovery_releases_writer_and_retains_text(
     loop_thread = threading.get_ident()
     recovery_started = asyncio.Event()
     release = threading.Event()
-    original = SessionStore.get_events
-    scans = 0
+    original = SessionStore.iter_events_reversed
 
-    def gated_get_events(self, *args, **kwargs):
-        nonlocal scans
-        scans += 1
-        if scans == 2 and threading.get_ident() != loop_thread:
+    def gated_lookup(self, *args, **kwargs):
+        if threading.get_ident() != loop_thread:
             loop.call_soon_threadsafe(recovery_started.set)
             assert release.wait(30), "recovery was not released"
         return original(self, *args, **kwargs)
 
-    monkeypatch.setattr(SessionStore, "get_events", gated_get_events)
+    monkeypatch.setattr(SessionStore, "iter_events_reversed", gated_lookup)
     task = asyncio.create_task(resume_agent_async(path, llm=ScriptedLLM(["unused"])))
     cancel_requested = False
     try:
@@ -113,7 +110,7 @@ async def test_cancelled_recovery_releases_writer_and_retains_text(
                 task.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await task
-    monkeypatch.setattr(SessionStore, "get_events", original)
+    monkeypatch.setattr(SessionStore, "iter_events_reversed", original)
     agent, store = await resume_agent_async(path, llm=ScriptedLLM(["unused"]))
     try:
         await agent._session_output.drain()
