@@ -50,7 +50,7 @@ async function confirmRemove() {
 <style scoped>
 .provider-connection-details {
   margin-top: 0.4rem;
-  font-size: 11px;
+  font-size: var(--kt-fs-caption);
   color: var(--el-text-color-secondary);
 }
 .provider-connection-details summary {

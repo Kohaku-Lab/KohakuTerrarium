@@ -24,6 +24,7 @@ class LinuxScreen:
     """The ``Screen`` of a Linux desktop, wherever that desktop runs."""
 
     note = ""
+    away = False
 
     def __init__(self, connection: HandConnection, size: tuple[int, int]) -> None:
         self._hand = connection

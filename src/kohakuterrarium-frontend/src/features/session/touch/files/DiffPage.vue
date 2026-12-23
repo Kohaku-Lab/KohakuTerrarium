@@ -19,7 +19,7 @@
       <button type="button" :class="ACTION" :aria-label="t('touch.files.lineDown')" data-test="diff-line-down" @click="step(1)"><span class="i-carbon-chevron-down text-xl" /></button>
       <button type="button" class="flex-1 min-w-0 h-12 px-3 rounded-xl bg-iolite text-white active:bg-iolite-shadow flex flex-col items-center justify-center" data-test="diff-ask" @click="ask">
         <span class="max-w-full truncate text-[15px] leading-[19px] font-medium">{{ t("touch.files.askWho", { name: asked }) }}</span
-        ><span class="max-w-full truncate font-mono text-[12px] leading-[15px] opacity-85" data-test="diff-place">{{ placeOf(name, hunks[picked.hunk], picked.from, picked.to) }}</span>
+        ><span class="max-w-full truncate font-mono text-[12px] leading-[15px] opacity-85" data-test="diff-place">{{ placeName(name, part.lines) }}</span>
       </button>
       <button type="button" :class="ACTION" :aria-label="t('common.cancel')" data-test="diff-unpick" @click="picked = null"><span class="i-carbon-close text-xl" /></button>
     </footer>
@@ -35,14 +35,16 @@
 import { computed, nextTick, ref, shallowRef, watch } from "vue"
 
 import UnifiedDiff from "@/design/diff/UnifiedDiff.vue"
-import { countChanges, movePick, placeOf, quoteLines } from "@/design/diff/diffLines"
+import { countChanges, movePick, partOf } from "@/design/diff/diffLines"
+import { placeName, quoteLines } from "@/features/canvas/pointing/fileReference"
+import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { baseName } from "@/features/session/model/workspace/languageOf"
 import { callHunks, fullPath, pathBelow, pathKey, writtenFiles } from "@/features/session/touch/files/changes"
 import { ACTION, FOOT, NOTE } from "@/features/session/touch/files/look"
 import { useChanges } from "@/features/session/touch/files/useChanges"
-import { useWriteInChat } from "@/features/session/touch/files/useWriteInChat"
+import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
 import TouchPage from "@/features/shell/touch/TouchPage.vue"
 import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -51,7 +53,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * One file's change since the last commit; without one, what the conversations
  * tell was written. `payload`: `{ path, creature, root }` with an absolute path,
  * and `list` and `at` to go to the files before and after it. A picked line or
- * part is quoted in the message to the creature that wrote it.
+ * part goes into the message to the creature that wrote it.
  */
 const props = defineProps({ payload: { type: Object, required: true } })
 defineEmits(["back"])
@@ -62,7 +64,7 @@ const CONTEXTS = [3, 25, 150, 100_000]
 const ctx = useSessionV2()
 const { t } = useI18n()
 const changes = useChanges(ctx)
-const writeInChat = useWriteInChat(ctx)
+const askAbout = useAskAbout(ctx)
 
 const scroller = ref(null)
 const wrap = ref(true)
@@ -172,9 +174,12 @@ async function step(by) {
 const go = (i) => ctx.openSide("diff", { ...list.value[i], list: list.value, at: i })
 const openWhole = () => ctx.openSide("file", { path: props.payload.path, scope: { session: ctx.sessionId.value, creature: props.payload.creature } })
 
+const part = computed(() => picked.value && partOf(hunks.value[picked.value.hunk], picked.value.from, picked.value.to))
 function ask() {
-  const { hunk, from, to } = picked.value
-  void writeInChat(quoteLines(pathBelow(pwdOf(asked.value), props.payload.path), hunks.value[hunk], from, to), asked.value)
+  const { lines, rows } = part.value
+  const { path, creature } = props.payload
+  const machine = creaturePlace(ctx, creature).node
+  void askAbout({ path, machine, lines, diff: true, ...quoteLines((n) => rows[n - 1], 1, rows.length) }, asked.value)
 }
 </script>
 

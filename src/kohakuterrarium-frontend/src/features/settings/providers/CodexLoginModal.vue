@@ -7,7 +7,7 @@
 
     <div v-else-if="phase === 'running'" class="flex flex-col gap-3">
       <SignInCard :key="signIn.url" :sign-in="signIn" @by-code="start('code')" />
-      <p class="m-0 flex items-start gap-2 text-[12px] leading-5 text-warm-500">
+      <p class="m-0 flex items-start gap-2 kt-text-caption leading-5 text-warm-500">
         <span class="i-carbon-time text-warm-400 shrink-0 mt-1" aria-hidden="true" />
         <span
           >{{ t("codexLogin.waiting") }}<template v-if="signIn.code">{{ " " + t("codexLogin.expiresIn", { minutes: Math.round(signIn.seconds / 60) }) }}</template></span
@@ -27,7 +27,7 @@
 
     <template #footer>
       <el-button v-if="phase === 'error'" size="small" type="primary" @click="start()">
-        <span class="i-carbon-renew text-[11px] mr-1" aria-hidden="true" />
+        <span class="i-carbon-renew kt-text-caption mr-1" aria-hidden="true" />
         {{ t("codexLogin.retry") }}
       </el-button>
       <el-button size="small" @click="onCancel">

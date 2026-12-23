@@ -115,6 +115,91 @@ describe("inline UI state in the chat store", () => {
     expect(chat.inlineUiStateOf("main", 1, 1, "0a1b2c3d.0")).toEqual({ n: 3 })
   })
 
+  it("keeps a second change until the history or the server has it", () => {
+    const { chat, frames } = store()
+    const block = "0a1b2c3d.0"
+    const turn = [
+      { type: "user_message", content: "hi", event_id: 1, turn_index: 1, branch_id: 1 },
+      { type: "text_chunk", content: "ok", event_id: 2, turn_index: 1, branch_id: 1 },
+      { type: "processing_end", event_id: 3, turn_index: 1, branch_id: 1 },
+    ]
+    const recorded = (event_id, state) => ({
+      type: "inline_ui_state",
+      ui_turn: 1,
+      ui_branch: 1,
+      block,
+      state,
+      event_id,
+      turn_index: 1,
+      branch_id: 1,
+    })
+    const controller = { getState: () => ({ stream: "events" }) }
+    const reread = (...states) =>
+      chat._applyHistoryPageRecords("main", controller, [...turn, ...states], { payload: {} })
+    const said = (frame) => chat._onMessage({ source: "main", ...frame })
+    const other = (state) =>
+      said({ type: "inline_ui_state", ui_turn: 1, ui_branch: 1, block, state })
+    const known = () => chat.inlineUiStateOf("main", 1, 1, block)
+    const first = recorded(4, { people: 4, __ui: { a: { open: true } } })
+
+    reread(first)
+    chat.setInlineUiState("main", 1, 1, block, { people: 6, __ui: { b: { sort: 1 } } })
+    reread(first)
+    const both = { people: 6, __ui: { a: { open: true }, b: { sort: 1 } } }
+    expect(known()).toEqual(both)
+    other({ people: 5, note: "x", __ui: { a: { open: true } } })
+    expect(known()).toEqual({ ...both, note: "x" })
+    vi.advanceTimersByTime(INLINE_UI_STATE_DEBOUNCE_MS + 100)
+    expect(frames().map((f) => f.state)).toEqual([{ people: 6, __ui: { b: { sort: 1 } } }])
+    reread(first)
+    expect(known()).toEqual(both)
+
+    other({ people: 9 })
+    reread(first, recorded(5, { people: 9 }))
+    expect(known()).toEqual({ people: 9 })
+
+    chat.setInlineUiState("main", 1, 1, block, { people: 100 })
+    vi.advanceTimersByTime(INLINE_UI_STATE_DEBOUNCE_MS + 100)
+    said({
+      type: "widget_ack",
+      kind: "inline_ui_state",
+      event_id: `1:1:${block}`,
+      status: "dropped",
+    })
+    reread(first)
+    expect(known().people).toBe(4)
+
+    chat.setInlineUiState("main", 1, 1, block, { people: 7 })
+    vi.advanceTimersByTime(10_000)
+    reread(first)
+    expect(known().people).toBe(4)
+  })
+
+  it("an older page never puts an earlier state over a later one", () => {
+    const { chat } = store()
+    const state = (event_id, turn_index, block, n) => ({
+      type: "inline_ui_state",
+      ui_turn: 1,
+      ui_branch: 1,
+      block,
+      state: { n },
+      event_id,
+      turn_index,
+      branch_id: 1,
+    })
+    const turn = (turn_index, event_id) => [
+      { type: "user_message", content: `q${turn_index}`, event_id, turn_index, branch_id: 1 },
+      { type: "text_chunk", content: "a", event_id: event_id + 1, turn_index, branch_id: 1 },
+    ]
+    const older = [...turn(1, 1), state(3, 1, "0a1b2c3d.0", 1), state(4, 1, "ffffffff.0", 2)]
+    const newer = [...turn(2, 5), state(7, 2, "0a1b2c3d.0", 3)]
+    const controller = { getState: () => ({ stream: "events" }) }
+    chat._applyHistoryPageRecords("main", controller, newer, { payload: {} })
+    expect(chat._prependOlderHistory("main", controller, [...older, ...newer], older)).toBe(true)
+    expect(chat.inlineUiStateOf("main", 1, 1, "0a1b2c3d.0")).toEqual({ n: 3 })
+    expect(chat.inlineUiStateOf("main", 1, 1, "ffffffff.0")).toEqual({ n: 2 })
+  })
+
   it("applies another client's frame and resets with the instance", () => {
     const { chat } = store()
     chat._handleInlineUiState("main", {

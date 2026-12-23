@@ -897,6 +897,10 @@ class Terrarium:
         self._environments[graph_id] = Environment(env_id=f"env_{graph_id}")
         return graph
 
+    def successor_of(self, graph_id: str) -> str | None:
+        """The running graph that one which a merge ended is part of now."""
+        return _topo.successor(self._topology.went_on, graph_id)
+
     def list_graphs(self) -> list[GraphTopology]:
         """All currently-active graphs."""
         return list(self._topology.graphs.values())

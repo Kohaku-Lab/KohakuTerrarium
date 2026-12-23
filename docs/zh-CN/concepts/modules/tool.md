@@ -74,7 +74,7 @@ tags:
 - **把工具当成消息总线**。 `send_message` 会写入某个频道；另一只生物上的 `ChannelTrigger` 会读取它。两个工具加上一个 trigger，就能重现群聊模式，而不需要新增任何原语。
 - **把工具当成状态控制柄**。 `context.session.scratchpad` 就是典型的 KV API；任何协作中的工具都可以透过它会合。
 - **会安装 trigger 的工具**。 任何通用 trigger 类别（预设为 `TimerTrigger`、`ChannelTrigger`、`SchedulerTrigger`）都能以工具形式暴露：在 `tools:` 下列出 `type: trigger`，就会让 `add_timer` / `watch_channel` / `add_schedule` 出现在工具清单中，而调用它就会把该 trigger 安装到活跃的 `TriggerManager` 上。`group_add_node` 则会把一只新的生物生成到呼叫者的图里。
-- **包装子 Agent 的工具**。 任何子 Agent 调用本身就是工具形状，因为 LLM 仍然是用名称加参数去调用它。
+- **包装子代理的工具**。 任何子代理调用本身就是工具形状，因为 LLM 仍然是用名称加参数去调用它。
 - **会执行 Agent 的工具**。 因为工具就是普通 Python，某个工具可以内含一个 Agent，例如先用一个小型判断 Agent 检查参数，再派发真正动作的 guard 工具。参见 [patterns](../patterns.md)。
 
 ## 不要被它框住
@@ -84,7 +84,7 @@ tags:
 ## 另见
 
 - [impl-notes/stream-parser](../impl-notes/stream-parser.md)：为什么工具会在 LLM 停止前就开始执行。
-- [子 Agent](sub-agent.md)：那个「它也是一种工具」的兄弟概念。
+- [子代理](sub-agent.md)：那个「它也是一种工具」的兄弟概念。
 - [频道](channel.md)：把工具当消息总线的另一半。
 - [模式](../patterns.md)：工具的各种非常规用法。
 - [reference/builtins.md 的 Tools 参考](../../reference/builtins.md)：完整目录。

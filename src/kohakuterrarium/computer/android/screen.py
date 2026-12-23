@@ -15,7 +15,11 @@ from kohakuterrarium.computer.android.hand.control import Control
 from kohakuterrarium.computer.android.hand.fingers import LONG_MS, TAP_MS, Fingers
 from kohakuterrarium.computer.android.hand.keys import split
 from kohakuterrarium.computer.android.phone.running import RunningPhone
-from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
+from kohakuterrarium.computer.errors import (
+    ScreenError,
+    ScreenLostError,
+    StepUnsureError,
+)
 from kohakuterrarium.computer.places.protocol import Region, Window, Words
 
 DRAG_MS, MOVE_MS = 500, 300
@@ -62,6 +66,8 @@ class PhoneScreen:
         self._size = (0, 0)
         self._seen: bytes | None = None
         self._ended = False
+        # whether a connection ended while the finger or a key was down
+        self._cut = False
         self._mended = asyncio.Event()
         self._mended.set()
         self._keeping = asyncio.create_task(self._keep())
@@ -85,6 +91,10 @@ class PhoneScreen:
     @property
     def alive(self) -> bool:
         return not self._ended
+
+    @property
+    def away(self) -> bool:
+        return not self._ended and not self._control.alive
 
     async def picture(
         self, region: Region | None = None, *, pointer: bool = True
@@ -126,14 +136,21 @@ class PhoneScreen:
         return bool(said.strip())
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
-        await self._mended.wait()
-        if self._ended:
-            raise ScreenLostError(ENDED)
-        try:
-            return await self._perform(step)
-        except ScreenLostError as exc:
-            await self._back()
-            raise ScreenError(INTERRUPTED) from exc
+        while True:
+            control = await self._standing()
+            if self._cut:
+                self._cut = False
+                raise StepUnsureError(INTERRUPTED)
+            given = control.given
+            try:
+                note = await self._perform(step)
+                if control.given > given and not control.alive:
+                    raise StepUnsureError(INTERRUPTED)
+                return note
+            except ScreenLostError as exc:
+                await self._back()
+                if step["do"] == "run" or control.given > given:
+                    raise StepUnsureError(INTERRUPTED) from exc
 
     async def _perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
         fingers = self._fingers
@@ -186,6 +203,7 @@ class PhoneScreen:
 
     async def let_go(self) -> None:
         # what a lost connection held is let go by the phone itself
+        self._cut = False
         with suppress(ScreenLostError):
             await self._fingers.let_go()
 
@@ -204,12 +222,23 @@ class PhoneScreen:
                 await self._control.close()
                 await self._back()
                 self._control = await Control.start(self._phone)
+                self._cut = self._cut or self._fingers.holding
                 self._fingers = Fingers(self._control)
             except ScreenError:
                 self._ended = True
                 return
             finally:
                 self._mended.set()
+
+    async def _standing(self) -> Control:
+        """The control, once its connection stands."""
+        while self.away:
+            await self._mended.wait()
+            # the end of a connection is noticed a moment before it is mended
+            await asyncio.sleep(0)
+        if self._ended:
+            raise ScreenLostError(ENDED)
+        return self._control
 
     async def _back(self) -> None:
         """Wait for a phone that is away; raises when it has ended."""

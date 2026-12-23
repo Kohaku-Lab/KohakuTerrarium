@@ -9,12 +9,14 @@
  * runs once a message leaves (the column follows the reply). `pages` are the
  * places that commands of the slash menu open ({name: open}). `answering` keeps
  * the message each channel's draft answers (`of(tab)`, `drop(tab)`, `set(tab, row)`).
+ * `viewing` is the session's open file (`viewing.said(tab)`).
  */
 
 import { ElMessage, ElMessageBox } from "element-plus"
 import { computed, nextTick, ref, watch } from "vue"
 
 import { attachmentErrorText, namePastedFile } from "@/features/session/chat/composerAttachments"
+import { pointedFile } from "@/features/canvas/pointing/fileReference"
 import { useSlashMenu } from "@/features/session/chat/slash/useSlashMenu"
 import { guestOfTab, hasCreatureTab } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -44,6 +46,7 @@ export function useComposerSend({
   movePending = ref(false),
   pages = {},
   answering = null,
+  viewing = null,
   onSent,
 }) {
   const { t } = useI18n()
@@ -113,7 +116,8 @@ export function useComposerSend({
     if (tab.startsWith("ch:")) return t("chat.sendToChannel", { channel: tab.slice(3) })
     if (gone.value) return t("chat.creatureGone", { name: tab })
     if (guest.value) return t("guests.placeholder", { name: tab })
-    if (attachments.value.some((one) => one.kind === "pointing")) return t("pearl.point.ask")
+    const pointing = attachments.value.find((one) => one.kind === "pointing")
+    if (pointing) return t(pointedFile(pointing.existingPart) ? "reference.ask" : "pearl.point.ask")
     if (chat.awayMachine) return t("machine.composer", { machine: chat.awayMachine })
     return t("chat.messagePlaceholder")
   })
@@ -308,7 +312,11 @@ export function useComposerSend({
         }
         if (parsed) slash.noteSent(slashTarget)
         const replyTo = answered?.message_id || answered?.id
-        const pending = chat.send(parts, { tab: sendTab, ...(replyTo ? { replyTo } : {}) })
+        const pending = chat.send(parts, {
+          tab: sendTab,
+          ...(replyTo ? { replyTo } : {}),
+          ...(viewing && !isChannel && !guest.value ? { viewing: viewing.said(sendTab) } : {}),
+        })
         let outcome = viaHttp ? null : await pending
         if (composerRevision.value === revision && sameComposer()) {
           clearedDraft = true
@@ -418,6 +426,7 @@ export function useComposerSend({
     composerEl,
     processing,
     placeholder,
+    viewing,
     guest,
     labels,
     slash,

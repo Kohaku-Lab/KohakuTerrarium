@@ -12,15 +12,16 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.browser import results as fmt
 from kohakuterrarium.browser import snapshot as snap
-from kohakuterrarium.browser.actions import (
+from kohakuterrarium.browser.actions.find import Look
+from kohakuterrarium.browser.actions.parse import parse_actions
+from kohakuterrarium.browser.actions.report import (
     DONE,
     FAILED,
     BatchReport,
     format_details,
     format_report,
-    parse_actions,
-    run_batch,
 )
+from kohakuterrarium.browser.actions.run import run_batch
 from kohakuterrarium.browser.dialogs import DialogManager
 from kohakuterrarium.browser.errors import (
     ActionFailedError,
@@ -58,24 +59,27 @@ class ActContext:
         session: "BrowserSession",
         tab: Tab,
         files: Sequence[str],
-        fresh: dict[str, tuple[str, str]] | None,
+        seen: Observation | None,
     ) -> None:
         self.page = tab.page
         self.timeout = session.options.action_timeout_s
         self.files = files
         self._session = session
         self._tab = tab
-        self._fresh = fresh
-        self._done = 0
+        # how the page is now, as long as nothing was done since it was read
+        self._now = seen
+        self._fresh = seen.fresh if seen is not None else None
+        self._top = 0
         self._seen = session._nav_counts.get(tab.id, 0)
         self._mark = session._stack.proxy.mark()
+        self._docs: dict[str, Any] = {}
         self.navigated_at: int | None = None
         session._nav_event(tab).clear()
 
     def _note_navigation(self) -> None:
-        """Remember the done action during which the tab's main frame first navigated."""
+        """Remember the action of the call during which the main frame first navigated."""
         if self.navigated_at is None and self._session._nav_urls.get(self._tab.id):
-            self.navigated_at = self._done - 1
+            self.navigated_at = self._top
 
     def require_no_dialog(self) -> None:
         self._session._dialogs.require_none()
@@ -117,9 +121,23 @@ class ActContext:
     async def pause(self, seconds: float) -> None:
         await self._session._pause(self._tab, seconds)
 
-    def action_done(self) -> None:
-        self._fresh = None
-        self._done += 1
+    async def look(self) -> Look:
+        obs, self._now = self._now, None
+        if obs is None:
+            try:
+                obs = await self._session._observe(self._tab)
+            except PageNavigatingError:
+                return Look([])
+        self._fresh, self._docs = obs.fresh, obs.frame_docs
+        return Look(obs.nodes, bool(obs.cut_from))
+
+    def show(self, nodes: Sequence[snap.Node]) -> None:
+        shown = {node.ref: node.fingerprint for node in nodes if node.ref}
+        self._session._refs.record(self._tab.id, shown, self._docs)
+
+    def action_done(self, top: int) -> None:
+        self._now = self._fresh = None
+        self._top = top
         self._note_navigation()
 
     async def settle(self) -> None:
@@ -195,15 +213,14 @@ class SessionActMixin:
             mark = self._stack.proxy.mark()
             self._nav_urls[tab.id] = []
             before = self._last.get(tab.id)
-            fresh = None
+            seen = None
             if self._dialogs.pending is None:
                 try:
-                    before = await self._observe(tab)
+                    before = seen = await self._observe(tab)
                 except PageNavigatingError as exc:
                     line = f"Actions not run: {exc}."
                     return self._error_result(tab, op, line, "")
-                fresh = before.fresh
-            ctx = ActContext(self, tab, files, fresh)
+            ctx = ActContext(self, tab, files, seen)
             report = await run_batch(parsed, ctx)
             if report.lost:
                 self._mark_lost(LOST_CRASH)

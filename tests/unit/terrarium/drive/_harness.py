@@ -130,6 +130,7 @@ def build_manager(
     clock: Clock | None = None,
     rng: ScriptedRng | None = None,
     repo: MemoryDriveRepository | None = None,
+    scan_interval: float = 5.0,
 ) -> SimpleNamespace:
     clock = clock or Clock()
     if repo is None:
@@ -147,6 +148,7 @@ def build_manager(
         clock=clock,
         rng=rng or ScriptedRng(),
         id_factory=ids("m"),
+        scan_interval=scan_interval,
     )
     return SimpleNamespace(
         manager=manager,

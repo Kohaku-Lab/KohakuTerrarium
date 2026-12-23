@@ -139,7 +139,7 @@ except kt.errors.KTError as e:
 
 輪次驅動 (見[輪次結果與事件](#輪次結果與事件))：
 
-- `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True) -> TurnResult`
+- `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`：`commands=True` 會把 `/` 開頭的文字當成斜線指令。
 - `agent.run_stream(content, *, timeout=None, source="programmatic") -> AsyncIterator[TurnEvent]`
 
 執行期擴充 (每一項都會即時更新系統提示詞)：

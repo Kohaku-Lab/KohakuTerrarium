@@ -14,6 +14,7 @@ from kohakuterrarium.computer.steps.kinds import (
     LANGUAGES,
     NUMBER,
     POINT_LIST,
+    READ,
     REGION,
     STEPS,
     WHOLE,
@@ -25,7 +26,9 @@ MAX_FAULTS = 6
 DEFAULT_STILL_MS = 400.0
 MIN_REGION = 8
 # Fields that say how long or how often.
-AMOUNTS = frozenset({"ms", "count", "times", "timeout"})
+AMOUNTS = frozenset({"ms", "count", "times", "timeout", "nth"})
+# Fields that count from 1, where 0 means not given.
+FROM_ONE = frozenset({"count", "times", "nth"})
 
 
 def checked_steps(
@@ -110,8 +113,14 @@ class _Reader:
             return {}
         kind = KINDS[name]
         step: dict[str, Any] = {"do": name}
+        on_text = name == "click" and raw.get("text") not in EMPTY
         for field, value in raw.items():
             if field == "do" or value in EMPTY:
+                continue
+            if field in FROM_ONE and value in (0, "0"):
+                continue
+            # the place of a text is read, so a point beside it says nothing
+            if on_text and field in ("x", "y"):
                 continue
             if field not in kind.fields:
                 takes = ", ".join(kind.needs + kind.may)
@@ -211,6 +220,10 @@ class _Reader:
             self.faults.append(f"{where}: x and y belong together")
         elif "x" in step:
             self._on_screen(step["x"], step["y"], where)
+        if name == "click" and "text" not in step:
+            alone = [field for field in READ if step.pop(field, None)]
+            if alone:
+                self.faults.append(f"{where}: {alone[0]} goes with text")
         if name == "move" and ("path" in step) == ("x" in step):
             self.faults.append(f"{where}: move needs either x and y, or path")
         if name == "drag" and 0 < len(step.get("path", [])) < 2:

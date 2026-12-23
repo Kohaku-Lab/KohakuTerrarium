@@ -261,6 +261,7 @@ class TestCodex:
             "import json, os, sys\n"
             "if '--help' in sys.argv:\n"
             "    print(os.environ.get('CODEX_HELP', 'Usage: codex queue --thread ID'))\n"
+            "    print(os.environ.get('CODEX_WARNS', ''), file=sys.stderr)\n"
             f"else:\n    open({str(log)!r}, 'a').write("
             "json.dumps(sys.argv[1:]) + '\\n')\n",
             encoding="utf-8",
@@ -336,6 +337,46 @@ class TestCodex:
         main(["join", "a"])
         assert main(["wait", "--wake", "codex"]) == 1
         assert "has no `codex queue`" in capsys.readouterr().err
+        assert [verb for verb, _ in kt.asked] == ["join"]
+
+    def test_only_the_newest_wait_wakes(self, kt, codex, capsys, monkeypatch):
+        main(["join", "a", "--name", "codex"])
+        monkeypatch.setattr(client.time, "sleep", lambda s: None)
+        place = client.places()[0]
+        owner = place.path.with_suffix(".wakes")
+
+        def second_wait(_place, _only):
+            """A newer command starts while this one looks at the news."""
+            owner.write_text("another", encoding="utf-8")
+            return True
+
+        monkeypatch.setattr(client, "_has_unread", second_wait)
+        kt.answers["wait"] = [news(message("one"), at=1)]
+        assert main(["wait", "--wake", "codex"]) == 0
+        assert "A newer `kt-link wait --wake codex`" in capsys.readouterr().out
+        with pytest.raises(FileNotFoundError):
+            codex()
+        # What the newer one wrote stays, and one that ends takes its own away.
+        assert owner.read_text(encoding="utf-8") == "another"
+        with place.waking() as is_mine:
+            assert is_mine()
+        assert not owner.exists() and not is_mine()
+
+    @pytest.mark.parametrize(
+        "started, words",
+        [("kt-link", '["kt-link"]'), ("kt-link.py", '["python", "kt-link.py"]')],
+    )
+    def test_in_the_sandbox_it_names_the_line_that_lets_it_out(
+        self, kt, codex, monkeypatch, capsys, started, words
+    ):
+        warning = "WARNING: proceeding, even though we could not create PATH aliases"
+        monkeypatch.setenv("CODEX_WARNS", warning)
+        monkeypatch.setattr(client.sys, "argv", [started])
+        monkeypatch.setattr(client.sys, "executable", "/usr/bin/python")
+        main(["join", "a"])
+        assert main(["wait", "--wake", "codex"]) == 1
+        said = capsys.readouterr().err
+        assert f'prefix_rule(pattern = {words}, decision = "allow")' in said
         assert [verb for verb, _ in kt.asked] == ["join"]
 
     def test_outside_codex_it_says_so(self, kt, capsys):
@@ -474,6 +515,21 @@ class TestOther:
         main(["send", "'#plans'", "'hi'", "--reply", "'#1a2b3c'"])
         asked = {"to": "#plans", "text": "'hi'", "reply_to": "#1a2b3c"}
         assert kt.asked[-1] == ("send", asked)
+
+    def test_a_word_of_the_user_says_where_the_answer_is_read(self, kt, capsys):
+        said = message("hi", sender="user")
+        for heard, told in (
+            (said, True),
+            (message("hi", sender="user", channel="plans"), False),
+            (message("hi"), False),
+        ):
+            kt.answers["wait"] = [news(heard)]
+            capsys.readouterr()
+            main(["wait"])
+            assert ("kt-link send user" in capsys.readouterr().err) is told
+        kt.answers["wait"] = [news(said)]
+        main(["wait", "--json"])
+        assert capsys.readouterr().err == ""
 
     def test_a_wrong_time_is_explained(self, capsys):
         with pytest.raises(SystemExit):

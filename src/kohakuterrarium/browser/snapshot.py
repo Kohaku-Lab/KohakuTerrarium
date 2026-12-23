@@ -583,7 +583,7 @@ def filter_query(nodes: list[Node], query: str) -> list[Node]:
     return kept if hit else []
 
 
-def _summary(node: Node) -> str:
+def summary(node: Node) -> str:
     parts: list[str] = []
     stack = list(reversed(node.children))
     while stack:
@@ -597,8 +597,8 @@ def _summary(node: Node) -> str:
 
 
 def _summary_child(node: Node) -> list[Node]:
-    summary = _summary(node)
-    return [Node(kind="text", role="text", value=summary)] if summary else []
+    text = summary(node)
+    return [Node(kind="text", role="text", value=text)] if text else []
 
 
 def filter_interactive(nodes: list[Node]) -> list[Node]:

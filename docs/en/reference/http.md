@@ -227,7 +227,7 @@ Cut the conversation off at a message without answering. Returns
 | Method + path | Purpose |
 |---|---|
 | `POST {creature}/model` | Switch the model: `{model}`. |
-| `GET \| PUT {creature}/working-dir` | The working directory: `{path}`. |
+| `GET \| PUT {creature}/working-dir` | The working directory: `{path, with_unused}`. `with_unused` takes along the creatures beside it in the same folder that have not worked yet. |
 | `GET {creature}/plugins`, `POST {creature}/plugins/{plugin_name}/toggle` | The plugins, and turning one on or off: `{enabled}`. [Modules](#live-creature-modules) cover plugins and tools together. |
 | `GET \| PUT {creature}/native-tool-options` | Options of the tools the provider runs: `{tool, values}`. |
 | `GET {creature}/triggers` | The active triggers: `trigger_id`, `trigger_type`, `running`, `created_at`. |
@@ -835,10 +835,11 @@ complete.
 
 - Query params: `path` (required), `replace` (default `false`).
 - Response: `{"success": true, "size"}`.
-- With `session` and `creature` the file is an attachment of a message, of any size:
-  `path` is its name, it is saved in `attachments/` of that creature's working
-  directory under a name not taken yet, on the machine that runs the creature, and the
-  response carries the full `path` there.
+- With `session` and `creature` the file, of any size, goes into that creature's working
+  directory on the machine that runs it: `path` is its name, `folder` the folder inside
+  the directory (default `attachments`, `.` for the directory itself). It gets a name not
+  taken yet, and the response carries the full `path` there. A `folder` outside the
+  directory is refused.
 - Errors: `path` exists and `replace` is not set → `409`. There is no size limit; a
   disk that fills up answers `507` and keeps nothing of the file.
 

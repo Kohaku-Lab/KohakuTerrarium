@@ -74,6 +74,7 @@ function mountEffects() {
 
 describe("useAttentionEffects", () => {
   beforeEach(() => {
+    localStorage.clear()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
     navigation.mockReset()
@@ -94,6 +95,39 @@ describe("useAttentionEffects", () => {
     })
     i18n.t.mockClear()
     delete window.pywebview
+  })
+
+  it("notifies of a question once, in one window, and opens it where it says", () => {
+    const Notification = vi.fn(function () {
+      this.close = () => {}
+    })
+    Notification.permission = "granted"
+    vi.stubGlobal("Notification", Notification)
+    const open = vi.fn()
+    const question = {
+      scope: "g",
+      tab: "ada",
+      kind: "waiting-input",
+      eventId: "q1",
+      open,
+      target: "Paint · ada",
+    }
+    const first = mountEffects()
+    const listener = edgeState.listener
+    listener(question)
+    listener({ ...question, open: undefined })
+    const second = mountEffects()
+    edgeState.listener(question)
+    expect(Notification).toHaveBeenCalledTimes(1)
+    const said = Notification.mock.calls[0][1].body
+    expect(said).toBe(i18n.t("attention.notify.waitingBody", { target: "Paint · ada" }))
+    Notification.mock.instances[0].onclick()
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(navigation).not.toHaveBeenCalled()
+    edgeState.listener({ ...question, eventId: "q2" })
+    expect(Notification).toHaveBeenCalledTimes(2)
+    first.unmount()
+    second.unmount()
   })
 
   it("notifies only enabled inactive edges and focuses the exact target on click", () => {
@@ -258,6 +292,7 @@ describe("useAttentionEffects", () => {
     }
 
     async function mountWithShell(shell, { toastShown = true } = {}) {
+      localStorage.clear()
       const toast = vi.fn().mockResolvedValue(toastShown)
       const plain = vi.fn().mockResolvedValue(true)
       window.pywebview = {

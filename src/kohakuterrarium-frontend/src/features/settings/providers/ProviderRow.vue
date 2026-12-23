@@ -35,13 +35,13 @@ defineProps({ name: { type: String, required: true }, identifier: { type: String
   gap: 0.65rem;
 }
 .provider-row-name {
-  font-size: 14px;
+  font-size: var(--kt-fs-body);
   font-weight: 500;
   color: var(--el-text-color-primary);
 }
 .provider-row-subtitle {
   margin: 0.4rem 0 0;
-  font-size: 12px;
+  font-size: var(--kt-fs-caption);
   line-height: 1.5;
   color: var(--el-text-color-secondary);
   overflow-wrap: anywhere;

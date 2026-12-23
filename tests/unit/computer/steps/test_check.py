@@ -23,6 +23,8 @@ def test_values_come_out_clean_and_unused_fields_are_left_out():
         {"do": "wait", "until": {"still": True, "text": ""}},
         {"do": "scroll", "dy": 3.0},
         {"do": "type", "text": 42},
+        {"do": "click", "text": "Close", "x": 0, "y": 0, "nth": 0, "count": 0},
+        {"do": "repeat", "steps": [{"do": "up"}], "times": 0, "until": {"file": "/a"}},
     ]
     assert checked_steps(raw, SIZE) == [
         {"do": "click", "x": 40.0, "y": 0.0},
@@ -30,6 +32,8 @@ def test_values_come_out_clean_and_unused_fields_are_left_out():
         {"do": "wait", "until": {"still": 400.0}},
         {"do": "scroll", "dy": 3},
         {"do": "type", "text": "42"},
+        {"do": "click", "text": "Close"},
+        {"do": "repeat", "steps": [{"do": "up"}], "until": {"file": "/a"}},
     ]
 
 
@@ -52,7 +56,10 @@ def test_no_list_is_refused(raw):
         ({"do": "click", "x": 400, "y": 5}, "outside the screen (400x300)"),
         ({"do": "click", "x": -1, "y": 5}, "outside the screen"),
         ({"do": "click", "x": "nan", "y": 5}, "must be a number"),
-        ({"do": "click", "text": "a"}, "click has no text"),
+        ({"do": "click", "path": [[1, 1]]}, "click has no path"),
+        ({"do": "click", "nth": 2}, "nth goes with text"),
+        ({"do": "click", "x": 5, "y": 5, "region": [0, 0, 9, 9]}, "region goes with"),
+        ({"do": "click", "text": "a", "region": [900, 0, 9, 9]}, "outside the screen"),
         ({"do": "click", "button": "side"}, "button must be one of"),
         ({"do": "drag", "path": [[1, 1]]}, "two points or more"),
         ({"do": "drag", "path": [[1, 1], [900, 1]]}, "outside the screen"),
@@ -65,6 +72,10 @@ def test_no_list_is_refused(raw):
         ({"do": "wait", "until": {"window": "a", "text": "b"}}, "one condition"),
         ({"do": "check", "that": {"window": 7}}, "must be text"),
         ({"do": "repeat", "steps": [{"do": "down"}]}, "needs times or until"),
+        (
+            {"do": "repeat", "steps": [{"do": "down"}], "times": 0},
+            "needs times or until",
+        ),
         ({"do": "run", "code": "1", "language": "perl"}, "bash or python"),
         ("click", "is not an object"),
     ],

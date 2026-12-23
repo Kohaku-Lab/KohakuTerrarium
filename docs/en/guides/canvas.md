@@ -66,7 +66,8 @@ The line at the top of the canvas holds:
 | **Version 2** | Lists the versions, who made each one and when. |
 | The pencil, **Edit** | Lets you change the title and the text. |
 | **Show source**, **Show result** | Switches a page or a document between its text and what it looks like. |
-| **More** → **Download**, **Copy** | Takes the version you see with you. |
+| **More** → **Download**, **Copy** | Takes the version you see with you. A page is one HTML file with its data in it, which opens without KohakuTerrarium. |
+| **More** → **Save to the working folder** | Puts that file into the creature's working folder, on the machine it runs on. A file of the same name stays: the new one gets a number. |
 | **More** → **Reload**, **Full screen**, **Open in a new tab** | For a page. |
 
 A page cannot reach the internet on its own, your files or the rest of KT. It loads scripts, styles and
@@ -80,7 +81,9 @@ creature reads them with your next message.
 
 An earlier version shows **Viewing version 1** above it, with three choices:
 
-- **Compare with the latest version** shows the differences; two pictures appear side by side.
+- **Compare with the latest version** shows two pages or pictures side by side, or one above the other
+  where there is little room, and the differences of documents and code. **Show source** changes from two pages to
+  the differences of their source. Neither page is connected to the creature.
 - **Back to the latest version**.
 - **Restore** adds the earlier version again as the newest one. Nothing in between is lost.
 

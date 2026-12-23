@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 import pytest
 
+from kohakuterrarium.computer.errors import StepUnsureError
 from kohakuterrarium.computer.places.protocol import CAN_SET_UP, Desk, PlaceState
 from kohakuterrarium.computer.session import control, panel
 from kohakuterrarium.computer.session.panel import Panel
@@ -161,3 +162,60 @@ async def test_closing_a_second_panel_takes_nothing_from_the_first(session, plac
             await phone.until(state(holder="user"))
         assert session.control.holder == control.USER
     assert session.control.holder == control.CREATURE
+
+
+def missed(client) -> list[bool]:
+    return [frame["sent"] for frame in client.frames if frame["type"] == "missed"]
+
+
+async def test_an_input_waits_for_a_connection_that_comes_back(session, place):
+    await session.look()
+    async with opened(session) as client:
+        client.say(type="take")
+        await client.until(state(holder="user"))
+        place.desktop.away.set()
+        client.say(type="input", step={"do": "click", "x": 1, "y": 2})
+        await asyncio.sleep(0.05)
+        assert place.desktop.steps == []
+        place.desktop.away.clear()
+        async with asyncio.timeout(5):
+            while not place.desktop.steps:
+                await asyncio.sleep(0.005)
+        assert missed(client) == []
+
+
+async def test_inputs_that_waited_in_vain_are_told_and_never_sent_late(
+    session, place, monkeypatch
+):
+    monkeypatch.setattr(panel, "HOLD_S", 0.05)
+    await session.look()
+    async with opened(session) as client:
+        client.say(type="take")
+        await client.until(state(holder="user"))
+        place.desktop.away.set()
+        for x in (1, 2, 3):
+            client.say(type="input", step={"do": "click", "x": x, "y": 2})
+        async with asyncio.timeout(5):
+            while len(missed(client)) < 3:
+                await asyncio.sleep(0.005)
+        place.desktop.away.clear()
+        client.say(type="input", step={"do": "click", "x": 4, "y": 2})
+        async with asyncio.timeout(5):
+            while not place.desktop.steps:
+                await asyncio.sleep(0.005)
+        await asyncio.sleep(0.05)
+    assert [step["x"] for step in place.desktop.steps] == [4]
+    assert missed(client) == [False] * 3
+
+
+async def test_an_input_nobody_knows_about_is_told_as_that(session, place):
+    def cut(desktop, step):
+        raise StepUnsureError("the connection broke off")
+
+    await session.look()
+    async with opened(session) as client:
+        client.say(type="take")
+        place.desktop.on["key"] = cut
+        client.say(type="input", step={"do": "key", "keys": "a"})
+        await client.until(lambda frame: frame["type"] == "missed")
+    assert missed(client) == [True]

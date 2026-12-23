@@ -43,6 +43,8 @@ MAX_CALLABLES = 20
 # One nested-array schema (show_card: fields + actions) legitimately needs
 # more than a flat one; the aggregate budget above is the real constraint.
 MAX_SCHEMA_CHARS = 1_500
+# A list of actions of many kinds, whose fields all stand in one item.
+MAX_LIST_SCHEMA_CHARS = 1_700
 MAX_TOOL_GUIDANCE_CHARS = 600
 MAX_WIDGET_GUIDANCE_CHARS = 900
 # ``## Presenting your answer`` with the inline-UI reference and the app part.
@@ -220,7 +222,12 @@ class TestPromptBudget:
         }
         for tool in browser.contribute_tools():
             schema = json.dumps(browser_schemas[tool.tool_name])
-            assert len(schema) <= MAX_SCHEMA_CHARS, (tool.tool_name, len(schema))
+            most = (
+                MAX_LIST_SCHEMA_CHARS
+                if tool.tool_name == "browser_act"
+                else MAX_SCHEMA_CHARS
+            )
+            assert len(schema) <= most, (tool.tool_name, len(schema))
             assert len(tool.description) <= 160
             assert tool.prompt_contribution() is None
         assert len(BROWSER_PROMPT) <= MAX_TOOL_GUIDANCE_CHARS

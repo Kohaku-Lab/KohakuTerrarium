@@ -157,8 +157,9 @@ class DriveManager(DriveManagerOps, DriveManagerReconcileMixin, ManagerReadiness
         return self._clock()
 
     def set_snapshot(self, snapshot: EnabledRegistrySnapshot | None) -> None:
-        """Publish registry changes for the dispatcher to observe on its next pass."""
+        """Publish registry changes, which may make a drive ready, to the dispatcher."""
         self._snapshot = snapshot
+        self._dispatcher.notify()
 
     async def get_drive(self, drive_id: str) -> DriveRecord | None:
         return await self._repo.get(drive_id)

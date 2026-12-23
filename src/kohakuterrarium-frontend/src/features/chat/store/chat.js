@@ -5,6 +5,7 @@ import { extractReasoning, mergeReasoningSegments } from "@/features/chat/messag
 import { readSummary, rowFor, runningRow, writerOf } from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
+import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
 import { awayActions } from "./away"
 import { secondTabActions } from "./secondTab"
@@ -196,7 +197,6 @@ function _accumulateAttentionStreamText(accumulated, chunk) {
  * when the user is viewing a different branch, and a text-less turn
  * summaries to "" instead of surfacing a stale earlier turn.
  */
-const WIDGET_STATE_DEBOUNCE_MS = 500
 const SENT_INPUT_IDS_MAX = 128
 
 // Resolvers of in-flight queued-message cancels, keyed by the message's event id.
@@ -2855,6 +2855,7 @@ const _chatStoreOptions = {
 
   actions: {
     ...inlineUiActions,
+    ...widgetStateActions,
     ...chatNameActions,
     ...secondTabActions,
     ...awayActions,
@@ -3327,9 +3328,10 @@ const _chatStoreOptions = {
 
     /**
      * Send `text` (a string or content parts) to `tab`, the active conversation by default.
-     * In a channel, `replyTo` is the id of the message it answers.
+     * In a channel, `replyTo` is the id of the message it answers. `viewing` says to a
+     * creature which file is open beside the chat, empty for none.
      */
-    async send(text, { tab = this.activeTab, replyTo = "" } = {}) {
+    async send(text, { tab = this.activeTab, replyTo = "", viewing = null } = {}) {
       if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
@@ -3381,6 +3383,7 @@ const _chatStoreOptions = {
       const branchView = this.branchViewByTab[tab]
       if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
         payload.branch_view = { ...branchView }
+      if (viewing) payload.viewing = viewing
       // The server answers a command that has no route of its own from here.
       if (slashCommand) payload.language = useLocaleStore().locale
       if (!connected) return this._sendWithoutChat(tab, msg, payload)
@@ -4215,6 +4218,7 @@ const _chatStoreOptions = {
         const existing = this._findWidgetMessage(tab, data.update_target)
         if (existing) {
           _applyWidgetPatch(existing, payload)
+          if (payload.state) this._forgetOwnWidgetState(tab, data.update_target)
           return
         }
         if (!payload.renderer) return
@@ -4271,17 +4275,24 @@ const _chatStoreOptions = {
       const target = this._findWidgetMessage(source || "", data.event_id)
       if (target?.role === "widget" && data.state && typeof data.state === "object") {
         target.state = { ...data.state }
+        this._forgetOwnWidgetState(source || "", data.event_id)
+        this._keepOwnWidgetStates(source || "")
       }
     },
 
     /** ``widget_ack``: legacy kinds map like ``ui_reply_ack``; generic widgets keep the last ack. */
     _handleWidgetAck(source, data) {
       ackLiveWidget(this, data)
+      if (data.kind === "inline_ui_state") {
+        this._ownInlineUiStates?.settle(source || "", data.event_id)
+        return
+      }
       const target = this._findWidgetMessage(source || "", data.event_id)
       if (!target) return
       const kind = data.kind || "message"
       if (target.role === "widget") {
         target.lastAck = { kind, status: data.status || "" }
+        if (kind === "state") this._forgetOwnWidgetState(source || "", data.event_id)
         return
       }
       if (kind !== "message") return
@@ -4325,24 +4336,6 @@ const _chatStoreOptions = {
         data: data || {},
         origin: origin === "app" ? "app" : "renderer",
       })
-    },
-
-    /** Merge ``patch`` into a widget's state now and send it, debounced per widget. */
-    setWidgetState(tab, eventId, patch) {
-      if (!patch || typeof patch !== "object") return
-      const target = this._findWidgetMessage(tab, eventId)
-      if (target?.role === "widget") target.state = { ...target.state, ...patch }
-      if (!this._widgetStateTimers) this._widgetStateTimers = markRaw(new Map())
-      const timers = this._widgetStateTimers
-      const key = `${tab}|${eventId}`
-      const pending = timers.get(key)
-      if (pending) clearTimeout(pending.timer)
-      const state = { ...(pending?.state || {}), ...patch }
-      const timer = setTimeout(() => {
-        timers.delete(key)
-        this._sendWidgetFrame({ type: "widget_state", target: tab, event_id: eventId, state })
-      }, WIDGET_STATE_DEBOUNCE_MS)
-      timers.set(key, { timer, state })
     },
 
     /** Announce this client's widget renderers on the current socket. */
@@ -6586,6 +6579,7 @@ const _chatStoreOptions = {
         }
       }
       this.messagesByTab[tab] = next
+      this._keepOwnWidgetStates(tab)
       this._rebuildMessageIndexes(tab)
       this._touchPearls(tab)
       const queue = this.queuedMessagesByTab[tab]
@@ -7378,8 +7372,7 @@ const _chatStoreOptions = {
       this._helloWatchStop?.()
       this._helloWatchStop = null
       closeAllLiveWidgets(this)
-      for (const { timer } of this._widgetStateTimers?.values() || []) clearTimeout(timer)
-      this._widgetStateTimers?.clear()
+      this._clearOwnWidgetStates()
       this._clearInlineUiTimers()
       this._reconnectDelay = RECONNECT_MS
       this._autoReconnect = true
@@ -8108,7 +8101,7 @@ const _chatStoreOptions = {
       if (prepared) {
         const optimistic = (this.eventsByTab[tab] || []).filter((event) => event?._optimistic)
         this._setEvents(tab, [...prepared.events, ...optimistic])
-        this._adoptInlineUiStates(tab, this._projectHistoryPageRecords(older || [], stream))
+        this._adoptOlderInlineUiStates(tab, this._projectHistoryPageRecords(older || [], stream))
         if (!this.tokenUsage[tab] || this.tokenUsage[tab].partial) {
           this._restoreTokenUsage(tab, prepared.events, true)
         }
