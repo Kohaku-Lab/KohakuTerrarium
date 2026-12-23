@@ -10,9 +10,11 @@ import uuid
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
+from weakref import WeakValueDictionary
 
 import aiofiles
 
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.file_scopes import (
     ScopeError,
@@ -107,6 +109,10 @@ class TerrariumFilesAdapter:
         self._engine = engine
         self._node = lab_node
         self._transfers: dict[str, _StreamingWrite] = {}
+        # One bundle at a time goes into a folder.
+        self._folder_locks: WeakValueDictionary[Path, asyncio.Lock] = (
+            WeakValueDictionary()
+        )
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         logger.info("lab adapter registered", namespace=self.NAMESPACE)
 
@@ -150,14 +156,14 @@ class TerrariumFilesAdapter:
         except FileNotFoundError as e:
             return {"error": {"kind": "not_found", "message": str(e)}}
         except KeyError as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except PermissionError as e:
             return {"error": {"kind": "denied", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("terrarium.files handler failed: %s", msg.type)
-            return {"error": {"kind": "files", "message": str(e)}}
+            return {"error": {"kind": "files", "message": error_text(e)}}
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         match msg.type:
@@ -461,6 +467,14 @@ class TerrariumFilesAdapter:
         if not isinstance(files, dict):
             raise ScopeError("files field must be a dict of rel -> [sha256, bytes]")
         root = resolve_scope_root(scope, self._engine)
+        lock = self._folder_locks.setdefault(root, asyncio.Lock())
+        async with lock:
+            return await self._put_bundle(scope, root, files)
+
+    async def _put_bundle(
+        self, scope: str, root: Path, files: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Add the files of a bundle that ``root`` does not hold yet."""
         await asyncio.to_thread(root.mkdir, parents=True, exist_ok=True)
 
         # Detect all conflicts before writing any bundle file.
@@ -485,11 +499,14 @@ class TerrariumFilesAdapter:
 
         if conflicts:
             return {"deployed": [], "conflicts": conflicts}
+        if not pending:
+            return {"deployed": [], "conflicts": []}
 
         # Replacements cannot be rolled back generally; report partial commits for retry.
         staging = root / f".staging-{uuid.uuid4().hex}"
         await asyncio.to_thread(staging.mkdir)
         deployed: list[str] = []
+        remaining: list[str] = []
         commit_error: str | None = None
         try:
             for rel, blob, expected_hash in pending:
@@ -501,7 +518,7 @@ class TerrariumFilesAdapter:
                     await f.write(blob)
                 if await _hash_file_async(stage_path) != expected_hash:
                     raise ScopeError(f"hash verification failed for staged {rel!r}")
-            for rel, _blob, _hash in pending:
+            for index, (rel, _blob, expected_hash) in enumerate(pending):
                 stage_path = staging / rel
                 final_path = resolve_in_scope(scope, rel, self._engine)
                 await asyncio.to_thread(
@@ -510,13 +527,17 @@ class TerrariumFilesAdapter:
                 try:
                     await run_mutation_worker(replace_enrolled, stage_path, final_path)
                 except OSError as e:
+                    if await _holds(final_path, expected_hash):
+                        # Another process has put the same file there.
+                        continue
                     # Preserve the committed prefix in the error response.
                     commit_error = f"failed to commit {rel!r}: {e}"
+                    remaining = [name for name, _, _ in pending[index:]]
                     logger.warning(
                         "push_bundle partial deploy",
                         scope=scope,
                         committed=len(deployed),
-                        remaining=len(pending) - len(deployed),
+                        remaining=len(remaining),
                         error=str(e),
                     )
                     break
@@ -525,7 +546,6 @@ class TerrariumFilesAdapter:
             if staging.exists():
                 await asyncio.to_thread(shutil.rmtree, staging, ignore_errors=True)
         if commit_error is not None:
-            remaining = [rel for rel, _, _ in pending if rel not in set(deployed)]
             return {
                 "deployed": deployed,
                 "conflicts": [],
@@ -534,6 +554,14 @@ class TerrariumFilesAdapter:
                 "error": commit_error,
             }
         return {"deployed": deployed, "conflicts": []}
+
+
+async def _holds(path: Path, expected_hash: str) -> bool:
+    """Whether ``path`` can be read and has the content of ``expected_hash``."""
+    try:
+        return await _hash_file_async(path) == expected_hash
+    except OSError:
+        return False
 
 
 def _hash_bytes(data: bytes | bytearray) -> str:

@@ -11,14 +11,14 @@ tags:
 
 ## 一个你大概已经观察到的现象
 
-过去两年里，出现了非常多 Agent 产品：Claude Code、Codex、OpenClaw、Gemini CLI、Hermes Agent、OpenCode，还有很多很多。它们彼此都真的不一样：不同的工具介面、不同的控制器回圈、不同的记忆策略、不同的多 Agent设计。
+过去两年里，出现了非常多 Agent 产品：Claude Code、Codex、OpenClaw、Gemini CLI、Hermes Agent、OpenCode，还有很多很多。它们彼此都真的不一样：不同的工具介面、不同的控制器回圈、不同的记忆策略、不同的多 Agent 设计。
 
 但它们也都从零开始重做同一层基底：
 
 - 一个会从 LLM 串流并解析工具调用的控制器
 - 一层工具注册表与派发层
 - 处理 `/loop`、背景工作、idle check 的触发器系统
-- 一个为了上下文隔离而设计的子 Agent机制
+- 一个为了上下文隔离而设计的子 Agent 机制
 - 一个或多个互动介面的输入与输出 plumbing
 - session、持久化、resume
 - 某种形式的多 Agent wiring
@@ -44,7 +44,7 @@ tags:
 给一份具体清单方便校准：
 
 - 一套统一的事件模型。用户输入、计时器触发、工具完成、频道消息，全都用同一种信封。
-- 六模块Creature 抽象。参见 [what-is-an-Agent](what-is-an-agent.md)。
+- 六模块生物抽象。参见 [what-is-an-Agent](what-is-an-agent.md)。
 - 一层 session 系统，同时负责运行时持久化与可搜寻的知识库。
 - 一个多 Agent wiring 层（terrarium），它纯粹是结构性的，本身没有自己的 LLM。
 - Python-native 的组合方式：每个模块都是 Python class，每个 Agent 都是一个 async Python value。
@@ -54,7 +54,7 @@ tags:
 
 ## KohakuTerrarium 不是
 
-- **不是 Agent 产品**。 你不会「执行 KohakuTerrarium」；你会执行一只用它建出来的 Creature。如果你想先试用现成Creature，展示用的是 [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) 套件。
+- **不是 Agent 产品**。 你不会「执行 KohakuTerrarium」；你会执行一只用它建出来的生物。如果你想先试用现成生物，展示用的是 [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) 套件。
 - **不是 workflow engine**。 这里没有任何地方假设你的 Agent 会照固定步骤序列前进。
 - **不是通用 LLM wrapper**。 它不打算变成那个样子。
 
@@ -66,4 +66,4 @@ tags:
 
 - [什么是 Agent](what-is-an-agent.md)：这个框架围绕的定义。
 - [边界](../boundaries.md)：什么情况 KT 适合，什么情况不适合。
-- [kt-biome](https://github.com/Kohaku-Lab/kt-biome)：展示用Creature与 plugin 套件。
+- [kt-biome](https://github.com/Kohaku-Lab/kt-biome)：展示用生物与 plugin 套件。

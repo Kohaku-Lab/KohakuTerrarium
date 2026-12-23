@@ -4,9 +4,10 @@ A worker answers the host, which manages the worker's own logins this way. The
 host answers workers, which get the logins their creatures use and nothing else.
 """
 
+import asyncio
 from typing import Any
 
-from kohakuterrarium.errors import LLMNotConfiguredError
+from kohakuterrarium.errors import LLMNotConfiguredError, error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.adapters.studio.lending import (
@@ -21,6 +22,7 @@ from kohakuterrarium.llm.codex.auth import (
     refresh_subscription_tokens,
 )
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
+from kohakuterrarium.llm.profiles.resolve import unresolved_model
 from kohakuterrarium.studio.identity.api_keys import (
     get_existing_key,
     list_keys_payload,
@@ -52,10 +54,12 @@ class StudioIdentityAdapter:
     def __init__(self, lab_node: LabRegistrar) -> None:
         self._node = lab_node
         self._lending = LoginLending(lab_node)
+        self._codex_login: asyncio.Task[dict[str, Any]] | None = None
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         logger.info("lab adapter registered", namespace=self.NAMESPACE)
 
     def detach(self) -> None:
+        self._end_codex_login()
         self._node.unregister_app_extension(self.NAMESPACE)
         logger.info("lab adapter detached", namespace=self.NAMESPACE)
 
@@ -67,14 +71,14 @@ class StudioIdentityAdapter:
         except LLMNotConfiguredError as e:
             return {"error": {"kind": "not_found", "message": str(e)}}
         except KeyError as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except (LookupError,) as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("studio.identity handler failed: %s", msg.type)
-            return {"error": {"kind": "identity", "message": str(e)}}
+            return {"error": {"kind": "identity", "message": error_text(e)}}
 
     def _check_lent(self, msg: AppMessage, provider: Any) -> None:
         """Raise when a worker asks for a login its creatures do not use."""
@@ -105,6 +109,10 @@ class StudioIdentityAdapter:
                 return self._op_remove_key(msg.body)
             case "codex_login":
                 return await self._op_codex_login()
+            case "codex_login_code":
+                return await self._op_codex_login_code()
+            case "codex_login_wait":
+                return await self._op_codex_login_wait()
             case "codex_status":
                 return codex_get_status()
             case "grok_status":
@@ -156,7 +164,7 @@ class StudioIdentityAdapter:
         profile = profile_record(f"{provider}/{name}" if provider else name)
         if profile is not None:
             return {"profile": profile}
-        raise KeyError(f"no LLM profile named {name!r}")
+        raise KeyError(str(unresolved_model(name, provider or "")))
 
     def _op_save_key(self, body: dict[str, Any]) -> dict[str, Any]:
         provider = body.get("provider")
@@ -179,6 +187,39 @@ class StudioIdentityAdapter:
         """Authenticate Codex on this node because its tokens are process-bound."""
         result = await codex_login_async()
         return result
+
+    async def _op_codex_login_code(self) -> dict[str, Any]:
+        """Begin a sign-in by code in place of an earlier one; answers with the code."""
+        self._end_codex_login()
+        shown: asyncio.Future[dict[str, Any]] = (
+            asyncio.get_running_loop().create_future()
+        )
+
+        def show(url: str, code: str, seconds: int) -> None:
+            shown.set_result({"url": url, "code": code, "seconds": seconds})
+
+        login = asyncio.create_task(codex_login_async(way="code", on_device_code=show))
+        self._codex_login = login
+        await asyncio.wait({login, shown}, return_when=asyncio.FIRST_COMPLETED)
+        return shown.result() if shown.done() else self._codex_login_end(login)
+
+    async def _op_codex_login_wait(self) -> dict[str, Any]:
+        """Answer once the sign-in that ``codex_login_code`` began has ended."""
+        login = self._codex_login
+        if login is None:
+            raise ValueError("no Codex sign-in has begun on this machine")
+        await asyncio.wait({login})
+        return self._codex_login_end(login)
+
+    @staticmethod
+    def _codex_login_end(login: asyncio.Task[dict[str, Any]]) -> dict[str, Any]:
+        if login.cancelled():
+            raise ValueError("another Codex sign-in took the place of this one")
+        return login.result()
+
+    def _end_codex_login(self) -> None:
+        if self._codex_login is not None:
+            self._codex_login.cancel()
 
     async def _op_codex_reset_consume(self, body: dict[str, Any]) -> dict[str, Any]:
         """Redeem a reset credit using this node's process-bound Codex account."""

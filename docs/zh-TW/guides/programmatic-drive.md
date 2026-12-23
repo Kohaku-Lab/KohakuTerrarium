@@ -123,7 +123,7 @@ drive_id = view.record.drive_id
 
 ### actor、所有權與 operator 旗標
 
-- 由呼叫者擁有的 **creature scope** 的 Drive 不需要提升——那是任何生物
+- 由呼叫者擁有的 **生物 scope** 的 Drive 不需要提升——那是任何生物
   （以及下文的自服務工具）的基線能力。
 - 建立一個 **graph scope** 的 Drive、指派給另一隻生物、或轉移所有權都是
   圖權限操作。一個普通的 `user:` actor 不持有它；受信的嵌入式呼叫者傳
@@ -208,11 +208,11 @@ kind 可以要求一個具名驗證器、一個特定的審批 actor 類別，�
 
 | 工具 | 作用範圍 | 它做什麼 |
 |---|---|---|
-| `drive_create` | 每隻 creature | 建立一個 **你擁有的** Drive，scope 到你並指派給你。 |
-| `drive_status` | 每隻 creature | 列出你的與你底下生物的 Drive，或按 `drive_id` 取一個。 |
-| `drive_update` | 每隻 creature | CAS 更新一個你擁有的 Drive。 |
-| `drive_report` | 每隻 creature | 向一個擁有或被指派的 Drive 追加進度 / 證據。 |
-| `drive_transition` | 每隻 creature | 設定你的或你底下生物的 Drive 的狀態；讓指派給你的 Drive 繼續、等待或標為卡住；提議完成。 |
+| `drive_create` | 每隻生物 | 建立一個 **你擁有的** Drive，scope 到你並指派給你。 |
+| `drive_status` | 每隻生物 | 列出你的與你底下生物的 Drive，或按 `drive_id` 取一個。 |
+| `drive_update` | 每隻生物 | CAS 更新一個你擁有的 Drive。 |
+| `drive_report` | 每隻生物 | 向一個擁有或被指派的 Drive 追加進度 / 證據。 |
+| `drive_transition` | 每隻生物 | 設定你的或你底下生物的 Drive 的狀態；讓指派給你的 Drive 繼續、等待或標為卡住；提議完成。 |
 | `group_drive` | 僅特權節點 | 建立圖擁有的 Drive；在圖內 assign / reassign / unassign、轉移所有權、喚醒、退休、修復或重放死信。 |
 
 `group_drive` 是 [特權節點](../concepts/multi-agent/privileged-node.md)的

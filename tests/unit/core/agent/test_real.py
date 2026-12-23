@@ -43,6 +43,7 @@ from kohakuterrarium.core.events import (
     create_user_input_event,
 )
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
+from kohakuterrarium.core.termination import TerminationDecision
 from kohakuterrarium.core.turn import TurnCapture
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.store import SessionStore
@@ -434,6 +435,30 @@ class TestTermination:
         agent = make_agent(termination={"max_turns": 5})
         assert agent._termination_checker is not None
         assert agent._termination_checker.config.max_turns == 5
+
+    async def test_a_plugin_stops_a_creature_without_limits_of_its_own(
+        self, make_agent
+    ):
+        class _Stopper(BasePlugin):
+            name = "stopper"
+            said = ""
+
+            def contribute_termination_check(self):
+                return lambda ctx: TerminationDecision(
+                    ctx.last_output == self.said, "enough"
+                )
+
+        agent = make_agent()
+        plugin = _Stopper()
+        plugin.said = "stop here"
+        agent.plugins.register(plugin)
+        await agent.start()
+        try:
+            assert agent._check_termination(["go on"]) is False
+            assert agent._check_termination(["stop here"]) is True
+            assert agent._termination_checker.reason == "enough"
+        finally:
+            await agent.stop()
 
 
 # ── _process_event drops events when stopped ─────────────────────
@@ -3761,6 +3786,26 @@ class TestWireTriggerNotifications:
         finally:
             await agent.stop()
 
+    async def test_the_notice_of_a_message_in_parts_carries_its_text(self, make_agent):
+        from kohakuterrarium.core.events import TriggerEvent
+
+        agent = make_agent()
+        await agent.start()
+        try:
+            parts = [
+                {"type": "text", "text": "look at this"},
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA"}},
+            ]
+            context = {"channel": "team", "sender": "human", "raw_content": parts}
+            evt = TriggerEvent(type="channel_message", content=parts, context=context)
+            agent.trigger_manager.on_trigger_fired("trigger_xyz", evt)
+            shown = evt.notice.metadata["content"]
+            assert isinstance(shown, str)
+            assert shown.startswith("look at this\n[")
+            assert "base64" not in shown
+        finally:
+            await agent.stop()
+
     async def test_a_trigger_fired_while_idle_shows_as_its_turn_starts(
         self, make_agent
     ):
@@ -3774,6 +3819,30 @@ class TestWireTriggerNotifications:
             await agent._process_event(evt)
             fired = agent._recorder.activities_of_type("trigger_fired")
             assert [a.detail.split("]")[0] for a in fired] == ["[trigger_idle"]
+        finally:
+            await agent.stop()
+
+    async def test_the_notice_of_a_message_with_parts_is_text(self, make_agent):
+        picture = "data:image/png;base64," + "A" * 5000
+        raw = [
+            {"type": "text", "text": "hello team"},
+            {"type": "image_url", "image_url": {"url": picture}},
+        ]
+        agent = make_agent()
+        await agent.start()
+        try:
+            evt = TriggerEvent(
+                type="channel_message",
+                content=raw,
+                context={"channel": "c1", "sender": "human", "raw_content": raw},
+            )
+            agent.trigger_manager.on_trigger_fired("trigger_c1", evt)
+            shown = evt.notice.metadata["content"]
+            assert shown.startswith("hello team\n")
+            assert "AAAA" not in shown
+            quiet = TriggerEvent(type="timer", content="tick", context={})
+            agent.trigger_manager.on_trigger_fired("trigger_t", quiet)
+            assert quiet.notice.metadata["content"] == ""
         finally:
             await agent.stop()
 

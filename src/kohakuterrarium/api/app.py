@@ -64,10 +64,12 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestEndedError,
     RequestTimeoutError,
 )
+from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.media_types import media_type
 
 logger = get_logger(__name__)
 
@@ -86,6 +88,7 @@ from kohakuterrarium.api.routes import lab_clients as lab_clients_route
 from kohakuterrarium.api.routes import lab_status as lab_status_route
 from kohakuterrarium.api.routes import metrics as metrics_route
 from kohakuterrarium.api.routes import nodes as nodes_route
+from kohakuterrarium.api.routes import own_node
 from kohakuterrarium.api.link.routes import router as link_router
 from kohakuterrarium.api.routes import setup as setup_route
 from kohakuterrarium.api.routes.attach import files as catalog_attach_files
@@ -114,6 +117,7 @@ from kohakuterrarium.api.routes.identity import api_keys as identity_api_keys
 from kohakuterrarium.api.routes.identity import audit as identity_audit
 from kohakuterrarium.api.routes.identity import codex as identity_codex
 from kohakuterrarium.api.routes.identity import grok as identity_grok
+from kohakuterrarium.api.routes.identity import computer as identity_computer
 from kohakuterrarium.api.routes.identity import config_files as identity_config_files
 from kohakuterrarium.api.routes.identity import llm as identity_llm
 from kohakuterrarium.api.routes.identity import mcp as identity_mcp
@@ -121,6 +125,7 @@ from kohakuterrarium.api.routes.identity import (
     session_summary as identity_session_summary,
 )
 from kohakuterrarium.api.routes.identity import settings as identity_settings
+from kohakuterrarium.api.routes.identity import node as identity_node
 from kohakuterrarium.api.routes.identity import spawn as identity_spawn
 from kohakuterrarium.api.routes.identity import (
     module_defaults as identity_module_defaults,
@@ -133,6 +138,7 @@ from kohakuterrarium.api.routes.persistence import (
     search_index as persistence_search_index,
 )
 from kohakuterrarium.api.routes.persistence import open_sessions as persistence_open
+from kohakuterrarium.api.routes.persistence import pearls as persistence_pearls
 from kohakuterrarium.api.routes.persistence import projects as persistence_projects
 from kohakuterrarium.api.routes.persistence import (
     restore_state as persistence_restore_state,
@@ -200,6 +206,7 @@ from kohakuterrarium.api.ws import search_build as ws_search_build
 from kohakuterrarium.api.ws import observer as ws_observer
 from kohakuterrarium.api.ws import pty as ws_pty
 from kohakuterrarium.api.ws import runtime_graph as ws_runtime_graph
+from kohakuterrarium.api.ws import screen as ws_screen
 from kohakuterrarium.api.ws import trace as ws_trace
 
 _FILE_ERROR_STATUS = {
@@ -227,6 +234,8 @@ def kt_error_status(exc: KTError) -> int:
         return 404
     if isinstance(exc, NodeLostError):
         return 502
+    if isinstance(exc, NodeStoppedError):
+        return 503
     if isinstance(exc, WorkspaceFileError):
         return _FILE_ERROR_STATUS.get(exc.code, 400)
     if isinstance(exc, ConflictError):
@@ -509,6 +518,7 @@ def create_app(
     app.include_router(
         persistence_projects.router, prefix="/api/projects", tags=["projects"]
     )
+    app.include_router(persistence_pearls.router, prefix="/api/pearls", tags=["pearls"])
 
     # Registry and config prefixes mount the catalog routers directly so existing
     # frontend URLs and concern-specific URLs share one implementation.
@@ -616,6 +626,7 @@ def create_app(
     app.include_router(ws_search_build.router, tags=["ws"])
     app.include_router(ws_observer.router, tags=["ws"])
     app.include_router(ws_pty.router, tags=["ws"])
+    app.include_router(ws_screen.router, tags=["ws"])
     app.include_router(ws_runtime_graph.router, tags=["ws"])
     app.include_router(ws_trace.router, tags=["ws"])
 
@@ -720,6 +731,11 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
         identity_session_summary.router, prefix="/api/settings", tags=["identity"]
     )
     app.include_router(identity_spawn.router, prefix="/api/settings", tags=["identity"])
+    app.include_router(identity_node.router, prefix="/api/settings", tags=["identity"])
+    app.include_router(own_node.router, prefix="/api/node", tags=["system"])
+    app.include_router(
+        identity_computer.router, prefix="/api/settings", tags=["identity"]
+    )
     app.include_router(
         identity_settings.router, prefix="/api/settings", tags=["identity"]
     )
@@ -843,8 +859,11 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
         app.mount("/assets", HashedAssets(directory=assets_dir), name="assets")
 
     index_html = static_dir / "index.html"
-    index_headers = {"Cache-Control": "no-cache"}
     static_dir_resolved = static_dir.resolve()
+
+    def _index() -> FileResponse:
+        headers = {"Cache-Control": "no-cache"}
+        return FileResponse(str(index_html), media_type="text/html", headers=headers)
 
     def _resolve_static_path(full_path: str) -> Path | None:
         """Return an existing file only when it resolves beneath ``static_dir``."""
@@ -867,13 +886,13 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
     async def spa_fallback(full_path: str):
         # Common case: ``GET /`` → index.html, no filesystem walk.
         if not full_path:
-            return FileResponse(str(index_html), headers=index_headers)
+            return _index()
         # Real-file path: off-load the existence check so a slow disk
         # doesn't stall the event loop.  ``FileResponse`` itself
         # streams via anyio's threadpool, so once we've decided what
         # to serve the body transfer is non-blocking.
         target = await run_in_io_executor(_resolve_static_path, full_path)
         if target is not None:
-            return FileResponse(str(target))
+            return FileResponse(str(target), media_type=media_type(target))
         # Everything else → index.html (Vue Router handles client-side routing).
-        return FileResponse(str(index_html), headers=index_headers)
+        return _index()

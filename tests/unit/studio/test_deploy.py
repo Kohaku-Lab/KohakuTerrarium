@@ -31,63 +31,6 @@ class _FakeSender:
         return self._response
 
 
-# ── _walk_creature_files ─────────────────────────────────────
-
-
-class TestWalkCreatureFiles:
-    def test_missing_path(self, tmp_path):
-        with pytest.raises(deploy_mod.DeployError, match="does not exist"):
-            deploy_mod._walk_creature_files(tmp_path / "ghost")
-
-    def test_not_a_directory(self, tmp_path):
-        f = tmp_path / "file.txt"
-        f.write_text("x")
-        with pytest.raises(deploy_mod.DeployError, match="not a directory"):
-            deploy_mod._walk_creature_files(f)
-
-    def test_empty_directory(self, tmp_path):
-        with pytest.raises(deploy_mod.DeployError, match="no files found"):
-            deploy_mod._walk_creature_files(tmp_path)
-
-    def test_walks_files(self, tmp_path):
-        (tmp_path / "config.yaml").write_text("name: alice")
-        (tmp_path / "system.md").write_text("prompt")
-        out = deploy_mod._walk_creature_files(tmp_path)
-        assert "config.yaml" in out
-        assert "system.md" in out
-
-    def test_skips_git_and_pycache(self, tmp_path):
-        (tmp_path / "config.yaml").write_text("name: alice")
-        git_dir = tmp_path / ".git"
-        git_dir.mkdir()
-        (git_dir / "HEAD").write_text("ref")
-        cache_dir = tmp_path / "__pycache__"
-        cache_dir.mkdir()
-        (cache_dir / "x.pyc").write_text("x")
-        out = deploy_mod._walk_creature_files(tmp_path)
-        assert "config.yaml" in out
-        assert ".git/HEAD" not in out
-        assert "__pycache__/x.pyc" not in out
-
-    def test_file_too_large(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(deploy_mod, "MAX_BUNDLE_FILE_BYTES", 10)
-        big = tmp_path / "big.txt"
-        big.write_text("a" * 100)
-        with pytest.raises(deploy_mod.DeployError, match="exceeds"):
-            deploy_mod._walk_creature_files(tmp_path)
-
-
-# ── _hash ────────────────────────────────────────────────────
-
-
-class TestHash:
-    def test_hash_is_sha256(self):
-        import hashlib
-
-        h = deploy_mod._hash(b"data")
-        assert h == hashlib.sha256(b"data").hexdigest()
-
-
 # ── deploy_creature_to_node ──────────────────────────────────
 
 
@@ -128,9 +71,10 @@ class TestDeployCreatureToNode:
                 "partial": True,
                 "deployed": ["a"],
                 "remaining": ["b"],
+                "error": "failed to commit 'b': disk full",
             }
         )
-        with pytest.raises(deploy_mod.DeployError, match="partial"):
+        with pytest.raises(deploy_mod.DeployError, match="partial.*disk full"):
             await deploy_mod.deploy_creature_to_node(sender, "worker-1", tmp_path)
 
     async def test_missing_target_path_raises(self, tmp_path):
@@ -158,13 +102,13 @@ class TestDeployCreatureToNode:
     async def test_workspace_walk_runs_off_the_loop(self, tmp_path, monkeypatch):
         (tmp_path / "config.yaml").write_bytes(b"name: alice")
         witness = LoopWitness(asyncio.get_running_loop())
-        walk = deploy_mod._walk_creature_files
+        walk = deploy_mod.read_folder
 
         def observed_walk(root):
             witness.observe()
             return walk(root)
 
-        monkeypatch.setattr(deploy_mod, "_walk_creature_files", observed_walk)
+        monkeypatch.setattr(deploy_mod, "read_folder", observed_walk)
         sender = _FakeSender(response={"target_path": "/remote/alice"})
 
         out = await deploy_mod.deploy_creature_to_node(sender, "worker-1", tmp_path)

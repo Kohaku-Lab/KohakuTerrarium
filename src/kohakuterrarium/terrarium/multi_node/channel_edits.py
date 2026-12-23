@@ -1,18 +1,27 @@
-"""Change or remove a channel on every machine its graph runs on."""
+"""Change or remove a channel on every machine its graph runs on.
 
-from collections.abc import Awaitable, Callable
+A machine that is away when a channel is removed drops it when its part runs again.
+"""
+
+from collections.abc import Awaitable, Callable, Collection
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo, TopologyDelta
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.deleted_channels import DeletedChannel
 from kohakuterrarium.terrarium.multi_node.group.parts import gather_parts
 from kohakuterrarium.terrarium.multi_node.group.settle import settle
+from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
         MultiNodeTerrariumService,
     )
+
+logger = get_logger(__name__)
 
 
 async def update_channel(
@@ -34,7 +43,11 @@ async def remove_channel(
     service: "MultiNodeTerrariumService", graph_id: str, name: str
 ) -> TopologyDelta:
     """Remove the channel; parts that only it held together are apart afterwards."""
+    record = record_of(service)
     async with service._cluster_lock():
+        team = record.team_of(service, graph_id)
+        absent = team - graph_homes(service).keys() - {graph_id}
+        users = _users(await gather_parts(service, team), name) if absent else set()
         members = cluster_members_for(service, graph_id)
         parts = await gather_parts(service, [sid for _node, sid in members])
         deltas, failed = await _each_holder(
@@ -43,6 +56,10 @@ async def remove_channel(
             name,
             lambda worker, sid: worker.remove_channel(sid, name),
         )
+        if deltas:
+            for away in absent:
+                note = DeletedChannel(away, name, frozenset(users), frozenset(team))
+                record.deleted_channels.add(note)
         if not members:
             if failed:
                 raise failed[0]
@@ -58,6 +75,85 @@ async def remove_channel(
         new_graph_ids=[gid for delta in deltas for gid in delta.new_graph_ids],
         affected_creatures={c for d in deltas for c in d.affected_creatures},
     )
+
+
+async def drop_deleted_channels(service: "MultiNodeTerrariumService") -> bool:
+    """Remove from parts that run again what their team deleted; whether any was."""
+    notes = record_of(service).deleted_channels
+    if not notes:
+        return False
+    await service.list_creatures()
+    dropped = False
+    for note in notes.of(graph_homes(service)):
+        try:
+            dropped |= await _drop(service, note)
+        except Exception as exc:
+            logger.warning(
+                "a deleted channel is still there",
+                graph_id=note.graph_id,
+                channel=note.name,
+                error=str(exc),
+            )
+        else:
+            notes.settle(note)
+    return dropped
+
+
+def _users(parts: list[dict[str, Any]], name: str) -> set[str]:
+    """The creatures that listen to or send on a channel."""
+    return {
+        creature_id
+        for part in parts
+        for channel in part["channels"]
+        if channel["name"] == name
+        for creature_id in (*channel["listeners"], *channel["senders"])
+    }
+
+
+def _with_channel(
+    part: dict[str, Any], name: str, users: Collection[str]
+) -> dict[str, Any]:
+    """A part as it was while its ``users`` were still on the channel."""
+    here = sorted({one["creature_id"] for one in part["creatures"]} & set(users))
+    if not here or _users([part], name):
+        return part
+    channel = {"name": name, "listeners": here, "senders": here}
+    return {**part, "channels": [*part["channels"], channel]}
+
+
+async def _drop(service: "MultiNodeTerrariumService", note: DeletedChannel) -> bool:
+    """Remove a channel from one part, unless the others have one of that name again."""
+    graph_id, name = note.graph_id, note.name
+    async with service._cluster_lock():
+        homes = graph_homes(service)
+        members = cluster_members_for(service, graph_id)
+        # A host that was started again may not know the team yet.
+        team = {(homes[sid], sid) for sid in note.team if sid in homes}
+        others = [one for one in sorted({*members, *team}) if one[1] != graph_id]
+        listed = await ask_each(
+            (sid, service.service_for(node).list_channels(sid)) for node, sid in others
+        )
+        for _sid, channels in listed:
+            if isinstance(channels, BaseException):
+                raise channels
+            if name in {channel.name for channel in channels}:
+                return False
+        worker = service.service_for(homes[graph_id])
+        if name not in {one.name for one in await worker.list_channels(graph_id)}:
+            return False
+        parts = await gather_parts(service, [sid for _node, sid in members])
+        delta = await worker.remove_channel(graph_id, name)
+        record = record_of(service)
+        record.unheard -= {
+            bridge
+            for bridge in record.unheard
+            if bridge.channel == name
+            and graph_id in (bridge.hearer[1], bridge.sender[1])
+        }
+        if members:
+            before = [_with_channel(part, name, note.users) for part in parts]
+            await settle(service, before, delta.new_graph_ids)
+    return True
 
 
 async def _each_holder(
@@ -89,4 +185,4 @@ async def _each_holder(
     return [answer for answer in answers if answer not in failed], failed
 
 
-__all__ = ["remove_channel", "update_channel"]
+__all__ = ["drop_deleted_channels", "remove_channel", "update_channel"]

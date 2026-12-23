@@ -9,11 +9,23 @@ tags:
 
 # 套件
 
-寫給想在專案之間分享生物 (creature)、生態瓶、工具或外掛的讀者。
+這一頁說明怎麼安裝別人做的生物、工具與外掛，以及怎麼做自己的套件。
 
 一個 KohakuTerrarium 套件就是一個帶 `kohaku.yaml` manifest 的目錄。裡面可以放生物、生態瓶、自訂工具、外掛、觸發器、I/O 模組、程序性 skill、控制器指令、使用者 slash 指令、提示詞片段、framework-hint 覆寫與 LLM preset。`kt install` 會把它放到 `~/.kohakuterrarium/packages/<name>/` 底下，之後就能用 `@<name>/path` 語法參照裡面的任何東西。
 
 概念入門：[邊界](../concepts/boundaries.md)，套件就是框架讓「分享可重用元件」變便宜的方式。
+
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 尋找並安裝 | **資源庫** → **瀏覽** | | `kt marketplace search`、`kt install @<name>` |
+| 從網址或資料夾安裝 | **資源庫** → **從來源安裝** | | `kt install <網址或資料夾>` |
+| 看裝了什麼 | **資源庫** → **已安裝** | 全螢幕（`ctrl+t`）的 Settings（`alt+5`） → **Packages** | `kt list` |
+| 更新 | **資源庫** → **已安裝** → **更新** | | `kt update <name>`、`kt update --all` |
+| 解除安裝 | **資源庫** → **已安裝** → **解除安裝** | | `kt uninstall <name>` |
+| 修改套件的檔案 | **資源庫** → **已安裝** → **編輯檔案** | | `kt edit @<package>/creatures/<name>` |
+| 加入另一個市集 | **資源庫** → 齒輪 **市集來源** | | `kt marketplace add` |
 
 ## 官方套件包：`kt-biome`
 
@@ -126,7 +138,7 @@ KohakuTerrarium 自己所在的環境。在 launcher 管理的安裝（桌面應
 除了 `tools`、`plugins` 與 `llm_presets`，套件現在還可以提供：
 
 - `io:`：由套件解析的輸入 / 輸出模組類別
-- `chat_apps:`：用來聯絡 Gem 的聊天應用（[自訂模組](custom-modules.md#聊天應用)，3.0 新增）
+- `chat_apps:`：用來聯絡 Gem 的聊天應用（[自訂模組](custom-modules.md#聊天應用)）
 - `triggers:`：由套件解析的觸發器類別
 - `skills:`：生物可以發現的程序性 skill 包 (`SKILL.md`)
 - `commands:`：控制器的 `##name##` 指令
@@ -140,6 +152,10 @@ KohakuTerrarium 自己所在的環境。在 launcher 管理的安裝（桌面應
   名稱空間，衝突視為錯誤或必須明確覆寫；
 - 程序性 skill 是例外：後者勝出 (last-wins)，作用域較窄的
   (專案 / 使用者 / 生物) 覆蓋套件附帶的版本。
+
+### 網頁介面的 UI（`ui:`）
+
+套件可以為網頁介面加入設定區塊、分頁、側欄群組、外掛側邊面板，以及聊天中的工具 / 觸發器渲染器。每一項貢獻都指明它的擁有者模組，它的元件用 `useOwner()` 與那個擁有者通訊。schema 見 [UI 擴充](ui-extensions.md)；`kt extension new <name> --ui` 會產生一個可以執行的範例。
 
 ### 自訂 LLM 後端 (`llm_backends:`)
 
@@ -350,12 +366,12 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # 這次呼叫繞過快取
 
 ### 從 app 裡瀏覽
 
-桌面 / 網頁 app 的 **Settings → Extensions** 分頁現在是雙欄的「Catalog」視圖：**Browse** (市集套件 + Install 按鈕) 與 **Installed** (你本地的集合 + Uninstall 與「Update available」徽章)。背後跑的是同一套 `@<name>` 安裝流程，所以 CLI 的 `kt install @kt-biome` 和在 app 裡點 Install 走的是同一條程式路徑。
+網頁介面與桌面應用程式的 **資源庫** 頁面有 **瀏覽**（市集，可以直接安裝）、**已安裝**（你的套件，可以更新與解除安裝）與 **模組**（套件帶來的內容）。背後跑的是同一套 `@<name>` 安裝流程，所以 CLI 的 `kt install @kt-biome` 和在 app 裡點安裝 走的是同一條程式路徑。
 
 ## 探索指令
 
 ```bash
-kt list                         # 已安裝套件 + 本地 agent
+kt list                         # 已安裝套件 + 本地生物
 kt info path/or/@pkg/creature   # 單一設定的細節
 kt extension list               # 所有套件提供的工具/外掛/preset
 kt extension info my-pack       # 套件 metadata + 內容物

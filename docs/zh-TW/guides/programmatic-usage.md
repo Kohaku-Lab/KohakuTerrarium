@@ -1,6 +1,6 @@
 ---
 title: 程式化使用
-summary: 用你自己的 Python 程式驅動 Agent、Terrarium 與 Creature：有型別的輪次、嚴格的錯誤、引擎持有的工作階段。
+summary: 用你自己的 Python 程式驅動 Agent、生態瓶與生物：有型別的輪次、嚴格的錯誤、引擎持有的工作階段。
 tags:
   - guides
   - python
@@ -76,6 +76,25 @@ asyncio.run(main())
 `agent.run_forever()` 是舊式的自主主迴圈 (由輸入模組 + 觸發器
 驅動 agent，直到輸入結束)，`kt run` 走的就是它。
 腳本幾乎都該改用 `run` / `run_stream`。
+
+## 並行的請求與取消
+
+同一個 agent 上並行的 `run()`、`run_event()` 與 `run_stream()` 請求，依先進先出的順序各自成為一個回合，各有自己的結果。它們共用 agent 的對話歷史。一般的互動輸入與背景完成仍照平常的方式合併。
+
+取消呼叫方的 task 只會撤回它自己的請求。還在排隊的請求不會執行；進行中的請求會中斷它的控制器與前景 job。清理之後會重新拋出取消。明確放到背景的 job 不受影響。取消請求不會丟掉排隊中無關的 Drive 送達，也不會回報為使用者停止；那是 `agent.interrupt()` 的作用。
+
+進行中的逾時或取消最多再等十秒做清理。provider 或輸出 sink 需要更久時，agent 會保持忙碌直到它真正結束；後面的請求繼續等待。已經發生的副作用與已接受的工作階段寫入不會回復。
+
+提早停止迭代時，請明確關閉你擁有的串流。關閉 `creature.attach()` 得到的觀察者，只會卸下那個觀察者。
+
+```python
+from contextlib import aclosing
+
+async with aclosing(agent.run_stream("Inspect the project.")) as events:
+    async for event in events:
+        if should_stop(event):
+            break  # aclosing withdraws this stream's request
+```
 
 ## 什麼會拋錯、什麼時候拋
 

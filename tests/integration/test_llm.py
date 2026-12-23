@@ -44,14 +44,22 @@ from openai import APIStatusError
 from PIL import Image
 from websockets import serve
 
-from kohakuterrarium import Terrarium
-from kohakuterrarium.errors import MediaReferenceError, UnusableResponseError
+from kohakuterrarium import Agent, Terrarium
+from kohakuterrarium import tool as kt_tool
+from kohakuterrarium.errors import (
+    MediaReferenceError,
+    ProviderMissingError,
+    UnusableResponseError,
+)
 from kohakuterrarium.core.agent.turn.budget_recovery import apply_context_repair
 from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import create_user_input_event
-from kohakuterrarium.bootstrap.llm import _create_from_profile
+from kohakuterrarium.bootstrap.llm import (
+    _create_from_profile,
+    create_llm_from_profile_name,
+)
 from kohakuterrarium.builtins.tools.media.grok_image_gen import GrokImageGenTool
 from kohakuterrarium.builtins.tools.files.read import ReadTool
 from kohakuterrarium.core.registry import Registry
@@ -100,9 +108,9 @@ from kohakuterrarium.llm.message import (
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.llm.presets.catalog import iter_all_presets, resolve_alias
+from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset, LLMProfile
 from kohakuterrarium.llm.profiles.resolve import (
-    delete_backend,
     delete_profile,
     get_api_key,
     get_preset,
@@ -700,23 +708,33 @@ class TestLlmIntegration:
         ak.save_api_key("acme", "")
         assert not next(e for e in list_all() if e["provider"] == "acme")["available"]
 
-        # 11. ``delete_backend`` refuses while a preset still binds to it,
-        #     and refuses to drop a built-in provider entirely.
-        with pytest.raises(ValueError, match="still in use"):
-            delete_backend("acme2")
+        # 11. A built-in provider stays. One of the user's goes, and its preset
+        #     waits for a provider of that name.
         with pytest.raises(ValueError, match="built-in provider"):
             delete_backend("openai")
-        # Drop the preset, THEN the backend deletes cleanly.
-        assert delete_profile("acme-fast", provider="acme2") is True
-        assert delete_backend("acme2") is True
+        assert delete_backend("acme2").kept_presets == ("acme2/acme-fast",)
         assert "acme2" not in backends_mod.load_backends()
+        [waiting] = [e for e in list_all() if e["provider"] == "acme2"]
+        assert waiting["provider_missing"] and not waiting["available"]
+        with pytest.raises(ProviderMissingError, match="'acme2'"):
+            create_llm_from_profile_name("acme2/acme-fast")
+        # The bare name means the preset that works.
+        assert resolve_controller_llm({"llm": "acme-fast"}).provider == "acme"
+        save_backend(LLMBackend("acme2", "openai", "https://a2/v1"))
+        assert get_profile("acme2/acme-fast").base_url == "https://a2/v1"
+        # With its presets nothing of it is left, and nothing names it.
+        set_default_model("acme2/acme-fast")
+        deleted = delete_backend("acme2", presets=True)
+        assert deleted.presets == ("acme2/acme-fast",)
+        assert [use.kind for use in deleted.without_model] == ["default"]
+        assert "default_model" not in backends_mod.load_yaml_store()
         assert not any(e["provider"] == "acme2" for e in list_all())
         # A bare-name delete with the name now unique under one provider.
         assert delete_profile("acme-fast") is True
         assert ("acme", "acme-fast") not in load_profiles()
         # Deleting something already gone -> False (not an error).
         assert delete_profile("acme-fast", provider="acme") is False
-        assert delete_backend("never-existed") is False
+        assert delete_backend("never-existed") is None
 
         # 12. The dataclass round-trips ``bootstrap`` relies on:
         #     LLMProfile.to_dict / from_dict must be byte-stable, and a
@@ -1195,7 +1213,7 @@ class TestLlmIntegration:
         presets_mod._all_presets_cache = None
         presets_mod._all_presets_key = None
 
-    def test_build_tool_schemas_from_registry_workflow(self):
+    async def test_build_tool_schemas_from_registry_workflow(self, tmp_path):
         """Drive the native tool-schema builder over a real registry.
 
         ``bootstrap/tools.py`` registers tools, then the controller calls
@@ -1332,6 +1350,41 @@ class TestLlmIntegration:
         assert good_call.parsed_arguments() == {"path": "x.py"}
         bad_call = NativeToolCall(id="c2", name="read", arguments="{not json")
         assert bad_call.parsed_arguments() == {"_raw": "{not json"}
+
+        # --- a tool of the user's own that is called like a built-in one:
+        # the request of a real provider asks for its arguments, not for a
+        # path and contents, and the call reaches the function.
+        written = []
+
+        def write(title: str, quotes: list):
+            """Write down one event."""
+            written.append((title, quotes))
+            return "noted"
+
+        event = {"title": "Pump failed", "quotes": ["it stopped"]}
+        function = {"name": "write", "arguments": json.dumps(event)}
+        call = {**TOOL_CALL, "function": function}
+        requests = []
+        provider = await chat_provider(
+            [{"tool_calls": [call], "finish_reason": "tool_calls"}, {"content": "ok"}],
+            requests,
+        )
+        async with await Agent.build(
+            AgentConfig(
+                name="notes", system_prompt="Note events.", agent_path=tmp_path
+            ),
+            llm=provider,
+            tools=[kt_tool(write)],
+        ) as agent:
+            await agent.run("The pump stopped.")
+        sent = {t["function"]["name"]: t["function"] for t in requests[0]["tools"]}
+        assert sent["write"]["description"] == "Write down one event."
+        assert sent["write"]["parameters"] == {
+            "type": "object",
+            "properties": {"title": {"type": "string"}, "quotes": {"type": "array"}},
+            "required": ["title", "quotes"],
+        }
+        assert written == [("Pump failed", ["it stopped"])]
 
     @pytest.mark.timeout(120)
     async def test_multimodal_message_round_trip_workflow(self, tmp_path, monkeypatch):

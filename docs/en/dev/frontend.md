@@ -9,7 +9,7 @@ tags:
 # Frontend architecture
 
 Developer reference for the Vue 3 web dashboard. Covers the component
-tree, store design, WebSocket protocols, and how to add new panels.
+tree, store design, WebSocket protocols, and how to add a view.
 
 ## Dev loop
 
@@ -41,149 +41,56 @@ built bundle as part of the installed package.
 
 - **Vue 3.5+** with `<script setup>` composition API
 - **Pinia 3** for state management (options API stores for chat,
-  composition API for layout/canvas/palette)
+  composition API for canvas/palette)
 - **Vite** (rolldown-vite) with UnoCSS, unplugin-auto-import,
-  unplugin-vue-components, unplugin-vue-router
+  unplugin-vue-components
 - **Element Plus 2.11** for dialogs, dropdowns, selects, tooltips
 - **Monaco Editor** for code editing
 - **Vditor** for rich markdown editing
-- **xterm.js** for the terminal panel
+- **xterm.js** for the terminal
 - **highlight.js** for canvas code viewer
-- **splitpanes** (legacy, used in old SplitPane.vue component only)
 
 ## Directory structure
 
 ```
 src/kohakuterrarium-frontend/src/
-├── App.vue                    # Root: NavRail + router-view + global composables
-├── main.js                    # Pinia + router + panel registration (sync!)
-├── style.css                  # Theme variables, font stacks
-├── components/
-│   ├── chat/                  # ChatPanel, ChatMessage, ToolCallBlock
-│   ├── chrome/                # AppHeader, StatusBar, ModelSwitcher,
-│   │                            CommandPalette, ToastCenter
-│   ├── common/                # StatusDot, SplitPane, GemBadge, MarkdownRenderer
-│   ├── editor/                # EditorMain, MonacoEditor, VditorEditor,
-│   │                            FileTree, FileTreeNode, EditorStatus
-│   ├── layout/                # WorkspaceShell, LayoutNode, EditModeBanner,
-│   │                            PanelHeader, PanelPicker, SavePresetModal,
-│   │                            NavRail, NavItem, Zone*.vue (legacy)
-│   ├── panels/                # ActivityPanel, StatePanel, FilesPanel,
-│   │                            CreaturesPanel, CanvasPanel, SettingsPanel,
-│   │                            DebugPanel, TerminalPanel
-│   │   ├── canvas/            # CodeViewer, MarkdownViewer, HtmlViewer
-│   │   ├── debug/             # LogsTab, TraceTab, PromptTab, EventsTab
-│   │   └── settings/          # ModelTab, PluginsTab, ExtensionsTab, etc.
-│   ├── registry/              # ConfigCard
-│   └── status/                # StatusDashboard (large tabbed status panel)
-├── composables/
-│   ├── useKeyboardShortcuts.js  # Ctrl+1..6, Ctrl+Shift+L, Ctrl+K
-│   ├── useBuiltinCommands.js    # Palette command registry
-│   ├── useAutoTriggers.js       # Canvas notification, error→debug
-│   ├── useArtifactDetector.js   # Scans chat for code blocks → canvas store
-│   ├── useLogStream.js          # /ws/logs WebSocket composable
-│   └── useFileWatcher.js        # /ws/files WebSocket composable (unused on Windows)
-├── stores/
-│   ├── chat.js                # WebSocket chat, messages, runningJobs, tokenUsage
-│   ├── layout.js              # Presets, panels, edit mode, split tree mutations
-│   ├── layoutPanels.js        # Panel + preset registration (called from main.js)
-│   ├── canvas.js              # Artifact detection + storage
-│   ├── files.js               # Touched files derived from chat events
-│   ├── memory.js              # The notes in the creatures' memory
-│   ├── palette.js             # Command palette registry + fuzzy search
-│   ├── notifications.js       # Toast + history
-│   ├── instances.js           # Running instance list
-│   ├── editor.js              # Open files, active file, tree
-│   ├── theme.js               # Dark/light toggle
-│   └── ...
-├── pages/
-│   ├── instances/[id].vue     # Main instance view (WorkspaceShell)
-│   ├── editor/[id].vue        # Editor-focused view (WorkspaceShell)
-│   ├── detached/[key].vue     # Pop-out single panel
-│   ├── panel-debug.vue        # Debug page: each panel as a tab
-│   ├── index.vue, new.vue, sessions.vue, registry.vue, settings.vue
-│   └── ...
-└── utils/
-    ├── api.js                 # Axios HTTP client (all REST endpoints)
-    └── layoutEvents.js        # CustomEvent bus for cross-component actions
+├── main.js, App.vue           # start, router, the frame of the page
+├── style.css, print.css, fonts.css  # theme variables, the printed page, fonts
+├── features/                  # one folder per subject, with its components, stores and helpers
+│   ├── session/               # a session: chat, graph, status, workspace, debug, settings, dock, side, touch
+│   ├── chat/                  # transcript, messages, tool calls, composer, markdown, widgets, the chat store
+│   ├── shell/                 # list on the left, tabs, phone shell, new session, palette, windows, updates
+│   ├── graph/ drives/ canvas/ memory/ models/ editor/ catalog/ studio/ history/
+│   ├── cluster/ lab/ accounts/ settings/ setup/ guests/ attention/
+│   └── gems/ symbionts/
+├── design/                    # controls and layout parts without a subject
+├── platform/                  # API client, sockets, preferences, languages, theme, hosts, desktop bridge
+├── ext/                       # the host of UI extensions and the SDK
+└── public/chat/               # what the shared chat package offers to other apps
 ```
 
-## Layout system
+## Layout of a session
 
-### Binary split tree
+`features/session/SessionShellV2.vue` draws the six pages of a session. `features/session/model/registry.js` says which
+component draws what, and each loads on first use:
 
-The layout is a recursive binary tree where each node is:
+- `TABS`: a whole page of the session.
+- `WIDGETS`: a floating widget of the dock; pinned, it fills the side view.
+- `SIDES`: a view beside the chat.
 
-```js
-// Split: two children with a draggable divider
-{ type: "split", direction: "horizontal"|"vertical", ratio: 0-100, children: [Node, Node] }
+`provideSessionV2` gives every part the session's context (`features/session/model/sessionContext.js`): the instance, the
+open page, and the functions that open a widget or a side view.
 
-// Leaf: renders one panel
-{ type: "leaf", panelId: "chat" }
-```
+## Where a file goes
 
-`LayoutNode.vue` is the recursive renderer. For splits, it renders two
-children in a flex container with a pointer-captured drag handle. For
-leaves, it resolves the panel component from the layout store and
-renders it via `<component :is>`.
-
-### Panel registration
-
-Panels are registered in `stores/layoutPanels.js` at app startup
-(synchronous, before `app.mount()`):
-
-```js
-layout.registerPanel({
-  id: "chat",
-  label: "Chat",
-  description: "The conversation with the focused creature.",
-  component: ChatPanel,
-});
-```
-
-The `component` is wrapped in `markRaw()` internally so Vue reactivity
-doesn't wrap it. `description` is the English fallback shown in the
-panel picker and palette; `utils/i18n.js` translates both label and
-description by panel id. Pass `hidden: true` for an alias a legacy
-preset still references but users should never be offered; such panels
-stay resolvable but drop out of `layout.visiblePanelList`.
-
-### Presets
-
-Presets are tree definitions with an id, label, and optional shortcut:
-
-```js
-const CHAT_FOCUS = {
-  id: "chat-focus",
-  label: "Chat Focus",
-  shortcut: "Ctrl+1",
-  tree: hsplit(70, leaf("chat"), vsplit(40, leaf("status-tab"), leaf("state"))),
-};
-```
-
-Helper functions `hsplit(ratio, left, right)`, `vsplit(ratio, top, bottom)`,
-and `leaf(panelId)` create the tree nodes concisely. `DEFAULT_PRESET_ID`
-names the preset every fresh attach tab lands on; the instance's shape
-never picks a different one.
-
-### Panel props
-
-Route pages (e.g., `pages/instances/[id].vue`) provide runtime props to
-panels via Vue's `provide("panelProps", computed(() => ({...})))`. The
-`LayoutNode` injects this and passes the appropriate slice to each leaf
-component based on `panelId`.
-
-### Edit mode
-
-`layout.enterEditMode()` deep-clones the active preset. All tree
-mutations (replace, split, close) operate on the clone.
-`layout.exitEditMode()` restores the original. `layout.saveEditMode()`
-persists the clone (user presets only).
+A file belongs to the feature whose subject it is about. `design/` takes what has no subject, `platform/` what every
+feature needs and that knows none of them. `platform` imports only `platform`; `design` imports `design` and
+`platform`. A folder holds at most about 25 files; split it by subject before that.
 
 ## WebSocket protocols
 
-### Chat (`/ws/creatures/{agent_id}` or `/ws/terrariums/{id}`)
-Existing; managed by `stores/chat.js`. Streams text chunks, tool
+### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)
+Existing; managed by `features/chat/store/chat.js`. Streams text chunks, tool
 start/done, token usage, session info, compaction events.
 
 Upstream model recovery uses transient `type: "model_recovery"` frames with
@@ -199,7 +106,7 @@ describe the model connection, independently of the browser's `wsStatus`.
 Server process log tail. Messages: `{type: "meta"|"line"|"error", ...}`.
 Lines parsed into `{ts, level, module, text}`.
 
-### Terminal (`/ws/terminal/{agent_id}`)
+### Terminal (`/ws/sessions/{session_id}/creatures/{creature_id}/pty`)
 PTY shell in the agent's working directory. Messages:
 - Client → Server: `{type: "input", data: "..."}`, `{type: "resize", rows, cols}`
 - Server → Client: `{type: "output", data: "..."}`, `{type: "error", data: "..."}`
@@ -209,20 +116,15 @@ File system watcher (watchfiles). Messages:
 `{type: "ready"|"change"|"error", ...}`. Changes include path + action
 (added/modified/deleted). Currently unreliable on Windows.
 
-## Adding a new panel
+## Adding a view to a session
 
-1. Create `components/panels/MyPanel.vue`
-2. Register in `stores/layoutPanels.js`:
-   ```js
-   import MyPanel from "@/components/panels/MyPanel.vue";
-   layout.registerPanel({ id: "my-panel", label: "My Panel", component: MyPanel });
-   ```
-3. Add to a preset tree:
-   ```js
-   tree: hsplit(50, leaf("chat"), leaf("my-panel"))
-   ```
-4. If the panel needs runtime props (like `instance`), add an entry to
-   the route page's `panelProps` computed.
+1. Create the component under `features/session/` (`dock/widgets/`, `side/`, or a folder for a page).
+2. Name it in `WIDGETS`, `SIDES` or `TABS` of `features/session/model/registry.js`.
+3. Add its button in `features/session/model/sessionModel.js` (`MORE_ITEMS`, `dockItems` or `SESSION_TABS`).
+4. Add its texts (`widget.<id>.title`, `side.<id>.title` or `tab.<id>`) in `features/session/model/strings/`, in every
+   language.
+
+A view that belongs to a package is a [UI extension](../guides/ui-extensions.md) instead.
 
 ## Canvas publications
 
@@ -230,7 +132,7 @@ The canvas detector observes tool-result replacements as well as transcript
 growth, so a background completion can update an older message while the
 controller is idle. Tool jobs retain their `canvas_preview` metadata in live
 events and persisted history. For earlier records missing that metadata,
-successful `canvas_image` results supply the image and path directly.
+successful `canvas` image results supply the image and path directly.
 
 Canvas dismissal records are browser-local and scoped by attach target. Tool
 job IDs identify publications across live/replayed messages and relative versus
@@ -241,7 +143,7 @@ message IDs, so their dismissal across live-to-history rekeying is best effort.
 
 A creature with the `ui.view` plugin can propose a change to a view the
 user has open (issue #626). The pieces live in
-`components/chat/widgets/view/`:
+`features/chat/widgets/view/`:
 
 - `views.js` is the view registry, internal for now. A view registers
   `{id, kind, owner, title, state(), revision(), actions}`, and optionally
@@ -279,7 +181,7 @@ user has open (issue #626). The pieces live in
   The renderer is `hidden` in every window: the bar on the view is the UI
   and the tool-call block is the chat's record.
 
-The Trace tab is the one view today (`components/sessions/trace/traceView.js`):
+The Trace tab is the one view today (`features/history/viewer/trace/traceView.js`):
 `session.trace:<owner>`, state `{errors_only, agent}`, target the agent
 its picker shows, action `set_errors_only`. Its revision moves on every
 Trace filter change (the picker included) or rebinding. Picker values are
@@ -291,7 +193,7 @@ same way.
 
 ## Theme
 
-`stores/theme.js` manages dark/light mode. Components use
+`platform/theme/theme.js` manages dark/light mode. Components use
 `useThemeStore().dark` reactively. CSS uses `html.dark` class for dark
 mode overrides. UnoCSS `dark:` prefix works throughout.
 

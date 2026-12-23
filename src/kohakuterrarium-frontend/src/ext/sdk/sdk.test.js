@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
-import { useInstancesStore } from "@/stores/instances"
-import { useTabsStore } from "@/stores/tabs"
-import { useChatStore } from "@/stores/chat"
+import { useInstancesStore } from "@/features/shell/store/instances"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useChatStore } from "@/features/chat/store/chat"
 
 import * as Sdk from "@/ext/sdk/index"
 import * as Mock from "@/ext/sdk/mock"
@@ -17,7 +17,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import {
-  ELEMENT_PLUS_SOURCE,
+  elementPlusSource,
   importMap,
   proxySource,
   stripThemeVariables,
@@ -151,24 +151,37 @@ describe("UI SDK surface", () => {
     const source = proxySource("vue", ["ref", "computed", "default", "not-an-ident", "ref"])
     expect(source).toContain('globalThis.__KT_SHARED__.load("vue")')
     expect(source).toContain("export const { computed, ref } = __m")
-    expect(JSON.parse(importMap())).toEqual({
-      imports: {
-        vue: "/ext-shared/vue.js",
-        "element-plus": "/ext-shared/element-plus.js",
-        "@kohakuterrarium/ui-sdk": "/ext-shared/sdk.js",
-      },
-    })
-    expect(ELEMENT_PLUS_SOURCE).toContain('export * from "./vendor/element-plus.mjs"')
+    expect(elementPlusSource("css", "esm")).toContain('export * from "./vendor/element-plus.mjs?v=')
+  })
+
+  it("gives a shared file a new address when its content changes", () => {
+    const files = {
+      "ext-shared/vue.js": "a",
+      "ext-shared/element-plus.js": elementPlusSource("css", "esm"),
+      "ext-shared/sdk.js": "c",
+    }
+    const { imports } = JSON.parse(importMap(files))
+    expect(Object.keys(imports)).toEqual(["vue", "element-plus", "@kohakuterrarium/ui-sdk"])
+    expect(imports.vue).toMatch(/^\/ext-shared\/vue\.js\?v=[0-9a-f]{8}$/)
+
+    const changed = {
+      ...files,
+      "ext-shared/sdk.js": "d",
+      "ext-shared/element-plus.js": elementPlusSource("css", "other"),
+    }
+    const after = JSON.parse(importMap(changed)).imports
+    expect(after.vue).toBe(imports.vue)
+    expect(after["@kohakuterrarium/ui-sdk"]).not.toBe(imports["@kohakuterrarium/ui-sdk"])
+    expect(after["element-plus"]).not.toBe(imports["element-plus"])
   })
 
   it("puts the shared Element Plus stylesheet before the host's own styles", () => {
     document.head.innerHTML = '<style id="host">.el-select{width:auto}</style>'
     const run = new Function(
       "document",
-      ELEMENT_PLUS_SOURCE.split("export ")[0].replace(
-        "import.meta.url",
-        '"http://h/ext-shared/element-plus.js"',
-      ),
+      elementPlusSource("css", "esm")
+        .split("export ")[0]
+        .replace("import.meta.url", '"http://h/ext-shared/element-plus.js"'),
     )
     run(document)
     run(document)

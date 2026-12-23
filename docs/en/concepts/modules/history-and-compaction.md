@@ -101,9 +101,9 @@ A summary loses detail, so a creature writes down what must stay exact:
 the `memory` tool keeps short named notes, and after each compaction they
 stand behind the summary word for word. About 2,000 tokens of notes
 return whole, the newest first; a longer one returns by its beginning and
-the rest by name and first line, which `read` completes. Before a context
-is compacted, a creature that has written nothing for a while is told so
-once.
+the rest by name and first line, which `read` completes. Each says how many
+turns ago it was written and edited, and the creature is told that a later
+change, in the summary or the messages, holds over a note.
 
 You read, change and delete the same notes in the Memory panel of the web
 page, on the Work page of `ktui`, or with `/memory`. The creature is told
@@ -115,7 +115,8 @@ going back to an earlier branch goes back to its notes. `memory: false` in
 a creature's config leaves the tool out.
 
 A note belongs to its session unless it is **kept**: then later sessions
-have it too. The creature keeps one with `where: kept`, you with the
+have it too, for what stays true once the work at hand is done. The
+creature keeps one with `where: kept`, you with the
 bookmark in the Memory panel, in the note's menu in `ktui`, or with
 `/memory keep <name>`. Kept notes are Markdown files in the KT folder, by
 default one folder per project the creatures work in
@@ -152,7 +153,7 @@ with their creature. A creature alone in its graph is not offered this.
 
 ## How we implement it
 
-- `session/store.py`: KohakuVault-backed persistent store.
+- `session/store/`: KohakuVault-backed persistent store.
 - `session/output/output.py`: the output consumer that writes events.
 - `session/resume/resume.py`: replay into a freshly built agent.
 - `session/search/index.py`: FTS5 queries and vector search.

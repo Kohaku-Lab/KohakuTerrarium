@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from kohakuterrarium.core.turn import ReplyCapture
-from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.errors import InvalidRequestError, KTError, NotFoundError
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
@@ -41,7 +41,7 @@ AGAIN_AFTER_ERROR_S = 60
 _SAVE_EVERY_S = 60
 
 
-class SymbiontGoneError(Exception):
+class SymbiontGoneError(KTError):
     """It was sent away, or the engine it worked in was replaced."""
 
 

@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.attach.bridge import bridge_stream, refuse_client
 from kohakuterrarium.studio.attach.session_creature import (
     ANY_SESSION,
@@ -83,4 +84,4 @@ async def watch_files(
         pass
     except Exception as e:
         logger.warning("file watch ended", agent_id=agent_id, error=str(e))
-        await refuse_client(websocket, text=str(e))
+        await refuse_client(websocket, text=error_text(e))

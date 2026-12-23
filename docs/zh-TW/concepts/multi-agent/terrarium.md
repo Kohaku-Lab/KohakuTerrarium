@@ -18,7 +18,7 @@ tags:
 以及拓樸變更時跟著走的記帳。每個行程一個引擎；同一個引擎裡可以共存
 多個互不相連的圖。
 
-獨立 agent 是引擎裡的 **1-creature 圖**。多生物團隊則是用頻道連起來的
+獨立 agent 是引擎裡的 **只有一隻生物的圖**。多生物團隊則是用頻道連起來的
 **連通圖**。你以前稱為「生態瓶」的設定檔，現在是一份 **recipe**：
 「加這些生物、宣告這些頻道、接這些邊」的序列，由引擎執行。引擎本身始
 終存在；recipe 只是把它填滿。
@@ -143,7 +143,7 @@ terrarium:
 - `terrarium/engine/engine.py`：`Terrarium` 類別。每個行程一個。擁有拓樸狀態、live 生物、environment、掛著的 session store、訂閱者列表。是 async context manager (`async with Terrarium() as t:`)，並附 classmethod factory (`from_recipe`、`with_creature`、`resume`，最後一個尚未實作)。
 - `terrarium/graph/topology.py`：純資料 graph 模型 (`TopologyState`、
   `GraphTopology`、`ChannelInfo`、`TopologyDelta`)。沒有 live agent 參
-  考；不需 asyncio 就能測。連通分量透過 BFS 在「creature ↔ channel」
+  考；不需 asyncio 就能測。連通分量透過 BFS 在「生物 ↔ channel」
   二部圖上算出；mutation 會回傳一個 delta 描述 `merge` /
   `split` / `nothing`。引擎在它上面疊 live state。
 - `terrarium/creature/host.py`：`Creature`，引擎對每隻生物的 wrapper。把以前獨立 agent 與頻道感知的兩個面合成同一個型別。
@@ -159,13 +159,13 @@ terrarium:
 
 - **明確分工的專家團隊。** 兩隻 `swe` 生物透過 `tasks` / `review` / `feedback` 頻道拓樸協作，而 reviewer 角色則由 prompt 驅動。
 - **面向使用者的特權節點。** 見 [privileged-node](privileged-node.md)。它讓使用者只和一隻 agent 對話，再由那隻 agent 去編排整個團隊。
-- **透過輸出接線建立確定性的 pipeline 邊。** 在生物設定裡宣告它的回合結束輸出要自動流向下一階段，不需要依賴 LLM 記得呼叫 `send_message`。
+- **透過輸出接線建立確定性的 pipeline 邊。** 在生物設定裡宣告它的回合結束輸出要自動流向下一階段，不需要依賴 LLM 記得呼叫 `send_channel`。
 - **熱插拔專家。** 不需重啟，就能在工作階段中途加入新生物；現有頻道會直接接上。可以透過命令式 API（`Terrarium.add_creature`、`connect`、`disconnect`）使用，也可以由圖中的生物透過[群組工具](../glossary.md#group-tools--群組工具)（`group_add_node`、`group_channel`、`group_wire`、…）呼叫。
 - **非破壞式監看。** 用 `EventFilter` 訂閱引擎事件流：頻道訊息會和拓樸、生命週期、工具事件一起流過來，而不會與任何 consumer 競爭。
 
 ## 與頻道並存的輸出接線
 
-頻道是原本的答案，而且現在仍然是正確答案，適合處理**條件性與選用流量**：會批准*或*要求修改的 critic、任何人都可讀的狀態廣播、群聊式側通道。這些都依賴生物自己呼叫 `send_message`。
+頻道是原本的答案，而且現在仍然是正確答案，適合處理**條件性與選用流量**：會批准*或*要求修改的 critic、任何人都可讀的狀態廣播、群聊式側通道。這些都依賴生物自己呼叫 `send_channel`。
 
 輸出接線則是另一條框架層級的路徑：生物在設定裡宣告 `output_wiring`，執行期就會在回合結束時，把 `creature_output` TriggerEvent 直接送進目標的事件佇列。沒有頻道、沒有工具呼叫：這個事件走的是和其他 trigger 相同的路徑。
 

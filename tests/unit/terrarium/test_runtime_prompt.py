@@ -9,6 +9,7 @@ from kohakuterrarium.terrarium import runtime_prompt as rp
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
+from tests.helpers.waiting import wait_until
 from tests.unit.terrarium.tools.team import family, link
 
 # ── build_runtime_graph_section ───────────────────────────────
@@ -148,6 +149,48 @@ class TestBuildRuntimeGraphSection:
         finally:
             await t.shutdown()
 
+    async def test_it_names_every_channel_to_a_privileged_creature(self):
+        t = await (
+            TestTerrariumBuilder()
+            .with_creature("alice")
+            .with_creature("bob")
+            .with_channel("chat")
+            .with_connection("alice", "bob", channel="chat")
+            .build()
+        )
+        try:
+            bob = t.get_creature("bob")
+            await t.add_channel(bob.graph_id, "plans", "what comes next")
+            await t.update_channel(bob.graph_id, "chat", description="small talk")
+            assert "Sending to" not in rp.build_runtime_graph_section(t, bob)
+
+            bob.is_privileged = True
+            out = rp.build_runtime_graph_section(t, bob)
+            heard, sends = out.split("You may send on every channel of the group")
+            assert "- `chat` — small talk" in heard and "plans" not in heard
+            assert "- `plans` — what comes next" in sends
+            assert "- `chat`\n" in sends
+        finally:
+            await t.shutdown()
+
+    async def test_a_new_channel_reaches_the_prompt_of_a_privileged_creature(self):
+        t = await TestTerrariumBuilder().with_creature("alice").build()
+        try:
+            alice = t.get_creature("alice")
+            alice.is_privileged = True
+            shown = []
+            alice.agent.set_system_prompt_section = lambda _name, text: shown.append(
+                text
+            )
+            t._runtime_prompt.attach()
+            await t.add_channel(alice.graph_id, "plans")
+            await wait_until(
+                lambda: any("- `plans`" in text for text in shown), timeout=5
+            )
+        finally:
+            t._runtime_prompt.detach()
+            await t.shutdown()
+
     async def test_privileged_includes_suffix(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
         try:
@@ -261,6 +304,20 @@ class TestRuntimeGraphPrompt:
             assert prompt._task is not None
             prompt.detach()
         finally:
+            await t.shutdown()
+
+    async def test_an_event_right_after_attach_is_not_missed(self):
+        """A recipe adds its creatures before the listener has had a turn."""
+        t = await TestTerrariumBuilder().with_creature("alice").build()
+        prompt = rp.RuntimeGraphPrompt(t)
+        try:
+            prompt.attach()
+            t._emit(EngineEvent(kind=EventKind.CREATURE_ADDED, creature_id="alice"))
+            for _ in range(3):
+                await asyncio.sleep(0)
+            assert "alice" in prompt._pending
+        finally:
+            prompt.detach()
             await t.shutdown()
 
     async def test_attach_no_running_loop_silent(self):

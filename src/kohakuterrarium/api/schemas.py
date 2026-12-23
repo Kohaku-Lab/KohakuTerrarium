@@ -110,6 +110,7 @@ class ChannelSend(BaseModel):
 
     content: str | list[ContentPartPayload]
     sender: str = "human"
+    reply_to: str | None = None
 
 
 class ChannelAdd(BaseModel):

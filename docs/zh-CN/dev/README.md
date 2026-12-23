@@ -22,3 +22,14 @@ tags:
 
 - 贡献流程：Code of Conduct 和 CONTRIBUTING 指南都在仓库根目录。
 - 发布节奏：参见 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)，了解已完成和正在探索的方向。
+
+## 什么时候读什么
+
+- 刚到？从 [CONTRIBUTING.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CONTRIBUTING.md) 开始，再把[内部结构](internals.md)从头到尾浏览一遍。
+- 要加工具、触发器或模块？先读 [../concepts/modules/](../concepts/modules/README.md) 里对应的概念文档。概念文档说明为什么，这一区说明在哪里。
+- 要改 agent 的生命周期或控制器循环？读[内部结构](internals.md)与实现笔记，尤其是[非阻塞压缩](../concepts/impl-notes/non-blocking-compaction.md)与[流式解析](../concepts/impl-notes/stream-parser.md)。
+- 要动持久化？先读[会话持久化](../concepts/impl-notes/session-persistence.md)，再看代码。
+
+## 代码旁边的文档
+
+`src/kohakuterrarium/` 下每个子包都有自己的 `README.md`，说明里面的文件。那是「这里实际放了什么」最准确的描述，请和这一区一起使用。

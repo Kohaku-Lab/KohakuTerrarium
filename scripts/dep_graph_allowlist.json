@@ -360,12 +360,6 @@
     "reason": "Topology mutation helpers are loaded only when --add or --channel is requested."
   },
   {
-    "file": "src/kohakuterrarium/cli/run.py",
-    "function": "_session_preview",
-    "target": "kohakuterrarium.session.store",
-    "reason": "Session storage is loaded only when the resume picker reads a preview."
-  },
-  {
     "file": "src/kohakuterrarium/serving/desktop/attention.py",
     "function": "_mac_available",
     "target": "PyObjCTools",
@@ -394,5 +388,11 @@
     "function": "before_show",
     "target": "kohakuterrarium.serving.desktop.titlebar",
     "reason": "WinForms types are available only after the optional Windows pywebview backend has initialized on its UI thread."
+  },
+  {
+    "file": "src/kohakuterrarium/studio/node/owners.py",
+    "function": "_as_plain_data",
+    "target": "fastapi.encoders",
+    "reason": "A node process starts without the web framework; only a page of a plugin needs its encoder, so it is loaded at the first call."
   }
 ]

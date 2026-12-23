@@ -73,7 +73,7 @@ We treat terrarium as a **proposed architecture** for horizontal
 multi-agent. The pieces work together today: channels for optional /
 conditional traffic, **output wiring** for deterministic pipeline
 edges (a framework-level config that auto-delivers a creature's
-turn-end text into a target's event queue, no `send_message` needed),
+turn-end text into a target's event queue, no `send_channel` needed),
 plus hot-plug, observation, and lifecycle pings to root. kt-biome's
 `auto_research`, `deep_research`, `swe_team`, and `pair_programming`
 terrariums exercise these end-to-end.

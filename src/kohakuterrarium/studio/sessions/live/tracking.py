@@ -10,15 +10,16 @@ from pathlib import Path
 from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
-from kohakuterrarium.studio.sessions.live.registry import live_sessions
+from kohakuterrarium.studio.sessions.live.registry import live_sessions, path_key
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 _LISTENER_ATTR = "_kt_live_listener"
-# Files of the sessions that somebody else in this process loads after a restart.
-_kept: set[str] = set()
+# Files of the sessions that somebody else in this process loads after a restart,
+# and who that is.
+_kept: dict[str, tuple[Path, dict[str, str]]] = {}
 
 
 def _store_path(store: Any) -> str | None:
@@ -28,21 +29,37 @@ def _store_path(store: Any) -> str | None:
     return str(path) if path else None
 
 
-def keep(path: str) -> None:
-    """The caller loads the session with that file itself whenever it is needed."""
-    _kept.add(path)
+def keep(path: str, by: dict[str, str]) -> None:
+    """``by`` loads the session with that file itself whenever it is needed."""
+    _kept[path_key(path)] = Path(path), by
     live_sessions().remove(path)
+
+
+def kept_by(path: str | Path, started_by: Any) -> dict[str, str] | None:
+    """Who keeps the session with that file for itself, else ``None``.
+
+    ``started_by`` is what the file says about its start: a session that was joined
+    with one of the user belongs to the user, whoever loads it.
+    """
+    _path, by = _kept.get(path_key(path), (None, None))
+    kind = started_by.get("kind") if isinstance(started_by, dict) else None
+    return by if by and by.get("kind") == kind else None
+
+
+def kept_files() -> list[tuple[Path, dict[str, str]]]:
+    """Every file that somebody in this process keeps, and who that is."""
+    return list(_kept.values())
 
 
 def release(path: str) -> None:
     """The session with that file is like every other one again."""
-    _kept.discard(path)
+    _kept.pop(path_key(path), None)
 
 
 def mark_live(engine: Any, graph_id: str, store: Any) -> dict | None:
     """Record ``store`` as a live session of ``engine`` (requires blocking)."""
     path = _store_path(store)
-    if path is None or path in _kept:
+    if path is None or path_key(path) in _kept:
         return None
     run_state.thaw(store)
     try:

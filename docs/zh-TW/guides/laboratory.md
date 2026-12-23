@@ -14,6 +14,18 @@ Laboratory 層讓一個**主機**行程協調執行在遠端 **worker** 機器
 上的生物。本指南是實用 how-to。設計理由請見
 [概念 → Laboratory](../concepts/laboratory.md)。
 
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 讓其他機器加入 | | | 在第一台機器上 `kt serve start --mode lab-host` |
+| 加入一台機器 | 設定 → **站點** → **啟動用戶端…** 會寫出指令 | | 在第二台機器上 `kt lab-client` |
+| 在那台機器上啟動生物 | **新工作階段** → **執行於** | | |
+| 給它自己的金鑰 | 設定 → **提供者** → **管理位置** | | 在那台機器上以它的 `KT_CONFIG_DIR` 執行 `kt login` |
+| 中斷或封鎖 | 設定 → **站點** → 那台機器的選單 | | |
+
+伺服器以 `--mode lab-host` 執行時，才會出現 **站點**、**執行於** 與 **管理位置**。
+
 ## 何時使用
 
 在以下情況使用 lab-host 模式：
@@ -153,7 +165,7 @@ worker 會向主機要新的。worker 重新啟動後，需要再次啟動生物
 才會重新借出。若要讓 worker 不依賴主機，請在 worker 上登入 Codex。
 
 worker 只能向主機要求執行生物所需的內容，對其他 worker 只能收發頻道
-訊息。
+訊息。worker 上的生物可以請主機在另一個 worker 上啟動孩子，但不能在主機本身啟動。
 
 ## 在 worker 上生成生物
 
@@ -277,7 +289,7 @@ asyncio.run(main())
 
 1. **共享檔案系統**：主機與 worker 掛載同一個網路 share；
    不需要 deploy。
-2. **`studio.deploy`**：透過 Lab 推送 creature 資料夾：
+2. **`studio.deploy`**：透過 Lab 推送生物資料夾：
 
 ```python
 from pathlib import Path
@@ -315,7 +327,7 @@ Recipe 檔案（目前）不包含每隻生物的節點指定。Studio 的
 會把整份 recipe 部署到一個已連線的 worker，並由該 worker 持有
 session 持久化。同一份 recipe 可以在多個 worker 上執行：一個生物 id
 同一時間只在一個 worker 上使用，第二個團隊會得到帶編號的 id（`coder_2`）。
-若要讓一個 terrarium 橫跨多個 worker，請用
+若要讓一個生態瓶橫跨多個 worker，請用
 命令式方式建構拓樸：
 
 ```python
@@ -462,9 +474,9 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 要讓 worker 擁有自己的 Codex 登入，請在 worker 上登入：
 
 1. Settings → Providers → 把 **Manage on:** 設為你的 worker。
-2. 按 **Codex login**。OAuth 瀏覽器會*在 worker 的機器上*開啟
-   （headless 環境下會印出 device-code URL）。
-3. 完成流程。Token 會落在
+2. 按 **Codex login**。會顯示 worker 的網址和代碼；在任何裝置上
+   輸入代碼即可。
+3. 登入資訊會落在
    `<worker --home-dir>/codex-auth.json`。
 4. 在該 worker 上 spawn 任何使用 Codex-backed model 的生物；
    它透過 local-first IdentityCache 取得本地 token。

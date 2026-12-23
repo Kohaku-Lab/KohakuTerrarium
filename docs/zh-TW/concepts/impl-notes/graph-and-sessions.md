@@ -1,6 +1,6 @@
 ---
 title: 圖與 session
-summary: terrarium 引擎如何計算連通分量、在 mutation 呼叫下變更拓樸，並在自動合併 / 自動分裂中保持 session store 的一致。
+summary: 生態瓶引擎如何計算連通分量、在 mutation 呼叫下變更拓樸，並在自動合併 / 自動分裂中保持 session store 的一致。
 tags:
   - concepts
   - impl-notes
@@ -12,7 +12,7 @@ tags:
 
 ## 這個問題要解決什麼
 
-一個多生物 terrarium 是一張可在執行期變化的圖。三個特性必須同時成
+一個多生物生態瓶是一張可在執行期變化的圖。三個特性必須同時成
 立：
 
 1. **反應式拓樸。** 執行期的心智模型（誰共享 environment、誰共享
@@ -50,7 +50,7 @@ tags:
 拓樸活在一個樸素的 `TopologyState` 值裡：
 
 - `state.graphs: dict[graph_id, GraphTopology]`：每個連通分量一筆。
-  每個 `GraphTopology` 裝它的 creature id、頻道宣告、二部
+  每個 `GraphTopology` 裝它的生物 id、頻道宣告、二部
   listen / send 邊映射。
 - `state.creature_to_graph: dict[creature_id, graph_id]`：反向索
   引，回答「這隻生物在哪個圖？」。
@@ -249,7 +249,7 @@ scratchpad、觸發器）。
   recipe 驅動的拓樸重建。
 - `src/kohakuterrarium/terrarium/events.py`：`EngineEvent` 分類、
   `EventFilter`。
-- `src/kohakuterrarium/session/store.py`：協調器使用的
+- `src/kohakuterrarium/session/store/`：協調器使用的
   `SessionStore` API。
 
 ## 另見

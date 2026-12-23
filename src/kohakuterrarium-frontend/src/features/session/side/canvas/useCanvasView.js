@@ -1,0 +1,219 @@
+/**
+ * What the canvas view does, whatever frame it has: which entry and version is
+ * open, its source and comparison, its menus, and copy, download and restore.
+ * `viewer` is a ref for the component that draws the entry. `menu` is the open
+ * list: "entries", "versions", "more" or "".
+ */
+
+import { computed, ref, watch } from "vue"
+import { ElMessage } from "element-plus"
+
+import { pearlFileName } from "@/features/canvas/cards/pearlText"
+import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
+import { canvasPicture } from "@/features/session/model/files/conversationFiles"
+import { useSessionV2 } from "@/features/session/model/sessionContext"
+import { artifactFileName } from "@/features/session/model/widgets/widgetData"
+import { copyImage, copyText, saveBlob } from "@/platform/clipboard/clipboardMedia"
+import { useI18n } from "@/platform/i18n/i18n"
+import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+
+export function useCanvasView() {
+  const canvas = useSessionCanvas()
+  const ctx = useSessionV2()
+  const { t } = useI18n()
+
+  const viewer = ref(null)
+  const menu = ref("")
+  const source = ref(false)
+  const comparing = ref(false)
+  const restoring = ref(false)
+
+  const active = computed(() => canvas.active.value)
+  const version = computed(() => canvas.version.value)
+  const older = computed(() => !!version.value && version.value !== active.value.pearl.latest)
+  const isPage = computed(
+    () => active.value?.pearl?.kind === "page" || active.value?.local?.type === "html",
+  )
+  const editing = computed(
+    () => !!active.value?.pearl && !older.value && !!canvas.pearls.drafts[active.value.key],
+  )
+  const canEdit = computed(
+    () =>
+      ["page", "doc", "code"].includes(active.value?.pearl?.kind) &&
+      !older.value &&
+      !editing.value &&
+      canvas.canRestore(active.value.pearl),
+  )
+  const hasSource = computed(
+    () =>
+      !editing.value &&
+      (isPage.value ||
+        active.value?.pearl?.kind === "doc" ||
+        active.value?.local?.type === "markdown") &&
+      !(comparing.value && older.value),
+  )
+  const sourceLabel = computed(() => t(source.value ? "pearl.preview" : "pearl.source"))
+
+  // What is open stays open when a newer pearl arrives above it in the list.
+  watch(
+    () => [canvas.settled.value, active.value?.key],
+    ([settled, key]) => {
+      if (settled && key && key !== canvas.pearls.activeKey) canvas.select(key)
+    },
+    { immediate: true },
+  )
+  watch(
+    () => active.value?.key,
+    () => {
+      source.value = false
+      comparing.value = false
+    },
+  )
+  watch(older, (now) => {
+    if (!now) comparing.value = false
+  })
+
+  const actions = computed(() => {
+    const entry = active.value
+    if (!entry || entry.local?.type === "widget" || entry.local?.type === "ktui") return []
+    const running = isPage.value && !editing.value && !source.value && !comparing.value
+    return [
+      running && { id: "reload", icon: "i-carbon-renew", label: t("pearl.reload") },
+      running && { id: "fullscreen", icon: "i-carbon-maximize", label: t("pearl.fullscreen") },
+      running && { id: "openInTab", icon: "i-carbon-new-tab", label: t("pearl.newTab") },
+      { id: "download", icon: "i-carbon-download", label: t("pearl.download") },
+      { id: "copy", icon: "i-carbon-copy", label: t("pearl.copy") },
+    ].filter(Boolean)
+  })
+  const lists = computed(() => ({
+    kind: menu.value,
+    entries: canvas.entries.value,
+    active: active.value,
+    version: version.value,
+    actions: actions.value,
+  }))
+
+  const listEvents = {
+    entry: (entry) => pick(entry.key),
+    version: (item) => pick(active.value.key, item.version_id),
+    remove: (entry) => {
+      canvas.locals.dismissArtifact(entry.local.id)
+      if (!canvas.entries.value.length) menu.value = ""
+    },
+    action: run,
+  }
+
+  function toggle(name) {
+    menu.value = menu.value === name ? "" : name
+  }
+
+  function toggleSource() {
+    source.value = !source.value
+  }
+
+  function pick(key, versionId = "") {
+    menu.value = ""
+    canvas.select(key, versionId)
+  }
+
+  async function run(id) {
+    menu.value = ""
+    if (id === "source") return toggleSource()
+    if (id === "reload" || id === "fullscreen" || id === "openInTab") return viewer.value?.[id]?.()
+    if (id === "copy") {
+      const copied = await copy().then(
+        () => true,
+        () => false,
+      )
+      return copied ? ElMessage.success(t("pearl.copied")) : ElMessage.error(t("pearl.copyFailed"))
+    }
+    try {
+      await download()
+    } catch (error) {
+      ElMessage.error(t("pearl.loadFailed", { error: error?.message || String(error) }))
+    }
+  }
+
+  /** Start to change the text of the open pearl. */
+  async function edit() {
+    const { key, scope, pearl_id, latest, title } = active.value.pearl
+    try {
+      const { text, html } = await pearlsAPI.version(scope, pearl_id, latest.version_id)
+      if (!canvas.pearls.drafts[key])
+        canvas.pearls.setDraft(key, { basedOn: latest.version_id, title, content: text ?? html })
+    } catch (error) {
+      ElMessage.error(
+        t("pearl.loadFailed", {
+          error: error?.response?.data?.detail || error?.message || String(error),
+        }),
+      )
+    }
+  }
+
+  function pearlBlob() {
+    const { scope, pearl_id } = active.value.pearl
+    return pearlsAPI.blob(scope, pearl_id, version.value.version_id)
+  }
+
+  async function download() {
+    const { pearl, local } = active.value
+    if (pearl)
+      return saveBlob(
+        await pearlBlob(),
+        pearlFileName(version.value.title || pearl.title, version.value.media_type),
+      )
+    const blob =
+      local.type === "image"
+        ? await (await fetch(canvasPicture(ctx, local))).blob()
+        : new Blob([local.content], { type: "text/plain" })
+    saveBlob(blob, artifactFileName(local))
+  }
+
+  async function copy() {
+    const { pearl, local } = active.value
+    if (pearl?.kind === "image") return copyImage(pearlBlob())
+    if (pearl) return copyText(await (await pearlBlob()).text())
+    if (local.type === "image")
+      return copyImage(fetch(canvasPicture(ctx, local)).then((response) => response.blob()))
+    return copyText(local.content)
+  }
+
+  async function restore() {
+    restoring.value = true
+    try {
+      await canvas.pearls.restore(active.value.pearl, version.value.version_id)
+    } catch (error) {
+      ElMessage.error(
+        t("pearl.restoreFailed", {
+          error: error?.response?.data?.detail || error?.message || String(error),
+        }),
+      )
+    } finally {
+      restoring.value = false
+    }
+  }
+
+  return {
+    canvas,
+    viewer,
+    menu,
+    source,
+    comparing,
+    restoring,
+    active,
+    version,
+    older,
+    editing,
+    canEdit,
+    edit,
+    hasSource,
+    sourceLabel,
+    actions,
+    lists,
+    listEvents,
+    toggle,
+    toggleSource,
+    run,
+    restore,
+  }
+}

@@ -6,11 +6,11 @@ user code BEFORE the OAuth poll loop completes (the original
 ``/codex-login`` route blocks until success and never surfaces the
 device code to the UI).
 
-The route wraps ``login_async(on_device_code=...)`` from
+The route wraps ``login_async`` from
 :mod:`kohakuterrarium.studio.identity.codex.oauth`. We replace that
 with deterministic stubs so the tests never touch the real OAuth
-endpoints + can drive every emit case (device_code → completed,
-device_code → error, worker-node 400).
+endpoints + can drive every emit case (page or code → completed or
+error, and the code of a worker).
 """
 
 import json
@@ -20,6 +20,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.routes.identity import codex as codex_mod
+from kohakuterrarium.llm.sign_in.failure import SignInFailed
 
 
 @pytest.fixture
@@ -48,7 +49,7 @@ class TestStreamHappyPath:
     def test_device_code_then_completed(self, client, monkeypatch):
         # Stub login_async so it fires on_device_code once + returns
         # the success envelope.
-        async def fake_login(*, on_device_code=None, open_browser=True):
+        async def fake_login(*, way, on_browser_url, on_device_code, open_browser):
             assert on_device_code is not None
             await on_device_code("https://example.test/codex/device", "ABCD-EFGH", 600)
             return {"status": "ok", "expires_at": 1234567890.0}
@@ -72,7 +73,7 @@ class TestStreamHappyPath:
 
 class TestStreamErrorPath:
     def test_emits_error_event_when_login_raises(self, client, monkeypatch):
-        async def fake_login(*, on_device_code=None, open_browser=True):
+        async def fake_login(*, way, on_browser_url, on_device_code, open_browser):
             raise RuntimeError("simulated oauth failure")
 
         monkeypatch.setattr(codex_mod, "login_async", fake_login)
@@ -88,22 +89,79 @@ class TestStreamErrorPath:
         assert not any(e["event"] == "completed" for e in events)
 
 
-class TestStreamWorkerNodeRefused:
-    def test_worker_node_param_returns_400(self, client, monkeypatch):
-        # Even if a stub login function exists, the route MUST reject
-        # any non-empty / non-_host node value because cross-node
-        # event streaming isn't wired in 1.5.0.
-        async def fake_login(
-            *, on_device_code=None, open_browser=True
-        ):  # pragma: no cover
-            raise AssertionError("login_async should not run for worker node")
+class TestStreamErrorWords:
+    def test_a_message_written_for_people_comes_without_its_type(
+        self, client, monkeypatch
+    ):
+        async def fake_login(**_):
+            raise SignInFailed("denied", service="ChatGPT")
 
         monkeypatch.setattr(codex_mod, "login_async", fake_login)
+        resp = client.post("/api/settings/codex-login-stream")
+        assert _parse_ndjson(resp.text) == [
+            {"event": "error", "message": "ChatGPT did not allow it."}
+        ]
 
+
+class TestStreamWay:
+    def test_the_browser_way_streams_the_page(self, client, monkeypatch):
+        async def fake_login(*, way, on_browser_url, on_device_code, open_browser):
+            assert (way, open_browser) == ("browser", False)
+            await on_browser_url("https://auth.example/authorize")
+            return {"status": "ok", "expires_at": 1.0}
+
+        monkeypatch.setattr(codex_mod, "login_async", fake_login)
+        resp = client.post("/api/settings/codex-login-stream?way=browser")
+        assert _parse_ndjson(resp.text) == [
+            {"event": "browser_url", "url": "https://auth.example/authorize"},
+            {"event": "completed", "expires_at": 1.0},
+        ]
+
+    def test_without_a_choice_it_is_the_code(self, client, monkeypatch):
+        ways = []
+
+        async def fake_login(*, way, **_):
+            ways.append(way)
+            return {"status": "ok", "expires_at": 1.0}
+
+        monkeypatch.setattr(codex_mod, "login_async", fake_login)
+        client.post("/api/settings/codex-login-stream")
+        assert ways == ["code"]
+        refused = client.post("/api/settings/codex-login-stream?way=telepathy")
+        assert refused.status_code == 422
+
+
+class TestStreamOfAWorker:
+    def test_the_code_of_the_worker_is_streamed(self, client, monkeypatch):
+        asked = []
+
+        async def fake_call(service, node, type_, body=None, *, timeout):
+            asked.append((node, type_))
+            if type_ == "codex_login_code":
+                return {"url": "https://x/device", "code": "AB-12", "seconds": 900}
+            return {"status": "ok", "expires_at": 5.0}
+
+        monkeypatch.setattr(codex_mod, "call_node_identity", fake_call)
+        resp = client.post("/api/settings/codex-login-stream?node=worker-1&way=browser")
+        assert asked == [
+            ("worker-1", "codex_login_code"),
+            ("worker-1", "codex_login_wait"),
+        ]
+        assert _parse_ndjson(resp.text) == [
+            {
+                "event": "device_code",
+                "verification_url": "https://x/device",
+                "user_code": "AB-12",
+                "expires_in": 900,
+            },
+            {"event": "completed", "expires_at": 5.0},
+        ]
+
+    def test_a_worker_that_is_away_is_said_in_the_stream(self, client):
         resp = client.post("/api/settings/codex-login-stream?node=worker-1")
-        assert resp.status_code == 400
-        body = resp.json()
-        assert "Streaming Codex login" in body["detail"]
+        [event] = _parse_ndjson(resp.text)
+        assert event["event"] == "error"
+        assert "'worker-1' is not a connected lab node" in event["message"]
 
 
 class TestStreamHeartbeat:
@@ -119,7 +177,7 @@ class TestStreamHeartbeat:
 
         monkeypatch.setattr(codex_mod, "HEARTBEAT_INTERVAL", 0.05)
 
-        async def fake_login(*, on_device_code=None, open_browser=True):
+        async def fake_login(*, way, on_browser_url, on_device_code, open_browser):
             await on_device_code("https://ex.test/codex/device", "ABCD", 600)
             # Simulate the device-code poll window with a silent
             # gap long enough that 2-3 heartbeats fire at 50ms.
@@ -158,7 +216,7 @@ class TestStreamOpenBrowserFlag:
         # SSH it spawns an irrelevant local-X browser.
         seen = {}
 
-        async def fake_login(*, on_device_code=None, open_browser=True):
+        async def fake_login(*, way, on_browser_url, on_device_code, open_browser):
             seen["open_browser"] = open_browser
             return {"status": "ok", "expires_at": 0.0}
 
@@ -180,7 +238,7 @@ class TestStreamCallbackContract:
 
         callback_fired = asyncio.Event()
 
-        async def fake_login(*, on_device_code=None, open_browser=True):
+        async def fake_login(*, way, on_browser_url, on_device_code, open_browser):
             await on_device_code("https://ex.test/codex/device", "XYZ-123", 300)
             callback_fired.set()
             # Tiny await so the queue puts both events before close.

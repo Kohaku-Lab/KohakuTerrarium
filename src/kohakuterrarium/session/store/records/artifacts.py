@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.utils.file.path import real_path
 
 
 def carried_name(path: str) -> str:
@@ -46,32 +47,43 @@ def artifacts_dir_for(session_path: Path) -> Path:
     return target
 
 
-def _resolved(path: Path) -> Path:
-    """``path`` with its links followed.
+def _folder_before_upgrade(artifacts: Path) -> Path | None:
+    """The artifacts folder of the session file that ``artifacts``' was made from."""
+    stem = artifacts.name.removesuffix(".kohakutr.artifacts")
+    if stem == artifacts.name:
+        return None
+    older = real_path(artifacts.with_name(f"{stem}.artifacts"))
+    return older if older.parent == real_path(artifacts).parent else None
 
-    Windows leaves its long-path prefix on a file that appears at that moment.
-    """
-    text = str(path.resolve())
-    if text.startswith("\\\\?\\") and not text.startswith("\\\\?\\UNC\\"):
-        return Path(text[4:])
-    return Path(text)
+
+def has_artifacts(session_path: Path) -> bool:
+    """Whether the session file has artifacts, its own or those from before an upgrade."""
+    artifacts = artifacts_folder(session_path)
+    older = _folder_before_upgrade(artifacts)
+    return artifacts.is_dir() or (older is not None and older.is_dir())
 
 
 def resolve_artifact_file(artifacts: Path, filepath: str) -> Path:
-    """Resolve an existing artifact without allowing traversal or symlink escapes."""
+    """Resolve an existing artifact without allowing traversal or symlink escapes.
+
+    A file made before the session was upgraded to a newer format is found too.
+    """
     if not filepath:
         raise InvalidRequestError("empty filepath")
     rel = Path(filepath)
     if rel.is_absolute() or any(part in ("..", "") for part in rel.parts):
         raise InvalidRequestError("invalid filepath")
-    candidate = _resolved(artifacts / rel)
+    candidate = real_path(artifacts / rel)
     try:
-        candidate.relative_to(_resolved(artifacts))
+        candidate.relative_to(real_path(artifacts))
     except ValueError:
         raise InvalidRequestError("path escapes artifacts")
-    if not candidate.is_file():
+    if candidate.is_file():
+        return candidate
+    older = _folder_before_upgrade(artifacts)
+    if older is None:
         raise NotFoundError("artifact not found")
-    return candidate
+    return resolve_artifact_file(older, filepath)
 
 
 def artifact_target(artifacts_dir: Path, filename: str) -> Path:
@@ -81,8 +93,8 @@ def artifact_target(artifacts_dir: Path, filename: str) -> Path:
     """
     safe_rel = resolve_artifact_relpath(filename)
     path = artifacts_dir / safe_rel
-    resolved = _resolved(path)
-    art_root = _resolved(artifacts_dir)
+    resolved = real_path(path)
+    art_root = real_path(artifacts_dir)
     try:
         resolved.relative_to(art_root)
     except ValueError:

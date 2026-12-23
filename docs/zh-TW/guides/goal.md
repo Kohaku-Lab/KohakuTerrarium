@@ -14,11 +14,22 @@ tags:
 **內建** 外掛 + 註冊項發布：`GoalPlugin`
 （`kohakuterrarium.builtins.plugins.goal`）與 `GoalDriveRegistration`
 （`kohakuterrarium.terrarium.drive.goal`）。兩者都內建於程式碼樹，但
-**預設停用**——你按 agent 逐一啟用它們，就和其它內建外掛（sandbox /
+**預設停用**——你按生物逐一啟用它們，就和其它內建外掛（sandbox /
 budget / permgate / compact）一樣。Drive 做持久的工作；Goal 加上一個
 人類友善的斜線命令和一個叫 `goal` 的 kind。因為它只是一個組合，`/goal`
 所做的一切也都能透過 [programmatic 指南](programmatic-drive.md)裡的通用
 Drive 工具和 API 觸達。
+
+## 在哪裡設定
+
+目標是生物會跨越許多輪持續進行、直到達成的事。
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
+|---|---|---|---|
+| 在這個 KT 允許目標 | 設定 → **生物執行** → **註冊項** → `goal` | | `kt config drive set registration:goal on` |
+| 讓生物有 `/goal` | 工作階段的 **設定** → **工具與外掛** → **外掛** → `goal` | `/plugin` → `goal` | 生物設定的 `plugins:` |
+| 設定目標 | 在聊天裡輸入 `/goal <objective>`，或 **驅動** → **新增目標** | `/goal <objective>`，或在 Work 頁（`alt+3`）按 `n` | |
+| 暫停、修改或結束 | **驅動** | Work | `kt drive` |
 
 ## 兩個獨立開關
 
@@ -28,7 +39,7 @@ Drive 工具和 API 觸達。
 | 開關 | 它是什麼 | 你如何啟用它 |
 |---|---|---|
 | `goal` **註冊項** | 確定性的 `kind="goal"` 策略：schema、感知 autonomy 的就緒、投影、終態驗證器。 | 在 [Drive 設定](../reference/configuration.md)裡啟用內建的 `goal` 註冊項，或把 `GoalDriveRegistration()` 傳給 `Terrarium(drive_registrations=[...])`。 |
-| `GoalPlugin` | 選用的內建外掛，貢獻 `/goal` 命令和一段簡短的 Goal 語義 prompt。 | 在外掛面板（`/plugin`、web/TUI 的 Plugins 分頁）裡啟用它，或把它列進某隻生物的 `plugins:` 設定，或 `agent.add_plugin(GoalPlugin())`。 |
+| `GoalPlugin` | 選用的內建外掛，貢獻 `/goal` 命令和一段簡短的 Goal 語義 prompt。 | 在外掛面板（`/plugin`、工作階段的設定）裡啟用它，或把它列進某隻生物的 `plugins:` 設定，或 `agent.add_plugin(GoalPlugin())`。 |
 
 - **啟用 `GoalPlugin` 不會啟用 `goal` 註冊項**，反之亦然。它們是兩個獨立的
   內建開關——一個在外掛面板，另一個在 Drive 設定。
@@ -56,7 +67,7 @@ registrations:
 ```
 
 然後透過啟用內建外掛來讓某隻生物啟用 `/goal`——在外掛面板（`/plugin`、
-web/TUI 的 Plugins 分頁），或把它列進生物設定：
+工作階段的設定），或把它列進生物設定：
 
 ```yaml
 # 一隻 creature 的 config.yaml
@@ -109,7 +120,7 @@ async with Terrarium(
 paused / waiting / blocked 的 Goal 繼續並給它一個回合；對一個活躍的 manual
 Goal 它就只是喚醒。加上 id，它也能把一個已取消的 Goal 連同原有的一切重新
 開始。在仍有其他存活 Goal 時設定新 Goal 會把那些 Goal 報告
-出來；每個生物的活躍 Goal 上限由執行期強制執行，到達上限時命令會提示你
+出來；每隻生物的活躍 Goal 上限由執行期強制執行，到達上限時命令會提示你
 先暫停或取消一個。
 
 暫停、卡住或取消的 Goal，不論是誰停下的，都可以由你、受派的生物、團隊裡在它
@@ -160,9 +171,9 @@ Goal 它就只是喚醒。加上 id，它也能把一個已取消的 Goal 連同
 
 | 建立路徑 | 預設 owner | 預設受指派者 | 誰可以完全管理它 |
 |---|---|---|---|
-| 人類 `/goal set ...` | 已認證使用者 | 聚焦的 creature | 使用者 / 管理員；受指派者可報告 + 提議 |
-| Web / TUI Goal 表單 | 已認證使用者 | 所選 creature | 使用者 / 管理員；受指派者可報告 + 提議 |
-| Creature 呼叫 `drive_create(kind="goal")` | 那隻 creature | 那隻 creature | 那隻 creature / 管理員 |
+| 人類 `/goal set ...` | 已認證使用者 | 聚焦的生物 | 使用者 / 管理員；受指派者可報告 + 提議 |
+| Web / TUI Goal 表單 | 已認證使用者 | 所選生物 | 使用者 / 管理員；受指派者可報告 + 提議 |
+| 生物呼叫 `drive_create(kind="goal")` | 那隻生物 | 那隻生物 | 那隻生物 / 管理員 |
 | 特權 `group_drive` 建立 | 圖或所選 actor | 所選圖成員 | 特權圖權限 / 管理員 |
 | 應用 Python / API | 提供的 service / user actor | 顯式 | owner / 能力策略 |
 

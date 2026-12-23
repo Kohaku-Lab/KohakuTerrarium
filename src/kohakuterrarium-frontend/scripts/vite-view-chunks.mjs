@@ -19,30 +19,29 @@
  * views that share a module, and opening a session asks for fifty files.
  */
 
-const SESSION_SHELL = "/src/components/session-v2/SessionShellV2.vue"
-const SESSION_ROOTS = ["/src/components/shell/tabs/AttachTab.vue", SESSION_SHELL]
+const SESSION_SHELL = "/src/features/session/SessionShellV2.vue"
+const SESSION_ROOTS = ["/src/features/shell/tabs/kinds/AttachTab.vue", SESSION_SHELL]
 
-const TOUCH_SESSION = ["/src/components/session-v2/touch/TouchSession.vue"]
+const TOUCH_SESSION = ["/src/features/session/touch/TouchSession.vue"]
 
 const TOUCH_ROOTS = [
-  "/src/components/shell/touch/TouchShell.vue",
-  "/src/components/lab/touch/LabTouch.vue",
+  "/src/features/shell/touch/TouchShell.vue",
+  "/src/features/lab/touch/LabTouch.vue",
 ]
 
 /** Loaded with every page, so nothing of them may be in a chunk that brings a session or views. */
-const SOON_ROOTS = ["/src/components/settings/remote/DeviceRequest.vue"]
+const SOON_ROOTS = ["/src/features/settings/remote/DeviceRequest.vue"]
 
-const DIALOGS = ["/src/components/common/dialog/laterDialogs.js"]
+const DIALOGS = ["/src/design/dialog/laterDialogs.js"]
 
 const UTILITIES = ["uno.css", "/src/style.css", "/src/print.css"]
 
 /** Where the lazily opened views are declared; their styles belong before the utilities. */
 const VIEW_LISTS = [
-  "/src/components/shell/registerBuiltins.js",
-  "/src/components/shell/touch/lazyParts.js",
-  "/src/components/shell/newSession/lazyDialog.js",
-  "/src/components/graph/lazyGraphSurface.js",
-  "/src/stores/layoutPanels.js",
+  "/src/features/shell/macro/registerBuiltins.js",
+  "/src/features/shell/touch/lazyParts.js",
+  "/src/features/shell/newSession/lazyDialog.js",
+  "/src/features/graph/lazyGraphSurface.js",
 ]
 
 /** Libraries whose styles touch only their own markup, loaded with their code. */

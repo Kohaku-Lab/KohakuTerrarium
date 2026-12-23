@@ -1,14 +1,13 @@
 """Render a ``group_status`` snapshot as the text report the model reads."""
 
-import json
 from collections import Counter
 from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
+from kohakuterrarium.terrarium.tools.messages_text import message_line
 
 NONE = "(none)"
-CONTINUATION = "  "
 
 
 def render_group_status(snapshot: dict[str, Any]) -> str:
@@ -29,11 +28,14 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
         sections.append(elsewhere)
     if snapshot.get("waiting"):
         sections.append(_waiting(snapshot["waiting"]))
-    sections.append(_members(snapshot["creatures"], me["creature_id"], labels))
-    sections.append(_channels(snapshot["channels"], labels))
+    channels = snapshot["channels"]
+    sections.append(
+        _members(snapshot["creatures"], me["creature_id"], labels, channels)
+    )
+    sections.append(_channels(channels, labels))
     if snapshot["output_edges"]:
         sections.append(_wiring(snapshot["output_edges"], labels))
-    histories = [c for c in snapshot["channels"] if "history" in c]
+    histories = [c for c in channels if "history" in c]
     if histories:
         sections.append(_messages(histories))
     if snapshot.get("outside"):
@@ -41,6 +43,9 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
         sections.append(f"## Outside the group, group_send reaches\n{names}")
     if "spawnable" in snapshot:
         sections.append(_spawnable(snapshot["spawnable"]))
+    if snapshot.get("spawn_on"):
+        machines = ", ".join(snapshot["spawn_on"])
+        sections.append(f"## Machines group_add_node can use\n{machines}")
     return "\n\n".join(sections)
 
 
@@ -49,15 +54,17 @@ def _elsewhere(snapshot: dict[str, Any]) -> str:
     lines = []
     own, *others = snapshot.get("machines") or [{}]
     if others:
-        machines = [f"{own['machine']} (yours)", *(_machine(part) for part in others)]
-        lines.append(f"This group runs on several machines: {', '.join(machines)}.")
+        named = {part["machine"]: _machine(part) for part in others}
+        machines = {**named, own["machine"]: f"{own['machine']} (yours)"}
+        first = [machines.pop(own["machine"]), *machines.values()]
+        lines.append(f"This group runs on several machines: {', '.join(first)}.")
         if any("away_since" in part or part.get("silent") for part in others):
             lines.append("Of a machine that is away you see what was known last.")
     unseen = snapshot.get("unseen") or {}
     if unseen:
         parts = [
-            f"{'the host' if name == '_host' else f'machine {name}'}"
-            f" (channels: {', '.join(channels)})"
+            ("the host" if name == "_host" else f"machine {name}")
+            + (f" (channels: {', '.join(channels)})" if channels else "")
             for name, channels in unseen.items()
         ]
         lines.append(
@@ -99,8 +106,7 @@ def away_since(at: float) -> str:
 def _room(snapshot: dict[str, Any]) -> str:
     """How many creatures the caller's line and the group hold, with the limits."""
     room = snapshot["team"]
-    team = f"{room.used} of {room.limit}" if room.limit is not None else str(room.used)
-    text = f"Creatures below you: {team}."
+    text = f"Creatures below you: {room.in_words}."
     if room.limit is not None and room.left < room.limit - room.used:
         text += f" Those above you leave room for {room.left} more."
     if snapshot["max_creatures"]:
@@ -115,7 +121,12 @@ def _label(creature: dict[str, Any]) -> str:
     return name if name == cid else f"{name} [{cid}]"
 
 
-def _members(creatures: list[dict[str, Any]], me: str, labels: dict[str, str]) -> str:
+def _members(
+    creatures: list[dict[str, Any]],
+    me: str,
+    labels: dict[str, str],
+    channels: list[dict[str, Any]],
+) -> str:
     lines = [f"## Members ({len(creatures)})"]
     for c in creatures:
         you = " (you)" if c["creature_id"] == me else ""
@@ -137,6 +148,8 @@ def _members(creatures: list[dict[str, Any]], me: str, labels: dict[str, str]) -
         lines.append(f"- {labels[c['creature_id']]}{you}: {', '.join(facts)}")
         listens = ", ".join(c["listen_channels"]) or NONE
         sends = ", ".join(c["send_channels"]) or NONE
+        if c.get("is_privileged") and channels:
+            sends = "every channel"
         lines.append(f"    listens: {listens} | sends: {sends}")
     return "\n".join(lines)
 
@@ -183,22 +196,8 @@ def _messages(channels: list[dict[str, Any]]) -> str:
         lines.append(f"### {ch['name']} (last {len(history)} of {total})")
         if not history:
             lines.append(NONE)
-        answered = {m["reply_to"] for m in history if m.get("reply_to")}
-        for msg in history:
-            head = str(msg["sender"])
-            if msg["message_id"] in answered:
-                head += f" #{msg['message_id']}"
-            if msg.get("reply_to"):
-                head += f", reply to #{msg['reply_to']}"
-            lines.append(f"[{head}] {_body(msg['content'])}")
+        lines += [message_line(msg) for msg in history]
     return "\n".join(lines)
-
-
-def _body(content: Any) -> str:
-    """Message content as text; later lines are indented under the first."""
-    if not isinstance(content, str):
-        content = json.dumps(content, ensure_ascii=False, default=str)
-    return content.replace("\n", "\n" + CONTINUATION)
 
 
 def _spawnable(entries: list[dict[str, Any]]) -> str:

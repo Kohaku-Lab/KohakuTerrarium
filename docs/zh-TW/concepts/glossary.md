@@ -47,12 +47,12 @@ LLM 可以帶參數呼叫的具名能力。shell 指令、檔案編輯、網頁�
 
 具名的廣播管道。每一個訂閱者都會收到任何送出的訊息；
 [圖](#graph--圖)層級沒有 queue / consume 的語意。頻道活在生物的私有
-session 或圖的共用 environment 裡。一個 `send_message` 工具加上
+session 或圖的共用 environment 裡。一個 `send_channel` 工具加上
 `ChannelTrigger` 就是跨生物通訊的方式。完整說明：[頻道](modules/channel.md)。
 
 ## Output wiring / 輸出接線
 
-框架層級的設定，把生物回合結束的輸出自動送到指定的目標。在生物設定裡用 `output_wiring:` 宣告；每一個回合結束時，框架把一個 `creature_output` TriggerEvent 直接推進指定的目標生物的事件佇列。不需要呼叫 `send_message`、也不經過頻道，它走的是和其他觸發器一樣的事件路徑。**確定性的 pipeline 邊**用輸出接線；條件性、廣播、觀察類的流量留給頻道。完整說明：[生態瓶使用指南：輸出接線](../guides/terrariums.md#輸出接線)。
+框架層級的設定，把生物回合結束的輸出自動送到指定的目標。在生物設定裡用 `output_wiring:` 宣告；每一個回合結束時，框架把一個 `creature_output` TriggerEvent 直接推進指定的目標生物的事件佇列。不需要呼叫 `send_channel`、也不經過頻道，它走的是和其他觸發器一樣的事件路徑。**確定性的 pipeline 邊**用輸出接線；條件性、廣播、觀察類的流量留給頻道。完整說明：[生態瓶使用指南：輸出接線](../guides/terrariums.md#輸出接線)。
 
 ## creature_output (事件型別)
 
@@ -109,8 +109,8 @@ dashboard 是它眾多 adapter 之一。完整說明：[Studio](studio.md)。
 ## Terrarium / 生態瓶
 
 托管行程內所有執行中生物的執行期引擎。一隻獨立 agent 就是引擎裡的
-1-creature [圖](#graph--圖)；多生物團隊則是用頻道連起來的連通圖。引擎
-擁有 creature CRUD、channel CRUD、輸出接線、[熱插拔](#hot-plug--熱插拔)、
+只有一隻生物的[圖](#graph--圖)；多生物團隊則是用頻道連起來的連通圖。引擎
+擁有生物 CRUD、channel CRUD、輸出接線、[熱插拔](#hot-plug--熱插拔)、
 以及在圖變更時跟著走的拓樸 + session 記帳（[自動分裂 / 自動合併](#auto-split--auto-merge--自動分裂--自動合併)）。
 它**不**執行 LLM、也沒有自己的推理迴圈，那些都活在生物裡。它**真正
 決定**的是結構：哪些生物共享一個連通分量、哪個 session store 撐住哪個
@@ -136,7 +136,7 @@ YAML 設定檔。引擎本身永遠存在；配方只是「加入這些生物、
 
 ## Root / Root 關鍵字
 
-terrarium 配方裡的 `root:` 關鍵字，用來指明哪一個節點是圖中代表使用者
+生態瓶配方裡的 `root:` 關鍵字，用來指明哪一個節點是圖中代表使用者
 的[特權節點](#privileged-node--特權節點)。配方載入器會把它標記為特
 權、開啟一條 `report_to_root` 頻道（其他每隻生物都被接線為可送往該頻
 道）、讓它監聽其他每一條頻道，並把它掛載為面向使用者的介面（TUI / CLI /
@@ -150,7 +150,7 @@ terrarium 配方裡的 `root:` 關鍵字，用來指明哪一個節點是圖中�
 生物與它們再生成的生物。使用者加入的生物是特權；由另一隻生物生成的不是，並且有
 生成額度；配方中 [`root:`](#root--root-關鍵字) 節點與標記 `privileged: true` 的成員
 是特權。特權是執行期生物 handle 的屬性，與底層 agent 設定無關：同一份設定可以在
-某個 terrarium 裡以特權身份執行、在另一個裡以非特權身份執行。完整說明：
+某個生態瓶裡以特權身份執行、在另一個裡以非特權身份執行。完整說明：
 [特權節點](multi-agent/privileged-node.md)。
 
 ## Group tools / 群組工具
@@ -164,7 +164,7 @@ terrarium 配方裡的 `root:` 關鍵字，用來指明哪一個節點是圖中�
 
 ## Hot-plug / 熱插拔
 
-在執行中的 [Terrarium](#terrarium--生態瓶) 裡加入或移除生物、頻道、
+在執行中的 [生態瓶](#terrarium--生態瓶) 裡加入或移除生物、頻道、
 接線邊，**不需要重啟**。引擎處理記帳：新成員的觸發器注入與持久化綁定；
 被移除的成員的觸發器拆除以及任何
 [自動分裂](#auto-split--auto-merge--自動分裂--自動合併)。可以透過命令

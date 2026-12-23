@@ -11,9 +11,19 @@ tags:
 
 给想在模块之间的*接缝*加上行为、又不想 fork 任何模块的读者。
 
-插件修改的是 controller、工具、子代理与 LLM 之间的连接方式，而不是模块本身。插件是一个类 `BasePlugin`：它挂在执行时事件上（pre/post LLM、pre/post tool 等），也可以往 system prompt 贡献内容。
+插件修改的是 controller、工具、子代理与 LLM 之间的连接方式，而不是模块本身。插件是一个类 `BasePlugin`：它挂在运行时事件上（LLM 调用前后、工具分派与运行前后、子代理运行、压缩、中断等），也可以往 system prompt 贡献文字。
 
-概念先读：[plugin 概念](../concepts/modules/plugin.md)、[patterns 概念](../concepts/patterns.md)。
+概念先读：[plugin](../concepts/modules/plugin.md)、[patterns](../concepts/patterns.md)。
+
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
+|---|---|---|---|
+| 为运行中的一只生物开关插件、改它的选项 | 会话的 **设置** → **工具与插件** | `/plugin` | |
+| 每个新会话的默认 | 设置 → **工具与插件** | | |
+| 为运行中的一只生物关掉某个工具 | 会话的 **设置** → **工具与插件** | `/module` | |
+| 写进生物本身 | **Studio** → 该生物 | | 生物设置的 `plugins:` |
+| 安装包里的插件 | **资源库** → **浏览** | | `kt install @<name>` |
 
 ## 什么时候该写 plugin、tool 或 module
 
@@ -29,11 +39,12 @@ tags:
 
 - 继承 `BasePlugin`。
 - 设置 `name`、`priority`（数字越小，在插件贡献中越靠前）。
-- 实作 `get_prompt_content(context) -> str | None`。
+- 实现 `get_prompt_content(context) -> str | None`。
 
 ```python
 # plugins/project_header.py
 from kohakuterrarium.modules.plugin.base import BasePlugin
+
 
 class ProjectHeaderPlugin(BasePlugin):
     name = "project_header"
@@ -49,44 +60,124 @@ class ProjectHeaderPlugin(BasePlugin):
         return f"## Project Header\n\n{self.text}"
 ```
 
-prompt 聚合器会按 priority 收集这些贡献，放进 system prompt 的“插件贡献”位置，同时适用于父代理与子代理。框架自己的区段（工具清单、工具指引、skills、group 区块、执行模型）是框架区块而不是插件，参见 [prompt 聚合](../concepts/impl-notes/prompt-aggregation.md)。
+prompt 聚合器依 priority 收集这些贡献，放进 system prompt 的 `## Plugin contributions` 位置，父代理与子代理都一样。框架自己的区段（工具栏表、工具指引、skills、group 块、运行模型）是框架块而不是插件，见 [prompt 聚合](../concepts/impl-notes/prompt-aggregation.md)。
 
-运行时插件还可以实现 `get_tool_visibility(context) -> ToolVisibility | None`，按请求裁剪暴露给模型的原生工具目录（`allowed_tools` / `allowed_subagents`，`None` 表示不限制；`hidden_tools` 只隐藏指定名称的工具，其他工具不受影响）。
+教模型一种回答形式的插件（行内组件、整页应用），改为实现 `presentation_contribution(context) -> str | None`。这些内容依 priority 收集进 `## Presenting your answer`，紧接在生物的基础 prompt 之后；没有插件返回内容时，这个区段不存在。内容取决于连着的客户端能画什么时，把那些 renderer id 列在类属性 `prompt_renderers`（`frozenset({"kt.ui"})`）：其中一个出现或离开时，prompt 会重建，和用 `requires_renderers` 限制的工具一样。
 
-除了插件以外，工具本身也可以通过 `prompt_contribution()` 贡献短的 prompt 指引，汇总进 `## Tool guidance` 区段。
+工具本身也可以通过 `prompt_contribution()` 贡献短的 prompt 指引，汇整进 `## Tool guidance` 区段，和插件无关。
 
-Priority 越低越早执行。你可以借此把插件插到正确位置。
+Priority 越低越早运行。用它把插件放到正确的位置。
 
 ## Lifecycle hook
 
-继承 `BasePlugin`，并实作以下任意 hook。全部都是 async。
+继承 `BasePlugin`，并实现以下任意 hook。`pre_*`、`post_*` 与 `on_*` 除非另外注明都是 async，其他不是。
 
 | Hook | Signature | 效果 |
 |---|---|---|
-| `on_load(context)` | agent 启动时初始化 | （无） |
-| `on_unload()` | 停止时清理 | （无） |
+| `on_load(context)` | agent 启动时初始化 |（无）|
+| `on_unload()` | 停止时清理 |（无）|
 | `on_disable()` | 同步；运行时停用生效后调用 | 只是通知，不是拆除屏障：释放插件持有的资源；管理器不会等待清理，需自行安排它与之后重新启用时 `on_load` 的顺序，并在 `on_unload` 中等待 |
-| `pre_llm_call(messages, ** kwargs)` | 回传 `list[dict] \| None` | 取代送往 LLM 的消息 |
-| `post_llm_call(response)` | 回传 `ChatResponse \| None` | 取代回应 |
-| `pre_tool_execute(name, args)` | 回传 `dict \| None`；或 raise `PluginBlockError` | 取代参数或阻挡调用 |
-| `post_tool_execute(name, result)` | 回传 `ToolResult \| None` | 取代工具结果 |
-| `pre_subagent_run(name, context)` | 回传 `dict \| None` | 取代子代理上下文 |
-| `post_subagent_run(name, output)` | 回传 `str \| None` | 取代子代理输出 |
+| `should_apply(context)` | 返回 `bool` | 依代理或模型动态决定是否适用 |
+| `pre_llm_call(messages, **kwargs)` | 返回 `list[dict] \| None` | 取代送往 LLM 的消息 |
+| `post_llm_call(messages, response, usage, **kwargs)` | 返回 `str \| None` | 改写助手最后的文字 |
+| `pre_tool_dispatch(call, context)` | 返回改写后的调用，或 raise `PluginBlockError` | 在交给 executor 之前，改写或否决解析出的工具调用 |
+| `pre_tool_execute(args, **kwargs)` | 返回 `dict \| None`；或 raise `PluginBlockError` | 取代参数或阻挡调用 |
+| `post_tool_execute(result, **kwargs)` | 返回 `ToolResult \| None` | 取代工具结果 |
+| `pre_subagent_run(task, **kwargs)` | 返回 `str \| None` | 取代子代理的任务文字 |
+| `post_subagent_run(result, **kwargs)` | 返回结果或 `None` | 取代子代理结果 |
+| `contribute_commands()` | 返回 `dict[name, BaseCommand]` | 加入 controller 的 `##command##` 处理器 |
+| `contribute_termination_check()` | 返回 callable 或 `None` | 参与决定这次运行是否该停止 |
+| `get_tool_visibility(context)` | 返回 `ToolVisibility \| None` | 限制模型看到的工具目录，包括原生 schema 与 prompt（`allowed_tools` / `allowed_subagents`，`None` 表示不限制；`hidden_tools` 只隐藏指定的工具） |
+| `contribute_tools()` | 返回 `list[BaseTool]` | 加入插件启用期间存在的工具 |
 
-Fire-and-forget 回呼（没有回传值、也无法修改内容）：
+`pre_tool_execute` / `post_tool_execute` 收到的关键字参数包含 `tool_name`、`tool`（工具实例），在主代理中还有 `job_id` 与 `context`。请一律接受 `**kwargs`；之后可能加入新的关键字。
 
-- `on_tool_start`, `on_tool_end`
-- `on_llm_start`, `on_llm_end`
-- `on_processing_start`, `on_processing_end`
-- `on_startup`, `on_shutdown`
-- `on_compact_start`, `on_compact_complete`
-- `on_event`
+Fire-and-forget 回调（没有返回值、也无法修改内容）：
+
+- `on_agent_start`、`on_agent_stop`
+- `on_event`、`on_turn_end`、`on_interrupt`、`on_task_promoted`
+- `on_session_attach`
+- `on_compact_start`、`on_compact_end`
+
+也可以用 `applies_to = {agent_names: [...], model_patterns: [...]}` 声明一个便宜的静态条件。
+
+### 插件的持久状态
+
+`context.get_session_state(key)` / `set_session_state(key, value)` 保存会话里所有生物共享的状态。
+
+要在恢复会话后仍然存在的状态，用 `context.get_state(key)` 与 `context.set_state(key, value)`。写入的内容只属于这个生物名称与这个插件名称，即使多只生物共享一个 session store。没有连上 store 时，读取返回 `None`，写入不做任何事。
+
+较旧的会话对整个 store 只有一份依插件与 key 的记录。没有属于这只生物的记录时，读取仍会返回那个旧值。写入不会动到旧记录；明确存下的 `None` 也会盖过它。旧记录没有写明原本属于谁，所以已被另一只生物覆盖的值无法自动找回。
+
+### 贡献工具
+
+`contribute_tools()` 返回属于这个插件的工具实例，每个插件实例只调用一次。插件加载或启用时，这些工具加入 registry、executor 与 system prompt；停用或删除时离开；再次启用会恢复同一批实例。
+
+```python
+class AppsPlugin(BasePlugin):
+    name = "apps"
+
+    def __init__(self, allowed_hosts: list[str] | None = None):
+        super().__init__()
+        self.allowed_hosts = allowed_hosts or []
+
+    def contribute_tools(self) -> list[BaseTool]:
+        return [ShowAppTool(allowed_hosts=self.allowed_hosts)]
+```
+
+名称已被占用（设置里的工具，或另一个插件的工具）时会抛出 `PluginToolConflictError`，加载或启用失败，registry 不变。贡献的工具可以声明 `requires_renderers`，在能画出它界面的客户端连上之前保持隐藏（见[自定义模块](custom-modules.md#需要-ui-渲染器的工具)）。
+
+### 文档主题（`info("prefix:topic")`）
+
+插件可以通过 `info` 提供自己的文档。设置 `doc_prefix`，并实现 `doc_topics` 与 `doc_topic`；`info("<prefix>:<topic>")` 会返回该主题，原生的 `info` 工具与文字格式的 `info` 命令都一样。`info("<prefix>:")` 列出所有主题；不认识的主题会返回错误，并附上列表。
+
+```python
+class GlossaryPlugin(BasePlugin):
+    name = "glossary"
+    doc_prefix = "gloss"
+    TERMS = {"creature": "A configured agent.", "terrarium": "The runtime engine."}
+
+    def doc_topics(self, context):
+        return list(self.TERMS)
+
+    def doc_topic(self, topic, context):
+        return self.TERMS.get(topic)  # None 表示没有这个主题
+
+    def get_prompt_content(self, context):
+        return "Project terms: call `info` with `gloss:<term>` for a definition."
+```
+
+- 前缀是小写：一个字母，接着是字母、数字、`_`、`.` 或 `-`（最多 32 个字符）。不合规则的前缀会被忽略并记录警告。
+- 只有启用且适用的插件拥有前缀。两个插件用同一个前缀时，依 priority 先运行的那个拥有它。
+- 在你自己的 prompt 内容里告诉模型这个前缀：`info` 不会自己列出插件主题。用它把很少需要的参考资料移出一直加载的 prompt；`ui.declarative` 就只写出较少用的组件名称，属性则以 `ui:<name>` 提供。
 
 ### 固定上下文（pinned context）
 
-`context.pin_message(key, role, content)` 会把一条消息放在每次请求的 system prompt 之后；`role` 为 `"user"` 或 `"system"`，`content` 可以是字符串或内容片段列表（可含图片）。同一个 key 再次 pin 会原地替换，`context.unpin_message(key)` 移除它。
+`context.pin_message(key, role, content)` 把一条消息放在每次模型请求的 system prompt 之后。`role` 是 `"user"` 或 `"system"`；`content` 是字符串或内容片段的列表，所以可以带图片。同一个 key 再次 pin 会原地取代，`context.unpin_message(key)` 删除它。
 
-固定消息不在对话历史里：压缩（compaction）不会总结或丢弃它们，压缩后的顺序是 system prompt、固定消息、摘要、近期回合；edit、regenerate、rewind、切换分支与 `/clear` 都会保留它们，这些操作使用的消息索引也不计入它们；它们存在 session state 中，resume 与 fork 后各恢复一次；fork 出来的子代理与旁支对话会继承它们。详见英文文档 [plugins.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/plugins.md#pinned-context)。
+固定消息不在对话历史里：
+
+- 压缩不会摘要或丢弃它们；压缩后的顺序是 system prompt、固定消息、摘要、近期回合；
+- edit、regenerate、rewind、切换分支与 `/clear` 都会保留它们，这些操作使用的消息索引也不计入它们；
+- 它们存在 session state 中，恢复时与在复制出的会话里各恢复一次；
+- fork 出来的子代理与旁支对话会继承它们，作为父代理上下文的一部分。
+
+每次请求都会发送固定消息，所以内容要短；提供者有 prompt 缓存时，固定的位置让缓存的前缀保持稳定。
+
+```python
+class Persona(BasePlugin):
+    name = "persona"
+
+    async def on_load(self, context: PluginContext) -> None:
+        self.ctx = context
+
+    async def on_agent_start(self) -> None:
+        self.ctx.pin_message(
+            "persona",
+            "user",
+            [TextPart(text="This is your appearance."), ImagePart(url=data_url)],
+        )
+```
 
 ## 示例：tool guard
 
@@ -140,11 +231,13 @@ plugins:
 class TokenAccountant(BasePlugin):
     name = "token_accountant"
 
-    async def post_llm_call(self, response):
-        usage = response.usage or {}
-        my_db.record(tokens_in=usage.get("prompt_tokens"),
-                     tokens_out=usage.get("completion_tokens"))
-        return None   # 不取代回应
+    async def post_llm_call(self, messages, response, usage, **kwargs):
+        my_db.record(
+            tokens_in=usage.get("prompt_tokens"),
+            tokens_out=usage.get("completion_tokens"),
+            cached=usage.get("cached_tokens", 0),
+        )
+        return None   # 不改写响应
 ```
 
 ## 示例：插件自己的模型与文件
@@ -157,19 +250,30 @@ class TokenAccountant(BasePlugin):
 
 ## 内置运行时插件
 
-子代理预算与自动压缩都是普通 lifecycle 插件：
+跨越各模块的事项都做成普通插件。它们在框架里没有特殊地位，用的是和你的插件相同的 hook。完整参考：[reference/builtin-plugins](../reference/builtin-plugins.md)。
 
-| 名称 | 类型 | 用途 |
-|---|---|---|
-| `budget` | 插件 | 统一的 turn/tool/walltime 预算计数与执行；预算轴写在 `options` 下。 |
-| `compact.auto` | 插件 | 在 LLM 轮次后检查用量并触发已配置的压缩管理器。 |
-| `auto-compact` | 插件包 | 展开为 `compact.auto`；这是唯一的内置运行时插件包。 |
+| 名称 | 类型 | Hook | 用途 |
+|---|---|---|---|
+| `sandbox` | 插件 | `pre_tool_execute`、`runtime_services` | 硬性的能力限制：文件读写范围、网络允许列表、子进程的 syscall 等级。能力配置文件（`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`）加上各轴的覆盖。运行中就能重新设置。 |
+| `budget` | 插件 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 多轴的预算计数与运行（回合、工具调用、时间）。各轴写在 `options` 下。 |
+| `repeat_guard` | 插件 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 默认打开。同一个调用被拒绝 10 次后结束这一轮（选项 `repeat_refusals`）。同一个工具调用以相同参数、相同错误连续失败 3 次后（选项 `repeat_failures`）阻挡它，直到参数改变或新的一轮开始。 |
+| `persistent` | 插件 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 默认打开。`/persistent on` 让代理做到任务完成为止：模型用 `wake_later` 安排自己何时醒来；后台工作在运行而没有安排时，由插件唤醒它。见[参考](../reference/builtin-plugins.md#persistent)。 |
+| `permgate` | 插件 | `pre_tool_execute`、`on_load` | 工具调用由用户审批：把确认送到输出汇流排并等待回复。 |
+| `compact.auto` | 插件 | `post_llm_call`、`on_load` | LLM 调用的 token 用量高时触发上下文压缩。 |
+| `ui.apps` | 插件 | `contribute_tools`、`presentation_contribution` | 加入 `show_app`：代理可以在网页界面显示互动的 HTML 应用。见[聊天小工具](chat-widgets.md)。 |
+| `ui.declarative` | 插件 | `presentation_contribution`、`pre_llm_call` | 行内 UI：代理在回答里写出表格、图表、示意图与控件。见[聊天小工具](chat-widgets.md#行内-ui)。 |
+| `auto-compact` | 插件包 |（无）| 展开为 `compact.auto`。唯一的内置运行时插件包。 |
 
-在父 Creature 上使用预算与自动压缩：
+在生物里使用：
 
 ```yaml
 default_plugins: ["auto-compact"]
 plugins:
+  - name: sandbox
+    options:
+      profile: WORKSPACE
+      backend: auto                # 或 "audit"：只记录，不阻挡
+      network_allowlist: ["api.example.com"]
   - name: budget
     options:
       turn_budget: [40, 60]
@@ -193,11 +297,51 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-内置子代理已经使用 `auto-compact` 和带有这些最小选项的 `budget` 插件。完整说明见 [子代理指南](sub-agents.md)。
+内置子代理已经使用 `auto-compact` 和带有这些最小选项的 `budget` 插件。完整说明见[子代理指南](sub-agents.md)。
 
-## 在执行时管理插件
+## 实例：为什么 `sandbox` 是插件，不是框架功能
 
-Slash 指令：
+安全限制是许多框架会做进核心的事。KohakuTerrarium 把它做成普通插件。要看框架与插件的界线在哪里、为什么精简的框架行得通，sandbox 是最清楚的例子。
+
+### sandbox 做了什么
+
+Sandbox 为代理声明一个**能力配置文件**：
+
+| 配置文件 | 文件读取 | 文件写入 | 网络 | syscall |
+|-------------|---------|----------|---------|---------|
+| `PURE`      | deny    | deny     | deny    | pure    |
+| `READ_ONLY` | broad   | deny     | deny    | fs      |
+| `WORKSPACE` | broad   | workspace | allow  | fs      |
+| `NETWORK`   | deny    | deny     | allow   | pure    |
+| `SHELL`     | broad   | workspace | allow  | shell  |
+
+每一轴也可以单独覆盖（`fs_read: deny`、`fs_write: workspace`、`network: allow`……），插件还接受拒绝列表、网络允许列表，以及一律阻挡的工具名称列表。设置 `backend: audit` 时，违规只记录、不阻挡，适合先看看会碰到什么。
+
+### sandbox 怎么接上
+
+Sandbox 用两个 hook：
+
+- **`pre_tool_execute`**：在每次工具调用之前运行。它检查参数（文件工具的路径，`web_fetch` / `web_search` 的网址），路径被拒绝或网址不在允许列表时抛出 `PluginBlockError`。
+- **`runtime_services`**：为每次调用提供一个运行子进程的服务。需要启动子进程的工具（`bash` 等）从 `ToolContext.runtime_services` 取得它，不自己启动。这个服务先运行 syscall 等级的规则，再交给 `asyncio.create_subprocess_exec`。
+
+就这些。框架的工具 executor 完全不认识 sandbox 的意义。它依 priority 对每个插件调用 `pre_tool_execute`；任何插件抛出 `PluginBlockError`，那条消息就成为工具结果。
+
+### 为什么重要
+
+如果 sandbox 是框架功能而不是插件：
+
+- `Agent` 类会带着 sandbox 专用的字段，工具 executor 里会有针对 sandbox 的特例。
+- 组合会很困难：sandbox、budget、permgate 各自需要一条特例路径。
+- 第三方要放进自己的版本（稽核插件、用 Slack 审批的插件、组织自己的权限系统），就得 fork。
+- 运行中重新设置规则需要框架增加新的界面；用插件时，`refresh_options()` 只重建内部的能力结构，下一次 `pre_tool_execute` 就用新的规则。
+
+把 sandbox 放在框架与插件的接缝上，`sandbox`、`budget`、`permgate`、`compact.auto` 就能并存，没有一个在框架里享有特权。它们依 priority 运行，各自返回 `None` 放行，或抛出 `PluginBlockError` 否决。
+
+任何听起来像框架功能、其实是*跨越各处的规则*的事都一样：速率限制、输出过滤、内容审查、稽核记录、成本追踪。它们都不必是框架功能，都该是插件，理由和 sandbox 相同。
+
+## 在运行时管理插件
+
+Slash 命令：
 
 ```
 /plugin list
@@ -206,7 +350,7 @@ Slash 指令：
 /plugin toggle tool_guard
 ```
 
-插件只会在 agent 启动时加载一次；enable/disable 只是执行时旗标，不是重新加载。若你修改了设置，仍然需要重启。
+插件只在 agent 启动时加载一次；enable/disable 是运行时的旗标，不是重新加载。重新启用时，管理器会再运行一次 `on_load()`。修改设置后仍然需要重启。
 
 ## 工具来源与关闭工具
 
@@ -216,13 +360,13 @@ Slash 指令：
 |------|------|
 | `builtin` | 框架工具：配置中声明的内置工具、trigger 工具、provider 原生工具，或框架自行注册的工具（`skill`、`send_channel`、`group_*`）。 |
 | `package:<pkg>` | 由已安装套件 `<pkg>` 提供的 `package` 或 `custom` 工具（`@<pkg>/...` 模块，或位于该套件文件夹内的模块文件）。没有任何已安装套件认领的 `package` 模块，以其顶层 Python 模块名称作为标签。 |
-| `custom:<creature>` | 来自所有已安装套件之外的模块文件的 `custom` 工具（例如 creature 自己的 `custom/` 文件夹）。 |
+| `custom:<creature>` | 来自所有已安装套件之外的模块文件的 `custom` 工具（例如生物自己的 `custom/` 文件夹）。 |
 | `plugin:<name>` | 插件 `<name>` 通过 `contribute_tools()` 提供的工具。 |
 | `mcp:<server>` | 以 `ToolOrigin("mcp", "<server>")` 注册的工具，用于转发到 MCP 服务器的工具。 |
 | `runtime` | 从 Python 加入的工具：`Agent.build(tools=...)`，或未指定来源的 `agent.add_tool(tool)`。 |
 
-`/module` 列出每个工具的来源与状态（`●` 开启，`○` 关闭）。Provider 原生工具列在
-*Native tools* 下，一般工具列在 *Tools* 下。任何工具都可以针对单一 agent 关闭，
+`/module` 列出每个工具的来源与状态（`●` 开启，`○` 关闭）。Provider 原生工具栏在
+*Native tools* 下，一般工具栏在 *Tools* 下。任何工具都可以针对单一 agent 关闭，
 包括插件没有替换掉的工具：
 
 ```
@@ -261,7 +405,7 @@ plugins:
     class: ToolGuard
 ```
 
-用户在自己的Creature中启用它：
+用户在自己的生物中启用它：
 
 ```yaml
 plugins:
@@ -272,38 +416,43 @@ plugins:
 
 详见 [包指南](packages.md)。
 
-## Hook 的执行顺序
+## Hook 的运行顺序
 
-当多个插件实作同一个 hook 时：
+多个插件实现同一个 hook 时：
 
-- `pre_*` hook 依注册顺序执行；第一个回传非 `None` 值的插件胜出。
-- `post_*` hook 依注册顺序执行；每个插件都会收到上一个插件处理后的输出。
-- Fire-and-forget hook 全都会执行（错误只记录，不往外抛）。
+- 依 `priority` 运行，数字小的先；相同时依设置里的顺序。
+- 每个 `pre_*` hook 收到前一个插件返回的值，每个 `post_*` hook 收到前一个插件的结果。返回 `None` 表示保持原值。
+- Fire-and-forget hook 全都会运行。
+- hook 里的错误只会记录，那次调用略过这个插件；只有 `pre_*` hook 抛出的 `PluginBlockError` 会停止操作。
 
-任何 `pre_*` hook 只要丢出 `PluginBlockError`，就会直接短路后续插件与该操作。
+任何 `pre_*` hook 抛出 `PluginBlockError`，后面的插件都不再运行。
 
 ## 测试插件
 
 ```python
-from kohakuterrarium.testing.agent import TestAgentBuilder
+from kohakuterrarium import Agent
+from kohakuterrarium.testing.llm import ScriptedLLM
 
-env = (
-    TestAgentBuilder()
-    .with_llm_script(["[/bash]@@command=rm -rf /\n[bash/]", "Stopped."])
-    .with_builtin_tools(["bash"])
-    .with_plugin(ToolGuard(deny_patterns=["rm -rf /"]))
-    .build()
-)
-await env.inject("cleanup")
-assert any("Blocked" in act[1] for act in env.output.activities)
+async def test_guard(tmp_path):
+    (tmp_path / "config.yaml").write_text(
+        "name: guarded\nsystem_prompt: test\ntool_format: bracket\n"
+        "input: {type: none}\ntools: [{name: bash}]\n"
+    )
+    llm = ScriptedLLM(["[/bash]\n@@command=rm -rf /\n[bash/]", "Stopped."])
+    agent = await Agent.build(tmp_path, llm=llm, plugins=[ToolGuard(["rm -rf /"])])
+    async with agent:
+        await agent.run("clean up")
+    assert "Blocked by tool_guard" in str(llm.call_log[-1])
 ```
+
+`ScriptedLLM` 照脚本回答；`call_log` 保存每次请求的消息，所以最后一条显示模型在被阻挡之后读到了什么。
 
 ## 疑难排解
 
-- **找不到插件 class**。 检查 `class` 字段（不是 `class_name`，plugin 用的是 `class`）。设置加载器两者都接受，但 package manifest 用的是 `class`。
-- **Hook 从来没触发**。 确认 hook 名称拼对；像 `pre_llm_call` 与 `pre_tool_execute` 若拼错，会静默失效。
-- **`PluginBlockError` 抛出了，但调用还是执行了**。 你是在 `post_*` hook 里丢出的。要阻挡，请用 `pre_tool_execute`。
-- **对顺序敏感的插件堆叠行为不正确**。 `pre_*` hook 依注册顺序执行；请调整设置中 `plugins:` 清单的顺序。
+- **找不到插件 class。** 检查 `class` 字段（不是 `class_name`；plugin 用的是 `class`）。设置加载器两者都接受，但 package manifest 用的是 `class`。
+- **Hook 从来没触发。** 确认 hook 名称拼对；像 `pre_llm_call` 与 `pre_tool_execute` 若拼错，会静默失效。
+- **`PluginBlockError` 抛出了，但调用还是运行了。** 你是在 `post_*` hook 里抛出的。要阻挡，请用 `pre_tool_execute`。
+- **对顺序敏感的插件堆叠行为不对。** Hook 依 `priority` 运行；修改它，或在相同时调整 `plugins:` 列表的顺序。
 
 ## 延伸阅读
 

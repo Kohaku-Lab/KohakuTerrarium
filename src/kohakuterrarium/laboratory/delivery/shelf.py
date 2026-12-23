@@ -12,6 +12,9 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# The shelf of the host, in its session folder.
+HOST_SHELF = ".kt-waiting.db"
+
 _TABLE = """
 CREATE TABLE IF NOT EXISTS waiting (
     number INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -151,4 +154,4 @@ def _written(message: Mapping[str, Any]) -> str | None:
         return None
 
 
-__all__ = ["MessageShelf", "ShelfLine", "Shelved"]
+__all__ = ["HOST_SHELF", "MessageShelf", "ShelfLine", "Shelved"]

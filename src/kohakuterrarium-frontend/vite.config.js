@@ -1,9 +1,7 @@
 import { defineConfig } from "vite"
 import vue from "@vitejs/plugin-vue"
-import VueRouter from "unplugin-vue-router/vite"
 import AutoImport from "unplugin-auto-import/vite"
 import Components from "unplugin-vue-components/vite"
-import { VueRouterAutoImports } from "unplugin-vue-router"
 import { ElementPlusResolver } from "unplugin-vue-components/resolvers"
 import UnoCSS from "unocss/vite"
 import { readFileSync } from "node:fs"
@@ -52,19 +50,24 @@ const CHUNK_GROUPS = [
   ...views.groups,
 ]
 
+// Browsers keep a built file for good under its name. Hashes of 10 characters set these
+// names apart from those of 8, which may be kept with a type no page can use.
+const FILE_NAMES = {
+  entryFileNames: "assets/[name]-[hash:10].js",
+  chunkFileNames: "assets/[name]-[hash:10].js",
+  assetFileNames: "assets/[name]-[hash:10][extname]",
+}
+
 export default defineConfig({
   plugins: [
-    VueRouter({
-      routesFolder: "src/pages",
-    }),
     vue(),
     UnoCSS(),
     AutoImport({
-      imports: ["vue", "pinia", VueRouterAutoImports],
+      imports: ["vue", "pinia", "vue-router"],
       resolvers: [ElementPlusResolver()],
     }),
     Components({
-      dirs: ["src/components"],
+      dirs: [],
       resolvers: [ElementPlusResolver()],
     }),
     elementParts(),
@@ -83,7 +86,7 @@ export default defineConfig({
       },
       {
         find: /^@popperjs\/core$/,
-        replacement: fileURLToPath(new URL("./src/utils/popperZoom.js", import.meta.url)),
+        replacement: fileURLToPath(new URL("./src/design/menu/popperZoom.js", import.meta.url)),
       },
       { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
     ],
@@ -103,11 +106,13 @@ export default defineConfig({
       },
     },
   },
+  worker: { rollupOptions: { output: FILE_NAMES } },
   build: {
     outDir: "../kohakuterrarium/web_dist",
     emptyOutDir: true,
     rollupOptions: {
       output: {
+        ...FILE_NAMES,
         advancedChunks: { groups: CHUNK_GROUPS },
       },
     },

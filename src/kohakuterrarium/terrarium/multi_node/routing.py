@@ -221,6 +221,7 @@ async def list_creatures_fanout(
     for graph_id in joined | set(back):
         service.team_sync.wake(graph_id)
     homes = back | graph_homes(service)
+    creatures_at = dict(service._home)
     for node_id, resp in answered:
         if isinstance(resp, BaseException):
             _note_unanswered(service, node_id, resp)
@@ -268,6 +269,12 @@ async def list_creatures_fanout(
     # Preserve the live cache object held by adapters while replacing contents.
     service._creature_name_cache.clear()
     service._creature_name_cache.update(merged_cache)
+    group = getattr(service, "group", None)
+    if group is not None:
+        group.kin.follow()
+    messages = getattr(service, "messages", None)
+    if messages is not None and service._home != creatures_at:
+        messages.try_now()
     return tuple(results)
 
 
@@ -328,6 +335,14 @@ def may_return(service: "MultiNodeTerrariumService", graph_id: str) -> bool:
     return any(graph in team for link in broken for _node, graph in link)
 
 
+def is_starting(service: "MultiNodeTerrariumService", creature_id: str) -> bool:
+    """Whether the session of a creature is being resumed: it may not run yet."""
+    return any(
+        is_being_resumed(service, graph_id)
+        for graph_id, _node, _id in service.names.get(creature_id) or ()
+    )
+
+
 async def resolve_home(
     service: "MultiNodeTerrariumService", creature_id: str
 ) -> str | None:
@@ -347,7 +362,8 @@ async def resolve_home(
 async def creatures_in(service: Any, graph_ids: Collection[str]) -> list[CreatureInfo]:
     """The creatures of these graphs; workers are asked only for graphs of theirs."""
     here = all(is_here(service, graph_id=graph_id) for graph_id in graph_ids)
-    found = await (service.local if here else service).list_creatures()
+    asked = service.service_for(service.node_id) if here else service
+    found = await asked.list_creatures()
     return [creature for creature in found if creature.graph_id in graph_ids]
 
 

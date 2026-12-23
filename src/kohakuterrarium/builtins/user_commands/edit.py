@@ -7,6 +7,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
     UserCommandResult,
 )
+from kohakuterrarium.utils.counted import counted
 
 
 def _parse_args(args: str) -> tuple[int | None, str]:
@@ -45,7 +46,7 @@ class EditCommand(BaseUserCommand):
             idx += n
         if idx < 0 or idx >= n:
             return UserCommandResult(
-                error=f"Index {idx} out of range (conversation has {n} messages)"
+                error=f"Index {idx} out of range (conversation has {counted(n, 'message')})"
             )
         await context.wake_for_rerun()
         await context.agent.edit_and_rerun(idx, content)

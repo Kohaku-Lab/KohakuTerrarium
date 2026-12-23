@@ -42,6 +42,20 @@ async def interrupt_creature(
         raise HTTPException(404, f"creature {creature_id!r} not found")
 
 
+@router.post("/{session_id}/creatures/{creature_id}/go-on")
+async def go_on(
+    session_id: str,
+    creature_id: str,
+    service: TerrariumService = Depends(get_service),
+):
+    """Have a creature go on with the turn that a crash cut off."""
+    cid = await resolve_creature_id(service, creature_id, session_id)
+    going = await service.node_call(
+        "creatures.go_on", {"creature_id": cid}, creature=cid
+    )
+    return {"going": going}
+
+
 @router.post("/{session_id}/creatures/{creature_id}/start")
 async def start_creature(
     session_id: str,

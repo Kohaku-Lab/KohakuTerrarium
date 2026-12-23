@@ -19,6 +19,8 @@ Env-var interpolation works anywhere: `${VAR}` or `${VAR:default}`.
 
 ## How do I switch the model?
 
+Connecting a provider, keys and the default model are on [Models and keys](models-and-keys.md). In a creature's config:
+
 Pick a preset from `~/.kohakuterrarium/llm_profiles.yaml` (or add one with `kt config llm add`):
 
 ```yaml
@@ -100,7 +102,7 @@ unchanged data costs a 304 with no body, and backs off (10 minutes,
 doubling, up to a day) while it is unreachable; a manual catalog refresh can
 recheck after an hour. The request carries no provider credentials, and if
 the registry is unreachable the discovery waits at most ~30 seconds and
-then behaves exactly as before.
+then uses the values of the endpoint.
 
 A saved preset is identified by `provider/name`. When a catalog suggestion
 has the same name as your preset, switching uses your preset's model and
@@ -111,6 +113,11 @@ To keep both targets after a name collision, open **Settings → Models → New 
 Blank preset**. Choose the same provider, enter a different preset name and
 the model ID from the catalog, then save. You can now switch between the two
 names in **Saved presets**.
+
+You can delete a provider you added together with its presets or without them.
+Presets that stay are marked, and using one says that its provider is gone; they
+work again once a provider of the same name is added. A session that uses such a
+preset keeps it as its model and does not change to another one by itself.
 
 In `kt-ui`, `/model` lists both: a provider's saved presets, and next to them a
 group with every model the provider itself reports (for example `codex · all`).
@@ -139,8 +146,7 @@ After `kt login codex`, select `codex/gpt-6.2-sol`, `codex/gpt-6.2-astra`,
 through the Codex model catalog: their default and selectable reasoning
 levels follow the catalog (for example GPT-6.3 Astra defaults to `low` and
 offers `persistent`), and you first save the model from the catalog's model
-list before it can be selected as `codex/<model>`; a preset you saved
-earlier keeps working unchanged. Speed options (fast/ultrafast) follow
+list before it can be selected as `codex/<model>`. Speed options (fast/ultrafast) follow
 [models.dev](https://models.dev), which marks these modes experimental;
 normal stays the default. A
 discovered model's `context_window` is
@@ -163,8 +169,8 @@ KT's compaction threshold. The presets record the 1M window as
 GPT-6 presets expose low through max reasoning.
 These are subscription controls, separate from direct OpenAI API settings.
 
-Existing aliases such as `sol` continue to resolve to their previous models;
-use the explicit provider/model identifiers to select the new presets.
+Aliases such as `sol` point to earlier models; use the explicit provider/model
+identifiers to select these presets.
 
 ### Daybreak Blue through Codex OAuth
 
@@ -267,8 +273,7 @@ In the web and desktop GUI:
   Explicit creature options and plugin enablement take precedence.
 
 Global defaults never change existing, resumed, or forked sessions. Session edits
-update only the selected creature and supplied fields. Other settings keep their
-existing behavior. Defaults configure available components; they do not add tools
+update only the selected creature and supplied fields. Defaults configure available components; they do not add tools
 or install plugins. The global catalog lists configurable built-in tools and
 discovered plugins; session settings also include loaded configurable custom tools.
 
@@ -280,7 +285,7 @@ The Rich CLI also offers `/module edit web_search` and `/module edit web_fetch`.
 Search accepts `max_results` (1–50), `need_content`, and
 optional `ori_question` (1–128 characters). Its optional `localization` setting
 is an IP address, not a region code. Fetch accepts `max_length` (1–100000).
-The default Fetch backend remains `auto` (the existing extractor chain).
+The default Fetch backend is `auto` (a chain of extractors).
 `fallback: auto` explicitly enables that chain after transient DeepSeek failures;
 policy refusals and missing-page errors do not trigger it.
 
@@ -299,9 +304,7 @@ tools:
 ```
 
 The search selector also includes `gpt-6-sol`, `gpt-6-luna`, and
-`gpt-6-astra`, alongside the existing 5.x choices. Its default remains
-`gpt-5.6-luna`; adding presets does not switch an existing creature's search
-backend or model.
+`gpt-6-astra`, and the 5.x models. Its default is `gpt-5.6-luna`.
 
 Custom (local module):
 
@@ -336,29 +339,9 @@ explicitly under `tools:`; the explicit entry wins over auto-injection.
 
 ### Asking before changes
 
-On a new install, a session that a person watches asks before a tool runs a
-command or changes something: `kt run` with `--mode cli`, `tui` or `ktui`, the
-web page, the desktop app and the VS Code extension. Reading, searching, notes
-and messages inside the team need no answer. `kt run --task`, a creature that
-uses its configured input and output, and the Python API never ask because of this.
-
-It is the [`permgate`](../reference/builtin-plugins.md#permgate) entry of the
-defaults for new sessions (see above), decided once. An install that already has saved sessions, or its own
-`permgate` default, keeps what it has. Change which tools need no answer under
-**Tools & Plugins**.
-
-Setup asks once whether creatures should ask, on every surface; `kt setup
---approvals ask|free` answers it in a script. The answer applies to the whole KT:
-
-- **Ask** holds for sessions started from then on.
-- **Never ask again** holds for every creature at once, running ones and those whose
-  own config lists `permgate` too, and lets through what is being asked right now. It
-  is also a choice on each question and a button in Settings. To be asked again,
-  choose it in Settings, or switch `permgate` on in a creature.
-
-With accounts on, "Never ask again" on a question of an ordinary user's creature
-applies to that user's creatures only. The answer is stored in `approvals.json` in
-the config directory.
+On a new install, a session that a person watches asks before it changes something. That is the
+[`permgate`](../reference/builtin-plugins.md#permgate) entry of the defaults for new sessions (see above).
+How to switch it, answer it and choose which tools need no answer: [Asking before changes](asking-before-changes.md).
 
 ## How do I add a sub-agent?
 
@@ -396,8 +379,7 @@ the parent's model through an isolated provider; providers unable to create a
 distinct instance are rejected. Service presets retain
 `default_plugins: ["auto-compact"]`, `turn_budget: [40, 60]`, and
 `tool_call_budget: [75, 100]`. See [Sub-agents](sub-agents.md) for limits and the
-`/btw` open/continue/stop commands. The existing `/fork` session-copy command is
-unchanged.
+`/btw` open/continue/stop commands. `/fork` is something else: it copies the session.
 
 For YAML-only specialists, use `type: custom` without `module`/`config` and put
 `SubAgentConfig` fields directly in the entry:

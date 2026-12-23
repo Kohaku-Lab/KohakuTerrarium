@@ -1,4 +1,4 @@
-"""UI preferences — KV store for theme, zoom, and layout state."""
+"""UI preferences — KV store for theme, zoom and other choices."""
 
 import json
 from pathlib import Path
@@ -19,10 +19,6 @@ DEFAULTS: dict[str, Any] = {
     "kt-mobile-zoom": 1.0,
     "nav-expanded": True,
     "kt-force-desktop": False,
-    "kt.presets.user": {},
-    "kt.layout.activePreset": None,
-    "kt.layout.trees": {},
-    "kt.layout.instances": {},
     "kt.splitPane": {},
     "kt.attention.dynamicTitle": True,
     "kt.attention.completionBadge": True,

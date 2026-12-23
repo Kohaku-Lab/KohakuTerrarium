@@ -20,7 +20,7 @@ KohakuTerrarium 在 GHCR 上提供三个官方 Docker 镜像：
 三个镜像均通过 release 工作流的 OIDC 身份用 cosign keyless 签名。验证：
 
 ```bash
-cosign verify ghcr.io/kohaku-lab/kohakuterrarium:1.5.0 \
+cosign verify ghcr.io/kohaku-lab/kohakuterrarium:latest \
   --certificate-identity-regexp 'https://github.com/Kohaku-Lab/KohakuTerrarium/.github/workflows/release.yml@.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
@@ -35,7 +35,7 @@ cosign verify ghcr.io/kohaku-lab/kohakuterrarium:1.5.0 \
 # examples/deployment/compose-all.yml
 services:
   kt:
-    image: ghcr.io/kohaku-lab/kohakuterrarium:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium:${KT_VERSION:-latest}
     ports:
       - "8001:8001"   # Studio web UI + API
       - "8100:8100"   # Lab：可选，只有需要外部 worker 才需要
@@ -84,7 +84,7 @@ docker compose -f examples/deployment/compose-all.yml logs -f kt
 # examples/deployment/compose-host-clients.yml（节选）
 services:
   host:
-    image: ghcr.io/kohaku-lab/kohakuterrarium-host:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-host:${KT_VERSION:-latest}
     ports: ["8001:8001"]
     secrets: [kt_host_token]
     environment:
@@ -98,7 +98,7 @@ services:
       retries: 5
 
   worker-a:
-    image: ghcr.io/kohaku-lab/kohakuterrarium-client:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-client:${KT_VERSION:-latest}
     depends_on:
       host: { condition: service_healthy }
     secrets: [kt_host_token]
@@ -110,7 +110,7 @@ services:
       - kt-worker-a-data:/home/kt/.kohakuterrarium
 
   worker-b:
-    image: ghcr.io/kohaku-lab/kohakuterrarium-client:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-client:${KT_VERSION:-latest}
     depends_on:
       host: { condition: service_healthy }
     secrets: [kt_host_token]
@@ -153,7 +153,7 @@ docker compose -f examples/deployment/compose-host-clients.yml up -d
 # examples/deployment/compose-distributed-host.yml
 services:
   host:
-    image: ghcr.io/kohaku-lab/kohakuterrarium-host:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-host:${KT_VERSION:-latest}
     ports:
       - "127.0.0.1:8001:8001"  # 绑定 loopback；由 nginx 前置
     environment:
@@ -177,7 +177,7 @@ secrets:
 # examples/deployment/compose-distributed-client.yml
 services:
   worker:
-    image: ghcr.io/kohaku-lab/kohakuterrarium-client:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium-client:${KT_VERSION:-latest}
     environment:
       KT_HOST_URL: wss://kt-host.example.com/lab
       KT_HOST_TOKEN: "${KT_HOST_TOKEN}"  # 粘贴 host 的 token
@@ -212,7 +212,7 @@ services:
 
 ## 升级
 
-生产环境请固定版本号（`:1.5.0`），不要用 `:latest`。阅读 release notes 后：
+生产环境请把 `KT_VERSION` 设成一个版本，例如 `KT_VERSION=2.2.7`，不要用 `latest`。阅读 release notes、改好版本后：
 
 ```bash
 docker compose pull
@@ -227,10 +227,10 @@ Compose 会逐个重建服务；只要 readiness healthcheck 已接好，host �
 成为多用户 / 加锁主机。可直接套用的示例：
 
 ```yaml
-# examples/deployment/compose-host-auth.yml（节选）
+# compose.yml
 services:
   kohakuterrarium:
-    image: ghcr.io/kohaku-lab/kohakuterrarium:1.5.0
+    image: ghcr.io/kohaku-lab/kohakuterrarium:${KT_VERSION:-latest}
     environment:
       KT_AUTH_HOST_TOKEN_FILE: /run/secrets/host_token
       KT_AUTH_ADMIN_TOKEN_FILE: /run/secrets/admin_token
@@ -241,7 +241,7 @@ services:
       - host_token
       - admin_token
     volumes:
-      - kt-config:/root/.kohakuterrarium
+      - kt-config:/home/kt/.kohakuterrarium
     ports:
       - "127.0.0.1:8001:8001"        # 绑到 localhost；Caddy 在前
     restart: unless-stopped

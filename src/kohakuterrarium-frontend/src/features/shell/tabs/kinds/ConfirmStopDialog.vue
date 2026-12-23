@@ -1,0 +1,49 @@
+<template>
+  <ModalShell @close="$emit('close')">
+    <template #title>{{ t("stopDialog.title") }}</template>
+    <p class="text-sm text-warm-700 dark:text-warm-300">
+      {{ question.before }}<span class="font-medium">{{ instance.config_name }}</span
+      >{{ question.after }}
+    </p>
+    <template #footer>
+      <div class="flex justify-end gap-2">
+        <button class="btn-secondary text-xs px-3 py-1.5" @click="$emit('close')">{{ t("common.cancel") }}</button>
+        <button class="btn-primary text-xs px-3 py-1.5 bg-coral hover:bg-coral-shadow" :disabled="stopping" @click="onStop">
+          {{ stopping ? t("stopDialog.stopping") : t("common.stop") }}
+        </button>
+      </div>
+    </template>
+  </ModalShell>
+</template>
+
+<script setup>
+import { computed, ref } from "vue"
+
+import ModalShell from "@/design/ModalShell.vue"
+import { stopRuntime } from "@/features/shell/store/runtimeLifecycle"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useI18n } from "@/platform/i18n/i18n"
+import { around } from "@/platform/i18n/around"
+
+const props = defineProps({ instance: { type: Object, required: true } })
+const emit = defineEmits(["close", "stopped"])
+
+const { t } = useI18n()
+const question = computed(() => around((key, params) => t(key, { ...params, type: props.instance.type }), "stopDialog.question"))
+const tabs = useTabsStore()
+const stopping = ref(false)
+
+async function onStop() {
+  stopping.value = true
+  try {
+    await stopRuntime(props.instance.id)
+    // Close any open surface tabs for this target
+    await tabs.detach(props.instance.id)
+    emit("stopped")
+  } catch (err) {
+    console.error("Stop failed:", err)
+  } finally {
+    stopping.value = false
+  }
+}
+</script>

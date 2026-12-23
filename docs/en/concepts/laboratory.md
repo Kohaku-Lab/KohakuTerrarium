@@ -252,17 +252,32 @@ name), so the frontend sees one connected component even though
 each worker keeps its own engine graph.
 
 Hot-plug works the same way: the service sends the new creature to the
-node it names. A creature spawned with `group_add_node` always runs on
-the node of the creature that spawned it.
+node it names. A creature spawned with `group_add_node` runs on the node of
+the creature that spawned it, or on the connected worker its `machine` names.
+
+For a child elsewhere the host checks the rules and the limits of the whole
+graph, holds a place for it, and has the other node start it. The creature's
+folder, its model choice and the plugin policies of its creator go along; a
+package must be installed there. The child gets an engine graph of its own,
+which the host links to its creator's, so both are one team without a channel.
+A limited account can name only workers where a folder is open to it.
 
 The other group tools and the Drive tools cover the whole graph. A node knows
 only its own part, so it asks the host (`terrarium.group`). The host gathers the
 parts of the other nodes, applies the same rules as on one node, and has each
 node carry out its part. It answers a node only for the creatures that node runs.
-A graph on one node never asks the host.
+A graph on one node asks the host only before it starts a creature, because one
+may be starting on another node.
 
 - While a node that a change needs is away, nothing changes and the answer says
   since when. It is not carried out later either. A `group_send` message waits.
+- When a creature is removed while the node of one of its children is away, that
+  child goes to the creator above when its node is back. The host keeps a note of
+  it in its session folder, so it may be restarted in between.
+- A channel that you delete yourself is deleted on the nodes that are there. One
+  that is away deletes it when it is back, unless the graph has a new channel of
+  that name by then. A note in the host's session folder waits for that, also over
+  a restart of the host.
 - Without the host a creature still changes the part of its team on its own node.
 - When a node's part of a graph falls apart but creatures elsewhere still connect
   the pieces, they stay one graph.
@@ -328,6 +343,12 @@ through ten thousand events doesn't round-trip per page.
   elsewhere, is left alone.
 - When a merge absorbs a session, its mirror is closed and leads to
   the mirror of the merged session on resume, as on a single host.
+- When a session is deleted, the host deletes its mirror and has the
+  worker delete its own file, and the artifacts only when the user
+  chose that. For a worker that is away, a note in the host's session
+  folder waits, also over a restart, and is carried out when the worker
+  joins, before the host asks what it runs. Until then the host takes
+  no events of that session.
 - The host's mirror file is best-effort. The worker's local file is
   always the source of truth for resume.
 

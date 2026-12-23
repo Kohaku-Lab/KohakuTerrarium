@@ -1,5 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.laboratory.adapters.file_scopes`."""
 
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -237,3 +238,15 @@ class TestResolveInScope:
         monkeypatch.setenv("HOME", str(tmp_path))
         with pytest.raises(ScopeError, match="not allowed"):
             resolve_in_scope("recipe://r1", "../escape.txt", _FakeEngine())
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the prefix belongs to Windows")
+def test_a_folder_that_appears_during_the_check_is_inside(tmp_path, monkeypatch):
+    resolve = Path.resolve
+
+    def with_prefix(self, *args):
+        found = resolve(self, *args)
+        return Path(f"\\\\?\\{found}") if found.name == "a.png" else found
+
+    monkeypatch.setattr(Path, "resolve", with_prefix)
+    assert _ensure_in_root(tmp_path, "new/a.png") == (tmp_path / "new" / "a.png")

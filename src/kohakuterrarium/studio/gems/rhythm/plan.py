@@ -33,6 +33,9 @@ FLOOR = "a new day"
 FIRST = "your first wake-up"
 RETRY = "again, because the last wake did not finish"
 STEADY = "your list has open entries"
+NO_REASON = "no reason noted"
+CHOSEN = "you chose this time: "
+DUE = " is due: "
 SHORTEST_PAUSE_S = 60
 
 
@@ -71,7 +74,7 @@ def causes(gem: Gem, items: Iterable[WorkItem], now: float) -> Iterator[Cause]:
         yield Cause(last_end + pause, RETRY)
     if state.chosen_at is not None:
         at = max(state.chosen_at, last_wake + SHORTEST_PAUSE_S)
-        yield Cause(at, f"you chose this time: {state.chosen_for or 'no reason noted'}")
+        yield Cause(at, CHOSEN + (state.chosen_for or NO_REASON))
     steady = settings.rhythm == "steady"
     for item in items:
         if not item.is_open:
@@ -83,7 +86,7 @@ def causes(gem: Gem, items: Iterable[WorkItem], now: float) -> Iterator[Cause]:
             continue
         at = next_by_rule(item.wake, min(item.woken_until, latest), zone)
         if at is not None:
-            yield Cause(at, f"{item.id} is due: {item.what}", item.id)
+            yield Cause(at, item.id + DUE + item.what, item.id)
 
 
 def next_wake(gem: Gem, items: Iterable[WorkItem], now: float) -> Cause:

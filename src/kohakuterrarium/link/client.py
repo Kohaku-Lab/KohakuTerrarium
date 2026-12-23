@@ -27,8 +27,15 @@ POLL_SECONDS = 25
 _AGENT_SESSIONS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")
 # A command that waits gives up when KT is away for this long.
 _GIVES_UP = 3600.0
+_NO_TEXT = 'The text is missing: kt-link send NAME "text"'
+# Quoted as a whole: Codex on Windows blocks NAME="two words".
+_CALL = 'kt-link call {} "NAME=VALUE" "NAME=two words"'
 _READ_PAUSE = 2.0
 _WAKE_AGAIN = 600.0
+# The turn that starts the waker goes on for a while and may read by itself.
+_FIRST_TURN = 20.0
+# Without any waiting, the whole KT also returns events that wake nobody.
+_LOOK = 0.1
 
 SKILL = """\
 ---
@@ -42,6 +49,8 @@ person watches it in KT and can write to you there.
     kt-link join CODE            take your place (the user gives you the command)
     kt-link who                  who is here, which channels there are
     kt-link send NAME "text"     message one creature; '#channel' and user work too
+    kt-link send '#channel' "text" --reply '#1a2b3c'    answer that message of a
+                                 channel; its id is printed behind the sender
     kt-link ask NAME "text"      message one creature and wait for its answer
     kt-link wait                 end as soon as somebody writes to you, and print it
     kt-link read --last 20       read what was said, also while you were away
@@ -50,12 +59,17 @@ person watches it in KT and can write to you there.
 - Hear messages while you work: keep one `kt-link wait` running in the background.
   It ends when a message arrives; read it, act, and start the next one. In a tool
   that cannot wake you, look now and then with `kt-link wait --for 0`.
-- In Codex start `kt-link wait --wake codex` once in the background; it stays and
-  sends you a prompt when there is something to read.
+- In Codex run `kt-link wait --wake codex` once, as a plain command, then end your turn.
+  Do not watch it: it keeps running and gives you a prompt when there is something to
+  read. Write each call plainly, or Codex blocks it: no pipe, no `$`, no Start-Process,
+  and in a text the straight ' and " and - instead of curly quotes and long dashes. A
+  command that printed nothing did not run: write it more plainly and run it again.
 - Nothing is kept for you while you are away. Use `kt-link read --after TIME`.
 - Long text: leave the text out and pass it on standard input.
-- `kt-link tools` lists what you may do to the group, `kt-link call TOOL JSON` does
-  it, and `kt-link spawn CONFIG "task"` adds a creature of your own.
+- `kt-link tools` lists what you may do to the group. To do it, write
+  `kt-link call TOOL "NAME=VALUE" "NAME=two words"`, each in quotes as a whole; a value
+  inside another is NAME.INNER.
+- `kt-link spawn CONFIG "task"` adds a creature of your own.
 - Write when it moves the work on. A thank-you or "understood" only wakes the other
   side, which may answer again.
 
@@ -63,10 +77,11 @@ If you were invited to the whole KT, you sit in no session and manage all of the
 
     kt-link who                       every running session and what its creatures do
     kt-link read SESSION --last 3     what was said in a session, running or saved
-    kt-link send SESSION/CREATURE "text"    or SESSION, 'SESSION/#channel', user, the
-                                      id of a question, or somebody `who` names
-    kt-link spawn CONFIG "task"       start a session; --name is its title, --project
-                                      its folder
+    kt-link send SESSION/CREATURE "text"    or SESSION, 'SESSION/#channel', user, or
+                                      somebody `who` names
+    kt-link send QUESTION "text"      answer a creature that asks, by the question's id
+    kt-link spawn CONFIG "task"       start a session with a creature: its folder or
+                                      name; --name is the title, --project where it works
     kt-link listen SESSION            hear from it each time; mute ends that
     kt-link allow SESSION/CREATURE    let its waiting tool call run; deny refuses it
 
@@ -246,13 +261,22 @@ def line_of(message: dict[str, Any], me: str) -> str:
     """One message as the agent reads it."""
     when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(message["ts"]))
     if message["channel"]:
-        head = f"#{message['channel']} {message['from']}"
+        head = f"#{message['channel']} {message['from']}{_reference(message, me)}"
     else:
         to = "you" if message["to"] == me else message["to"]
         head = f"{message['from']} -> {to}"
     # Indented, so that no message can pass for the next one.
     text = message["text"].replace("\n", "\n    ")
     return f"[{when}] {head}: {text}"
+
+
+def _reference(message: dict[str, Any], me: str) -> str:
+    """The short id of a channel message, and the start of the one it answers."""
+    shown = f" #{message['ref']}" if message.get("ref") else ""
+    if quote := message.get("quote"):
+        whose = "you" if quote["sender"] == me else quote["sender"]
+        shown += f' (in reply to {whose}: "{quote["text"]}")'
+    return shown
 
 
 def _show(messages: list[dict], me: str, as_json: bool) -> None:
@@ -265,11 +289,15 @@ def _note(text: str) -> None:
     print(text, file=sys.stderr, flush=True)
 
 
-def _text(args: argparse.Namespace) -> str:
-    given = args.text
-    if given in (None, "-"):
-        return sys.stdin.buffer.read().decode("utf-8")
-    return given
+def _text(args: argparse.Namespace, missing: str = "") -> str:
+    """The text of a command; without one it is refused with the words ``missing``."""
+    text = args.text or ""
+    # An agent's shell may be a terminal, where nobody types anything.
+    if text == "-" or (args.text is None and not sys.stdin.isatty()):
+        text = sys.stdin.buffer.read().decode("utf-8")
+    if missing and not text.strip():
+        raise LinkError(missing)
+    return text
 
 
 # ── Commands ──────────────────────────────────────────────────────
@@ -335,8 +363,15 @@ def _show_whole_kt(here: dict[str, Any]) -> None:
 
 
 def send_cmd(args: argparse.Namespace) -> None:
-    sent = my_place(args.as_name).ask("send", to=args.to, text=_text(args))
+    place, reply = my_place(args.as_name), {}
+    if args.reply:
+        if place.load().get("whole_kt"):
+            raise LinkError("--reply works only in a session you were invited to.")
+        reply = {"reply_to": args.reply}
+    sent = place.ask("send", to=args.to, text=_text(args, _NO_TEXT), **reply)
     said = sent.get("text") or f"Sent to {sent['to']}."
+    if reply and not sent.get("quoted"):
+        said += f" It quotes nothing: there is no message {args.reply}."
     print(json.dumps(sent) if args.json else said)
 
 
@@ -420,17 +455,31 @@ def _wake_forever(place: Place, only: list[str]) -> None:
     hint = (
         f"kt-link has new messages. Read them: kt-link --as {place.label} wait --for 0"
     )
-    cursor = place.load()["cursor"]
+    cursor, first_turn = place.load()["cursor"], time.time() + _FIRST_TURN
     while True:
         news = _next(place, cursor, None)
         cursor = news["cursor"]
         if not any(_wakes(m, only) for m in news["messages"]):
+            continue
+        if (left := first_turn - time.time()) > 0:
+            time.sleep(left)
+        if not _has_unread(place, only):
             continue
         before = place.load()["cursor"]
         _prompt_codex(codex, thread, hint)
         again = time.time() + _WAKE_AGAIN
         while time.time() < again and place.load()["cursor"] == before:
             time.sleep(_READ_PAUSE)
+
+
+def _has_unread(place: Place, only: list[str]) -> bool:
+    """Whether the agent has still not read something that wakes it."""
+    data = place.load()
+    news = _patiently(
+        lambda: place.ask("wait", cursor=data["cursor"], timeout=_LOOK), None
+    )
+    seen = data.get("seen", [])
+    return any(_wakes(m, only) for m in news["messages"] if m["id"] not in seen)
 
 
 def _codex_with_queue() -> str:
@@ -460,7 +509,7 @@ def ask_cmd(args: argparse.Namespace) -> None:
     place = my_place(args.as_name)
     data = place.load()
     until = time.time() + args.seconds
-    asked = place.ask("send", to=args.to, text=_text(args), ask=True)["id"]
+    asked = place.ask("send", to=args.to, text=_text(args, _NO_TEXT), ask=True)["id"]
     cursor, others = data["cursor"], 0
     while time.time() < until:
         news = _next(place, cursor, until)
@@ -528,6 +577,7 @@ def tools_cmd(args: argparse.Namespace) -> None:
     for tool in tools:
         print(f"{tool['name']}: {tool['description']}")
         print(f"    {json.dumps(tool['parameters'].get('properties', {}))}")
+    print(f"Run one: {_CALL.format('TOOL')}")
 
 
 def _run_tool(args: argparse.Namespace, tool: str, values: dict) -> None:
@@ -538,15 +588,53 @@ def _run_tool(args: argparse.Namespace, tool: str, values: dict) -> None:
 
 
 def call_cmd(args: argparse.Namespace) -> None:
+    words = args.values
+    if words and not words[0].startswith("{") and words != ["-"]:
+        tools = my_place(args.as_name).ask("tools")["tools"]
+        known = [t["parameters"] for t in tools if t["name"] == args.tool]
+        _run_tool(args, args.tool, _named_values(words, known[0] if known else {}))
+        return
+    args.text = " ".join(words) if words else None
     try:
-        values = json.loads(_text(args))
+        values = json.loads(_text(args).strip() or "{}")
     except ValueError as exc:
-        raise LinkError(f"The arguments are not JSON: {exc}") from exc
+        raise LinkError(
+            f"The arguments are not JSON: {exc}. Without JSON: "
+            f"{_CALL.format(args.tool)}"
+        ) from exc
     _run_tool(args, args.tool, values)
 
 
+def _named_values(words: list[str], schema: dict[str, Any]) -> dict[str, Any]:
+    """``NAME=VALUE`` and ``NAME.INNER=VALUE`` as arguments of the declared types."""
+    values: dict[str, Any] = {}
+    for word in words:
+        name, equals, text = word.partition("=")
+        if not equals or not name:
+            raise LinkError(f'{word!r} is not NAME=VALUE. Quote it: "NAME=two words"')
+        *outer, last = name.split(".")
+        into, about = values, schema
+        for part in outer:
+            about = about.get("properties", {}).get(part, {})
+            into = into.setdefault(part, {})
+            if not isinstance(into, dict):
+                raise LinkError(f"{part!r} is given both as a value and with parts")
+        kind = about.get("properties", {}).get(last, {}).get("type")
+        value: Any = text
+        if kind != "string":
+            try:
+                value = json.loads(text)
+            except ValueError:
+                pass
+        if kind == "array":
+            more = value if isinstance(value, list) else [text]
+            value = [*into.get(last, []), *more]
+        into[last] = value
+    return values
+
+
 def spawn_cmd(args: argparse.Namespace) -> None:
-    task = _text(args)
+    task = _text(args, 'The task is missing: kt-link spawn CONFIG "task"')
     if my_place(args.as_name).load().get("whole_kt"):
         title = args.name or " ".join(task.split())[:60]
         values = {"with": args.config, "task": task, "title": title}
@@ -620,6 +708,9 @@ def _parser() -> argparse.ArgumentParser:
         sub.add_argument("to")
         sub.add_argument("text", nargs="?", help="standard input when left out")
     sub.add_argument("--for", dest="seconds", type=float, default=100.0)
+    commands.choices["send"].add_argument(
+        "--reply", metavar="ID", help="message of the '#channel' that this answers"
+    )
     sub = add("wait", wait_cmd, "End when somebody writes to you, and print it.")
     sub.add_argument("--for", dest="seconds", type=float, help="seconds at most")
     sub.add_argument(
@@ -646,7 +737,12 @@ def _parser() -> argparse.ArgumentParser:
     add("tools", tools_cmd, "List what else you may do.")
     sub = add("call", call_cmd, "Run one of these tools.")
     sub.add_argument("tool")
-    sub.add_argument("text", nargs="?", metavar="JSON", help="or on standard input")
+    sub.add_argument(
+        "values",
+        nargs="*",
+        metavar="NAME=VALUE",
+        help="its arguments, or one JSON object, here or on standard input",
+    )
     sub = add(
         "spawn", spawn_cmd, "Add a creature, or in the whole KT a session, with a task."
     )

@@ -65,10 +65,14 @@ class ResumeImageReport:
 
 
 class MissingResumeImagesError(SessionNotResumableError):
-    """Resume paused because historical local images are unavailable."""
+    """Resume paused because historical local images are unavailable.
+
+    ``detail`` is the report as plain data.
+    """
 
     def __init__(self, report: ResumeImageReport) -> None:
         self.report = report
+        self.detail = report.detail()
         super().__init__(report.summary())
 
 

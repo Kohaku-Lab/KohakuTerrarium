@@ -1,3 +1,11 @@
+---
+title: Splitting tabs side-by-side
+summary: Split the main area of the web page into groups of tabs, side by side.
+tags:
+  - guides
+  - frontend
+---
+
 # Splitting tabs side-by-side
 
 The desktop dashboard's main area can be split into multiple
@@ -6,8 +14,8 @@ own active tab, and groups can host *any* kind of tab, so you can put
 a chat next to a code editor next to the dashboard, all visible at once.
 
 Splitting is **always available**; there is no flag or toggle. If you
-never split, you see exactly one group with one tab strip (identical to
-before this feature), but the gestures below are live the whole time.
+never split, you see exactly one group with one tab strip; the gestures
+below work the whole time.
 
 > Splitting applies to the desktop / wide layout. On the compact
 > (mobile) shell tabs stay a single strip.

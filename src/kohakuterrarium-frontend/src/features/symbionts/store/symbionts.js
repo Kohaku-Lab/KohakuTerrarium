@@ -2,7 +2,7 @@
 
 import { defineStore } from "pinia"
 
-import { createVisibilityInterval } from "@/composables/visibilityInterval"
+import { createVisibilityInterval } from "@/platform/time/visibilityInterval"
 import { symbiontsAPI } from "@/features/symbionts/api"
 
 const LOOK_MS = 10000
@@ -19,6 +19,8 @@ export const useSymbiontsStore = defineStore("symbionts", {
     loaded: false,
     // Nobody can manage this KT from outside: an older server.
     missing: false,
+    /** Ids whose record is deleted, or will be when the time to undo is over. */
+    forgotten: [],
   }),
   getters: {
     here: (state) => state.symbionts.filter((one) => one.here),

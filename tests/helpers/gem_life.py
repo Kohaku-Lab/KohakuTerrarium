@@ -1,6 +1,8 @@
 """A Gem in a real engine: scripted minds, a clock the test moves, a server's life."""
 
 import asyncio
+import time
+from concurrent.futures import Future
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -17,6 +19,8 @@ from kohakuterrarium.testing.llm_seam import install_llm_seam
 
 MONDAY = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()
 HOUR, DAY = 3600, 86400
+# Nobody has moved for so many real seconds.
+QUIET_S = 0.03
 CREATURE = """\
 name: {name}
 system_prompt: You are {name}.
@@ -124,23 +128,36 @@ class Life:
         return self.host.get("ruby")
 
     async def settled(self) -> None:
-        """Wait until nobody thinks and every Gem waits for a time."""
-        quiet = 0
-        for _ in range(2000):
+        """Wait until nobody thinks, all is written and every Gem waits for a time."""
+        begun = quiet_since = time.perf_counter()
+        while time.perf_counter() < begun + 30:
+            written = self._written()
             await asyncio.sleep(0.005)
-            states = [
-                (c.turn_status() or {}).get("state")
+            states = {
+                c.creature_id: (c.turn_status() or {}).get("state")
                 for c in self.engine.list_creatures()
-            ]
-            busy = any(
-                g._wake_task is not None and "waiting" not in states
-                for g in self.host.living()
+            }
+            busy = "running" in states.values() or any(
+                gem._wake_task is not None and not self._asks(gem, states)
+                for gem in self.host.living()
             )
             calm = self.clock.waiters >= len(self.host.living())
-            quiet = quiet + 1 if calm and not busy and "running" not in states else 0
-            if quiet >= 4:
+            if not calm or busy or not all(future.done() for future in written):
+                quiet_since = time.perf_counter()
+            elif time.perf_counter() >= quiet_since + QUIET_S:
                 return
         raise AssertionError(f"it does not settle: {states}")
+
+    def _written(self) -> list[Future]:
+        """One for every session file; done when all queued before it is written."""
+        stores = list(self.engine._session_stores.values())
+        return [s.submit(lambda: None) for s in stores if not s._closed]
+
+    @staticmethod
+    def _asks(gem: Any, states: dict[str, str]) -> bool:
+        """Whether the wake of that Gem waits for an answer."""
+        creature = gem.session.creature
+        return creature is not None and states.get(creature.creature_id) == "waiting"
 
     async def pass_time(self, seconds: float) -> None:
         await self.clock.advance(seconds, self.settled)

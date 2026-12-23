@@ -15,6 +15,8 @@ import ast
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "dep_graph.py"
 
@@ -65,9 +67,15 @@ def test_dep_graph_passes_all_gates(monkeypatch):
     assert browser_tier == [], browser_tier
 
 
-def test_a_deferred_function_is_an_edge_of_the_graph():
+@pytest.mark.parametrize(
+    "source",
+    [
+        'run = deferred(\n    "kohakuterrarium.studio.studio:Studio.open"\n)\n',
+        'studio = deferred_module("kohakuterrarium.studio.studio")\n',
+    ],
+)
+def test_a_deferred_import_is_an_edge_of_the_graph(source):
     dep_graph = _load_dep_graph()
-    source = 'run = deferred(\n    "kohakuterrarium.studio.studio:Studio.open"\n)\n'
     facts = dep_graph.extract_imports(
         ast.parse(source), "kohakuterrarium.core.events", Path("events.py")
     )
@@ -80,8 +88,8 @@ def test_a_deferred_function_is_an_edge_of_the_graph():
     assert not eager
 
 
-def test_the_browser_runtime_imports_only_errors_and_utils(monkeypatch):
-    """No ``browser/`` module imports the rest of the framework, at any depth.
+def test_browser_and_computer_import_only_errors_and_utils(monkeypatch):
+    """No ``browser/`` or ``computer/`` module imports the rest of the framework, at any depth.
 
     Imports inside functions and under ``TYPE_CHECKING`` count too.
     """
@@ -89,7 +97,8 @@ def test_the_browser_runtime_imports_only_errors_and_utils(monkeypatch):
     dep_graph = _load_dep_graph()
     facts, _, all_modules = dep_graph.collect_facts()
     assert dep_graph.check_allowed_tiers(facts, all_modules) == []
-    assert dep_graph.ALLOWED_TIER_TARGETS["browser"] == {"browser", "errors", "utils"}
+    for tier in ("browser", "computer"):
+        assert dep_graph.ALLOWED_TIER_TARGETS[tier] == {tier, "errors", "utils"}
 
 
 def test_the_browser_boundary_check_sees_every_kind_of_import():

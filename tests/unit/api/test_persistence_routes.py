@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.routes.persistence import saved as saved_mod
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import refresh as refresh_mod
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     ReconcileReport,
@@ -143,43 +144,58 @@ class TestPersistenceSaved:
         assert captured["refresh"] is True
         assert captured["full_rescan"] is False
 
-    def test_delete_success(self, monkeypatch):
-        from pathlib import Path
-
-        monkeypatch.setattr(
-            saved_mod,
-            "delete_session_files",
-            lambda n, _dir: [Path("/x/s.kohakutr"), Path("/x/s.kohakutr.v2")],
-        )
-        client = TestClient(_app(saved_mod.router))
-        resp = client.delete("/saved/foo")
+    @pytest.mark.parametrize("asked", [False, True])
+    def test_delete_success(self, monkeypatch, tmp_path, asked):
+        """Its pictures and other files go only when the request says so."""
+        client, picture = self._saved_with_picture(monkeypatch, tmp_path)
+        about = client.get("/saved/foo/deletion")
+        assert about.json() == {
+            "files": 1,
+            "bytes": 3,
+            "shown_elsewhere": False,
+            "pearls": 1,
+            "desks": 0,
+            "node": "",
+            "node_away": False,
+        }
+        resp = client.delete("/saved/foo" + ("?artifacts=true" if asked else ""))
         assert resp.status_code == 200
         body = resp.json()
-        assert "s.kohakutr" in body["files"]
+        assert body["files"] == ["foo.kohakutr"]
+        assert body["artifacts"] == ("deleted" if asked else "kept")
+        assert (body["node"], body["node_waits"]) == ("", False)
+        assert picture.exists() is (not asked)
 
-    def test_delete_missing(self, monkeypatch):
-        monkeypatch.setattr(saved_mod, "delete_session_files", lambda n, _dir: [])
+    def _saved_with_picture(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+        store = SessionStore(str(tmp_path / "foo.kohakutr"))
+        store.init_meta("foo", "agent", "/p", "/w", ["ann"])
+        picture = store.write_artifact("generated_images/a.png", b"png")
+        store.write_artifact("apps/widgets/p1.json", b"{}")
+        store.close()
+        return TestClient(_app(saved_mod.router)), picture
+
+    def test_delete_missing(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
         client = TestClient(_app(saved_mod.router))
-        resp = client.delete("/saved/ghost")
-        assert resp.status_code == 404
+        assert client.delete("/saved/ghost").status_code == 404
+        assert client.get("/saved/ghost/deletion").status_code == 404
 
-    def test_delete_http_exception_propagates(self, monkeypatch):
-        def boom(n, _dir):
-            raise HTTPException(404, "not allowed")
+    @pytest.mark.parametrize(
+        ("error", "status"),
+        [
+            (HTTPException(404, "not allowed"), 404),
+            (PermissionError("in use"), 409),
+            (RuntimeError("io error"), 500),
+        ],
+    )
+    def test_delete_error(self, monkeypatch, error, status):
+        async def boom(*_args, **_options):
+            raise error
 
-        monkeypatch.setattr(saved_mod, "delete_session_files", boom)
+        monkeypatch.setattr(saved_mod, "_delete", boom)
         client = TestClient(_app(saved_mod.router))
-        resp = client.delete("/saved/foo")
-        assert resp.status_code == 404
-
-    def test_delete_internal_error_500(self, monkeypatch):
-        def boom(n, _dir):
-            raise RuntimeError("io error")
-
-        monkeypatch.setattr(saved_mod, "delete_session_files", boom)
-        client = TestClient(_app(saved_mod.router))
-        resp = client.delete("/saved/foo")
-        assert resp.status_code == 500
+        assert client.delete("/saved/foo").status_code == status
 
 
 class TestReconcileSingleFlight:
@@ -190,6 +206,8 @@ class TestReconcileSingleFlight:
             return {"sessions": [], "total": 0}
 
     class _FakeIndex:
+        folders = ()
+
         def list(self, **kw):
             return TestReconcileSingleFlight._FakePage()
 

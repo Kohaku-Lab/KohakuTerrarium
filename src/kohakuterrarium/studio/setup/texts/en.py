@@ -1,5 +1,7 @@
 """English texts of setup."""
 
+from kohakuterrarium.llm.sign_in.failure import CODE_WARNING
+
 TEXTS: dict[str, str] = {
     # Sources
     "source.env.title": "{provider} key from your environment",
@@ -15,7 +17,7 @@ TEXTS: dict[str, str] = {
     "source.server.detail": "{name} is running with {count} models. Nothing leaves this computer.",
     "source.server.empty": "{name} is running, but it has no model yet.",
     "source.codex.title": "Sign in with ChatGPT",
-    "source.codex.detail": "Uses a ChatGPT subscription. You confirm a code in your browser.",
+    "source.codex.detail": "Uses a ChatGPT subscription. You sign in on its page in your browser.",
     "source.openrouter.title": "Sign in with OpenRouter",
     "source.openrouter.detail": "One account for models of many companies, paid by use.",
     "source.key.title": "Paste an API key",
@@ -47,7 +49,7 @@ TEXTS: dict[str, str] = {
     "check.answer.running": "Waiting for {model} to answer",
     "check.answer.loading": "Waiting for {model}. A model that has to load first can take a minute.",
     # Sign-in
-    "sign_in.code": "Open {url} and enter the code {code}.",
+    "sign_in.code": "Open {url} and enter the code {code}. " + CODE_WARNING,
     "sign_in.browser": "Open {url} and agree there.",
     "sign_in.paste": "Then paste the code the page shows.",
     "sign_in.waiting": "Waiting for you to finish in the browser.",
@@ -90,6 +92,8 @@ TEXTS: dict[str, str] = {
     "problem.sign_in_expired.cause": "It ran out or was withdrawn, and could not be renewed.",
     "problem.code_expired.title": "The code is no longer valid",
     "problem.code_expired.cause": "It was not confirmed in time, or was used before.",
+    "problem.sign_in_failed.title": "The sign-in did not work",
+    "problem.sign_in_failed.cause": "The service ended it, or its answer could not be used.",
     "problem.login_missing.title": "No usable login was found",
     "problem.login_missing.cause": "The login file is empty, or the program was signed out.",
     "problem.address_invalid.title": "This is not a usable address",
@@ -215,6 +219,7 @@ TEXTS: dict[str, str] = {
     "ktui.start_detail": "{creature} answers in a new session. This one closes and stays saved.",
     "ktui.start": "Start {creature}",
     "ktui.stay": "Stay here",
+    "ktui.by_code": "Use a code",
     "ktui.copied": "The address is copied.",
     "ktui.command_copied": "The command is copied.",
     "ktui.key": "Paste the key",

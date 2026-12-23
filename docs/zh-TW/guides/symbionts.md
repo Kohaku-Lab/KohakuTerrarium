@@ -16,6 +16,15 @@ tags:
 這和[外部生物](external-creatures.md)不同：外部生物由 KT 啟動並驅動另一個 harness；共生者則由你或別人
 啟動，不歸 KT 管。
 
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 邀請代理進入一個工作階段 | 代理清單的 **+** → **外面的代理**，或關係圖 → **新增** → **邀請代理** | `/invite`，或在 Graph 頁按 `i` | `kt link invite` |
+| 請代理來管理整個 KT | 設定 [Gem](gems.md) 的第一步 → **請外面的代理來管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| 看邀請了誰 | 邀請視窗 → **已邀請** | `/invite` | `kt link list` |
+| 請它離開 | 邀請視窗 → **請它離開** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
+
 ## 邀請
 
 KT 必須以伺服器執行（`kt serve` 或桌面 app）。
@@ -51,7 +60,10 @@ Codex 需要兩樣東西。它的沙盒不能連網，所以在 `~/.codex/rules/
 prefix_rule(pattern = ["kt-link"], decision = "allow")
 ```
 
-另外，只有帶 `codex queue` 的版本叫得醒；你的版本沒有時，`kt-link wait --wake codex` 會直接說。
+這條規則只對單純的 `kt-link` 指令有效。在 Windows 上，指令裡有管線、`$` 或 `Start-Process`，或文字裡有彎引號、長破折號（`’`、`“`、`—`）時，Codex 會擋下來。
+
+另外，只有帶 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本沒有時，`kt-link wait --wake codex` 會直接說。
+Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒。
 
 ## 一般與特權
 
@@ -81,7 +93,7 @@ prefix_rule(pattern = ["kt-link"], decision = "allow")
   都不會叫醒它；它去看的時候才會知道。
 
 它在的時候，側邊欄有它的一行。打開後是一條時間線：你們說的話、它做的事和它收到的消息，下面可以寫給它。30
-分鐘沒有動靜，這一行就會消失，它的下一個指令會讓它回來。按**請它離開**就結束；它做過的事仍可從**邀請代理**裡打開，直到你刪除紀錄。
+分鐘沒有動靜，這一行就會消失，它的下一個指令會讓它回來。按**請它離開**就結束；它做過的事仍可從**邀請代理**裡打開，直到你刪除紀錄；刪除後幾秒內可以復原。
 
 只有你願意讓它直接操作那台電腦的代理，才這樣邀請：它可以透過工作階段執行任何指令。在 [laboratory](laboratory.md) 的 host 上，它管理的是 host 上的工作階段，不是各 worker 上的。
 
@@ -91,11 +103,12 @@ prefix_rule(pattern = ["kt-link"], decision = "allow")
 |---|---|
 | `kt-link who` | 誰在這裡、有哪些頻道 |
 | `kt-link send NAME "text"` | 寫給一隻生物；也可以寫 `'#channel'` 和 `user` |
+| `kt-link send '#channel' "text" --reply '#1a2b3c'` | 回覆頻道裡的某一則訊息，會帶上引用；編號就在傳送者後面 |
 | `kt-link ask NAME "text"` | 同上，並等它回答 |
 | `kt-link wait` | 有人寫給它時結束，並印出訊息 |
 | `kt-link read --last 20`、`--after 14:30` | 讀說過的話，不在時的也讀得到 |
 | `kt-link listen '#name'`、`mute '#name'` | 聽或不聽某個頻道 |
-| `kt-link tools`、`call TOOL JSON` | 它能用的群組工具 |
+| `kt-link tools`、`call TOOL "NAME=VALUE"` | 它能用的群組工具 |
 | `kt-link spawn CONFIG "task"` | 加入一隻自己的生物 |
 | `kt-link leave` | 離開 |
 

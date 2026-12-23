@@ -14,7 +14,7 @@ loop) runs for real.
 
 Each ``TestApiIntegration`` method drives one COMPLETE workflow end to
 end — mirroring the REST+WS call sequences the Vue frontend
-(``src/kohakuterrarium-frontend/src/utils/api.js``) actually makes:
+(``src/kohakuterrarium-frontend/src/platform/api/api.js``) actually makes:
 
 * :meth:`test_creature_session_lifecycle_workflow` — create a creature
   session, see it in the active list, stream a chat turn over the WS,
@@ -76,6 +76,7 @@ from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.testing.mcp_http import bearer_mcp_server
+from kohakuterrarium.utils.logging import current_log_path, get_logger
 from tests.helpers.fake_drives import FakeDrives
 from tests.helpers.git_tree import Tree
 from tests.helpers.kt_biome import find_kt_biome_source
@@ -1137,6 +1138,35 @@ class TestApiIntegration:
         bad_view = client.get(f"{base}/pearls", params={"branch_view": "[1]"})
         assert bad_view.status_code == 400
 
+        # The user keeps a text as a pearl and changes it; a change that starts
+        # from an older version than the newest is refused and changes nothing.
+        note = {"kind": "doc", "title": "Plan", "content": "# Plan"}
+        kept = client.post(f"{base}/pearls", json=note).json()
+        plan_url = f"{base}/pearls/{kept['pearl_id']}/versions"
+        (plan,) = [p for p in kept["pearls"] if p["pearl_id"] == kept["pearl_id"]]
+        change = {
+            "based_on": plan["versions"][0]["version_id"],
+            "content": "# Our plan",
+        }
+        saved = client.post(plan_url, json=change).json()["pearls"][-1]
+        assert [v["made_by"] for v in saved["versions"]] == ["user", "user"]
+        assert client.post(plan_url, json=change).status_code == 409
+        newest = f"{plan_url}/{saved['versions'][-1]['version_id']}"
+        assert client.get(newest).json()["text"] == "# Our plan"
+        assert client.get(f"{newest}/content").text == "# Our plan"
+        for refused in ({**note, "content": ""}, {"kind": "image", "artifact": "../x"}):
+            assert client.post(f"{base}/pearls", json=refused).status_code == 400
+
+        # The creature reads of both changes with the next message, and only once.
+        for text in ("what now", "and then"):
+            said = client.post(f"{base}/chat", json={"message": text})
+            assert said.status_code == 200, said.text
+        read = [str(m) for m in live.agent.llm.last_messages if m["role"] == "user"]
+        assert "[canvas] The user changed image i_1" in read[-2]
+        assert "version 1 -> version 2 (+1 -1 lines)" in read[-2]
+        assert "+# Our plan" in read[-2] and "what now" in read[-2]
+        assert "[canvas]" not in read[-1]
+
         # Edit the first user message in place and re-run from there.
         # A stopped creature is started by the edit, as by a message.
         assert client.post(f"{base}/stop").status_code == 200
@@ -1149,8 +1179,8 @@ class TestApiIntegration:
         # The new branch of turn one never saw the picture; the old one still has it.
         assert client.get(f"{base}/pearls").json()["pearls"] == []
         old_branch = {"branch_view": json.dumps({"1": 1, "2": body["branch_id"]})}
-        (pearl,) = client.get(f"{base}/pearls", params=old_branch).json()["pearls"]
-        assert len(pearl["versions"]) == 3
+        listed = client.get(f"{base}/pearls", params=old_branch).json()["pearls"]
+        assert [len(p["versions"]) for p in listed] == [3, 2]
         # Editing a target that isn't a user message conflicts with the
         # selected conversation branch.
         resp = client.post(
@@ -3338,10 +3368,14 @@ terrarium:
             assert frame["type"] == "error"
             assert "not found" in frame["content"]
 
-        # Log-tail WS: the test config dir holds no log file yet.
+        # Log-tail WS: this process's own log file, new lines included.
         with client.websocket_connect("/ws/logs") as ws:
             frame = ws.receive_json()
-            assert frame["type"] == "error"
+            assert frame["type"] == "meta"
+            assert frame["path"] == str(current_log_path())
+            get_logger("kohakuterrarium.log_tail").warning("a line for the page")
+            while "a line for the page" not in ws.receive_json()["text"]:
+                pass
 
         # A zero-backlog daemon stream closes without replaying historical logs.
         with client.websocket_connect("/ws/daemon/logs?follow=false&lines=0") as ws:

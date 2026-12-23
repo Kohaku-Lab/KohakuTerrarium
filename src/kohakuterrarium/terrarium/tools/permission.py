@@ -175,6 +175,13 @@ def remove_wire_refusal(gctx: GroupContext, source: "Creature", target_id: str) 
     return _outside_team(source)
 
 
+def read_refusal(gctx: GroupContext, channel: str) -> str:
+    """Why the caller may not read the messages of ``channel``."""
+    if channel in readable_channels(gctx):
+        return ""
+    return f"You are not on channel `{channel}`. Join it with action `wire` first."
+
+
 def readable_channels(gctx: GroupContext) -> set[str]:
     """The channels whose messages the caller may read."""
     if gctx.caller.is_privileged:
@@ -184,3 +191,10 @@ def readable_channels(gctx: GroupContext) -> set[str]:
         *gctx.graph.listen_edges.get(caller_id, ()),
         *gctx.graph.send_edges.get(caller_id, ()),
     }
+
+
+def sendable_channels(gctx: GroupContext) -> set[str]:
+    """The channels the caller may send on, wired to them or not if privileged."""
+    if gctx.caller.is_privileged:
+        return set(gctx.graph.channels)
+    return set(gctx.graph.send_edges.get(gctx.caller.creature_id, ()))

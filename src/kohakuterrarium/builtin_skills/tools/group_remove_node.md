@@ -23,7 +23,8 @@ Removes a creature and its edges from the graph.
 - You remove your own team. A privileged creature removes any member that is
   not privileged.
 - A member on another machine is changed the same way. While that machine is
-  away nothing changes; the answer says since when.
+  away nothing changes; the answer says since when. Its children on a machine
+  that is away are handed over when that is back.
 - Refused when it would cut the group in two, unless you are privileged. Each
   side then gets its own session.
 - A stopped member can be started again, a removed one cannot.

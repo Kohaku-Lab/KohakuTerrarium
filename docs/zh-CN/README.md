@@ -9,7 +9,7 @@ tags:
 
 KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM 包装器。
 
-其中的一级抽象是 **creature**：一种可独立运行的代理，拥有自己的控制器、工具、子代理、触发器、提示词以及输入/输出。Creature 可以独立运行、继承自另一个 creature，或随套件一同发布。**terrarium** 则是可选的多代理连接层，可通过 channel 组合多个 creature。所有内容都以 Python 实现，你可以把其中任何部分嵌入自己的代码中。
+其中的一级抽象是 **生物**：一种可独立运行的代理，拥有自己的控制器、工具、子代理、触发器、提示词以及输入/输出。生物可以独立运行、继承自另一只生物，或随套件一同发布。**生态瓶** 则是可选的多代理连接层，可通过 channel 组合多只生物。所有内容都以 Python 实现，你可以把其中任何部分嵌入自己的代码中。
 
 这份文档分为四个层次：tutorials（教程）、guides（任务导向）、concepts（心智模型）和 reference（完整查询）。请根据你当前所处的阶段选择合适的内容。
 
@@ -19,7 +19,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 |---|---|
 | **正在评估这个项目** | [快速开始](guides/getting-started.md) · [什么是 Agent](concepts/foundations/what-is-an-agent.md) · [`kt-biome`](https://github.com/Kohaku-Lab/kt-biome) |
 | **正在使用 CLI / 仪表板** | [快速开始](guides/getting-started.md) · [服务部署](guides/serving.md) · [CLI 参考](reference/cli.md) |
-| **正在创建 creature** | [Creature](guides/creatures.md) · [配置](guides/configuration.md) · [自定义模块](guides/custom-modules.md) |
+| **正在创建生物** | [生物](guides/creatures.md) · [配置](guides/configuration.md) · [自定义模块](guides/custom-modules.md) |
 | **正在嵌入到 Python** | [以编程方式使用](guides/programmatic-usage.md) · [组合](guides/composition.md) · [Python API](reference/python.md) |
 | **正在为框架本身做贡献** | [开发指南](dev/README.md) · [框架内部机制](dev/internals.md) · [测试](dev/testing.md) |
 
@@ -29,8 +29,8 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 
 循序渐进的学习路径。
 
-- [第一个 Creature](tutorials/first-creature.md)
-- [第一个 Terrarium](tutorials/first-terrarium.md)
+- [第一只生物](tutorials/first-creature.md)
+- [第一个生态瓶](tutorials/first-terrarium.md)
 - [第一个 Python 嵌入示例](tutorials/first-python-embedding.md)
 
 ### Guides
@@ -38,8 +38,8 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 任务导向文档：回答“如何完成 X”。
 
 - [快速开始](guides/getting-started.md)：安装、验证、运行和恢复。
-- [Creature](guides/creatures.md)：结构、继承与封装。
-- [Terrarium](guides/terrariums.md)：多创造物连接和特权节点。
+- [生物](guides/creatures.md)：结构、继承与封装。
+- [生态瓶](guides/terrariums.md)：多生物连接和特权节点。
 - [会话](guides/sessions.md)：`.kohakutr` 的持久化与恢复。
 - [历史搜索](guides/history-search.md)：对会话历史进行 FTS、语义和混合搜索。
 - [配置](guides/configuration.md)：面向任务的“如何配置 X”。
@@ -50,7 +50,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [MCP](guides/mcp.md)：Model Context Protocol 服务器。
 - [包](guides/packages.md)：`kohaku.yaml`、安装模式与发布。
 - [服务部署](guides/serving.md)：`kt web`、`kt app`、`kt serve` 守护进程。
-- [前端布局](guides/frontend-layout.md)：仪表板面板与预设配置。
+- [前端布局](guides/frontend-layout.md)：仪表板中会话的各个页面。
 - [示例](guides/examples.md)：`examples/` 目录导览。
 
 ### Concepts
@@ -60,7 +60,7 @@ KohakuTerrarium 是一个用于构建真正 Agent 的框架，而不只是 LLM �
 - [概览](concepts/README.md)
 - [基础概念](concepts/foundations/README.md)
 - [模块](concepts/modules/README.md)：controller、input、trigger、tool、sub-agent、output、channel、plugin、memory、session。
-- [多代理](concepts/multi-agent/README.md)：terrarium、特权节点、动态图、channel topology。
+- [多代理](concepts/multi-agent/README.md)：生态瓶、特权节点、动态图、channel topology。
 - [Python 原生](concepts/python-native/README.md)：将代理视为 Python 值，以及组合代数。
 - [模式](concepts/patterns.md)：agent-inside-plugin、agent-inside-tool 及相关用法。
 - [边界](concepts/boundaries.md)：何时应忽略这层抽象，以及何时这个框架并不适合。

@@ -1,6 +1,6 @@
 ---
 title: 组合一个 Agent
-summary: 六个 Creature 模块如何在运行时透过单一 TriggerEvent 信封互动。
+summary: 六只生物模块如何在运行时透过单一 TriggerEvent 信封互动。
 tags:
   - concepts
   - foundations
@@ -9,7 +9,7 @@ tags:
 
 # 组合一个 Agent
 
-[什么是 Agent](what-is-an-agent.md) 介绍了六个模块。本页要说明它们实际上如何拼成一只正在运作的 Creature。
+[什么是 Agent](what-is-an-agent.md) 介绍了六个模块。本页要说明它们实际上如何拼成一只正在运作的生物。
 
 ## 单一信封：`TriggerEvent`
 
@@ -72,9 +72,9 @@ tags:
 
 有几个值得注意的不变条件：
 
-1.**工具会立刻开始**。 工具区块一解析完成（远在 LLM 还没说完之前），我们就会把它派发成一个新 task。同一轮里的多个工具会平行执行。详见 [impl-notes/stream-parser](../impl-notes/stream-parser.md)。
-2.**同一时间只会有一轮 LLM**。 每个 Creature各自有一把 lock，保证控制器不会被重入。触发器可以自由触发，但它们只会进队列。
-3.**direct / background / stateful** 是派发模式，不是三套分离系统。参见 [modules/tool](../modules/tool.md)。
+1. **工具会立刻开始**。 工具区块一解析完成（远在 LLM 还没说完之前），我们就会把它派发成一个新 task。同一轮里的多个工具会平行执行。详见 [impl-notes/stream-parser](../impl-notes/stream-parser.md)。
+2. **同一时间只会有一轮 LLM**。 每只生物各自有一把 lock，保证控制器不会被重入。触发器可以自由触发，但它们只会进队列。
+3. **direct / background / stateful** 是派发模式，不是三套分离系统。参见 [modules/tool](../modules/tool.md)。
 
 ## 其他模块放在哪里
 
@@ -96,7 +96,7 @@ tags:
 
 另外有两个横切性的部分，适合放在独立章节，而不是压在某一个模块上：
 
-- [Channel](../modules/channel.md)：工具、触发器与 terrarium 共同分享的通讯基底。
+- [Channel](../modules/channel.md)：工具、触发器与生态瓶共同分享的通讯基底。
 - [Session and environment](../modules/session-and-environment.md)：私有状态与共享状态的切分。
 
 ## 延伸阅读

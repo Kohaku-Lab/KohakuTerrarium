@@ -22,6 +22,7 @@ _KEY_ARGS: dict[str, tuple[str, ...]] = {
     "glob": ("pattern",),
     "grep": ("pattern",),
     "web_fetch": ("url",),
+    "canvas": ("title", "path", "pearl"),
     "web_search": ("query",),
 }
 
@@ -87,6 +88,15 @@ def tokens(n: int) -> str:
     return f"{n / 1000:.1f}k" if n >= 1000 else str(n)
 
 
+def size_text(count: float) -> str:
+    """A number of bytes, as in ``34 MB``."""
+    for unit in ("B", "KB", "MB"):
+        if count < 1024:
+            return f"{count:.0f} {unit}"
+        count /= 1024
+    return f"{count:.1f} GB"
+
+
 def waiting_line(item: dict) -> tuple[str, str]:
     """The row (text, tone) of an event that waits for the creature's next round."""
     said = one_line(item.get("preview", ""), 70)
@@ -97,10 +107,10 @@ def waiting_line(item: dict) -> tuple[str, str]:
         case "channel":
             source = f"#{item.get('channel', '')} · {sender}"
         case "job":
-            return f"  waiting · result of {said}", "faint"
+            return f"  queued · result of {said}", "faint"
         case kind:
             source = sender or str(kind or "event")
-    return f"  waiting · {source}: {said}", "faint"
+    return f"  queued · {source}: {said}", "faint"
 
 
 def trigger_line(data: dict, name: str = "") -> str:

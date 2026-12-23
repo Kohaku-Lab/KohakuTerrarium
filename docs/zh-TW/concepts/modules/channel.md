@@ -35,7 +35,7 @@ tags:
 
 圖頻道是廣播：每個訂閱它的監聽者都會收到任何 sender 寫入的每一則
 訊息。在圖層級**沒有**queue / broadcast 的選擇：所有
-[terrarium](../multi-agent/terrarium.md) 頻道都是廣播。
+[生態瓶](../multi-agent/terrarium.md) 頻道都是廣播。
 
 頻道存在於 `ChannelRegistry` 裡。生物的私有工作階段有一份 registry；
 圖的共用 environment 有另一份。生物可以監聽任一邊的頻道。
@@ -65,9 +65,9 @@ dashboard 在不參與監聽的前提下觀察流量的方式。
 
 ## 因此你可以做什麼
 
-- **生態瓶接線。** terrarium 設定裡每一條 listen/send 設定，最終
+- **生態瓶接線。** 生態瓶設定裡每一條 listen/send 設定，最終
   都會解析成頻道操作。
-- **群聊模式。** `send_message` 工具（任一生物皆可用）+
+- **群聊模式。** `send_channel` 工具（任一生物皆可用）+
   其他生物上的 `ChannelTrigger` = N 方群聊。不需要新的 primitive。
 - **死信 / 失敗頻道。** 把錯誤導到專用的頻道；一隻 `logger` 生物
   訂閱後寫入磁碟。
@@ -81,20 +81,20 @@ dashboard 在不參與監聽的前提下觀察流量的方式。
 頻道不是生物彼此溝通的唯一方法。另一個平行機制，**輸出接線
 (output wiring)**，會在每個回合結束時，直接把一個
 `creature_output` `TriggerEvent` 發送到目標生物的事件佇列裡，雙方都
-不需要呼叫 `send_message`。該用哪一種：
+不需要呼叫 `send_channel`。該用哪一種：
 
 - **頻道**：條件式路由（approve 或 revise）、群聊、狀態廣播、
   延後 / 非必然流量、觀察。由生物自己決定要不要送、送去哪裡。
 - **輸出接線**：確定性的 pipeline 邊（「runner 的輸出永遠送給
   analyzer」）。以宣告式設定，並在回合結束時自動觸發。
 
-同一個 terrarium 可以自由混用兩者。見
-[terrarium](../multi-agent/terrarium.md) 與
+同一個生態瓶可以自由混用兩者。見
+[生態瓶](../multi-agent/terrarium.md) 與
 [guides/terrariums](../../guides/terrariums.md#輸出接線)。
 
 ## 不要被它框住
 
-獨立運作的生物其實不需要頻道：它的工具不會 `send_message`，
+獨立運作的生物其實不需要頻道：它沒有對象可以送，
 它的觸發器也不會監聽。頻道不是推導裡的一等模組；它是一種慣例，
 只是因為太多 multi-agent 使用情境最後都能化約成它，所以框架乾脆
 把它提供成 primitive。
@@ -107,5 +107,5 @@ dashboard 在不參與監聽的前提下觀察流量的方式。
 
 - [工具](tool.md)：傳送端那一半。
 - [觸發器](trigger.md)：接收端那一半。
-- [多代理 / terrarium](../multi-agent/terrarium.md)：頻道在那裡真正亮起來成為接線。
+- [多代理 / 生態瓶](../multi-agent/terrarium.md)：頻道在那裡真正亮起來成為接線。
 - [模式](../patterns.md)：群聊、死信、observer。

@@ -1,7 +1,10 @@
 """Remote and multi-node history paging delegation."""
 
+from typing import Any
+
 from kohakuterrarium.session.history.page_paths import share_page_paths
 from kohakuterrarium.session.history.records import history_detail
+from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.service.history import channel_list_page
 
 
@@ -40,11 +43,23 @@ class MultiNodeHistoryServiceMixin:
         )
 
     async def channel_history_page(self, graph_id: str, name: str, **kwargs) -> dict:
-        messages = await self.channel_history(graph_id, name)
+        home = await self._only_home(graph_id)
+        if home is not None:
+            return await home.channel_history_page(graph_id, name, **kwargs)
+        messages = await self.channel_history(graph_id, name, recorded=True)
         return channel_list_page(messages, graph_id, name, **kwargs)
 
+    async def _only_home(self, graph_id: str) -> Any:
+        """The service of a graph that lives on one machine; None for a cluster."""
+        if cluster_members_for(self, graph_id):
+            return None
+        return self.service_for(await self._resolve_graph_home(graph_id))
+
     async def channel_history_detail(self, graph_id: str, name: str, **kwargs) -> dict:
-        messages = await self.channel_history(graph_id, name)
+        home = await self._only_home(graph_id)
+        if home is not None:
+            return await home.channel_history_detail(graph_id, name, **kwargs)
+        messages = await self.channel_history(graph_id, name, recorded=True)
         return history_detail(
             None, f"ch:{name}", session_id=graph_id, channel_messages=messages, **kwargs
         )

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import SymbiontRows from "@/features/symbionts/row/SymbiontRows.vue"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
-import { useTabsStore } from "@/stores/tabs"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 vi.mock("@/features/symbionts/api", () => ({ symbiontsAPI: { list: vi.fn() } }))
 

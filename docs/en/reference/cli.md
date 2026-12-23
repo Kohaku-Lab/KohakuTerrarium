@@ -137,7 +137,7 @@ Behaviour:
 
 ### `kt list`
 
-List installed packages and local agents.
+List installed packages and local creatures.
 
 ```
 kt list [--path agents]
@@ -226,7 +226,7 @@ kt setup --check [--json]
 - `--start`: `ready` begins with the creatures of kt-biome, `own` creates a
   plain creature of yours.
 - `--approvals`: `ask` or `free`: whether creatures ask before they change something;
-  see [Asking before changes](../guides/configuration.md#asking-before-changes).
+  see [Asking before changes](../guides/asking-before-changes.md).
 - `--tutorial`: five short lessons in a practice folder (`practice` in the config
   folder): a creature, a question before a change, a channel, background work, and a
   session that is closed and resumed. Without a model it is a demo whose answers were
@@ -444,8 +444,13 @@ kt config provider edit <name>
 #### `kt config provider delete`
 
 ```
-kt config provider delete <name>
+kt config provider delete <name> [--presets | --no-presets]
 ```
+
+`--presets` deletes the provider's presets too; `--no-presets` keeps them. Without
+either, a terminal shows their names and asks, and a script keeps them. Kept
+presets work again when a provider of that name is added. The command says which
+settings, for example the default model or a Gem, have no working model now.
 
 ### `kt config llm` (aliases: `kt config model`, `kt config preset`)
 
@@ -530,7 +535,7 @@ kt config key delete <provider>
 
 ### `kt config login`
 
-Alias of `kt login`. See [Auth](#auth).
+Alias of `kt login`, `--device-auth` included. See [Auth](#auth).
 
 ### `kt config mcp`
 
@@ -553,6 +558,16 @@ follows a change from its next spawn on.
 
 ```
 kt config spawn {show | set first <number|unlimited|default> | set ratio <0-1|default>}
+```
+
+### `kt config node`
+
+Show or choose where the creatures of a server run
+([Node process](configuration.md#node-process-nodejson)). A server reads it when it
+starts.
+
+```
+kt config node {show | set process <same|separate|default>}
 ```
 
 ### `kt config drive`
@@ -586,12 +601,16 @@ kt config drive {show | registrations | set <field> <value> | apply}
 Authenticate with a provider.
 
 ```
-kt login <provider>
+kt login <provider> [--device-auth]
 ```
 
-- For `codex` backend with no `base_url`: OAuth device-code flow. Tokens
-  stored at `~/.kohakuterrarium/codex-auth.json`. With a `base_url` set
-  (custom OpenAI-Responses endpoint), it prompts for an API key instead.
+- For `codex` backend with no `base_url`: signs in with ChatGPT in the
+  browser of this computer, which comes back to `127.0.0.1` port 1455 or
+  1457. Over SSH, without a desktop, or when both ports are taken, it prints
+  an address and a code to enter on any device; `--device-auth` asks for the
+  code directly. Tokens are stored at `~/.kohakuterrarium/codex-auth.json`.
+  With a `base_url` set (custom OpenAI-Responses endpoint), it prompts for an
+  API key instead.
 - For API-key backends: prompts (masked) and saves to
   `~/.kohakuterrarium/api_keys.yaml`.
 
@@ -718,7 +737,7 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect
 | Subcommand | Form | Notes |
 |---|---|---|
 | `list` | `list` | All Gems and when each wakes next. The default. |
-| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. `--folder` can be given several times. |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. It sees the whole KT; `--folder` names a folder to pay special attention to and can be given several times. |
 | `show` | `show <gem>` | Its state and every setting. |
 | `open` | `open <gem>` | Talk to it in the terminal UI. |
 | `wake` | `wake <gem>` | Wake it now, also out of a rest. |
@@ -1089,12 +1108,14 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | `<PROVIDER>_API_KEY` | Whatever `api_key_env` each provider references. |
 | `KT_LOOP_STALL_MS` | Server processes: log where the event loop is once it has not responded for this many milliseconds. Default `500`, at least `20`; `0` turns it off. See [Serving](../guides/serving.md#when-the-server-stops-responding). |
 | `KT_LOOP_STALL_LOG_SECONDS` | Server processes: the shortest time between two such log records. Default `10`. |
+| `KT_NODE_PROCESS` | Server processes: `separate` runs the creatures in a process of their own, `same` in the server. Goes before `node.json`; see [Node process](configuration.md#node-process-nodejson). |
 | `KT_<SHELL>_PATH` | Override a specific shell executable (for example, `KT_BASH_PATH`); takes precedence over `KT_SHELL_PATH`. |
 | `KT_SHELL_PATH` | Generic shell executable override used by the `bash` tool when no per-shell override is set. |
 | `KT_CONFIG_DIR` | Where settings, keys, sessions, packages and the web daemon's state files live (default `~/.kohakuterrarium`). |
 | `KT_SESSION_DIR` | Override the session directory for CLI, Studio, and the web API (default `<KT_CONFIG_DIR>/sessions`). Generated artifacts follow their session into sibling `*.artifacts/` directories. |
 | `KT_SWITCH_INTERVAL_MS` | Server processes (`kt web`, `kt serve`, `kt app`, lab workers): how long a busy Python thread keeps the interpreter before others get a turn. Default `0.1`; `python` keeps Python's own 5 ms. A higher value makes requests slower while a long session is being read. |
 | `KT_GC_THRESHOLDS` | Server processes: garbage-collection thresholds as `gen0,gen1,gen2`. Default `50000,20,10`; `python` keeps Python's own. A full collection stops every thread, about 0.1 s per million objects. Higher values collect less often, and objects that refer to each other in a cycle stay in memory longer. |
+| `KT_STARTUP_TRACE`, `KT_STARTUP_ORIGIN_NS` | Write the milestones of a start to a file; see [Measuring startup](../dev/testing.md#measuring-startup). |
 
 ## Exit codes
 

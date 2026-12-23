@@ -13,7 +13,7 @@ tags:
 
 **工具 (tool)** 是 Agent *做事* 的方式。它是一种向控制器注册的可执行能力，LLM 可以用名称加上参数来调用它。
 
-在多数人的心智模型里，工具就是「LLM 可以调用的函数」：`bash`、`read`、`write`、`grep`、`web_search`。这样说没错，但还不完整。工具也可以是通往另一个 Agent 的消息总线、状态机控制柄、嵌套Creature、权限闸门，或同时兼具这些身分。
+在多数人的心智模型里，工具就是「LLM 可以调用的函数」：`bash`、`read`、`write`、`grep`、`web_search`。这样说没错，但还不完整。工具也可以是通往另一个 Agent 的消息总线、状态机控制柄、嵌套生物、权限闸门，或同时兼具这些身分。
 
 ## 为什么它存在
 
@@ -37,33 +37,49 @@ tags:
 - **Background**：提交后立即返回；结果会在之后的事件中送达。
 - **Stateful**：跨多轮互动；像 generator 一样的工具，可产出中间结果供 Agent 响应。
 
+### 取消与结清
+
+对 executor 拥有的工具，`await executor.cancel(job_id)` 返回是否发出了取消请求。它不会等工具结束，也不会等结果到达控制器。未知或已完成的任务返回 `False`。
+
+有三个不同的界线：
+
+1. **已请求取消。** 任务已被要求停止。在它运行或做异步清理期间，job 仍是 `RUNNING`；它仍出现在运行中 job 的查询里，并挡住切换分支、修改与重新生成。
+2. **运行已结清。** 工具已返回，或取消已展开完毕。executor 记录它的终结状态与结果。取消生效时得到 `CANCELLED` 与 `JobResult.cancelled=True`，包括任务第一次运行之前的取消。压下取消的工具则保留它实际的成功或错误结果。
+3. **完成交接已结清。** 要送达的结果已经过它的完成所有者，而且 agent 等待中或进行中的输入处理已经结束。交接期间仍不能切换历史分支、修改或重新生成。当前分支上的一般输入，依平常的规则仍可接受。
+
+声明为后台的工具，与运行中转为后台的直接工具，有相同的取消结果。前者由 executor 拥有完成的送达，后者由转后台的 handle 拥有；两者只会有其一，不会为同一个结果各通知一次。关闭控制器通知的工具不需要反馈回合。
+
+`executor.wait_for(job_id)` 等待的是运行，不是控制器取用结果。取消是协作式的，不会还原外部的副作用。因此，不返回或不结束取消的工具会一直挡住那些历史操作。直接工具调用被中断之后，下一回合也会等到它的结果能与该调用配对；再一次中断可以撤回那个等待中的回合。结果结清失败时，新回合会拒绝运行，而不是发送不完整的对话。这份契约不保证崩溃安全的运行，也不保证外部副作用恰好发生一次。
+
 ## 我们怎么实现它
 
-工具会注册到 `Registry`（`core/registry.py`）。控制器的 stream parser 会在工具区块结束时侦测到它，并立刻调用 `Executor.submit_from_event(...)`。executor 会建立 `asyncio.Task`；多个工具可平行执行。
+工具会注册到 `Registry`（`core/registry.py`）。控制器的 stream parser 会在工具块结束时检测到它，并立刻调用 `Executor.submit_from_event(...)`。executor 会创建 `asyncio.Task`；多个工具可并行运行。
 
-每次工具执行都会收到一个 `ToolContext`，其中带有：
+在原生工具调用模式下，provider 还会收到每个已注册工具的结构化 schema。Provider-native 工具不经 executor 运行，而是作为原生能力交给 provider。
 
-- Creature的工作目录；
+每次工具运行都会收到一个 `ToolContext`，其中带有：
+
+- 生物的工作目录；
 - 会话（草稿区、私有频道）；
 - 环境（共享频道，如果有的话）；
 - 文件防护（先读后写、路径安全）；
 - 文件读取状态（用于去重）；
-- Agent 名称；
+- agent 名称；
 - job store（让 `wait` / `read_job` 框架命令能找到这个工具的作业）。
 
-内建工具包含 shell（`bash`）、Python（`python`）、文件操作（`read`、`write`、`edit`、`multi_edit`）、搜寻（`glob`、`grep`、`tree`）、Web（`web_fetch`、`web_search`）、通讯（`send_message`）、记忆（`memory`、`search_history`）、内省（`info`、`stop_task`），以及图管理（`group_add_node`、`group_channel`、`group_wire`、…；注册在 terrarium 的每只 Creature 上）。
+内置工具包含 shell（`bash`）、Python（`python`）、文件操作（`read`、`write`、`edit`、`multi_edit`）、搜索（`glob`、`grep`、`tree`）、Web（`web_fetch`、`web_search`）、通讯（`send_message`）、记忆（`memory`、`search_history`）、内省（`info`、`stop_task`）、provider-native 媒体（使用 Codex 登录时的 `image_gen`），以及图管理（`group_add_node`、`group_channel`、`group_wire`、…；注册在生态瓶的每只生物上）。
 
 ## 因此你可以做什么
 
-- **把工具当成消息总线**。 `send_message` 会写入某个频道；另一个 Creature上的 `ChannelTrigger` 会读取它。两个工具加上一个 trigger，就能重现群聊模式，而不需要新增任何原语。
+- **把工具当成消息总线**。 `send_message` 会写入某个频道；另一只生物上的 `ChannelTrigger` 会读取它。两个工具加上一个 trigger，就能重现群聊模式，而不需要新增任何原语。
 - **把工具当成状态控制柄**。 `context.session.scratchpad` 就是典型的 KV API；任何协作中的工具都可以透过它会合。
-- **会安装 trigger 的工具**。 任何通用 trigger 类别（预设为 `TimerTrigger`、`ChannelTrigger`、`SchedulerTrigger`）都能以工具形式暴露：在 `tools:` 下列出 `type: trigger`，就会让 `add_timer` / `watch_channel` / `add_schedule` 出现在工具清单中，而调用它就会把该 trigger 安装到活跃的 `TriggerManager` 上。`group_add_node` 则会把一只新的 Creature 生成到呼叫者的图里。
-- **包装子 Agent的工具**。 任何子 Agent调用本身就是工具形状，因为 LLM 仍然是用名称加参数去调用它。
+- **会安装 trigger 的工具**。 任何通用 trigger 类别（预设为 `TimerTrigger`、`ChannelTrigger`、`SchedulerTrigger`）都能以工具形式暴露：在 `tools:` 下列出 `type: trigger`，就会让 `add_timer` / `watch_channel` / `add_schedule` 出现在工具清单中，而调用它就会把该 trigger 安装到活跃的 `TriggerManager` 上。`group_add_node` 则会把一只新的生物生成到呼叫者的图里。
+- **包装子 Agent 的工具**。 任何子 Agent 调用本身就是工具形状，因为 LLM 仍然是用名称加参数去调用它。
 - **会执行 Agent 的工具**。 因为工具就是普通 Python，某个工具可以内含一个 Agent，例如先用一个小型判断 Agent 检查参数，再派发真正动作的 guard 工具。参见 [patterns](../patterns.md)。
 
 ## 不要被它框住
 
-工具不必是「纯函数」。它们可以改变状态、启动长时间工作、和其他Creature协调，或编排整个Terrarium。它们也不必很直观：一个唯一效果只是把会话标记成「准备好压缩了」的工具，也完全合理。抽象的重点只是「LLM 可以调用的某个东西」；至于调用背后发生什么，框架不会替你设限。
+工具不必是「纯函数」。它们可以改变状态、启动长时间工作、和其他生物协调，或编排整个生态瓶。它们也不必很直观：一个唯一效果只是把会话标记成「准备好压缩了」的工具，也完全合理。抽象的重点只是「LLM 可以调用的某个东西」；至于调用背后发生什么，框架不会替你设限。
 
 ## 另见
 

@@ -1,6 +1,6 @@
 ---
 title: Laboratory（多节点）
-summary: 让 KohakuTerrarium 跨两台或更多机器运行：`kt host` + `kt lab-client`、每工作节点凭据、程序化用法、多节点 terrarium 与 resume。
+summary: 让 KohakuTerrarium 跨两台或更多机器运行：`kt host` + `kt lab-client`、每工作节点凭据、程序化用法、多节点生态瓶与 resume。
 tags:
   - guides
   - laboratory
@@ -14,16 +14,28 @@ Laboratory 层让一个 **主机**（host）进程协调跑在远端 **工作节
 点**（worker）机器上的生物。本指南是实战 how-to。设计上的来
 龙去脉请见 [概念 → Laboratory](../concepts/laboratory.md)。
 
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | ktui | 命令行 |
+|---|---|---|---|
+| 让其他机器加入 | | | 在第一台机器上 `kt serve start --mode lab-host` |
+| 加入一台机器 | 设置 → **站点** → **启动客户端…** 会写出命令 | | 在第二台机器上 `kt lab-client` |
+| 在那台机器上启动生物 | **新会话** → **运行于** | | |
+| 给它自己的密钥 | 设置 → **提供者** → **管理位置** | | 在那台机器上以它的 `KT_CONFIG_DIR` 运行 `kt login` |
+| 中断或封锁 | 设置 → **站点** → 那台机器的菜单 | | |
+
+服务器以 `--mode lab-host` 运行时，才会出现 **站点**、**运行于** 与 **管理位置**。
+
 ## 何时使用
 
 在以下场景使用 lab-host 模式：
 
 - 你希望生物跑在和 UI 不同的机器上（GPU 服务器、沙箱 VM、云
   节点）。
-- 你需要每个生物拥有 **自己的** OAuth 登录（Codex、ChatGPT 订
+- 你需要每只生物拥有 **自己的** OAuth 登录（Codex、ChatGPT 订
   阅）。OAuth 是进程绑定的，因此无法共享；工作节点上的本地
   优先 identity 模型意味着每个工作节点都能持有自己的 token。
-- 你希望某个生物的文件系统操作（工作区文件、子进程 shell、
+- 你希望某只生物的文件系统操作（工作区文件、子进程 shell、
   MCP 服务器）落在和 dashboard 不同的主机上。
 
 其他情况（单用户、单机器）请继续用 `kt serve` / `kt web` /
@@ -151,7 +163,7 @@ Codex 登录以 access token 的形式借出，不含 refresh token；过期后�
 重新借出。若要让工作节点不依赖主机，请在工作节点上登录 Codex。
 
 工作节点只能向主机请求运行生物所需的内容，对其他工作节点只能收发频道
-消息。
+消息。工作节点上的生物可以请主机在另一个工作节点上启动孩子，但不能在主机本身启动。
 
 ## 在工作节点上生成生物
 
@@ -305,15 +317,15 @@ cfg = AgentConfig(
 info = await service.add_creature(cfg, on_node="worker-gpu-1")
 ```
 
-## 多节点 terrarium
+## 多节点生态瓶
 
-一个 *terrarium*（多生物图）可以通过跨节点通道横跨多个工作节
+一个 *生态瓶*（多生物图）可以通过跨节点通道横跨多个工作节
 点。Recipe 文件目前还不支持每生物的节点指定。Studio 的
 **Run on** 选择器（或 `apply_recipe(..., on_node="worker-1")`）
 会把整份 recipe 部署到一个已连接的工作节点，并由该节点持有
 session 持久化。同一份 recipe 可以在多个工作节点上运行：一个生物 id
 同一时间只在一个工作节点上使用，第二个团队会得到带编号的 id（`coder_2`）。
-若要让一个 terrarium 横跨多个工作节点，请用
+若要让一个生态瓶横跨多个工作节点，请用
 命令式的方式搭建拓扑：
 
 ```python
@@ -329,7 +341,7 @@ print(result.channel, result.delta_kind)  # "alpha_to_bravo", "cross_node"
 
 `connect` 之后，`alpha` 与 `bravo` 组成一个 **集群**。从所有
 读 API（列表、history viewer、运行时图快照、聊天 WS）看，这
-个集群就像一个带有两个生物的逻辑 session，即使每个工作节
+个集群就像一个带有两只生物的逻辑 session，即使每个工作节
 点仍然各自拥有自己的引擎图 + session 文件。
 
 ## Resume
@@ -463,9 +475,9 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 
 1. Settings → Providers → 把 **Manage on:** 设为你的工作节
    点。
-2. 点击 **Codex login**。OAuth 浏览器会 *在工作节点机器上*
-   打开（无头时打印 device-code URL）。
-3. 完成流程。Token 落在
+2. 点击 **Codex login**。会显示工作节点的网址和代码；在任何设备上
+   输入代码即可。
+3. 登录信息落在
    `<worker --home-dir>/codex-auth.json`。
 4. 在那个工作节点上以 Codex 支持的模型生成任何生物；它会通
    过本地优先的 IdentityCache 拿到本地 token。

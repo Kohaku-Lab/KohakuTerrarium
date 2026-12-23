@@ -33,6 +33,8 @@ device --> address --> entrance (own port) --> gate --> the app object, called d
 - A paired device reaches every route. Allowing a new device is the one thing its route keeps
   for the computer.
 - Without a paired device every answer is 401 and the app is not called.
+- When an address closes, the open pages hear it before the tunnel ends: 1001 when it opens
+  again by itself, 4410 when somebody has to open it. From then on the gate answers 503.
 - An address is shown as a QR code only after the outside check was refused by the gate.
   The check runs again after every new connection and every 30 minutes. If it gets in, the
   way is closed.

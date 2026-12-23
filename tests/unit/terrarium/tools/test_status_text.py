@@ -51,6 +51,7 @@ def test_member_lines_carry_flags_parents_ids_and_machines():
         _snapshot(
             creatures=[
                 _member("root", is_privileged=True, send_channels=["tasks"]),
+                _member("lead", send_channels=["tasks"]),
                 _member(
                     "c_1",
                     name="coder",
@@ -60,11 +61,14 @@ def test_member_lines_carry_flags_parents_ids_and_machines():
                 ),
                 _member("rev", paused=True, killed=True, parent_id="c_1"),
                 _member("far", machine="box2", graph_id="g2", parent_id="gone"),
-            ]
+            ],
+            channels=[{"name": "tasks", "senders": ["root"], "listeners": ["c_1"]}],
         )
     )
-    assert "## Members (4)" in text
-    assert "- root (you): idle, privileged\n    listens: (none) | sends: tasks" in text
+    assert "## Members (5)" in text
+    root = "- root (you): idle, privileged\n    listens: (none) | sends: every channel"
+    assert root in text
+    assert "- lead: idle\n    listens: (none) | sends: tasks" in text
     assert "- coder [c_1]: busy, child of you\n    listens: tasks, chat" in text
     assert "- rev: idle, paused, killed, child of coder [c_1]" in text
     assert "- far: idle, child of gone, on box2" in text
@@ -122,7 +126,7 @@ def test_output_wiring_lists_options_and_the_id_removal_needs():
     assert "## Output wiring" not in render_group_status(_snapshot())
 
 
-def test_messages_keep_their_text_and_mark_only_answered_ids():
+def test_messages_keep_their_text_and_show_short_ids():
     channel = {
         "name": "chat",
         "description": "",
@@ -130,8 +134,17 @@ def test_messages_keep_their_text_and_mark_only_answered_ids():
         "listeners": [],
         "history_total": 14,
         "history": [
-            {"message_id": "m1", "sender": "root", "content": "第一行\n第二行"},
-            {"message_id": "m2", "sender": "bob", "content": "ok", "reply_to": "m1"},
+            {
+                "message_id": "msg_0a1b2c3d4e5f",
+                "sender": "root",
+                "content": "第一行\n第二行",
+            },
+            {
+                "message_id": "m2",
+                "sender": "bob",
+                "content": "ok",
+                "reply_to": "msg_0a1b2c3d4e5f",
+            },
             {"message_id": "m3", "sender": "bob", "content": {"k": "值"}},
         ],
     }
@@ -140,10 +153,10 @@ def test_messages_keep_their_text_and_mark_only_answered_ids():
     assert (
         "## Recent messages\n"
         "### chat (last 3 of 14)\n"
-        "[root #m1] 第一行\n"
+        "[root #0a1b2c] 第一行\n"
         "  第二行\n"
-        "[bob, reply to #m1] ok\n"
-        '[bob] {"k": "值"}\n'
+        "[bob #m2, reply to #0a1b2c] ok\n"
+        '[bob #m3] {"k": "值"}\n'
         "### quiet (last 0 of 0)\n"
         "(none)"
     ) in text
@@ -233,6 +246,7 @@ def test_the_machines_of_a_group_come_with_the_time_they_left():
                 {"machine": "box3", "away_since": before.timestamp()},
                 {"machine": "box4", "away_since": 0.0},
                 {"machine": "box5", "silent": True},
+                {"machine": "box6"},
                 {"machine": "box6"},
             ]
         )

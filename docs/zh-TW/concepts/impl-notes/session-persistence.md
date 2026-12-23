@@ -1,6 +1,6 @@
 ---
 title: 工作階段持久化
-summary: 說明 .kohakutr 檔案格式、每個生物會儲存哪些內容，以及 resume 如何重建對話狀態。
+summary: 說明 .kohakutr 檔案格式、每隻生物會儲存哪些內容，以及 resume 如何重建對話狀態。
 tags:
   - concepts
   - impl-notes
@@ -11,7 +11,7 @@ tags:
 
 ## 這要解決的問題
 
-一個生物的歷史資料有三個消費者，而且需求各不相同：
+一隻生物的歷史資料有三個消費者，而且需求各不相同：
 
 1. **Resume。** 發生崩潰後（或執行 `kt resume --last` 時），我們需要
    快速重建代理狀態。因此我們希望序列化的內容盡可能精簡。
@@ -116,6 +116,17 @@ v2 檔案不會被原地改寫。resume 時會在旁邊寫出一份 `.kohakutr.v
   能辨識它。
 - **Resume 可選擇停用。** `--no-session` 會完全停用這個 store。
 
+## 編輯、重新執行與切換分支怎麼改動歷史
+
+這三種操作都先在一份副本（`PreparedHistorySource`）上進行，內容包括訊息、輪次、
+分支與它的上層分支、上下文的起點，以及壓縮的狀態。框架在副本上找到那則訊息，
+補上之後才到的工具結果，並重建受影響的摘要。完成之後，agent 才一次換上整份副本。
+
+- **準備失敗時什麼都不變。** 訊息不存在或不能編輯時，對話和選定的分支都維持原樣。
+- **期間歷史有變動就重新準備。** 副本在事件迴圈之外製作。如果這時 agent 的歷史
+  已經不同，就再準備一次；第三次直接在事件迴圈上進行，期間不會有任何變動。
+- **這不是交易。** 換上副本之後，如果寫入事件失敗，記憶體中的對話已經是改動後的內容。
+
 ## 列表用 sidecar
 
 `.kohakutr` 檔案是資料的來源，但用來「列表」的形狀不對：
@@ -178,7 +189,7 @@ Sidecar 是可以直接刪除的；下次呼叫 `get_session_index_default` 就�
 
 ## 程式碼中的位置
 
-- `src/kohakuterrarium/session/store.py`：`SessionStore` API。
+- `src/kohakuterrarium/session/store/`：`SessionStore` API。
 - `src/kohakuterrarium/session/output/output.py`：`SessionOutput` 透過
   `OutputModule` 協定記錄事件，因此控制器層不需要特別處理。
 - `src/kohakuterrarium/session/resume/resume.py`：重建路徑。

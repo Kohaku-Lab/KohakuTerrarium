@@ -5,8 +5,10 @@ soft cap. Callers should treat this as private compact-side glue —
 do not depend on it from elsewhere.
 """
 
+from itertools import islice, takewhile
 from typing import Any
 
+from kohakuterrarium.core.compact.excerpt import excerpt
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.slips import (
@@ -20,6 +22,10 @@ from kohakuterrarium.llm.message import content_display_text
 
 # Messages converted at once; a conversion holds the interpreter lock throughout.
 _SLICE = 128
+# A longer tool result is shortened for the summary.
+TOOL_RESULT_CHARS = 500
+# Of the messages behind the summarized ones, how many are shown, and how far.
+_SHOWN_AFTER, _SHOWN_CHARS = 2, 300
 
 
 def extract_message_text(msg: Any) -> str:
@@ -66,23 +72,36 @@ List completed, in-progress, and pending tasks. Use [DONE], [IN PROGRESS], [PEND
 List files that were read, written, or edited with brief context.
 
 ### Key Facts
-Important details that the agent needs to remember to continue working.
+Every exact value, name, date, code, command and remark of the user known so far, one line per thing. This section may be long: shorten the others first.
 
 ### Keywords
 Comma-separated list of important terms for keyword search.
 
 ### Key Sentences
-Exact quotes from the conversation that should be preserved verbatim.
+Exact quotes whose wording matters and that no section above has yet.
 
 Rules:
 - Preserve decision rationale ("X because Y", not just "decided X")
 - Keep exact file paths, line numbers, error codes verbatim
+- When a value or decision was changed, give the new one and say that, and when, it replaced the old one
 - Use relative temporal markers ("early in session", "after fixing X")
 - Do NOT include raw tool output (it's searchable in session history)
 - Focus on what the agent needs to CONTINUE working, not a narrative
-- If there is a previous summary included, merge its information with new content
+- A previous summary at the start is deleted once yours is written, and nobody can look it up. Carry every fact in it over with its exact value, also those that nobody asked about; give a changed one in its new form. Its section "Carried Over" is older than all other text: where they differ, the other text holds. Never point to it ("as recorded in the previous summary")
 - Bracketed lines such as "[The user sent ...]" are runtime notes, not the user's words: use what they say, never quote them
 """
+
+# Of the tokens of an answer, the words that fit beside the model's reasoning.
+_WORDS_PER_TOKEN = 0.35
+
+
+def summary_prompt(max_tokens: int) -> str:
+    """The instructions for a summary whose answer is cut off at ``max_tokens``."""
+    words = int(max_tokens * _WORDS_PER_TOKEN) // 10 * 10
+    return (
+        f"{COMPACT_PROMPT}- Stay below {words} words, or the end is cut off; when room "
+        "gets short, keep the key facts and shorten the rest\n"
+    )
 
 
 def format_messages_for_summary(messages: list) -> str:
@@ -100,9 +119,8 @@ def format_messages_for_summary(messages: list) -> str:
         else:
             content = extract_message_text(msg)
 
-        # Truncate very long tool results
-        if role == "tool" and len(content) > 500:
-            content = content[:500] + f"... ({len(content)} chars total)"
+        if role == "tool":
+            content = excerpt(content, TOOL_RESULT_CHARS)
 
         if content:
             parts.append(f"[{role}]: {content}")
@@ -123,6 +141,30 @@ def summary_input(messages: list) -> str:
             format_messages_for_summary(snapshot.conversation().get_messages())
         )
     return "\n\n".join(part for part in parts if part)
+
+
+def what_follows(messages: list) -> str:
+    """Tell a summary that the conversation goes on with ``messages``, which stay.
+
+    Only the rest of the turn is shown: other branches use the same summary, and
+    their later turns are different ones.
+    """
+    if not messages:
+        return ""
+    shown = []
+    same_turn = takewhile(lambda message: message.role != "user", messages)
+    for message in islice(same_turn, _SHOWN_AFTER):
+        text = " ".join(extract_message_text(message).split())
+        if message.role != "tool" and text:
+            more = "..." if len(text) > _SHOWN_CHARS else ""
+            shown.append(f"[{message.role}]: {text[:_SHOWN_CHARS]}{more}")
+    begins = "\n\nThey begin:\n\n" + "\n\n".join(shown) if shown else ""
+    return (
+        "\n\n[The part to summarize ends here, but the conversation goes on: the "
+        "messages after it stay as they are and are read right after your summary. The "
+        "last request may be answered there, so say what was asked last and not that it "
+        f"is open, pending or unanswered.{begins}]"
+    )
 
 
 EARLIER_SUMMARY_PREFIX = "[Summary of the earlier part of this conversation]\n"

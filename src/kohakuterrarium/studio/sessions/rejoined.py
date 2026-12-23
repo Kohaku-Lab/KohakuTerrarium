@@ -9,12 +9,14 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.access import normalize_capabilities
+from kohakuterrarium.studio.sessions.deleting import delete_waiting_copies
 from kohakuterrarium.studio.sessions.registry import (
     meta_for,
     register_session_meta,
 )
 from kohakuterrarium.studio.sessions.remote_meta import copy_usage_meta
 from kohakuterrarium.terrarium.multi_node.bridges import learn_bridges
+from kohakuterrarium.terrarium.multi_node.channel_edits import drop_deleted_channels
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
@@ -34,11 +36,15 @@ async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> 
     """Enter what a worker that joined runs and this host does not know: its sessions
     and the teams they form with sessions on other nodes.
 
-    A worker that does not answer is asked again for as long as it is connected.
+    The sessions deleted here while it was away are deleted there first. A worker
+    that does not answer is asked again for as long as it is connected.
     """
+    await delete_waiting_copies(service, node_id)
     while node_id in service.connected_nodes():
         creatures = await service.list_creatures()
         if node_id not in service.unanswered_nodes():
+            if await drop_deleted_channels(service):
+                creatures = await service.list_creatures()
             await _enter(service, node_id, creatures)
             await _join_teams(service, node_id)
             return

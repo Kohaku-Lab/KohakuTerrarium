@@ -5,7 +5,9 @@ import asyncio
 import pytest
 
 from kohakuterrarium.api.remote_access.entrance.connections import (
+    ADDRESS_CLOSED,
     DEVICE_REMOVED,
+    ENTRANCE_CLOSED,
     Connections,
 )
 
@@ -68,7 +70,8 @@ async def test_the_sockets_of_a_removed_device_close_and_others_stay():
     assert connections.connected == set()
 
 
-async def test_closing_the_entrance_ends_every_socket():
+@pytest.mark.parametrize("code", [ENTRANCE_CLOSED, ADDRESS_CLOSED])
+async def test_closing_the_entrance_ends_every_socket(code):
     connections = Connections(lambda: None)
     codes = []
 
@@ -76,11 +79,12 @@ async def test_closing_the_entrance_ends_every_socket():
         codes.append((await receive())["code"])
 
     peers = [await _open(connections, name, listen) for name in ("phone", "tablet")]
-    await connections.end_all()
+    assert await connections.end_all(code)
     for peer, task in peers:
         await asyncio.wait_for(task, 1)
-        assert peer.sent == [{"type": "websocket.close", "code": 1001}]
-    assert codes == [1001, 1001] and connections.connected == set()
+        assert peer.sent == [{"type": "websocket.close", "code": code}]
+    assert codes == [code, code] and connections.connected == set()
+    assert not await connections.end_all(code)
 
 
 async def test_a_stream_of_a_removed_device_sends_nothing_more():

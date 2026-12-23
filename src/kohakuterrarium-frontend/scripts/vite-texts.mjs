@@ -12,7 +12,8 @@
  *   virtual:kt-texts/app/<language>      the main dictionary and the topics of the app
  *   virtual:kt-texts/session/<language>  the topics of the session shell
  *   virtual:kt-texts/settings/<language> the topics that only Settings shows
- *   virtual:kt-texts/loaders             language → loader of all three and Element Plus's own texts, without English
+ *   virtual:kt-texts/gems/<language>     the topics that only Gems show
+ *   virtual:kt-texts/loaders             language → loader of all of them and Element Plus's own texts, without English
  *   virtual:kt-texts/app-all             language → texts of the app, for a host with one file
  *
  * With `{ split: true }` every language but English is a chunk of its own, and
@@ -22,17 +23,20 @@
 import { existsSync, readdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
-import { LANGUAGES } from "../src/utils/i18n/languages.js"
+import { LANGUAGES } from "../src/platform/i18n/languages.js"
 
 const posix = (id) => id.replaceAll("\\", "/")
 const source = (path) => posix(fileURLToPath(new URL(`../src/${path}`, import.meta.url)))
 
-const LOCALES = source("utils/i18n/locales")
+const LOCALES = source("platform/i18n/locales")
 const TOPICS = {
   app: LOCALES,
-  session: source("components/session-v2/model/strings"),
+  session: source("features/session/model/strings"),
   settings: `${LOCALES}/settings`,
+  gems: `${LOCALES}/gems`,
 }
+/** Topics whose English comes with their page; another language has them from its start. */
+const LATER = ["settings", "gems"]
 
 const PREFIX = "virtual:kt-texts/"
 const PART = /\?(?:.*&)?texts=([\w-]+)/
@@ -71,9 +75,19 @@ function virtualModule(name) {
     return merged(group === "app" ? [mainFile(language), ...topics] : topics)
   }
   if (name === "loaders") {
-    const load = (language) =>
-      `Promise.all([import("${PREFIX}app/${language}"), import("${PREFIX}session/${language}"), import("${PREFIX}settings/${language}"), import("${elementFile(language)}")])` +
-      `.then(([app, session, settings, element]) => ({ app: { ...app.default, ...settings.default }, session: session.default, element: element.default }))`
+    const later = LATER.map((_, i) => `...later[${i}].default`).join(", ")
+    const load = (language) => {
+      const parts = [
+        `${PREFIX}session/${language}`,
+        elementFile(language),
+        `${PREFIX}app/${language}`,
+      ]
+      const files = [...parts, ...LATER.map((group) => `${PREFIX}${group}/${language}`)]
+      return (
+        `Promise.all([${files.map((file) => `import("${file}")`).join(", ")}])` +
+        `.then(([session, element, app, ...later]) => ({ app: { ...app.default, ${later} }, session: session.default, element: element.default }))`
+      )
+    }
     const rows = OTHERS.map((language) => `${JSON.stringify(language)}: () => ${load(language)}`)
     return `export default {\n${rows.join(",\n")}\n}`
   }

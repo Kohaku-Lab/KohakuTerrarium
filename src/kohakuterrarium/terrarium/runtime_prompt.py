@@ -11,7 +11,7 @@ Block content per design.md Section 8:
 
 - caller name + creature_id (``— privileged`` suffix when applicable)
 - listen channels (one bullet per channel + description)
-- send channels (with ``use send_channel`` reminder)
+- send channels (with ``use send_channel`` reminder), all if privileged
 - output wires (inbound from / outbound to)
 - the creature's own team: whom it may change and how far it may grow
 - closing reminder line + arrival-tag legend so the model can
@@ -20,6 +20,7 @@ Block content per design.md Section 8:
 """
 
 import asyncio
+from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.prompt.framework_hints import (
@@ -31,8 +32,10 @@ from kohakuterrarium.prompt.framework_hints import (
 )
 from kohakuterrarium.terrarium.creature.naming import find_called, graph_members
 from kohakuterrarium.terrarium.events import EventKind
-from kohakuterrarium.terrarium.graph.ownership import children_of
+from kohakuterrarium.terrarium.graph.ownership import children_of, kin_elsewhere
 from kohakuterrarium.terrarium.spawn.budget import child_limit, spawn_limit
+from kohakuterrarium.terrarium.tools.context import GroupContext
+from kohakuterrarium.terrarium.tools.permission import sendable_channels
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -68,7 +71,7 @@ class RuntimeGraphPrompt:
         self._attached = False
 
     def attach(self) -> None:
-        """Start the engine-event listener loop. Idempotent."""
+        """Listen to every engine event from now on. Idempotent."""
         if self._attached:
             return
         try:
@@ -76,7 +79,7 @@ class RuntimeGraphPrompt:
         except RuntimeError:
             return
         self._attached = True
-        self._task = loop.create_task(self._run())
+        self._task = loop.create_task(self._run(self._engine.subscribe()))
 
     def detach(self) -> None:
         """Stop the listener and cancel pending refreshes."""
@@ -88,9 +91,9 @@ class RuntimeGraphPrompt:
             handle.cancel()
         self._pending.clear()
 
-    async def _run(self) -> None:
+    async def _run(self, events: AsyncIterator[Any]) -> None:
         try:
-            async for ev in self._engine.subscribe():
+            async for ev in events:
                 if not self._attached:
                     break
                 if ev.kind not in _REFRESH_KINDS:
@@ -180,7 +183,7 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
         return ""
 
     listens = sorted(creature.listen_channels)
-    sends = sorted(creature.send_channels)
+    sends = sorted(sendable_channels(GroupContext(engine, creature, graph)))
 
     output_in: list[str] = []
     output_out: list[str] = []
@@ -227,9 +230,14 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
             lines.append(f"- `{n}`{suffix}")
         lines.append("")
     if sends:
-        lines.append("Sending to (use `send_channel`):")
+        lines.append(
+            "You may send on every channel of the group (use `send_channel`):"
+            if creature.is_privileged
+            else "Sending to (use `send_channel`):"
+        )
         for n in sends:
-            desc = graph.channels[n].description if n in graph.channels else ""
+            told = n in listens or n not in graph.channels
+            desc = "" if told else graph.channels[n].description
             suffix = f" — {desc}" if desc else ""
             lines.append(f"- `{n}`{suffix}")
         lines.append("")
@@ -247,7 +255,9 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
     lines.append(
         "Output-wire arrivals are tagged `[output-wire from <source>]`; "
         "direct sends are tagged `[direct from <source>]`; channel messages "
-        "are tagged `[Channel '<name>' from <sender>]`."
+        "are tagged `[Channel '<name>' from <sender>, id <id>]`; to answer "
+        "one message, pass its id as `reply_to`. Read earlier messages of a "
+        "channel with `group_channel`, action `read`."
     )
     if team:
         lines.extend(["", team])
@@ -262,7 +272,8 @@ def _hint_overrides(creature: "Creature") -> dict[str, str] | None:
 
 def _build_team_block(engine: "Terrarium", creature: "Creature", graph: Any) -> str:
     """Render what the creature may change; empty for one alone in its graph."""
-    if len(graph.creature_ids) < 2:
+    elsewhere = kin_elsewhere(engine, creature.creature_id)
+    if len(graph.creature_ids) < 2 and not elsewhere:
         return ""
     template = get_framework_hint(HINT_GROUP_GROWTH, _hint_overrides(creature))
     if not is_default_hint(HINT_GROUP_GROWTH, template):
@@ -273,8 +284,9 @@ def _build_team_block(engine: "Terrarium", creature: "Creature", graph: Any) -> 
         may_spawn=spawn_limit(creature) != 0,
         limit=spawn_limit(creature),
         child_limit=child_limit(creature),
-        creator=creator.name if creator is not None else None,
-        has_team=bool(children_of(graph, creature.creature_id)),
+        creator=creator.name if creator else elsewhere.get("creator") or None,
+        has_team=bool(children_of(graph, creature.creature_id))
+        or elsewhere.get("has_team", False),
     )
 
 

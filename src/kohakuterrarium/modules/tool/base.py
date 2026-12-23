@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Protocol, runtime_checkable
 
 from kohakuterrarium.builtin_skills import get_builtin_tool_doc
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
+from kohakuterrarium.modules.tool.identity import takes_builtin_doc
 from kohakuterrarium.modules.tool.media_policy import MediaPolicy
 from kohakuterrarium.modules.tool.request_replay import RequestReplay
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
@@ -71,6 +72,8 @@ class ToolContext:
     creature_id: str = ""
     # Name of the sub-agent that makes the call; empty for the creature itself.
     subagent: str = ""
+    # The job of this call, for messages about it while it runs.
+    job_id: str = ""
     # a tool whose command writes to a file tells which one, so its output can be read live
     report_output_file: Callable[[Path], None] | None = None
 
@@ -180,6 +183,25 @@ class Tool(Protocol):
     ) -> ToolResult:
         """Execute parsed arguments with optional executor context."""
         ...
+
+
+def _argument_list(tool: Any) -> str:
+    """The arguments of the tool's own schema as a section of its document."""
+    try:
+        schema = tool.get_parameters_schema() or {}
+    except Exception as exc:
+        logger.debug("No schema to document", tool_name=tool.tool_name, error=str(exc))
+        return ""
+    required = schema.get("required") or ()
+    lines = []
+    for name, spec in (schema.get("properties") or {}).items():
+        notes = [str(spec.get("type") or "any")]
+        notes += ["required"] if name in required else []
+        about = spec.get("description")
+        lines.append(
+            f"- `{name}` ({', '.join(notes)})" + (f": {about}" if about else "")
+        )
+    return "\n## Arguments\n\n" + "\n".join(lines) + "\n" if lines else ""
 
 
 class BaseTool(UIOwnerMixin):
@@ -327,10 +349,10 @@ class BaseTool(UIOwnerMixin):
 
     def get_full_documentation(self, tool_format: str = "native") -> str:
         """Return built-in documentation or a minimal generated fallback."""
-        doc = get_builtin_tool_doc(self.tool_name)
+        doc = get_builtin_tool_doc(self.tool_name) if takes_builtin_doc(self) else None
         if doc:
             return doc
-        return f"# {self.tool_name}\n\n{self.description}\n"
+        return f"# {self.tool_name}\n\n{self.description}\n{_argument_list(self)}"
 
     def prompt_contribution(self) -> str | None:
         """Return brief system-prompt guidance, leaving full reference text to info."""

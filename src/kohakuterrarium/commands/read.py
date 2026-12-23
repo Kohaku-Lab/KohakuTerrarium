@@ -17,6 +17,7 @@ from kohakuterrarium.builtin_skills import (
 from kohakuterrarium.commands.base import BaseCommand, CommandResult, parse_command_args
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.modules.tool.identity import takes_builtin_doc
 from kohakuterrarium.skill_docs import SkillDoc, load_skill_doc
 
 
@@ -134,8 +135,11 @@ class InfoCommand(BaseCommand):
                 if rendered is not None:
                     return CommandResult(content=rendered)
 
-        # Built-in markdown precedes runtime registry fallbacks.
-        rendered = _render_builtin_skill("tools", target_name)
+        # Built-in markdown precedes runtime registry fallbacks, except for a tool
+        # that only shares the name of a built-in one.
+        rendered = None
+        if takes_builtin_doc(_registered_tool(context, target_name)):
+            rendered = _render_builtin_skill("tools", target_name)
         if rendered is not None:
             return CommandResult(content=rendered)
 
@@ -171,6 +175,12 @@ class InfoCommand(BaseCommand):
             return CommandResult(content=skill_content)
 
         return CommandResult(error=f"Not found: {target_name}")
+
+
+def _registered_tool(context: Any, name: str) -> Any:
+    """The tool registered under ``name`` in the caller's registry, if any."""
+    registry = getattr(context, "registry", None)
+    return registry.get_tool(name) if registry is not None else None
 
 
 def _get_job_result(context: Any, job_id: str):

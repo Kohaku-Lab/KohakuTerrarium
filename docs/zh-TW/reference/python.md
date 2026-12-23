@@ -1,6 +1,6 @@
 ---
 title: Python API
-summary: kohakuterrarium 的公開介面：errors、Agent、輪次結果、Terrarium 引擎、Creature、工作階段、packages、browser、compose、validate 與 testing。
+summary: kohakuterrarium 的公開介面：errors、Agent、輪次結果、Terrarium 引擎、生物、工作階段、packages、browser、compose、validate 與 testing。
 tags:
   - reference
   - python
@@ -54,7 +54,7 @@ kt.packages       # package install / resolve facade (subpackage)
 
 - `KTError`：所有 KohakuTerrarium 錯誤的基底類別。
 - 設定：
-  - `ConfigError(KTError, ValueError)`：agent / terrarium 設定內容無效。
+  - `ConfigError(KTError, ValueError)`：agent / 生態瓶設定內容無效。
   - `ConfigNotFoundError(ConfigError, FileNotFoundError)`：設定路徑或 `@pkg` 參照找不到。
 - 套件：
   - `PackageError(KTError)`：套件系統錯誤的基底。
@@ -82,6 +82,7 @@ kt.packages       # package install / resolve facade (subpackage)
 - 請求形 (給 studio 層用；HTTP adapter 會對應到狀態碼)：
   `NotFoundError(KTError, KeyError)`、
   `InvalidRequestError(KTError, ValueError)`、`ConflictError(KTError)`。
+- 外掛：`PluginToolConflictError(ConflictError, ValueError)`：外掛貢獻的工具名稱已被註冊。
 
 **預設嚴格。** 程式化建構子 (`Agent.build`、`Agent.from_path`、
 `Terrarium.add_creature`、`Terrarium.apply_recipe`)
@@ -152,6 +153,8 @@ except kt.errors.KTError as e:
 
 其他執行期控制：
 
+- `agent.post_event(event) -> asyncio.Future | None`：立刻把一個 `TriggerEvent` 排進佇列，可從 agent 事件迴圈中的任何 task 呼叫。取用該事件的回合結束時，future 隨之完成；agent 不再接受事件時為 `None`。
+- `agent.waiting_events -> list[dict]`：正在等待執行中（或已暫停）agent 的事件，由舊到新：`id`、`kind`、`from`、`channel`、`preview`、`editable`。
 - `await agent.inject_input(content, source="programmatic") -> bool`：推入輸入但不消費輸出。
 - `agent.turn_input_ids -> tuple[str, ...]`：目前回合已領取的新使用者輸入的 pending id，由舊到新排列；回合中途併入的輸入從被領取起就列出，即使它最後是空的。沒有回合在執行時為 `()`。重跑（regenerate / edit）與沒有字串 id 的輸入不計入。
 - `agent.switch_model(profile_name) -> str` / `agent.llm_identifier() -> str`
@@ -170,6 +173,24 @@ try:
 finally:
     await agent.stop()
 ```
+
+### 上下文快照
+
+- `agent.capture_context() -> ContextSnapshot` 是**同步**的，不要 await。它擷取有效對話分支的獨立、不可變快照，不改變父代理。未完成的原生工具呼叫組會排除在外，讓擷取的前綴對 provider 有效。
+- `creature.capture_context() -> ContextSnapshot` 與 `engine.capture_context(creature) -> ContextSnapshot` 同步轉交給該生物的 agent。
+- `ContextSnapshot` 由 `kohakuterrarium` 匯出。`messages` 與 `provenance` 回傳新解碼的容器，改動它們不會影響快照或父代理。`to_dict()` / `ContextSnapshot.from_dict(data)` 提供可序列化的往返。`conversation()` 建立另一個獨立的 `Conversation`。
+- provenance 記錄來源 agent、分支路徑與檢視、回合與分支 ID、事件水位、工作階段路徑，以及可取得時的模型。它說明上下文從哪裡來，不是指向來源分支的即時參照。
+
+```python
+from kohakuterrarium import ContextSnapshot
+
+snapshot = agent.capture_context()
+serialized = snapshot.to_dict()
+restored = ContextSnapshot.from_dict(serialized)
+side_context = restored.conversation()
+```
+
+擷取快照本身不呼叫 LLM。預設啟用的 `fork` 子代理在派發時使用一份快照，並要求隔離的 provider（沿用的模型以 `fork()` 回傳不同實例）；沒有這種隔離的 provider 會被拒絕，不會重用。`/btw` 開啟一個保留下來、給使用者看的旁支對話；問題與回答都不會進入父代理的 LLM 輸入。限制、接續、持久化與 `fork_enabled: false` 見[子代理指南](../guides/sub-agents.md#上下文-fork-與-btw)。
 
 ### `@kt.tool` / `FunctionTool`
 
@@ -259,7 +280,8 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 建構：
 
-- `Terrarium(*, pwd=None, session_dir=None)`：裸引擎。
+- `Terrarium(*, pwd=None, session_dir=None, data_dir=None)`：裸引擎。
+  `data_dir` 是其中生物的外掛存放檔案的地方，這些檔案比工作階段活得久；沒有時使用設定目錄。
   指定 `session_dir` 會開啟 **autosession**：每張新圖自動拿到一個
   `<session_dir>/<graph_id>.kohakutr` store (合併 / 分割產生的
   子圖也存在那裡)。
@@ -270,7 +292,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   `llm` 是選擇器字串覆寫)。`io` 與 `add_creature` 相同；預設不啟動
   已儲存設定裡的輸入。
 - `await Terrarium.with_creature(config, *, pwd=None, io=None) -> tuple[Terrarium, Creature]`：
-  一次建好引擎 + 一隻生物。
+  一次建好引擎 + 一隻生物；`io` 與 `add_creature` 相同。
 - `async with Terrarium() as engine: ...`：`__aexit__` 會呼叫 `shutdown()`。
 
 生物的 CRUD：
@@ -324,7 +346,7 @@ async for ev in agent.run_stream("Refactor utils.py"):
   `io` 取 `"config"` (每隻生物宣告的輸入都會執行，讀終端機的除外)、
   `"none"` 或 `"headless"`，意義同 `add_creature`。
   `session` 遵循 `add_creature` 的契約，但會替整張圖建立一個
-  terrarium 型的 store。
+  生態瓶型的 store。
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`：
   把已儲存的工作階段恢復進這個運行中的引擎；回傳 `graph_id`。儲存的 id 只要
   沒被執行中的生物或圖占用就會保留，見[恢復後的 id](../guides/sessions.md#恢復後的-id)。
@@ -334,6 +356,9 @@ async for ev in agent.run_stream("Refactor utils.py"):
 生命週期與輸出接線：
 
 - `await engine.start(creature)` / `await engine.stop(creature)` / `await engine.stop_graph(graph)`
+- `await engine.wake(creature) -> bool`：生物沒在執行時啟動它（開始關閉之後不做任何事）；有啟動時回傳 True。
+  來自網頁聊天的使用者輸入（WebSocket、HTTP、laboratory worker）以及 `TerrariumService.inject_input` / `chat`
+  都經過它，所以傳訊息給已停止（未移除）的生物會讓它重新執行。
 - `await engine.shutdown()`：停止一切、關閉引擎建立的每個 store、
   終結所有訂閱者；冪等。
 - `await engine.wire_output(creature, target) -> str` / `await engine.unwire_output(creature, edge_id) -> bool`
@@ -443,7 +468,7 @@ async with kt.Terrarium(session_dir="runs/") as engine:
   日誌；`None` 會串接所有 agent 的事件。
 - `reader.conversation(agent=None) -> list[dict]`：最終的對話
   快照 (OpenAI message dict)。
-- `reader.channel_messages(channel) -> list[dict]`：一條 terrarium
+- `reader.channel_messages(channel) -> list[dict]`：一條生態瓶
   頻道的歷史。
 - `reader.turns(agent=None) -> list[TurnView]`：從事件日誌
   重組出來的 live-branch 輪次。`TurnView`：`index`、`user_text`、

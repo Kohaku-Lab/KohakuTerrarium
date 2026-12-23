@@ -8,6 +8,7 @@ deletion, history, and disk usage for individual sessions.
 
 import gc
 import os
+import shutil
 import time
 from contextlib import ExitStack
 from functools import partial
@@ -22,12 +23,15 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     release_writer_lock,
     unique_lock_authorities as _unique_lock_authorities,
 )
+from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.studio.persistence.artifact_use import shown_elsewhere
 from kohakuterrarium.studio.persistence.delete_family import (
     detach_file_family,
     remove_detached_family,
 )
 from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
+    sidecar_path_for,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,
@@ -243,11 +247,12 @@ def session_history_payload(
             "messages": [],
             "events": [
                 {
+                    "sender": "",
+                    "content": "",
+                    "ts": 0,
+                    **m,
                     "type": "channel_message",
                     "channel": channel,
-                    "sender": m.get("sender", ""),
-                    "content": m.get("content", ""),
-                    "ts": m.get("ts", 0),
                 }
                 for m in messages
             ],
@@ -328,29 +333,39 @@ def _enroll_delete_targets(stack: ExitStack, targets: list[Path]) -> None:
         stack.callback(lease.finish, source_released=True)
 
 
-def delete_session_files(
+def default_session_dir() -> Path:
+    """The folder sessions are saved in when no other is named."""
+    return _session_dir()
+
+
+def session_targets_of(
     session_name: str, session_dir: Path | None = None
 ) -> list[Path]:
-    """Delete a session file family and return the removed paths.
+    """Every file of the session that a name or a part of it stands for."""
+    versions, resolve = all_versions_for_session_default, resolve_session_path_default
+    if session_dir is not None:
+        versions = partial(all_versions_for_session, session_dir=session_dir)
+        resolve = partial(resolve_session_path, session_dir=session_dir)
+    targets = versions(session_name)
+    if not targets and (resolved := resolve(session_name)) is not None:
+        targets = versions(normalize_session_stem(resolved)) or [resolved]
+    return targets
 
+
+def delete_session_files(
+    session_name: str, session_dir: Path | None = None, *, artifacts: bool = False
+) -> list[Path]:
+    """Delete a session file family; return the removed files.
+
+    With ``artifacts`` its pictures, videos and other files go too, unless
+    another saved session may show them.
     Legacy raw stems use fuzzy resolution. An empty result means no matching
     session exists. Index entries are purged immediately so list and stats
     views do not retain deleted sessions until reconciliation. Occupancy uses
     canonical source identities; writer/Drive locks protect listed targets without
     adding file-symlink referents. Mutation and index cleanup retain original targets.
     """
-    versions, resolve = all_versions_for_session_default, resolve_session_path_default
-    if session_dir is not None:
-        versions = partial(all_versions_for_session, session_dir=session_dir)
-        resolve = partial(resolve_session_path, session_dir=session_dir)
-    targets = versions(session_name)
-    if not targets:
-        resolved = resolve(session_name)
-        if resolved is not None:
-            targets = versions(normalize_session_stem(resolved))
-            if not targets:
-                targets = [resolved]
-
+    targets = session_targets_of(session_name, session_dir)
     if not targets:
         return []
 
@@ -365,17 +380,31 @@ def delete_session_files(
         for key in migration_paths:
             guards.enter_context(drive_migration_lock.drive_migration_guard(key))
 
+        kept = not artifacts or shown_elsewhere(targets)
         family = []
         for path in targets:
             family.extend([path, *_sidecars_for(path), *_drive_sidecars_for(path)])
             family.extend(path.parent.glob(f"{path.name}.drives.split-intent.json*"))
         detached = detach_file_family(family)
         deleted = remove_detached_family(detached, _unlink_with_retry)
+        for path in () if kept else targets:
+            _remove_artifacts(path)
 
     _purge_index_entries(targets, session_dir)
     for path in targets:
         _live.forget(path)
     return deleted
+
+
+def _remove_artifacts(path: Path) -> None:
+    """Remove the artifact folder of a deleted session file."""
+    folder = artifacts_folder(path)
+    for attempt in range(3):
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            return
+        time.sleep(0.05 * 2**attempt)
+    logger.warning("Artifacts of a deleted session are in use", folder=str(folder))
 
 
 def _purge_index_entries(
@@ -388,6 +417,8 @@ def _purge_index_entries(
     """
     try:
         session_dir = _session_dir() if session_dir is None else session_dir
+        if not sidecar_path_for(session_dir).exists():
+            return
         index = get_session_index_default(session_dir)
         for path in deleted_paths:
             index.delete(path.name)

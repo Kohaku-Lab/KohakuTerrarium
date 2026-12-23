@@ -7,20 +7,19 @@ from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.memory.model import CREATURE, USER, subagent_author
 from kohakuterrarium.core.memory.render import PLAIN
-from kohakuterrarium.core.memory.slips import REMINDER
 from kohakuterrarium.core.memory.store import notes_of
 from kohakuterrarium.core.memory.where import move_to_shared
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 
 
-def _agent(*answers, memory=True, enabled=True, name="a"):
+def _agent(*answers, memory=True, name="a"):
     agent = Agent(
         AgentConfig(
             name=name,
             system_prompt="s",
             memory={"enabled": memory},
-            compact={"max_tokens": 1000, "threshold": 0.8, "enabled": enabled},
+            compact={"max_tokens": 1000, "threshold": 0.8},
         ),
         llm=ScriptedLLM([ScriptEntry("ok", usage=usage) for usage in answers]),
         input_module=NoneInput(),
@@ -87,25 +86,12 @@ async def test_a_long_note_is_announced_and_still_counts_as_unread(agent):
     assert _last(agent) == "y"
 
 
-@pytest.mark.parametrize(
-    ("tokens", "memory", "enabled", "reminded"),
-    [
-        (650, True, True, True),
-        (600, True, True, False),
-        (650, False, True, False),
-        (650, True, False, False),
-    ],
-)
-async def test_the_reminder_comes_once_before_a_compaction(
-    tokens, memory, enabled, reminded
-):
-    usage = {"prompt_tokens": tokens}
-    async with _agent(usage, memory=memory, enabled=enabled) as agent:
+async def test_a_nearly_full_context_adds_nothing_to_a_message():
+    async with _agent({"prompt_tokens": 650}) as agent:
         await agent.run("one")
+        notes_of(agent).write("plan", "PORT-OLD", CREATURE)
         await agent.run("two")
-        assert (REMINDER in _last(agent)) is reminded
-        await agent.run("three")
-        assert _last(agent) == "three"
+        assert _last(agent) == "two"
 
 
 async def test_a_block_without_a_note_tells_its_deletion(agent):
@@ -115,7 +101,8 @@ async def test_a_block_without_a_note_tells_its_deletion(agent):
     notes.delete("old", USER)
     agent.repeat_notes()
     await agent.run("x")
-    assert "STAYS" in _last(agent) and "old" not in _last(agent)
+    assert "STAYS" in _last(agent) and "## old" not in _last(agent)
+    assert "'old'" not in _last(agent) and "GONE" not in _last(agent)
     await agent.run("y")
     assert _last(agent) == "y"
 

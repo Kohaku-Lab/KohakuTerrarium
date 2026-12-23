@@ -1,6 +1,6 @@
 """Notes as the text a model reads."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 
 from kohakuterrarium.core.conversation.text_size import text_tokens
@@ -15,12 +15,22 @@ from kohakuterrarium.core.memory.model import (
     NoteChange,
 )
 
+# How the block behind a summary begins, in every version of its text.
+AT_THIS_POINT = "[Your memory at this point"
 AFTER_SUMMARY = (
-    "[Your memory at this point, word for word. "
-    "Where the summary above differs, the memory is right.]"
+    f"{AT_THIS_POINT}: your notes, word for word. A note says what held when it was "
+    "written, and an edit renews only the words it replaced. Where the summary above "
+    "or a message below tells of a later change, the change holds: use it and correct "
+    "the note. What did not change since is exact in the note.]"
 )
-PLAIN = "[Your memory, word for word.]"
+PLAIN = (
+    "[Your memory: your notes, word for word. A note says what held when it was "
+    "written; what you learn later holds over it.]"
+)
 END = "[End of memory]"
+
+# Turns since a note was written as a whole, and since its last change.
+Age = tuple[int | None, int]
 
 # Attached after a compaction: this many tokens, or this part of the window.
 BLOCK_TOKENS = 2000
@@ -58,8 +68,23 @@ def author_name(by: str) -> str:
     return "a program"
 
 
-def _title(note: NoteChange) -> str:
-    facts = []
+def _turn(back: int) -> str:
+    if not back:
+        return "in the last turn summarized"
+    return f"{back} turn{'s' if back > 1 else ''} before the last one summarized"
+
+
+def age_words(age: Age) -> str:
+    """How old a note behind a summary is, counted from where the summary ends."""
+    whole, last = age
+    if whole == last:
+        return f"written {_turn(last)}"
+    written = f"written {_turn(whole)}, " if whole is not None else ""
+    return f"{written}edited {_turn(last)}"
+
+
+def _title(note: NoteChange, age: Age | None = None) -> str:
+    facts = [age_words(age)] if age is not None else []
     if note.where == TEAM:
         facts.append("shared with your team")
     if note.where == KEPT:
@@ -91,12 +116,14 @@ def render_block(
     *,
     team: Iterable[NoteChange] = (),
     kept: Iterable[NoteChange] = (),
+    ages: Mapping[str, Age] | None = None,
 ) -> tuple[str, list[NoteChange]]:
     """The notes to attach, the newest first, and those among them that are whole.
 
     Notes are whole while ``budget`` tokens last. The first that does not fit
     comes by its beginning, the others by name and first line. Those of the
     ``team`` follow, and the ``kept`` ones come last and take half at most.
+    ``ages`` has the age of notes by the id of their last change.
     """
     left, shown, named = budget, [], []
     whole = []
@@ -108,14 +135,15 @@ def render_block(
         count += 1
         text = note.text or ""
         size = text_tokens(text)
+        title = _title(note, (ages or {}).get(note.id))
         if size <= left:
-            shown.append(f"{_title(note)}\n{text}")
+            shown.append(f"{title}\n{text}")
             whole.append(note)
             left -= size
         elif left >= _MIN_BEGINNING_TOKENS:
             start = _beginning(text, left)
             shown.append(
-                f"{_title(note)}\n{start}\n[The first {len(start)} of {len(text)} "
+                f"{title}\n{start}\n[The first {len(start)} of {len(text)} "
                 "characters. Read the note for the rest.]"
             )
             left = 0

@@ -26,12 +26,25 @@ RHYTHM = {
         "next step. You also wake in the morning, in the evening and at news."
     ),
 }
+_REACH = """\
+**What you see.** Every session and every project of this KT, new ones too: kt_look
+lists them (at='projects', at='recent'). {files}{places}
+"""
+_FILES = """\
+You may read and search files anywhere on this machine; your working folder is only
+where you start."""
+_ATTENTION = """
+
+Your user asks you to pay special attention to these. Look there first; it is no limit.
+{places}"""
+_ACCOUNT_FILES = "Files you may open as far as the account of your user may."
 _TEXT = """\
 ## Your life as a Gem
 
 You are {name}, a Gem: you look after the whole KohakuTerrarium of your user, not one
 session. {rhythm} You always wake again; you never have to keep yourself awake.
-{purpose}{places}
+{purpose}
+{reach}
 **What a wake is for.** Look, decide, act, note, and end your turn.
 - Look first: news, your list, what runs (kt_look). When you have time of your own, look
   into the projects: open ends in recent sessions, failing tests, old notes, things the
@@ -39,8 +52,8 @@ session. {rhythm} You always wake again; you never have to keep yourself awake.
 - Finding nothing worth doing is a good result, and most wakes may well end that way:
   end your turn with one sentence, tell nobody, start nothing. Never invent work.
 - Bigger work goes to a session of its own (kt_start): you hear when it is done and then
-  check the result yourself. Small things you do at once. You never sit and wait for a
-  session.
+  check the result yourself. When you need it no more, stop it (kt_change): it stays
+  saved. Small things you do at once. You never sit and wait for a session.
 - What you take on, and where it stands, belongs into your list (kt_work); it is what you
   have at the next wake. Set a next time when you know one (kt_work with wake).
 {ideas}
@@ -60,15 +73,21 @@ More: info("gems:life"), info("gems:change").
 """
 
 
-def prompt(gem: Gem) -> str:
-    """The section of the system prompt of ``gem``."""
+def prompt(gem: Gem, *, everywhere: bool = True) -> str:
+    """The section of the system prompt of ``gem``.
+
+    ``everywhere`` is false when its account is kept to some folders.
+    """
     slug = "-".join(gem.name.lower().split()) or gem.id
     places = "\n".join(f"- {place}" for place in gem.looks_after)
     return _TEXT.format(
         name=gem.name,
         rhythm=RHYTHM[gem.settings.rhythm],
         purpose=f"\nWhat you are for: {gem.purpose.strip()}\n" if gem.purpose else "",
-        places=f"\nYou look after:\n{places}\n" if places else "",
+        reach=_REACH.format(
+            files=_FILES if everywhere else _ACCOUNT_FILES,
+            places=_ATTENTION.format(places=places) if places else "",
+        ),
         ideas=_IDEAS[gem.settings.own_ideas].format(slug=slug),
     ).strip()
 

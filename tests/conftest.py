@@ -81,12 +81,18 @@ from kohakuterrarium.testing.llm_seam import (  # noqa: E402
     install_llm_seam,
 )
 from kohakuterrarium.utils import user_path  # noqa: E402
+from kohakuterrarium.utils.process_job import join_own_job  # noqa: E402
 from tests.helpers import (  # noqa: E402
     real_config_guard,
     resume_shadow,
     windows_runs,
 )
 from tests.helpers.browser_site import enforce_browser  # noqa: E402
+
+if sys.platform == "win32":
+    # A test that is killed or over its time limit runs no cleanup; the servers it
+    # started end with this process all the same.
+    join_own_job()
 
 _LOOPBACK_NAMES = {"localhost", "localhost.localdomain", "ip6-localhost", ""}
 _NETWORK_GUARD = {"blocked": False}
@@ -430,7 +436,11 @@ def _no_real_provider_login(monkeypatch):
     async def _refuse(*args, **kwargs):
         raise AssertionError("a test tried to start a real provider login")
 
-    monkeypatch.setattr("kohakuterrarium.llm.codex.auth.oauth_login", _refuse)
+    def _no_browser(url, *args, **kwargs):
+        raise AssertionError(f"a test tried to open a browser: {url}")
+
+    monkeypatch.setattr("kohakuterrarium.llm.codex.sign_in.flow.oauth_login", _refuse)
+    monkeypatch.setattr("webbrowser.open", _no_browser)
 
 
 @pytest.fixture(autouse=True)

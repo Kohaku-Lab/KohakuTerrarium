@@ -1,0 +1,333 @@
+import { flushPromises, mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { defineComponent, h, reactive, ref } from "vue"
+
+vi.mock("@/features/canvas/store/pearlsApi", () => ({
+  pearlsAPI: {
+    session: vi.fn(),
+    list: vi.fn(),
+    version: vi.fn(),
+    blob: vi.fn(),
+    image: vi.fn(),
+    restore: vi.fn(),
+    save: vi.fn(),
+  },
+}))
+vi.mock("@/platform/clipboard/clipboardMedia", () => ({
+  copyText: vi.fn(async () => {}),
+  copyImage: vi.fn(async () => {}),
+  saveBlob: vi.fn(),
+}))
+
+import CanvasSide from "./CanvasSide.vue"
+import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
+import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
+import { copyText, saveBlob } from "@/platform/clipboard/clipboardMedia"
+import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+
+const version = (number, change = { kind: "edited", edits: 1 }, extra = {}) => ({
+  version_id: `v${number}`,
+  ids: [`v${number}`],
+  number,
+  title: "Plan",
+  media_type: "text/html",
+  made_by: "creature",
+  made_at: 100,
+  change,
+  ...extra,
+})
+const page = (...versions) => ({ pearl_id: "w1", kind: "page", title: "Plan", versions })
+const AppFrame = {
+  props: ["widget", "host", "html", "bar"],
+  template: "<div data-test='frame' :data-live='Boolean(host)'>{{ html }}</div>",
+}
+const DiffView = {
+  props: ["original", "modified", "language"],
+  template: "<div data-test='diff'>{{ original }}|{{ modified }}|{{ language }}</div>",
+}
+const CodeFileView = {
+  props: ["text", "language"],
+  template: "<pre data-test='code' :data-language='language'>{{ text }}</pre>",
+}
+
+const MonacoEditor = {
+  props: ["content", "language"],
+  emits: ["change", "save"],
+  template:
+    "<textarea data-test='monaco' :value='content' @input=\"$emit('change', $event.target.value)\" />",
+}
+
+let wrapper, canvas, ctx, chat
+beforeEach(() => {
+  setActivePinia(createPinia())
+  localStorage.clear()
+  vi.clearAllMocks()
+  pearlsAPI.version.mockImplementation(async (_scope, _pearl, id) => ({
+    title: "Plan",
+    html: `<p>${id}</p>`,
+    data: null,
+    allowed_hosts: [],
+    state: {},
+  }))
+})
+afterEach(() => wrapper?.unmount())
+
+async function open(pearls, instance = {}) {
+  pearlsAPI.list.mockResolvedValue({ recorded: true, pearls })
+  pearlsAPI.session.mockResolvedValue({})
+  chat = reactive({
+    activeTab: "alice",
+    messagesByTab: {},
+    runningJobs: {},
+    _historyLoaded: true,
+    pearlRevisionByTab: {},
+    branchViewByTab: {},
+    _browsedBranchByTab: {},
+  })
+  const Host = defineComponent({
+    setup() {
+      const creatures = [{ name: "alice", creature_id: "c1" }]
+      ctx = provideSessionV2(
+        createSessionV2({
+          instance: ref({ id: "g1", creatures, ...instance }),
+          instanceId: ref("g1"),
+          chat,
+        }),
+      )
+      canvas = provideSessionCanvas(ctx, { phone: ref(false) })
+      return () => h(CanvasSide)
+    },
+  })
+  wrapper = mount(Host, {
+    global: { stubs: { AppFrame, DiffView, CodeFileView, MonacoEditor, teleport: true } },
+  })
+  await flushPromises()
+}
+const at = (name) => wrapper.find(`[data-test='${name}']`)
+const click = async (name) => {
+  await at(name).trigger("click")
+  await flushPromises()
+}
+
+describe("CanvasSide", () => {
+  it("explains what a pearl is while there is none", async () => {
+    await open([])
+    expect(at("canvas-empty").text()).toContain("A pearl is something a creature made.")
+    expect(at("canvas-more").exists()).toBe(false)
+  })
+
+  it("runs the latest version with its creature and an earlier one on its own", async () => {
+    await open([page(version(1, { kind: "made" }), version(2))])
+    expect(at("canvas-versions").text()).toBe("Version 2")
+    expect(at("pearl-notice").exists()).toBe(false)
+    expect(at("frame").attributes("data-live")).toBe("true")
+
+    await click("canvas-versions")
+    const rows = wrapper.findAll("[data-test='canvas-version']")
+    expect(rows.map((row) => row.find("b").text())).toEqual(["1 change", "First version"])
+    expect(rows[0].text()).toContain("latest")
+    await rows[1].trigger("click")
+    await flushPromises()
+    expect(at("canvas-menu").exists()).toBe(false)
+    expect(at("pearl-notice").text()).toContain("Viewing version 1")
+    expect(at("frame").text()).toBe("<p>v1</p>")
+    expect(at("frame").attributes("data-live")).toBe("false")
+
+    await click("pearl-compare")
+    expect(at("diff").text()).toBe("<p>v1</p>|<p>v2</p>|html")
+    expect(at("canvas-source").exists()).toBe(false)
+    await click("pearl-latest")
+    expect(at("pearl-notice").exists()).toBe(false)
+    expect(at("diff").exists()).toBe(false)
+    expect(at("frame").text()).toBe("<p>v2</p>")
+  })
+
+  it("draws a document, shows its source, and compares two versions of its text", async () => {
+    pearlsAPI.version.mockImplementation(async (_scope, _pearl, id) => ({ text: `# ${id}` }))
+    const text = { media_type: "text/markdown" }
+    await open([{ ...page(version(1, undefined, text), version(2, undefined, text)), kind: "doc" }])
+    expect(at("pearl-doc").find("h1").text()).toBe("v2")
+    expect(at("frame").exists()).toBe(false)
+    await click("canvas-source")
+    expect(at("code").text()).toBe("# v2")
+    await click("canvas-versions")
+    await wrapper.findAll("[data-test='canvas-version']")[1].trigger("click")
+    await flushPromises()
+    await click("pearl-compare")
+    expect(at("diff").text()).toBe("# v1|# v2|markdown")
+    await click("canvas-more")
+    expect(at("canvas-fullscreen").exists()).toBe(false)
+    pearlsAPI.blob.mockResolvedValue(new Blob(["# v1"]))
+    await click("canvas-download")
+    expect(saveBlob.mock.calls[0][1]).toBe("Plan.md")
+  })
+
+  it("shows code with its language and no source button", async () => {
+    pearlsAPI.version.mockResolvedValue({ text: "x = 1" })
+    const code = version(1, { kind: "made" }, { title: "a.py", media_type: "text/plain" })
+    await open([{ pearl_id: "p1", kind: "code", title: "a.py", versions: [code] }])
+    expect(at("code").text()).toBe("x = 1")
+    expect(at("code").attributes("data-language")).toBe("python")
+    expect(at("canvas-source").exists()).toBe(false)
+  })
+
+  describe("the user's own change", () => {
+    const doc = (...versions) => ({ ...page(...versions), kind: "doc" })
+    const pearlsNow = (...versions) => ({ recorded: true, pearls: [doc(...versions)] })
+    const text = { media_type: "text/markdown" }
+    const v1 = version(1, { kind: "made" }, text)
+    const v2 = version(2, { kind: "edited" }, { ...text, made_by: "user" })
+    beforeEach(() => {
+      pearlsAPI.version.mockImplementation(async (_scope, _pearl, id) => ({
+        text: `text of ${id}`,
+      }))
+    })
+
+    it("is saved as the next version, title too, and what is written stays until then", async () => {
+      await open([doc(v1)])
+      await click("canvas-edit")
+      expect(at("monaco").element.value).toBe("text of v1")
+      expect(at("canvas-edit").exists()).toBe(false)
+      expect(at("canvas-source").exists()).toBe(false)
+      await at("monaco").setValue("mine")
+      await at("pearl-edit-title").setValue("Our plan")
+      wrapper.unmount()
+      await open([doc(v1)])
+      expect(at("monaco").element.value).toBe("mine")
+
+      pearlsAPI.save.mockResolvedValue(pearlsNow(v1, v2))
+      await click("pearl-edit-save")
+      expect(pearlsAPI.save.mock.calls).toEqual([
+        [
+          { session: "g1", creature: "c1" },
+          "w1",
+          { based_on: "v1", content: "mine", title: "Our plan" },
+        ],
+      ])
+      expect(at("pearl-editor").exists()).toBe(false)
+      expect(at("pearl-doc").text()).toBe("text of v2")
+      await click("canvas-versions")
+      const mine = wrapper.findAll("[data-test='canvas-version']")[0]
+      expect(mine.find("b").text()).toBe("Changed")
+      expect(mine.text()).toContain("you")
+    })
+
+    it("asks which one to keep when the creature was faster", async () => {
+      await open([doc(v1)])
+      await click("canvas-edit")
+      await at("monaco").setValue("mine")
+      const theirs = version(2, { kind: "edited", edits: 1 }, text)
+      pearlsAPI.list.mockResolvedValue(pearlsNow(v1, theirs))
+      pearlsAPI.save.mockRejectedValueOnce({ response: { status: 409 } })
+      await click("pearl-edit-save")
+      expect(at("pearl-edit-behind").text()).toContain("alice made version 2")
+      expect(at("pearl-edit-save").attributes("disabled")).toBeDefined()
+      await click("pearl-edit-compare")
+      expect(at("diff").text()).toBe("text of v2|mine|markdown")
+      await click("pearl-edit-mine")
+      pearlsAPI.save.mockResolvedValue(pearlsNow(v1, theirs, version(3, { kind: "edited" }, text)))
+      await click("pearl-edit-save")
+      expect(pearlsAPI.save.mock.lastCall[2]).toMatchObject({ based_on: "v2", content: "mine" })
+      expect(at("canvas-versions").text()).toBe("Version 3")
+    })
+
+    it("can be dropped, and is not offered where nothing can be saved", async () => {
+      await open([doc(v1)], { state: "paused" })
+      expect(at("canvas-edit").exists()).toBe(false)
+      wrapper.unmount()
+      await open([doc(v1, v2)])
+      await click("canvas-edit")
+      await at("monaco").setValue("  ")
+      await click("pearl-edit-save")
+      expect(pearlsAPI.save).not.toHaveBeenCalled()
+      await click("pearl-edit-cancel")
+      expect(at("pearl-doc").text()).toBe("text of v2")
+      await click("canvas-versions")
+      await wrapper.findAll("[data-test='canvas-version']")[1].trigger("click")
+      await flushPromises()
+      expect(at("canvas-edit").exists()).toBe(false)
+    })
+  })
+
+  it("compares the data when two versions share one page", async () => {
+    pearlsAPI.version.mockImplementation(async (_scope, _pearl, id) => ({
+      html: "<p>same</p>",
+      data: { from: id },
+    }))
+    await open([page(version(1), version(2, { kind: "data" }))])
+    canvas.select("pearl:alice:w1", "v1")
+    await flushPromises()
+    await click("pearl-compare")
+    expect(at("diff").text()).toContain('"from": "v1"')
+    expect(at("diff").text()).toContain("|json")
+  })
+
+  it("restores an earlier version and shows it as the latest", async () => {
+    await open([page(version(1), version(2))])
+    canvas.select("pearl:alice:w1", "v1")
+    await flushPromises()
+    const restored = version(3, { kind: "restored", number: 1 }, { made_by: "user" })
+    pearlsAPI.restore.mockResolvedValue({
+      recorded: true,
+      pearls: [page(version(1), version(2), restored)],
+    })
+    await click("pearl-restore")
+    expect(pearlsAPI.restore).toHaveBeenCalledWith({ session: "g1", creature: "c1" }, "w1", "v1")
+    expect(at("canvas-versions").text()).toBe("Version 3")
+    expect(at("pearl-notice").exists()).toBe(false)
+    await click("canvas-versions")
+    expect(at("canvas-version").text()).toContain("Restored version 1")
+    expect(at("canvas-version").text()).toContain("you")
+  })
+
+  it("offers no restore for a session that is not running", async () => {
+    await open([page(version(1), version(2))], { state: "paused" })
+    canvas.select("pearl:alice:w1", "v1")
+    await flushPromises()
+    expect(at("pearl-notice").exists()).toBe(true)
+    expect(at("pearl-restore").exists()).toBe(false)
+  })
+
+  it("shows the source, and copies and saves the version on view", async () => {
+    pearlsAPI.blob.mockResolvedValue({ text: async () => "<p>v2</p>" })
+    await open([page(version(1), version(2))])
+    await click("canvas-source")
+    expect(at("code").text()).toBe("<p>v2</p>")
+    await click("canvas-more")
+    expect(at("canvas-reload").exists()).toBe(false)
+    await click("canvas-copy")
+    expect(copyText).toHaveBeenCalledWith("<p>v2</p>")
+    await click("canvas-more")
+    await click("canvas-download")
+    expect(saveBlob).toHaveBeenCalledWith(expect.anything(), "Plan.html")
+    expect(pearlsAPI.blob).toHaveBeenLastCalledWith({ session: "g1", creature: "c1" }, "w1", "v2")
+  })
+
+  it("keeps what is open when a newer pearl arrives, and closes a menu with Esc", async () => {
+    await open([page(version(1))])
+    const newer = { ...page(version(1, { kind: "made" }, { made_at: 900 })), pearl_id: "w2" }
+    canvas.pearls.lists = {
+      alice: {
+        session: "g1",
+        creature: "c1",
+        recorded: true,
+        pearls: [page(version(1)), { ...newer, title: "Second" }],
+      },
+    }
+    await flushPromises()
+    expect(canvas.entries.value[0].name).toBe("Second")
+    expect(at("canvas-title").text()).toContain("Plan")
+    await click("canvas-title")
+    expect(wrapper.findAll("[data-test='canvas-entry']")).toHaveLength(2)
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+    await flushPromises()
+    expect(at("canvas-menu").exists()).toBe(false)
+  })
+
+  it("says why a version could not be loaded", async () => {
+    pearlsAPI.version.mockRejectedValue(new Error("worker is away"))
+    await open([page(version(1))])
+    expect(at("pearl-error").text()).toContain("worker is away")
+  })
+})

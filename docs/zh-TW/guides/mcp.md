@@ -17,6 +17,15 @@ MCP 是一種 client-server 協定，可透過 stdio 或 HTTP 暴露工具（以
 
 概念先讀：[tool](../concepts/modules/tool.md)，MCP 工具本質上「就只是工具」，只是以動態方式暴露。
 
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 為每隻生物加入伺服器 | 設定 → **MCP 伺服器** | `ctrl+k` → **MCP servers** | `kt config mcp add` |
+| 修改或移除 | 設定 → **MCP 伺服器** → 該伺服器 | `ctrl+k` → **MCP servers** | `kt config mcp edit <name>`、`kt config mcp delete <name>` |
+| 只給一隻生物 | **Studio** → 該生物 | | 生物設定的 `mcp_servers:` |
+| 看一隻生物有哪些伺服器 | | | `kt mcp list --agent <path>` |
+
 ## 宣告伺服器的兩個位置
 
 ### 每個 agent 各自宣告
@@ -39,7 +48,7 @@ mcp_servers:
 
 `headers` 用於 `sse` 和 `streamable_http` 傳輸；`env` 用於 `stdio`。
 
-只有這個生物會連上這些伺服器。
+只有這隻生物會連上這些伺服器。
 
 ### 全域宣告
 
@@ -126,7 +135,7 @@ disable_provider_tools: [mcp_read_resource]
 - `mcp_list(query="query sql")` 依伺服器名稱、工具名稱與完整描述跨伺服器（或用 `server=` 限定單台）搜尋。詞條做 Unicode casefold，所有詞都需匹配，工具名稱精確匹配優先；`offset`（預設 0）/ `limit`（預設 10，上限 50）分頁，並回傳總數與下一頁提示。
 - `mcp_list(server="sqlite", tool="query")` 檢視目標工具的參數與伺服器 instructions。
 
-執行時的 `mcp_connect` / `mcp_disconnect` 會同步重新整理這個 prompt 區段。把 creature 的 `mcp_tool_listing` 設為 `full` 可恢復舊的啟動文件（列出每台 server、工具與參數），它與 `tool_doc_mode` 相互獨立。
+執行時的 `mcp_connect` / `mcp_disconnect` 會同步重新整理這個 prompt 區段。把生物的 `mcp_tool_listing` 設為 `full` 可恢復舊的啟動文件（列出每台 server、工具與參數），它與 `tool_doc_mode` 相互獨立。
 
 接著用 `server`、`tool`、`args` 呼叫 `mcp_call`。在預設 bracket 格式下會長這樣：
 

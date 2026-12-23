@@ -15,7 +15,7 @@ bookkeeping — everything else runs for real.
 Each ``TestApiCreatureJourney`` method is ONE fat journey: a single
 function that runs an entire user session in sequence, asserting the
 observable state at every milestone. The call sequence mirrors
-``src/kohakuterrarium-frontend/src/utils/api.js``:
+``src/kohakuterrarium-frontend/src/platform/api/api.js``:
 
 * :meth:`test_chat_and_settings_journey` — ``agentAPI.create`` →
   ``sessionAPI.listActive`` / ``getActive`` → the
@@ -297,8 +297,8 @@ class TestApiCreatureJourney:
         branch (regenerate + edit) → delete."""
         # 1. POST create a creature session (frontend: agentAPI.create).
         #    The frontend ALWAYS sends a generated display name
-        #    (utils/randomName.js) — spawning named is the real path,
-        #    and it is what regressed: the engine's autosession attached
+        #    (features/shell/newSession/randomName.js) — spawning named
+        #    is the real path, and it is what regressed: the engine's autosession attached
         #    the SessionOutput recorder BEFORE the display name applied,
         #    so agent events were keyed under the config name while the
         #    chat WS + history used the display name.

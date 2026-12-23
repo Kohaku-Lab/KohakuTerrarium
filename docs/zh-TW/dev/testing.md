@@ -41,7 +41,7 @@ end-to-end（init → drive → 讀回 → resume → 驗證），對映實際
 
 每個都是單一函式，模擬一整個使用者 session（chat → 切模型 →
 toggle plugin → interrupt → resume → branch …）。約 10 個
-journey 覆蓋 `{programmatic, HTTP+WS} × {creature, terrarium,
+journey 覆蓋 `{programmatic, HTTP+WS} × {生物, 生態瓶,
 studio}` 加上多節點。e2e 回答一個問題：*系統從頭到尾能跑嗎？*
 
 ### 層級規則
@@ -108,7 +108,7 @@ pytest                                    # 整套
 pytest tests/unit                         # 只跑 unit
 pytest tests/integration                  # 只跑 integration
 pytest -k channel                         # 名字含 "channel" 的
-pytest tests/unit/test_phase3_4.py::test_executor_parallel
+pytest tests/unit/core/test_channel.py
 pytest -x                                 # 第一個失敗就停
 pytest --no-header -q                     # 安靜一點
 ```
@@ -311,29 +311,20 @@ er.assert_before("tool_complete", "channel_message")
 
 ## 測試放在哪
 
-`tests/unit/` 底下的結構跟 `src/` 對映：
+`tests/unit/` 底下的資料夾與 `src/kohakuterrarium/` 相同，一個原始檔對應一個測試檔：
 
-| 你改了                   | 加測試到                            |
-|-------------------------|------------------------------------|
-| `core/agent.py`         | `tests/unit/test_phase5.py` 或新檔 |
-| `core/controller/controller.py`    | `tests/unit/test_phase3_4.py`      |
-| `core/jobs/executor.py`      | `tests/unit/test_phase3_4.py`      |
-| `parsing/`              | `tests/unit/test_phase2.py`        |
-| `modules/subagent/`     | `tests/unit/test_phase6.py`        |
-| `modules/trigger/`      | `tests/unit/test_phase7.py`        |
-| `core/environment.py`   | `tests/unit/test_environment.py`   |
-| `session/store.py`      | `tests/unit/test_session_store.py` |
-| `session/resume/resume.py`     | `tests/unit/test_session_resume.py`|
-| `bootstrap/`            | `tests/unit/test_bootstrap.py`     |
-| `terrarium/`            | `tests/unit/test_terrarium_modules.py` |
+| 你改了 | 測試加在 |
+|---|---|
+| `core/agent/` | `tests/unit/core/agent/` |
+| `core/controller/` | `tests/unit/core/controller/` |
+| `core/jobs/` | `tests/unit/core/jobs/` |
+| `core/environment.py` | `tests/unit/core/test_environment.py` |
+| `modules/subagent/` | `tests/unit/modules/subagent/` |
+| `session/store/` | `tests/unit/session/store/` |
+| `terrarium/engine/` | `tests/unit/terrarium/engine/` |
 
-跨模組的流程放在 `tests/integration/`：
-
-- channels：`test_channels.py`
-- output routing：`test_output_isolation.py`
-- 完整 pipeline（controller → executor → output）：`test_pipeline.py`
-
-如果某個子系統還沒有測試檔，就新增一個，並照命名慣例取名。
+每個核心資料夾在 `tests/integration/` 有一個工作流程檔，例如 `test_core.py`、
+`test_session.py` 和 `test_terrarium.py`。新的行為加進現有的流程，不要另外新增測試函式。
 
 完整的使用者 journey 放在 `tests/e2e/`：一個 journey 一個厚重
 的函式。範例：
@@ -418,6 +409,23 @@ Ruff 設定在 `pyproject.toml`。`[dev]` extra 會一起裝這三個工具。
 Import 順序遵循 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md)：內建 → 第三方 →
 `kohakuterrarium.*`，每組內按字母排序，`import` 在 `from`
 前面，點數少的路徑排在前面。
+
+## 測量啟動時間
+
+設定 `KT_STARTUP_TRACE=<檔案>.jsonl` 之後，KT 的每個行程都會把啟動過程中的各個時間點寫進自己的檔案
+（`<檔案>.<pid>.jsonl`），每行一筆 JSON。沒有設定時什麼都不寫；寫入出錯也不會影響啟動。
+
+```powershell
+$env:KT_STARTUP_TRACE = "$PWD\startup.jsonl"
+$env:KT_STARTUP_ORIGIN_NS = python -c "import time; print(time.time_ns())"
+kt web
+```
+
+每行包含 `event`、`surface`、`pid`、`ppid`、同一次啟動的所有行程共用的 `run_id`，以及
+`startup_ms`，也就是從 `KT_STARTUP_ORIGIN_NS` 起算的時間。沒有這個變數時，會從第一個行程載入
+追蹤模組時起算，不包含 Python 本身的啟動時間。請看該介面的最後一個時間點，例如
+`api_lifespan_ready` 或 `desktop_server_ready`，不要只看 `parser_ready`：移到解析參數之後的
+import 仍然要花時間。只有在同一台機器、相同設定下的結果才能互相比較。
 
 ## 實作後檢查清單
 

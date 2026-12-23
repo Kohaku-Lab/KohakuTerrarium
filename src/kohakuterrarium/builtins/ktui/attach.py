@@ -13,15 +13,16 @@
 
 import asyncio
 import base64
-import mimetypes
 import os
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.ktui.format import size_text
 from kohakuterrarium.llm.media.preparation import shrink_image
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.media_types import media_type
 
 try:  # optional: alt+v reads an image from the clipboard
     from PIL import ImageGrab
@@ -88,14 +89,9 @@ def path_suggestions(root: Path, query: str) -> list[dict]:
 
 def _size(path: Path) -> str:
     try:
-        n = path.stat().st_size
+        return size_text(path.stat().st_size)
     except OSError:
         return ""
-    for unit in ("B", "KB", "MB"):
-        if n < 1024:
-            return f"{n:.0f} {unit}"
-        n /= 1024
-    return f"{n:.1f} GB"
 
 
 def mentioned_files(text: str, root: Path) -> list[Path]:
@@ -114,7 +110,7 @@ def mentioned_files(text: str, root: Path) -> list[Path]:
 def to_part(path: Path) -> Any:
     """A content part for ``path``, as the web builds one."""
     size = path.stat().st_size
-    mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    mime = media_type(path)
     if mime.startswith("image/") and mime != "image/svg+xml":
         raw = path.read_bytes()
         if size > INLINE_IMAGE_BYTES:

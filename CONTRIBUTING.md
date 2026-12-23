@@ -178,7 +178,7 @@ The full conventions live in **[CLAUDE.md](CLAUDE.md)**. Read it before submitti
 
 ### Frontend
 
-The Vue 3 frontend lives in [`src/kohakuterrarium-frontend/`](src/kohakuterrarium-frontend/). It is JavaScript only, **no TypeScript**. Run `npm run format:check` and `npm run build` before pushing.
+The Vue 3 frontend lives in [`src/kohakuterrarium-frontend/`](src/kohakuterrarium-frontend/). It is JavaScript only, **no TypeScript**. Run `npm run format:check` and `npm run build` before pushing. Its [README](src/kohakuterrarium-frontend/README.md) says where a new file goes.
 
 ### Architecture rules
 
@@ -252,6 +252,14 @@ We removed the inline code snippets from this document on purpose; they drift fr
 - **A package (shareable creature/terrarium bundle)**: see the package system documented under `kt install --help` and `kt info`.
 
 Any of these still counts as a feature contribution and falls under the **Feature PRs require prior approval** rule above. Open the issue first.
+
+---
+
+## Before a Release (Maintainers)
+
+1. `python scripts/http_routes.py` writes the tables of all server routes, `docs/*/reference/http-routes.md`, from the server's own schema. Commit what changed. Nothing else keeps these pages current, and no check asks contributors for it.
+2. `python scripts/bump_version.py <version>` stamps the version.
+3. Go through [`packaging/desktop/MANUAL-CHECKS.md`](packaging/desktop/MANUAL-CHECKS.md) on a nightly installer.
 
 ---
 

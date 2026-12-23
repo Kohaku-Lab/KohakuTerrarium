@@ -297,7 +297,7 @@ topology returns to the recipe's natural shape.
   recipe-driven topology reconstruction.
 - `src/kohakuterrarium/terrarium/events.py`: `EngineEvent` taxonomy,
   `EventFilter`.
-- `src/kohakuterrarium/session/store.py`: `SessionStore` API used
+- `src/kohakuterrarium/session/store/`: `SessionStore` API used
   by the coordinator.
 
 ## See also

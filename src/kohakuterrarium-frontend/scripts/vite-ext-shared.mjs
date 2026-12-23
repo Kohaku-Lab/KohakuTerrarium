@@ -9,8 +9,12 @@
  * - Emits ``ext-shared/testing/*``: the SDK test double for packages.
  * - Injects the import map that points bare imports at those files,
  *   and serves the same files from the dev server.
+ *
+ * Every address carries the hash of what it names, so a browser never uses
+ * the copy it kept of another version.
  */
 
+import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { fileURLToPath } from "node:url"
@@ -34,6 +38,8 @@ async function exportNames(specifier) {
   return Object.keys(await import(specifier))
 }
 
+const stamp = (text) => createHash("sha256").update(text).digest("hex").slice(0, 8)
+
 /** Source of ``/ext-shared/<file>``: await the app's instance, re-export every name. */
 export function proxySource(specifier, names) {
   const valid = [...new Set(names)].filter((n) => n !== "default" && IDENT_RE.test(n)).sort()
@@ -48,21 +54,24 @@ export function proxySource(specifier, names) {
 /**
  * ``/ext-shared/element-plus.js``: add the stylesheet once, first in ``<head>``
  * so the host's own styles and an extension's styles both override it, and
- * re-export the vendor build.
+ * re-export the vendor build. ``css`` and ``esm`` are the contents of both.
  */
-export const ELEMENT_PLUS_SOURCE = [
-  'const href = new URL("./vendor/element-plus.css", import.meta.url).href',
-  'if (typeof document !== "undefined" && !document.querySelector("link[data-kt-shared=element-plus]")) {',
-  '  const link = document.createElement("link")',
-  '  link.rel = "stylesheet"',
-  "  link.href = href",
-  '  link.dataset.ktShared = "element-plus"',
-  "  document.head.prepend(link)",
-  "}",
-  'export * from "./vendor/element-plus.mjs"',
-  'export { default } from "./vendor/element-plus.mjs"',
-  "",
-].join("\n")
+export function elementPlusSource(css, esm) {
+  const script = JSON.stringify(`./vendor/element-plus.mjs?v=${stamp(esm)}`)
+  return [
+    `const href = new URL("./vendor/element-plus.css?v=${stamp(css)}", import.meta.url).href`,
+    'if (typeof document !== "undefined" && !document.querySelector("link[data-kt-shared=element-plus]")) {',
+    '  const link = document.createElement("link")',
+    '  link.rel = "stylesheet"',
+    "  link.href = href",
+    '  link.dataset.ktShared = "element-plus"',
+    "  document.head.prepend(link)",
+    "}",
+    `export * from ${script}`,
+    `export { default } from ${script}`,
+    "",
+  ].join("\n")
+}
 
 // A selector list made only of :root / html / .dark variants (the theme scope).
 const THEME_SELECTOR_RE = /^(:root|html)?(\.dark|\[data-theme[^\]]*\])?$|^\.dark$/
@@ -117,28 +126,28 @@ export function stripThemeVariables(css) {
   return out
 }
 
-export function importMap(base = "/") {
+/** The import map for the shared ``files``, by their names below the root. */
+export function importMap(files, base = "/") {
   const imports = {}
-  for (const [specifier, file] of Object.entries(SHARED_SPECIFIERS))
-    imports[specifier] = `${base}ext-shared/${file}`
+  for (const [specifier, file] of Object.entries(SHARED_SPECIFIERS)) {
+    const name = `ext-shared/${file}`
+    imports[specifier] = `${base}${name}?v=${stamp(files[name])}`
+  }
   return JSON.stringify({ imports })
 }
 
 async function sharedFiles() {
+  const esm = readFileSync(resolveDep("element-plus/dist/index.full.min.mjs"), "utf-8")
+  const css = stripThemeVariables(readFileSync(resolveDep("element-plus/dist/index.css"), "utf-8"))
   const files = {
     "ext-shared/vue.js": proxySource("vue", await exportNames("vue")),
     "ext-shared/sdk.js": proxySource(
       "@kohakuterrarium/ui-sdk",
       await exportNames("@kohakuterrarium/ui-sdk"),
     ),
-    "ext-shared/element-plus.js": ELEMENT_PLUS_SOURCE,
-    "ext-shared/vendor/element-plus.mjs": readFileSync(
-      resolveDep("element-plus/dist/index.full.min.mjs"),
-      "utf-8",
-    ),
-    "ext-shared/vendor/element-plus.css": stripThemeVariables(
-      readFileSync(resolveDep("element-plus/dist/index.css"), "utf-8"),
-    ),
+    "ext-shared/element-plus.js": elementPlusSource(css, esm),
+    "ext-shared/vendor/element-plus.mjs": esm,
+    "ext-shared/vendor/element-plus.css": css,
   }
   for (const name of TESTING_FILES) {
     const target = name === "mock.js" ? "sdk-mock.js" : name
@@ -156,12 +165,12 @@ export default function extSharedPlugin() {
   const files = async () => (cache ??= await sharedFiles())
   return {
     name: "kt-ext-shared",
-    transformIndexHtml() {
+    async transformIndexHtml() {
       return [
         {
           tag: "script",
           attrs: { type: "importmap" },
-          children: importMap(),
+          children: importMap(await files()),
           injectTo: "head-prepend",
         },
       ]

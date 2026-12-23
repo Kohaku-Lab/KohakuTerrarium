@@ -1,0 +1,319 @@
+<template>
+  <div class="rounded-lg overflow-hidden min-w-0" :class="tc.kind === 'subagent' ? 'border border-taaffeite/25 dark:border-taaffeite/30' : 'border border-sapphire/20 dark:border-sapphire/25'">
+    <!-- Header -->
+    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${tc.name}`" class="flex items-center gap-2 text-xs px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
+      <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
+      <span class="font-semibold font-mono shrink-0" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
+        {{ tc.kind === "subagent" ? `[sub] ${tc.name}` : tc.name }}
+      </span>
+      <span class="text-warm-400 dark:text-warm-500 truncate flex-1 font-mono min-w-0">
+        <template v-for="(piece, i) in argPieces" :key="i"
+          ><span v-if="piece.file && openFile" role="link" tabindex="0" class="hover:text-iolite dark:hover:text-iolite-light underline decoration-dotted underline-offset-2" :title="piece.file.path" data-testid="tool-file-link" @click.stop="openFile(piece.file)" @keydown.enter.stop="openFile(piece.file)">{{ piece.text }}</span
+          ><template v-else>{{ piece.text }}</template></template
+        >
+        <span v-if="tc.kind === 'subagent' && (tc.llm_name || tc.model)"> · {{ t("chat.call.model", { name: tc.llm_name || tc.model }) }}</span>
+      </span>
+      <span v-if="tc.notStarted" class="text-[11px] text-warm-500 dark:text-warm-400 shrink-0" data-testid="tool-not-started">{{ t("chat.call.notStarted") }}</span>
+      <span v-if="away" class="text-[10px] text-warm-500 dark:text-warm-400 shrink-0">{{ t("machine.awayShort") }}</span>
+      <span v-else-if="elapsed" class="text-[10px] text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
+      <button v-if="showScreen" type="button" class="i-carbon-screen text-sm shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.screen')" :aria-label="t('chat.call.screen')" data-testid="tool-screen" @click.stop="openScreen()" @keydown.stop />
+      <button v-if="canPromote" class="text-[10px] px-1.5 py-0.5 rounded bg-iolite/15 text-iolite hover:bg-iolite/25 shrink-0 font-mono" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" @click.stop="chat.promoteTask(tc.jobId || tc.id)">→ bg</button>
+      <span v-if="tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running'" class="i-carbon-chevron-down text-warm-400 transition-transform text-[10px] shrink-0" :class="{ 'rotate-180': expanded }" />
+    </div>
+
+    <WaitingLine v-if="running" :job-id="String(tc.jobId || tc.id || '')" class="px-3 pb-1.5" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" />
+
+    <!-- Pinned media (the tool's product) stays visible while details are collapsed;
+         the tool's media policy decides, so a file the creature merely looked at folds away. -->
+    <div v-if="tc.kind !== 'subagent' && pinnedMediaParts.length" class="flex flex-col gap-2 p-2 border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-media-pinned">
+      <template v-for="(part, i) in pinnedMediaParts" :key="i">
+        <img v-if="part.type === 'image_url'" :src="part.image_url.url" class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
+        <VideoFilePreview v-else :file="part.file" />
+      </template>
+    </div>
+
+    <!-- Expanded content -->
+    <div v-if="expanded" class="border-t min-w-0" :class="tc.kind === 'subagent' ? 'border-taaffeite/15 dark:border-taaffeite/20' : 'border-sapphire/15 dark:border-sapphire/20'">
+      <template v-if="tc.kind === 'subagent'">
+        <!-- Sub-agent nested tool calls (warm recessed bg — sapphire tool items pop against it) -->
+        <div v-if="tc.children?.length" ref="childrenEl" class="px-2 py-1.5 space-y-1 bg-warm-100 dark:bg-warm-800/80 border-b border-taaffeite/15 dark:border-taaffeite/20 max-h-48 overflow-y-auto overflow-x-hidden min-w-0" @scroll="onChildrenScroll">
+          <ToolCallBlock v-for="(child, i) in tc.children" :key="i" :tc="child" :expanded="childExpanded[i]" :depth="depth + 1" @toggle="toggleChild(i)" />
+        </div>
+        <!-- Sub-agent result (taaffeite tinted) -->
+        <div v-if="tc.result && tc.status !== 'interrupted'" class="relative">
+          <div ref="resultEl" class="px-3 py-2 bg-taaffeite/8 dark:bg-taaffeite/12 text-xs max-h-48 overflow-y-auto scroll-smooth sa-result" @scroll="onResultScroll">
+            <template v-if="tc.resultParts?.length">
+              <div class="flex flex-col gap-2">
+                <template v-for="(part, i) in tc.resultParts" :key="i">
+                  <MarkdownRenderer v-if="part.type === 'text'" :content="part.text || ''" :origin="markdownOrigin" />
+                  <img v-else-if="part.type === 'image_url'" :src="part.image_url?.url" class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url?.url)" />
+                  <VideoFilePreview v-else-if="part.type === 'file' && part.file?.mime?.startsWith('video/')" :file="part.file" />
+                </template>
+              </div>
+            </template>
+            <MarkdownRenderer v-else :content="tc.result" :origin="markdownOrigin" />
+          </div>
+        </div>
+        <div v-else-if="tc.status === 'interrupted'" class="px-3 py-2 text-xs text-amber dark:text-amber-light bg-amber/6 dark:bg-amber/10">{{ t("chat.call.interrupted") }}</div>
+        <div v-else-if="tc.status === 'running'" class="px-3 py-2 text-xs text-warm-400 bg-taaffeite/4 dark:bg-taaffeite/6">{{ away ? t("machine.callAway", { machine: chat.awayMachine }) : t("chat.call.running") }}</div>
+        <!-- Sub-agent stats bar (solid dark strip) -->
+        <div v-if="tc.turns || tc.total_tokens || tc.duration || tc.status === 'running'" class="px-3 py-1 text-[10px] text-taaffeite-shadow dark:text-taaffeite-light font-mono border-t border-taaffeite/20 dark:border-taaffeite/25 bg-taaffeite/15 dark:bg-taaffeite/20 flex gap-3">
+          <template v-if="tc.status === 'running'">
+            <span v-if="tc.children?.length">{{ t("chat.call.toolCalls", { count: tc.children.length }) }}</span>
+            <span v-if="tc.total_tokens">{{ t("chat.call.tokens", { count: tc.total_tokens.toLocaleString() }) }}</span>
+            <span v-if="tc.prompt_tokens">{{ t("chat.call.inOut", { in: tc.prompt_tokens.toLocaleString(), out: (tc.completion_tokens || 0).toLocaleString() }) }}</span>
+            <span v-if="elapsed">{{ elapsed }}</span>
+          </template>
+          <template v-else>
+            <span v-if="tc.turns">{{ t("chat.call.turns", { count: tc.turns }) }}</span>
+            <span v-if="tc.total_tokens">{{ t("chat.call.tokens", { count: tc.total_tokens.toLocaleString() }) }}</span>
+            <span v-if="tc.prompt_tokens">{{ t("chat.call.inOut", { in: tc.prompt_tokens.toLocaleString(), out: (tc.completion_tokens || 0).toLocaleString() }) }}</span>
+            <span v-if="tc.duration">{{ tc.duration.toFixed(1) }}s</span>
+          </template>
+        </div>
+
+        <!-- Sub-agent inner conversation (read) + send to a live run -->
+        <div class="border-t border-taaffeite/15 dark:border-taaffeite/20">
+          <button class="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-taaffeite-shadow dark:text-taaffeite-light bg-taaffeite/6 dark:bg-taaffeite/8 hover:bg-taaffeite/10 dark:hover:bg-taaffeite/14 min-w-0" @click.stop="toggleConversation">
+            <span class="i-carbon-chat text-[11px] shrink-0" />
+            <span>{{ t("chat.subagent.conversation") }}</span>
+            <span class="flex-1" />
+            <span class="i-carbon-chevron-down text-[10px] transition-transform shrink-0" :class="{ 'rotate-180': convOpen }" />
+          </button>
+          <SubagentConversationPanel v-if="convOpen" class="m-2" :session-id="conversationSessionId" :parent="messageTab || chat.activeTab || ''" :job-id="tc.jobId || ''" :name="tc.name" :run="tc.run" :status="away ? 'away' : tc.status" :depth="depth" :live="conversationLive" />
+        </div>
+      </template>
+      <!-- A UI extension owning this tool renders its body. -->
+      <component :is="toolRenderer.component" v-else-if="toolRenderer" :call="tc" />
+      <template v-else>
+        <!-- Collapsible media: shown only while the block is expanded. -->
+        <div v-if="collapsibleMediaParts.length" class="flex flex-col gap-2 p-2 border-b border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-media-collapsible">
+          <template v-for="(part, i) in collapsibleMediaParts" :key="i">
+            <img v-if="part.type === 'image_url'" :src="part.image_url.url" class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
+            <VideoFilePreview v-else :file="part.file" />
+          </template>
+        </div>
+        <!-- Tool raw output, scrollable accordion -->
+        <div v-if="detailParts.length || !tc.resultParts?.length" ref="resultEl" class="text-xs font-mono px-3 py-2 text-warm-500 dark:text-warm-400 whitespace-pre-wrap max-h-64 overflow-y-auto overflow-x-hidden bg-sapphire/4 dark:bg-sapphire/6 min-w-0 break-all" @scroll="onResultScroll">
+          <template v-if="detailParts.length">
+            <div class="flex flex-col gap-2">
+              <template v-for="(part, i) in detailParts" :key="i">
+                <MarkdownRenderer v-if="part.type === 'text'" :content="part.text || ''" :origin="markdownOrigin" />
+              </template>
+            </div>
+          </template>
+          <template v-else>
+            {{ tc.result || (away ? t("machine.callAway", { machine: chat.awayMachine }) : t("chat.call.noOutput")) }}
+          </template>
+        </div>
+        <div v-if="tc.resultMeta?.truncated" class="px-3 py-1 text-[10px] border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/8 dark:bg-sapphire/10 text-amber-shadow dark:text-amber-light font-mono">
+          {{ t("chat.call.truncated") }}<span v-if="tc.resultMeta.omitted_text_bytes"> · {{ t("chat.call.omitted", { count: tc.resultMeta.omitted_text_bytes.toLocaleString() }) }}</span>
+        </div>
+        <div v-if="artifactLinks.length" class="px-3 py-1.5 text-[10px] border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/8 dark:bg-sapphire/10 font-mono">
+          <div class="text-warm-400 mb-0.5">{{ t("chat.tool.savedArtifacts") }}</div>
+          <a v-for="artifact in artifactLinks" :key="artifact.relative_path" :href="artifact.url" target="_blank" rel="noopener noreferrer" class="block text-iolite hover:underline truncate" :title="artifact.relative_path">
+            {{ artifact.relative_path }}
+          </a>
+        </div>
+      </template>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, inject } from "vue"
+
+import { toolRenderers } from "@/ext/kinds/renderers"
+import { useChatStore } from "@/features/chat/store/chat"
+
+import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import { useFileLinks } from "@/features/chat/markdown/fileLinks.js"
+import { safeArtifactUrl } from "@/features/chat/markdown/mediaRefs.js"
+import { useMediaParts } from "@/features/chat/markdown/mediaResolver.js"
+import { usePlatformOrigin } from "@/platform/links/platformOrigin.js"
+import { useI18n } from "@/platform/i18n/i18n"
+import SubagentConversationPanel from "@/features/chat/subagent/SubagentConversationPanel.vue"
+import { builtinToolBody } from "./bodies/builtinToolBodies.js"
+import { toolArgPieces } from "./toolArgs.js"
+import { dragToolImageOut } from "./toolImageDrag.js"
+import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
+import WaitingLine from "./WaitingLine.vue"
+import { useScreenLink, worksAtScreen } from "./screenLink.js"
+
+const props = defineProps({
+  tc: { type: Object, required: true },
+  expanded: { type: Boolean, default: false },
+  depth: { type: Number, default: 0 },
+})
+
+const emit = defineEmits(["toggle"])
+const chat = inject("chatStore", null) || useChatStore()
+// The conversation this call belongs to; the active one where no message row says.
+const messageTab = inject("messageTab", null)
+const toolRenderer = computed(() => toolRenderers.get(props.tc.name) || builtinToolBody(props.tc))
+const { t } = useI18n()
+const openFile = useFileLinks()
+const openScreen = useScreenLink()
+const showScreen = computed(() => Boolean(openScreen) && worksAtScreen(props.tc))
+const shownMedia = useMediaParts()
+const argPieces = computed(() => toolArgPieces(props.tc))
+// The shared platform-origin seam (installed by the host) owns the origin
+// tool-result Markdown links resolve against. It is left uninstalled by the
+// Dashboard, which keeps the browser origin; the VS Code webview installs an
+// explicit value so its opaque document origin is never treated as backend.
+const platformOrigin = usePlatformOrigin()
+const markdownOrigin = computed(() => (platformOrigin !== undefined ? platformOrigin : typeof window !== "undefined" ? window.location.origin : null))
+const mediaParts = computed(() => shownMedia(props.tc.resultParts))
+// The tool's media policy (``session_metadata.media``) decides whether its
+// media is pinned above the fold; absent metadata keeps the pinned default.
+const mediaPinned = computed(() => props.tc.resultMeta?.media?.pinned !== false)
+const pinnedMediaParts = computed(() => (mediaPinned.value ? mediaParts.value : []))
+const collapsibleMediaParts = computed(() => (mediaPinned.value ? [] : mediaParts.value))
+const detailParts = computed(() => (Array.isArray(props.tc.resultParts) ? props.tc.resultParts : []).filter((part) => part?.type !== "image_url" && !(part?.type === "file" && part.file?.mime?.startsWith("video/"))))
+const artifactLinks = computed(() =>
+  (Array.isArray(props.tc.resultMeta?.artifacts) ? props.tc.resultMeta.artifacts : [])
+    .map((artifact) => ({
+      ...artifact,
+      url: safeArtifactUrl(artifact?.url),
+    }))
+    .filter((artifact) => artifact.url && typeof artifact.relative_path === "string"),
+)
+
+const convOpen = ref(false)
+const conversationLive = computed(() => !String(chat._instanceId || "").startsWith("session:"))
+const conversationSessionId = computed(() => (conversationLive.value ? chat._instanceGraphId || "" : String(chat._instanceId || "").slice("session:".length)))
+function toggleConversation() {
+  convOpen.value = !convOpen.value
+}
+
+// Track expanded state for child tool blocks
+const childExpanded = reactive({})
+
+function toggleChild(index) {
+  childExpanded[index] = !childExpanded[index]
+}
+
+// ── Follow-mode auto-scroll for the two internal scroll containers. ──
+// Logic mirrors ChatPanel's outer scroller: we auto-stick to the bottom
+// while the user hasn't manually scrolled up. Once they do, we stop
+// following until they scroll back within ~32 px of the bottom.
+const NEAR_BOTTOM_PX = 32
+const childrenEl = ref(null)
+const resultEl = ref(null)
+const childrenFollow = ref(true)
+const resultFollow = ref(true)
+
+function _isNearBottom(el) {
+  if (!el) return true
+  return el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX
+}
+
+function onChildrenScroll() {
+  childrenFollow.value = _isNearBottom(childrenEl.value)
+}
+function onResultScroll() {
+  resultFollow.value = _isNearBottom(resultEl.value)
+}
+
+function _stickToBottom(el, follow) {
+  if (!el || !follow) return
+  // Next tick so the DOM has the new child/content height.
+  nextTick(() => {
+    if (!el || !follow.value) return
+    el.scrollTop = el.scrollHeight
+  })
+}
+
+// Follow new sub-agent child tool calls.
+watch(
+  () => props.tc.children?.length,
+  () => _stickToBottom(childrenEl.value, childrenFollow),
+)
+
+// Follow streaming tool / sub-agent result growth. The result string
+// grows character by character during streaming, and resultParts
+// length changes when new parts arrive.
+watch(
+  () => [typeof props.tc.result === "string" ? props.tc.result.length : 0, props.tc.resultParts?.length || 0],
+  () => _stickToBottom(resultEl.value, resultFollow),
+)
+
+// The machine of a running call went away: how the call goes on is not known here.
+const away = computed(() => props.tc.status === "running" && !!chat.awayMachine)
+const running = computed(() => props.tc.status === "running" && !away.value)
+
+// Elapsed time — chat.getJobElapsed reads _jobTick internally so this
+// recomputes every second while a job is running.
+const elapsed = computed(() => {
+  if (running.value) return chat.getJobElapsed(props.tc)
+  if (props.tc.duration) return `${props.tc.duration.toFixed(1)}s`
+  return ""
+})
+
+// Auto-expand running sub-agents when children FIRST appear (one-shot)
+const _didAutoExpand = ref(false)
+watch(
+  () => props.tc.children?.length,
+  (len) => {
+    if (len > 0 && !_didAutoExpand.value && props.tc.kind === "subagent" && props.tc.status === "running" && !props.expanded) {
+      _didAutoExpand.value = true
+      emit("toggle")
+    }
+  },
+)
+
+// Show "→ bg" button for running direct tasks after 1 second. We
+// re-read elapsed.value so this computed is invalidated whenever the
+// store's job tick advances.
+const canPromote = computed(() => {
+  if (!running.value) return false
+  const jobId = props.tc.jobId || props.tc.id
+  const job = chat.runningJobs[jobId]
+  if (!job || !job.promotable) return false
+  void elapsed.value
+  return Date.now() - (props.tc.startedAt || 0) > 1000
+})
+
+const statusIcon = computed(() => {
+  if (away.value) return { icon: "\u25cb", class: "text-warm-500 dark:text-warm-400" }
+  if (props.tc.status === "running") return { icon: "\u2699", class: "text-amber kohaku-pulse" }
+  if (props.tc.notStarted) return { icon: "\u25cb", class: "text-warm-500 dark:text-warm-400" }
+  if (props.tc.status === "error") return { icon: "\u2717", class: "text-coral" }
+  if (props.tc.status === "interrupted") return { icon: "\u25cb", class: "text-amber" }
+  return { icon: "\u2713", class: "text-sage" }
+})
+</script>
+
+<style scoped>
+.tool-inline-image {
+  display: block;
+  max-width: min(65%, 42vw);
+  max-height: 35vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 0.5rem;
+  border: 1px solid rgb(231 223 211 / 1);
+}
+
+@supports (max-width: 65cqw) {
+  .tool-inline-image {
+    max-width: 65cqw;
+    max-height: 50cqh;
+  }
+}
+
+.dark .tool-inline-image {
+  border-color: rgb(89 75 61 / 1);
+}
+
+/* Fade hint at bottom when content is scrollable */
+.sa-result {
+  mask-image: linear-gradient(to bottom, black calc(100% - 24px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 24px), transparent 100%);
+}
+.sa-result:hover {
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+</style>

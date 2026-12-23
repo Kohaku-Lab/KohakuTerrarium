@@ -59,7 +59,7 @@ CONFUSABLE = {
     "web_fetch",
     "web_search",
     "info",
-    "canvas_image",
+    "canvas",
     "skill",
 }
 

@@ -1,6 +1,6 @@
 import { defineConfig, presetWind, presetIcons, transformerDirectives } from "unocss"
 
-import { gemTokensCss } from "./src/public/chat/gemTokens.js"
+import { gemTokensCss } from "./src/features/chat/message/gemTokens.js"
 
 // Iolite on the page is a token, since it differs between light and dark: words take the
 // ink, lines and focus rings the mark. `bg-iolite` stays the solid of a filled button.
@@ -26,8 +26,8 @@ export default defineConfig({
     pipeline: {
       include: [
         /\.(vue|svelte|[jt]sx|mdx?|astro|html)($|\?)/,
-        /[\\/]src[\\/](components|features)[\\/].*(?<!\.test)\.js($|\?)/,
-        /[\\/]src[\\/](composables[\\/]use\w+Commands|ext[\\/]\w+|stores[\\/]settingsSectionRegistry|utils[\\/]driveStatus)\.js($|\?)/,
+        /[\\/]src[\\/](design|features)[\\/](?!.*[\\/]store[\\/]).*(?<!\.test)\.js($|\?)/,
+        /[\\/]src[\\/](ext[\\/](host|kinds|overlay)[\\/]\w+|features[\\/]\w+[\\/]store[\\/](settingsSectionRegistry|driveStatus))\.js($|\?)/,
       ],
     },
   },

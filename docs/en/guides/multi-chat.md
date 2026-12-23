@@ -1,8 +1,16 @@
+---
+title: Multi-chat groups
+summary: Two conversations side by side in a session, and tab groups in the chat panel.
+tags:
+  - guides
+  - chat
+---
+
 # Multi-chat groups
 
-## Two conversations in a session (v2)
+## Two conversations in a session
 
-In the v2 session page, the Chat tab shows a second conversation beside the
+In a session, the Chat page shows a second conversation beside the
 first. Point at a creature or channel in the conversation list and press the
 split button on its row, or hold Ctrl (⌘ on a Mac) and click the row. Each
 column has its own transcript, scroll position, draft, attachments, model and
@@ -15,9 +23,9 @@ queue; `Esc` stops the turn of the column you used last.
   column is hidden and comes back with the room. A side view that leaves no
   room for both hides the conversation you are not using until it closes.
 
-The tab groups below belong to the v1 chat panel.
+The tab groups below are those of the chat in the docks of the graph page and of a saved session.
 
-## Tab groups (v1)
+## Tab groups
 
 KohakuTerrarium's chat panel can be split into multiple side-by-side
 tab groups, VSCode-style. Each *group* is a full chat surface: its
@@ -36,8 +44,8 @@ to watch (or talk to) more than one at a time:
 
 Multi-chat groups are **always available**: there is no flag, no
 opt-in, no toggle. Users who never drag a tab see exactly one group
-with one tab strip (visually identical to before this feature), but
-the gestures below are live the whole time. Drag a tab to split.
+with one tab strip; the gestures below work the whole time. Drag a
+tab to split.
 
 ## Splitting
 
@@ -82,7 +90,7 @@ composer (browser default).
 
 ## Sending queued messages now
 
-In the v2 chat composer, each queued message has a **Send now** action beside
+In the composer, each queued message has a **Send now** action beside
 Edit and Cancel. It stops that conversation's current reply so the existing
 queue can continue. It does not cancel, duplicate, or reorder queued messages;
 when several are pending, the action interrupts the conversation rather than

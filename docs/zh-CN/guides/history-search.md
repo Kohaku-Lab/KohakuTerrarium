@@ -15,6 +15,15 @@ tags:
 
 概念先读：[历史与压缩](../concepts/modules/history-and-compaction.md)、[会话](sessions.md)。
 
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
+|---|---|---|---|
+| 搜索已保存的会话 | **历史** → **查看** → **Find** | | `kt search <session> <query>` |
+| 创建按意思搜索用的索引 | **历史** → **查看** → **Find** → **构建嵌入向量** | | `kt embedding <session>` |
+| 选择生物用的嵌入模型 | **Studio** → 该生物 → **历史搜索 / 嵌入** | | 生物设置的 `history.embedding` |
+| 让生物自己搜索 | 直接请它找；它的工具是 `search_history` | 相同 | |
+
 ## 哪些内容可搜索
 
 索引将当前选中分支的用户输入、Trigger 内容、Assistant 文本、工具调用
@@ -27,7 +36,7 @@ Source Anchor 用于定位确切物理事件。
 搜索会回传 `SearchResult` 记录，包含：
 
 - `content`：命中的文字
-- `agent`：由哪个Creature产生
+- `agent`：由哪只生物产生
 - `block_type`：`user` / `text` / `tool_call` / `tool_result` / `trigger` / `channel` / `subagent`
 - `round_num`, `block_num`：兼容性分组标签，不是精确事件定位符
 - `score`：命中品质
@@ -123,7 +132,7 @@ kt search swe "auth bug" --type tool_result --tool bash
 - **`hybrid`**：融合关键字和向量检索的排名（Reciprocal Rank Fusion）。
 - **`auto`**：自动选择该会话支持的最完整模式。
 
-`-k` 用来限制结果数量。`--agent` 可把搜索范围限制在Terrarium会话中的单一Creature，`--type`（可重复）限制事件类型，`--tool` 限制为某个工具的调用与结果。
+`-k` 用来限制结果数量。`--agent` 可把搜索范围限制在生态瓶会话中的单一生物，`--type`（可重复）限制事件类型，`--tool` 限制为某个工具的调用与结果。
 
 ## 从 agent 搜索
 
@@ -180,7 +189,7 @@ history:
 
 如果你要对 *外部* 数据源做 RAG，请自己做一个 custom tool，或做一个会调用向量数据库的 [插件指南](plugins.md)。
 
-## 在Creature里设置历史搜索
+## 在生物里设置历史搜索
 
 ```yaml
 history:

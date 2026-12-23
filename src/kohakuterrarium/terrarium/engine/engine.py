@@ -60,10 +60,14 @@ from kohakuterrarium.terrarium.session.precopy import (
     close_retired,
     topology_change,
 )
-from kohakuterrarium.terrarium.spawn.budget import set_budget
+from kohakuterrarium.terrarium.spawn.budget import Place, set_budget
 from kohakuterrarium.terrarium.spawn.settings import watch as watch_spawn_settings
 from kohakuterrarium.terrarium.tools.group import sync_group_tools
-from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
+from kohakuterrarium.terrarium.graph.ownership import (
+    children_of,
+    descendants,
+    parent_elsewhere,
+)
 from kohakuterrarium.terrarium.graph.topology import (
     ChannelInfo,
     GraphTopology,
@@ -159,6 +163,8 @@ class Terrarium:
         self._split_dir: Path | None = None
         # Finds the file of a session that ended here and is still being sent.
         self._ended_session: Callable[[str], Path | None] = lambda _sid: None
+        # Waits until the host has every record of a session that ended here.
+        self._records_sent: Callable[[str], Awaitable[None]] | None = None
         self._workspace_move_stop_hook: (
             Callable[[Terrarium, str], Awaitable[None]] | None
         ) = None
@@ -399,6 +405,7 @@ class Terrarium:
         fallback_llm: str | None = None,
         _identity_reserved: bool = False,
         _generation: int | None = None,
+        _creator: Place | None = None,
         _admit: Callable[[], None] | None = None,
     ) -> Creature:
         """Build and insert one creature into the engine.
@@ -427,6 +434,7 @@ class Terrarium:
                 parent_creature_id=parent_creature_id,
                 spawn_limit=spawn_limit,
                 generation=_generation,
+                creator=_creator,
                 io=io,
                 strict=strict,
                 session=session,
@@ -530,8 +538,9 @@ class Terrarium:
         ):
             old_gid = c.graph_id
             graph = self._topology.graphs[old_gid]
-            heir, orphans = graph.parent_links.get(cid), children_of(graph, cid)
-            delta = _topo.remove_creature(self._topology, cid, split=split)
+            orphans = children_of(graph, cid)
+            heir = graph.parent_links.get(cid) or parent_elsewhere(self, c)
+            delta = _topo.remove_creature(self._topology, cid, split=split, heir=heir)
             self._creatures.pop(cid, None)
             for child in map(self._creatures.get, orphans):
                 child.parent_creature_id = heir
@@ -650,6 +659,7 @@ class Terrarium:
         _channels.register_channel_in_environment(
             env.shared_channels, info, engine=self, graph_id=gid
         )
+        self._emit_channel_change(gid, info.name)
         await _checkpoint.checkpoint(self, gid)
         return info
 
@@ -669,6 +679,12 @@ class Terrarium:
         live = self._environments[gid].shared_channels.get(name)
         if live is not None:
             live.description = info.description
+        self._emit_channel_change(gid, name)
+        await _checkpoint.checkpoint(self, gid)
+        return info
+
+    def _emit_channel_change(self, gid: str, name: str) -> None:
+        """Tell that a channel is new or was changed, with nobody wired anew."""
         self._emit(
             EngineEvent(
                 kind=EventKind.TOPOLOGY_CHANGED,
@@ -682,8 +698,6 @@ class Terrarium:
                 },
             )
         )
-        await _checkpoint.checkpoint(self, gid)
-        return info
 
     async def rename_channel(self, graph: GraphRef, old: str, new: str) -> str:
         """Rename a local channel while retaining its live delivery queues."""

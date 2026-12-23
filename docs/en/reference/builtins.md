@@ -219,13 +219,34 @@ the generated file into the session artifacts dir.
   deployment) receives the requests at `{base_url}/images/generations` and
   `/images/edits` with that key; it must serve those Codex Images endpoints.
 
+### Canvas
+
+**`canvas`**: Make, change and read pearls: pages (HTML that runs), Markdown
+documents, code and images on the canvas beside the chat, with versions kept in
+the session. `show_app` and `canvas_image` are its former names and still work
+in configs and calls. The `ui.apps` plugin offers it while the web UI is
+attached; under `tools:` it is there in every client. When a newer version exists,
+edits elsewhere in the text are applied to it; a conflict changes nothing and
+returns that version. See [Chat widgets](../guides/chat-widgets.md#the-canvas-canvas).
+
+- Args: `action` (make, edit, read); `kind`, `title`, `content` or `path`;
+  `pearl`, `version`, `edits`; for a page `data`, `surface`, `wait_for`,
+  `timeout_s`.
+
 ### Interactive and memory
 
-**`ask_user`**: Prompt the user over stdin (CLI or TUI only).
-Stateful.
+**`ask_user`**: Ask the user a free-text question and wait for the answer, in
+the interface the user has open. Returns at once when none is attached.
 
 - Args: `question` (required), `placeholder`, `multiline`,
   `timeout_s` (default: no limit), `surface` (`chat` or `modal`).
+
+**`show_card`**: Show a card, optionally with buttons, and return the clicked
+one. A card without buttons, or with links only, does not wait.
+
+- Args: `title` (required), `subtitle`, `icon`, `accent`, `body` (Markdown),
+  `fields` (`{label, value}`), `footer`, `actions` (`{id, label, style?, url?}`),
+  `wait_for_reply`, `timeout_s`.
 
 **`memory`**: The creature's memory: named notes that return word for word
 after older messages are summarized. Every creature has it unless its config
@@ -312,7 +333,8 @@ whole graph, except on other privileged nodes. The full rules are in
 They reach members on other machines too; one that is away is not changed.
 
 - **`send_channel`**: Broadcast a message to a channel the caller is
-  wired to send on.
+  wired to send on. A privileged creature sends on every channel of its group,
+  also one that only creatures on another machine use.
   Args: `channel` (required), `message` (required), `reply_to`, `metadata`.
 - **`group_send`**: Message one creature directly, bypassing channels: the
   caller's creator, its own team or a privileged node, also on another
@@ -327,7 +349,8 @@ They reach members on other machines too; one that is away is not changed.
   optional first task. Absent when the caller may have nobody below it.
   `group_spawn_child` in a config names the same tool.
   Args: `config_path` (required; path or `@pkg/creatures/<name>`), `name`,
-  `task`, `channels`, `spawn_limit`, `llm`, `pwd`.
+  `task`, `channels`, `spawn_limit`, `llm`, `pwd`, and `machine` where a host
+  connects several: the child runs there, with its folder sent along.
 - **`group_remove_node`**: Remove a creature. Its children and channels go to
   its creator unless `subtree` is true. A change that cuts the graph in two is
   left to privileged nodes; it then
@@ -339,7 +362,7 @@ They reach members on other machines too; one that is away is not changed.
   hangs and shows it as killed.
   Args: `creature_id` (required), `action` (required: `pause`, `resume`,
   `stop`, `start` or `kill`).
-- **`group_channel`**: Create, change or delete channels, join or leave them.
+- **`group_channel`**: Create, change or delete channels, join or leave them, read their earlier messages.
   Args: `action` (required: `create`, `update`, `delete`, `wire` or `unwire`),
   `channel` (required), `description`, `closed`, `creature_id`,
   `creature_ids`, `direction` (`send`, `listen` or `both`).
@@ -437,28 +460,42 @@ OpenAI, etc.) are shipped as custom/package outputs that subclass
 
 ## User commands
 
-Slash commands available inside input modules. Under
-`src/kohakuterrarium/builtins/user_commands/`.
+Slash commands, in `src/kohakuterrarium/builtins/user_commands/`. They act on the
+creature you are talking to. Plugins and packages add more, such as
+[`/goal`](../guides/goal.md); [ktui](../guides/ktui.md#commands) has some of its own.
 
 | Command | Aliases | Purpose |
 |---|---|---|
 | `/help` | `/h`, `/?` | List commands. |
 | `/status` | `/info` | Model, message count, tools, jobs, compact state. |
-| `/clear` | | Clear conversation (the session log retains history). |
-| `/model [name]` | `/llm` | Show current model or switch profile. Accepts canonical `provider/name[@variations]`. |
-| `/compact` | | Manual context compaction. |
-| `/regen` | `/regenerate`, `/retry` | Re-run the last assistant turn as a sibling branch. |
-| `/edit <message_index> <new content>` | (none) | Edit a past user message and re-run from that point as a new branch. |
-| `/branch [<turn> <branch_id>\|latest]` | `/br` | List or switch the live branch for regen/edit alternatives. New messages and resume continue the selected branch. |
-| `/fork [event_id] [--name name]` | (none) | Copy the current session into a new `.kohakutr` file for alternate exploration (unchanged). |
-| `/btw QUESTION` | (none) | Start a private user-facing context fork; neither question nor answer enters the parent LLM input. |
-| `/btw --continue JOB_ID QUESTION` | (none) | Continue the retained side transcript in the same run after completion or stopping. |
-| `/btw --open JOB_ID` | (none) | Reopen a side transcript, hiding the inherited parent prefix. |
-| `/btw --stop JOB_ID` | (none) | Stop only that side job. |
-| `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | Inspect or toggle plugins. |
-| `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | Inspect or toggle procedural skills. |
-| `/<skill-name> [args]` | (none) | User-invoke path for an enabled procedural skill when no built-in slash command shadows that name. |
-| `/exit` | `/quit`, `/q` | Graceful exit. On web, a force flag may be required. |
+| `/model [name]` | `/llm` | Show the current model or switch. Accepts `provider/name[@variations]`. |
+| `/settings` | `/config` | Open the settings: keys, providers, models, MCP servers. |
+| `/clear` | | Clear the conversation. The session log keeps the history. |
+| `/compact` | | Compact the context now. |
+| `/regen` | `/regenerate`, `/retry` | Answer the last turn again, as a new branch. |
+| `/edit <message_index> <new content>` | | Edit a past user message and run again from there, as a new branch. |
+| `/branch [<turn> <branch_id>\|latest]` | `/br` | List the branches of a turn or choose one. New messages and a resumed session go on from the chosen branch. |
+| `/fork [event_id] [--name name]` | | Copy the session into a new `.kohakutr` file. The current one does not change. |
+| `/btw <question>` | | Ask a side question with the context of the conversation. Neither question nor answer enters it. |
+| `/btw --continue\|--open\|--stop <job_id>` | | Go on with a side question (`--continue <job_id> <question>`), show it again, or stop it. |
+| `/memory [name]` | `/scratchpad`, `/pad` | Show or change the memory: `set <name> <text>`, `share <name>`, `keep <name>`, `delete <name>`, `clear`. |
+| `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | List plugins or switch them. |
+| `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | Plugins and tools with their options: list, switch, change. |
+| `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | Show or change the options of tools the provider runs, for this session. `--reset` clears them. |
+| `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | List procedural skills or switch them. |
+| `/<skill-name> [args]` | | Run an enabled procedural skill, when no command has the same name. |
+| `/system_prompt` | `/sysprompt`, `/system-prompt` | Show the system prompt as the model gets it. |
+| `/triggers` | `/trigger` | List the active triggers. |
+| `/workspace [path]` | `/pwd`, `/cwd` | Show the working directory or switch it. |
+| `/env [filter]` | `/environment` | List environment variables. Values that look like credentials are hidden. |
+| `/repair-images` | | List images of the history that are missing, and replace them after you confirm. |
+| `/jobs` | | List the running jobs of the creature. |
+| `/channels` | | List the channels the creature is on. |
+| `/drives [list\|show\|create\|pause\|resume\|wake\|cancel\|progress]` | | List [Drives](../guides/programmatic-drive.md) and change them. |
+| `/spawn <recipe>` | | Start another creature from a config. For privileged creatures. |
+| `/start [name]` | | Start a stopped creature. |
+| `/stop [name]` | | Stop the creature, or the named one. |
+| `/exit` | `/quit`, `/q` | Leave. |
 
 ---
 

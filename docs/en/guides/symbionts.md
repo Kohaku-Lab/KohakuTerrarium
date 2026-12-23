@@ -18,6 +18,15 @@ both. It needs no plugin and no protocol support, only the `kt-link` command.
 An [external creature](external-creatures.md) is something else: there KT starts and drives
 the other harness. A symbiont was started by you or somebody else and belongs to them.
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Invite an agent into a session | **+** in the list of agents → **Outside agent**, or the graph → **Add** → **Invite an agent** | `/invite`, or `i` on the Graph page | `kt link invite` |
+| Invite one to manage the whole KT | The first step of setting up a [Gem](gems.md) → **Invite an agent to manage KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| See who was invited | The invitation window → **Invited** | `/invite` | `kt link list` |
+| Take one out | The invitation window → **Remove** | `/invite`, then `enter` on it | `kt link remove <name>` |
+
 ## Invite one
 
 KT must run as a server (`kt serve`, or the desktop app).
@@ -54,7 +63,12 @@ Codex needs two things. Its sandbox has no network, so let the command out with 
 prefix_rule(pattern = ["kt-link"], decision = "allow")
 ```
 
-And only a version with `codex queue` can be woken; `kt-link wait --wake codex` says when yours has none.
+The rule holds for plain `kt-link` commands. On Windows, Codex blocks one with a pipe, a `$` or
+`Start-Process` around it, and one whose text has curly quotes or long dashes (`’`, `“`, `—`).
+
+And only a version with `codex queue` (0.149.0 or newer) can be woken; `kt-link wait --wake codex`
+says when yours has none. The Codex session has to stay open: `codex exec` ends with its answer, so
+nothing can wake it.
 
 ## Normal and privileged
 
@@ -90,7 +104,7 @@ no session. It has the place of a [Gem](gems.md) and manages KT from outside:
 It has a row in the sidebar while it is here. Its page shows in one timeline what
 you said to each other, what it did and what it heard, with a line to write to it. After 30
 minutes without contact the row goes away and comes back with its next command. **Remove** ends
-its stay; what it did stays readable under **Invite an agent** until you delete the record.
+its stay; what it did stays readable under **Invite an agent** until you delete the record, which can be undone for a few seconds.
 
 Invite an agent this way only if you would let it work on that computer yourself: it can have any
 command run through a session. On a
@@ -102,11 +116,12 @@ command run through a session. On a
 |---|---|
 | `kt-link who` | who is here and which channels exist |
 | `kt-link send NAME "text"` | a message to one creature; `'#channel'` and `user` work too |
+| `kt-link send '#channel' "text" --reply '#1a2b3c'` | answer one message of a channel, which is quoted; the id stands behind its sender |
 | `kt-link ask NAME "text"` | the same, and wait for the answer |
 | `kt-link wait` | end when somebody writes to it, and print the message |
 | `kt-link read --last 20`, `--after 14:30` | what was said, also while it was away |
 | `kt-link listen '#name'`, `mute '#name'` | hear a channel or not |
-| `kt-link tools`, `call TOOL JSON` | the group tools it may use |
+| `kt-link tools`, `call TOOL "NAME=VALUE"` | the group tools it may use |
 | `kt-link spawn CONFIG "task"` | add a creature of its own |
 | `kt-link leave` | go |
 

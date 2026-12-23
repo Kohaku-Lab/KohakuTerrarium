@@ -7,10 +7,12 @@ target's home node. Relayed messages are marked to prevent another forwarding ho
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Protocol
 
 from kohakuterrarium.core.channel import generate_message_id
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
@@ -60,7 +62,11 @@ def _unpacked(data: Mapping[str, Any], _number: int) -> tuple[Any, _Output]:
 
 
 class TerrariumOutputWireAdapter:
-    """Route graph-bound output events with exact identities and acknowledgements."""
+    """Route graph-bound output events with exact identities and acknowledgements.
+
+    On the host ``engine`` is None when the creatures of this computer run in a
+    process of their own; it then only passes the events of others on.
+    """
 
     def __init__(
         self,
@@ -78,6 +84,7 @@ class TerrariumOutputWireAdapter:
         self._is_away = is_away or (lambda _name, _graph_ids: False)
         self._has_peers: Callable[[], bool] = lambda: True
         self._may_return: Callable[[str], bool] = lambda _graph_id: False
+        self._is_starting: Callable[[str], bool] = lambda _creature_id: False
         self._held = HeldMessages(
             self._deliver, self._give_up, pack=_packed, unpack=_unpacked
         )
@@ -88,7 +95,8 @@ class TerrariumOutputWireAdapter:
         if register is None:
             raise TypeError("messenger does not support APP extensions")
         register(_NAMESPACE, self._dispatch)
-        engine._output_wire_adapter = self
+        if engine is not None:
+            engine._output_wire_adapter = self
 
     def detach(self) -> None:
         self._held.close()
@@ -111,6 +119,11 @@ class TerrariumOutputWireAdapter:
         return str(value)
 
     @property
+    def _finds_targets(self) -> bool:
+        """Whether this is the host, which knows where every creature runs."""
+        return getattr(self._messenger, "client_id", None) is None
+
+    @property
     def has_peers(self) -> bool:
         """Whether creatures on other machines can belong to a team of this node."""
         return self._has_peers()
@@ -121,6 +134,10 @@ class TerrariumOutputWireAdapter:
     def set_may_return(self, may_return: Callable[[str], bool]) -> None:
         """``may_return(graph_id)``: whether creatures of its team may still come back."""
         self._may_return = may_return
+
+    def set_is_starting(self, is_starting: Callable[[str], bool]) -> None:
+        """``is_starting(creature_id)``: whether its session is being resumed."""
+        self._is_starting = is_starting
 
     def set_names(self, names: Names) -> None:
         self._names = names
@@ -135,7 +152,7 @@ class TerrariumOutputWireAdapter:
     def peer_for_target(
         self, target_name: str, *, graph_id: str | None = None
     ) -> str | None:
-        if self._node_id() != "_host":
+        if not self._finds_targets:
             return "_host"
         entries = self._names.get(target_name) or set()
         if graph_id is not None:
@@ -217,6 +234,9 @@ class TerrariumOutputWireAdapter:
         self, peer: str, msg_type: str, body: dict[str, Any]
     ) -> dict[str, Any]:
         request = self._messenger.request
+        if self._engine is None and peer == "_host":
+            # The host serves this namespace too: the event is for its node process.
+            request = partial(request, past_host=True)
         try:
             return await request(peer, msg_type, body)
         except TypeError:
@@ -236,7 +256,7 @@ class TerrariumOutputWireAdapter:
             return await self._op_inject(body)
         except Exception as exc:
             logger.warning("output-wire op failed", error=str(exc))
-            return {"delivered": False, "error": str(exc)}
+            return {"delivered": False, "error": error_text(exc)}
 
     async def _op_inject(self, body: dict[str, Any]) -> dict[str, Any]:
         target_name = body.get("target_name")
@@ -257,7 +277,7 @@ class TerrariumOutputWireAdapter:
             return {"delivered": False, "error": "invalid routing identity"}
 
         if hop == 0:
-            if self._node_id() != "_host":
+            if not self._finds_targets:
                 return {"delivered": False, "error": "invalid relay peer"}
             source_identity = (
                 source_graph_id,
@@ -311,7 +331,11 @@ class TerrariumOutputWireAdapter:
                 raise
             except Exception:
                 return _AWAY
-            return {"delivered": bool(result.get("delivered", False))}
+            if result.get("delivered", False):
+                return {"delivered": True}
+            return (
+                _AWAY if self._is_starting(target_creature_id) else {"delivered": False}
+            )
 
         if sender_node != "_host":
             return {"delivered": False, "error": "invalid relay peer"}

@@ -1,4 +1,4 @@
-"""Turn user-supplied path strings (including ``file://`` URLs) into Paths."""
+"""Paths from strings of a user (``file://`` URLs too), and where they really lead."""
 
 import os
 from pathlib import Path
@@ -7,6 +7,23 @@ from urllib.parse import urlparse
 from kohakuterrarium.utils.deferred import deferred
 
 url2pathname = deferred("urllib.request:url2pathname")
+
+_LONG = "\\\\?\\"
+_LONG_SHARE = "\\\\?\\UNC\\"
+
+
+def real_path(path: str | Path) -> Path:
+    """The absolute ``path`` with its links followed, to be compared with others.
+
+    Windows leaves its long-path prefix on what appears at that moment.
+    """
+    path = Path(path)
+    text = str(path.resolve())
+    if text.startswith(_LONG) and not str(path).startswith(_LONG):
+        if text.startswith(_LONG_SHARE):
+            return Path("\\\\" + text[len(_LONG_SHARE) :])
+        return Path(text[len(_LONG) :])
+    return Path(text)
 
 
 def coerce_fs_path(value: str | Path) -> Path:

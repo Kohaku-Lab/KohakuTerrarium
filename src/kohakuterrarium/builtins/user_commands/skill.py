@@ -31,7 +31,7 @@ class SkillUserCommand(BaseUserCommand):
     ) -> UserCommandResult:
         registry = _get_registry(context)
         if registry is None:
-            return UserCommandResult(error="No skill registry on this agent.")
+            return UserCommandResult(error="No skill registry on this creature.")
 
         parts = args.strip().split(None, 1)
         sub = parts[0].lower() if parts else ""

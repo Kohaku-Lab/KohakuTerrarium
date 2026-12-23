@@ -11,6 +11,7 @@ import kohakuterrarium.terrarium.tools.status as _status_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools.wire as _wire_mod  # noqa: F401
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.terrarium.spawn.budget import may_spawn
+from kohakuterrarium.terrarium.tools.context import engine_is_in_cluster, engine_of
 
 SPAWN_TOOL_NAME = "group_add_node"
 
@@ -35,6 +36,8 @@ def sync_group_tools(creature: Any) -> None:
     spawns = may_spawn(creature)
     names = [name for name in GROUP_TOOL_NAMES if spawns or name != SPAWN_TOOL_NAME]
     changed = _register_named(creature.agent, tuple(names))
+    if spawns:
+        changed = _offer_machines(creature.agent) or changed
     if not spawns:
         changed = _unregister(creature.agent, SPAWN_TOOL_NAME) or changed
     refresh = getattr(creature.agent, "refresh_system_prompt", None)
@@ -43,6 +46,21 @@ def sync_group_tools(creature: Any) -> None:
             refresh()
         except Exception:
             pass
+
+
+def _offer_machines(agent: Any) -> bool:
+    """Let the spawn tool name machines only where a host connects them."""
+    get_tool = getattr(getattr(agent, "registry", None), "get_tool", None)
+    tool = get_tool(SPAWN_TOOL_NAME) if callable(get_tool) else None
+    if not isinstance(tool, _spawn_mod.GroupAddNodeTool):
+        return False
+    environment = getattr(agent, "environment", None)
+    engine = engine_of(environment) if environment is not None else None
+    linked = getattr(engine, "_group_link", None) is not None
+    offered = linked and engine_is_in_cluster(engine)
+    changed = tool.names_machines != offered
+    tool.names_machines = offered
+    return changed
 
 
 def _unregister(agent: Any, name: str) -> bool:

@@ -22,6 +22,8 @@ _drive_apply_cli = deferred("kohakuterrarium.cli.identity.drive:apply_cli")
 _drive_regs_cli = deferred("kohakuterrarium.cli.identity.drive:registrations_cli")
 _drive_set_cli = deferred("kohakuterrarium.cli.identity.drive:set_cli")
 _drive_show_cli = deferred("kohakuterrarium.cli.identity.drive:show_cli")
+_node_set_cli = deferred("kohakuterrarium.cli.identity.node:set_cli")
+_node_show_cli = deferred("kohakuterrarium.cli.identity.node:show_cli")
 _settings_edit_cli = deferred("kohakuterrarium.cli.identity.settings:edit_cli")
 _settings_path_cli = deferred("kohakuterrarium.cli.identity.settings:path_cli")
 _settings_show_cli = deferred("kohakuterrarium.cli.identity.settings:show_cli")
@@ -41,7 +43,7 @@ def _dispatch_provider(args):
         case "add" | "edit":
             return _backend_add_cli(name)
         case "delete":
-            return _backend_delete_cli(name)
+            return _backend_delete_cli(name, getattr(args, "presets", None))
     print("Usage: kt config provider")
     return 1
 
@@ -138,7 +140,9 @@ def config_cli(args):
         case "key":
             return _dispatch_key(args)
         case "login":
-            return login_cli(getattr(args, "provider", ""))
+            return login_cli(
+                getattr(args, "provider", ""), getattr(args, "device_auth", False)
+            )
         case "mcp":
             return _dispatch_mcp(args)
         case "drive":
@@ -147,5 +151,9 @@ def config_cli(args):
             return _spawn_set_cli(args.field, args.value)
         case "spawn":
             return _spawn_show_cli()
+        case "node" if getattr(args, "config_node_command", None) == "set":
+            return _node_set_cli(args.field, args.value)
+        case "node":
+            return _node_show_cli()
     print("Usage: kt config")
     return 1

@@ -1,6 +1,6 @@
 ---
 title: 会话持久化
-summary: 说明.kohakutr 文件格式、每个 Creature会储存哪些内容，以及 resume 如何重建对话状态。
+summary: 说明.kohakutr 文件格式、每只生物会储存哪些内容，以及 resume 如何重建对话状态。
 tags:
   - concepts
   - impl-notes
@@ -11,13 +11,13 @@ tags:
 
 ## 这要解决的问题
 
-一个Creature的历史数据有三个消费者，而且需求各不相同：
+一只生物的历史数据有三个消费者，而且需求各不相同：
 
 1. **Resume**。 发生崩溃后（或执行 `kt resume --last` 时），我们需要
   快速重建代理状态。因此我们希望序列化的内容尽可能精简。
-2.**人类搜寻**。 用户执行 `kt search <session> <query>` 时，
+2. **人类搜寻**。 用户执行 `kt search <session> <query>` 时，
   会期待能针对所有细节进行关键字 + 语意搜寻。
-3.**代理端 RAG**。 执行中的代理在一个轮次内调用 `search_history` 时，
+3. **代理端 RAG**。 执行中的代理在一个轮次内调用 `search_history` 时，
   也会期待同样的能力。
 
 单一储存层必须同时服务这三种用途。若数据形状选错，至少其中一种
@@ -26,7 +26,7 @@ tags:
 ## 曾考虑的方案
 
 - **仅储存对话记录**。 Resume 很便宜；搜寻很糟糕
-  （没有工具活动、没有 trigger 触发、没有子 Agent输出）。
+  （没有工具活动、没有 trigger 触发、没有子 Agent 输出）。
 - **只有完整事件日志，没有快照**。 搜寻很好；resume 很慢
   （必须重播所有事件）。
 - **只有快照**。 Resume 很快；但没有可搜寻的历史。
@@ -43,8 +43,8 @@ tags:
   储存消息列表（透过 msgpack，可保留 tool-call 结构）。
 - `state`：草稿区与各 Agent 的计数器。
 - `channels`：频道消息历史。
-- `sub-agents`：已生成子 Agent的对话快照，会在销毁前储存。
-- `jobs`：工具／子 Agent执行纪录（状态、参数、结果）。
+- `sub-agents`：已生成子 Agent 的对话快照，会在销毁前储存。
+- `jobs`：工具／子 Agent 执行纪录（状态、参数、结果）。
 - `meta`：会话中继数据、配置文件路径、执行识别资讯。
 - `history_blocks`：建立在 events 上的 SQLite FTS5 索引（关键字搜寻）。
 - `history_vectors`：同一批区块的向量（选用）。
@@ -52,7 +52,7 @@ tags:
 
 ### Resume 路径
 
-1. 加载 `meta` → 取得 session id、config path、Creature清单。
+1. 加载 `meta` → 取得 session id、config path、生物清单。
 2. 加载 `conversation[Agent]` 快照 → 重建 Agent 的
   `Conversation` 对象。
 3. 加载 `state[Agent]:*` → 还原草稿区。
@@ -60,7 +60,7 @@ tags:
   `from_resume_dict` 重新建立 triggers。
 5. 将事件重播给 output module 的 `on_resume` → 为 TTY 用户
   重绘 scrollback。
-6. 加载 `sub-agents[parent:name:run]` → 重新接回子 Agent对话。
+6. 加载 `sub-agents[parent:name:run]` → 重新接回子 Agent 对话。
 
 ### 重新回答的回合
 
@@ -115,6 +115,17 @@ v2 文件不会被原地改写。resume 时会在旁边写出一份 `.kohakutr.v
 - **每个会话一个文件**。 可携、可复制；`.kohakutr` 副档名也让工具
   能辨识它。
 - **Resume 可选择停用**。 `--no-session` 会完全停用这个 store。
+
+## 编辑、重新运行与切换分支怎么改动历史
+
+这三种操作都先在一份副本（`PreparedHistorySource`）上进行，内容包括消息、轮次、
+分支与它的上层分支、上下文的起点，以及压缩的状态。框架在副本上找到那条消息，
+补上之后才到的工具结果，并重建受影响的摘要。完成之后，agent 才一次换上整份副本。
+
+- **准备失败时什么都不变。** 消息不存在或不能编辑时，对话和选定的分支都维持原样。
+- **期间历史有变动就重新准备。** 副本在事件循环之外制作。如果这时 agent 的历史
+  已经不同，就再准备一次；第三次直接在事件循环上进行，期间不会有任何变动。
+- **这不是事务。** 换上副本之后，如果写入事件失败，内存中的对话已经是改动后的内容。
 
 ## 列表用 sidecar
 
@@ -178,7 +189,7 @@ Sidecar 是可以直接删除的；下次调用 `get_session_index_default` 就�
 
 ## 代码中的位置
 
-- `src/kohakuterrarium/session/store.py`：`SessionStore` API。
+- `src/kohakuterrarium/session/store/`：`SessionStore` API。
 - `src/kohakuterrarium/session/output/output.py`：`SessionOutput` 透过
   `OutputModule` 协定记录事件，因此控制器层不需要特别处理。
 - `src/kohakuterrarium/session/resume/resume.py`：重建路径。

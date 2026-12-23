@@ -3,7 +3,7 @@ version: "1.0"
 
 system_prompt_file: system.md
 
-# It works in every project it looks after, not in one folder.
+# It works in every project, not in one folder.
 pwd_guard: "off"
 
 input: { type: none }
@@ -22,6 +22,7 @@ tools:
   - { name: info, type: builtin }
   - { name: skill, type: builtin }
   - { name: search_history, type: builtin }
+  - { name: canvas, type: builtin }
   - { name: web_fetch, type: builtin }
   - { name: web_search, type: builtin }
   - { name: stop_task, type: builtin }

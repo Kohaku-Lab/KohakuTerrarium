@@ -2,6 +2,7 @@
 
 from fastapi import HTTPException
 
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.attach.session_creature import earlier_names
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.routing import (
@@ -27,7 +28,7 @@ async def resolve_connect_target_id(
     try:
         creatures = await service.list_creatures()
     except Exception as exc:  # noqa: BLE001 — all service failures map to 503
-        raise HTTPException(503, f"service unavailable: {exc}") from exc
+        raise HTTPException(503, f"service unavailable: {error_text(exc)}") from exc
     for info in creatures:
         if info.creature_id == name_or_id:
             return info.creature_id
@@ -59,7 +60,7 @@ async def resolve_creature_id(
         else:
             creatures = await service.list_creatures()
     except Exception as exc:  # noqa: BLE001 — all service failures map to 503
-        raise HTTPException(503, f"service unavailable: {exc}") from exc
+        raise HTTPException(503, f"service unavailable: {error_text(exc)}") from exc
 
     named = [info.creature_id for info in creatures if info.name == name_or_id]
     for info in creatures:

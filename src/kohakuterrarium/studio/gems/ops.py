@@ -1,0 +1,190 @@
+"""What a server can ask of the Gems of an account, on the node they live in."""
+
+import asyncio
+from collections.abc import Callable
+from typing import Any
+
+from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.studio.chat.apps import chat_apps
+from kohakuterrarium.studio.gems import view
+from kohakuterrarium.studio.gems.host.gem import LivingGem
+from kohakuterrarium.studio.gems.host.host import GemHost
+from kohakuterrarium.studio.gems.rhythm.times import parse_wake, zone_of
+from kohakuterrarium.studio.manage.hosts import Hosts, Operation
+
+hosts = Hosts("gems", GemHost)
+
+
+def _gem_op(name: str) -> Callable[[Operation], Operation]:
+    """Offer ``async (gem, **args)`` as an operation that names the Gem ``gem_id``."""
+
+    def register(run: Operation) -> Operation:
+        async def ask(host: GemHost, *, gem_id: str, **args: Any) -> Any:
+            return await run(host.get(gem_id), **args)
+
+        ask.__module__, ask.__qualname__ = run.__module__, run.__qualname__
+        hosts.op(name)(ask)
+        return run
+
+    return register
+
+
+# All of them
+
+
+@hosts.op("list")
+async def rows(host: GemHost) -> list[dict[str, Any]]:
+    rows = [view.row(gem) for gem in host.living()]
+    return rows + [view.elsewhere_row(gem) for gem in host.elsewhere()]
+
+
+@hosts.op("options")
+async def options(host: GemHost) -> dict[str, Any]:
+    return view.options(everywhere=host.engine.limits is None)
+
+
+@hosts.op("create")
+async def create(host: GemHost, *, values: dict[str, Any]) -> dict[str, Any]:
+    return view.whole(await host.create(values))
+
+
+@hosts.op("change")
+async def change(
+    host: GemHost, *, gem_id: str, values: dict[str, Any]
+) -> dict[str, Any]:
+    return view.whole(host.change(gem_id, values))
+
+
+@hosts.op("remove")
+async def remove(host: GemHost, *, gem_id: str) -> None:
+    await host.remove(gem_id)
+
+
+# One of them
+
+
+@_gem_op("show")
+async def show(gem: LivingGem) -> dict[str, Any]:
+    return view.whole(gem)
+
+
+@_gem_op("open")
+async def open_session(gem: LivingGem) -> dict[str, str]:
+    """The session to talk to it in, loaded if needed."""
+    creature = await gem.session.ready()
+    return {"session_id": gem.session.id, "creature_id": creature.creature_id}
+
+
+@_gem_op("wake")
+async def wake(gem: LivingGem) -> dict[str, Any]:
+    gem.wake_now()
+    return view.row(gem)
+
+
+@_gem_op("rest")
+async def rest(gem: LivingGem, *, until: float | None, end: bool) -> dict[str, Any]:
+    await gem.rest(until, end=end)
+    return view.row(gem)
+
+
+@_gem_op("diary")
+async def diary(gem: LivingGem, *, limit: int, before: int | None) -> dict[str, Any]:
+    entries = gem.folder.diary.page(limit, before)
+    more = bool(entries) and bool(gem.folder.diary.page(1, entries[-1]["seq"]))
+    return {"entries": [view.diary_entry(e) for e in entries], "more": more}
+
+
+@_gem_op("work")
+async def work(gem: LivingGem) -> list[dict[str, Any]]:
+    return [view.entry(item, gem.gem.settings) for item in gem.folder.work]
+
+
+@_gem_op("set_work")
+async def set_work(
+    gem: LivingGem, *, item_id: str | None, values: dict[str, Any]
+) -> dict[str, Any]:
+    """Add an entry, or change ``item_id``."""
+    item = await gem.set_work(item_id, _work_values(values, gem))
+    return view.entry(item, gem.gem.settings)
+
+
+@_gem_op("remove_work")
+async def remove_work(gem: LivingGem, *, item_id: str) -> None:
+    gem.change(lambda: gem.folder.work.remove(item_id))
+
+
+@_gem_op("results")
+async def results(gem: LivingGem, *, limit: int) -> list[dict[str, Any]]:
+    return gem.folder.results.newest(limit)
+
+
+@_gem_op("result_opened")
+async def result_opened(gem: LivingGem, *, result_id: str) -> dict[str, Any]:
+    return await asyncio.to_thread(gem.folder.results.opened, result_id, now=gem.now())
+
+
+def _work_values(values: dict[str, Any], gem: LivingGem) -> dict[str, Any]:
+    """The fields of a request as those of an entry; an empty wake ends its times."""
+    values = dict(values)
+    if "wake" not in values:
+        return values
+    text = values["wake"].strip()
+    values["wake"] = None
+    if text and text.lower() != "none":
+        try:
+            values["wake"] = parse_wake(
+                text, gem.now(), zone_of(gem.gem.settings.timezone)
+            )
+        except ValueError as exc:
+            raise InvalidRequestError(str(exc)) from exc
+    return values
+
+
+# Its chat apps
+
+
+@_gem_op("chat")
+async def chat(gem: LivingGem) -> dict[str, Any]:
+    apps = await asyncio.to_thread(chat_apps)
+    return {"apps": apps, "links": gem.places.door.show()}
+
+
+@_gem_op("add_link")
+async def add_link(
+    gem: LivingGem, *, app: str, token: str, language: str
+) -> dict[str, Any]:
+    link = await gem.places.add_link(app, token, language)
+    return _link_row(gem, link.id)
+
+
+@_gem_op("check_link")
+async def check_link(gem: LivingGem, *, link_id: str) -> dict[str, Any]:
+    await gem.places.door.check_link(link_id)
+    return _link_row(gem, link_id)
+
+
+@_gem_op("remove_link")
+async def remove_link(gem: LivingGem, *, link_id: str) -> None:
+    await gem.places.door.remove_link(link_id)
+
+
+@_gem_op("change_place")
+async def change_place(
+    gem: LivingGem, *, link_id: str, place_id: str, values: dict[str, Any]
+) -> dict[str, Any]:
+    key = f"{link_id}/{place_id}"
+    gem.places.door.change_place(key, values)
+    rows = _link_row(gem, link_id)["places"]
+    return next(row for row in rows if row["key"] == key)
+
+
+@_gem_op("remove_place")
+async def remove_place(gem: LivingGem, *, link_id: str, place_id: str) -> None:
+    await gem.places.door.remove_place(f"{link_id}/{place_id}")
+
+
+def _link_row(gem: LivingGem, link_id: str) -> dict[str, Any]:
+    return next(row for row in gem.places.door.show() if row["id"] == link_id)
+
+
+__all__ = ["hosts"]

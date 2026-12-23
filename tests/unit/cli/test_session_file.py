@@ -1,0 +1,78 @@
+"""Unit tests for :mod:`kohakuterrarium.cli.session_file`."""
+
+import os
+
+import pytest
+
+from kohakuterrarium.cli import session_file
+from kohakuterrarium.cli.session_file import resolve_session, session_dir
+from kohakuterrarium.session.store import SessionStore
+
+
+@pytest.fixture
+def saved(monkeypatch, tmp_path):
+    """Three sessions, the oldest first; ``dog`` is of the older file type."""
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+    paths = [tmp_path / n for n in ("cat_one.kohakutr", "cat_two.kohakutr", "dog.kt")]
+    store = SessionStore(paths[0])
+    store.init_meta("s", "agent", "@pkg/creatures/tabby", str(tmp_path), ["cat"])
+    store.close()
+    for age, path in enumerate(paths):
+        path.touch()
+        os.utime(path, (100 + age, 100 + age))
+    return paths
+
+
+def _answers(monkeypatch, *said):
+    left = list(said)
+    monkeypatch.setattr("builtins.input", lambda prompt="": left.pop(0))
+
+
+def test_the_folder_named_by_the_environment_comes_first(monkeypatch, tmp_path):
+    monkeypatch.setattr(session_file, "config_dir", lambda: tmp_path / "config")
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "own"))
+    assert session_dir() == tmp_path / "own"
+    monkeypatch.delenv("KT_SESSION_DIR")
+    assert session_dir() == tmp_path / "config" / "sessions"
+
+
+def test_the_last_one_is_the_newest_of_both_file_types(saved):
+    assert resolve_session(None, last=True) == saved[2]
+
+
+def test_a_path_a_name_and_a_part_of_it_find_the_session(saved):
+    assert resolve_session(str(saved[0])) == saved[0]
+    assert resolve_session("cat_two.kohakutr") == saved[1]
+    assert resolve_session("dog") == saved[2]
+    assert resolve_session("two") == saved[1]
+    assert resolve_session("bird") is None
+
+
+def test_several_matches_are_asked_about(saved, monkeypatch, capsys):
+    _answers(monkeypatch, "2", "7")
+    assert resolve_session("cat") == saved[0], "the newest is listed first"
+    said = capsys.readouterr().out
+    assert "Multiple matches for 'cat'" in said
+    assert "2. cat_one.kohakutr  (agent: tabby)" in said
+    assert resolve_session("cat") is None
+
+
+def test_without_a_name_the_recent_ones_are_listed(saved, monkeypatch, capsys):
+    before = saved[0].stat().st_mtime
+    _answers(monkeypatch, "1", "cat_t", "9")
+    assert resolve_session(None) == saved[2]
+    assert resolve_session(None) == saved[1]
+    assert resolve_session(None) is None
+    said = capsys.readouterr().out
+    assert said.index("1. dog.kt") < said.index("3. cat_one.kohakutr  (agent: tabby)")
+    assert saved[0].stat().st_mtime == before
+
+
+def test_no_folder_and_no_answer_mean_no_session(saved, monkeypatch, tmp_path):
+    def ended(prompt=""):
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", ended)
+    assert resolve_session(None) is None and resolve_session("cat") is None
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "none"))
+    assert resolve_session("cat") is None

@@ -8,10 +8,11 @@ import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import httpx
-
 from kohakuterrarium.utils.config_dir import server_run_dir
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.host_api import is_loopback
+
+httpx = deferred_module("httpx")
 
 DEFAULT_URL = "http://127.0.0.1:8001"
 # A server on this machine takes a connection at once; Windows tries a closed port for 2 s.
@@ -69,7 +70,7 @@ def tail(path: Path, lines: int, max_bytes: int = 256 * 1024) -> list[str]:
     return text[-lines:]
 
 
-def _client(url: str) -> httpx.AsyncClient:
+def _client(url: str) -> "httpx.AsyncClient":
     token = server_token()
     headers = {"X-KT-Host-Token": token} if token else {}
     here = is_loopback(urlsplit(url).hostname or "")

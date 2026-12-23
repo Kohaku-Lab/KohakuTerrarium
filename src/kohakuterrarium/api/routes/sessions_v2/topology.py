@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from kohakuterrarium.errors import ChannelRenameError
+from kohakuterrarium.errors import ChannelRenameError, error_text
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2._helpers import (
     resolve_connect_target_id,
@@ -74,7 +74,7 @@ async def merge_sessions(
     try:
         result = await service.connect(a_cid, b_cid, channel=channel)
     except (KeyError, ValueError) as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, error_text(e))
     keep_gid = getattr(result, "graph_id", None) or a_session_id
     return {"session_id": keep_gid, "merged": True}
 
@@ -93,7 +93,7 @@ async def list_session_channels(
     try:
         return await topology_lib.list_channels(service, session_id)
     except KeyError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, error_text(e))
 
 
 @router.post("/{session_id}/channels")
@@ -113,7 +113,7 @@ async def add_session_channel(
         )
         return {"status": "created", "channel": info}
     except (KeyError, ValueError) as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, error_text(e))
 
 
 @router.get("/{session_id}/channels/{channel}")
@@ -128,7 +128,7 @@ async def get_session_channel(
     try:
         info = await topology_lib.channel_info(service, session_id, channel)
     except KeyError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, error_text(e))
     if info is None:
         raise HTTPException(404, f"Channel not found: {channel}")
     return info
@@ -175,7 +175,7 @@ async def update_session_channel(
             closed=req.closed,
         )
     except KeyError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, error_text(e))
 
 
 @router.delete("/{session_id}/channels/{channel}")
@@ -190,7 +190,7 @@ async def remove_session_channel(
     try:
         return await topology_lib.remove_channel(service, session_id, channel)
     except KeyError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, error_text(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -204,6 +204,7 @@ async def send_session_channel(
 ):
     """Send a message to a channel of the session, wherever it runs.
 
+    ``reply_to`` is the id of the message this one answers.
     ``held_for`` names machines that are away and get the message when they are
     back, ``not_delivered_to`` those that will not get it.
     """
@@ -214,11 +215,16 @@ async def send_session_channel(
     )
     try:
         sent = await topology_lib.send_to_channel(
-            service, session_id, channel, content, req.sender
+            service,
+            session_id,
+            channel,
+            content,
+            req.sender,
+            reply_to=req.reply_to,
         )
         return {**sent.to_dict(), "status": "sent"}
     except KeyError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, error_text(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
 
@@ -249,7 +255,7 @@ async def connect_creatures(
             channel_type=req.channel_type,
         )
     except (KeyError, ValueError) as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, error_text(e))
 
 
 @router.post("/{session_id}/disconnect")
@@ -270,7 +276,7 @@ async def disconnect_creatures(
             service, sender_id, receiver_id, channel=req.channel
         )
     except (KeyError, ValueError) as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, error_text(e))
 
 
 @router.post("/{session_id}/creatures/{creature_id}/wire")
@@ -289,7 +295,7 @@ async def wire_session_creature(
         )
         return {"status": "wired"}
     except (KeyError, ValueError) as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, error_text(e))
 
 
 @router.delete("/{session_id}/creatures/{creature_id}/wire")
@@ -312,4 +318,4 @@ async def unwire_session_creature(
         )
         return {"status": "unwired"}
     except (KeyError, ValueError) as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, error_text(e))

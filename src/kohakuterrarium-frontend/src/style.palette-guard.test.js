@@ -4,7 +4,7 @@ import { join, relative } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import unoConfig from "../uno.config.js"
-import { GEM_TOKENS, TERMINAL_DARK } from "./public/chat/gemTokens.js"
+import { GEM_TOKENS, TERMINAL_DARK } from "./features/chat/message/gemTokens.js"
 
 const SRC = "src"
 const SKIP_DIRS = new Set(["node_modules", "locales"])
@@ -80,7 +80,10 @@ function strangeColor([, hex, ...parts]) {
 
 // Files that may name colours outside the gem theme, with the reason.
 const ALLOWED = new Map([
-  ["composables/useAttentionEffects.js", "favicon SVG data URLs cannot use utility classes"],
+  [
+    "features/attention/store/useAttentionEffects.js",
+    "favicon SVG data URLs cannot use utility classes",
+  ],
 ])
 
 function sourceFiles(dir) {
@@ -128,17 +131,17 @@ describe("palette guard", () => {
 
   it("shows done in sage, and work in progress in amber", () => {
     const read = (name) => readFileSync(join(SRC, name), "utf8")
-    expect(read("components/common/StatusDot.vue")).toMatch(/case "done":\s+return "bg-sage"/)
-    expect(read("utils/colors.js")).toMatch(/case "done":\s+return GEM\.sage/)
-    expect(read("components/chat/shared/conversation-message.css")).toContain(
+    expect(read("design/StatusDot.vue")).toMatch(/case "done":\s+return "bg-sage"/)
+    expect(read("design/format/colors.js")).toMatch(/case "done":\s+return GEM\.sage/)
+    expect(read("features/chat/message/row/conversation-message.css")).toContain(
       "--kt-conversation-success: var(--kg-ink-sage)",
     )
     expect(read("style.css")).toContain("--el-color-success: var(--kg-mark-sage)")
-    const line = read("components/chat/shared/chat-transcript-section.css")
+    const line = read("features/chat/message/row/chat-transcript-section.css")
     expect(line).toMatch(
       /\.kt-transcript-processing \{[^}]*--kt-color-amber[^}]*color: var\(--kt-attention\)/,
     )
-    expect(read("components/chat/shared/conversation-message.css")).toMatch(
+    expect(read("features/chat/message/row/conversation-message.css")).toMatch(
       /--kt-conversation-attention: var\(--kt-color-amber/,
     )
   })

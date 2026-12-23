@@ -1,6 +1,6 @@
 ---
 title: 边界
-summary: Creature 抽象是预设值，不是紧身衣。这一页讲框架会在哪里弯曲自己的抽象，以及什么时候它根本不适合。
+summary: 生物抽象是预设值，不是紧身衣。这一页讲框架会在哪里弯曲自己的抽象，以及什么时候它根本不适合。
 tags:
   - concepts
   - philosophy
@@ -8,18 +8,18 @@ tags:
 
 # 边界
 
-在 KohakuTerrarium 里，Creature 抽象是 Agent 的预设形状。
+在 KohakuTerrarium 里，生物抽象是 Agent 的预设形状。
 它 **不是** 法律。这一页整理的是：什么情况下忽略这个预设反而是正确做法，以及什么情况下，这个框架根本不是好选择。
 
 ## 抽象是预设值，不是紧身衣
 
-六个模块（Controller、Input、Trigger、Tool、Sub-Agent、Output）在大多数Creature里都会一起出现，但每一个其实都可以独立省略：
+六个模块（Controller、Input、Trigger、Tool、Sub-Agent、Output）在大多数生物里都会一起出现，但每一个其实都可以独立省略：
 
-- **没有 input**。 `input: { type: none }`。cron Creature、只收 webhook 的接收器、背景监控器，都不需要用户打字。
-- **没有 triggers**。 纯 request/response 的聊天Creature，不靠任何环境唤醒也完全没问题。
-- **没有 tools**。 只负责响应的专家型Creature（摘要、格式整理、翻译）可以完全不带工具。LLM 本身就已经很有能力。
-- **没有 sub-agents**。 从不委派的短任务Creature很常见。
-- **没有 output**。 只做 side effect 的 Creature 也存在。若一个 Creature唯一的工作是写入外部数据库，它就不需要 sink。
+- **没有 input**。 `input: { type: none }`。cron 生物、只收 webhook 的接收器、背景监控器，都不需要用户打字。
+- **没有 triggers**。 纯 request/response 的聊天生物，不靠任何环境唤醒也完全没问题。
+- **没有 tools**。 只负责响应的专家型生物（摘要、格式整理、翻译）可以完全不带工具。LLM 本身就已经很有能力。
+- **没有 sub-agents**。 从不委派的短任务生物很常见。
+- **没有 output**。 只做 side effect 的生物也存在。若一只生物唯一的工作是写入外部数据库，它就不需要 sink。
 - **没有 memory / 自动 compaction / session**。`--no-session` 和 `compact.enabled: false` 就能覆盖这类情况；显式 `/compact` 仍属于用户主动操作。
 
 框架并不偏袒「六模块齐全」这种形状。它只是让你在想用这种形状时，成本很低。
@@ -34,9 +34,9 @@ tags:
 
 - 你的 Agent 系统需求 **还不稳定，或持续在演变**。你还不知道哪些工具、触发器、提示词能活过下一轮。当你在做的东西还会变形，框架就会开始体现价值。
 - 你想 **尝试新的 Agent 设计**（某种新颖的工具、触发器或 sub-agent 组合），而不想重写整个基底。
-- 你想要 **开箱即用且可定制的 Creature**。`kt-biome` 会给你起点；继承它、换掉几个模块，就完成了。
+- 你想要 **开箱即用且可定制的生物**。`kt-biome` 会给你起点；继承它、换掉几个模块，就完成了。
 - 你想把 **Agent 行为嵌入现有 Python 代码** 里，而不是另外跑一个独立服务。
-- 你想要一个 **可分享可重用元件的框架**（例如：内含 creatures、plugins、tools、presets 的套件），在团队之间或跨专案重复使用。
+- 你想要一个 **可分享可重用元件的框架**（例如：内含生物、plugins、tools、presets 的套件），在团队之间或跨专案重复使用。
 
 ## 什么时候它不适合
 

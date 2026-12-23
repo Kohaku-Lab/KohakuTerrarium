@@ -1,3 +1,12 @@
+---
+title: UI extensions
+summary: Give a package, a plugin, a tool or a trigger its own UI in the dashboard.
+tags:
+  - guides
+  - extending
+  - frontend
+---
+
 # UI extensions
 
 Any module can own dashboard UI: a **package**, a **plugin**, a **tool**
@@ -192,7 +201,7 @@ activity of the **dashboard's active session tab**.
 Unlike `useSession()`, which accesses the session surrounding the calling component,
 `useWorkContext()` follows the focused tab and returns `null` when that tab is not an
 active live-session attach view (such as Settings, the catalog, or an offline saved-session tab).
-It aggregates existing chat and attention facts across observed creatures in that
+It aggregates the chat and attention facts across observed creatures in that
 session (excluding channel tabs) without starting a separate session monitor.
 After switching dashboard hosts, it returns `null` until the focused session is
 bound to the selected host; events from an old binding are not relabeled as new-host work.
@@ -442,7 +451,7 @@ kt.registerCommand("toggle-pet", () => kt.toggleOverlay("pet"))
 The palette entry exists before the package loads; running the command (or
 pressing its shortcut) loads the package, then calls the handler. A failing
 handler shows an error toast. `Ctrl` also matches `Cmd` on macOS. A shortcut
-that the app (`Ctrl+K`, `Ctrl+Shift+L`, `Ctrl+Shift+0`, `Ctrl+1`…`Ctrl+6`)
+that the app (`Ctrl+K`, `Ctrl+Shift+0`, `Ctrl+1`…`Ctrl+6`)
 or an earlier command already owns is ignored with a console warning. These
 shortcuts work while the app window has focus; system-wide shortcuts are a
 desktop-shell feature.
@@ -780,7 +789,7 @@ fallback otherwise:
 | `openExternal(url)` | opens `http(s):` and `mailto:` links outside the app. Resolves `false` for any other scheme. |
 | `hostInfo()` | `{ kind: "tauri" \| "pywebview" \| "browser" }` |
 | `kt.storage.get(key, fallback?)`, `.set(key, value)`, `.remove(key)` | JSON values in this browser/profile, separate for each package; kept in memory when storage is blocked. |
-| `await kt.preferences.get(key, fallback?)`, `.set(key, value)`, `.remove(key)` | Inline extensions only: infrequent JSON settings, scoped per package, using KT's existing hybrid UI preferences. Reads use local values first and await the backend fallback; writes are locally immediate and debounced to the current host's UI preference store. |
+| `await kt.preferences.get(key, fallback?)`, `.set(key, value)`, `.remove(key)` | Inline extensions only: infrequent JSON settings, scoped per package, using KT's hybrid UI preferences. Reads use local values first and await the backend fallback; writes are locally immediate and debounced to the current host's UI preference store. |
 
 `useOwner()` returns:
 
@@ -993,6 +1002,10 @@ subscriptions are removed.
   `current_engine`, `studio`, `current_user`, `require_user`,
   `require_admin`, `caller_is_admin`, `package_name`) instead of importing
   `api.auth`.
+- Reach creatures through `current_service`. `current_engine` gives the engine
+  only while creatures run in the server; with
+  [a process of their own](../reference/configuration.md#node-process-nodejson)
+  a route that depends on it answers 501.
 - The Element Plus copy given to extensions has its `:root` / dark-mode
   theme variables removed at build time, so the dashboard's theme wins.
 

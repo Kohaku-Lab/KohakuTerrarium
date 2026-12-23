@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage, error_kind
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
@@ -25,6 +26,10 @@ from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.delivery.telling import tell_sender
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.multi_node.subscribing import (
+    NAMESPACE,
+    SubscribesOthers,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -60,7 +65,7 @@ def _unpacked(data: Mapping[str, Any], _number: int) -> tuple[Key, _Forward]:
     return (peer, graph_id, channel), forward
 
 
-class TerrariumBroadcastAdapter:
+class TerrariumBroadcastAdapter(SubscribesOthers):
     """Per-node channel subscription and message-forwarding extension.
 
     ``_subs`` records peers receiving this node's sends; ``_my_subs`` records
@@ -69,12 +74,12 @@ class TerrariumBroadcastAdapter:
     forwarding loops.
     """
 
-    NAMESPACE = "terrarium.broadcast"
+    NAMESPACE = NAMESPACE
     REQUEST_TIMEOUT = 10.0
 
     def __init__(self, engine: Terrarium, lab_node: LabNode) -> None:
+        super().__init__(lab_node)
         self._engine = engine
-        self._node = lab_node
         self._subs: dict[tuple[str, str], set[str]] = {}
         self._my_subs: dict[tuple[str, str], set[str]] = {}
         # (own graph, channel, peer) -> the graphs of the peer that hear it.
@@ -161,10 +166,11 @@ class TerrariumBroadcastAdapter:
             )
         ]
         names = ("graph_id", "peer", "peer_graph_id", "channel", "hears")
+        graphs = self._engine._topology.graphs
         return [
             dict(zip(names, one))
             for one in sorted(found)
-            if one[0] in self._engine._topology.graphs
+            if one[0] in graphs and one[3] in graphs[one[0]].channels
         ]
 
     async def forward_send(
@@ -415,74 +421,18 @@ class TerrariumBroadcastAdapter:
             if not subs:
                 self._my_subs.pop((graph_id, channel), None)
 
-    async def proxy_subscribe(
-        self,
-        proxy_node: str,
-        peer_node: str,
-        graph_id: str,
-        channel: str,
-        target_graph_id: str,
-    ) -> None:
-        """Ask ``proxy_node`` to feed its ``target_graph_id`` from ``peer_node``."""
-        resp = await self._node.request(
-            to_node=proxy_node,
-            namespace=self.NAMESPACE,
-            type="proxy_subscribe",
-            body={
-                "peer": peer_node,
-                "graph_id": graph_id,
-                "channel": channel,
-                "target_graph_id": target_graph_id,
-            },
-            timeout=self.REQUEST_TIMEOUT,
-        )
-        if isinstance(resp, dict) and "error" in resp:
-            raise RuntimeError(
-                f"proxy_subscribe failed on {proxy_node}: {resp['error']}"
-            )
-
-    async def proxy_unsubscribe(
-        self,
-        proxy_node: str,
-        peer_node: str,
-        graph_id: str,
-        channel: str,
-        target_graph_id: str,
-    ) -> None:
-        try:
-            await self._node.request(
-                to_node=proxy_node,
-                namespace=self.NAMESPACE,
-                type="proxy_unsubscribe",
-                body={
-                    "peer": peer_node,
-                    "graph_id": graph_id,
-                    "channel": channel,
-                    "target_graph_id": target_graph_id,
-                },
-                timeout=self.REQUEST_TIMEOUT,
-            )
-        except Exception:
-            logger.debug(
-                "proxy_unsubscribe RPC failed",
-                proxy=proxy_node,
-                peer=peer_node,
-                graph_id=graph_id,
-                channel=channel,
-            )
-
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any]:
         try:
             return await self._handle(msg)
         except _NotYetError as e:
             return {"error": {"kind": _NOT_YET, "message": str(e)}}
         except KeyError as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("terrarium.broadcast handler failed: %s", msg.type)
-            return {"error": {"kind": "broadcast", "message": str(e)}}
+            return {"error": {"kind": "broadcast", "message": error_text(e)}}
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         match msg.type:
@@ -588,7 +538,10 @@ class TerrariumBroadcastAdapter:
         # Preserve the local message shape for listener filters. ChannelMessage
         # is not slotted, allowing the persistence hook's runtime marker.
         ts_raw = message.get("timestamp", "")
-        if isinstance(ts_raw, str) and ts_raw:
+        if isinstance(message.get("ts"), (int, float)):
+            # Seconds hold between machines of different time zones.
+            stamped = datetime.fromtimestamp(message["ts"])
+        elif isinstance(ts_raw, str) and ts_raw:
             try:
                 stamped = datetime.fromisoformat(ts_raw)
             except ValueError:
@@ -609,6 +562,9 @@ class TerrariumBroadcastAdapter:
                 content=message.get("content", ""),
                 timestamp=stamped,
                 sender_id=message.get("sender_id"),
+                metadata=dict(message.get("metadata") or {}),
+                reply_to=message.get("reply_to"),
+                quote=message.get("quote"),
             )
             if message.get("message_id"):
                 msg.message_id = message["message_id"]

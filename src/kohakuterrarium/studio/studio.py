@@ -54,6 +54,7 @@ from kohakuterrarium.studio.identity import (
 from kohakuterrarium.studio.identity.codex import oauth as _identity_codex
 from kohakuterrarium.studio.identity.drive_settings import settings as _identity_drives
 from kohakuterrarium.llm.discovery import discover_models
+from kohakuterrarium.llm.profiles.removal import DeletedProvider
 from kohakuterrarium.studio.identity.llm import backends as _identity_backends
 from kohakuterrarium.studio.identity.llm import default as _identity_default
 from kohakuterrarium.studio.identity.llm import native_tools as _identity_native_tools
@@ -336,8 +337,11 @@ class _IdentityLLM:
     def save_backend(self, *args, **kwargs) -> Any:
         return _identity_backends.save_backend_record(*args, **kwargs)
 
-    def delete_backend(self, name: str) -> bool:
-        return _identity_backends.remove_backend(name)
+    def delete_backend(
+        self, name: str, presets: bool = False
+    ) -> DeletedProvider | None:
+        """Delete a provider, with its presets when asked; ``None`` if unknown."""
+        return _identity_backends.remove_backend(name, presets)
 
     def list_profiles(self) -> list[dict[str, Any]]:
         return _identity_profiles.list_profiles_payload()
@@ -383,8 +387,9 @@ class _IdentityKeys:
 class _IdentityCodex:
     """Codex OAuth — login / status / usage."""
 
-    async def login(self) -> dict[str, Any]:
-        return await _identity_codex.login_async()
+    async def login(self, **options: Any) -> dict[str, Any]:
+        """Sign in; ``options`` are those of ``login_async``."""
+        return await _identity_codex.login_async(**options)
 
     def status(self) -> dict[str, Any]:
         return _identity_codex.get_status()

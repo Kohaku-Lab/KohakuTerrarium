@@ -9,11 +9,23 @@ tags:
 
 # Packages
 
-For readers sharing creatures, terrariums, tools, or plugins across projects.
+This page is for installing creatures, tools and plugins that others made, and for making a package of your own.
 
 A KohakuTerrarium package is a directory with a `kohaku.yaml` manifest. It can contain creatures, terrariums, custom tools, plugins, triggers, I/O modules, procedural skills, controller commands, user slash commands, prompt fragments, framework-hint overrides, and LLM presets. `kt install` puts it under `~/.kohakuterrarium/packages/<name>/` and the `@<name>/path` syntax references anything inside it.
 
 Concept primer: [boundaries](../concepts/boundaries.md). Packages are how the framework makes "share reusable pieces" cheap.
+
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Find and install | **Library** → **Browse** | | `kt marketplace search`, `kt install @<name>` |
+| Install from a URL or a folder | **Library** → **Install from source** | | `kt install <url or folder>` |
+| See what is installed | **Library** → **Installed** | In full screen (`ctrl+t`): Settings (`alt+5`) → **Packages** | `kt list` |
+| Update | **Library** → **Installed** → **Update** | | `kt update <name>`, `kt update --all` |
+| Uninstall | **Library** → **Installed** → **Uninstall** | | `kt uninstall <name>` |
+| Change the files of a package | **Library** → **Installed** → **Edit files** | | `kt edit @<package>/creatures/<name>` |
+| Add another marketplace | **Library** → the gear, **Marketplace sources** | | `kt marketplace add` |
 
 ## The official pack: `kt-biome`
 
@@ -402,12 +414,12 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # bypass cache for this call
 
 ### Browsing from the app
 
-The desktop / web app's **Settings → Extensions** tab is now a two-pane "Catalog" view: **Browse** (marketplace packages with Install buttons) and **Installed** (your local set with Uninstall + "Update available" badges).  The same `@<name>` install flow runs in the background, so `kt install @kt-biome` from the CLI and clicking Install in the app land on the same code path.
+The **Library** page of the web interface and the desktop app has **Browse** (the marketplace, with Install buttons), **Installed** (your packages, with Update and Uninstall) and **Modules** (what the packages bring). The same `@<name>` install flow runs in the background, so `kt install @kt-biome` from the CLI and clicking Install in the app land on the same code path.
 
 ## Discovery commands
 
 ```bash
-kt list                         # installed packages + local agents
+kt list                         # installed packages + local creatures
 kt info path/or/@pkg/creature   # details of one config
 kt extension list               # all tools/plugins/presets from all packages
 kt extension info my-pack       # package metadata + what it ships

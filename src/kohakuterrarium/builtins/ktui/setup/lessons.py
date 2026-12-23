@@ -10,8 +10,10 @@ from kohakutui.ui import Card
 from kohakuterrarium.builtins.ktui.format import literal
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.texts import text
-from kohakuterrarium.studio.setup.tutorial import run
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.utils.deferred import deferred_module
+
+run = deferred_module("kohakuterrarium.studio.setup.tutorial.run")
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -72,7 +74,7 @@ class Lessons:
             for message in agent.controller.conversation.get_messages()
         )
 
-    async def _offer(self, lessons: run.Tutorial, view: dict[str, Any]) -> str | None:
+    async def _offer(self, lessons: "run.Tutorial", view: dict[str, Any]) -> str | None:
         """The chosen id; None once the lesson moved on by itself."""
         now = view["lesson"]
         ahead = view["texts"]["finish" if now["last"] else "next"]["text"]
@@ -98,7 +100,7 @@ class Lessons:
             asking.cancel()
             await asyncio.gather(asking, return_exceptions=True)
 
-    async def _act(self, lessons: run.Tutorial) -> bool:
+    async def _act(self, lessons: "run.Tutorial") -> bool:
         """Carry out the step; True when this session closes for it."""
         shell = self._shell
         now = (await lessons.view(self._lang))["lesson"]

@@ -2,9 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from kohakuterrarium.studio._runtime import local_service
-from kohakuterrarium.studio.node.sessions.editing import add_owner
-from kohakuterrarium.studio.node.sessions.here import sessions_here
+from kohakuterrarium.studio.node.sessions.here import ask_here, sessions_here
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.utils.logging import get_logger
 
@@ -26,7 +24,7 @@ async def record_owner(
     sid = session.session_id
     try:
         if sessions_here(service, [sid]):
-            await add_owner(local_service(service), name=sid, owner=owner)
+            await ask_here(service, "sessions.add_owner", name=sid, owner=owner)
             return
         response = await service._host.request(
             to_node=session.home_node,

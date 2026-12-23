@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from kohakuterrarium.api.link.door import GuestRefusedError, call, join
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.link import client
 
 router = APIRouter()
@@ -74,7 +75,7 @@ async def guest_call(
     except GuestRefusedError as exc:
         raise _refused(exc) from exc
     except KeyError as exc:
-        raise HTTPException(404, str(exc.args[0]) if exc.args else str(exc)) from exc
+        raise HTTPException(404, error_text(exc)) from exc
 
 
 @router.get("/kt-link.py")

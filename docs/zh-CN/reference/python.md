@@ -1,6 +1,6 @@
 ---
 title: Python API
-summary: kohakuterrarium 的公开 Python 接口：errors、Agent、轮次结果、Terrarium 引擎、Creature、会话、packages、browser、compose、validate 与 testing。
+summary: kohakuterrarium 的公开 Python 接口：errors、Agent、轮次结果、Terrarium 引擎、生物、会话、packages、browser、compose、validate 与 testing。
 tags:
   - reference
   - python
@@ -47,48 +47,49 @@ kt.packages       # package install / resolve facade (subpackage)
 
 ## 错误与严格模式
 
-模块：`kohakuterrarium.errors`。框架在编程接口上抛出的每个错误都派生自
-`KTError`，一个 `except` 就能全部接住。许多子类同时还派生自同类故障
-历史上抛出的内置异常（`FileNotFoundError` / `ValueError` /
-`TimeoutError`），所以已有的 `except` 代码依然有效。
+模块：`kohakuterrarium.errors`。框架在程序化接口上抛出的每个错误都继承自
+`KTError`，所以一个 `except` 就能全部接住。许多子类同时也继承同一种失败
+过去抛出的内置异常 (`FileNotFoundError` / `ValueError` / `TimeoutError`)，
+既有的 `except` 写法不用改。
 
 - `KTError`：所有 KohakuTerrarium 错误的基类。
-- 配置：
-  - `ConfigError(KTError, ValueError)`：Agent / terrarium 配置内容非法。
-  - `ConfigNotFoundError(ConfigError, FileNotFoundError)`：配置路径或 `@pkg` 引用不存在。
+- 设置：
+  - `ConfigError(KTError, ValueError)`：agent / 生态瓶设置内容无效。
+  - `ConfigNotFoundError(ConfigError, FileNotFoundError)`：设置路径或 `@pkg` 引用找不到。
 - 包：
   - `PackageError(KTError)`：包系统错误的基类。
   - `PackageRefError(PackageError, ValueError)`：`@` 引用格式错误。
-  - `PackageNotInstalledError(PackageError, FileNotFoundError)`：`@<pkg>/...` 指向未安装的包。
+  - `PackageNotInstalledError(PackageError, FileNotFoundError)`：`@<pkg>/...` 指到未安装的包。
   - `PackagePathNotFoundError(PackageError, FileNotFoundError)`：包存在，但子路径不存在。
 - LLM：
-  - `LLMError(KTError)`：提供商构建或调用失败。
-  - `LLMNotConfiguredError(LLMError, ValueError)`：解析不出可用的 LLM（缺 key、未知 profile）。
+  - `LLMError(KTError)`：provider 构建或调用失败。
+  - `LLMNotConfiguredError(LLMError, ValueError)`：解析不出可用的 LLM (缺密钥、profile 不存在)。
   - `UnusableResponseError(LLMError)`：provider 拒绝了请求，或返回了该轮无法使用的响应（始终不符合 schema，或在输出上限内没有写出回答）；带有 `reason`、`category` 与 `keep_text`。
 - 会话：
   - `SessionError(KTError)`：持久化 / 恢复失败。
   - `SessionNotResumableError(SessionError, ValueError)`：文件存在但无法恢复。
   - `SessionNotFoundError(SessionError, NotFoundError, FileNotFoundError)`：指名的会话不存在。
-- 轮次执行：
-  - `TurnError(KTError)`：轮次失败（提供商错误、不可恢复的工具崩溃）。
+- 轮次运行：
+  - `TurnError(KTError)`：轮次失败 (provider 错误、工具无法恢复的崩溃)。
   - `TurnTimeoutError(TurnError, TimeoutError)`：轮次超出 `timeout=` 预算并被取消。
-  - `AgentNotRunningError(KTError, RuntimeError)`：操作需要一个已启动的 Agent。
+  - `AgentNotRunningError(KTError, RuntimeError)`：操作需要已启动的 agent。
 - MCP：
-  - `MCPError(KTError)`：MCP 服务器条目与连线错误的基类。
+  - `MCPError(KTError)`：MCP 服务器条目与连接错误的基类。
   - `MCPConfigError(MCPError, ConfigError)`：条目无效（未知 transport、未设置的 `${VAR}`）。
   - `MCPConnectionError(MCPError, ConnectionError)`：服务器无法连上或拒绝握手；带有 `server`、`url`、`status`。
   - `MCPCommandNotFoundError(MCPConnectionError, FileNotFoundError)`：stdio 服务器的命令无法启动。
   - `MCPTimeoutError(MCPConnectionError, TimeoutError)`：握手没有在 `connect_timeout` 内完成。
-- 请求形错误（studio 层使用；HTTP 适配器将其映射为状态码）：
+- 请求形 (给 studio 层用；HTTP adapter 会对应到状态码)：
   `NotFoundError(KTError, KeyError)`、
   `InvalidRequestError(KTError, ValueError)`、`ConflictError(KTError)`。
+- 插件：`PluginToolConflictError(ConflictError, ValueError)`：插件贡献的工具名称已被注册。
 
-**默认严格。**编程式构造函数（`Agent.build`、
-`Agent.from_path`、`Terrarium.add_creature`、`Terrarium.apply_recipe`）
-接受 `strict: bool = True`：解析不出的 LLM、未知工具、损坏的插件，以及无法加载的
-触发器或子代理条目会直接抛错，而不是静默降级。交互式前端传 `strict=False`。`Agent.run` /
-`Creature.run` 失败时抛 `TurnError` / `TurnTimeoutError`，除非传了
-`raise_on_error=False`。
+**默认严格。** 程序化构造函数 (`Agent.build`、`Agent.from_path`、
+`Terrarium.add_creature`、`Terrarium.apply_recipe`)
+都带 `strict: bool = True`：解析不出的 LLM、不认识的工具、坏掉的插件，
+以及无法加载的触发器或子代理条目会直接抛错，而不是默默降级。交互式前端会传 `strict=False`。
+`Agent.run` / `Creature.run` 失败时默认抛出
+`TurnError` / `TurnTimeoutError`，除非你传 `raise_on_error=False`。
 
 ```python
 import kohakuterrarium as kt
@@ -103,58 +104,61 @@ except kt.errors.KTError as e:
 
 ## Agent
 
-模块：`kohakuterrarium.core.agent`（重导出为
-`kohakuterrarium.Agent`）。单 Agent 运行时：LLM 控制器、工具、触发器、
-子代理、I/O。
+模块：`kohakuterrarium.core.agent` (re-export 为
+`kohakuterrarium.Agent`)。单 agent 运行时：LLM 控制器、
+工具、触发器、子代理、I/O。
 
-构造：
+构建：
 
 - `await Agent.build(config, *, llm=None, pwd=None, io="config", strict=True, tools=None, plugins=None, subagents=None, outputs=None, user_commands=None, input_module=None, output_module=None, session=None, environment=None) -> Agent`：
-  规范的编程式构造函数。
-  - `config`：配置文件夹路径、`@pkg/...` 引用，或 `AgentConfig` 实例。
-  - `llm`：提供商实例（如 `ScriptedLLM`）、选择器字符串
-    （profile / preset 名称或 `provider/model[@variations]`）、
-    `LLMProfile`，或 `None`（从配置解析）。
-  - `io`：`"config"`（按声明启动 I/O）、`"none"`（禁用输入）、
-    `"headless"`（禁用输入且静音默认输出，批处理默认值）。显式的
-    `input_module` / `output_module` 优先于 `io`。
-  - `tools` / `plugins` / `subagents`：在系统提示词聚合之前注册的实例
-    （`kt.tool` 适配器、`BasePlugin` 对象、`SubAgentConfig`）。
+  标准的程序化构造函数。
+  - `config`：设置文件夹路径、`@pkg/...` 引用，或一个
+    `AgentConfig` 实例。
+  - `llm`：provider 实例 (例如 `ScriptedLLM`)、选择器字符串
+    (profile / preset 名称或 `provider/model[@variations]`)、
+    `LLMProfile`，或 `None` (从设置解析)。
+  - `io`：`"config"` (按声明启动 I/O)、`"none"` (停用输入)、
+    `"headless"` (停用输入且静音默认输出；批处理任务的默认)。
+    明确指定的 `input_module` / `output_module` 优先于 `io`。
+  - `tools` / `plugins` / `subagents`：在系统提示词聚合之前注册的
+    实例 (`kt.tool` adapter、`BasePlugin` 对象、`SubAgentConfig`)。
   - `outputs`：额外的具名输出 `{name: OutputModule}`；
-    `user_commands` 是额外的斜杠命令 `{name: UserCommand}`。
-  - 返回一个配置完毕但**尚未启动**的 Agent。
+    `user_commands`：额外的 slash 命令 `{name: UserCommand}`。
+  - 返回已设置好、但**尚未启动**的 agent。
 - `Agent.from_path(config_path, *, input_module=None, output_module=None, session=None, environment=None, llm=None, pwd=None, strict=True, tools=None, plugins=None) -> Agent`：
-  同步的底层构造函数；新代码请用 `build`。
+  同步的低级构造函数；新代码请优先用 `build`。
 
 生命周期：
 
-- `await agent.start()` / `await agent.stop()`：务必成对调用
-  （`Agent` 上没有 `async with`）。
-- `await agent.run_forever()`：传统的自治主循环
-  （由输入模块 + 触发器驱动 Agent，直到输入退出）。
-  `kt run` 用的就是它；一次性脚本请改用 `run`。
-- `agent.interrupt()`：取消当前轮次（非阻塞）。加上 `send_now=True` 时，模型会随用户的下一条消息得知哪些请求被打断，以便回到那里。
+- `await agent.start()` / `await agent.stop()`：一定要成对调用
+  (`Agent` 没有 `async with`)。
+- `await agent.run_forever()`：旧式的自主主循环
+  (由输入模块 + 触发器驱动 agent，直到输入结束)。
+  `kt run` 走的就是这条路；一次性脚本请改用 `run`。
+- `agent.interrupt()`：取消进行中的轮次 (非阻塞)。加上 `send_now=True` 时，模型会随用户的下一条消息得知哪些请求被打断，以便回到那里。
 
-轮次驱动（见[轮次结果与事件](#轮次结果与事件)）：
+轮次驱动 (见[轮次结果与事件](#轮次结果与事件))：
 
 - `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True) -> TurnResult`
 - `agent.run_stream(content, *, timeout=None, source="programmatic") -> AsyncIterator[TurnEvent]`
 
-运行时扩展（每个都会刷新当前系统提示词）：
+运行时扩展 (每一项都会实时更新系统提示词)：
 
-- `agent.add_tool(tool, origin=None)`：注册表 + 执行器 + 提示词一步到位；按 `tool_name` 幂等（重新加入会替换工具及其来源）。`origin` 是 `ToolOrigin`，默认为 `runtime`。
-- `agent.set_tool_enabled(name, enabled) -> bool`：为此 agent 关闭或开启工具（对模型隐藏、调用时拒绝、随会话保存）；返回状态是否改变。未注册的名称会抛出 `NotFoundError`。以 `agent.is_tool_enabled(name)` 与 `agent.disabled_tools` 读取。
-- `await agent.add_plugin(plugin, *, enabled=True)`：即使在 `start()` 之后添加，也会触发插件的 `on_load`。
-- `agent.add_subagent(config)`：注册一个 `SubAgentConfig`；模型从下一回合起即可调用。同名配置会被替换。
-- `agent.remove_subagent(name) -> bool`：移除一个子代理；运行中的任务会继续完成。返回该子代理先前是否已注册。
-- `agent.refresh_system_prompt()`：手动重算聚合提示词。
+- `agent.add_tool(tool, origin=None)`：registry + executor + prompt 一次搞定；对 `tool_name` 幂等（重新加入会取代工具及其来源）。`origin` 是 `ToolOrigin`，默认为 `runtime`。
+- `agent.set_tool_enabled(name, enabled) -> bool`：为此 agent 关闭或打开工具（对模型隐藏、调用时拒绝、随会话保存）；返回状态是否改变。未注册的名称会抛出 `NotFoundError`。以 `agent.is_tool_enabled(name)` 与 `agent.disabled_tools` 读取。
+- `await agent.add_plugin(plugin, *, enabled=True)`：即使在 `start()` 之后加入，也会触发插件的 `on_load`。
+- `agent.add_subagent(config)`：注册一个 `SubAgentConfig`；模型从下一回合起即可调用。同名设置会被取代。
+- `agent.remove_subagent(name) -> bool`：删除一个子代理；运行中的任务会继续完成。返回该子代理先前是否已注册。
+- `agent.refresh_system_prompt()`：手动重算聚合后的提示词。
 
 其他运行时控制：
 
-- `await agent.inject_input(content, source="programmatic") -> bool`：只推入输入、不消费输出。
-- `agent.turn_input_ids -> tuple[str, ...]`：当前回合已领取的新用户输入的 pending id，按从旧到新排列；回合中途并入的输入从被领取起就列出，即使它最后是空的。没有回合在运行时为 `()`。重跑（regenerate / edit）与没有字符串 id 的输入不计入。
+- `agent.post_event(event) -> asyncio.Future | None`：立刻把一个 `TriggerEvent` 排进队列，可从 agent 事件循环中的任何 task 调用。取用该事件的回合结束时，future 随之完成；agent 不再接受事件时为 `None`。
+- `agent.waiting_events -> list[dict]`：正在等待运行中（或已暂停）agent 的事件，由旧到新：`id`、`kind`、`from`、`channel`、`preview`、`editable`。
+- `await agent.inject_input(content, source="programmatic") -> bool`：推入输入但不消费输出。
+- `agent.turn_input_ids -> tuple[str, ...]`：当前回合已领取的新用户输入的 pending id，由旧到新排列；回合中途并入的输入从被领取起就列出，即使它最后是空的。没有回合在运行时为 `()`。重跑（regenerate / edit）与没有字符串 id 的输入不计入。
 - `agent.switch_model(profile_name) -> str` / `agent.llm_identifier() -> str`
-- `agent.attach_session_store(store)`：接上一个 `SessionStore` 落盘端。
+- `agent.attach_session_store(store)`：接上一个 `SessionStore` sink。
 - `agent.set_output_handler(handler, replace_default=False)`
 - 属性：`is_running`、`tools`、`subagents`、`conversation_history`。
 
@@ -169,6 +173,24 @@ try:
 finally:
     await agent.stop()
 ```
+
+### 上下文快照
+
+- `agent.capture_context() -> ContextSnapshot` 是**同步**的，不要 await。它截取有效对话分支的独立、不可变快照，不改变父代理。未完成的原生工具调用组会排除在外，让截取的前缀对 provider 有效。
+- `creature.capture_context() -> ContextSnapshot` 与 `engine.capture_context(creature) -> ContextSnapshot` 同步转交给该生物的 agent。
+- `ContextSnapshot` 由 `kohakuterrarium` 导出。`messages` 与 `provenance` 返回新解码的容器，改动它们不会影响快照或父代理。`to_dict()` / `ContextSnapshot.from_dict(data)` 提供可序列化的往返。`conversation()` 创建另一个独立的 `Conversation`。
+- provenance 记录来源 agent、分支路径与视图、回合与分支 ID、事件水位、会话路径，以及可取得时的模型。它说明上下文从哪里来，不是指向来源分支的实时引用。
+
+```python
+from kohakuterrarium import ContextSnapshot
+
+snapshot = agent.capture_context()
+serialized = snapshot.to_dict()
+restored = ContextSnapshot.from_dict(serialized)
+side_context = restored.conversation()
+```
+
+截取快照本身不调用 LLM。默认启用的 `fork` 子代理在派发时使用一份快照，并要求隔离的 provider（沿用的模型以 `fork()` 返回不同实例）；没有这种隔离的 provider 会被拒绝，不会重用。`/btw` 打开一个保留下来、给用户看的旁支对话；问题与回答都不会进入父代理的 LLM 输入。限制、接续、持久化与 `fork_enabled: false` 见[子代理指南](../guides/sub-agents.md#上下文-fork-与-btw)。
 
 ### `@kt.tool` / `FunctionTool`
 
@@ -250,88 +272,93 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 ## Terrarium 引擎
 
-模块：`kohakuterrarium.terrarium.engine.engine`（重导出为
-`kohakuterrarium.Terrarium`）。多 Agent 运行时引擎，托管进程内所有
-运行中的生物 (creature)；单独运行的 Agent 就是一张单生物的图。
+模块：`kohakuterrarium.terrarium.engine.engine` (re-export 为
+`kohakuterrarium.Terrarium`)。多代理运行时引擎：托管进程内
+所有运行中的生物 (creature)；独立 agent 就是一张单生物图。
 
-构造：
+构建：
 
-- `Terrarium(*, pwd=None, session_dir=None)`：裸引擎。
-  `session_dir` 开启**自动会话 (autosession)**：每张新图自动获得一个
-  `<session_dir>/<graph_id>.kohakutr` 存储（合并 / 拆分产生的子图也落在这里）。
+- `Terrarium(*, pwd=None, session_dir=None, data_dir=None)`：裸引擎。
+  `data_dir` 是其中生物的插件存放文件的地方，这些文件比会话活得久；没有时使用设置目录。
+  指定 `session_dir` 会打开 **autosession**：每张新图自动拿到一个
+  `<session_dir>/<graph_id>.kohakutr` store (合并 / 分割生成的
+  子图也存在那里)。
 - `await Terrarium.from_recipe(recipe, *, pwd=None) -> Terrarium`：
-  应用了配方的引擎（`TerrariumConfig` 或 YAML 路径 / `@pkg` 引用）。
+  应用配方的引擎 (`TerrariumConfig` 或 YAML 路径 / `@pkg` 引用)。
 - `await Terrarium.resume(store, *, pwd=None, llm=None, io="none") -> Terrarium`：
-  新引擎 + 接管一个已保存的会话（`SessionStore` 或路径；
-  `llm` 是选择器字符串覆盖）。`io` 与 `add_creature` 相同；默认不启动
-  已保存配置里的输入。
+  新引擎 + 认领一个已保存的会话 (`SessionStore` 或路径；
+  `llm` 是选择器字符串覆盖)。`io` 与 `add_creature` 相同；默认不启动
+  已保存设置里的输入。
 - `await Terrarium.with_creature(config, *, pwd=None, io=None) -> tuple[Terrarium, Creature]`：
-  一次调用得到引擎 + 一个生物。
-- `async with Terrarium() as engine: ...`：`__aexit__` 调用 `shutdown()`。
+  一次建好引擎 + 一只生物；`io` 与 `add_creature` 相同。
+- `async with Terrarium() as engine: ...`：`__aexit__` 会调用 `shutdown()`。
 
-生物 CRUD：
+生物的 CRUD：
 
 - `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=None, parent_creature_id=None, spawn_limit=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
   - `config`：路径 / `@pkg/...` 引用、`AgentConfig`、`CreatureConfig`，
-    或一个预先构建好的 `Creature`（对预构建对象传构建期参数会抛错）。
-  - `session`：持久化控制：传路径则在该文件创建存储；`True` 在默认
-    会话目录创建；`False` 即使在 autosession 下也禁用持久化；
-    `SessionStore` 则原样挂上；`None`（默认）跟随引擎
-    （autosession / 图已有的存储 / 无）。
+    或一个已建好的 `Creature` (对已建好的生物传构建期 kwargs 会抛错)。
+  - `session`：持久化控制：传路径就在那个文件创建 store；
+    `True` 在默认 session 目录创建；`False` 即使在 autosession 下
+    也停用持久化；传 `SessionStore` 直接挂上；`None` (默认)
+    跟随引擎 (autosession / 图既有的 store / 不持久化)。
   - `is_privileged`：这只生物用 `group_*` 工具变更整张图，而不只是自己的团队。
-    `None`（默认）表示是，除非 `parent_creature_id` 指明了生成它的生物。
-    不会撤销预构建生物已有的特权。
-  - `spawn_limit`：它下面可以活着多少生物；只能降低它在这条线的位置与配置给它的数字。
-  - `io`：路径或 `AgentConfig` 默认为 `"config"`（运行声明的输入与输出），
+    `None` (默认) 表示是，除非 `parent_creature_id` 指明了生成它的生物。
+    不会把已建好的生物降权。
+  - `spawn_limit`：它底下可以活着多少生物；只能降低它在这条线的位置与设置给它的数字。
+  - `io`：路径或 `AgentConfig` 默认为 `"config"` (运行声明的输入与输出)，
     `CreatureConfig` 默认为 `"none"`，传 `io="config"` 才使用它声明的输入。
-  - `llm` / `strict` / `tools` / `plugins`：与 `Agent.build` 的约定相同。
-  - `name`：生成时的显示名覆盖。
-- `await engine.remove_creature(creature, *, subtree=False)`：停止并移除；可能触发
-  图的自动拆分。它的孩子与频道交给它的创建者；`subtree=True` 会把它下面的全部一起
-  移除。
+  - `llm` / `strict` / `tools` / `plugins`：契约同 `Agent.build`。
+  - `name`：生成时的显示名称覆盖。
+- `await engine.remove_creature(creature, *, subtree=False)`：停止 + 删除；可能触发
+  图的自动分割。它的孩子与频道交给它的创建者；`subtree=True` 会把它底下的全部一起
+  删除。
 - `await engine.set_spawn_budget(creature, *, limit=..., first=..., ratio=...)`：变更它
-  下面可以活着多少生物（`limit`），或整条线每一只的规则（`first`、`ratio`）。
-  `"unlimited"` 表示不限，`"default"` 清除设定。
+  底下可以活着多少生物 (`limit`)，或整条线每一只的规则 (`first`、`ratio`)。
+  `"unlimited"` 表示不限，`"default"` 清除设置。
 - `engine.get_creature(creature_id) -> Creature` / `engine.list_creatures() -> list[Creature]`
-- Python 风格访问：`engine[id]`、`id in engine`、`for c in engine`、`len(engine)`。
+- Pythonic 访问：`engine[id]`、`id in engine`、`for c in engine`、`len(engine)`。
 
-频道与拓扑（所有图频道都是广播：每个监听者都会收到每条消息）：
+频道与拓扑 (图层的所有频道都是广播，每个监听者都收到每一条消息)：
 
 - `await engine.add_channel(graph, name, description="", *, direct=False, creator=None, closed=None) -> ChannelInfo`
 - `await engine.update_channel(graph, name, *, description=None, closed=None) -> ChannelInfo`：
   `None` 表示不变。关闭的频道只有创建者那一方与特权生物能加入成员。
-- `await engine.remove_channel(graph, name) -> TopologyDelta`：可能自动拆分。
+- `await engine.remove_channel(graph, name) -> TopologyDelta`：可能触发自动分割。
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`：
-  跨图连接会自动合并（环境取并集，会话存储合并）。
+  跨图连接会自动合并 (环境取联集、session store 合并)。
 - `await engine.disconnect(sender, receiver, *, channel=None) -> DisconnectionResult`：
-  可能自动拆分（每一侧各得一份存储副本）。
-- `engine.environment(graph) -> Environment`：图的活动环境的公开句柄
-  （未知图抛 `KeyError`）。
-- `engine.channel(graph, name)`：活动广播频道句柄（或 `None`）：
-  `await ch.send(ChannelMessage(...))` 可以给图“喂”消息，
+  可能触发自动分割 (两侧各拿到一份 store 副本)。
+- `engine.environment(graph) -> Environment`：图的实时环境公开
+  handle (不认识的图会抛 `KeyError`)。
+- `engine.channel(graph, name)`：实时的广播频道 handle (或
+  `None`)：`await ch.send(ChannelMessage(...))` 可以替一张图播种，
   `ch.history` 可以观察流量。
 - `engine.get_graph(graph_id) -> GraphTopology` / `engine.list_graphs() -> list[GraphTopology]`
 - `await engine.assign_root(creature, *, report_channel="report_to_root") -> RootAssignment`：
-  把一个生物提升为其所在图的特权节点，并接好汇报频道。
+  把一只生物升为其所属图的特权节点，并接好报告频道。
 
-配方与恢复：
+配方与恢复进引擎：
 
 - `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None, io="config") -> GraphTopology`：
-  `io` 取 `"config"`（每只生物声明的输入都会运行，读终端的除外）、
-  `"none"` 或 `"headless"`，含义同 `add_creature`。
-  `session` 遵循 `add_creature` 的约定，但为整张图创建一个
-  terrarium 类型的存储。
+  `io` 取 `"config"` (每只生物声明的输入都会运行，读终端的除外)、
+  `"none"` 或 `"headless"`，意义同 `add_creature`。
+  `session` 遵循 `add_creature` 的契约，但会替整张图创建一个
+  生态瓶型的 store。
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`：
-  把已保存的会话恢复进当前运行中的引擎；返回 `graph_id`。保存的 id 只要没被
-  运行中的生物或图占用就会保留，见[恢复后的 id](../guides/sessions.md#恢复后的-id)。
-- `await engine.attach_session(graph, store)`：给图挂上一个
-  `SessionStore`（或按路径创建一个）。
+  把已保存的会话恢复进这个运行中的引擎；返回 `graph_id`。保存的 id 只要
+  没被运行中的生物或图占用就会保留，见[恢复后的 id](../guides/sessions.md#恢复后的-id)。
+- `await engine.attach_session(graph, store)`：把一个
+  `SessionStore` 挂到图上 (传路径则就地创建)。
 
-生命周期与输出连线：
+生命周期与输出接线：
 
 - `await engine.start(creature)` / `await engine.stop(creature)` / `await engine.stop_graph(graph)`
-- `await engine.shutdown()`：停止一切、关闭引擎创建的所有存储、
-  终止订阅者；幂等。
+- `await engine.wake(creature) -> bool`：生物没在运行时启动它（开始关闭之后不做任何事）；有启动时返回 True。
+  来自网页聊天的用户输入（WebSocket、HTTP、laboratory worker）以及 `TerrariumService.inject_input` / `chat`
+  都经过它，所以传消息给已停止（未删除）的生物会让它重新运行。
+- `await engine.shutdown()`：停止一切、关闭引擎创建的每个 store、
+  终结所有订阅者；幂等。
 - `await engine.wire_output(creature, target) -> str` / `await engine.unwire_output(creature, edge_id) -> bool`
 - `engine.list_output_wiring(creature) -> list[dict]`
 - `await engine.wire_output_sink(creature, sink) -> str` / `await engine.unwire_output_sink(creature, sink_id) -> bool`
@@ -339,16 +366,16 @@ async for ev in agent.run_stream("Refactor utils.py"):
 可观测性：
 
 - `engine.subscribe(filter=None) -> AsyncIterator[EngineEvent]`：
-  订阅者在调用那一刻即注册（`subscribe()` 与第一次 `await` 之间的
-  事件会被缓冲）；跳出循环即注销；`shutdown()` 会终止它。
-- `engine.status()`（汇总）/ `engine.status(creature)`（单生物 dict）。
+  订阅者在调用当下就注册 (`subscribe()` 到第一次 `await` 之间的
+  事件会被缓冲)；跳出循环即解除注册；`shutdown()` 会终结它。
+- `engine.status()` (整体) / `engine.status(creature)` (单生物 dict)。
 
-凡是接受 `CreatureRef` / `GraphRef` 的地方，传对象或其字符串 id 都可以。
+凡是接受 `CreatureRef` / `GraphRef` 的地方，传对象本身或其字符串 id 都行。
 
 ### 引擎事件
 
 模块：`kohakuterrarium.terrarium.events`（从包根重导出）。
-引擎总线只承载**结构**事件；单个生物的内容（文本、工具活动）
+引擎总线只承载**结构**事件；单只生物的内容（文本、工具活动）
 走带类型的轮次接口。
 
 - `EventKind`（`str` 枚举）：`CHANNEL_MESSAGE`、`TOPOLOGY_CHANGED`、
@@ -438,7 +465,7 @@ async with kt.Terrarium(session_dir="runs/") as engine:
   `None` 则拼接所有 Agent 的事件。
 - `reader.conversation(agent=None) -> list[dict]`：最终对话快照
   （OpenAI 消息 dict）。
-- `reader.channel_messages(channel) -> list[dict]`：某个 terrarium
+- `reader.channel_messages(channel) -> list[dict]`：某个生态瓶
   频道的历史。
 - `reader.turns(agent=None) -> list[TurnView]`：从事件日志重组出的
   活动分支轮次。`TurnView`：`index`、`user_text`、
@@ -563,8 +590,8 @@ for pkg in packages.list_packages():
 - `await read_page_for(context, url, options=None, *, max_chars=1_000_000, driver=None) -> PageRead`
   （模块 `kohakuterrarium.builtins.plugins.browser.reading`，不在门面中）：给框架工具用的读取。
   它接收工具的 `ToolContext`，无论插件是否加载，都应用浏览器插件对自身调用所做的检查：
-  sandbox 要求 OS 级隔离，或 `options` 要求该 Creature 不能使用的主机资源时，在启动任何东西之前
-  抛出 `BrowserUnavailableError`；这样的 Creature 只用自带的 Chromium；每个连接都按 sandbox 的
+  sandbox 要求 OS 级隔离，或 `options` 要求该生物不能使用的主机资源时，在启动任何东西之前
+  抛出 `BrowserUnavailableError`；这样的生物只用自带的 Chromium；每个连接都按 sandbox 的
   网络规则判断；不写入任何下载。所用的 sandbox 是调用开始时上下文 runtime services 中的那个：
   它的 options 变更在读取期间生效，之后才加入或移除的服务不生效。
 - `PageRead`：冻结的 dataclass。`url`（跟随重定向后的最终 URL）、
@@ -659,7 +686,7 @@ async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
 
 - `validate.config(path) -> AgentConfig`：验证 Agent 配置文件夹 /
   `@pkg` 引用能以完全严格模式解析。
-- `validate.terrarium_config(path) -> TerrariumConfig`：验证 terrarium
+- `validate.terrarium_config(path) -> TerrariumConfig`：验证生态瓶
   配方能解析。
 - `validate.llm(selector=None) -> str`：验证选择器能解析且提供商能构造
   （凭据检查，不走网络）；返回规范的

@@ -102,7 +102,7 @@ kt login codex
 kt model default codex/gpt-6-sol
 ```
 
-A browser window opens; finish the device-code flow; tokens land in `~/.kohakuterrarium/codex-auth.json`.
+The sign-in page of ChatGPT opens in your browser and comes back to KT by itself; the login lands in `~/.kohakuterrarium/codex-auth.json`. Over SSH or on a machine without a desktop you get an address and a code instead, to enter on any device; `kt login codex --device-auth` asks for that directly.
 
 **OpenAI-compatible provider (API key)**
 ```bash
@@ -118,21 +118,21 @@ kt model default <preset-name>
 ## 5. Run a creature
 
 ```bash
-kt run @kt-biome/creatures/swe --mode cli
+kt-ui @kt-biome/creatures/swe
 ```
 
-You land in an interactive prompt with the SWE agent. Type a request; it uses shell, file, and editing tools in the current working directory. Ctrl+C interrupts a running turn; when idle, press Ctrl+C twice (or Ctrl+D / `/exit`) to exit cleanly and print a resume hint.
+You land in the [terminal interface](ktui.md) with the SWE creature. Type a request; it uses shell, file, and editing tools in the current working directory. Press Esc twice to stop a running turn. When nothing runs, press Ctrl+C twice or type `/exit` to leave; ktui then prints the command that resumes the session. `F1` lists the keys.
 
-Modes:
+Without a terminal, for a script or CI, give the creature one task. The reply goes to stdout:
 
-- `cli`: Rich inline (default on TTY)
-- `tui`: Full-screen Textual app
-- `plain`: Bare stdout/stdin, for piping or CI
+```bash
+kt run @kt-biome/creatures/swe --task "summarize the README"
+```
 
 Override the model for one run:
 
 ```bash
-kt run @kt-biome/creatures/swe --llm anthropic/claude-opus-4.7
+kt-ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
 ```
 
 ## 6. Resume
@@ -178,7 +178,7 @@ See [Serving](serving.md) for when each surface is appropriate.
 
 ## Troubleshooting
 
-- **`kt login codex` doesn't open a browser.** Copy the URL the CLI prints and paste it into a browser manually. If the callback port is busy, free it before re-running.
+- **`kt login codex` doesn't open a browser.** Open the address the CLI prints in a browser on the same computer, or use `kt login codex --device-auth` and enter the code on any device. The browser comes back to port 1455 or 1457 of this computer; when both are taken, KT goes on with a code by itself.
 - **`kt web` serves nothing / 404s on `/`.** The frontend isn't built. Run `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`. PyPI installs ship the built assets already.
 - **`Permission denied` writing to `~/.kohakuterrarium/`.** The framework creates that directory on first run. If it already exists but is owned by another user (common after `sudo pip install`), fix ownership: `chown -R $USER ~/.kohakuterrarium`.
 - **`kt run` says "no model set".** You skipped step 3. Run `kt model default <name>` or pass `--llm <name>`.

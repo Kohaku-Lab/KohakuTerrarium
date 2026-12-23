@@ -10,6 +10,7 @@ from kohakuterrarium.llm.grok.image_gen import (
     GrokImageClient,
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+from kohakuterrarium.session.pearls.generated import MADE_OF, content_digest
 
 
 @register_builtin("grok_image_gen")
@@ -97,6 +98,7 @@ class GrokImageGenTool(BaseTool):
         effective = dict(args)
         effective.setdefault("model", self.model)
         action = str(effective.pop("action", "generate"))
+        source = content_digest(str(effective.get("image_url") or ""))
         parts = (
             await self.client.edit(effective)
             if action == "edit"
@@ -108,5 +110,9 @@ class GrokImageGenTool(BaseTool):
                 "model": effective["model"],
                 "image_count": len(parts),
                 "_image_artifact_subdir": "generated_images",
+                MADE_OF: {
+                    "title": str(args.get("prompt") or ""),
+                    "sources": [source] if action == "edit" else [],
+                },
             },
         )

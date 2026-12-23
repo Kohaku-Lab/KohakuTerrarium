@@ -21,6 +21,18 @@ between them.
 | Updates | new releases install through the launcher's update flow, without reinstalling ([App update](app-update.md)) | `pip install -U` |
 | Platforms | Windows, macOS on Apple silicon, Linux (x64, arm64) | Windows, macOS, Linux (best effort) |
 
+## Where to set it
+
+What only the desktop app has is set in its window, under Settings → **Desktop**:
+
+| To do | Settings → **Desktop** |
+|---|---|
+| Keep it running when the window is closed, start it at login | **Keep running in the tray**, **Start at login**, **Start in the tray** |
+| Bring it to the front with a key | **Summon shortcut** |
+| Use `kt` in a terminal | **Terminal command** |
+| Store API keys in the system keychain | **Keep API keys in the system keychain** |
+| Update the window, look at the backend | **App updates**, **Backend process**, **Diagnostics** |
+
 ## What the installed app contains
 
 An interpreter, the launcher, and one release of KohakuTerrarium. On first start it
@@ -33,7 +45,7 @@ package installs) use the bundled interpreter.
 
 Two things update separately. The Python runtime (the release tree) updates through
 the launcher without reinstalling. The desktop shell itself (the window, tray and
-native features) updates from **Settings → Preferences → Desktop app → App
+native features) updates from **Settings → Desktop → App
 updates**: **Check for updates** looks for a newer shell published with the latest
 stable release, and **Install and restart** downloads it, verifies its signature
 against the key built into the app, installs it and restarts. Shell updates are

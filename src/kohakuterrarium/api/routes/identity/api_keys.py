@@ -5,15 +5,17 @@ independent across nodes. Host mutations notify every live local provider so
 rotated or fallback credentials can take effect without restarting creatures.
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth import verify_admin_token
-from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.deps import get_service, live_services
 from kohakuterrarium.api.routes.identity.node_routing import (
     call_node_identity,
     is_host_target,
 )
+from kohakuterrarium.api.routes.identity.telling import tell_nodes
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.identity.api_keys import (
     list_keys_payload,
     remove_key,
@@ -25,15 +27,16 @@ from kohakuterrarium.terrarium.service.service import TerrariumService
 router = APIRouter()
 
 
-async def _reload_provider_credentials(service: TerrariumService) -> int:
-    """Let the models of this machine's node read their keys again; how many changed.
+async def _reload_provider_credentials(
+    request: Request, service: TerrariumService
+) -> int:
+    """Let the models on this computer read their keys again; how many changed.
 
     A change of a worker's own keys is handled on that worker.
     """
-    node = files_node(service)
-    if node is None:
-        return 0
-    return await service.node_call("creatures.reload_credentials", node=node)
+    here = {id(one): one for one in (service, *live_services(request.app.state))}
+    running = [one for one in here.values() if files_node(one) is not None]
+    return sum(await tell_nodes(running, "creatures.reload_credentials"))
 
 
 class ApiKeyRequest(BaseModel):
@@ -54,6 +57,7 @@ async def get_keys(node: str = "", service: TerrariumService = Depends(get_servi
 
 @router.post("/keys", dependencies=[Depends(verify_admin_token)])
 async def set_key_route(
+    request: Request,
     req: ApiKeyRequest,
     node: str = "",
     service: TerrariumService = Depends(get_service),
@@ -65,8 +69,8 @@ async def set_key_route(
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         except LookupError as e:
-            raise HTTPException(404, str(e)) from e
-        rotated = await _reload_provider_credentials(service)
+            raise HTTPException(404, error_text(e)) from e
+        rotated = await _reload_provider_credentials(request, service)
         return {"status": "saved", "provider": req.provider, "rotated": rotated}
     return await call_node_identity(
         service,
@@ -78,6 +82,7 @@ async def set_key_route(
 
 @router.delete("/keys/{provider}", dependencies=[Depends(verify_admin_token)])
 async def remove_key_route(
+    request: Request,
     provider: str,
     node: str = "",
     service: TerrariumService = Depends(get_service),
@@ -89,10 +94,10 @@ async def remove_key_route(
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
         except LookupError as e:
-            raise HTTPException(404, str(e)) from e
+            raise HTTPException(404, error_text(e)) from e
         # Providers may retain a cached value when no replacement exists, while
         # providers with an environment fallback can rotate immediately.
-        rotated = await _reload_provider_credentials(service)
+        rotated = await _reload_provider_credentials(request, service)
         return {"status": "removed", "provider": provider, "rotated": rotated}
     return await call_node_identity(
         service,

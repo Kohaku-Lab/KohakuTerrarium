@@ -1,8 +1,8 @@
 import { computed, onScopeDispose, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 
-import { sessionAPI, terrariumAPI } from '@/utils/api'
-import { useI18n } from '@/utils/i18n'
+import { sessionAPI, terrariumAPI } from '@/platform/api/api'
+import { useI18n } from '@/platform/i18n/i18n'
 import { createModelInventory, provideModelSwitcherContext } from '@kohakuterrarium/chat-ui'
 
 import { createMetadataReadback, selectOwnedMetadata } from './modelMetadata.mjs'

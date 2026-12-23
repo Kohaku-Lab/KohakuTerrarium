@@ -14,14 +14,32 @@ work, checks their results, and tells you what is worth knowing. When there is
 nothing to do it does nothing: two or three messages in a whole week are normal.
 
 ```bash
-kt gem new Ruby --for "keep my projects tidy" --folder ~/code/project
+kt gem new Ruby --for "keep my projects tidy"
 kt gem list
 kt gem open Ruby
 ```
 
+A Gem sees every session and every project of your KT, new ones too, and can read
+files anywhere on this machine. You need not name a folder. To have it look somewhere
+first, ask it to pay special attention: `--folder ~/code/project`, or
+**Pay special attention to** on its page. It still sees everything else. When accounts
+are on, a Gem sees the sessions of its account and the files that account may open.
+
 Gems live in the KT server (`kt serve`, `kt web` or the app). They stop when it
 stops. When it starts again they go on, and what was due in between becomes one
 wake that says how late it is.
+
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Set up a Gem | The **Gem** row of the sidebar → **Set up** | | `kt gem new <name> --for "<what>"` |
+| See its diary and its list | Its row → **Diary**, **List** | | `kt gem diary <name>`, `kt gem work <name>` |
+| Talk to it | Its row → **Talk** | | `kt gem open <name>` |
+| Wake it, or let it rest for today | Its row → **Wake now**, **Rest today** | | `kt gem wake <name>`, `kt gem rest <name>` |
+| Change model, rhythm, times or quiet hours | Its row → **Settings** | | `kt gem set <name> <key>=<value>` |
+| Reach it from a chat app | Its row → **Settings** → **Chat apps** | | `kt gem connect <name>`, `kt gem chat <name>` |
+| Remove it | Its row → **Settings** → **Remove** | | `kt gem remove <name>` |
 
 ## When a Gem wakes
 
@@ -66,9 +84,16 @@ sees nor answers them.
 Changes it thought of itself go to a branch `gem/<name>`. This is an instruction
 in its prompt, not a lock.
 
+## How it tells you
+
+What a Gem found out always stands in its diary. While KT is open or in the tray, a
+result also rings as a notification of the app on every device that allows them; a
+click opens the Gem. Quiet hours hold results back until they are over. Both are in the
+last step of the setup and in the settings of the Gem, and so are the chat apps.
+
 ## In Discord
 
-*New in 3.0.* A Gem can be reached from Discord, through a bot that is yours. Discord
+A Gem can be reached from Discord, through a bot that is yours. Discord
 support comes with `kt-biome` (`kt install @kt-biome`).
 
 ```
@@ -118,7 +143,7 @@ answer, files up to 10 MB. Other chat apps can be added by packages, see
 
 ## In Telegram
 
-*New in 3.0.* Telegram support comes with `kt-biome` too. The connection goes out from
+Telegram support comes with `kt-biome` too. The connection goes out from
 your computer; no public address is needed.
 
 ```
@@ -146,7 +171,7 @@ Places, who is heard and `kt gem chat` work as in Discord. What differs:
 ## Settings
 
 `kt gem set Ruby rhythm=patrol quiet_from=23:00`. Besides `name`, `purpose`,
-`looks_after`, `creature` and `model`:
+`looks_after` (folders to pay special attention to), `creature` and `model`:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -156,7 +181,8 @@ Places, who is heard and `kt gem chat` work as in Discord. What differs:
 | `steady_minutes` | 60 | Pause between two wakes of `steady`. |
 | `own_ideas` | `branch` | `in_place`: its own changes may go into the project directly. |
 | `worker` | a general one | Creature of the sessions it starts without naming one. |
-| `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. |
+| `app_notices` | `on` | `off`: results ring in no app, only in the chat apps. |
+| `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. The same time twice: no quiet hours. |
 | `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |
 | `collect_seconds` | 10 | How long news of a session is collected before it wakes. |
 | `calm_wakes_per_hour` | 6 | From this many wakes by one session on, the pause doubles each time, |
@@ -172,7 +198,7 @@ Places, who is heard and `kt gem chat` work as in Discord. What differs:
 
 A Gem is a folder `gems/<id>/` next to your sessions: `gem.json` (description,
 settings, state), its list, its results and its diary. Its conversation is an
-ordinary session. `kt gem remove` deletes the folder and leaves every session.
+ordinary session, which History shows with the mark of the Gem. `kt gem remove` deletes the folder and leaves every session.
 
 With accounts on, every account has its own Gems. On a
 [laboratory](laboratory.md) host they live on the host and look after the sessions

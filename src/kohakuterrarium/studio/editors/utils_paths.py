@@ -6,6 +6,8 @@ workspace escape. Workspace I/O boundaries rely on these checks.
 
 from pathlib import Path
 
+from kohakuterrarium.utils.file.path import real_path
+
 # Reject Windows device names on every platform so workspaces remain portable.
 _WINDOWS_RESERVED = {
     "con",
@@ -53,8 +55,8 @@ def ensure_in_root(root: Path, rel: str) -> Path:
     p = Path(rel)
     if p.is_absolute():
         raise UnsafePath(f"absolute path not allowed: {rel!r}")
-    root_resolved = root.resolve()
-    target = (root / p).resolve()
+    root_resolved = real_path(root)
+    target = real_path(root / p)
     try:
         target.relative_to(root_resolved)
     except ValueError as e:

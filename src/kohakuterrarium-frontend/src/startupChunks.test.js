@@ -28,7 +28,7 @@ function described(modules) {
 }
 const graph = (modules) => viewStages(...described(modules))
 
-const ATTACH = "C:\\app\\src\\components\\shell\\tabs\\AttachTab.vue"
+const ATTACH = "C:\\app\\src\\features\\shell\\tabs\\kinds\\AttachTab.vue"
 
 describe("chunks by when they are needed", () => {
   const stage = graph({
@@ -55,7 +55,7 @@ describe("chunks by when they are needed", () => {
   })
 
   it("keeps the first touch screen apart from both, with what a session shares with it", () => {
-    const TOUCH = "/app/src/components/shell/touch/TouchShell.vue"
+    const TOUCH = "/app/src/features/shell/touch/TouchShell.vue"
     const apart = graph({
       "/app/src/main.js": [["/app/src/shell.js"], [ATTACH, TOUCH]],
       "/app/src/shell.js": [[], []],
@@ -71,7 +71,7 @@ describe("chunks by when they are needed", () => {
   })
 
   it("keeps what only a touch screen draws a session with out of the session", () => {
-    const TOUCH = "/app/src/components/session-v2/touch/TouchSession.vue"
+    const TOUCH = "/app/src/features/session/touch/TouchSession.vue"
     const apart = graph({
       "/app/src/main.js": [[], [ATTACH]],
       [ATTACH]: [["/app/src/chat.js"], [TOUCH]],
@@ -85,22 +85,25 @@ describe("chunks by when they are needed", () => {
   })
 
   it("keeps what is drawn right after the first screen apart from the views it shares with", () => {
-    const SOON = "/app/src/components/settings/remote/DeviceRequest.vue"
+    const SOON = "/app/src/features/settings/remote/DeviceRequest.vue"
     const apart = graph({
       "/app/src/main.js": [[], [SOON, ATTACH, "/app/src/Settings.vue"]],
-      [SOON]: [["/app/src/stores/remoteAccess.js"], []],
-      [ATTACH]: [["/app/src/stores/remoteAccess.js", "/app/src/chat.js"], []],
-      "/app/src/Settings.vue": [["/app/src/stores/remoteAccess.js", "/app/src/chat.js"], []],
-      "/app/src/stores/remoteAccess.js": [[], []],
+      [SOON]: [["/app/src/features/settings/remote/remoteAccess.js"], []],
+      [ATTACH]: [["/app/src/features/settings/remote/remoteAccess.js", "/app/src/chat.js"], []],
+      "/app/src/Settings.vue": [
+        ["/app/src/features/settings/remote/remoteAccess.js", "/app/src/chat.js"],
+        [],
+      ],
+      "/app/src/features/settings/remote/remoteAccess.js": [[], []],
       "/app/src/chat.js": [[], []],
     })
     expect(apart(SOON)).toBe("soon")
-    expect(apart("/app/src/stores/remoteAccess.js")).toBe("soon")
+    expect(apart("/app/src/features/settings/remote/remoteAccess.js")).toBe("soon")
     expect(apart("/app/src/chat.js")).toBe("session")
   })
 
   it("sorts the parts of Element Plus by the first place that uses them", () => {
-    const LIST = "/app/src/components/common/dialog/laterDialogs.js"
+    const LIST = "/app/src/design/dialog/laterDialogs.js"
     const part = (name) => `/app/node_modules/element-plus/es/components/${name}/index.mjs`
     const apart = graph({
       "/app/src/main.js": [
@@ -130,9 +133,9 @@ describe("chunks by when they are needed", () => {
 })
 
 describe("styles of lazily opened views", () => {
-  const LIST = "/app/src/components/shell/registerBuiltins.js"
-  const SHELL = "/app/src/components/session-v2/SessionShellV2.vue"
-  const TAB = "/app/src/components/shell/tabs/AttachTab.vue"
+  const LIST = "/app/src/features/shell/macro/registerBuiltins.js"
+  const SHELL = "/app/src/features/session/SessionShellV2.vue"
+  const TAB = "/app/src/features/shell/tabs/kinds/AttachTab.vue"
   const styles = (name) => `/app/src/${name}.vue?vue&type=style&index=0&lang.css`
   const stage = graph({
     "/app/src/main.js": [[LIST, "\0/__uno.css", "/app/src/style.css"], []],
@@ -174,17 +177,16 @@ function files() {
 describe("what must not load with the first screen", () => {
   const part = (name) => `C:\\app\\node_modules\\element-plus\\es\\components\\${name}\\index.mjs`
   const later = {
-    settings: "/app/src/components/settings/SettingsPage.vue",
-    "setup guide": "/app/src/components/setup/screen/SetupScreen.vue",
-    "host dialogs": "/app/src/components/hosts/add/AddHost.vue",
-    chat: "/app/src/components/chat/ChatMessage.vue",
-    session: "/app/src/components/session-v2/SessionShellV2.vue",
-    studio: "/app/src/components/studio/app/StudioApp.vue",
-    "panel workbench": "/app/src/components/layout/WorkspaceShell.vue",
-    "folder picker": "/app/src/components/common/DirectoryPickerDialog.vue",
-    "desktop and overlay settings": "/app/src/ext/OverlaysSettings.vue",
-    "router pages": "/app/src/pages/index.vue",
-    "other languages": "/app/src/utils/i18n/locales/lab.zh-TW.js",
+    settings: "/app/src/features/settings/SettingsPage.vue",
+    "setup guide": "/app/src/features/setup/screen/SetupScreen.vue",
+    "host dialogs": "/app/src/features/accounts/hosts/add/AddHost.vue",
+    chat: "/app/src/features/chat/message/ChatMessage.vue",
+    session: "/app/src/features/session/SessionShellV2.vue",
+    studio: "/app/src/features/studio/app/StudioApp.vue",
+    "editor and library": "/app/src/features/editor/MonacoEditor.vue",
+    "folder picker": "/app/src/design/folders/DirectoryPickerDialog.vue",
+    "desktop and overlay settings": "/app/src/ext/overlay/OverlaysSettings.vue",
+    "other languages": "/app/src/platform/i18n/locales/lab.zh-TW.js",
     "Element Plus part": part("dialog"),
     library: "/app/node_modules/katex/dist/katex.mjs",
   }
@@ -202,7 +204,7 @@ describe("what must not load with the first screen", () => {
   })
 
   it("comes with the imports that bring it, and without what it imports itself", () => {
-    const SHELL = "/app/src/components/shell/MacroShell.vue"
+    const SHELL = "/app/src/features/shell/macro/MacroShell.vue"
     const leaks = startupLeaks(
       ...described({
         "/app/src/main.js": [[SHELL, part("button")], []],
@@ -217,12 +219,12 @@ describe("what must not load with the first screen", () => {
 
   it("leaves the marks and the small parts of the first screen alone", () => {
     const first = [
-      "/app/src/components/settings/audit/AuditCount.vue",
-      "/app/src/components/settings/remote/DeviceRequest.vue",
-      "/app/src/components/setup/state.js",
-      "/app/src/components/session-v2/model/useUiVersion.js",
-      "/app/src/components/studio/app/state.js",
-      "/app/src/utils/i18n/locales/lab.en.js",
+      "/app/src/features/settings/audit/AuditCount.vue",
+      "/app/src/features/settings/remote/DeviceRequest.vue",
+      "/app/src/features/setup/state.js",
+      "/app/src/features/session/model/sessionModel.js",
+      "/app/src/features/studio/app/state.js",
+      "/app/src/platform/i18n/locales/lab.en.js",
       part("button"),
     ]
     const modules = Object.fromEntries(first.map((id) => [id, [[], []]]))

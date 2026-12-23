@@ -1,0 +1,89 @@
+"""Whether a condition of a step holds on a screen now."""
+
+import asyncio
+import time
+from collections.abc import Callable
+from typing import Any
+
+from kohakuterrarium.computer.pictures import opened, share_different
+from kohakuterrarium.computer.places.protocol import Region, Screen
+
+CHANGED_FROM = 0.002
+STILL_BELOW = 0.0008
+ASK_EVERY_S = 0.15
+SHOWN_TEXT = 300
+
+
+class Judge:
+    """Answers conditions; ``remember`` keeps the picture that ``changed`` compares with."""
+
+    def __init__(self, screen: Screen) -> None:
+        self._screen = screen
+        self._before: bytes | None = None
+
+    async def remember(self) -> None:
+        self._before = await self._screen.picture(pointer=False)
+
+    async def wait_for(
+        self,
+        condition: dict[str, Any],
+        seconds: float,
+        gate: Callable[[], None] = lambda: None,
+    ) -> tuple[bool, str]:
+        """Ask until the condition holds or the time is over; also says what was seen.
+
+        ``gate`` is called before each question and may raise to end the wait.
+        """
+        until = time.monotonic() + seconds
+        while True:
+            gate()
+            holds, seen = await self.holds(condition)
+            if holds or time.monotonic() >= until:
+                return holds, seen
+            await asyncio.sleep(ASK_EVERY_S)
+
+    async def holds(self, condition: dict[str, Any]) -> tuple[bool, str]:
+        region: Region | None = condition.get("region")
+        if "window" in condition or "window_gone" in condition:
+            titles = [window.title for window in await self._screen.windows()]
+            wanted = condition.get("window", condition.get("window_gone", ""))
+            there = any(wanted.lower() in title.lower() for title in titles)
+            seen = "open windows: " + ("; ".join(titles) or "none")
+            return there == ("window" in condition), seen
+        if "text" in condition:
+            words = await self._screen.words(region)
+            text = " ".join(line.text for line in words)
+            holds = _plain(condition["text"]) in _plain(text)
+            return holds, f"text read: {text[:SHOWN_TEXT] or 'none'}"
+        if "file" in condition:
+            holds = await self._screen.exists(condition["file"])
+            return holds, "" if holds else f"{condition['file']} does not exist"
+        if "still" in condition:
+            first = await self._screen.picture(region, pointer=False)
+            await asyncio.sleep(condition["still"] / 1000)
+            share = await self._difference(first, None, region)
+            return share < STILL_BELOW, f"{share:.2%} of the picture still moves"
+        if self._before is None:
+            await self.remember()
+        share = await self._difference(self._before, region, region)
+        seen = f"{share:.2%} of the picture differs from before"
+        return (share > CHANGED_FROM) == condition["changed"], seen
+
+    async def _difference(
+        self, before: bytes, crop: Region | None, region: Region | None
+    ) -> float:
+        """How far the screen is from ``before``, of which only ``crop`` counts."""
+        now = await self._screen.picture(region, pointer=False)
+        return await asyncio.to_thread(_compared, before, crop, now)
+
+
+def _compared(before: bytes, crop: Region | None, now: bytes) -> float:
+    old = opened(before)
+    if crop:
+        x, y, width, height = crop
+        old = old.crop((x, y, x + width, y + height))
+    return share_different(old, opened(now))
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.lower().split())

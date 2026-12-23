@@ -1,0 +1,278 @@
+/**
+ * The v2 session context: one object the shell provides and every v2
+ * component injects — the instance, its scoped chat store, the active
+ * session tab, the open floating widget and the side view.
+ *
+ * - `openWidget(id)` / `closeWidget()`: one floating widget at a time.
+ * - `openSide(kind, payload)` / `closeSide()`: the side view beside the
+ *   chat column (opening one closes the floating widget and shows
+ *   the Chat tab);
+ *   `pinWidget(id)` moves the open widget there.
+ * - `setTab(id)`: switches session tab; per-session, remembered locally.
+ *   Phones have no Workspace tab: picking it there is ignored.
+ * - `debugView`: the view the Debug tab shows (events, logs, prompt, trace).
+ * - `openSettings(section)`: the Settings tab on one of its sections, for the
+ *   creature of the active conversation (`settingsRequest` counts these).
+ * - `stop()`: asks whether to stop the session.
+ * - `openAdd(kind, { channel })` / `closeAdd()`: the "Add to session" dialog,
+ *   opened on one of its kinds (creature, inline, terrarium, channel); a new
+ *   creature joins `channel`.
+ * - On a `phone` the chat stays and everything else lies over it in `layers`
+ *   (see `touch/model/layers.js`): `setTab`, `openSide`, `openWidget` and
+ *   `openSheet(kind, payload)` (inside, model, agent, members) add one, `closeSheet()`
+ *   closes the sheets, `backSheet()` and `closeSide()` go back one, and the
+ *   Chat tab clears them all. Nothing of it is remembered.
+ * - `refresh()`: reloads the shown instance after a mutation.
+ * - `focused`: whether the shell takes keyboard shortcuts such as Esc.
+ * - `column`: chat-column state that outlives one mounted column (Chat and
+ *   Workspace each mount their own): composer attachments, per-conversation
+ *   scroll offsets (kept with the chat store, so they also survive the shell
+ *   remounting on a session switch) and the shown column's `actions`
+ *   ({compact, clear, insert(text)}) for what lies over it.
+ * - `secondColumn`: the same for the conversation beside the active one;
+ *   `secondFocused` says whether that one was used last (Esc stops its turn).
+ */
+
+import { computed, inject, provide, ref, shallowRef, watch } from "vue"
+
+import { agentAPI, terrariumAPI } from "@/platform/api/api"
+import { getRuntimeScope } from "@/platform/scope/runtimeScope"
+import { markDirectOpen } from "@/features/settings/store/settingsNav"
+import { chatViewState } from "@/features/chat/transcript/chatRenderWindow"
+import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
+import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+
+import { visibleChannels } from "./sessionChannels"
+import { SESSION_TABS, sessionTabs } from "./sessionModel"
+import { createLayers } from "@/features/session/touch/model/layers"
+
+const KEY = Symbol("kt-session-v2")
+
+export function createSessionV2({
+  instance,
+  instanceId,
+  chat,
+  focused = ref(true),
+  refresh = null,
+  phone = ref(false),
+  stop = () => {},
+}) {
+  const tabKey = () => `kt.v2.tab.${instanceId.value}`
+  const stored = readLocalPref(tabKey())
+  const chosen = ref(SESSION_TABS.some((s) => s.id === stored) ? stored : "chat")
+  const over = createLayers()
+  const tab = computed(() => (phone.value ? over.tab.value : chosen.value))
+  const floating = ref(null)
+  const beside = shallowRef(null)
+  const widget = computed(() => (phone.value ? over.widget.value : floating.value))
+  const side = computed(() => (phone.value ? over.side.value : beside.value))
+  const addKind = ref(null)
+  const addChannel = ref("")
+  const debugView = ref("events")
+  const settingsSection = ref("")
+  const settingsRequest = ref(0)
+  const column = {
+    attachments: shallowRef([]),
+    scrollPositions: chatViewState(chat).scrollPositions,
+    actions: shallowRef(null),
+  }
+  const secondColumn = {
+    attachments: shallowRef([]),
+    scrollPositions: column.scrollPositions,
+    actions: shallowRef(null),
+  }
+  const secondFocused = ref(false)
+  registerUnsaved(
+    "attachments",
+    () => column.attachments.value.length + secondColumn.attachments.value.length > 0,
+  )
+  // Attachments go along when the two conversations change places.
+  watch(
+    () => [chat.activeTab, chat.secondTab],
+    ([active, second], [wasActive, wasSecond]) => {
+      if (!active || !second || active !== wasSecond || second !== wasActive) return
+      const kept = column.attachments.value
+      column.attachments.value = secondColumn.attachments.value
+      secondColumn.attachments.value = kept
+    },
+  )
+
+  function retargetSide(payload) {
+    if (phone.value) over.retargetSide(payload)
+    else beside.value = { ...beside.value, payload }
+  }
+
+  function setTab(id) {
+    if (!sessionTabs(phone.value).some((s) => s.id === id)) return
+    if (phone.value) {
+      if (id === "chat") over.clear()
+      else over.openTab(id)
+      return
+    }
+    chosen.value = id
+    writeLocalPref(tabKey(), id)
+  }
+
+  return {
+    instance,
+    instanceId,
+    chat,
+    focused,
+    phone,
+    layers: over.layers,
+    sessionId: computed(() => instance.value?.graph_id || instance.value?.id || instanceId.value),
+    canRenameChannel(channel) {
+      const current = instance.value
+      const local = !current?.home_node || current.home_node === "_host"
+      return (
+        !!current &&
+        current.state !== "paused" &&
+        current.is_live !== false &&
+        local &&
+        (current.creatures || []).every((c) => !c.home_node || c.home_node === "_host") &&
+        visibleChannels(current).some((c) => c.name === channel?.name)
+      )
+    },
+    async renameChannel(channel, name) {
+      const current = instance.value
+      const scope = getRuntimeScope()
+      const viewId = instanceId.value
+      if (!this.canRenameChannel(channel)) return false
+      const oldName = channel.name
+      const sid = current.graph_id || current.id || instanceId.value
+      const result = await terrariumAPI.renameChannel(sid, oldName, name)
+      if (
+        scope !== getRuntimeScope() ||
+        viewId !== instanceId.value ||
+        sid !== (instance.value?.graph_id || instance.value?.id || instanceId.value)
+      )
+        return false
+      const latest = instance.value
+      const canonical = result?.name || name
+      chat.retarget(`ch:${oldName}`, `ch:${canonical}`)
+      for (const row of latest.channels || []) if (row.name === oldName) row.name = canonical
+      for (const creature of latest.creatures || []) {
+        for (const field of ["listen_channels", "send_channels"]) {
+          if (creature[field])
+            creature[field] = creature[field].map((value) =>
+              value === oldName ? canonical : value,
+            )
+        }
+      }
+      if (side.value?.kind === "peek" && side.value.payload.key === `ch:${oldName}`)
+        retargetSide({ ...side.value.payload, key: `ch:${canonical}` })
+      await this.refresh()
+      return true
+    },
+    canRenameCreature(creature) {
+      const current = instance.value
+      return (
+        !!current &&
+        current.state !== "paused" &&
+        current.is_live !== false &&
+        !!(creature?.creature_id || creature?.id || (current.type === "creature" && current.id))
+      )
+    },
+    async renameCreature(creature, name) {
+      const current = instance.value
+      const scope = getRuntimeScope()
+      const viewId = instanceId.value
+      if (!current || current.state === "paused" || current.is_live === false) return false
+      const oldName = creature.name
+      const id = creature.creature_id || creature.id
+      const sid = current.graph_id || current.id || instanceId.value
+      const result =
+        current.type === "creature"
+          ? await agentAPI.rename(id || current.id, name)
+          : await agentAPI.renameWithin(sid, id, name)
+      if (
+        scope !== getRuntimeScope() ||
+        viewId !== instanceId.value ||
+        sid !== (instance.value?.graph_id || instance.value?.id || instanceId.value)
+      )
+        return false
+      const latest = instance.value
+      const canonical = result?.name || name
+      chat.retarget(oldName, canonical)
+      for (const row of latest.creatures || []) {
+        if (row === creature || (id && (row.creature_id || row.id) === id)) row.name = canonical
+      }
+      if (latest.root_name === oldName) latest.root_name = canonical
+      if (latest.root?.name === oldName) latest.root.name = canonical
+      await this.refresh()
+      return true
+    },
+    /** Reload the shown instance after a mutation; failures are swallowed (the poll retries). */
+    async refresh() {
+      try {
+        await refresh?.()
+      } catch {
+        /* the shell's own poll retries */
+      }
+    },
+    tab,
+    widget,
+    side,
+    column,
+    secondColumn,
+    secondFocused,
+    debugView,
+    settingsSection,
+    settingsRequest,
+    setTab,
+    stop,
+    openSettings(section) {
+      settingsSection.value = section
+      settingsRequest.value += 1
+      if (phone.value) markDirectOpen()
+      setTab("settings")
+    },
+    openWidget(id) {
+      if (phone.value) over.openSheet("widget", { id })
+      else floating.value = floating.value === id ? null : id
+    },
+    /** Close the floating widget; on a phone it stays under what it opened. */
+    closeWidget() {
+      floating.value = null
+    },
+    openSide(kind, payload = {}) {
+      if (phone.value) return over.openSide(kind, payload)
+      floating.value = null
+      beside.value = { kind, payload }
+      if (tab.value !== "chat") setTab("chat")
+    },
+    closeSide() {
+      if (phone.value) over.leavePage()
+      else beside.value = null
+    },
+    pinWidget(id) {
+      floating.value = null
+      beside.value = { kind: "widget", payload: { id } }
+    },
+    sheet: over.sheet,
+    sheetDepth: over.depth,
+    openSheet: over.openSheet,
+    closeSheet: () => over.leaveSheet({ all: true }),
+    backSheet: () => over.leaveSheet(),
+    addKind,
+    addChannel,
+    openAdd(kind = "creature", { channel = "" } = {}) {
+      addChannel.value = channel
+      addKind.value = kind
+    },
+    closeAdd() {
+      addKind.value = null
+    },
+  }
+}
+
+export function provideSessionV2(ctx) {
+  provide(KEY, ctx)
+  return ctx
+}
+
+export function useSessionV2() {
+  const ctx = inject(KEY, null)
+  if (!ctx) throw new Error("useSessionV2() used outside the v2 session shell")
+  return ctx
+}

@@ -45,25 +45,31 @@ plugin 是在 *不 fork 任何模块* 的前提下加行为的主要方式。
 
 ### Lifecycle hook
 
-一个 `BasePlugin` subclass，可以实现以下任意 hooks：
+一个 `BasePlugin` subclass，可以实现以下任意 hook：
 
-- `on_load(context)`, `on_unload()`, `on_disable()`（运行时被停用后调用；释放插件持有的资源）
-- `pre_llm_call(messages, ** kwargs) → list[dict] | None`
-- `post_llm_call(response) → ChatResponse | None`
-- `pre_tool_execute(name, args) → dict | None`
-- `post_tool_execute(name, result) → ToolResult | None`
-- `pre_sub-agent_run(name, context) → dict | None`
-- `post_sub-agent_run(name, output) → str | None`
-- Fire-and-forget：`on_tool_start`, `on_tool_end`, `on_llm_start`,
-  `on_llm_end`, `on_processing_start`, `on_processing_end`,
-  `on_startup`, `on_shutdown`, `on_compact_start`,
-  `on_compact_complete`, `on_event`。
+- `on_load(context)`、`on_unload()`、`on_disable()`（运行期间被停用后调用；释放插件持有的资源）
+- `should_apply(context) → bool`，或声明式的 `applies_to = {agent_names, model_patterns}`
+- `contribute_commands()`：自定义的 `##command##` 处理函数
+- `contribute_termination_check()`：可插拔的停止条件
+- `pre_llm_call(messages, **kwargs) → list[dict] | None`
+- `post_llm_call(messages, response, usage, **kwargs) → str | None`
+- `pre_tool_dispatch(call, context) → ToolCallEvent | None`
+- `pre_tool_execute(args, **kwargs) → dict | None`
+- `post_tool_execute(result, **kwargs) → ToolResult | None`
+- `pre_subagent_run(task, **kwargs) → str | None`
+- `post_subagent_run(result, **kwargs) → Any | None`
+- 只通知、不等结果的 callback，例如 `on_agent_start`、`on_agent_stop`、`on_event`、`on_interrupt`、`on_task_promoted`、`on_compact_start`、`on_compact_end`。
 
-`pre_*` hook 可以丢出 `PluginBlockError("message")` 来终止操作；那段消息会成为该调用的结果，该轮会继续。
+`pre_*` hook 可以抛出 `PluginBlockError("message")` 来中止操作，那段消息会成为该调用的结果，该轮会继续。`post_llm_call` 的改写比较特别：插件改了最终的助手文字时，运行时会发出 `assistant_message_edited` activity 标记，让界面能显示这段文字在生成之后被修改过。
 
 ## 我们怎么实现它
 
-`PluginManager.notify(hook, **kwargs)` 会迭代所有已注册且已启用的 plugins，并依序 await 每一个有对应方法的实现。`bootstrap/plugins.py` 会在 Agent 启动时加载 config 宣告的 plugins；package 宣告的 plugins 则可透过 `kohaku.yaml` 被发现。
+`PluginManager` 在每次调用 hook 之前，依启用状态与 `should_apply(context)` 筛选插件。`bootstrap/plugins.py` 会在 agent 启动时加载 config 声明的插件；包声明的插件可通过 `kohaku.yaml` 被发现。
+
+hook 之外还有两个扩展点：
+
+- **控制器命令。** 插件与包可以在控制器的命名空间注册自定义的 `##name##` 命令。
+- **终止投票者。** 插件可以提供一个接收 `TerminationContext` 的检查函数；任何一个检查函数都能停止运行。
 
 ## 因此你可以做什么
 
@@ -71,11 +77,11 @@ plugin 是在 *不 fork 任何模块* 的前提下加行为的主要方式。
 - **Token 记帐**。 用 `post_llm_call` 统计 token 并写进外部储存。
 - **无缝记忆**。 用 `pre_llm_call` 对历史事件做 embedding lookup，把相关上下文插到前面；本质上就是不透过工具调用，直接对 session history 做 RAG。
 - **智慧护栏**。 用 `pre_tool_execute` plugin 跑一个小型的 *nested Agent*，判断某个动作能不能做。plugin 是 Python，Agent 也是 Python，所以这是合法的。参见 [patterns](../patterns.md)。
-- **Prompt 组合**。 用 plugin 的 `get_prompt_content` 注入由 Creature 的记忆或 session metadata 动态推导出的指示。
+- **Prompt 组合**。 用 plugin 的 `get_prompt_content` 注入由生物的记忆或 session metadata 动态推导出的指示。
 
 ## 不要被边界绑住
 
-plugin 是可选的。没有 plugin 的 Creature 也能正常运作。但当你开始觉得「我需要一种遍布整个回圈的新行为」，答案几乎总是 plugin，而不是新模块。
+plugin 是可选的。没有 plugin 的生物也能正常运作。但当你开始觉得「我需要一种遍布整个回圈的新行为」，答案几乎总是 plugin，而不是新模块。
 
 ## 延伸阅读
 

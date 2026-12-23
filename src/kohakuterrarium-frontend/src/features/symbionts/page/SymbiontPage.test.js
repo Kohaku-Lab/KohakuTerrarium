@@ -1,11 +1,12 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { ElMessageBox } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { symbiontsAPI } from "@/features/symbionts/api"
 import SymbiontPage from "@/features/symbionts/page/SymbiontPage.vue"
-import { useTabsStore } from "@/stores/tabs"
+import { UNDO_MS } from "@/features/symbionts/store/useForget"
+import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 vi.mock("@/features/symbionts/api", () => ({
   symbiontsAPI: {
@@ -17,10 +18,6 @@ vi.mock("@/features/symbionts/api", () => ({
     end: vi.fn(),
     forget: vi.fn(),
   },
-}))
-vi.mock("element-plus", async (original) => ({
-  ...(await original()),
-  ElMessageBox: { confirm: vi.fn() },
 }))
 
 const by = (wrapper, id) => wrapper.find(`[data-test="${id}"]`)
@@ -67,7 +64,6 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation(async () => Object.assign(row, { left: NOW, here: false, waiting: false }))
   symbiontsAPI.forget.mockReset().mockResolvedValue()
-  ElMessageBox.confirm.mockReset().mockResolvedValue()
 })
 afterEach(() => {
   wrapper?.unmount()
@@ -145,15 +141,43 @@ describe("SymbiontPage", () => {
     expect(by(wrapper, "symbiont-older").exists()).toBe(false)
   })
 
-  it("ends its stay, after which only the record can be deleted", async () => {
+  it("ends its stay at once, after which only the record can be deleted", async () => {
     await open()
     await by(wrapper, "symbiont-end").trigger("click")
+    expect(by(wrapper, "symbiont-end").attributes("disabled")).toBeDefined()
     await flushPromises()
     expect(symbiontsAPI.end).toHaveBeenCalledWith("s1")
     expect(by(wrapper, "symbiont-text").exists()).toBe(false)
+    expect(symbiontsAPI.forget).not.toHaveBeenCalled()
+  })
+
+  it("deletes the record when the time to undo is over, also with the page closed", async () => {
+    Object.assign(row, { left: NOW, here: false, waiting: false })
+    await open()
     await by(wrapper, "symbiont-end").trigger("click")
-    await flushPromises()
-    expect(symbiontsAPI.forget).toHaveBeenCalledWith("s1")
     expect(wrapper.emitted("gone")).toHaveLength(1)
+    wrapper.unmount()
+    await vi.advanceTimersByTimeAsync(UNDO_MS - 1)
+    expect(symbiontsAPI.forget).not.toHaveBeenCalled()
+    expect(useNotificationsStore().toasts).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(symbiontsAPI.forget).toHaveBeenCalledWith("s1")
+    expect(useNotificationsStore().toasts).toHaveLength(0)
+  })
+
+  it("opens again when the deletion is taken back", async () => {
+    Object.assign(row, { left: NOW, here: false, waiting: false })
+    await open()
+    await by(wrapper, "symbiont-end").trigger("click")
+    const tabs = useTabsStore()
+    tabs.openTab = vi.fn()
+    useNotificationsStore().toasts[0].actions[0].run()
+    expect(tabs.openTab).toHaveBeenCalledWith({
+      kind: "symbiont",
+      id: "symbiont:s1",
+      name: "claude",
+    })
+    await vi.advanceTimersByTimeAsync(UNDO_MS)
+    expect(symbiontsAPI.forget).not.toHaveBeenCalled()
   })
 })

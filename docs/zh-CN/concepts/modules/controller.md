@@ -11,8 +11,8 @@ tags:
 
 ## 它是什么
 
-**控制器 (controller)** 是Creature的推理回圈。它从队列取出事件，要求
-LLM 响应，派发返回的工具与子 Agent调用，收集结果，然后决定是否继续
+**控制器 (controller)** 是生物的推理回圈。它从队列取出事件，要求
+LLM 响应，派发返回的工具与子 Agent 调用，收集结果，然后决定是否继续
 回圈。
 
 它*不是*「大脑」。大脑是 LLM。控制器是那层很薄的代码，负责让
@@ -24,7 +24,7 @@ LLM 是无状态的：你喂它消息，它吐回更多消息。Agent 是有状�
 有正在执行的工具、被派生出的子 Agent、持续进来的事件、逐步累积的回
 合。总得有某个东西把两者桥接起来。
 
-没有控制器的话，一个 Creature不是会坍缩成单次 LLM round-trip（聊天机器
+没有控制器的话，一只生物不是会坍缩成单次 LLM round-trip（聊天机器
 人），就是每种 Agent 设计都得自己写一套胶水。控制器就是那个把
 「LLM + 回圈 + 工具」变成可重用底层，而不是一次性拼装胶水的关键零件。
 
@@ -47,7 +47,7 @@ loop:
 
 有三个设计选择值得点名：
 
-- **单一事件锁**。 每个 Creature同一时间只会跑一个 LLM 回合。触发器可
+- **单一事件锁**。 每只生物同一时间只会跑一个 LLM 回合。触发器可
   以自由触发，但它们只会排进队列，不会中断当前回合。
 - **可堆叠 batching**。 一阵相似事件突发时（例如同一个 tick 有两个
   工具完成），会合并成同一回合。
@@ -65,7 +65,7 @@ loop:
 ## 我们怎么实现它
 
 主要类别是 `Controller`（`core/controller/controller.py`）。它持有事件用的
-`asyncio.Queue`、LLM 输出串流的 parser 状态机，以及对Creature
+`asyncio.Queue`、LLM 输出串流的 parser 状态机，以及对生物
 `Registry`（工具）、`SubAgentManager`、`Executor` 与
 `OutputRouter` 的参照。
 
@@ -93,7 +93,7 @@ loop:
 
 ## 不要被它框住
 
-没有控制器的 Creature是说不通的：没有回圈就没有 Agent。但回圈的*形状*
+没有控制器的生物是说不通的：没有回圈就没有 Agent。但回圈的*形状*
 是可以谈的。plugin hook（`pre_llm_call`、`post_llm_call`、
 `pre_tool_execute`、…）让你能从外部重写回圈中的每一步，而不必碰
 `Controller` 类别本身。见 [插件](plugin.md)。

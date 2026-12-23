@@ -15,6 +15,18 @@ running on remote **worker** machines. This guide is the practical
 how-to. For the design rationale see
 [Concepts → Laboratory](../concepts/laboratory.md).
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Let other machines join | | | `kt serve start --mode lab-host` on the first machine |
+| Join a machine | Settings → **Sites** → **Spawn client…** writes the command | | `kt lab-client` on the second machine |
+| Start a creature on it | **New session** → **Run on** | | |
+| Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
+| Disconnect or block it | Settings → **Sites** → the machine's menu | | |
+
+**Sites**, **Run on** and **Manage on** appear on a server that runs with `--mode lab-host`.
+
 ## When to use it
 
 Use lab-host mode when:
@@ -165,7 +177,8 @@ again. To keep a worker independent of the host, log Codex in on the
 worker.
 
 A worker can ask the host only for what running a creature takes, and
-other workers only for channel messages.
+other workers only for channel messages. A creature of a worker can have the
+host start a child on another worker, but not on the host itself.
 
 ## Spawn a creature on a worker
 
@@ -513,9 +526,9 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 To give a worker a Codex login of its own, log in on the worker:
 
 1. Settings → Providers → set **Manage on:** to your worker.
-2. Click **Codex login**. The OAuth browser opens *on the worker's
-   machine* (or prints a device-code URL if headless).
-3. Complete the flow. Token lands in
+2. Click **Codex login**. It shows an address and a code of the worker; enter
+   the code on any device.
+3. The login lands in
    `<worker --home-dir>/codex-auth.json`.
 4. Spawn any creature on that worker with a Codex-backed model;
    it picks up the local token via the local-first IdentityCache.

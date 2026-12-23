@@ -3,8 +3,8 @@
 One fat journey simulating a real user configuring the framework
 through the Settings UI, driven through the real FastAPI app via
 ``fastapi.testclient.TestClient``. Mirrors the call sequence the Vue
-frontend's ``settingsAPI`` (``src/kohakuterrarium-frontend/src/utils/
-api.js``) makes when an operator opens the Settings page and wires up
+frontend's ``settingsAPI`` (``src/kohakuterrarium-frontend/src/platform/
+api/api.js``) makes when an operator opens the Settings page and wires up
 their environment end to end.
 
 Everything runs for real: ``create_app()``, a real

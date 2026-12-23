@@ -3,18 +3,15 @@
 from collections.abc import Iterable
 from typing import Any
 
-from kohakuterrarium.core.compact.window import request_tokens
 from kohakuterrarium.core.conversation.slips import placed_slips
 from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.memory.compaction import all_of, shared_notes
 from kohakuterrarium.core.memory.kept.notes import kept_of
 from kohakuterrarium.core.memory.model import (
     CREATURE,
-    FORMER_TOOL_NAME,
     KEPT,
     OUTSIDE,
     TEAM,
-    TOOL_NAME,
     NoteChange,
     Pair,
 )
@@ -34,17 +31,8 @@ from kohakuterrarium.core.slips.model import Slip
 
 NOTES_SOURCE = "memory"
 BLOCK_KEY = "block"
-REMINDER_KEY = "reminder"
 _CHANGE_KEY = "change"
 TEAM_KEY = "team"
-
-# The reminder comes at this part of the size at which compaction starts.
-REMIND_AT = 0.8
-REMINDER = (
-    "[Much of the context is used, and it will be summarized before it is full. A "
-    "summary loses exact values, wording and open points. Write what you still need "
-    "into your memory now, unless it is there already, then go on with your task.]"
-)
 
 
 def mark_slip(agent: Any, slip: Slip, pair: Pair | None) -> None:
@@ -77,19 +65,16 @@ def note_slips(agent: Any, waiting: Iterable[Slip] = ()) -> list[Slip]:
         return []
     messages = agent.controller.conversation.get_messages()
     known = [slip for message in messages for slip in placed_slips(message.metadata)]
-    known = [slip for slip in (*known, *waiting) if slip.source == NOTES_SOURCE]
-    keys = {slip.key for slip in known}
+    keys = {s.key for s in (*known, *waiting) if s.source == NOTES_SOURCE}
     slips: list[Slip] = []
     begins = all(message.role != "assistant" for message in messages)
     if begins and BLOCK_KEY not in keys and (block := block_slip(agent)):
         slips.append(block)
-        known.append(block)
-    if BLOCK_KEY not in {slip.key for slip in (*slips, *waiting)}:
+    has_block = BLOCK_KEY in {slip.key for slip in (*slips, *waiting)}
+    if not has_block:
         slips += _change_slips(agent, notes)
         if (team := team_of(agent)) and (news := _team_slip(team, notes)):
             slips.append(news)
-    if REMINDER_KEY not in keys and _nearly_full(agent, notes):
-        slips.append(Slip(REMINDER, NOTES_SOURCE, REMINDER_KEY))
     return slips
 
 
@@ -182,14 +167,3 @@ def _change_slip(change: NoteChange, head: str, ids: list[str], budget: int) -> 
         "Read the note before you rely on it.]"
     )
     return Slip(text, NOTES_SOURCE, key, meta={**meta, "told": told_ids([change])})
-
-
-def _nearly_full(agent: Any, notes: Notes) -> bool:
-    """Whether a compaction is near for a creature that can write notes."""
-    config = getattr(getattr(agent, "compact_manager", None), "config", None)
-    if config is None or not config.enabled or not config.max_tokens:
-        return False
-    if not any(agent.registry.get_tool(n) for n in (TOOL_NAME, FORMER_TOOL_NAME)):
-        return False
-    limit = config.max_tokens * config.threshold * REMIND_AT
-    return request_tokens(agent.controller) >= limit

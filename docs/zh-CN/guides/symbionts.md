@@ -10,11 +10,20 @@ tags:
 # 共生者
 
 共生者（Symbiont）是在自己的程序里运行的 Agent（Claude Code、Codex，或任何能跑 shell 命令的 Agent），
-来拜访你的一个会话，或[管理整个 KT](#整个-kt)。在图和聊天里，它是有自己名字的成员：Creature 可以写给它，它可以写给 Creature，你也可以写给
+来拜访你的一个会话，或[管理整个 KT](#整个-kt)。在图和聊天里，它是有自己名字的成员：生物可以写给它，它可以写给生物，你也可以写给
 两边。它不需要插件，也不需要支持任何协议，只需要 `kt-link` 命令。
 
-这和[外部 Creature](external-creatures.md)不同：外部 Creature 由 KT 启动并驱动另一个 harness；共生者则由你或别人
+这和[外部生物](external-creatures.md)不同：外部生物由 KT 启动并驱动另一个 harness；共生者则由你或别人
 启动，不归 KT 管。
+
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | ktui | 命令行 |
+|---|---|---|---|
+| 邀请代理进入一个会话 | 代理列表的 **+** → **外面的 Agent**，或关系图 → **添加** → **邀请 Agent** | `/invite`，或在 Graph 页按 `i` | `kt link invite` |
+| 请代理来管理整个 KT | 设置 [Gem](gems.md) 的第一步 → **请外面的 Agent 来管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| 看邀请了谁 | 邀请窗口 → **已邀请** | `/invite` | `kt link list` |
+| 请它离开 | 邀请窗口 → **请它离开** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
 
 ## 邀请
 
@@ -51,21 +60,24 @@ Codex 需要两样东西。它的沙盒不能联网，所以在 `~/.codex/rules/
 prefix_rule(pattern = ["kt-link"], decision = "allow")
 ```
 
-另外，只有带 `codex queue` 的版本叫得醒；你的版本没有时，`kt-link wait --wake codex` 会直接说。
+这条规则只对单纯的 `kt-link` 命令有效。在 Windows 上，命令里有管道、`$` 或 `Start-Process`，或文字里有弯引号、长破折号（`’`、`“`、`—`）时，Codex 会挡下来。
+
+另外，只有带 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本没有时，`kt-link wait --wake codex` 会直接说。
+Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 
 ## 普通与特权
 
-不管邀请写的是哪一种，共生者都能写给每只 Creature、使用频道、写给你。种类只决定它能怎么改动群组，规则和 Creature 相同：
+不管邀请写的是哪一种，共生者都能写给每只生物、使用频道、写给你。种类只决定它能怎么改动群组，规则和生物相同：
 
 | | 普通 | 特权 |
 |---|---|---|
-| 给 Creature 和你发消息 | 可以 | 可以 |
+| 给生物和你发消息 | 可以 | 可以 |
 | 开放频道：听、写、往回读 | 可以 | 可以 |
 | 关闭的频道 | 是成员时可以 | 可以 |
-| 加入 Creature、建立频道、接线 | 自己的团队 | 整张图 |
-| 停止或移除 Creature | 自己的团队 | 其他特权节点以外的全部 |
+| 加入生物、建立频道、接线 | 自己的团队 | 整张图 |
+| 停止或移除生物 | 自己的团队 | 其他特权节点以外的全部 |
 
-在会话里的 Agent 只看得到这个会话，不能读某只 Creature 的完整聊天，也不能动 KT 的设置；文件方面，只有它自己的程序原本就碰得到的。
+在会话里的 Agent 只看得到这个会话，不能读某只生物的完整聊天，也不能动 KT 的设置；文件方面，只有它自己的程序原本就碰得到的。
 
 ## 整个 KT
 
@@ -74,14 +86,14 @@ prefix_rule(pattern = ["kt-link"], decision = "allow")
 
 - 它看得到每个会话，运行中和已保存的都有；可以开新的、重新打开已保存的，也可以改动、停止和结束它们。它开的
   会话和 Gem 开的一样，运行命令时不会问；实验室和历史里会标“由谁开的”。
-- 它用自己的名字写给每只 Creature，也回答它们的问题。
-- Creature 请求许可时，它可以允许或拒绝，你自己的会话也包括在内。
+- 它用自己的名字写给每只生物，也回答它们的问题。
+- 生物请求许可时，它可以允许或拒绝，你自己的会话也包括在内。
 - 它有一份自己接下的工作清单，你看得到。
 - 它开过或写过的会话结束一轮、失败或提问时，它会收到消息。你自己的会话里发生的事，以及正在等的许可请求，
   都不会叫醒它；它去看的时候才会知道。
 
 它在的时候，侧边栏有它的一行。打开后是一条时间线：你们说的话、它做的事和它收到的消息，下面可以写给它。30
-分钟没有动静，这一行就会消失，它的下一个命令会让它回来。按**请它离开**就结束；它做过的事仍可从**邀请 Agent**里打开，直到你删除记录。
+分钟没有动静，这一行就会消失，它的下一个命令会让它回来。按**请它离开**就结束；它做过的事仍可从**邀请 Agent**里打开，直到你删除记录；删除后几秒内可以撤销。
 
 只有你愿意让它直接操作那台电脑的 Agent，才这样邀请：它可以通过会话运行任何命令。在 [laboratory](laboratory.md) 的 host 上，它管理的是 host 上的会话，不是各 worker 上的。
 
@@ -90,20 +102,21 @@ prefix_rule(pattern = ["kt-link"], decision = "allow")
 | 命令 | |
 |---|---|
 | `kt-link who` | 谁在这里、有哪些频道 |
-| `kt-link send NAME "text"` | 写给一只 Creature；也可以写 `'#channel'` 和 `user` |
+| `kt-link send NAME "text"` | 写给一只生物；也可以写 `'#channel'` 和 `user` |
+| `kt-link send '#channel' "text" --reply '#1a2b3c'` | 回复频道里的某一条消息，会带上引用；编号就在发送者后面 |
 | `kt-link ask NAME "text"` | 同上，并等它回答 |
 | `kt-link wait` | 有人写给它时结束，并打印消息 |
 | `kt-link read --last 20`、`--after 14:30` | 读说过的话，不在时的也读得到 |
 | `kt-link listen '#name'`、`mute '#name'` | 听或不听某个频道 |
-| `kt-link tools`、`call TOOL JSON` | 它能用的群组工具 |
-| `kt-link spawn CONFIG "task"` | 加入一只自己的 Creature |
+| `kt-link tools`、`call TOOL "NAME=VALUE"` | 它能用的群组工具 |
+| `kt-link spawn CONFIG "task"` | 加入一只自己的生物 |
 | `kt-link leave` | 离开 |
 
 管理整个 KT 时，名字是 `SESSION` 或 `SESSION/CREATURE`，工具和 Gem 的相同，另外有这些不同：
 
 | 命令 | |
 |---|---|
-| `kt-link who` | 每个运行中的会话和里面的 Creature |
+| `kt-link who` | 每个运行中的会话和里面的生物 |
 | `kt-link read SESSION --last 3` | 读某个会话说过的话，已保存的也可以 |
 | `kt-link listen SESSION`、`mute SESSION` | 听或不听某个会话 |
 | `kt-link wait --only SESSION` | 只等那里的消息 |
@@ -121,8 +134,8 @@ Claude Code 这类工具会注意到后台命令结束了。在 Codex 里，`kt-
 - 共生者不在时，不会替它存消息。会话照常保留历史，回来的共生者用 `kt-link read` 自己读。
 - 30 分钟完全没有动静，它就离开图。它的下一个命令会让它以同样的名字、同样的聊天回来，KT 重新启动后也一样。
 - 它不属于保存的团队：恢复会话时不会等它。
-- 它离开后，它加入的 Creature 会留下。
-- KT 不计算也不限制共生者和 Creature 之间的消息数。两个有消息就回的 Agent 可能会一直聊下去，请告诉它们何时停。
+- 它离开后，它加入的生物会留下。
+- KT 不计算也不限制共生者和生物之间的消息数。两个有消息就回的 Agent 可能会一直聊下去，请告诉它们何时停。
 
 要请它离开，用**邀请 Agent**里的名单、ktui 的 `/invite`，或 `kt link list` 和 `kt link remove NAME`（管理整个 KT 的加上 `--kt`）。之后它的密钥就打不开任何东西。
 

@@ -26,6 +26,15 @@ browser 外掛。
 [工具](../concepts/modules/tool.md)。瀏覽器由外掛擁有，工具也由外掛提供；
 框架核心本身沒有任何瀏覽器相關的東西。
 
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
+|---|---|---|---|
+| 安裝它需要的東西 | | | `pip install "kohakuterrarium[browser-use]"`、`playwright install chromium` |
+| 為執行中的一隻生物打開、改選項 | 工作階段的 **設定** → **工具與外掛** → **外掛** → `browser` | `/plugin` → `browser` | |
+| 每個新工作階段的預設 | 設定 → **工具與外掛** → **外掛** → `browser` | | |
+| 寫進生物本身 | **Studio** → 該生物 | | 生物設定的 `plugins:` |
+
 ## 安裝
 
 瀏覽器是選用的 extra。沒裝它的框架照樣能正常啟動，只有瀏覽器工具會失敗，
@@ -61,8 +70,8 @@ plugins:
 
 ### 執行期間
 
-每個生物都會發現這個外掛，所以可以在執行中的工作階段把它打開：在聊天裡輸入
-`/plugin enable browser`，或使用網頁 UI 的 Plugins 分頁（也能在那裡編輯它的
+每隻生物都會發現這個外掛，所以可以在執行中的工作階段把它打開：在聊天裡輸入
+`/plugin enable browser`，或使用網頁 UI 裡工作階段的 **設定 → 工具與外掛**（也能在那裡編輯它的
 options）。修改過的 options 從下一次瀏覽器呼叫開始生效：目前的瀏覽器關閉，
 等舊的關閉完成後，再用新的 options 啟動一個（同一個設定檔上絕不會同時跑兩個
 瀏覽器，見下文「瀏覽器保留什麼、何時重來」）。外掛停用期間修改的 options 會被保留，
@@ -472,7 +481,7 @@ options；除非你把框架的政策傳進去，否則它不套用任何框架�
 **感知框架**的入口接收工具的 `ToolContext`，並套用和 `browser_*` 工具相同的檢查：
 
 - **在插件檢查之下讀取。** `kohakuterrarium.builtins.plugins.browser.reading` 裡的
-  `await read_page_for(context, url, options)` 在自己的瀏覽器裡讀取，不論這個生物
+  `await read_page_for(context, url, options)` 在自己的瀏覽器裡讀取，不論這隻生物
   有沒有啟用瀏覽器插件。sandbox 要求 OS 層級隔離，或 `options` 要求了沒有主機資源
   的生物不能用的東西（見[多使用者主機](#多使用者主機)）時，它在啟動任何東西之前就
   拒絕；這樣的生物只用內附的 Chromium。每個連線都依 sandbox 的網路規則判斷，也不
@@ -494,7 +503,7 @@ options；除非你把框架的政策傳進去，否則它不套用任何框架�
 不是回傳錯誤文字：URL 被拒或重新導向被擋時拋 `NavigationBlockedError`，載入超過
 `nav_timeout_s` 時拋 `BrowserTimeoutError`，載入失敗或 URL 只觸發下載時拋
 `NavigationError`；讀取期間因 sandbox 現在拒絕而被代理切斷的連線也拋
-`NavigationBlockedError`。它在一個生物永遠看不到的暫時分頁裡執行：不在分頁清單裡，
+`NavigationBlockedError`。它在一隻生物永遠看不到的暫時分頁裡執行：不在分頁清單裡，
 不改變目前的分頁與它的 ref，不論從哪條路徑結束都會被關閉。它開啟的對話框會被關掉
 （dismiss），它開始的下載會被取消，它開啟的視窗會被關閉；這段期間生物的某個分頁
 開啟的視窗照常成為分頁。
@@ -548,7 +557,7 @@ async def summarize_page(url: str, context) -> str:
   存下來。
 - 密鑰一步設定，只有 `input` 與 `change` 事件、沒有按鍵事件，所以需要按鍵事件的
   欄位無法接收密鑰。密鑰只會輸入到 `input` 與 `textarea`，不會輸入到富文字編輯器。
-- 每個生物一個瀏覽器；它的呼叫一次只跑一個。
+- 每隻生物一個瀏覽器；它的呼叫一次只跑一個。
 - 只支援 Chromium，透過 Playwright。
 - 下載上限約束的是工作階段保留的檔案。超過上限的檔案會先完整下載再刪除，所以它們
   不約束下載進行中的磁碟用量與流量；Chromium 自己的暫存下載檔、設定檔與快取也不在

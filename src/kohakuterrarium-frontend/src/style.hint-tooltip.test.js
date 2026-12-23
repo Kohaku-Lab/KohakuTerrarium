@@ -1,18 +1,15 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
-import moduleEditFormSource from "@/components/panels/modules/ModuleEditForm.vue?raw"
-import modulesPanelSource from "@/components/panels/modules/ModulesPanel.vue?raw"
+import moduleEditFormSource from "@/features/settings/modules/ModuleEditForm.vue?raw"
 
 const styleSource = readFileSync("src/style.css", "utf8")
 
 describe("descriptive hint tooltip contracts", () => {
   it("marks every module documentation tooltip with the bounded hint class", () => {
-    const tooltipTags = `${modulesPanelSource}\n${moduleEditFormSource}`.match(
-      /<el-tooltip\b[^>]*>/g,
-    )
+    const tooltipTags = moduleEditFormSource.match(/<el-tooltip\b[^>]*>/g)
 
-    expect(tooltipTags).toHaveLength(3)
+    expect(tooltipTags).toHaveLength(1)
     for (const tag of tooltipTags) {
       expect(tag).toContain('popper-class="kt-hint-tooltip"')
     }

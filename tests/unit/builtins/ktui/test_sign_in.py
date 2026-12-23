@@ -107,15 +107,20 @@ async def test_an_unknown_provider_is_said():
 class _Login:
     """``login_async`` that publishes its addresses and waits for ``result``."""
 
-    def __init__(self, monkeypatch):
+    def __init__(self, monkeypatch, browser=True):
         self.state = "none"
+        self.ways: list[str] = []
         self.result = asyncio.get_running_loop().create_future()
         monkeypatch.setattr(mod, "login_async", self)
+        monkeypatch.setattr(mod, "has_browser", lambda: browser)
 
-    async def __call__(self, on_device_code, on_browser_url):
+    async def __call__(self, on_device_code, on_browser_url, way):
         self.state = "running"
-        on_browser_url("https://auth.example/authorize?x=1")
-        on_device_code("https://auth.example/device", "ABCD-1234", 900)
+        self.ways.append(way)
+        if way == "browser":
+            on_browser_url("https://auth.example/authorize?x=1")
+        else:
+            on_device_code("https://auth.example/device", "ABCD-1234", 900)
         try:
             return await self.result
         except asyncio.CancelledError:
@@ -131,11 +136,16 @@ async def _until(check):
     raise AssertionError("never happened")
 
 
-async def test_the_card_shows_the_addresses_and_closes_once_signed_in(monkeypatch):
-    login, shell = _Login(monkeypatch), _Shell()
+@pytest.mark.parametrize("browser", [True, False])
+async def test_the_card_shows_one_way_and_closes_once_signed_in(monkeypatch, browser):
+    login, shell = _Login(monkeypatch, browser), _Shell()
     task = asyncio.create_task(shell.sign_in.provider("codex"))
-    await _until(lambda: "ABCD-1234" in shell.node.body)
-    assert "(https://auth.example/authorize?x=1)" in shell.node.body
+    await _until(lambda: "auth.example" in shell.node.body)
+    assert ("(https://auth.example/authorize?x=1)" in shell.node.body) == browser
+    assert ("ABCD-1234" in shell.node.body) != browser
+    assert ("gave you this code, cancel" in shell.node.body) != browser
+    offered = [action["id"] for action in shell.asked[0].actions]
+    assert offered == (["copy", "code", "cancel"] if browser else ["copy", "cancel"])
     login.result.set_result({"status": "ok"})
     assert await asyncio.wait_for(task, 5)
     assert shell.said == [("codex: signed in", "success")]
@@ -166,6 +176,22 @@ async def test_copying_the_address_keeps_the_card(monkeypatch):
     assert not await asyncio.wait_for(shell.sign_in.provider("codex"), 5)
     assert shell.copied == ["https://auth.example/authorize?x=1"]
     assert len(shell.asked) == 2
+
+
+async def test_a_code_can_take_the_place_of_the_browser(monkeypatch):
+    login = _Login(monkeypatch)
+
+    async def by_code():
+        await _until(lambda: login.state == "running")
+        return "code"
+
+    shell = _Shell(by_code())
+    task = asyncio.create_task(shell.sign_in.provider("codex"))
+    await _until(lambda: "ABCD-1234" in shell.node.body)
+    assert "authorize" not in shell.node.body
+    assert login.ways == ["browser", "code"]
+    login.result.cancel()
+    await asyncio.wait({task})
 
 
 async def test_leaving_ktui_ends_the_sign_in(monkeypatch):

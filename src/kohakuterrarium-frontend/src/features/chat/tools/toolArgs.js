@@ -1,0 +1,86 @@
+/** The one-line argument summary of a tool call, with the file it names set apart. */
+
+import { parseLocalPath } from "@/features/chat/markdown/localPaths.js"
+
+const PATH_KEYS = new Set(["path", "file_path", "filename", "notebook_path"])
+// Tools whose path is always a file, whatever its name looks like.
+const FILE_TOOLS = new Set([
+  "read",
+  "write",
+  "edit",
+  "multi_edit",
+  "notebook_read",
+  "notebook_edit",
+])
+const MAX_VALUE = 50
+// Tools whose result has its own card in the chat; only these arguments say anything beside it.
+const CARD_TOOL_ARGS = {
+  canvas: ["title", "path"],
+  // Former names of `canvas`, in sessions recorded before.
+  show_app: ["title"],
+  canvas_image: ["path"],
+}
+
+// Tools that take a list of steps, each naming what it does.
+const STEP_TOOLS = new Set(["computer_do"])
+
+/** A value in words: steps as what they do, other lists and objects as JSON. */
+function textOf(value) {
+  if (!value || typeof value !== "object") return value
+  const steps = Array.isArray(value) && value.length && value.every((step) => step?.do)
+  return steps ? value.map((step) => step.do).join(", ") : JSON.stringify(value)
+}
+
+function argsOf(call) {
+  if (typeof call.args !== "string") return call.args || {}
+  try {
+    const parsed = JSON.parse(call.args)
+    return parsed && typeof parsed === "object" ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function fileTarget(call, args, value) {
+  let target = parseLocalPath(value, "link")
+  if (!target && FILE_TOOLS.has(call.name) && !/[\\/]$|^[a-z][a-z\d+.-]+:|^[\\/]{2}/i.test(value))
+    target = { path: value, line: null, endLine: null }
+  if (!target) return null
+  // `read` counts lines from zero.
+  const offset = Number(args.offset)
+  if (call.name === "read" && offset > 0 && !/\.pdf$/i.test(target.path)) {
+    const limit = Number(args.limit)
+    return { ...target, line: offset + 1, endLine: limit > 1 ? offset + limit : null }
+  }
+  return target
+}
+
+/** `[{text, file}]`: pieces to show in order; `file` is `{path, line, endLine}` on the path's piece. */
+export function toolArgPieces(call) {
+  if (!call.args) return []
+  const args = argsOf(call)
+  const shownKeys = CARD_TOOL_ARGS[call.name]
+  if (!args) return shownKeys ? [] : [{ text: String(call.args).slice(0, 80), file: null }]
+  if (
+    !shownKeys &&
+    typeof call.args === "string" &&
+    !STEP_TOOLS.has(call.name) &&
+    !Object.keys(args).some((key) => PATH_KEYS.has(key))
+  )
+    return [{ text: call.args.slice(0, 80), file: null }]
+  return Object.entries(args)
+    .filter(([key, value]) => (shownKeys ? shownKeys.includes(key) : key !== "info" || value))
+    .flatMap(([key, raw]) => {
+      const value = textOf(raw)
+      const long = typeof value === "string" && value.length > MAX_VALUE
+      const shown = long ? `${value.slice(0, MAX_VALUE)}...` : value
+      const file =
+        PATH_KEYS.has(key) && typeof value === "string" ? fileTarget(call, args, value) : null
+      if (!file) return [{ text: `${key}=${shown} `, file: null }]
+      return [
+        { text: `${key}=`, file: null },
+        { text: String(shown), file },
+        { text: " ", file: null },
+      ]
+    })
+}

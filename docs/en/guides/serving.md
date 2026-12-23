@@ -15,6 +15,18 @@ Three commands: `kt web` (foreground web server), `kt app` (desktop window via p
 
 Concept primer: [agent as a Python object](../concepts/python-native/agent-as-python-object.md). The serving layer is just another consumer of the core runtime.
 
+## Where to set it
+
+| To do | Web page, desktop app | Command line |
+|---|---|---|
+| Start, stop, see the server | | `kt serve start`, `stop`, `restart`, `status` |
+| Choose address and port | | `--host`, `--port` of `kt serve start` and `kt web` |
+| Read its log | A session's **Debug** page | `kt serve logs` |
+| Start it with the machine (Linux) | | `kt service install` |
+| Use it from other devices | Settings → **Use from outside** | `kt serve tunnel` |
+| [Run creatures in a process of their own](#creatures-in-a-process-of-their-own) | Settings → **Creature runtime** → **Where creatures run** | `kt config node set process separate` |
+| With their own process: restart the creatures, not the page | Settings → **Creature runtime** → **Restart the creatures** | |
+
 ## Which one do I want?
 
 | Surface | Lifecycle | When |
@@ -103,14 +115,14 @@ Frontend HMR hits the daemon API, daemon outlives the terminal, you get both.
 
 All three surfaces expose the same FastAPI app:
 
-- REST endpoints under `/api/agents`, `/api/terrariums`, `/api/creatures`, `/api/channels`, `/api/configs`, `/api/sessions`
+- REST endpoints under `/api/sessions`, `/api/catalog`, `/api/projects`, `/api/files`, `/api/settings`
 - WebSocket endpoints for streaming chat, channel observation, log tailing
 
 Full endpoint list: [Reference / HTTP API](../reference/http.md).
 
 ## When the server stops responding
 
-Every session in a server shares one event loop, so code that never yields holds up all of them. Server processes (`kt web`, `kt serve`, `kt app`, lab workers) watch their own loop. If it has not responded for 500 ms, they write a warning to `~/.kohakuterrarium/logs/kt.log` and to the server's stderr (`kt serve logs`):
+Every session in a server shares one event loop, so code that never yields holds up all of them. Server processes (`kt web`, `kt serve`, `kt app`, lab workers) watch their own loop. If it has not responded for 500 ms, they write a warning to the process's own file in `~/.kohakuterrarium/logs/` and to the server's stderr (`kt serve logs`):
 
 ```
 Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, stalled_ms=530, gc_pause_ms=0, busy_threads=kt-io_2: kohakuterrarium/session/history/replay.py:312:dedupe_adjacent_duplicate_events, stalls_not_logged=0]
@@ -127,6 +139,18 @@ Records contain file names, line numbers, function names, thread names and durat
 
 `KT_LOOP_STALL_MS` sets the threshold (`0` turns the watch off) and `KT_LOOP_STALL_LOG_SECONDS` the shortest time between records. The watch uses about 0.2% of one CPU core.
 
+## Creatures in a process of their own
+
+With [`node.process: separate`](../reference/configuration.md#node-process-nodejson) the server only answers pages, and the creatures of each account run in a process beside it:
+
+- **It is busy.** A creature that blocks its process for more than 3 seconds shows as busy. Lists show what was known last, and messages are read after the step.
+- **It ends.** KT starts it again and opens its sessions. A turn that was cut off is marked, and goes on only when you press **Continue** (or send a message).
+- **It ends three times in a row while the same session works.** That session stays closed until you open it; the others come back.
+- **It ends three times within ten minutes without such a session.** It stays stopped until you press **Start again** on the page, or restart KT. Saved sessions stay listed.
+- **You restart it** in Settings (Creature runtime → Restart the creatures). The page stays, and creatures at work go on by themselves, as after a restart of the server.
+
+`~/.kohakuterrarium/logs/kt.log` has the exit code of a process that ended.
+
 ## Troubleshooting
 
 - **`kt web` prints "frontend not built".** See the build step above, or use `kt web --dev` and run `vite dev` separately.
@@ -139,7 +163,7 @@ Records contain file names, line numbers, function names, thread names and durat
 
 ## See also
 
-- [Frontend Layout](frontend-layout.md): what panels and presets are available in the UI.
+- [Frontend Layout](frontend-layout.md): the pages of a session and what opens beside the chat.
 - [Reference / HTTP API](../reference/http.md): REST + WebSocket endpoints.
 - [Reference / CLI](../reference/cli.md): `kt web`, `kt app`, `kt serve` flags.
 - [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md): planned daemon-backed workflows.

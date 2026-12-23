@@ -26,21 +26,27 @@ from kohakuterrarium.api.routes.persistence.resume.limits import (
     ResumeFolders,
     limit_resume,
 )
+from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.api.work_folders import WorkFolders
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.models import saved_models
+from kohakuterrarium.studio.node.sessions.here import ask_here, paths_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.cluster.members import saved_member
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
 from kohakuterrarium.studio.sessions.naming import name_in_meta
-from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import resumed_on
 from kohakuterrarium.terrarium.multi_node.routing import bind_home, graph_members
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class ClusterMember(BaseModel):
@@ -137,6 +143,33 @@ def with_saved_files(
     ]
 
 
+def without_deleted(
+    requested: list[ClusterMember] | None,
+    saved: list[ClusterMember] | None,
+    *,
+    primary_sid: str,
+    find: Callable[[str], Path | None],
+) -> tuple[list[ClusterMember] | None, list[ClusterMember] | None]:
+    """Leave out the members of a saved team whose session was deleted.
+
+    Looks for the files. A team of which only the primary one is left is none.
+    """
+    gone = {
+        one.sid
+        for one in saved or ()
+        if one.sid != primary_sid and find(one.file or one.sid) is None
+    }
+    if not gone:
+        return requested, saved
+    logger.warning("Deleted members of a team are left out", sessions=sorted(gone))
+    left = [
+        [one for one in members or () if one.sid not in gone]
+        for members in (requested, saved)
+    ]
+    requested, saved = (one if len(one) > 1 else None for one in left)
+    return requested, saved
+
+
 def read_saved_cluster_members(path: Path) -> list[ClusterMember] | None:
     """Read valid persisted cluster membership from a saved store.
 
@@ -150,7 +183,7 @@ def read_saved_cluster_members(path: Path) -> list[ClusterMember] | None:
         meta = read_session_meta(path)
     except Exception as exc:
         raise _corrupt_cluster_members(
-            f"Unable to read persisted cluster membership: {exc}"
+            f"Unable to read persisted cluster membership: {error_text(exc)}"
         ) from exc
     if not isinstance(meta, dict):
         raise _corrupt_cluster_members("Persisted session metadata is not an object")
@@ -323,6 +356,7 @@ async def resume_cluster(
     for member in ordered:
         if member.sid in running:
             continue
+        await wait_for_the_rest(service, paths[member.sid])
         chosen = folders[member.sid] = await limit_resume(
             work,
             paths[member.sid],
@@ -382,10 +416,10 @@ async def resume_cluster(
                     ).get(member.sid),
                     member_id=member.sid,
                 )
-                saved_here = stores_for(service)[session.session_id]
+                saved_here = paths_here(service)[session.session_id]
                 resumed[member.sid] = (
                     session.session_id,
-                    await saved_here.run(saved_here.load_meta),
+                    await asyncio.to_thread(read_session_meta, saved_here),
                     HOST_NODE,
                 )
                 saved_before.append(before)
@@ -448,9 +482,11 @@ async def resume_cluster(
                 continue
             if node == HOST_NODE:
                 if member.sid == primary_member.sid:
-                    saved_here = stores_for(service)[new_sid]
-                    await saved_here.run(
-                        saved_here.meta.update, {"cluster_members": durable_members}
+                    await ask_here(
+                        service,
+                        "sessions.note_team",
+                        name=new_sid,
+                        members=durable_members,
                     )
                 continue
             snapshot = await asyncio.to_thread(
@@ -478,7 +514,7 @@ async def resume_cluster(
         if isinstance(exc, (HTTPException, asyncio.CancelledError)):
             raise
         raise HTTPException(
-            status_code=502, detail=f"cluster member resume failed: {exc}"
+            status_code=502, detail=f"cluster member resume failed: {error_text(exc)}"
         ) from exc
 
     new_creature_ids_by_member: dict[str, list[str]] = {
@@ -585,7 +621,7 @@ async def resume_cluster(
         if isinstance(exc, (HTTPException, asyncio.CancelledError)):
             raise
         raise HTTPException(
-            status_code=502, detail=f"cluster registration failed: {exc}"
+            status_code=502, detail=f"cluster registration failed: {error_text(exc)}"
         ) from exc
 
     primary_creature_ids = new_creature_ids_by_member.get(primary_member.sid, [])
@@ -593,6 +629,8 @@ async def resume_cluster(
     try:
         if not primary_cid:
             raise RuntimeError("resumed primary creature is missing from the roster")
+        if getattr(service, "group", None) is not None:
+            await join_channels(service, [one[0] for one in resumed.values()])
         for member in ordered[1:]:
             peer_creature_ids = new_creature_ids_by_member.get(member.sid, [])
             peer_cid = peer_creature_ids[0] if peer_creature_ids else None
@@ -600,7 +638,7 @@ async def resume_cluster(
                 raise RuntimeError(
                     f"resumed member {member.sid!r} is missing from the roster"
                 )
-            # Links that came back with the members need no other channel.
+            # Members that a creator or a shared channel joins need no other one.
             team = session_scope(service, resumed[primary_member.sid][0])
             if resumed[member.sid][0] in team:
                 continue
@@ -621,7 +659,7 @@ async def resume_cluster(
         if isinstance(exc, (HTTPException, asyncio.CancelledError)):
             raise
         raise HTTPException(
-            status_code=502, detail=f"cluster relink failed: {exc}"
+            status_code=502, detail=f"cluster relink failed: {error_text(exc)}"
         ) from exc
 
     primary_new_sid, primary_meta, _ = resumed[primary_member.sid]

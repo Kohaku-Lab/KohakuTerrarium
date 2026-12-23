@@ -4,6 +4,7 @@ from functools import partial
 from typing import Any, Callable
 
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.rhythm.times import (
@@ -56,6 +57,8 @@ class Desk:
         self.places: Any = None
         # What it did since the wake began, for the diary.
         self.did: list[dict[str, Any]] = []
+        # The files of the sessions whose letters it reads in the turn it is in.
+        self.wrote: set[str] = set()
 
     # For the plugin
 
@@ -63,7 +66,9 @@ class Desk:
         return agent is not None and agent is self.agent
 
     def prompt(self) -> str:
-        return "\n\n".join(filter(None, (prompt(self._gem), self.places.prompt())))
+        everywhere = as_engine(self._service).limits is None
+        own = prompt(self._gem, everywhere=everywhere)
+        return "\n\n".join(filter(None, (own, self.places.prompt())))
 
     async def call(self, name: str, args: dict[str, Any]) -> Outcome:
         """Carry out one tool call of the Gem."""
@@ -72,7 +77,10 @@ class Desk:
             caller, name, args, book=self, worker=self._gem.settings.worker
         )
         if outcome.did:
-            self.did = [*self.did, {"at": self._now(), **outcome.did}][-DID_KEPT:]
+            did = dict(outcome.did)
+            if place := did.pop("at", ""):
+                did["place"] = place
+            self.did = [*self.did, {**did, "at": self._now()}][-DID_KEPT:]
         self._changed()
         return outcome
 
@@ -89,14 +97,23 @@ class Desk:
             when = f"; it rings at {say_time(result['ring_at'], zone)}"
         return Outcome(
             f"The user has it{when}.",
-            did={"do": "told", "result": result["id"], "text": text},
+            did={
+                "do": "told",
+                "result": result["id"],
+                "text": text,
+                **({"files": files} if files else {}),
+            },
         )
 
     def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
         return self.places.post(address, text, files)
 
-    def follow(self, path: str, *, always: bool) -> None:
+    def follow(self, path: str, *, always: bool) -> bool:
+        """Hear from a session; one it only answers writes again when it wants more."""
+        if path in self.wrote and not always:
+            return False
         self._watcher.follow(path, always=always)
+        return True
 
     def unfollow(self, path: str) -> None:
         self._watcher.unfollow(path)

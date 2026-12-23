@@ -1,7 +1,7 @@
 """Credentials for a provider, given inside ktui: ``/login``, Settings and the first run.
 
-* Codex: a card with the sign-in page and the device code while the browser sign-in runs;
-  esc or "cancel" ends it, and so does leaving ktui.
+* Codex: a card with the sign-in page, or with a code where no browser is at hand or on
+  request; esc or "cancel" ends it, and so does leaving ktui.
 * Every other provider: its API key, typed hidden.
 * :meth:`SignIn.choose` asks which provider first; "another server" adds one of your own.
 """
@@ -14,6 +14,8 @@ from kohakutui.ui import Card, Confirm, Node, Picker, Prompt
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.llm.profiles.resolve import load_backends
 from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.llm.sign_in.browser import has_browser
+from kohakuterrarium.llm.sign_in.failure import CODE_WARNING
 from kohakuterrarium.studio.identity.api_keys import (
     get_existing_key,
     list_keys_payload,
@@ -33,6 +35,7 @@ COMMON = ("openai", "anthropic", "gemini", "openrouter")
 # signed in by their own tools, or not a model provider: no key to ask for
 KEYLESS = {"grok-subscription", "credential"}
 ANOTHER = "another:"
+BY_CODE = {"id": "code", "label": "Use a code"}
 
 
 def signs_in_with_browser(backend: LLMBackend | None) -> bool:
@@ -155,9 +158,7 @@ class SignIn:
             ):
                 return True
         waiting = _Waiting()
-        login = asyncio.create_task(
-            login_async(on_device_code=waiting.device, on_browser_url=waiting.browser)
-        )
+        login = waiting.begin()
         try:
             while not login.done():
                 panel = asyncio.create_task(
@@ -174,9 +175,14 @@ class SignIn:
                         await asyncio.wait({panel})
                 if panel.cancelled():
                     break
-                if panel.result() == "copy" and waiting.url:
+                answer = panel.result()
+                if answer == "copy" and waiting.url:
                     shell.app.copy(waiting.url)
-                elif panel.result() != "copy" and not login.done():
+                elif answer == "code":
+                    login.cancel()
+                    await asyncio.gather(login, return_exceptions=True)
+                    login = waiting.begin("code")
+                elif answer != "copy" and not login.done():
                     shell.app.notify("codex: sign-in cancelled", "info")
                     return False
             try:
@@ -195,19 +201,30 @@ class SignIn:
 
 
 class _Waiting:
-    """What the card shows while the browser sign-in runs."""
+    """One sign-in as it runs, and what the card shows of it."""
 
     def __init__(self):
         self.url = ""
-        self.device_code = ""
+        self.code = ""
+        self.way = ""
         self.node: Node | None = None
+
+    def begin(self, way: str = "") -> asyncio.Task:
+        """Start the sign-in; ``way`` as in ``oauth_login``."""
+        self.url = self.code = ""
+        self.way = way or ("browser" if has_browser() else "code")
+        return asyncio.create_task(
+            login_async(
+                on_device_code=self.device, on_browser_url=self.browser, way=self.way
+            )
+        )
 
     def browser(self, url: str) -> None:
         self.url = url
         self._redraw()
 
-    def device(self, url: str, code: str, expires_in: int) -> None:
-        self.device_code = f"On any device: open {url} and enter **{code}**."
+    def device(self, url: str, code: str, seconds: int) -> None:
+        self.url, self.code = url, code
         self._redraw()
 
     def opened(self, node: Node) -> None:
@@ -220,16 +237,21 @@ class _Waiting:
             body=self._body(),
             actions=[
                 {"id": "copy", "label": "Copy the address"},
+                *([] if self.way == "code" else [BY_CODE]),
                 {"id": "cancel", "label": "Cancel"},
             ],
         )
 
     def _body(self) -> str:
-        parts = []
-        if self.url:
-            parts.append(f"Your browser opens [the sign-in page]({self.url}).")
-        if self.device_code:
-            parts.append(self.device_code)
+        if self.code:
+            parts = [
+                f"On any device: open {self.url} and enter **{self.code}**.",
+                CODE_WARNING,
+            ]
+        elif self.url:
+            parts = [f"Your browser opens [the sign-in page]({self.url})."]
+        else:
+            return "Starting the sign-in · esc cancels"
         parts.append("Waiting for you to finish there · esc cancels")
         return "\n\n".join(parts)
 

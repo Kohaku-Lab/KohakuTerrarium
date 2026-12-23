@@ -25,6 +25,7 @@ from kohakuterrarium.core.channel import ChannelRegistry
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
+from kohakuterrarium.modules.trigger.channel_text import MESSAGE_PROMPT
 from kohakuterrarium.terrarium.creature.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import (
@@ -40,6 +41,7 @@ from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.terrarium.session.merge_keys import KeyChanges
 from kohakuterrarium.terrarium.session.precopy import topology_change
+from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -49,6 +51,8 @@ if TYPE_CHECKING:
     )
 
 logger = get_logger(__name__)
+
+HOW_TO_READ = "read them with `group_channel`, action `read`"
 
 
 # Environment registration key for the Drive runtime handle. Registered
@@ -136,14 +140,13 @@ def _ensure_channel_persistence(
         )
         # Persistence payload — same shape for engine event, store
         # write, and cross-node forward.
-        wire_payload = {
-            "sender": getattr(message, "sender", ""),
-            "sender_id": getattr(message, "sender_id", None),
+        shared = {
+            **message.fields(),
             "content": content,
-            "message_id": getattr(message, "message_id", ""),
-            "timestamp": timestamp_str,
+            "metadata": dict(message.metadata or {}),
             "ts": ts,
         }
+        wire_payload = {**shared, "timestamp": timestamp_str}
         # Emit ``CHANNEL_MESSAGE`` for engine subscribers.
         live._emit(
             EngineEvent(
@@ -174,18 +177,7 @@ def _ensure_channel_persistence(
         if store is None:
             return
         try:
-            store.save_channel_message(
-                channel_name,
-                {
-                    "sender": getattr(message, "sender", ""),
-                    "sender_id": getattr(message, "sender_id", None),
-                    "content": content,
-                    "message_id": getattr(message, "message_id", ""),
-                    "metadata": dict(getattr(message, "metadata", None) or {}),
-                    "reply_to": getattr(message, "reply_to", None),
-                    "ts": ts,
-                },
-            )
+            store.save_channel_message(channel_name, shared)
         except Exception as exc:
             logger.warning(
                 "channel persistence failed",
@@ -194,7 +186,17 @@ def _ensure_channel_persistence(
                 exc_info=True,
             )
 
+    async def _find_recorded(message_id: str) -> dict | None:
+        live = engine_ref()
+        gid = getattr(channel, "_terrarium_graph_id", None)
+        store = live._session_stores.get(gid) if live is not None else None
+        if store is None:
+            return None
+        found = await store.run(store.find_channel_message, channel.name, message_id)
+        return found[1] if found else None
+
     channel.on_send(_persist)
+    channel.find_recorded = _find_recorded
     channel._terrarium_persistence_installed = True
 
 
@@ -243,7 +245,7 @@ def inject_channel_trigger(
     ``ignore_sender_id`` is the creature id whose own messages are skipped; it
     tells creatures of one name apart, which ``ignore_sender`` cannot.
     """
-    prompt = prompt or "[Channel '{channel}' from {sender}]: {content}"
+    prompt = prompt or MESSAGE_PROMPT
     if ignore_sender_id is None:
         # ``install_output_wiring_resolver`` stamps ``_creature_id`` on
         # the agent at wiring time; fall back to that so we don't need
@@ -273,6 +275,33 @@ def inject_channel_trigger(
         trigger_id=trigger_id,
     )
     return trigger_id
+
+
+def tell_of_earlier(engine: "Terrarium", creature: Any, channel_name: str) -> None:
+    """Have the first message a new listener gets say that there are earlier ones."""
+    trigger = creature.agent.trigger_manager._triggers.get(
+        f"channel_{record_key(creature)}_{channel_name}"
+    )
+    if trigger is None:
+        return
+    store = readable_store(engine, creature.graph_id)
+    if store is not None:
+        count = len(store.get_channel_message_keys(channel_name))
+    else:
+        registry = engine._environments[creature.graph_id].shared_channels
+        count = len(registry.get(channel_name).history)
+
+    def note() -> str:
+        # Another machine may have more than is recorded here.
+        adapter = getattr(engine, "_broadcast_adapter", None)
+        links = adapter.links_of(creature.graph_id) if adapter is not None else {}
+        if any(channel_name in shared for shared in links.values()):
+            return f"(The channel may have earlier messages; {HOW_TO_READ}.)"
+        if not count:
+            return ""
+        return f"(Earlier messages in the channel: {count}; {HOW_TO_READ}.)"
+
+    trigger.first_note = note
 
 
 def restore_listen_triggers(creature: Any) -> list[str]:
@@ -513,6 +542,7 @@ def _connect(
         )
     if channel_name not in receiver_creature.listen_channels:
         receiver_creature.listen_channels.append(channel_name)
+        tell_of_earlier(engine, receiver_creature, channel_name)
     if channel_name not in sender_creature.send_channels:
         sender_creature.send_channels.append(channel_name)
 

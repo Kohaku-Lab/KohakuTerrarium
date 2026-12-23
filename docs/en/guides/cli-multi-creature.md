@@ -9,13 +9,15 @@ tags:
 
 # Rich CLI multi-creature
 
-`kt run --mode cli` opens the rich inline CLI. With a single-creature
-config nothing changes from 1.4: you get the bordered input box,
-live region, slash commands, prompt-toolkit history. With a
-**multi-creature terrarium**, the CLI surfaces every creature in a
-**roster row** above the input and gives you focus switching,
-per-creature drafts, `@name` retargeting, and topology-aware slash
-commands.
+The terminal interface of KT is [ktui](ktui.md) (`kt-ui`), for one creature
+and for several. This page is about the rich CLI, the older inline front end:
+`kt run --mode cli`, or the `legacy-cli` command. `kt run` without `--mode`
+opens it for a creature whose input is `cli`.
+
+One creature gives you a bordered input box, a live region, slash commands and
+an input history. A **multi-creature terrarium** adds a **roster row** above
+the input, focus switching, a draft per creature, `@name` retargeting, and
+slash commands for the graph.
 
 ## The roster
 
@@ -64,7 +66,7 @@ the ones that need your attention).
 |---|---|
 | `Tab` | Focus next creature |
 | `Shift+Tab` | Focus previous creature |
-| `Ctrl+A` | Open agent overlay (see below) |
+| `Ctrl+A` | Open the creature overlay (see below) |
 
 When you switch focus, the rich CLI gives you a **full context
 swap**: you see only the newly-focused creature's history, not an
@@ -81,8 +83,7 @@ interleaved log of every creature:
 - **The terminal scrollback is wiped and replayed**: every committed
   message, tool result panel, and notice for the new creature is
   re-emitted into scrollback. PgUp / mouse scroll then see only that
-  creature's history. The shared interleaved log is gone; Tab is a
-  true context switch, not a peek.
+  creature's history.
 
 The redraw is driven by a per-creature commit log captured in memory
 as the conversation runs. Streaming text that hasn't finished yet
@@ -117,9 +118,8 @@ visible context when you switch to it.
 
 ## Slash commands
 
-The pre-existing slash commands (`/clear`, `/model`, `/status`,
-`/memory`, …) act on the **focused** creature. Topology-aware
-commands new in 1.5:
+Slash commands such as `/clear`, `/model`, `/status` and `/memory` act on
+the **focused** creature. For the graph:
 
 | Command | What it does |
 |---|---|
@@ -131,12 +131,12 @@ commands new in 1.5:
 | `/channels` | List channels the focused creature participates in |
 | `/memory` | Show the notes in the focused creature's memory; `/memory <name>`, `set <name> <text>`, `delete <name>` and `clear` read and change them, `share <name>` gives a note to the whole graph, `keep <name>` to later sessions too |
 
-## Ctrl+A: agent overlay
+## Ctrl+A: creature overlay
 
 Press `Ctrl+A` to open a full-list overlay grouped by state:
 
 ```
-  ┌─ Agent view ───────────────────────────────────────────────────┐
+  ┌─ Creatures ────────────────────────────────────────────────────┐
   │ Filter: [           ]                              Esc to close│
   ├────────────────────────────────────────────────────────────────┤
   │ Needs input                                                    │
@@ -176,16 +176,14 @@ an `ask_user` prompt without changing focus.
 
 | Want… | Use |
 |---|---|
-| Single-creature chat, fast, in scrollback | `kt run --mode cli` (this guide) |
-| Visual graph editor, multi-tab, web | `kt app` / `kt serve` (web UI) |
-| Tree of creatures, channel transcripts, mouse | `kt run --mode tui` (Textual) |
-
-The rich CLI's multi-creature surface is opinionated toward
-keyboard-first use; if you need visual topology editing or want to
-attach from a browser, the web UI is the right tool.
+| Work in the terminal, in the scrollback or full screen | [`kt-ui`](ktui.md) |
+| Change the graph in the terminal, see what runs, approve | [`kt-ui`](ktui.md) in full screen |
+| The graph drawn, several sessions side by side, a browser | `kt app` / `kt serve` (web interface) |
+| The older front ends | `kt run --mode cli` (this page), `kt run --mode tui` |
 
 ## See also
 
+- [Terminal interface](ktui.md): ktui, its pages and keys
 - [`kt --help`](../reference/cli.md): full CLI reference
 - [CLI ↔ UI equivalents](cli-and-ui-equivalents.md): every `kt` verb's UI surface
 - [Configuration guide](configuration.md): what a terrarium recipe looks like

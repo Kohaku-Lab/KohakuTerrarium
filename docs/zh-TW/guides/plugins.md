@@ -11,9 +11,19 @@ tags:
 
 給想在模組之間的*接縫*加上行為、又不想 fork 任何模組的讀者。
 
-外掛修改的是 controller、工具、子代理與 LLM 之間的連接方式，而不是模組本身。外掛是一個類別 `BasePlugin`：它掛在執行時事件上（pre/post LLM、pre/post tool 等），也可以往 system prompt 貢獻內容。
+外掛修改的是 controller、工具、子代理與 LLM 之間的連接方式，而不是模組本身。外掛是一個類別 `BasePlugin`：它掛在執行期事件上（LLM 呼叫前後、工具分派與執行前後、子代理執行、壓縮、中斷等），也可以往 system prompt 貢獻文字。
 
 概念先讀：[plugin](../concepts/modules/plugin.md)、[patterns](../concepts/patterns.md)。
+
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
+|---|---|---|---|
+| 為執行中的一隻生物開關外掛、改它的選項 | 工作階段的 **設定** → **工具與外掛** | `/plugin` | |
+| 每個新工作階段的預設 | 設定 → **工具與外掛** | | |
+| 為執行中的一隻生物關掉某個工具 | 工作階段的 **設定** → **工具與外掛** | `/module` | |
+| 寫進生物本身 | **Studio** → 該生物 | | 生物設定的 `plugins:` |
+| 安裝套件裡的外掛 | **資源庫** → **瀏覽** | | `kt install @<name>` |
 
 ## 什麼時候該寫 plugin、tool 或 module
 
@@ -50,44 +60,124 @@ class ProjectHeaderPlugin(BasePlugin):
         return f"## Project Header\n\n{self.text}"
 ```
 
-prompt 聚合器會依 priority 收集這些貢獻，放進 system prompt 的「外掛貢獻」位置，同時適用於父代理與子代理。框架自己的區段（工具清單、工具指引、skills、group 區塊、執行模型）是框架區塊而不是外掛，請見 [prompt 聚合](../concepts/impl-notes/prompt-aggregation.md)。
+prompt 聚合器依 priority 收集這些貢獻，放進 system prompt 的 `## Plugin contributions` 位置，父代理與子代理都一樣。框架自己的區段（工具清單、工具指引、skills、group 區塊、執行模型）是框架區塊而不是外掛，見 [prompt 聚合](../concepts/impl-notes/prompt-aggregation.md)。
 
-執行期外掛也可以實作 `get_tool_visibility(context) -> ToolVisibility | None`，按請求裁切暴露給模型的原生工具目錄（`allowed_tools` / `allowed_subagents`，`None` 表示不限制；`hidden_tools` 只隱藏指定名稱的工具，其他工具不受影響）。
+教模型一種回答形式的外掛（行內元件、整頁應用），改為實作 `presentation_contribution(context) -> str | None`。這些內容依 priority 收集進 `## Presenting your answer`，緊接在生物的基礎 prompt 之後；沒有外掛回傳內容時，這個區段不存在。內容取決於連著的用戶端能畫什麼時，把那些 renderer id 列在類別屬性 `prompt_renderers`（`frozenset({"kt.ui"})`）：其中一個出現或離開時，prompt 會重建，和用 `requires_renderers` 限制的工具一樣。
 
-除了外掛以外，工具本身也可以透過 `prompt_contribution()` 貢獻短的 prompt 指引，彙整進 `## Tool guidance` 區段。
+工具本身也可以透過 `prompt_contribution()` 貢獻短的 prompt 指引，彙整進 `## Tool guidance` 區段，和外掛無關。
 
-Priority 越低越早執行。你可以藉此把外掛插到正確位置。
+Priority 越低越早執行。用它把外掛放到正確的位置。
 
 ## Lifecycle hook
 
-繼承 `BasePlugin`，並實作以下任意 hook。全部都是 async。
+繼承 `BasePlugin`，並實作以下任意 hook。`pre_*`、`post_*` 與 `on_*` 除非另外註明都是 async，其他不是。
 
 | Hook | Signature | 效果 |
 |---|---|---|
 | `on_load(context)` | agent 啟動時初始化 |（無）|
 | `on_unload()` | 停止時清理 |（無）|
-| `on_disable()` | 同步；執行時停用生效後呼叫 | 只是通知，不是拆除屏障：釋放外掛持有的資源；管理器不會等待清理，需自行安排它與之後重新啟用時 `on_load` 的順序，並在 `on_unload` 中等待 |
+| `on_disable()` | 同步；執行期停用生效後呼叫 | 只是通知，不是拆除屏障：釋放外掛持有的資源；管理器不會等待清理，需自行安排它與之後重新啟用時 `on_load` 的順序，並在 `on_unload` 中等待 |
+| `should_apply(context)` | 回傳 `bool` | 依代理或模型動態決定是否適用 |
 | `pre_llm_call(messages, **kwargs)` | 回傳 `list[dict] \| None` | 取代送往 LLM 的訊息 |
-| `post_llm_call(response)` | 回傳 `ChatResponse \| None` | 取代回應 |
-| `pre_tool_execute(name, args)` | 回傳 `dict \| None`；或 raise `PluginBlockError` | 取代參數或阻擋呼叫 |
-| `post_tool_execute(name, result)` | 回傳 `ToolResult \| None` | 取代工具結果 |
-| `pre_subagent_run(name, context)` | 回傳 `dict \| None` | 取代子代理上下文 |
-| `post_subagent_run(name, output)` | 回傳 `str \| None` | 取代子代理輸出 |
+| `post_llm_call(messages, response, usage, **kwargs)` | 回傳 `str \| None` | 改寫助理最後的文字 |
+| `pre_tool_dispatch(call, context)` | 回傳改寫後的呼叫，或 raise `PluginBlockError` | 在交給 executor 之前，改寫或否決解析出的工具呼叫 |
+| `pre_tool_execute(args, **kwargs)` | 回傳 `dict \| None`；或 raise `PluginBlockError` | 取代參數或阻擋呼叫 |
+| `post_tool_execute(result, **kwargs)` | 回傳 `ToolResult \| None` | 取代工具結果 |
+| `pre_subagent_run(task, **kwargs)` | 回傳 `str \| None` | 取代子代理的任務文字 |
+| `post_subagent_run(result, **kwargs)` | 回傳結果或 `None` | 取代子代理結果 |
+| `contribute_commands()` | 回傳 `dict[name, BaseCommand]` | 加入 controller 的 `##command##` 處理器 |
+| `contribute_termination_check()` | 回傳 callable 或 `None` | 參與決定這次執行是否該停止 |
+| `get_tool_visibility(context)` | 回傳 `ToolVisibility \| None` | 限制模型看到的工具目錄，包括原生 schema 與 prompt（`allowed_tools` / `allowed_subagents`，`None` 表示不限制；`hidden_tools` 只隱藏指定的工具） |
+| `contribute_tools()` | 回傳 `list[BaseTool]` | 加入外掛啟用期間存在的工具 |
+
+`pre_tool_execute` / `post_tool_execute` 收到的關鍵字參數包含 `tool_name`、`tool`（工具實例），在主代理中還有 `job_id` 與 `context`。請一律接受 `**kwargs`；之後可能加入新的關鍵字。
 
 Fire-and-forget 回呼（沒有回傳值、也無法修改內容）：
 
-- `on_tool_start`, `on_tool_end`
-- `on_llm_start`, `on_llm_end`
-- `on_processing_start`, `on_processing_end`
-- `on_startup`, `on_shutdown`
-- `on_compact_start`, `on_compact_complete`
-- `on_event`
+- `on_agent_start`、`on_agent_stop`
+- `on_event`、`on_turn_end`、`on_interrupt`、`on_task_promoted`
+- `on_session_attach`
+- `on_compact_start`、`on_compact_end`
+
+也可以用 `applies_to = {agent_names: [...], model_patterns: [...]}` 宣告一個便宜的靜態條件。
+
+### 外掛的持久狀態
+
+`context.get_session_state(key)` / `set_session_state(key, value)` 保存工作階段裡所有生物共用的狀態。
+
+要在恢復工作階段後仍然存在的狀態，用 `context.get_state(key)` 與 `context.set_state(key, value)`。寫入的內容只屬於這個生物名稱與這個外掛名稱，即使多隻生物共用一個 session store。沒有連上 store 時，讀取回傳 `None`，寫入不做任何事。
+
+較舊的工作階段對整個 store 只有一份依外掛與 key 的記錄。沒有屬於這隻生物的記錄時，讀取仍會回傳那個舊值。寫入不會動到舊記錄；明確存下的 `None` 也會蓋過它。舊記錄沒有寫明原本屬於誰，所以已被另一隻生物覆蓋的值無法自動找回。
+
+### 貢獻工具
+
+`contribute_tools()` 回傳屬於這個外掛的工具實例，每個外掛實例只呼叫一次。外掛載入或啟用時，這些工具加入 registry、executor 與 system prompt；停用或移除時離開；再次啟用會恢復同一批實例。
+
+```python
+class AppsPlugin(BasePlugin):
+    name = "apps"
+
+    def __init__(self, allowed_hosts: list[str] | None = None):
+        super().__init__()
+        self.allowed_hosts = allowed_hosts or []
+
+    def contribute_tools(self) -> list[BaseTool]:
+        return [ShowAppTool(allowed_hosts=self.allowed_hosts)]
+```
+
+名稱已被佔用（設定裡的工具，或另一個外掛的工具）時會丟出 `PluginToolConflictError`，載入或啟用失敗，registry 不變。貢獻的工具可以宣告 `requires_renderers`，在能畫出它介面的用戶端連上之前保持隱藏（見[自訂模組](custom-modules.md#需要-ui-渲染器的工具)）。
+
+### 文件主題（`info("prefix:topic")`）
+
+外掛可以透過 `info` 提供自己的文件。設定 `doc_prefix`，並實作 `doc_topics` 與 `doc_topic`；`info("<prefix>:<topic>")` 會回傳該主題，原生的 `info` 工具與文字格式的 `info` 指令都一樣。`info("<prefix>:")` 列出所有主題；不認識的主題會回傳錯誤，並附上列表。
+
+```python
+class GlossaryPlugin(BasePlugin):
+    name = "glossary"
+    doc_prefix = "gloss"
+    TERMS = {"creature": "A configured agent.", "terrarium": "The runtime engine."}
+
+    def doc_topics(self, context):
+        return list(self.TERMS)
+
+    def doc_topic(self, topic, context):
+        return self.TERMS.get(topic)  # None 表示沒有這個主題
+
+    def get_prompt_content(self, context):
+        return "Project terms: call `info` with `gloss:<term>` for a definition."
+```
+
+- 前綴是小寫：一個字母，接著是字母、數字、`_`、`.` 或 `-`（最多 32 個字元）。不合規則的前綴會被忽略並記錄警告。
+- 只有啟用且適用的外掛擁有前綴。兩個外掛用同一個前綴時，依 priority 先執行的那個擁有它。
+- 在你自己的 prompt 內容裡告訴模型這個前綴：`info` 不會自己列出外掛主題。用它把很少需要的參考資料移出一直載入的 prompt；`ui.declarative` 就只寫出較少用的元件名稱，屬性則以 `ui:<name>` 提供。
 
 ### 固定上下文（pinned context）
 
-`context.pin_message(key, role, content)` 會把一則訊息放在每次請求的 system prompt 之後；`role` 為 `"user"` 或 `"system"`，`content` 可以是字串或內容片段清單（可含圖片）。同一個 key 再次 pin 會原地取代，`context.unpin_message(key)` 移除它。
+`context.pin_message(key, role, content)` 把一則訊息放在每次模型請求的 system prompt 之後。`role` 是 `"user"` 或 `"system"`；`content` 是字串或內容片段的清單，所以可以帶圖片。同一個 key 再次 pin 會原地取代，`context.unpin_message(key)` 移除它。
 
-固定訊息不在對話歷史裡：壓縮（compaction）不會摘要或丟棄它們，壓縮後的順序是 system prompt、固定訊息、摘要、近期回合；edit、regenerate、rewind、切換分支與 `/clear` 都會保留它們，這些操作使用的訊息索引也不計入它們；它們存在 session state 中，resume 與 fork 後各恢復一次；fork 出來的子代理與旁支對話會繼承它們。詳見英文文件 [plugins.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/docs/en/guides/plugins.md#pinned-context)。
+固定訊息不在對話歷史裡：
+
+- 壓縮不會摘要或丟棄它們；壓縮後的順序是 system prompt、固定訊息、摘要、近期回合；
+- edit、regenerate、rewind、切換分支與 `/clear` 都會保留它們，這些操作使用的訊息索引也不計入它們；
+- 它們存在 session state 中，恢復時與在複製出的工作階段裡各恢復一次；
+- fork 出來的子代理與旁支對話會繼承它們，作為父代理上下文的一部分。
+
+每次請求都會送出固定訊息，所以內容要短；提供者有 prompt 快取時，固定的位置讓快取的前綴保持穩定。
+
+```python
+class Persona(BasePlugin):
+    name = "persona"
+
+    async def on_load(self, context: PluginContext) -> None:
+        self.ctx = context
+
+    async def on_agent_start(self) -> None:
+        self.ctx.pin_message(
+            "persona",
+            "user",
+            [TextPart(text="This is your appearance."), ImagePart(url=data_url)],
+        )
+```
 
 ## 範例：tool guard
 
@@ -142,11 +232,13 @@ plugins:
 class TokenAccountant(BasePlugin):
     name = "token_accountant"
 
-    async def post_llm_call(self, response):
-        usage = response.usage or {}
-        my_db.record(tokens_in=usage.get("prompt_tokens"),
-                     tokens_out=usage.get("completion_tokens"))
-        return None   # 不取代回應
+    async def post_llm_call(self, messages, response, usage, **kwargs):
+        my_db.record(
+            tokens_in=usage.get("prompt_tokens"),
+            tokens_out=usage.get("completion_tokens"),
+            cached=usage.get("cached_tokens", 0),
+        )
+        return None   # 不改寫回應
 ```
 
 ## 範例：外掛自己的模型與檔案
@@ -159,19 +251,30 @@ class TokenAccountant(BasePlugin):
 
 ## 內建執行期外掛
 
-子代理預算與自動壓縮都是普通 lifecycle 外掛：
+跨越各模組的事項都做成普通外掛。它們在框架裡沒有特殊地位，用的是和你的外掛相同的 hook。完整參考：[reference/builtin-plugins](../reference/builtin-plugins.md)。
 
-| 名稱 | 類型 | 用途 |
-|---|---|---|
-| `budget` | 外掛 | 統一的 turn/tool/walltime 預算計數與執行；預算軸寫在 `options` 下。 |
-| `compact.auto` | 外掛 | 在 LLM 輪次後檢查用量並觸發已設定的壓縮管理器。 |
-| `auto-compact` | 外掛包 | 展開為 `compact.auto`；這是唯一的內建執行期外掛包。 |
+| 名稱 | 類型 | Hook | 用途 |
+|---|---|---|---|
+| `sandbox` | 外掛 | `pre_tool_execute`、`runtime_services` | 硬性的能力限制：檔案讀寫範圍、網路允許清單、子程序的 syscall 等級。能力設定檔（`PURE` / `READ_ONLY` / `WORKSPACE` / `NETWORK` / `SHELL`）加上各軸的覆寫。執行中就能重新設定。 |
+| `budget` | 外掛 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 多軸的預算計數與執行（回合、工具呼叫、時間）。各軸寫在 `options` 下。 |
+| `repeat_guard` | 外掛 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 預設開啟。同一個呼叫被拒絕 10 次後結束這一輪（選項 `repeat_refusals`）。同一個工具呼叫以相同參數、相同錯誤連續失敗 3 次後（選項 `repeat_failures`）阻擋它，直到參數改變或新的一輪開始。 |
+| `persistent` | 外掛 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`on_turn_end` | 預設開啟。`/persistent on` 讓代理做到任務完成為止：模型用 `wake_later` 安排自己何時醒來；背景工作在執行而沒有安排時，由外掛喚醒它。見[參考](../reference/builtin-plugins.md#persistent)。 |
+| `permgate` | 外掛 | `pre_tool_execute`、`on_load` | 工具呼叫由使用者核准：把確認送到輸出匯流排並等待回覆。 |
+| `compact.auto` | 外掛 | `post_llm_call`、`on_load` | LLM 呼叫的 token 用量高時觸發上下文壓縮。 |
+| `ui.apps` | 外掛 | `contribute_tools`、`presentation_contribution` | 加入 `show_app`：代理可以在網頁介面顯示互動的 HTML 應用。見[聊天小工具](chat-widgets.md)。 |
+| `ui.declarative` | 外掛 | `presentation_contribution`、`pre_llm_call` | 行內 UI：代理在回答裡寫出表格、圖表、示意圖與控制項。見[聊天小工具](chat-widgets.md#行內-ui)。 |
+| `auto-compact` | 外掛包 |（無）| 展開為 `compact.auto`。唯一的內建執行期外掛包。 |
 
-在父生物上使用預算與自動壓縮：
+在生物裡使用：
 
 ```yaml
 default_plugins: ["auto-compact"]
 plugins:
+  - name: sandbox
+    options:
+      profile: WORKSPACE
+      backend: auto                # 或 "audit"：只記錄，不阻擋
+      network_allowlist: ["api.example.com"]
   - name: budget
     options:
       turn_budget: [40, 60]
@@ -195,7 +298,47 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-內建子代理已經使用 `auto-compact` 和帶有這些最小選項的 `budget` 外掛。完整說明見 [子代理指南](sub-agents.md)。
+內建子代理已經使用 `auto-compact` 和帶有這些最小選項的 `budget` 外掛。完整說明見[子代理指南](sub-agents.md)。
+
+## 實例：為什麼 `sandbox` 是外掛，不是框架功能
+
+安全限制是許多框架會做進核心的事。KohakuTerrarium 把它做成普通外掛。要看框架與外掛的界線在哪裡、為什麼精簡的框架行得通，sandbox 是最清楚的例子。
+
+### sandbox 做了什麼
+
+Sandbox 為代理宣告一個**能力設定檔**：
+
+| 設定檔 | 檔案讀取 | 檔案寫入 | 網路 | syscall |
+|-------------|---------|----------|---------|---------|
+| `PURE`      | deny    | deny     | deny    | pure    |
+| `READ_ONLY` | broad   | deny     | deny    | fs      |
+| `WORKSPACE` | broad   | workspace | allow  | fs      |
+| `NETWORK`   | deny    | deny     | allow   | pure    |
+| `SHELL`     | broad   | workspace | allow  | shell  |
+
+每一軸也可以單獨覆寫（`fs_read: deny`、`fs_write: workspace`、`network: allow`……），外掛還接受拒絕清單、網路允許清單，以及一律阻擋的工具名稱清單。設定 `backend: audit` 時，違規只記錄、不阻擋，適合先看看會碰到什麼。
+
+### sandbox 怎麼接上
+
+Sandbox 用兩個 hook：
+
+- **`pre_tool_execute`**：在每次工具呼叫之前執行。它檢查參數（檔案工具的路徑，`web_fetch` / `web_search` 的網址），路徑被拒絕或網址不在允許清單時丟出 `PluginBlockError`。
+- **`runtime_services`**：為每次呼叫提供一個執行子程序的服務。需要啟動子程序的工具（`bash` 等）從 `ToolContext.runtime_services` 取得它，不自己啟動。這個服務先執行 syscall 等級的規則，再交給 `asyncio.create_subprocess_exec`。
+
+就這些。框架的工具 executor 完全不認識 sandbox 的意義。它依 priority 對每個外掛呼叫 `pre_tool_execute`；任何外掛丟出 `PluginBlockError`，那則訊息就成為工具結果。
+
+### 為什麼重要
+
+如果 sandbox 是框架功能而不是外掛：
+
+- `Agent` 類別會帶著 sandbox 專用的欄位，工具 executor 裡會有針對 sandbox 的特例。
+- 組合會很困難：sandbox、budget、permgate 各自需要一條特例路徑。
+- 第三方要放進自己的版本（稽核外掛、用 Slack 核准的外掛、組織自己的權限系統），就得 fork。
+- 執行中重新設定規則需要框架增加新的介面；用外掛時，`refresh_options()` 只重建內部的能力結構，下一次 `pre_tool_execute` 就用新的規則。
+
+把 sandbox 放在框架與外掛的接縫上，`sandbox`、`budget`、`permgate`、`compact.auto` 就能並存，沒有一個在框架裡享有特權。它們依 priority 執行，各自回傳 `None` 放行，或丟出 `PluginBlockError` 否決。
+
+任何聽起來像框架功能、其實是*跨越各處的規則*的事都一樣：速率限制、輸出過濾、內容審查、稽核記錄、成本追蹤。它們都不必是框架功能，都該是外掛，理由和 sandbox 相同。
 
 ## 在執行時管理外掛
 
@@ -208,7 +351,7 @@ Slash 指令：
 /plugin toggle tool_guard
 ```
 
-外掛只會在 agent 啟動時載入一次；enable/disable 只是執行時旗標，不是重新載入。若你修改了設定，仍然需要重啟。
+外掛只在 agent 啟動時載入一次；enable/disable 是執行期的旗標，不是重新載入。重新啟用時，管理器會再執行一次 `on_load()`。修改設定後仍然需要重啟。
 
 ## 工具來源與關閉工具
 
@@ -218,7 +361,7 @@ Slash 指令：
 |------|------|
 | `builtin` | 框架工具：設定中宣告的內建工具、trigger 工具、provider 原生工具，或框架自行註冊的工具（`skill`、`send_channel`、`group_*`）。 |
 | `package:<pkg>` | 由已安裝套件 `<pkg>` 提供的 `package` 或 `custom` 工具（`@<pkg>/...` 模組，或位於該套件資料夾內的模組檔案）。沒有任何已安裝套件認領的 `package` 模組，以其頂層 Python 模組名稱作為標籤。 |
-| `custom:<creature>` | 來自所有已安裝套件之外的模組檔案的 `custom` 工具（例如 creature 自己的 `custom/` 資料夾）。 |
+| `custom:<creature>` | 來自所有已安裝套件之外的模組檔案的 `custom` 工具（例如生物自己的 `custom/` 資料夾）。 |
 | `plugin:<name>` | 外掛 `<name>` 透過 `contribute_tools()` 提供的工具。 |
 | `mcp:<server>` | 以 `ToolOrigin("mcp", "<server>")` 註冊的工具，用於轉送到 MCP 伺服器的工具。 |
 | `runtime` | 從 Python 加入的工具：`Agent.build(tools=...)`，或未指定來源的 `agent.add_tool(tool)`。 |
@@ -276,36 +419,41 @@ plugins:
 
 ## Hook 的執行順序
 
-當多個外掛實作同一個 hook 時：
+多個外掛實作同一個 hook 時：
 
-- `pre_*` hook 依註冊順序執行；第一個回傳非 `None` 值的外掛勝出。
-- `post_*` hook 依註冊順序執行；每個外掛都會收到上一個外掛處理後的輸出。
-- Fire-and-forget hook 全都會執行（錯誤只記錄，不往外拋）。
+- 依 `priority` 執行，數字小的先；相同時依設定裡的順序。
+- 每個 `pre_*` hook 收到前一個外掛回傳的值，每個 `post_*` hook 收到前一個外掛的結果。回傳 `None` 表示保持原值。
+- Fire-and-forget hook 全都會執行。
+- hook 裡的錯誤只會記錄，那次呼叫略過這個外掛；只有 `pre_*` hook 丟出的 `PluginBlockError` 會停止操作。
 
-任何 `pre_*` hook 只要丟出 `PluginBlockError`，就會直接短路後續外掛與該操作。
+任何 `pre_*` hook 丟出 `PluginBlockError`，後面的外掛都不再執行。
 
 ## 測試外掛
 
 ```python
-from kohakuterrarium.testing.agent import TestAgentBuilder
+from kohakuterrarium import Agent
+from kohakuterrarium.testing.llm import ScriptedLLM
 
-env = (
-    TestAgentBuilder()
-    .with_llm_script(["[/bash]@@command=rm -rf /\n[bash/]", "Stopped."])
-    .with_builtin_tools(["bash"])
-    .with_plugin(ToolGuard(deny_patterns=["rm -rf /"]))
-    .build()
-)
-await env.inject("cleanup")
-assert any("Blocked" in act[1] for act in env.output.activities)
+async def test_guard(tmp_path):
+    (tmp_path / "config.yaml").write_text(
+        "name: guarded\nsystem_prompt: test\ntool_format: bracket\n"
+        "input: {type: none}\ntools: [{name: bash}]\n"
+    )
+    llm = ScriptedLLM(["[/bash]\n@@command=rm -rf /\n[bash/]", "Stopped."])
+    agent = await Agent.build(tmp_path, llm=llm, plugins=[ToolGuard(["rm -rf /"])])
+    async with agent:
+        await agent.run("clean up")
+    assert "Blocked by tool_guard" in str(llm.call_log[-1])
 ```
+
+`ScriptedLLM` 照腳本回答；`call_log` 保存每次請求的訊息，所以最後一則顯示模型在被阻擋之後讀到了什麼。
 
 ## 疑難排解
 
 - **找不到外掛 class。** 檢查 `class` 欄位（不是 `class_name`；plugin 用的是 `class`）。設定載入器兩者都接受，但 package manifest 用的是 `class`。
 - **Hook 從來沒觸發。** 確認 hook 名稱拼對；像 `pre_llm_call` 與 `pre_tool_execute` 若拼錯，會靜默失效。
 - **`PluginBlockError` 丟出了，但呼叫還是執行了。** 你是在 `post_*` hook 裡丟出的。要阻擋，請用 `pre_tool_execute`。
-- **對順序敏感的外掛堆疊行為不對。** `pre_*` hook 依註冊順序執行；請調整設定中 `plugins:` 清單的順序。
+- **對順序敏感的外掛堆疊行為不對。** Hook 依 `priority` 執行；修改它，或在相同時調整 `plugins:` 清單的順序。
 
 ## 延伸閱讀
 

@@ -1,0 +1,322 @@
+<template>
+  <article class="room-row" :class="{ 'room-row--mine': mine, 'room-row--first': opens, 'room-row--touch': touch, 'room-row--flash': flashing }" :data-sender="mine ? 'you' : message.sender" v-bind="touch ? touchHandlers : {}" v-on="touch || !room ? {} : { contextmenu: onContextMenu }">
+    <div v-if="time" class="room-time">{{ time }}</div>
+    <div v-if="fresh" class="room-fresh" data-test="room-new">{{ t("room.new") }}</div>
+    <div class="room-line">
+      <RoomFace v-if="!mine && opens && !touch" class="room-side-face" :name="message.sender" />
+      <div class="room-box" :style="pull ? { transform: `translateX(${pull}px)` } : null">
+        <div v-if="!mine && opens" class="room-name">
+          <RoomFace v-if="touch" class="room-name-face" :name="message.sender" />
+          <button v-if="room" type="button" class="room-name-button kt-tap-around truncate" :title="t('room.openChat', { name: message.sender })" data-test="room-sender" @click="room.openCreature(message.sender)">{{ message.sender }}</button>
+          <span v-else class="truncate">{{ message.sender }}</span>
+          <SiteChip v-if="site" :node-id="site" />
+        </div>
+        <RoomQuote v-if="message.quote" :id="room ? message.replyTo : ''" class="mb-1.5" :quote="message.quote" @jump="(id) => room.jumpTo(id, message)" />
+        <div ref="bodyEl" class="room-body" :class="{ 'room-body--folded': fold.folded.value }" :style="fold.folded.value ? { maxHeight: `${fold.most.value}px` } : null"><RoomContent :message="message" /></div>
+        <button v-if="fold.tall.value" type="button" class="room-more kt-tap-around" data-test="room-fold" @click="toggleFold">{{ fold.open.value ? t("room.showLess") : t("room.showAll", { n: fold.linesHidden.value }) }}</button>
+        <div v-if="room && !touch" class="room-acts" data-test="room-actions">
+          <time>{{ clockOf(message, locale) }}</time>
+          <button type="button" data-test="room-reply" @click="room.replyTo(message)"><span class="i-carbon-reply" />{{ t("room.reply") }}</button>
+          <button type="button" :title="t('room.copy')" :aria-label="t('room.copy')" data-test="room-copy" @click="room.copy(message)"><span class="i-carbon-copy" /></button>
+        </div>
+      </div>
+      <span v-if="pull" class="room-pull" :style="{ opacity: Math.min(1, -pull / 52) }" aria-hidden="true"><span class="i-carbon-reply" /></span>
+    </div>
+    <div v-if="unheard" class="room-unheard" data-test="room-unheard">{{ t("room.unheard") }}</div>
+  </article>
+</template>
+
+<script setup>
+import { computed, nextTick, ref } from "vue"
+
+import SiteChip from "@/features/cluster/SiteChip.vue"
+import { mayHaveMarkup } from "@/features/chat/widgets/ktui/markup"
+import RoomContent from "@/features/room/message/RoomContent.vue"
+import RoomFace from "@/features/room/message/RoomFace.vue"
+import RoomQuote from "@/features/room/message/RoomQuote.vue"
+import { useFold } from "@/features/room/message/useFold"
+import { useRowTouch } from "@/features/room/message/useRowTouch"
+import { useRoom } from "@/features/room/model/room"
+import { clockOf, isMine, messageId, momentOf, opensRun, opensTime, textOf } from "@/features/room/model/rows"
+import { useV2T } from "@/features/session/model/v2Strings"
+import { contextMenuAnchor } from "@/design/menu/useFloatingMenu"
+import { useI18n } from "@/platform/i18n/i18n"
+
+/**
+ * One message of a channel: the user's on the right in the colour of the chat,
+ * a creature's across the column under its name. The time stands over it after
+ * a pause; what can be done with it comes on hover and right click, on a touch
+ * screen by holding it and by pulling it left.
+ */
+const props = defineProps({
+  message: { type: Object, required: true },
+  prevMessage: { type: Object, default: null },
+  // The machine of the sender, "" while it does not matter.
+  site: { type: String, default: "" },
+})
+
+const t = useV2T()
+const { locale } = useI18n()
+const room = useRoom()
+const touch = computed(() => !!room?.touch.value)
+const mine = computed(() => isMine(props.message))
+const id = computed(() => messageId(props.message))
+const fresh = computed(() => !!room && room.firstUnread.value === id.value)
+const time = computed(() => (opensTime(props.message, props.prevMessage) ? momentOf(props.message, locale.value) : ""))
+const opens = computed(() => fresh.value || opensRun(props.message, props.prevMessage))
+const flashing = computed(() => !!room && room.flash.value === id.value)
+const unheard = computed(() => !!room && room.unheard.value === id.value)
+
+const bodyEl = ref(null)
+const fold = useFold(bodyEl, { touch: () => touch.value, enabled: () => !mayHaveMarkup(textOf(props.message)) })
+async function toggleFold(event) {
+  const row = event.currentTarget.closest(".room-row")
+  fold.open.value = !fold.open.value
+  await nextTick()
+  if (!fold.open.value) row?.scrollIntoView({ block: "nearest" })
+}
+
+const { pull, handlers: touchHandlers } = useRowTouch({
+  enabled: () => touch.value,
+  onHold: () => room.openMenu(props.message),
+  onPull: () => room.replyTo(props.message),
+})
+
+function onContextMenu(event) {
+  // Selected text, links and fields keep the browser's menu.
+  if (event.target.closest("a[href], input, textarea, img") || String(window.getSelection() || "")) return
+  event.preventDefault()
+  room.openMenu(props.message, contextMenuAnchor(event))
+}
+</script>
+
+<style scoped>
+.room-row {
+  --room-gutter: 2.375rem;
+  position: relative;
+  min-width: 0;
+  padding-top: 0.25rem;
+}
+.room-row--first {
+  padding-top: 1.125rem;
+}
+.room-row--touch {
+  --room-gutter: 0px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.room-row--touch :deep(:is(input, textarea)) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.room-row--touch.room-row--first {
+  padding-top: 0.875rem;
+}
+.room-time,
+.room-fresh {
+  padding: 0.25rem 0 0.5rem;
+  text-align: center;
+  color: var(--kg-faint);
+  font-size: var(--kt-fs-caption);
+}
+.room-fresh {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: var(--kg-ink-iolite);
+}
+.room-fresh::before,
+.room-fresh::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--kg-edge-iolite);
+}
+.room-line {
+  position: relative;
+  display: flex;
+  padding-inline-start: var(--room-gutter);
+}
+.room-side-face {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+}
+.room-box {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+.room-row:not(.room-row--mine) .room-box {
+  flex: 1 1 auto;
+}
+.room-row--mine .room-line {
+  justify-content: flex-end;
+}
+.room-row--mine .room-box {
+  max-width: min(78%, 36rem);
+  padding: 0.4375rem 0.8125rem 0.5rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--kg-text) 7%, transparent);
+}
+.room-row--touch.room-row--mine .room-box {
+  max-width: 86%;
+}
+.room-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+  min-width: 0;
+  margin-bottom: 0.125rem;
+  color: var(--kg-text-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.room-row--touch .room-name {
+  font-size: 0.875rem;
+}
+.room-name-face {
+  width: 1.25rem;
+  height: 1.25rem;
+  font-size: 0.65rem;
+}
+.room-name-button {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.room-name-button:hover {
+  text-decoration: underline;
+}
+.room-body {
+  position: relative;
+  color: var(--kt-conversation-text);
+  font-size: var(--kt-fs-body);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+/* The cut leaves the numbers of a list, which stand out to the left, whole. */
+.room-body--folded {
+  margin-inline-start: -0.75rem;
+  padding-inline-start: 0.75rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
+}
+.room-more {
+  min-height: 1.875rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--kg-ink-iolite);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.room-more:hover {
+  text-decoration: underline;
+}
+.room-row--touch .room-more {
+  min-height: 2.5rem;
+  font-size: 0.9375rem;
+}
+.room-acts {
+  position: absolute;
+  z-index: 3;
+  top: -0.875rem;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--kg-line-strong);
+  border-radius: 0.5625rem;
+  background: var(--v2-float, var(--kg-card));
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  color: var(--kg-text-2);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.room-row--mine .room-acts {
+  top: 0.1875rem;
+  right: calc(100% + 0.375rem);
+}
+.room-row:hover .room-acts,
+.room-acts:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+.room-acts time {
+  padding: 0 0.5rem;
+  color: var(--kg-muted);
+  font-family: var(--font-mono);
+}
+.room-acts button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  height: 1.625rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.room-acts button:hover {
+  background: var(--kg-wash-iolite);
+  color: var(--kg-ink-iolite);
+}
+.room-pull {
+  position: absolute;
+  right: 0.25rem;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin-top: -1rem;
+  border-radius: 50%;
+  background: var(--kg-wash-iolite);
+  color: var(--kg-ink-iolite);
+}
+.room-unheard {
+  padding-top: 0.25rem;
+  text-align: end;
+  color: var(--kg-muted);
+  font-size: var(--kt-fs-caption);
+}
+.room-row--flash::before {
+  content: "";
+  position: absolute;
+  inset: 0 -0.625rem -0.375rem;
+  border-radius: 0.75rem;
+  background: var(--kg-wash-iolite);
+  pointer-events: none;
+  animation: room-flash 2.2s forwards;
+}
+@keyframes room-flash {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-row--flash::before {
+    animation-timing-function: step-end;
+  }
+}
+</style>

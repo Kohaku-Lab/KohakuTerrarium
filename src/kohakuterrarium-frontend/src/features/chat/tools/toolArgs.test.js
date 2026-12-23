@@ -1,0 +1,127 @@
+import { mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { defineComponent, h } from "vue"
+
+import { provideFileLinks } from "@/features/chat/markdown/fileLinks.js"
+import { provideScreenLink } from "./screenLink.js"
+import { toolArgPieces } from "./toolArgs.js"
+import ToolCallBlock from "./ToolCallBlock.vue"
+
+const text = (call) =>
+  toolArgPieces(call)
+    .map((p) => p.text)
+    .join("")
+    .trim()
+const file = (call) => toolArgPieces(call).find((p) => p.file)?.file || null
+
+describe("toolArgPieces", () => {
+  it("keeps the summary text and marks the file", () => {
+    const call = { name: "read", args: { path: "src/a b.py", offset: 19, limit: 5 } }
+    expect(text(call)).toBe("path=src/a b.py offset=19 limit=5")
+    expect(file(call)).toEqual({ path: "src/a b.py", line: 20, endLine: 24 })
+  })
+
+  it("keeps the whole path behind a shortened one, and reads JSON arguments", () => {
+    const path = `${"deep/".repeat(20)}x.py`
+    expect(text({ name: "edit", args: { path } })).toBe(`path=${path.slice(0, 50)}...`)
+    expect(file({ name: "edit", args: { path } }).path).toBe(path)
+    expect(
+      file({ name: "write", args: JSON.stringify({ file_path: "src/b.ts", content: "" }) }).path,
+    ).toBe("src/b.ts")
+  })
+
+  it("names only what a tool with its own card made", () => {
+    const html = "<h1>x</h1>"
+    expect(text({ name: "show_app", args: { title: "Plan", html } })).toBe("title=Plan")
+    expect(text({ name: "show_app", args: JSON.stringify({ title: "Plan", html }) })).toBe(
+      "title=Plan",
+    )
+    expect(text({ name: "show_app", args: '{"title": "Pl' })).toBe("")
+    const made = { action: "make", kind: "page", title: "Plan", content: html }
+    expect(text({ name: "canvas", args: made })).toBe("title=Plan")
+    expect(text({ name: "canvas_image", args: { path: "a.png" } })).toBe("path=a.png")
+  })
+
+  it("links no folder, pattern, share or partial JSON", () => {
+    expect(file({ name: "tree", args: { path: "src" } })).toBe(null)
+    expect(file({ name: "grep", args: { pattern: "a.py", path: "." } })).toBe(null)
+    expect(file({ name: "read", args: { path: "\\\\evil\\share\\a.png" } })).toBe(null)
+    expect(file({ name: "read", args: { path: "file:///etc/passwd" } })).toBe(null)
+    expect(text({ name: "read", args: '{"path": "src/a' })).toBe('{"path": "src/a')
+    expect(file({ name: "read", args: { path: "bin/run" } }).path).toBe("bin/run")
+  })
+})
+
+describe("tool header", () => {
+  beforeEach(() => setActivePinia(createPinia()))
+  const block = (open) =>
+    mount(
+      defineComponent({
+        setup() {
+          if (open) provideFileLinks(open)
+          return () =>
+            h(ToolCallBlock, {
+              tc: {
+                id: "1",
+                kind: "tool",
+                name: "read",
+                status: "done",
+                args: { path: "src/a.py" },
+                result: "x",
+              },
+              onToggle: toggled,
+            })
+        },
+      }),
+    )
+  const toggled = vi.fn()
+
+  it("opens the file without unfolding the block", async () => {
+    const open = vi.fn()
+    const link = block(open).get("[data-testid=tool-file-link]")
+    await link.trigger("click")
+    await link.trigger("keydown", { key: "Enter" })
+    expect(open).toHaveBeenCalledTimes(2)
+    expect(open).toHaveBeenLastCalledWith({ path: "src/a.py", line: null, endLine: null })
+    expect(toggled).not.toHaveBeenCalled()
+  })
+
+  it("shows plain text where the host opens no files", () => {
+    const w = block(null)
+    expect(w.find("[data-testid=tool-file-link]").exists()).toBe(false)
+    expect(w.text()).toContain("path=src/a.py")
+  })
+})
+
+describe("a call at a creature's screen", () => {
+  const steps = [
+    { do: "click", x: 1, y: 2 },
+    { do: "type", text: "hi" },
+  ]
+  const call = { name: "computer_do", args: { steps }, status: "done" }
+
+  it("says what the steps do, and shows other lists as JSON", () => {
+    expect(text(call).trim()).toBe("steps=click, type")
+    expect(text({ ...call, args: JSON.stringify({ steps }) }).trim()).toBe("steps=click, type")
+    expect(text({ name: "other", args: { region: [0, 60] } }).trim()).toBe("region=[0,60]")
+  })
+
+  it("leads to the screen where the host shows one", async () => {
+    const block = (open, tc) =>
+      mount(
+        defineComponent({
+          setup() {
+            provideScreenLink(open)
+            return () => h(ToolCallBlock, { tc })
+          },
+        }),
+      ).find("[data-testid=tool-screen]")
+    setActivePinia(createPinia())
+    const open = vi.fn()
+    await block(open, call).trigger("click")
+    expect(open).toHaveBeenCalledOnce()
+    expect(block(null, call).exists()).toBe(false)
+    expect(block(open, { ...call, name: "read" }).exists()).toBe(false)
+  })
+})

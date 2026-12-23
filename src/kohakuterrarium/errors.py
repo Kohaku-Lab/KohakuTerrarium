@@ -21,6 +21,13 @@ class KTError(Exception):
     """Base class for every KohakuTerrarium error."""
 
 
+def error_text(exc: BaseException) -> str:
+    """What an error says, for a person; ``str`` of a ``KeyError`` is its repr."""
+    if type(exc).__str__ is KeyError.__str__ and len(exc.args) == 1:
+        return str(exc.args[0])
+    return str(exc)
+
+
 # ---------------------------------------------------------------------------
 # Request failures mapped to HTTP status codes by the API adapter.
 # ---------------------------------------------------------------------------
@@ -222,6 +229,10 @@ class MediaReferenceError(LLMError):
 
 class LLMNotConfiguredError(LLMError, ValueError):
     """No usable LLM could be resolved from the available configuration."""
+
+
+class ProviderMissingError(LLMNotConfiguredError):
+    """The provider of a saved model preset is gone."""
 
 
 # ---------------------------------------------------------------------------

@@ -33,7 +33,7 @@ kt run examples/agent-apps/<name>
 | `compact_test` | 壓縮壓力測試 | 小型上下文 + 自動壓縮，用來驗證壓縮流程 |
 | `web_tester` | 瀏覽器 QA | `browser` 外掛限定只連 `localhost`，用來檢查本機網頁應用程式；見[瀏覽器](browser.md) |
 
-相關指南：[Creatures](creatures.md)、[Configuration](configuration.md)。
+相關指南：[生物](creatures.md)、[Configuration](configuration.md)。
 
 ## `examples/terrariums/`：多代理生態瓶設定
 
@@ -41,13 +41,13 @@ kt run examples/agent-apps/<name>
 kt run examples/terrariums/<name> --mode tui
 ```
 
-| Terrarium | 拓樸 | 生物 |
+| 生態瓶 | 拓樸 | 生物 |
 |---|---|---|
 | `novel_terrarium` | 帶回饋的管線 | brainstorm → planner → writer |
 | `code_review_team` | 帶關卡的迴圈 | developer、reviewer、tester |
 | `research_assistant` | 星狀加協調者 | coordinator + searcher + analyst |
 
-相關指南：[Terrariums](terrariums.md)。
+相關指南：[生態瓶](terrariums.md)。
 
 ## `examples/plugins/`：外掛 hooks
 
@@ -65,6 +65,16 @@ kt run examples/terrariums/<name> --mode tui
 | `webhook_notifier` | Fire-and-forget 回呼、`inject_event`、`switch_model` | 進階 |
 
 相關指南：[Plugins](plugins.md)。完整逐欄位說明請見 `examples/plugins/README.md`。
+
+## `examples/packages/`：可安裝的擴充
+
+套件把 Python 後端模組與網頁介面的 UI 結合起來，不需要修改生物設定。請裝在提供你網頁介面的後端上；安裝與多使用者啟用的細節見各套件的 README。
+
+| 套件 | 模式 | 展示什麼 |
+|---|---|---|
+| [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | 套件自己的設定頁 + 應用程式浮層 | 以使用者為範圍的圖集庫、匯入 Codex V1/V2、知道目前的工作階段、可拖曳 / 懸停 / 點擊的動畫 |
+
+相關指南：[套件](packages.md)、[UI 擴充](ui-extensions.md)。
 
 ## `examples/code/`：Python 嵌入
 
