@@ -17,8 +17,10 @@ from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes import setup as setup_route
+from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.resolve import get_default_model
+from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.connect import attempt, openrouter
 from kohakuterrarium.studio.setup.flow import SetupFlow
@@ -132,6 +134,8 @@ def test_a_server_is_connected_and_the_first_creature_prepared(host):
     started = client.post("/api/setup/start", json={"choice": "own"}).json()
     assert started["creature"] == "@/creatures/my-creature"
     assert Path(started["folder"]).is_dir() and started["message"]
+    own = load_agent_config(resolve_package_path(started["creature"]))
+    assert [tool.name for tool in own.tools] == ["read", "glob", "grep", "tree"]
     kept = client.post("/api/setup/start", json={}).json()
     assert kept["creature"] == started["creature"]
     assert client.get("/api/setup").json()["fresh"]

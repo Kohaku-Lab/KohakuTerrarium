@@ -353,6 +353,7 @@ function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
     if (reason === "replied") {
       message.repliedActionId = close.action_id || ""
       message.repliedValues = close.values || null
+      message.repliedBy = close.by || ""
     }
     if (reason === "replied" && recorded) message.replied = true
     else message.superseded = true

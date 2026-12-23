@@ -34,6 +34,8 @@ export const widgetRenderers = reactive(new Map())
  * ``options``: ``version`` (highest spec version, default 1), ``surfaces``
  * (default chat only), ``trust``, ``key`` (owner key used to unregister),
  * ``summary(widget, t)`` / ``icon(widget)`` for the minimized chrome,
+ * ``folded(widget, t)`` for the one line `{ icon, name, text, ending }` a
+ * finished widget starts as (null: it stays open),
  * ``announce: false`` for a stand-in that draws old widgets but must not
  * make the backend offer the renderer's tools, ``onOpen(ctx)`` /
  * ``onClose(ctx)`` / ``onAck(ctx)`` run by the chat store for live frames
@@ -63,6 +65,7 @@ export function registerWidgetRenderer(id, component, options = {}) {
     surfaces: surfaces.length ? surfaces : ["chat"],
     trust: WIDGET_TRUST.includes(options.trust) ? options.trust : "package",
     summary: typeof options.summary === "function" ? options.summary : null,
+    folded: typeof options.folded === "function" ? options.folded : null,
     icon: typeof options.icon === "function" ? options.icon : null,
     announce: options.announce !== false,
     onOpen: typeof options.onOpen === "function" ? options.onOpen : null,
