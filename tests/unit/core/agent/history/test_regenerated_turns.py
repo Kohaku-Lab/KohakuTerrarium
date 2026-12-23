@@ -9,16 +9,21 @@ from tests.helpers.queued_turns import CALL_GATE, queued_turns, typed_contents
 from tests.unit.core.agent.turn.test_inbound import deliver, message_from
 
 
-@pytest.fixture
-def store(tmp_path):
-    opened = SessionStore(tmp_path / "again.kohakutr")
+def new_store(tmp_path, name):
+    opened = SessionStore(tmp_path / f"{name}.kohakutr")
     opened.init_meta(
-        session_id="again",
+        session_id=name,
         config_type="agent",
         config_path="",
         pwd=str(tmp_path),
         agents=["queued"],
     )
+    return opened
+
+
+@pytest.fixture
+def store(tmp_path):
+    opened = new_store(tmp_path, "again")
     yield opened
     opened.close()
 

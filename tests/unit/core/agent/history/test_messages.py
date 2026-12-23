@@ -265,23 +265,10 @@ class TestLiveUserTurns:
         assert agent._live_user_turns() == []
 
 
-# ── _user_position_for_turn_index / _turn_index_for_user_position ─
+# ── _turn_index_for_user_position ────────────────────────────────
 
 
 class TestUserPositionConversion:
-    def test_position_for_turn(self, agent):
-        agent._apply_user_input("u1")
-        agent._emit_assistant("a1")
-        agent._apply_user_input("u2")
-        agent._emit_assistant("a2")
-        # turn_index=1 → position 0; turn_index=2 → position 1.
-        assert agent._user_position_for_turn_index(1) == 0
-        assert agent._user_position_for_turn_index(2) == 1
-
-    def test_unknown_turn_returns_none(self, agent):
-        agent._apply_user_input("u1")
-        assert agent._user_position_for_turn_index(99) is None
-
     def test_turn_for_position(self, agent):
         agent._apply_user_input("u1")
         agent._emit_assistant("a1")
@@ -1307,19 +1294,6 @@ class TestSettledToolReplay:
 
 
 class TestEdgeBranches:
-    async def test_regenerate_turn_with_missing_position_logs(self, agent):
-        """If user_position cannot be resolved for the turn, regenerate
-        bails — exercised via a custom event setup."""
-        agent._apply_user_input("u1")
-        agent._emit_assistant("a1")
-        # Wipe the user_message events so user_position resolution fails.
-        # Direct dict manipulation — the events list is a SQLite blob,
-        # we approximate by monkeypatching _live_user_turns to lie.
-        agent._live_user_turns = lambda branch_view=None: []  # type: ignore[method-assign]
-        await agent.regenerate_last_response(turn_index=1)
-        # Bailed without invoking _rerun.
-        assert agent._rerun_calls == []
-
     async def test_user_message_content_no_store_returns_none(self, agent):
         agent.session_store = None
         assert agent._user_message_content_for_turn(1) is None
