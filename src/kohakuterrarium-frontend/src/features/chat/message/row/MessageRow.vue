@@ -54,7 +54,7 @@
   <div v-else-if="message.role === 'user'" class="ml-auto group relative" :class="editing ? 'w-[min(760px,92%)] max-w-[92%]' : 'max-w-[80%]'">
     <MessageDecorators position="header" :message="messageInfo" />
     <div class="kt-conversation-user-bubble chat-cv" :class="{ 'opacity-70': message.queued, 'user-message-editing': editing }" @click="onBubbleTap">
-      <div class="text-xs text-warm-400 mb-1 flex items-center gap-1.5">
+      <div class="text-xs text-warm-500 mb-1 flex items-center gap-1.5">
         <span>{{ t("chat.you") }}</span>
         <span v-if="message.queued" class="px-1.5 py-0.5 rounded text-[9px] font-medium bg-amber/15 text-amber-shadow dark:text-amber-light leading-none">{{ t("chat.row.queued") }}</span>
       </div>

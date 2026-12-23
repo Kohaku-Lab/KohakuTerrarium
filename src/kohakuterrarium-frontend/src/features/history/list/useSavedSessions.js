@@ -60,6 +60,8 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const grouped = ref(Boolean(tab()?.groupByProject))
   const embeddings = ref({ row: null, open: false, rebuild: false })
   let generation = 0
+  // The server was asked to look at its files again and has not done so yet.
+  let owed = false
   let searchTimer = null
 
   const rows = computed(() =>
@@ -96,14 +98,16 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   async function fetchSessions(refresh = false) {
     const mine = ++generation
     clearTimeout(searchTimer)
+    owed ||= refresh
     loading.value = true
     adding.value = false
     error.value = ""
     moreError.value = ""
     try {
       const limit = endless ? Math.min(WHOLE, Math.max(size.value, read.value)) : PAGE
-      const data = await ask({ limit, offset: offset.value, refresh })
+      const data = await ask({ limit, offset: offset.value, refresh: owed })
       if (mine !== generation) return
+      owed = false
       sessions.value = data?.sessions || []
       total.value = data?.total || 0
       read.value = sessions.value.length
