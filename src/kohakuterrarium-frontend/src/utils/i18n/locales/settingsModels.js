@@ -432,7 +432,7 @@ export default {
     "settings.models.filter.ready": "使える",
     "settings.models.metaContext": "コンテキスト {size}",
     "settings.models.metaOutput": "出力 {size}",
-    "settings.models.metaKnobs": "選択肢グループ {count} 件",
+    "settings.models.metaKnobs": "選択肢 {count}",
     "settings.models.builtinHint":
       "内蔵のプリセットは読み取り専用です。複製すると変更できるようになります。",
     "settings.models.newPreset": "新しいプリセット",

@@ -1569,7 +1569,7 @@ export default {
   "settings.section.appearance": "外観",
   "settings.section.notifications": "通知",
   "settings.section.desktop": "デスクトップ",
-  "settings.section.runtime": "エージェントの実行環境",
+  "settings.section.runtime": "エージェント実行",
   "settings.section.software": "ソフトウェア",
   "settings.section.storage": "ストレージ",
   "settings.desc.appearance": "テーマ、言語、文字サイズ、拡大率。",
