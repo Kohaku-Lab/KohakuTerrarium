@@ -31,15 +31,19 @@ it("says the amount to pay, the subscription with its API price in small, and wh
   expect(said({})).toEqual(["$0.0000"])
   expect(said({ cost_usd: 2, covered_usd: 2, covered_tokens: 9 })).toEqual([
     "Part of your subscription",
-    "$2.0000 by API",
+    "$2.0000 if paid by API",
   ])
   expect(said({ unpriced_tokens: 1500 })).toEqual(["Price unknown"])
   expect(said({ covered_tokens: 9, unpriced_tokens: 9 })).toEqual([
     "Part of your subscription",
     "No known price for 9 tokens",
   ])
+  expect(said({ cost_usd: 0.5, covered_tokens: 9 })).toEqual([
+    "$0.5000",
+    "Subscription: used too, API price unknown",
+  ])
   expect(said({ cost_usd: 2.5, covered_usd: 2, covered_tokens: 9, unpriced_tokens: 1500 })).toEqual(
-    ["$0.5000", "Plus part of your subscription, $2.0000 by API", "No known price for 1.5K tokens"],
+    ["$0.5000", "Subscription: $2.0000 if paid by API", "No known price for 1.5K tokens"],
   )
 })
 
@@ -55,14 +59,14 @@ it("keeps a table cell short and explains it on hover", () => {
   const covered = cell({ cost_usd: 2, covered_usd: 2, covered_tokens: 5 })
   expect([covered.text(), covered.attributes("title")]).toEqual([
     "$2.000",
-    "Part of your subscription · $2.000 by API",
+    "Part of your subscription · $2.000 if paid by API",
   ])
   expect(covered.classes()).toContain("opacity-60")
   // Only a part of it is covered: the rest is to pay, so it is no pale number.
   const both = cell({ cost_usd: 3, covered_usd: 2, covered_tokens: 5 })
   expect([both.text(), both.attributes("title")]).toEqual([
     "$3.000",
-    "$1.000 · Plus part of your subscription, $2.000 by API",
+    "$1.000 · Subscription: $2.000 if paid by API",
   ])
   expect(both.classes()).not.toContain("opacity-60")
   const unknown = cell({ cost_usd: null, unpriced_tokens: 5 })

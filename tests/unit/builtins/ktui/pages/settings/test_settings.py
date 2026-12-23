@@ -323,7 +323,7 @@ async def test_what_changes_elsewhere_is_followed_and_a_form_is_not_drawn_over(
         assert page.frame.values["cost"] == "$2.50"
         usage.report({"job_id": "j", "prompt_tokens": 10, "covered_tokens": 10})
         page.refresh()
-        assert page.frame.values["cost"] == "$2.50 + subscription"
+        assert page.frame.values["cost"] == "$2.50 · subscription"
     finally:
         await engine.shutdown()
 

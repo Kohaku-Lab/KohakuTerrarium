@@ -8,7 +8,7 @@
         </div>
         <div class="kt-v2-card px-4 py-3" data-test="cost-total">
           <div class="text-[11px] uppercase tracking-wider text-warm-500">{{ t("set.cost.estimate") }}</div>
-          <CostAmount v-if="rows.length" class="mt-1 text-xl" :cost="total" />
+          <CostAmount v-if="rows.length" class="mt-1 text-xl" :cost="totals.cost" />
           <div v-else class="mt-1 font-mono text-xl text-warm-400">—</div>
         </div>
       </div>
@@ -35,12 +35,12 @@ import { computed } from "vue"
 import { tabLabel } from "@/features/session/model/creatureKeys"
 import { formatTokens } from "@/features/session/model/settings/settingsModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
+import { useUsage } from "@/features/session/model/status/useUsage"
 import { useV2T } from "@/features/session/model/v2Strings"
-import { useSubagentUsage } from "@/features/session/settings/subagentUsage"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
-import { noCost, sumCosts } from "@/platform/cost/cost"
+import { noCost } from "@/platform/cost/cost"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 import { useModelPrices } from "@/platform/cost/modelPrice"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -70,12 +70,8 @@ const conversations = computed(() =>
     })),
 )
 
-const children = useSubagentUsage(session)
-const subagents = computed(() => {
-  const used = children.value
-  if (!used?.prompt && !used?.completion) return []
-  return [{ key: "sub-agents", label: t("set.cost.subagents"), model: "", ...used }]
-})
+const { totals, subagentTokens } = useUsage(session)
+const subagents = computed(() => (subagentTokens.value ? [{ key: "sub-agents", label: t("set.cost.subagents"), model: "", ...chat.subagentUsage }] : []))
 const rows = computed(() => [...conversations.value, ...subagents.value])
 
 const priceOf = useModelPrices(() => conversations.value.map((row) => row.model))
@@ -93,11 +89,9 @@ const note = computed(() => {
   return [t("set.cost.note"), dates.length ? say("cost.readOn", { date: dates.sort()[0] }) : ""].filter(Boolean).join(" ")
 })
 
-const sum = (field) => rows.value.reduce((n, row) => n + row[field], 0)
-const total = computed(() => sumCosts(rows.value.map((row) => row.cost)))
 const cards = computed(() => [
-  { key: "in", label: "set.cost.in", value: sum("prompt"), cls: "text-warm-800 dark:text-warm-100" },
-  { key: "out", label: "set.cost.out", value: sum("completion"), cls: "text-warm-800 dark:text-warm-100" },
-  { key: "cached", label: "set.cost.cached", value: sum("cached"), cls: "text-aquamarine" },
+  { key: "in", label: "set.cost.in", value: totals.value.prompt, cls: "text-warm-800 dark:text-warm-100" },
+  { key: "out", label: "set.cost.out", value: totals.value.completion, cls: "text-warm-800 dark:text-warm-100" },
+  { key: "cached", label: "set.cost.cached", value: totals.value.cached, cls: "text-aquamarine" },
 ])
 </script>

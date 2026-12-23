@@ -1,26 +1,22 @@
 /**
- * The session's token usage as reactive figures, shared by the Status
- * Usage card, the Usage widget and its dock item. Totals cover the whole
- * session (conversations plus sub-agents); `rows` are the conversations,
- * `subagentTokens` the remainder; context fill is per creature, since each
- * creature has its own conversation and model window.
+ * The session's token usage as reactive figures. `useUsage` is the one count
+ * for every place that shows the session's total: conversations plus
+ * sub-agents, of the whole session also after a reload. Context fill is per
+ * creature, since each creature has its own conversation and model window.
  */
 
 import { computed } from "vue"
 
+import { savedSessionName } from "@/features/session/model/savedSession"
+import { noCost } from "@/platform/cost/cost"
 import { contextRows, usageRows } from "./statusModel"
+import { keepSubagentUsage } from "./subagentUsage"
 
-export function useUsage(ctx, tabKey = () => ctx.chat.activeTab) {
+const NOTHING = { prompt: 0, completion: 0, cached: 0, total: 0, cost: noCost() }
+
+/** How full the context window of each creature is; `activeContext` is that of the tab `tabKey`. */
+export function useContextFill(ctx, tabKey = () => ctx.chat.activeTab) {
   const chat = ctx.chat
-  const totals = computed(
-    () => chat.sessionTokenTotals || { prompt: 0, completion: 0, cached: 0, total: 0 },
-  )
-  const totalTokens = computed(
-    () => totals.value.total || totals.value.prompt + totals.value.completion,
-  )
-  const rows = computed(() => usageRows(chat.tokenUsage || {}))
-  const rowsTotal = computed(() => rows.value.reduce((sum, r) => sum + r.total, 0))
-  const subagentTokens = computed(() => Math.max(0, totalTokens.value - rowsTotal.value))
   const contexts = computed(() =>
     contextRows(ctx.instance.value, {
       tokenUsage: chat.tokenUsage || {},
@@ -33,5 +29,18 @@ export function useUsage(ctx, tabKey = () => ctx.chat.activeTab) {
     }),
   )
   const activeContext = computed(() => contexts.value.find((r) => r.key === tabKey()) || null)
-  return { totals, totalTokens, rows, rowsTotal, subagentTokens, contexts, activeContext }
+  return { contexts, activeContext }
+}
+
+/** `totals` with their `cost`, `rows` for the conversations and `subagentTokens` beside them. */
+export function useUsage(ctx, wanted = () => true) {
+  const chat = ctx.chat
+  keepSubagentUsage(chat, () => savedSessionName(ctx), wanted)
+  const totals = computed(() => chat.sessionTokenTotals || NOTHING)
+  const totalTokens = computed(
+    () => totals.value.total || totals.value.prompt + totals.value.completion,
+  )
+  const rows = computed(() => usageRows(chat.tokenUsage || {}))
+  const subagentTokens = computed(() => chat.subagentUsage?.total || 0)
+  return { totals, totalTokens, rows, subagentTokens }
 }

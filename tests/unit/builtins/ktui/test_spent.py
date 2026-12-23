@@ -18,15 +18,20 @@ def cost(**fields):
         (cost(unpriced_tokens=1500), "price unknown for 1.5k tokens", "price unknown"),
         (
             cost(cost_usd=2, covered_usd=2, covered_tokens=9),
-            "part of your subscription ($2.0000 by API)",
+            "part of your subscription ($2.0000 if paid by API)",
             "subscription",
         ),
         (cost(covered_tokens=9), "part of your subscription", "subscription"),
         (
+            cost(cost_usd=0.5, covered_tokens=9),
+            "$0.5000 · subscription: used too, API price unknown",
+            "$0.50 · subscription",
+        ),
+        (
             cost(cost_usd=2.5, covered_usd=2, covered_tokens=9, unpriced_tokens=7),
-            "$0.5000 + part of your subscription ($2.0000 by API)"
-            " + price unknown for 7 tokens",
-            "$0.50 + subscription + unknown",
+            "$0.5000 · subscription: $2.0000 if paid by API"
+            " · price unknown for 7 tokens",
+            "$0.50 · subscription · unknown",
         ),
     ],
 )

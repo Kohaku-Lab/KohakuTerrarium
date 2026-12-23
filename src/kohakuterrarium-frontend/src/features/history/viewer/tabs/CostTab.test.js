@@ -63,11 +63,11 @@ describe("what a session cost", () => {
       { turn_index: 2, tokens_in: 30, tokens_out: 0, cost_usd: null, unpriced_tokens: 30 },
     ])
     expect(w.find("[data-test='cost-total']").text()).toMatch(
-      /Part of your subscription.*\$2\.00 by API.*No known price for 30 tokens/s,
+      /Part of your subscription.*\$2\.00 if paid by API.*No known price for 30 tokens/s,
     )
     const cells = w.findAll("[data-test='cost-short']")
     expect(cells.map((c) => [c.text(), c.attributes("title")])).toEqual([
-      ["$2.000", "Part of your subscription · $2.000 by API"],
+      ["$2.000", "Part of your subscription · $2.000 if paid by API"],
       ["—", "Price unknown"],
     ])
   })

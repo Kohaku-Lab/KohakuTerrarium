@@ -28,6 +28,13 @@ export function sumCosts(costs) {
   return total
 }
 
+/** `{prompt, completion, cached, total, cost}` of several such records together. */
+export function sumUsage(records) {
+  const sum = (field) => records.reduce((n, one) => n + (one[field] || 0), 0)
+  const tokens = ["prompt", "completion", "cached", "total"].map((name) => [name, sum(name)])
+  return { ...Object.fromEntries(tokens), cost: sumCosts(records.map((one) => one.cost)) }
+}
+
 /** Dollars that are to pay: a subscription pays the rest. */
 export const toPay = (cost) => Math.max(0, cost.cost_usd - cost.covered_usd)
 
@@ -48,7 +55,7 @@ export function costParts(cost) {
         : { kind: "amount", usd: 0 }
   const notes = []
   if (cost.covered_usd) notes.push({ kind: paid ? "coveredToo" : "byApi", usd: cost.covered_usd })
-  else if (cost.covered_tokens && paid) notes.push({ kind: "subscription" })
+  else if (cost.covered_tokens && paid) notes.push({ kind: "coveredUnpriced" })
   if (cost.unpriced_tokens && main.kind !== "unknown")
     notes.push({ kind: "unpriced", tokens: cost.unpriced_tokens })
   return { main, notes }
