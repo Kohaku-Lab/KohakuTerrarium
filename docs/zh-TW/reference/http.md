@@ -662,6 +662,14 @@ Query 參數：`root` (必填)、`depth` (預設 `3`，限制在 `1..10`)。
 
 Response：遞迴物件 `{"name", "path", "type": "directory"|"file", "children": [...], "size"}`。
 
+### `GET /api/files/find`
+
+用名稱或路徑的一部分找資料夾下的檔案，最多 30 個，最相符的在前。不含隱藏檔和 git 忽略的檔案。檔名會保留半分鐘。
+
+查詢參數：`root`（必填）、`query`。
+
+回應：`{"children": [{"path", "name"}]}`；`name` 是 `root` 之下的路徑。
+
 ### `GET /api/files/browse`
 
 檔案系統 UI 用的目錄瀏覽。啟用帳戶時，呼叫者自己的工作資料夾排在 `roots` 的第一位。

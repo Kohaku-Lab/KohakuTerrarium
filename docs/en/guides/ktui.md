@@ -62,7 +62,7 @@ Drag a divider to change a width; ktui remembers it.
 | `ctrl+x` | Cancel the last queued message. One that says "not sent" (KT stopped before a turn took it) goes back into the input. |
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |
-| `@` | Name a file, which is attached, or a creature. |
+| `@` | Name a file or a creature. The creature is told where the file is and reads it itself. |
 | `!` | Run a shell command in the creature's folder. |
 | `alt+v` | Attach the picture on the clipboard. `/attach <path>` attaches a file. |
 | `ctrl+g` | Write the message in `$EDITOR`. |

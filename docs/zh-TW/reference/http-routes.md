@@ -250,6 +250,7 @@ tags:
 |---|---|---|
 | `GET /api/files/browse` | Return browsable directories, with the caller's own folder first among the roots. | `?path` |
 | `POST /api/files/delete` | Delete a file, or a directory with all it holds. | `?node` `{path*}` |
+| `GET /api/files/find` | Find files below a folder by a part of their name, the best match first. | `?root*, query, node` |
 | `POST /api/files/mkdir` | Create a directory, including parent directories. | `?node` `{path*}` |
 | `GET /api/files/raw` | Serve a file's bytes with its media type; how `file://` media loads. | `?path*, session, creature, download, conversation, speaker, node` |
 | `GET /api/files/read` | Read a file and return its content with metadata. | `?path*, session, creature, node` |

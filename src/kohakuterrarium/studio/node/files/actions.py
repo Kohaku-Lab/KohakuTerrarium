@@ -16,6 +16,7 @@ from kohakuterrarium.session.store.records.artifacts import (
     resolve_artifact_file,
 )
 from kohakuterrarium.studio.attach.workspace import files
+from kohakuterrarium.studio.attach.workspace.names import find_files
 from kohakuterrarium.studio.attach.workspace.source import read_part
 from kohakuterrarium.studio.node.files import access, conversation
 from kohakuterrarium.terrarium.service.node.registry import node_op, node_stream
@@ -30,6 +31,16 @@ async def tree(
 ) -> dict[str, Any]:
     await access.check(root, private_closed=private_closed)
     found = await files.get_file_tree(root, depth)
+    judge = access.judge_for(private_closed)
+    return await asyncio.to_thread(access.prune, found, judge)
+
+
+@node_op("files.find")
+async def find(
+    service: LocalTerrariumService, *, root: str, query: str, private_closed: bool
+) -> dict[str, Any]:
+    await access.check(root, private_closed=private_closed)
+    found = await find_files(root, query)
     judge = access.judge_for(private_closed)
     return await asyncio.to_thread(access.prune, found, judge)
 

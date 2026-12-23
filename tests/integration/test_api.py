@@ -68,6 +68,7 @@ from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.session.search.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
+from kohakuterrarium.studio.attach.workspace import names as file_names
 from kohakuterrarium.studio.catalog.packages import packages as _catalog_packages_ops
 from kohakuterrarium.studio.sessions.search import build as _search_build
 from kohakuterrarium.studio.sessions.search import search as _memory_search
@@ -1577,6 +1578,35 @@ class TestApiIntegration:
             "/api/files/raw", params={"path": str(creature_dir / "notes/a b.html")}
         )
         assert "sandbox" in resp.headers["content-security-policy"]
+
+        # Found by a part of the name: its beginning first, then the path, never
+        # an ignored one. A file made since the last search is found too.
+        (creature_dir / "notes/data").mkdir()
+        (creature_dir / "notes/data/x.txt").write_text("", "utf-8")
+        (creature_dir / "notes/my-notes.md").write_text("", "utf-8")
+        (creature_dir / "notes.txt").write_text("", "utf-8")
+        (creature_dir / ".gitignore").write_text("*.svg\n", "utf-8")
+
+        def find(query):
+            sent = {"root": str(creature_dir), "query": query}
+            found = client.get("/api/files/find", params=sent).json()["children"]
+            assert all(Path(one["path"]).is_file() for one in found)
+            return [one["name"] for one in found]
+
+        assert find("NOTES") == [
+            "notes.txt",
+            "notes/my-notes.md",
+            "notes/a b.html",
+            "notes/data/x.txt",
+        ]
+        assert find("logo") == []
+        with monkeypatch.context() as patched:
+            patched.setattr(file_names, "_NEW_FILE_SECONDS", -1.0)
+            (creature_dir / "notes/late.md").write_text("", "utf-8")
+            assert find("data\\x") == ["notes/data/x.txt"]
+            assert find("late") == ["notes/late.md"]
+        resp = client.get("/api/files/find", params={"root": str(tmp_path / "no")})
+        assert resp.status_code == 404
 
         # Setting the working dir to a path that does not exist is a
         # documented 400; an unknown creature 404s on both verbs.

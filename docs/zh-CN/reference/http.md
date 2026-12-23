@@ -659,6 +659,14 @@ Query 参数：`root` (必填)、`depth` (默认 `3`，限制在 `1..10`)。
 
 Response：递回对象 `{"name", "path", "type": "directory"|"file", "children": [...], "size"}`。
 
+### `GET /api/files/find`
+
+用名称或路径的一部分查找文件夹下的文件，最多 30 个，最相符的在前。不含隐藏文件和 git 忽略的文件。文件名会保留半分钟。
+
+查询参数：`root`（必填）、`query`。
+
+响应：`{"children": [{"path", "name"}]}`；`name` 是 `root` 之下的路径。
+
 ### `GET /api/files/browse`
 
 文件系统 UI 用的目录浏览。启用账户时，调用者自己的工作文件夹排在 `roots` 的第一位。
