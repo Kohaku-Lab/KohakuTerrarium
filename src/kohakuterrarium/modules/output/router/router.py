@@ -27,6 +27,17 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
+def _whole_draft(before: dict | None, report: dict) -> dict | None:
+    """``report`` with all the text of its draft; None when it has no draft."""
+    draft = report.get("draft")
+    if draft is None:
+        return None
+    text = draft["text"]
+    if draft["part"] and before and before["index"] == report["index"]:
+        text = before["draft"]["text"] + text
+    return {**report, "draft": {**draft, "text": text}}
+
+
 class OutputRouter(
     OutputRouterParseEventMixin,
     OutputRouterInteractiveMixin,
@@ -49,6 +60,8 @@ class OutputRouter(
         self.suppress_subagent_blocks = suppress_subagent_blocks
 
         self.model_recovery_status: dict | None = None
+        # The last report of a tool call being written, with its whole draft.
+        self.open_draft: dict | None = None
         self._state = OutputState.NORMAL
         self._pending_tool_calls: list[ToolCallEvent] = []
         self._pending_subagent_calls: list[SubAgentCallEvent] = []
@@ -199,7 +212,10 @@ class OutputRouter(
             case "model_recovery":
                 self.model_recovery_status = dict(event.payload)
                 await self._fan_event_to_outputs(event)
-            case "tool_args_progress" | "workspace_moved":
+            case "tool_args_progress":
+                self.open_draft = _whole_draft(self.open_draft, event.payload)
+                await self._fan_event_to_outputs(event)
+            case "workspace_moved":
                 await self._fan_event_to_outputs(event)
             case "text":
                 content = event.content

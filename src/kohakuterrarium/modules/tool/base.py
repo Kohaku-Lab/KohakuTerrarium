@@ -241,6 +241,9 @@ class BaseTool(UIOwnerMixin):
     # notes; approvals may let it run without asking.
     changes_nothing: bool = False
 
+    # Clients show what :meth:`draft` finds in a call the model still writes.
+    shows_draft: ClassVar[bool] = False
+
     # False drops the ``run_in_background`` argument from this tool's schema.
     supports_background: bool = False
 
@@ -272,6 +275,14 @@ class BaseTool(UIOwnerMixin):
     def __init__(self, config: ToolConfig | None = None):
         self.config = config or ToolConfig()
         self._manual_read = False
+
+    def draft(self, arguments: dict[str, Any]) -> dict[str, Any] | None:
+        """What to show of a call whose text ``arguments`` are still being written.
+
+        ``text`` is what is written so far; the other keys describe it. None shows
+        only the size of the call.
+        """
+        return None
 
     def has_time_limit(self, args: dict[str, Any]) -> bool:
         """Whether the call or the tool's configuration sets a time limit."""
