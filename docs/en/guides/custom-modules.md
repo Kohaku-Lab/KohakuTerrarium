@@ -409,6 +409,94 @@ as cursors. An override should call `super().bind_host(...)`.
 
 `universal: True` marks the class as setup-able by the agent. Fill in `setup_tool_name`, `setup_description`, `setup_param_schema`, and (optionally) `setup_full_doc` on the class; declare an entry under `tools:` with `type: trigger` and `name: <setup_tool_name>` in the creature config. The framework wraps the class as a tool named after `setup_tool_name`, and calling it installs the trigger in the background via the agent's `TriggerManager`.
 
+## Chat apps
+
+*New in 3.0.* A chat app lets people talk to a creature from outside KT: from
+Discord, Telegram or your company's chat. At present a [Gem](gems.md) can be reached
+this way. Your class speaks the protocol of the app; KT does the rest: who is heard,
+messages that come close together, what goes to which place, and that nothing is lost
+or sent twice when the connection breaks or KT restarts.
+
+```yaml
+# kohaku.yaml
+chat_apps:
+  - name: my-chat
+    title: My Chat
+    module: my_pack.chat
+    class: MyChat
+```
+
+```python
+# my_pack/chat.py
+import time
+
+import httpx
+
+from kohakuterrarium.modules.chat_app import (
+    ChatAccount, ChatApp, ChatMessage, ChatRefused, Connected,
+)
+
+class MyChat(ChatApp):
+    text_limit = 4000
+    steps = ("Open Settings > Bots and make a bot.", "Copy its token.")
+
+    def __init__(self, token):
+        super().__init__(token)
+        self._http = httpx.AsyncClient(
+            base_url="https://chat.example.com/api",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=60,
+        )
+
+    async def check(self):
+        answer = await self._http.get("/me")
+        if answer.status_code == 401:
+            raise ChatRefused("The token is wrong.", "Copy it again.")
+        me = answer.json()
+        return ChatAccount(id=me["id"], name=me["name"], owner_id=me["owner"])
+
+    async def receive(self):
+        yield Connected()
+        while True:  # the server answers when there is something new
+            for row in (await self._http.get("/new")).json():
+                yield self._message(row)
+
+    async def send(self, place, message, key):
+        body = {"room": place, "text": message.text, "once": key}
+        answer = await self._http.post("/messages", json=body)
+        answer.raise_for_status()
+        return answer.json()["id"]
+
+    async def history(self, place, after):
+        answer = await self._http.get("/messages", params={"room": place, "after": after})
+        return [self._message(row) for row in answer.json()]
+
+    async def close(self):
+        await self._http.aclose()
+
+    def _message(self, row):
+        return ChatMessage(
+            id=row["id"], place=row["room"], author_id=row["from"], author=row["name"],
+            text=row["text"], at=row.get("at", time.time()),
+            own=row["from_me"], automatic=row["is_bot"], to_bot=row["to_me"],
+        )
+```
+
+- `receive()` connects and yields messages. Yield `Connected()` after every new
+  connection: KT then reads with `history()` what it missed.
+- `send()` returns the id of the message. Raise `ChatRefused(message, fix)` when the
+  user has to do something, `MessageRefused(message)` when the app will never take this
+  one message, and `NotNow(again_in=...)` when it takes nothing at present. Any other error means that the message may have arrived: KT looks for it
+  with `history()` before it sends it again. `key` stays the same for the same message.
+- `message.speaker` is set when the words are the user's, written in KT. Set
+  `shows_user = False` when your app cannot show them.
+- Optional: `describe(place)` (its name, and `alone=True` when only the owner reads
+  it), `fetch(file)`, `typing(place)`, `file_limit`, `files_limit`,
+  `upload_limit`.
+- The token is in KT's key store. Never write it to a log or a file.
+
+`kohakuterrarium.testing.chat_app` has a chat app in memory, for tests.
+
 ## Sub-agents
 
 Sub-agents are defined by `SubAgentConfig` (a config dataclass); you rarely subclass `SubAgent` directly. The usual pattern is to ship a Python module exporting a config object:

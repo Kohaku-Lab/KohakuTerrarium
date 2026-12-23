@@ -142,8 +142,9 @@ tuple so a UI can render permission-aware controls without guessing.
   `operator=True`, which the manager treats as an explicit, audited
   elevation — never as creature privilege.
 - Assignment is **not** ownership. A creature assigned a Drive owned by
-  someone else may read it, report progress, and *propose* transitions,
-  but may not rewrite, cancel, reassign, or retire it.
+  someone else may read it, report progress, make it run again when it is
+  stopped, and *propose* completion, but may not rewrite, cancel, reassign,
+  or retire it.
 
 ### Reads, updates, transitions
 
@@ -170,7 +171,7 @@ await service.transition_drive(
     drive_id, DriveStatus.PAUSED,
     expected_revision=view.record.revision, actor=operator,
 )
-await service.wake_drive(drive_id, actor=operator)     # re-arm a waiting Drive
+await service.wake_drive(drive_id, actor=operator)     # a turn now; also resumes / starts again
 
 # append-only progress (no revision bump)
 await service.report_drive_progress(
@@ -226,10 +227,10 @@ authorization).
 | Tool | Scope | What it does |
 |---|---|---|
 | `drive_create` | every creature | Create a Drive **you own**, scoped and assigned to you. |
-| `drive_status` | every creature | List the Drives you own / are assigned, or get one by `drive_id`. |
+| `drive_status` | every creature | List your Drives and those of the creatures below you, or get one by `drive_id`. |
 | `drive_update` | every creature | CAS-update a Drive you own. |
 | `drive_report` | every creature | Append progress / evidence to an owned or assigned Drive. |
-| `drive_transition` | every creature | Manage an owned Drive, or propose an allowed transition on a foreign-owned assigned Drive. |
+| `drive_transition` | every creature | Set the status of a Drive of yours or of a creature below you; make an assigned one run again, wait or block; propose completion. |
 | `group_drive` | privileged node only | Create graph-owned Drives; assign / reassign / unassign, transfer ownership, wake, retire, repair, or replay a dead letter within the graph. |
 
 `group_drive` is the [privileged-node](../concepts/multi-agent/privileged-node.md)

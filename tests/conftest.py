@@ -81,6 +81,7 @@ from kohakuterrarium.testing.llm_seam import (  # noqa: E402
     forbid_real_providers,
     install_llm_seam,
 )
+from kohakuterrarium.utils import user_path  # noqa: E402
 from tests.helpers import (  # noqa: E402
     real_config_guard,
     resume_shadow,
@@ -411,6 +412,16 @@ def _isolated_home(tmp_path_factory, monkeypatch):
         monkeypatch.setenv(name, str(temp))
     monkeypatch.setattr(tempfile, "tempdir", str(temp))
     return root
+
+
+@pytest.fixture(autouse=True)
+def _no_real_user_path(monkeypatch):
+    """The PATH in the registry of whoever runs the tests is neither read nor written."""
+    value = [r"C:\Tools"]
+    monkeypatch.setattr(user_path, "_read_registry_path", lambda: value[0])
+    monkeypatch.setattr(
+        user_path, "_write_registry_path", lambda new: value.__setitem__(0, new)
+    )
 
 
 @pytest.fixture(autouse=True)

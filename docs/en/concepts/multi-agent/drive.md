@@ -108,7 +108,7 @@ control states, not the engine's opinion about the objective):
 | `paused` | no | Explicitly suspended without declaring failure. |
 | `completed` | no | Accepted completion proposal; terminal. |
 | `failed` | no | Accepted unrecoverable failure; terminal. |
-| `cancelled` | no | Explicitly abandoned; terminal. |
+| `cancelled` | no | Explicitly stopped; it ends here unless someone starts it again. |
 | `retired` | no | Historical tombstone / retention terminal. |
 
 The generic transition graph:
@@ -125,15 +125,21 @@ The generic transition graph:
                  +-----> failed
                  +-----> cancelled
 
+ cancelled ---> active
  completed / failed / cancelled ---> retired
 ```
 
 Anything beyond this generic graph requires an enabled registration's
-policy. **Reopening a terminal Drive is forbidden by default**; the
-intended pattern is to create a successor Drive carrying
-`metadata.parent_drive_id`. If a registration explicitly allows reopen,
-the repository increments the Drive's `lifecycle_epoch` (which
-invalidates every prior delivery) and writes an audit record.
+policy. A `cancelled` Drive can be started again: it is the same Drive, with its
+spec, assignee, progress, deliveries and history. **A Drive that is `completed`,
+`failed` or `retired` stays so by default**; the intended pattern is to create a
+successor Drive carrying `metadata.parent_drive_id`, or a registration that
+explicitly allows the reopen.
+
+Every record says who gave it its current status, and when (`status_change`),
+and the audit log keeps every earlier change. `drive_status` tells a creature
+the same line that the user sees, for example "Paused by the user, 2026-12-23
+10:32 UTC".
 
 By default, the periodic scan wakes a `waiting` Drive only when its explicit
 `not_before` and/or `dependency_ids` conditions are satisfied. With neither
@@ -149,14 +155,16 @@ still apply. See [Drive settings](../../reference/configuration.md#drive-setting
 Automatic wake changes status; registration **readiness** decides whether an
 active Drive earns a delivery afterward. The scanner does not call readiness
 on waiting records. Its `ready`, initial-grant, budget, and continuation rules
-are unchanged. Ordinary activation still observes readiness; an authorized
-manual wake retains its existing readiness override.
+are unchanged. A Drive its own assignee resumes still observes readiness; one
+that anybody else resumes or wakes gets a turn at once.
 
-An assignee without ownership or privilege may move `active -> waiting`,
-`waiting -> active`, or `active`/`waiting -> blocked`. Other control transitions,
-including leaving `paused` or `blocked`, require full transition authority.
-Manual wake also requires full authority. Reporting and terminal proposals
-continue to follow their existing permissions and verifier policy.
+The assignee, a creature above it in the team, a privileged creature and the
+user can all make a `waiting`, `blocked`, `paused` or `cancelled` Drive run
+again, whoever stopped it. An assignee without ownership or privilege may beside
+that only move `active -> waiting` and `active`/`waiting -> blocked`; a creature
+above it controls the status as the owner does. Manual wake, which overrides the
+readiness, needs that full control. Reporting and terminal proposals follow
+their own permissions and verifier policy.
 
 ## Delivery: at-least-once, logically deduplicated
 
@@ -196,7 +204,7 @@ reason, and no readiness scan re-arms it. The pause lasts until the
 user is back: the next turn the user opens on the assignee (a new
 message, an edit or a regenerate) moves the Drive back to `active` and
 delivers it again with reason `resume`, behind that turn. An explicit
-resume or wake by an authorized actor also ends it. A pause with any
+resume or wake also ends it. A pause with any
 other reason, such as an explicit pause, is left alone.
 
 ### Recovery is honest about uncertainty

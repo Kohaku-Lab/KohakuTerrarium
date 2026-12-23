@@ -5,6 +5,7 @@ import time
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.builtins.ktui.format import clock, one_line
+from kohakuterrarium.builtins.ktui.guests import MARK, guest_of, presence
 from kohakuterrarium.builtins.ktui.pages.graph.team import (
     CHANNEL,
     DIRECT,
@@ -69,6 +70,8 @@ def _creature(shell: "KtuiShell", cid: str, name: str) -> dict:
     icon, tone, doing = state(shell, entry)
     pct = entry.view.usage.context_pct()
     context = f"ctx {pct}%" if pct is not None else "ctx —"
+    if guest_of(entry.creature) is not None:
+        context = "outside KT"
     return {
         "label": name,
         "value": cid,
@@ -93,6 +96,8 @@ def state(shell: "KtuiShell", entry: "Entry") -> tuple[str, str, str]:
             return "⚙", "running", "working"
         ran = clock(time.monotonic() - jobs[-1].started)
         return "⚙", "running", f"{one_line(jobs[-1].name, 12)} {ran}"
+    if (guest := guest_of(entry.creature)) is not None:
+        return MARK, "agent", presence(guest)
     if not runs(entry):
         return "○", "muted", "stopped"
     return "●", "attention", "idle"

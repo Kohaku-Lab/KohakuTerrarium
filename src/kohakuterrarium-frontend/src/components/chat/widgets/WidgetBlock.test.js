@@ -120,6 +120,39 @@ describe("WidgetBlock", () => {
     expect(inChat.find(".ui-event-wrapper").classes()).not.toContain("widget-fill")
   })
 
+  it("draws only the body of a widget its renderer marks bare", () => {
+    registerWidgetRenderer("t.bare", Echo, {
+      surfaces: ["chat", "canvas"],
+      bare: (w) => w.spec.line === true,
+    })
+    const at = (spec) =>
+      mount(WidgetBlock, {
+        props: { widget: widget({ renderer: "t.bare", spec, closed: true }), host: host() },
+      })
+    const bare = at({ line: true })
+    expect(bare.find(".echo").exists()).toBe(true)
+    expect(bare.find(".widget-closed").exists()).toBe(false)
+    for (const part of [".ui-event-minimize", '[data-test="widget-closed"]'])
+      expect([bare.find(part).exists(), at({}).find(part).exists()]).toEqual([false, true])
+    unregisterWidgetRenderer("t.bare")
+  })
+
+  it("offers no canvas for a kt.ui line, unlike for a block", () => {
+    const at = (layout) =>
+      mount(WidgetBlock, {
+        props: {
+          widget: widget({
+            renderer: "kt.ui",
+            spec: { layout, root: { type: "text", value: "x" } },
+          }),
+          host: host(),
+        },
+      })
+    const button = '[data-test="widget-open-in-canvas"]'
+    expect(at("line").find(button).exists()).toBe(false)
+    expect(at("inline").find(button).exists()).toBe(true)
+  })
+
   it("leaves a stub in chat for side-panel and canvas widgets", async () => {
     const opener = { surfaces: ["side-panel"], open: vi.fn() }
     const side = mount(WidgetBlock, {

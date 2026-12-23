@@ -21,7 +21,7 @@ the other harness. A symbiont was started by you or somebody else and belongs to
 
 KT must run as a server (`kt serve`, or the desktop app).
 
-In the web UI, open the graph of the session and choose **Add**, then **Invite an agent**; in the chat, press **+** in the list of agents and choose **Outside agent**. Or in a terminal:
+In the web UI, open the graph of the session and choose **Add**, then **Invite an agent**; in the chat, press **+** in the list of agents and choose **Outside agent**. In ktui, type `/invite`, or press `i` on the Graph page; ktui has to be attached to the server (`kt attach`, or `kt ui --daemon <creature>`). Or in a terminal:
 
 ```
 kt link invite                  # rights of a normal creature
@@ -103,7 +103,7 @@ and then with `kt-link wait --for 0`.
 - KT does not count or limit the messages between a symbiont and a creature. Two agents that
   answer every message can keep each other busy; tell them when to stop.
 
-To take one out, use the list under **Invite an agent**, or `kt link list` and
+To take one out, use the list under **Invite an agent**, `/invite` in ktui, or `kt link list` and
 `kt link remove NAME`. Its key then opens nothing any more.
 
 ## Who can join

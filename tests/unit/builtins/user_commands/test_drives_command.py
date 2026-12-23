@@ -99,6 +99,8 @@ class TestLifecycle:
             assert did in shown.output and shown.data["type"] == "info_panel"
             paused = await _cmd().execute(f"pause {did} --revision {rev}", ctx)
             assert paused.success and "paused" in paused.output.lower()
+            shown = {f["key"]: f["value"] for f in paused.data["fields"]}
+            assert shown["last change"].startswith("Paused by the user, ")
         finally:
             await engine.shutdown()
 

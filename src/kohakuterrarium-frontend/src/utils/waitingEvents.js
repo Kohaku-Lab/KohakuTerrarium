@@ -10,7 +10,7 @@ const ICONS = {
   message: "i-carbon-email",
   wire: "i-carbon-connect",
   channel: "i-carbon-chat",
-  job: "i-carbon-checkmark-outline",
+  job: "i-carbon-checkmark",
   drive: "i-carbon-flag",
   trigger: "i-carbon-flash",
 }

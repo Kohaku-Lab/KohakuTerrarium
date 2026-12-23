@@ -5,6 +5,7 @@ import core from "@/components/session-v2/model/strings/core"
 
 import de from "./locales/de"
 import pearls from "./locales/pearls"
+import remote from "./locales/settings/remote"
 import zhTW from "./locales/zh-TW"
 
 // Fresh modules: the test setup loads every language into the shared ones.
@@ -35,6 +36,16 @@ describe("languages on demand", () => {
     expect(locales.messages["zh-TW"][key]).toBeTruthy()
     expect(translate("zh-TW", added)).toBe(pearls["zh-TW"][added])
     expect(locales.messages.de).toBeUndefined()
+  })
+
+  it("has the English of Settings once Settings loads, and a language with it", async () => {
+    const key = someKey(remote.en)
+    expect(translate("en", key)).toBe(key)
+    await locales.loadLocale("de")
+    expect(translate("de", key)).toBe(remote.de[key])
+    await import("@/utils/i18n/settingsTexts")
+    expect(translate("en", key)).toBe(remote.en[key])
+    expect(translate("de", key)).toBe(remote.de[key])
   })
 
   it("loads the session shell's texts with the same language", async () => {

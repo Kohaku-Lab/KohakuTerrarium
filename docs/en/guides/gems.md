@@ -66,6 +66,56 @@ sees nor answers them.
 Changes it thought of itself go to a branch `gem/<name>`. This is an instruction
 in its prompt, not a lock.
 
+## In Discord
+
+*New in 3.0.* A Gem can be reached from Discord, through a bot that is yours. Discord
+support comes with `kt-biome` (`kt install @kt-biome`).
+
+```
+kt gem connect Ruby
+```
+
+1. Open [Discord's page for bots](https://discord.com/developers/applications), sign
+   in and press **New Application**. Its name is the name people see.
+2. Choose **Bot** on the left, press **Reset Token**, then **Copy**.
+3. Paste the token into KT. It goes into KT's key store, and KT switches on "Message
+   Content Intent" for the bot, so that it can read what you write.
+4. Open the invite link that KT shows, and add the bot to a server of yours. A server
+   with nobody else in it is fine.
+5. Write to the bot in Discord: a direct message, or `@Ruby hi` in a channel.
+
+Every channel or direct message where you do step 5 becomes a **place**. There are two
+kinds; KT picks the likely one and you can change it:
+
+- `mine`: only for you. The whole conversation appears there, also what you write to
+  the Gem in KT, under your name. What the Gem does in its own wakes stays in its
+  diary; its results come at the time they would ring.
+- `group`: others read along. The conversation with you never appears there. The Gem
+  reads what is written, and speaks only when it wants to say something there.
+
+You are heard everywhere, others only where you add them, and in a group you can let
+everybody be heard. Who is not heard gets no answer.
+
+```
+kt gem chat Ruby                                 # the places, and who is heard
+kt gem chat Ruby --place work --hear Eve         # Eve wrote there and may be heard
+kt gem chat Ruby --place work --everybody on
+kt gem chat Ruby --place ruby --kind mine
+kt gem chat Ruby --place work --collect 30       # wait 30 s for more words
+kt gem chat Ruby --place work --typing off
+kt gem chat Ruby --disconnect Rubybot            # removes the bot and its token
+```
+
+Messages that come close together get one answer. In a place that is `mine` the Gem
+waits until nothing has come for 2 seconds, and longer while you are typing; a group is
+collected for 10 seconds. The app shows that the Gem is typing from the moment it starts
+to work; in a group only when somebody has spoken to it.
+
+What you write while KT is off is read when it starts. When the model is away, the bot
+says so once and answers as soon as it is back. Pictures the Gem makes come with its
+answer, files up to 10 MB. Other chat apps can be added by packages, see
+[Custom modules](custom-modules.md#chat-apps).
+
 ## Settings
 
 `kt gem set Ruby rhythm=patrol quiet_from=23:00`. Besides `name`, `purpose`,

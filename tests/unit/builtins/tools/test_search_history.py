@@ -32,7 +32,11 @@ async def test_blocked_embedding_keeps_history_writes_and_close_available(
     store.append_event("alice", "user_input", {"content": "original needle"})
     store.flush()
     agent = SimpleNamespace(
-        session_store=store, config=None, is_processing=False, conversation_history=[]
+        session_store=store,
+        config=None,
+        is_processing=False,
+        conversation_history=[],
+        executor=None,
     )
     context = ToolContext(
         agent_name="alice", session=Session(key="s"), agent=agent, working_dir=None

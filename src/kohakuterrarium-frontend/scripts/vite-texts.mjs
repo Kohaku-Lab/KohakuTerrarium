@@ -11,7 +11,8 @@
  *
  *   virtual:kt-texts/app/<language>      the main dictionary and the topics of the app
  *   virtual:kt-texts/session/<language>  the topics of the session shell
- *   virtual:kt-texts/loaders             language → loader of both and Element Plus's own texts, without English
+ *   virtual:kt-texts/settings/<language> the topics that only Settings shows
+ *   virtual:kt-texts/loaders             language → loader of all three and Element Plus's own texts, without English
  *   virtual:kt-texts/app-all             language → texts of the app, for a host with one file
  *
  * With `{ split: true }` every language but English is a chunk of its own, and
@@ -27,7 +28,11 @@ const posix = (id) => id.replaceAll("\\", "/")
 const source = (path) => posix(fileURLToPath(new URL(`../src/${path}`, import.meta.url)))
 
 const LOCALES = source("utils/i18n/locales")
-const TOPICS = { app: LOCALES, session: source("components/session-v2/model/strings") }
+const TOPICS = {
+  app: LOCALES,
+  session: source("components/session-v2/model/strings"),
+  settings: `${LOCALES}/settings`,
+}
 
 const PREFIX = "virtual:kt-texts/"
 const PART = /\?(?:.*&)?texts=([\w-]+)/
@@ -67,8 +72,8 @@ function virtualModule(name) {
   }
   if (name === "loaders") {
     const load = (language) =>
-      `Promise.all([import("${PREFIX}app/${language}"), import("${PREFIX}session/${language}"), import("${elementFile(language)}")])` +
-      `.then(([app, session, element]) => ({ app: app.default, session: session.default, element: element.default }))`
+      `Promise.all([import("${PREFIX}app/${language}"), import("${PREFIX}session/${language}"), import("${PREFIX}settings/${language}"), import("${elementFile(language)}")])` +
+      `.then(([app, session, settings, element]) => ({ app: { ...app.default, ...settings.default }, session: session.default, element: element.default }))`
     const rows = OTHERS.map((language) => `${JSON.stringify(language)}: () => ${load(language)}`)
     return `export default {\n${rows.join(",\n")}\n}`
   }

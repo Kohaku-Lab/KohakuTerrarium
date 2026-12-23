@@ -8,7 +8,7 @@
         {{ id === "changes" && total != null ? `${t("touch.files.changes")} ${total}` : t(`touch.files.${id}`) }}
       </button>
     </div>
-    <FolderBrowser v-if="pick || view === 'all'" class="flex-1 min-h-0" :folders="folders" @open="openFile" />
+    <FolderBrowser v-if="pick || view === 'all'" class="flex-1 min-h-0" :folders="folders" :editable="!pick" @open="openFile" @changed="reload" />
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-6" data-test="files-changes">
       <div v-if="names.length > 1" class="flex gap-2 px-3.5 pt-3 overflow-x-auto scrollbar-none">
         <button v-for="name in ['', ...names]" :key="name" type="button" :aria-pressed="who === name" class="kt-v2-line h-11 px-3.5 shrink-0 max-w-48 truncate border rounded-full text-sm" :class="who === name ? 'bg-iolite/12 border-iolite/50 font-semibold text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-300'" :data-test="`files-who-${name || 'all'}`" @click="who = name">{{ name || t("touch.files.everyone") }}</button>

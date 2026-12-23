@@ -130,7 +130,8 @@ drive_id = view.record.drive_id
   `operator=True`，manager 把它當作一次顯式的、經稽核的提升——絕不當作
   生物特權。
 - 指派 **不是** 所有權。被指派了一個由別人擁有的 Drive 的生物可以讀它、
-  報告進度、並*提議*轉換，但不能改寫、取消、重新指派或退休它。
+  報告進度、在它停下時讓它繼續、並*提議*完成，但不能改寫、取消、重新指派
+  或退休它。
 
 ### 讀、更新、轉換
 
@@ -157,7 +158,7 @@ await service.transition_drive(
     drive_id, DriveStatus.PAUSED,
     expected_revision=view.record.revision, actor=operator,
 )
-await service.wake_drive(drive_id, actor=operator)     # 重新武裝一個 waiting 的 Drive
+await service.wake_drive(drive_id, actor=operator)     # 立刻給一個回合；也會恢復或重新開始它
 
 # 僅追加的進度（不遞增 revision）
 await service.report_drive_progress(
@@ -208,10 +209,10 @@ kind 可以要求一個具名驗證器、一個特定的審批 actor 類別，�
 | 工具 | 作用範圍 | 它做什麼 |
 |---|---|---|
 | `drive_create` | 每隻 creature | 建立一個 **你擁有的** Drive，scope 到你並指派給你。 |
-| `drive_status` | 每隻 creature | 列出你擁有 / 被指派的 Drive，或按 `drive_id` 取一個。 |
+| `drive_status` | 每隻 creature | 列出你的與你底下生物的 Drive，或按 `drive_id` 取一個。 |
 | `drive_update` | 每隻 creature | CAS 更新一個你擁有的 Drive。 |
 | `drive_report` | 每隻 creature | 向一個擁有或被指派的 Drive 追加進度 / 證據。 |
-| `drive_transition` | 每隻 creature | 管理一個你擁有的 Drive，或對一個別人擁有、指派給你的 Drive 提議一次被允許的轉換。 |
+| `drive_transition` | 每隻 creature | 設定你的或你底下生物的 Drive 的狀態；讓指派給你的 Drive 繼續、等待或標為卡住；提議完成。 |
 | `group_drive` | 僅特權節點 | 建立圖擁有的 Drive；在圖內 assign / reassign / unassign、轉移所有權、喚醒、退休、修復或重放死信。 |
 
 `group_drive` 是 [特權節點](../concepts/multi-agent/privileged-node.md)的

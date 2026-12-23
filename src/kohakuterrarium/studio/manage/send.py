@@ -1,10 +1,11 @@
-"""``kt_send``: words to a creature, a channel, a waiting question or the user."""
+"""``kt_send``: words to a creature, a channel, a question, a chat app or the user."""
 
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.studio._runtime import as_engine
-from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome
+from kohakuterrarium.studio.manage.caller import Book, Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.targets import Targets, session_name, session_path
 from kohakuterrarium.studio.sessions import topology
 from kohakuterrarium.terrarium.service.direct import (
@@ -15,14 +16,27 @@ from kohakuterrarium.terrarium.service.direct import (
 
 
 async def send(
-    service: Any, caller: Caller, book: Book, targets: Targets, args: dict[str, Any]
+    service: Any,
+    reach: Reach,
+    caller: Caller,
+    book: Book,
+    targets: Targets,
+    args: dict[str, Any],
 ) -> Outcome:
     """Deliver ``text`` under the caller's own name."""
     to, text = (str(args.get(key) or "").strip() for key in ("to", "text"))
     if not to or not text:
         raise InvalidRequestError("'to' and 'text' are required")
+    files = _files(reach, args.get("files"))
     if to == "user":
-        return book.tell(text)
+        return book.tell(text, files)
+    posted = book.post(to, text, files)
+    if posted is not None:
+        return posted
+    if files:
+        raise InvalidRequestError(
+            "Files go to the user or a chat app. To a creature, write their paths"
+        )
     engine = as_engine(service)
     try:
         question = find_question(engine, to)
@@ -59,6 +73,19 @@ async def send(
         "session ends its turn, fails or asks something.",
         did=did,
     )
+
+
+def _files(reach: Reach, named: Any) -> list[str]:
+    """The files a call names, as full paths of files that exist."""
+    if not named:
+        return []
+    if not isinstance(named, list) or not all(isinstance(name, str) for name in named):
+        raise InvalidRequestError("'files' is a list of full paths")
+    for name in named:
+        path = Path(name)
+        if reach.refuses(name) or not (path.is_absolute() and path.is_file()):
+            raise InvalidRequestError(f"There is no file {name!r}; give the full path")
+    return named
 
 
 __all__ = ["send"]

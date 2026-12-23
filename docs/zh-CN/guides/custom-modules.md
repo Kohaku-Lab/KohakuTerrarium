@@ -330,6 +330,90 @@ triggers:
 
 `universal: True` 标记这个类别可以由代理自己 setup。在类别上填 `setup_tool_name`、`setup_description`、`setup_param_schema`、(选用的) `setup_full_doc`；在Creature config 的 `tools:` 下放一笔 `type: trigger` + `name: <setup_tool_name>`。框架会把这个类别包成一个以 `setup_tool_name` 为名的工具，调用它时就通过代理的 `TriggerManager` 在背景装设触发器。
 
+## 聊天应用
+
+*3.0 新增。* 聊天应用让人从 KT 之外和 creature 说话：Discord、Telegram 或公司自己的聊天软件。
+目前可以这样联系的是 [Gem](gems.md)。你的类只负责说该应用的协议，其余由 KT 处理：听谁的话、
+把相隔很近的消息合并、什么内容发到哪里，以及断线或 KT 重启时不丢失、不重复发送。
+
+```yaml
+# kohaku.yaml
+chat_apps:
+  - name: my-chat
+    title: My Chat
+    module: my_pack.chat
+    class: MyChat
+```
+
+```python
+# my_pack/chat.py
+import time
+
+import httpx
+
+from kohakuterrarium.modules.chat_app import (
+    ChatAccount, ChatApp, ChatMessage, ChatRefused, Connected,
+)
+
+class MyChat(ChatApp):
+    text_limit = 4000
+    steps = ("Open Settings > Bots and make a bot.", "Copy its token.")
+
+    def __init__(self, token):
+        super().__init__(token)
+        self._http = httpx.AsyncClient(
+            base_url="https://chat.example.com/api",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=60,
+        )
+
+    async def check(self):
+        answer = await self._http.get("/me")
+        if answer.status_code == 401:
+            raise ChatRefused("The token is wrong.", "Copy it again.")
+        me = answer.json()
+        return ChatAccount(id=me["id"], name=me["name"], owner_id=me["owner"])
+
+    async def receive(self):
+        yield Connected()
+        while True:  # the server answers when there is something new
+            for row in (await self._http.get("/new")).json():
+                yield self._message(row)
+
+    async def send(self, place, message, key):
+        body = {"room": place, "text": message.text, "once": key}
+        answer = await self._http.post("/messages", json=body)
+        answer.raise_for_status()
+        return answer.json()["id"]
+
+    async def history(self, place, after):
+        answer = await self._http.get("/messages", params={"room": place, "after": after})
+        return [self._message(row) for row in answer.json()]
+
+    async def close(self):
+        await self._http.aclose()
+
+    def _message(self, row):
+        return ChatMessage(
+            id=row["id"], place=row["room"], author_id=row["from"], author=row["name"],
+            text=row["text"], at=row.get("at", time.time()),
+            own=row["from_me"], automatic=row["is_bot"], to_bot=row["to_me"],
+        )
+```
+
+- `receive()` 建立连接并产出消息。每次新连接后先产出 `Connected()`，KT 会用 `history()`
+  读回错过的消息。
+- `send()` 返回消息的 id。需要用户处理时抛出 `ChatRefused(message, fix)`；应用永远不收这一条
+  消息时抛出 `MessageRefused(message)`；应用暂时不收消息时抛出 `NotNow(again_in=...)`。其他错误都表示消息可能已经送达：KT 会先用 `history()` 查找，
+  再决定是否重发。同一条消息的 `key` 不变。
+- `message.speaker` 有值时，内容是用户在 KT 里写的话。应用无法显示时设
+  `shows_user = False`。
+- 可选：`describe(place)`（名称；只有所有者能读到时 `alone=True`）、`fetch(file)`、
+  `typing(place)`、`file_limit`。
+- token 存在 KT 的密钥库里。不要写进日志或文件。
+
+`kohakuterrarium.testing.chat_app` 提供一个内存中的聊天应用，供测试使用。
+
 ## 子代理
 
 子代理由 `SubAgentConfig` (一个 config dataclass) 定义，你很少需要直接继承 `SubAgent`。通常的做法是写一支 Python 模块、export 一个 config 物件：

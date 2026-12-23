@@ -174,9 +174,35 @@ class TestForeignAssignee:
 
     @pytest.mark.parametrize(
         "status",
-        [s for s in DriveStatus if s not in {DriveStatus.ACTIVE, DriveStatus.WAITING}],
+        [
+            DriveStatus.WAITING,
+            DriveStatus.BLOCKED,
+            DriveStatus.PAUSED,
+            DriveStatus.CANCELLED,
+        ],
     )
-    def test_assignee_cannot_leave_owner_controlled_states(self, status):
+    def test_assignee_makes_a_stopped_drive_run_again(self, status):
+        rec, asg = replace(self._rec(), status=status), _assignment()
+        _ok(
+            DriveOperation.TRANSITION,
+            _ASSIGNEE,
+            rec,
+            asg,
+            _SNAP,
+            target_status=DriveStatus.ACTIVE,
+        )
+        assert "transition" in allowed_actions(_ASSIGNEE, rec, asg, _SNAP)
+
+    @pytest.mark.parametrize(
+        "status",
+        [
+            DriveStatus.DRAFT,
+            DriveStatus.COMPLETED,
+            DriveStatus.FAILED,
+            DriveStatus.RETIRED,
+        ],
+    )
+    def test_assignee_cannot_move_a_draft_or_a_finished_drive(self, status):
         rec = replace(self._rec(), status=status)
         for target in (DriveStatus.ACTIVE, DriveStatus.WAITING, DriveStatus.BLOCKED):
             _denied(
@@ -226,7 +252,7 @@ class TestForeignAssignee:
 
     def test_assignee_cannot_reactivate_update_cancel_reassign_retire(self):
         rec, asg = self._rec(), _assignment()
-        # Only a waiting assignee can request ACTIVE.
+        # An active drive has nothing to resume.
         _denied(
             DrivePermissionError,
             DriveOperation.TRANSITION,

@@ -18,7 +18,7 @@ from fastapi import WebSocketDisconnect
 
 from kohakuterrarium.api.routes.identity.grok import grok_usage
 from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
-from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.errors import ConflictError, WorkspaceFileError
 from kohakuterrarium.studio.sessions.creature.subagents import (
     read_subagent_conversation_async,
     send_to_subagent,
@@ -67,6 +67,7 @@ from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.studio.attach.io import attach_io
+from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
 from kohakuterrarium.studio.catalog.packages.packages import install_package_op
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.drive.config import (
@@ -95,6 +96,7 @@ from tests.helpers.grok_usage_script import (
     patch_cli_version_probe,
     write_cli_auth,
 )
+from tests.helpers.shared_paths import with_paths
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -346,6 +348,29 @@ class TestLaboratoryMultiNodeService:
                     timeout=5,
                 )
                 assert deleted == {}
+
+            # The file page works on a folder of w1 the way it does here.
+            there = NodeFiles(service, "w1", private_closed=False)
+            work = tmp_path / "w1-work"
+            await there.mkdir(str(work / "sub"))
+
+            async def body():
+                for start in range(0, len(payload), 100_000):
+                    yield payload[start : start + 100_000]
+
+            sent = await there.upload(str(work / "a.bin"), body(), replace=False)
+            assert sent["size"] == len(payload)
+            assert (await there.space(str(work)))["free"] > 0
+            await there.rename(str(work / "a.bin"), str(work / "sub" / "b.bin"))
+            opened = await there.open(str(work / "sub" / "b.bin"))
+            assert b"".join([part async for part in opened.parts]) == payload
+            await there.write(str(work / "note.md"), "hello")
+            assert (await there.read(str(work / "note.md")))["content"] == "hello"
+            with pytest.raises(WorkspaceFileError, match="exist"):
+                await there.rename(str(work / "note.md"), str(work / "sub"))
+            await there.delete(str(work / "sub"))
+            listed = await there.tree(str(work), 1)
+            assert [child["name"] for child in listed["children"]] == ["note.md"]
             with monkeypatch.context() as usage_patch:
                 grok_home = install_grok_home(tmp_path, usage_patch)
                 patch_cli_version_probe(usage_patch)
@@ -462,10 +487,21 @@ class TestLaboratoryMultiNodeService:
                     alpha.name,
                     "text",
                     {"content": f"page-{index}"},
+                    turn_index=index + 1,
+                    branch_id=1,
+                    parent_branch_path=[(turn, 1) for turn in range(1, index + 1)],
                 )
             tail = await service.chat_history_page(alpha_info.creature_id, limit=2)
             assert [row["content"] for row in tail["events"]] == ["page-2", "page-3"]
             assert tail["messages"] == []
+            shared = await service.chat_history_page(
+                alpha_info.creature_id, limit=2, shared_paths=True
+            )
+            assert shared["history_page"]["branch_paths"] == [
+                [0, [[1, 1], [2, 1]]],
+                [2, [[3, 1]]],
+            ]
+            assert with_paths(shared)["events"] == tail["events"]
             assert tail["live"]["text"] == ""
             assert isinstance(tail["live"]["position"], int)
             older = await service.chat_history_page(

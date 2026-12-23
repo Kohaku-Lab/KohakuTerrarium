@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.ktui.format import (
     trigger_line,
 )
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
+from kohakuterrarium.builtins.ktui.ui.tool_widgets import RENDERER
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.llm.message import content_display_text
@@ -100,6 +101,12 @@ def _versions(
     return out
 
 
+def _is_line(widget: dict) -> bool:
+    spec = widget.get("spec")
+    drawn = widget.get("renderer") == RENDERER and isinstance(spec, dict)
+    return drawn and spec.get("layout") == "line"
+
+
 class _Replay:
     def __init__(self, view: "CreatureView"):
         self.view = view
@@ -139,6 +146,9 @@ class _Replay:
                     self.turn = (turn, branch)
             case "processing_end":
                 self.flush_text()
+            case "widget" if _is_line(data):
+                self.flush_text()
+                view.render("line", data["spec"])
             case "tool_call":
                 self.flush_text()
                 name = str(data.get("name", ""))

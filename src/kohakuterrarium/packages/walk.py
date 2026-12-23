@@ -106,6 +106,7 @@ def _package_record(
         "templates": manifest.get("templates", []),
         "drive_registrations": manifest.get("drive_registrations", []),
         "llm_backends": manifest.get("llm_backends", []),
+        "chat_apps": manifest.get("chat_apps", []),
         "ui": manifest.get("ui") or {},
     }
 

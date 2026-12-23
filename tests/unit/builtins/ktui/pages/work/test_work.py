@@ -145,3 +145,23 @@ def test_the_keys_offer_what_the_entry_can(monkeypatch, item, background, offere
     page = _page(monkeypatch, {"x": [item]}, jobs=[job])
     page.show(Place(page="work"))
     assert page.can() == offered
+
+
+def test_from_a_call_that_waits_one_key_stops_the_job_it_waits_for(monkeypatch):
+    holder = Job("bash_1", "bash", kind="tool")
+    waits = Job("write_2", "write", kind="tool", waiting_for="bash[1]", holder="bash_1")
+    items = {"running": ["job:c:bash_1", "job:c:write_2"]}
+    page = _page(monkeypatch, items, jobs=(holder, waits))
+    entry, stopped = page.shell.entries["c"], []
+    entry.view.job_name = lambda job_id: entry.view.jobs[job_id].name
+    entry.agent = SimpleNamespace(_cancel_job=lambda *job: stopped.append(job))
+    page.shell.app.notify = lambda *_: None
+    page.show(Place(page="work", item="job:c:bash_1"))
+    page.key("stop_holder")
+    assert "stop_holder" not in page.can() and not stopped, "it waits for nothing"
+    page.key("down")
+    assert "stop_holder" in page.can()
+    page.key("stop_holder")
+    assert stopped == [("bash_1", "bash")]
+    page.key("stop")
+    assert stopped[1:] == [("write_2", "write")]

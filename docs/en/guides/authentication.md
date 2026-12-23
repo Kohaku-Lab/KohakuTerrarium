@@ -338,9 +338,10 @@ terminal, logs and environment variables get 403 ``limited_account``.
 
 A change of the folders holds at once. When an account becomes limited, its
 running creatures stop and its sessions stay saved. When it becomes trusted, all
-folders open at once and commands work in sessions opened after that. A change made
-in the account list also ends the account's open connections, terminals included; the
-page connects again with the new rights.
+folders open at once and commands work in sessions opened after that. Any
+change of an account also ends its open connections, terminals included, and the page
+connects again with the new rights. Changes made with ``kt admin`` reach a running
+server within a few seconds.
 
 On a lab host, where accounts share their sessions, a limited account can use a
 creature that a trusted account started, and that creature can run commands. Give

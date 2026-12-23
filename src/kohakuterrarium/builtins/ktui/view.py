@@ -21,9 +21,11 @@ from kohakutui import App
 from kohakutui.ui import (
     Cell,
     Node,
+    Stack,
     Text,
 )
 
+from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.ktui.format import (
     duration,
     one_line,
@@ -32,7 +34,7 @@ from kohakuterrarium.builtins.ktui.format import (
 )
 from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
-from kohakuterrarium.builtins.ktui.ui.block import UiContext
+from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext
 from kohakuterrarium.builtins.ktui.view_inbound import InboundCells
 from kohakuterrarium.builtins.ktui.view_notices import NoticeCells
 from kohakuterrarium.builtins.ktui.view_subagents import SubagentCells
@@ -48,6 +50,10 @@ from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE, ToolRuns, output_box
 from kohakuterrarium.builtins.ktui.trace import Traces
 from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, tool_body
+from kohakuterrarium.core.jobs.label import make_job_label
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 # finished tool calls kept for the Work page: those that ran in the background or this long
 KEEP_FINISHED = 40
@@ -111,6 +117,8 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._reply: ReplyStream | None = None
         # replies whose <ui> blocks still take input: their cells stay open until they freeze
         self._lingering: list[tuple[ReplyStream, Node]] = []
+        # widgets in the ``line`` layout that can still be opened
+        self._lines: list[tuple[BlockView, Node]] = []
         self._next_turn: tuple[int, int] | None = None  # a replayed reply's own turn
         self._cells: dict[str, Node] = {}
         self._children: dict[str, list[tuple[str, Node]]] = {}
@@ -143,6 +151,11 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         """Running or finished."""
         found = self.jobs.get(job_id)
         return found or next((j for j in self.finished if j.job_id == job_id), None)
+
+    def job_name(self, job_id: str) -> str:
+        """``bash``, also for a job this view does not list."""
+        job = self.job(job_id)
+        return job.name if job is not None else make_job_label(job_id)[0]
 
     def end_job(self, job_id: str, status: str, output: str = "") -> Job | None:
         """A job is over; None when it was not running."""
@@ -220,11 +233,35 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
             self.messages.pop(gone, None)
 
     def freeze_blocks(self) -> None:
-        """Freezes the live <ui> blocks and closes their replies (they go to scrollback)."""
-        for reply, cell in self._lingering:
-            reply.freeze()
+        """Freezes the live <ui> blocks and lines and closes their cells (they go to
+        scrollback)."""
+        for shown, cell in (*self._lingering, *self._lines):
+            shown.freeze()
             cell.seal()
         self._lingering.clear()
+        self._lines.clear()
+
+    def keep_line(self, block: BlockView, cell: Node) -> None:
+        """A widget in the ``line`` layout that is in the document now: full screen can open
+        it, inline it goes to scrollback."""
+        self._inbound_end()
+        if self._inline():
+            block.freeze()
+            cell.seal()
+        else:
+            self._lines.append((block, cell))
+
+    def _line(self, spec: Any) -> None:
+        """A line of an earlier run, from its recorded spec."""
+        try:
+            validated = validate_spec(spec)
+        except SpecError as error:
+            logger.debug("recorded line not drawable", error=str(error))
+            return
+        cell = self.doc.add(Stack())
+        block = BlockView(cell, self.ui, None)
+        block.show(validated, {})
+        self.keep_line(block, cell)
 
     def reset(self, on_screen: bool = True) -> None:
         """A fresh, empty document in place of this one (a branch redrawn from history).
@@ -239,6 +276,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         old.remove()
         self._assistant = self._reply = self._taken = None
         self._lingering.clear()
+        self._lines.clear()
         self._cells.clear()
         self._children.clear()
         self._closed.clear()

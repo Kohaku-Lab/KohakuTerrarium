@@ -55,6 +55,51 @@ Gem 的任何事都不會等你。它自己的工作階段與它開啟的工作�
 
 它自己想到的修改放在分支 `gem/<name>`。這是提示詞裡的指示，不是強制的限制。
 
+## 在 Discord 裡
+
+*3.0 新增。* 可以在 Discord 裡和 Gem 說話，用的是你自己的機器人。Discord 支援由 `kt-biome`
+提供（`kt install @kt-biome`）。
+
+```
+kt gem connect Ruby
+```
+
+1. 開啟 [Discord 的機器人頁面](https://discord.com/developers/applications)，登入後按
+   **New Application**。這裡取的名字就是大家看到的名字。
+2. 在左側選 **Bot**，按 **Reset Token**，再按 **Copy**。
+3. 把 token 貼進 KT。它存在 KT 的金鑰庫裡；KT 會替機器人打開「Message Content Intent」，
+   這樣它才讀得到你寫的內容。
+4. 開啟 KT 顯示的邀請連結，把機器人加進你的伺服器。只有你一個人的伺服器也可以。
+5. 在 Discord 裡寫給機器人：私訊，或在頻道裡寫 `@Ruby 你好`。
+
+你在哪個頻道或私訊裡做了第 5 步，那裡就成為一個**地點**。地點有兩種，KT 會先選比較可能的
+那一種，你可以改：
+
+- `mine`：只給你。整段對話都會出現在那裡，你在 KT 裡寫給 Gem 的話也會以你的名字出現。
+  Gem 自己醒來時做的事留在日記裡；它的結果在該響鈴的時間送到。
+- `group`：別人也看得到。你們的對話絕不會出現在那裡。Gem 會讀那裡的訊息，想說話時才說。
+
+你在每個地點都會被聽到；別人只有在你加入之後才會，在群組裡也可以讓所有人都被聽到。沒有被
+聽到的人不會得到回答。
+
+```
+kt gem chat Ruby                                 # 有哪些地點，誰會被聽到
+kt gem chat Ruby --place work --hear Eve         # Eve 在那裡寫過，讓它聽 Eve 的
+kt gem chat Ruby --place work --everybody on
+kt gem chat Ruby --place ruby --kind mine
+kt gem chat Ruby --place work --collect 30       # 等 30 秒，看還有沒有話
+kt gem chat Ruby --place work --typing off
+kt gem chat Ruby --disconnect Rubybot            # 移除機器人與它的 token
+```
+
+接連寫來的幾則訊息會一起回答。在 `mine` 的地點，Gem 等到 2 秒內沒有新訊息為止，你還在輸入時會等
+久一點；群組則收集 10 秒。Gem 一開始處理，應用裡就會顯示它正在輸入；在群組裡只有有人對它說話時
+才顯示。
+
+KT 關著時你寫的話，啟動後會讀到。模型連不上時，機器人只說一次，恢復後馬上回答。Gem 做的圖片
+會跟著回答一起送出，檔案最大 10 MB。其他聊天應用可以由擴充套件加入，見
+[自訂模組](custom-modules.md#聊天應用)。
+
 ## 設定
 
 `kt gem set Ruby rhythm=patrol quiet_from=23:00`。除了 `name`、`purpose`、`looks_after`、

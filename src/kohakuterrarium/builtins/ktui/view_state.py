@@ -69,6 +69,8 @@ class Job:
     output: str = ""
     # the job whose lock it waits for, as the user reads it
     waiting_for: str = ""
+    # that job's id
+    holder: str = ""
 
     @property
     def where(self) -> str:

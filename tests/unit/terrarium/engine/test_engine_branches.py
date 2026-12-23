@@ -85,7 +85,7 @@ class TestTerrariumResumeNameMatch:
         )
         injected = []
 
-        async def _record_inject(agent, store, name):
+        async def _record_inject(agent, store, name, saved=None):
             injected.append(name)
 
         monkeypatch.setattr(resume_mod, "inject_saved_state_async", _record_inject)

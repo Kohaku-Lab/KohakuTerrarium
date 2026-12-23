@@ -57,7 +57,7 @@ def test_forks_and_splits_keep_the_owner_and_merges_have_all(make, tmp_path):
         assert owners_of(merged.load_meta()) == owners
 
 
-def test_what_a_manager_started_stays_with_the_original(make, tmp_path):
+def test_what_a_manager_started_stays_its_own_but_for_forks(make, tmp_path):
     def mark(manager, *seen):
         return {"kind": "gem", "id": manager, "call": "", "seen": list(seen)}
 
@@ -69,7 +69,7 @@ def test_what_a_manager_started_stays_with_the_original(make, tmp_path):
     assert "started_by" not in fork.load_meta()
     (part,) = split_session_store(one, [tmp_path / "part.kohakutr"])
     make.keep(part)
-    assert "started_by" not in part.load_meta()
+    assert part.load_meta()["started_by"] == mark("ruby", "x")
     assert one.load_meta()["started_by"] == mark("ruby", "x")
     for name, sources, wanted in (
         ("same", [one, two], mark("ruby", "x", "y")),

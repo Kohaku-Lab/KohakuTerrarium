@@ -1,11 +1,9 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it } from "vitest"
 
+import { registerBuiltinSettingsSections } from "@/components/settings/builtinSections"
 import { useAuthStore } from "@/stores/auth"
-import {
-  registerBuiltinSettingsSections,
-  visibleSettingsSections,
-} from "@/stores/settingsSectionRegistry"
+import { visibleSettingsSections } from "@/stores/settingsSectionRegistry"
 
 const SHARED = ["audit", "mcp", "models", "modules", "providers", "runtime", "storage"]
 const shown = () => visibleSettingsSections().map((section) => section.id)

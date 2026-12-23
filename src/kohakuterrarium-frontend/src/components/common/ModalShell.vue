@@ -18,9 +18,12 @@
 </template>
 
 <script setup>
-defineEmits(["close"])
-
 import { onMounted, onUnmounted } from "vue"
+
+import { useWindowBack } from "@/nav/windowBack"
+
+const emit = defineEmits(["close"])
+useWindowBack(() => emit("close"))
 
 function onKey(e) {
   if (e.key === "Escape") {
