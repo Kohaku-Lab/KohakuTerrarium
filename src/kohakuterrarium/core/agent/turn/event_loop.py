@@ -454,33 +454,6 @@ class AgentEventLoopMixin:
             ppath,
         )
 
-    async def _record_folded_user_event(self, evt, *, opens_turn: bool = False) -> None:
-        """Record + notify one folded user_input/trigger event so the FE
-        pops its queued banner and replay shows it as its own bubble.
-
-        ``opens_turn``: the event is the turn opener, already recorded as the
-        turn's ``user_input`` pair, so only the frame is sent.
-        """
-        content = _to_serializable_content(self._resolve_injected_content(evt))
-        pending_id = pending_id_of(evt)
-        if not opens_turn:
-            await self._record_injected_input_event(
-                content, pending_id=pending_id, source=message_source(evt)
-            )
-        metadata = {
-            "content": content,
-            "turn_index": self._turn_index,
-            "branch_id": self._branch_id,
-        }
-        if pending_id:
-            metadata["pending_id"] = pending_id
-        self.output_router.notify_activity(
-            "user_input_injected",
-            "",
-            metadata=metadata,
-        )
-        await asyncio.sleep(0)
-
     def _emit_batch_background_banner(self, events: list) -> None:
         """Emit ONE ``background_result`` activity for every background
         completion in the batch — ``delivered: a, b, c`` instead of one
