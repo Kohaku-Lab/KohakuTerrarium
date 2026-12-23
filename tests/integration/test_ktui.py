@@ -763,6 +763,7 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         running = asyncio.create_task(shell.run())
         await next_step("5/5  Sessions", "Finish")
         await _until(lambda: "Use KT from your phone" in screen(), "what comes next")
+        assert "kt gem new Ruby" in screen(), "nothing else leads to a Gem here"
         assert setup_state.load().lesson == ""
 
         # on to a model, and to the question how to begin, without the lessons just had
@@ -1348,6 +1349,16 @@ class TestKtuiWorkflow:
             await _until(lambda: "kohaku-light" in screen(), "the list of themes")
             app.inject({"key": "esc"})
             await _until(lambda: "message solo" in screen(), "the input box back")
+
+            # whoever looks for a Gem is told how to get one, not led to the plugin inside it
+            app.inject({"key": "ctrl+k"})
+            await asyncio.sleep(0.2)
+            app.inject({"text": "gem"})
+            await _until(lambda: "›   /gem " in screen(), "the command found first")
+            app.inject({"key": "enter"})
+            await _until(lambda: "kt gem connect Ruby" in screen(), "what to type")
+            app.inject({"key": "enter"})
+            await _until(lambda: "message solo" in screen(), "the input box again")
 
             # bare /model opens the picker (not a printed list); esc leaves the model alone
             before = creature.agent.llm_identifier()
