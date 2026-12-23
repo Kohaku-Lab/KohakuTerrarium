@@ -105,7 +105,7 @@ import { authApi } from "@/features/accounts/store/authApi"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/accountsTexts"
-import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { refusalText } from "@/features/accounts/refusal"
 import { dateText } from "@/platform/time/dateText"
 
 const auth = useAuthStore()
@@ -138,7 +138,7 @@ async function onChangePassword() {
     if (e?.response?.status === 401) {
       pwError.value = t("auth.account.passwordWrong")
     } else {
-      pwError.value = t("auth.account.passwordFailed", { error: apiErrorDetail(e) })
+      pwError.value = t("auth.account.passwordFailed", { error: refusalText(e, t) })
     }
   } finally {
     pwBusy.value = false
@@ -157,7 +157,7 @@ async function loadTokens() {
   try {
     tokens.value = await authApi.listTokens()
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   } finally {
     loading.value = false
   }
@@ -173,7 +173,7 @@ async function onCreateToken() {
     newName.value = ""
     await loadTokens()
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   } finally {
     createBusy.value = false
   }
@@ -193,7 +193,7 @@ async function onRevoke(tok) {
     await loadTokens()
     ElMessage.success(t("auth.account.revoked"))
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   }
 }
 

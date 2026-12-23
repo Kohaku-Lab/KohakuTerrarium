@@ -19,7 +19,7 @@ import { ElButton, ElDialog, ElMessage } from "element-plus"
 import KindChoice from "@/features/accounts/admin/KindChoice.vue"
 import { kindForm, kindRequest, LIMITED } from "@/features/accounts/admin/accountKind"
 import { useAdminStore } from "@/features/accounts/store/admin"
-import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { refusalText } from "@/features/accounts/refusal"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/accountsTexts"
 
@@ -50,7 +50,7 @@ async function save() {
     ElMessage.success(t("kinds.saved"))
     emit("close")
   } catch (err) {
-    error.value = apiErrorDetail(err)
+    error.value = refusalText(err, t)
   } finally {
     busy.value = false
   }

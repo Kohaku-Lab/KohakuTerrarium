@@ -518,13 +518,19 @@ class TestAdministration:
 
     def test_a_folder_that_cannot_be_used_is_not_saved(self, host):
         boss = _as(_app(), BOSS)
-        for wrong in ("relative", str(host.open / "missing"), str(host.root)):
+        for wrong, why in (
+            ("relative", "folder_missing"),
+            (str(host.open / "missing"), "folder_missing"),
+            (str(host.root), "folder_closed"),
+        ):
             body = {"kind": "limited", "folders": [wrong]}
             assert boss.patch(f"{self.USERS}/{TESS}", json=body).status_code == 400
             new = {"username": "x1", "password": "x", **body}
             assert boss.post(self.USERS, json=new).status_code == 400
             invited = boss.post("/api/auth/invitations", json=body)
             assert invited.status_code == 400
+            detail = invited.json()["detail"]
+            assert (detail["error"], detail["folder"]) == (why, wrong)
         with connection() as conn:
             assert get_user_by_id(conn, TESS).kind == "trusted"
         body = {"kind": "other"}

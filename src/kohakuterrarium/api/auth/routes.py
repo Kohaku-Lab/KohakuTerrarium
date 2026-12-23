@@ -37,7 +37,11 @@ from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
 from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
 from kohakuterrarium.api.auth.page_mark import page_of
 from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.named_folders import checked_folders, open_folders
+from kohakuterrarium.api.auth.named_folders import (
+    FolderRefused,
+    checked_folders,
+    open_folders,
+)
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
 from kohakuterrarium.utils.logging import get_logger
 
@@ -185,8 +189,20 @@ def _named_folders(entries: list[str]) -> list[str]:
     """The folders an administrator named; 400 for one that cannot be used."""
     try:
         return checked_folders(entries)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from exc
+    except FolderRefused as exc:
+        detail = {"error": exc.code, "folder": exc.folder, "message": str(exc)}
+        raise HTTPException(400, detail) from exc
+
+
+def _name_refused(exc: users_db.UserError, username: str) -> HTTPException:
+    """The answer to a user name that is taken or not allowed."""
+    taken = isinstance(exc, users_db.UsernameInUseError)
+    detail = {
+        "error": "username_taken" if taken else "username_invalid",
+        "username": username.strip(),
+        "message": str(exc),
+    }
+    return HTTPException(409 if taken else 400, detail)
 
 
 def _user_public(user: User) -> dict[str, object]:
@@ -326,10 +342,8 @@ def register(
                 folders=invite.folders if invite else (),
                 bcrypt_rounds=auth_config.bcrypt_rounds,
             )
-        except users_db.UsernameInUseError as e:
-            raise HTTPException(409, str(e)) from e
-        except users_db.InvalidUsernameError as e:
-            raise HTTPException(400, str(e)) from e
+        except (users_db.UsernameInUseError, users_db.InvalidUsernameError) as e:
+            raise _name_refused(e, req.username) from e
 
         if invite_token:
             # Only one concurrent registration can satisfy the claim predicate.
@@ -558,10 +572,8 @@ def admin_create_user(
                 folders=folders,
                 bcrypt_rounds=auth_config.bcrypt_rounds,
             )
-        except users_db.UsernameInUseError as e:
-            raise HTTPException(409, str(e)) from e
-        except users_db.InvalidUsernameError as e:
-            raise HTTPException(400, str(e)) from e
+        except (users_db.UsernameInUseError, users_db.InvalidUsernameError) as e:
+            raise _name_refused(e, req.username) from e
     return {"user": _user_public(created)}
 
 
