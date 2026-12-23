@@ -43,6 +43,7 @@ _NOTES = {
     "dy": "Notches down",
     "dx": "Notches right",
     "keys": "e.g. ctrl+s",
+    "text": "To type, or to click on instead of x and y",
 }
 
 

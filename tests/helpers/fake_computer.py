@@ -90,7 +90,16 @@ class FakeScreen:
         return list(self._alive().windows)
 
     async def words(self, region=None) -> list[Words]:
-        return list(self._alive().words)
+        words = self._alive().words
+        if not region:
+            return list(words)
+        left, top, width, height = region
+        return [
+            line
+            for line in words
+            if left <= line.center[0] < left + width
+            and top <= line.center[1] < top + height
+        ]
 
     async def exists(self, path: str) -> bool:
         return path in self._alive().files
