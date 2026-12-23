@@ -120,10 +120,13 @@ async def stop_remote(shell: Any) -> None:
     )
     if not sure:
         return
-    error = await stop_session(session.base_url, session.session_id)
+    error, later = await stop_session(session.base_url, session.session_id)
     if error:
         shell.app.notify(say("not stopped: {why}", why=error), "error")
         return
+    shell.stopped = later or say(
+        "{session_id} is stopped; it stays saved.", session_id=session.session_id
+    )
     shell.exit()
 
 

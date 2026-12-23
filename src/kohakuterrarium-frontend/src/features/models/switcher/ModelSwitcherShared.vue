@@ -143,13 +143,9 @@ import { useModelSwitcherContext } from "./modelSwitcherContext"
 import { moveTabFocus } from "@/features/shell/tabs/strip/tabFocus"
 import { useSwitcherCatalog } from "./useSwitcherCatalog"
 
-// The one shared model picker. Every host-specific concern (which instance,
-// how a target/switch is dispatched, the host-keyed inventory, the open/host
-// subscriptions) is read from the narrow context, so the Dashboard, the
-// status bar, the settings tab and the VS Code webview render the same
-// template, search and variation logic. Element Plus widgets are imported
-// explicitly (not globally registered) so the same component resolves in the
-// VS Code webview build, which installs no component resolver.
+// The model picker. Which instance it is for, how a switch is sent and which
+// models there are comes from its context, so the status bar, the settings and
+// the graph draw the same picker.
 const ctx = useModelSwitcherContext()
 const t = useSharedT()
 

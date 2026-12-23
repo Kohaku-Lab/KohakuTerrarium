@@ -159,6 +159,33 @@ async def test_an_open_one_answered_elsewhere_gives_the_keys_back(shell):
     ]
 
 
+async def test_who_is_away_is_answered_once_the_machine_is_back(shell):
+    router = _ask(shell, "a")
+    shell.interactions.open_current()
+    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
+    router.away_at = "desk"
+    shell.app.inject({"key": "enter"})
+    hint = "answer once desk is back"
+    await _until(lambda: f"{hint}" in _screen(shell), "the notice")
+    shell.interactions.open_current()
+    await _until(lambda: "│ > " in _screen(shell), "the input box back")
+    assert router.replies == [] and shell.interactions.count == 1
+
+    # One that can be answered is announced in its place.
+    second = _ask(shell, "b")
+    assert (shell.interactions.count, shell.interactions.answerable) == (2, 1)
+    shell.interactions.machines_changed()
+    assert shell.interactions.current.id == "b" and second.replies == []
+    shell.interactions.supersede("b")
+
+    router.away_at = ""
+    shell.interactions.machines_changed()
+    shell.interactions.open_current()
+    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog again")
+    shell.app.inject({"key": "enter"})
+    await _until(lambda: router.replies, "the reply")
+
+
 async def test_f2_right_after_the_item_changed_is_not_taken_for_it(shell, monkeypatch):
     monkeypatch.setattr(mod, "SETTLE_SECONDS", 0.2)
     _ask(shell, "a")

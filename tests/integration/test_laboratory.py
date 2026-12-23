@@ -598,6 +598,12 @@ class TestLaboratoryMultiNodeService:
             assert answer == {"told": True}
             slip = alpha.agent.waiting_slip("canvas_errors", page["pearl_id"])
             assert "line 2: x is undefined" in slip.text
+            gone = {"pearl_id": page["pearl_id"]}
+            left = await service.delete_pearl(alpha.creature_id, **gone)
+            assert list(left["deleted"]) == [page["pearl_id"]]
+            assert alpha.agent.waiting_slip("canvas_errors", page["pearl_id"]) is None
+            with pytest.raises(KeyError):
+                await service.delete_pearl(alpha.creature_id, **gone)
 
             # The worker reads its own disk; the host only passes the answer on.
             project = Tree(tmp_path / "worker-project")
@@ -2217,6 +2223,22 @@ class TestLaboratoryAdapterDirect:
                     message.get("content") == "recovered"
                     for message in worker.agent.llm.call_log[-1]
                 )
+                # The user goes back to the first branch and works on from there.
+                first_branch = {1: 1}
+                again = await remote.regenerate(
+                    info.creature_id, turn_index=1, branch_view=first_branch
+                )
+                assert "execution_error" not in again
+                assert worker.agent.llm.last_user_message == "hi"
+                reworded = await remote.edit_message(
+                    info.creature_id,
+                    user_index,
+                    "hi once more",
+                    turn_index=1,
+                    branch_view=first_branch,
+                )
+                assert again["branch_id"] < reworded["branch_id"]
+                assert worker.agent.llm.last_user_message == "hi once more"
                 await _safe(coord.shutdown())
             finally:
                 await _safe(client.stop())

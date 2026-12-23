@@ -23,6 +23,7 @@ import {
   setAttentionState,
   showDesktopNotification,
 } from "@/platform/desktop/hostBridge"
+import { inEditor, onEditor, tellEditor } from "@/platform/desktop/vscode/editor"
 import { confirmWords } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -58,6 +59,9 @@ export function useAttentionEffects() {
   let pendingDesktopAttention = false
   let lastBadge = ""
   const heard = new Set()
+  // What a message VS Code shows is about, by its number.
+  const shownByEditor = new Map()
+  let editorStops = []
 
   async function detectDesktopSurface() {
     if (!hasDesktopHost()) return
@@ -158,6 +162,16 @@ export function useAttentionEffects() {
     }
   }
 
+  function notifyEditor(event) {
+    if (!inEditor() || !prefs.state.systemNotifications || !wanted(event)) return
+    const id = shownByEditor.size + 1
+    shownByEditor.set(id, event)
+    const { title, body } = notificationContent(event)
+    // The other bodies name their creature; here the title does.
+    const text = event.kind === "told" ? [title, body].filter(Boolean).join(": ") : body
+    tellEditor("notify", { id, text })
+  }
+
   function notifyDesktop(event) {
     if (
       !desktopSurface ||
@@ -238,17 +252,19 @@ export function useAttentionEffects() {
       requestDesktopAttention()
       notifyBrowser(event)
       notifyDesktop(event)
+      notifyEditor(event)
     }
     playSound(event.kind)
   }
 
   function publishTrayBadge() {
-    if (!desktopSurface || hostCapabilities?.trayBadge !== true) return
+    if (!inEditor() && (!desktopSurface || hostCapabilities?.trayBadge !== true)) return
     const overview = attentionOverview()
     const key = JSON.stringify(overview)
     if (key === lastBadge) return
     lastBadge = key
-    void setAttentionState(overview)
+    if (inEditor()) tellEditor("status", { counts: overview })
+    else void setAttentionState(overview)
   }
 
   function openFirstAttention() {
@@ -281,6 +297,10 @@ export function useAttentionEffects() {
     document.addEventListener(AUDIO_UNLOCK_EVENT, unlockAudio)
     stopHostReady = onHostReady(detectDesktopSurface)
     window.addEventListener(FOCUS_ATTENTION_EVENT, openFirstAttention)
+    editorStops = [
+      onEditor("attend", openFirstAttention),
+      onEditor("notified", ({ id }) => shownByEditor.has(id) && show(shownByEditor.get(id))),
+    ]
     updateFavicon()
   })
 
@@ -291,6 +311,7 @@ export function useAttentionEffects() {
     document.removeEventListener("keydown", unlockAudio)
     document.removeEventListener(AUDIO_UNLOCK_EVENT, unlockAudio)
     stopHostReady()
+    editorStops.forEach((stop) => stop())
     window.removeEventListener(FOCUS_ATTENTION_EVENT, openFirstAttention)
     favicons.forEach((favicon, index) => {
       const original = originalFavicons[index]

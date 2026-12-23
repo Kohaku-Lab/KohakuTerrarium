@@ -86,6 +86,8 @@ class TestRegisterOpenMode:
                 json={"username": "alice", "password": "y"},
             )
         assert r.status_code == 409
+        detail = r.json()["detail"]
+        assert (detail["error"], detail["username"]) == ("username_taken", "alice")
 
     def test_invalid_username_400(self, app):
         with TestClient(app) as client:
@@ -101,6 +103,7 @@ class TestRegisterOpenMode:
                 json={"username": "has space", "password": "x"},
             )
         assert r.status_code == 400
+        assert r.json()["detail"]["error"] == "username_invalid"
 
 
 class TestRegisterAdminOnly:

@@ -241,7 +241,8 @@ ENTRIES = (
     setting(
         "setup",
         "approvals",
-        "Whether creatures ask before they run a command or change a file.",
+        "Whether creatures ask before they run a command or change a file: one switch for "
+        "every command and every file, in all sessions.",
         _asks,
         "asking-before-changes",
         words=("ask", "approval", "permission", "allow", "permgate", "every change"),

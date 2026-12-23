@@ -4,13 +4,12 @@ scripts/**
 node_modules/**
 *.vsix
 package-lock.json
-vite.config.mjs
-dist/*.map
+RELEASING.md
+media/store/**
+dist/**/*.map
+dist/page/ext-shared/testing/**
 
 # Temp and log artifacts must never ship in the VSIX
-*.log
 **/*.log
-*.tmp
 **/*.tmp
-.tmp*
 **/.tmp*

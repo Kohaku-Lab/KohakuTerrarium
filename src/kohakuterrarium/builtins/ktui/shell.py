@@ -97,6 +97,8 @@ class KtuiShell(ShellInput):
         self.entries: dict[str, Entry] = {}
         self.focus_id = focus_id
         self.interactions = Interactions(self)
+        # the creatures whose machine was away at the last refresh
+        self._away: set[str] = set()
         self.ui_host = UiHost()
         self.tool_widgets = ToolWidgets(self.app)
         self.board = Board(self)
@@ -148,6 +150,8 @@ class KtuiShell(ShellInput):
         # on screen: a conversation can be drawn
         self.mounted = asyncio.Event()
         self._done = asyncio.Event()
+        # what became of a session in a server that was stopped from here
+        self.stopped = ""
 
     def _models_read(self) -> None:
         self.chrome.pages.settings.models_changed()
@@ -614,6 +618,14 @@ class KtuiShell(ShellInput):
         if self.composer is None or not self.entries:
             return
         self.composing.follow_conversation()
+        away = {
+            cid
+            for cid, entry in self.entries.items()
+            if absence_of(entry.creature) is not None
+        }
+        if away != self._away:
+            self._away = away
+            self.interactions.machines_changed()
         self.chrome.refresh()
         self.keys.refresh()
         self.attention.update()

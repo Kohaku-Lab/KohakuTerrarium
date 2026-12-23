@@ -4,10 +4,10 @@
     <QuietRow v-if="quiet" :row="quiet" :class="many ? 'col-span-2' : ''" />
     <div v-else class="min-w-0 text-[14px] leading-[21px] text-warm-800 dark:text-warm-100 break-words">
       <template v-if="entry.outcome === 'done'">
-        <p v-for="one in done.told" :key="one.result" class="m-0 font-medium whitespace-pre-line">
-          <span v-if="unopened.has(one.result)" class="mr-1.5 px-1.5 rounded-full kt-text-caption font-medium text-sage-ink bg-sage/15">{{ t("gems.diary.new") }}</span
-          >{{ one.text }}
-        </p>
+        <div v-for="one in done.told" :key="one.result" class="font-medium" data-test="diary-told">
+          <span v-if="unopened.has(one.result)" class="float-left mr-1.5 px-1.5 rounded-full kt-text-caption font-medium text-sage-ink bg-sage/15">{{ t("gems.diary.new") }}</span>
+          <MarkdownRenderer :content="one.text" breaks :can-pin="false" />
+        </div>
         <ul v-if="files.length" class="m-0 mt-1.5 p-0 list-none flex flex-wrap gap-1.5">
           <li v-for="path in files" :key="path" class="max-w-full">
             <button type="button" :class="CHIP" :title="path" data-test="diary-file" @click="$emit('file', path)">
@@ -15,7 +15,7 @@
             </button>
           </li>
         </ul>
-        <p v-if="entry.said && (!done.told.length || open)" class="m-0 whitespace-pre-line" :class="done.told.length ? 'mt-1 text-warm-600 dark:text-warm-400' : ''">{{ entry.said }}</p>
+        <MarkdownRenderer v-if="entry.said && (!done.told.length || open)" :class="done.told.length ? 'mt-1 text-warm-600 dark:text-warm-400' : ''" :content="entry.said" breaks :can-pin="false" />
       </template>
       <p v-else-if="entry.outcome === 'interrupted'" class="m-0 text-warm-600 dark:text-warm-400">{{ t("gems.diary.stopped") }}</p>
       <p v-else class="m-0">
@@ -49,6 +49,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import QuietRow from "@/features/gems/diary/QuietRow.vue"
 import { deeds, nameOf, troubleText, whyText } from "@/features/gems/model/diary"
 import { clockTime } from "@/features/gems/model/times"

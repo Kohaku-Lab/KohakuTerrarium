@@ -20,15 +20,16 @@ function artifactOf(url) {
 }
 
 /**
- * Whether a conversation item is a pearl the server lists: an app that has one, or
+ * Whether a conversation item is a pearl the server lists or the user deleted: an app that has one, or
  * whose document the session keeps, an image the session keeps a copy of, and a
  * picture that is a version of a pearl.
  */
-function isRecorded(item, { pearls, pictures, recorded, widget }) {
+function isRecorded(item, { pearls, deleted, pictures, recorded, widget }) {
   if (item.type === "image" && pictures.has(artifactOf(item.content))) return true
   if (item.sourceId.startsWith("file:"))
     return recorded && item.content.startsWith("/api/sessions/")
   if (item.type !== "widget") return false
+  if (deleted.ids.has(item.content)) return true
   if (pearls.some((pearl) => pearl.pearl_id === item.content)) return true
   const message = recorded ? widget(item.content) : null
   return message?.renderer === APP_RENDERER && !!message.spec?.document_url
@@ -42,17 +43,19 @@ function isRecorded(item, { pearls, pictures, recorded, widget }) {
 export function canvasEntries({
   drafts = [],
   pearls = [],
+  deleted = { ids: new Set(), artifacts: [] },
   locals = [],
   recorded = false,
   widget = () => null,
   untitled = "",
 }) {
-  const pictures = new Set(
-    pearls
+  const pictures = new Set([
+    ...pearls
       .filter((pearl) => pearl.kind === "image")
       .flatMap((pearl) => pearl.versions.map((version) => version.artifact)),
-  )
-  const context = { pearls, pictures, recorded, widget }
+    ...deleted.artifacts,
+  ])
+  const context = { pearls, deleted, pictures, recorded, widget }
   const byTime = [...pearls].sort((a, b) => (b.latest.made_at || 0) - (a.latest.made_at || 0))
   return [
     ...drafts.map(({ creature, draft }) => {

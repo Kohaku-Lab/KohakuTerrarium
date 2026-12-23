@@ -103,6 +103,13 @@ class RemoteRouter:
         if output is not None:
             object.__setattr__(output, "_router", self)
 
+    @property
+    def away_at(self) -> str:
+        """The machine of the creature while that is away: it gets no answer now."""
+        agent = self.agent
+        away = absence_of(agent.session.creatures.get(agent.creature_id))
+        return away.machine if away is not None else ""
+
     def submit_reply_with_status(self, reply: Any) -> tuple[bool, str]:
         self.agent.session.send_frame(
             {

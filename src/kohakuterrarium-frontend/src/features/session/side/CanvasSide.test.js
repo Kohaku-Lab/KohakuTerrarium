@@ -11,6 +11,7 @@ vi.mock("@/features/canvas/store/pearlsApi", () => ({
     blob: vi.fn(),
     image: vi.fn(),
     restore: vi.fn(),
+    remove: vi.fn(),
     save: vi.fn(),
     failed: vi.fn(),
   },
@@ -498,6 +499,46 @@ describe("CanvasSide", () => {
     await click("canvas-more")
     expect(at("canvas-download").exists()).toBe(true)
     expect(at("canvas-saveToFolder").exists()).toBe(false)
+  })
+
+  it("deletes the pearl after a question that says where it was made, with all that was begun on it", async () => {
+    const other = { ...page(version(1)), pearl_id: "w2", title: "Other" }
+    await open([page(version(1), version(2)), other])
+    canvas.select("pearl:alice:w1")
+    canvas.pearls.setDraft("pearl:alice:w1", { basedOn: "v2", title: "Plan", content: "mine" })
+    ctx.column.attachments.value = [{ pearlKey: "pearl:alice:w1" }, { pearlKey: "other" }]
+    const asked = async (button) => {
+      await click("canvas-more")
+      await click("canvas-delete")
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      const box = [...document.querySelectorAll(".el-message-box")].at(-1)
+      const text = box.textContent
+      box.querySelector(`.el-message-box__btns ${button}`).click()
+      await flushPromises()
+      return text
+    }
+    const question = await asked("button:not(.el-button--primary)")
+    for (const word of ["Plan", "this session", "alice"]) expect(question).toContain(word)
+    expect(pearlsAPI.remove).not.toHaveBeenCalled()
+
+    pearlsAPI.remove.mockRejectedValueOnce(new Error("disk full"))
+    await asked(".el-button--primary")
+    expect(document.body.textContent).toContain("disk full")
+    expect(canvas.active.value.key).toBe("pearl:alice:w1")
+
+    const deleted = { w1: ["pearls/pages/a.html"] }
+    pearlsAPI.remove.mockResolvedValueOnce({ recorded: true, pearls: [other], deleted })
+    await asked(".el-button--primary")
+    expect(pearlsAPI.remove).toHaveBeenLastCalledWith({ session: "g1", creature: "c1" }, "w1")
+    expect(at("canvas-title").text()).toBe("Other")
+    expect(canvas.pearls.drafts).toEqual({})
+    expect(ctx.column.attachments.value).toEqual([{ pearlKey: "other" }])
+    wrapper.unmount()
+
+    await open([page(version(1))], { state: "paused" })
+    await click("canvas-more")
+    expect(at("canvas-delete").exists()).toBe(false)
   })
 
   it("keeps what is open when a newer pearl arrives, and closes a menu with Esc", async () => {

@@ -12,6 +12,7 @@ Switching versions redraws the whole transcript on the chosen branch.
 
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.replay import (
     RESUME_TURNS,
     replay,
@@ -73,7 +74,7 @@ class MessageActions:
                 shell.refresh()
             case "retry" if self._ready(entry, msg):
                 shell.spawn(self.retry(entry, msg.turn))
-            case "prev" | "next" as step if msg.turn is not None:
+            case "prev" | "next" as step if msg.turn is not None and self._there(entry):
                 shell.spawn(self.switch(entry, msg.turn, 1 if step == "next" else -1))
         return True
 
@@ -82,8 +83,19 @@ class MessageActions:
         await _fresh(entry.agent)
         self._redraw(entry, everything=True)
 
+    def _there(self, entry: "Entry") -> bool:
+        """Whether the creature's machine can be asked; says so when it is away."""
+        away = absence_of(entry.creature)
+        if away is not None:
+            self.shell.app.notify(
+                say("{machine} is away", machine=away.machine), "warning"
+            )
+        return away is None
+
     def _ready(self, entry: "Entry", msg: "Message") -> bool:
         shell = self.shell
+        if not self._there(entry):
+            return False
         if msg.turn is None or entry.agent.session_store is None:
             shell.app.notify(say("this message cannot be re-run"), "warning")
             return False
@@ -107,9 +119,12 @@ class MessageActions:
         if self.editing is None:
             return False
         cid, turn = self.editing
+        entry = self.shell.entries.get(cid)
+        if entry is not None and text.strip() and not self._there(entry):
+            self.shell.composer.update(value=text)
+            return True
         self.editing = None
         self.shell.composing.end_edit()
-        entry = self.shell.entries.get(cid)
         if entry is None or not text.strip():
             self.shell.app.notify(say("edit cancelled"), "info")
             return True

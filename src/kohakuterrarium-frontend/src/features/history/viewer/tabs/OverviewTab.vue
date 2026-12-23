@@ -104,6 +104,7 @@ import { costIn, hasCost } from "@/platform/cost/cost"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
+import { downloadUrl } from "@/platform/links/imageLightbox"
 
 const { t } = useI18n()
 const detail = useSessionDetailStore()
@@ -165,11 +166,7 @@ function openTurn(ht) {
 
 function onExport(format) {
   if (!detail.name) return
-  // Navigate to the streaming endpoint — the backend stamps a
-  // ``Content-Disposition: attachment`` header so the browser hands
-  // off to the standard download dialog.
-  const url = sessionAPI.exportUrl(detail.name, format)
-  window.location.assign(url)
+  downloadUrl(sessionAPI.exportUrl(detail.name, format), `${detail.name}.${format}`)
 }
 
 // Inline tiny presentational components.

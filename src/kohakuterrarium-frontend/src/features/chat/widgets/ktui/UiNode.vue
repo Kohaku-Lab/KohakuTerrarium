@@ -36,7 +36,7 @@
     </details>
 
     <div v-else-if="type === 'text'" class="ktui-text" :class="[`ktui-text-${node.size || 'md'}`, { 'text-warm-500': flag(node.muted) }]">
-      <MarkdownRenderer :content="text(node.value)" :breaks="true" :origin="markdownOrigin" />
+      <MarkdownRenderer :content="text(node.value)" :breaks="true" />
     </div>
     <component :is="`h${headingLevel}`" v-else-if="type === 'heading'" class="ktui-heading" :class="`ktui-h${headingLevel}`">{{ text(node.value) }}</component>
     <span v-else-if="type === 'badge'" class="ktui-badge" :class="`ktui-tone-${node.tone || 'neutral'}`">{{ text(node.value) }}</span>
@@ -47,10 +47,10 @@
     </div>
     <aside v-else-if="type === 'callout'" class="ktui-callout" :class="`ktui-callout-${calloutTone}`" role="note" data-test="ktui-callout">
       <div v-if="node.title" class="ktui-callout-title">{{ text(node.title) }}</div>
-      <MarkdownRenderer :content="text(node.value)" :breaks="true" :origin="markdownOrigin" />
+      <MarkdownRenderer :content="text(node.value)" :breaks="true" />
     </aside>
     <figure v-else-if="type === 'quote'" class="ktui-quote" data-test="ktui-quote">
-      <blockquote><MarkdownRenderer :content="text(node.value)" :breaks="true" :origin="markdownOrigin" /></blockquote>
+      <blockquote><MarkdownRenderer :content="text(node.value)" :breaks="true" /></blockquote>
       <figcaption v-if="node.cite" class="ktui-quote-cite">— {{ text(node.cite) }}</figcaption>
     </figure>
     <UiSteps v-else-if="type === 'steps' || type === 'timeline'" :mode="type" :items="listOf(node.items)" :current="num(node.current, null)" :display="display" />
@@ -121,7 +121,6 @@ import { computed, ref } from "vue"
 import { ElButton, ElCheckbox, ElDatePicker, ElInput, ElInputNumber, ElOption, ElRadio, ElRadioGroup, ElSelect, ElSlider, ElSwitch, ElTabPane, ElTabs } from "element-plus"
 
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
-import { usePlatformOrigin } from "@/platform/links/platformOrigin.js"
 import { useChartLocale } from "./chart/useChartLocale.js"
 import { useKtUi } from "./context.js"
 import { evaluate, toDisplay, truthy } from "./expr.js"
@@ -155,7 +154,6 @@ const UiChart = lazyView(() => import("./UiChart.vue"))
 const CALLOUT_TONES = new Set(["neutral", "info", "tip", "success", "warning", "danger"])
 
 const ctx = useKtUi()
-const markdownOrigin = usePlatformOrigin()
 const activeTab = ref("0")
 const locale = useChartLocale()
 

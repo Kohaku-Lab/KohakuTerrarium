@@ -14,6 +14,7 @@
     <AddressClosedBar />
     <ServerSilentBar />
     <UpdateBar />
+    <EditorBar v-if="framed" />
     <UpdateProgress />
     <DeepLinkInstallDialog />
     <ToastCenter />
@@ -37,6 +38,7 @@ import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.
 import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"
 import UpdateBar from "@/features/shell/update/UpdateBar.vue"
+import EditorBar from "@/features/shell/vscode/EditorBar.vue"
 import UpdateProgress from "@/features/shell/update/UpdateProgress.vue"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
 import DeepLinkInstallDialog from "@/features/shell/macro/DeepLinkInstallDialog.vue"
@@ -78,6 +80,7 @@ import { installPlaceLinks, openPlace } from "@/features/shell/places/places"
 import { installDeepLinks } from "@/features/shell/desktop/deepLink"
 import { installExternalLinkGuard } from "@/platform/links/openLinks"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
+import { inEditor } from "@/platform/desktop/vscode/editor"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
 const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, quiet: true })
@@ -107,6 +110,7 @@ window.addEventListener("kt:overlay-settings", openOverlaySettings)
 onBeforeUnmount(() => window.removeEventListener("kt:overlay-settings", openOverlaySettings))
 
 const desktop = hasDesktopHost()
+const framed = inEditor()
 const theme = useThemeStore()
 const locale = useLocaleStore()
 const { isCompact } = useDensity()

@@ -221,11 +221,15 @@ async def _running(app: App, value: str) -> tuple[str, str] | str | None:
             )
         )
         if sure:
-            error = await stop_session(url, session_id)
+            error, later = await stop_session(url, session_id)
             if error:
                 app.notify(say("not stopped: {why}", why=error), "error")
                 return None
-            app.notify(say("stopped {session_id}", session_id=session_id), "success")
+            if later:
+                app.notify(later, "info")
+            else:
+                stopped = say("stopped {session_id}", session_id=session_id)
+                app.notify(stopped, "success")
             return "stopped"
     return None
 

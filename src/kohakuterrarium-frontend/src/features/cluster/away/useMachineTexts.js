@@ -8,6 +8,14 @@ export function momentLabel(ms, locale, now = new Date()) {
   return dateText(date, today ? CLOCK : { month: "short", day: "numeric", ...CLOCK }, locale)
 }
 
+const LATER = {
+  stop: "machine.stopsThen",
+  kill: "machine.stopsThen",
+  stop_session: "machine.stopsThen",
+  end_session: "machine.endsThen",
+  pause: "machine.pausesThen",
+}
+
 /** What the page says about a machine that is away, `{nodeId, since}` with `since` null when unknown. */
 export function useMachineTexts() {
   const { t, locale } = useI18n()
@@ -27,12 +35,12 @@ export function useMachineTexts() {
   /** Of a creature that cannot be asked: "away since 14:02 · stops once it is back". */
   function absentLine({ awaySince = null, held = "", silent = false }) {
     const line = silent ? t("machine.status.silent") : awayShort({ since: awaySince })
-    const later = {
-      stop: "machine.stopsThen",
-      kill: "machine.stopsThen",
-      pause: "machine.pausesThen",
-    }
-    return later[held] ? `${line} · ${t(later[held])}` : line
+    return LATER[held] ? `${line} · ${t(LATER[held])}` : line
+  }
+
+  /** Of a session on a machine that is away, `stopping` as the cluster store tells it. */
+  function sessionLine(stopping) {
+    return t(LATER[stopping] || "lab.history.status.away")
   }
 
   /** What becomes of the old machine's copy once another one has the session. */
@@ -40,5 +48,5 @@ export function useMachineTexts() {
     return t("machine.takeover.onReturn", { machine: machine.nodeId })
   }
 
-  return { awaySentence, awayShort, absentLine, onReturn }
+  return { awaySentence, awayShort, absentLine, sessionLine, onReturn }
 }

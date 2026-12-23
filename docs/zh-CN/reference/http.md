@@ -33,6 +33,7 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 ## Response 惯例
 
 - 状态码：`200` 成功、`400` 输入错误、`404` 资源不存在、`409` 冲突、`500` server error。复制会话、创建生物或模块时是 `201`，关闭工作区时是 `204`。
+- `404` 带有标头 `X-KT-Unknown-Route: <版本>` 时，表示这个版本的 KT 没有这条路由；没有这个标头的 `404` 说的是要找的东西不存在。
 - Payload 除非另注明，都是 JSON。
 - 错误体为 `{"detail": "<message>"}`。Studio 层抛类型化的 `kohakuterrarium.errors` 异常；`api/app.py` 里的单一适配器负责映射（`NotFoundError` → 404、`ConflictError` → 409、`InvalidRequestError`/`ValueError` → 400、其他 `KTError` → 500）。
 - 启动、恢复、结束与汇入会话可能需要一段时间。这些路由接受 `wait=false`：回答会是 `202` 和一个 `operation` id，
@@ -299,9 +300,11 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 ### `POST /api/sessions/{session_name}/resume`
 
-恢复一个已存的会话。
+恢复一个已存的会话，以及团队中机器已连接的其他成员。
 
-- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。
+- Body：`on_node` 是你选择的机器。省略时，团队成员在自己的机器上恢复，其他会话在主机上恢复。
+- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。`absent` 列出团队中机器不在线的
+  生物，格式与会话中的生物相同，并带有 `away_since`；机器回来后它们会加入。
 - 状态码：`200`、`400` (前缀有歧义)、`404`、`500`。
 
 ### `GET /api/sessions/{session_name}/history`
@@ -445,9 +448,12 @@ job 不存在时返回 404。
 | `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`，用户打开的页面发生的脚本错误（`version_id` 可以是 `latest`；行号未知时 `line` 为 0）。生物在下一次请求时读到。返回 `{"told"}`，较早的版本为 `false`。 |
 | `GET /api/sessions/{session_id}/pearls` | 一次取得会话中所有生物的列表：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。几秒内读不到的生物不会列出。 |
 | `GET /api/pearls` | 所有已保存会话里每颗珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "total", "unread"}`。查询参数：`search`、`kind`、`limit`（默认 60，最多 1000）、`offset`，以及先查找新会话文件的 `refresh`。`unread` 是这次来不及读取的会话数；再请求一次就会接着读。 |
+| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 这台电脑保存的珍珠最新版本，用 `GET /api/pearls` 中该行的 `session` 和 `creature` 指定：一个版本的字段，另有 `kind`、`number` 和 `artifact`。 |
+| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同样的名称删除，不论会话是否在运行。返回 `204`；可能还在运行该会话的机器不在线时返回 `409`。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把该版本追加为最新版本，返回更新后的列表。已经是最新版本时返回 `409`。 |
 | `POST {base}/{pearl_id}/versions` | 追加用户自己的版本。Body `{"based_on": "<version_id>", "content"?, "title"?}`，返回更新后的列表。`based_on` 不是最新版本时返回 `409`，不保存任何内容。 |
 | `POST {base}` | 新建珍珠。Body `{"kind", "title", "content"}`；图片用 `{"kind": "image", "artifact"}`，`artifact` 是会话 artifacts 中图片的路径。返回更新后的列表和新的 `pearl_id`。已有珍珠包含该图片时返回那个珍珠。 |
+| `DELETE {base}/{pearl_id}` | 删除珍珠和它的所有版本，返回剩下的列表。每个列表里的 `deleted` 把已删除的 `pearl_id` 对应到它原有的 artifacts。聊天保留它的记录，生物在下一次请求时得知。没有这颗珍珠时返回 `404`。 |
 
 版本包含 `version_id`、`number`、`title`、`artifact`、`media_type`、`size`、`made_by`
 （`creature` 或 `user`）、`made_at` 和 `change`（`kind`：`made`、`edited`、

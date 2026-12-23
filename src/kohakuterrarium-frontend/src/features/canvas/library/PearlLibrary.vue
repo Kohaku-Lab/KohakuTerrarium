@@ -1,6 +1,6 @@
 <template>
   <div ref="root" class="pearl-library kt-v2" data-test="pearl-library">
-    <div class="flex flex-wrap gap-1">
+    <div class="pearl-kinds bg-warm-50 dark:bg-warm-950">
       <button v-for="k in ['', ...KINDS]" :key="k" type="button" class="chip" :class="kind === k ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" :aria-pressed="kind === k" :data-test="`pearl-kind-${k || 'all'}`" @click="kind = k">{{ k ? t(`pearl.kind.${k}`) : t("library.allKinds") }}</button>
     </div>
 
@@ -12,10 +12,10 @@
     </div>
 
     <ul v-if="pearls.length" class="pearl-grid">
-      <li v-for="pearl in pearls" :key="idOf(pearl)">
+      <li v-for="pearl in pearls" :key="idOf(pearl)" class="pearl-place">
         <button type="button" class="pearl-tile" :disabled="!!opening" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" @click="open(pearl)">
           <span class="pearl-tile-look" aria-hidden="true">
-            <img v-if="pearl.kind === 'image' && !broken.has(pearl.artifact)" :src="pictureOf(pearl)" loading="lazy" alt="" @error="broken.add(pearl.artifact)" />
+            <img v-if="pearl.kind === 'image' && !broken.has(pearl.artifact)" :src="savedPicture(pearl)" loading="lazy" alt="" @error="broken.add(pearl.artifact)" />
             <span v-else-if="pearl.excerpt" class="pearl-tile-text" :class="{ 'pearl-tile-code': pearl.kind === 'code' }">{{ pearl.kind === "doc" ? plainLine(pearl.excerpt) : pearl.excerpt }}</span>
             <span v-else class="pearl-tile-icon" :class="pearlIcon(pearl.kind)" />
           </span>
@@ -26,6 +26,7 @@
             <small :title="sessionOf(pearl)">{{ sessionOf(pearl) }}</small>
           </span>
         </button>
+        <button type="button" class="pearl-tile-delete" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${pearl.title || t('pearl.name')}`" :data-test="`pearl-delete-${pearl.pearl_id}`" @click="remove(pearl)"><span class="i-carbon-trash-can" /></button>
       </li>
     </ul>
 
@@ -41,7 +42,7 @@ import { ElMessage } from "element-plus"
 import { pearlIcon } from "@/features/canvas/cards/pearlText"
 import { useLibraryPlaceStore } from "@/features/canvas/library/libraryPlace"
 import { openPearl } from "@/features/canvas/library/openPearl"
-import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+import { pearlsAPI, savedPicture } from "@/features/canvas/store/pearlsApi"
 import { plainLine } from "@/features/chat/message/plainText"
 import { historyRow, knownBy } from "@/features/history/list/historyRows"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -50,7 +51,7 @@ import { relativeTime } from "@/platform/time/relativeTime"
 /**
  * What the creatures of every session made, running or not, changed last first.
  * `query` searches titles, creatures, sessions and projects; a click opens the pearl
- * in its session. `load(true)` looks for new sessions too. Emits how many there are.
+ * in its session, and one can be deleted. `load(true)` looks for new sessions too. Emits how many there are.
  * Leaving keeps the place for the next time with the same `query`.
  */
 const props = defineProps({ query: { type: String, default: "" } })
@@ -84,7 +85,6 @@ const sessionOf = (pearl) => knownBy(historyRow(sessions.value[pearl.session]))
 const idOf = ({ session, creature, pearl_id: id }) => `${session}/${creature}/${id}`
 const projectOf = (pearl) => sessions.value[pearl.session].project?.name || ""
 const whenOf = (pearl) => relativeTime((pearl.made_at || NaN) * 1000, locale.value)
-const pictureOf = ({ session, artifact }) => `/api/sessions/${encodeURIComponent(session)}/artifacts/${artifact.split("/").map(encodeURIComponent).join("/")}`
 
 /** The first `shown` pearls, or those after `before`: one answer may hold fewer than asked. */
 async function read(refresh, before = []) {
@@ -172,6 +172,14 @@ async function open(pearl) {
   }
 }
 
+/** Delete it after asking; the list goes on without it. */
+async function remove(pearl) {
+  const session = sessions.value[pearl.session]
+  const { deletePearl } = await import("@/features/canvas/deletion/deletePearl")
+  const done = await deletePearl(t, pearl, { session: sessionOf(pearl), machine: session.node_id, remove: () => pearlsAPI.removeSaved(pearl) })
+  if (done) await load()
+}
+
 watch(
   () => props.query,
   () => {
@@ -204,6 +212,51 @@ defineExpose({ load })
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+/* Stays above the pearls: the frame this scrolls in has a padding of 0.75rem. */
+.pearl-kinds {
+  position: sticky;
+  z-index: 2;
+  top: -0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: -0.75rem -0.75rem -0.5rem;
+  padding: 0.75rem 0.75rem 0.5rem;
+}
+.pearl-place {
+  position: relative;
+}
+.pearl-tile-delete {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0.375rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.pearl-tile-delete:hover {
+  color: var(--kg-ink-coral);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pearl-place:not(:hover, :focus-within) .pearl-tile-delete {
+    opacity: 0;
+  }
+}
+@media (pointer: coarse) {
+  .pearl-tile-delete {
+    right: 0;
+    bottom: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+  }
 }
 .pearl-library-note {
   display: flex;
@@ -298,6 +351,10 @@ defineExpose({ load })
 .pearl-tile-words b {
   font-size: 0.875rem;
   font-weight: 600;
+}
+/* The line beside the button that deletes. */
+.pearl-tile-words small:last-child {
+  padding-right: 1.25rem;
 }
 .pearl-tile-words small {
   color: var(--color-text-muted);

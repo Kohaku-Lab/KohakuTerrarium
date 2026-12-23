@@ -1,0 +1,13 @@
+{
+  "description": "Mit den Kreaturen von KohakuTerrarium neben dem Code arbeiten: Chat, Graph, Leinwand und Änderungen, die sich zurücknehmen lassen.",
+  "ask": "KohakuTerrarium: Danach fragen",
+  "fix": "KohakuTerrarium: Das beheben",
+  "explain": "KohakuTerrarium: Das erklären",
+  "openTab": "In einem Editor-Tab öffnen",
+  "reload": "Neu laden",
+  "configure": "Adresse von KohakuTerrarium festlegen",
+  "useAutomaticDiscovery": "KohakuTerrarium selbst finden",
+  "open": "KohakuTerrarium öffnen",
+  "setting.startAutomatically": "KohakuTerrarium starten, wenn seine Ansicht geöffnet wird und keines läuft. Es läuft weiter, wenn VS Code geschlossen wird.",
+  "setting.command": "Vollständiger Pfad des Befehls kt. Leer: der aus PATH oder der, den das Installationsprogramm anlegt."
+}

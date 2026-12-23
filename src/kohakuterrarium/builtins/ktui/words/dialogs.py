@@ -609,6 +609,28 @@ WORDS = {
         "실행 중: {session_id}",
         "Läuft: {session_id}",
     ),
+    "{session_id} is stopped; it stays saved.": (
+        "{session_id} 已停止；內容會保留。",
+        "{session_id} 已停止；内容会保留。",
+        "{session_id} を停止しました。保存内容は残ります。",
+        "{session_id}을(를) 중지했습니다. 내용은 저장된 채로 남습니다.",
+        "{session_id} ist gestoppt und bleibt gespeichert.",
+    ),
+    # which part of a stopped session is on a machine that is away
+    "{name} on {machine}": (
+        "{machine} 上的 {name}",
+        "{machine} 上的 {name}",
+        "{machine} の {name}",
+        "{machine}의 {name}",
+        "{name} auf {machine}",
+    ),
+    "{names} stops once it is back": (
+        "{names} 等機器回來後才會停止",
+        "{names} 等机器回来后才会停止",
+        "{names} は戻りしだい停止します",
+        "{names}은(는) 돌아오면 중지됩니다",
+        "{names} stoppt nach der Rückkehr",
+    ),
     "Stop {session_id}? Its creatures stop; it stays saved.": (
         "停止 {session_id}？它的生物會停止；內容會保留。",
         "停止 {session_id}？它的生物会停止；内容会保留。",

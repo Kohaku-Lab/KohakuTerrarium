@@ -22,6 +22,7 @@ import { ElInput } from "element-plus"
 
 import { LIMITED, TRUSTED } from "@/features/accounts/admin/accountKind"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/accountsTexts"
 
 /** The one choice an administrator makes for an account; the form is ``kindForm()``. */
 const form = defineModel({ type: Object, required: true })

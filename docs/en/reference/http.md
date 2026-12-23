@@ -47,6 +47,8 @@ directory:
 - Status codes: `200` success, `400` bad input, `404` missing resource,
   `409` conflict, `500` server error. Forking a session and making a creature
   or a module answer `201`, closing the workspace `204`.
+- A `404` with the header `X-KT-Unknown-Route: <version>` says that this
+  version of KT has no such route. A `404` without it is about the thing asked for.
 - Payloads are JSON unless otherwise noted.
 - Error bodies are `{"detail": "<message>"}`. The Studio layer raises
   typed `kohakuterrarium.errors` exceptions; a single adapter in
@@ -349,9 +351,13 @@ may show them, so they stay), `pearls`, `node` (the machines with a copy) and
 
 ### `POST /api/sessions/{session_name}/resume`
 
-Resume a saved session.
+Resume a saved session, with those of its team whose machine is connected.
 
-- Response: `{"instance_id", "type": "agent"|"terrarium", "session_name"}`.
+- Body: `on_node` is the machine you choose. Without it a member of a team resumes on
+  its own machine, any other session on the host.
+- Response: `{"instance_id", "type": "agent"|"terrarium", "session_name"}`. `absent`
+  lists the creatures of the team whose machine is away, as rows of the session with
+  `away_since`; they join when it is back.
 - Status codes: `200`, `400` (ambiguous prefix), `404`, `500`.
 
 ### `GET /api/sessions/{session_name}/history`
@@ -537,9 +543,12 @@ Every change is a version, kept in the session. `{base}` stands for
 | `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`, script errors of a page the user has open (`version_id` may be `latest`; `line` 0 when unknown). The creature reads them with its next request. Returns `{"told"}`, `false` for an earlier version. |
 | `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
 | `GET /api/pearls` | The newest version of every pearl of all saved sessions, changed last first: `{"pearls", "sessions", "total", "unread"}`. Query `search`, `kind`, `limit` (default 60, at most 1000), `offset`, and `refresh`, which looks for new session files first. `unread` counts the sessions that did not fit into the time of this answer; asking again goes on with them. |
+| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | The newest version of a pearl as this computer has it saved, by the `session` and `creature` of its row in `GET /api/pearls`: the fields of one version, with `kind`, `number` and `artifact`. |
+| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | Delete it by those names, whether the session runs or not. `204`; `409` while the machine that may still run the session is away. |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
 | `POST {base}/{pearl_id}/versions` | Append the user's own version. Body `{"based_on": "<version_id>", "content"?, "title"?}`; returns the updated list. `409`, and nothing is saved, when `based_on` is not the newest version. |
 | `POST {base}` | Make a pearl. Body `{"kind", "title", "content"}`, or for an image `{"kind": "image", "artifact"}` with the path of a picture in the session's artifacts; returns the updated list with the new `pearl_id`. What a pearl of that kind already holds returns that pearl. |
+| `DELETE {base}/{pearl_id}` | Delete the pearl with every version; returns the list that is left. In every list `deleted` maps a deleted `pearl_id` to the artifacts it had. The chat keeps its record, and the creature reads of it with its next request. `404` for a pearl that is not there. |
 
 A version has `version_id`, `number`, `title`, `artifact`, `media_type`, `size`, `made_by`
 (`creature` or `user`), `made_at` and `change` (`kind`: `made`, `edited`,

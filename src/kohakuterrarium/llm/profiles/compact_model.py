@@ -33,13 +33,14 @@ _host_setting: HostSetting | None = None
 @profile_update()
 def set_compact_model(identifier: str) -> None:
     """Save the model for compactions; an empty one means the creature's own."""
-    if is_demo(identifier):
+    presets = load_presets(include_remote=False)
+    if is_demo(identifier, presets):
         raise ValueError("The demo is no model and cannot write summaries")
     login_consent.choose(identifier.partition("/")[0])
     settings = {**model_settings(), "compact_model": identifier}
     write_yaml_locked(
         serialize_user_data(
-            load_presets(include_remote=False),
+            presets,
             load_backends(include_remote=False),
             **settings,
         )

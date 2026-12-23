@@ -11,8 +11,17 @@ LATER = {
     "stop": "stops once it is back",
     "kill": "stops once it is back",
     "pause": "pauses once it is back",
+    # with its whole session
+    "stop_session": "stops once it is back",
+    "end_session": "ends once it is back",
 }
-THEN = {"stop": "then stops", "kill": "then stops", "pause": "then pauses"}
+THEN = {
+    "stop": "then stops",
+    "kill": "then stops",
+    "pause": "then pauses",
+    "stop_session": "then stops",
+    "end_session": "then ends",
+}
 
 
 @dataclass(frozen=True)
@@ -25,7 +34,7 @@ class Absence:
 
     @property
     def stop_waits(self) -> bool:
-        return self.held in ("stop", "kill")
+        return self.held not in ("", "pause")
 
     @property
     def later(self) -> str:

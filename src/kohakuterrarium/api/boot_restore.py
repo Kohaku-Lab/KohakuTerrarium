@@ -16,7 +16,9 @@ from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.scopes import user_id_for_session_dir
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.host_paths import user_paths
+from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.users import get_user_by_id
+from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
 from kohakuterrarium.laboratory.node.settings import runs_separate
 from kohakuterrarium.studio.node.sessions.here import ask_here
 from kohakuterrarium.studio.persistence.saved_folders import saved_folders
@@ -51,11 +53,7 @@ def folder_refusal(app: Any, session_dir: str, target: Path) -> str:
     auth = getattr(app.state, "auth_config", None)
     if not isinstance(auth, AuthConfig) or not auth.multi_user_enabled:
         return ""
-    _matched, user_id = user_id_for_session_dir(session_dir)
-    if user_id is None:
-        return ""
-    with connection() as conn:
-        user = get_user_by_id(conn, user_id)
+    user = _user_of(session_dir)
     if user is None or not user.limited:
         return ""
     paths = user_paths(app, user)
@@ -85,6 +83,27 @@ async def _brought_back(app: Any) -> list[dict]:
     return outcomes
 
 
+async def _rejoin_teams(app: Any, restored: list[dict]) -> None:
+    """Bring back the members on other machines of the sessions that came back."""
+    resolve = service_resolver(app)
+    for outcome in restored:
+        path = Path(outcome["path"])
+        session_dir = path.parent
+        if session_dir.name == "mirror":
+            session_dir = session_dir.parent
+        service = await asyncio.to_thread(resolve, str(session_dir))
+        if service is not None:
+            await bring_back(service, path)
+
+
+def _user_of(session_dir: str | Path) -> User | None:
+    _matched, user_id = user_id_for_session_dir(session_dir)
+    if user_id is None:
+        return None
+    with connection() as conn:
+        return get_user_by_id(conn, user_id)
+
+
 async def restore_on_boot(app: Any) -> list[dict]:
     """Restore every live-session row an earlier boot left; outcomes go on ``app.state``."""
     try:
@@ -100,6 +119,7 @@ async def restore_on_boot(app: Any) -> list[dict]:
         outcomes = []
     app.state.restore_outcomes = outcomes
     restored = [o for o in outcomes if o.get("status") == "restored"]
+    await _rejoin_teams(app, restored)
     failed = [o for o in outcomes if o.get("status") == "failed"]
     if outcomes:
         logger.info(

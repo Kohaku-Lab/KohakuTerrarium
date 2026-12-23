@@ -2,7 +2,6 @@ import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { PLATFORM_ORIGIN_KEY } from "@/platform/links/platformOrigin.js"
 import UIEventBlock from "./UIEventBlock.vue"
 
 const MarkdownStub = {
@@ -20,24 +19,21 @@ function mountEvent(message, { provide, stubs = { MarkdownRenderer: MarkdownStub
 // A link-only card carries actions (link buttons) but the backend marks
 // it interactive=false; the collapsed "pending" badge must follow the
 // message's interactive flag, not the presence of actions (UXI-09).
-function mountCard(interactive, body = "", origin) {
-  return mountEvent(
-    {
-      role: "ui_event",
-      uiEventType: "card",
-      interactive,
-      replied: false,
-      superseded: false,
-      timedOut: false,
-      payload: {
-        title: "Docs",
-        subtitle: "Reference",
-        body,
-        actions: [{ id: "open", style: "link", url: "https://x" }],
-      },
+function mountCard(interactive, body = "") {
+  return mountEvent({
+    role: "ui_event",
+    uiEventType: "card",
+    interactive,
+    replied: false,
+    superseded: false,
+    timedOut: false,
+    payload: {
+      title: "Docs",
+      subtitle: "Reference",
+      body,
+      actions: [{ id: "open", style: "link", url: "https://x" }],
     },
-    origin === undefined ? {} : { provide: { [PLATFORM_ORIGIN_KEY]: origin } },
-  )
+  })
 }
 
 describe("UIEventBlock — production widget behavior", () => {
@@ -45,21 +41,9 @@ describe("UIEventBlock — production widget behavior", () => {
   // active pinia; the default ``en`` dictionary supplies the production labels.
   beforeEach(() => setActivePinia(createPinia()))
 
-  it("falls back to the browser origin when no host installed a platform origin", () => {
-    const href = `${window.location.origin}/sessions/card`
-    const wrapper = mountCard(false, `[session](${href})`)
-
+  it("gives the links of a card the address of the page's server", () => {
+    const wrapper = mountCard(false, "[session](/sessions/card)")
     expect(wrapper.get(".md").attributes("data-origin")).toBe(window.location.origin)
-  })
-
-  it("uses the explicit platform origin a host installed", () => {
-    const wrapper = mountCard(false, "[session](/sessions/card)", "https://backend.test")
-    expect(wrapper.get(".md").attributes("data-origin")).toBe("https://backend.test")
-  })
-
-  it("honours an explicit null platform origin instead of the webview origin", () => {
-    const wrapper = mountCard(false, "[session](/sessions/card)", null)
-    expect(wrapper.get(".md").attributes("data-origin")).toBeFalsy()
   })
 
   it("a link-only card (interactive=false) shows NO pending badge when collapsed", async () => {

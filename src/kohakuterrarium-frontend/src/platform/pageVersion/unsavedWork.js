@@ -8,6 +8,8 @@
 
 import { getCurrentScope, onScopeDispose } from "vue"
 
+import { reloadPage } from "@/platform/pageVersion/reloadPage"
+
 /** The kinds, in the order they are named to the user. */
 export const UNSAVED_KINDS = ["attachments", "messageEdit", "files", "studio", "drives", "form"]
 
@@ -104,5 +106,5 @@ export function watchTyping() {
 /** Reload although work is lost, without the browser asking again. */
 export function reloadAnyway() {
   window.addEventListener("beforeunload", (event) => event.stopImmediatePropagation(), true)
-  window.location.reload()
+  reloadPage()
 }

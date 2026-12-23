@@ -1,5 +1,6 @@
 """Creatures and channels removed, or creatures stopped, while their machine is away."""
 
+import asyncio
 import json
 import time
 from contextlib import asynccontextmanager
@@ -300,24 +301,75 @@ async def test_a_machine_lost_in_the_middle_stops_it_later(monkeypatch):
         await wait_until(lambda: not a.is_running, timeout=10)
 
 
-async def test_what_is_asked_of_a_machine_that_is_back_comes_before_a_note():
+@asynccontextmanager
+async def _stops_slowly(creature):
+    """The creature begins to stop, and has stopped only once ``go_on`` is set."""
+    begun, go_on, stop = asyncio.Event(), asyncio.Event(), creature.stop
+
+    async def slowly():
+        begun.set()
+        await go_on.wait()
+        await stop()
+
+    creature.stop = slowly
+    try:
+        yield begun, go_on
+    finally:
+        go_on.set()
+        del creature.stop
+
+
+@pytest.mark.parametrize("how", ["tool", "page"])
+@pytest.mark.parametrize("slow", ["c", "a"], ids=["before its turn", "under way"])
+async def test_what_a_creature_is_told_since_counts_and_not_its_note(slow, how):
     async with two_workers() as (service, engines, _w1, _w2):
-        a, b, _c = await _team(service, engines)
+        a, b, c = await _team(service, engines)
         await service.leave()
-        assert (await control(b, "stop")).error is None
+        for one in ("c", "a"):
+            assert (await control(b, "stop", ident=one)).error is None
         notes = service._record.removed_creatures
-        (note,) = notes.everything()
-        notes.settle(note)
-        await service.come_back()
-        await service.list_creatures()
+
+        async def start():
+            if how == "page":
+                return await service.start_creature(a.creature_id)
+            await control(b, "start")
+
+        async with _stops_slowly({"a": a, "c": c}[slow]) as (begun, go_on):
+            await service.come_back()
+            await service.list_creatures()
+            await asyncio.wait_for(begun.wait(), 10)
+            told = asyncio.create_task(start())
+            # It is told now, or waits for the stop that is under way.
+            await wait_until(
+                lambda: told.done()
+                or all(note.name != "a" for note in notes.everything()),
+                timeout=10,
+            )
+            go_on.set()
+            await told
         await service.group.kin.settled()
-        # The machine was told something new before the note was carried out.
-        notes.add(note)
-        assert (await control(b, "pause")).error is None
+        assert a.is_running and not c.is_running
         assert not notes
-        await service.list_creatures()
-        await service.group.kin.settled()
-        assert a.is_running and a.paused
+
+
+async def test_a_note_holds_when_what_was_told_since_did_not_arrive(monkeypatch):
+    async with two_workers() as (service, engines, _w1, _w2):
+        a, b, c = await _team(service, engines)
+        await service.leave()
+        for one in ("c", "a"):
+            assert (await control(b, "stop", ident=one)).error is None
+
+        async def lost(self, part, verb, **args):
+            raise MachineLostError("'w1' was lost")
+
+        async with _stops_slowly(c) as (begun, _go_on):
+            await service.come_back()
+            await service.list_creatures()
+            await asyncio.wait_for(begun.wait(), 10)
+            monkeypatch.setattr(ClusterChanges, "_ask", lost)
+            assert "was lost" in (await control(b, "start")).error
+            monkeypatch.undo()
+        await wait_until(lambda: not a.is_running, timeout=10)
 
 
 async def test_a_session_that_runs_anew_is_not_stopped():

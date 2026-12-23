@@ -1,0 +1,13 @@
+{
+  "description": "Work with the creatures of KohakuTerrarium beside your code: chat, graph, canvas and changes you can take back.",
+  "ask": "KohakuTerrarium: Ask About This",
+  "fix": "KohakuTerrarium: Fix This",
+  "explain": "KohakuTerrarium: Explain This",
+  "openTab": "Open in an Editor Tab",
+  "reload": "Reload",
+  "configure": "Set the Address of KohakuTerrarium",
+  "useAutomaticDiscovery": "Find KohakuTerrarium by Itself",
+  "open": "Open KohakuTerrarium",
+  "setting.startAutomatically": "Start KohakuTerrarium when its view opens and none is running. It keeps running after VS Code is closed.",
+  "setting.command": "Full path of the kt command. Empty: the one on PATH, or where the installer puts it."
+}

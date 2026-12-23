@@ -4,6 +4,7 @@ import argparse
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import mock_open
@@ -210,6 +211,22 @@ class TestRecordedServer:
         assert self_uninstall.self_uninstall_cli(uninstall) == 0
         assert process.poll() is None
 
+    def test_two_starts_at_once_make_one_server(self, monkeypatch, process):
+        spawned = []
+
+        def spawn(*_args, **_kwargs):
+            spawned.append(1)
+            return process.pid
+
+        monkeypatch.setattr(serve, "_spawn_server_process", spawn)
+        monkeypatch.setattr(serve, "_wait_until_bound", lambda _pid: "bound")
+        parser = argparse.ArgumentParser()
+        add_serve_subparser(parser.add_subparsers(dest="command"))
+        args = [parser.parse_args(["serve", "start"]) for _ in range(4)]
+        with ThreadPoolExecutor(4) as pool:
+            assert list(pool.map(serve.serve_cli, args)) == [0] * 4
+        assert len(spawned) == 1
+
     @pytest.mark.parametrize("known", [True, False], ids=["identity", "old release"])
     def test_the_server_itself_is_stopped(self, capsys, process, known):
         state = {"process": identity(process.pid)} if known else {}
@@ -219,6 +236,24 @@ class TestRecordedServer:
         assert process.wait(10) is not None
         assert f"Stopped daemon pid {process.pid}" in capsys.readouterr().out
         assert not serve.state_path().exists()
+
+    @pytest.mark.parametrize("soon", [True, False], ids=["at once", "later"])
+    def test_a_stop_says_whose_work_it_ended(self, monkeypatch, capsys, process, soon):
+        process.record(process=identity(process.pid))
+
+        def end(*_args):
+            process.kill()
+            process.wait()
+
+        def ask(state, _pid):
+            serve._save_state({**state, "ending": ["alice", "bob"]})
+            if soon:
+                end()
+
+        monkeypatch.setattr(serve, "_ask_to_end", ask)
+        monkeypatch.setattr(serve.time, "sleep", end)
+        assert _stop() == 0
+        assert capsys.readouterr().out.count("alice, bob") == 1
 
     def test_an_undecided_process_is_left_alone_and_named(
         self, monkeypatch, capsys, process

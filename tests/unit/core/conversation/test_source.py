@@ -8,6 +8,7 @@ import pytest
 from kohakuterrarium.core.agent.history.message_history import (
     apply_prepared_branch_view,
 )
+from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.source import (
     PreparedHistorySource,
@@ -26,7 +27,7 @@ def make_agent(*, elide=False):
         compact_manager=SimpleNamespace(
             _compact_count=2,
             _last_compact_time=10.0,
-            config=SimpleNamespace(enabled=True, max_tokens=100, threshold=0.5),
+            config=CompactConfig(max_tokens=100, threshold=0.5),
         ),
         _turn_index=2,
         _branch_id=3,

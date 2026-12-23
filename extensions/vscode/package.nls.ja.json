@@ -1,0 +1,13 @@
+{
+  "description": "コードのとなりで KohakuTerrarium のクリーチャーと作業します。チャット、グラフ、キャンバス、元に戻せる変更。",
+  "ask": "KohakuTerrarium: ここについて聞く",
+  "fix": "KohakuTerrarium: ここを直す",
+  "explain": "KohakuTerrarium: ここを説明する",
+  "openTab": "エディターのタブで開く",
+  "reload": "再読み込み",
+  "configure": "KohakuTerrarium のアドレスを設定",
+  "useAutomaticDiscovery": "KohakuTerrarium を自動で探す",
+  "open": "KohakuTerrarium を開く",
+  "setting.startAutomatically": "KohakuTerrarium の画面を開いたとき、動いていなければ起動します。VS Code を閉じても動き続けます。",
+  "setting.command": "kt コマンドのフルパス。空のときは PATH にあるもの、またはインストーラーが置いたものを使います。"
+}

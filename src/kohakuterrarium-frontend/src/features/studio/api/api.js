@@ -93,6 +93,8 @@ export const creatureAPI = {
   load: (name) => run(http.get(`/creatures/${encodeURIComponent(name)}`)),
   scaffold: (body) => run(http.post("/creatures", body)),
   save: (name, body) => run(http.put(`/creatures/${encodeURIComponent(name)}`, body)),
+  /** Copy it into the caller's own project: the copy, and the `root` it is in. */
+  copy: (name) => run(http.post(`/creatures/${encodeURIComponent(name)}/copy`)),
   del: (name) => run(http.delete(`/creatures/${encodeURIComponent(name)}?confirm=true`)),
   readPrompt: (name, rel) => run(http.get(`/creatures/${encodeURIComponent(name)}/prompts/${rel}`)),
   writePrompt: (name, rel, content) =>
@@ -110,6 +112,8 @@ export const moduleAPI = {
   loadDoc: (kind, name) => run(http.get(`/modules/${kind}/${encodeURIComponent(name)}/doc`)),
   saveDoc: (kind, name, content) =>
     run(http.put(`/modules/${kind}/${encodeURIComponent(name)}/doc`, { content })),
+  /** Copy it into the caller's own project: the copy, and the `root` it is in. */
+  copy: (kind, name) => run(http.post(`/modules/${kind}/${encodeURIComponent(name)}/copy`)),
   del: (kind, name) =>
     run(http.delete(`/modules/${kind}/${encodeURIComponent(name)}?confirm=true`)),
   /** `{ref, name, entry, users}`: how a creature loads it and which creatures do. */

@@ -18,7 +18,7 @@ const mermaid = vi.hoisted(() => ({
 vi.mock("mermaid", () => ({ default: mermaid }))
 
 import MarkdownRenderer from "./MarkdownRenderer.vue"
-import { cachedMermaid, pageTheme, renderMermaid, setMermaidStyleNonce } from "./mermaidRender.js"
+import { cachedMermaid, pageTheme, renderMermaid } from "./mermaidRender.js"
 import { mermaidTheme } from "../message/mermaidTheme.js"
 
 beforeEach(() => {
@@ -78,17 +78,6 @@ describe("mermaid rendering", () => {
     expect(document.querySelector('[id^="dkt-mermaid-"]')).toBe(null)
     await expect(renderMermaid("graph broken 1", document)).rejects.toThrow("Parse error")
     expect(mermaid.render).toHaveBeenCalledTimes(1)
-  })
-
-  it("marks the SVG's style element with the host style nonce, and only a safe one", async () => {
-    setMermaidStyleNonce("abc123+/=")
-    const svg = await renderMermaid("graph LR; S1 --> T1", document)
-    expect(svg).toContain('<style nonce="abc123+/=">')
-    setMermaidStyleNonce('x" onload="y')
-    const plain = await renderMermaid("graph LR; S2 --> T2", document)
-    expect(plain).toContain("<style>")
-    expect(plain).not.toContain("nonce")
-    setMermaidStyleNonce("")
   })
 
   it("a closed mermaid fence in markdown becomes a diagram", async () => {

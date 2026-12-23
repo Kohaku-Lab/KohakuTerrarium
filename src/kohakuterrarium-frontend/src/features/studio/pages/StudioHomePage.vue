@@ -77,6 +77,7 @@ import { metaAPI } from "@/features/studio/api/api"
 import { useStudioNav } from "@/features/studio/store/useStudioNav"
 import { configAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/studioTexts"
 
 const { t } = useI18n()
 const ws = useStudioWorkspaceStore()

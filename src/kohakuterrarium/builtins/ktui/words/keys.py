@@ -25,6 +25,13 @@ WORDS = {
         "alt+j zum nächsten",
     ),
     "answer": ("回答", "回答", "回答", "답하기", "Antwort"),
+    "answer once {machine} is back": (
+        "{machine} 回來後才能回答",
+        "{machine} 回来后才能回答",
+        "{machine} が戻ると回答できます",
+        "{machine}이(가) 돌아오면 답할 수 있음",
+        "Antwort möglich, sobald {machine} wieder da ist",
+    ),
     "answer below": (
         "在下方回答",
         "在下方回答",

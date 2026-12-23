@@ -27,6 +27,7 @@ from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.packages.locations import _packages_dir
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.packages.locations import is_local_project
+from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.locations import remove_link
 from kohakuterrarium.packages.locations import write_link
 from kohakuterrarium.packages.manifest import DEP_POLICIES
@@ -238,6 +239,43 @@ def can_update(root: Path) -> bool:
         return True
     spec = (_read_install_info(root) or {}).get("spec")
     return bool(spec) and marketplace.is_spec(spec)
+
+
+def changes_on_update(name: str) -> str:
+    """What becomes of changed files of an installed package when it is updated.
+
+    ``lost``: a new version takes its place. ``stop``: it is not updated while files are
+    changed. Empty: it has no updates, or is linked to a folder of the user.
+    """
+    root = get_package_root(name)
+    if root is None or read_link(name) is not None or not can_update(root):
+        return ""
+    info = _read_install_info(root) or {}
+    return "lost" if info.get("spec") or info.get("ref") else "stop"
+
+
+def note_on_change(path: str | Path) -> str:
+    """One line for the agent that changed ``path``, a file of an installed package.
+
+    Empty for every other file, also for one of a linked package: that is the folder
+    somebody works in.
+    """
+    try:
+        inside = Path(path).resolve().relative_to(_packages_dir().resolve())
+    except (OSError, ValueError):
+        return ""
+    if len(inside.parts) < 2:
+        return ""
+    name = inside.parts[0]
+    after = {
+        "lost": ", and an update of the package overwrites the change",
+        "stop": ", and the package cannot be updated while it has changes",
+    }
+    return (
+        f"This file belongs to the installed package {name}: everybody on this KT uses "
+        f"it{after.get(changes_on_update(name), '')}. A copy in the user's project "
+        "(@/creatures, @/modules) can be changed without that."
+    )
 
 
 def installs_again(name: str) -> str:

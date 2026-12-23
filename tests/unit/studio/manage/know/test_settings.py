@@ -10,6 +10,7 @@ import kohakuterrarium
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.identity.llm.backends import save_backend_record
 from kohakuterrarium.studio.identity.llm.profiles import save_profile_record
 from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
@@ -18,6 +19,7 @@ from kohakuterrarium.studio.identity.ui_prefs import (
     save_prefs,
     set_everywhere,
 )
+from kohakuterrarium.packages import locations
 from kohakuterrarium.studio.manage.adjust import adjust
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.hosts import _Place
@@ -316,6 +318,7 @@ async def test_one_entry_a_section_and_a_search(tmp_path):
     assert "keys: " in section and "own-providers: " in section
     found = await show(here, search="turn a tool off")
     assert [line.split(":")[0] for line in found.splitlines()[2:]] == ["modules"]
+    assert "\nkeys: " in await show(here, search="OpenRouter")
     assert "No setting fits" in await show(here, search="zebra")
     with pytest.raises(NotFoundError, match="there are: account"):
         await show(here, "nothing")
@@ -341,7 +344,14 @@ def test_the_page_has_words_for_every_value_a_manager_changes(tmp_path):
     labels = re.findall(
         r'^  "([a-z_.-]+)": "[\w.]+",$', CHANGED.read_text("utf-8"), re.M
     )
-    assert sorted(labels) == sorted(
+    # A Gem has rare settings without a label; a label without its value is an error.
+    of_gems = {one for one in labels if one.startswith("gems.")}
+    values = {
+        *next(e for e in ENTRIES if e.id == "gems").write.takes(here),
+        *GemSettings().to_dict(),
+    }
+    assert of_gems <= {f"gems.{name}" for name in values}
+    assert sorted(set(labels) - of_gems) == sorted(
         f"{entry.id}.{name}"
         for entry in ENTRIES
         if entry.write and entry.id not in NAMED_BY_THINGS
@@ -500,10 +510,13 @@ async def test_a_key_given_to_an_mcp_server_is_not_repeated(tmp_path):
     assert secret not in told and "1 variables or headers set" in told
 
 
-async def test_a_creature_is_changed_in_its_file_and_a_key_in_it_is_not_told(tmp_path):
+async def test_a_creature_is_changed_in_its_file_and_a_key_in_it_is_not_told(
+    tmp_path, monkeypatch
+):
     here, secret = _here(tmp_path), "sk-Zebra4711Quagga"
-    file = tmp_path / "scribe" / "config.yaml"
-    file.parent.mkdir()
+    monkeypatch.setattr(locations, "PACKAGES_DIR", tmp_path / "packages")
+    file = tmp_path / "packages" / "crew" / "creatures" / "scribe" / "config.yaml"
+    file.parent.mkdir(parents=True)
     file.write_text(
         "name: scribe  # mine\ncontroller:\n  llm: a/b\n  max_tokens: 5\n"
         f"mcp_servers:\n  - name: x\n    env: {{K: {secret}}}\n",
@@ -518,6 +531,7 @@ async def test_a_creature_is_changed_in_its_file_and_a_key_in_it_is_not_told(tmp
     done = await change(config={"controller": {"max_tokens": 9}}, description="Writes.")
     assert "controller.max_tokens: 5 → 9" in done.text
     assert "description: not there → Writes." in done.text
+    assert done.text.count("installed package crew") == 1
     text = file.read_text("utf-8")
     assert "# mine" in text and "llm: a/b" in text and secret in text
     gone = await change(config={"mcp_servers": None})

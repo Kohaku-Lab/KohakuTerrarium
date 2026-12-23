@@ -231,17 +231,26 @@ class TerrariumBroadcastAdapter(SubscribesOthers):
         ]
 
     async def _deliver(self, key: Key, forward: _Forward) -> Delivery:
-        """Try once to hand a message to a peer.
-
-        One that waited goes after a question without it, so that a large message is
-        not sent again and again to a peer that is away.
-        """
-        peer, graph_id = self._moved.get(key, key[:2])
-        channel = key[2]
+        """Try once to hand a message to a peer, by the ids that hold when it answers."""
         if key in self._ended:
             return Delivery.LOST
         if key in self._not_yet:
             return self._wait(forward)
+        while True:
+            place = self._moved.get(key, key[:2])
+            outcome = await self._deliver_to(place, key, forward)
+            if outcome is not Delivery.LOST or self._moved.get(key, place) == place:
+                return outcome
+
+    async def _deliver_to(
+        self, place: tuple[str, str], key: Key, forward: _Forward
+    ) -> Delivery:
+        """Try once with a peer and the graph it knows the channel by.
+
+        A message that waited goes after a question without it, so that a large one
+        is not sent again and again to a peer that is away.
+        """
+        (peer, graph_id), channel = place, key[2]
         where = {"graph_id": graph_id, "channel": channel}
         try:
             answer = await self._ask_hears(peer, where) if forward.waited else {}

@@ -48,6 +48,8 @@ class NodeOrder:
     # Whether creatures of other machines can belong to its teams.
     has_peers: bool = False
     log_level: str = "INFO"
+    # What other KT processes call it; empty for a name of its own.
+    process_name: str = ""
     # The file it logs to, in the log folder.
     log_name: str | None = None
 

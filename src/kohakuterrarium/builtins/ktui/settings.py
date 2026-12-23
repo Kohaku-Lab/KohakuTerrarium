@@ -432,7 +432,8 @@ class Settings:
             {
                 "label": say("Another model…"),
                 "value": "other",
-                "detail": current or say("tried: {model}", model="DeepSeek V4.1 Flash"),
+                "detail": current
+                or say("tried: {model}", model="openrouter/deepseek-v4.1-flash-1214"),
             },
         ]
         items[bool(current)]["current"] = True

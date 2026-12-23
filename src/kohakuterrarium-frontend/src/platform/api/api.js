@@ -1060,7 +1060,14 @@ export const sessionAPI = {
   },
 
   async stopActive(id) {
-    await detached.delete(`/sessions/active/${encodeTarget(id)}`)
+    const { data } = await detached.delete(`/sessions/active/${encodeTarget(id)}`)
+    return data
+  },
+
+  /** Take back that a session stops or ends once its machine is back. */
+  async keepActive(id) {
+    const { data } = await api.post(`/sessions/active/${encodeTarget(id)}/keep`)
+    return data
   },
 
   /** Add a creature from a config path into a running session. */
@@ -1774,6 +1781,19 @@ export const registryAPI = {
   /** Update every git-backed installed package. */
   async updateAll() {
     const { data } = await api.post("/registry/update-all", undefined, DEPENDENCY_INSTALL)
+    return data
+  },
+  /** Its creatures and modules, `{kind, name, path}` each, and what a change of it means. */
+  async parts(name) {
+    const { data } = await api.get(`/registry/${encodeURIComponent(name)}/parts`)
+    return data
+  },
+  /** Copy a creature or module into the caller's own project: `{kind, name, path}` there. */
+  async copyPart(name, kind, part) {
+    const { data } = await api.post(`/registry/${encodeURIComponent(name)}/copy`, {
+      kind,
+      name: part,
+    })
     return data
   },
   /** List files inside an installed package. */

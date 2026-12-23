@@ -13,6 +13,7 @@ from weakref import WeakKeyDictionary
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.studio.node.sessions.open_store import SessionNotLiveError
+from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -72,7 +73,15 @@ async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
         # It has not answered the last one who asked.
         return last.facts
     await asyncio.wait({last.asking}, timeout=KNOWN_SECONDS if known else NEW_SECONDS)
-    return last.facts
+    missing = directory.graphs.keys() - last.facts.keys()
+    return {**last.facts, **{one: _reported(directory, one) for one in missing}}
+
+
+def _reported(directory: OwnDirectory, graph_id: str) -> dict[str, Any]:
+    """What the node process reported of a session it did not answer about yet."""
+    facts = directory.facts(graph_id) or {}
+    path = facts.get("path")
+    return {"path": path, "meta": facts.get("meta") or {}, "comes_back": path is None}
 
 
 async def _ask_for_facts(service: Any, node: str, last: _LastFacts) -> None:

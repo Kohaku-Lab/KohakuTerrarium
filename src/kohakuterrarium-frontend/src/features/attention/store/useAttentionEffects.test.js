@@ -505,6 +505,46 @@ describe("useAttentionEffects", () => {
     clearAttentionRegistry()
   })
 
+  it("tells VS Code around the page, and opens what its message or status bar was pressed for", async () => {
+    const told = []
+    const heard = {}
+    window.ktEditor = {
+      tell: (kind, fields) => told.push({ kind, ...fields }),
+      on: (kind, listener) => {
+        heard[kind] = listener
+        return () => delete heard[kind]
+      },
+    }
+    clearAttentionRegistry()
+    const wrapper = mountEffects()
+    edgeState.listener({ scope: "graph-a", tab: "root", kind: "completed" })
+    edgeState.listener({ scope: "graph-a", tab: "root", kind: "waiting-input" })
+    const notes = told.filter(({ kind }) => kind === "notify")
+    expect(notes).toHaveLength(1)
+    edgeState.listener({ kind: "told", eventId: "t1", title: "Amber", body: "The backup is done." })
+    const said = told.findLast(({ kind }) => kind === "notify")
+    expect(said.text).toContain("Amber")
+    expect(said.text).toContain("The backup is done.")
+    heard.notified({ id: notes[0].id })
+    expect(navigation.mock.calls.at(-1)[0]).toMatchObject({ scope: "graph-a", tab: "root" })
+
+    publishAttention("graph-b", "helper", {
+      ...createAttentionState(),
+      pending: new Set(["ask-1"]),
+      processing: true,
+    })
+    expect(told.at(-1)).toEqual({
+      kind: "status",
+      counts: { waiting: 1, failed: 0, running: 1, finished: 0 },
+    })
+    heard.attend()
+    expect(navigation).toHaveBeenLastCalledWith({ scope: "graph-b", tab: "helper" })
+    wrapper.unmount()
+    expect(heard).toEqual({})
+    clearAttentionRegistry()
+    delete window.ktEditor
+  })
+
   it("does not touch the tray when the shell does not offer a badge", async () => {
     const setCount = vi.fn().mockResolvedValue(true)
     window.pywebview = {

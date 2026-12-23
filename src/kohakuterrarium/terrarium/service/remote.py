@@ -31,6 +31,7 @@ from collections.abc import AsyncIterator
 from dataclasses import asdict
 from typing import Any
 
+from kohakuterrarium.core.conversation.continuation import encode_branch_view
 from kohakuterrarium.errors import (
     ChannelRenameError,
     ConflictError,
@@ -455,7 +456,7 @@ class RemoteTerrariumService(
                 {
                     "creature_id": creature_id,
                     "turn_index": turn_index,
-                    "branch_view": branch_view,
+                    "branch_view": encode_branch_view(branch_view),
                     "request_id": request_id,
                     "on_busy": on_busy,
                     "target": (
@@ -494,7 +495,7 @@ class RemoteTerrariumService(
                     "content": pack_content(content),
                     "turn_index": turn_index,
                     "user_position": user_position,
-                    "branch_view": branch_view,
+                    "branch_view": encode_branch_view(branch_view),
                     "request_id": request_id,
                     "on_busy": on_busy,
                     "target": (

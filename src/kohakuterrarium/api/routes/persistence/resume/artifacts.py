@@ -28,6 +28,7 @@ from kohakuterrarium.session.store.records.artifacts import (
     artifact_target,
     artifacts_folder,
     carried_name,
+    was_deleted,
 )
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles, pace_from
 from kohakuterrarium.studio.attach.workspace.source import FileSource, file_in_parts
@@ -153,7 +154,7 @@ async def _bring(
     if (reference := artifact_reference(url)) is None:
         return
     into = artifact_target(own, reference[1])
-    if into.exists():
+    if into.exists() or was_deleted(own, reference[1]):
         return
     here = await asyncio.to_thread(_find, url, path)
     if here is not None:

@@ -197,6 +197,7 @@ kt gem connect Ruby --app telegram
 | `app_notices` | `on` | `off`：不跳出应用的通知，只用聊天软件。 |
 | `quiet_from`、`quiet_to` | `22:00`、`08:00` | 这段时间结果不响铃。两个时间相同就没有安静时间。 |
 | `unanswered_minutes` | 30 | 未回答的问题多久后关闭；0 表示一直开着。 |
+| `compact_at` | 100000 | 对话到这个 Token 数就压缩，因为每次醒来都会重读整段对话。0 表示只在模型需要时压缩。 |
 | `collect_seconds` | 10 | 收集一个会话的消息多久才醒来。 |
 | `calm_wakes_per_hour` | 6 | 同一个会话一小时内叫醒它达到这个次数后，间隔每次加倍， |
 | `longest_collect_seconds` | 300 | 最多到这里。 |

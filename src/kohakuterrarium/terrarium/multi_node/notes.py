@@ -38,8 +38,8 @@ class Notes(Generic[N]):
         return len(self._notes)
 
     def keep_on(self, line: ShelfLine) -> None:
-        """Keep the notes on ``line``, and go on with those of the process before."""
-        new = self.everything()
+        """Keep the notes on ``line``, and go on with those that are there."""
+        new = [note for note, number in self._notes.values() if number is None]
         self._line = line
         for one in line.everything():
             try:
@@ -47,7 +47,9 @@ class Notes(Generic[N]):
             except (KeyError, TypeError) as exc:
                 logger.warning("a note cannot be read", line=line.name, error=repr(exc))
                 continue
-            self._notes[note.key] = (note, one.number)
+            _known, number = self._notes.get(note.key, (None, None))
+            if number != one.number:
+                self._notes[note.key] = (note, one.number)
         for note in new:
             self.add(note)
 
@@ -67,6 +69,10 @@ class Notes(Generic[N]):
                     continue
             found.append(note)
         return found
+
+    def has(self, note: N) -> bool:
+        """Whether a note still holds: neither settled, taken back nor replaced."""
+        return any(one is note for one in self.everything() if one.key == note.key)
 
     def of(self, graph_ids: Collection[str]) -> list[N]:
         """The notes for these graphs."""

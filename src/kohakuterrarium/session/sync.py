@@ -26,7 +26,12 @@ from kohakuterrarium.laboratory.protocols import (
 )
 from kohakuterrarium.session.artifact_sync.receive import ArtifactReceiver
 from kohakuterrarium.session.artifact_sync.send import ArtifactTee
-from kohakuterrarium.session.machines import MACHINE_KEYS, ends_left_by
+from kohakuterrarium.session.machines import (
+    HOST_KEYS,
+    MACHINE_KEYS,
+    TEAM_KEY,
+    ends_left_by,
+)
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
 from kohakuterrarium.session.readonly.metadata import read_session_meta
@@ -683,6 +688,8 @@ class SessionMirrorWriter:
         self._deleted: set[str] = set()
         # Sessions being resumed, whose metadata does not name their worker yet.
         self._handed_to: dict[str, tuple[str, object]] = {}
+        # The teams of sessions that have sent nothing yet.
+        self._teams: dict[str, list[dict[str, str]]] = {}
         # Per session, the workers whose messages about it were refused.
         self._refused: set[tuple[str, str]] = set()
         self._max_open_stores = max(1, max_open_stores)
@@ -813,6 +820,27 @@ class SessionMirrorWriter:
                 "session-sync: failed to close mirror store %r", session_id
             )
 
+    async def note_team(self, session_id: str, members: list[dict[str, str]]) -> None:
+        """Save the team of a session, empty for none.
+
+        A file that is not open is closed again, and one that is missing is not made:
+        it gets its team with the first message of its worker.
+        """
+        is_open = session_id in self._stores
+        if not is_open and not self.path_of(session_id).exists():
+            self._teams[session_id] = members
+            return
+        self._teams.pop(session_id, None)
+        store = self.store_for(session_id)
+        if is_open:
+            await store.run(_set_team, store, members)
+            return
+        # Without a pause, in which a message of the worker could begin to use it.
+        try:
+            _set_team(store, members)
+        finally:
+            self.release(session_id)
+
     def continue_in(self, session_id: str, path: str | Path) -> None:
         """Mirror ``session_id`` into the saved file at ``path`` from now on.
 
@@ -863,12 +891,12 @@ class SessionMirrorWriter:
 
         Worker metadata makes the mirror resumable. Per-key assignment preserves
         mirror-only annotations absent from the source snapshot. Which worker
-        the mirror belongs to is never taken from the snapshot.
+        the mirror belongs to, and its team, are never taken from the snapshot.
         """
         meta = body.get("meta")
         if not isinstance(meta, dict):
             return None
-        meta = {key: value for key, value in meta.items() if key not in MACHINE_KEYS}
+        meta = {key: value for key, value in meta.items() if key not in HOST_KEYS}
         # The end of a session whose copy was deleted does not bring it back.
         if body.get("last") and not self.path_of(session_id).exists():
             return None
@@ -878,6 +906,8 @@ class SessionMirrorWriter:
             store = self.store_for(session_id)
             if sender and session_id not in self._saved_paths:
                 store.meta.setdefault("on_node", sender)
+            if (team := self._teams.pop(session_id, None)) is not None:
+                _set_team(store, team)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync mirror: store_for failed for %s", session_id)
             return None
@@ -1041,6 +1071,13 @@ def _write_waiting(store: SessionStore, waiting: deque) -> None:
         events = [waiting.popleft() for _ in range(count)]
         store.append_together(events)
         keep_from_events(store, [{**data, "type": kind} for _, kind, data in events])
+
+
+def _set_team(store: SessionStore, members: list[dict[str, str]]) -> None:
+    if members:
+        store.meta[TEAM_KEY] = members
+    else:
+        store.meta.pop(TEAM_KEY, None)
 
 
 def _is_file_name(session_id: Any) -> bool:

@@ -632,6 +632,14 @@ WORDS = {
         "돌아오면 일시 중지됩니다",
         "pausiert, sobald sie wieder da ist",
     ),
+    "ends once it is back": (
+        "回來後就會結束",
+        "回来后就会结束",
+        "戻りしだい終了します",
+        "돌아오면 종료됩니다",
+        "endet, sobald sie wieder da ist",
+    ),
+    "then ends": ("之後結束", "之后结束", "その後終了", "이후 종료", "endet dann"),
     "then stops": ("之後停止", "之后停止", "その後停止", "이후 중지", "stoppt dann"),
     "then pauses": (
         "之後暫停",
