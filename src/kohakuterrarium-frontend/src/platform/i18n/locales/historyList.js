@@ -14,6 +14,7 @@ export default {
     "history.reply": "Reply",
     "history.interrupted": "Interrupted",
     "history.actionsOf": "More about {name}",
+    "history.unanswered": "Not answered",
   },
   "zh-TW": {
     "history.today": "今天",
@@ -29,6 +30,7 @@ export default {
     "history.reply": "回覆",
     "history.interrupted": "已中斷",
     "history.actionsOf": "{name} 的更多操作",
+    "history.unanswered": "沒有回答",
   },
   "zh-CN": {
     "history.today": "今天",
@@ -44,6 +46,7 @@ export default {
     "history.reply": "回复",
     "history.interrupted": "已中断",
     "history.actionsOf": "{name} 的更多操作",
+    "history.unanswered": "没有回答",
   },
   ja: {
     "history.today": "今日",
@@ -59,6 +62,7 @@ export default {
     "history.reply": "返信",
     "history.interrupted": "中断",
     "history.actionsOf": "{name} のその他の操作",
+    "history.unanswered": "未回答",
   },
   ko: {
     "history.today": "오늘",
@@ -74,6 +78,7 @@ export default {
     "history.reply": "답변",
     "history.interrupted": "중단됨",
     "history.actionsOf": "{name} 더 보기",
+    "history.unanswered": "답변하지 않음",
   },
   de: {
     "history.today": "Heute",
@@ -89,5 +94,6 @@ export default {
     "history.reply": "Antwort",
     "history.interrupted": "Unterbrochen",
     "history.actionsOf": "Mehr zu {name}",
+    "history.unanswered": "Nicht beantwortet",
   },
 }

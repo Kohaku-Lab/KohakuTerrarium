@@ -1,16 +1,16 @@
 <template>
   <div class="settings-pane flex flex-col gap-3 max-w-4xl text-[13px]">
-    <p class="text-xs text-warm-400 mb-2">{{ t("advanced.description") }}</p>
+    <p class="kt-text-caption text-warm-400 mb-2">{{ t("advanced.description") }}</p>
 
-    <div class="card overflow-x-auto">
-      <table class="w-full text-[12px] md:min-w-[640px]">
+    <div class="kt-v2-card overflow-x-auto">
+      <table class="w-full kt-text-caption" :class="isCompact ? '' : 'min-w-[640px]'">
         <thead>
-          <tr class="text-left text-warm-400 text-[11px]">
+          <tr class="text-left text-warm-400 kt-text-caption">
             <th class="px-3 py-2">{{ t("advanced.colName") }}</th>
-            <th class="px-3 py-2 max-md:hidden">{{ t("advanced.colPath") }}</th>
-            <th class="px-3 py-2 max-md:hidden">{{ t("advanced.colKind") }}</th>
-            <th class="px-3 py-2 max-md:hidden text-right">{{ t("advanced.colSize") }}</th>
-            <th class="px-3 py-2 max-md:hidden">{{ t("advanced.colMtime") }}</th>
+            <th v-if="!isCompact" class="px-3 py-2">{{ t("advanced.colPath") }}</th>
+            <th v-if="!isCompact" class="px-3 py-2">{{ t("advanced.colKind") }}</th>
+            <th v-if="!isCompact" class="px-3 py-2 text-right">{{ t("advanced.colSize") }}</th>
+            <th v-if="!isCompact" class="px-3 py-2">{{ t("advanced.colMtime") }}</th>
             <th class="px-3 py-2 text-right">{{ t("advanced.colActions") }}</th>
           </tr>
         </thead>
@@ -18,21 +18,21 @@
           <tr v-for="f in files" :key="f.name" class="border-t border-warm-100 dark:border-warm-800 align-middle">
             <td class="px-3 py-2 font-mono">
               {{ f.name }}
-              <span class="md:hidden block text-[11px] text-warm-400 break-all">{{ f.path }}</span>
-              <span v-if="!f.exists" class="md:hidden block text-[11px] text-warm-400 font-sans">{{ t("advanced.notExist") }}</span>
+              <span v-if="isCompact" class="block kt-text-caption text-warm-400 break-all">{{ f.path }}</span>
+              <span v-if="isCompact && !f.exists" class="block kt-text-caption text-warm-400 font-sans">{{ t("advanced.notExist") }}</span>
             </td>
-            <td class="px-3 py-2 max-md:hidden font-mono text-warm-400 truncate max-w-[280px]" :title="f.path">{{ f.path }}</td>
-            <td class="px-3 py-2 max-md:hidden">{{ f.kind }}</td>
-            <td class="px-3 py-2 max-md:hidden text-right text-warm-400">{{ f.exists ? formatSize(f.size) : "—" }}</td>
-            <td class="px-3 py-2 max-md:hidden text-warm-400">{{ f.exists ? formatTime(f.mtime) : t("advanced.notExist") }}</td>
+            <td v-if="!isCompact" class="px-3 py-2 font-mono text-warm-400 truncate max-w-[280px]" :title="f.path">{{ f.path }}</td>
+            <td v-if="!isCompact" class="px-3 py-2">{{ f.kind }}</td>
+            <td v-if="!isCompact" class="px-3 py-2 text-right text-warm-400">{{ f.exists ? formatSize(f.size) : "—" }}</td>
+            <td v-if="!isCompact" class="px-3 py-2 text-warm-400">{{ f.exists ? formatTime(f.mtime) : t("advanced.notExist") }}</td>
             <td class="px-3 py-2 text-right whitespace-nowrap">
               <el-button size="small" plain :aria-label="t('common.edit')" @click="openFile(f)">
-                <span class="i-carbon-edit md:mr-1" />
-                <span class="max-md:hidden">{{ t("common.edit") }}</span>
+                <span class="i-carbon-edit" :class="isCompact ? '' : 'mr-1'" />
+                <span v-if="!isCompact">{{ t("common.edit") }}</span>
               </el-button>
               <el-button size="small" plain :aria-label="t('advanced.download')" :disabled="!f.exists" @click="downloadFile(f)">
-                <span class="i-carbon-download md:mr-1" />
-                <span class="max-md:hidden">{{ t("advanced.download") }}</span>
+                <span class="i-carbon-download" :class="isCompact ? '' : 'mr-1'" />
+                <span v-if="!isCompact">{{ t("advanced.download") }}</span>
               </el-button>
             </td>
           </tr>
@@ -44,13 +44,13 @@
     <el-dialog v-model="editorOpen" :title="t('advanced.editTitle', { name: editing?.name || '' })" width="800px" :close-on-click-modal="false" :before-close="onDialogClose">
       <div v-if="editorLoading" class="py-8 text-center text-secondary">{{ t("common.loading") }}</div>
       <template v-else>
-        <p class="text-[12px] text-warm-400 mb-2 font-mono truncate">{{ editing?.path }}</p>
+        <p class="kt-text-caption text-warm-400 mb-2 font-mono truncate">{{ editing?.path }}</p>
         <el-input v-model="editorContent" type="textarea" :rows="22" class="font-mono" @input="dirty = true" />
-        <p v-if="saveError" class="text-[12px] text-coral mt-2">{{ saveError }}</p>
-        <p v-if="!editing?.exists" class="text-[12px] text-amber-shadow dark:text-amber-light mt-2">
+        <p v-if="saveError" class="kt-text-caption text-coral mt-2">{{ saveError }}</p>
+        <p v-if="!editing?.exists" class="kt-text-caption text-amber-shadow dark:text-amber-light mt-2">
           {{ t("advanced.newFileHint") }}
         </p>
-        <p v-if="dirty" class="text-[12px] text-amber-shadow dark:text-amber-light mt-2">
+        <p v-if="dirty" class="kt-text-caption text-amber-shadow dark:text-amber-light mt-2">
           {{ t("advanced.unsaved") }}
         </p>
       </template>
@@ -68,9 +68,11 @@ import { ElMessage } from "element-plus"
 
 import { settingsAPI } from "@/platform/api/api"
 import { dateText } from "@/platform/time/dateText"
+import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const { t } = useI18n()
+const { isCompact } = useDensity()
 
 const files = ref([])
 const editing = ref(null)
