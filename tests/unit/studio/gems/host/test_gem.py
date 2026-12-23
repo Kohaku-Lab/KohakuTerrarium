@@ -59,6 +59,22 @@ async def _hang(life, ruby):
     await wait_until(lambda: ruby.session.creature.agent._processing_lock.locked())
 
 
+async def test_a_wake_asked_for_in_a_talk_begins_when_that_ends(life, ruby):
+    start, agent = life.clock.now(), ruby.session.creature.agent
+    life.minds.hold = asyncio.Event()
+    talk = asyncio.create_task(agent.inject_input("hello", source="chat"))
+    await wait_until(lambda: life.minds.held)
+    ruby.wake_now()
+    await asyncio.sleep(0.05)
+    assert life.wakes(start) == [] and ruby.gem.state.open_wake is None
+    life.minds.release()
+    await talk
+    await life.settled()
+    (wake,) = life.wakes(start)
+    assert wake["reasons"] == ["the user woke you"]
+    assert life.clock.now() == start, "no time had to pass"
+
+
 async def test_a_turn_without_end_is_stopped_and_tried_again(life, ruby):
     start = life.clock.now()
     await _hang(life, ruby)
