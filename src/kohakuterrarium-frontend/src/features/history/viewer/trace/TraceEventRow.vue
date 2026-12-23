@@ -13,6 +13,7 @@
 import { computed } from "vue"
 
 import { extractTextPreview } from "@/features/chat/message/multimodal"
+import { CLOCK_SECONDS, dateText } from "@/platform/time/dateText"
 
 const props = defineProps({
   event: { type: Object, required: true },
@@ -120,7 +121,7 @@ function formatTime(ts) {
   if (!ts) return "—"
   try {
     const d = new Date(Number(ts) * 1000)
-    return d.toLocaleTimeString(undefined, { hour12: false })
+    return dateText(d, { ...CLOCK_SECONDS, hourCycle: "h23" })
   } catch {
     return String(ts)
   }
