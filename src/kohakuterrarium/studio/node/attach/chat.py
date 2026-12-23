@@ -54,7 +54,7 @@ MAX_OWN_INPUTS = 512
 # Input that still runs; it belongs to the engine and outlives its client.
 _running_inputs: set[asyncio.Task] = set()
 
-# The ids of the confirmed inputs.
+# The confirmed inputs, each by its creature and the id its client gave it.
 _taken = SeenMessages()
 
 
@@ -385,9 +385,10 @@ class ChatConnection:
             self._take_input(data)
             return
         self._port.put_nowait({"type": INPUT_TAKEN, "id": sent_as})
-        if sent_as in _taken:
+        key = (self._creature.creature_id, sent_as)
+        if key in _taken:
             return
-        with _taken.taking(sent_as):
+        with _taken.taking(key):
             self._take_input(data)
 
     def _take_input(self, data: dict[str, Any]) -> None:
