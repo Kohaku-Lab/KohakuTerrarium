@@ -874,6 +874,14 @@ Response：`{"status": "deleted", "name"}`。
 
 同 `GET /api/catalog/models`。
 
+#### `GET /api/settings/prices`
+
+- Query：`model`，選擇器（`provider/preset@variation`）或模型 id。
+- Response：`{model, provider, subscription, price, long, long_above, source, read_on}`。`price`
+  是每百萬 token 的美元單價 `{input, cached, cache_write, output}`，不知道價格時為 `null`。
+  `long` 是輸入超過 `long_above` 個 token 的請求單價。`subscription` 表示由固定方案支付。
+  `source` 是價目頁，`read_on` 是讀取日期。
+
 ### 工具與外掛預設值
 
 #### `GET /api/settings/spawn`、`PUT /api/settings/spawn`

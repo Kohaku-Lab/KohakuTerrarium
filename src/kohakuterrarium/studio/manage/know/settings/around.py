@@ -7,11 +7,8 @@ from urllib.parse import urlsplit
 from kohakuterrarium.packages.marketplace.marketplace import list_sources
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.chat.record import ChatRecord
-from kohakuterrarium.studio.gems.record.folder import (
-    GemFolder,
-    gems_folder,
-    saved_gems,
-)
+from kohakuterrarium.studio.gems.record.folder import GemFolder
+from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.manage.know.settings.entry import (
     NOT_KNOWN,
     Entry,
@@ -19,13 +16,11 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     counted,
     is_set,
 )
+from kohakuterrarium.studio.manage.know.usage import in_short
 from kohakuterrarium.studio.persistence.session_index import get_session_index_default
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
-from kohakuterrarium.studio.symbionts.record import (
-    SymbiontFolder,
-    saved_symbionts,
-    symbionts_folder,
-)
+from kohakuterrarium.studio.symbionts.record import SymbiontFolder
+from kohakuterrarium.studio.symbionts.saved import saved_symbionts, symbionts_folder
 
 LINE = 200
 KINDS = {
@@ -106,6 +101,13 @@ def _sessions(here: Here) -> str:
     return f"{index.list(limit=1).total} there, in {folder}"
 
 
+async def _spent(here: Here) -> str:
+    return (
+        f"{await in_short(here.reach)} (kt_look at='usage' has it by day, "
+        "session, creature and model, and what is left of subscriptions)"
+    )
+
+
 def _logins(here: Here) -> str:
     accounts = here.server.get("accounts")
     if accounts is None:
@@ -178,6 +180,15 @@ ENTRIES = (
         "sessions",
         host=False,
         words=("history", "old", "resume", "export"),
+    ),
+    Entry(
+        "spent",
+        "",
+        "Tokens used and what they cost.",
+        _spent,
+        "cost",
+        host=False,
+        words=("price", "money", "usage", "spend", "bill", "dollar"),
     ),
     Entry(
         "creatures",

@@ -12,9 +12,10 @@ from kohakuterrarium.builtins.ktui.pages.graph import growth
 from kohakuterrarium.builtins.ktui.pages.graph.picture import state
 from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Spot, Team
 from kohakuterrarium.builtins.ktui.pages.sections import Section
-from kohakuterrarium.builtins.ktui.pages.settings.facts import estimate
 from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
+from kohakuterrarium.builtins.ktui.spent import money
 from kohakuterrarium.core.memory.model import SESSION
+from kohakuterrarium.llm.cost import add_cost, no_cost
 from kohakuterrarium.utils.counted import counted
 
 if TYPE_CHECKING:
@@ -138,7 +139,7 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     usage = entry.view.usage
     pct = usage.context_pct()
     model, provider = _model(usage.model)
-    cost = estimate(usage.model, usage.tokens_in, usage.cached, usage.tokens_out)
+    cost = usage.whole_cost()
     rows = [
         ("state", state(shell, entry)[2]),
         ("model", model),
@@ -150,7 +151,7 @@ def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
         ("prompt", f"{tokens(usage.tokens_in)} tokens, {tokens(usage.cached)} cached"),
         ("completion", f"{tokens(usage.tokens_out)} tokens"),
     ]
-    rows += [("cost", f"about ${cost:.3f}")] if cost else []
+    rows += [("cost", money(cost, 3))] if any(cost.values()) else []
     if entry.view.queued_count:
         rows.append(("queued", counted(entry.view.queued_count, "message")))
     return rows + _wired(team, cid) + _origin(shell, team, cid)
@@ -171,15 +172,15 @@ def session(shell: "KtuiShell", team: Team, started: float) -> list[Section]:
     usages = [e.view.usage for e in shell.entries.values()]
     prompt, out = sum(u.tokens_in for u in usages), sum(u.tokens_out for u in usages)
     cached = sum(u.cached for u in usages) * 100 // prompt if prompt else 0
-    spent = [
-        estimate(u.model, u.tokens_in, u.cached, u.tokens_out) or 0.0 for u in usages
-    ]
+    spent = no_cost()
+    for usage in usages:
+        add_cost(spent, usage.whole_cost())
     rows = [
         ("open for", clock(time.monotonic() - started)),
         ("running", _where(shell)),
         ("tokens", tokens(prompt + out) + (f", {cached}% cached" if cached else "")),
     ]
-    rows += [("cost", f"about ${sum(spent):.3f}")] if sum(spent) else []
+    rows += [("cost", money(spent, 3))] if any(spent.values()) else []
     found: list[Section] = [("Session", rows)]
     said = _latest(shell, team)
     if said:

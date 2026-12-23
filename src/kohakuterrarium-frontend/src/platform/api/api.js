@@ -1556,6 +1556,11 @@ export const settingsAPI = {
     invalidateProviderModels(name)
     return data
   },
+  /** What the server knows of a model's price: `{price, subscription, read_on, source}`. */
+  async getModelPrice(model) {
+    const { data } = await api.get("/settings/prices", { params: { model } })
+    return data
+  },
   async getNativeTools() {
     const { data } = await api.get("/settings/native-tools")
     return data

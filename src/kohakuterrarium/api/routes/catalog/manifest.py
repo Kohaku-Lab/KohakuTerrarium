@@ -8,8 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.routes.catalog._deps import get_workspace
-from kohakuterrarium.studio.editors.workspace.fs import KNOWN_KINDS
-from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.studio.editors.workspace.manifest import KNOWN_KINDS, Workspace
 
 router = APIRouter()
 

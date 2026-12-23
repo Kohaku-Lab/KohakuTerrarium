@@ -4,10 +4,10 @@ import asyncio
 from typing import TYPE_CHECKING, Protocol
 
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
-from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 
 if TYPE_CHECKING:
     from kohakuterrarium.api.remote_access.ways.setup.base import WaySetup
+    from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 
 
 class WayError(Exception):
@@ -56,7 +56,7 @@ class Way(Protocol):
     # Opens again after a restart, when it was open.
     reopens: bool
     # Gets the program the way needs, when it needs one.
-    download: ProgramDownload | None
+    download: "ProgramDownload | None"
     # What a fixed address needs once.
     setup: "WaySetup | None"
 

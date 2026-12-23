@@ -214,3 +214,40 @@ describe("token updates of work that has no block of its own", () => {
     expect(chat.sessionTokenTotals.total).toBe(550)
   })
 })
+
+describe("what the tokens cost", () => {
+  const cost = (fields) => ({
+    cost_usd: 0,
+    covered_usd: 0,
+    covered_tokens: 0,
+    unpriced_tokens: 0,
+    ...fields,
+  })
+
+  it("takes the totals the backend sends, and adds the sub-agents to those of the session", () => {
+    chat._handleActivity("bob", {
+      activity_type: "token_usage",
+      prompt_tokens: 10,
+      cost_usd: 0.1,
+      totals: { ...usage(1000, 100), cost_usd: 0.5, covered_usd: 0.5, covered_tokens: 1100 },
+    })
+    expect(chat.tokenUsage.bob.cost).toEqual(
+      cost({ cost_usd: 0.5, covered_usd: 0.5, covered_tokens: 1100 }),
+    )
+    const child = { activity_type: "subagent_token_update", job_id: "j", prompt_tokens: 40 }
+    chat.messagesByTab = { alice: [] }
+    chat._handleActivity("alice", { ...child, total_tokens: 40, cost_usd: 0.1 })
+    chat._handleActivity("alice", { ...child, total_tokens: 90, cost_usd: 0.25 })
+    expect(chat.sessionTokenTotals.cost.cost_usd).toBeCloseTo(0.75)
+    expect(chat.sessionTokenTotals.cost.covered_usd).toBe(0.5)
+  })
+
+  it("adds up calls of a backend that sends no totals", () => {
+    const call = { activity_type: "token_usage", prompt_tokens: 10, total_tokens: 10 }
+    chat._handleActivity("bob", { ...call, cost_usd: 0.1 })
+    chat._handleActivity("bob", { ...call, cost_usd: 0.2 })
+    chat._handleActivity("bob", call)
+    expect(chat.tokenUsage.bob.cost.cost_usd).toBeCloseTo(0.3)
+    expect(chat.tokenUsage.bob.cost.unpriced_tokens).toBe(10)
+  })
+})

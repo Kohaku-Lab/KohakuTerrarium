@@ -4,12 +4,14 @@ import os
 from abc import ABC, abstractmethod
 from typing import Any
 
-import httpx
 import numpy as np
 
 from kohakuterrarium.core.config.history import history_embedding
 from kohakuterrarium.session.search.torch_openmp import load_torch_openmp
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+httpx = deferred_module("httpx")
 
 logger = get_logger(__name__)
 

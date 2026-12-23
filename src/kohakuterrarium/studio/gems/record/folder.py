@@ -5,24 +5,11 @@ from pathlib import Path
 
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.record.results import Results
+from kohakuterrarium.studio.gems.saved import GEM_FILE
 from kohakuterrarium.studio.manage.record.work import WorkList
 from kohakuterrarium.utils.file.atomic import read_json, write_json
 from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.utils.file.lock import FileLock
-
-GEM_FILE = "gem.json"
-
-
-def gems_folder(session_dir: Path) -> Path:
-    """Where the Gems of the account are kept whose sessions are in ``session_dir``."""
-    return Path(session_dir).parent / "gems"
-
-
-def saved_gems(root: Path) -> list[Path]:
-    """The folder of every Gem below ``root``, oldest name first."""
-    if not root.is_dir():
-        return []
-    return sorted(path.parent for path in root.glob(f"*/{GEM_FILE}"))
 
 
 class GemFolder:
@@ -51,4 +38,4 @@ class GemFolder:
         shutil.rmtree(self.path, ignore_errors=True)
 
 
-__all__ = ["GemFolder", "gems_folder", "saved_gems"]
+__all__ = ["GemFolder"]

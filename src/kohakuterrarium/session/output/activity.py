@@ -11,6 +11,7 @@ from typing import Any
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
+from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
 from kohakuterrarium.utils.logging import get_logger
 
@@ -317,10 +318,12 @@ class SessionActivityMixin:
             self._total_input_tokens = int(totals.get("prompt", 0) or 0)
             self._total_output_tokens = int(totals.get("completion", 0) or 0)
             self._total_cached_tokens = int(totals.get("cached", 0) or 0)
+            self._total_cost = cost_fields(totals)
         else:
             self._total_input_tokens += prompt
             self._total_output_tokens += completion
             self._total_cached_tokens += cached
+            add_cost(self._total_cost, metadata)
         self._record(
             "token_usage",
             _with_reasoning_tokens(
@@ -329,6 +332,7 @@ class SessionActivityMixin:
                     "completion_tokens": completion,
                     "total_tokens": metadata.get("total_tokens", 0),
                     "cached_tokens": cached,
+                    **cost_fields(metadata),
                 },
                 metadata,
             ),
@@ -348,6 +352,7 @@ class SessionActivityMixin:
                 "total_output_tokens": self._total_output_tokens,
                 "total_cached_tokens": self._total_cached_tokens,
                 "last_prompt_tokens": last_prompt,
+                **self._total_cost,
             },
         )
 
@@ -490,6 +495,7 @@ class SessionActivityMixin:
                     "completion_tokens": metadata.get("completion_tokens", 0),
                     "cached_tokens": metadata.get("cached_tokens", 0),
                     "total_tokens": metadata.get("total_tokens", 0),
+                    **cost_fields(metadata),
                 },
                 metadata,
             ),
@@ -507,7 +513,7 @@ class SessionActivityMixin:
                     "tokens_in": int(metadata.get("prompt_tokens") or 0),
                     "tokens_out": int(metadata.get("completion_tokens") or 0),
                     "tokens_cached": int(metadata.get("cached_tokens") or 0),
-                    "cost_usd": metadata.get("cost_usd"),
+                    **cost_fields(metadata),
                 },
             )
 
@@ -586,15 +592,13 @@ def _token_metadata(metadata: dict) -> dict[str, Any]:
             total = int(prompt or 0) + int(completion or 0)
         except (TypeError, ValueError):
             total = 0
-    data = {
+    return {
         "total_tokens": total or 0,
         "prompt_tokens": prompt or 0,
         "completion_tokens": completion or 0,
         "cached_tokens": cached or 0,
+        **cost_fields(metadata),
     }
-    if "cost_usd" in metadata:
-        data["cost_usd"] = metadata.get("cost_usd")
-    return data
 
 
 def _tool_name(label: str, metadata: dict) -> str:

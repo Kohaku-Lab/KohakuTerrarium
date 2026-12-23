@@ -6,6 +6,7 @@ import pytest
 
 from kohakuterrarium.core.agent.history.messages import RerunBranch
 from kohakuterrarium.core.token_ledger import ledger_for
+from kohakuterrarium.llm.cost import no_cost
 from kohakuterrarium.terrarium.service.dto import (
     CreatureInfo,
     completed_branch_result,
@@ -80,6 +81,8 @@ class TestCreatureToInfoUsage:
             "completion": 30,
             "cached": 0,
             "total": 150,
+            **no_cost(),
+            "unpriced_tokens": 150,
         }
         assert info.context_tokens == 120
 

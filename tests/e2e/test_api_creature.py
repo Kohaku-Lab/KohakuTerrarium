@@ -1054,7 +1054,7 @@ class TestApiCreatureJourney:
         # Viewer events endpoint (frontend: sessionAPI.getEvents) — the
         # recorded event log carries the user_input for turn 1. Outside it
         # are only the creature's start, recorded because its session is attached
-        # first: the ``persistent`` plugin's two hooks and the session info.
+        # first: the hooks of its plugins and the session info.
         resp = client.get(
             f"/api/sessions/{saved_name}/events", params={"agent": "alice"}
         )
@@ -1069,6 +1069,7 @@ class TestApiCreatureJourney:
         ) == {
             ("plugin_hook_timing", "persistent", "on_session_attach", None): 1,
             ("plugin_hook_timing", "persistent", "on_agent_start", None): 1,
+            ("plugin_hook_timing", "computer", "on_session_attach", None): 1,
             ("activity:session_info", None, None, None): 1,
         }
 

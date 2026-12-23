@@ -12,10 +12,13 @@ from kohakuterrarium.llm.profiles.removal import (
     DeletedProvider,
     ModelUse,
 )
-from kohakuterrarium.studio.gems.record.folder import GemFolder, gems_folder, saved_gems
+from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 from kohakuterrarium.studio.identity.module_defaults import load_defaults
 from kohakuterrarium.studio.identity.session_summary import load_settings
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+GemFolder = deferred("kohakuterrarium.studio.gems.record.folder:GemFolder")
 
 logger = get_logger(__name__)
 

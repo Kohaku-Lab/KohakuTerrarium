@@ -386,6 +386,10 @@ class TestServingIntegration:
         fresh_metrics.observe_tokens(
             "openai", "gpt-4", prompt=100, completion=40, cache_read=10, cache_write=5
         )
+        for dollars in (0.25, 0.5):
+            fresh_metrics.observe_tokens(
+                "openai", "gpt-4", cost={"cost_usd": dollars, "covered_usd": 0}
+            )
         fresh_metrics.observe_tokens("", "", prompt=7)  # blank -> "unknown" labels
         fresh_metrics.observe_subagent("researcher", "ok", 123.0)
         fresh_metrics.observe_subagent("researcher", "ok", 456.0)
@@ -402,6 +406,7 @@ class TestServingIntegration:
             "openai|gpt-4|cache_write": 5,
             "unknown|unknown|prompt": 7,
         }
+        assert c2["cost_total"] == {"openai|gpt-4|cost_usd": 0.75}
         # observe_subagent -> subagent_runs_total + a 2-sample histogram.
         assert c2["subagent_runs_total"] == {"researcher|ok": 2}
         assert snap2["histograms"]["subagent_duration_ms"]["researcher"]["5m"]["n"] == 2

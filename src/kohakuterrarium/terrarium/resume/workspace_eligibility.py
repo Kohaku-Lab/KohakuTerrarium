@@ -2,7 +2,6 @@
 
 import os
 
-from kohakuterrarium.builtins.plugins.sandbox.plugin import UNLOCK_ENV
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.config.serde import unpack_agent_config
 from kohakuterrarium.external.binding import bound_creature_class
@@ -12,6 +11,9 @@ from kohakuterrarium.terrarium.graph.manifest import (
     parse_manifest,
     unpack_creature_config,
 )
+from kohakuterrarium.utils.deferred import deferred_module
+
+sandbox = deferred_module("kohakuterrarium.builtins.plugins.sandbox.plugin")
 
 
 def saved_reason(meta, state) -> str | None:
@@ -56,7 +58,7 @@ def saved_reason(meta, state) -> str | None:
                     and opts.get("enabled", True)
                     and str(opts.get("backend", "auto")).lower() != "off"
                     and opts.get("locked")
-                    and os.environ.get(UNLOCK_ENV) != "1"
+                    and os.environ.get(sandbox.UNLOCK_ENV) != "1"
                 ):
                     return "sandbox_pinned"
     except Exception:
