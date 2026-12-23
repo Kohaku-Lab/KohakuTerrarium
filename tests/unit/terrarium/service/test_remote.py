@@ -348,9 +348,9 @@ class TestLifecycle:
         enrolled = svc._sender.calls[-1][2]
         assert enrolled["enroll"] is True
 
-    async def test_remove_creature_returns_none(self):
+    async def test_remove_creature_leaves_nothing_waiting(self):
         svc = _make_service({"remove_creature": {}})
-        assert await svc.remove_creature("cid") is None
+        assert await svc.remove_creature("cid") == []
         await svc.remove_creature("cid", subtree=True)
         assert [body for _, _, body in svc._sender.calls] == [
             {"creature_id": "cid"},

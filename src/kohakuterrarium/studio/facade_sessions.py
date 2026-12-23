@@ -120,9 +120,10 @@ class _SessionsNS:
     async def remove_creature(
         self, session_id: str, creature_id: str, *, subtree: bool = False
     ) -> bool:
-        return await _session_lifecycle.remove_creature(
+        waiting = await _session_lifecycle.remove_creature(
             self._studio._service, session_id, creature_id, subtree=subtree
         )
+        return waiting is not None
 
     async def set_spawn_budget(
         self, creature_id: str, **limits: int | float | str

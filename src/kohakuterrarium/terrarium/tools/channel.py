@@ -155,18 +155,19 @@ async def _update(gctx: GroupContext, channel: str, args: dict[str, Any]) -> Too
     return ok({"updated": channel, **done})
 
 
+def _later(machines: list[str]) -> str:
+    named = ", ".join(map(repr, machines))
+    return f"Still to be deleted on {named}, as soon as that machine is back."
+
+
 async def _delete(gctx: GroupContext, channel: str) -> ToolResult:
     if channel not in gctx.graph.channels:
         return _unknown_channel(gctx, channel)
     graph_id = gctx.graph.graph_id
-    refusal = (
-        change_channel_refusal(gctx, channel)
-        or split_refusal(
-            gctx,
-            lambda state: _topo.remove_channel(state, graph_id, channel),
-            f"Deleting `{channel}`",
-        )
-        or gctx.changes.out_of_reach(channel=channel)
+    refusal = change_channel_refusal(gctx, channel) or split_refusal(
+        gctx,
+        lambda state: _topo.remove_channel(state, graph_id, channel),
+        f"Deleting `{channel}`",
     )
     if refusal:
         return err(refusal)
@@ -182,6 +183,7 @@ async def _delete(gctx: GroupContext, channel: str) -> ToolResult:
             "caller_graph_id": gctx.caller.graph_id,
             "delta_kind": done["delta_kind"],
             **({"told": told} if told else {}),
+            **({"later": _later(done["waiting"])} if done.get("waiting") else {}),
         }
     )
 

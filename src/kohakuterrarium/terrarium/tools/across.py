@@ -1,5 +1,6 @@
 """The part of the caller's group that runs on other machines, asked of the host."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -145,6 +146,18 @@ def _marked(part: dict[str, Any]) -> dict[str, Any]:
     return {**part, "creatures": [one | here for one in part["creatures"]]}
 
 
+def later_text(waiting: Iterable[dict[str, str]]) -> str:
+    """One sentence on what is removed later, empty when everything is gone."""
+    places: dict[str, list[str]] = {}
+    for one in waiting:
+        places.setdefault(one["machine"], []).append(one["name"])
+    said = [
+        f"{', '.join(names)} on {machine!r}, as soon as that machine is back"
+        for machine, names in places.items()
+    ]
+    return f"Still to be removed: {'; '.join(said)}." if said else ""
+
+
 __all__ = [
     "DrivesElsewhere",
     "GroupLink",
@@ -152,6 +165,7 @@ __all__ = [
     "SentDirect",
     "WholeGroup",
     "host_link",
+    "later_text",
     "link_of",
     "whole_group",
 ]
