@@ -161,9 +161,11 @@ class _FakeService:
             raise self._raise["channel_history_page"]
         raise KeyError(channel)
 
-    async def chat_event(self, cid, event_id):
-        if "chat_event" in self._raise:
-            raise self._raise["chat_event"]
+    async def node_call(self, name, args, *, creature=None):
+        """The one node operation these routes ask for: a saved event."""
+        assert (name, args["creature_id"]) == ("creatures.event", creature)
+        if "event" in self._raise:
+            raise self._raise["event"]
         return self._event
 
     async def chat_branches(self, cid):
@@ -607,7 +609,7 @@ class TestHistoryBranches:
         assert resp.json()["event"]["output"] == "full"
 
     def test_event_fetch_missing(self):
-        svc = _FakeService(raise_on={"chat_event": KeyError("event 99 not found")})
+        svc = _FakeService(raise_on={"event": KeyError("event 99 not found")})
         client = _client(svc)
         resp = client.get("/sessions/g/creatures/alice/events/99")
         assert resp.status_code == 404

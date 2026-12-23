@@ -8,9 +8,6 @@ sub-agent communication.
 
 from typing import Any
 
-from kohakuterrarium.core.channel import ChannelMessage
-from kohakuterrarium.studio._runtime import host_engine_or_none
-from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -146,40 +143,10 @@ async def send_to_channel(
     content: str | list[dict],
     sender: str = "human",
 ) -> str:
-    """Send a message to a session channel.  Returns ``message_id``.
-
-    Routes through the service Protocol so lab-host mode reaches the
-    worker that hosts the channel object — the legacy host-engine
-    short-circuit returned 404 for every cross-node channel because the
-    host's coordination engine never held the channel itself.  The
-    single-host path is identical: ``LocalTerrariumService`` forwards
-    to its local engine.
-    """
-    engine = host_engine_or_none(service)
-    if engine is None:
-        # Lab-hosted channels must be routed to the graph's home worker.
-        return await service.send_channel_message(
-            session_id, channel, content, sender=sender
-        )
-    # A visible host engine does not imply that it owns the channel. Cluster
-    # members and absent local environments must still route through the service.
-    cluster_map = cluster_fold.sid_to_primary(service)
-    env = engine._environments.get(session_id)
-    channel_obj = env.shared_channels.get(channel) if env is not None else None
-    if session_id in cluster_map or env is None or channel_obj is None:
-        send_fn = getattr(service, "send_channel_message", None)
-        if send_fn is not None:
-            return await send_fn(session_id, channel, content, sender=sender)
-    # The local path preserves the exception shapes consumed by HTTP routes and
-    # supports callers that provide a raw engine instead of a service wrapper.
-    if env is None:
-        raise KeyError(f"session {session_id!r} not found")
-    if channel_obj is None:
-        available = env.shared_channels.list_channels()
-        raise ValueError(f"Channel '{channel}' not found. Available: {available}")
-    msg = ChannelMessage(sender=sender, content=content)
-    await channel_obj.send(msg)
-    return msg.message_id
+    """Send a message to a session channel.  Returns ``message_id``."""
+    return await service.send_channel_message(
+        session_id, channel, content, sender=sender
+    )
 
 
 async def connect(

@@ -13,6 +13,8 @@ from kohakuterrarium.terrarium.graph.topology import (
     ChannelInfo,
     TopologyDelta,
 )
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 
 class _FakeService:
@@ -129,44 +131,6 @@ class TestWireCreature:
 # ── engine-direct APIs (list_channels, channel_info, send_to_channel) ─
 
 
-class _FakeChannel:
-    def __init__(self, *, name="ch", ch_type="broadcast", description="", qsize=0):
-        self.name = name
-        self.channel_type = ch_type
-        self.description = description
-        self.qsize = qsize
-        self.sent = []
-
-    async def send(self, msg):
-        self.sent.append(msg)
-
-
-class _FakeRegistry:
-    def __init__(self, channels=None):
-        self._channels = channels or {}
-
-    def list_channels(self):
-        return list(self._channels.keys())
-
-    def get(self, name):
-        return self._channels.get(name)
-
-    def get_channel_info(self):
-        return [
-            {"name": c.name, "type": c.channel_type} for c in self._channels.values()
-        ]
-
-
-class _FakeEnv:
-    def __init__(self, channels=None):
-        self.shared_channels = _FakeRegistry(channels)
-
-
-class _FakeEngine:
-    def __init__(self, envs=None):
-        self._environments = envs or {}
-
-
 class TestListChannels:
     # ``list_channels`` is now async + service-routed: it asks the
     # service for the graph's channels, so a worker-hosted session's
@@ -202,24 +166,28 @@ class TestChannelInfo:
 
 
 class TestSendToChannel:
-    async def test_session_missing(self):
-        eng = _FakeEngine()
-        with pytest.raises(KeyError):
-            await topology_mod.send_to_channel(eng, "ghost", "ch", "hi")
-
-    async def test_channel_missing(self):
-        env = _FakeEnv()
-        eng = _FakeEngine(envs={"g1": env})
-        with pytest.raises(ValueError, match="Channel"):
-            await topology_mod.send_to_channel(eng, "g1", "ghost", "hi")
-
-    async def test_success(self):
-        ch = _FakeChannel()
-        env = _FakeEnv(channels={"ch": ch})
-        eng = _FakeEngine(envs={"g1": env})
-        msg_id = await topology_mod.send_to_channel(eng, "g1", "ch", "hi", "alice")
-        assert ch.sent[0].content == "hi"
-        assert isinstance(msg_id, str)
+    async def test_the_message_reaches_the_channel_of_the_session(self):
+        engine = await (
+            TestTerrariumBuilder().with_creature("alice").with_channel("ch").build()
+        )
+        service = LocalTerrariumService(engine)
+        graph_id = engine.get_creature("alice").graph_id
+        channel = engine._environments[graph_id].shared_channels.get("ch")
+        sent = []
+        channel.on_send(lambda _name, message: sent.append(message))
+        try:
+            message_id = await topology_mod.send_to_channel(
+                service, graph_id, "ch", "hi", "alice"
+            )
+            assert [(m.content, m.sender, m.message_id) for m in sent] == [
+                ("hi", "alice", message_id)
+            ]
+            with pytest.raises(KeyError, match="ghost"):
+                await topology_mod.send_to_channel(service, "ghost", "ch", "hi")
+            with pytest.raises(ValueError, match="Channel"):
+                await topology_mod.send_to_channel(service, graph_id, "ghost", "hi")
+        finally:
+            await engine.shutdown()
 
 
 # ── helpers ────────────────────────────────────────────────────

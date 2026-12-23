@@ -3,58 +3,40 @@
 Applies the recipe's channels and creatures into the session's existing
 graph (not a fresh one) in the session's working folder, binds each new
 creature to the session's store before starting it, and returns the new
-creature ids. Hosted (local-engine) sessions only. Store binding and start
-run inside the engine's recipe transaction, so a failure rolls the whole
-merge back without splitting the graph. The session's creature cap is kept.
+creature ids. Store binding and start run inside the engine's recipe
+transaction, so a failure rolls the whole merge back without splitting the
+graph. The session's creature cap is kept.
 """
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import Any
 
 import yaml
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.studio._runtime import host_engine_or_none
-from kohakuterrarium.terrarium.config import load_terrarium_config
-from kohakuterrarium.studio.sessions.registry import meta_for, session_pwd
+from kohakuterrarium.studio.node.sessions.handles import has_session
+from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,
 )
+from kohakuterrarium.terrarium.config import load_terrarium_config
+from kohakuterrarium.terrarium.service.node.registry import node_op
 
-if TYPE_CHECKING:
-    from kohakuterrarium.terrarium import TerrariumService
 
-
-async def apply_recipe_to_session(
-    service: "TerrariumService",
-    session_id: str,
-    *,
-    config_path: str,
-) -> list[str]:
+@node_op("sessions.apply_recipe")
+async def apply_recipe(service: Any, *, session_id: str, config_path: str) -> list[str]:
     """Apply ``config_path``'s recipe into ``session_id``; return the added creature ids.
 
     A relative ``config_path`` resolves against the session's working
     folder. Raises ``NotFoundError`` for an unknown session;
-    ``InvalidRequestError`` for a worker-hosted session, an unreadable or
-    empty recipe, or a recipe ``root`` joining a graph that already has a
-    privileged node; and the engine's ``ValueError`` for name collisions.
+    ``InvalidRequestError`` for an unreadable or empty recipe, or a recipe
+    ``root`` joining a graph that already has a privileged node; and the engine's ``ValueError`` for name collisions.
     Every failure leaves the graph as it was.
     """
-    engine = host_engine_or_none(service)
-    graph = next(
-        (
-            g
-            for g in (engine.list_graphs() if engine is not None else [])
-            if g.graph_id == session_id
-        ),
-        None,
-    )
-    if graph is None:
-        if (meta_for(service).get(session_id) or {}).get("on_node"):
-            raise InvalidRequestError(
-                "merging a recipe into a worker-hosted session is not supported"
-            )
+    engine = service.engine
+    if not has_session(engine, session_id):
         raise NotFoundError(f"session {session_id!r} not found")
+    graph = engine.get_graph(session_id)
 
     pwd = session_pwd(service, session_id)
     source: str | Path = config_path

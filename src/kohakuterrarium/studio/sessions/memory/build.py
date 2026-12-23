@@ -41,35 +41,36 @@ def index_status(path: Path) -> dict[str, Any]:
     """
     store = SessionStore(path)
     try:
-        meta = store.load_meta()
-        agents = list(meta.get("agents", []))
-        # Search-only mode reports persisted index state without loading an embedder.
-        memory = SessionMemory(str(path), embedder=None)
-        try:
-            stats = memory.get_stats()
-            saved_provider = None
-            saved_model = None
-            try:
-                saved = store.state.get("embedding_config")
-                if isinstance(saved, dict):
-                    saved_provider = saved.get("provider")
-                    saved_model = saved.get("model")
-            except (KeyError, Exception):
-                pass
-            vec_blocks = int(stats.get("vec_blocks") or 0)
-            return {
-                "indexed": vec_blocks > 0,
-                "embedder": saved_provider,
-                "model": saved_model,
-                "dimensions": stats.get("dimensions"),
-                "fts_blocks": int(stats.get("fts_blocks") or 0),
-                "vec_blocks": vec_blocks,
-                "agents": agents,
-            }
-        finally:
-            memory.close()
+        return index_status_of(store)
     finally:
         store.close(update_status=False)
+
+
+def index_status_of(store: SessionStore) -> dict[str, Any]:
+    """:func:`index_status` of an open store."""
+    meta = store.load_meta()
+    # Without an embedder no model is loaded only to read counters.
+    memory = SessionMemory(str(store.path), embedder=None, store=store)
+    try:
+        stats = memory.get_stats()
+        saved: Any = None
+        try:
+            saved = store.state.get("embedding_config")
+        except KeyError:
+            pass
+        saved = saved if isinstance(saved, dict) else {}
+        vec_blocks = int(stats.get("vec_blocks") or 0)
+        return {
+            "indexed": vec_blocks > 0,
+            "embedder": saved.get("provider"),
+            "model": saved.get("model"),
+            "dimensions": stats.get("dimensions"),
+            "fts_blocks": int(stats.get("fts_blocks") or 0),
+            "vec_blocks": vec_blocks,
+            "agents": list(meta.get("agents", [])),
+        }
+    finally:
+        memory.close()
 
 
 def index_status_quick(path: Path) -> bool:

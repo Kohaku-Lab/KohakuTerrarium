@@ -37,7 +37,8 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.attach import files as files_routes
 from kohakuterrarium.api.ws.files import _AllowedChanges
 from kohakuterrarium.packages import locations
-
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.one_loop_client import one_loop_client
 
 ROUNDS = 4
@@ -412,19 +413,16 @@ class TestEveryRoute:
         assert _refused(client, *ask, {}, query) is (mode == "optional")
 
 
-async def test_a_creature_working_above_the_host_data_does_not_open_it(
-    host, monkeypatch
-):
+async def test_a_creature_working_above_the_host_data_does_not_open_it(host):
     (host.outside / "code" / "mine.txt").write_text("mine", encoding="utf-8")
-    agent = SimpleNamespace(
-        executor=SimpleNamespace(_working_dir=str(host.outside)), session_store=None
-    )
-    monkeypatch.setattr(
-        files_routes.scoped_files,
-        "_locate",
-        lambda *_: SimpleNamespace(agent=agent),
-    )
-    scope = {"session": "g", "creature": "c", "service": lambda: None}
+    engine = await TestTerrariumBuilder().with_creature("c").build()
+    creature = engine.get_creature("c")
+    creature.agent.executor = SimpleNamespace(_working_dir=str(host.outside))
+    scope = {
+        "session": creature.graph_id,
+        "creature": "c",
+        "service": lambda: LocalTerrariumService(engine),
+    }
     secret = "host/config long name/users/2/sessions/s.kohakutr.v2"
     for read in (files_routes.read_file, files_routes.read_file_raw):
         with pytest.raises(HTTPException) as refused:

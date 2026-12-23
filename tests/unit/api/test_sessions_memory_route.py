@@ -45,14 +45,13 @@ class TestMemorySearchRoute:
 
         captured = {}
 
-        async def fake_search(path, *, q, mode, k, agent, engine):
+        async def fake_search(path, *, q, mode, k, agent):
             captured.update(
                 {"path": path, "q": q, "mode": mode, "k": k, "agent": agent}
             )
             return {"hits": [{"snippet": "hello"}]}
 
         monkeypatch.setattr(mem_mod, "search_session_memory", fake_search)
-        monkeypatch.setattr(mem_mod, "host_engine_or_none", lambda svc: None)
 
         client = TestClient(_app())
         resp = client.get("/api/sess/memory/search?q=hello&mode=fts&k=5&agent=alice")
@@ -72,13 +71,12 @@ class TestMemorySearchRoute:
 
         captured = {}
 
-        async def fake_search(path, *, q, mode, k, agent, engine):
+        async def fake_search(path, *, q, mode, k, agent):
             captured["mode"] = mode
             captured["k"] = k
             return {}
 
         monkeypatch.setattr(mem_mod, "search_session_memory", fake_search)
-        monkeypatch.setattr(mem_mod, "host_engine_or_none", lambda svc: None)
 
         client = TestClient(_app())
         resp = client.get("/api/sess/memory/search?q=x")

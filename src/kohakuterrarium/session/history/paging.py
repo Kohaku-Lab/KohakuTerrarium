@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.session.vault.io import scan_keys
 
 DEFAULT_LIMIT = 400
@@ -16,7 +17,7 @@ MAX_PAGE_BYTES = 4 * 1024 * 1024
 UNPAGED_TYPES = frozenset({"plugin_hook_timing"})
 
 
-class HistoryPagingError(ValueError):
+class HistoryPagingError(InvalidRequestError):
     """Invalid history page or detail request."""
 
 

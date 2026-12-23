@@ -27,6 +27,7 @@ from kohakuterrarium.testing.terrarium import (
     TestTerrariumBuilder,
     _FakeAgent,
 )
+from tests.helpers.node_link import remote_service
 
 # Session bookkeeping is instance-scoped (studio.sessions.registry) —
 # each test builds its own engine/service, so no module-state reset is
@@ -69,17 +70,7 @@ class TestStartCreatureLocal:
         ]
         engine.get_creature = lambda cid: fake_creature
         engine._creatures = {"cid-x": fake_creature}
-        # Don't actually open a session store file — patch SessionStore.
-        monkeypatch.setattr(
-            lifecycle,
-            "SessionStore",
-            lambda p: SimpleNamespace(
-                meta={},
-                init_meta=lambda **kw: None,
-                save=lambda: None,
-                close=lambda: None,
-            ),
-        )
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
         try:
             cfg = AgentConfig(name="alice", system_prompt="x")
             sess = await lifecycle.start_creature(svc, config=cfg)
@@ -478,21 +469,15 @@ class TestStopSession:
             await t.shutdown()
 
     async def test_remote_path(self):
-        t = await TestTerrariumBuilder().build()
-        svc = LocalTerrariumService(t)
-        svc._host = SimpleNamespace(
-            request=AsyncMock(return_value={"ok": True, "removed": ["cid-r"]})
-        )
-        try:
-            lifecycle.meta_for(svc)["sid-r"] = {
-                "on_node": "worker-1",
-                "creature_id": "cid-r",
-            }
-            await lifecycle.stop_session(svc, "sid-r")
-            assert svc._host.request.await_args.kwargs["type"] == "unload"
-            assert "sid-r" not in lifecycle.meta_for(svc)
-        finally:
-            await t.shutdown()
+        request = AsyncMock(return_value={"ok": True, "removed": ["cid-r"]})
+        svc = remote_service(request)
+        lifecycle.meta_for(svc)["sid-r"] = {
+            "on_node": "worker-1",
+            "creature_id": "cid-r",
+        }
+        await lifecycle.stop_session(svc, "sid-r")
+        assert request.await_args.kwargs["type"] == "unload"
+        assert "sid-r" not in lifecycle.meta_for(svc)
 
     async def test_unknown_raises(self):
         t = await TestTerrariumBuilder().build()

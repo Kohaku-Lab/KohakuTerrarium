@@ -6,6 +6,7 @@ adapt the same session model for older clients.
 """
 
 import asyncio
+from contextlib import suppress
 from pathlib import Path
 from urllib.parse import quote
 
@@ -32,9 +33,9 @@ from kohakuterrarium.api.schemas import (
 )
 from kohakuterrarium.api.session_folders import get_session_owner
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions import lifecycle, remote_meta
 from kohakuterrarium.studio.sessions.owner import record_owner
-from kohakuterrarium.studio.sessions.recipe_merge import apply_recipe_to_session
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
@@ -57,18 +58,15 @@ class CreaturePayload(BaseModel):
     watched: bool = False  # A person sees the session and can be asked.
 
 
-def _runtime_conversation_id(service: TerrariumService, session_id: str) -> str:
+async def _runtime_conversation_id(service: TerrariumService, session_id: str) -> str:
     """Return the stable conversation identity, falling back to the runtime ID."""
-    store = lifecycle.get_session_store(service, session_id)
-    if store is not None and not getattr(store, "_closed", False):
-        try:
-            conversation_id = str(store.meta.get("conversation_id") or "")
-        except Exception:  # noqa: BLE001 - metadata fallback remains available
-            conversation_id = ""
-        if conversation_id:
-            return conversation_id
+    conversation_id = ""
+    with suppress(SessionNotLiveError):
+        conversation_id = await ask_live(
+            service, "sessions.conversation_id", session_id
+        )
     meta = lifecycle.meta_for(service).get(session_id) or {}
-    return str(meta.get("conversation_id") or session_id)
+    return conversation_id or str(meta.get("conversation_id") or session_id)
 
 
 async def _run_lifecycle_action(
@@ -79,7 +77,7 @@ async def _run_lifecycle_action(
     verb: str,
 ) -> None:
     """Serialize active stop/end with saved-session resume and rail end."""
-    conversation_id = _runtime_conversation_id(service, session_id)
+    conversation_id = await _runtime_conversation_id(service, session_id)
     key = conversation_coordination_key(conversation_id, session_dir)
     action = lifecycle.end_session if verb == "end" else lifecycle.stop_session
     try:
@@ -517,7 +515,7 @@ async def apply_session_recipe(
     named = {"config_path": req.config_path}
     await asyncio.to_thread(paths.check_values, named, base=Path(pwd) if pwd else None)
     try:
-        created = await apply_recipe_to_session(
+        created = await lifecycle.apply_recipe_to_session(
             service, session_id, config_path=req.config_path
         )
     except NotFoundError as e:

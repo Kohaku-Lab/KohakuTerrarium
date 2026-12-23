@@ -5,11 +5,14 @@ from types import SimpleNamespace
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from kohakuterrarium.api.deps import get_engine, get_service
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.attach import (
     files as attach_files_mod,
     policies as attach_policies_mod,
 )
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
 # ── attach/files ──────────────────────────────────────────────
 
@@ -98,81 +101,50 @@ class TestAttachFilesRoute:
 # ── attach/policies ──────────────────────────────────────────
 
 
-class _FakeEngine:
-    def __init__(self, creatures=None, graphs=None):
-        self._creatures = creatures or {}
-        self._graphs = graphs or {}
-
-    def get_creature(self, cid):
-        if cid not in self._creatures:
-            raise KeyError(cid)
-        return self._creatures[cid]
-
-    def get_graph(self, gid):
-        if gid not in self._graphs:
-            raise KeyError(gid)
-        return self._graphs[gid]
-
-
-def _policies_client(engine, service) -> TestClient:
+def _policies_client(service) -> TestClient:
     app = FastAPI()
     app.include_router(attach_policies_mod.router, prefix="/x")
-    # The route now reads the host engine off the service's ``engine``
-    # attribute (single-host) or via ``connected_nodes`` (multi-node).
-    # Stamp ``engine`` onto a single-host SimpleNamespace fake so the
-    # local-path branch finds it.
-    if not hasattr(service, "connected_nodes") and not hasattr(service, "engine"):
-        service.engine = engine
-    app.dependency_overrides[get_engine] = lambda: engine
     app.dependency_overrides[get_service] = lambda: service
     return TestClient(app)
 
 
 class TestAttachPoliciesRoute:
     def test_creature_not_found_no_multi_node(self):
-        engine = _FakeEngine()
-        service = SimpleNamespace()  # no _home
-        r = _policies_client(engine, service).get("/x/policies/ghost")
+        service = LocalTerrariumService(Terrarium())
+        r = _policies_client(service).get("/x/policies/ghost")
         assert r.status_code == 404
 
     def test_creature_not_found_multi_node_no_route(self):
-        engine = _FakeEngine()
-
         async def policies_fn(cid):
             raise KeyError(cid)
 
-        service = SimpleNamespace(_home={}, attach_policies=policies_fn)
-        r = _policies_client(engine, service).get("/x/policies/ghost")
+        service = SimpleNamespace(
+            attach_policies=policies_fn, session_attach_policies=policies_fn
+        )
+        r = _policies_client(service).get("/x/policies/ghost")
         assert r.status_code == 404
 
     def test_creature_multi_node_routed(self):
-        engine = _FakeEngine()
-
         async def policies_fn(cid):
             return ["log", "trace"]
 
-        service = SimpleNamespace(
-            _home={"cid": "worker-1"}, attach_policies=policies_fn
-        )
-        r = _policies_client(engine, service).get("/x/policies/cid")
+        service = SimpleNamespace(attach_policies=policies_fn)
+        r = _policies_client(service).get("/x/policies/cid")
         assert r.status_code == 200
         assert r.json() == {"policies": ["log", "trace"]}
 
     def test_session_not_found_no_multi_node(self):
-        engine = _FakeEngine()
-        service = SimpleNamespace()
-        r = _policies_client(engine, service).get("/x/session_policies/ghost")
+        service = LocalTerrariumService(Terrarium())
+        r = _policies_client(service).get("/x/session_policies/ghost")
         assert r.status_code == 404
 
     async def test_creature_local_hit_returns_policy_codes(self):
         # The creature lives on the host engine → the route returns the
         # local policy_lib codes, never touching the service fallback.
-        from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-
         t = await TestTerrariumBuilder().with_creature("alice").build()
         try:
             cid = t.get_creature("alice").creature_id
-            r = _policies_client(t, SimpleNamespace()).get(f"/x/policies/{cid}")
+            r = _policies_client(LocalTerrariumService(t)).get(f"/x/policies/{cid}")
             assert r.status_code == 200
             # LOG + TRACE are the documented baseline every creature has.
             assert {"log", "trace"} <= set(r.json()["policies"])
@@ -180,16 +152,14 @@ class TestAttachPoliciesRoute:
             await t.shutdown()
 
     async def test_policies_route_resolves_a_local_graph_id(self):
-        from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-
         t = await TestTerrariumBuilder().with_creature("alice").build()
         try:
             gid = t.get_creature("alice").graph_id
-            r = _policies_client(t, SimpleNamespace()).get(f"/x/policies/{gid}")
+            r = _policies_client(LocalTerrariumService(t)).get(f"/x/policies/{gid}")
             assert r.status_code == 200
             assert {"log", "observer", "trace"} <= set(r.json()["policies"])
             assert (
-                _policies_client(t, SimpleNamespace())
+                _policies_client(LocalTerrariumService(t))
                 .get("/x/policies/ghost")
                 .status_code
                 == 404
@@ -198,22 +168,20 @@ class TestAttachPoliciesRoute:
             await t.shutdown()
 
     def test_session_not_found_multi_node_no_route(self):
-        engine = _FakeEngine()
-
         async def session_policies_fn(sid):
             raise KeyError(sid)
 
-        service = SimpleNamespace(_home={}, session_attach_policies=session_policies_fn)
-        r = _policies_client(engine, service).get("/x/session_policies/ghost")
+        service = SimpleNamespace(session_attach_policies=session_policies_fn)
+        r = _policies_client(service).get("/x/session_policies/ghost")
         assert r.status_code == 404
 
     async def test_session_local_hit_returns_policy_codes(self):
-        from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
-
         t = await TestTerrariumBuilder().with_creature("alice").build()
         try:
             gid = t.get_creature("alice").graph_id
-            r = _policies_client(t, SimpleNamespace()).get(f"/x/session_policies/{gid}")
+            r = _policies_client(LocalTerrariumService(t)).get(
+                f"/x/session_policies/{gid}"
+            )
             assert r.status_code == 200
             # Sessions always advertise log + observer + trace.
             assert {"log", "observer", "trace"} <= set(r.json()["policies"])
@@ -221,13 +189,11 @@ class TestAttachPoliciesRoute:
             await t.shutdown()
 
     def test_session_multi_node_routed(self):
-        engine = _FakeEngine()
-
         async def session_policies_fn(sid):
             return ["log", "observer", "trace"]
 
-        service = SimpleNamespace(_home={}, session_attach_policies=session_policies_fn)
-        r = _policies_client(engine, service).get("/x/session_policies/sid-1")
+        service = SimpleNamespace(session_attach_policies=session_policies_fn)
+        r = _policies_client(service).get("/x/session_policies/sid-1")
         assert r.status_code == 200
         assert r.json() == {"policies": ["log", "observer", "trace"]}
 
@@ -239,8 +205,6 @@ class TestAttachPoliciesRoute:
         # ``GET /api/attach/policies/graph_... 404``. The route must
         # fall back to session-policy resolution for a graph id rather
         # than dead-ending on the creature lookup.
-        engine = _FakeEngine()
-
         async def creature_policies_fn(cid):
             raise KeyError(cid)  # it's not a creature id
 
@@ -252,7 +216,7 @@ class TestAttachPoliciesRoute:
             attach_policies=creature_policies_fn,
             session_attach_policies=session_policies_fn,
         )
-        r = _policies_client(engine, service).get("/x/policies/graph_abc123")
+        r = _policies_client(service).get("/x/policies/graph_abc123")
         assert r.status_code == 200, (
             f"/policies/<session_id> returned {r.status_code} — the "
             "reported attach/policies 404 for a live worker session"

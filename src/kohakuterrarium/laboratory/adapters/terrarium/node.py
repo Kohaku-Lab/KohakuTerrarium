@@ -3,7 +3,6 @@
 import asyncio
 from typing import Any
 
-import kohakuterrarium.studio.node.operations as _operations
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.protocols import LabNode
@@ -26,8 +25,6 @@ logger = get_logger(__name__)
 
 # Frames that wait together travel in one message.
 FRAMES_PER_MESSAGE = 64
-
-_operations.load()
 
 
 class TerrariumNodeAdapter:

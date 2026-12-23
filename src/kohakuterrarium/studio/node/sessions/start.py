@@ -1,0 +1,264 @@
+"""Start sessions on the engine of a node."""
+
+import asyncio
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.open import open_owned_store
+from kohakuterrarium.studio.node.sessions.handles import session_handle
+from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
+from kohakuterrarium.studio.sessions import live as _live
+from kohakuterrarium.studio.sessions import summary as _summary
+from kohakuterrarium.studio.sessions.handles import Session, now_iso
+from kohakuterrarium.studio.sessions.module_defaults import (
+    initialize_modules,
+    session_defaults,
+)
+from kohakuterrarium.studio.sessions.naming import persist_session_name
+from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
+from kohakuterrarium.studio.sessions.store_attach import (
+    attach_session_store_for_creature,
+    session_dir,
+)
+from kohakuterrarium.terrarium.config import TerrariumConfig, load_terrarium_config
+from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.session.autosession import end_failed_session
+from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.mobile_sandbox import default_workdir
+
+logger = get_logger(__name__)
+
+
+def normalize_pwd(pwd: str | None) -> str | None:
+    if pwd is None:
+        return None
+    resolved = str(Path(pwd).expanduser().resolve())
+    p = Path(resolved)
+    if not p.exists():
+        raise ValueError(f"Working directory does not exist: {pwd}")
+    if not p.is_dir():
+        raise ValueError(f"Working directory is not a directory: {pwd}")
+    return resolved
+
+
+async def start_creature(
+    service: Any,
+    *,
+    config_path: str | None = None,
+    config: Any = None,
+    llm: str | None = None,
+    pwd: str | None = None,
+    name: str | None = None,
+    watched: bool = False,
+) -> Session:
+    """Start a session of one creature; a failed start leaves nothing behind."""
+    source = config_path or config
+    if source is None:
+        raise ValueError("Must provide config_path or config")
+    defaults = session_defaults(watched)
+    pwd = normalize_pwd(pwd)
+    engine = service.engine
+    # The engine must receive the display name before autosession attaches;
+    # persisted event keys are derived from the configured name at attach time.
+    creature = await engine.add_creature(
+        source,
+        llm=llm,
+        pwd=pwd,
+        is_privileged=True,
+        strict=False,
+        name=name,
+        io="none",
+        start=False,
+    )
+    cid = creature.creature_id
+    try:
+        await attach_session_store_for_creature(
+            engine, creature, config_path=config_path or ""
+        )
+        await initialize_modules(service, cid, defaults)
+        await engine.start(cid)
+    except BaseException:
+        await _undo_start(service, engine, [creature])
+        raise
+    sid = creature.graph_id
+    meta_for(service)[sid] = {
+        "name": creature.name,
+        "config_path": config_path or "",
+        "pwd": pwd or str(default_workdir()),
+        "created_at": now_iso(),
+    }
+    if name and name.strip():
+        persist_session_name(service, sid, creature.name)
+    _live.track(engine)
+    _summary.track(engine)
+    logger.info("Creature session started", session_id=sid, creature_id=cid)
+    return session_handle(engine, sid)
+
+
+async def start_terrarium(
+    service: Any,
+    *,
+    config_path: str | None = None,
+    config: TerrariumConfig | None = None,
+    pwd: str | None = None,
+    name: str | None = None,
+    llm: str | None = None,
+    watched: bool = False,
+) -> Session:
+    """Apply a recipe into a fresh graph and start every creature."""
+    defaults = session_defaults(watched)
+    engine = service.engine
+    pwd = normalize_pwd(pwd)
+    if config_path:
+        # The config loader resolves package references.
+        cfg = load_terrarium_config(config_path)
+    elif config is not None:
+        cfg = config
+    else:
+        raise ValueError("Must provide config_path or config")
+
+    # Studio owns the richer recipe metadata store. Disabling autosession avoids
+    # two live handles for the same path, which would prevent deletion on Windows.
+    graph = await engine.apply_recipe(
+        cfg,
+        pwd=pwd,
+        llm=llm,
+        strict=False,
+        session=False,
+        start=False,
+        io="none",
+    )
+    sid = graph.graph_id
+    # In the order the recipe added them: a root starts last.
+    members = [
+        c for c in engine.list_creatures() if c.creature_id in graph.creature_ids
+    ]
+    created: str | None = None
+
+    # Recipe sessions persist Studio-specific topology metadata.
+    try:
+        sess_dir = session_dir()
+        path = Path(sess_dir) / f"{sid}.kohakutr"
+        is_new = not path.exists()
+        store = await _recipe_store(path, cfg, config_path=config_path, pwd=pwd)
+        try:
+            await engine.attach_session(sid, store)
+        except BaseException:
+            store.close(update_status=False)
+            raise
+        created = str(store.path) if is_new else None
+        stores_for(service)[sid] = store
+        _index_hooks.attach(sid, store, sess_dir)
+        for cid in graph.creature_ids:
+            await initialize_modules(service, cid, defaults)
+    except Exception as exc:
+        if defaults:
+            await _undo_start(service, engine, members, created)
+            raise
+        logger.warning("Session store creation failed", error=str(exc))
+    except BaseException:
+        await _undo_start(service, engine, members, created)
+        raise
+    try:
+        for creature in members:
+            await engine.start(creature)
+    except BaseException:
+        await _undo_start(service, engine, members, created)
+        raise
+
+    meta_for(service)[sid] = {
+        "name": (name.strip() if name and name.strip() else cfg.name),
+        "config_path": config_path or "",
+        "pwd": pwd or str(default_workdir()),
+        "created_at": now_iso(),
+        "has_root": cfg.root is not None,
+    }
+    if name and name.strip():
+        persist_session_name(service, sid, name.strip())
+    _live.track(engine)
+    _summary.track(engine)
+    logger.info("Terrarium session started", session_id=sid)
+    return session_handle(engine, sid)
+
+
+async def _recipe_store(
+    path: Path, cfg: TerrariumConfig, *, config_path: str | None, pwd: str | None
+) -> SessionStore:
+    """Create the session file of a recipe, with what the recipe says about itself."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return await open_owned_store(
+        _open_recipe_store,
+        path,
+        session_id=path.stem,
+        config_type="terrarium",
+        config_path=config_path or "",
+        pwd=pwd or str(default_workdir()),
+        agents=[c.name for c in cfg.creatures] + (["root"] if cfg.root else []),
+        terrarium_name=cfg.name,
+        terrarium_channels=[
+            {
+                "name": ch.name,
+                "type": ch.channel_type,
+                "description": ch.description,
+            }
+            for ch in cfg.channels
+        ],
+        terrarium_creatures=[
+            {
+                "name": c.name,
+                "listen": c.listen_channels,
+                "send": c.send_channels,
+            }
+            for c in cfg.creatures
+        ],
+    )
+
+
+def _open_recipe_store(path: Path, **meta: Any) -> SessionStore:
+    """Open a recipe's session file and write its metadata (blocking)."""
+    store = SessionStore(path, writer_lock=True)
+    try:
+        store.init_meta(**meta)
+    except BaseException:
+        store.close(update_status=False)
+        raise
+    return store
+
+
+async def _undo_start(
+    service: Any,
+    engine: Terrarium,
+    creatures: list[Creature],
+    created: str | None = None,
+) -> None:
+    """Remove what a failed session start added; other history stays.
+
+    ``created`` is the session file the start made for all of ``creatures``.
+    """
+    for creature in creatures:
+        if creature.creature_id in engine:
+            await engine.remove_creature(creature, split=False)
+    files = {c.created_session for c in creatures} | {created}
+    names = [record_key(creature) for creature in creatures]
+    for sid in {creature.graph_id for creature in creatures}:
+        if sid in engine._topology.graphs:
+            continue
+        stores_for(service).pop(sid, None)
+        hook = _index_hooks.registry().pop(sid, None)
+        if hook is not None:
+            await asyncio.to_thread(hook.detach)
+        await end_failed_session(engine, sid, files - {None}, names)
+
+
+@node_op("sessions.start_creature")
+async def start_creature_op(service: Any, **request: Any) -> dict[str, Any]:
+    return (await start_creature(service, **request)).to_dict()
+
+
+@node_op("sessions.start_terrarium")
+async def start_terrarium_op(service: Any, **request: Any) -> dict[str, Any]:
+    return (await start_terrarium(service, **request)).to_dict()

@@ -4,8 +4,38 @@ from types import ModuleType
 
 from kohakuterrarium.studio.node import owners
 from kohakuterrarium.studio.node.attach import chat, file_watch, terminal
+from kohakuterrarium.studio.node.creature import files, runtime
+from kohakuterrarium.studio.node.sessions import (
+    editing,
+    facts,
+    handles,
+    members,
+    memory,
+    moving,
+    reading,
+    recipe,
+    start,
+    stopping,
+)
 
-_MODULES: tuple[ModuleType, ...] = (chat, file_watch, terminal, owners)
+_MODULES: tuple[ModuleType, ...] = (
+    chat,
+    file_watch,
+    terminal,
+    owners,
+    editing,
+    facts,
+    handles,
+    members,
+    memory,
+    moving,
+    reading,
+    start,
+    recipe,
+    stopping,
+    files,
+    runtime,
+)
 
 
 def load() -> tuple[str, ...]:

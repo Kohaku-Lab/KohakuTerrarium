@@ -5,19 +5,23 @@ Mounting under ``/api/sessions`` preserves the existing
 ``/api/sessions/{name}/memory/search`` URL family.
 """
 
+from contextlib import suppress
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions.memory.build import (
     build_index as _build_index,
     index_status as _index_status,
 )
+from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
 
@@ -41,9 +45,15 @@ class MemoryStatus(BaseModel):
 
 @router.get("/{session_name}/memory/status", response_model=MemoryStatus)
 async def get_memory_status(
-    session_name: str, folders: SessionFolders = Depends(get_session_folders)
+    session_name: str,
+    service: TerrariumService = Depends(get_service),
+    folders: SessionFolders = Depends(get_session_folders),
 ) -> MemoryStatus:
-    """Return the current vector-index state for a saved session."""
+    """Return the current vector-index state of a session."""
+    with suppress(SessionNotLiveError):
+        return MemoryStatus(
+            **await ask_live(service, "sessions.memory_status", session_name)
+        )
     path = await run_in_persistence_executor(folders.find, session_name)
     if path is None:
         raise HTTPException(404, f"Session not found: {session_name}")

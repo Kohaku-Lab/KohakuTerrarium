@@ -4,6 +4,7 @@ A caller names the creature, the graph or the node the call belongs to. On one
 machine the call is a plain function call; a multi-node service finds the node.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from typing import Any, Protocol
 
@@ -21,6 +22,9 @@ from kohakuterrarium.terrarium.service.node.link import (
 from kohakuterrarium.terrarium.service.node.registry import operation, stream_handler
 from kohakuterrarium.terrarium.service.node.remote import RemoteNodeStream, checked
 from kohakuterrarium.terrarium.service.node.stream import LocalNodeStream, NodeStream
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 STREAM_START_SECONDS = 60.0
 
@@ -70,6 +74,12 @@ class NodeCallsProtocol(Protocol):
 
     async def cancel_job(self, job_id: str) -> dict[str, Any]: ...
 
+    async def node_call_each(
+        self, name: str, args: dict[str, Any] | None = None, *, timeout: float = 5.0
+    ) -> dict[str, Any]:
+        """Ask every node; the answers by node, without the nodes that gave none."""
+        ...
+
 
 async def follow_job(
     service: NodeCallsProtocol, started: dict[str, Any]
@@ -102,6 +112,11 @@ def _split_job_id(job_id: str) -> tuple[str, str]:
 
 class LocalNodeCallsMixin:
     """Runs operations on this service's own engine."""
+
+    @property
+    def files_node(self) -> str | None:
+        """The node that writes to this machine's session folder: this one."""
+        return self._node_id
 
     async def node_call(
         self,
@@ -159,6 +174,11 @@ class LocalNodeCallsMixin:
         job = self._job(job_id)
         return self._job_state(await jobs_of(self._engine).cancel(job.job_id))
 
+    async def node_call_each(
+        self, name: str, args: dict[str, Any] | None = None, *, timeout: float = 5.0
+    ) -> dict[str, Any]:
+        return {self._node_id: await self.node_call(name, args)}
+
     async def list_jobs_of_node(self) -> list[dict[str, Any]]:
         return [
             self._job_state(job, with_result=False)
@@ -181,6 +201,14 @@ class LocalNodeCallsMixin:
 
 class RemoteNodeCallsMixin:
     """Sends calls to one node over its link."""
+
+    files_node: str | None = None
+
+    async def node_call_each(
+        self, name: str, args: dict[str, Any] | None = None, *, timeout: float = 5.0
+    ) -> dict[str, Any]:
+        answer = await self.node_call(name, args, timeout=timeout)
+        return {self._target_node: answer}
 
     async def node_call(
         self,
@@ -271,6 +299,26 @@ def _packed(args: dict[str, Any] | None, creature: str | None) -> dict[str, Any]
 
 class MultiNodeCallsMixin:
     """Finds the node a call belongs to and passes the call on."""
+
+    # No worker writes to this machine's session folder; it holds their mirrors.
+    files_node: str | None = None
+
+    async def node_call_each(
+        self, name: str, args: dict[str, Any] | None = None, *, timeout: float = 5.0
+    ) -> dict[str, Any]:
+        nodes = self.connected_nodes()
+        answers = await asyncio.gather(
+            *(self.node_call(name, args, node=node, timeout=timeout) for node in nodes),
+            return_exceptions=True,
+        )
+        for node, answer in zip(nodes, answers):
+            if isinstance(answer, BaseException):
+                logger.debug("node did not answer", node=node, error=str(answer))
+        return {
+            node: answer
+            for node, answer in zip(nodes, answers)
+            if not isinstance(answer, BaseException)
+        }
 
     async def node_call(
         self,

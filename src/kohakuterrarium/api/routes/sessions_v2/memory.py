@@ -7,12 +7,11 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.studio._runtime import host_engine_or_none
-from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
-from kohakuterrarium.terrarium.service.service import TerrariumService
-from kohakuterrarium.studio.sessions.memory.search import search_session_memory
-from kohakuterrarium.api.routes.persistence.live_paths import live_store_path
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
+from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
+from kohakuterrarium.studio.sessions.memory.search import search_session_memory
+from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
 
@@ -69,34 +68,21 @@ async def search_session_memory_route(
 
     Multi-node sessions search every member's mirrored store and merge results by
     score because each worker records its own events. Standalone sessions use the
-    same path with one member. When the lab host has no agent engine, searches open
-    the on-disk stores directly.
+    same path with one member.
     """
-    live_path = live_store_path(service, session_name)
-    if live_path is not None:
-        member_paths = [(session_name, live_path)]
-    else:
+    query = {"q": q, "mode": mode, "k": k, "agent": agent}
+    try:
+        return await ask_live(service, "sessions.search_memory", session_name, **query)
+    except SessionNotLiveError:
         member_paths = await asyncio.to_thread(
             _resolve_cluster_member_paths, session_name, service, folders
         )
     if not member_paths:
         raise HTTPException(404, f"Session not found: {session_name}")
 
-    engine = host_engine_or_none(service)
-    # A single-member standalone session follows the same fan-out path.
+    # Each member contributes up to k candidates before the global trim.
     per_member = await asyncio.gather(
-        *(
-            search_session_memory(
-                path,
-                q=q,
-                mode=mode,
-                # Each member contributes up to k candidates before the global trim.
-                k=k,
-                agent=agent,
-                engine=engine,
-            )
-            for _sid, path in member_paths
-        )
+        *(search_session_memory(path, **query) for _sid, path in member_paths)
     )
 
     # Preserve the standalone payload fields exactly when no merge is required.

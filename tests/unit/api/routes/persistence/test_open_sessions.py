@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence import open_sessions, saved
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
     get_session_index_default,
@@ -80,7 +81,7 @@ class TestOpenSessions:
         store.close(update_status=False)
 
         try:
-            rows = open_sessions.build_open_session_rows(service, tmp_path)
+            rows = open_sessions.build_open_session_rows(service, tmp_path, {})
             assert len(rows) == 1
             assert rows[0]["id"] == rows[0]["conversation_id"]
             assert rows[0]["id"] != "open-team"
@@ -108,7 +109,7 @@ class TestOpenSessions:
             raise KeyError(session_id)
 
         monkeypatch.setattr(open_sessions.lifecycle, "get_session", _stopped)
-        assert open_sessions._live_rows(SimpleNamespace()) == ([], set(), set())
+        assert open_sessions._live_rows(SimpleNamespace(), {}) == ([], set(), set())
 
     def test_folded_live_cluster_suppresses_every_member_mirror(
         self, tmp_path, monkeypatch
@@ -149,15 +150,12 @@ class TestOpenSessions:
             open_sessions.lifecycle, "meta_for", lambda _service: registry
         )
         monkeypatch.setattr(
-            open_sessions, "_store_for_runtime", lambda _service, _runtime_id: None
-        )
-        monkeypatch.setattr(
             open_sessions,
             "cluster_groups",
             lambda _service: {"primary": {"primary", "peer"}},
         )
 
-        rows, live_paths, conversation_ids = open_sessions._live_rows(service)
+        rows, live_paths, conversation_ids = open_sessions._live_rows(service, {})
 
         assert len(rows) == 1
         assert live_paths == {
@@ -196,7 +194,9 @@ class TestOpenSessions:
         }
 
         try:
-            rows = open_sessions.build_open_session_rows(service, tmp_path)
+            rows = open_sessions.build_open_session_rows(
+                service, tmp_path, await live_facts(service)
+            )
             assert len(rows) == 2
             by_runtime = {row["runtime_id"]: row for row in rows}
             assert by_runtime[session_id]["id"] == store.meta["conversation_id"]
@@ -275,7 +275,7 @@ class TestOpenSessions:
                 try:
                     assert entered.wait(2)
                     second = pool.submit(
-                        open_sessions.build_open_session_rows, service, tmp_path
+                        open_sessions.build_open_session_rows, service, tmp_path, {}
                     )
                     assert not overlap.wait(
                         0.3
@@ -395,7 +395,7 @@ class TestOpenSessions:
         monkeypatch.setattr(
             open_sessions,
             "build_open_session_rows",
-            lambda _service, _session_dir: [row],
+            lambda _service, _session_dir, _facts: [row],
         )
         ended: list[str] = []
 
@@ -433,7 +433,7 @@ class TestOpenSessions:
         monkeypatch.setattr(
             open_sessions,
             "build_open_session_rows",
-            lambda _service, _session_dir: [row],
+            lambda _service, _session_dir, _facts: [row],
         )
         started = asyncio.Event()
         release = asyncio.Event()

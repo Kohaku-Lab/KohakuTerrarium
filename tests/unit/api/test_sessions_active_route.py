@@ -47,6 +47,15 @@ def _afind(val):
     return _f
 
 
+def _aget(get):
+    """Async form of a session getter, as ``get_session_async`` is one."""
+
+    async def _get(svc, sid):
+        return get(svc, sid)
+
+    return _get
+
+
 class _FakeService:
     pass
 
@@ -551,7 +560,9 @@ class TestListGetSessions:
 
     def test_get_agent_status_success(self, monkeypatch):
         monkeypatch.setattr(
-            active_mod.lifecycle, "get_session", lambda svc, sid: _session()
+            active_mod.lifecycle,
+            "get_session_async",
+            _aget(lambda svc, sid: _session()),
         )
         client = TestClient(self._app())
         resp = client.get("/active/agents/cid-1")
@@ -570,7 +581,7 @@ class TestListGetSessions:
                 return _session()
             raise KeyError(sid)
 
-        monkeypatch.setattr(active_mod.lifecycle, "get_session", fake_get)
+        monkeypatch.setattr(active_mod.lifecycle, "get_session_async", _aget(fake_get))
         monkeypatch.setattr(
             active_mod.lifecycle,
             "find_session_for_creature",
@@ -584,7 +595,7 @@ class TestListGetSessions:
         def boom(svc, sid):
             raise KeyError()
 
-        monkeypatch.setattr(active_mod.lifecycle, "get_session", boom)
+        monkeypatch.setattr(active_mod.lifecycle, "get_session_async", _aget(boom))
         monkeypatch.setattr(
             active_mod.lifecycle,
             "find_session_for_creature",
@@ -596,7 +607,9 @@ class TestListGetSessions:
 
     def test_get_terrarium_session(self, monkeypatch):
         monkeypatch.setattr(
-            active_mod.lifecycle, "get_session", lambda svc, sid: _session()
+            active_mod.lifecycle,
+            "get_session_async",
+            _aget(lambda svc, sid: _session()),
         )
         client = TestClient(self._app())
         resp = client.get("/active/terrariums/g1")
@@ -611,7 +624,7 @@ class TestListGetSessions:
         def boom(svc, sid):
             raise KeyError(sid)
 
-        monkeypatch.setattr(active_mod.lifecycle, "get_session", boom)
+        monkeypatch.setattr(active_mod.lifecycle, "get_session_async", _aget(boom))
         monkeypatch.setattr(
             active_mod.lifecycle, "find_session_for_creature", _afind(None)
         )
@@ -623,7 +636,7 @@ class TestListGetSessions:
         def boom(svc, sid):
             raise KeyError(sid)
 
-        monkeypatch.setattr(active_mod.lifecycle, "get_session", boom)
+        monkeypatch.setattr(active_mod.lifecycle, "get_session_async", _aget(boom))
         monkeypatch.setattr(
             active_mod.lifecycle, "find_session_for_creature", _afind(None)
         )
@@ -644,7 +657,9 @@ class TestListGetSessions:
 
     def test_get_session_unified(self, monkeypatch):
         monkeypatch.setattr(
-            active_mod.lifecycle, "get_session", lambda svc, sid: _session()
+            active_mod.lifecycle,
+            "get_session_async",
+            _aget(lambda svc, sid: _session()),
         )
         client = TestClient(self._app())
         resp = client.get("/active/g1")
@@ -847,7 +862,9 @@ class TestPrivateHelpers:
 
     async def test_resolve_session(self, monkeypatch):
         monkeypatch.setattr(
-            active_mod.lifecycle, "get_session", lambda svc, sid: _session()
+            active_mod.lifecycle,
+            "get_session_async",
+            _aget(lambda svc, sid: _session()),
         )
         out = await active_mod._resolve_session(_FakeService(), "g1")
         assert out.session_id == "s1"
@@ -858,7 +875,7 @@ class TestPrivateHelpers:
                 return _session()
             raise KeyError(sid)
 
-        monkeypatch.setattr(active_mod.lifecycle, "get_session", fake_get)
+        monkeypatch.setattr(active_mod.lifecycle, "get_session_async", _aget(fake_get))
         monkeypatch.setattr(
             active_mod.lifecycle,
             "find_session_for_creature",
@@ -871,7 +888,7 @@ class TestPrivateHelpers:
         def boom(svc, sid):
             raise KeyError(sid)
 
-        monkeypatch.setattr(active_mod.lifecycle, "get_session", boom)
+        monkeypatch.setattr(active_mod.lifecycle, "get_session_async", _aget(boom))
         monkeypatch.setattr(
             active_mod.lifecycle,
             "find_session_for_creature",

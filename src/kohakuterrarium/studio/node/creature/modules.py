@@ -20,9 +20,9 @@ Adding a type requires one entry in :data:`_TYPE_DISPATCH`.
 from typing import Any
 
 from kohakuterrarium.core.agent.tools.enablement import switch_tool
-from kohakuterrarium.studio.sessions.creature import plugins as creature_plugins
-from kohakuterrarium.studio.sessions.lifecycle import find_creature
-from kohakuterrarium.studio.sessions.creature import state as creature_state
+from kohakuterrarium.studio.node.creature import plugins as creature_plugins
+from kohakuterrarium.studio.node.find import find_creature
+from kohakuterrarium.studio.node.creature import state as creature_state
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.studio._runtime import as_engine

@@ -789,11 +789,9 @@ async def chat_branches_for(
 
 
 def attach_policies_for(engine: Terrarium, creature_id: str) -> list[str]:
+    """The live attachments a creature offers; ``KeyError`` when it is unknown."""
     policies: list[str] = ["log", "trace"]
-    try:
-        creature = engine.get_creature(creature_id)
-    except KeyError:
-        return policies
+    creature = engine.get_creature(creature_id)
     agent = creature.agent
     inp = getattr(agent, "input_module", None) or getattr(agent, "_input", None)
     if inp is not None:
@@ -805,11 +803,9 @@ def attach_policies_for(engine: Terrarium, creature_id: str) -> list[str]:
 
 
 def session_attach_policies_for(engine: Terrarium, session_id: str) -> list[str]:
+    """The live attachments a session offers; ``KeyError`` when it is unknown."""
     policies: list[str] = ["log", "observer", "trace"]
-    try:
-        graph = engine.get_graph(session_id)
-    except KeyError:
-        return policies
+    graph = engine.get_graph(session_id)
     for cid in graph.creature_ids:
         try:
             c = engine.get_creature(cid)

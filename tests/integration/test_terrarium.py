@@ -62,7 +62,7 @@ from kohakuterrarium.terrarium.drive.store.store import (
     DriveRepositoryClosedError,
     SqliteDriveRepository,
 )
-from kohakuterrarium.studio.sessions.naming import rename_creature
+from kohakuterrarium.studio.sessions.lifecycle import rename_creature
 from kohakuterrarium.terrarium.config import (
     ChannelConfig,
     CreatureConfig,

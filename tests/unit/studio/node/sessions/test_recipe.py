@@ -1,15 +1,17 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.sessions.recipe_merge`."""
+"""Unit tests for :mod:`kohakuterrarium.studio.node.sessions.recipe`."""
 
 from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
-from kohakuterrarium.studio.sessions import recipe_merge
+from kohakuterrarium.studio.node.sessions import recipe as recipe_merge
+from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.ordered_set import OrderedSet
+from tests.helpers.node_link import remote_service
 
 _RECIPE = """\
 terrarium:
@@ -56,6 +58,9 @@ class _FakeEngine:
 
     def list_graphs(self):
         return [self.graph]
+
+    def get_graph(self, _graph_id):
+        return self.graph
 
     def get_creature(self, cid):
         return self.creatures[cid]
@@ -113,13 +118,12 @@ def merge(monkeypatch):
 
     def make(**engine_kw):
         engine = _FakeEngine(**engine_kw)
-        svc = SimpleNamespace()
+        svc = SimpleNamespace(engine=engine)
         meta_for(svc)["g1"] = {"pwd": "/work/team"}
-        monkeypatch.setattr(recipe_merge, "host_engine_or_none", lambda _s: engine)
 
         async def call(path):
-            return await recipe_merge.apply_recipe_to_session(
-                svc, "g1", config_path=path
+            return await recipe_merge.apply_recipe(
+                svc, session_id="g1", config_path=path
             )
 
         return call, engine, attached
@@ -133,23 +137,21 @@ class TestApplyRecipeToSession:
         svc = LocalTerrariumService(engine)
         try:
             with pytest.raises(NotFoundError, match="not found"):
-                await recipe_merge.apply_recipe_to_session(
-                    svc, "no-such", config_path=_write(tmp_path, "r", _RECIPE)
+                await recipe_merge.apply_recipe(
+                    svc,
+                    session_id="no-such",
+                    config_path=_write(tmp_path, "r", _RECIPE),
                 )
         finally:
             await engine.shutdown()
 
     async def test_worker_hosted_session_is_rejected(self, tmp_path):
-        engine = Terrarium()
-        svc = LocalTerrariumService(engine)
+        svc = remote_service()
         meta_for(svc)["remote-sid"] = {"on_node": "worker-1"}
-        try:
-            with pytest.raises(InvalidRequestError, match="worker-hosted"):
-                await recipe_merge.apply_recipe_to_session(
-                    svc, "remote-sid", config_path=_write(tmp_path, "r", _RECIPE)
-                )
-        finally:
-            await engine.shutdown()
+        with pytest.raises(InvalidRequestError, match="worker-hosted"):
+            await lifecycle.apply_recipe_to_session(
+                svc, "remote-sid", config_path=_write(tmp_path, "r", _RECIPE)
+            )
 
     async def test_applies_stopped_in_the_session_folder_then_attaches_then_starts(
         self, tmp_path, merge

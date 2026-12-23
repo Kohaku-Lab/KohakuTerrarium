@@ -99,7 +99,7 @@ async def _drives(caller: Caller, session_id: str) -> Any:
 
 
 async def _metrics(caller: Caller, _: str) -> Any:
-    snapshot = await run_in_io_executor(read_metrics, caller.service())
+    snapshot = await read_metrics(caller.service())
     return {key: value for key, value in snapshot.items() if key != "uptime_s"}
 
 
