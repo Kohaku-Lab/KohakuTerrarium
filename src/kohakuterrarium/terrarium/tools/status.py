@@ -23,6 +23,8 @@ from kohakuterrarium.terrarium.tools.status_text import render_group_status
 
 @register_builtin("group_status")
 class GroupStatusTool(BaseTool):
+
+    changes_nothing = True
     needs_context = True
     # This tool owns guidance for the privileged group surface, so keep its
     # contribution ahead of any sibling guidance.

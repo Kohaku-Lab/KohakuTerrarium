@@ -188,6 +188,7 @@ class DeepSeekSearchBackend:
 class WebSearchTool(BaseTool):
     """Search using a configured backend without changing the caller's LLM."""
 
+    changes_nothing = True
     supports_background = True
     network_hosts = ("duckduckgo.com",)
 

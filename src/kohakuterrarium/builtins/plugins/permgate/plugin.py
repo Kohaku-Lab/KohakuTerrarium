@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
     shown_args,
 )
 from kohakuterrarium.builtins.plugins.permgate.inherit import child_options
+from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
@@ -59,6 +60,15 @@ class PermGatePlugin(BasePlugin):
                     "gated_tools."
                 ),
             },
+            "skip_unchanging": {
+                "type": "bool",
+                "default": False,
+                "doc": (
+                    "Do not ask about tools that change nothing: reading, "
+                    "searching, notes and messages. A tool named in "
+                    "gated_tools is asked about all the same."
+                ),
+            },
             "timeout_s": {
                 "type": "float",
                 "default": None,
@@ -82,12 +92,14 @@ class PermGatePlugin(BasePlugin):
         allowlist: list[str] | None = None,
         timeout_s: float | None = None,
         surface: str = "modal",
+        skip_unchanging: bool = False,
         **_extra: Any,
     ) -> None:
         super().__init__()
         self.options = {
             "gated_tools": list(gated_tools or []),
             "allowlist": list(allowlist or []),
+            "skip_unchanging": bool(skip_unchanging),
             "timeout_s": float(timeout_s) if timeout_s is not None else None,
             "surface": surface if surface in ("modal", "chat") else "modal",
         }
@@ -105,7 +117,7 @@ class PermGatePlugin(BasePlugin):
             policy._session_approvals = self._session_approvals | approvals
             tool_name = kwargs.get("tool_name", "")
             if (
-                not policy._gates_tool(tool_name)
+                not policy._gates_tool(tool_name, kwargs.get("tool"))
                 or tool_name in policy._session_approvals
             ):
                 return
@@ -132,6 +144,7 @@ class PermGatePlugin(BasePlugin):
         """Re-derive cached fields from :attr:`options`."""
         self._gated = list(self.options.get("gated_tools") or [])
         self._allowlist = set(self.options.get("allowlist") or [])
+        self._skip_unchanging = bool(self.options.get("skip_unchanging"))
         ts = self.options.get("timeout_s")
         self._timeout_s = float(ts) if ts is not None else None
         surface = self.options.get("surface", "modal")
@@ -148,20 +161,27 @@ class PermGatePlugin(BasePlugin):
                 agent_name=context.agent_name,
             )
 
-    def _gates_tool(self, tool_name: str) -> bool:
-        """Return whether a tool requires interactive approval."""
+    def _gates_tool(self, tool_name: str, tool: Any = None) -> bool:
+        """Return whether a tool requires interactive approval.
+
+        ``tool`` is None for a call that another harness runs under the name of
+        the built-in tool it resembles.
+        """
         if tool_name in self._allowlist:
             return False
-        if not self._gated:
-            return True  # An empty selection gates every non-allowlisted tool.
-        if "*" in self._gated:
+        if tool_name in self._gated:
             return True
-        return tool_name in self._gated
+        if self._gated and "*" not in self._gated:
+            return False
+        if not self._skip_unchanging:
+            return True
+        tool = tool or get_builtin_tool(tool_name)
+        return not getattr(tool, "changes_nothing", False)
 
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
         """Gate the tool call on user consent."""
         tool_name = kwargs.get("tool_name", "")
-        if not tool_name or not self._gates_tool(tool_name):
+        if not tool_name or not self._gates_tool(tool_name, kwargs.get("tool")):
             return None
         if tool_name in self._session_approvals:
             return None

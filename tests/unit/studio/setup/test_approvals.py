@@ -4,7 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
+from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
+from kohakuterrarium.builtins.tool_catalog import (
+    get_builtin_tool,
+    list_builtin_tools,
+)
 from kohakuterrarium.studio.identity.module_defaults import (
     defaults_path,
     load_defaults,
@@ -70,8 +74,19 @@ def test_other_defaults_stay_out_of_the_gate_and_of_nobody():
 
 
 def test_tools_that_run_or_change_something_are_asked_about():
-    known = set(list_builtin_tools())
+    approvals.decide()
+    gate = PermGatePlugin(**_gate(watched=True)["options"])
+    tools = {name: get_builtin_tool(name) for name in list_builtin_tools()}
+    passing = {name for name, tool in tools.items() if not gate._gates_tool(name, tool)}
+    assert {"read", "glob", "grep", "tree", "info", "ask_user"} <= passing
+    assert {"send_channel", "group_send", "web_search", "web_fetch"} <= passing
     changing = {"bash", "python", "write", "edit", "multi_edit", "notebook_edit"}
-    assert changing <= known
-    assert not changing & set(approvals.UNASKED)
-    assert not {"mcp_call", "group_add_node", "browser_act"} & set(approvals.UNASKED)
+    changing |= {"mcp_call", "group_add_node", "group_remove_node", "browser_act"}
+    assert changing <= set(tools) - passing
+    # a harness names its own tools after ours and has no object for them
+    assert not gate._gates_tool("read") and gate._gates_tool("bash")
+    # a tool that takes the name of a reading one is judged by itself
+    assert gate._gates_tool("read", tools["bash"])
+    assert PermGatePlugin()._gates_tool("read", tools["read"])
+    named = PermGatePlugin(gated_tools=["*", "read"], skip_unchanging=True)
+    assert named._gates_tool("read", tools["read"])

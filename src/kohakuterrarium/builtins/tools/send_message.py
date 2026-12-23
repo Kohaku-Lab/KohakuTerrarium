@@ -71,6 +71,7 @@ def _check_engine_send_edge(
 class SendMessageTool(BaseTool):
     """Send a message to a named channel for agent-to-agent communication."""
 
+    changes_nothing = True
     needs_context = True
 
     @property

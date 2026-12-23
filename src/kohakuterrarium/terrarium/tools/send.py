@@ -69,6 +69,8 @@ def _same_line(gctx: Any, target: Any) -> bool:
 
 @register_builtin("group_send")
 class GroupSendTool(BaseTool):
+
+    changes_nothing = True
     needs_context = True
 
     @property
@@ -169,6 +171,8 @@ class GroupSendTool(BaseTool):
 
 @register_builtin("send_channel")
 class SendChannelTool(BaseTool):
+
+    changes_nothing = True
     needs_context = True
 
     @property

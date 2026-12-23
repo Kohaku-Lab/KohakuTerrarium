@@ -15,30 +15,6 @@ from kohakuterrarium.studio.setup import state
 from kohakuterrarium.utils.saved_sessions import any_saved_session
 
 GATE = "permgate"
-# Tools that only read, talk to the user or the group, or keep notes.
-UNASKED = (
-    "adjust_view",
-    "ask_user",
-    "glob",
-    "grep",
-    "group_send",
-    "group_status",
-    "info",
-    "mcp_list",
-    "notebook_read",
-    "read",
-    "scratchpad",
-    "search_memory",
-    "send_channel",
-    "send_message",
-    "show_app",
-    "show_card",
-    "skill",
-    "stop_task",
-    "tree",
-    "web_fetch",
-    "web_search",
-)
 
 
 def decide() -> bool:
@@ -66,7 +42,7 @@ def choose(ask: bool) -> None:
     """Turn asking on or off for the sessions that start from now on."""
     options: dict[str, Any] = {}
     if ask and not _entry().get("options"):
-        options = {"gated_tools": [], "allowlist": list(UNASKED)}
+        options = {"gated_tools": [], "allowlist": [], "skip_unchanging": True}
     patch_defaults("plugin", GATE, options, enabled=ask, watched_only=ask)
     state.update(approvals="ask" if ask else "free")
 
@@ -86,4 +62,4 @@ def _entry() -> dict[str, Any]:
     return load_defaults(watched=True).get("plugin", {}).get(GATE, {})
 
 
-__all__ = ["GATE", "UNASKED", "asks", "choose", "decide", "gate_defaults"]
+__all__ = ["GATE", "asks", "choose", "decide", "gate_defaults"]

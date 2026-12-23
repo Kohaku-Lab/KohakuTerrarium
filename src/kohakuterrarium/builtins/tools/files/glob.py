@@ -22,6 +22,7 @@ logger = get_logger(__name__)
 class GlobTool(BaseTool):
     """Find files by glob pattern and sort them by modification time."""
 
+    changes_nothing = True
     needs_context = True
 
     @property
