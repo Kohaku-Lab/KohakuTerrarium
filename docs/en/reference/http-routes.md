@@ -377,7 +377,8 @@ server shows the types.
 | `GET /api/settings/computer/desks` |  | `?node` |
 | `DELETE /api/settings/computer/desks/{place}/{desk}` |  | `?node` |
 | `DELETE /api/settings/computer/places/{place}` | Delete all desks of a place and what was set up for it. | `?node` |
-| `POST /api/settings/computer/places/{place}/set-up` | Begin to set a place up; `GET` tells its stage and how it ended. | `?node` |
+| `GET /api/settings/computer/places/{place}/licences` | The licences of others that have to be accepted before the place is set up. | `?node` |
+| `POST /api/settings/computer/places/{place}/set-up` | Begin to set a place up; `GET` tells its stage and how it ended. | `?node` `{accepted}` |
 | `GET /api/settings/config-files` | List whitelisted configuration files without blocking the event loop. |  |
 | `GET /api/settings/config-files/{name}/content` | Read one whitelisted configuration file through the I/O executor. |  |
 | `PUT /api/settings/config-files/{name}/content` | Admin-gated write of one whitelisted configuration file. | `{content*, sha256_expected}` |

@@ -18,7 +18,7 @@
       <div class="flex items-center gap-2 flex-wrap">
         <div class="kt-v2-edge kt-v2-card !rounded-lg flex items-center gap-2 px-3 h-9 flex-1 min-w-56">
           <span class="i-carbon-search text-warm-400" />
-          <input v-model="search" class="flex-1 min-w-0 bg-transparent border-none outline-none text-sm text-warm-800 dark:text-warm-100 placeholder-warm-400" :placeholder="t('sessions.searchPlaceholder')" data-test="history-search" @keydown.escape="search = ''" />
+          <input v-model="search" class="flex-1 min-w-0 bg-transparent border-none outline-none text-sm text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="t('sessions.searchPlaceholder')" data-test="history-search" @keydown.escape="search = ''" />
         </div>
         <div class="kt-v2-edge flex rounded-lg border overflow-hidden text-xs" role="radiogroup" :aria-label="t('sessions.sortBy')">
           <button v-for="o in SORTS" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="h-8 px-3" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>

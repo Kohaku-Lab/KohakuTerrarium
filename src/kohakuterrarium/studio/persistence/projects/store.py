@@ -23,11 +23,13 @@ from kohakuterrarium.studio.persistence.projects.paths import (
 )
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.parsed import ParsedFile
 
 FILE_VERSION = 1
 
 _T = TypeVar("_T")
 _THREAD_LOCK = threading.Lock()
+_file = ParsedFile(json.loads)
 _LOCK_TIMEOUT_S = 10.0
 _LOCK_POLL_S = 0.02
 
@@ -75,15 +77,13 @@ def load_document(user_id: int | None = None) -> dict[str, Any]:
     """Read the projects document; a missing file is an empty document."""
     path = projects_path(user_id)
     try:
-        text = path.read_text(encoding="utf-8")
+        document = _file.read(path)
     except FileNotFoundError:
         return _empty_document()
     except OSError as exc:
         raise ProjectsFileError(
             f"Cannot read projects file {path}: {exc}", path=str(path)
         ) from exc
-    try:
-        document = json.loads(text)
     except ValueError as exc:
         raise ProjectsFileError(
             f"Projects file is not valid JSON: {path}: {exc}", path=str(path)
