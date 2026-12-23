@@ -220,12 +220,14 @@ session.
 
 - Args: `action` (`get` | `set` | `delete` | `list`), `key`, `value`.
 
-**`search_memory`**: FTS / semantic / auto search over the session's
-indexed events. Per-agent filter.
+**`search_history`**: Search what the session said and did before. Each hit
+comes with the events around it; tool events are one line each.
+`search_memory` is its former name and still works in configs and calls.
 
-- Args: `query` (or `anchor`), `anchor`, `before`, `after`, `offset`,
-  `scope` (`selected` or `raw`),
-  `mode` (`auto`, `fts`, `semantic` or `hybrid`), `k` (default 5), `agent`.
+- Args: `query` or `anchor`; filters `types`, `tool`, `rounds`, `agent`;
+  `before` / `after` (default 1, with an anchor 3), `full`, `offset`,
+  `scope` (`selected` or `raw`), `mode` (`auto`, `fts`, `semantic` or
+  `hybrid`), `k` (default 5).
 
 ### Communication
 

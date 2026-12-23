@@ -96,7 +96,7 @@ KohakuTerrarium 把这套底层收拢到一处。于是下一种 Agent 形态的
 - **以 Agent 为单位的抽象。**六模块的生物模型是一等概念。做一种新的 Agent 形态等于“写份配置、也许加几个自定义模块”，而不是“重建运行时”。
 - **货真价实的 Python API。**`Agent.build`、带类型的 `TurnResult` 轮次、真正能取消的超时、带类型的流式事件、用 `@kt.tool` 把任意函数变成 Agent 工具、直接注入 LLM 实例、默认严格报错而非静默回退。
 - **内置会话持久化与恢复。**引擎负责创建并持有会话文件（`session=` / `Terrarium(session_dir=)`）；几小时后用 `kt resume` 或 `Terrarium.resume` 接着干。`SessionReader` 可以离线重放任何已完成的运行。
-- **可搜索的会话历史。**每个事件都会被索引。`kt search` 和 `search_memory` 工具让你（和 Agent 自己）查找过去的工作。
+- **可搜索的会话历史。**每个事件都会被索引。`kt search` 和 `search_history` 工具让你（和 Agent 自己）查找过去的工作。
 - **非阻塞的上下文压缩。**长时间运行的 Agent 在后台压缩上下文的同时继续干活。
 - **完备的内置工具与子代理。**文件、Shell、网页、JSON、Notebook、搜索、编辑、规划、评审、研究，外加特权节点上的 `group_*` 图编辑工具。
 - **MCP 支持。**按 Agent 或全局连接 stdio / streamable-HTTP MCP 服务器；四个元工具保证不管接多少服务器，提示词都不会膨胀。
@@ -466,7 +466,7 @@ kt embedding <session>                       # 构建 FTS + 向量索引
 kt search <session> "auth bug fix"           # 混合/语义/FTS 搜索
 ```
 
-Agent 可以通过 `search_memory` 工具搜索自己的历史，Python 可以重放任何一次运行：
+Agent 可以通过 `search_history` 工具搜索自己的历史，Python 可以重放任何一次运行：
 
 ```python
 from kohakuterrarium import SessionReader

@@ -561,8 +561,9 @@ backup, compatibility and recovery.
 
 ### `kt search`
 
-Search a session's memory. `<session>` accepts the same forms as
-`kt embedding` (legacy `.kt` also recognized).
+Search a session's history. `<session>` accepts the same forms as
+`kt embedding` (legacy `.kt` also recognized). New events are indexed first,
+also while the session is running.
 
 ```
 kt search <session> <query> [flags]
@@ -572,6 +573,8 @@ kt search <session> <query> [flags]
 |---|---|---|---|
 | `--mode` | `fts\|semantic\|hybrid\|auto` | `auto` | Search mode. Auto uses hybrid when embeddings are available, otherwise FTS. |
 | `--agent` | str | (none) | Restrict to events from one agent. |
+| `--type` | `user\|text\|tool_call\|tool_result\|trigger\|channel\|subagent` | (all) | Only events of this type. Repeatable. |
+| `--tool` | str | (none) | Only calls and results of this tool or sub-agent. |
 | `-k` | int | `10` | Max results. |
 
 ---

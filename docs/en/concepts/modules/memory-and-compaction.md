@@ -17,7 +17,7 @@ Two related systems:
   persistence and a searchable knowledge base. Every event gets
   indexed for full-text (FTS5) and, optionally, vector search.
   Agents can query this from inside themselves with the
-  `search_memory` tool.
+  `search_history` tool.
 - **Compaction.** Long-running creatures blow the context window.
   Auto-compaction summarises old turns in the background without
   pausing the controller, so the agent keeps working while its past
@@ -37,7 +37,7 @@ can power:
 
 - `kt resume` (rebuild the agent mid-work),
 - `kt search` (a human looks at what happened),
-- an agent-side RAG over its own history (`search_memory`).
+- an agent-side RAG over its own history (`search_history`).
 
 A single store, three consumers.
 
@@ -119,7 +119,7 @@ Embedding providers (`kt embedding`):
   session that was interrupted hours ago.
 - **Search sessions.** `kt search <session> <query>` with FTS, semantic,
   hybrid, or auto-detect mode.
-- **Agent-side RAG.** An agent calls `search_memory` during a turn,
+- **Agent-side RAG.** An agent calls `search_history` during a turn,
   gets relevant prior events, and continues with context.
 - **Ambient long runs.** A creature running for days never hits the
   context wall: compaction keeps the rolling summary on top of the

@@ -15,7 +15,7 @@ tags:
 
 - **記憶。** `.kohakutr` 工作階段檔同時扮演執行期持久化與可搜尋知識庫。
   每個事件都會建立索引，用於全文搜尋（FTS5），也可選擇建立向量搜尋。
-  Agent 可以透過 `search_memory` 工具，從內部查詢這些內容。
+  Agent 可以透過 `search_history` 工具，從內部查詢這些內容。
 - **壓縮。** 長時間執行的生物終究會撐爆上下文視窗。自動壓縮會在背景
   摘要舊回合，而且不會暫停控制器，因此 agent 能一邊繼續工作，一邊把
   過去內容壓縮得更精簡。
@@ -32,7 +32,7 @@ tags:
 
 - `kt resume`（在工作中途重建 agent）、
 - `kt search`（讓人類查看發生過什麼）、
-- agent 對自己歷史做 RAG（`search_memory`）。
+- agent 對自己歷史做 RAG（`search_history`）。
 
 一個儲存，三個消費者。
 
@@ -103,7 +103,7 @@ Embedding provider（`kt embedding`）：
   被中斷的工作階段。
 - **搜尋工作階段。** `kt search <session> <query>`：支援 FTS、語意、
   hybrid 或自動偵測模式。
-- **agent 端 RAG。** agent 在回合中呼叫 `search_memory`，取回相關過去事件，
+- **agent 端 RAG。** agent 在回合中呼叫 `search_history`，取回相關過去事件，
   然後帶著這些上下文繼續。
 - **長時間 ambient 執行。** 一隻連跑數天的生物不會撞上上下文牆：壓縮會讓
   滾動摘要一直維持在最新 N 個回合之上。

@@ -11,7 +11,7 @@ tags:
 
 For readers who want to search past session events from the CLI, from Python, or from an agent at runtime.
 
-A session's event log is also a small local knowledge base. Building a search index over it gives you FTS keyword search (free, fast), semantic search (needs an embedder), and hybrid search that fuses keyword and semantic rankings. Agents can query the current session's memory through the built-in `search_memory` tool.
+A session's event log is also a small local knowledge base. Building a search index over it gives you FTS keyword search (free, fast), semantic search (needs an embedder), and hybrid search that fuses keyword and semantic rankings. Agents can query the current session's history through the built-in `search_history` tool.
 
 Concept primer: [memory and compaction](../concepts/modules/memory-and-compaction.md), [sessions](sessions.md).
 
@@ -30,7 +30,7 @@ Search returns `SearchResult` records with:
 
 - `content`: the matched text
 - `agent`: which creature produced it
-- `block_type`: `text` / `tool` / `trigger` / `user`
+- `block_type`: `user` / `text` / `tool_call` / `tool_result` / `trigger` / `channel` / `subagent`
 - `round_num`, `block_num`: compatibility grouping labels, not exact event locators
 - `score`: match quality
 - `ts`: timestamp
@@ -109,8 +109,12 @@ or repair of a partially rebuilt index. This also applies to an interruption
 that prevents the command from reporting an error. Keep the backup and do
 not delete WAL/SHM files manually.
 
-Ordinary searches do not perform this explicit maintenance automatically.
-A branch change may refresh the affected index through its normal lifecycle.
+Ordinary searches need none of this. An index of an earlier version is replaced
+by the first search on its own: the new one is built from the events, then the
+former one is removed in the background. The space of its texts is used for new
+data, but the file does not become smaller by itself, and part of the space of
+its vectors stays taken. A rebuild gives all of it back.
+A branch change needs no work on the index.
 
 ## Search from the CLI
 
@@ -120,64 +124,71 @@ kt search swe "auth bug" --mode fts     # keyword only
 kt search swe "auth bug" --mode semantic
 kt search swe "auth bug" --mode hybrid
 kt search swe "auth bug" --agent swe -k 5
+kt search swe "auth bug" --type tool_result --tool bash
 ```
 
 Modes:
 
-- **`fts`**: BM25 over FTS5. No embeddings needed. Fastest. Great for literal phrases.
+- **`fts`**: BM25 over FTS5. No embeddings needed. Fastest. Blocks with every word come first, then blocks with some of them; quotes keep words together. A part of a Chinese, Japanese or Korean sentence matches too.
 - **`semantic`**: pure vector similarity. Needs an index. Great for paraphrases.
 - **`hybrid`**: Reciprocal-rank fusion of keyword and semantic rankings.
 - **`auto`**: picks the richest mode the session supports.
 
-`-k` caps results. `--agent` filters to one creature inside a terrarium session.
+`-k` caps results. `--agent` filters to one creature inside a terrarium session, `--type` (repeatable) to a type of event, `--tool` to the calls and results of one tool.
 
 ## Search from an agent
 
-The built-in `search_memory` tool exposes the same engine to the controller:
+The built-in `search_history` tool exposes the same engine to the controller:
 
 ```yaml
 # creatures/my-agent/config.yaml
 tools:
   - read
   - write
-  - search_memory
+  - search_history
 memory:
   embedding:
     provider: model2vec
     model: "@base"
 ```
 
-When the LLM calls `search_memory`, the tool runs over the *current* session's index. This is the seamless-memory primitive: agents can look up what they (or their teammates) said in earlier rounds without explicit RAG scaffolding.
+When the LLM calls `search_history`, the tool runs over the *current* session's index. This is the seamless-memory primitive: agents can look up what they (or their teammates) said in earlier rounds without explicit RAG scaffolding.
+
+`search_memory` is the former name of the tool. Configs, permission lists and
+recorded sessions that use it keep working; models are shown the new name only.
 
 Live searches keep model loading and encoding off the session's storage thread,
 so a stalled embedder does not prevent history reads, event persistence, or graph
-shutdown. `fts` never loads or calls an embedder. `auto` and `hybrid` fall back to
-keywords if a model operation fails or takes more than 30 seconds; the tool result
-reports that fallback. Explicit `semantic` tool calls return an error instead.
-The Studio live-search adapter retains its existing semantic-to-FTS fallback and
-includes a `warning` field when it degrades.
+shutdown. `fts` never loads or calls an embedder. `auto` and `hybrid` answer with
+keywords if a model operation fails or takes too long; the tool result says so.
+Explicit `semantic` tool calls return an error instead. The Studio live-search
+adapter falls back from semantic to FTS and includes a `warning` field.
 
-Only one model operation may remain outstanding per live store. Cancelling or
-timing out a search does not forcibly terminate a native model call; later searches
-use keywords while it remains busy. The isolated daemon worker owns no database
-handles and cannot write late results into a closed session. Session database work
-still drains in its original serial order. Keyword and vector indexing keep
-separate progress, allowing semantic indexing to catch up after keyword searches.
+A search waits up to 30 seconds for indexing, then answers from what is indexed
+and says how much that is. Indexing goes on in the background, also when the
+search was cancelled, and continues where it stopped after a restart. A model
+call that is still running is never repeated: later searches use keywords until
+it ends. Keyword and vector indexing keep separate progress.
 
 Tool args (shape; concrete syntax depends on your `tool_format`; default bracket shown):
 
 ```
-[/search_memory]
+[/search_history]
 @@query=auth bug
 @@mode=hybrid
 @@k=5
 @@agent=swe
-[search_memory/]
+[search_history/]
 ```
+
+Every hit is shown between its neighbours (`before` and `after`, 1 each by
+default). A tool call or result is one line: tool, main argument, status, size and
+the matching text; `full` shows it all. `types`, `tool` and `rounds` (`7`, `5-9`,
+`5-`, `-9`) narrow the search and apply before ranking.
 
 ### Navigate a search result
 
-Pass a returned opaque anchor to `search_memory(anchor=..., before=3, after=3)`.
+Pass a returned opaque anchor to `search_history(anchor=..., before=3, after=3)`.
 Follow neighboring anchors to walk through events, or use the returned
 `next_offset` with the same anchor and scope to read a long event.
 
@@ -187,10 +198,8 @@ Follow neighboring anchors to walk through events, or use the returned
   branches, with recorded turn/branch coordinates. Query-mode search remains
   selected-lineage only.
 
-The tool excludes its own call/result echoes from ranked retrieval. Budget
-exhaustion yields available hits or context with an incomplete-results notice,
-not proof that no more evidence exists. Legacy hits without physical source
-references remain searchable but need explicit rebuild for anchors.
+Earlier searches and their results are never hits. A notice says when a search
+covers only a part of the history.
 
 For RAG over *external* sources, build a custom tool or a [plugin](plugins.md) that calls your vector store.
 
@@ -230,7 +239,7 @@ store.close()
 - **Slow `kt embedding`.** `sentence-transformer` is CPU-bound by default. Install torch with CUDA, or drop to `model2vec`.
 - **Provider install fails.** `kt embedding --provider model2vec` has no native deps and works everywhere. `sentence-transformer` needs `torch`; `api` needs the provider SDK (`openai`, `google-generativeai`, etc.).
 - **Hybrid mode returns noise.** Lower `-k` and prefer `semantic` over `hybrid` for paraphrase-heavy queries; prefer `fts` for literal-phrase queries.
-- **Missing hits or anchors in an old index.** Try FTS and inspect the selected branch. Use `kt memory rebuild SESSION` to restore historical coverage or source metadata; incomplete notices and text caps can also limit results.
+- **Missing hits.** Look for a notice that indexing is unfinished, and check the selected branch: other branches are not searched. The first 50,000 characters of a tool result are searched.
 
 ## See also
 

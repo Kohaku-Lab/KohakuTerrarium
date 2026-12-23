@@ -15,7 +15,7 @@ tags:
 
 - **记忆**。 `.kohakutr` 会话档同时扮演运行时持久化与可搜寻知识库。
   每个事件都会建立索引，用于全文搜寻（FTS5），也可选择建立向量搜寻。
-  Agent 可以透过 `search_memory` 工具，从内部查询这些内容。
+  Agent 可以透过 `search_history` 工具，从内部查询这些内容。
 - **压缩**。 长时间执行的 Creature终究会撑爆上下文视窗。自动压缩会在背景
   摘要旧回合，而且不会暂停控制器，因此 Agent 能一边继续工作，一边把
   过去内容压缩得更精简。
@@ -32,7 +32,7 @@ tags:
 
 - `kt resume`（在工作中途重建 Agent）、
 - `kt search`（让人类查看发生过什么）、
-- Agent 对自己历史做 RAG（`search_memory`）。
+- Agent 对自己历史做 RAG（`search_history`）。
 
 一个储存，三个消费者。
 
@@ -103,7 +103,7 @@ Embedding provider（`kt embedding`）：
   被中断的会话。
 - **搜寻会话**。 `kt search <session> <query>` 支持 FTS、语意、
   hybrid 或自动侦测模式。
-- **Agent 端 RAG**。 Agent 在回合中调用 `search_memory`，取回相关过去事件，
+- **Agent 端 RAG**。 Agent 在回合中调用 `search_history`，取回相关过去事件，
   然后带着这些上下文继续。
 - **长时间 ambient 执行**。 一只连跑数天的 Creature不会撞上上下文墙：压缩会让
   滚动摘要一直维持在最新 N 个回合之上。

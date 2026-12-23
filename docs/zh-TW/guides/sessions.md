@@ -59,7 +59,7 @@ checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可
 | `subagents` | 以 parent + name + run 為 key 的子代理對話快照 |
 | `jobs` | 工具與子代理的 job 紀錄 |
 | `conversation` | 各 agent 最新的對話快照 (為了快速恢復) |
-| `fts` | events 的 FTS5 索引 (給 `kt search` 用) |
+| `history_blocks`, `history_vectors` | events 的關鍵字（FTS5）與向量索引 (給 `kt search` 用) |
 | `vectors` | 選用的 embedding 欄位 (由 `kt embedding` 填入) |
 
 事件資料是 append-only 的，版本管理透過 KohakuVault 的 auto-pack。二進位產物可以放在旁邊的 `<session>.artifacts/` 目錄，所以如果一次執行產生了圖片或其他二進位輸出，封存時要把 `.kohakutr` 檔和它的 artifacts 目錄一起帶走。
@@ -446,7 +446,7 @@ kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
 kt search swe "auth bug"
 ```
 
-agent 自己可以用 `search_memory` 工具搜尋。完整走讀：[記憶](memory.md)。
+agent 自己可以用 `search_history` 工具搜尋。完整走讀：[記憶](memory.md)。
 
 ## 停用持久化
 

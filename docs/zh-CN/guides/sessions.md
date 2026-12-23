@@ -60,7 +60,7 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 | `subagents` | 按父 Agent + 名称 + 运行编号索引的子代理对话快照 |
 | `jobs` | 工具与子代理的任务记录 |
 | `conversation` | 每个 Agent 最新的对话快照（用于快速恢复） |
-| `fts` | 事件上的 FTS5 索引（供 `kt search`） |
+| `history_blocks`, `history_vectors` | 事件上的关键字（FTS5）与向量索引（供 `kt search`） |
 | `vectors` | 可选的嵌入列（由 `kt embedding` 填充） |
 
 事件数据是追加式的，版本管理走 KohakuVault 的自动打包。二进制产物
@@ -464,7 +464,7 @@ kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
 kt search swe "auth bug"
 ```
 
-Agent 自己可以用 `search_memory` 工具搜索。完整讲解：[记忆](memory.md)。
+Agent 自己可以用 `search_history` 工具搜索。完整讲解：[记忆](memory.md)。
 
 ## 禁用持久化
 

@@ -498,7 +498,7 @@ kt memory rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
 
 ### `kt search`
 
-搜索会话的记忆。`<session>` 接受与 `kt embedding` 相同的形式 (旧的 `.kt` 也辨识)。
+搜索会话的历史。`<session>` 接受与 `kt embedding` 相同的形式 (旧的 `.kt` 也辨识)。会先索引新事件，会话运行中也一样。
 
 ```
 kt search <session> <query> [flags]
@@ -508,6 +508,8 @@ kt search <session> <query> [flags]
 |---|---|---|---|
 | `--mode` | `fts\|semantic\|hybrid\|auto` | `auto` | 搜索模式。Auto 在 Embedding 可用时使用 hybrid，否则使用 FTS。 |
 | `--agent` | str | （无） | 只看某只代理的事件。 |
+| `--type` | `user\|text\|tool_call\|tool_result\|trigger\|channel\|subagent` | （全部） | 只看这种类型的事件。可重复。 |
+| `--tool` | str | （无） | 只看这个工具或子代理的调用与结果。 |
 | `-k` | int | `10` | 最多返回几笔。 |
 
 ---

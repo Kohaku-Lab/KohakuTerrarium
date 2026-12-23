@@ -496,7 +496,7 @@ kt memory rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
 
 ### `kt search`
 
-搜尋工作階段的記憶。`<session>` 接受的形式跟 `kt embedding` 相同 (舊的 `.kt` 也認)。
+搜尋工作階段的歷史。`<session>` 接受的形式跟 `kt embedding` 相同 (舊的 `.kt` 也認)。會先索引新事件，工作階段執行中也一樣。
 
 ```
 kt search <session> <query> [flags]
@@ -506,6 +506,8 @@ kt search <session> <query> [flags]
 |---|---|---|---|
 | `--mode` | `fts\|semantic\|hybrid\|auto` | `auto` | 搜尋模式。Auto 在有向量時使用 hybrid，否則使用 FTS。 |
 | `--agent` | str |（無）| 只看某隻代理的事件。 |
+| `--type` | `user\|text\|tool_call\|tool_result\|trigger\|channel\|subagent` |（全部）| 只看這種類型的事件。可重複。 |
+| `--tool` | str |（無）| 只看這個工具或子代理的呼叫與結果。 |
 | `-k` | int | `10` | 最多回傳幾筆。 |
 
 ---

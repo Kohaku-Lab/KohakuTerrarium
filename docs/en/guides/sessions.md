@@ -28,7 +28,7 @@ Concept primer: [memory and compaction](../concepts/modules/memory-and-compactio
 | `subagents` | sub-agent conversation snapshots keyed by parent + name + run |
 | `jobs` | tool and sub-agent job records |
 | `conversation` | latest conversation snapshot per agent (for fast resume) |
-| `fts` | FTS5 index over events (for `kt search`) |
+| `history_blocks`, `history_vectors` | Keyword (FTS5) and vector index over events (for `kt search`) |
 | `vectors` | optional embedding column (populated by `kt embedding`) |
 
 The format is append-only for event data and versioned through KohakuVault's auto-pack. Binary artifacts can also live in a sibling `<session>.artifacts/` directory, so when a run generated images or other binary outputs, archive the `.kohakutr` file and its artifacts directory together.
@@ -650,7 +650,7 @@ kt embedding ~/.kohakuterrarium/sessions/swe.kohakutr
 kt search swe "auth bug"
 ```
 
-The agent itself can search with the `search_memory` tool. Full walk-through: [Memory](memory.md).
+The agent itself can search with the `search_history` tool. Full walk-through: [Memory](memory.md).
 
 ## Disabling persistence
 

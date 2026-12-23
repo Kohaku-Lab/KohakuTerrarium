@@ -11,7 +11,7 @@ tags:
 
 给想要搜索过去会话事件的读者：无论是从 CLI、从 Python，还是让 agent 在执行时自己查。
 
-会话的事件日志，同时也是一个小型的本地知识库。替它建立搜索索引后，你会得到 FTS 关键字搜索（免费、快速）、语意搜索（需要 embedder），以及融合关键字和语义排名的混合搜索。Agent 可以通过内置的 `search_memory` 工具查询当前会话的记忆。
+会话的事件日志，同时也是一个小型的本地知识库。替它建立搜索索引后，你会得到 FTS 关键字搜索（免费、快速）、语意搜索（需要 embedder），以及融合关键字和语义排名的混合搜索。Agent 可以通过内置的 `search_history` 工具查询当前会话的历史。
 
 概念先读：[记忆与压缩](../concepts/modules/memory-and-compaction.md)、[会话](sessions.md)。
 
@@ -28,7 +28,7 @@ Source Anchor 用于定位确切物理事件。
 
 - `content`：命中的文字
 - `agent`：由哪个Creature产生
-- `block_type`：`text` / `tool` / `trigger` / `user`
+- `block_type`：`user` / `text` / `tool_call` / `tool_result` / `trigger` / `channel` / `subagent`
 - `round_num`, `block_num`：兼容性分组标签，不是精确事件定位符
 - `score`：命中品质
 - `ts`：时间戳记
@@ -101,8 +101,9 @@ kt memory rebuild SESSION --vectors rebuild --provider sentence-transformer --mo
 Resume 和普通搜索不保证检测或修复部分重建的索引。即使进程中断而未能
 输出错误提示，也应遵守这一要求。保留备份，不要手动删除 WAL/SHM 文件。
 
-普通搜索不会自动触发这种显式维护。分支切换仍可能通过正常索引生命周期
-刷新受影响的索引。
+普通搜索不需要这些步骤。旧版本的索引会在第一次搜索时自动替换：先从事件
+建立新索引，再在后台移除旧索引。旧文字的空间会用于新数据，但文件不会自行
+变小，旧向量的部分空间也仍被占用；重建会全部收回。切换分支不需要改动索引。
 
 ## 从 CLI 搜索
 
@@ -112,49 +113,61 @@ kt search swe "auth bug" --mode fts     # 仅关键字
 kt search swe "auth bug" --mode semantic
 kt search swe "auth bug" --mode hybrid
 kt search swe "auth bug" --agent swe -k 5
+kt search swe "auth bug" --type tool_result --tool bash
 ```
 
 模式：
 
-- **`fts`**：在 FTS5 上跑 BM25。不需要 embedding。最快，适合精确片语。
+- **`fts`**：在 FTS5 上跑 BM25。不需要 embedding。最快。先列出包含所有词的区块，再列出包含部分词的区块；引号让词保持相连。中日韩句子的一部分也能命中。
 - **`semantic`**：纯向量相似度。需要索引。适合同义改写。
 - **`hybrid`**：融合关键字和向量检索的排名（Reciprocal Rank Fusion）。
 - **`auto`**：自动选择该会话支持的最完整模式。
 
-`-k` 用来限制结果数量。`--agent` 可把搜索范围限制在Terrarium会话中的单一Creature。
+`-k` 用来限制结果数量。`--agent` 可把搜索范围限制在Terrarium会话中的单一Creature，`--type`（可重复）限制事件类型，`--tool` 限制为某个工具的调用与结果。
 
 ## 从 agent 搜索
 
-内置的 `search_memory` 工具，把同一套搜索引擎暴露给 controller：
+内置的 `search_history` 工具，把同一套搜索引擎暴露给 controller：
 
 ```yaml
 # creatures/my-agent/config.yaml
 tools:
   - read
   - write
-  - search_memory
+  - search_history
 memory:
   embedding:
     provider: model2vec
     model: "@base"
 ```
 
-当 LLM 调用 `search_memory` 时，工具会对 *目前* 会话的索引执行搜索。这是 seamless-memory 的基本原语：agent 不需要额外搭 RAG 架构，就能查出自己（或队友）在前几轮说过什么。
+当 LLM 调用 `search_history` 时，工具会对 *目前* 会话的索引执行搜索。这是 seamless-memory 的基本原语：agent 不需要额外搭 RAG 架构，就能查出自己（或队友）在前几轮说过什么。
+
+`search_memory` 是这个工具的旧名。使用旧名的配置、权限列表和已录制的会话都
+继续有效；模型只会看到新名称。
+
+搜索最多等待索引 30 秒，然后用已索引的部分回答并说明比例。索引在后台继续，
+搜索被取消时也一样，重启后从中断处接着做。模型失败或太慢时，`auto` 和 `hybrid`
+改用关键字并说明；明确指定 `semantic` 时则返回错误。
 
 工具参数（形状；实际语法取决于你的 `tool_format`，下面示范默认 bracket 格式）：
 
 ```
-[/search_memory]
+[/search_history]
 @@query=auth bug
 @@mode=hybrid
 @@k=5
 @@agent=swe
-[search_memory/]
+[search_history/]
 ```
+
+每个命中都显示在前后事件之间（`before` 和 `after`，默认各 1 个）。工具调用或
+结果只占一行：工具、主要参数、状态、长度和命中的文字；`full` 显示全部。
+`types`、`tool` 和 `rounds`（`7`、`5-9`、`5-`、`-9`）缩小搜索范围，并先于排名生效。
 
 ### 从检索结果展开上下文
 
-将返回的 Anchor 传给 `search_memory(anchor=..., before=3, after=3)`。
+将返回的 Anchor 传给 `search_history(anchor=..., before=3, after=3)`。
 使用相邻事件返回的 Anchor 继续导航；长事件则使用同一 Anchor、scope
 和返回的 `next_offset` 分页读取。
 
@@ -163,9 +176,7 @@ memory:
 - `scope="raw"`：读取同一 Agent 的物理相邻事件，包括其他分支，并显示
   已记录的 Turn/Branch 坐标。普通检索仍只使用选中分支索引。
 
-工具调用及回执中的搜索自回声不会进入排名。预算耗尽时返回可用结果及
-不完整提示，不表示没有更多证据。缺少物理来源的旧索引仍可检索，但需
-显式重建才能获得 Anchor。
+先前的搜索及其结果不会成为命中。只搜索了部分历史时会有提示。
 
 如果你要对 *外部* 数据源做 RAG，请自己做一个 custom tool，或做一个会调用向量数据库的 [插件指南](plugins.md)。
 
@@ -205,7 +216,7 @@ store.close()
 - **`kt embedding` 很慢**。 `sentence-transformer` 默认是 CPU-bound。请安装支持 CUDA 的 torch，或改用 `model2vec`。
 - **Provider 安装失败**。 `kt embedding --provider model2vec` 没有 native 依赖，在哪里都能跑。`sentence-transformer` 需要 `torch`；`api` 需要对应 provider 的 SDK（`openai`、`google-generativeai` 等）。
 - **Hybrid 模式结果噪声很多**。 把 `-k` 调低；如果查询很多改写语句，偏向用 `semantic` 而不是 `hybrid`；如果查的是精确片语，偏向用 `fts`。
-- **旧索引缺少命中或 Anchor**。先尝试 FTS 并检查选中分支。使用 `kt memory rebuild SESSION` 恢复历史覆盖和来源信息；不完整提示及文本长度上限也可能限制结果。
+- **缺少命中**。查看是否提示索引尚未完成，并检查选中的分支：不会搜索其他分支。工具结果只搜索前 50,000 个字符。
 
 ## 延伸阅读
 

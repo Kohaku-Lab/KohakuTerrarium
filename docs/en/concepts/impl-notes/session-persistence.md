@@ -18,7 +18,7 @@ A creature's history has three consumers with different needs:
    serialise.
 2. **Human search.** A user runs `kt search <session> <query>` and
    expects keyword + semantic search over every detail.
-3. **Agent-side RAG.** A running agent calls `search_memory` during
+3. **Agent-side RAG.** A running agent calls `search_history` during
    a turn and expects the same.
 
 A single store has to serve all three. Pick the wrong shape and one
@@ -50,9 +50,9 @@ with tables:
   before destruction.
 - `jobs`: tool/subagent execution records (status, args, result).
 - `meta`: session metadata, config path, run identifiers.
-- `fts`: SQLite FTS5 index over events (keyword search).
-- Vector index (optional, under the same store): built by
-  `kt embedding` when requested.
+- `history_blocks`: SQLite FTS5 index over events (keyword search).
+- `history_vectors`: vectors of the same blocks (optional).
+- `memory_state`: how far both have been built.
 - `*.artifacts/` sibling directory: binary outputs such as generated
   images, stored next to the `.kohakutr` file rather than inside SQLite.
 
@@ -84,16 +84,35 @@ the original for older installations, which refuse to write a v3 file.
 
 ### Search path
 
-- FTS mode: `events` FTS5 match → return blocks in order.
-- Semantic mode: vector search → nearest events.
-- Hybrid mode: rank-fuse.
-- Auto mode: semantic if vectors exist, else FTS.
+The index is append-only and holds every branch. A block carries the number of
+the branch point it was recorded on, so switching a branch changes which numbers
+a query accepts and touches no row. Text is stored once, in `history_blocks`.
+
+- FTS mode: BM25 over the blocks. Blocks with every word come first, then
+  blocks with any of them. Runs of Chinese, Japanese and Korean are split into
+  characters, so a part of a sentence matches.
+- Semantic mode: vectors are kept as one byte per dimension in packs of up to
+  512 blocks, and compared exactly. Filters apply before ranking. Each embedding
+  model has its own set.
+- Hybrid mode: reciprocal-rank fusion of both.
+- Auto mode: hybrid if vectors can be used, else FTS.
+
+Indexing runs in short steps. Each step commits its rows and then its progress;
+rows past the committed progress are not searched and are written again after an
+interruption. Vectors have their own progress, so keywords never wait for a model.
+
+A file with the former tables (`memory_fts`, `memory_vec_<n>d`) opens as usual.
+The first search builds the new index from the events and then removes the former
+one in the background. Its vectors are used again when the same model made them.
+The pages of its texts are used for new data. The vector extension keeps the
+chunks of deleted vectors, so their space, and a smaller file, come only with
+`kt memory rebuild`.
 
 ### Agent-side RAG
 
-The `search_memory` builtin tool calls the same search layer the CLI
-does, filters by agent name if requested, truncates hits, and returns
-them as the tool result.
+The `search_history` builtin tool calls the same search layer the CLI
+does. It adds the events around each hit and an anchor from which the agent
+can read on, and shows tool events as one line unless asked for all of them.
 
 ## Invariants preserved
 
