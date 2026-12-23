@@ -74,6 +74,8 @@ class EventAppendMixin:
         self._global_event_id: int | None = 0
         # Subscribers observe events once they are buffered for persistence.
         self._event_subscribers: list[Callable[[str, dict], None]] = []
+        # Told of buffered events that could not be written.
+        self._saving_watchers: list[Callable[[Exception], None]] = []
 
     def _restore_event_counters(self) -> None:
         """Restore event sequence counters; a clean-close counter skips the value scan.
@@ -344,6 +346,23 @@ class EventAppendMixin:
         if self._flush is None:
             return
         self._flush.flush()
+
+    def watch_saving(self, told: Callable[[Exception], None]) -> Callable[[], None]:
+        """Call ``told`` when buffered events cannot be written; return how to end it.
+
+        The call comes on any thread. The events stay buffered and are tried again.
+        """
+        self._saving_watchers.append(told)
+
+        def end() -> None:
+            if told in self._saving_watchers:
+                self._saving_watchers.remove(told)
+
+        return end
+
+    def _saving_failed(self, error: Exception) -> None:
+        for told in list(self._saving_watchers):
+            told(error)
 
     def subscribe(self, callback: Callable[[str, dict], None]) -> None:
         """Register a callback fired after each ``append_event``.

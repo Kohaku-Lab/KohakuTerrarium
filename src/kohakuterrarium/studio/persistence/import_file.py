@@ -5,7 +5,7 @@ from pathlib import Path
 
 from kohakuterrarium.session.files import is_session_file_name
 from kohakuterrarium.session.repair.check import looks_broken
-from kohakuterrarium.session.repair.mend import note_damage
+from kohakuterrarium.session.repair.mend import finish_mended
 from kohakuterrarium.session.repair.salvage import salvage
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.studio.persistence.viewer.paths import (
@@ -54,7 +54,7 @@ def import_session_file(source: Path, session_dir: Path) -> str:
         if not salvage(source, target):
             target.unlink(missing_ok=True)
             raise SessionImportError(f"{source.name} is not a session file")
-        note_damage(target, source)
+        finish_mended(target, source)
         return name
     reader = sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True)
     writer = sqlite3.connect(target)

@@ -4995,6 +4995,11 @@ const _chatStoreOptions = {
         return
       }
 
+      if (at === "file_note") {
+        msgs.push({ id: "note_" + Date.now(), role: "file_note", note: data, timestamp: "" })
+        return
+      }
+
       if (at === "drive_turn") {
         msgs.push(_driveTurnMessage(data, "drv_" + Date.now(), new Date().toISOString()))
         return

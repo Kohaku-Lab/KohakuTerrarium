@@ -44,6 +44,9 @@ NAMESPACE = "terrarium.session.sync"
 
 # What tells about the mirror's own file, never taken from its worker.
 _OWN_META = frozenset({*MACHINE_KEYS, "format_version", SOURCE_KEY})
+# A controller that does not know format 4 gives its mirror the format named here. The
+# events are written alike in both.
+_FORMAT_OF_MIRROR = 3
 
 # Events read from the store at once when the mirror is brought up to date.
 _HISTORY_BATCH = 256
@@ -186,6 +189,9 @@ class SessionEventTee:
         """What of ``meta`` differs from the metadata last sent; counts as sent."""
         meta = _json_safe(dict(meta))
         meta.pop(SUCCESSOR_KEY, None)
+        meta.pop(SOURCE_KEY, None)
+        if meta.get("format_version") == FORMAT_VERSION:
+            meta["format_version"] = _FORMAT_OF_MIRROR
         changed = {
             key: value
             for key, value in meta.items()

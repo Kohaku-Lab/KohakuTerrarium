@@ -12,6 +12,8 @@ UNREADABLE = "unreadable"
 WENT_ON = "went_on"
 # The whole file was damaged and was made anew, ``from_old`` with the older file.
 DAMAGED = "damaged"
+# Writing to the file failed with ``error`` while the session ran.
+NOT_SAVED = "not_saved"
 
 
 def file_note_text(note: dict) -> str:
@@ -28,6 +30,11 @@ def file_note_text(note: dict) -> str:
             return (
                 "The file of this session was damaged. What could be read in it"
                 f"{older} is here. The damaged file: {file}"
+            )
+        case "not_saved":
+            return (
+                f"This session could not be saved: {note.get('error') or ''}. What is "
+                "said from here on may be missing when the session is opened again."
             )
     entries = note.get("entries") or 0
     parts = [f"{entries} entries of the history"] if entries else []

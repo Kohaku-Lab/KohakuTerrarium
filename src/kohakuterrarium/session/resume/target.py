@@ -50,6 +50,16 @@ def current_file(path: str | Path) -> Path:
     return max(readable or candidates)[2]
 
 
+def _highest_file(path: Path) -> Path:
+    """The file of the newest format this version reads, by the names alone."""
+    known = [
+        (version or 0, file)
+        for version, file in archive_family(path)
+        if (version or 0) <= FORMAT_VERSION
+    ]
+    return max(known, default=(0, path))[1]
+
+
 def resolve_resume_path(
     path: str | Path, *, session_dir: str | Path | None = None
 ) -> Path:
@@ -68,8 +78,10 @@ def resolve_resume_path(
             raise SessionNotResumableError(
                 "Resume successor is outside the session directory"
             )
+        # A damaged file is mended before an older one is taken in its place.
+        for file in dict.fromkeys((_highest_file(current), current_file(current))):
+            mend_if_broken(file, thorough=True)
         current = current_file(current)
-        mend_if_broken(current)
         current = current.resolve()
         if root is not None and not current.is_relative_to(root):
             raise SessionNotResumableError(

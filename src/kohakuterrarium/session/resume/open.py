@@ -31,12 +31,14 @@ def open_store_with_migration(
     """Open a session file, auto-migrating older formats upward first.
 
     Migration resolves the newest readable file while preserving the original
-    path in failures. Live resumes may request a writer lock; preview consumers
-    remain lock-free.
+    path in failures. Live resumes may request a writer lock, and what they write to
+    is looked through for damage first; preview consumers remain lock-free.
     """
     report_progress("opening")
     try:
-        resolved = ensure_latest_version(session_path)
+        resolved = ensure_latest_version(session_path, thorough=writer_lock)
+    except SessionLockedError:
+        raise
     except Exception as exc:
         raise RuntimeError(
             f"Failed to migrate session at {session_path}: {exc}"

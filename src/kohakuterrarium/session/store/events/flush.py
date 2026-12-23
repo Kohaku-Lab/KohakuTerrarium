@@ -19,7 +19,8 @@ class EventFlushPipeline:
 
     Buffered events commit ``every_seconds`` after the first of them, when
     there are ``every_n``, with an append marked ``now``, and on explicit
-    ``flush``. A gate set to 0 is off.
+    ``flush``. A gate set to 0 is off. ``on_failure`` hears of each commit of its
+    own that failed, on the thread that tried it.
     """
 
     def __init__(
@@ -28,11 +29,13 @@ class EventFlushPipeline:
         *,
         every_n: int,
         every_seconds: float,
+        on_failure: Callable[[Exception], None] = lambda error: None,
         timer_factory: Callable[..., threading.Timer] = threading.Timer,
     ) -> None:
         self._events = events
         self._every_n = every_n
         self._every_seconds = every_seconds
+        self._on_failure = on_failure
         self._timer_factory = timer_factory
         self._lock = threading.RLock()
         self._unflushed = 0
@@ -94,6 +97,7 @@ class EventFlushPipeline:
             self._since = time.monotonic()
             self._cancel_timer()
             self._arm_timer(max(self._every_seconds, RETRY_SECONDS))
+            self._on_failure(e)
 
     def flush(self) -> None:
         """Commit everything buffered now; a failure propagates."""

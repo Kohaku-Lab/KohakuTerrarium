@@ -151,6 +151,7 @@ class AgentSessionMixin:
         if store is None:
             if self._session_output is not None:
                 self.output_router.remove_secondary(self._session_output)
+                self._session_output.stop_watching()
                 self._session_output = None
         elif (
             self._session_output is None
@@ -158,6 +159,7 @@ class AgentSessionMixin:
         ):
             if self._session_output is not None:
                 self.output_router.remove_secondary(self._session_output)
+                self._session_output.stop_watching()
             self._session_output = SessionOutput(
                 self.config.name, store, self, capture_activity=capture_activity
             )

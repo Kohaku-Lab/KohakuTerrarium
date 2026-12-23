@@ -23,7 +23,7 @@ from kohakuterrarium.session.readonly.metadata import (
 )
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.occupancy.registry import live_store_for
-from kohakuterrarium.session.repair.check import is_sound, looks_broken
+from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
     release_writer_lock,
@@ -218,18 +218,19 @@ def latest_readable_version(base_path: str | Path) -> Path:
     return readable[0][1] if readable else candidates[0][1]
 
 
-def ensure_latest_version(base_path: str | Path) -> Path:
+def ensure_latest_version(base_path: str | Path, *, thorough: bool = False) -> Path:
     """Pick the newest readable version for ``base_path``, migrating if needed.
 
     Select the newest readable candidate and migrate it to the framework's
-    maximum supported version when necessary. A damaged file is mended first.
+    maximum supported version when necessary. A damaged file is mended first;
+    ``thorough`` looks for damage in all of it.
     A session that is open for writing keeps its format until the next time it
     is opened; one that another process is converting is waited for.
     """
     candidates = discover_versions(base_path)
     if not candidates or candidates[0][0] > MAX_SUPPORTED_VERSION:
         require_writable_format(base_path)
-    elif mend_if_broken(candidates[0][1]):
+    elif mend_if_broken(candidates[0][1], thorough=thorough):
         candidates = discover_versions(base_path)
     if candidates:
         require_writable_format(candidates[0][1])
@@ -262,7 +263,7 @@ def ensure_latest_version(base_path: str | Path) -> Path:
     except SessionLockedError as exc:
         converted = path_for_version(best_path, MAX_SUPPORTED_VERSION)
         if exc.holder_pid != os.getpid() and _made_by_another(converted):
-            return ensure_latest_version(base_path)
+            return ensure_latest_version(base_path, thorough=thorough)
         logger.info(
             "Session keeps its format while it is open",
             source=str(best_path),
@@ -290,7 +291,7 @@ def _migrate_mended(path: Path) -> Path:
     except SessionLockedError:
         raise
     except Exception:
-        if is_sound(path) or not mend_if_broken(path, thorough=True):
+        if not mend_if_broken(path, thorough=True):
             raise
         return migrate(path, MAX_SUPPORTED_VERSION)
 

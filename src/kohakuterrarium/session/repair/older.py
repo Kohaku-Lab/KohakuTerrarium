@@ -24,7 +24,12 @@ from kohakuterrarium.session.migrations.v4.copying import (
     place,
 )
 from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.repair.mark import SOURCE_KEY, FileMark, file_mark
+from kohakuterrarium.session.repair.mark import (
+    SOURCE_KEY,
+    FileMark,
+    file_mark,
+    taken_events,
+)
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.unused import START_EVENTS
@@ -66,7 +71,8 @@ def _look_at(session: Path, old: Path) -> Path | None:
         if ends is None:
             _nothing_new[str(old)] = mark
             return None
-        return _keep(store, session, old, {**record, "mark": mark, "events": ends})
+        now = {"mark": mark, "events": ends, "taken": taken_events(record)}
+        return _keep(store, session, old, {**record, **now})
     finally:
         store.close(update_status=False)
 

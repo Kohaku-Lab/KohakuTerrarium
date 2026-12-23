@@ -94,6 +94,7 @@ class StoreHandleMixin:
             self.events,
             every_n=self._flush_every_n_events,
             every_seconds=self._flush_every_n_seconds,
+            on_failure=self._saving_failed,
         )
 
     @property

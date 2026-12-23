@@ -8,6 +8,9 @@ import asyncio
 import os
 import shutil
 import sqlite3
+import subprocess
+import sys
+import threading
 import time
 from contextlib import closing, contextmanager
 from functools import partial
@@ -15,11 +18,14 @@ from functools import partial
 import pytest
 
 from kohakuterrarium import Terrarium
+from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.api.routes.persistence.resume.opening import when_open
 from kohakuterrarium.session.migrations import ensure_latest_version
 import kohakuterrarium.session.migrations.v4.migrate as migrate_module
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair import mend
+from kohakuterrarium.session.repair.salvage import salvage
+from kohakuterrarium.session.resume.open import open_store_with_migration
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.typed_inputs import left_waiting, take
 from kohakuterrarium.studio.persistence.import_file import import_session_file
@@ -162,6 +168,79 @@ async def test_a_damaged_row_of_the_state_is_counted_once(tmp_path, version):
     assert [(n["kind"], n["others"]) for n in notes] == [("unreadable", 1)]
 
 
+def _destroy_page(path, name):
+    """Overwrite the first page of a table or an index of a file nobody has open."""
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        size = db.execute("PRAGMA page_size").fetchone()[0]
+        query = "SELECT rootpage FROM sqlite_master WHERE name=?"
+        page = db.execute(query, (name,)).fetchone()[0]
+    with open(path, "r+b") as file:
+        file.seek((page - 1) * size)
+        file.write(b"\xff" * size)
+
+
+@pytest.mark.parametrize(
+    ("version", "alone", "name"),
+    [
+        (3, True, "event_paths"),
+        (3, True, "sqlite_autoindex_event_paths_1"),
+        (3, True, "events"),
+        (4, False, "events"),
+        (4, False, "messages"),
+        (4, False, "state"),
+        (4, False, "meta"),
+        (4, True, "events"),
+        (4, True, "sqlite_autoindex_events_1"),
+        (4, True, "messages"),
+    ],
+)
+async def test_a_page_damaged_inside_a_file_is_found_before_anyone_writes(
+    tmp_path, version, alone, name
+):
+    path = await _new_session(tmp_path, 3)
+    used = path
+    if version == 4:
+        used = ensure_latest_version(path)
+        await _write(path, "said in the new file")
+        if alone:
+            path.unlink()
+    _destroy_page(used, name)
+
+    had, notes = await _write(path, "the third question")
+    assert had == FIRST + (["said in the new file"] if version == 4 else [])
+    assert [note["kind"] for note in notes] == ["damaged"]
+    # What was said after the repair is really in the file.
+    had, notes = await _write(path, "the fourth question")
+    assert had[-1] == "the third question" and len(notes) == 1
+
+
+def _hold(path):
+    """Lock ``path`` as another program does; the connection that holds it."""
+    db = sqlite3.connect(path, isolation_level=None)
+    db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    db.execute("PRAGMA journal_mode=DELETE")
+    db.execute("BEGIN EXCLUSIVE")
+    return db
+
+
+async def test_a_file_that_is_locked_is_not_damaged(tmp_path, monkeypatch):
+    path = await _new_session(tmp_path, 3)
+    new = ensure_latest_version(path)
+    await _write(path, "only in the new file")
+    connect = sqlite3.connect
+    with monkeypatch.context() as patched, closing(_hold(new)):
+        at_once = partial(connect, timeout=0)
+        patched.setattr(sqlite3, "connect", at_once)
+        assert not mend.mend_if_broken(new, thorough=True)
+        with pytest.raises(sqlite3.OperationalError):
+            salvage(new, tmp_path / "left")
+
+    had, notes = await _write(path, "the last question")
+    assert had == [*FIRST, "only in the new file"] and not notes
+    assert not list(tmp_path.glob("*.damaged-*"))
+
+
 def _cut(data):
     return data[: len(data) // 2]
 
@@ -227,6 +306,30 @@ async def test_a_stop_while_mending_leaves_a_file_to_open(tmp_path, monkeypatch)
     assert had == FIRST
 
 
+_KILLED = """
+import os, sys
+from kohakuterrarium.session.repair import mend
+mend._replace = lambda *files: os._exit(3)
+mend.mend_if_broken(mend.Path(sys.argv[1]), thorough=True)
+"""
+
+
+async def test_a_repair_that_is_killed_is_done_again_without_a_trace(tmp_path):
+    path = await _new_session(tmp_path, 3)
+    new = ensure_latest_version(path)
+    await _write(path, "said in the new file")
+    _destroy_page(new, "events")
+    command = [sys.executable, "-c", _KILLED, str(new)]
+    killed = await asyncio.to_thread(subprocess.run, command, timeout=60)
+    assert killed.returncode == 3 and list(tmp_path.glob(".*.migrating"))
+
+    had, notes = await _write(path, "the last question")
+    assert had == [*FIRST, "said in the new file"] and len(notes) == 1
+    assert not list(tmp_path.glob(".*.migrating*"))
+    asides = [f for f in tmp_path.glob("*.damaged-*") if f.name[-1].isdigit()]
+    assert len(asides) == 1
+
+
 async def test_a_file_that_is_no_session_is_left_as_it_is(tmp_path):
     path = tmp_path / "s.kohakutr"
     path.write_bytes(b"garbage" * 5000)
@@ -235,6 +338,96 @@ async def test_a_file_that_is_no_session_is_left_as_it_is(tmp_path):
             await engine.adopt_session(str(path))
     assert path.read_bytes() == b"garbage" * 5000
     assert not list(tmp_path.glob("*.damaged-*"))
+
+
+async def test_a_session_used_since_its_conversion_opens_at_the_first_try(tmp_path):
+    """The old file beside the broken one names another state of the same session."""
+    path = await _new_session(tmp_path, 3)
+    new = ensure_latest_version(path)
+    await _write(path, "said in the new file")
+    with closing(sqlite3.connect(new)) as db:
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    new.write_bytes(new.read_bytes()[: new.stat().st_size * 95 // 100])
+
+    had, notes = await _write(path, "the third question")
+    assert had[: len(FIRST)] == FIRST
+    assert [note["kind"] for note in notes] == ["damaged"]
+
+
+async def test_a_repair_keeps_what_an_older_kt_added_apart(tmp_path):
+    path = await _new_session(tmp_path, 3)
+    new = ensure_latest_version(path)
+    await _write(path, "said in the new file")
+    _an_older_kt_writes(path, "written with 2.1", 3)
+    _an_older_kt_writes(path, "and once more", 4)
+    _destroy_page(new, "messages")
+
+    had, notes = await _write(path, "the third question")
+    assert had == [*FIRST, "said in the new file"]
+    assert {note["kind"] for note in notes} == {"damaged", "went_on"}
+    with _store(new, read_only=True) as store:
+        ids = [event["event_id"] for event in store.get_events("alice")]
+    assert ids == sorted(set(ids))
+    [older] = tmp_path.glob("s-older*.kohakutr")
+    had, _ = await _write(older, "going on there")
+    assert had[: len(FIRST)] == FIRST and had[-1] == "and once more"
+
+
+async def test_who_opens_a_file_that_is_being_mended_waits(tmp_path, monkeypatch):
+    path = await _new_session(tmp_path, 3)
+    new = ensure_latest_version(path)
+    new.write_bytes(_cut(new.read_bytes()))
+    refused = threading.Event()
+    lock, read = mend.acquire_writer_lock, mend.salvage
+
+    def seen(target):
+        try:
+            return lock(target)
+        except SessionLockedError:
+            refused.set()
+            raise
+
+    def slowly(source, target):
+        count = read(source, target)
+        assert refused.wait(30)
+        return count
+
+    monkeypatch.setattr(mend, "acquire_writer_lock", seen)
+    monkeypatch.setattr(mend, "salvage", slowly)
+
+    def words():
+        store = open_store_with_migration(path)
+        try:
+            events = store.get_events("alice")
+            return [e["content"] for e in events if e["type"] == "user_message"]
+        finally:
+            store.close(update_status=False)
+
+    both = [asyncio.to_thread(words) for _ in range(2)]
+    assert await asyncio.gather(*both) == [FIRST, FIRST]
+    asides = [f for f in tmp_path.glob("*.damaged-*") if f.name[-1].isdigit()]
+    assert len(asides) == 1
+
+
+async def test_a_save_that_fails_is_told_at_once_and_tried_again(tmp_path):
+    path = await _new_session(tmp_path, 4)
+    async with Terrarium() as engine:
+        await engine.adopt_session(str(path))
+        [creature] = engine.list_creatures()
+        with closing(sqlite3.connect(path, isolation_level=None)) as db:
+            db.execute(
+                "CREATE TRIGGER full BEFORE INSERT ON events "
+                "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
+            )
+            seen = [event async for event in creature.agent.run_stream("not saved")]
+            db.execute("DROP TRIGGER full")
+        notes = [e for e in seen if getattr(e, "kind", "") == "file_note"]
+        assert [note.metadata["kind"] for note in notes] == ["not_saved"]
+        assert "the disk is full" in notes[0].metadata["error"]
+        assert seen[-1].result.ok
+
+    had, _ = await _write(path, "the last question")
+    assert had == [*FIRST, "not saved"]
 
 
 async def test_what_is_written_during_the_conversion_arrives(tmp_path, monkeypatch):

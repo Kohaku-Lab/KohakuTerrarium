@@ -12,12 +12,12 @@ from kohakuterrarium.session.migrations.v1_to_v2 import (
     _flush_pending_tool_calls,
     _highest_synthetic_event_id,
     _iter_agents,
-    _synth_events_from_message,
     _synth_events_from_snapshot,
     _translate_v1_events,
     migrate,
 )
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.history.message_events import events_of_message
 from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
     select_raw_history_prefix,
@@ -225,24 +225,24 @@ class TestTranslateV1Events:
         assert out == []
 
 
-# ── _synth_events_from_message ───────────────────────────────────
+# ── events_of_message ───────────────────────────────────
 
 
 class TestSynthEventsFromMessage:
     def test_system(self):
-        out = _synth_events_from_message({"role": "system", "content": "be x"})
+        out = events_of_message({"role": "system", "content": "be x"})
         assert out == [("system_prompt_set", {"content": "be x"})]
 
     def test_user(self):
-        out = _synth_events_from_message({"role": "user", "content": "hi"})
+        out = events_of_message({"role": "user", "content": "hi"})
         assert out == [("user_message", {"content": "hi"})]
 
     def test_assistant_text_only(self):
-        out = _synth_events_from_message({"role": "assistant", "content": "reply"})
+        out = events_of_message({"role": "assistant", "content": "reply"})
         assert out[0] == ("text_chunk", {"content": "reply", "chunk_seq": 0})
 
     def test_assistant_with_tool_calls(self):
-        out = _synth_events_from_message(
+        out = events_of_message(
             {
                 "role": "assistant",
                 "content": "calling",
@@ -254,12 +254,12 @@ class TestSynthEventsFromMessage:
         assert "assistant_tool_calls" in types
 
     def test_assistant_empty_emits_placeholder(self):
-        out = _synth_events_from_message({"role": "assistant", "content": ""})
+        out = events_of_message({"role": "assistant", "content": ""})
         # Falls through to the empty-chunk placeholder.
         assert out == [("text_chunk", {"content": "", "chunk_seq": 0})]
 
     def test_tool(self):
-        out = _synth_events_from_message(
+        out = events_of_message(
             {
                 "role": "tool",
                 "name": "bash",
@@ -272,7 +272,7 @@ class TestSynthEventsFromMessage:
         assert out[0][1]["call_id"] == "c1"
 
     def test_unknown_role_returns_empty(self):
-        assert _synth_events_from_message({"role": "weird"}) == []
+        assert events_of_message({"role": "weird"}) == []
 
 
 # ── _synth_events_from_snapshot ──────────────────────────────────

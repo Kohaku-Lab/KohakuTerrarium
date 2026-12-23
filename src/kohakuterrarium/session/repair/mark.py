@@ -3,18 +3,25 @@
 import os
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.session.vault.read import wal_path
 
 FileMark = list[int]
 # In a converted file: for each older file of the session, by its name, its mark and how
-# many events it had. The copy made of what an older KT added later is under ``kept``.
+# many events it had. When an older KT added more later, ``kept`` names the copy made of
+# it and ``taken`` has how many events there were at the conversion.
 SOURCE_KEY = "converted_from"
 
 
 def source_record(source: Path, ends: Mapping[str, int]) -> dict:
     """What a converted file keeps of the older ``source``, which has ``ends`` events."""
     return {"mark": file_mark(source), "events": dict(ends)}
+
+
+def taken_events(record: Mapping[str, Any]) -> dict[str, int]:
+    """How many events of each namespace the conversion took from an older file."""
+    return record.get("taken") or record.get("events") or {}
 
 
 def mark_of(stat: os.stat_result, wal: int = 0) -> FileMark:

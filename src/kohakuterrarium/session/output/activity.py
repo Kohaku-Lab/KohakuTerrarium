@@ -13,6 +13,7 @@ from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
+from kohakuterrarium.session.file_note import FILE_NOTE
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -47,6 +48,7 @@ class SessionActivityMixin:
         "cache_stats": "_handle_cache_stats",
         "assistant_reasoning": "_handle_assistant_reasoning",
         "scratchpad_write": "_handle_scratchpad_write",
+        FILE_NOTE: "_handle_file_note",
         # Suppress duplicate activity rows for what the agent persists itself.
         "user_input_injected": "_handle_already_recorded",
         CHANGED_EVENT: "_handle_already_recorded",
@@ -72,6 +74,9 @@ class SessionActivityMixin:
                 f"activity:{activity_type}",
                 {"name": name, "detail": detail, **metadata},
             )
+
+    def _handle_file_note(self, name: str, detail: str, metadata: dict) -> None:
+        self._record(FILE_NOTE, metadata, in_turn=False)
 
     def _skip_activity(self, name: str, detail: str, metadata: dict) -> None:
         """An activity that is only for whoever watches now."""

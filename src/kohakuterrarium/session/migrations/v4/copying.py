@@ -13,6 +13,7 @@ from uuid import uuid4
 from kohakuterrarium.session.migrations.artifacts import copy_artifacts
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.occupancy.registry import live_store_for
+from kohakuterrarium.session.repair.check import is_corruption
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.logging import get_logger
@@ -45,9 +46,8 @@ def migrate_copy(source: Path, target: Path, rewrite: Callable[[Path], None]) ->
     if target.exists():
         raise FileExistsError(target)
 
-    mark = _mark(target)
-    _discard_abandoned(target.parent, mark)
-    building = target.with_name(f".{mark}-{uuid4().hex}{BUILDING_SUFFIX}")
+    discard_abandoned(target)
+    building = building_name(target)
     packed = Path(f"{building}.packed")
     with ExitStack() as cleanup:
         cleanup.callback(discard, Path(drive_sidecar_path(building)))
@@ -79,6 +79,11 @@ def migrate_copy(source: Path, target: Path, rewrite: Callable[[Path], None]) ->
 def _mark(target: Path) -> str:
     """The part of a building file's name that says what it will become."""
     return blake2b(target.name.encode(), digest_size=8).hexdigest()
+
+
+def building_name(target: Path) -> Path:
+    """A new name for a file that will become ``target``; no listing shows it."""
+    return target.with_name(f".{_mark(target)}-{uuid4().hex}{BUILDING_SUFFIX}")
 
 
 def is_being_built(target: Path) -> bool:
@@ -142,9 +147,9 @@ def place(copy: Path, target: Path) -> None:
 def _seal(building: Path, packed: Path) -> None:
     """Write the finished copy to ``packed``, without free space or unused tables.
 
-    A copy that cannot be packed is left as the one to use. Its write-ahead
-    data is folded in, or the migration fails, since the file alone would be
-    incomplete.
+    A damaged copy fails the migration. One that cannot be packed for another reason
+    is left as the one to use; its write-ahead data is folded in, or the migration
+    fails, since the file alone would be incomplete.
     """
     lease = acquire_legacy(building, "migration_seal")
     released = False
@@ -157,6 +162,8 @@ def _seal(building: Path, packed: Path) -> None:
                 db.execute("VACUUM INTO ?", (str(packed),))
             except sqlite3.Error as exc:
                 discard(packed)
+                if is_corruption(exc):
+                    raise
                 logger.warning(
                     "Migrated session was not compacted",
                     path=str(building),
@@ -175,10 +182,14 @@ def discard(path: Path) -> None:
         leftover.unlink(missing_ok=True)
 
 
-def _discard_abandoned(folder: Path, mark: str) -> None:
-    """Remove what killed migrations left: of this target all, of others the old."""
+def discard_abandoned(target: Path) -> None:
+    """Remove what killed migrations left: of ``target`` all, of others the old.
+
+    The caller holds what ``target`` is made from, so nothing else is making it.
+    """
+    mark = _mark(target)
     cutoff = time.time() - ABANDONED_SECONDS
-    for leftover in folder.glob(f".*{BUILDING_SUFFIX}*"):
+    for leftover in target.parent.glob(f".*{BUILDING_SUFFIX}*"):
         try:
             own = leftover.name.startswith(f".{mark}-")
             if not own and leftover.stat().st_mtime >= cutoff:

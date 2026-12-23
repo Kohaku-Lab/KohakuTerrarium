@@ -151,6 +151,8 @@ class StdoutOutput(BaseOutputModule):
         self, activity_type: str, detail: str, metadata: dict
     ) -> None:
         """Present side-conversation notices independently of assistant framing."""
+        if activity_type == FILE_NOTE:
+            _write_safe(sys.stderr, f"\n{detail}\n")
         if activity_type not in ("btw_started", "btw_result"):
             return
         job_id = metadata.get("job_id", "")

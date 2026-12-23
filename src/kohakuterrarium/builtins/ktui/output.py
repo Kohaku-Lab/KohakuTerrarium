@@ -403,6 +403,8 @@ class KtuiOutput(BaseOutputModule):
                     "attention",
                     None,
                 )
+            case "file_note":
+                view.render("notice", detail, "attention", None)
             case "processing_error":
                 error = md.get("error", rest)
                 view.render("error", f"{md.get('error_type', 'Error')}: {error}")

@@ -26,6 +26,7 @@ from kohakuterrarium.session.output.activity import (
 from kohakuterrarium.session.output.assistant import AssistantOutputMixin
 from kohakuterrarium.session.output.hook_times import HookTimes
 from kohakuterrarium.session.output.memory import SessionMemoryMixin
+from kohakuterrarium.session.output.saving import SavingWatchMixin
 from kohakuterrarium.session.output.widgets import SessionWidgetsMixin
 from kohakuterrarium.session.run_state import RunTracker
 from kohakuterrarium.session.store.records.resume_point import stage_point
@@ -50,6 +51,7 @@ class SessionOutput(
     SessionActivityMixin,
     SessionMemoryMixin,
     SessionWidgetsMixin,
+    SavingWatchMixin,
     OutputModule,
 ):
     """Output module that records events to a SessionStore.
@@ -112,6 +114,7 @@ class SessionOutput(
         self._scratchpad_scheduled = False
         self._checkpoint_turn_ok = True
         self._run = RunTracker(store, self._event_key_prefix, self._submit_store_write)
+        self._init_saving_watch()
         # Recover immediately so read-only resumes expose interrupted text.
         self._recover_open_text()
         self._close_questions_left_open()
@@ -205,6 +208,7 @@ class SessionOutput(
             self._checkpoint_turn_ok = False
             self._store._resume_candidate = None
             logger.warning("Session record failed", error=str(e), exc_info=True)
+            self._not_saved(e)
             future = Future()
             future.set_exception(e)
             return future
@@ -235,6 +239,7 @@ class SessionOutput(
                 self._checkpoint_turn_ok = False
                 self._store._resume_candidate = None
                 logger.warning("Session record failed", error=str(e), exc_info=True)
+                self._not_saved(e)
 
     def _ensure_token_totals_restored(self) -> None:
         """Seed cumulative totals from the persisted slot, exactly once.
@@ -269,6 +274,7 @@ class SessionOutput(
         self._run.stopped()
         self._write_hook_times()
         await self.flush()
+        self.stop_watching()
 
     async def write(self, text: str) -> None:
         self._ingest_text(text)
@@ -367,6 +373,7 @@ class SessionOutput(
                 self._checkpoint_turn_ok = False
                 self._store._resume_candidate = None
                 logger.warning("Session record failed", error=str(exc), exc_info=True)
+                self._not_saved(exc)
 
     def rebind(
         self,
@@ -382,6 +389,7 @@ class SessionOutput(
         previous store takes further writes.
         """
         self._store = store
+        self._watch_saving()
         if prefix is not None:
             self._event_key_prefix = prefix
         self._open_text.rebind(store, self._event_key_prefix)
@@ -391,6 +399,7 @@ class SessionOutput(
     async def on_processing_start(self, *, request_id: str | None = None) -> None:
         # Sequence numbers are local to one assistant response.
         self._chunk_seq = 0
+        self._saving_turn_started()
         self._write_hook_times(but=self._current_turn_branch())
         payload = {"request_id": request_id} if request_id is not None else {}
         self._record("processing_start", payload)
@@ -587,6 +596,7 @@ class SessionOutput(
                 )
         except Exception as e:
             logger.warning("Conversation snapshot failed", error=str(e))
+            self._not_saved(e)
 
         # Token totals have a separate cumulative writer and must not be
         # overwritten; a per-call token shape here would clobber them.
@@ -596,6 +606,7 @@ class SessionOutput(
         except Exception as e:
             snapshot_saved = False
             logger.warning("State save failed", error=str(e), exc_info=True)
+            self._not_saved(e)
 
         # Keep the on-disk event log consistent with the snapshot for immediate
         # out-of-process readers; at most one buffered batch is flushed per turn.
@@ -638,6 +649,7 @@ class SessionOutput(
             logger.warning(
                 "Events flush at turn end failed", error=str(e), exc_info=True
             )
+            self._not_saved(e)
 
     def on_activity(self, activity_type: str, detail: str) -> None:
         self.position = next(_POSITIONS)
