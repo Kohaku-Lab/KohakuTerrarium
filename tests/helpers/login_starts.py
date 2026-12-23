@@ -21,6 +21,8 @@ def use_system(monkeypatch, name: str):
     """Keep entries as ``name`` does; returns them."""
     for module in (service, worker):
         monkeypatch.setattr(module, "login_entries", SYSTEMS[name])
+    if name == "linux":
+        monkeypatch.setattr(service, "_is_supported_platform", lambda: True)
     # The folder of a test has a long path.
     monkeypatch.setattr(entries, "LONGEST_COMMAND", 2000)
     monkeypatch.setattr(here, "_worker", None)

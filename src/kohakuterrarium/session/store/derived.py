@@ -1,7 +1,6 @@
-"""Operations derived from stored rows: full-text search, token usage, fork."""
+"""Operations derived from stored rows: token usage, fork."""
 
 from collections.abc import Callable
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.session.store.fork import perform_fork
@@ -9,8 +8,6 @@ from kohakuterrarium.session.store.token_views import (
     token_usage as _token_usage_impl,
     token_usage_all_loops as _token_usage_all_loops_impl,
 )
-from kohakuterrarium.session.vault.handles import dispose
-from kohakuterrarium.session.vault.read import open_read_text
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -20,34 +17,7 @@ logger = get_logger(__name__)
 
 
 class StoreDerivedMixin:
-    """Thin entry points that delegate to search, usage and fork implementations."""
-
-    # Owned by the handle part.
-    _path: str
-    fts: Any
-
-    def search(self, query: str, k: int = 10) -> list[dict]:
-        """Search session content via FTS5 (BM25 keyword search).
-
-        Queued FTS rows commit first. Returns dicts with score and metadata.
-        """
-        results = []
-        try:
-            self._flush_events_cache()
-            fts = self.fts
-            if fts is None:
-                fts = open_read_text(Path(self._path), "fts", snapshot=False)
-            if fts is None:
-                return results
-            try:
-                for doc_id, score, meta in fts.search(query, k=k):
-                    results.append({"doc_id": doc_id, "score": score, "meta": meta})
-            finally:
-                if fts is not self.fts:
-                    dispose(fts)
-        except Exception as e:
-            logger.warning("FTS search failed", error=str(e))
-        return results
+    """Thin entry points that delegate to usage and fork implementations."""
 
     def fork(
         self,

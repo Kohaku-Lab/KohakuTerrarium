@@ -39,7 +39,8 @@ async def rebuild_lost_manifest(path: Path, meta: dict[str, Any]) -> bool:
     """Give a team that no recipe describes a manifest made from its records.
 
     Such a file names the config of its first creature only. Returns whether the
-    file has a manifest now; one of a recipe, or without any config, is left alone.
+    session has a manifest now, in a new file if this one is of an older format; one
+    of a recipe, or without any config, is left alone.
     ``meta`` is the file's metadata as read before.
     """
     if meta.get("config_type") != "terrarium":

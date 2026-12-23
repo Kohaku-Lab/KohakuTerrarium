@@ -5,22 +5,8 @@ import time
 from typing import Any
 
 from kohakuterrarium.core.channel import is_message
-from kohakuterrarium.session.store.events.flush import insert_fts_rows
 from kohakuterrarium.session.store.events.counters import restore_suffix_counters
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
-
-
-def _fts_row(channel: str, key: str, data: Any) -> tuple[str, dict] | None:
-    """The full-text row of one message, or None when it has no text to index."""
-    content = data.get("content", "") if isinstance(data, dict) else ""
-    if not isinstance(content, str) or len(content) <= 10:
-        return None
-    return content, {
-        "channel_key": key,
-        "channel": channel,
-        "sender": data.get("sender", ""),
-        "type": "channel",
-    }
 
 
 def message_window(
@@ -40,9 +26,8 @@ def message_window(
 class ChannelRecordsMixin:
     """Append-only channel messages with per-channel sequence keys."""
 
-    # Tables opened by the handle part.
+    # Opened by the handle part.
     channels: Any
-    fts: Any
 
     def _init_channels(self) -> None:
         self._channel_seq: dict[str, int] = {}
@@ -65,11 +50,6 @@ class ChannelRecordsMixin:
             seq = self._next_channel_seq(channel)
             key = f"{channel}:m{seq:06d}"
             self.channels[key] = data
-
-        # The channel row commits now, so its FTS row does too.
-        row = _fts_row(channel, key, data)
-        if self.fts is not None and row is not None:
-            insert_fts_rows(self.fts, [row])
         return key
 
     def append_channel_messages(self, channel: str, messages: list[dict]) -> list[int]:
@@ -81,11 +61,6 @@ class ChannelRecordsMixin:
             self.channels.put_many(
                 [(f"{channel}:m{seq:06d}", data) for seq, data in placed]
             )
-        if self.fts is not None:
-            rows = (
-                _fts_row(channel, f"{channel}:m{seq:06d}", data) for seq, data in placed
-            )
-            insert_fts_rows(self.fts, [row for row in rows if row is not None])
         return [seq for seq, _ in placed]
 
     def channel_ends(self) -> dict[str, int]:

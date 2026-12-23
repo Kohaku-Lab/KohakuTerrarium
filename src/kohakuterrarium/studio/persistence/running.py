@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.files import same_session
 from kohakuterrarium.studio.node.sessions.here import running_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session
@@ -38,7 +39,11 @@ async def where_running(service: Any, path: Path) -> tuple[str, str] | None:
         return None
     known = meta_for(service)
     names = [normalize_session_stem(path)]
-    names += [one for one in known if known[one].get("resumed_from") == str(path)]
+    names += [
+        one
+        for one in known
+        if (source := known[one].get("resumed_from")) and same_session(source, path)
+    ]
     homes = graph_homes(service)
     for graph_id in names:
         node = homes.get(graph_id)

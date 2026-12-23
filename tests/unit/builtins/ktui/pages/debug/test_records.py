@@ -72,6 +72,20 @@ def test_one_of_a_kind_and_mixed_small_records():
     assert event_records([timing(1), start])[0].text == "2 small records"
 
 
+def test_the_summed_timings_of_a_turn_are_told_hook_by_hook():
+    hooks = [
+        {"plugin": "p", "hook": "pre_llm_call", "count": 3, "total_ms": 1.5},
+        {"plugin": "q", "hook": "on_event", "count": 1, "total_ms": 0.1},
+    ]
+    summed = {**timing(1), "hooks": hooks, "duration_ms": 1.6}
+    del summed["hook"]
+    (record,) = event_records([timing(0), summed])
+    assert record.text == "3 plugin timings"
+    _, first, second = record.body.splitlines()
+    assert "plugin=p hook=pre_llm_call count=3 total_ms=1.5" in first
+    assert "plugin=q hook=on_event count=1" in second
+
+
 def test_a_call_of_a_sub_agent_is_one_record_too():
     def step(n, activity, detail, tool="read"):
         return {

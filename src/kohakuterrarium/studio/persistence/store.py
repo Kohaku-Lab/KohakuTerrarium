@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.conversation.slips import without_slips
+from kohakuterrarium.session.repair.mend import damaged_files
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.lock import (
@@ -385,6 +386,7 @@ def delete_session_files(
         for path in targets:
             family.extend([path, *_sidecars_for(path), *_drive_sidecars_for(path)])
             family.extend(path.parent.glob(f"{path.name}.drives.split-intent.json*"))
+            family.extend(damaged_files(path))
         detached = detach_file_family(family)
         deleted = remove_detached_family(detached, _unlink_with_retry)
         for path in () if kept else targets:

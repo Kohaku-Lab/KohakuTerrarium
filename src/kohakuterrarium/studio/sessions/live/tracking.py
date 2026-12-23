@@ -10,15 +10,16 @@ from pathlib import Path
 from typing import Any
 
 import kohakuterrarium.session.run_state as run_state
-from kohakuterrarium.studio.sessions.live.registry import live_sessions, path_key
+from kohakuterrarium.session.files import same_session, session_key
+from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.terrarium.session.observers import observe_session_stores
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 _LISTENER_ATTR = "_kt_live_listener"
-# Files of the sessions that somebody else in this process loads after a restart,
-# and who that is.
+# The sessions that somebody else in this process loads after a restart, by their
+# keys: a file of each, and who that is.
 _kept: dict[str, tuple[Path, dict[str, str]]] = {}
 
 
@@ -31,8 +32,11 @@ def _store_path(store: Any) -> str | None:
 
 def keep(path: str, by: dict[str, str]) -> None:
     """``by`` loads the session with that file itself whenever it is needed."""
-    _kept[path_key(path)] = Path(path), by
-    live_sessions().remove(path)
+    _kept[session_key(path)] = Path(path), by
+    rows = live_sessions()
+    for row in rows.rows():
+        if same_session(row["path"], path):
+            rows.remove(row["path"])
 
 
 def kept_by(
@@ -42,23 +46,24 @@ def kept_by(
 
     ``started_by`` is what the file says about its start: a session that was joined
     with one of the user belongs to the user, whoever loads it.
-    ``key`` is the :func:`path_key` of the file, when the caller has it.
+    ``key`` is the :func:`session_key` of the file, when the caller has it.
     """
     if not _kept:
         return None
-    _path, by = _kept.get(key or path_key(path), (None, None))
+    _path, by = _kept.get(key or session_key(path), (None, None))
     kind = started_by.get("kind") if isinstance(started_by, dict) else None
     return by if by and by.get("kind") == kind else None
 
 
 def kept_files() -> list[tuple[Path, dict[str, str]]]:
-    """Every file that somebody in this process keeps, and who that is."""
+    """A file of every session that somebody in this process keeps, and who that is."""
     return list(_kept.values())
 
 
 def release(path: str) -> None:
     """The session with that file is like every other one again."""
-    _kept.pop(path_key(path), None)
+    if path:
+        _kept.pop(session_key(path), None)
 
 
 def mark_live(engine: Any, graph_id: str, store: Any) -> dict | None:
@@ -74,7 +79,7 @@ def mark_live(engine: Any, graph_id: str, store: Any) -> dict | None:
         run_state.set_lifecycle(store, live=True)
     except Exception as exc:  # noqa: BLE001 - a closed store still gets its row
         logger.warning("lifecycle live mark failed", path=path, error=str(exc))
-    if path_key(path) in _kept:
+    if session_key(path) in _kept:
         return None
     return live_sessions().add(
         path,

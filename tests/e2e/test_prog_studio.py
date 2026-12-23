@@ -641,7 +641,7 @@ class TestProgStudioJourney:
             # Runs on the surviving fork — read-only, no further reopen
             # of a to-be-deleted file.
             index = studio.persistence.history_index(fork_path)
-            assert index["session_name"] == fork_path.stem
+            assert index["session_name"] == fork_stem
             assert "scout" in index["targets"]
             scout_history = studio.persistence.history(fork_path, "scout")
             assert scout_history["meta"]["agents"] == ["scout"]

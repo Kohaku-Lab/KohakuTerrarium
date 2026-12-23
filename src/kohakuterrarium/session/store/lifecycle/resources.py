@@ -27,7 +27,6 @@ class StoreResourceMixin:
     _writer_lock: Any
     _resource_lease: ResourceLease | None
     _companion_closers: list[Callable[[], None]]
-    fts: Any
 
     def _enroll_resources(self, *, writer_lock: bool) -> None:
         """Register, enroll, then take the optional writer lock."""
@@ -46,11 +45,9 @@ class StoreResourceMixin:
     def _discard_failed_open(self) -> None:
         """Drop partial native handles and finish occupancy with proven release."""
         released = False
-        # A read-only store never opens an FTS handle.
-        names = TABLE_ATTRS if self._readonly else (*TABLE_ATTRS, "fts")
         try:
             released = discard_partial_open(
-                [(name, getattr(self, name, None)) for name in names], self._path
+                [(name, getattr(self, name, None)) for name in TABLE_ATTRS], self._path
             )
         finally:
             try:
@@ -73,9 +70,7 @@ class StoreResourceMixin:
         released = False
         try:
             tables = tuple(getattr(self, name) for name in TABLE_ATTRS)
-            released = close_tables(
-                tables, self.fts, self._writer_lock, self._companion_closers
-            )
+            released = close_tables(tables, self._writer_lock, self._companion_closers)
         finally:
             self._writer_lock = None
             self._finish_resource_lease(released)

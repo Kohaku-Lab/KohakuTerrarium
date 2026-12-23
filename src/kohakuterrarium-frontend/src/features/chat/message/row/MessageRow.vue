@@ -7,6 +7,9 @@
   <!-- Context cleared banner -->
   <ConversationMessage v-else-if="message.role === 'clear'" :message="message" />
 
+  <!-- What is missing in the session's file, and where the rest lies -->
+  <ConversationMessage v-else-if="message.role === 'file_note'" :message="message" />
+
   <ConversationMessage v-else-if="message.role === 'compact'" :message="message" :render-text="renderSharedText" />
 
   <!-- Background result delivered -->

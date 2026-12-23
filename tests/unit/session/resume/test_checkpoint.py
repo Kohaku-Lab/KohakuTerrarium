@@ -11,6 +11,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.resume.checkpoint import prepare_clean_checkpoint
 from kohakuterrarium.session.store import SessionStore
+from tests.helpers.session_formats import rewrite_records
 from tests.unit.session.store.records.test_resume_point import staged_store
 
 
@@ -126,16 +127,19 @@ def test_rejects_unsupported_state_before_installing(clean_point, kind):
         case "plugin":
             agent.config.plugins = [{"name": "custom"}]
         case "compact" | "cutoff" | "pending" | "bad_calls":
-            records = store.state["plain:branch_snapshots"]
-            if kind == "compact":
-                records[0]["compact_state"]["compact_count"] = 1
-            elif kind == "cutoff":
-                records[0]["context_cutoff_event_id"] = 1
-            elif kind == "bad_calls":
-                records[0]["messages"][1]["tool_calls"] = 1
-            else:
-                records[0]["messages"][1]["metadata"] = {"tool_result_phase": "pending"}
-            store.state["plain:branch_snapshots"] = records
+
+            def change(record):
+                if kind == "compact":
+                    record["compact_state"]["compact_count"] = 1
+                elif kind == "cutoff":
+                    record["context_cutoff_event_id"] = 1
+                elif kind == "bad_calls":
+                    record["messages"][1]["tool_calls"] = 1
+                else:
+                    pending = {"tool_result_phase": "pending"}
+                    record["messages"][1]["metadata"] = pending
+
+            rewrite_records(store, "plain", change)
     assert prepare_clean_checkpoint(agent, store, "plain") is None
     assert store._branch_maxima.upper_turn("plain") is None
 

@@ -3,7 +3,7 @@
 import shutil
 import sqlite3
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -11,12 +11,16 @@ from typing import Any
 from kohakuvault import KVault
 
 from kohakuterrarium.session.pearls.record import is_deletion
-from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
+from kohakuterrarium.session.repair.mark import SOURCE_KEY
+from kohakuterrarium.session.store.records.artifacts import (
+    artifacts_dir_for,
+    artifacts_folder,
+)
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.snapshot import (
-    checkpointed_agents,
     clear_checkpoints,
     is_checkpoint_key,
+    saved_agents,
 )
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
@@ -34,6 +38,7 @@ from kohakuterrarium.session.store.events.counters import (
 )
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.vault.io import (
@@ -46,10 +51,13 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Its forks, what a resume made of it, which manager of the whole KT started it, its
-# team on other machines and who of it hears its channels, and whether it runs.
+# Its format, the file it was converted from, its forks, what a resume made of it, which
+# manager of the whole KT started it, its team on other machines and who of it hears its
+# channels, and whether it runs.
 _PARENT_ONLY_META = frozenset(
     {
+        "format_version",
+        SOURCE_KEY,
         "forked_children",
         "resume_successor",
         "started_by",
@@ -87,6 +95,15 @@ def _of_no_team(manifest: Any) -> Any:
                 for one in out[part]
             ]
     return out
+
+
+def meta_of_its_own(parent_meta: Mapping[str, Any]) -> dict[str, Any]:
+    """The metadata that a copy of a session may keep once it is a session of its own."""
+    return {
+        key: _of_no_team(value) if key == MANIFEST_KEY else value
+        for key, value in parent_meta.items()
+        if key not in _PARENT_ONLY_META
+    }
 
 
 def _decode_key(key_bytes: bytes | str) -> str:
@@ -253,7 +270,7 @@ def _copy_artifacts(source_path: Path, dest_path: Path) -> None:
     Physical copies keep relative references valid after detachment and avoid
     shared mutable files. A missing source directory is a no-op.
     """
-    source_art = source_path.parent / f"{source_path.stem}.artifacts"
+    source_art = artifacts_folder(source_path)
     if not source_art.exists():
         return
     dest_art = artifacts_dir_for(dest_path)
@@ -442,21 +459,18 @@ def perform_fork(
         _decode_key(key): value
         for key, value in read_prefix(source.meta, what="parent meta key")
     }
-    parent_session_id = str(parent_meta.get("session_id") or Path(source.path).stem)
+    parent_session_id = str(parent_meta.get("session_id") or source.session_id)
     child_session_id = new_child_id(parent_session_id)
     child_name = name or child_session_id
 
     dest = type(source)(str(target))
     try:
+        dest.meta["format_version"] = FORMAT_VERSION
         # Child identity and lineage replace parent-local metadata after copying;
         # some records belong only to the parent.
         write_rows(
             dest.meta,
-            [
-                (key, _of_no_team(value) if key == MANIFEST_KEY else value)
-                for key, value in parent_meta.items()
-                if key not in _PARENT_ONLY_META
-            ],
+            list(meta_of_its_own(parent_meta).items()),
             what="child meta key",
         )
 
@@ -532,7 +546,7 @@ def perform_fork(
             and not k.startswith(TYPED_PREFIX)
         ]
         _copy_table(source.state, dest.state, keys=state_keys)
-        for agent in checkpointed_agents(_iter_keys(source.state)):
+        for agent in saved_agents(source):
             clear_checkpoints(dest, agent)
         _copy_table(source.channels, dest.channels)
         _copy_table(source.subagents, dest.subagents)

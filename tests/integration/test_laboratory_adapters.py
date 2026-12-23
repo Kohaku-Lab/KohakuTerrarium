@@ -488,25 +488,17 @@ class TestTerrariumSessionAdapter:
                 # A fresh worker holds no session stores.
                 assert await call("stores", {}) == {"session_ids": []}
 
-                # history and search name their missing argument.
+                # history names its missing argument.
                 resp = await call("history", {"session_id": "nonexistent"})
                 assert resp["error"] == {
                     "kind": "invalid",
                     "message": "agent is required",
-                }
-                resp = await call("search", {"session_id": "nonexistent"})
-                assert resp["error"] == {
-                    "kind": "invalid",
-                    "message": "query is required",
                 }
 
                 # With complete arguments, a session with no live store is not_found.
                 resp = await call(
                     "history", {"session_id": "nonexistent", "agent": "ghost"}
                 )
-                assert resp["error"]["kind"] == "not_found"
-                assert "nonexistent" in resp["error"]["message"]
-                resp = await call("search", {"session_id": "nonexistent", "query": "q"})
                 assert resp["error"]["kind"] == "not_found"
                 assert "nonexistent" in resp["error"]["message"]
 

@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.machines import MACHINE_KEYS, TEAM_KEY, given_to
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import (
     SessionIndexEntry,
@@ -106,18 +107,25 @@ def persist_remote_workspace_meta(
 
 
 def rollback_remote_workspace_meta(snapshot: RemoteMirrorSnapshot) -> None:
-    """Restore the exact mirror metadata and derived index row."""
+    """Restore the exact mirror metadata and derived index row.
+
+    A resume may have converted the session: then its newest file is put back.
+    """
     index = get_session_index_default(snapshot.path.parent)
+    path = current_file(snapshot.path)
     store: SessionStore | None = None
     try:
-        store = SessionStore(snapshot.path, writer_lock=True)
+        store = SessionStore(path, writer_lock=True)
         for key, value in snapshot.meta.items():
             if value is _MISSING:
                 store.meta.pop(key, None)
             else:
                 store.meta[key] = value
         store.checkpoint()
-        if snapshot.index_row is None:
+        if path != snapshot.path:
+            index.delete(snapshot.path.name)
+            push_index_update(store, index)
+        elif snapshot.index_row is None:
             index.delete(snapshot.path.name)
         else:
             index.upsert(SessionIndexEntry.from_dict(snapshot.index_row))

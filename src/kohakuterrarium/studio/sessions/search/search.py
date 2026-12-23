@@ -20,6 +20,7 @@ from kohakuterrarium.errors import (
     SessionError,
     SessionNotFoundError,
 )
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.build import (
@@ -167,7 +168,7 @@ def _search_session_sync(
 
 def _search_response(path, q, mode, k, results, warning=None):
     response = {
-        "session_name": path.stem,
+        "session_name": normalize_session_stem(path),
         "query": q,
         "mode": mode,
         "k": k,

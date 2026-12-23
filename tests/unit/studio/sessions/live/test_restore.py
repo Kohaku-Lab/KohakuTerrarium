@@ -14,6 +14,7 @@ from kohakuterrarium.studio.sessions.live.restore import (
 from kohakuterrarium.studio.sessions.lifecycle import start_creature
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.utils.file.lock import FileLock
+from tests.helpers.session_formats import store_whole
 
 
 async def _saved_creature_session(tmp_path, creature_dir, name="alpha"):
@@ -210,3 +211,22 @@ async def test_lock_held_by_this_process_does_not_count_as_elsewhere(tmp_path):
 
 async def test_free_lock_is_not_held(tmp_path):
     assert _held_elsewhere(str(tmp_path / "s.kohakutr")) is False
+
+
+async def test_a_row_moves_to_the_converted_file(
+    tmp_path, scripted, creature_dir, monkeypatch
+):
+    path = await _saved_creature_session(tmp_path, creature_dir)
+    store_whole(path, 2)
+    monkeypatch.setattr(rs, "BOOT_ID", "next")
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    service = LocalTerrariumService(engine)
+    try:
+        (outcome,) = await restore_live_sessions(lambda _d: service)
+        assert outcome["status"] == "restored"
+        converted = engine._session_stores[outcome["session_id"]].path
+        assert converted == f"{path}-v4"
+        # The old file's row would bring the session back after the user ends it.
+        assert [row["path"] for row in live_sessions().rows()] == [str(converted)]
+    finally:
+        await engine.shutdown()

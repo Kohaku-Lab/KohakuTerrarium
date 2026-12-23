@@ -4,7 +4,6 @@ from pathlib import Path
 
 from kohakuterrarium.session.store.fork import perform_fork
 from kohakuterrarium.session.store.records.snapshot import (
-    checkpointed_agents,
     clear_checkpoints,
     forget_checkpoints,
     holds_checkpoints,
@@ -12,6 +11,7 @@ from kohakuterrarium.session.store.records.snapshot import (
     load_branch_snapshot,
     load_records,
     records_checkpoints,
+    saved_agents,
 )
 from kohakuterrarium.session.store import SessionStore
 
@@ -151,11 +151,11 @@ def test_every_row_a_checkpoint_writes_is_known_as_one(tmp_path: Path) -> None:
         written = {key.decode() for key in store.state.keys()} - before
         checkpoint = {key for key in written if is_checkpoint_key(key)}
         assert checkpoint == {
-            "alice:branch_snapshots",
             "alice:snapshot_branch",
             "alice:snapshot_event_id",
         }
-        assert checkpointed_agents(written) == ["alice"]
+        assert saved_agents(store) == ["alice"]
+        assert is_checkpoint_key("alice:branch_snapshots")
         assert not is_checkpoint_key("branch_snapshots")
         assert not is_checkpoint_key("alice:branch_view")
     finally:

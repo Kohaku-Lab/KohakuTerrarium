@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import NotFoundError, SessionError, SessionNotFoundError
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.history.records import history_page
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
@@ -47,7 +48,7 @@ def history_index_payload(path: Path) -> dict[str, Any]:
     store: SessionStore | None = None
     try:
         store = SessionStore(path)
-        return history_index_from_store(store, path.stem)
+        return history_index_from_store(store, normalize_session_stem(path))
     except SessionError:
         raise
     except Exception as e:
@@ -97,7 +98,9 @@ def history_payload(
     store: SessionStore | None = None
     try:
         store = SessionStore(path)
-        return history_from_store(store, path.stem, target, live_job_ids)
+        return history_from_store(
+            store, normalize_session_stem(path), target, live_job_ids
+        )
     except (NotFoundError, SessionError):
         raise
     except Exception as e:

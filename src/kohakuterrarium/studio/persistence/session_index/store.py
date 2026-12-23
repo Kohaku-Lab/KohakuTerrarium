@@ -22,6 +22,7 @@ from kohakuterrarium.session import run_state
 from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import read_prefix, read_values, scan_keys
+from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
     SessionIndexEntry,
@@ -117,7 +118,8 @@ class SessionIndex:
         # schemas before opening prevents TextVault from reusing an incompatible
         # table that would fail on the next upsert.
         self._purge_if_stale_schema(sidecar_path)
-        self._entries = KVault(self._path, table="entries")
+        shrink_pages(sidecar_path)
+        self._entries = KVault(self._path, table="entries", page_size=PAGE_SIZE)
         self._entries.enable_auto_pack()
         self._search = TextVault(
             self._path,
@@ -125,9 +127,9 @@ class SessionIndex:
             columns=list(SEARCH_COLUMNS),
         )
         self._search.enable_auto_pack()
-        self._meta = KVault(self._path, table="meta")
+        self._meta = KVault(self._path, table="meta", page_size=PAGE_SIZE)
         self._meta.enable_auto_pack()
-        self._pearls = KVault(self._path, table="pearls")
+        self._pearls = KVault(self._path, table="pearls", page_size=PAGE_SIZE)
         self._pearls.enable_auto_pack()
         self._closed = False
         self._stamp_schema()
@@ -220,8 +222,9 @@ class SessionIndex:
     def upsert(self, entry: SessionIndexEntry) -> None:
         """Insert or update an entry and its FTS row by filename.
 
-        Existing search row IDs are reused to keep the index compact. A missing
-        or externally removed search row is recreated transparently.
+        Existing search row IDs are reused to keep the index compact, and a row
+        with the same text is left alone. A missing or externally removed
+        search row is recreated transparently.
         """
         with self._write_lock:
             cols = entry.to_search_columns()
@@ -230,7 +233,8 @@ class SessionIndex:
             rowid = int((existing or {}).get("_search_rowid", 0))
             if rowid:
                 try:
-                    self._search.update(id=rowid, texts=cols, value=entry.filename)
+                    if self._search.get_by_id(rowid)[0] != cols:
+                        self._search.update(rowid, cols, entry.filename)
                     entry._search_rowid = rowid
                 except Exception as exc:  # noqa: BLE001
                     logger.warning(

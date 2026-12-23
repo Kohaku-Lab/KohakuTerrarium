@@ -244,10 +244,14 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         connect(server, ren, mika)
         whole(server)
 
+    # What they saved is as a KT before format 4 left it.
+    assert host.back_to_format_3() and bay.back_to_format_3()
+
     # Both were ended at once: nobody was asked to stop anything.
     with serve() as server:
         with join():
             whole(server)
+        assert host.sessions(".kohakutr-v4") and bay.sessions(".kohakutr-v4")
         wait_until_sync(
             lambda: "away_since" in room(server)[1]["ren"], what="ren away", timeout=30
         )

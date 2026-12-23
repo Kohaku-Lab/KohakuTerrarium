@@ -143,9 +143,9 @@ class TestResolveSessionPath:
 
     def test_unique_stem_match_via_normalize(self, tmp_path):
         # No exact-extension hit, but exactly one file normalizes to the name.
-        (tmp_path / "alice.kohakutr.v5").write_bytes(b"x")
+        (tmp_path / "alice.kohakutr-v5").write_bytes(b"x")
         resolved = p.resolve_session_path("alice", tmp_path)
-        assert resolved.name == "alice.kohakutr.v5"
+        assert resolved.name == "alice.kohakutr-v5"
 
     def test_fuzzy_substring_match_when_unique(self, tmp_path):
         # Name is a substring of exactly one stem → fuzzy resolves it.

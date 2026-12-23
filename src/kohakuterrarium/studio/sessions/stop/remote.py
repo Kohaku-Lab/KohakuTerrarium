@@ -7,6 +7,7 @@ from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.studio.node.sessions.here import (
     ask_here,
     paths_here,
@@ -41,7 +42,7 @@ def persist_cluster_members_to_mirror(
     of them that this process has open.
     """
     saved_paths = {
-        sid: Path(entry["resumed_from"])
+        sid: current_file(entry["resumed_from"])
         for sid, entry in meta.items()
         if entry.get("resumed_from") and entry.get("remote_session_path")
     }

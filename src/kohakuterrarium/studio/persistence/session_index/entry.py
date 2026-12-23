@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import merged_into
 from kohakuterrarium.session.store.owners import owners_of
 from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KEY
@@ -65,6 +66,13 @@ def starter_name(meta: dict[str, Any]) -> str:
     return str(mark.get("name") or "") if isinstance(mark, dict) else ""
 
 
+def _older_files_of(meta: dict[str, Any]) -> dict[str, list]:
+    records = meta.get(SOURCE_KEY)
+    if not isinstance(records, dict):
+        return {}
+    return {name: record.get("mark") or [] for name, record in records.items()}
+
+
 @dataclass
 class SessionIndexEntry:
     """One row of the session-listing sidecar."""
@@ -114,6 +122,8 @@ class SessionIndexEntry:
     owners: list[str] = field(default_factory=list)
     # The name of the Gem or Symbiont that started it; an older row has none.
     started_by: str = ""
+    # Name and mark of the older file this one was converted from.
+    converted_from: dict = field(default_factory=dict)
 
     _search_rowid: int = 0
 
@@ -204,6 +214,7 @@ class SessionIndexEntry:
             pwd_change_error=meta.get(FAILURE_KEY),
             owners=owners_of(meta),
             started_by=starter_name(meta),
+            converted_from=_older_files_of(meta),
         )
 
     @classmethod
@@ -255,6 +266,7 @@ class SessionIndexEntry:
             "pwd_change_error",
             "owners",
             "started_by",
+            "converted_from",
             "_search_rowid",
         ):
             if f in d:
@@ -289,6 +301,7 @@ class SessionIndexEntry:
         """
         d = asdict(self)
         d.pop("_search_rowid", None)
+        d.pop("converted_from", None)
         d["stop_reason"] = run_state.saved_stop_reason(d)
         return d
 

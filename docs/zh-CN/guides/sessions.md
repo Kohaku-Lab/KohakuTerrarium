@@ -41,7 +41,7 @@ tags:
 | `channels` | 按频道名索引的频道消息历史 |
 | `subagents` | 按父 Agent + 名称 + 运行编号索引的子代理对话快照 |
 | `jobs` | 工具与子代理的任务记录 |
-| `conversation` | 每个 Agent 最新的对话快照（用于快速恢复） |
+| `messages` | 每个 Agent 与分支保存的对话，切成共用的段（用于快速恢复） |
 | `history_blocks`, `history_vectors` | 事件上的关键字（FTS5）与向量索引（供 `kt search`） |
 | `vectors` | 可选的嵌入列（由 `kt embedding` 填充） |
 
@@ -49,6 +49,14 @@ tags:
 还可以放在同级的 `<session>.artifacts/` 目录里：一次运行生成过图片
 或其他二进制输出时，请把 `.kohakutr` 文件和它的 artifacts 目录一起
 归档。
+
+### 旧格式的会话
+
+打开旧格式的会话并继续时，会在旁边写出新文件 `<name>.kohakutr-v4`，并在新文件上
+继续。旧文件保持原样，所以两份文件会多占硬盘空间。KohakuTerrarium 2.x 会在旧
+文件上继续，旧文件里是转换前的会话；在那里写下的内容，等新版打开或列出这个会话时，
+会成为另一个会话。2.2 会拒绝旁边还有 `.kohakutr.v3` 文件的会话，请先把那个文件
+移走。用新版创建的会话只能用新版打开。
 
 ### 压缩后的编辑与重新生成
 
@@ -165,7 +173,7 @@ Live Inspector 即使停留在 Conversation，也保持摘要和 header 总量�
 
 每个轮次 KohakuTerrarium 都会记录：
 
-- **对话快照**：经 msgpack 的原始消息 dict。保留 `tool_calls`、
+- **对话快照**：经 msgpack 的原始消息 dict，分段存放，分支之间共用。保留 `tool_calls`、
   多模态内容和元数据。
 - **事件日志**：每个文本块、工具调用、子代理输出、触发器触发、
   频道消息、压缩、中断或错误各一条。这是权威历史。
@@ -311,7 +319,7 @@ Resume 按保存对话执行 singleflight：两个浏览器同时请求时只执
 
 ## HTTP 历史分页
 
-历史端点每次返回一页，`limit` 默认与上限都是 400 笔记录。请把 `history_page` 和记录一起保存；一次响应不是完整的日志。页面不含 `plugin_hook_timing` 记录，追踪查看器用的 `GET /api/sessions/{session_name}/events` 会返回它们。
+历史端点每次返回一页，`limit` 默认与上限都是 400 笔记录。请把 `history_page` 和记录一起保存；一次响应不是完整的日志。页面不含 `plugin_hook_timing` 记录，追踪查看器用的 `GET /api/sessions/{session_name}/events` 会返回它们。一笔记录汇总一整轮的调用：`hooks` 按插件与 hook 列出 `count`、`total_ms` 和 `longest_ms`；被拦下的调用单独成一笔。
 
 - 运行中的生物：`GET /api/sessions/{session_id}/creatures/{creature_id}/history`。
 - 已保存的目标：`GET /api/sessions/{session_name}/history/{target}`。

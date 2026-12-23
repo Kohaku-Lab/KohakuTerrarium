@@ -5,8 +5,17 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import SessionNotResumableError
+from kohakuterrarium.session.files import same_session
 from kohakuterrarium.session.readonly.view import SessionReadView
-from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.session.repair.check import looks_broken
+from kohakuterrarium.session.store.lifecycle.version import (
+    FORMAT_VERSION,
+    archive_family,
+)
+from kohakuterrarium.utils.deferred import deferred
+
+# Only a resume that opens the file mends it.
+mend_if_broken = deferred("kohakuterrarium.session.repair.mend:mend_if_broken")
 
 SUCCESSOR_KEY = "resume_successor"
 
@@ -22,18 +31,27 @@ def merged_into(meta: Mapping[str, Any]) -> Path | None:
     return None
 
 
-def _latest_resume_file(path: Path) -> Path:
-    """Select a format companion without copying live SQLite/WAL files."""
-    stem, separator, suffix = path.name.rpartition(".v")
-    bare = path.with_name(stem) if separator and suffix.isdigit() else path
-    candidates = []
-    for candidate in bare.parent.glob(f"{bare.name}.v*"):
-        version = candidate.name.rsplit(".v", 1)[-1]
-        if version.isdigit() and candidate.is_file():
-            candidates.append((int(version), 0, candidate))
+def current_file(path: str | Path) -> Path:
+    """The newest file this version can read of the session at ``path``.
+
+    ``path`` itself when nothing newer is there, also if it does not exist. A
+    damaged file is chosen only when it is all there is.
+    """
+    path = Path(path)
+    family = archive_family(path)
+    candidates = [
+        (version, 0, file)
+        for version, file in family
+        if version is not None and file.is_file()
+    ]
+    if any(not looks_broken(file) for _, file in family):
+        candidates = [item for item in candidates if not looks_broken(item[2])]
+        if not candidates and path.exists() and looks_broken(path):
+            path = next(f for version, f in family if version is None)
+    bare = next((file for version, file in family if version is None), None)
     if not candidates:
-        return path
-    if bare.is_file():
+        return bare if bare is not None and not path.exists() else path
+    if bare is not None and bare.is_file() and not looks_broken(bare):
         with SessionReadView(bare) as view:
             try:
                 version = int(view.get("meta", "format_version", 1))
@@ -42,6 +60,16 @@ def _latest_resume_file(path: Path) -> Path:
         candidates.append((version, 1, bare))
     readable = [item for item in candidates if item[0] <= FORMAT_VERSION]
     return max(readable or candidates)[2]
+
+
+def _highest_file(path: Path) -> Path:
+    """The file of the newest format this version reads, by the names alone."""
+    known = [
+        (version or 0, file)
+        for version, file in archive_family(path)
+        if (version or 0) <= FORMAT_VERSION
+    ]
+    return max(known, default=(0, path))[1]
 
 
 def resolve_resume_path(
@@ -62,7 +90,11 @@ def resolve_resume_path(
             raise SessionNotResumableError(
                 "Resume successor is outside the session directory"
             )
-        current = _latest_resume_file(current).resolve()
+        # A damaged file is mended before an older one is taken in its place.
+        for file in dict.fromkeys((_highest_file(current), current_file(current))):
+            mend_if_broken(file, thorough=True)
+        current = current_file(current)
+        current = current.resolve()
         if root is not None and not current.is_relative_to(root):
             raise SessionNotResumableError(
                 "Resume successor is outside the session directory"
@@ -155,10 +187,7 @@ def reject_retired_writer(store: Any) -> None:
 def active_resume_graph(engine: Any, path: Path) -> str | None:
     """Find an already-adopted canonical file without rebuilding its agents."""
     for graph_id, store in engine._session_stores.items():
-        if (
-            Path(store.path).resolve() == path.resolve()
-            and graph_id in engine._topology.graphs
-        ):
+        if same_session(store.path, path) and graph_id in engine._topology.graphs:
             with SessionReadView(path) as view:
                 identity = view.get("meta", "conversation_id")
             if store.meta.get("conversation_id") != identity:

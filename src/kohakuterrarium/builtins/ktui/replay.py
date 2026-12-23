@@ -25,6 +25,7 @@ from kohakuterrarium.core.compact.shown import (
 )
 from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.llm.message import content_display_text
+from kohakuterrarium.session.file_note import file_note_text
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     collect_branch_metadata,
@@ -269,6 +270,9 @@ class _Replay:
             case "background_result":
                 self.flush_text()
                 view.render("notice", delivered_line(data), "accent", None)
+            case "file_note":
+                self.flush_text()
+                view.render("notice", file_note_text(data), "attention", None)
             case "processing_error":
                 self.flush_text()
                 label = data.get("error_type") or "Error"
