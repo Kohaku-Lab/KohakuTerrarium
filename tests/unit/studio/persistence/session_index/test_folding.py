@@ -51,7 +51,7 @@ def test_a_merged_session_is_found_as_the_last_one_there(index, into, found_as):
     page = index.list(limit=1, sort="name", order="asc")
     assert (page.rows[0]["name"], page.total) == (listed[0], len(listed))
     for name, home in found_as.items():
-        rows = index.list(search=name).rows
+        rows = index.list(search=f'"words of {name}"').rows
         assert [row["name"] for row in rows] == [home]
         # The folder it was in still has it, under the one it went into.
         place = ("", f"/{name}")

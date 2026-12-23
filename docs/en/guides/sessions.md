@@ -657,7 +657,7 @@ Query parameters on `GET /api/sessions`:
 |---|---|---|
 | `limit` | `20` | page size |
 | `offset` | `0` | page offset |
-| `search` | `""` | FTS5 query over `name` / `preview` / `config_path` / `agents` / `pwd` |
+| `search` | `""` | Words of the title, summary, first message, latest exchange, paths and creatures; every word has to be there, its beginning is enough |
 | `sort` | `last_active` | `last_active` \| `created_at` \| `name` \| `status` \| `relevance` |
 | `order` | `desc` | `desc` \| `asc` |
 | `status` | (none) | exact match (`running`, `paused`, …) |

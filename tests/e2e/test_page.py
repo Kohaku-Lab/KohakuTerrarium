@@ -255,7 +255,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         # From the Lab the search finds the session by what was said in it.
         page.locator("[data-test=rail-nav-lab]").click()
         page.keyboard.press("Control+k")
-        page.locator("[data-test=palette-input]").fill("which room")
+        page.locator("[data-test=palette-input]").fill("room whi")
         found = page.locator("[data-test=find-sessions] [role=option]")
         found.first.wait_for(timeout=SHOWN)
         assert found.count() == 1

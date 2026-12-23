@@ -23,6 +23,7 @@ from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import read_prefix, read_values, scan_keys
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
+from kohakuterrarium.session.search.query import typing_expression
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
     SessionIndexEntry,
@@ -465,12 +466,17 @@ class SessionIndex:
 
     def _search_rows(self, q: str, reach: int) -> Iterator[dict[str, Any]]:
         """Stored rows of the full-text hits, most relevant first, with their score."""
+        typed = typing_expression(q)
+        if not typed:
+            return
         # Over-fetch before facet filtering. The requested page size prevents
         # full-index programmatic searches from truncating at the HTTP-oriented
         # baseline of 2,000 hits.
         hits = [
             (value, score)
-            for _rowid, score, value in self._search.search(q, k=max(2_000, reach * 5))
+            for _rowid, score, value in self._search.search(
+                typed, k=max(2_000, reach * 5), escape=False
+            )
             if isinstance(value, str) and value
         ]
         # Orphaned FTS rows are absent here; reconciliation owns their cleanup.
