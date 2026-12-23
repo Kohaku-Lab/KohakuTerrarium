@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.tui.tool_args import (
 from kohakuterrarium.builtins.tui.widgets import (
     CompactSummaryBlock,
     SubAgentBlock,
+    SystemNotice,
     ToolBlock,
     TriggerMessage,
     UserMessage,
@@ -82,6 +83,7 @@ def _group_into_turns(events: list[dict]) -> list[dict]:
                 "subagent_tool",
                 "processing_start",
                 "processing_end",
+                "processing_error",
                 "token_usage",
             ):
                 current["steps"].append((etype, evt))
@@ -252,6 +254,10 @@ def _build_turn_widgets(
             widgets.append(
                 CompactSummaryBlock(f"(skipped: {reason or 'skipped'})", done=True)
             )
+
+        elif step_type == "processing_error":
+            text = f"{data.get('error_type') or 'Error'}: {data.get('error', '')}"
+            widgets.append(SystemNotice(text, command="Processing Error", error=True))
 
     return widgets, current_subagent, sa_pending_tools
 

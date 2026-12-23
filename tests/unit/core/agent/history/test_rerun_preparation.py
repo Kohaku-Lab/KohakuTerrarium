@@ -258,3 +258,37 @@ async def test_the_target_text_is_found_without_reading_the_log(agent, monkeypat
         raw_history.raw_target_content(
             agent, UserMessageSelector(selector.event_id, 2, 1)
         )
+
+
+async def test_the_last_turn_is_looked_up_away_from_the_event_loop(agent, monkeypatch):
+    lookup = Preparation(monkeypatch, step="_user_message_content_for_turn")
+    no_log_read_on_the_loop(monkeypatch, agent.session_store)
+    await asyncio.wait_for(agent.regenerate_last_response(), WAIT)
+    assert (lookup.beside, lookup.in_place) == (1, 0)
+    assert _request(agent)[1:] == [
+        ("user", "FIRST"),
+        ("assistant", "A"),
+        ("user", "SECOND"),
+    ]
+    assert (agent._turn_index, agent._branch_id) == (2, 2)
+    events = agent.session_store.user_message_events(NAME, 2, 2)
+    assert [event["content"] for event in events] == ["SECOND"]
+
+
+@pytest.mark.parametrize(("restless", "in_place"), [(1, 0), (2, 1)])
+async def test_the_last_turn_is_looked_up_again_when_history_moved(
+    agent, monkeypatch, restless, in_place
+):
+    lookup = Preparation(monkeypatch, step="_user_message_content_for_turn")
+    is_current = messages.PreparedHistorySource.is_current
+    asked = []
+
+    def moved(source, live):
+        asked.append(source)
+        return len(asked) > restless and is_current(source, live)
+
+    monkeypatch.setattr(messages.PreparedHistorySource, "is_current", moved)
+    await asyncio.wait_for(agent.regenerate_last_response(), WAIT)
+    assert (lookup.beside, lookup.in_place) == (2, in_place)
+    assert _request(agent)[-1] == ("user", "SECOND")
+    assert (agent._turn_index, agent._branch_id) == (2, 2)

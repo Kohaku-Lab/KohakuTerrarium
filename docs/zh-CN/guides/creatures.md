@@ -223,7 +223,6 @@ subagents:
     type: custom
     module: ./subagents/specialist.py
     config: SPECIALIST_CONFIG
-    interactive: true                 # 在父代理多轮之间持续存活
     can_modify: true
 ```
 

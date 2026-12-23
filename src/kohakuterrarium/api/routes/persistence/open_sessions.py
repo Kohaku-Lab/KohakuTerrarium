@@ -379,7 +379,13 @@ def _fold_turn(turns: list[dict | None]) -> dict | None:
         active = [turn for turn in turns if turn["state"] == state]
         if active:
             return min(active, key=lambda turn: turn["started_at"] or "\uffff")
-    priority = {"idle": 0, "completed": 1, "interrupted": 2, "failed": 3}
+    priority = {
+        "idle": 0,
+        "completed": 1,
+        "interrupted": 2,
+        "stopped": 3,
+        "failed": 4,
+    }
     terminal = max(
         turns,
         key=lambda turn: (turn["ended_at"] or "", priority.get(turn["state"], -1)),

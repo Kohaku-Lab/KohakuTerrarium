@@ -58,6 +58,10 @@ def test_unreachable_needs_a_matching_record_and_code():
         unreachable(records, "http://a.test/", "upstream")
         == "could not connect to a.test"
     )
+    told = [EgressRecord("a.test", 80, "GET", False, "upstream", None, "no answer")]
+    assert unreachable(told, "http://a.test/", "upstream") == (
+        "could not connect to a.test: no answer"
+    )
     assert unreachable(records, "http://a.test/", "resolve_failed") == ""
     assert unreachable(records, "http://b.test/", "upstream") == ""
     assert unreachable(records, "http://a.test/", None) == ""

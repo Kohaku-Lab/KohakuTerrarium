@@ -66,6 +66,7 @@ same failure historically raised (`FileNotFoundError` / `ValueError` /
 - LLM:
   - `LLMError(KTError)`: provider construction or call failure.
   - `LLMNotConfiguredError(LLMError, ValueError)`: no usable LLM resolves (missing key, unknown profile).
+  - `UnusableResponseError(LLMError)`: the provider declined the request, or finished a response the turn cannot use (schema never matched, or no answer within the output limit); carries `reason`, `category` and `keep_text`.
 - Sessions:
   - `SessionError(KTError)`: persistence / resume failure.
   - `SessionNotResumableError(SessionError, ValueError)`: file exists but cannot be resumed.
@@ -247,7 +248,8 @@ the package root). The typed observation surface returned / yielded by
 `run`, `run_stream`, and `attach`.
 
 - `TurnResult`: outcome of one full turn:
-  - `status: str`: `"ok"` | `"error"` | `"timeout"` | `"interrupted"`.
+  - `status: str`: `"ok"` | `"error"` | `"timeout"` | `"interrupted"` |
+    `"stopped"` (a plugin ended the turn; `error` says why).
   - `ok: bool`: property, `status == "ok"`.
   - `text: str`: concatenated assistant text.
   - `error: str | None`: failure detail when status != ok.
@@ -269,7 +271,8 @@ the package root). The typed observation surface returned / yielded by
 
 Semantics worth knowing:
 
-- `run` raises `TurnError` / `TurnTimeoutError` by default; pass
+- `run` raises `TurnError` / `TurnTimeoutError` by default (a `"stopped"` turn is
+  returned, not raised); pass
   `raise_on_error=False` to always get the `TurnResult` and branch on
   `result.status` yourself.
 - `timeout=` actually **interrupts** the turn (the controller loop is
@@ -362,8 +365,9 @@ Recipes and resume-into:
   `session` follows the `add_creature` contract but mints one
   terrarium-typed store for the whole graph.
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`:
-  resume a saved session into this running engine; returns the new
-  `graph_id`.
+  resume a saved session into this running engine; returns the
+  `graph_id`. Saved ids are kept unless a live creature or graph has them;
+  see [Ids after resuming](../guides/sessions.md#ids-after-resuming).
 - `await engine.attach_session(graph, store)`: attach a
   `SessionStore` (or mint one at a path) to a graph.
 

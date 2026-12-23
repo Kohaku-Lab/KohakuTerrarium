@@ -457,33 +457,6 @@ async def test_background_child_waits_for_an_answer_and_stops_when_cancelled(tmp
 
 
 @pytest.mark.asyncio
-async def test_interactive_child_obeys_the_parents_policy(tmp_path):
-    router = ReplyRouter("deny")
-    target = tmp_path / "x.txt"
-    manager, parent, context = _host(
-        tmp_path,
-        PermGatePlugin(),
-        router=router,
-        llm=ForkableScript([_write(target), "done"]),
-    )
-    await parent.load_all(context)
-    manager.register(
-        SubAgentConfig(name="talker", tools=["write"], interactive=True, max_turns=2)
-    )
-    done = asyncio.Event()
-    await manager.start_interactive(
-        "talker", lambda out: done.set() if out.is_complete else None
-    )
-    try:
-        await manager.push_context("talker", {"message": "write"})
-        await asyncio.wait_for(done.wait(), 5)
-    finally:
-        await manager.stop_all_interactive()
-    assert not target.exists()
-    assert "sub-agent talker" in router.events[0].payload["prompt"]
-
-
-@pytest.mark.asyncio
 async def test_permgate_without_an_output_says_once_that_it_refuses(caplog):
     child = SimpleNamespace(controller=object())
     with_output = SimpleNamespace(output_router=ReplyRouter("deny"))

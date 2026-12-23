@@ -71,6 +71,23 @@ class TestSamplingReachesTheWireOnlyThroughExtraBody:
         assert create["extra_body"] == {"top_p": 0.9}
 
 
+class TestThinkingFitsTheModel:
+    def test_a_sibling_gets_a_setting_its_model_accepts(self):
+        parent = AnthropicProvider(
+            api_key="k",
+            model="claude-sonnet-5-5",
+            extra_body={"thinking": {"type": "between_tools"}},
+        )
+        sibling = parent.with_model("claude-sonnet-5-6")
+        assert parent._build_create_kwargs(MESSAGES, stream=True)["thinking"] == {
+            "type": "between_tools"
+        }
+        create = sibling._build_create_kwargs(MESSAGES, stream=True)
+        assert create["thinking"] == {"type": "adaptive"}
+        assert create["extra_body"] == {"output_config": {"effort": "low"}}
+        assert parent.extra_body == {"thinking": {"type": "between_tools"}}
+
+
 class TestProgrammingErrorsAreNotRetried:
     async def test_type_error_from_the_sdk_fails_on_the_first_attempt(self):
         provider = anthropic_provider(

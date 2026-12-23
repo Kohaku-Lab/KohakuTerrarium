@@ -175,15 +175,6 @@ def lab_client_cli(args: argparse.Namespace) -> int:
 
 async def _run_worker(args: argparse.Namespace) -> None:
     """Worker process body — start client, attach adapters, wait."""
-    # Keep deterministic test dependencies outside production startup unless
-    # the subprocess test seam is explicitly enabled.
-    if os.environ.get("KT_TEST_LLM_SCRIPT"):
-        from kohakuterrarium.testing.subprocess_seam import (
-            maybe_install_test_llm_seam,
-        )
-
-        maybe_install_test_llm_seam()
-
     logger.info(
         "lab-client boot",
         client_name=args.name,

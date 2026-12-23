@@ -28,6 +28,7 @@ from kohakuterrarium.core.tools.output import (
     normalize_tool_output,
     render_content_text,
 )
+from kohakuterrarium.core.tools.text_arguments import decode_tool_call
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.llm.message import ContentPart, ImagePart, TextPart
 from kohakuterrarium.llm.tools.build import build_tool_schemas
@@ -36,6 +37,7 @@ from kohakuterrarium.modules.plugin.base import (
     PluginBlockError,
     PluginContext,
 )
+from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.subagent.result import (  # noqa: F401
@@ -140,6 +142,7 @@ class SubAgent:
         self._parser = StreamParser(self._parser_config)
 
         self._running = False
+        self._ended_calls: list[CallEnd] = []
         self._cancelled = False
         self._start_time: datetime | None = None
         self._turns = 0
@@ -360,6 +363,14 @@ class SubAgent:
                 tools_used.extend(tc.name for tc in tool_calls)
                 tool_results = await self._execute_and_report_tools(tool_calls)
                 self._append_tool_results(tool_calls, tool_results)
+                stop = await self._stopped_by_plugin()
+                if stop is not None and not self._inbox_has_pending():
+                    return self._build_result(
+                        output_parts,
+                        tools_used,
+                        error=f"Stopped: {stop.reason}; work may be incomplete.",
+                        limit_reached="stopped",
+                    )
                 continue
 
             # A message arriving during the turn requires one more response cycle.
@@ -508,13 +519,13 @@ class SubAgent:
             assistant_content += chunk
             for event in self._parser.feed(chunk):
                 if isinstance(event, ToolCallEvent):
-                    tool_calls.append(event)
+                    tool_calls.append(decode_tool_call(event, self.registry))
                 elif isinstance(event, TextEvent):
                     output_parts.append(event.text)
 
         for event in self._parser.flush():
             if isinstance(event, ToolCallEvent):
-                tool_calls.append(event)
+                tool_calls.append(decode_tool_call(event, self.registry))
             elif isinstance(event, TextEvent):
                 output_parts.append(event.text)
 
@@ -741,6 +752,24 @@ class SubAgent:
             metadata=metadata,
         )
 
+    def _note_call(
+        self, call: ToolCallEvent, error: str = "", *, ran: bool = True
+    ) -> None:
+        if self.plugins is None:
+            return
+        args = {k: v for k, v in call.args.items() if not k.startswith("_")}
+        self._ended_calls.append(
+            CallEnd("tool", call.name, args, ran, not error, error)
+        )
+
+    async def _stopped_by_plugin(self) -> StopTurn | None:
+        """Report the finished calls; a plugin may end the run."""
+        ended, self._ended_calls = self._ended_calls, []
+        stop: StopTurn | None = None
+        for call in ended:
+            stop = await self.plugins.call_ended(call) or stop
+        return stop
+
     async def _execute_tools(
         self, tool_calls: list[ToolCallEvent]
     ) -> list[str | list[ContentPart]]:
@@ -756,6 +785,7 @@ class SubAgent:
                     tool_name=tool_call.name,
                 )
                 results.append(f"[{tool_call.name}] Error: Tool not available")
+                self._note_call(tool_call, "Tool not available", ran=False)
                 continue
 
             args_preview = str(tool_call.args)[:100]
@@ -790,6 +820,7 @@ class SubAgent:
                     result = await exec_fn(tool_call.args, context=context)
                 except PluginBlockError as block:
                     results.append(f"[{tool_call.name}] Error: {str(block)}")
+                    self._note_call(tool_call, str(block) or "blocked", ran=False)
                     logger.info(
                         "Sub-agent tool blocked by plugin",
                         subagent_name=self.config.name,
@@ -807,6 +838,7 @@ class SubAgent:
                         tool_name=tool_call.name,
                     )
                     results.append(f"[{tool_call.name}]\n{normalized.text}")
+                    self._note_call(tool_call)
                     continue
                 max_output = tool.config.max_output if isinstance(tool, BaseTool) else 0
                 result_metadata = (
@@ -823,6 +855,11 @@ class SubAgent:
                     not result.success or not normalized.metadata.get("truncated")
                 ):
                     discard_raw_output_file(result_metadata)
+                self._note_call(
+                    tool_call,
+                    "" if result.success else result.error or "failed",
+                    ran=not result_metadata.get("refused"),
+                )
                 if result.success:
                     text_output = normalized.text
                     output = normalized.output
@@ -858,6 +895,7 @@ class SubAgent:
                     )
             except Exception as e:
                 results.append(f"[{tool_call.name}] Error: {str(e)}")
+                self._note_call(tool_call, str(e) or type(e).__name__)
                 logger.error(
                     "Sub-agent tool exception",
                     subagent_name=self.config.name,

@@ -5,7 +5,6 @@ from typing import Any
 
 from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.modules.subagent.interactive.interactive import InteractiveSubAgent
 
 _JOB_ID_RE = re.compile(r"^agent_(?P<name>.+)_[0-9a-f]{8}$")
 
@@ -48,7 +47,6 @@ def _payload(
     run: int | None,
     job_id: str | None,
     live: bool,
-    interactive: bool,
     can_receive: bool,
     messages: list[dict[str, Any]],
     meta: dict[str, Any] | None,
@@ -60,7 +58,6 @@ def _payload(
         "run": run,
         "job_id": job_id,
         "live": live,
-        "interactive": interactive,
         "can_receive": can_receive,
         "messages": messages,
         "meta": meta,
@@ -107,7 +104,6 @@ def read_subagent_conversation(
                 run=None,
                 job_id=job_id,
                 live=True,
-                interactive=isinstance(subagent, InteractiveSubAgent),
                 can_receive=(
                     _side_enabled(agent)
                     and not _side_running(manager, job_id, subagent)
@@ -123,23 +119,6 @@ def read_subagent_conversation(
         raise NotFoundError(f"sub-agent for job {job_id!r} not found")
     if not name:
         raise InvalidRequestError("provide job_id, or name (with optional run)")
-    if run is None and manager is not None:
-        interactive = manager.get_interactive(name)
-        if interactive is not None:
-            conversation = getattr(interactive, "conversation", None)
-            messages = conversation.to_messages() if conversation is not None else []
-            return _payload(
-                creature_id,
-                session_id,
-                name=name,
-                run=None,
-                job_id=None,
-                live=True,
-                interactive=True,
-                can_receive=bool(getattr(interactive, "is_active", False)),
-                messages=messages,
-                meta=None,
-            )
     if run is None:
         store = getattr(agent, "session_store", None)
         latest = (
@@ -176,7 +155,6 @@ def _read_persisted(
         run=run,
         job_id=job_id,
         live=False,
-        interactive=False,
         can_receive=bool(
             job_id
             and meta.get("audience") == "user"
@@ -231,13 +209,11 @@ async def send_to_subagent(
     if manager is not None:
         child = manager.get_live_subagent(job_id) if job_id else None
         if not job_id:
-            interactive = manager.get_interactive(name)
-            if interactive is None or not interactive.is_active:
-                named_child = manager._live_task_by_name(name)
-                if getattr(named_child, "_audience", None) == "user":
-                    raise ConflictError(
-                        "Side conversations require an exact job_id and must be idle"
-                    )
+            named_child = manager._live_task_by_name(name)
+            if getattr(named_child, "_audience", None) == "user":
+                raise ConflictError(
+                    "Side conversations require an exact job_id and must be idle"
+                )
         user_side = getattr(child, "_audience", None) == "user"
         if job_id and child is None:
             store = getattr(agent, "session_store", None)

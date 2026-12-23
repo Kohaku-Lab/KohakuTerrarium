@@ -10,10 +10,7 @@ import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.manifest as _manifest
 import kohakuterrarium.terrarium.graph.topology as _topology
 import kohakuterrarium.terrarium.resume.workspace as _workspace
-from kohakuterrarium.errors import (
-    GraphManifestCollisionError,
-    SessionNotResumableError,
-)
+from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.async_flow import inject_saved_state_async
 from kohakuterrarium.session.resume.images import (
@@ -68,13 +65,18 @@ async def resume_manifest_into_engine(
 ) -> str | None:
     """Reserve identities, revalidate the writer view, then restore a manifest.
 
+    Saved creature and graph ids are kept unless a live one has them.
     ``graph_id`` replaces the saved graph id unless another live graph has it.
 
     ``None`` means the manifest was tombstoned after the read-only preflight;
     the caller may continue through the legacy resume path.
     """
-    runtime_ids = [item.creature_id for item in workspace_plan.manifest.creatures]
-    async with engine._recipe_identities.reserve_exact(engine, runtime_ids):
+    members = workspace_plan.manifest.creatures
+    async with engine._recipe_identities.reserve_saved(
+        engine,
+        {item.creature_id: item.name for item in members},
+        {item.creature_id: item.former_ids for item in members},
+    ) as ids:
         store = await open_owned_store(
             _open_store_with_migration, path, writer_lock=True
         )
@@ -101,7 +103,7 @@ async def resume_manifest_into_engine(
         except BaseException:
             store.close(update_status=False)
             raise
-        manifest = locked_plan.manifest
+        manifest = _manifest.with_creature_ids(locked_plan.manifest, ids)
         if graph_id and graph_id not in engine._topology.graphs:
             manifest = replace(manifest, graph_id=graph_id)
         return await _resume_reserved_manifest(
@@ -127,18 +129,7 @@ async def _resume_reserved_manifest(
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
 ) -> str:
-    """Restore a graph while all persisted creature identities are reserved."""
-    if manifest.graph_id in engine._topology.graphs:
-        store.close(update_status=False)
-        raise GraphManifestCollisionError("graph_id", manifest.graph_id)
-    for item in manifest.creatures:
-        if (
-            item.creature_id in engine._creatures
-            or item.creature_id in engine._topology.creature_to_graph
-        ):
-            store.close(update_status=False)
-            raise GraphManifestCollisionError("creature_id", item.creature_id)
-
+    """Restore a graph while the ids of its creatures are reserved."""
     try:
         await store.run(
             apply_resume_image_policy,
@@ -158,7 +149,10 @@ async def _resume_reserved_manifest(
     for key in _ROLLBACK_META_KEYS:
         value = store.meta.get(key, _MISSING)
         original_meta[key] = _MISSING if value is _MISSING else deepcopy(value)
+    if manifest.graph_id in engine._topology.graphs:
+        manifest = replace(manifest, graph_id=_topology.new_graph_id())
     engine._create_restore_graph(manifest.graph_id)
+    engine._restoring_stores[manifest.graph_id] = store
     try:
         for item in manifest.creatures:
             creature = await engine.add_creature(
@@ -181,6 +175,7 @@ async def _resume_reserved_manifest(
             creature.config_ref = item.config_ref
             creature.source_ref = item.source_ref
             creature.injected_runtime = ()
+            creature.former_ids = item.former_ids
             created.append(creature)
 
         graph = engine._topology.graphs[manifest.graph_id]
@@ -245,6 +240,7 @@ async def _resume_reserved_manifest(
         # succeeds so a failed resume cannot append startup state or events.
         with _checkpoint.suppress(engine):
             await engine.attach_session(manifest.graph_id, store)
+        engine._restoring_stores.pop(manifest.graph_id, None)
         engine._owned_sessions.add(manifest.graph_id)
         for creature in created:
             schedule_drive_reconcile(engine, creature)
@@ -288,6 +284,7 @@ async def _resume_reserved_manifest(
                     "Workspace resume checkpoint failed and rollback was incomplete",
                     extra={"session_path": str(path)},
                 )
+        engine._restoring_stores.pop(manifest.graph_id, None)
         environment = engine._environments.get(manifest.graph_id)
         for creature in reversed(created):
             try:

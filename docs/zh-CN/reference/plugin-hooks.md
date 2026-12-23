@@ -65,6 +65,13 @@ tags:
 |---|---|---|---|
 | `pre_tool_execute` | `async pre_tool_execute(name: str, args: dict) -> dict \| None` | 工具送入 executor 前。 | `None` 保留 `args`；返回新的 dict 则替换。可抛出 `PluginBlockError`。 |
 | `post_tool_execute` | `async post_tool_execute(name: str, result: ToolResult) -> ToolResult \| None` | 工具完成后触发（包含错误结果）。 | `None` 保留结果；返回新的 `ToolResult` 则替换。 |
+| `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | 工具或子代理调用结束后触发（包含被拒绝的调用），在下一次请求模型之前。 | `None` 不改变任何东西；`StopTurn(reason)` 结束该轮：不再请求模型，用户会看到 `Stopped: <reason>`，agent 等待下一个输入。 |
+
+`CallEnd` 与 `StopTurn` 来自 `kohakuterrarium.modules.plugin`。`CallEnd` 包含
+`kind`（`"tool"` 或 `"subagent"`）、`name`、`args`、`ran`（调用被拒绝或无法启动时为
+false）、`success` 与 `error`。被取消的调用不会通知。有外部新输入加入该轮时会忽略
+`StopTurn`，让该输入得到回答。在子代理中，这个 hook 会结束该次执行，父代理会在结果中
+读到原因。
 
 ---
 
@@ -82,6 +89,8 @@ tags:
 父代理的插件不会自动成为子代理的插件。插件设 `inherit_fork_policy = True`（默认 `False`），就会为每个子代理提供一个工具调用前的授权检查。`fork_tool_policy() -> Callable[..., Any]` 返回某一次子代理运行所用的检查，默认返回 `self.pre_tool_execute`；有状态的策略应覆盖它，为该次运行分配私有状态。检查会收到 `args`、`tool_name`、`subagent`（子代理名称）与执行参数；返回 `None` 或未改动的参数表示放行，抛出 `PluginBlockError` 表示拒绝，改动参数会使调用被阻止。
 
 `copied_to_subagents = False`（默认 `True`）让父代理 `default_plugins` 里的插件不在每个子代理中再建一份。`permgate` 设了它，因为只有父代理有可以提问的输出。
+
+用 `group_add_node` 或 `group_spawn_child` 派生的 creature 有自己的插件。`options_for_child(configured, working_dir, *, active) -> dict | None` 返回它运行此插件时必须使用的选项，在它启动前套用并存进它的 session；`configured` 是子 creature 配置里的设置，`active` 表示该配置是否启用此插件。默认的 `None` 不传递任何设置。`sandbox` 与 `permgate` 实现了它。
 
 ---
 

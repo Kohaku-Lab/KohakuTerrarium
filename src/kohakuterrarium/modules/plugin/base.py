@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Callable
 from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
+from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.plugin.option_validation import (
     validate_plugin_options,
 )
@@ -38,6 +39,8 @@ logger = get_logger(__name__)
 
 class PluginBlockError(Exception):
     """Block a tool or sub-agent call and expose the reason as its result."""
+
+    refused = True
 
 
 class PluginLockedError(ValueError):
@@ -371,13 +374,14 @@ class BasePlugin(UIOwnerMixin):
         return False
 
     def options_for_child(
-        self, configured: dict[str, Any], working_dir: str
+        self, configured: dict[str, Any], working_dir: str, *, active: bool
     ) -> dict[str, Any] | None:
         """Options a creature spawned by this plugin's host must run it with.
 
         ``configured`` holds what the child's own config sets for this plugin,
-        ``working_dir`` the absolute directory the child works in. ``None``
-        passes nothing on and leaves the child as its config made it.
+        ``active`` whether that config runs it, ``working_dir`` the absolute
+        directory the child works in. ``None`` passes nothing on and leaves
+        the child as its config made it.
         """
         return None
 
@@ -506,6 +510,13 @@ class BasePlugin(UIOwnerMixin):
 
     async def post_subagent_run(self, result: Any, **kwargs) -> Any | None:
         """Optionally transform a completed sub-agent result."""
+        return None
+
+    async def on_call_end(self, call: CallEnd) -> StopTurn | None:
+        """Called for each finished call, refused ones included, before the next round.
+
+        Returning ``StopTurn`` ends the turn instead of asking the model again.
+        """
         return None
 
     async def on_agent_start(self) -> None:

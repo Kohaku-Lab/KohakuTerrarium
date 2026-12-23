@@ -24,6 +24,7 @@ from kohakuterrarium.core.jobs.job import (
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
 from kohakuterrarium.core.tools.output import normalize_tool_result
 from kohakuterrarium.llm.media.reference import store_media_scope
+from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolContext, ToolResult
 from kohakuterrarium.parsing.events import ToolCallEvent
 from kohakuterrarium.utils.logging import get_logger
@@ -232,14 +233,7 @@ class Executor(ExecutorContextMixin):
         try:
             if self._tool_turned_off(tool.tool_name):
                 message = tool_turned_off_message(tool.tool_name)
-                self.job_store.update_status(
-                    job_id, state=JobState.ERROR, error=message
-                )
-                job_result = JobResult(
-                    job_id=job_id, output=message, exit_code=1, error=message
-                )
-                self.job_store.store_result(job_result)
-                return job_result
+                return self._refuse(job_id, message, message, is_direct)
 
             if (
                 self._requires_manual_read(tool)
@@ -253,19 +247,7 @@ class Executor(ExecutorContextMixin):
                     f"This is NOT about reading a file. Use the 'info' tool to "
                     f"load the tool's usage manual, then retry your call."
                 )
-                self.job_store.update_status(
-                    job_id,
-                    state=JobState.ERROR,
-                    error=error_msg,
-                )
-                job_result = JobResult(
-                    job_id=job_id,
-                    output=output_msg,
-                    exit_code=1,
-                    error=error_msg,
-                )
-                self.job_store.store_result(job_result)
-                return job_result
+                return self._refuse(job_id, error_msg, output_msg, is_direct)
 
             await commit_records(getattr(self._agent, "session_store", None))
             context = self._build_tool_context()
@@ -381,6 +363,10 @@ class Executor(ExecutorContextMixin):
 
             return job_result
 
+        except PluginBlockError as block:
+            logger.info("Tool blocked by plugin", job_id=job_id, error=str(block))
+            return self._refuse(job_id, str(block), "", is_direct)
+
         except Exception as e:
             logger.error("Tool execution failed", job_id=job_id, error=str(e))
 
@@ -402,6 +388,31 @@ class Executor(ExecutorContextMixin):
                 self._publish_completion(event)
 
             return job_result
+
+    def _refuse(
+        self, job_id: str, error: str, output: str, is_direct: bool
+    ) -> JobResult:
+        """End a job whose tool was not run and deliver the reason."""
+        self.job_store.update_status(job_id, state=JobState.ERROR, error=error)
+        result = JobResult(
+            job_id=job_id,
+            output=output,
+            exit_code=1 if output else None,
+            error=error,
+            metadata={"refused": True},
+        )
+        self.job_store.store_result(result)
+        if not is_direct:
+            self._publish_completion(
+                create_tool_complete_event(
+                    job_id=job_id,
+                    content=output,
+                    exit_code=result.exit_code,
+                    error=error,
+                    result_metadata=result.metadata,
+                )
+            )
+        return result
 
     def _finalize_task(
         self,

@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.graph.manifest import (
     ManifestCreature,
     save_manifest,
 )
+from kohakuterrarium.terrarium.recipe.identity import RecipeIdentityReservations
 
 
 class _FakeNode:
@@ -43,6 +44,7 @@ class _FakeEngine:
 
     def __init__(self):
         self._session_stores: dict[str, SessionStore] = {}
+        self._recipe_identities = RecipeIdentityReservations()
         self._adopt_result: str | None = None
         self._adopt_calls: list[dict] = []
         self._creatures: dict[str, object] = {}

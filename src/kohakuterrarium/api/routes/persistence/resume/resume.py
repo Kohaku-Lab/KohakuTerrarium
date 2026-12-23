@@ -61,6 +61,11 @@ from kohakuterrarium.session.resume.images import MissingResumeImagesError
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.studio.persistence.resume import resume_session as studio_resume
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
+from kohakuterrarium.terrarium.multi_node.claims import (
+    IdClaim,
+    choose_for_saved,
+    claim_ids,
+)
 from kohakuterrarium.terrarium.resume.workspace import (
     WorkspaceResumeError,
     plan_workspace_resume,
@@ -383,6 +388,23 @@ async def _resume_session(
         }
 
     service = service_factory()
+    with claim_ids(service) as claim:
+        return await _resume_on_workers(
+            service, claim, session_name, request, req, path, session_dir, on_node
+        )
+
+
+async def _resume_on_workers(
+    service: TerrariumService,
+    claim: IdClaim,
+    session_name: str,
+    request: Request,
+    req: ResumeRequest,
+    path: Path,
+    session_dir: Path,
+    on_node: str,
+) -> dict:
+    """Resume a saved session on ``on_node``, or each member on its own worker."""
     # Remote adoption requires both the lab transport host and a currently
     # connected target node.
     host = getattr(service, "host", None)
@@ -425,6 +447,7 @@ async def _resume_session(
             )
         return await _resume_cluster(
             service,
+            claim,
             request,
             host,
             cluster_members,
@@ -446,6 +469,7 @@ async def _resume_session(
         replacements=req.workspace_overrides,
         pwd_override=req.pwd,
     )
+    choose = await asyncio.to_thread(choose_for_saved, path)
     (
         sid,
         meta,
@@ -460,6 +484,7 @@ async def _resume_session(
         pwd_override=req.pwd,
         workspace_overrides=req.workspace_overrides,
         image_repair_confirmation=req.image_repair_confirmation,
+        taken_ids=await claim.take(on_node, choose),
     )
     try:
         mirror_snapshot = await asyncio.to_thread(

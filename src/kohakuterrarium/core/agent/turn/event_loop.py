@@ -20,7 +20,7 @@ from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.core.trigger_manager import TriggerManager
-from kohakuterrarium.errors import ResponseStreamError
+from kohakuterrarium.errors import ResponseStreamError, UnusableResponseError
 from kohakuterrarium.session.history.raw import append_user_event_pair
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -682,6 +682,7 @@ class AgentEventLoopMixin:
         # The controller turns this batch into one user message; declare the
         # branch it is written on so a later compaction can attribute its text.
         declare_message_origin(controller, self._message_origin(events))
+        self._note_turn_events(events)
         for event in events:
             await controller.push_event(event)
         await self.output_router.emit(
@@ -714,7 +715,7 @@ class AgentEventLoopMixin:
             self._record_rerun_execution_error(primary, e)
             logger.error("Processing error", error_type=error_type, error=error_msg)
             error_metadata = {"error_type": error_type, "error": error_msg}
-            if isinstance(e, ResponseStreamError):
+            if isinstance(e, (ResponseStreamError, UnusableResponseError)):
                 response_stream_failed = True
                 error_metadata["response_outcome"] = e.response_outcome
             self.output_router.notify_activity(
@@ -744,6 +745,8 @@ class AgentEventLoopMixin:
             env.withdrawn for env in getattr(self, "_active_event_run", None) or []
         ):
             primary.context["interrupted_by_user"] = True
+        if self._turn_stopped:
+            primary.context["turn_stopped"] = self._turn_stopped
         await self._finalize_processing(
             primary,
             controller,

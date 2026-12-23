@@ -323,6 +323,13 @@ class TestAddCreatureBranches:
             assert worker.agent.output_router.attended is True
             assert stranger.agent.output_router.attended is False
 
+            # Somebody opens the stranger's page after its worker has joined.
+            late = routed("late")
+            await engine.add_creature(late, graph=stranger.graph_id)
+            assert late.agent.output_router.attended is False
+            stranger.agent.output_router.note_answer()
+            assert late.agent.output_router.attended is True
+
     async def test_parent_creature_id_assigned(self):
         c = _creature("child")
         t = Terrarium()

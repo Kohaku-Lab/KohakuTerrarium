@@ -163,6 +163,19 @@ def generate_job_id(prefix: str = "job") -> str:
     return f"{prefix}_{short_uuid}"
 
 
+def running_jobs(agent: Any) -> list["JobStatus"]:
+    """An agent's running tools and sub-agents, each once.
+
+    Both runners may share one job store and so report the same job.
+    """
+    found: dict[str, JobStatus] = {}
+    for runner in ("executor", "subagent_manager"):
+        listing = getattr(getattr(agent, runner, None), "get_running_jobs", None)
+        for status in (listing() if callable(listing) else None) or ():
+            found.setdefault(status.job_id, status)
+    return list(found.values())
+
+
 class JobStore:
     """Retain active jobs and a bounded history of completed results."""
 

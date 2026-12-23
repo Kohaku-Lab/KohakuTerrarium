@@ -28,11 +28,10 @@ class SubagentHost:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
             raise ValueError("Subagent configuration must be an object")
-        known = {item.name for item in fields(SubAgentConfig)} | {"llm"}
+        known = {item.name for item in fields(SubAgentConfig)}
+        known |= {"llm", "interactive", "context_mode"}
         if set(raw) - known:
             raise ValueError(f"Unknown subagent settings: {sorted(set(raw) - known)}")
-        if raw.get("interactive"):
-            raise ValueError("MCP subagents are one-shot; interactive is unsupported")
         data = dict(raw)
         selector = data.pop("llm", None) or data.get("model") or "default"
         # The target owns this provider; bypass global per-child model defaults.

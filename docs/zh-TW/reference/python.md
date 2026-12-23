@@ -64,6 +64,7 @@ kt.packages       # package install / resolve facade (subpackage)
 - LLM：
   - `LLMError(KTError)`：provider 建構或呼叫失敗。
   - `LLMNotConfiguredError(LLMError, ValueError)`：解析不出可用的 LLM (缺金鑰、profile 不存在)。
+  - `UnusableResponseError(LLMError)`：provider 拒絕了請求，或回傳了該輪無法使用的回應（始終不符合 schema，或在輸出上限內沒有寫出回答）；帶有 `reason`、`category` 與 `keep_text`。
 - 工作階段：
   - `SessionError(KTError)`：持久化 / 恢復失敗。
   - `SessionNotResumableError(SessionError, ValueError)`：檔案存在但無法恢復。
@@ -205,7 +206,8 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
 有型別觀察介面。
 
 - `TurnResult`：一個完整輪次的結果：
-  - `status: str`：`"ok"` | `"error"` | `"timeout"` | `"interrupted"`。
+  - `status: str`：`"ok"` | `"error"` | `"timeout"` | `"interrupted"` |
+    `"stopped"`（外掛結束了該輪；`error` 寫明原因，`run` 會回傳而不是拋錯）。
   - `ok: bool`：property，等於 `status == "ok"`。
   - `text: str`：串接後的 assistant 文字。
   - `error: str | None`：status 非 ok 時的失敗細節。
@@ -314,8 +316,8 @@ async for ev in agent.run_stream("Refactor utils.py"):
   `session` 遵循 `add_creature` 的契約，但會替整張圖建立一個
   terrarium 型的 store。
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`：
-  把已儲存的工作階段恢復進這個運行中的引擎；回傳新的
-  `graph_id`。
+  把已儲存的工作階段恢復進這個運行中的引擎；回傳 `graph_id`。儲存的 id 只要
+  沒被執行中的生物或圖占用就會保留，見[恢復後的 id](../guides/sessions.md#恢復後的-id)。
 - `await engine.attach_session(graph, store)`：把一個
   `SessionStore` 掛到圖上 (傳路徑則就地建立)。
 

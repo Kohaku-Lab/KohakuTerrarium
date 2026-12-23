@@ -201,7 +201,7 @@ class PersistentPlugin(BasePlugin):
         now = self._clock()
         state.last_turn_end = now
         state.clear_check()
-        if interrupted:
+        if interrupted or (event.context or {}).get("turn_stopped"):
             state.paused = True
         elif state.wakes:
             pass

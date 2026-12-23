@@ -64,6 +64,7 @@ kt.packages       # package install / resolve facade (subpackage)
 - LLM：
   - `LLMError(KTError)`：提供商构建或调用失败。
   - `LLMNotConfiguredError(LLMError, ValueError)`：解析不出可用的 LLM（缺 key、未知 profile）。
+  - `UnusableResponseError(LLMError)`：provider 拒绝了请求，或返回了该轮无法使用的响应（始终不符合 schema，或在输出上限内没有写出回答）；带有 `reason`、`category` 与 `keep_text`。
 - 会话：
   - `SessionError(KTError)`：持久化 / 恢复失败。
   - `SessionNotResumableError(SessionError, ValueError)`：文件存在但无法恢复。
@@ -202,7 +203,8 @@ agent = await kt.Agent.build(cfg, tools=[check_stock])
 `run`、`run_stream` 和 `attach` 返回 / 产出的带类型观察接口。
 
 - `TurnResult`：一个完整轮次的结果：
-  - `status: str`：`"ok"` | `"error"` | `"timeout"` | `"interrupted"`。
+  - `status: str`：`"ok"` | `"error"` | `"timeout"` | `"interrupted"` |
+    `"stopped"`（插件结束了该轮；`error` 写明原因，`run` 会返回而不是抛错）。
   - `ok: bool`：属性，即 `status == "ok"`。
   - `text: str`：拼接后的助手文本。
   - `error: str | None`：status 非 ok 时的失败详情。
@@ -310,7 +312,8 @@ async for ev in agent.run_stream("Refactor utils.py"):
   `session` 遵循 `add_creature` 的约定，但为整张图创建一个
   terrarium 类型的存储。
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`：
-  把已保存的会话恢复进当前运行中的引擎；返回新的 `graph_id`。
+  把已保存的会话恢复进当前运行中的引擎；返回 `graph_id`。保存的 id 只要没被
+  运行中的生物或图占用就会保留，见[恢复后的 id](../guides/sessions.md#恢复后的-id)。
 - `await engine.attach_session(graph, store)`：给图挂上一个
   `SessionStore`（或按路径创建一个）。
 

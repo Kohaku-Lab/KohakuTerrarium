@@ -430,7 +430,7 @@ class TestStudioIntegration:
             # introspect: builtin schemas for each module kind expose
             # the curated param surface the editor's option form renders.
             sub_schema = studio.catalog.introspect.builtin_schema("subagents")
-            assert {"max_turns", "interactive", "can_modify"} <= {
+            assert {"max_turns", "timeout", "can_modify"} <= {
                 p["name"] for p in sub_schema["params"]
             }
             plug_schema = studio.catalog.introspect.builtin_schema("plugins")
@@ -1098,7 +1098,18 @@ class TestStudioIntegration:
             )
             doomed_path = str(studio.engine._session_stores[doomed.session_id].path)
 
+            # A closed team of the same recipe is open again beside the new one.
+            early = await studio.sessions.start_terrarium(str(recipe), name="early")
+            early_sid = early.session_id
+            early_path = str(studio.engine._session_stores[early_sid].path)
+            await studio.sessions.stop(early_sid)
             pair = await studio.sessions.start_terrarium(str(recipe), name="pair-run")
+            early = await studio.persistence.resume(early_path)
+            teams = {
+                sid: set(studio.engine.get_graph(sid).creature_ids)
+                for sid in (early_sid, pair.session_id)
+            }
+            assert teams[early_sid] == {"gamma_2", "delta_2"}
             delta = next(c for c in pair.creatures if c["name"] == "delta")
             await studio.service.stop_creature(delta["creature_id"])
 
@@ -1145,7 +1156,7 @@ class TestStudioIntegration:
 
             rows = {Path(r["path"]).name for r in live_sessions().rows()}
             assert Path(gone_path).name not in rows
-            assert len(rows) == 5
+            assert len(rows) == 6
             assert run_state.read_lifecycle(beta_store)["live"] is True
             alpha_store = studio.engine._session_stores[alpha.session_id]
             alpha_path = str(alpha_store.path)
@@ -1188,10 +1199,10 @@ class TestStudioIntegration:
             missing = [o for o in outcomes if o["status"] == "missing"]
             assert [Path(o["path"]).name for o in missing] == [Path(doomed_path).name]
             outcomes = [o for o in outcomes if o["status"] != "missing"]
-            assert [o["status"] for o in outcomes] == ["restored"] * 4
+            assert [o["status"] for o in outcomes] == ["restored"] * 5
             assert [r["claimed_by"] for r in live_sessions().rows()] == [
                 "next-boot"
-            ] * 4
+            ] * 5
             by_session = {o["session_id"]: o for o in outcomes}
             names = {s.session_id: s.name for s in studio.sessions.list()}
             by_name = {names[sid]: o for sid, o in by_session.items()}
@@ -1204,7 +1215,7 @@ class TestStudioIntegration:
                 ["beta"],
             )
             pair_name = next(
-                n for n in by_name if n not in ("alpha", "beta", "epsilon")
+                n for n in by_name if n not in ("alpha", "beta", "epsilon", "early")
             )
             assert pair_name == "pair-run"
 
@@ -1311,6 +1322,8 @@ class TestStudioIntegration:
             assert studio.engine.get_creature(started_cid).is_running is True
             await studio.sessions.stop(started.session_id)
 
+            for sid, team in teams.items():
+                assert studio.engine.get_graph(sid).creature_ids == team
             pair_sid = by_name[pair_name]["session_id"]
             running = {
                 studio.engine.get_creature(cid)

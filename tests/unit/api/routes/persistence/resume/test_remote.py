@@ -30,6 +30,10 @@ def _workspace_resume_boundaries(monkeypatch):
         return {"legacy": False, "ready": True, "members": [], "gaps": []}
 
     monkeypatch.setattr(resume_mod, "_worker_workspace_preflight", ready)
+    for module in (resume_mod, cluster_mod):
+        monkeypatch.setattr(
+            module, "choose_for_saved", lambda path: lambda _taken: {path.stem}
+        )
     canonical = resume_mod.canonical_resume_path
     # Transport fixtures use opaque bytes; retain real missing-file handling.
     monkeypatch.setattr(

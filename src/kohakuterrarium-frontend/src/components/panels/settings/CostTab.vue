@@ -47,7 +47,11 @@ import { useChatStore } from "@/stores/chat"
 const DEFAULT_PRICES = {
   "gpt-4o": { in: 2.5, out: 10 },
   "gpt-4o-mini": { in: 0.15, out: 0.6 },
+  "claude-opus-5-6": { in: 4, out: 20 },
+  "claude-opus-5-5": { in: 4, out: 20 },
   "claude-opus-4-6": { in: 15, out: 75 },
+  "claude-sonnet-5-6": { in: 2, out: 10 },
+  "claude-sonnet-5-5": { in: 2, out: 10 },
   "claude-sonnet-4-6": { in: 3, out: 15 },
   "claude-haiku-4-5": { in: 1, out: 5 },
   o1: { in: 15, out: 60 },

@@ -65,6 +65,7 @@ from kohakuterrarium.terrarium.multi_node.replication import (
     local_broadcast_adapter,
     record_cross_sub,
 )
+from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
     MultiNodeRuntimeOptionsMixin,
 )
@@ -137,6 +138,8 @@ class MultiNodeTerrariumService(
         # :class:`TerrariumOutputWireAdapter` target resolver to route
         # cross-node output-wiring emits without an async hop.
         self._creature_name_cache: dict[str, set[tuple[str, str, str]]] = {}
+        # The starts and resumes now running, with the creature ids they claim.
+        self._id_claims: list[IdClaim] = []
         # Cross-node subscription bookkeeping — keyed by
         # ``(my_node, peer_node, graph_id, channel)`` to a refcount.
         self._cross_subs: dict[tuple[str, str, str, str], int] = {}

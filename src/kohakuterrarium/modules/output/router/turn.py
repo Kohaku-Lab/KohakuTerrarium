@@ -11,7 +11,12 @@ def utc_now() -> str:
 
 
 class TurnObserver(BaseOutputModule):
-    """Track existing processing markers without emitting output."""
+    """Track existing processing markers without emitting output.
+
+    ``outcome`` says how the last turn ended: ``completed``, ``interrupted``,
+    ``stopped`` (a plugin ended it) or ``failed``. An error outranks a stop,
+    and a stop outranks an interrupt.
+    """
 
     started_at: str | None = None
     ended_at: str | None = None
@@ -38,9 +43,12 @@ class TurnObserver(BaseOutputModule):
         if self.started_at is None or self.ended_at is not None:
             return
         if activity_type in ("processing_error", "turn_error"):
-            if metadata.get("error_type") != "CompactError":
+            if metadata.get("stopped"):
+                if self.outcome != "failed":
+                    self.outcome = "stopped"
+            elif metadata.get("error_type") != "CompactError":
                 self.outcome = "failed"
-        elif activity_type == "interrupt" and self.outcome != "failed":
+        elif activity_type == "interrupt" and self.outcome == "completed":
             self.outcome = "interrupted"
 
     def read(

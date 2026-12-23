@@ -66,7 +66,11 @@ async def inherit_plugin_options(
     for plugin in _enabled_plugins(parent_agent):
         name = plugin.name
         options = plugin.options_for_child(
-            _configured_options(child_agent, name), working_dir
+            _configured_options(child_agent, name),
+            working_dir,
+            active=manager is not None
+            and manager.get_plugin(name) is not None
+            and manager.is_enabled(name),
         )
         if options is None:
             continue

@@ -83,7 +83,7 @@ async def apply_recipe(
     if creature_builder is not None and io != "config":
         raise ValueError("Custom creature builders must select their own I/O")
     config = _resolve_recipe(recipe)
-    logical_names = _validate_logical_names(config)
+    logical_names = recipe_names(config)
     declared_aliases = _validate_declared_name_aliases(config)
     builder = creature_builder or partial(build_creature, io=io)
     use_default_builder = creature_builder is None
@@ -123,7 +123,7 @@ async def apply_recipe(
             )
 
 
-def _validate_logical_names(config: TerrariumConfig) -> list[str]:
+def recipe_names(config: TerrariumConfig) -> list[str]:
     """Return recipe logical names, rejecting names that make wiring ambiguous."""
     names = [creature.name for creature in config.creatures]
     duplicates = sorted(name for name, count in Counter(names).items() if count > 1)

@@ -138,6 +138,9 @@ class ResponseStreamError(LLMError):
         "response_incomplete": "The provider reported that the response is incomplete.",
     }
 
+    # Text streamed before the failure stays in the conversation.
+    keep_text = True
+
     def __init__(
         self, code: str = "response_unconfirmed", *, context_overflow: bool = False
     ) -> None:
@@ -156,6 +159,40 @@ class ResponseStreamError(LLMError):
             "response_incomplete": "incomplete",
         }[self.code]
         return {"code": self.code, "outcome": outcome, "retry_safety": "no_retry"}
+
+
+class UnusableResponseError(LLMError):
+    """The provider answered with nothing the turn may use, or declined to answer.
+
+    ``reason`` is the provider's stop reason or error code, and ``category`` the
+    policy area of a declined request when the provider names one.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason: str,
+        category: str = "",
+        context_overflow: bool = False,
+        keep_text: bool = False,
+    ) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.category = category
+        # Text streamed before the end stays in the conversation.
+        self.keep_text = keep_text
+        # The context window was full before the model wrote an answer.
+        self.context_overflow = context_overflow
+
+    @property
+    def response_outcome(self) -> dict[str, str]:
+        return {
+            "code": "response_unusable",
+            "outcome": "unusable",
+            "reason": self.reason,
+            "retry_safety": "no_retry",
+        }
 
 
 class MediaReferenceError(LLMError):
@@ -196,17 +233,6 @@ class GraphManifestVersionError(GraphManifestError):
             field="version",
         )
         self.version = version
-
-
-class GraphManifestCollisionError(GraphManifestError):
-    """A saved graph or creature identifier collides with the target engine."""
-
-    def __init__(self, field: str, value: str) -> None:
-        super().__init__(
-            f"Live-graph manifest {field} {value!r} already exists",
-            field=field,
-        )
-        self.value = value
 
 
 class GraphManifestPersistenceError(GraphManifestError):

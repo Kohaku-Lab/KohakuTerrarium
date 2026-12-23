@@ -110,6 +110,7 @@ def _result_to_settlement(result: Any) -> Settlement:
         # Stops and interrupts are transient, so they must not consume the hard
         # failure budget.
         return Settlement(SettlementStatus.INTERRUPTED, detail)
+    # A turn a plugin stopped counts as a failed attempt, like an error or a timeout.
     detail["error"] = getattr(result, "error", None) or status
     return Settlement(SettlementStatus.ERROR, detail)
 
@@ -386,30 +387,40 @@ class DriveRuntime:
             return
 
     async def _remap_resumed_assignees(self, graph_id: str) -> None:
-        """Remap persisted assignees to resumed creature IDs when unambiguous."""
+        """Remap persisted assignees and owners to the ids of resumed creatures."""
         manager = self._registry.peek(graph_id)
         graph = self._engine._topology.graphs.get(graph_id)
         if manager is None or graph is None:
             return
         live_ids = set(graph.creature_ids)
         by_name: dict[str, list[str]] = {}
+        resumed_as: dict[str, str] = {}
         for cid in live_ids:
             creature = self._engine._creatures.get(cid)
             if creature is None:
                 continue
+            for former in getattr(creature, "former_ids", ()):
+                if former not in live_ids:
+                    resumed_as[former] = cid
             by_name.setdefault(_clean_creature_name(record_key(creature)), []).append(
                 cid
             )
         # Filtering by the current graph ID would omit persisted rows that still
         # carry the pre-resume graph identity.
         for record in await manager.list_drives(DriveQuery(include_terminal=False)):
+            if record.owner.kind == "creature" and record.owner.identity in resumed_as:
+                record = await manager.remap_owner(record.drive_id, resumed_as)
             assignment = await manager.get_assignment(record.drive_id)
             if assignment is None or assignment.assignee_creature_id is None:
                 continue
             old_id = assignment.assignee_creature_id
             if old_id in live_ids:
                 continue
-            candidates = by_name.get(_decode_creature_name(old_id), [])
+            candidates = (
+                [resumed_as[old_id]]
+                if old_id in resumed_as
+                else by_name.get(_decode_creature_name(old_id), [])
+            )
             if len(candidates) == 1:
                 await manager.remap_assignee(
                     record.drive_id, candidates[0], graph_id=graph_id

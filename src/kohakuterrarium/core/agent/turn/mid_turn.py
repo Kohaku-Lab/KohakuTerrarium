@@ -134,6 +134,7 @@ class AgentMidTurnMixin:
                     owed.discard(getattr(evt, "job_id", "") or "")
         if not pairs:
             return 0
+        self._note_turn_events([evt for evt, _ in pairs])
 
         combined = coalesce_user_contents([c for _, c in pairs])
         # A single completion arriving while siblings still run reads

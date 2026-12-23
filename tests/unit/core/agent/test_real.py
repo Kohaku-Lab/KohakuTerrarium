@@ -23,7 +23,11 @@ from unittest.mock import Mock
 
 import pytest
 
-from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.errors import (
+    ConflictError,
+    ResponseStreamError,
+    UnusableResponseError,
+)
 from kohakuterrarium.parsing import SubAgentCallEvent
 from kohakuterrarium.bootstrap import llm as bootstrap_llm
 from kohakuterrarium.core.agent import Agent
@@ -2354,7 +2358,17 @@ class TestRestoreTriggers:
 
 
 class TestOutputWiringEmit:
-    async def test_failed_response_does_not_publish_content(self, make_agent):
+    @pytest.mark.parametrize(
+        "error",
+        [
+            ResponseStreamError(),
+            UnusableResponseError("declined", reason="refusal"),
+            UnusableResponseError("declined", reason="refusal", keep_text=True),
+        ],
+    )
+    async def test_failed_or_unusable_response_does_not_publish_content(
+        self, make_agent, error
+    ):
         agent = make_agent()
         llm = InterruptedResponseLLM(
             [
@@ -2364,6 +2378,7 @@ class TestOutputWiringEmit:
                 ScriptEntry("", match="incomplete response"),
             ]
         )
+        llm.error = error
         agent.llm = agent.controller.llm = llm
         content = OutputWiringEntry(to="receiver")
         ping = OutputWiringEntry(to="observer", with_content=False)
@@ -2496,9 +2511,8 @@ class TestOutputWiringEmit:
 
     async def test_emit_not_stranded_by_unrelated_or_persistent_job(self, make_agent):
         # Critic Failure A: a running job that THIS turn did NOT dispatch as
-        # deliverable background work (a persistent stateful tool, an
-        # interactive sub-agent, or work from a prior turn) must NOT strand
-        # the wire — otherwise the creator gets NO output at all.
+        # deliverable background work (a persistent stateful tool, or work
+        # from a prior turn) must NOT strand the wire — otherwise the creator gets NO output at all.
         from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobType
         from kohakuterrarium.core.output_wiring import OutputWiringEntry
 
@@ -2870,13 +2884,9 @@ class TestPluginVeto:
         try:
             await agent._process_event(create_user_input_event("hi"))
             assert tool.calls == []
-            queue = agent.controller._event_queue
-            queued = []
-            while not queue.empty():
-                queued.append(queue.get_nowait())
-            assert [(e.type, e.content) for e in queued] == [
-                ("tool_complete", "[veto] vetoed by policy")
-            ]
+            assert not agent.controller.has_pending_events()
+            assert agent.llm.call_count == 2
+            assert "[veto] vetoed by policy" in str(agent.llm.call_log[1][-1])
         finally:
             await agent.stop()
 
@@ -4302,11 +4312,14 @@ class TestDispatchSubAgentEventDirect:
         mgr.register(_VetoSA())
         agent.plugins = mgr
         evt = SubAgentCallEvent(name="explore", args={"task": "x"}, raw="")
+        handles = {}
         await agent.start()
         try:
             await agent._dispatch_subagent_event(
-                evt, agent.controller, {}, [], {}, False
+                evt, agent.controller, handles, [], {}, False
             )
+            (handle,) = handles.values()
+            assert (await handle.wait()).error == "blocked"
         finally:
             await agent.stop()
 

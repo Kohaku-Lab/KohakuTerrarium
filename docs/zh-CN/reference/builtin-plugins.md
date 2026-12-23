@@ -20,7 +20,7 @@ KohakuTerrarium 附带以下运行时插件。它们在框架里没有任何特�
 |------|----------|-------|------|
 | [`sandbox`](#sandbox) | 1 | `pre_tool_execute`、`runtime_services`、`on_load` | 文件 / 网络 / 子行程能力闸门。 |
 | [`budget`](#budget) | 5 | `pre_llm_call`、`post_llm_call`、`pre_tool_execute`、`pre_subagent_run`、`get_prompt_content` | 回合 / 工具呼叫 / 墙钟预算记账。 |
-| [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_event` | 阻挡一直以同样方式失败的工具调用。 |
+| [`repeat_guard`](#repeat_guard) | 10 | `pre_tool_execute`、`post_tool_execute`、`on_call_end`、`on_event` | 阻挡一直以同样方式失败的工具调用；结束反复发出被拒绝调用的回合。 |
 | [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：让 agent 持续处理任务、自行唤醒，直到任务完成的模式。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 token LLM 呼叫之后触发 context 压缩。 |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互动式使用者批准工具呼叫。 |
@@ -202,14 +202,15 @@ plugins:
 
 ## `repeat_guard`
 
-阻止模型反复发出一直失败的同一个工具调用。默认开启。
+阻止模型反复发出一直失败的同一个工具调用，并结束反复发出被拒绝调用的回合。默认开启。
 实现：`src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`。
 
 ### Options
 
 | Option | 类型 | 预设 | 用途 |
 |--------|------|------|------|
-| `repeat_failures` | int ≥ 0 | 3 | 同一个调用以相同参数、相同错误连续失败这么多次后，阻挡下一次相同调用。`0` 表示关闭。 |
+| `repeat_failures` | int ≥ 0 | 3 | 同一个调用以相同参数、相同错误连续失败这么多次后，阻挡下一次相同调用。`0` 表示关闭这项阻挡。 |
+| `repeat_refusals` | int ≥ 0 | 10 | 同一个调用被拒绝这么多次、且其间没有任何成功的调用时，结束该回合。`0` 表示永不结束。 |
 
 ### 行为
 
@@ -232,7 +233,19 @@ plugins:
   改变任何一个参数的调用照常执行。
 - **范围**：计数属于插件实例。每个 agent、每次子 agent 执行都有自己的实例，
   共用同一个工具也不会互相影响。被其他插件（`sandbox`、`budget`、`permgate`）
-  阻挡的调用没有执行，不计入。计数不随 session 保存。
+  阻挡的调用没有执行，不算失败，而算拒绝；`sandbox`
+  在 `bash` 内部拒绝启动的命令则两者都算。计数不随 session 保存。
+- **拒绝**：没有执行的工具或子 agent 调用：被插件阻挡（包含本插件）、工具不存在或已
+  关闭，或子 agent 无法启动。拒绝按调用分别计数：两个被拒绝的调用交替出现时，各自都会
+  达到上限；使用者拒绝多个不同的请求则不会结束回合。任何成功的调用、每个新回合都会把
+  全部计数归零；执行了但失败的调用不会。
+- **结束回合**：达到 `repeat_refusals` 时不再请求模型。使用者会看到
+  `Stopped: the same call was refused 10 times (bash)`，`agent.run()` 返回
+  `status == "stopped"` 的结果，agent 等待下一个输入。模型会连同该输入一起读到被拒绝的
+  结果。子 agent 会结束该次执行，父 agent 会读到原因。`/persistent` 会暂停到使用者的
+  下一条消息。
+- **不涵盖**：每次都改变参数的模型（请设置 `max_iterations`），以及循环在
+  外部程序中运行的 agent。
 
 ### 范例
 
@@ -240,7 +253,8 @@ plugins:
 plugins:
   - name: repeat_guard
     options:
-      repeat_failures: 5   # 0 表示关闭；`enabled: false` 移除插件
+      repeat_failures: 5   # 0 表示关闭这项阻挡
+      repeat_refusals: 20  # 0 表示永不结束回合；`enabled: false` 移除插件
 ```
 
 ## `persistent`
@@ -276,7 +290,7 @@ creature，并随 session 一起保存。
 - **完成确认**：回合结束时若没有排唤醒，也没有后台任务，会问 agent 一次任务
   是否完成。它没有调用工具就回答，之后就不再排任何东西，直到下一个回合。
   它继续做事的话，那段工作结束时会再问一次。
-- **中断**：中断 agent 会暂停模式。待触发的唤醒会保留，但在用户下一条消息
+- **中断**：中断 agent 会暂停模式，插件结束的回合也一样（见 [`repeat_guard`](#repeat_guard)）。待触发的唤醒会保留，但在用户下一条消息
   之前不会触发；下一条消息会恢复模式。这与 [goal](../guides/goal.md) 的规则相同。
 - **Resume**：resume 之后模式维持原状。session 关闭期间到期的唤醒，会在 agent
   开始运行后触发，消息中会写明逾期多久。
@@ -351,6 +365,14 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 子代理遵循父 agent 的把关：问题在父 agent 的输出上出现，并写明是哪个子代理。
 父 agent 没有 output router 时会拒绝该调用。见
 [父代理的策略](../guides/sub-agents.md#父代理的策略)。
+
+由带 permgate 的 creature 派生出来的 creature（`group_add_node`、
+`group_spawn_child`）也运行 permgate，它再派生的也一样。它以派生当下派生者的
+选项为起点，即使自身配置没有启用 permgate。自身配置只能更严格：只有两边都放行
+的工具才不询问，`timeout_s` 取较短的一方。「Always allow」不会传下去。问题出现在
+派生的 creature 自己的输出上，creature 列表会显示它在等待。没有人能回答时，调用
+会等到 `timeout_s` 到时为止。没有 permgate 的派生者不传递任何设置。由用户启动的
+creature 不受影响。
 
 网页 UI 与 TUI 把批准渲染成输出流上的内联 prompt；CLI 也透过同一个
 output bus 出场，并经由 input loop 回覆。没有使用者介面的无头部署应该

@@ -3,7 +3,7 @@
 from copy import deepcopy
 from typing import Any
 
-from kohakuterrarium.errors import ResponseStreamError
+from kohakuterrarium.errors import ResponseStreamError, UnusableResponseError
 from kohakuterrarium.llm.message import ContentPart, TextPart
 from kohakuterrarium.modules.output.event import OutputEvent
 
@@ -30,10 +30,12 @@ async def begin_assistant(controller: Any) -> None:
 
 
 async def record_incomplete_assistant(
-    controller: Any, content: str, error: ResponseStreamError
+    controller: Any,
+    content: str,
+    error: ResponseStreamError | UnusableResponseError,
 ) -> None:
-    """Retain text received before a typed response stream failure."""
-    if not content:
+    """Retain the text of an answer that failed or that the turn may not use."""
+    if not content or not error.keep_text:
         return
     controller._completed_assistant_message = controller.conversation.append(
         "assistant", content, metadata={"response_outcome": error.response_outcome}

@@ -428,7 +428,7 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 ### 執行中 creature 的模組
 
 模組是執行中 creature 可在執行時設定的部分：外掛、provider 原生工具（`native_tool`）或一般工具（`tool`）。
-`{creature_id}` 接受 creature id 或其顯示名稱。
+`{creature_id}` 接受 creature id、其顯示名稱，或該生物在工作階段恢復之前用過的 id。
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/modules`
 

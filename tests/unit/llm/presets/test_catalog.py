@@ -118,9 +118,9 @@ class TestGetAllPresets:
 
 class TestResolveAlias:
     def test_short_friendly_alias(self):
-        assert resolve_alias("opus") == ("anthropic", "claude-opus-5.5")
+        assert resolve_alias("opus") == ("anthropic", "claude-opus-5.6")
         assert resolve_alias("fable") == ("anthropic", "claude-fable-5.2")
-        assert resolve_alias("sonnet") == ("anthropic", "claude-sonnet-5.5")
+        assert resolve_alias("sonnet") == ("anthropic", "claude-sonnet-5.6")
         assert resolve_alias("gpt6") == ("codex", "gpt-6-astra")
         assert resolve_alias("kimi-code") == ("kimi-code", "kimi-for-coding")
         assert resolve_alias("glm-coding") == ("glm-coding", "glm-5.3")

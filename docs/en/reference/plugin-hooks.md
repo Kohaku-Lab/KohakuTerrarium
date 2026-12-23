@@ -117,6 +117,14 @@ refresh.
 | `pre_tool_dispatch` | `async pre_tool_dispatch(call: ToolCallEvent, context: PluginContext) -> ToolCallEvent \| None` | After parsing, before executor submission. | `None` keeps the call; a returned event rewrites tool name/args. May raise `PluginBlockError`. |
 | `pre_tool_execute` | `async pre_tool_execute(args: dict, **kwargs) -> dict \| None` | Just before tool execution. | `None` keeps `args`; a new dict replaces them. May raise `PluginBlockError`. `kwargs` include `tool_name`, `job_id`. |
 | `post_tool_execute` | `async post_tool_execute(result: ToolResult, **kwargs) -> ToolResult \| None` | After a tool completes (including error results). | `None` keeps the result; a new `ToolResult` replaces it. `kwargs` include `tool_name`, `job_id`, `args`. |
+| `on_call_end` | `async on_call_end(call: CallEnd) -> StopTurn \| None` | A tool or sub-agent call is over, refused ones included; before the next request to the model. | `None` changes nothing. `StopTurn(reason)` ends the turn: the model is not asked again, the user reads `Stopped: <reason>`, and the agent waits for the next input. |
+
+`CallEnd` and `StopTurn` come from `kohakuterrarium.modules.plugin`. A `CallEnd`
+has `kind` (`"tool"` or `"subagent"`), `name`, `args`, `ran` (false when the call
+was refused or could not start), `success` and `error`. A cancelled call is not
+reported. When new input from outside joined the turn, a `StopTurn` is ignored so
+that the input is answered. In a sub-agent the hook ends the run, and the parent
+reads the reason in the result.
 
 ---
 
@@ -148,6 +156,13 @@ private to that run; they do not approve tools for the parent or for siblings.
 `copied_to_subagents = False` (default: `True`) keeps a plugin listed in the
 parent's `default_plugins` from being instantiated again in each sub-agent.
 `permgate` sets it, because only the parent has an output to ask on.
+
+A creature spawned with `group_add_node` or `group_spawn_child` has plugins of
+its own. `options_for_child(configured, working_dir, *, active) -> dict | None`
+returns the options it must run this plugin with, applied before it starts and
+saved in its session; `configured` is what the child's config sets, `active`
+whether that config runs the plugin. The default `None` passes nothing on.
+`sandbox` and `permgate` implement it.
 
 This is an authorization contract for tools the guards understand, not an
 OS-level sandbox or automatic containment of arbitrary custom tool code.

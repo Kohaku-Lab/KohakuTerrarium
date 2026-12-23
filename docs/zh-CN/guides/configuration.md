@@ -173,7 +173,6 @@ subagents:
     type: custom
     module: ./subagents/critic.py
     config: CRITIC_CONFIG
-    interactive: true       # 跨父回合持续活著
     can_modify: true
 ```
 

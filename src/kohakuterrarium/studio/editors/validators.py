@@ -48,7 +48,6 @@ class SubAgentConfigItemIn(BaseModel):
     description: str | None = None
     tools: list[str] = Field(default_factory=list)
     can_modify: bool = False
-    interactive: bool = False
     # Empty values inherit the parent model. Config parsing moves this selector
     # into ``options`` because subagent bootstrap reads it there.
     model: str = ""

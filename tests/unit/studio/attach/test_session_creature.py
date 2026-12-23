@@ -9,7 +9,9 @@ from kohakuterrarium.studio.attach.session_creature import (
 )
 
 
-def _info(creature_id, name, graph_id, *, privileged=False, config="", former=()):
+def _info(
+    creature_id, name, graph_id, *, privileged=False, config="", former=(), ids=()
+):
     return SimpleNamespace(
         creature_id=creature_id,
         name=name,
@@ -17,6 +19,7 @@ def _info(creature_id, name, graph_id, *, privileged=False, config="", former=()
         is_privileged=privileged,
         config_name=config,
         former_names=former,
+        former_ids=ids,
     )
 
 
@@ -54,6 +57,15 @@ class TestPickCreature:
         assert pick_creature([renamed], "alice") is renamed
         current = _info("b_1", "alice", "g")
         assert pick_creature([renamed, current], "alice") is current
+
+    def test_the_id_of_an_earlier_run_counts_in_one_session_when_it_is_unique(self):
+        resumed = _info("a_2", "zed", "g", ids=("a", "both"))
+        other = _info("b_2", "bob", "g", ids=("both",))
+        assert pick_creature([resumed, other], "a") is resumed
+        assert pick_creature([resumed, other], "a", one_session=False) is None
+        assert pick_creature([resumed, other], "both") is None
+        current = _info("c_1", "a", "g")
+        assert pick_creature([resumed, current], "a") is current
 
     def test_no_match(self):
         assert pick_creature([_info("a_1", "a", "g")], "root") is None

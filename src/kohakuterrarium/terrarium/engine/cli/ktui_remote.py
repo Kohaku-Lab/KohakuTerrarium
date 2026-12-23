@@ -15,6 +15,7 @@ from kohakuterrarium.builtins.ktui.launcher import pick_running
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
 from kohakuterrarium.builtins.ktui.servers import running_sessions, server_url
 from kohakuterrarium.builtins.ktui.shell import KtuiShell
+from kohakuterrarium.llm.scripted_server import require_scripted_server
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     RENDERER_ENV,
     ktui_unavailable,
@@ -121,6 +122,7 @@ def attach_cli(
         print(reason, file=sys.stderr)
         return 1
     base = server_url(url)
+    require_scripted_server(base)
 
     async def main() -> int:
         chosen = await _choose(base, session_id)

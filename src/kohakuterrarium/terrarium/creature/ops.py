@@ -46,6 +46,7 @@ from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
+from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
@@ -724,7 +725,7 @@ def chat_history_for(engine: Terrarium, creature_id: str) -> dict[str, Any]:
         getattr(agent, "session_store", None), record_key(creature), live_jobs
     )
     if not events:
-        fallback = engine._session_stores.get(creature.graph_id)
+        fallback = readable_store(engine, creature.graph_id)
         events = _resumable_events(fallback, record_key(creature), live_jobs)
     return {
         "creature_id": creature_id,
@@ -766,7 +767,7 @@ async def chat_branches_for(
         getattr(agent, "session_store", None), record_key(creature), live_jobs
     )
     if not events:
-        fallback = engine._session_stores.get(creature.graph_id)
+        fallback = readable_store(engine, creature.graph_id)
         events = await _resumable_events_off_loop(
             fallback, record_key(creature), live_jobs
         )

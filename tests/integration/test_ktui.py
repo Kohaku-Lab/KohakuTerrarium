@@ -1116,10 +1116,12 @@ class TestKtuiWorkflow:
             options = guard.get_options()
             app.inject({"key": "enter"})
             await says("repeat_guard · options for helper")
-            app.inject({"text": "x w/ "}, {"key": "enter"})
+            app.inject({"text": "x w/ "}, {"key": "enter"}, {"key": "enter"})
             await says("takes a whole number")
             assert guard.get_options() == options, "nothing was set"
-            app.inject({"key": "ctrl+u"}, {"text": "7"}, {"key": "enter"})
+            app.inject(
+                {"key": "ctrl+u"}, {"text": "7"}, {"key": "enter"}, {"key": "enter"}
+            )
             await _until(
                 lambda: guard.get_options()["repeat_failures"] == 7, "the number set"
             )

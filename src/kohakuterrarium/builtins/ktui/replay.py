@@ -197,6 +197,10 @@ class _Replay:
             case "session_info":
                 usage.max_context = int(data.get("max_context", 0) or usage.max_context)
                 usage.model = data.get("llm_name") or data.get("model") or usage.model
+            case "processing_error":
+                self.flush_text()
+                label = data.get("error_type") or "Error"
+                view.render("error", f"{label}: {data.get('error', '')}")
             case "compact_complete":
                 self.flush_text()
                 view.render(
