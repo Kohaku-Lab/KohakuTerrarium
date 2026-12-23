@@ -358,13 +358,17 @@ def pytest_configure(config):
 
 
 @pytest.fixture(autouse=True)
-def _no_stderr_logging_left_on():
-    """Take off the log handler of a test that ran a command.
+def _logging_as_before():
+    """Undo the logging that a test which ran a command left on.
 
-    It holds the error stream of that test, which is closed for the next one.
+    Its handler holds the error stream of that test, which is closed for the next one;
+    its level would hide the records of the next one.
     """
+    kt = logging.getLogger("kohakuterrarium")
+    level = kt.level
     yield
     disable_stderr_logging()
+    kt.setLevel(level)
 
 
 @pytest.fixture(autouse=True)
