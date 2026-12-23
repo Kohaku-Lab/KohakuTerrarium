@@ -7,7 +7,7 @@ then until the controller has everything; stores remain available for resume.
 
 import asyncio
 from collections.abc import Awaitable, Callable, Collection, Mapping
-from functools import partial
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -52,6 +52,17 @@ DEFAULT_WORKER_SESSION_DIR = Path.home() / ".kohakuterrarium" / "sessions"
 _LAST_EVENTS_SECONDS = 3.0
 
 
+@dataclass
+class _Ending:
+    """A session that no longer runs and is still being sent.
+
+    ``records`` is set once the controller has its records, or cannot get them.
+    """
+
+    records: asyncio.Event = field(default_factory=asyncio.Event)
+    task: asyncio.Task | None = None
+
+
 class WorkerSessionAttacher:
     """Tracks SessionStore + Tee pairs for one worker engine.
 
@@ -72,8 +83,9 @@ class WorkerSessionAttacher:
         self._session_dir = Path(session_dir or _default_worker_session_dir())
         self._session_dir.mkdir(parents=True, exist_ok=True)
         self._graph_tees: dict[str, SessionEventTee] = {}
-        # Sessions that no longer run and are still being sent.
-        self._ending: dict[str, asyncio.Task] = {}
+        self._ending: dict[str, _Ending] = {}
+        # By file, the sessions that ran before a restart.
+        self._ran_before: dict[str, str] = {}
         self._catching_up: asyncio.Task | None = None
         self._listed = PathList(
             self._session_dir / f"mirrored-{quote(worker_name, safe='')}.json"
@@ -87,6 +99,7 @@ class WorkerSessionAttacher:
             self._session_dir / f".kt-waiting-{quote(worker_name, safe='')}.db"
         )
         engine._ended_session = self._listed.get
+        engine._records_sent = self.records_sent
         # adopt_session bypasses the per-creature attach hook, so observe direct
         # store registration to install a tee for resumed graphs.
         self._wrap_engine_session_stores()
@@ -149,10 +162,11 @@ class WorkerSessionAttacher:
 
         async def finish() -> None:
             await pump
-            await self._confirm(graph_id)
+            if tee.artifacts_sent:
+                await self._confirm(graph_id)
 
-        task = self._keep_until_done(graph_id, finish)
-        task.add_done_callback(lambda _: pump.cancel())
+        ending = self._keep_until_done(graph_id, finish, tee.records_sent)
+        ending.task.add_done_callback(lambda _: pump.cancel())
 
     async def _confirm(self, graph_id: str) -> None:
         """Take a session off the list once the controller has all of it."""
@@ -161,9 +175,13 @@ class WorkerSessionAttacher:
             self._listed.remove(graph_id)
 
     def _keep_until_done(
-        self, graph_id: str, work: Callable[[], Awaitable[None]]
-    ) -> asyncio.Task:
+        self,
+        graph_id: str,
+        work: Callable[[], Awaitable[None]],
+        records: asyncio.Event,
+    ) -> _Ending:
         """Run ``work`` as the end of ``graph_id``; one that fails stays listed."""
+        ending = _Ending(records)
 
         async def run() -> None:
             try:
@@ -175,11 +193,43 @@ class WorkerSessionAttacher:
                     exc_info=True,
                 )
             finally:
-                if self._ending.get(graph_id) is task:
+                records.set()
+                if self._ending.get(graph_id) is ending:
                     del self._ending[graph_id]
 
-        task = self._ending[graph_id] = asyncio.get_running_loop().create_task(run())
-        return task
+        self._ending[graph_id] = ending
+        ending.task = asyncio.get_running_loop().create_task(run())
+        return ending
+
+    async def records_sent(self, session_id: str) -> None:
+        """Return once the controller has every record of a session that ended here.
+
+        One that runs, or that nobody here knows, is not waited for.
+        """
+        if session_id in self._graph_tees:
+            return
+        ending = self._ending.get(session_id)
+        if ending is None and (path := self._listed.get(session_id)) is not None:
+            ending = self._complete(session_id, path)
+        if ending is not None:
+            await ending.records.wait()
+
+    def _complete(self, session_id: str, path: Path) -> _Ending:
+        """Bring the mirror of a session up to date from its file."""
+        records = asyncio.Event()
+
+        async def complete() -> None:
+            whole = await complete_mirror(
+                self._node,
+                session_id,
+                path,
+                session_at=self._session_at,
+                records_sent=records,
+            )
+            if whole:
+                self._listed.remove(session_id)
+
+        return self._keep_until_done(session_id, complete, records)
 
     def _session_at(self, path: str) -> str | None:
         """The session whose file is ``path``."""
@@ -188,7 +238,8 @@ class WorkerSessionAttacher:
             *self._listed.items(),
         ]
         wanted = Path(path).resolve()
-        return next((sid for sid, at in known if Path(at).resolve() == wanted), None)
+        found = next((sid for sid, at in known if Path(at).resolve() == wanted), None)
+        return found or self._ran_before.get(str(Path(path).absolute()))
 
     def _new_tee(self, graph_id: str, store: SessionStore, **held) -> None:
         """Record that the graph's session runs here, and mirror its store from now on."""
@@ -215,32 +266,22 @@ class WorkerSessionAttacher:
         if await mirror_ends(self._node, session_id) is None:
             raise RuntimeError(f"the controller did not take {session_id!r}")
         self._listed.add(session_id, path)
-
-        async def complete() -> None:
-            await complete_mirror(self._node, session_id, path)
-            self._listed.remove(session_id)
-
-        self._keep_until_done(session_id, complete)
+        self._complete(session_id, Path(path))
 
     def catch_up(self) -> None:
         """Start completing the mirrors of sessions that ran before a restart."""
         waiting = [
             item for item in self._listed.items() if item[0] not in self._graph_tees
         ]
-        known = {str(path): session_id for session_id, path in waiting}
-
-        def session_at(path: str) -> str | None:
-            return known.get(str(Path(path).absolute())) or self._session_at(path)
-
-        async def complete(session_id: str, path: Path) -> None:
-            await complete_mirror(self._node, session_id, path, session_at=session_at)
-            self._listed.remove(session_id)
+        self._ran_before = {str(path): session_id for session_id, path in waiting}
 
         async def complete_all() -> None:
             for session_id, path in waiting:
-                if session_id not in self._graph_tees:
-                    work = partial(complete, session_id, path)
-                    await asyncio.wait([self._keep_until_done(session_id, work)])
+                if session_id in self._graph_tees or session_id not in self._listed:
+                    continue
+                ending = self._ending.get(session_id)
+                ending = ending or self._complete(session_id, path)
+                await asyncio.wait([ending.task])
 
         self._catching_up = asyncio.get_running_loop().create_task(complete_all())
 
@@ -255,7 +296,8 @@ class WorkerSessionAttacher:
 
         async def arrive() -> None:
             sending = [tee.finish() for tee in self._graph_tees.values()]
-            if waiting := [*filter(None, sending), *self._ending.values()]:
+            ending = [one.task for one in self._ending.values()]
+            if waiting := [*filter(None, sending), *ending]:
                 await asyncio.gather(*waiting, return_exceptions=True)
                 await mirror_ends(self._node, next(iter(self._graph_tees), "none"))
 
@@ -421,8 +463,8 @@ class WorkerSessionAttacher:
         """Stop mirroring a graph at once, whatever is still unsent."""
         if (tee := self._graph_tees.pop(graph_id, None)) is not None:
             tee.detach()
-        if (task := self._ending.pop(graph_id, None)) is not None:
-            task.cancel()
+        if (ending := self._ending.pop(graph_id, None)) is not None:
+            ending.task.cancel()
         self._listed.remove(graph_id)
 
     async def undo_graph(self, graph_id: str) -> None:
@@ -452,8 +494,8 @@ class WorkerSessionAttacher:
         """Stop all mirroring at once."""
         if self._catching_up is not None:
             self._catching_up.cancel()
-        for task in list(self._ending.values()):
-            task.cancel()
+        for ending in list(self._ending.values()):
+            ending.task.cancel()
         for tee in self._graph_tees.values():
             tee.detach()
         self._ending.clear()

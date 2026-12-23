@@ -26,6 +26,7 @@ from kohakuterrarium.api.routes.persistence.resume.limits import (
     ResumeFolders,
     limit_resume,
 )
+from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.readonly.ends import saved_event_ends
@@ -324,6 +325,7 @@ async def resume_cluster(
     for member in ordered:
         if member.sid in running:
             continue
+        await wait_for_the_rest(service, paths[member.sid])
         chosen = folders[member.sid] = await limit_resume(
             work,
             paths[member.sid],
