@@ -17,10 +17,10 @@
       <el-button size="small" type="primary" :loading="loading" :disabled="!query.trim()" @click="runSearch">{{ t("sessionViewer.find.search") }}</el-button>
     </div>
 
-    <!-- Type chips (post-filter on results) -->
+    <!-- Type chips -->
     <div class="flex items-center gap-1 flex-wrap text-[11px]">
       <span class="text-warm-400 mr-1">{{ t("sessionViewer.trace.filters.types") }}:</span>
-      <button v-for="chip in TYPE_CHIPS" :key="chip" class="px-1.5 py-0.5 rounded border" :class="activeChip === chip ? 'border-iolite bg-iolite/10 text-iolite' : 'border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700'" @click="toggleChip(chip)">{{ chip }}</button>
+      <button v-for="(_, chip) in TYPE_CHIPS" :key="chip" class="px-1.5 py-0.5 rounded border" :class="activeChip === chip ? 'border-iolite bg-iolite/10 text-iolite' : 'border-warm-300 dark:border-warm-700 text-warm-500 hover:text-warm-700'" @click="toggleChip(chip)">{{ chip }}</button>
     </div>
 
     <!-- Empty-state banner: Semantic/Hybrid on an un-indexed session -->
@@ -78,7 +78,15 @@ const detail = useSessionDetailStore()
 const router = useRouter()
 const route = useRoute()
 
-const TYPE_CHIPS = ["text", "tool", "subagent", "user", "assistant"]
+// The event types each chip asks for.
+const TYPE_CHIPS = {
+  user: ["user"],
+  text: ["text"],
+  tool: ["tool_call", "tool_result"],
+  subagent: ["subagent"],
+  channel: ["channel"],
+  trigger: ["trigger"],
+}
 
 const query = ref("")
 const mode = ref("auto")
@@ -90,6 +98,8 @@ const submitted = ref(false)
 const results = ref([])
 const hasIndex = ref(false)
 const buildModalOpen = ref(false)
+// The latest search; answers to earlier ones are dropped.
+let searches = 0
 
 const agents = computed(() => detail.agents || [])
 
@@ -123,15 +133,14 @@ function onIndexBuilt() {
 }
 
 const filteredResults = computed(() => {
-  if (!activeChip.value) return results.value
-  return results.value.filter((r) => {
-    const t2 = String(r.block_type || "").toLowerCase()
-    return t2.includes(activeChip.value)
-  })
+  // An older server ignores the types it is asked for.
+  const types = TYPE_CHIPS[activeChip.value]
+  return types ? results.value.filter((r) => types.includes(r.block_type)) : results.value
 })
 
 function toggleChip(chip) {
   activeChip.value = activeChip.value === chip ? "" : chip
+  if (submitted.value) runSearch()
 }
 
 function badgeClass(type) {
@@ -145,6 +154,7 @@ function badgeClass(type) {
 async function runSearch() {
   const q = query.value.trim()
   if (!q || !detail.name) return
+  const mine = ++searches
   loading.value = true
   submitted.value = true
   error.value = ""
@@ -154,17 +164,21 @@ async function runSearch() {
       mode: mode.value,
       k: 50,
       agent: agent.value || null,
+      types: TYPE_CHIPS[activeChip.value],
     })
-    results.value = data.results || []
+    if (mine === searches) results.value = data.results || []
   } catch (e) {
+    if (mine !== searches) return
     error.value = `${t("sessionViewer.find.failed")}: ${e?.message || e}`
     results.value = []
   } finally {
-    loading.value = false
+    if (mine === searches) loading.value = false
   }
 }
 
 function onClear() {
+  searches++
+  loading.value = false
   results.value = []
   submitted.value = false
   error.value = ""

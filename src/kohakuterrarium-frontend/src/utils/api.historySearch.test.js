@@ -55,3 +55,13 @@ describe.each(REQUESTS)("%s", (call, body, method, path, former) => {
     expect(sent).toHaveLength(1)
   })
 })
+
+it("sends each event type as its own parameter", async () => {
+  let sent
+  api.defaults.adapter = async (config) => {
+    sent = api.getUri(config)
+    return { data: {}, status: 200, statusText: "", headers: {}, config }
+  }
+  await sessionAPI.searchHistory("s1", { q: "a b", agent: "x", types: ["user", "text"] })
+  expect(sent).toContain("/search?q=a+b&mode=auto&k=10&agent=x&type=user&type=text")
+})

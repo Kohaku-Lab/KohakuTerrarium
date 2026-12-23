@@ -1093,11 +1093,13 @@ export const sessionAPI = {
   /**
    * Search what a session has said and done.
    * @param {string} sessionName
-   * @param {{q: string, mode?: string, k?: number, agent?: string}} opts
+   * @param {{q: string, mode?: string, k?: number, agent?: string,
+   *          types?: string[]}} opts  ``types``: only these types of event
    */
-  async searchHistory(sessionName, { q, mode = "auto", k = 10, agent = null } = {}) {
-    const params = { q, mode, k }
-    if (agent) params.agent = agent
+  async searchHistory(sessionName, { q, mode = "auto", k = 10, agent = null, types = [] } = {}) {
+    const params = new URLSearchParams({ q, mode, k })
+    if (agent) params.set("agent", agent)
+    for (const type of types) params.append("type", type)
     return historySearchRequest(sessionName, ["/search", "/memory/search"], {
       params,
       timeout: SLOW_READ_TIMEOUT_MS,
