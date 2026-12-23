@@ -1,0 +1,15 @@
+{
+  "name": "kohakuterrarium-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "kohaku-docs dev ../docs --config ../docs/docs.config.js",
+    "build": "kohaku-docs build ../docs --config ../docs/docs.config.js --out-dir ./dist",
+    "preview": "kohaku-docs preview ../docs --out-dir ./dist",
+    "release": "node tools/release.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "kohaku-docs": "^0.4.0"
+  }
+}

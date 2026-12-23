@@ -204,12 +204,15 @@ function sidebar(locale) {
 /** The links beside the name, the same as on the website. */
 function siteNav(build, download, docs) {
   return [
-    { text: build, href: "/{locale}/#shelf" },
-    { text: download, href: "/{locale}/#download" },
+    { text: build, href: "/{locale}" },
+    { text: download, href: "/{locale}/download" },
     { text: docs, to: "/docs", current: true },
     { text: "GitHub", href: "https://github.com/Kohaku-Lab/KohakuTerrarium" },
   ]
 }
+
+/** The release that always holds the current terminal installers. */
+const installers = "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable"
 
 const brand = {
   title: "KohakuTerrarium",
@@ -217,7 +220,7 @@ const brand = {
     { text: "Kohaku", tone: "amber" },
     { text: "Terrarium", tone: "iolite" },
   ],
-  homeUrl: "/{locale}/",
+  homeUrl: "/{locale}",
   favicon: "./docs-assets/favicon.png",
   logo: "./docs-assets/logo.webp",
 }
@@ -368,6 +371,12 @@ const zhCNHomeCards = [
 export default {
   docsDir: "./docs",
   projectRoot: ".",
+  pages: "../site/src/pages.mjs",
+  redirects: [
+    ["/install.sh", `${installers}/install.sh`],
+    ["/install.ps1", `${installers}/install.ps1`],
+    ["/download", "/en/download"],
+  ],
   url: "https://terrarium.kohaku-lab.org",
   defaultLocale: "en",
   // The URL of a page without a translation shows the English page.

@@ -1,0 +1,80 @@
+/** The words of the download page: English, Traditional Chinese, Simplified Chinese. */
+export default {
+  'dl.title': ['Download KohakuTerrarium', '下載 KohakuTerrarium', '下载 KohakuTerrarium'],
+  'dl.lead': [
+    'It comes in two forms. They keep their settings, sessions and creatures in the same place, so you can also have both.',
+    '它有兩種裝法。設定、session 和生物都放在同一個地方，所以兩種都裝也可以。',
+    '它有两种装法。设置、session 和生物都放在同一个地方，所以两种都装也可以。',
+  ],
+  'dl.version': ['Version {version}, {date}. [What changed]({notes})', '{version} 版，{date}。[改了什麼]({notes})', '{version} 版，{date}。[改了什么]({notes})'],
+
+  'windows': ['Windows', 'Windows', 'Windows'],
+  'macos': ['macOS', 'macOS', 'macOS'],
+  'linux': ['Linux', 'Linux', 'Linux'],
+  'copy': ['Copy', '複製', '复制'],
+
+  'term.h': ['Terminal and server', '終端機與伺服器', '终端与服务器'],
+  'term.p': [
+    'One line gives you `kt-ui`, where you work with creatures in the terminal, and `kt`, which also serves the web page.',
+    '一行指令裝好 `kt-ui` 和 `kt`：前者讓你在終端機裡跟生物一起工作，後者也能開網頁。',
+    '一行命令装好 `kt-ui` 和 `kt`：前者让你在终端里和生物一起工作，后者也能开网页。',
+  ],
+  'term.unix': ['macOS and Linux', 'macOS 與 Linux', 'macOS 与 Linux'],
+  'term.windows': ['Windows, in PowerShell', 'Windows，在 PowerShell 裡', 'Windows，在 PowerShell 里'],
+  'term.scope': [
+    'For your account only, without administrator rights and with a Python of its own. Downloads about 200 MB and takes about 800 MB. Read the script first: [macOS and Linux]({unix}), [Windows]({windows}).',
+    '只裝在你自己的帳號下，不需要管理員權限，自帶 Python。下載約 200 MB，裝好約 800 MB。可以先看腳本：[macOS 與 Linux]({unix})、[Windows]({windows})。',
+    '只装在你自己的账号下，不需要管理员权限，自带 Python。下载约 200 MB，装好约 800 MB。可以先看脚本：[macOS 与 Linux]({unix})、[Windows]({windows})。',
+  ],
+  'term.after': ['After that', '裝好以後', '装好以后'],
+  'term.ui': ['opens the terminal front end', '打開終端機介面', '打开终端界面'],
+  'term.serve': ['keeps a server running; its web page is at `127.0.0.1:8001`', '讓伺服器在背景跑，網頁在 `127.0.0.1:8001`', '让服务器在后台运行，网页在 `127.0.0.1:8001`'],
+  'term.update': ['installs the newest version', '裝上最新版', '装上最新版'],
+  'term.remove': ['removes it and leaves your sessions', '移除，但留下你的 session', '卸载，但留下你的 session'],
+  'term.needs': [
+    'Runs on Windows x64, macOS on Apple silicon, and Linux x64 or arm64 with glibc 2.28 or newer (not Alpine).',
+    '支援 Windows x64、Apple 晶片的 macOS，以及 glibc 2.28 以上的 Linux x64 與 arm64（不含 Alpine）。',
+    '支持 Windows x64、Apple 芯片的 macOS，以及 glibc 2.28 以上的 Linux x64 与 arm64（不含 Alpine）。',
+  ],
+  'term.pip': ['With your own Python', '用你自己的 Python', '用你自己的 Python'],
+  'term.pip.p': ['Python 3.12 or newer is recommended, 3.10 is the oldest that works. This is also the way for an Intel Mac, and for using KohakuTerrarium [from your own code](/docs/guides/programmatic-usage).', '建議 Python 3.12 以上，最低 3.10。Intel Mac，或想[從自己的程式裡用](/docs/guides/programmatic-usage) KohakuTerrarium，也走這條路。', '建议 Python 3.12 以上，最低 3.10。Intel Mac，或想[在自己的程序里用](/docs/guides/programmatic-usage) KohakuTerrarium，也走这条路。'],
+  'term.docker': ['With Docker', '用 Docker', '用 Docker'],
+  'term.docker.p': ['The page opens on port 8001, and the volume `kt` keeps the data. Before other people can reach it, read about [the host token](/docs/guides/authentication).', '網頁開在 8001 埠，資料存在 `kt` 這個 volume。讓別人連得到之前，先看[主機權杖](/docs/guides/authentication)。', '网页开在 8001 端口，数据存在 `kt` 这个 volume。让别人连得到之前，先看[主机令牌](/docs/guides/authentication)。'],
+
+  'app.h': ['Desktop app', '桌面程式', '桌面应用'],
+  'app.p': [
+    'KohakuTerrarium in a window of its own, with an icon in the tray that tells you when a creature waits for you. You never need a terminal.',
+    '有自己視窗的 KohakuTerrarium。生物在等你的時候，系統匣的圖示會告訴你。完全用不到終端機。',
+    '有自己窗口的 KohakuTerrarium。生物在等你的时候，托盘图标会告诉你。完全用不到终端。',
+  ],
+  'file.exe': ['Installer', '安裝程式', '安装程序'],
+  'file.msi': ['For managed computers', '公司統一部署用', '公司统一部署用'],
+  'file.dmg': ['Apple silicon, M1 and later', 'Apple 晶片，M1 以後', 'Apple 芯片，M1 及以后'],
+  'file.appimage-x64': ['Any distribution, x64', '任何發行版，x64', '任何发行版，x64'],
+  'file.appimage-arm64': ['Any distribution, arm64', '任何發行版，arm64', '任何发行版，arm64'],
+  'file.deb-x64': ['Debian and Ubuntu, x64', 'Debian 與 Ubuntu，x64', 'Debian 与 Ubuntu，x64'],
+  'file.deb-arm64': ['Debian and Ubuntu, arm64', 'Debian 與 Ubuntu，arm64', 'Debian 与 Ubuntu，arm64'],
+  'file.rpm-x64': ['Fedora and openSUSE, x64', 'Fedora 與 openSUSE，x64', 'Fedora 与 openSUSE，x64'],
+  'file.rpm-arm64': ['Fedora and openSUSE, arm64', 'Fedora 與 openSUSE，arm64', 'Fedora 与 openSUSE，arm64'],
+  'file.apk': ['Android app', 'Android app', 'Android app'],
+  'app.windows': ['The installers are not signed yet. If SmartScreen stops one, choose **More info**, then **Run anyway**.', '安裝程式還沒有簽章。如果被 SmartScreen 擋下，選**其他資訊**，再選**仍要執行**。', '安装程序还没有签名。如果被 SmartScreen 拦下，选**更多信息**，再选**仍要运行**。'],
+  'app.macos': ['The app is not signed yet. The first time, open **System Settings**, **Privacy & Security**, and choose **Open Anyway**. There is no build for Intel.', 'App 還沒有簽章。第一次打開時，到**系統設定**的**隱私權與安全性**選**強制打開**。沒有 Intel 版。', '应用还没有签名。第一次打开时，到**系统设置**的**隐私与安全性**选**仍要打开**。没有 Intel 版。'],
+  'app.linux': ['For Ubuntu 22.04, Debian 12, Fedora 36 or newer. Make the AppImage executable before you open it: `chmod +x KohakuTerrarium_*.AppImage`. It updates itself; the packages do not.', '適用 Ubuntu 22.04、Debian 12、Fedora 36 以上。AppImage 要先加上執行權限再打開：`chmod +x KohakuTerrarium_*.AppImage`。它會自己更新，deb 與 rpm 不會。', '适用 Ubuntu 22.04、Debian 12、Fedora 36 以上。AppImage 要先加上执行权限再打开：`chmod +x KohakuTerrarium_*.AppImage`。它会自己更新，deb 与 rpm 不会。'],
+
+  'phone.h': ['On a phone or tablet', '手機與平板', '手机与平板'],
+  'phone.p': [
+    'The browser of an Android phone, iPhone or iPad can open a server that runs on your computer. The Android app also brings a KohakuTerrarium of its own.',
+    'Android 手機、iPhone 和 iPad 的瀏覽器都能打開跑在你電腦上的伺服器。Android app 裡還自帶一個 KohakuTerrarium。',
+    'Android 手机、iPhone 和 iPad 的浏览器都能打开跑在你电脑上的服务器。Android app 里还自带一个 KohakuTerrarium。',
+  ],
+  'phone.old': ['{version} is the newest version with an Android file. It is not on Google Play, so allow your browser to install apps.', '{version} 是最新一個附 Android 檔案的版本。Google Play 上沒有，要先允許瀏覽器安裝應用程式。', '{version} 是最新一个附 Android 文件的版本。Google Play 上没有，要先允许浏览器安装应用。'],
+
+  'then.h': ['Then', '接著', '接着'],
+  'then.app': ['In the terminal it is three commands. In the desktop app and on the web page, the first two are in **Settings**, under **Providers** and **Extensions**.', '在終端機裡是三行指令。在桌面程式和網頁上，前兩件在**設定**的**提供者**與**擴充**裡。', '在终端里是三行命令。在桌面应用和网页上，前两件在**设置**的**提供者**与**扩展**里。'],
+  'then.model': ['**Choose a model.** Sign in with ChatGPT, or [add a key](/docs/guides/getting-started#3-authenticate-a-model-provider) for Anthropic, OpenAI, OpenRouter, Gemini or a server of your own.', '**選一個模型。**用 ChatGPT 帳號登入，或[填入金鑰](/docs/guides/getting-started#3-驗證模型提供者)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的伺服器。', '**选一个模型。**用 ChatGPT 账号登录，或[填入密钥](/docs/guides/getting-started#3-验证模型提供者)：Anthropic、OpenAI、OpenRouter、Gemini，或你自己的服务器。'],
+  'then.biome': ['**Get creatures.** `kt-biome` is the official set.', '**裝一些生物。** `kt-biome` 是官方的一組。', '**装一些生物。** `kt-biome` 是官方的一组。'],
+  'then.run': ['**Start one.**', '**放一隻出來。**', '**放一只出来。**'],
+
+  'sum.h': ['Check a file', '核對檔案', '核对文件'],
+  'sum.p': ['SHA-256 of every file on this page.', '這一頁每個檔案的 SHA-256。', '这一页每个文件的 SHA-256。'],
+}
