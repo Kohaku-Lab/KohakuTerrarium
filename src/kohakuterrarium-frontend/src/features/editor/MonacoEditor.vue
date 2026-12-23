@@ -3,6 +3,7 @@
 </template>
 
 <script setup>
+import { gemMonacoTheme, loadMonaco } from "@/features/editor/gemMonaco"
 import { useThemeStore } from "@/platform/theme/theme"
 
 const props = defineProps({
@@ -42,7 +43,7 @@ function replaceContent(content) {
   }
 }
 
-const monacoTheme = computed(() => (theme.dark ? "vs-dark" : "vs"))
+const monacoTheme = computed(() => gemMonacoTheme(theme.dark))
 
 /** Map common language identifiers to Monaco language IDs */
 function mapLanguage(lang) {
@@ -81,7 +82,7 @@ function mapLanguage(lang) {
 }
 
 onMounted(async () => {
-  const monaco = await import("monaco-editor")
+  const monaco = await loadMonaco()
   if (disposed) return
   loadedBuffer = props.buffer
   loadedPath = props.filePath
@@ -128,7 +129,7 @@ watch(
       if (model) {
         replaceContent(props.content)
         const language = mapLanguage(props.language)
-        import("monaco-editor").then((m) => {
+        loadMonaco().then((m) => {
           if (!disposed && editor?.getModel() === model) m.editor.setModelLanguage(model, language)
         })
       }
@@ -149,7 +150,7 @@ watch(
 // Watch theme changes
 watch(monacoTheme, (newTheme) => {
   if (editor) {
-    import("monaco-editor").then((m) => {
+    loadMonaco().then((m) => {
       m.editor.setTheme(newTheme)
     })
   }

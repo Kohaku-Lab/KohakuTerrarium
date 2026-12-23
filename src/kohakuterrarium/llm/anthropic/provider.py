@@ -4,6 +4,7 @@ Translate internal conversations to Anthropic Messages while preserving blocks.
 """
 
 import asyncio
+from functools import partial
 from typing import Any, AsyncIterator
 
 try:
@@ -368,6 +369,7 @@ class AnthropicProvider(BaseLLMProvider):
                             idx,
                             block.get("name", ""),
                             len(block.get("_partial_json", "")),
+                            partial(block.get, "_partial_json", ""),
                         )
                     continue
                 if event_type == "message_delta":

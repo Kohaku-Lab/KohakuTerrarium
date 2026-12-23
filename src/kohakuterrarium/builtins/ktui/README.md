@@ -46,7 +46,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
 | `attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
 | `shell_input.py` | `ShellInput`: submitting, queueing, `!` shell commands |
-| `keys/` | `table.py` every key, `line.py` the last line, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
+| `keys/` | `table.py` every key, `line.py` the last line, `words.py` its words in the user's language, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
 | `shell_extras.py` | `!` commands and `Attention` (terminal title, notification and bell while the window is away) |
 | `tool_bodies.py` | File edits as diffs, images in tool results |
 | `splits.py` | `Splits`: one notice for creatures that go on in a session of their own; `@name` leads there from an attached session |

@@ -131,7 +131,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | --- | --- |
 | `/agents` | Creatures, sub-agents, jobs and approvals. |
 | `/config` | The settings. |
-| `/setup`, `/login <provider>` | Connect a model; sign in to a provider. |
+| `/setup`, `/login <provider>` | Connect a model; sign in to a provider. What you send before a model is connected waits; if you leave first, it is there as "not sent" when you resume the session. |
 | `/theme`, `/renderer` | Colours and layout, remembered. |
 | `/resume` | Go on with another saved session. |
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |

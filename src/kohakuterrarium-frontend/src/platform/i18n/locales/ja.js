@@ -523,6 +523,8 @@ export default {
   "chat.file.noData": "このファイルには表示するデータがありません。",
   "app.loading": "アプリを読み込み中…",
   "app.scriptError": "アプリでエラーが発生しました: {error}",
+  "app.errorAtLine": "{line} 行目: {message}",
+  "app.errorTold": "クリーチャーにも伝わります。",
   "app.dismiss": "閉じる",
   "app.sent": "アプリが送信: {name}",
   "app.openLinkTitle": "アプリのリンクを開きますか？",

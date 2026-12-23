@@ -45,6 +45,10 @@ export const pearlsAPI = {
   async save(scope, pearlId, own) {
     return (await api.post(`${base(scope)}/${encodeURIComponent(pearlId)}/versions`, own)).data
   },
+  /** Tell the creature the script errors `[{message, line}]` of its page; `false` for an earlier version. */
+  async failed(scope, pearlId, versionId, errors) {
+    return (await api.post(`${one(scope, pearlId, versionId)}/errors`, { errors })).data.told
+  },
   /** Append the version as the newest one; returns the updated list. */
   async restore(scope, pearlId, versionId) {
     return (await api.post(`${one(scope, pearlId, versionId)}/restore`)).data

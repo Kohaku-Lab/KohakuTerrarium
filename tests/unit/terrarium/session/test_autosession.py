@@ -374,7 +374,8 @@ class TestSessionReplacement:
             assert c.graph_id in t._owned_sessions
             old.append_event("alice", "user_input", {"content": "after failure"})
             old.flush()
-            assert old.get_events("alice")[-1]["content"] == "after failure"
+            typed = [e for e in old.get_events("alice") if e["type"] == "user_input"]
+            assert [e["content"] for e in typed] == ["after failure"]
         finally:
             await t.shutdown()
 

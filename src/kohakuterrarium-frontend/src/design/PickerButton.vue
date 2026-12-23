@@ -33,7 +33,7 @@ const variantClasses = computed(() => {
     case "primary":
       return "bg-iolite text-white hover:bg-iolite-shadow border border-transparent"
     case "danger":
-      return "bg-coral text-white hover:bg-coral-shadow border border-transparent"
+      return "bg-[var(--kg-solid-coral)] text-white hover:bg-coral-shadow border border-transparent"
     case "ghost":
       return "bg-transparent text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800/60 border border-transparent"
     case "secondary":
