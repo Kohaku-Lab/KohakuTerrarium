@@ -11,6 +11,9 @@
  * - `setTab(id)`: switches session tab; per-session, remembered locally.
  *   Phones have no Workspace tab: picking it there is ignored.
  * - `debugView`: the view the Debug tab shows (events, logs, prompt, trace).
+ * - `openSettings(section)`: the Settings tab on one of its sections, for the
+ *   creature of the active conversation (`settingsRequest` counts these).
+ * - `stop()`: asks whether to stop the session.
  * - `openAdd(kind)` / `closeAdd()`: the "Add to session" dialog, opened on
  *   one of its kinds (creature, inline, terrarium, channel).
  * - On a `phone` the chat stays and everything else lies over it in `layers`
@@ -33,6 +36,7 @@ import { computed, inject, provide, ref, shallowRef, watch } from "vue"
 
 import { agentAPI, terrariumAPI } from "@/utils/api"
 import { getRuntimeScope } from "@/stores/runtimeScope"
+import { markDirectOpen } from "@/stores/settingsNav"
 import { chatViewState } from "@/components/chat/chatRenderWindow"
 import { registerUnsaved } from "@/utils/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
@@ -50,6 +54,7 @@ export function createSessionV2({
   focused = ref(true),
   refresh = null,
   phone = ref(false),
+  stop = () => {},
 }) {
   const tabKey = () => `kt.v2.tab.${instanceId.value}`
   const stored = readLocalPref(tabKey())
@@ -62,6 +67,8 @@ export function createSessionV2({
   const side = computed(() => (phone.value ? over.side.value : beside.value))
   const addKind = ref(null)
   const debugView = ref("events")
+  const settingsSection = ref("")
+  const settingsRequest = ref(0)
   const column = {
     attachments: shallowRef([]),
     scrollPositions: chatViewState(chat).scrollPositions,
@@ -208,7 +215,16 @@ export function createSessionV2({
     secondColumn,
     secondFocused,
     debugView,
+    settingsSection,
+    settingsRequest,
     setTab,
+    stop,
+    openSettings(section) {
+      settingsSection.value = section
+      settingsRequest.value += 1
+      if (phone.value) markDirectOpen()
+      setTab("settings")
+    },
     openWidget(id) {
       if (phone.value) over.openSheet("widget", { id })
       else floating.value = floating.value === id ? null : id

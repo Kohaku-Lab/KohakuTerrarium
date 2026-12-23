@@ -22,3 +22,5 @@ Publishes onto a named group channel.
 
 - Broadcast: every listener receives it, and it is not echoed back to you.
 - The channels you may send on are listed in your group section.
+- `not_confirmed_by` in the result names machines that did not
+  confirm the message; creatures there may not have it.

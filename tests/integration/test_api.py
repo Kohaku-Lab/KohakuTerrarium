@@ -72,6 +72,7 @@ from kohakuterrarium.studio.sessions.memory import build as _memory_build
 from kohakuterrarium.studio.sessions.memory import search as _memory_search
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.creature.host import apply_creature_name
+from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from kohakuterrarium.testing.mcp_http import bearer_mcp_server
@@ -3901,17 +3902,27 @@ class TestMultiNodeApiIntegration:
         # name (``/creatures/quiet-meadow/chat``). In lab-host mode the
         # WS handler must resolve the name to the worker creature, not
         # close the socket with "creature not found".
-        from kohakuterrarium.studio.attach import io as io_mod
-
         dispatched: list[str] = []
 
-        async def _fake_remote(
-            websocket, service, creature_info, session_id, authority
-        ):
-            dispatched.append(creature_info.creature_id)
-            await websocket.send_json({"type": "idle", "source": "test"})
+        class _OneFrame(NodeStream):
+            setup = {}
+            frames = [{"type": "idle", "source": "test"}]
 
-        monkeypatch.setattr(io_mod, "_attach_io_remote", _fake_remote)
+            async def __anext__(self):
+                if not self.frames:
+                    raise StopAsyncIteration
+                return self.frames.pop()
+
+            async def aclose(self):
+                return None
+
+        async def _node_stream(_service, name, args, *, creature):
+            dispatched.append(creature)
+            return _OneFrame()
+
+        monkeypatch.setattr(
+            _IntegMultiNodeService, "node_stream", _node_stream, raising=False
+        )
         client, cid, gid = self._client(monkeypatch, tmp_path)
         try:
             # Attach BY NAME — the frontend's chat-tab key.

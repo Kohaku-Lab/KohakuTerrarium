@@ -18,7 +18,7 @@ from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.history.paging import HistoryPagingError
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.service import history as history_service

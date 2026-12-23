@@ -16,3 +16,39 @@ const [{ LANGUAGES }, { loadLocale }] = await Promise.all([
   import("./src/utils/i18n/locales/index.js"),
 ])
 await Promise.all(LANGUAGES.map(loadLocale))
+
+// No test reaches a network. A request that a test did not answer itself fails within
+// that test, and a socket never opens, so nothing arrives after the test file has ended.
+const noNetwork = (what) => new TypeError(`No network in tests: ${what}`)
+
+if (globalThis.XMLHttpRequest) {
+  XMLHttpRequest.prototype.send = function send() {
+    queueMicrotask(() => this.dispatchEvent(new ProgressEvent("error")))
+  }
+}
+
+globalThis.fetch = async (input) => {
+  throw noNetwork(input?.url || input)
+}
+
+class ClosedSocket extends EventTarget {
+  static CONNECTING = 0
+  static OPEN = 1
+  static CLOSING = 2
+  static CLOSED = 3
+
+  constructor(url) {
+    super()
+    this.url = String(url)
+    this.readyState = ClosedSocket.CONNECTING
+  }
+
+  send() {
+    throw noNetwork(this.url)
+  }
+
+  close() {
+    this.readyState = ClosedSocket.CLOSED
+  }
+}
+globalThis.WebSocket = ClosedSocket
