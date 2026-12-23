@@ -461,12 +461,11 @@ LLM 凭据是 per-process 的，而不是 per-cluster 的。1.5.x 的默
 1. 工作节点的 `IdentityCache.sync_api_key(provider)` 先读取
    工作节点自己的 `<KT_CONFIG_DIR>/api_keys.yaml` 与 provider
    的环境变量。
-2. 只有 miss 时才会 fallback 到主机最近一次通过
-   `studio.identity` 推过来的内容。
+2. 只有 miss 时才会通过 `studio.identity` 询问主机。主机只在为该
+   工作节点启动生物、应用 recipe 或切换模型期间借出该模型的登录。
 3. Codex OAuth token（`<KT_CONFIG_DIR>/codex-auth.json`）也一
-   样：本地优先、主机其次。**Codex token 必须在本地**，因
-   为 OAuth refresh 是进程绑定的：试图在工作节点进程里使用主
-   机的 token 永远会让用户被重新提示。
+   样：本地优先、主机其次。主机只借出 access token，自己保留
+   refresh token，因此登录只由主机更新。
 
 `--home-dir` 旗标（`kt serve`、`kt lab-client`）会设置
 `KT_CONFIG_DIR`，所以每个工作节点都能在磁盘上携带自己独立的

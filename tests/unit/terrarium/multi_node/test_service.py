@@ -265,6 +265,7 @@ def _make_service(remote_specs=None) -> MultiNodeTerrariumService:
     svc._home = {}
     svc._creature_name_cache = {}
     svc._unanswered = {}
+    svc._disputed = set()
     svc._cross_subs = {}
     svc._cluster_links = set()
     svc._runtime_graph_meta_lookup = None
@@ -346,7 +347,10 @@ class TestMembership:
 class TestListCreatures:
     async def test_aggregates_across_nodes(self):
         svc = _make_service(
-            remote_specs={"w1": [_info("c-w1")], "w2": [_info("c-w2")]},
+            remote_specs={
+                "w1": [_info("c-w1", graph_id="g1")],
+                "w2": [_info("c-w2", graph_id="g2")],
+            },
         )
         all_creatures = await svc.list_creatures()
         cids = {c.creature_id for c in all_creatures}
@@ -354,7 +358,10 @@ class TestListCreatures:
 
     async def test_populates_home_registry(self):
         svc = _make_service(
-            remote_specs={"w1": [_info("c-w1")], "w2": [_info("c-w2")]},
+            remote_specs={
+                "w1": [_info("c-w1", graph_id="g1")],
+                "w2": [_info("c-w2", graph_id="g2")],
+            },
         )
         await svc.list_creatures()
         assert svc._home["c-w1"] == "w1"

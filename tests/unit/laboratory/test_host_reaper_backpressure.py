@@ -160,6 +160,7 @@ class TestHandlerException:
                 raise RuntimeError("boom")
 
             host.register_app_extension("api", bad_handler)
+            host.rights.allow("host", "api")
             # Client sends a request to the host's API.
             env = build_app_envelope(
                 from_node="w1",
@@ -187,6 +188,7 @@ class TestHandlerException:
                 return None  # No response.
 
             host.register_app_extension("ns", fire_and_forget)
+            host.rights.allow("host", "ns")
             env = build_app_envelope(
                 from_node="w1",
                 to_node="_host",

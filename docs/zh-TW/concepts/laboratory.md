@@ -455,12 +455,11 @@ LLM 憑證是 per-process，不是 per-cluster。1.5.x 的預設是
 1. Worker 的 `IdentityCache.sync_api_key(provider)` 首先讀
    worker 自己的 `<KT_CONFIG_DIR>/api_keys.yaml` 與 provider
    環境變數。
-2. 只在 miss 時才回退到主機最近透過 `studio.identity` 推下來
-   的內容。
+2. 只在 miss 時才透過 `studio.identity` 詢問主機。主機只在為該
+   worker 啟動生物、套用 recipe 或切換模型期間借出該模型的登入。
 3. Codex OAuth token（`<KT_CONFIG_DIR>/codex-auth.json`）也一樣：
-   先 local、後 host。**Codex token 必須在本地**，因為 OAuth
-   refresh 是行程綁定的：試圖從一個 worker 行程使用主機的
-   token，永遠會再次向使用者要登入。
+   先 local、後 host。主機只借出 access token，自己保留 refresh
+   token，因此登入只由主機更新。
 
 `--home-dir` 旗標（`kt serve`、`kt lab-client`）會設定
 `KT_CONFIG_DIR`，所以每個 worker 都可以在磁碟上攜帶自己獨立

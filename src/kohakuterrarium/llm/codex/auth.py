@@ -86,6 +86,22 @@ def clear_codex_resolver() -> None:
     _resolver = None
 
 
+# Asks the lender of a login for a new access token.
+_lender: Any = None  # Callable[[], Awaitable["CodexTokens | None"]] | None
+
+
+def register_codex_lender(fn) -> None:
+    """Install what renews a lent login, which has no refresh token of its own."""
+    global _lender
+    _lender = fn
+
+
+def clear_codex_lender() -> None:
+    """Remove the installed lender if present."""
+    global _lender
+    _lender = None
+
+
 @dataclass
 class CodexTokens:
     """OAuth credentials and account identity used by the Codex backend."""
@@ -490,8 +506,16 @@ async def _browser_flow_safe(
 
 
 async def refresh_tokens(tokens: CodexTokens) -> CodexTokens:
-    """Refresh an expired access token using the refresh token."""
+    """Refresh an expired access token using the refresh token, or its lender."""
     if not tokens.refresh_token:
+        if _lender is not None:
+            lent = await _lender()
+            if lent is None:
+                raise LLMNotConfiguredError(
+                    "The host has no valid Codex login to lend to this machine. "
+                    "Sign in on the host (kt login codex), then choose the model again."
+                )
+            return lent
         raise RuntimeError("No refresh token available - please re-authenticate")
 
     async with httpx.AsyncClient(timeout=30) as client:

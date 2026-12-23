@@ -79,6 +79,14 @@ class StreamDemux:
         if not isinstance(stream_id, str):
             return None
         q = self._queues.get(stream_id)
+        producer = self._stream_targets.get(stream_id)
+        if producer is not None and msg.sender_node != producer:
+            logger.warning(
+                "stream demux: dropping a frame of another node's stream",
+                sender=msg.sender_node,
+                producer=producer,
+            )
+            return None
         if q is None:
             # Late frames are expected after cancellation and need no response.
             return None

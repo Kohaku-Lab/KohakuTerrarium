@@ -55,6 +55,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
 )
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
+from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
@@ -558,7 +559,8 @@ def create_app(
         lab_mode: ``"standalone"`` (default) or ``"lab-host"``.
         lab_bind: ``host:port`` for the Lab WebSocket transport
             (lab-host only).
-        lab_token: Shared token clients must present (lab-host only).
+        lab_token: Shared token clients must present (lab-host only). Without one
+            the host uses the token it made at its first start.
     """
     _install_access_log_filter()
     app = FastAPI(
@@ -581,6 +583,10 @@ def create_app(
     app.state.lab_mode = lab_mode
     app.state.lab_bind = lab_bind or "127.0.0.1:8100"
     app.state.lab_token = lab_token or ""
+    # A host without a token from the operator makes and keeps its own.
+    app.state.lab_token_made = lab_mode == "lab-host" and not lab_token
+    if app.state.lab_token_made:
+        app.state.lab_token = load_or_make_host_token()
 
     # Freeze one auth configuration per application instance so all requests
     # observe coherent policy even if process environment variables change.

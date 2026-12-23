@@ -6,6 +6,7 @@ from typing import Any
 
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
+from kohakuterrarium.terrarium.multi_node.routing import bind_home
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 
@@ -33,10 +34,8 @@ def build_single_remote_response(
         if creature.get("creature_id")
     ]
     primary_cid = creature_ids[0] if creature_ids else ""
-    home = getattr(service, "_home", None)
-    if isinstance(home, dict):
-        for creature_id in creature_ids:
-            home[creature_id] = on_node
+    for creature_id in creature_ids:
+        bind_home(service, creature_id, on_node)
     register_session_meta(
         service,
         sid,

@@ -62,6 +62,7 @@ def purge_node_caches(service: "MultiNodeTerrariumService", node_id: str) -> Non
     """
     service._remotes.pop(node_id, None)
     service._unanswered.pop(node_id, None)
+    service._disputed = {one for one in service._disputed if one[0] != node_id}
     # Drop home_node entries pointing at this client.
     for cid in [c for c, n in service._home.items() if n == node_id]:
         service._home.pop(cid, None)
@@ -84,6 +85,43 @@ def purge_node_caches(service: "MultiNodeTerrariumService", node_id: str) -> Non
     # ``my_node`` or ``peer_node``.
     for key in [k for k in service._cross_subs if k[0] == node_id or k[1] == node_id]:
         service._cross_subs.pop(key, None)
+
+
+def bind_home(service: object, creature_id: str, node_id: str) -> bool:
+    """Record that ``creature_id`` runs on ``node_id``.
+
+    False when another connected worker holds that creature: it stays there.
+    """
+    home = getattr(service, "_home", None)
+    if not isinstance(home, dict):
+        return False
+    holder = home.get(creature_id)
+    if holder not in (None, node_id) and holder in getattr(service, "_remotes", {}):
+        _note_disputed(service, node_id, holder, creature_id)
+        return False
+    home[creature_id] = node_id
+    return True
+
+
+def graph_homes(service: object) -> dict[str, str]:
+    """The connected worker that holds each graph, as the workers reported last."""
+    remotes = getattr(service, "_remotes", {})
+    cache = getattr(service, "_creature_name_cache", None) or {}
+    return {
+        graph_id: node
+        for entries in cache.values()
+        for graph_id, node, _creature_id in entries
+        if node in remotes
+    }
+
+
+def _note_disputed(service: object, node_id: str, holder: str, what: str) -> None:
+    """Log once that a worker names a creature or graph of another as its own."""
+    disputed = getattr(service, "_disputed", set())
+    if (node_id, what) in disputed:
+        return
+    disputed.add((node_id, what))
+    logger.warning("worker %s names %s, which runs on %s", node_id, what, holder)
 
 
 async def list_creatures_fanout(
@@ -124,6 +162,12 @@ async def list_creatures_fanout(
     # authoritative — drop any stale entries we may have for them
     # before re-adding what they reported now.
     results: list[CreatureInfo] = []
+    reported = {
+        node_id: {one for c in resp for one in (c.creature_id, c.graph_id)}
+        for node_id, resp in zip(node_ids, responses)
+        if not isinstance(resp, BaseException)
+    }
+    homes = graph_homes(service)
     for node_id, resp in zip(node_ids, responses):
         if isinstance(resp, BaseException):
             _note_unanswered(service, node_id, resp)
@@ -139,8 +183,18 @@ async def list_creatures_fanout(
             else:
                 merged_cache.pop(key, None)
         for c in resp:
+            # What its worker no longer reports is free for another one.
+            holder = homes.get(c.graph_id, node_id)
+            if holder != node_id and c.graph_id in reported.get(holder, {c.graph_id}):
+                _note_disputed(service, node_id, holder, c.graph_id)
+                continue
+            holder = service._home.get(c.creature_id)
+            if c.creature_id not in reported.get(holder, {c.creature_id}):
+                service._home.pop(c.creature_id, None)
+            if not bind_home(service, c.creature_id, node_id):
+                continue
+            homes[c.graph_id] = node_id
             results.append(c)
-            service._home[c.creature_id] = node_id
             identity = (c.graph_id, node_id, c.creature_id)
             merged_cache.setdefault(c.name, set()).add(identity)
             config_name = getattr(c, "config_name", None)
@@ -395,7 +449,9 @@ async def runtime_graph_snapshot_fanout(
 
 __all__ = [
     "GraphHomeIntegrityError",
+    "bind_home",
     "creature_graph_id",
+    "graph_homes",
     "list_creatures_fanout",
     "purge_node_caches",
     "resolve_cluster_target",
