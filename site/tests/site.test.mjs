@@ -110,6 +110,13 @@ test('the session page has the six moments, with screens in both themes', async 
   }
 })
 
+test('the scenes of the front page name tools that KT has', async () => {
+  const story = await fs.readFile(path.join(site, 'src/client/home/story.js'), 'utf8')
+  const calls = [...story.matchAll(/ call: '(\w+)/g)].map((match) => match[1])
+  assert.equal(calls.length, 5)
+  for (const name of calls) await fs.access(path.join(site, '../src/kohakuterrarium/builtin_skills/tools', `${name}.md`))
+})
+
 test('the build page shows each piece of code as it is, how long it is and what it prints', async () => {
   const text = (html) => html.replace(/<[^>]+>/g, '').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&')
   const folder = path.join(site, 'src/snippets')

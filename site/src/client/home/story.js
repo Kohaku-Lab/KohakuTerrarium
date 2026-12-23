@@ -52,7 +52,7 @@ export const story = (at) => [
     [7.8, (w) => { w.send('critic', 'notes'); w.state('critic', 'idle') }],
     [8.7, (w) => { w.state('swe', 'working'); w.state('reviewer', 'idle') }],
   ] },
-  { name: t('scene.spawn'), call: 'group_spawn_child', length: 5.4, steps: [
+  { name: t('scene.spawn'), call: 'group_add_node', length: 5.4, steps: [
     [0, (w) => { w.state('root', 'working'); w.say('root', t('say.more'), 1.6) }],
     [1.2, (w) => { w.creature('tester', at('tester'), { from: 'root', body: WORKER }); w.edge('root', 'tester', 'parent') }],
     [2, (w) => w.edge('tasks', 'tester', 'listen', { bend: at('extra') })],
