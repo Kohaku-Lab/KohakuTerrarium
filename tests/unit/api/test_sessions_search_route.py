@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.api.routes.sessions_v2.search`."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI
@@ -8,6 +9,8 @@ from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 
 from kohakuterrarium.api import session_folders as folders_mod
+from kohakuterrarium.api.app import kt_error_handler
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.laboratory.config import HostConfig
@@ -46,9 +49,10 @@ class TestSearchRoute:
 
         captured = {}
 
-        async def fake_search(path, *, q, mode, k, agent, engine):
+        async def fake_search(path, *, q, mode, k, agent, types, tool, engine):
             captured.update(
                 {"path": path, "q": q, "mode": mode, "k": k, "agent": agent}
+                | {"types": types, "tool": tool}
             )
             return {"hits": [{"snippet": "hello"}]}
 
@@ -56,13 +60,18 @@ class TestSearchRoute:
         monkeypatch.setattr(mem_mod, "host_engine_or_none", lambda svc: None)
 
         client = TestClient(_app())
-        resp = client.get(f"/api/sess/{route}?q=hello&mode=fts&k=5&agent=alice")
+        resp = client.get(
+            f"/api/sess/{route}?q=hello&mode=fts&k=5&agent=alice"
+            "&type=tool_call&type=tool_result&tool=bash"
+        )
         assert resp.status_code == 200
         assert resp.json()["hits"][0]["snippet"] == "hello"
         assert captured["q"] == "hello"
         assert captured["mode"] == "fts"
         assert captured["k"] == 5
         assert captured["agent"] == "alice"
+        assert captured["types"] == ["tool_call", "tool_result"]
+        assert captured["tool"] == "bash"
 
     def test_default_mode(self, monkeypatch):
         monkeypatch.setattr(
@@ -73,9 +82,10 @@ class TestSearchRoute:
 
         captured = {}
 
-        async def fake_search(path, *, q, mode, k, agent, engine):
+        async def fake_search(path, *, q, mode, k, agent, types, tool, engine):
             captured["mode"] = mode
             captured["k"] = k
+            captured["filters"] = (types, tool)
             return {}
 
         monkeypatch.setattr(mem_mod, "search_session_history", fake_search)
@@ -86,6 +96,7 @@ class TestSearchRoute:
         assert resp.status_code == 200
         assert captured["mode"] == "auto"
         assert captured["k"] == 10
+        assert captured["filters"] == (None, None)
 
     @pytest.mark.parametrize("mode", ["fts", "auto"])
     @pytest.mark.parametrize("custom_path", [False, True])
@@ -140,6 +151,60 @@ class TestSearchRoute:
                 assert [r["content"] for r in response.json()["results"]] == [
                     "marker live"
                 ]
+
+    @pytest.mark.parametrize("live", [False, True])
+    async def test_type_and_tool_filters(self, tmp_path, monkeypatch, live):
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+        store = SessionStore(tmp_path / "saved.kohakutr")
+        store.init_meta("saved", "agent", "", str(tmp_path), ["probe"])
+        store.append_event("probe", "user_input", {"content": "marker asked"})
+        for tool in ("bash", "grep"):
+            store.append_event(
+                "probe",
+                "tool_result",
+                {"name": tool, "output": f"marker {tool}", "call_id": tool},
+            )
+        store.flush()
+        if not live:
+            store.close()
+        else:
+            agent = SimpleNamespace(config=None, session_store=store)
+            monkeypatch.setattr(
+                search_mod, "_live_store_for_path", lambda engine, path: (agent, store)
+            )
+        app = _app()
+        app.add_exception_handler(KTError, kt_error_handler)
+        async with Terrarium() as engine:
+            service = LocalTerrariumService(engine)
+            app.dependency_overrides[get_service] = lambda: service
+            async with AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://test"
+            ) as client:
+
+                async def found(**params) -> set[str]:
+                    response = await client.get(
+                        "/api/saved/search",
+                        params={"q": "marker", "mode": "fts", **params},
+                    )
+                    assert response.status_code == 200, response.text
+                    return {
+                        r["tool_name"] or r["block_type"]
+                        for r in response.json()["results"]
+                    }
+
+                assert await found() == {"user", "bash", "grep"}
+                assert await found(type="user") == {"user"}
+                assert await found(type=["user", "tool_result"], tool="bash") == {
+                    "bash"
+                }
+                assert await found(type="tool_result") == {"bash", "grep"}
+                response = await client.get(
+                    "/api/saved/search", params={"q": "marker", "type": "thought"}
+                )
+                assert response.status_code == 400
+                assert "thought" in response.json()["detail"]
+        if live:
+            store.close()
 
     async def test_saved_and_missing_session_search(self, tmp_path, monkeypatch):
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))

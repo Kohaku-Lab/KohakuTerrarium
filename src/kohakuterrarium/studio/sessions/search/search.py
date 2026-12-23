@@ -9,15 +9,21 @@ run as a worker-thread open/search/close unit.
 """
 
 import asyncio
+from collections.abc import Sequence
 from contextlib import ExitStack
 from functools import partial
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import SessionError, SessionNotFoundError
+from kohakuterrarium.errors import (
+    InvalidRequestError,
+    SessionError,
+    SessionNotFoundError,
+)
 from kohakuterrarium.session.search.embedding import create_embedder, session_embedding
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.async_search import live_history_for_store
+from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.build import (
     build_index as _build_index,
@@ -81,7 +87,7 @@ def _search_session_sync(
     q: str,
     mode: str,
     k: int,
-    agent: str | None,
+    wanted: HistoryFilter,
     live_agent: Any,
     live_store: SessionStore | None,
 ) -> dict[str, Any]:
@@ -134,7 +140,7 @@ def _search_session_sync(
                 logger.warning("No embedding model, falling back to FTS")
                 effective_mode = "fts"
 
-            results = history.search(query=q, mode=effective_mode, k=k, agent=agent)
+            results = history.search(query=q, mode=effective_mode, k=k, wanted=wanted)
     except Exception as e:
         # Callers receive a concise typed error while logs retain the traceback.
         logger.exception(
@@ -143,7 +149,7 @@ def _search_session_sync(
             query=q,
             mode=mode,
             k=k,
-            agent=agent,
+            wanted=wanted,
         )
         raise SessionError(f"History search failed: {type(e).__name__}: {e}")
 
@@ -186,6 +192,8 @@ async def search_session_history(
     mode: str = "auto",
     k: int = 10,
     agent: str | None = None,
+    types: Sequence[str] | None = None,
+    tool: str | None = None,
     engine: Terrarium | None = None,
 ) -> dict[str, Any]:
     """Run an FTS5 / vector / hybrid search across a saved session.
@@ -205,8 +213,13 @@ async def search_session_history(
     Raises :class:`SessionNotFoundError` when ``path`` does not exist
     (BEFORE opening anything — ``SessionStore(path)`` would otherwise
     mint an empty ``.kohakutr`` as a side effect of the lookup) and
-    :class:`SessionError` when the search itself fails.
+    :class:`SessionError` when the search itself fails. An unknown event type in
+    ``types`` is an :class:`InvalidRequestError`.
     """
+    try:
+        wanted = HistoryFilter.of(agent=agent, types=types, tool=tool)
+    except ValueError as exc:
+        raise InvalidRequestError(str(exc)) from exc
     path = Path(path)
     if not path.exists():
         raise SessionNotFoundError(f"Session not found: {path}")
@@ -222,7 +235,7 @@ async def search_session_history(
         q=q,
         mode=mode,
         k=k,
-        agent=agent,
+        wanted=wanted,
         live_agent=live_agent,
         live_store=live_store,
     )
@@ -244,7 +257,7 @@ async def search_session_history(
                 create_embedder=create_embedder,
                 mode=mode if mode in ("auto", "fts", "semantic", "hybrid") else "fts",
                 k=k,
-                agent=agent,
+                wanted=wanted,
                 semantic_fallback=True,
             )
             return _search_response(path, q, mode, k, results, warning)

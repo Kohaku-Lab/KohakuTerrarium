@@ -498,6 +498,8 @@ Query params:
 | `mode` | `auto\|fts\|semantic\|hybrid` | `auto` | Search mode. |
 | `k` | int | `10` | Max results. |
 | `agent` | str | (none) | Filter by agent. |
+| `type` | str, repeatable | (none) | Only these types of event: `user`, `text`, `tool_call`, `tool_result`, `trigger`, `channel`, `subagent`. Another value is a `400`. |
+| `tool` | str | (none) | Only calls and results of this tool. |
 
 Response: `{"session_name", "query", "mode", "k", "count", "results"}`.
 Each result: `{content, round, block, agent, block_type, score, ts, tool_name, channel}`.

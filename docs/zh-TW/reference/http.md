@@ -440,6 +440,8 @@ Query 參數：
 | `mode` | `auto\|fts\|semantic\|hybrid` | `auto` | 搜尋模式。 |
 | `k` | int | `10` | 最多回幾筆。 |
 | `agent` | str |（無）| 依代理過濾。 |
+| `type` | str，可重複 |（無）| 只要這些類型的事件：`user`、`text`、`tool_call`、`tool_result`、`trigger`、`channel`、`subagent`。其他值回傳 `400`。 |
+| `tool` | str |（無）| 只要這個工具的呼叫與結果。 |
 
 Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每筆 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 

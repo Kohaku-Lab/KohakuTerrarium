@@ -165,7 +165,7 @@ class TestSearchSessionHistory:
         monkeypatch.setattr(mem_mod, "create_embedder", lambda cfg: _FakeEmbedder())
 
         # Build a memory stub that returns fake SearchResult-shaped items.
-        from kohakuterrarium.session.search.results import SearchResult
+        from kohakuterrarium.session.search.results import HistoryFilter, SearchResult
 
         class _FakeMemory:
             def __init__(self, *a, **kw):
@@ -177,7 +177,8 @@ class TestSearchSessionHistory:
             def update(self, agent, progress=None):
                 return 0
 
-            def search(self, query, mode, k, agent):
+            def search(self, query, mode, k, wanted):
+                assert wanted == HistoryFilter(agent="alice")
                 return [
                     SearchResult(
                         content="hi",

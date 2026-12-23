@@ -96,7 +96,7 @@ class TestSearchSessionHistoryEmbedderFallback:
             def update(self, agent, progress=None):
                 return 0
 
-            def search(self, query, mode, k, agent):
+            def search(self, query, mode, k, wanted):
                 return []
 
         monkeypatch.setattr(mem_mod, "HistoryIndex", _Mem)

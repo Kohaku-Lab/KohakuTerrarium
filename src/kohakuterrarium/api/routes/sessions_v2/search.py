@@ -4,7 +4,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.studio._runtime import host_engine_or_none
@@ -63,10 +63,15 @@ async def search_session_route(
     mode: str = "auto",
     k: int = 10,
     agent: str | None = None,
+    types: list[str] | None = Query(None, alias="type"),
+    tool: str | None = None,
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
     """Search a session's history by keywords or meaning.
+
+    ``type`` (repeatable) keeps only these types of event, ``tool`` only the
+    calls and results of one tool.
 
     Multi-node sessions search every member's mirrored store and merge results by
     score because each worker records its own events. Standalone sessions use the
@@ -94,6 +99,8 @@ async def search_session_route(
                 # Each member contributes up to k candidates before the global trim.
                 k=k,
                 agent=agent,
+                types=types,
+                tool=tool,
                 engine=engine,
             )
             for _sid, path in member_paths

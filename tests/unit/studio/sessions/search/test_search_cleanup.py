@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from kohakuterrarium.errors import SessionError
+from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.occupancy.registry import live_store_for
@@ -102,7 +103,7 @@ class TestOwnedStoreCleanupOnFailure:
                 q="hello",
                 mode="fts",
                 k=5,
-                agent=None,
+                wanted=HistoryFilter(),
                 live_agent=None,
                 live_store=None,
             )
@@ -122,7 +123,7 @@ class TestOwnedStoreCleanupOnFailure:
                 q="hello",
                 mode="auto",
                 k=5,
-                agent=None,
+                wanted=HistoryFilter(),
                 live_agent=None,
                 live_store=None,
             )
@@ -135,7 +136,7 @@ class TestOwnedStoreCleanupOnFailure:
         capture = _CaptureMemory()
         monkeypatch.setattr(mem_mod, "HistoryIndex", capture)
 
-        def boom(self, query, mode, k, agent):
+        def boom(self, query, mode, k, wanted):
             raise RuntimeError("synthetic search failure")
 
         monkeypatch.setattr(HistoryIndex, "search", boom)
@@ -146,7 +147,7 @@ class TestOwnedStoreCleanupOnFailure:
                 q="hello",
                 mode="fts",
                 k=5,
-                agent=None,
+                wanted=HistoryFilter(),
                 live_agent=None,
                 live_store=None,
             )
@@ -172,7 +173,7 @@ class TestOwnedStoreCleanupOnFailure:
                 q="hello",
                 mode="fts",
                 k=5,
-                agent=None,
+                wanted=HistoryFilter(),
                 live_agent=None,
                 live_store=None,
             )
@@ -197,7 +198,7 @@ class TestOwnedStoreCleanupOnFailure:
                 q="hello",
                 mode="fts",
                 k=5,
-                agent=None,
+                wanted=HistoryFilter(),
                 live_agent=None,
                 live_store=None,
             )
@@ -215,7 +216,7 @@ class TestOwnedStoreCleanupOnFailure:
             q="hello",
             mode="fts",
             k=5,
-            agent=None,
+            wanted=HistoryFilter(),
             live_agent=None,
             live_store=None,
         )
@@ -245,7 +246,7 @@ class TestBorrowedLiveStoreMustNeverClose:
                     q="hello",
                     mode="fts",
                     k=5,
-                    agent=None,
+                    wanted=HistoryFilter(),
                     live_agent=None,
                     live_store=live_store,
                 )
@@ -274,7 +275,7 @@ class TestBorrowedLiveStoreMustNeverClose:
                 q="hello",
                 mode="fts",
                 k=5,
-                agent=None,
+                wanted=HistoryFilter(),
                 live_agent=None,
                 live_store=live_store,
             )

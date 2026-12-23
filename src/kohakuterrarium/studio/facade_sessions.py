@@ -6,6 +6,7 @@ surface discoverable and aligned with the HTTP adapters without duplicating
 session logic.
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, AsyncIterator
 
@@ -216,6 +217,8 @@ class _SessionsNS:
         mode: str = "auto",
         k: int = 10,
         agent: str | None = None,
+        types: Sequence[str] | None = None,
+        tool: str | None = None,
     ) -> dict[str, Any]:
         """Search a saved session by name or direct ``.kohakutr`` path.
 
@@ -232,7 +235,14 @@ class _SessionsNS:
             path = resolved
         engine = host_engine_or_none(self._studio._service)
         return await _session_search.search_session_history(
-            path, q=q, mode=mode, k=k, agent=agent, engine=engine
+            path,
+            q=q,
+            mode=mode,
+            k=k,
+            agent=agent,
+            types=types,
+            tool=tool,
+            engine=engine,
         )
 
     # Former name.
