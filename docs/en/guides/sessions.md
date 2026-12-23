@@ -130,8 +130,8 @@ session file that owns the run — including a custom `session=` path or a
 those differ. Predictable sibling paths: `generated_images/` for
 provider-generated images and `generated_videos/` for videos. Generic binary
 tool output remains under `tool_outputs/`. Existing artifact paths remain
-readable and are not migrated. Deleting session data does not delete its
-retained artifacts. Use `--no-session` to opt out of session persistence.
+readable and are not migrated. Deleting a session deletes
+its artifacts too; forks have copies of their own. Use `--no-session` to opt out of session persistence.
 
 ### Runtime storage boundaries
 

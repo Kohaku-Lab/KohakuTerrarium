@@ -421,7 +421,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 
 ### `DELETE /api/sessions/{session_name}`
 
-删掉一个会话档。Response：`{"status": "deleted", "name"}`。接受 stem 或完整档名。
+删掉一个会话档及其产物。Response：`{"status": "deleted", "name"}`。接受 stem 或完整档名。
 
 ### `POST /api/sessions/{session_name}/resume`
 

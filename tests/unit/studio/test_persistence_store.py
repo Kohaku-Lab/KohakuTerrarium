@@ -247,6 +247,21 @@ class TestDeleteSessionFiles:
         assert not path.exists()
         assert live_sessions().get(path) is None
 
+    @pytest.mark.parametrize("folder", ["", "mirror"])
+    def test_deletes_the_artifacts(self, tmp_path, monkeypatch, folder):
+        """Also of a session on a worker, whose copy is in ``mirror``."""
+        home = tmp_path / folder
+        home.mkdir(exist_ok=True)
+        _make_session(home)
+        artifacts, others = home / "alice.artifacts", home / "alice-2.artifacts"
+        for one in (artifacts, others):
+            (one / "generated_images").mkdir(parents=True)
+            (one / "generated_images" / "a.png").write_bytes(b"png")
+        monkeypatch.setattr(store_mod, "_SESSION_DIR", tmp_path)
+        store_mod.delete_session_files("alice")
+        assert not artifacts.exists()
+        assert (others / "generated_images" / "a.png").read_bytes() == b"png"
+
     def test_deletes_wal_shm_sidecars(self, tmp_path, monkeypatch):
         # Bug #59: SQLite WAL mode writes ``-wal`` + ``-shm`` next to
         # the main file.  Pre-fix ``delete_session_files`` only

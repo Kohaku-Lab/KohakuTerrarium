@@ -94,7 +94,7 @@ class TestDeleteSessionFiles:
         assert sorted(out) == sorted([a, b])
         assert not a.exists() and not b.exists()
 
-    def test_generated_artifacts_are_retained(self, monkeypatch, tmp_path):
+    def test_generated_artifacts_go_with_it(self, monkeypatch, tmp_path):
         session = tmp_path / "x.kohakutr"
         session.write_bytes(b"session")
         artifact = tmp_path / "x.artifacts" / "generated_images" / "image.png"
@@ -108,7 +108,7 @@ class TestDeleteSessionFiles:
 
         assert removed == [session]
         assert not session.exists()
-        assert artifact.read_bytes() == b"image"
+        assert not (tmp_path / "x.artifacts").exists()
 
 
 # ── session_history_payload ─────────────────────────────────

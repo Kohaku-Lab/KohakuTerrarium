@@ -419,7 +419,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 ### `DELETE /api/sessions/{session_name}`
 
-刪掉一個工作階段檔。Response：`{"status": "deleted", "name"}`。接受 stem 或完整檔名。
+刪掉一個工作階段檔及其產物。Response：`{"status": "deleted", "name"}`。接受 stem 或完整檔名。
 
 ### `POST /api/sessions/{session_name}/resume`
 

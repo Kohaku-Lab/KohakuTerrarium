@@ -8,6 +8,7 @@ deletion, history, and disk usage for individual sessions.
 
 import gc
 import os
+import shutil
 import time
 from contextlib import ExitStack
 from functools import partial
@@ -22,6 +23,7 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     release_writer_lock,
     unique_lock_authorities as _unique_lock_authorities,
 )
+from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.persistence.delete_family import (
     detach_file_family,
     remove_detached_family,
@@ -331,7 +333,7 @@ def _enroll_delete_targets(stack: ExitStack, targets: list[Path]) -> None:
 def delete_session_files(
     session_name: str, session_dir: Path | None = None
 ) -> list[Path]:
-    """Delete a session file family and return the removed paths.
+    """Delete a session file family and its artifacts; return the removed files.
 
     Legacy raw stems use fuzzy resolution. An empty result means no matching
     session exists. Index entries are purged immediately so list and stats
@@ -371,11 +373,24 @@ def delete_session_files(
             family.extend(path.parent.glob(f"{path.name}.drives.split-intent.json*"))
         detached = detach_file_family(family)
         deleted = remove_detached_family(detached, _unlink_with_retry)
+        for path in targets:
+            _remove_artifacts(path)
 
     _purge_index_entries(targets, session_dir)
     for path in targets:
         _live.forget(path)
     return deleted
+
+
+def _remove_artifacts(path: Path) -> None:
+    """Remove the artifact folder of a deleted session file."""
+    folder = artifacts_folder(path)
+    for attempt in range(3):
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            return
+        time.sleep(0.05 * 2**attempt)
+    logger.warning("Artifacts of a deleted session are in use", folder=str(folder))
 
 
 def _purge_index_entries(

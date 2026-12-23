@@ -23,6 +23,7 @@ from kohakuterrarium.studio.attach.workspace.source import (
     file_in_parts,
 )
 from kohakuterrarium.studio.persistence.artifacts import (
+    find_copied_artifact,
     resolve_artifact_file,
     resolve_artifacts_dir,
 )
@@ -54,6 +55,13 @@ def _resolve_artifact(
             return resolve_artifact_file(artifacts, decoded)
         except NotFoundError as exc:
             missing = exc
+    for folder in dict.fromkeys(folder for folder, _fuzzy in folders.attempts()):
+        try:
+            found = find_copied_artifact(decoded, folder)
+        except NotFoundError:
+            continue
+        if not contained or found.is_relative_to(folder.resolve()):
+            return found
     raise missing
 
 
