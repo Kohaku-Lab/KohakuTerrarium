@@ -1468,6 +1468,7 @@ export default {
   "shell.stats.uiVersion": "UI 版本",
   "shell.stats.loading": "加载中…",
   "chat.tool.savedArtifacts": "已保存产物",
+  "chat.skillInstructions": "技能说明",
   "shell.stats.liveThroughput": "实时吞吐",
   "shell.stats.liveThroughputCaveat": "近 5 分钟 · 每分钟",
   "shell.stats.llmCalls": "LLM 调用",

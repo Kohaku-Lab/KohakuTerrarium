@@ -78,3 +78,32 @@ describe("MessageRow inline editor narrow-layout contract", () => {
     expect(row.findAll(":scope > textarea").length).toBe(1)
   })
 })
+
+describe("a turn made by a typed skill", () => {
+  it("shows the typed line, and the instructions on request", async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(ChatMessage, {
+      props: {
+        message: {
+          id: "u1",
+          role: "user",
+          content:
+            'Please follow the "tidy" skill:\n\nLook at the diff.\n\nArguments the user provided: now',
+        },
+        messageIdx: 0,
+        tabId: "main",
+      },
+      global: {
+        plugins: [pinia],
+        stubs: { MarkdownRenderer: { props: ["content"], template: "<p>{{ content }}</p>" } },
+      },
+    })
+    const row = wrapper.get('[data-test="skill-turn"]')
+    expect(row.text()).toContain("/tidy now")
+    expect(row.text()).not.toContain("Look at the diff.")
+    await row.get("button").trigger("click")
+    expect(row.text()).toContain("Look at the diff.")
+    wrapper.unmount()
+  })
+})

@@ -541,6 +541,7 @@ export default {
   "chat.cachedInputTokens": "キャッシュ済み入力トークン",
   "chat.cumulativeOutputTokens": "累計出力トークン",
   "chat.contextTitle": "コンテキスト: {current} / {limit}",
+  "chat.skillInstructions": "スキルの指示",
 
   "activity.jobs": ({ count }) => `${count} 件のジョブ`,
   "activity.context": "コンテキスト",

@@ -713,6 +713,22 @@ describe("chat store — slash commands", () => {
     expect(chat.processingByTab.kohaku).toBe(false)
   })
 
+  it("keeps a running reply whole when a command is answered in the middle of it", () => {
+    const chat = useChatStore()
+    chat.activeTab = "kohaku"
+    chat.tabs = ["kohaku"]
+    chat.messagesByTab = { kohaku: [] }
+    chat._onMessage({ type: "text", source: "kohaku", content: "check each rec" })
+    chat.addCommandResult("kohaku", "/jobs", { output: "No running jobs" })
+    chat._onMessage({ type: "text", source: "kohaku", content: "ord" })
+    const [reply, answer, ...rest] = chat.messagesByTab.kohaku
+    expect(reply.parts.map((part) => part.content)).toEqual(["check each record"])
+    expect(answer).toMatchObject({ role: "command_result", command: "/jobs" })
+    expect(rest).toEqual([])
+    chat._onMessage({ type: "processing_end", source: "kohaku" })
+    expect(reply._streaming).toBe(false)
+  })
+
   it("keeps inline command results across canonical history rebuilds", () => {
     const chat = useChatStore()
     chat.messagesByTab = { kohaku: [] }

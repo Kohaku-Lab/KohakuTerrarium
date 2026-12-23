@@ -108,6 +108,16 @@
           </button>
         </div>
       </div>
+      <div v-else-if="skillTurn" data-test="skill-turn">
+        <div class="whitespace-pre-wrap break-words">{{ skillTurn.line }}</div>
+        <button type="button" class="mt-1 flex items-center gap-1 text-xs text-warm-500 dark:text-warm-400 bg-transparent border-none p-0 cursor-pointer" :aria-expanded="!!expandedTools['skill_' + message.id]" @click="toggleTool('skill_' + message.id)">
+          <span class="i-carbon-chevron-down text-[10px] transition-transform" :class="{ 'rotate-180': expandedTools['skill_' + message.id] }" />
+          {{ t("chat.skillInstructions") }}
+        </button>
+        <div v-if="expandedTools['skill_' + message.id]" class="mt-1 max-h-64 overflow-y-auto text-xs">
+          <MarkdownRenderer :content="skillTurn.instructions" :breaks="true" :origin="markdownOrigin" />
+        </div>
+      </div>
       <ConversationMessage v-else :message="message" :render-text="renderSharedText" :render-content-part="renderSharedContentPart" bare />
       <p v-if="editError || branchOperationError" class="mt-1 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ editError || branchOperationError }}</p>
       <p v-else-if="waitingPhaseLabel && ownsBranchOperation" class="mt-1 text-sm text-warm-500 dark:text-warm-400 flex items-center gap-2" data-testid="branch-waiting-phase">
@@ -258,6 +268,7 @@ import { useChatStore } from "@/stores/chat"
 import { MAX_BANNER_GROUPS, deliveryGroups, deliveryLabels } from "@/utils/backgroundResult"
 import { GEM } from "@/utils/colors"
 import { useI18n } from "@/utils/i18n"
+import { readSkillTurn } from "@/utils/skillTurn"
 
 const { t } = useI18n()
 
@@ -439,6 +450,7 @@ const messageInfo = computed(() => {
   }
 })
 const actionContext = () => messageInfo.value
+const skillTurn = computed(() => (props.message.role === "user" ? readSkillTurn(messageInfo.value.text) : null))
 
 const senderGemColor = computed(() => _gemForSender(props.message.sender))
 

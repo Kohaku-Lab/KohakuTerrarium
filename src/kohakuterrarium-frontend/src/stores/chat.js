@@ -487,6 +487,13 @@ function _mergeMessageInPlace(oldMsg, freshMsg) {
   Object.assign(oldMsg, freshMsg)
 }
 
+/** The last row of the conversation itself; the answer to a command splits no reply. */
+function _lastTurnRow(rows) {
+  let at = rows.length - 1
+  while (at >= 0 && rows[at].role === "command_result") at -= 1
+  return rows[at]
+}
+
 export function _parseSlashCommand(content) {
   let text = null
   if (typeof content === "string") {
@@ -6486,7 +6493,7 @@ const _chatStoreOptions = {
       // into one bubble.
       const msgs = this.messagesByTab[source]
       if (!msgs || !msgs.length) return
-      const last = msgs[msgs.length - 1]
+      const last = _lastTurnRow(msgs)
       if (!last || last.role !== "assistant") return
       last._streaming = false
       if (Array.isArray(last.parts)) {
@@ -6561,7 +6568,7 @@ const _chatStoreOptions = {
     },
 
     _ensureAssistantMsg(msgs) {
-      let last = msgs[msgs.length - 1]
+      let last = _lastTurnRow(msgs)
       if (!last || last.role !== "assistant" || !last._streaming) {
         last = {
           id: "m_" + Date.now(),
@@ -6640,7 +6647,7 @@ const _chatStoreOptions = {
       if (source) delete this._pendingBranchPathByTab[source]
       const msgs = this.messagesByTab[source]
       if (msgs) {
-        const last = msgs[msgs.length - 1]
+        const last = _lastTurnRow(msgs)
         if (last?._streaming) {
           last._streaming = false
           for (const p of last.parts || []) {
@@ -6789,7 +6796,7 @@ const _chatStoreOptions = {
         data.activity_type === "command_error"
           ? { error: text }
           : { output: text, data: data.data || null }
-      this.addCommandResult(tabKey, command, response)
+      this.addCommandResult(tabKey, command, response, this.registerCommandResultContext(tabKey))
     },
 
     addCommandResult(tabKey, commandText, response, context = null) {
