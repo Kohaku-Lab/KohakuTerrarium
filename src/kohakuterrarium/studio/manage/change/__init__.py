@@ -8,6 +8,7 @@ from kohakuterrarium.studio.manage.change import graph, sessions
 from kohakuterrarium.studio.manage.targets import (
     Targets,
     find_running,
+    running,
     session_path,
     split_address,
 )
@@ -47,8 +48,9 @@ async def change(
         raise InvalidRequestError("That is your own session")
     if name in RUNNING_ONLY:
         book.unfollow(session_path(service, target.session_id))
+    title = running(service).get(target.session_id, "")
     text = await action(service, reach, target, more)
-    did = {"do": name, "session": target.name, "at": at}
+    did = {"do": name, "session": target.name, "title": title, "at": at}
     return Outcome(text, did=did)
 
 

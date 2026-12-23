@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.studio.gems.host.gem import ASKED, NEWS, WROTE, LivingGem
+from kohakuterrarium.studio.gems.host.gem import ASKED, LETTER, NEWS, WROTE, LivingGem
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.record.settings import (
     IDEAS,
@@ -26,6 +26,7 @@ WHY = {
     plan.STEADY: "list",
     ASKED: "asked",
     NEWS: "news",
+    LETTER: "letter",
     WROTE: "letter",
 }
 

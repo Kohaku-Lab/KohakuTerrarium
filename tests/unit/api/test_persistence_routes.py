@@ -205,6 +205,8 @@ class TestReconcileSingleFlight:
             return {"sessions": [], "total": 0}
 
     class _FakeIndex:
+        folders = ()
+
         def list(self, **kw):
             return TestReconcileSingleFlight._FakePage()
 

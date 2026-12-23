@@ -10,6 +10,8 @@ from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import mark_live
+from kohakuterrarium.studio.sessions.summary import writer
+from kohakuterrarium.studio.sessions.summary.tracking import hook_of
 from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.service.direct import question_of
 from kohakuterrarium.utils.file.scope import FolderScope
@@ -274,3 +276,59 @@ async def test_with_limits_it_starts_work_and_comes_back(life, ruby):
     assert life.wakes(start)[-1]["outcome"] == "done"
     creature = life.ruby.session.creature
     assert creature.creature_id == own and creature.agent.limits is not None
+
+
+async def test_a_wake_that_changed_a_file_did_not_do_nothing(life, tmp_path):
+    config = tmp_path / "jewel" / "config.yaml"
+    text = config.read_text(encoding="utf-8").replace(
+        "tools:\n", "tools:\n  - {name: write, type: builtin}\n"
+    )
+    config.write_text(text, encoding="utf-8")
+    life.minds.gem = [
+        call("write", "fixed", path=str(tmp_path / "note.txt")),
+        "I fixed the typo.",
+        call("info", name="write"),
+        "Nothing to do.",
+    ]
+    opal = await life.host.create({"name": "Opal", "creature": str(config.parent)})
+    await life.settled()
+    opal.wake_now()
+    await life.settled()
+    looked, wrote = opal.folder.diary.page(2)
+    assert (tmp_path / "note.txt").exists()
+    assert (wrote["did"], wrote["nothing"]) == ([], False)
+    assert (looked["did"], looked["nothing"]) == ([], True)
+
+
+async def test_a_letter_is_its_reason_and_never_nothing(life, ruby):
+    creature = await life.creature("helper", "Friend")
+    letters.deliver(life.engine, creature, "Ruby", "help me")
+    await life.settled()
+    await life.pass_time(60)
+    wake = life.wakes()[-1]
+    assert wake["reasons"] == ["a creature wrote to you, see below"]
+    assert (wake["said"], wake["nothing"]) == ("Nothing to do.", False)
+
+
+async def test_no_model_is_asked_for_a_summary_of_its_own_session(
+    life, ruby, monkeypatch
+):
+    monkeypatch.setenv("KT_SESSION_SUMMARY_SOURCE", "llm")
+    asked = []
+
+    async def compose(configured, *_rest):
+        asked.append(configured)
+        return "", ""
+
+    monkeypatch.setattr(writer, "compose", compose)
+    monkeypatch.setattr(writer, "is_due", lambda *_: True)
+    ruby.wake_now()
+    await life.settled()
+    store = life.engine._session_stores[ruby.session.id]
+    await hook_of(store).idle()
+    assert "llm" not in asked and asked
+    asked.clear()
+    creature = await life.creature("helper", "Mine")
+    await creature.agent.run("hello")
+    await hook_of(life.engine._session_stores[creature.graph_id]).idle()
+    assert "llm" in asked

@@ -17,6 +17,7 @@ from kohakuterrarium.studio.identity.session_summary import (
     SummarySettings,
 )
 from kohakuterrarium.studio.persistence.session_index.exchange import primary_agent
+from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.studio.sessions.summary.record import (
     USER,
     read_summary,
@@ -114,6 +115,9 @@ async def summarize(
         return None
     messages = await store.run(store.load_conversation, primary)
     configured = LLM if settings.source == OFF else settings.source
+    if reason != MANUAL and kept_by(store.path, meta.get("started_by")):
+        # What a Gem lives in is not listed, so nobody reads its summary.
+        configured = HEURISTIC
     if configured == LLM and not current:
         quick = heuristic_text(messages)
         if quick:
