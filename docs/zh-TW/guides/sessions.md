@@ -105,7 +105,7 @@ checkpoint 可能已包含經過省略的工具輸出，而原始歷程重建可
 ~/.kohakuterrarium/sessions/<name>.kohakutr
 ```
 
-`<name>` 由生物 / 生態瓶名稱加時間戳自動產生。`KT_SESSION_DIR` 會統一調整 CLI、Studio 與 web API 的根目錄；單次執行明確指定的 `--session <path>` 優先。產生的媒體存放在所屬執行的工作階段檔旁，包含自訂 `session=` 路徑或 `Terrarium(session_dir=...)` 指定的目錄；兩者不同時，不會改存到全域 `KT_SESSION_DIR` 下。目錄名稱固定為：provider 產生圖片使用 `generated_images/`，影片使用 `generated_videos/`，一般工具的二進位輸出仍使用 `tool_outputs/`。刪除工作階段不會刪除其產物，除非你選擇刪除：確認框裡有一個針對圖片、影片與其他檔案的選項，預設不勾選，並顯示數量與大小。即使勾選，如果另一個已儲存的工作階段可能還要顯示它們（分叉、合併或拆分出的工作階段，或同一團隊的工作階段），產物仍會保留。工作階段的珍珠會隨工作階段一起刪除；分叉保有自己的珍珠。使用 `--no-session` 可停用工作階段持久化。
+`<name>` 由生物 / 生態瓶名稱加時間戳自動產生。`KT_SESSION_DIR` 會統一調整 CLI、Studio 與 web API 的根目錄；單次執行明確指定的 `--session <path>` 優先。產生的媒體存放在所屬執行的工作階段檔旁，包含自訂 `session=` 路徑或 `Terrarium(session_dir=...)` 指定的目錄；兩者不同時，不會改存到全域 `KT_SESSION_DIR` 下。目錄名稱固定為：provider 產生圖片使用 `generated_images/`，影片使用 `generated_videos/`，一般工具的二進位輸出仍使用 `tool_outputs/`。刪除工作階段不會刪除其產物，除非你選擇刪除：確認框裡有一個針對圖片、影片與其他檔案的選項，預設不勾選，並顯示數量與大小。即使勾選，如果另一個已儲存的工作階段可能還要顯示它們（分叉、合併或拆分出的工作階段，或同一團隊的工作階段），產物仍會保留。工作階段的珍珠會隨工作階段一起刪除；分叉保有自己的珍珠。留在執行 KT 的電腦上的檔案，連同大小列在「設定 → **儲存**」，可以在那裡刪除：單一工作階段的檔案直接刪除，全部刪除前會先詢問。使用 `--no-session` 可停用工作階段持久化。
 
 什麼都沒發生的 `kt run` 不會留下工作階段檔。只要有過一個回合、頻道裡有訊息、有目標或其他 drive、取了名稱、改動過圖，或還有訊息在等待，檔案就會保留。用 `--session <path>` 指定的檔案一律保留，無法讀取的檔案也是。
 
@@ -439,7 +439,7 @@ compact:
 
 壓縮在背景執行 (見 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md))：控制器照常跑；新摘要好了，再把對話換過去。每次壓縮都會記錄成事件。
 
-寫摘要要付那個模型的完整輸入價格，所以可以為所有生物另選一個便宜的模型：設定 → **自訂模型** → **壓縮用的模型**，或 ktui 的 Settings 頁上的同一項。試過的例子是 DeepSeek V4.1 Flash (preset `openrouter/deepseek-v4.1-flash-1214`，不是較貴的 `openrouter/deepseek-v4.1-flash`)：在三段長對話的小規模試驗裡，靠它的摘要繼續工作，和靠 Claude Sonnet 5.6 的摘要一樣順利，每次花 0.003 到 0.014 美元、一到三分鐘。從下一次壓縮起生效，執行中的生物與 worker 機器上的也一樣。生物自己的 `compact_model` 優先；在那裡寫 `inherit` 表示用生物自己的模型。選定的模型失敗時，由生物自己的模型撰寫摘要，聊天裡那一行會寫出兩者。它的視窗比生物的小也沒關係：文字會分段摘要。
+寫摘要要付那個模型的完整輸入價格，所以可以為所有生物另選一個便宜的模型：設定 → **自訂模型** → **壓縮用的模型**，或 ktui 的設定頁上的同一項。試過的例子是 DeepSeek V4.1 Flash (preset `openrouter/deepseek-v4.1-flash-1214`，不是較貴的 `openrouter/deepseek-v4.1-flash`)：在三段長對話的小規模試驗裡，靠它的摘要繼續工作，和靠 Claude Sonnet 5.6 的摘要一樣順利，每次花 0.003 到 0.014 美元、一到三分鐘。從下一次壓縮起生效，執行中的生物與 worker 機器上的也一樣。生物自己的 `compact_model` 優先；在那裡寫 `inherit` 表示用生物自己的模型。選定的模型失敗時，由生物自己的模型撰寫摘要，聊天裡那一行會寫出兩者。它的視窗比生物的小也沒關係：文字會分段摘要。
 
 手動壓縮：
 

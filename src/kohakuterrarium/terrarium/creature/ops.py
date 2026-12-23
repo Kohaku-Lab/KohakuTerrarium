@@ -39,10 +39,9 @@ from kohakuterrarium.core.conversation.continuation import (
     selected_branch_view,
 )
 from kohakuterrarium.core.jobs.output import job_output
-from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.replay import project_branch_metadata
-from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.creature.naming import as_member, record_key, root_id
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
@@ -464,23 +463,9 @@ def wire_creature_on_engine(
     _topo = _terrarium_topology
 
     if creature_id == "root":
-        graph = engine.get_graph(graph_id)
-        privileged: list = []
-        for cid in graph.creature_ids:
-            try:
-                c = engine.get_creature(cid)
-            except KeyError:
-                continue
-            if getattr(c, "is_privileged", False):
-                privileged.append(c)
-        if not privileged:
+        creature_id = _root_id(engine, engine.get_graph(graph_id))
+        if not creature_id:
             raise KeyError(f"session {graph_id!r} has no privileged creature")
-        chosen = (
-            next((c for c in privileged if c.creature_id == "root"), None)
-            or next((c for c in privileged if c.name == "root"), None)
-            or privileged[0]
-        )
-        creature_id = chosen.creature_id
 
     graph = engine.get_graph(graph_id)
     if creature_id not in graph.creature_ids:
@@ -886,43 +871,26 @@ def _graph_to_dict(
     }
 
 
-def _creatures_for_graph(engine: Terrarium, graph: GraphTopology) -> list[dict]:
-    """Serialize creatures with ``is_root`` annotation.
+def _root_id(engine: Terrarium, graph: GraphTopology) -> str:
+    """The privileged creature of the graph that ``root`` means, or empty."""
+    there = (engine._creatures.get(cid) for cid in graph.resident_ids)
+    return root_id(as_member(c) for c in there if c is not None)
 
-    With multiple privileged creatures possible (post-merge, post-hot-plug),
-    pick the one with ``creature_id == "root"`` first, then ``name == "root"``,
-    then the first privileged creature of the graph.  Mirrors the legacy
-    graph-editor shape so ``api/routes/runtime_graph._creatures_for_graph`` can be removed.
-    """
+
+def _creatures_for_graph(engine: Terrarium, graph: GraphTopology) -> list[dict]:
+    """Serialize the creatures, ``is_root`` on the one that ``root`` means."""
     creatures: list[dict[str, Any]] = []
-    privileged_ids: list[str] = []
     raw: list[tuple[str, Any]] = []
     for creature_id in graph.creature_ids:
         try:
-            creature = engine.get_creature(creature_id)
+            raw.append((creature_id, engine.get_creature(creature_id)))
         except KeyError:
             continue
-        raw.append((creature_id, creature))
-        if getattr(creature, "is_privileged", False) and not is_guest(creature):
-            privileged_ids.append(creature_id)
-    root_id = ""
-    if privileged_ids:
-        for cid in privileged_ids:
-            if cid == "root":
-                root_id = cid
-                break
-        if not root_id:
-            for cid in privileged_ids:
-                c = engine._creatures.get(cid)
-                if c is not None and getattr(c, "name", "") == "root":
-                    root_id = cid
-                    break
-        if not root_id:
-            root_id = privileged_ids[0]
+    lead = _root_id(engine, graph)
     for creature_id, creature in raw:
         status = dict(creature.get_status())
         status["is_privileged"] = bool(getattr(creature, "is_privileged", False))
-        status["is_root"] = creature_id == root_id
+        status["is_root"] = creature_id == lead
         status["parent_creature_id"] = getattr(creature, "parent_creature_id", None)
         status["graph_id"] = graph.graph_id
         creatures.append(status)

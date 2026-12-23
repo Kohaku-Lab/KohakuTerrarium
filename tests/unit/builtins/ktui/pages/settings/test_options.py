@@ -60,4 +60,5 @@ def test_emptied_is_the_default():
 def test_a_choice_without_a_value_can_stay_without_one():
     made = field("mode", {"type": "enum", "values": ["a", "b"]}, None)
     assert made["options"] == ["", "a", "b"] and made["value"] == ""
-    assert field("mode", {"type": "bool"}, True)["options"] == ["on", "off"]
+    switch = field("mode", {"type": "bool"}, True)["options"]
+    assert [o["value"] for o in switch] == ["on", "off"]

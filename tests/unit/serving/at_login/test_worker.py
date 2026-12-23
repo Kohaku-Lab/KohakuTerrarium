@@ -50,6 +50,18 @@ def test_each_folder_has_its_own_entry(system, tmp_path):
     assert one.settings() == SETTINGS
 
 
+def test_the_startup_apps_of_windows_name_a_worker(system, tmp_path, monkeypatch):
+    python, plain, named = (
+        tmp_path / name for name in ("python.exe", *reversed(worker.WINDOWLESS))
+    )
+    monkeypatch.setenv("KT_PYTHON", str(python))
+    start = LoginStart(tmp_path / "w")
+    for made in (python, plain, named):
+        made.touch()
+        start.on(SETTINGS, {})
+        assert system.read(start.name)[0] == str(made)
+
+
 def test_the_token_is_in_the_settings_file_alone(system, tmp_path, login_registry):
     home = tmp_path / "w"
     home.mkdir()

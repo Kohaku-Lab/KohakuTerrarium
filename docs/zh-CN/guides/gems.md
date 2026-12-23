@@ -104,7 +104,7 @@ Gem 得到的结果一定写在日记里。KT 开着或留在系统托盘时，�
 ## 在 Discord 里
 
 可以在 Discord 里和 Gem 说话，用的是你自己的机器人。Discord 支持由 `kt-biome`
-提供（`kt install @kt-biome`）。
+提供（`kt install @kt-biome`，或在 Gem 设置的“聊天软件”里按“安装”）。
 
 ```
 kt gem connect Ruby

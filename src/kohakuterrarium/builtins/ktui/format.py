@@ -5,6 +5,7 @@ import re
 from typing import Any
 
 import kohakuterrarium.studio.setup.texts as texts
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.jobs.label import (
     canonical_tool_name,
     delivery_labels,
@@ -65,9 +66,9 @@ def result_summary(output: Any) -> str:
     """What a folded tool cell says about its result: a line count or the one line."""
     text = str(output or "").rstrip()
     if not text:
-        return "no output"
+        return say("no output")
     lines = text.count("\n") + 1
-    return f"{lines} lines" if lines > 1 else one_line(text, 60)
+    return say("{lines} lines", lines=lines) if lines > 1 else one_line(text, 60)
 
 
 def duration(seconds: float) -> str:
@@ -106,20 +107,20 @@ def waiting_line(item: dict) -> tuple[str, str]:
     said = one_line(item.get("preview", ""), 70)
     sender = str(item.get("from", "") or "")
     if sender == RESTARTED:
-        return f"  queued · {restart_line()}", "faint"
+        return say("  queued · {restart_line}", restart_line=restart_line()), "faint"
     match item.get("kind"):
         case "user" if item.get("unsent"):
             line = texts.text("chat.unsent", texts.system_language(), said=said)
             return f"  {line}", "attention"
         case "user":
-            return f"  queued · {said}", "faint"
+            return say("  queued · {said}", said=said), "faint"
         case "channel":
             source = f"#{item.get('channel', '')} · {sender}"
         case "job":
-            return f"  queued · result of {said}", "faint"
+            return say("  queued · result of {said}", said=said), "faint"
         case kind:
-            source = sender or str(kind or "event")
-    return f"  queued · {source}: {said}", "faint"
+            source = sender or say(str(kind or "event"))
+    return say("  queued · {source}: {said}", source=source, said=said), "faint"
 
 
 def restart_line() -> str:
@@ -132,7 +133,7 @@ def trigger_line(data: dict, name: str = "") -> str:
     if data.get("trigger_id") == RESTARTED:
         return f"↻ {restart_line()}"
     said = one_line(content_display_text(data.get("content", "")), 100)
-    return f"⚡ {name or 'trigger'}: {said}"
+    return f"⚡ {name or say('trigger')}: {said}"
 
 
 def page_line(data: dict) -> str:
@@ -144,8 +145,21 @@ def page_line(data: dict) -> str:
 def delivered_line(data: dict) -> str:
     """The line of background results handed to the creature."""
     names = [canonical_tool_name(label) for label in delivery_labels(data)]
-    noun = "result" if len(names) <= 1 else f"{len(names)} results"
-    return f"↙ background {noun} delivered · {delivery_summary(names)}"
+    return many(
+        max(1, len(names)),
+        "↙ background result delivered · {summary}",
+        "↙ background {n} results delivered · {summary}",
+        summary=delivery_summary(names),
+    )
+
+
+def written_by(data: dict) -> str:
+    """Which model wrote the summary of a compaction and which one could not."""
+    name = str(data.get("llm_name") or data.get("model") or "")
+    if not isinstance(failed := data.get("failed_model"), dict):
+        return say("by {name}", name=name) if name else ""
+    said = say("{model} failed ({why})") + (", so {name} wrote it" if name else "")
+    return say(said, model=failed.get("model"), why=failed.get("error"), name=name)
 
 
 def parse_detail(detail: str) -> tuple[str, str]:

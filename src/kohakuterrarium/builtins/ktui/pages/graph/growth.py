@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.config.types import UNLIMITED
 from kohakuterrarium.terrarium.spawn.budget import spawn_facts
 
@@ -38,12 +39,13 @@ def growth(creature: Any) -> Growth | None:
 
 def rows(limits: Growth, alive: int) -> list[tuple[str, str]]:
     """What the page says; ``alive``: how many are below it."""
-    below = f"{alive} alive, {_most(limits.limit)}"
-    if limits.full(alive):
-        below += ": full"
-    found = [("below it", below)]
+    said = say("{alive} alive, {most}") + (": full" if limits.full(alive) else "")
+    below = say(said, alive=alive, most=_most(limits.limit))
+    found = [(say("below it"), below)]
     if limits.privileged:
-        found.append(("new ones", f"{_most(limits.child_limit)} below each"))
+        found.append(
+            (say("new ones"), say("{most} below each", most=_most(limits.child_limit)))
+        )
     return found
 
 
@@ -51,37 +53,43 @@ def fields(limits: Growth, alive: int) -> list[dict]:
     """The limits as form fields, named as ``set_spawn_budget`` takes them."""
     if not limits.privileged:
         more = () if limits.limit is None else (limits.limit * 2,)
-        about = f"how many may be alive below it, theirs included; now {alive}"
-        found = _field("limit", "Creatures", (*COUNTS, *more), limits.limit, about)
+        about = say(
+            "how many may be alive below it, theirs included; now {alive}", alive=alive
+        )
+        found = _field("limit", say("Creatures"), (*COUNTS, *more), limits.limit, about)
         return [found]
-    return line_fields(limits.first, limits.ratio, "creature it spawns")
+    about = say("how many may be alive below each creature it spawns")
+    return line_fields(limits.first, limits.ratio, about)
 
 
-def line_fields(first: int | None, ratio: float, whose: str) -> list[dict]:
-    """What a whole line follows as form fields; ``whose`` the first generation is."""
-    about = f"how many may be alive below each {whose}"
-    further = "what each further generation may have of that; 1 is as many"
+def line_fields(first: int | None, ratio: float, about: str) -> list[dict]:
+    """What a whole line follows as form fields; ``about``: what the first one says."""
+    further = say("what each further generation may have of that; 1 is as many")
     return [
-        _field("first", "First generation", COUNTS, first, about),
-        _field("ratio", "Further ones", RATIOS, ratio, further),
+        _field("first", say("First generation"), COUNTS, first, about),
+        _field("ratio", say("Further ones"), RATIOS, ratio, further),
     ]
 
 
 def _most(limit: int | None) -> str:
-    return "no limit" if limit is None else f"at most {limit}"
+    return say("no limit") if limit is None else say("at most {limit}", limit=limit)
 
 
 def _field(
     name: str, label: str, offered: tuple, limit: int | float | None, hint: str
 ) -> dict:
     numbers = {*offered, *(() if limit is None else (limit,))}
-    choices = [f"{n:g}" for n in sorted(numbers)]
+    choices: list[Any] = [f"{n:g}" for n in sorted(numbers)]
     return {
         "name": name,
         "label": label,
         "control": "select",
         "value": UNLIMITED if limit is None else f"{limit:g}",
-        "options": choices if name == "ratio" else [*choices, UNLIMITED],
+        "options": (
+            choices
+            if name == "ratio"
+            else [*choices, {"label": say(UNLIMITED), "value": UNLIMITED}]
+        ),
         "hint": hint,
     }
 

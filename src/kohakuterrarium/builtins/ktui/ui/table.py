@@ -8,6 +8,7 @@ from kohakuterrarium.builtins.kt_ui.fallback import format_cell, node_text
 from kohakuterrarium.builtins.kt_ui.values import to_display
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
 from kohakuterrarium.builtins.ktui.ui.values import flag, is_number, items
+from kohakuterrarium.builtins.ktui.words import say
 
 NUMERIC = ("number", "percent", "currency")
 TREE_ROWS = 12
@@ -34,7 +35,7 @@ def _table(parent: Slot, node: dict, scope: dict) -> None:
         shown = _sorted(shown, sort, view.get("desc", False))
     box = parent.add(Stack(gap=0))
     if live and flag(node.get("filter", False), scope):
-        field = Field(control="text", value=query, placeholder="filter the rows")
+        field = Field(control="text", value=query, placeholder=say("filter the rows"))
         drawn = box.add(field)
         ui.on_change(
             drawn.node, lambda q: ui.remember(key, {**view, "q": q}, draw=True), "text"
@@ -49,7 +50,11 @@ def _table(parent: Slot, node: dict, scope: dict) -> None:
         )
     )
     if len(shown) < len(rows):
-        left = f"{len(shown)} of {len(rows)} rows" if shown else "no rows match"
+        left = say(
+            "{n} of {all} rows" if shown else "no rows match",
+            n=len(shown),
+            all=len(rows),
+        )
         box.add(Text(f"{left} · “{query}”", tone="muted"))
 
     def pick(chosen: str) -> None:

@@ -113,7 +113,7 @@ checkpoint 可能已包含经过省略的工具输出，而原始历史重建可
 ~/.kohakuterrarium/sessions/<name>.kohakutr
 ```
 
-`<name>` 由生物/terrarium 名加时间戳自动生成。`KT_SESSION_DIR` 会统一调整 CLI、Studio 和 web API 的根目录；单次运行显式指定的 `--session <path>` 优先级更高。生成媒体存放在所属运行的会话文件旁，包括自定义 `session=` 路径或 `Terrarium(session_dir=...)` 指定的目录；两者不同时，不会改存到全局 `KT_SESSION_DIR` 下。目录名称固定为：provider 生成图片使用 `generated_images/`，视频使用 `generated_videos/`，普通工具的二进制输出仍使用 `tool_outputs/`。删除会话不会删除其产物，除非你选择删除：确认框里有一个针对图片、视频和其他文件的选项，默认不勾选，并显示数量和大小。即使勾选，如果另一个已保存的会话可能还要显示它们（分叉、合并或拆分出的会话，或同一团队的会话），产物仍会保留。会话的珍珠会随会话一起删除；分叉保有自己的珍珠。用 `--no-session` 可以关闭会话持久化。
+`<name>` 由生物/terrarium 名加时间戳自动生成。`KT_SESSION_DIR` 会统一调整 CLI、Studio 和 web API 的根目录；单次运行显式指定的 `--session <path>` 优先级更高。生成媒体存放在所属运行的会话文件旁，包括自定义 `session=` 路径或 `Terrarium(session_dir=...)` 指定的目录；两者不同时，不会改存到全局 `KT_SESSION_DIR` 下。目录名称固定为：provider 生成图片使用 `generated_images/`，视频使用 `generated_videos/`，普通工具的二进制输出仍使用 `tool_outputs/`。删除会话不会删除其产物，除非你选择删除：确认框里有一个针对图片、视频和其他文件的选项，默认不勾选，并显示数量和大小。即使勾选，如果另一个已保存的会话可能还要显示它们（分叉、合并或拆分出的会话，或同一团队的会话），产物仍会保留。会话的珍珠会随会话一起删除；分叉保有自己的珍珠。留在运行 KT 的电脑上的文件，连同大小列在“设置 → **存储**”，可以在那里删除：单个会话的文件直接删除，全部删除前会先询问。用 `--no-session` 可以关闭会话持久化。
 
 什么都没发生的 `kt run` 不会留下会话文件。只要有过一个回合、频道里有消息、有目标或其他 drive、取了名称、改动过图，或还有消息在等待，文件就会保留。用 `--session <path>` 指定的文件一律保留，无法读取的文件也是。
 
@@ -456,7 +456,7 @@ compact:
 压缩在后台运行（见 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)）：
 控制器继续干活；新摘要就绪后，对话被换入。每次压缩都记成一个事件。
 
-写摘要要付那个模型的完整输入价格，所以可以为所有生物另选一个便宜的模型：设置 → **自定义模型** → **压缩用的模型**，或 ktui 的 Settings 页上的同一项。试过的例子是 DeepSeek V4.1 Flash (preset `openrouter/deepseek-v4.1-flash-1214`，不是较贵的 `openrouter/deepseek-v4.1-flash`)：在三段长对话的小规模试验里，靠它的摘要继续工作，和靠 Claude Sonnet 5.6 的摘要一样顺利，每次花 0.003 到 0.014 美元、一到三分钟。从下一次压缩起生效，运行中的生物与 worker 机器上的也一样。生物自己的 `compact_model` 优先；在那里写 `inherit` 表示用生物自己的模型。选定的模型失败时，由生物自己的模型撰写摘要，聊天里那一行会写出两者。它的窗口比生物的小也没关系：文字会分段摘要。
+写摘要要付那个模型的完整输入价格，所以可以为所有生物另选一个便宜的模型：设置 → **自定义模型** → **压缩用的模型**，或 ktui 的设置页上的同一项。试过的例子是 DeepSeek V4.1 Flash (preset `openrouter/deepseek-v4.1-flash-1214`，不是较贵的 `openrouter/deepseek-v4.1-flash`)：在三段长对话的小规模试验里，靠它的摘要继续工作，和靠 Claude Sonnet 5.6 的摘要一样顺利，每次花 0.003 到 0.014 美元、一到三分钟。从下一次压缩起生效，运行中的生物与 worker 机器上的也一样。生物自己的 `compact_model` 优先；在那里写 `inherit` 表示用生物自己的模型。选定的模型失败时，由生物自己的模型撰写摘要，聊天里那一行会写出两者。它的窗口比生物的小也没关系：文字会分段摘要。
 
 手动压缩：
 

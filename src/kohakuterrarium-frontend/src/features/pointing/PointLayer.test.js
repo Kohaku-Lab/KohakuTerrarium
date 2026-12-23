@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { nextTick } from "vue"
+import { nextTick, ref } from "vue"
 
 const opened = vi.hoisted(() => [])
 vi.mock("@/features/shell/places/places", () => ({
@@ -10,6 +10,9 @@ vi.mock("@/features/shell/places/places", () => ({
 
 import PointLayer from "@/features/pointing/PointLayer.vue"
 import { end, point, progress, step } from "@/features/pointing/pointing"
+
+const covered = ref(0)
+vi.mock("@/platform/device/useSoftKeyboard", () => ({ useSoftKeyboard: () => ({ covered }) }))
 
 let layer
 let beat
@@ -58,6 +61,7 @@ beforeEach(() => {
   layer = mount(PointLayer)
 })
 afterEach(() => {
+  covered.value = 0
   end()
   layer.unmount()
   document.body.innerHTML = ""
@@ -139,6 +143,21 @@ it("shows first what has to be opened, when whoever made the guide left that out
   list.remove()
 })
 
+it("waits behind a tab that is open already, instead of asking to open it", async () => {
+  const tab = put('<button data-control="gem.settings" id="tab">Settings</button>').firstChild
+  point([{ control: "chat.add", text: "Connect it here" }])
+  await nextTick()
+  await show()
+  await show()
+  expect(document.querySelector("[data-pointed]")).toBe(tab)
+  tab.setAttribute("aria-selected", "true")
+  await show()
+  await show()
+  await show()
+  expect(document.querySelector("[data-pointed]")).toBeNull()
+  expect(find("point-wait")).not.toBeNull()
+})
+
 it("opens the place of a control that is not in view, and a click beside ends it", async () => {
   point([{ control: "keys.unfold", text: "Here", done: "click" }])
   expect(opened).toEqual(["settings/providers"])
@@ -166,6 +185,30 @@ it("brings its control back when the page pushes it away, not when the user scro
   window.dispatchEvent(new Event("wheel"))
   await show()
   expect(brought).toBe(2)
+})
+
+it("keeps a field and its note above a keyboard that lies over the page", async () => {
+  vi.stubGlobal("innerHeight", 844)
+  const holder = put('<input data-control="provider.address" id="address">')
+  const field = holder.querySelector("#address")
+  let top = 600
+  field.getBoundingClientRect = () => ({ left: 50, top, right: 300, bottom: top + 40, width: 250, height: 40 }) // prettier-ignore
+  const brought = vi.fn()
+  field.scrollIntoView = brought
+  point([{ control: "provider.address", text: "The address", done: "filled" }])
+  await nextTick()
+  await show()
+  await show()
+  expect(brought).toHaveBeenCalledTimes(1)
+
+  // Safari: the window stays as high as it was.
+  covered.value = 336
+  await show()
+  expect(brought).toHaveBeenCalledTimes(2)
+  top = 300
+  await show()
+  await show()
+  expect(brought).toHaveBeenCalledTimes(2)
 })
 
 it("skips what only opens the next step, and goes on when something was chosen", async () => {

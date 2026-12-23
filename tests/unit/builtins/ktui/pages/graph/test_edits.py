@@ -132,6 +132,9 @@ async def test_one_whose_machine_is_away_is_changed_for_when_it_is_back(edits):
         "far is not stopped any more",
         f"removed far. Still to be removed: {when}",
     ]
+    await edits._run(edits.toggle("far", "tasks", "send"))
+    assert here.said[-1] == "far can be changed once w1 is back"
+    assert "far" not in here.engine.graph.send_edges and not edits.changes
 
 
 async def test_the_last_creature_stays(edits):

@@ -169,6 +169,8 @@ class Terrarium:
         self._ended_session: Callable[[str], Path | None] = lambda _sid: None
         # Waits until the host has every record of a session that ended here.
         self._records_sent: Callable[[str], Awaitable[None]] | None = None
+        # Sends the host what was added to the file of a session that ended here.
+        self._send_added: Callable[[str, Path], None] = lambda _sid, _path: None
         # Keeps the sender away from a session that ended here while it is deleted.
         self._deleting_ended: Callable[[str], AbstractAsyncContextManager] = (
             lambda _sid: nullcontext()
@@ -606,8 +608,13 @@ class Terrarium:
         return c
 
     def list_creatures(self) -> list[Creature]:
-        """All currently-hosted creatures."""
-        return list(self._creatures.values())
+        """All currently-hosted creatures, those of a graph in the order they joined it."""
+        joined = (cid for g in self._topology.graphs.values() for cid in g.creature_ids)
+        place = {cid: at for at, cid in enumerate(joined)}
+        return sorted(
+            self._creatures.values(),
+            key=lambda c: place.get(c.creature_id, len(place)),
+        )
 
     # ------------------------------------------------------------------
     # pythonic accessors
@@ -775,6 +782,16 @@ class Terrarium:
         await _checkpoint.checkpoint(self, result.graph_id)
         await self._drain_drive_topology()
         return result
+
+    async def join_channel_graph(
+        self, creature: CreatureRef, graph_id: str, channel: str
+    ) -> str:
+        """Make the graph of a creature part of that of a channel; the graph's id."""
+        graph = self.get_graph(graph_id)
+        if channel not in graph.channels:
+            raise KeyError(f"channel {channel!r} not in session {graph_id!r}")
+        member = next(iter(graph.creature_ids))
+        return await _channels.ensure_same_graph(self, member, creature)
 
     async def disconnect(
         self,

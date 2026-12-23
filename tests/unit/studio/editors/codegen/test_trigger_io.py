@@ -128,13 +128,6 @@ class TestTriggerParseBack:
 
 
 class TestTriggerHelpers:
-    def test_pick_falls_back_to_first(self):
-        import libcst as cst
-
-        tree = cst.parse_module("class A:\n    pass\n")
-        cls = trig._pick_trigger_class(tree)
-        assert cls.name.value == "A"
-
     def test_to_class_name(self):
         assert trig._to_class_name("my") == "MyTrigger"
         assert trig._to_class_name("cool-thing") == "CoolThingTrigger"

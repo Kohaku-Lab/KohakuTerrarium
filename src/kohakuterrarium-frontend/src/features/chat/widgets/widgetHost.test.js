@@ -52,6 +52,9 @@ describe("widget host", () => {
       "app",
     )
     expect(store.setWidgetState).toHaveBeenCalledWith("agent", "w_1", { tab: 2 })
+    expect(host.awayAt).toBe("")
+    store.machineAwayAt = (tab) => (tab === "agent" ? "desk" : "")
+    expect(host.awayAt).toBe("desk")
     expect(host.theme.vars["--kt-bg"]).toBeTruthy()
     expect(["light", "dark"]).toContain(host.theme.scheme)
   })

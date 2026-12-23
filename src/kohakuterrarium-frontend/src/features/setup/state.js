@@ -6,6 +6,7 @@
 import { reactive, ref } from "vue"
 
 import { useLocaleStore } from "@/platform/i18n/locale"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { accountKey } from "@/platform/hosts/accountKey"
 import { setupAPI } from "@/features/setup/setupApi"
@@ -30,15 +31,34 @@ export const ownFolder = ref(false)
 /** Whether the ways to connect a model offer to lead through one. */
 export const showing = ref(false)
 
+// The tab that asked for a model and waits for it.
+let waiting = null
+
 /**
  * Open Settings on the ways to connect a model; `own` lets the user choose the folder after
- * it, `show` offers to lead through a way.
+ * it, `show` offers to lead through a way, `from` is the tab to come back to.
  */
-export function connectModel({ own = false, show = false } = {}) {
+export function connectModel({ own = false, show = false, from = null } = {}) {
+  waiting = from
   showing.value = show
   connecting.value = true
   ownFolder.value = own
   openSettingsSection("setup")
+}
+
+/** Settings shows its setup section again. */
+export function leaveConnecting() {
+  connecting.value = ownFolder.value = false
+  waiting = null
+}
+
+/** Open the tab that asked for a model; false when none did. */
+export function backToAsker() {
+  const tab = waiting
+  if (!tab) return false
+  leaveConnecting()
+  useTabsStore().openTab(tab)
+  return true
 }
 
 let asking = null

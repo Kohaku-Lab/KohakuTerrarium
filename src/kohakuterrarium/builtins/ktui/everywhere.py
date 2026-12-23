@@ -74,6 +74,10 @@ class Everywhere:
         if "theme" in new:
             config.theme = like(prefs.get("theme"), config.theme)
             paint(shell.app, config.theme)
+        if "kt-locale" in new:
+            config.language = str(prefs.get("kt-locale"))
+            config.normalized().speak()
+            shell.reworded()
         self._take_attention({key for key in new if key.startswith(_KEY)}, prefs)
         config.save()
         shell.chrome.pages.settings.reload()

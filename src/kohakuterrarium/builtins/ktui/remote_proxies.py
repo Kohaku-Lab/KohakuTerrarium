@@ -27,6 +27,7 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
 )
 from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
@@ -47,7 +48,7 @@ class NotAttachedLocally(RuntimeError):
     """An action only a local engine can do."""
 
     def __init__(self) -> None:
-        super().__init__(NOT_HERE)
+        super().__init__(say(NOT_HERE))
 
 
 @dataclass
@@ -394,8 +395,10 @@ class RemoteAgent:
         self.llm_name = str((body or {}).get("model") or selector)
         await self.session.refresh_creatures()
         return CommandResult(
-            output=f"Switched to: {self.llm_name}",
-            data=ui_notify(f"Model switched to {self.llm_name}", level="success"),
+            output=say("Switched to: {name}", name=self.llm_name),
+            data=ui_notify(
+                say("Model switched to {name}", name=self.llm_name), level="success"
+            ),
         )
 
 
@@ -412,22 +415,30 @@ class RemoteCreature:
         self.agent.update(info)
         self._wiring(info)
 
+    @property
+    def graph_id(self) -> str:
+        """The attached session, whose graph spans every machine of the team."""
+        return self._session.session_id
+
     def media_place(self) -> MediaPlace:
         """Where the pictures of this creature are, seen from this computer."""
         server = self._session.base_url
         here = is_loopback(urlsplit(server).hostname or "")
         return MediaPlace(
             server=server,
-            conversation=self.graph_id,
+            conversation=self.home_graph,
             speaker=self.creature_id,
             elsewhere=not here or self._home != HOST_NODE,
         )
 
     def _wiring(self, info: dict) -> None:
-        self.graph_id = str(info.get("graph_id") or self._session.session_id)
+        # the graph that its own machine has it in
+        self.home_graph = str(info.get("graph_id") or self._session.session_id)
         self.listen_channels = list(info.get("listen_channels") or [])
         self.send_channels = list(info.get("send_channels") or [])
         self.is_privileged = bool(info.get("is_privileged"))
+        # whose chat is shown first
+        self.is_root = bool(info.get("is_root"))
         self.parent_creature_id = info.get("parent_creature_id")
         # last contact and whether it waits, for one whose agent runs outside KT
         self.guest = info.get("guest")

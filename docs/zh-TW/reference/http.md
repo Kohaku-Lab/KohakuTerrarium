@@ -136,7 +136,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。 |
 | `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個工作階段的生物會讓它們合成一個。 |
 | `POST {topology}/disconnect` | 切斷連接，內容相同。 |
-| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把兩個工作階段合成一個。查詢參數：`channel`，要使用的現有頻道。返回 `{"session_id", "merged"}`。 |
+| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把兩個工作階段合成一個。查詢參數：`channel`，要使用的現有頻道；再給 `creature`（工作階段 b 的一個生物）和 `direction`（`send` 或 `listen`），就只把這個生物接到工作階段 a 的頻道上，而且只接這一個方向。不給 `creature` 時，兩個工作階段各取一個生物相連。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[輸出接線](../guides/terrariums.md#輸出接線)，或新增一條：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |
 | `DELETE {wiring}/outputs/{edge_id}` | 移除一條接線。 |
 | `GET {wiring}/sinks`、`DELETE {wiring}/sinks/{sink_id}` | 接在生物上的其他輸出。列表永遠是空的。 |
@@ -301,6 +301,14 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 刪除工作階段會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個已儲存的工作階段可能還要顯示它們，因此會保留）、`pearls`、`node`（有副本的機器）與 `node_away`（為真時 `node` 只列出不在線的機器）。
 
+### `GET /api/sessions/left-files`
+
+工作階段留在磁碟上、已不屬於任何已儲存工作階段的檔案：`{"items", "files", "bytes"}`，最大的排在最前。每一項有 `id`、`kind`、`name`、`title`、`files`、`bytes`、`last_changed`、`maybe_shown` 與 `samples`（最多四張圖片，形式為 `{"session", "artifact"}`）。`kind` 是 `deleted_session`；如果工作階段已在新檔案裡繼續，而最初的工作階段檔已經不在，剩下的舊副本則是 `before_upgrade`。`maybe_shown` 為真時，另一個已儲存的工作階段可能還會顯示其中一些。
+
+### `POST /api/sessions/left-files/delete`
+
+刪除 `{"ids": [...]}` 所列各項的檔案。回傳新的清單，沒能刪除的 id 在 `kept` 裡。
+
 ### `POST /api/sessions/{session_name}/resume`
 
 恢復一個已存的工作階段，以及團隊中機器已連線的其他成員。
@@ -452,7 +460,7 @@ job 不存在時回傳 404。
 | `GET /api/sessions/{session_id}/pearls` | 一次取得工作階段中所有生物的清單：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。幾秒內讀不到的生物不會列出。 |
 | `GET /api/pearls` | 所有已儲存工作階段裡每顆珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "total", "unread"}`。查詢參數：`search`、`kind`、`limit`（預設 60，最多 1000）、`offset`，以及先尋找新工作階段檔案的 `refresh`。`unread` 是這次來不及讀取的工作階段數；再請求一次就會接著讀。 |
 | `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 這台電腦儲存的珍珠最新版本，用 `GET /api/pearls` 中該列的 `session` 和 `creature` 指定：一個版本的欄位，另有 `kind`、`number` 和 `artifact`。 |
-| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同樣的名稱刪除，不論工作階段是否在執行。回傳 `204`；可能還在執行該工作階段的機器不在線時回傳 `409`。 |
+| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同樣的名稱刪除，不論工作階段是否在執行。回傳 `node` 與 `node_waits`：為真時，`node` 中的機器不在線或沒有回應，會在回來後從自己的副本裡刪除它。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把該版本追加為最新版本，回傳更新後的清單。已經是最新版本時回傳 `409`。 |
 | `POST {base}/{pearl_id}/versions` | 追加使用者自己的版本。Body `{"based_on": "<version_id>", "content"?, "title"?}`，回傳更新後的清單。`based_on` 不是最新版本時回傳 `409`，不儲存任何內容。 |
 | `POST {base}` | 新增珍珠。Body `{"kind", "title", "content"}`；圖片用 `{"kind": "image", "artifact"}`，`artifact` 是工作階段 artifacts 中圖片的路徑。回傳更新後的清單和新的 `pearl_id`。已有珍珠包含該圖片時回傳那個珍珠。 |

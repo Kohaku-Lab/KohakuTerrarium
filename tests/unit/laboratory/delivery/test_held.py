@@ -115,8 +115,13 @@ async def test_a_message_that_another_process_sent_is_not_sent_again(tmp_path):
     assert await held.send("t", "once") is Delivery.HELD
     other, other_shelf = _line(tmp_path, second)
     assert other.waiting("t") == ["once"]
+    # Read again, it is there once, with what was put there meanwhile behind it.
+    assert await held.send("t", "later") is Delivery.HELD
+    other.keep_on(other_shelf.line("test"))
+    assert other.waiting("t") == ["once", "later"]
     first.there = True
-    await wait_until(lambda: first.got == ["once"] and not held.has_waiting("t"))
+    await wait_until(lambda: not held.has_waiting("t"))
+    assert first.got == ["once", "later"]
     second.there = True
     await wait_until(lambda: not other.has_waiting("t"))
     assert second.got == [] and second.given_up == []

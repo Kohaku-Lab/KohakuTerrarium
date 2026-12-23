@@ -5,17 +5,12 @@ that machine has done it, so it also happens after a restart of this computer.
 """
 
 import os
-from collections.abc import Collection, Iterator
-from contextlib import contextmanager
+from collections.abc import Collection
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.laboratory.delivery.shelf import (
-    HOST_SHELF,
-    MessageShelf,
-    ShelfLine,
-)
+from kohakuterrarium.laboratory.delivery.shelf import host_line
 from kohakuterrarium.session.machines import MACHINE_KEYS, MIRROR_FOLDER, workers_of
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.pearls.shelf import pearls_of_file
@@ -158,13 +153,13 @@ def _any(folder: Path) -> bool:
 def _noted(copy: WorkerCopy, session_dir: Path) -> WorkerCopy:
     note = asdict(copy)
     del note["number"]
-    with _notes(session_dir) as notes:
+    with host_line(session_dir, _LINE) as notes:
         return WorkerCopy(**note, number=notes.put(note))
 
 
 def waiting_copies(session_dir: Path, node: str = "") -> list[WorkerCopy]:
     """The copies that still have to be deleted, on ``node`` or on any machine."""
-    with _notes(session_dir) as notes:
+    with host_line(session_dir, _LINE) as notes:
         found = [
             WorkerCopy(
                 str(one.message.get("node") or ""),
@@ -180,17 +175,8 @@ def waiting_copies(session_dir: Path, node: str = "") -> list[WorkerCopy]:
 def copy_deleted(session_dir: Path, copy: WorkerCopy) -> None:
     """Drop the note of a copy that its machine has deleted."""
     if copy.number is not None:
-        with _notes(session_dir) as notes:
+        with host_line(session_dir, _LINE) as notes:
             notes.take_off(copy.number)
-
-
-@contextmanager
-def _notes(session_dir: Path) -> Iterator[ShelfLine]:
-    shelf = MessageShelf(session_dir / HOST_SHELF)
-    try:
-        yield shelf.line(_LINE)
-    finally:
-        shelf.close()
 
 
 __all__ = [

@@ -9,7 +9,7 @@ from rich.cells import cell_len, set_cell_size
 
 from kohakuterrarium.builtins.kt_ui.expr import ExprError, interpolate
 from kohakuterrarium.builtins.kt_ui.values import to_display, truthy
-from kohakuterrarium.studio.setup.texts import system_language
+from kohakuterrarium.utils.language import system_language
 
 # kt.ui tones → kohakutui theme roles
 TONES = {
@@ -59,14 +59,19 @@ def is_number(got: Any) -> bool:
 
 
 def day(raw: Any, scope: dict[str, Any]) -> str:
-    """A ``YYYY-MM-DD`` prop as the user of this computer writes a date; other text as it is."""
+    """A ``YYYY-MM-DD`` prop as the user writes a date; other text as it is."""
     got = text(raw, scope)
     try:
         when = date.fromisoformat(got)
     except ValueError:
         return got
-    if system_language().startswith("zh"):
+    language = system_language()
+    if language.startswith("zh") or language == "ja":
         return f"{when.year}年{when.month}月{when.day}日"
+    if language == "ko":
+        return f"{when.year}년 {when.month}월 {when.day}일"
+    if language == "de":
+        return f"{when.day}.{when.month}.{when.year}"
     return f"{_MONTHS[when.month - 1]} {when.day}, {when.year}"
 
 

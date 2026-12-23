@@ -337,7 +337,11 @@ def may_return(service: "MultiNodeTerrariumService", graph_id: str) -> bool:
     Their machine is away, or it was started again and their session is not resumed.
     """
     record = record_of(service)
-    if record.joining or any(claim.resumes for claim in service._id_claims):
+    if (
+        record.gathering
+        or record.joining
+        or any(claim.resumes for claim in service._id_claims)
+    ):
         return True
     broken = {*record.links, *(one.link for one in record.unheard)}
     team = record.team_of(service, graph_id)

@@ -120,7 +120,9 @@ function addChannelEdges(creature, channelsByName, ensureChannel, edges) {
 function addWireEdges(graph, sessionId, creatureIdByName, creatureIds, privilegedIds, edges) {
   for (const raw of graph.output_edges || []) {
     const from = raw.from
-    const to = raw.to_creature_id || creatureIdByName.get(raw.to) || ""
+    // The machine of the source knows a creature elsewhere only by what it was wired to.
+    const named = creatureIds.has(raw.to) ? raw.to : creatureIdByName.get(raw.to)
+    const to = raw.to_creature_id || named || ""
     const edgeId = raw.edge_id || raw.id
     if (!from || !to || !edgeId || !creatureIds.has(from) || !creatureIds.has(to)) continue
     edges.push({

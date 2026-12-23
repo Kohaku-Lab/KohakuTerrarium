@@ -29,13 +29,15 @@ from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.ws import changes
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.laboratory.delivery.shelf import HOST_SHELF, MessageShelf
 from kohakuterrarium.laboratory.node.parts import NodeParts
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.utils.logging import LOG_NAME
-from tests.helpers.lab_sockets import join
+from tests.helpers.lab_sockets import Wire, join
+from tests.helpers.two_workers import read_by
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(130)
@@ -615,7 +617,12 @@ class TestNodeProcessIntegration:
         folder.mkdir()
         text = CREATURE.format(name="lead") + "tool_format: bracket\n"
         (folder / "config.yaml").write_text(text, encoding="utf-8")
-        world(f"[/group_add_node]\n{body}[group_add_node/]", "it looks")
+
+        def tells_bob(text):
+            return f"[/send_channel]\n@@channel=talk\n@@message={text}\n[send_channel/]"
+
+        spawns = f"[/group_add_node]\n{body}[group_add_node/]"
+        world(spawns, "it looks", tells_bob("the first word"), SLOW)
         node = make_node(tmp_path / "sessions")
 
         async def host_of(_token):
@@ -624,41 +631,75 @@ class TestNodeProcessIntegration:
         door = Door(WebSocketTransport(), host_of)
         await door.open("127.0.0.1", 0)
         there, worker = Terrarium(), None
-        try:
-            await node.begin()
-            session = await lifecycle.start_creature(
-                node.service, config_path=str(folder), pwd=str(tmp_path)
-            )
-            lead = node.directory.creature(session.creatures[0]["creature_id"])
-            assert lead is not None
-            worker = await join(door, "w1")
-            NodeParts(there, worker)
-            await wait_until(lambda: node.service.connected_nodes() == ("w1",))
-            await node.service.inject_input(lead.creature_id, "send somebody")
-            (child,) = await wait_until(there.list_creatures, timeout=30)
-            assert child.name == "bob" and not child.is_privileged
-            status = await node.service.status_snapshot()
-            assert list(status["_host"]["creatures"]) == [lead.creature_id]
-            assert list(status["w1"]["creatures"]) == [child.creature_id]
+        async with Wire(door) as wire:
+            try:
+                await node.begin()
+                session = await lifecycle.start_creature(
+                    node.service, config_path=str(folder), pwd=str(tmp_path)
+                )
+                lead = node.directory.creature(session.creatures[0]["creature_id"])
+                assert lead is not None
+                worker = await join(door, "w1", over=wire)
+                NodeParts(there, worker)
+                await wait_until(lambda: node.service.connected_nodes() == ("w1",))
+                await node.service.inject_input(lead.creature_id, "send somebody")
+                (child,) = await wait_until(there.list_creatures, timeout=30)
+                assert child.name == "bob" and not child.is_privileged
+                status = await node.service.status_snapshot()
+                assert list(status["_host"]["creatures"]) == [lead.creature_id]
+                assert list(status["w1"]["creatures"]) == [child.creature_id]
 
-            # While that machine is away its creatures stay in the list of their team,
-            # also when the process here is another one.
-            await worker.stop()
-            worker = None
-            await wait_until(lambda: not node.service.connected_nodes())
+                await node.service.connect(
+                    lead.creature_id, child.creature_id, channel="talk"
+                )
 
-            async def away():
-                (graph,) = (await node.service.runtime_graph_snapshot())["graphs"]
-                return {row["name"]: "away_since" in row for row in graph["creatures"]}
+                # While that machine is away its creatures stay in the list of their team,
+                # also when the process here is another one.
+                wire.cut()
+                await wait_until(lambda: not node.service.connected_nodes())
 
-            assert await away() == {"lead": False, "bob": True}
-            await node.keeper.restart()
-            await node.keeper.ready()
-            assert await away() == {"lead": False, "bob": True}
-        finally:
-            if worker is not None:
-                await worker.stop()
-            await door.close()
-            await node.stop()
-            await there.shutdown()
+                async def away():
+                    graphs = (await node.service.runtime_graph_snapshot())["graphs"]
+                    (graph,) = [one for one in graphs if len(one["creatures"]) > 1]
+                    return {
+                        row["name"]: "away_since" in row for row in graph["creatures"]
+                    }
+
+                assert await away() == {"lead": False, "bob": True}
+
+                # What it says to that one waits, also over the end of its process, and
+                # goes before what it says as soon as it is back.
+                shelf = MessageShelf(tmp_path / "sessions" / HOST_SHELF)
+
+                def waiting():
+                    rows = shelf.line("channel").everything()
+                    return [row.message["message"]["content"] for row in rows]
+
+                asking = node.service.inject_input(lead.creature_id, "tell bob")
+                asked = asyncio.create_task(asking)
+                await wait_until(lambda: waiting() == ["the first word"], timeout=30)
+                # Its long answer is cut off, so it is told to go on once it is back,
+                # which is before the next session is.
+                await lifecycle.start_creature(
+                    node.service, config_path=str(tmp_path / "alice"), pwd=str(tmp_path)
+                )
+                world(tells_bob("the second word"), "told")
+                await node.keeper.restart()
+                await asyncio.wait({asked})
+                await node.keeper.ready()
+                assert await away() == {"lead": False, "bob": True}
+                both = ["the first word", "the second word"]
+                await wait_until(lambda: waiting() == both, timeout=30)
+                shelf.close()
+                wire.repair()
+                await wait_until(lambda: both[1] in read_by(child), timeout=30)
+                heard = read_by(there.get_creature(child.creature_id))
+                assert [heard.count(text) for text in both] == [1, 1]
+                assert heard.find(both[0]) < heard.find(both[1])
+            finally:
+                if worker is not None:
+                    await worker.stop()
+                await door.close()
+                await node.stop()
+                await there.shutdown()
         assert node.keeper._process is None

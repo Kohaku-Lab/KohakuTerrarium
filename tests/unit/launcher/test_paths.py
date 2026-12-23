@@ -27,6 +27,16 @@ def test_runtime_layout_helpers(monkeypatch, tmp_path):
     assert _p.legacy_venv_dir() == tmp_path / "runtime" / "venv"
 
 
+def test_a_terminal_install_uses_the_runtime_it_lies_in(monkeypatch, tmp_path):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "other"))
+    own = tmp_path / "home" / "runtime"
+    monkeypatch.setenv("KT_BOOTSTRAP_DIR", str(own / "terminal" / "bootstrap"))
+    assert _p.version_dir("1.5.1") == own / "versions" / "1.5.1"
+    assert _p.settings_path() == tmp_path / "other" / "app-settings.json"
+    monkeypatch.setenv("KT_BOOTSTRAP_DIR", str(tmp_path / "app" / "bootstrap"))
+    assert _p.runtime_dir() == tmp_path / "other" / "runtime"
+
+
 def _place_release_tarball(parent: Path) -> Path:
     parent.mkdir(parents=True, exist_ok=True)
     (parent / "kohakuterrarium-1.5.0-linux-x64-py3.13.tar.zst").write_bytes(b"")

@@ -36,6 +36,7 @@ side effect.
 import asyncio
 import io
 import sys
+import time
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -203,7 +204,7 @@ async def _take_the_tutorial(studio: Studio) -> None:
     view = await tutorial.start("zh-TW", demo=True)
     folder = practice_folder()
     assert view["demo"] and (await studio.setup.view("en"))["step"] == "tutorial"
-    steps, sessions = [], {view["session_id"]}
+    steps, sessions, until = [], {view["session_id"]}, 0.0
 
     async def refuse() -> None:
         while True:
@@ -219,8 +220,12 @@ async def _take_the_tutorial(studio: Studio) -> None:
             if now["done"]:
                 lessons.go_on()
             elif steps[-1:] == [now["step"]]:
+                assert (
+                    time.monotonic() < until
+                ), f"{now['id']}: {steps[-1]} had no effect"
                 await asyncio.sleep(0.05)
             else:
+                until = time.monotonic() + 20
                 steps.append(now["step"])
                 todo = await tutorial.act("en")
                 sessions.add(todo["session_id"])

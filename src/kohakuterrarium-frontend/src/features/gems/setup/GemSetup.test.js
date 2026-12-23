@@ -40,6 +40,7 @@ import AppStays from "@/features/gems/stay/AppStays.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
 import { resetShellSettings } from "@/platform/desktop/useShellSettings"
+import { backToAsker, connecting } from "@/features/setup/state"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 let wrapper
@@ -78,6 +79,37 @@ it("starts from the first step with what is filled in already", async () => {
   expect(draft).toMatchObject({ name: "Jade", creature: "", looks_after: [] })
   expect(draft.settings).toMatchObject({ rhythm: "day", own_ideas: "branch", app_notices: true })
   expect(wrapper.emitted("made")[0][1]).toBe(false)
+})
+
+it("keeps what is filled in while the user connects a model, until the Gem starts", async () => {
+  config.model = ""
+  await open()
+  await part("gem-name").setValue("Shiro")
+  await part("gem-connect").trigger("click")
+  await step(2)
+  await flushPromises()
+  wrapper.unmount()
+  config.model = "claude/claude-opus-5-6"
+  // The model is there: Settings leads back to the setup.
+  const openTab = vi.spyOn(useTabsStore(), "openTab")
+  expect(backToAsker()).toBe(true)
+  expect(openTab).toHaveBeenCalledWith({ kind: "gem", id: "gem" })
+  await open()
+  expect(part("gem-step-2").attributes("aria-current")).toBe("step")
+  await part("gem-start-now").trigger("click")
+  await flushPromises()
+  expect(gems.create.mock.calls[0][0].name).toBe("Shiro")
+  wrapper.unmount()
+  await open()
+  expect(part("gem-name").element.value).not.toBe("Shiro")
+})
+
+it("has the chat app chosen for one who came for that", async () => {
+  await useGemsStore().openFirst({ chat: true })
+  await open()
+  await part("gem-start-now").trigger("click")
+  await flushPromises()
+  expect(wrapper.emitted("made")[0][1]).toBe(true)
 })
 
 it("sees everything unless its account is limited, and folders are only an extra", async () => {
@@ -259,9 +291,8 @@ it("stays with what was written when the server refuses", async () => {
 it("says that KT has no model and leads to where it gets one", async () => {
   config.model = ""
   await open()
-  expect(part("gem-no-model").find("a").attributes("href")).toBe(
-    "/?open=settings/setup/first-model",
-  )
+  await part("gem-no-model").find("button").trigger("click")
+  expect(connecting.value).toBe(true)
   wrapper.unmount()
   config.model = "claude/claude-opus-5-6"
   await open()

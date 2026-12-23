@@ -35,6 +35,9 @@ if [ -z "${KT_HOST_TOKEN:-}" ]; then
     echo "[aio] No KT_HOST_TOKEN provided — generated one." >&2
 fi
 
+# The host and the worker read it here; a command line is open to everyone.
+export KT_HOST_TOKEN
+
 # Persist for the operator to discover via `docker logs` / volume mount.
 TOKEN_FILE="$KT_CONFIG_DIR/host-token"
 umask 077
@@ -53,7 +56,6 @@ LAB_PORT="${KT_LAB_BIND##*:}"
 kt serve start --mode lab-host --foreground \
     --host "$KT_HTTP_HOST" --port "$KT_HTTP_PORT" \
     --lab-bind "$KT_LAB_BIND" \
-    --lab-token "$KT_HOST_TOKEN" \
     --home-dir "$KT_CONFIG_DIR" &
 HOST_PID=$!
 
@@ -76,7 +78,6 @@ fi
 # 3. Start the embedded worker against loopback lab.
 kt lab-client \
     --host "ws://127.0.0.1:$LAB_PORT" \
-    --token "$KT_HOST_TOKEN" \
     --name "$KT_CLIENT_NAME" \
     --home-dir "$KT_CONFIG_DIR/worker-$KT_CLIENT_NAME" &
 WORKER_PID=$!

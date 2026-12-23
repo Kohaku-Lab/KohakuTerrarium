@@ -6,14 +6,17 @@ from contextlib import asynccontextmanager
 
 import pytest
 
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.client import BlockedError
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.delivery.shelf import HOST_SHELF
 from kohakuterrarium.laboratory.node.host import HostNode
+from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.deleted_channels import DeletedChannel
 from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreature
+from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from tests.helpers.lab_sockets import join
 from tests.helpers.waiting import wait_until
 
@@ -34,6 +37,27 @@ async def test_alone_it_leaves_no_trace_of_a_laboratory(tmp_path):
         assert await node.service.list_creatures() == ()
         assert asyncio.all_tasks() == tasks
         assert not (tmp_path / "sessions" / "mirror").exists()
+        assert not (tmp_path / "sessions" / HOST_SHELF).exists()
+
+        # Nor once its creatures run, talk on a channel and look for one that is not.
+        await node.begin()
+        for name in ("a", "b"):
+            await node.engine.add_creature(AgentConfig(name=name), creature_id=name)
+        await node.engine.connect("a", "b", channel="talk")
+        a = node.engine.get_creature("a")
+        context = ToolContext(
+            agent_name="a",
+            creature_id="a",
+            session=None,
+            working_dir=None,
+            environment=a.agent.environment,
+        )
+        said = {"channel": "talk", "message": "hello"}
+        assert (await SendChannelTool()._execute(said, context=context)).error is None
+        for to, fails in (("b", False), ("nobody", True)):
+            args = {"to": to, "message": "hello"}
+            sent = await GroupSendTool()._execute(args, context=context)
+            assert bool(sent.error) is fails, sent
         assert not (tmp_path / "sessions" / HOST_SHELF).exists()
     finally:
         await node.stop()
